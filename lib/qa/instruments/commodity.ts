@@ -94,7 +94,7 @@ const PRODUCTS = { crude: 'Crude', petrol: 'Petrol', diesel: 'Diesel' } as const
 const REGIONS = { us: 'United States', gulf: 'Gulf Coast', midwest: 'Midwest' } as const
 /** Million barrels by product: the outline, the height of its season and the week of its peak. */
 const HELD: Record<keyof typeof PRODUCTS, { through: readonly (readonly [string, number])[]; swing: number; peak: number }> = {
-  crude: { through: [['2015-01-02', 390], ['2017-03-31', 505], ['2018-09-21', 418], ['2020-07-17', 512], ['2022-12-30', 428], ['2025-01-03', 424], [LAST_DAY, 409]], swing: 17, peak: 17 },
+  crude: { through: [['2015-01-02', 431], ['2017-03-31', 456], ['2018-09-21', 419], ['2020-07-17', 468], ['2022-06-24', 421], ['2023-10-06', 446], ['2025-03-07', 452], [LAST_DAY, 426]], swing: 17, peak: 17 },
   petrol: { through: [['2015-01-02', 232], ['2020-04-24', 238], ['2022-11-04', 217], [LAST_DAY, 227]], swing: 11, peak: 6 },
   diesel: { through: [['2015-01-02', 139], ['2016-02-05', 156], ['2020-07-31', 166], ['2022-10-21', 111], ['2025-06-06', 112], [LAST_DAY, 118]], swing: 6, peak: 4 },
 }
@@ -117,7 +117,7 @@ function stocksView(points: readonly SeriesPoint[]): StocksView {
   const series = [{ key: 'stocks', label: 'Stocks', points: shown }]
   const past = shown.map((point) => ({ date: point.date, same: sameWeek(points, point.date) }))
   return {
-    series, ranges: rangesFor(series, ['1Y', '3Y', 'All'], PRICE_CHANGE).map((range) => ({ ...range, changes: [] })),
+    series, ranges: rangesFor(series, ['1Y', '3Y', 'All'], { unit: 'percent', tone: 'neutral' }),
     usual: { label: 'Same week, 5 years before', points: past.map(({ date, same }) => ({ date, low: Math.min(...same.map((item) => item.value)), high: Math.max(...same.map((item) => item.value)) })) },
     weeks: points.slice(-26).map((point, index) => {
       const at = points.length - 26 + index
@@ -132,22 +132,24 @@ const usualStocks = mean(sameWeek(US_CRUDE, latest(US_CRUDE).date).map((item) =>
 
 /* ---------- Overview ---------- */
 
-/** Month ends below the highest of the 60 before, and the five deepest stretches. */
+/** A fall is over when the price is back within this many percent of the high. */
+export const BACK_WITHIN = 5
+/** Month ends below the highest of the 36 before, and the five deepest stretches. */
 function fallsOf(points: readonly SeriesPoint[]): FallsData {
   const ends = monthEnds(points)
-  const below = ends.map((point, index) => ({ date: point.date, value: round(Math.min(0, (point.value / Math.max(...ends.slice(Math.max(0, index - 60), index + 1).map((other) => other.value)) - 1) * 100), 1) }))
+  const below = ends.map((point, index) => ({ date: point.date, value: round(Math.min(0, (point.value / Math.max(...ends.slice(Math.max(0, index - 36), index + 1).map((other) => other.value)) - 1) * 100), 1) }))
   const falls: Fall[] = []
   for (let start = 0; start < below.length; start += 1) {
-    if (below[start].value === 0) continue
+    if (below[start].value >= -BACK_WITHIN) continue
     let end = start
-    while (end < below.length && below[end].value < 0) end += 1
+    while (end < below.length && below[end].value < -BACK_WITHIN) end += 1
     const stretch = below.slice(start, end)
     const low = stretch.reduce((least, point) => (point.value < least.value ? point : least))
     const down = stretch.indexOf(low) + 1
     falls.push({
-      key: low.date, label: low.date.slice(0, 4), depth: low.value, from: below[start - 1].date, low: low.date, recovered: below[end]?.date ?? null,
+      key: low.date, label: low.date.slice(0, 4), depth: low.value, from: below[Math.max(0, start - 1)].date, low: low.date, recovered: below[end]?.date ?? null,
       monthsDown: down, monthsBack: end < below.length ? end - start - down + 1 : null,
-      path: [{ step: 0, value: 0 }, ...stretch.map((point, index) => ({ step: index + 1, value: point.value })), ...(end < below.length ? [{ step: end - start + 1, value: 0 }] : [])],
+      path: [{ step: 0, value: 0 }, ...stretch.map((point, index) => ({ step: index + 1, value: point.value })), ...(end < below.length ? [{ step: end - start + 1, value: below[end].value }] : [])],
     })
     start = end
   }
@@ -168,7 +170,11 @@ function seasonOf(points: readonly SeriesPoint[], years: number): CommodityOverv
   const day = (week: number) => new Date(Date.UTC(2026, 0, 2 + week * 7)).toISOString().slice(0, 10)
   return {
     year: { key: 'year', label: '2026', points: yearPath(points, 2026).map((value, week) => ({ date: day(week), value })) },
-    band: { label: `${2026 - years} to 2025`, points: Array.from({ length: 52 }, (_, week) => ({ date: day(week), low: Math.min(...past.map((path) => path[week] ?? Infinity)), high: Math.max(...past.map((path) => path[week] ?? -Infinity)) })) },
+    // Without the lowest and the highest one: a single wild year would set the whole scale.
+    band: { label: `${2026 - years} to 2025, without the two extremes`, points: Array.from({ length: 52 }, (_, week) => {
+      const ranked = past.flatMap((path) => (path[week] === undefined ? [] : [path[week]])).sort((a, b) => a - b).slice(1, -1)
+      return { date: day(week), low: ranked[0], high: ranked[ranked.length - 1] }
+    }) },
   }
 }
 
@@ -231,7 +237,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
       ],
     },
     falls: { asTraded: fallsOf(price), afterInflation: fallsOf(real) },
-    season: { '5': seasonOf(price, 5), '10': seasonOf(price, 10), '20': seasonOf(price, 20) },
+    season: { '10': seasonOf(price, 10), '20': seasonOf(price, 20) },
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,
   }
@@ -331,7 +337,7 @@ export const GOLD_SUPPLY: MetalSupply = {
   buyers: BUYERS,
   demand: { tonnes: buyerItems(goldTonnes), dollars: buyerItems(goldTonnes.map((values, index) => values.map((value) => Math.round(value * OUNCES * goldQuarter(QUARTERS[index]))))) },
   producers: producersOf(['output', 'exports', 'reserves'], [
-    ['China', 'china', 104, 36, 10.4, 1.1, 4.9], ['Russia', 'russia', 100, 62, 9.3, 2.4, 18.8], ['Australia', 'australia', 134, -25, 8, 9.6, 18.8], ['Canada', 'canada', -108, 56, 5.6, 6.9, 5], ['United States', 'united-states', -104, 40, 4.5, 8.8, 4.7],
+    ['China', 'china', 104, 36, 10.4, 1.1, 4.9], ['Russia', 'russia', 98, 57, 9.3, 2.4, 18.8], ['Australia', 'australia', 134, -25, 8, 9.6, 18.8], ['Canada', 'canada', -108, 56, 5.6, 6.9, 5], ['United States', 'united-states', -104, 40, 4.5, 8.8, 4.7],
     ['Ghana', 'ghana', -1, 8, 4.1, 4.8, 1.6], ['Mexico', 'mexico', -102, 23, 3.7, 2.2, 2.2], ['Indonesia', 'indonesia', 114, -2, 3.5, 2, 5.6], ['Peru', 'peru', -75, -10, 3.4, 3.8, 3.9], ['Uzbekistan', 'uzbekistan', 64, 41, 3.3, 3.1, 2.8], ['South Africa', 'south-africa', 25, -29, 2.8, 5.4, 7.8], ['Brazil', 'brazil', -52, -10, 2.2, 1.4, 3.8], ['Switzerland', 'switzerland', 8, 47, 0, 21.3, 0], ['United Kingdom', 'united-kingdom', -2, 53, 0, 10.7, 0],
   ]),
   balance: balanceOf(goldSupply, goldUse, ['3Y', '5Y', 'All'], { date: '2026-09', label: 'Survey forecast' }),
@@ -391,11 +397,11 @@ export const WHEAT_SUPPLY: CropSupply = {
     months: YEAR_MONTHS,
     rows: FIELDS.map(([name, slug, plant, harvest]) => ({
       key: slug, label: name, href: boardHref('country', slug),
-      cells: YEAR_MONTHS.map((_, index): HeatCell => {
+      cells: YEAR_MONTHS.map((_, index): HeatCell | null => {
         const month = index + 1, after = (from: number) => (month - from + 12) % 12
         if (plant.includes(month)) return { state: 'plant' }
         if (harvest.includes(month)) return { state: 'harvest' }
-        return { state: after(plant[0]) < after(harvest[0]) + 12 && after(plant[0]) < (harvest[0] - plant[0] + 12) % 12 ? 'grow' : 'rest' }
+        return after(plant[0]) < after(harvest[0]) + 12 && after(plant[0]) < (harvest[0] - plant[0] + 12) % 12 ? { state: 'grow' } : null
       }),
     })),
   },
@@ -417,7 +423,7 @@ const FILED: readonly Line[] = [
   ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 0, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWA', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIB', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
   ['QAAF', 'Qa Air Freight', 'United States', 'Freight', 0, 27, '10-K, May 2026'], ['QASH', 'Qa Shipping Lines', 'Denmark', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'United States', 'Freight', 0, 11, '10-K, Dec 2025'],
 ]
-const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? 'Qa Deepwater'
+const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? { QADW: 'Qa Deepwater', QAPR: 'Qa Prairie Oil', QACF: 'Qa Coastal Fields', QABO: 'Qa Basin Operators' }[code] ?? code
 const EFFECT: readonly (readonly [code: string, move: string, now: number, before: number])[] = [
   ['QASP', 'Oil US$10 higher', 21.4, 19.8], ['QASL', 'Oil US$10 higher', 17.2, 18.9], ['QADO', 'Oil US$10 higher', 15.8, 14.1], ['QANO', 'Oil US$10 higher', 9.6, 9.1], ['QAGP', 'Oil US$10 higher', 4.2, 3.7],
   ['QAWA', 'Fuel 10% dearer', -14.8, -16.3], ['QAIB', 'Fuel 10% dearer', -9.7, -11.2], ['QAAF', 'Fuel 10% dearer', -3.1, -2.8], ['QASH', 'Fuel 10% dearer', -5.4, -4.9],
@@ -437,6 +443,7 @@ const blocks = (column: 2 | 3): CostBlock[] => [
 ].sort((a, b) => a.cost - b.cost)
 const AHEAD: readonly (readonly [code: string, ...years: (readonly [share: number, price: number] | null)[]])[] = [
   ['QASL', [58, 71.4], [31, 69.2], [9, 67.5]], ['QASP', [42, 69.8], [18, 68.1], [0, 0]], ['QAGP', [25, 72.6], [10, 70.3], [0, 0]], ['QADO', [12, 73.1], [0, 0], [0, 0]], ['QANO', [0, 0], [0, 0], [0, 0]], ['QADW', null, null, null],
+  ['QAPR', [47, 70.6], [22, 68.8], [6, 67.1]], ['QACF', [33, 72.2], [15, 70.9], [4, 68.4]], ['QABO', [19, 70.1], [8, 69.3], [0, 0]],
 ]
 const SEASONS = Array.from({ length: 35 }, (_, index) => `${2018 + Math.floor(index / 4)}-${String(((index % 4) + 1) * 3).padStart(2, '0')}`)
 const oilQuarter = SEASONS.map((quarter) => ({ date: quarter, value: round(mean([0, 1, 2].map((back) => oilMonths.find((point) => point.date === monthsBack(quarter, back))!.value))) }))
@@ -469,7 +476,7 @@ export const OIL_COMPANIES: CommodityCompanies = {
 function follows(share: number, later: number, slow: number, seed: number, noise: number): SeriesPoint[] {
   const random = seeded(seed)
   return oilMonths.flatMap((point, index) => {
-    if (point.date < '2018-01') return []
+    if (point.date < '2006-01') return []
     const from = oilMonths.slice(index - later - slow, index - later + 1)
     return [{ date: point.date, value: 100 * (mean(from.map((item) => item.value)) / 60) ** share * (1 + (random() - 0.5) * noise) }]
   })
@@ -491,13 +498,14 @@ function travelFrom(start: string, end: string): PriceLane[] {
 }
 
 const TRADE: readonly (readonly [name: string, slug: string, region: string, now: number, before: number])[] = [
-  ['Kuwait', 'kuwait', 'Middle East', 41.2, 38.6], ['Iraq', 'iraq', 'Middle East', 33.8, 29.1], ['Saudi Arabia', 'saudi-arabia', 'Middle East', 21.6, 23.9], ['Norway', 'norway', 'Europe', 13.4, 11.8], ['Kazakhstan', 'kazakhstan', 'Asia', 13.1, 14.6], ['Russia', 'russia', 'Europe', 7.2, 8.8], ['Canada', 'canada', 'Americas', 4.6, 2.9], ['Brazil', 'brazil', 'Americas', 1.6, 0.3], ['United States', 'united-states', 'Americas', 0.2, -0.7],
-  ['United Kingdom', 'united-kingdom', 'Europe', -0.5, -0.3], ['China', 'china', 'Asia', -1.7, -1.6], ['Germany', 'germany', 'Europe', -1.5, -1.6], ['Portugal', 'portugal', 'Europe', -2.3, -2.6], ['Japan', 'japan', 'Asia', -2.1, -1.9], ['South Korea', 'south-korea', 'Asia', -4.2, -4.4], ['India', 'india', 'Asia', -3.6, -3.9],
+  ['Kuwait', 'kuwait', 'Middle East', 41.2, 38.6], ['Iraq', 'iraq', 'Middle East', 33.8, 29.1], ['Saudi Arabia', 'saudi-arabia', 'Middle East', 21.6, 23.9], ['Norway', 'norway', 'Europe', 13.4, 11.8], ['Russia', 'russia', 'Europe', 7.2, 8.8], ['Canada', 'canada', 'Americas', 4.6, 2.9], ['Brazil', 'brazil', 'Americas', 1.6, 0.3], ['United States', 'united-states', 'Americas', 0.2, -0.7],
+  ['United Kingdom', 'united-kingdom', 'Europe', -0.5, -0.3], ['China', 'china', 'Asia', -1.7, -1.6], ['Portugal', 'portugal', 'Europe', -2.3, -2.6], ['Japan', 'japan', 'Asia', -2.1, -1.9], ['South Korea', 'south-korea', 'Asia', -4.2, -4.4], ['India', 'india', 'Asia', -3.6, -3.9],
 ]
 const REGION_KEYS = ['All', 'Europe', 'Asia', 'Americas', 'Middle East'] as const
 const MOVES: readonly (readonly [name: string, slug: string, year: number, five: number, ten: number, low: number, high: number])[] = [
   ['Norwegian krone', 'norwegian-krone', 0.52, 0.47, 0.51, 0.18, 0.71], ['Canadian dollar', 'canadian-dollar', 0.44, 0.41, 0.49, 0.12, 0.68], ['Mexican peso', 'mexican-peso', 0.31, 0.28, 0.33, -0.04, 0.55], ['Brazilian real', 'brazilian-real', 0.24, 0.26, 0.29, -0.09, 0.52], ['Australian dollar', 'australian-dollar', 0.19, 0.27, 0.31, -0.06, 0.54],
-  ['British pound', 'british-pound', 0.08, 0.14, 0.17, -0.19, 0.38], ['Euro', 'euro', 0.02, 0.09, 0.11, -0.27, 0.34], ['Swiss franc', 'swiss-franc', -0.14, -0.05, -0.02, -0.36, 0.22], ['Japanese yen', 'japanese-yen', -0.29, -0.21, -0.18, -0.52, 0.11], ['Indian rupee', 'indian-rupee', -0.33, -0.24, -0.2, -0.47, 0.06],
+  ['British pound', 'british-pound', 0.08, 0.14, 0.17, -0.19, 0.38], ['Euro', 'euro', 0.02, 0.09, 0.11, -0.27, 0.34], ['Swiss franc', 'swiss-franc', -0.14, -0.05, -0.02, -0.36, 0.22], ['Japanese yen', 'japanese-yen', -0.29, -0.21, -0.18, -0.52, 0.11], ['Colombian peso', 'colombian-peso', 0.41, 0.39, 0.45, 0.09, 0.66], ['South African rand', 'south-african-rand', 0.17, 0.2, 0.22, -0.16, 0.47], ['Swedish krona', 'swedish-krona', 0.12, 0.16, 0.19, -0.14, 0.41], ['Chinese yuan', 'chinese-yuan', -0.04, 0.03, 0.05, -0.24, 0.29],
+  ['Indian rupee', 'indian-rupee', -0.33, -0.24, -0.2, -0.47, 0.06],
 ]
 const moveRows = (column: 2 | 3 | 4): DotRow[] => [...MOVES].sort((a, b) => b[column] - a[column]).map((row) => ({
   key: row[1], label: row[0], href: boardHref('currency', row[1]), marks: [{ key: 'now', label: 'Moved with oil', value: row[column], look: 'own' }], span: { low: row[5], high: row[6], label: 'Range, single years' }, end: `${row[column] > 0 ? '+' : '\u2212'}${Math.abs(row[column]).toFixed(2)}`,
@@ -520,9 +528,9 @@ const RULES: readonly (readonly [date: string, lane: string, title: string, majo
 ]
 export const OIL_ECONOMY: CommodityEconomy = {
   travel: [
-    { key: '2022', label: 'Feb 2022', lanes: travelFrom('2022-02', '2024-02') },
-    { key: '2020', label: 'Jan 2020', lanes: travelFrom('2020-01', '2022-01') },
-    { key: '2025', label: 'Nov 2024', lanes: travelFrom('2024-11', LAST_MONTH) },
+    { key: '2021', label: 'Jan 2021', lanes: travelFrom('2021-01', '2023-06') },
+    { key: '2020', label: 'Jan 2020', lanes: travelFrom('2020-01', '2021-12') },
+    { key: '2007', label: 'Jan 2007', lanes: travelFrom('2007-01', '2008-10') },
   ],
   netExports: Object.fromEntries(REGION_KEYS.flatMap((region) => (['2025', '2015'] as const).map((year) => [`${region}/${year}`, bySum(TRADE.filter((row) => region === 'All' || row[2] === region), (row) => row[year === '2025' ? 3 : 4])
     .map((row) => ({ key: row[1], name: row[0], href: boardHref('country', row[1]), value: row[year === '2025' ? 3 : 4] }))]))),

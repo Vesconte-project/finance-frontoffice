@@ -56,11 +56,11 @@
 
 .line {
   position: relative;
-  height: 56px;
+  height: 88px;
 }
 
 .line[data-kind='price'] {
-  height: 36px;
+  height: 48px;
 }
 
 .line svg {

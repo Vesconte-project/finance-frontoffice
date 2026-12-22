@@ -35,16 +35,8 @@
   fill: var(--chapter-measure, var(--accent));
 }
 
-.block[data-rest='true'] {
-  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 30%, var(--surface));
-}
-
 .block[data-above='true'] {
   fill: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
-}
-
-.block[data-above='true'][data-rest='true'] {
-  fill: color-mix(in srgb, var(--text) 16%, var(--surface));
 }
 
 .block[data-lit='true'] {
@@ -58,7 +50,7 @@
   font-weight: 500;
 }
 
-.name[data-rest='true'] {
+.name[data-above='true'] {
   fill: var(--text);
 }
 

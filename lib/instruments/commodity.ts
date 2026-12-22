@@ -21,9 +21,9 @@ export type CommodityOverview = {
   shocks: readonly SeriesMark[]
   /** The price and each thing that moves with it, on the same ranges. */
   drivers: { price: LinesView; by: readonly { key: string; label: string; unit: string; view: LinesView }[] }
-  /** Month ends, percent below the highest of the five years before. */
+  /** Month ends, percent below the highest of the three years before. */
   falls: { asTraded: FallsData; afterInflation: FallsData }
-  /** This year from its first day, over the lowest and highest of the years before, by how many. */
+  /** This year from its first day, over the years before without the lowest and the highest one, by how many. */
   season: Readonly<Record<string, { year: InstrumentSeries; band: SeriesArea }>>
   /** One dot a quarter; the ones with high inflation are `filled`. */
   withOthers: Readonly<Record<'shares' | 'bonds', readonly ScatterItem[]>>

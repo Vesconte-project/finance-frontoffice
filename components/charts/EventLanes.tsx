@@ -9,7 +9,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import { formatDayMonth, formatDayRange, formatFullDay, formatWeekdayDay } from '@/lib/format-date'
 import type { EventLane, LaneEvent } from '@/lib/instruments/charts-time'
 import { scaleOf, stackLane } from '@/lib/instruments/charts-time-geometry'
-import { timeOf } from '@/lib/instruments/series'
+import { timeOf, timeTicks } from '@/lib/instruments/series'
 import styles from './EventLanes.module.css'
 
 const DAY = 86_400_000
@@ -100,17 +100,20 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
               const days = Math.round((end - start) / DAY)
               const firstMonday = monday(start) < start ? monday(start) + 7 * DAY : monday(start)
               const every = days > 45 ? 14 : 7
-              const ticks = Array.from({ length: Math.floor((end - firstMonday) / (every * DAY)) + 1 }, (_, index) => firstMonday + index * every * DAY)
+              // Weeks can be told apart for a few months; a longer window is ruled by month or year.
+              const ticks = days > 200
+                ? timeTicks(start, end, Math.max(3, Math.min(12, Math.floor(width / 80))))
+                : Array.from({ length: Math.floor((end - firstMonday) / (every * DAY)) + 1 }, (_, index) => firstMonday + index * every * DAY).map((time) => ({ time, label: formatDayMonth(time) }))
               const read = active ? shown.find((event) => event.key === active) : undefined
               const at = read ? byKey.get(read.key) : undefined
               return (
                 <div className={styles.canvas}>
                   <svg width={width} height={height} className={styles.svg} aria-hidden="true">
                     <rect x={0} y={20} width={Math.max(0, x(now))} height={height - 20} className={styles.gone} />
-                    {ticks.map((tick) => (
+                    {ticks.map(({ time: tick, label }) => (
                       <g key={tick}>
                         <line x1={x(tick)} x2={x(tick)} y1={20} y2={height} className={styles.week} />
-                        {Math.abs(x(tick) - x(now)) > 52 && x(tick) > 18 && x(tick) < width - 18 ? <text x={x(tick)} y={13} textAnchor="middle" className={styles.date}>{formatDayMonth(tick)}</text> : null}
+                        {Math.abs(x(tick) - x(now)) > 52 && x(tick) > 18 && x(tick) < width - 18 ? <text x={x(tick)} y={13} textAnchor="middle" className={styles.date}>{label}</text> : null}
                       </g>
                     ))}
                     {lanes.map((lane, index) => (index ? <line key={lane.key} x1={0} x2={width} y1={tops[index] - 7} y2={tops[index] - 7} className={styles.divide} /> : null))}

@@ -35,13 +35,11 @@ export default function CostCurve({ blocks, unit, price, outputLabel, ariaLabel 
   const clear = useCallback(() => setIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
   const { placed, total, most } = useMemo(() => {
-    let sum = 0
-    const placed = blocks.map((block) => {
-      const from = sum
-      sum += block.output
-      return { ...block, from, to: sum }
-    })
-    return { placed, total: sum, most: Math.max(price.value, ...blocks.map((block) => block.cost)) * 1.08 }
+    const placed = blocks.reduce<(CostBlock & { from: number; to: number })[]>((before, block) => {
+      const from = before.at(-1)?.to ?? 0
+      return [...before, { ...block, from, to: from + block.output }]
+    }, [])
+    return { placed, total: placed.at(-1)?.to ?? 1, most: Math.max(price.value, ...blocks.map((block) => block.cost)) * 1.08 }
   }, [blocks, price.value])
   const written = (output: number) => output.toLocaleString('en-US', { maximumFractionDigits: 1 })
   const spoken = (at: number) => (placed[at] ? `${placed[at].name}: ${formatInstrumentValue(placed[at].cost, unit)}, ${outputLabel} ${written(placed[at].output)}` : '')
@@ -97,9 +95,9 @@ export default function CostCurve({ blocks, unit, price, outputLabel, ariaLabel 
                     const across = wide >= length + 12 && tall > 22, up = !across && wide >= 16 && tall >= length + 14
                     return (
                       <g key={block.key}>
-                        <rect x={left} y={y(block.cost)} width={wide} height={tall} rx="2" className={styles.block} data-above={block.cost > price.value ? 'true' : undefined} data-rest={block.rest ? 'true' : undefined} data-lit={order === index ? 'true' : undefined} />
-                        {across ? <text x={left + wide / 2} y={box.bottom - 10} textAnchor="middle" className={styles.name} data-rest={block.rest || block.cost > price.value ? 'true' : undefined}>{block.name}</text> : null}
-                        {up ? <text transform={`translate(${(left + wide / 2 + 4).toFixed(1)} ${box.bottom - 8}) rotate(-90)`} className={styles.name} data-rest={block.rest || block.cost > price.value ? 'true' : undefined}>{block.name}</text> : null}
+                        <rect x={left} y={y(block.cost)} width={wide} height={tall} rx="2" className={styles.block} data-above={block.cost > price.value ? 'true' : undefined} data-lit={order === index ? 'true' : undefined} />
+                        {across ? <text x={left + wide / 2} y={box.bottom - 10} textAnchor="middle" className={styles.name} data-above={block.cost > price.value ? 'true' : undefined}>{block.name}</text> : null}
+                        {up ? <text transform={`translate(${(left + wide / 2 + 4).toFixed(1)} ${box.bottom - 8}) rotate(-90)`} className={styles.name} data-above={block.cost > price.value ? 'true' : undefined}>{block.name}</text> : null}
                       </g>
                     )
                   })}

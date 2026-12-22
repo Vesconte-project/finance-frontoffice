@@ -90,7 +90,9 @@
 
 .axis {
   position: relative;
-  height: 1.5rem;
+  /* A chart needs 41px to be drawn; the labels take the upper half. */
+  height: 44px;
+  margin-bottom: -1.25rem;
 }
 
 .container {
@@ -100,6 +102,7 @@
 
 .svg {
   display: block;
+  overflow: visible;
   touch-action: pan-y;
 }
 

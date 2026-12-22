@@ -69,3 +69,17 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
 }
+
+.bar[data-place='foot'] {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .bar[data-place='head'] {
+    display: none;
+  }
+
+  .bar[data-place='foot'] {
+    display: flex;
+  }
+}

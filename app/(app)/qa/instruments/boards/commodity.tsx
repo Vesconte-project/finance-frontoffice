@@ -25,7 +25,7 @@ import type { Balance, ForecastEditions, Producers } from '@/lib/instruments/com
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import {
-  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADES, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
+  BACK_WITHIN, BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADES, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
 } from '@/lib/qa/instruments/commodity'
 import { LAST_DAY } from '@/lib/qa/instruments/seed'
 import { viewValue, type ViewChoice } from '@/lib/view-params'
@@ -70,16 +70,17 @@ function Overview({ view }: { view: BoardView }) {
       </ResearchChapter>
       <ResearchChapter id="falls" label="Its deepest falls" measure="var(--down)">
         <SwitchPanel
-          meta="Month ends, below their 5-year high"
+          meta="Month ends, below their 3-year high"
+          note={`Back is within ${BACK_WITHIN}% of the high.`}
           choices={[money]}
-          views={views(kinds, (kind) => <FallsChart ariaLabel="Below the 5-year high" data={page.falls[kind as typeof kinds[number]]} />)}
+          views={views(kinds, (kind) => <FallsChart ariaLabel="Below the 3-year high" data={page.falls[kind as typeof kinds[number]]} />)}
         />
       </ResearchChapter>
       <ChapterPair>
         <ResearchChapter id="season" label="Through the year" measure={MEASURES.dividends}>
           <SwitchPanel
             meta="Change since January 1"
-            choices={[{ key: 'years', label: 'Years before', defaultValue: '10', options: options(['5', '5Y'], ['10', '10Y'], ['20', '20Y']) }]}
+            choices={[{ key: 'years', label: 'Years before', options: options(['10', '10Y'], ['20', '20Y']) }]}
             views={views(Object.keys(page.season), (years) => (
               <SeriesChart ariaLabel="This year over the years before" unit={PERCENT} series={[page.season[years].year]} area={page.season[years].band} fill="none" />
             ))}
@@ -134,7 +135,7 @@ function EditionsChapter({ label, meta, editions, places, unit, startLabel }: { 
       <SwitchPanel
         meta={meta}
         choices={[{ key: 'place', label: 'Place', options: Object.keys(editions).map((value) => ({ value, label: places[value] })) }]}
-        views={views(Object.keys(editions), (place) => <OverlayChart key={place} ariaLabel={`${label}, by month it was made`} unit={unit} stepName="month" startLabel={startLabel} lines={editions[place]} />)}
+        views={views(Object.keys(editions), (place) => <OverlayChart key={place} ariaLabel={`${label}, by month it was made`} unit={unit} stepName="month" startLabel={startLabel} fromZero={false} lines={editions[place]} />)}
       />
     </ResearchChapter>
   )
@@ -382,7 +383,7 @@ function WheatSupply() {
       <ResearchChapter id="coming" label="In the fields" measure={MEASURES.dividends}>
         <div className={styles.pair}>
           <InstrumentPanel title="Planting and harvest" meta="By month">
-            <HeatStrip ariaLabel="Planting and harvest by country" columns={page.calendar.months} rows={page.calendar.rows} scale={{ kind: 'states', states: [{ key: 'plant', label: 'Planting', mark: 'low' }, { key: 'grow', label: 'Growing', mark: 'flat' }, { key: 'harvest', label: 'Harvest', mark: 'full' }, { key: 'rest', label: 'Empty', mark: 'missed' }] }} />
+            <HeatStrip ariaLabel="Planting and harvest by country" columns={page.calendar.months} rows={page.calendar.rows} scale={{ kind: 'states', states: [{ key: 'plant', label: 'Planting', mark: 'low' }, { key: 'grow', label: 'Growing', mark: 'flat' }, { key: 'harvest', label: 'Harvest', mark: 'full' }] }} />
           </InstrumentPanel>
           <InstrumentPanel title="Rain and crops" meta="Rain against usual, %">
             <HeatStrip ariaLabel="Rain by country and month" valueLabel="Rain against usual" endLabel="Condition" columns={page.rain.months} rows={page.rain.rows} scale={{ kind: 'signed', unit: WHOLE, full: 60, tone: 'neutral' }} />

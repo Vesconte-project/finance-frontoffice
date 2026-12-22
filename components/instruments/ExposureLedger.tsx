@@ -43,24 +43,28 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, bySide =
     { key: 'revenue', name: 'Revenue', side: 'right' },
   ]
   // Those who sell it first, by revenue; then those who buy it, by cost.
-  const place = (row: Exposure) => (bySide ? row.revenue || -(100 - (row.cost ?? 0)) : row[sort] ?? -Infinity)
+  const order = (row: Exposure) => (bySide ? row.revenue || -(100 - (row.cost ?? 0)) : row[sort] ?? -Infinity)
   const shown = rows.filter((row) => (home === 'All' || row.home === home) && (side === 'all' || (side === 'producers') === Boolean(row.revenue)))
-    .sort((a, b) => place(b) - place(a))
+    .sort((a, b) => order(b) - order(a))
+  // Over the chart; on a phone under it, so that the first rows open in the first screen.
+  const bar = (place: 'head' | 'foot') => (
+    <div className={styles.bar} data-place={place}>
+      <label className={styles.list} htmlFor={`${id}-${place}`}>
+        <span>{homeLabel}</span>
+        <Select id={`${id}-${place}`} value={home} onChange={(event) => setHome(event.target.value)} className={styles.select}>
+          {homes.map((option) => <option key={option} value={option}>{option}</option>)}
+        </Select>
+      </label>
+      {bySide ? (
+        <SegmentedControl options={Object.keys(SIDES) as Side[]} optionDetails={Object.fromEntries(Object.entries(SIDES).map(([key, label]) => [key, { label }]))} value={side} onChange={(next) => { setSide(next); setHome('All') }} ariaLabel="Show" analyticsId="instrument_ledger_side" className={styles.segments} />
+      ) : offersChoice(sorts) ? (
+        <SegmentedControl options={sorts} optionDetails={Object.fromEntries(sorts.map((key) => [key, { label: SORTS[key] }]))} value={sort} onChange={setSort} ariaLabel="Sort by" analyticsId="instrument_ledger_sort" className={styles.segments} />
+      ) : null}
+    </div>
+  )
   return (
     <>
-      <div className={styles.bar}>
-        <label className={styles.list} htmlFor={id}>
-          <span>{homeLabel}</span>
-          <Select id={id} value={home} onChange={(event) => setHome(event.target.value)} className={styles.select}>
-            {homes.map((option) => <option key={option} value={option}>{option}</option>)}
-          </Select>
-        </label>
-        {bySide ? (
-          <SegmentedControl options={Object.keys(SIDES) as Side[]} optionDetails={Object.fromEntries(Object.entries(SIDES).map(([key, label]) => [key, { label }]))} value={side} onChange={(next) => { setSide(next); setHome('All') }} ariaLabel="Show" analyticsId="instrument_ledger_side" className={styles.segments} />
-        ) : offersChoice(sorts) ? (
-          <SegmentedControl options={sorts} optionDetails={Object.fromEntries(sorts.map((key) => [key, { label: SORTS[key] }]))} value={sort} onChange={setSort} ariaLabel="Sort by" analyticsId="instrument_ledger_sort" className={styles.segments} />
-        ) : null}
-      </div>
+      {bar('head')}
       <MirrorBars
         ariaLabel={ariaLabel}
         unit={{ kind: 'percent', decimals: 0 }}
@@ -70,6 +74,7 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, bySide =
           values: [row.cost, ...(withDebt ? [row.debt ?? null] : []), row.revenue], missing: 'Not disclosed',
         }))}
       />
+      {bar('foot')}
     </>
   )
 }

@@ -223,7 +223,9 @@
     height: auto;
     margin: 0;
     clip-path: none;
+    overflow: visible;
     padding-left: 1.25rem;
+    list-style: decimal;
     white-space: normal;
   }
 

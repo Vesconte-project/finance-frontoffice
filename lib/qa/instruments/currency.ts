@@ -1,7 +1,7 @@
 import { INSTRUMENT_KINDS } from '../../instruments/kinds'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { DotRow } from '../../instruments/charts-rows'
-import type { DensityRow, PeriodItem } from '../../instruments/charts-market'
+import type { DensityRow } from '../../instruments/charts-market'
 import type { ExpectedLine, ScatterItem } from '../../instruments/charts-time'
 import type { CurrencyCompanies, CurrencyOverview, CurrencyRates, Exposure, ForeignFund, RateView, ReachedYou } from '../../instruments/currency'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesSpan } from '../../instruments/view'
@@ -144,8 +144,7 @@ function policySpans(money: Money): SeriesSpan[] {
 
 /* ---------- Yields ---------- */
 
-const TENORS = { '3M': '3 months', '2Y': '2 years', '10Y': '10 years' } as const
-type Tenor = keyof typeof TENORS
+type Tenor = '3M' | '2Y' | '10Y'
 const yields = new Map<string, readonly SeriesPoint[]>()
 const MONEY: readonly Money[] = ['EUR', 'USD', 'GBP', 'JPY', 'CHF']
 /** The rate a loan of that length can expect: the policy rate over the quarters it runs, then a premium. */
