@@ -3,7 +3,7 @@ import type { InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUn
 import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { companyYield, type GradeKey, MATCHED, RECESSIONS, SPREADS, US } from './bonds'
-import { COMPANIES, returnBetween, seedOf, SECTORS, stockHref, US_PRICE, type SectorKey } from './companies'
+import { COMPANIES, FUND_NAMES, returnBetween, seedOf, SECTORS, stockHref, US_PRICE, type SectorKey } from './companies'
 import { binsOf, changeOver, latest, PRICE_ONLY, rangesFor, RATE_CHANGE, trendOver } from './derive'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byKey, lastDays, round, sum, valueOn } from './sums'
@@ -215,7 +215,7 @@ export const OVERVIEW: CreditOverview = {
     { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'companies pay on top of these', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
     { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'its rate moves loan costs' },
     { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'where they borrow' },
-    { key: 'qabnd', kind: 'fund', name: 'Qa US Bond ETF', href: boardHref('fund', 'qabnd'), basis: '24.1% of it lends to companies' },
+    { key: 'qabnd', kind: 'fund', name: FUND_NAMES.QABND, href: boardHref('fund', 'qabnd'), basis: '24.1% of it lends to companies' },
     { key: owes.key, kind: 'company', name: owes.name, href: owes.href!, basis: 'most bonds outstanding here' },
   ],
 }
@@ -231,7 +231,7 @@ const FUNDS: BondFund[] = [
   fund('QACRP', 'Qa Company Bond ETF', 'investment', 10.6, 0.14, 5.05, [9, 42, 49, 0, 0]), fund('QASCB', 'Qa Short Company Bond ETF', 'investment', 2.8, 0.04, 4.58, [12, 46, 42, 0, 0]), fund('QALCB', 'Qa Long Company Bond ETF', 'investment', 22.4, 0.08, 5.62, [11, 41, 48, 0, 0]),
   fund('QABBB', 'Qa Lower Grade ETF', 'mixed', 7.1, 0.25, 5.74, [0, 0, 52, 48, 0]), fund('QAHYB', 'Qa High Yield ETF', 'high-yield', 4.9, 0.4, 7.12, [0, 0, 1, 53, 46]), fund('QASHY', 'Qa Short High Yield ETF', 'high-yield', 2.6, 0.3, 6.71, [0, 0, 2, 58, 40]),
   fund('QATOT', 'Qa Total Bond ETF', 'mixed', 8.6, 0.03, 4.53, [76, 11, 13, 0, 0]), fund('QACOR', 'Qa Core Income ETF', 'mixed', 6.8, 0.36, 5.21, [54, 17, 19, 7, 3]), fund('QAFAL', 'Qa Downgraded Bond ETF', 'high-yield', 6.2, 0.25, 6.38, [0, 0, 6, 79, 15]),
-  fund('QABND', 'Qa US Bond ETF', 'mixed', 8.4, 0.03, 4.5, [78.6, 11.5, 9.9, 0, 0]),
+  fund('QABND', FUND_NAMES.QABND, 'mixed', 8.4, 0.03, 4.5, [78.6, 11.5, 9.9, 0, 0]),
 ]
 /** What the fund's own board says it holds. */
 const HELD: Record<string, number> = { QACS: 1.2, QAR: 1.1, QAPN: 0.9, QAMN: 0.8, QAPL: 0.7, QAGD: 0.7 }
@@ -241,7 +241,7 @@ const ownersOf = (issuer: Issuer): RankedRow[] => [
     const random = seeded(seedOf(issuer.code) + index * 13), broad = ['QATOT', 'QACOR'].includes(code) ? (code === 'QATOT' ? 0.3 : 0.16) : 1, own = FUNDS.find((item) => item.key === code)!
     return { key: code, name: own.name, href: own.href, value: round((issuer.debt / 1e9) * (issuer.gradeKey === 'investment' ? 0.055 : 0.17) * (0.55 + random() * 0.8) * broad) }
   }),
-  ...(HELD[issuer.code] ? [{ key: 'QABND', name: 'Qa US Bond ETF', href: boardHref('fund', 'qabnd'), value: HELD[issuer.code] }] : []),
+  ...(HELD[issuer.code] ? [{ key: 'QABND', name: FUND_NAMES.QABND, href: boardHref('fund', 'qabnd'), value: HELD[issuer.code] }] : []),
 ].sort((a, b) => b.value - a.value)
 
 const ENDS = 5

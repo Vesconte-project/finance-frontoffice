@@ -1,7 +1,7 @@
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { priceOf, weightIn, weightOfCompany } from './companies'
+import { FUND_NAMES, priceOf, weightIn, weightOfCompany } from './companies'
 import { companiesOf } from './country'
 import {
   changeFact, changeOver, commonStart, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangeOver, rangesFor, restOf, STATISTIC_CHANGE, trendOver, usualMove,
@@ -36,7 +36,7 @@ const LINKS = {
   oil: { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), ...trendOver(oil, '1Y', PRICE_CHANGE) },
   inflation: { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
   portugal: { key: 'pt', kind: 'country', name: 'Portugal', href: boardHref('country', 'portugal') },
-  fund: { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), ...trendOver(fundPrice, '1Y', PRICE_CHANGE) },
+  fund: { key: 'fund', kind: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), ...trendOver(fundPrice, '1Y', PRICE_CHANGE) },
   quarters: { key: 'qaq', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', ...trendOver(priceOf('QAQ'), '1Y', PRICE_CHANGE) },
 } as const satisfies Record<string, Omit<Connection, 'basis'>>
 
@@ -160,7 +160,7 @@ const FUND_LINES: InstrumentSeries[] = [{ key: 'return', label: 'Payouts reinves
 
 export const FUND = {
   identity: {
-    kind: 'fund', name: 'Qa World Equity ETF', code: 'QAWLD', line: 'ETF · follows the Qa World Index',
+    kind: 'fund', name: FUND_NAMES.QAWLD, code: 'QAWLD', line: 'ETF · follows the Qa World Index',
     value: { value: latest(fundPrice).value, unit: USD, dateLabel: 'Close', date: latest(fundPrice).date },
     change: changeOver(fundPrice, '1D', PRICE_ONLY),
   } satisfies InstrumentIdentity,

@@ -11,7 +11,7 @@ import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
 import { decisionDays, POLICY_RATE, policyMonths, policyOn } from './banks'
 import { boardHref } from './board'
-import { weightIn, weightOfCompany } from './companies'
+import { FUND_NAMES, weightIn, weightOfCompany } from './companies'
 import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type DollarYears, type OwnMarket } from './countries'
 import { changeOver, commonStart, fallsOf, latest, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, trendOver as trend, WITH_DIVIDENDS } from './derive'
 import { MONEY_NAMES, readerQuote } from './reader-money'
@@ -735,7 +735,7 @@ function connectionsOf(slug: CountrySlug, { currency, known }: CountryChoice): C
   const spec = MARKETS[slug], against = currency === spec.currency ? 'USD' : currency, itsMoney = `its currency, in ${MONEY_NAMES[against]}`, tenYear = statistic(slug, 'tenYear')
   const trendOver = (points: readonly SeriesPoint[], range: '1Y', shown: Parameters<typeof trend>[2]) => trend(upTo(points, known), range, shown)
   const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(OIL_PRICE, '1Y', PRICE_CHANGE) }
-  const fund = { key: 'fund', kind: 'fund' as const, name: 'Qa World Equity ETF', href: HREF.fund, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) }
+  const fund = { key: 'fund', kind: 'fund' as const, name: FUND_NAMES.QAWLD, href: HREF.fund, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) }
   const yields = { key: 'yields', kind: 'yields' as const, name: `${spec.short} yields`, href: boardHref('yields', slug), basis: 'what its state pays to borrow', ...trendOver(tenYear, '1Y', RATE_CHANGE) }
   if (slug === 'portugal') {
     const spain = besideMarket('spain', 'EUR')

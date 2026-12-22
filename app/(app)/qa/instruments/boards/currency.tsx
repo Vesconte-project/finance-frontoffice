@@ -18,6 +18,7 @@ import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundament
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
+import { FUND_NAMES } from '@/lib/qa/instruments/companies'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import { EURO_COMPANIES, EURO_IDENTITY, EURO_MOVED, euroOverview, euroRates, otherOf, PLURALS, readerOf } from '@/lib/qa/instruments/currency'
 import styles from './FxCommodity.module.css'
@@ -88,7 +89,7 @@ function Overview({ view }: { view: BoardView }) {
                   ariaLabel="World shares and the euro, month by month"
                   itemName="Month"
                   items={page.withShares[years]}
-                  x={{ label: 'Qa World Equity ETF', unit: PERCENT, signed: true }}
+                  x={{ label: FUND_NAMES.QAWLD, unit: PERCENT, signed: true }}
                   y={{ label: own ? 'Euro, trade basket' : `Euro in ${reader}`, unit: PERCENT, signed: true }}
                   filledLabel="Ten worst share months"
                   plainLabel="Other months"

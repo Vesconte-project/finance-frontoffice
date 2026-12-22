@@ -26,6 +26,7 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Balance, ForecastEditions, Producers } from '@/lib/instruments/commodity'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
+import { FUND_NAMES } from '@/lib/qa/instruments/companies'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import {
   BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADE_VIEW, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_MOVED, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
@@ -108,7 +109,7 @@ function Overview({ view }: { view: BoardView }) {
                 ariaLabel={`Oil and ${other}, quarter by quarter`}
                 itemName="Quarter"
                 items={page.withOthers[other as 'shares' | 'bonds']}
-                x={{ label: other === 'shares' ? 'Qa World Equity ETF' : 'Qa Global Bond ETF', unit: PERCENT, signed: true }}
+                x={{ label: other === 'shares' ? FUND_NAMES.QAWLD : 'Qa Global Bond ETF', unit: PERCENT, signed: true }}
                 y={{ label: grade, unit: PERCENT, signed: true }}
                 filledLabel={`Inflation above ${HIGH_INFLATION}%`}
                 plainLabel="Other quarters"

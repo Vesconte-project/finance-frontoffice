@@ -166,4 +166,11 @@ export function returnOver(code: string, period: '1D' | '1W' | '1M' | '1Y' | '5Y
 /** Its price through the year, begun at 100: every small line and change of a company is read from it. */
 export const priceOf = (code: string): SeriesPoint[] => PATHS.get(code)!.map((value, index) => ({ date: STOPS[index], value: round(100 * Math.exp(value), 4) }))
 
+/** The funds that more than one page, or the search, names. */
+export const FUND_NAMES = {
+  QAWLD: 'Qa World Equity ETF', QABND: 'Qa US Bond ETF', QA500: 'Qa 500 ETF', QATEC: 'Qa Technology ETF', QADIV: 'Qa Dividend ETF', QAEUR: 'Qa Europe ETF', QAGOV: 'Qa Government Bond ETF',
+} as const
+/** The name of a company or a fund, by its code: no page types one again. */
+export const nameOfCode = (code: string): string => (FUND_NAMES as Record<string, string>)[code] ?? COMPANIES.find((company) => company.code === code)!.name
+
 export const stockHref = (code: string) => `/stocks/${code}`

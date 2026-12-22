@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import ts from 'typescript'
+import { expectedPath } from '../lib/qa/instruments/banks'
 import * as centralBank from '../lib/qa/instruments/central-bank'
 import * as commodity from '../lib/qa/instruments/commodity'
 import { COMPANIES, PLACES, SECTORS } from '../lib/qa/instruments/companies'
@@ -17,6 +18,7 @@ import * as indexFund from '../lib/qa/instruments/index-fund'
 import * as macro from '../lib/qa/instruments/macro'
 import { OPEN_BOARDS } from '../lib/qa/instruments/board'
 import * as gallery from '../lib/qa/instruments/shell'
+import { SEARCH_BOARD_ROWS } from '../lib/qa/instruments/search'
 import * as yields from '../lib/qa/instruments/yields'
 
 /** The example pages describe one world: what two of them say about the same thing must agree. */
@@ -152,6 +154,27 @@ test('a company has one sector and one country on every page', () => {
   assert.deepEqual([...wrong], [])
 })
 
+test('the search and the pages call one thing by one name', () => {
+  const pageNames = new Map<string, Map<string, string>>()
+  const say = (id: string, name: string, page: string) => { pageNames.set(id, (pageNames.get(id) ?? new Map()).set(name, page)) }
+  for (const { code, name } of COMPANIES) say(code, name, 'the list')
+  for (const entry of NODES) {
+    const found = companyIn(entry), { node, page } = entry
+    if (found) say(found.code, found.name, page)
+    if (typeof node.name !== 'string') continue
+    const [, kind, slug] = typeof node.href === 'string' ? /^\/qa\/instruments\/([a-z-]+)\/([a-z0-9-]+)$/.exec(node.href) ?? [] : []
+    if (kind && kind === node.kind && kind !== 'fund') say(`${kind}:${slug}`, node.name, page)
+  }
+  for (const [id, identity] of [['macro:us-inflation', macro.INFLATION_IDENTITY], ['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY], ['fund', fund.QAWLD.identity]] as const) say(id === 'fund' ? 'QAWLD' : id, identity.name, 'its page')
+  let compared = 0
+  const wrong: string[] = []
+  for (const row of SEARCH_BOARD_ROWS) {
+    for (const [name, page] of pageNames.get(row.symbol?.split('.')[0] ?? row.id) ?? []) { compared += 1; if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`) }
+  }
+  assert.ok(compared > 20, String(compared))
+  assert.deepEqual(wrong, [])
+})
+
 /* ---------- Values ---------- */
 
 test('a link to an instrument shows the same change everywhere', () => {
@@ -170,6 +193,7 @@ test('a link to an instrument shows the same change everywhere', () => {
   assert.deepEqual([...wrong], [])
 })
 
+type Point = { date: string; value: number }
 type Said = readonly [page: string, date: string, value: number | null | undefined]
 const agree = (what: string, said: readonly Said[]) => {
   const byDate = new Map<string, Said>()
@@ -198,6 +222,17 @@ test('inflation, policy rates and yields agree', () => {
     last('yields', yields.OVERVIEW.maturities.find((item) => item.key === '10y')!.series.points), ['countries', day, countryFigures('united-states').tenYear], ['yields fact', day, factOf({ facts: yields.OVERVIEW.facts['2y'] }, 'beside')],
     ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
   ])
+})
+
+const READERS = ['USD', 'GBP', 'JPY', 'CHF'] as const
+test('every page prices the same path of a policy rate', () => {
+  const market = centralBank.FED_PATH.market.points, priced = [...market, ...centralBank.FED_PATH.meetings.map(({ date, points }) => ({ date, value: points.at(-1)!.value }))]
+  const pathOf = (money: string) => rates.banks.find((bank) => bank.key === money)!.path.expected[0].points
+  agree('the expected US policy rate', [...every('euro', pathOf('USD') as Point[]), ...every('central bank', priced as Point[])])
+  assert.equal(market.filter(({ date }) => pathOf('USD').some((point) => point.date === date)).length, market.length)
+  assert.equal(centralBank.PRICED_MEETING, market[0].value, 'the chances of the next meeting come to the first point of the path')
+  assert.equal(factOf({ facts: centralBank.FED_FACTS }, 'priced'), pathOf('USD').find(({ date }) => date === '2027-12-15')!.value)
+  for (const { key, path } of READERS.flatMap((reader) => currency.euroRates(reader).banks)) assert.deepEqual(path.expected[0].points, expectedPath(key))
 })
 
 test('prices agree', () => {

@@ -76,16 +76,22 @@ export function formatSignedMoney(value: number | null | undefined, currency: st
   return `${sign}${formatMoney(Math.abs(value), currency) ?? ''}`
 }
 
+/** Four digits that count and no more than two decimals, with a thousands mark: 1.23B, 123.5B, 1,208T. */
+function compactNumber(value: number): string {
+  const size = Math.abs(value)
+  // The largest word is a trillion: past it the number itself grows.
+  const shown = size < 1000 ? size : size / 1000 ** Math.min(4, Math.floor(Math.log10(size) / 3))
+  const decimals = size < 1000 || shown < 100 ? 2 : shown < 1000 ? 1 : 0
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: decimals, useGrouping: true }).format(value)
+}
+
 export function formatCompactMoney(value: number, currency: string | null | undefined): string
 export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string | null
 export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null
 
   const normalized = normalizeMoneyValue(value, currency)
-  const formatted = new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 2,
-  }).format(normalized.value)
+  const formatted = compactNumber(normalized.value)
 
   if (KR_SUFFIX_CURRENCIES.has(normalized.currency)) return `${formatted} kr`
 
@@ -105,6 +111,7 @@ export function formatChartMoney(value: number | null | undefined, currency: str
   const formatted = new Intl.NumberFormat('en-US', {
     notation: 'compact',
     maximumSignificantDigits: 3,
+    useGrouping: true,
   }).format(normalized.value)
   const sign = value < 0 ? '−' : ''
   if (KR_SUFFIX_CURRENCIES.has(normalized.currency)) return `${sign}${formatted} kr`

@@ -5,7 +5,7 @@ import type { InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUn
 import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, SPREADS, TERMS, US, worldYields, yieldOn, type TermKey } from './bonds'
-import { COMPANIES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
+import { COMPANIES, FUND_NAMES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
 import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, STATISTIC_CHANGE, trendOver } from './derive'
 import { INFLATION_12M } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
@@ -106,7 +106,7 @@ export const OVERVIEW: YieldsOverview = {
     { key: 'credit', kind: 'credit', name: 'US corporate bonds', href: boardHref('credit', 'united-states'), basis: 'extra yield, safer companies', ...trendOver(SPREADS.investment, '1Y', RATE_CHANGE) },
     { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the borrower' },
     { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'all of them pay in it' },
-    { key: 'qabnd', kind: 'fund', name: 'Qa US Bond ETF', href: boardHref('fund', 'qabnd'), basis: '45.6% of it is lent here' },
+    { key: 'qabnd', kind: 'fund', name: FUND_NAMES.QABND, href: boardHref('fund', 'qabnd'), basis: '45.6% of it is lent here' },
   ],
 }
 
@@ -274,6 +274,6 @@ export const STOCKS: YieldsStocks = {
   funds: [
     fund('QASHT', 'Qa Short Bond ETF', 1, 3, 'short', 0.04, 98), fund('QABIL', 'Qa Treasury Bill ETF', 0, 1, 'short', 0.09, 100), fund('QAMID', 'Qa Middle Treasury ETF', 3, 10, 'middle', 0.05, 100),
     fund('QATEN', 'Qa Ten-Year Treasury ETF', 7, 10, 'middle', 0.15, 100), fund('QALNG', 'Qa Long Bond ETF', 20, 30, 'long', 0.15, 99), fund('QASTR', 'Qa Longest Treasury ETF', 25, 30, 'long', 0.1, 100),
-    fund('QAGOV', 'Qa Government Bond ETF', 1, 30, 'all', 0.05, 94), { ...fund('QABND', 'Qa US Bond ETF', 1, 30, 'all', 0.03, 45.6), yield: 4.5 },
+    fund('QAGOV', FUND_NAMES.QAGOV, 1, 30, 'all', 0.05, 94), { ...fund('QABND', FUND_NAMES.QABND, 1, 30, 'all', 0.03, 45.6), yield: 4.5 },
   ],
 }

@@ -6,7 +6,7 @@ import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, Fun
 import { formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { COMPANIES, earnsOf, NOT_LISTED, PLACE_SLUGS, PLACES, priceOf, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
+import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, PLACE_SLUGS, PLACES, priceOf, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
 import { latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE, RATIO_CHANGE, trendOver, WITH_PAYOUTS } from './derive'
 import { readerQuote } from './reader-money'
 import { actsLike, afterInflation, amountIn, byCurrency, changeSince, historyViews, inCurrency, inMoney, rangeStart, returnIn } from './fund-views'
@@ -300,7 +300,7 @@ const OTHER_WEIGHTS: Record<string, (company: (typeof COMPANIES)[number]) => num
   QADIV: (company) => (['finance', 'energy', 'utilities', 'health'].includes(company.sector) ? round(company.weight * 1.6 * (0.5 + (seedOf(company.code) % 100) / 100)) : 0),
   QAEUR: (company) => (['euro', 'uk', 'switzerland', 'denmark'].includes(company.base) ? round(company.weight * 2.6) : 0),
 }
-const PEER_NAMES: Record<string, string> = { QA500: 'Qa 500 ETF', QATEC: 'Qa Technology ETF', QADIV: 'Qa Dividend ETF', QAEUR: 'Qa Europe ETF' }
+const PEER_NAMES: Record<string, string> = { QA500: FUND_NAMES.QA500, QATEC: FUND_NAMES.QATEC, QADIV: FUND_NAMES.QADIV, QAEUR: FUND_NAMES.QAEUR }
 /** What the unlisted small companies add to the shared part, and how many names. */
 const SMALL: Record<string, [weight: number, names: number]> = { QA500: [round(NOT_LISTED * REST_HOMES.us!), 383], QATEC: [REST.tech, 96], QADIV: [4.1, 88], QAEUR: [5.4, 214] }
 const sharedWith = (code: string) => {
@@ -483,7 +483,7 @@ export const QAWLD_EXPOSURE: FundExposure = {
     ],
   },
   currency: byCurrency(byYear),
-  traits: { strips: TRAITS, own: { key: 'QAWLD', name: 'QAWLD' }, others: [{ key: 'QA500', name: 'Qa 500 ETF' }, { key: 'QADIV', name: 'Qa Dividend ETF' }, { key: 'QAWSM', name: 'Qa World Small Companies ETF' }] },
+  traits: { strips: TRAITS, own: { key: 'QAWLD', name: 'QAWLD' }, others: [{ key: 'QA500', name: FUND_NAMES.QA500 }, { key: 'QADIV', name: FUND_NAMES.QADIV }, { key: 'QAWSM', name: 'Qa World Small Companies ETF' }] },
 }
 
 /* ---------- Income ---------- */

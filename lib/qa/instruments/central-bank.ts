@@ -2,12 +2,12 @@ import type { ExpectedLine, HeatCell, HeatColumn, HeatRow, OverlayLine } from '.
 import type { BankOverview, BankPath, Choices, LineRange, MeetingOutcome, RateCycle } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
-import { BANKS, decisionDays, policyMonths } from './banks'
+import { BANKS, decisionDays, expectedOn, expectedPath, policyMonths } from './banks'
 import { boardHref } from './board'
 import { US } from './bonds'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
 import { bell, INFLATION_12M, LAST_DAY, monthlySeries, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, seeded, WORLD_SHARES } from './economy'
-import { weightIn } from './companies'
+import { FUND_NAMES, weightIn } from './companies'
 import { DOLLAR_PRICE, FUND_PRICE, GOLD_PRICE } from './prices'
 import { dailySeries } from './seed'
 import { average, byDate, monthsAfter, round } from './sums'
@@ -87,8 +87,10 @@ const low = (steps: number) => NOW.value + steps * 0.25
 const outcomeOf = (steps: number, move: string, now: number, before: number): MeetingOutcome => ({ key: String(steps), label: formatInstrumentRange(low(steps), low(steps) + 0.25, PERCENT), move, now, before })
 const OUTCOMES = [outcomeOf(-1, 'Cut', 31, 44), outcomeOf(0, 'Hold', 66, 53), outcomeOf(1, 'Raise', 3, 3)]
 /** What a set of chances comes to: the middle of each outcome by its chance. */
-const priced = round(OUTCOMES.reduce((sum, item) => sum + (low(Number(item.key)) + 0.125) * item.now, 0) / 100)
-const PRICED = [priced, 3.24, 3.2, 3.11, 3.06, 2.98, 2.95, 2.9]
+export const PRICED_MEETING = round(OUTCOMES.reduce((sum, item) => sum + (low(Number(item.key)) + 0.125) * item.now, 0) / 100)
+/** What the market expects after each meeting, from the banks' one path. */
+const PRICED = MEETINGS.map((date) => expectedOn('USD', date))
+const AFTER = expectedPath('USD').filter(({ date }) => date > MEETINGS[MEETINGS.length - 1])
 const YEAR_AGO = [3.12, 3.05, 3.02, 2.98, 2.97, 2.96, 2.96, 2.98]
 const meetingLines = MEETINGS.map((date, index) => dailySeries('2025-12-18', {
   seed: 1201, noise: 0.022, absolute: true, decimals: 2, memory: 0.96,
@@ -96,14 +98,14 @@ const meetingLines = MEETINGS.map((date, index) => dailySeries('2025-12-18', {
   // The last close is the price of today's path: one value, whichever block says it.
 }).map((point) => (point.date === LAST_DAY ? { ...point, value: PRICED[index] } : point)))
 
-const LONG_PATH: readonly (readonly [string, number])[] = [['2027-12', 2.9], ['2028-06', 2.86], ['2028-12', 2.9], ['2029-12', 3.02]]
+const LONG_PATH: readonly (readonly [string, number])[] = [...['2027-12', '2028-06', '2028-12'].map((month) => [month, expectedOn('USD', `${month}-15`)] as const), ['2029-12', 3.02]]
 /** What came after, as far as it is known; past that, today's market path. */
-const future = new Map([...MIDDLE, ...monthlySeries('2027-01', { seed: 9, noise: 0, absolute: true, through: [['2027-01', priced], ...LONG_PATH] }, { to: '2029-12' }).map((point) => [point.date, point.value] as const)])
+const future = new Map([...MIDDLE, ...monthlySeries('2027-01', { seed: 9, noise: 0, absolute: true, through: [['2027-01', PRICED[0]], ...LONG_PATH] }, { to: '2029-12' }).map((point) => [point.date, point.value] as const)])
 
 const market: ExpectedLine = {
   key: 'market', label: 'Market', asOf: LAST_DAY,
   points: [...MEETINGS.map((date, index) => ({ date, value: PRICED[index], ranges: [{ low: round(PRICED[index] - 0.16 - index * 0.13), high: round(PRICED[index] + 0.14 + index * 0.13) }] })),
-    { date: '2028-06-15', value: 2.86, ranges: [{ low: 1.45, high: 4.2 }] }, { date: '2028-12-15', value: 2.9, ranges: [{ low: 1.25, high: 4.5 }] }],
+    { date: '2028-06-15', value: expectedOn('USD', '2028-06-15'), ranges: [{ low: 1.45, high: 4.2 }] }, { date: '2028-12-15', value: expectedOn('USD', '2028-12-15'), ranges: [{ low: 1.25, high: 4.5 }] }],
 }
 const DOTS: readonly (readonly [string, number, readonly number[]])[] = [
   ['2027-12-31', 3.125, [1, 1, 3, 4, 5, 2, 2, 1]], ['2028-12-31', 3, [1, 2, 3, 5, 4, 2, 1, 1]], ['2029-12-31', 3, [2, 2, 3, 4, 4, 2, 1, 1]],
@@ -154,7 +156,7 @@ const missOf = (editions: readonly ExpectedLine[], months: number) => {
   return { value: round(average(sizes)), count: sizes.length }
 }
 
-const QUARTERS: readonly (readonly [string, number, number])[] = [['2027-03', PRICED[1], 0.19], ['2027-06', PRICED[3], 0.3], ['2027-09', PRICED[5], 0.42], ['2027-12', PRICED[7], 0.54], ['2028-03', 2.88, 0.64], ['2028-06', 2.86, 0.74], ['2028-09', 2.88, 0.83], ['2028-12', 2.9, 0.92]]
+const QUARTERS: readonly (readonly [string, number, number])[] = [['2027-03', PRICED[1], 0.19], ['2027-06', PRICED[3], 0.3], ['2027-09', PRICED[5], 0.42], ['2027-12', PRICED[7], 0.54], ...AFTER.map(({ date, value }, index) => [date.slice(0, 7), value, [0.64, 0.74, 0.83, 0.92][index]] as const)]
 const STEPS = [4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7]
 /** Whole percents that add up to 100, the rounding left with the largest. */
 const chances: number[][] = QUARTERS.map(([, middle, spread]) => {
@@ -216,5 +218,5 @@ export const FED_CONNECTIONS: Connection[] = [
   { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'issues it', ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
   { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold'), basis: 'priced in dollars', ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
-  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) },
+  { key: 'fund', kind: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) },
 ]

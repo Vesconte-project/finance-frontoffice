@@ -28,11 +28,19 @@ const jolted = (points: readonly SeriesPoint[]) => {
   let moved = 0
   return points.map((point) => ({ ...point, value: point.value + (moved += JOLTS[point.date] ?? 0) }))
 }
-const TEN = endingAt(jolted(thinned(dailySeries('1990-01-02', {
+/** The year the policy rate went to zero: the 10-year fell under 1% and stopped at half a percent. */
+const LOW_YEAR = { from: '2020', to: '2021-03', low: 0.5 }
+const inLowYear = (date: InstrumentDate) => date >= LOW_YEAR.from && date < LOW_YEAR.to
+/** What was under 1% that year, pressed together so that its lowest day is the low. */
+function heldAtLow(points: readonly SeriesPoint[]): SeriesPoint[] {
+  const least = Math.min(...points.filter(({ date }) => inLowYear(date)).map(({ value }) => value))
+  return points.map((point) => (inLowYear(point.date) && point.value < 1 ? { ...point, value: round(1 - ((1 - point.value) * (1 - LOW_YEAR.low)) / (1 - least), 4) } : point))
+}
+const TEN = heldAtLow(endingAt(jolted(thinned(dailySeries('1990-01-02', {
   seed: 1931, noise: 0.24, absolute: true, decimals: 4,
   through: [['1990-01-02', 8], ['1990-09-20', 8.9], ['1993-10-15', 5.3], ['1994-11-07', 7.9], ['1995-12-29', 5.7], ['1997-04-10', 6.8], ['1998-10-05', 4.5], ['2000-01-20', 6.6], ['2003-06-13', 3.3], ['2006-06-28', 5.1], ['2007-07-05', 5], ['2008-12-30', 2.4], ['2010-04-05', 3.9], ['2012-07-24', 1.5],
     ['2013-12-31', 2.9], ['2016-07-08', 1.5], ['2018-10-05', 3.1], ['2020-07-31', 0.6], ['2021-03-31', 1.65], ['2022-10-21', 4.1], ['2023-10-19', 4.85], ['2024-09-16', 3.7], ['2025-01-13', 4.65], ['2025-10-16', 4.05], ['2026-05-20', 4.5], ['2026-09-22', 3.98], [LAST_DAY, 4.12]],
-}))), countryFigures('united-states').tenYear!)
+}))), countryFigures('united-states').tenYear!))
 const BILL = byDate(endingAt(thinned(dailySeries('1990-01-02', { seed: 1933, noise: 0.05, absolute: true, decimals: 4, through: [['1990-01-02', 0.05], [LAST_DAY, 0.09]] })), 0.09))
 /** What two-year money expects of the policy rate: above it before rises, below it before cuts. */
 const AHEAD = byDate(thinned(dailySeries('1990-01-02', {
@@ -58,9 +66,15 @@ const dates = TEN.map((point) => point.date).filter((date) => date >= START)
 const tens = byDate(TEN)
 const billOn = (date: InstrumentDate) => Math.max(0.01, policyOn('USD', date)! + BILL.get(date)!)
 
+/** The US curve on a day. In the low year the 2-year came down to the bill, and the long end stood further above the 10-year. */
+function usYieldOn(date: InstrumentDate, years: number): number {
+  const ten = tens.get(date)!, under = inLowYear(date) ? Math.max(0, 1 - ten) : 0
+  return yieldAt(years, billOn(date), ten, AHEAD.get(date)! - under * 0.16) + (years > 10 ? (under * 0.6 * (years - 10)) / 20 : 0)
+}
+
 /** The US yield of a length of time, by day since 1990, in percent. */
 export const US: Record<TermKey, SeriesPoint[]> = Object.fromEntries(TERMS.map(([key, , , years]) => [
-  key, dates.map((date) => ({ date, value: round(Math.max(0.01, yieldAt(years, billOn(date), tens.get(date)!, AHEAD.get(date)!))) })),
+  key, dates.map((date) => ({ date, value: round(Math.max(0.01, usYieldOn(date, years))) })),
 ])) as Record<TermKey, SeriesPoint[]>
 /** The US 10-year by month since 1962: month ends, with an older outline before the days begin. */
 export const TEN_YEAR: SeriesPoint[] = [
@@ -71,7 +85,7 @@ export const TEN_YEAR: SeriesPoint[] = [
   ...monthEnds(US['10y']).filter(({ date }) => date <= LAST_MONTH),
 ]
 /** The same curve on a day for any number of years. */
-export const yieldOn = (date: InstrumentDate, years: number) => yieldAt(years, billOn(date), tens.get(date)!, AHEAD.get(date)!)
+export const yieldOn = usYieldOn
 export const POLICY: SeriesPoint[] = dates.map((date) => ({ date, value: policyOn('USD', date)! }))
 
 /* ---------- After inflation ---------- */

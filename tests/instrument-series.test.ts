@@ -48,3 +48,9 @@ test('digits are grouped, a rate keeps four decimals and a statistic its one', (
   assert.equal(formatInstrumentValue(1.0412, { kind: 'rate', currency: 'USD' }, true), '1.0412')
   assert.equal(formatInstrumentChange({ value: -0.1, unit: 'points', decimals: 1 }), '\u22120.1 pts')
 })
+
+test('a large amount keeps four digits that count and a thousands mark', () => {
+  const yen = { kind: 'money-compact', currency: 'JPY' } as const, dollars = { kind: 'money-compact', currency: 'USD' } as const
+  assert.deepEqual([1207.89e12, 766.54e12, 61.4e12].map((value) => formatInstrumentValue(value, yen)), ['¥1,208T', '¥766.5T', '¥61.4T'])
+  assert.deepEqual([1.234e9, 12.345e9, 100e9, -6.48e12].map((value) => formatInstrumentValue(value, dollars)), ['$1.23B', '$12.35B', '$100B', '\u2212$6.48T'])
+})

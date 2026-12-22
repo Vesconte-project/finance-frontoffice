@@ -5,10 +5,10 @@ import type { DensityRow } from '../../instruments/charts-market'
 import type { ExpectedLine, ScatterItem } from '../../instruments/charts-time'
 import type { CurrencyCompanies, CurrencyOverview, CurrencyRates, Exposure, ForeignFund, RateView, YourReturn } from '../../instruments/currency'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesSpan } from '../../instruments/view'
-import { bankOf, nextDecision, policyOn, stepsOf } from './banks'
+import { bankOf, expectedOn, expectedPath, nextDecision, policyOn, stepsOf } from './banks'
 import { sharesWhenMoved, type Moved } from './moved'
 import { boardHref } from './board'
-import { weightIn } from './companies'
+import { FUND_NAMES, weightIn } from './companies'
 import { US, yieldToday } from './bonds'
 import { changeFact, changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
@@ -47,16 +47,12 @@ function rateView(points: readonly SeriesPoint[], label: string): RateView {
 /* ---------- Central banks ---------- */
 
 type Money = Reader
-/** What markets price on the last day: by quarter from March 2027. */
-const PRICED: Record<Money, readonly number[]> = {
-  EUR: [2, 2, 1.95, 1.9, 1.9, 1.95, 2.05, 2.15], USD: [3.3, 3.15, 3, 2.95, 2.95, 3, 3.05, 3.1], GBP: [3.4, 3.25, 3.15, 3.1, 3.1, 3.15, 3.2, 3.25], JPY: [1.1, 1.25, 1.35, 1.45, 1.5, 1.55, 1.6, 1.65], CHF: [0, -0.05, -0.05, 0, 0.05, 0.1, 0.2, 0.3],
-}
 const quarterAfter = (date: string, steps: number) => {
   const [year, month] = date.split('-').map(Number)
   return new Date(Date.UTC(year, month - 1 + steps * 3, 15)).toISOString().slice(0, 10)
 }
 /** What came to be, or what is priced now for the quarters still ahead. */
-const later = (money: Money, date: string) => (date <= LAST_DAY ? policyOn(money, date)! : PRICED[money][Math.min(7, Math.max(0, Math.round((Date.parse(date) - Date.parse('2027-03-15')) / 7_889_400_000)))])
+const later = (money: Money, date: string) => (date <= LAST_DAY ? policyOn(money, date)! : expectedOn(money, date))
 
 const months = (from: string) => monthlySeries(from, { seed: 1, noise: 0, through: [[from, 1], [LAST_MONTH, 1]] }).map((point) => point.date)
 
@@ -77,7 +73,7 @@ function pathOf(money: Money, index: number): CurrencyRates['banks'][number] {
   })
   return {
     key: money, name: bankOf(money).name,
-    path: { actual: { label: 'Policy rate', points: actual }, expected: [{ key: 'now', label: 'Now', asOf: LAST_DAY, points: PRICED[money].map((value, step) => ({ date: quarterAfter('2027-03-15', step), value })) }], earlier },
+    path: { actual: { label: 'Policy rate', points: actual }, expected: [{ key: 'now', label: 'Now', asOf: LAST_DAY, points: expectedPath(money) }], earlier },
   }
 }
 
@@ -247,7 +243,7 @@ export function euroOverview(reader: Reader): CurrencyOverview {
   const pairYear = changeFact(rate, '1Y', PRICE_CHANGE)
   // A reader in euros holds something priced abroad: the same rate, read from the other side.
   const abroad = own ? rateBetween(other, 'EUR') : rate
-  const held = own ? [{ key: 'qawld', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), points: FUND_PRICE }] : EURO_FUNDS.map((fund) => ({ ...fund, href: `${INSTRUMENT_KINDS.fund.basePath}/${fund.key.toUpperCase()}` }))
+  const held = own ? [{ key: 'qawld', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), points: FUND_PRICE }] : EURO_FUNDS.map((fund) => ({ ...fund, href: `${INSTRUMENT_KINDS.fund.basePath}/${fund.key.toUpperCase()}` }))
   const funds: ForeignFund[] = held.map(({ key, name, href, points }) => ({
     key, name, href, currency: own ? other : 'EUR',
     periods: Object.fromEntries(Object.entries(SINCE).map(([period, from]) => [period, yourReturn(points, abroad, from, LAST_DAY)])),
@@ -401,7 +397,7 @@ const FUNDS: readonly (readonly [code: string, name: string, listed: 'us' | 'eur
   ['QAEZH', 'Qa Euro Area Hedged ETF', 'us', 96, 'hedged to USD'],
   ['QAEUZ', 'Qa Euro Area ETF', 'us', 96, 'not hedged'],
   ['QADEV', 'Qa Developed ex US ETF', 'us', 31, 'not hedged'],
-  ['QAWLD', 'Qa World Equity ETF', 'us', Math.round(weightIn('euro')), 'not hedged'],
+  ['QAWLD', FUND_NAMES.QAWLD, 'us', Math.round(weightIn('euro')), 'not hedged'],
   ['QAWLH', 'Qa World Euro Hedged ETF', 'europe', Math.round(weightIn('euro')), 'hedged to EUR'],
   ['QAGBD', 'Qa Global Bond ETF', 'us', 22, 'hedged to USD'],
 ]

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { US } from '../lib/qa/instruments/bonds'
 import * as credit from '../lib/qa/instruments/credit'
 import * as yields from '../lib/qa/instruments/yields'
 import { identityView } from '../lib/instruments/identity-view'
@@ -148,4 +149,10 @@ test('extra yield by company lists the two ends of its own group', () => {
     const top = view.rows.length - view.lowest
     assert.deepEqual(view.rows.map((row) => row.value), [...group.slice(0, top), ...(view.lowest ? group.slice(-view.lowest) : [])])
   }
+})
+
+test('in 2020 the curve fell to its low as it did: near zero to a year, half a percent at ten, one at thirty', () => {
+  const low = (term: keyof typeof US) => Math.min(...US[term].filter(({ date }) => date >= '2020' && date < '2021').map(({ value }) => value))
+  for (const [term, from, to] of [['3m', 0.01, 0.2], ['1y', 0.01, 0.2], ['2y', 0.08, 0.15], ['10y', 0.5, 0.55], ['30y', 1, 1.2]] as const) assert.ok(low(term) >= from && low(term) <= to, `${term}: ${low(term)}`)
+  assert.equal(Math.min(...US['10y'].map(({ value }) => value)), low('10y'))
 })

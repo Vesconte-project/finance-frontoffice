@@ -5,7 +5,7 @@ import type { IndexMembers, IndexOverview } from '../../instruments/fund'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { boardHref } from './board'
-import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
+import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
 import { changeFact, changeOver, fallsOf, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeOver, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
@@ -156,7 +156,7 @@ const earnedAt = (place: 'us' | 'euro') => sum(MEMBERS.map((member) => (member.w
 
 /** The index's own level is not licensed: what the fund that follows it did, by name and day. */
 const throughIn = (currency: string): InstrumentThrough => ({
-  name: 'Qa 500 ETF', dateLabel: 'close', date: LAST_DAY,
+  name: FUND_NAMES.QA500, dateLabel: 'close', date: LAST_DAY,
   changes: (['1D', '1Y'] as const).map((key) => changeOver(inCurrency(US_PRICE, currency), key, PRICE_ONLY)!),
 })
 const factsIn = (currency: string): InstrumentFact[] => {
@@ -171,7 +171,7 @@ const factsIn = (currency: string): InstrumentFact[] => {
   ]
 }
 const connectionsIn = (currency: string): Connection[] => [
-  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(inCurrency(FUND.series.find((line) => line.key === 'price')!.points, currency), '1Y', { ...PRICE_ONLY, basis: `price${inMoney(currency)}` }) },
+  { key: 'fund', kind: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(inCurrency(FUND.series.find((line) => line.key === 'price')!.points, currency), '1Y', { ...PRICE_ONLY, basis: `price${inMoney(currency)}` }) },
   { key: 'QAR', kind: 'company', name: 'Qa Rail', href: stockHref('QAR'), basis: `largest member, ${MEMBERS[0].weight.toFixed(1)}%` },
   { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${earnedAt('us').toFixed(0)}% of its revenue is earned here` },
   { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${earnedAt('euro').toFixed(0)}% of its revenue is earned in it` },
@@ -186,7 +186,7 @@ export const SP500: IndexOverview = {
   },
   facts: byCurrency(factsIn),
   currencies: ['USD', 'EUR'],
-  through: { name: 'Qa 500 ETF', code: 'QA500', href: stockHref('QA500') },
+  through: { name: FUND_NAMES.QA500, code: 'QA500', href: stockHref('QA500') },
   history: HISTORY,
   falls: FALLS,
   moves: byCurrency((currency) => ({ stops: STOPS.map((date) => ({ date, value: round(between(inCurrency(WITH_DIVIDENDS, currency), STOPS[0], date)) })), groupings: movesIn(currency) })),

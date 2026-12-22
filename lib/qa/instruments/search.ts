@@ -1,9 +1,11 @@
 import type { InstrumentKind } from '../../instruments/kinds'
+import { FUND_NAMES, nameOfCode } from './companies'
 
 /**
  * The search board: rows as the backend would send them once the index lists
  * every kind. Countries, currencies, commodities and indicators keep their real
- * names and codes; companies and funds have made-up ones. `rank` is the row's
+ * names and codes; companies and funds have made-up ones, read from the list the pages
+ * use when a page names them too. `rank` is the row's
  * place over every kind, 1 the most wanted; the gaps leave room for the listings
  * the real index has between them.
  */
@@ -39,25 +41,25 @@ const company = listing('company', null)
 const etf = listing('fund', 'ETF')
 
 export const SEARCH_BOARD_ROWS: readonly BoardRow[] = [
-  company(2, 'QAPL', 'Qa Apple Orchards Inc.', 'NMS'),
+  company(2, 'QAAO', 'Qa Apple Orchards Inc.', 'NMS'),
   company(4, 'QAGO', 'Qa Google Gardens Ltd', 'NMS'),
-  company(60, 'QAPP', 'Qa Appliance Works Inc.', 'NYQ'),
-  company(140, 'QADA', 'Qa Applied Dyes Corp.', 'NMS'),
-  company(55, 'QANO.L', 'Qa Northern Oil plc', 'LSE'),
+  company(60, 'QAAPW', 'Qa Appliance Works Inc.', 'NYQ'),
+  company(140, 'QAADY', 'Qa Applied Dyes Corp.', 'NMS'),
+  company(55, 'QANO.L', nameOfCode('QANO'), 'LSE'),
   company(300, 'QAEU.PA', 'Qa Euro Freight SA', 'PAR'),
   company(420, 'QALIS.LS', 'Qa Lisbon Water SA', 'LIS'),
-  company(110, 'QADE', 'Qa Deere Fields Corp.', 'NYQ'),
+  company(110, 'QADFC', 'Qa Deere Fields Corp.', 'NYQ'),
   company(210, 'QADL', 'Qa Delta Rail Corp.', 'NMS'),
-  company(350, 'QAGR', 'Qa Gold Royalty Corp.', 'NYQ'),
+  company(350, 'QAGRY', 'Qa Gold Royalty Corp.', 'NYQ'),
   company(260, 'QAGM', 'Qa Ridge Gold Mining Inc.', 'NYQ'),
 
-  etf(3, 'QAUS', 'Qa S&P 500 ETF', 'PCX', ['american stocks']),
-  etf(30, 'QATEC', 'Qa Nasdaq 100 ETF', 'NMS'),
-  etf(24, 'QAWLD', 'Qa World Shares ETF', 'PCX'),
+  etf(3, 'QA500', FUND_NAMES.QA500, 'PCX', ['american stocks', 'Qa S&P 500 ETF']),
+  etf(30, 'QATEC', FUND_NAMES.QATEC, 'NMS'),
+  etf(24, 'QAWLD', FUND_NAMES.QAWLD, 'PCX'),
   etf(45, 'QAGLD', 'Qa Gold Shares ETF', 'PCX'),
   etf(170, 'QAGDX', 'Qa Gold Miners ETF', 'PCX'),
-  etf(240, 'QAEUR', 'Qa Euro Area Shares ETF', 'PCX'),
-  etf(190, 'QADIV', 'Qa Dividend Payers ETF', 'PCX'),
+  etf(240, 'QAEUR', FUND_NAMES.QAEUR, 'PCX'),
+  etf(190, 'QADIV', FUND_NAMES.QADIV, 'PCX'),
   etf(130, 'QAINF', 'Qa Inflation Protected Bond ETF', 'PCX'),
 
   country(20, 'united-states', 'United States', 'US'),
@@ -97,8 +99,8 @@ export const SEARCH_BOARD_ROWS: readonly BoardRow[] = [
   monthly(28, 'fed-funds-rate', 'Fed funds rate', null, ['interest rates', 'FOMC']),
   weekly(200, 'us-jobless-claims', 'US jobless claims'),
 
-  yields(18, 'united-states', 'US government yields', null, ['treasuries', '10 year', 'US 10-year Treasury yield']),
-  yields(105, 'germany', 'German government yields', null, ['bunds']),
+  yields(18, 'united-states', 'US government bonds', null, ['US government yields', 'treasuries', '10 year', 'US 10-year Treasury yield']),
+  yields(105, 'germany', 'German government bonds', null, ['German government yields', 'bunds']),
 ]
 
 /** The index the backend sent with the board's rows after it: one list, as the search will read it. */

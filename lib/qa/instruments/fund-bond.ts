@@ -4,7 +4,7 @@ import type { DotItem, MemberColumn, MemberOthers, MemberRow } from '../../instr
 import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments/fund'
 import type { InstrumentFact, InstrumentSeries, InstrumentUnit } from '../../instruments/view'
 import { boardHref } from './board'
-import { stockHref } from './companies'
+import { FUND_NAMES, stockHref } from './companies'
 import { latest, paidOver, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE } from './derive'
 import { costNote, PERIODS, similarIn } from './fund'
 import { readerQuote } from './reader-money'
@@ -136,9 +136,9 @@ const converted = (currency: string) =>
   readerQuote({ counts: 'price', points: PRICE, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader, 2), period: '1D', style: PRICE_ONLY })
 
 const SIMILAR: FundOverview['similar'][string] = {
-  measures: MEASURES, own: { key: 'QABND', code: 'QABND', name: 'Qa US Bond ETF', values: [0.03, SIZE, -0.05] },
+  measures: MEASURES, own: { key: 'QABND', code: 'QABND', name: FUND_NAMES.QABND, values: [0.03, SIZE, -0.05] },
   others: [
-    peer('QATOT', 'Qa Total Bond ETF', 0.03, 121_000_000_000, -0.04), peer('QAGOV', 'Qa Government Bond ETF', 0.05, 31_200_000_000, -0.07), peer('QACRP', 'Qa Company Bond ETF', 0.14, 28_400_000_000, -0.19),
+    peer('QATOT', 'Qa Total Bond ETF', 0.03, 121_000_000_000, -0.04), peer('QAGOV', FUND_NAMES.QAGOV, 0.05, 31_200_000_000, -0.07), peer('QACRP', 'Qa Company Bond ETF', 0.14, 28_400_000_000, -0.19),
     peer('QACOR', 'Qa Core Income ETF', 0.36, 9_700_000_000, 0.04), peer('QASHT', 'Qa Short Bond ETF', 0.04, 22_600_000_000, -0.05), peer('QALNG', 'Qa Long Bond ETF', 0.15, 41_300_000_000, -0.16),
   ],
   shown: 3,
@@ -153,7 +153,7 @@ const factsIn = (currency: string): InstrumentFact[] => [
 ]
 
 export const QABND: FundOverview = {
-  identity: { kind: 'fund', name: 'Qa US Bond ETF', code: 'QABND', line: 'ETF', lineEnd: 'follows the Qa US Bond Index', ...converted('USD'), views: [{ for: { currency: 'EUR' }, ...converted('EUR') }] },
+  identity: { kind: 'fund', name: FUND_NAMES.QABND, code: 'QABND', line: 'ETF', lineEnd: 'follows the Qa US Bond Index', ...converted('USD'), views: [{ for: { currency: 'EUR' }, ...converted('EUR') }] },
   facts: byCurrency(factsIn),
   currencies: ['USD', 'EUR'],
   amount: 10_000,
@@ -236,8 +236,8 @@ export const QABND_HOLDINGS: FundHoldings = {
   },
   table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: round(100 - sum(ROWS.map((row) => row.weight))), others: OTHERS },
   overlap: {
-    own: { key: 'QABND', code: 'QABND', name: 'Qa US Bond ETF' },
-    peers: ([['QATOT', 'Qa Total Bond ETF', 81.3, 8204], ['QAGOV', 'Qa Government Bond ETF', 43.9, 311], ['QACRP', 'Qa Company Bond ETF', 17.6, 2471]] as const).map(([code, name, shared, names], order) => ({
+    own: { key: 'QABND', code: 'QABND', name: FUND_NAMES.QABND },
+    peers: ([['QATOT', 'Qa Total Bond ETF', 81.3, 8204], ['QAGOV', FUND_NAMES.QAGOV, 43.9, 311], ['QACRP', 'Qa Company Bond ETF', 17.6, 2471]] as const).map(([code, name, shared, names], order) => ({
       key: code, code, name, href: stockHref(code), shared, names,
       largest: ROWS.filter((row) => (code === 'QAGOV' ? row.cells.kind === 'US government' : code === 'QACRP' ? row.cells.kind === 'Companies' : true)).slice(0, 9).map((row) => ({ key: row.key, name: row.name, href: row.href, own: row.weight, other: round(row.weight * [0.92, 2.2, 3.9][order]) })),
     })),

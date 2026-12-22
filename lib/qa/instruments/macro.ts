@@ -8,7 +8,7 @@ import { asKnownOn, released } from '../../instruments/known'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import { decisionDays } from './banks'
 import { boardHref } from './board'
-import { weightIn } from './companies'
+import { FUND_NAMES, weightIn } from './companies'
 import { TEN_YEAR, US } from './bonds'
 import { countryFigures, inflationPath } from './countries'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangeFact, rangesFor, STATISTIC_CHANGE, trendOver, type ChangeStyle } from './derive'
@@ -250,7 +250,7 @@ const connectionsOn = (day: string): Connection[] => ([
   { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(asKnownOn(US['10y'], day), '1Y', RATE_CHANGE) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'the prices are in it', ...trendOver(asKnownOn(DOLLAR_PRICE, day), '1Y', PRICE_CHANGE) },
   { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: 'energy is 6.9% of the index', ...trendOver(asKnownOn(OIL_PRICE, day), '1Y', PRICE_CHANGE) },
-  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(asKnownOn(FUND_PRICE, day), '1Y', PRICE_CHANGE) },
+  { key: 'fund', kind: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(asKnownOn(FUND_PRICE, day), '1Y', PRICE_CHANGE) },
 ] satisfies Connection[]).filter(({ key }) => day === TODAY || (key !== 'fund' && key !== 'oil'))
 export const INFLATION_CONNECTIONS: Choices<readonly Connection[]> = Object.fromEntries([['today', connectionsOn(TODAY)], ...KNOWN_DATES.map((date) => [date, connectionsOn(date)] as const)])
 
@@ -314,7 +314,7 @@ const ASSETS: readonly (MovedAsset & { move: number; noise: number; drift: numbe
   { key: 'two', name: '2-year yield', href: boardHref('yields', 'united-states'), unit: 'points', move: 0.048, noise: 0.045, drift: 0.0015 },
   { key: 'ten', name: '10-year yield', href: boardHref('yields', 'united-states'), unit: 'points', move: 0.036, noise: 0.045, drift: 0.001 },
   { key: 'dollar', name: 'US dollar', href: boardHref('currency', 'us-dollar'), unit: 'percent', move: 0.24, noise: 0.32, drift: 0.01 },
-  { key: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), unit: 'percent', move: -0.52, noise: 0.75, drift: 0.02 },
+  { key: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), unit: 'percent', move: -0.52, noise: 0.75, drift: 0.02 },
   { key: 'gold', name: 'Gold', href: boardHref('commodity', 'gold'), unit: 'percent', move: -0.34, noise: 0.7, drift: 0.03 },
   { key: 'banks', name: 'Banks', unit: 'percent', move: 0.31, noise: 0.8, drift: 0.01 },
   { key: 'qaq', name: 'Qa Fifteen Years of Quarters', href: '/stocks/QAQ', unit: 'percent', move: -0.85, noise: 1.3, drift: 0.02 },

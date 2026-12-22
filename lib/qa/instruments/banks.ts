@@ -121,6 +121,27 @@ export function policyMonths(currency: string, from: string): SeriesPoint[] {
   return points
 }
 
+/* ---------- The path ahead ---------- */
+
+/**
+ * What markets price on the last day, by currency: the rate after each of the Fed's next
+ * meetings, then by quarter; by quarter for the others. The one home of an expected rate.
+ */
+const EXPECTED: Record<string, Steps> = {
+  USD: [['2027-01-27', 3.31], ['2027-03-17', 3.24], ['2027-04-28', 3.2], ['2027-06-16', 3.11], ['2027-07-28', 3.06], ['2027-09-22', 2.98], ['2027-10-27', 2.95], ['2027-12-15', 2.9], ['2028-03-15', 2.88], ['2028-06-15', 2.86], ['2028-09-15', 2.88], ['2028-12-15', 2.9]],
+  EUR: quarterly([2, 2, 1.95, 1.9, 1.9, 1.95, 2.05, 2.15]), GBP: quarterly([3.4, 3.25, 3.15, 3.1, 3.1, 3.15, 3.2, 3.25]), JPY: quarterly([1.1, 1.25, 1.35, 1.45, 1.5, 1.55, 1.6, 1.65]), CHF: quarterly([0, -0.05, -0.05, 0, 0.05, 0.1, 0.2, 0.3]),
+}
+function quarterly(values: readonly number[]): Steps {
+  return values.map((value, step) => [`${monthsAfter('2027-03', step * 3)}-15`, value] as const)
+}
+/** The expected path of a policy rate, as every page draws it. */
+export const expectedPath = (currency: string): SeriesPoint[] => EXPECTED[currency].map(([date, value]) => ({ date, value }))
+/** The rate expected on a later day: the point of the path nearest to it. */
+export function expectedOn(currency: string, date: InstrumentDate): number {
+  const away = (day: string) => Math.abs(Date.parse(day) - Date.parse(date))
+  return EXPECTED[currency].reduce((near, step) => (away(step[0]) < away(near[0]) ? step : near))[1]
+}
+
 /* ---------- Days of decision ---------- */
 
 const DECISIONS: Record<string, readonly string[]> = {

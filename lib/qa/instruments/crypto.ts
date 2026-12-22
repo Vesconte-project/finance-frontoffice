@@ -49,7 +49,9 @@ const EUR = everyDay('EUR'), GBP = everyDay('GBP')
 
 function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency {
   const { points: below, falls: found } = fallsOf(points)
-  const falls = found.map(({ path: _, ...fall }): DeepFall => fall)
+  const falls = found.map((fall): DeepFall => ({
+    key: fall.key, label: fall.label, depth: fall.depth, from: fall.from, low: fall.low, recovered: fall.recovered, monthsDown: fall.monthsDown, monthsBack: fall.monthsBack, now: fall.now,
+  }))
   const keep = [...datesOf(found), ...rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE).map((range) => range.from)]
   const ends = new Map(points.map((point) => [Number(point.date.slice(0, 4)), point.value]))
   const entry: EntryExitData = {
