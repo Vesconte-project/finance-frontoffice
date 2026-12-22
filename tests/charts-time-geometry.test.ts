@@ -76,7 +76,7 @@ test('events of a lane share rows, titles give way and no mark is lost', () => {
   const places = stackLane([{ key: 'a', x: 10, width: 80 }, { key: 'b', x: 20, width: 80 }, { key: 'c', x: 40, width: 80 }, { key: 'd', x: 290, width: 80 }], { mark: 14, gap: 6, rows: 2, end: 300 })
   assert.deepEqual(places.map((place) => place.key), ['a', 'b', 'c', 'd'])
   assert.equal(places[0].row !== places[1].row, true)
-  assert.equal(places[3].labelled, false, 'a title past the edge is not drawn')
+  assert.deepEqual([places[3].labelled, places[3].before], [true, true], 'a title that would pass the edge stands before its mark')
   assert.ok(places.every((place) => place.row >= 0 && place.row < 2))
 })
 
@@ -84,7 +84,17 @@ test('a major event takes the title of a lesser one, never the other way', () =>
   const line = { mark: 14, gap: 6, rows: 1, end: 400 }
   const named = (events: Parameters<typeof stackLane>[0]) => stackLane(events, line).filter((place) => place.labelled).map((place) => place.key)
   assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'rates', x: 40, width: 80, major: true }]), ['rates'])
-  assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'other', x: 40, width: 80 }]), [])
+  assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'other', x: 40, width: 80 }]), ['other'])
+})
+
+test('a title stands wherever its row has room, and not across today', () => {
+  const line = { mark: 14, gap: 6, rows: 1, end: 400 }
+  const placed = stackLane([{ key: 'first', x: 200, width: 150, major: true }, { key: 'second', x: 260, width: 90 }], line)
+  assert.deepEqual(placed.map(({ labelled, before }) => [labelled, Boolean(before)]), [[true, true], [true, false]])
+  const [past, coming] = stackLane([{ key: 'past', x: 180, width: 80 }, { key: 'coming', x: 220, width: 80 }], { ...line, line: 200 })
+  assert.ok(past.labelled && past.before && coming.labelled && !coming.before)
+  // No room before it: it is still named, across the line.
+  assert.deepEqual(stackLane([{ key: 'past', x: 40, width: 80 }], { ...line, line: 60 }).map(({ labelled, before }) => [labelled, Boolean(before)]), [[true, false]])
 })
 
 test('arrow keys skip cells that do not exist and stop at the edge', () => {

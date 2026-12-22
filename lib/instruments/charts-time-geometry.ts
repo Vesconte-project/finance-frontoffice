@@ -137,22 +137,34 @@ export function everyNth<T>(items: readonly T[], limit: number): T[] {
   return items.filter((_, index) => (items.length - 1 - index) % step === 0)
 }
 
-export type LanePlace = { key: string; x: number; row: number; labelled: boolean }
+export type LanePlace = { key: string; x: number; row: number; labelled: boolean; /** The title stands before the mark, not after it. */ before?: boolean }
 
 /**
  * Events of one lane, in date order, on as few rows as hold them. Each takes the first row
  * where its mark and its title are clear. Past the rows allowed the mark stands alone and
  * its title waits for the reading; a mark is never dropped. A `major` event is named first:
  * the title of a lesser one gives way to its own.
+ *
+ * A title still missing then stands wherever its row has room, after the mark or before it. With
+ * a `line` (today) an earlier event's title that would run across it stands before the mark.
  */
 export function stackLane(
   events: readonly { key: string; x: number; width: number; major?: boolean }[],
-  { mark, gap, rows, end }: { mark: number; gap: number; rows: number; end: number },
+  { mark, gap, rows, end, line: across = Infinity }: { mark: number; gap: number; rows: number; end: number; line?: number },
 ): LanePlace[] {
   /** For each row: where it is free from, and where its last mark ends. */
   const lines: { free: number; mark: number; last: LanePlace; major: boolean }[] = []
-  return events.map((event) => {
+  const places = events.map((event) => {
     const start = event.x - mark / 2
+    if (event.x < across && event.x + mark / 2 + event.width > across) {
+      const free = lines.findIndex((line) => line.free <= start - event.width)
+      const row = free === -1 && lines.length < rows && start >= event.width ? lines.length : free
+      if (row !== -1) {
+        const place: LanePlace = { key: event.key, x: event.x, row, labelled: true, before: true }
+        lines[row] = { free: event.x + mark / 2 + gap, mark: event.x + mark / 2 + gap, last: place, major: Boolean(event.major) }
+        return place
+      }
+    }
     const markEnd = event.x + mark / 2 + gap
     const labelled = event.x + mark / 2 + event.width <= end
     let row = lines.findIndex((line) => line.free <= start)
@@ -168,6 +180,20 @@ export function stackLane(
     lines[place.row] = { free: place.labelled ? markEnd + event.width : markEnd, mark: markEnd, last: place, major: Boolean(event.major) }
     return place
   })
+  const wide = new Map(events.map((event) => [event.key, event.width]))
+  const startOf = (place: LanePlace) => place.x - mark / 2 - (place.labelled && place.before ? wide.get(place.key)! : 0)
+  const endOf = (place: LanePlace) => place.x + mark / 2 + (place.labelled && !place.before ? wide.get(place.key)! : 0)
+  places.forEach((place, index) => {
+    if (place.labelled) return
+    const next = places.slice(index + 1).find((other) => other.row === place.row), last = places.slice(0, index).filter((other) => other.row === place.row).at(-1)
+    const own = wide.get(place.key)!
+    const after = endOf(place) + own <= Math.min(end, next ? startOf(next) - gap : Infinity)
+    const before = startOf(place) - own >= (last ? endOf(last) + gap : 0)
+    if (!after && !before) return
+    place.labelled = true
+    place.before = before && (!after || (place.x < across && endOf(place) > across))
+  })
+  return places
 }
 
 /** The next cell that exists that way in a grid with holes, the same one at an edge, or null for another key. */

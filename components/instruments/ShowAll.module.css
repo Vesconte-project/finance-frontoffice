@@ -30,9 +30,23 @@
   outline-offset: 2px;
 }
 
+/* What stands only in the short list: a group's name over the first of its rows that is drawn. */
+.root [data-short-only] {
+  display: none;
+}
+
 @media (max-width: 767.98px) {
   .root:not([data-all]) [data-late] {
     display: none;
+  }
+
+  .root:not([data-all]) [data-short-only] {
+    display: block;
+  }
+
+  /* Rows are left out here, in the middle. */
+  .root:not([data-all]) [data-after-gap] {
+    border-top: 1px dashed var(--line-strong);
   }
 
   .button {

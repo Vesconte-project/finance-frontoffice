@@ -189,7 +189,9 @@ export function useCells({ rows, columns, exists, rest }: { rows: number; column
       const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-r]')
       if (!cell) return
       if (event.key === 'Escape') return setPlace(null)
-      const next = stepInGrid({ r: Number(cell.dataset.r), c: Number(cell.dataset.c) }, event.key, exists, rows, columns)
+      // A list can leave out rows in its middle: the arrows step over them.
+      const drawn = (r: number, c: number) => exists(r, c) && ref.current?.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.getClientRects().length !== 0
+      const next = stepInGrid({ r: Number(cell.dataset.r), c: Number(cell.dataset.c) }, event.key, drawn, rows, columns)
       if (!next) return
       event.preventDefault()
       ref.current?.querySelector<HTMLElement>(`[data-r="${next.r}"][data-c="${next.c}"]`)?.focus()

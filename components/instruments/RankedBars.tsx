@@ -4,7 +4,7 @@ import MiniLine from '@/components/instruments/MiniLine'
 import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import { lateRows } from '@/lib/instruments/rows'
+import { afterGap, lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit, RankedRow } from '@/lib/instruments/view'
 import styles from './RankedBars.module.css'
 
@@ -48,6 +48,7 @@ export default function RankedBars({
   miniLabel,
   flows = false,
   ends,
+  bothEnds = false,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -65,6 +66,8 @@ export default function RankedBars({
   /** Two columns on a wide panel. */
   flows?: boolean
   ends?: readonly [left: string, right: string]
+  /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
+  bothEnds?: boolean
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
@@ -72,7 +75,7 @@ export default function RankedBars({
   const span = high - low || 1
   const zero = (-low / span) * 100
   const named = rows.filter((row) => !row.rest)
-  const late = lateRows(named.length, { keep: (index) => named[index].key === selected })
+  const late = lateRows(named.length, { bothEnds, keep: (index) => named[index].key === selected })
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
@@ -105,7 +108,7 @@ export default function RankedBars({
             </>
           )
           return (
-            <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined} data-late={row.rest ? undefined : late[named.indexOf(row)]}>
+            <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined} data-late={row.rest ? undefined : late[named.indexOf(row)]} data-after-gap={bothEnds && afterGap(late, named.indexOf(row)) ? '' : undefined}>
               {onSelect && !row.rest && row.value !== null
                 ? <button type="button" className={styles.row} aria-pressed={row.key === selected} onClick={() => onSelect(row.key)}>{body}</button>
                 : row.href && !row.rest

@@ -104,6 +104,11 @@
   text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface);
 }
 
+/* Where its row has room only before the mark. */
+.event[data-before='true'] {
+  flex-direction: row-reverse;
+}
+
 /* A title that reaches past today stands on the surface, so the line does not run through it. */
 .event[data-crosses='true'] span {
   padding-inline: 2px;

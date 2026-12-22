@@ -4,7 +4,7 @@ import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 're
 import ChartContainer from '@/components/charts/ChartContainer'
 import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
 import type { MapPlace } from '@/lib/instruments/charts-market'
-import { keepClear, nearestPlace, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { namesBeside, nearestPlace, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import { LAND } from '@/lib/instruments/land'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -12,12 +12,15 @@ import styles from './PlaceMap.module.css'
 
 /** The Pacific is left out: no country here sits in it. */
 const WEST = -128, EAST = 156, NORTH = 76, SOUTH = -48
+/** A degree of latitude is drawn this much longer than one of longitude, as on most maps: true at 45 degrees, where most of these countries are. */
+const TALL = Math.SQRT2
 
 /**
  * Where something is: one circle a country, its area the value, over the world in dots. It
  * says where, never how much exactly, so a list with the figures always stands beside it.
  *
- * Reading: hover, tap, or the arrow keys, largest first. Names stand where they fit.
+ * Reading: hover, tap, or the arrow keys, largest first. Each name stands inside its own circle or
+ * beside it; where circles crowd, the largest are named.
  *
  * Usage: `<PlaceMap ariaLabel="Oil output by country" unit={{ kind: 'percent' }} valueLabel="Share of output" places={places} />`
  */
@@ -54,21 +57,24 @@ export default function PlaceMap({ places, unit, ariaLabel, valueLabel }: {
       <ChartContainer className={styles.container} loadingText="">
         {({ width, height }) => {
           // One scale both ways: the map keeps its shape and sits in the middle.
-          const scale = Math.min(width / (EAST - WEST), height / (NORTH - SOUTH))
-          const wide = scale * (EAST - WEST), tall = scale * (NORTH - SOUTH)
+          const scale = Math.min(width / (EAST - WEST), height / ((NORTH - SOUTH) * TALL))
+          const wide = scale * (EAST - WEST), tall = scale * (NORTH - SOUTH) * TALL
           const left = (width - wide) / 2, top = (height - tall) / 2
           const x = scaleOf(WEST, EAST, left, left + wide), y = scaleOf(NORTH, SOUTH, top, top + tall)
           const dot = scale * 1.15
           const land = LAND.flatMap(([longitude, latitude]) => (longitude > WEST && longitude < EAST && latitude < NORTH && latitude > SOUTH
-            ? [`M${(x(longitude) - dot / 2).toFixed(1)} ${(y(latitude) - dot / 2).toFixed(1)}h${dot.toFixed(1)}v${dot.toFixed(1)}h-${dot.toFixed(1)}z`] : [])).join('')
+            ? [`M${(x(longitude) - dot / 2).toFixed(1)} ${(y(latitude) - (dot * TALL) / 2).toFixed(1)}h${dot.toFixed(1)}v${(dot * TALL).toFixed(1)}h-${dot.toFixed(1)}z`] : [])).join('')
           const largest = Math.min(46, Math.max(18, tall * 0.13))
           const drawn = places.map((place) => ({ ...place, x: x(place.longitude), y: y(place.latitude), r: Math.max(3, Math.sqrt(place.value / most) * largest) }))
-          const names = keepClear(drawn.map((place) => {
-            const half = (place.name.length * 6.6) / 2 + 2
-            const inside = place.r > half
-            const cy = inside ? place.y + 4 : place.y - place.r - 5
-            return { ...place, inside, cy, left: place.x - half, right: place.x + half, top: cy - 11, bottom: cy + 4 }
-          }), [], { left: 0, right: width, top: 0, bottom: height })
+          const wideOf = (name: string) => name.length * 6.6 + 4
+          const inside = drawn.filter((place) => place.r * 2 > wideOf(place.name))
+          const names = [
+            ...inside.map((place) => ({ key: place.key, label: place.name, x: place.x, y: place.y + 4 })),
+            ...namesBeside(
+              drawn.filter((place) => !inside.includes(place)).map((place) => ({ key: place.key, label: place.name, x: place.x, y: place.y, reach: place.r, wide: wideOf(place.name) })),
+              drawn, [], { left: 0, right: width, top: 0, bottom: height },
+            ).map((name) => ({ key: name.key, label: name.label, x: (name.left + name.right) / 2, y: name.bottom - 3 })),
+          ]
           const lit = index === null ? null : drawn[index] ?? null
           const read = (event: PointerEvent<SVGSVGElement>) => {
             const frame = event.currentTarget.getBoundingClientRect()
@@ -80,7 +86,7 @@ export default function PlaceMap({ places, unit, ariaLabel, valueLabel }: {
               <svg width={width} height={height} className={styles.svg} aria-hidden="true" onPointerDown={read} onPointerMove={read} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}>
                 <path d={land} className={styles.land} />
                 {drawn.map((place, order) => <circle key={place.key} cx={place.x} cy={place.y} r={place.r} className={styles.place} data-lit={order === index ? 'true' : undefined} />)}
-                {names.map((place) => <text key={place.key} x={place.x} y={place.cy} textAnchor="middle" className={styles.name}>{place.name}</text>)}
+                {names.map((place) => <text key={place.key} x={place.x} y={place.y} textAnchor="middle" className={styles.name}>{place.label}</text>)}
               </svg>
               {lit ? <Reading at={{ x: lit.x, y: lit.y - lit.r }} bounds={{ width, height }} title={lit.name} rows={[{ key: 'value', label: valueLabel, value: formatInstrumentValue(lit.value, unit) }]} /> : null}
             </div>

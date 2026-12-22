@@ -95,18 +95,26 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
             const x = scaleOf(0, longest, box.left, box.right - 8), y = scaleOf(floor, ceiling, box.bottom, box.top)
             const drawn = lines.map((line) => line.path.map((point) => ({ x: x(point.step), y: y(point.value) })))
             const stepTicks = niceTicks(0, longest, compact ? 4 : 8)
-            // Each line is named at its farthest point, the lit one first. Past eight lines only the lit one is: the rest wait for the pointer.
-            const names = keepClear(
-              lines.map((line, index) => {
-                const low = line.path.reduce((best, point, at) => (Math.abs(point.value) > Math.abs(line.path[best].value) ? at : best), 0)
-                const at = drawn[index][low]
-                const wide = line.label.length * 6.8 + 8
-                const left = Math.max(box.left, Math.min(box.right - wide, at.x - wide / 2))
-                const under = line.path[low].value <= 0
-                return { key: line.key, label: line.label, x: left + wide / 2, y: at.y + (under ? 15 : -7), left, right: left + wide, top: at.y + (under ? 3 : -19), bottom: at.y + (under ? 19 : -3) }
-              }).filter((name) => lines.length <= 8 || name.key === lit).sort((a, b) => Number(b.key === lit) - Number(a.key === lit)),
-              [], { left: 0, right: width, top: 0, bottom: height - 12 },
-            )
+            // Each line is named at its farthest point, the lit one first; where another name stands there, at the
+            // farthest point where its own line is the nearest one. Past eight lines only the lit one is: the rest wait for the pointer.
+            const nameAt = (index: number, at: number) => {
+              const line = lines[index], place = drawn[index][at], under = line.path[at].value <= 0
+              const wide = line.label.length * 6.8 + 8
+              const left = Math.max(box.left, Math.min(box.right - wide, place.x - wide / 2))
+              return { key: line.key, label: line.label, x: left + wide / 2, y: place.y + (under ? 15 : -7), left, right: left + wide, top: place.y + (under ? 3 : -19), bottom: place.y + (under ? 19 : -3) }
+            }
+            const names: ReturnType<typeof nameAt>[] = []
+            const order = lines.map((_, index) => index).filter((index) => lines[index].path.length > 0 && (lines.length <= 8 || lines[index].key === lit)).sort((a, b) => Number(lines[b].key === lit) - Number(lines[a].key === lit))
+            const clearOf = (name: ReturnType<typeof nameAt>) => keepClear([name], names, { left: 0, right: width, top: 0, bottom: height - 12 }).length > 0
+            const farthest = order.map((index) => ({ index, steps: lines[index].path.map((_, at) => at).sort((a, b) => Math.abs(lines[index].path[b].value) - Math.abs(lines[index].path[a].value)) }))
+            const left = farthest.filter(({ index, steps }) => { const name = nameAt(index, steps[0]); return clearOf(name) ? !names.push(name) : true })
+            for (const { index, steps } of left) {
+              const found = steps.map((at) => ({ at, name: nameAt(index, at) })).find(({ at, name }) => {
+                const middle = (name.top + name.bottom) / 2, own = Math.abs(drawn[index][at].y - middle)
+                return clearOf(name) && drawn.every((points, other) => other === index || points.every((point) => Math.abs(point.x - drawn[index][at].x) > 2 || Math.abs(point.y - middle) >= own))
+              })
+              if (found) names.push(found.name)
+            }
             const read = (event: PointerEvent<SVGRectElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
               const px = event.clientX - frame.left, py = event.clientY - frame.top

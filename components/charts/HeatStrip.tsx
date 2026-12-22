@@ -61,7 +61,7 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   }
   const brief = (value: number) => {
     const size = Math.abs(value)
-    const text = size.toFixed(size < 9.95 && scale.kind === 'signed' ? 1 : 0)
+    const text = size.toFixed(size < 9.95 && scale.kind === 'signed' && !('decimals' in scale.unit && scale.unit.decimals === 0) ? 1 : 0)
     return Number(text) === 0 ? '0' : `${value < 0 ? '\u2212' : scale.kind === 'signed' ? '+' : ''}${text}`
   }
   const lookOf = (cell: HeatCell): { sign?: string; strength: number } => {

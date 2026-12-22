@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { LIST_FIRST, TABLE_FIRST, lateRows, sortRows } from '../lib/instruments/rows'
+import { afterGap, EACH_END, LIST_FIRST, TABLE_FIRST, lateRows, sortRows } from '../lib/instruments/rows'
 
 test('a phone opens a list on 5 rows and a table on 8; two more are not worth a button', () => {
   assert.equal(lateRows(20).filter((late) => late === undefined).length, LIST_FIRST)
@@ -20,4 +20,11 @@ test('a missing value goes last whichever way the table is ordered', () => {
   assert.deepEqual(sortRows(rows, (row) => row.v, true).map((row) => row.v), [5, 2, 1, null])
   assert.deepEqual(sortRows(rows, (row) => row.v, false).map((row) => row.v), [1, 2, 5, null])
   assert.deepEqual(rows.map((row) => row.v), [2, null, 5, 1], 'the rows given are left as they were')
+})
+
+test('a list with two sides opens on both of its ends', () => {
+  const late = lateRows(14, { bothEnds: true })
+  assert.deepEqual(late.flatMap((item, index) => (item ? [] : [index])), [0, 1, 2, 11, 12, 13])
+  assert.deepEqual(late.flatMap((_, index) => (afterGap(late, index) ? [index] : [])), [14 - EACH_END])
+  assert.ok(lateRows(EACH_END * 2 + 2, { bothEnds: true }).every((item) => item === undefined))
 })
