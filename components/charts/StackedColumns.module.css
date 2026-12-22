@@ -1,4 +1,5 @@
 .root {
+  container: stacked-columns / inline-size;
   display: grid;
   gap: 0.75rem;
   min-width: 0;
@@ -94,6 +95,17 @@
   stroke: var(--text);
   stroke-width: 2;
   stroke-linejoin: round;
+}
+
+/* Narrow: the plot comes first, what names its parts under it. */
+@container stacked-columns (width < 32.5rem) {
+  .keys {
+    order: 1;
+  }
+
+  .plot ~ * {
+    order: 2;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

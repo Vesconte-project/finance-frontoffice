@@ -177,7 +177,7 @@ const ROWS: MemberRow[] = (() => {
 })()
 
 const line = (key: string, label: string, seed: number, start: number, middle: number, end: number): InstrumentSeries => ({ key, label, points: monthlySeries('2016-12', { seed, noise: 0.008, decimals: 1, through: [['2016-12', start], ['2020-06', middle], [LAST_MONTH, end]] }) })
-const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield if held to the end', points: monthlySeries('2008-01', { seed: 1401, absolute: true, noise: 0.1, decimals: 2, through: [['2008-01', 4.7], ['2008-11', 5.4], ['2012-08', 1.7], ['2013-12', 2.5], ['2016-07', 1.9], ['2018-11', 3.6], ['2020-08', 1.1], ['2023-10', 5.6], ['2024-09', 4.2], [LAST_MONTH, 4.5]] }) }
+const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', points: monthlySeries('2008-01', { seed: 1401, absolute: true, noise: 0.1, decimals: 2, through: [['2008-01', 4.7], ['2008-11', 5.4], ['2012-08', 1.7], ['2013-12', 2.5], ['2016-07', 1.9], ['2018-11', 3.6], ['2020-08', 1.1], ['2023-10', 5.6], ['2024-09', 4.2], [LAST_MONTH, 4.5]] }) }
 const COUPON: InstrumentSeries = { key: 'coupon', label: 'Average coupon', points: monthlySeries('2008-01', { seed: 1403, absolute: true, noise: 0.02, decimals: 2, through: [['2008-01', 5.2], ['2013-01', 3.6], ['2021-06', 2.6], [LAST_MONTH, 3.7]] }) }
 
 export const QABND_HOLDINGS: FundHoldings = {

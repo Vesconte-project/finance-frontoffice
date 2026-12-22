@@ -9,7 +9,7 @@
   display: flex;
   min-width: 0;
   max-width: 100%;
-  overflow-x: auto;
+  min-width: 0;
 }
 
 .grid {
@@ -174,5 +174,17 @@
 
   .mark[aria-pressed='true'] {
     background: Highlight;
+  }
+}
+
+@media (max-width: 429.98px) {
+  .controls {
+    --segmented-option-padding: 6px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .controls {
+    --segmented-option-padding: 2px;
   }
 }

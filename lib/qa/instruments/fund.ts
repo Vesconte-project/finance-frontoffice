@@ -294,7 +294,7 @@ const priced = (key: string, label: string, seed: number, through: readonly (rea
   const series: InstrumentSeries = { key, label, points: monthlySeries('2010-01', { seed, noise, decimals: 1, through }) }
   return { key, label, series, ranges: rangesFor([series], ['5Y', 'All'], { ...RATE_CHANGE, decimals: 1 }) }
 }
-const LOSING: InstrumentSeries = { key: 'losing', label: 'Losing money', points: monthlySeries('2010-01', { seed: 509, noise: 0.05, decimals: 1, through: [['2010-01', 7.8], ['2012-01', 4.1], ['2016-02', 6.9], ['2018-06', 4.4], ['2020-09', 11.6], ['2022-06', 6.2], [LAST_MONTH, 5.1]] }) }
+const LOSING: InstrumentSeries = { key: 'losing', label: 'At a loss', points: monthlySeries('2010-01', { seed: 509, noise: 0.05, decimals: 1, through: [['2010-01', 7.8], ['2012-01', 4.1], ['2016-02', 6.9], ['2018-06', 4.4], ['2020-09', 11.6], ['2022-06', 6.2], [LAST_MONTH, 5.1]] }) }
 
 export const QAWLD_HOLDINGS: FundHoldings = {
   past: PAST,
@@ -376,7 +376,7 @@ function factor(key: string, name: string, href: string | undefined, axis: Scatt
   const bell = () => (random() + random() + random() + random() - 2) * Math.sqrt(3)
   const moves = OWN_MOVES.map((move, index) => {
     const link = strength(index / (OWN_MOVES.length - 1))
-    return round((link * Math.max(-3, Math.min(3, move / own)) + Math.sqrt(1 - link * link) * bell()) * size)
+    return round((link * (key === 'market' ? move / own : Math.max(-3, Math.min(3, move / own))) + Math.sqrt(1 - link * link) * bell()) * size)
   })
   const over = (weeks: number) => round(together(moves.slice(-weeks), OWN_MOVES.slice(-weeks)))
   const dates = WEEK_DATES.map((date, index) => ({ date, index })).filter(({ index }) => index >= 51 && (WEEK_DATES.length - 1 - index) % 4 === 0)
@@ -487,7 +487,7 @@ const CAPITAL_LINES = STARTS_FROM.map((year) => {
   })
   const step = year < 2012 ? 10 : 5
   const kept = <T,>(points: readonly T[]) => points.filter((_, index) => index === 0 || (points.length - 1 - index) % step === 0)
-  return { year, first, series: [{ key: 'both', label: 'One share and its payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
+  return { year, first, series: [{ key: 'both', label: 'With its payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
 })
 
 /** The dividends its companies pay in a quarter, day by day. The small ones of a week stand together. */

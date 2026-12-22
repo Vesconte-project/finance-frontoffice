@@ -88,7 +88,7 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
               <Choice
                 label="Price to"
                 analyticsId="fund_price_measure"
-                options={[...price.measures, { key: 'losing', label: 'Losing money' }]}
+                options={[...price.measures, { key: 'losing', label: 'At a loss' }]}
                 panels={Object.fromEntries([
                   ...price.measures.map((measure) => [measure.key, <SeriesChart key={measure.key} ariaLabel={`Price to ${measure.label.toLowerCase()}`} unit={{ kind: 'index' }} series={[measure.series]} ranges={measure.ranges} height="13rem" />] as const),
                   ['losing', <SeriesChart key="losing" ariaLabel="Weight in companies losing money" unit={PERCENT} series={[price.losing!]} ranges={price.losingRanges} height="13rem" />] as const,

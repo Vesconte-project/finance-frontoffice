@@ -315,7 +315,7 @@ const UNCHANGED = UNCHANGED_FROM.map((year) => {
     return { date: point.date, value: round((point.value / kept[0].value) * 100 * Math.exp(index === 0 ? 0 : behind)) }
   })
   const series: InstrumentSeries[] = [
-    { key: 'index', label: 'The index as it changed', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
+    { key: 'index', label: 'As it changed', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
     { key: 'list', label: 'The old list, never changed', points: list },
   ]
   return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE })) }

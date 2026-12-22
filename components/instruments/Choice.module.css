@@ -15,3 +15,9 @@
 .row > * {
   max-width: 100%;
 }
+
+@media (max-width: 359.98px) {
+  .row {
+    --segmented-option-padding: 5px;
+  }
+}

@@ -17,8 +17,8 @@ const LINK = { kind: 'index', decimals: 2 } as const
  * and whether the link held, year by year, with the range it could lie in.
  */
 export default function MovedWith({ weeks, own, ownAxis, windows, factors }: FundExposure['link']) {
-  const [span, setSpan] = useState(windows[2].key)
-  const [key, setKey] = useState(factors[1].key)
+  const [span, setSpan] = useState(windows[1].key)
+  const [key, setKey] = useState(factors[0].key)
   const chosen = factors.find((item) => item.key === key)!
   const count = windows.find((item) => item.key === span)!.weeks
   const dots = useMemo(() => {
