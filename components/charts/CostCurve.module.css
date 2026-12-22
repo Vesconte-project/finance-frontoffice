@@ -1,0 +1,176 @@
+.root {
+  container: cost-curve / inline-size;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: clamp(18rem, 14rem + 10vw, 24rem);
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.block {
+  fill: var(--chapter-measure, var(--accent));
+}
+
+.block[data-rest='true'] {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 30%, var(--surface));
+}
+
+.block[data-above='true'] {
+  fill: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+}
+
+.block[data-above='true'][data-rest='true'] {
+  fill: color-mix(in srgb, var(--text) 16%, var(--surface));
+}
+
+.block[data-lit='true'] {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.name {
+  fill: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.name[data-rest='true'] {
+  fill: var(--text);
+}
+
+.price {
+  stroke: var(--text);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+}
+
+.axisName {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.rows {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  min-height: 44px;
+  padding-block: 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.rowName {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.rowName small {
+  margin-left: 0.5rem;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.rowValue {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+}
+
+.track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 8px;
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.bar[data-above='true'] {
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+}
+
+.mark {
+  position: absolute;
+  inset-block: -4px;
+  width: 0;
+  border-left: 2px dashed var(--text);
+}
+
+a.row:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+}
+
+@container cost-curve (width < 36rem) {
+  .plot,
+  .table {
+    display: none;
+  }
+
+  .rows {
+    display: grid;
+  }
+
+  .rows li + li {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .axisName {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .block {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .name {
+    fill: CanvasText;
+  }
+
+  .bar {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

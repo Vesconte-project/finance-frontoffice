@@ -1,14 +1,15 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import { placeXLabels, twoGridValues } from '@/components/charts/TemporalLineChart'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { gapAt, gapsOf, lastTime, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
-import type { InstrumentSeries, InstrumentUnit, SeriesGap, SeriesRange } from '@/lib/instruments/view'
+import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
+import { gapAt, gapsOf, lastTime, logTicks, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
 
 /** The first line carries the measure's colour; the others are ink, told apart by weight and dash. */
@@ -32,6 +33,13 @@ const gapName = (gap: SeriesGap) =>
  * Lines that are compared can begin at one point: give each range its own `series` (0% on its
  * first date) and the chart the unit those values are in.
  *
+ * `area` shades and names what stands between two lines (payouts, between a price and the same
+ * with payouts) or a range of its own (uncertainty). `spans` shades named dates behind the
+ * lines. A range with `log` draws equal changes as equal distances. `range` and `onRangeChange`
+ * let another block follow the same dates; `cursor` and `onCursor` make two aligned charts read
+ * the same day. `marks` names what happened on a date, on the line and in its reading.
+ * `expectedFrom` draws the lines dashed from the date on which they become a forecast.
+ *
  * Usage: `<SeriesChart ariaLabel="US dollars for one euro" unit={{ kind: 'rate', currency: 'USD' }}
  *   series={[{ key: 'eur', label: 'Rate', points }]} ranges={ranges} defaultRange="10Y" />`
  */
@@ -41,6 +49,14 @@ export default function SeriesChart({
   ariaLabel,
   ranges = [],
   defaultRange,
+  range: givenRange,
+  onRangeChange,
+  area,
+  spans = [],
+  marks = [],
+  expectedFrom,
+  cursor,
+  onCursor,
   gaps = [],
   reference,
   fill,
@@ -54,6 +70,18 @@ export default function SeriesChart({
   ranges?: readonly SeriesRange[]
   /** A range's key; the longest by default. */
   defaultRange?: string
+  /** The range shown, when the page holds it; with `onRangeChange`. */
+  range?: string
+  onRangeChange?: (key: string) => void
+  area?: SeriesArea
+  spans?: readonly SeriesSpan[]
+  /** At most about eight. */
+  marks?: readonly SeriesMark[]
+  /** The last date that happened; what follows is somebody's forecast, named in the legend. */
+  expectedFrom?: { date: InstrumentDate; label: string }
+  /** The date read, when two charts share it; with `onCursor`. */
+  cursor?: InstrumentDate | null
+  onCursor?: (date: InstrumentDate | null) => void
   /** Stretches with no value: the line stops, the stretch is marked and its reason written. One that names a series stops only that line. */
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
@@ -63,25 +91,37 @@ export default function SeriesChart({
   /** Least height of the plot; it grows with its panel. */
   height?: string
 }) {
-  const [rangeKey, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
+  const [ownRange, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
+  const rangeKey = givenRange ?? ownRange
   const range = ranges.find((item) => item.key === rangeKey) ?? ranges.at(-1)
-  const [stopIndex, setStopIndex] = useState<number | null>(null)
+  const [ownStop, setOwnStop] = useState<number | null>(null)
+  const clipId = useId()
   const [readingSize, setReadingSize] = useState({ width: 150, height: 64 })
   const plotRef = useRef<HTMLDivElement>(null)
-  const shading = fill ?? (series.length === 1 ? 'floor' : 'none')
+  const shading = fill ?? (series.length === 1 && !area ? 'floor' : 'none')
 
-  const { lines, stops, from, to, shownGaps } = useMemo(() => {
+  const { lines, stops, from, to, shownGaps, shownSpans, band } = useMemo(() => {
     const shown = series.map((item) => range?.series?.find((own) => own.key === item.key) ?? item)
     const end = lastTime(shown)
     const first = Math.min(...shown.map((item) => timeOf(item.points[0]?.date ?? '')).filter(Number.isFinite))
     const start = Math.max(first, range ? timeOf(range.from) : first)
     const drawn = shown.map((item) => timed(item.points, start))
     const visible = gaps.filter((gap) => timeOf(gap.to) >= start && timeOf(gap.from) <= end)
-    return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible }
-  }, [series, gaps, range])
+    return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible,
+      shownSpans: spans.filter((span) => timeOf(span.to) >= start && timeOf(span.from) <= end),
+      band: area && 'points' in area ? area.points.filter((point) => timeOf(point.date) >= start) : null }
+  }, [series, gaps, range, spans, area])
+
+  const stopIndex = cursor === undefined ? ownStop : cursor === null || stops.length === 0 ? null : nearestStop(stops, timeOf(cursor))
+  const setStopIndex = useCallback((index: number | null) => {
+    setOwnStop(index)
+    onCursor?.(index === null ? null : stops[index]?.date ?? null)
+  }, [onCursor, stops])
+  const shownMarks = marks.filter((mark) => timeOf(mark.date) >= from && timeOf(mark.date) <= to)
 
   const chooseRange = (key: string) => {
     setRangeKey(key)
+    onRangeChange?.(key)
     setStopIndex(null)
   }
 
@@ -101,7 +141,7 @@ export default function SeriesChart({
     }
     document.addEventListener('pointerdown', dismiss)
     return () => document.removeEventListener('pointerdown', dismiss)
-  }, [reading])
+  }, [reading, setStopIndex])
 
   const last = stops.length - 1
   const onKeyDown = (event: KeyboardEvent) => {
@@ -143,6 +183,19 @@ export default function SeriesChart({
       }]
     })
   }
+  /** The low and high of the shaded range on a date, when it has its own. */
+  const bandAt = (index: number) => {
+    const stop = stops[index]
+    if (!band || !stop) return null
+    const point = band.reduce<(typeof band)[number] | null>((found, item) => (timeOf(item.date) <= stop.time ? item : found), null)
+    return point ? `${formatInstrumentValue(point.low, unit)} to ${formatInstrumentValue(point.high, unit)}` : null
+  }
+  /** What happened nearest a stop, within `reach` of it. */
+  const markAt = (index: number, reach: number) => {
+    const time = stops[index]?.time ?? 0
+    const near = shownMarks.map((mark) => ({ mark, away: Math.abs(timeOf(mark.date) - time) })).sort((a, b) => a.away - b.away)[0]
+    return near && near.away <= reach ? near.mark : null
+  }
   const dateAt = (index: number) => {
     const stop = stops[index]
     const gap = sharedGap(index)
@@ -151,14 +204,15 @@ export default function SeriesChart({
   const spoken = (index: number) => {
     const gap = sharedGap(index)
     const values = rowsAt(index).map((row) => (series.length > 1 ? `${row.label} ${row.value}` : row.value)).join(', ')
-    return `${dateAt(index)}: ${gap ? gap.reason : values}`
+    const mark = markAt(index, (to - from) * 0.012)
+    return `${dateAt(index)}: ${gap ? gap.reason : values}${bandAt(index) ? `, ${area!.label} ${bandAt(index)}` : ''}${mark ? `. ${mark.label}` : ''}`
   }
 
   const changes = range?.changes ?? []
   const onePeriod = changes.every((change) => change.period === changes[0].period)
   // A line is named once: on its change row, or in the legend when it has none.
   const unnamed = series.length === 1
-    ? (reference ? [0] : [])
+    ? (reference || area || shownSpans.length > 0 || expectedFrom ? [0] : [])
     : series.flatMap((item, index) => (changes.some((change) => change.series === item.key) ? [] : [index]))
 
   return (
@@ -191,12 +245,16 @@ export default function SeriesChart({
         </div>
       ) : null}
 
-      {unnamed.length > 0 || reference ? (
+      {unnamed.length > 0 || reference || area || shownSpans.length > 0 || expectedFrom ? (
         <ul className={styles.legend} aria-label="Lines">
+          {area ? <li><i className={styles.swatch} data-line="area" data-own={'points' in area ? 'true' : undefined} aria-hidden="true" />{area.label}</li> : null}
+          {area?.crossed ? <li><i className={styles.swatch} data-line="crossed" aria-hidden="true" />{area.crossed}</li> : null}
+          {shownSpans.filter((span, index) => shownSpans.findIndex((other) => other.label === span.label) === index).map((span) => <li key={span.label}><i className={styles.swatch} data-line="span" data-look={span.look} aria-hidden="true" />{span.label}</li>)}
           {unnamed.map((index) => (
             <li key={series[index].key}><i className={styles.swatch} data-line={LINES[index]} aria-hidden="true" />{series[index].label}</li>
           ))}
           {reference ? <li><i className={styles.swatch} data-line="reference" aria-hidden="true" />{reference.label}</li> : null}
+          {expectedFrom ? <li><i className={styles.swatch} data-line="expected" aria-hidden="true" />{expectedFrom.label}</li> : null}
         </ul>
       ) : null}
 
@@ -221,28 +279,65 @@ export default function SeriesChart({
             const values = lines.flatMap((points) => points.map((point) => point.value))
             if (values.length === 0) return null
             if (reference) values.push(reference.value)
+            if (band) values.push(...band.flatMap((point) => [point.low, point.high]))
             if (shading === 'zero') values.push(0)
             // Not Math.min(...values): a daily history since the sixties is too many arguments.
             const min = values.reduce((low, value) => Math.min(low, value), Infinity)
             const max = values.reduce((high, value) => Math.max(high, value), -Infinity)
+            const log = range?.log === true && min > 0
             const spread = max - min || Math.max(1, Math.abs(min) * 0.03)
-            const floor = min - spread * 0.08
-            const ceiling = max + spread * 0.08
+            const floor = log ? min / (max / min) ** 0.08 : min - spread * 0.08
+            const ceiling = log ? max * (max / min) ** 0.08 : max + spread * 0.08
             const crossesZero = floor < 0 && ceiling > 0
             // Zero is written when the scale crosses it, in place of a gridline beside it.
-            const ticks = twoGridValues(floor, ceiling).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
+            const ticks = (log ? logTicks(floor, ceiling) : twoGridValues(floor, ceiling)).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
             if (crossesZero) ticks.push(0)
             const labels = ticks.map((tick) => formatAxisValue(tick, unit))
             const right = Math.max(...labels.map((label) => label.length)) * (compact ? 7.9 : 7.3) + 12
             const box = { left: 4, top: 10, width: Math.max(1, width - 4 - right), height: Math.max(1, tall - 34) }
             const xOf = (time: number) => box.left + (to > from ? (time - from) / (to - from) : 0.5) * box.width
-            const yOf = (value: number) => box.top + (1 - (value - floor) / (ceiling - floor)) * box.height
+            const yOf = (value: number) => box.top + (1 - (log ? Math.log(value / floor) / Math.log(ceiling / floor) : (value - floor) / (ceiling - floor))) * box.height
             const baseline = shading === 'zero' || crossesZero ? yOf(0) : box.top + box.height
+            const cut = expectedFrom ? timeOf(expectedFrom.date) : Infinity
             const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key)).map((run) => {
+              const stepped = series[line].draw === 'steps'
               const kept = thin(run, (time) => Math.round(xOf(time)))
-              const drawing = kept.map((point, index) => `${index ? 'L' : 'M'}${xOf(point.time).toFixed(1)} ${yOf(point.value).toFixed(1)}`).join('')
-              return { line: drawing, area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z` }
+              const place = (some: typeof kept) => pathOf(some.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })), stepped)
+              const drawing = place(kept)
+              const known = kept.filter((point) => point.time <= cut)
+              return {
+                line: place(known),
+                expected: known.length < kept.length ? place(kept.slice(Math.max(0, known.length - 1))) : null,
+                area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z`,
+              }
             }))
+            // The outline of what stands between two lines, out along one and back along the other.
+            const outline = (() => {
+              if (!area) return null
+              const place = (points: readonly { time: number; value: number }[]) => points.map((point) => `${xOf(point.time).toFixed(1)} ${yOf(point.value).toFixed(1)}`)
+              const edge = (key: string) => thin(lines[series.findIndex((item) => item.key === key)] ?? [], (time) => Math.round(xOf(time)))
+              const upper = band ? band.map((point) => ({ time: timeOf(point.date), value: point.high })) : 'between' in area ? edge(area.between[0]) : []
+              const lower = band ? band.map((point) => ({ time: timeOf(point.date), value: point.low })) : 'between' in area ? edge(area.between[1]) : []
+              if (upper.length < 2 || lower.length < 2) return null
+              // The whole plot under a line: each half of a crossing pair is cut to it.
+              const under = (points: typeof upper) => `M${place(points).join('L')}V${box.top + box.height}H${xOf(points[0].time).toFixed(1)}Z`
+              return { all: `M${place(upper).join('L')}L${place([...lower].reverse()).join('L')}Z`, underUpper: under(upper), underLower: under(lower) }
+            })()
+            const spots = shownMarks.flatMap((mark, index) => {
+              const point = valueAt(lines[0], timeOf(mark.date))
+              return point ? [{ mark, number: index + 1, x: xOf(timeOf(mark.date)), y: yOf(point.value) }] : []
+            })
+            // Names stand on two lines at the top; one without room keeps its number, and the list below names it.
+            const names = compact ? [] : keepClear([14, 30, 46].flatMap((y) => spots.map((spot) => {
+              const wide = spot.mark.label.length * 6.3 + 6
+              const left = spot.x + 6 + wide <= box.left + box.width ? spot.x + 6 : spot.x - 6 - wide
+              return { ...spot, y0: spot.y, y: box.top + y, atRight: left > spot.x, left, right: left + wide, top: box.top + y - 11, bottom: box.top + y + 4 }
+            })).filter((name, index, all) => {
+              // One line of the three each: the first where it covers no other's line down.
+              const same = all.filter((other) => other.mark.key === name.mark.key)
+              return same.indexOf(name) === spots.findIndex((spot) => spot.mark.key === name.mark.key) % 3
+            }), spots.map((spot) => ({ left: spot.x - 1, right: spot.x + 1, top: spot.y - 6, bottom: spot.y + 6 })))
+
             const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
             const xLabels = placeXLabels(
               xTicks.map((tick, index) => ({ index, label: tick.label })),
@@ -260,6 +355,7 @@ export default function SeriesChart({
               const share = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
               setStopIndex(nearestStop(stops, from + share * (to - from)))
             }
+            const readMark = stopIndex === null ? null : markAt(stopIndex, ((to - from) / box.width) * 9)
             const key = `${range?.key}:${stops.length}`
             return (
               <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
@@ -276,14 +372,44 @@ export default function SeriesChart({
                     const wide = Math.max(6, end - left)
                     return <rect key={`${gap.series}:${gap.from}`} x={(left + end - wide) / 2} y={box.top} width={wide} height={box.height} rx={2} className={styles.gap} data-series-gap={gap.from} />
                   })}
+                  {shownSpans.map((span) => {
+                    const left = xOf(Math.max(from, timeOf(span.from))), end = xOf(Math.min(to, timeOf(span.to)))
+                    return <rect key={span.from} x={left} y={box.top} width={Math.max(2, end - left)} height={box.height} className={styles.span} data-look={span.look} />
+                  })}
+                  {expectedFrom && cut < to ? <rect x={xOf(cut)} y={box.top} width={box.left + box.width - xOf(cut)} height={box.height} className={styles.ahead} /> : null}
+                  {outline && area?.crossed ? (
+                    <>
+                      <clipPath id={`${clipId}-a`}><path d={outline.underUpper} /></clipPath>
+                      <clipPath id={`${clipId}-b`}><path d={outline.underLower} /></clipPath>
+                      <path d={outline.all} className={styles.between} clipPath={`url(#${clipId}-a)`} />
+                      <path d={outline.all} className={styles.crossed} clipPath={`url(#${clipId}-b)`} />
+                    </>
+                  ) : outline ? <path d={outline.all} className={styles.between} data-own={band ? 'true' : undefined} /> : null}
                   {shading === 'none' ? null : paths[0].map((run, index) => (
                     <path key={`area-${key}-${index}`} d={run.area} className={styles.area} />
                   ))}
                   {reference ? <line x1={box.left} x2={box.left + box.width} y1={yOf(reference.value)} y2={yOf(reference.value)} className={styles.reference} /> : null}
                   {/* The subject is drawn last, over the others. */}
-                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => runs.map((run, index) => (
-                    <path key={`${key}-${line}-${index}`} d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
+                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => series[line].draw === 'dots' ? lines[line].map((point) => (
+                    <circle key={`${key}-${line}-${point.date}`} cx={xOf(point.time)} cy={yOf(point.value)} r={compact ? 3 : 4} className={styles.spot} data-line={LINES[line]} />
+                  )) : runs.map((run, index) => (
+                    <g key={`${key}-${line}-${index}`}>
+                      <path d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
+                      {run.expected ? <path d={run.expected} className={styles.expected} data-line={LINES[line]} /> : null}
+                    </g>
                   )))}
+                  {names.map((name) => (
+                    <g key={name.mark.key}>
+                      <line x1={name.x} x2={name.x} y1={name.y - 9} y2={name.y0 - 7} className={styles.markStem} />
+                      <text x={name.atRight ? name.left : name.right} y={name.y} textAnchor={name.atRight ? 'start' : 'end'} className={styles.markName}>{name.mark.label}</text>
+                    </g>
+                  ))}
+                  {spots.map((spot) => (compact ? (
+                    <g key={spot.mark.key}>
+                      <circle cx={spot.x} cy={spot.y} r="8" className={styles.mark} />
+                      <text x={spot.x} y={spot.y + 3.5} textAnchor="middle" className={styles.markNumber}>{spot.number}</text>
+                    </g>
+                  ) : <circle key={spot.mark.key} cx={spot.x} cy={spot.y} r="4" className={styles.mark} />))}
                   {xLabels.map(({ key: id, x, label }) => (
                     <text key={id} x={x} y={tall - 4} textAnchor="middle" className={temporal.axisLabel}>{label}</text>
                   ))}
@@ -313,6 +439,8 @@ export default function SeriesChart({
                         {row.otherDate ? <small>{row.otherDate}</small> : null}
                       </p>
                     ))}
+                    {bandAt(stopIndex!) ? <p className={styles.readingRow}><span>{area!.label}</span><strong>{bandAt(stopIndex!)}</strong></p> : null}
+                    {readMark ? <p className={styles.readingMark}><strong>{readMark.label}</strong>{readMark.text ? <span>{readMark.text}</span> : null}</p> : null}
                   </div>
                 ) : null}
               </div>
@@ -320,6 +448,12 @@ export default function SeriesChart({
           }}
         </ChartContainer>
       </div>
+
+      {shownMarks.length > 0 ? (
+        <ol className={styles.marks} aria-label="Marked dates">
+          {shownMarks.map((mark) => <li key={mark.key}><span>{mark.label}</span> <time dateTime={mark.date}>{formatInstrumentDate(mark.date.slice(0, 7))}</time></li>)}
+        </ol>
+      ) : null}
 
       {shownGaps.length > 0 ? (
         <ul className={styles.gaps} aria-label="Missing dates">

@@ -1,0 +1,170 @@
+.root {
+  container: price-lanes / inline-size;
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.root:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.lanes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr) 7.5rem;
+  align-items: center;
+  column-gap: 1.25rem;
+}
+
+.lane + .lane {
+  border-top: 1px solid var(--line-soft);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.name > i {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--text-body);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-style: normal;
+  line-height: 1.25rem;
+  text-align: center;
+}
+
+.name > span,
+.said {
+  display: grid;
+  min-width: 0;
+}
+
+.name a,
+.name strong {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.name a:hover {
+  color: var(--accent);
+}
+
+.name small,
+.said small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.said {
+  text-align: right;
+}
+
+.said strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  position: relative;
+  display: block;
+  height: clamp(5.5rem, 4rem + 3vw, 7rem);
+}
+
+.axis {
+  position: relative;
+  height: 1.5rem;
+}
+
+.container {
+  position: absolute !important;
+  inset: 0;
+}
+
+.svg {
+  display: block;
+  touch-action: pan-y;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 16%, transparent);
+}
+
+.line {
+  fill: none;
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.base {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.crosshair {
+  stroke: var(--text);
+  stroke-width: 1.25;
+}
+
+.dot {
+  fill: var(--chapter-measure, var(--accent));
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+/* Narrow: the name and the figure over the lane. */
+@container price-lanes (width < 40rem) {
+  .lane {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.125rem 0.75rem;
+    padding-top: 0.5rem;
+  }
+
+  .plot,
+  .axis {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+
+  .plot {
+    height: 5rem;
+  }
+
+  .lane:last-child {
+    padding-top: 0;
+  }
+
+  .name a {
+    display: inline-flex;
+    min-height: 24px;
+  }
+}
+
+@media (forced-colors: active) {
+  .line,
+  .base,
+  .crosshair {
+    stroke: CanvasText;
+  }
+
+  .area {
+    fill: none;
+  }
+}

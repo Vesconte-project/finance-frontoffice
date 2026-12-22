@@ -5,7 +5,7 @@
 }
 
 /* A chart that fills its panel takes the height the row gives it. */
-.panel:has(> [data-series-chart]) {
+.panel:has(> :is([data-series-chart], [data-fills])) {
   align-content: stretch;
   grid-auto-rows: auto;
 }

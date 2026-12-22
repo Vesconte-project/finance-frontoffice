@@ -1,0 +1,132 @@
+.root {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1.25rem 1.75rem;
+  border-radius: 6px;
+  outline-offset: 6px;
+}
+
+.grid:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.panel {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.name a,
+.name strong {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.name a:hover {
+  color: var(--accent);
+}
+
+.name small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.plots {
+  display: grid;
+  gap: 4px;
+  touch-action: pan-y;
+}
+
+.line {
+  position: relative;
+  height: 56px;
+}
+
+.line[data-kind='price'] {
+  height: 36px;
+}
+
+.line svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.path {
+  fill: none;
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.line[data-kind='price'] .path {
+  stroke: var(--text);
+  stroke-width: 1.4;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 14%, transparent);
+}
+
+.zero {
+  stroke: var(--line-strong);
+  vector-effect: non-scaling-stroke;
+}
+
+.dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  background: var(--chapter-measure, var(--accent));
+  translate: -50% -50%;
+}
+
+.line[data-kind='price'] .dot {
+  background: var(--text);
+}
+
+.said {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0;
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+}
+
+.said strong {
+  margin-left: auto;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+@media (forced-colors: active) {
+  .path {
+    stroke: CanvasText !important;
+  }
+
+  .area {
+    fill: none;
+  }
+}
