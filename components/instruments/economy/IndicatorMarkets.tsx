@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import DotRows from '@/components/charts/DotRows'
 import HeatStrip from '@/components/charts/HeatStrip'
@@ -23,6 +23,7 @@ import type { ViewChoice } from '@/lib/view-params'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const TIMES: InstrumentUnit = { kind: 'index' }
+const SIDES = { above: 'higher than expected', below: 'lower than expected' } as const
 const unitOf = (asset: MovedAsset): InstrumentUnit => (asset.unit === 'points' ? { kind: 'points', decimals: 2 } : PERCENT)
 
 /** What the number has meant for bonds, currencies, sectors and companies. */
@@ -35,13 +36,10 @@ export default function IndicatorMarkets({ markets, assets, mentions, climates, 
 }) {
   const known = useViewValue(knownChoice)
   const data = markets[known]
-  const [key, setKey] = useState(assets[0].key)
-  const asset = assets.find((item) => item.key === key)!
-  const pick = <ChoiceControl listed label="Asset" options={assets.map((item) => ({ key: item.key, label: item.name }))} value={key} onChange={setKey} />
   return (
-    <InstrumentPage lead={<SameDay data={data} asset={asset} pick={pick} />}>
+    <InstrumentPage lead={<SameDay data={data} assets={assets} />}>
       <PanelPair>
-        <Weeks data={data} asset={asset} pick={pick} />
+        <Weeks data={data} assets={assets} />
         <Sectors data={data} />
       </PanelPair>
       <Companies data={data} />
@@ -51,16 +49,26 @@ export default function IndicatorMarkets({ markets, assets, mentions, climates, 
   )
 }
 
-function SameDay({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick: ReactNode }) {
+/** Each block chooses its own asset, so that a press never changes a chart out of sight. */
+function useAsset(assets: readonly MovedAsset[]) {
+  const [key, setKey] = useState(assets[0].key)
+  return {
+    asset: assets.find((item) => item.key === key)!,
+    pick: <ChoiceControl listed label="Asset" options={assets.map((item) => ({ key: item.key, label: item.name }))} value={key} onChange={setKey} />,
+  }
+}
+
+function SameDay({ data, assets }: { data: Markets; assets: readonly MovedAsset[] }) {
+  const { asset, pick } = useAsset(assets)
   const [years, setYears] = useState<'5' | '10'>('10')
   const { dots, fit } = data.assets[asset.key].sameDay[years]
   const last = dots[dots.length - 1]
   return (
-    <InstrumentPanel title="Same day" meta="From the close before to that day's close">
+    <InstrumentPanel title="Market move that day" meta="Across: 1 is a typical miss">
       <ScatterPath
         ariaLabel={`${asset.name} on release days`}
         itemName="Release"
-        x={{ label: 'Surprise, in usual sizes', unit: TIMES, signed: true }}
+        x={{ label: 'Higher or lower than expected', unit: TIMES, signed: true }}
         y={{ label: asset.name, unit: unitOf(asset), signed: true }}
         items={dots.map((dot) => ({ key: dot.period, name: formatInstrumentDate(dot.period), x: dot.surprise, y: dot.move }))}
         chosen={last.period}
@@ -75,16 +83,17 @@ function SameDay({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick
   )
 }
 
-function Weeks({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick: ReactNode }) {
+function Weeks({ data, assets }: { data: Markets; assets: readonly MovedAsset[] }) {
+  const { asset, pick } = useAsset(assets)
   const [side, setSide] = useState<'both' | 'above' | 'below'>('both')
   const { after, middle } = data.assets[asset.key]
-  const middles = (['above', 'below'] as const).filter((name) => side === 'both' || side === name).map((name): OverlayLine => ({ key: name, label: `Middle, ${name} expected`, group: name === 'above' ? 0 : 1, middle: true, path: middle[name].map((value, step) => ({ step, value })) }))
+  const middles = (['above', 'below'] as const).filter((name) => side === 'both' || side === name).map((name): OverlayLine => ({ key: name, label: `Typical, ${SIDES[name]}`, group: name === 'above' ? 0 : 1, middle: true, path: middle[name].map((value, step) => ({ step, value })) }))
   const shown = after.filter((item) => side === 'both' || item.side === side)
   return (
-    <InstrumentPanel title="The weeks after" meta={`${asset.name}, last ${after.length} releases`}>
+    <InstrumentPanel title="Next 20 trading days" meta={`${asset.name}, last ${after.length} releases`}>
       <dl className={styles.figures}>
         {(['above', 'below'] as const).filter((name) => side === 'both' || side === name).map((name) => (
-          <div key={name}><dt>Middle after 20 days, {name}</dt><dd>{formatSignedInstrumentValue(middle[name][20], unitOf(asset))}</dd></div>
+          <div key={name}><dt>Typical move, {SIDES[name]}</dt><dd>{formatSignedInstrumentValue(middle[name][20], unitOf(asset))}</dd></div>
         ))}
       </dl>
       <OverlayChart
@@ -92,13 +101,13 @@ function Weeks({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick: 
         unit={unitOf(asset)}
         stepName="trading day"
         startLabel="release"
-        groups={['Above expected', 'Below expected']}
+        groups={['Higher than expected', 'Lower than expected']}
         toned
         lines={[...shown.map((item): OverlayLine => ({ key: item.period, label: formatInstrumentDate(item.period), group: item.side === 'above' ? 0 : 1, path: item.days.map((value, step) => ({ step, value })) })), ...middles]}
       />
       <ChoiceRow>
         {pick}
-        <ChoiceControl label="Side" options={[{ key: 'both', label: 'Both' }, { key: 'above', label: 'Above' }, { key: 'below', label: 'Below' }]} value={side} onChange={setSide} />
+        <ChoiceControl label="Side" options={[{ key: 'both', label: 'Both' }, { key: 'above', label: 'Higher' }, { key: 'below', label: 'Lower' }]} value={side} onChange={setSide} />
       </ChoiceRow>
     </InstrumentPanel>
   )
@@ -115,12 +124,12 @@ function Sectors({ data }: { data: Markets }) {
         zero
         joined
         rowName="Sector"
-        legend={[{ look: 'measureDot', label: 'Above expected' }, { look: 'ring', label: 'Below expected' }]}
+        legend={[{ look: 'measureDot', label: 'Higher than expected' }, { look: 'ring', label: 'Lower than expected' }]}
         rows={data.sectors[days].map((sector) => ({
           key: sector.key, label: sector.name, basis: `${sector.releases} releases`,
           marks: sector.above === null || sector.below === null ? [] : [
-            { key: 'below', label: 'Below expected', value: sector.below, look: 'ring' as const },
-            { key: 'above', label: 'Above expected', value: sector.above, look: 'measureDot' as const },
+            { key: 'below', label: 'Lower than expected', value: sector.below, look: 'ring' as const },
+            { key: 'above', label: 'Higher than expected', value: sector.above, look: 'measureDot' as const },
           ],
           missing: sector.above === null ? 'Too few releases' : undefined,
         }))}
@@ -138,7 +147,7 @@ function Companies({ data }: { data: Markets }) {
   const [sector, setSector] = useState<(typeof SECTORS)[number]['key']>('all')
   const [size, setSize] = useState<'any' | 'large'>('any')
   const lists = data.companies[`${sector}:${size}`]
-  const most = Math.max(...[...lists.rose, ...lists.fell].map((row) => Math.abs(row.value ?? 0)))
+  const most = Math.max(...[...lists.higher, ...lists.lower].map((row) => Math.abs(row.value ?? 0)))
   return (
     <ResearchChapter
       id="companies"
@@ -152,8 +161,9 @@ function Companies({ data }: { data: Markets }) {
       )}
     >
       <PanelPair inside>
-        {lists.rose.length ? <InstrumentPanel title="Rose" meta="Average on releases above expected"><RankedBars ariaLabel="Companies that rose" unit={PERCENT} signed="price" max={most} rows={lists.rose} /></InstrumentPanel> : null}
-        {lists.fell.length ? <InstrumentPanel title="Fell" meta="Average on releases above expected"><RankedBars ariaLabel="Companies that fell" unit={PERCENT} signed="price" min={-most} rows={lists.fell} /></InstrumentPanel> : null}
+        {([['higher', 'Higher than expected'], ['lower', 'Lower than expected']] as const).map(([side, title]) => (
+          <InstrumentPanel key={side} title={title} meta="Average move that day"><RankedBars ariaLabel={`Companies that moved most, ${title.toLowerCase()}`} unit={PERCENT} signed="price" max={most} min={-most} rows={lists[side]} /></InstrumentPanel>
+        ))}
       </PanelPair>
     </ResearchChapter>
   )
@@ -164,24 +174,27 @@ function Mentions({ data }: { data: IndicatorMentions }) {
   const { rows } = data.phrases[phrase]
   const [sector, setSector] = useState(rows[0].key)
   const passages = data.passages[phrase][sector]
+  const share = (
+    <InstrumentPanel title="Share of companies" meta="In their reports, each year">
+      <HeatStrip
+        ariaLabel="Share of companies that mention it"
+        columns={data.years}
+        rows={rows}
+        scale={{ kind: 'amount', unit: { kind: 'percent', decimals: 0 }, min: 0, max: 80 }}
+        valueLabel="Companies that mention it"
+      />
+    </InstrumentPanel>
+  )
   return (
     <ResearchChapter
       id="mentions"
-      label="Who names it"
+      label="Companies that mention it"
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={<ChoiceControl label="Phrase" options={Object.entries(data.phrases).map(([value, item]) => ({ key: value, label: item.label }))} value={phrase} onChange={setPhrase} />}
     >
-      <PanelPair wide={passages.length ? 'first' : undefined} inside>
-        <InstrumentPanel title="Share of companies" meta="In their reports, each year">
-          <HeatStrip
-            ariaLabel="Share of companies naming it"
-            columns={data.years}
-            rows={rows}
-            scale={{ kind: 'amount', unit: { kind: 'percent', decimals: 0 }, min: 0, max: 80 }}
-            valueLabel="Companies naming it"
-          />
-        </InstrumentPanel>
-        {passages.length ? (
+      {passages.length ? (
+        <PanelPair wide="first" inside>
+          {share}
           <InstrumentPanel title="In their words" actions={<ChoiceControl listed label="Sector" options={rows.map((row) => ({ key: row.key, label: row.label }))} value={sector} onChange={setSector} />}>
             <ul className={styles.passages}>
               {passages.map((passage) => (
@@ -193,8 +206,8 @@ function Mentions({ data }: { data: IndicatorMentions }) {
               ))}
             </ul>
           </InstrumentPanel>
-        ) : null}
-      </PanelPair>
+        </PanelPair>
+      ) : share}
     </ResearchChapter>
   )
 }
@@ -205,8 +218,8 @@ function Climates({ rows, limits }: { rows: Choices<readonly ClimateRow[]>; limi
   return (
     <ResearchChapter
       id="climates"
-      label="After low and high"
-      measure={FUNDAMENTALS_MEASURES.cash}
+      label="After low and high inflation"
+      measure={FUNDAMENTALS_MEASURES.revenue}
       actions={<ChoiceControl label="Direction" options={[{ key: 'all', label: 'All' }, { key: 'rising', label: 'Rising' }, { key: 'falling', label: 'Falling' }]} value={way} onChange={setWay} />}
     >
       <InstrumentPanel title="Return after inflation" meta="Over the next 12 months">
@@ -217,16 +230,17 @@ function Climates({ rows, limits }: { rows: Choices<readonly ClimateRow[]>; limi
           zero
           readBy="mark"
           rowName="Inflation"
-          endName="Middle"
-          legend={[{ look: 'dot', label: 'One episode' }, { look: 'tick', label: 'Middle' }]}
+          endName="Typical"
+          dense
+          legend={[{ look: 'dot', label: 'One period' }, { look: 'tick', label: 'Typical' }]}
           rows={rows[way].map((row) => ({
             key: `${row.asset}-${row.level}`, group: row.asset, label: names[row.level],
             marks: [
               ...row.episodes.map((episode) => ({ key: episode.from, label: `From ${formatInstrumentDate(episode.from)}`, value: episode.value, look: 'dot' as const, note: `to ${formatInstrumentDate(episode.to)}` })),
-              ...(row.episodes.length ? [{ key: 'middle', label: 'Middle', value: row.middle, look: 'tick' as const }] : []),
+              ...(row.episodes.length ? [{ key: 'middle', label: 'Typical', value: row.middle, look: 'tick' as const }] : []),
             ],
             end: row.episodes.length ? formatSignedInstrumentValue(row.middle, PERCENT) : undefined,
-            missing: row.episodes.length ? undefined : 'No episodes',
+            missing: row.episodes.length ? undefined : 'No periods',
           }))}
         />
       </InstrumentPanel>

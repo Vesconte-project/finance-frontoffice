@@ -22,7 +22,8 @@ const signOf = (value: number) => (value < 0 ? 'down' : value > 0 ? 'up' : 'flat
 
 /**
  * What an owner earned a year, for every year bought and every year sold. The diagonal is
- * each single year; the reader's own year is outlined.
+ * each single year; the reader's own year is outlined. A loss carries a small corner mark, so
+ * that losses stand out without colour.
  *
  * Wide: the whole triangle, one real table. A year's name stands at the start of its row,
  * and the key takes the empty corner. Narrow (its panel under 44rem): one row for the
@@ -64,7 +65,7 @@ export default function EntryExitGrid({ data, ariaLabel, ownYear, onOwnYearChang
   const spoken = (cell: EntryExitCell) =>
     `${titleOf(cell)}: ${cell.value === null ? cell.missing : `${formatSignedInstrumentValue(cell.value, PERCENT)}${cell.sold > cell.bought ? ' a year' : ''}`}`
   // Its number is read on it: 4.5:1 in both themes.
-  const tint = (value: number) => ({ '--tint': `${(10 + strengthOf(value, full) * 38).toFixed(1)}%` }) as CSSProperties
+  const tint = (value: number) => ({ '--tint': `${(10 + strengthOf(value, full) * 34).toFixed(1)}%` }) as CSSProperties
 
   const read = place ? cellAt(place.r, place.c) : null
   // Newest sale first: the row's most asked-for number opens the list.

@@ -1,12 +1,11 @@
 import { besideChoice, knownOnChoice } from '../../instruments/view-choices'
 import type { CurrencyView, TabChoices } from '../../view-params'
-import { FED_OVERVIEW } from './central-bank'
 import { GRADE_VIEW as OIL_GRADE } from './commodity'
 import { COUNTRY_CHOICES, type CountrySlug } from './country'
 import { GRADE_VIEW } from './credit'
 import { COIN_CURRENCIES } from './crypto'
 import { READERS } from './currency'
-import { INFLATION_OVERVIEW, KNOWN_DATES } from './macro'
+import { KNOWN_DATES } from './macro'
 import { MATURITY_VIEW } from './yields'
 
 /**
@@ -27,9 +26,7 @@ const country = (slug: CountrySlug): TabChoices => {
   return { overview: [currency, beside, known], companies: [currency, known], calendar: [known] }
 }
 
-export const INFLATION_BESIDE = besideChoice(Object.entries(INFLATION_OVERVIEW.beside).map(([value, line]) => ({ value, label: line.label })))
 export const INFLATION_KNOWN_ON = knownOnChoice(KNOWN_DATES)
-export const FED_BESIDE = besideChoice(Object.entries(FED_OVERVIEW.others).map(([value, line]) => ({ value, label: line.label })))
 const EURO_READERS: CurrencyView = { ...dollars(READERS, 'Daily rate'), exact: true }
 
 const CHOICES: Readonly<Record<string, TabChoices>> = {
@@ -41,8 +38,7 @@ const CHOICES: Readonly<Record<string, TabChoices>> = {
   'currency/euro': { overview: [EURO_READERS], rates: [EURO_READERS] },
   'commodity/crude-oil': { overview: [OIL_GRADE] },
   'crypto/bitcoin': { overview: [dollars(COIN_CURRENCIES)] },
-  'macro/us-inflation': { overview: [INFLATION_BESIDE, INFLATION_KNOWN_ON], releases: [INFLATION_KNOWN_ON], markets: [INFLATION_KNOWN_ON] },
-  'central-bank/federal-reserve': { overview: [FED_BESIDE] },
+  'macro/us-inflation': { overview: [INFLATION_KNOWN_ON], releases: [INFLATION_KNOWN_ON], markets: [INFLATION_KNOWN_ON] },
   'yields/united-states': { overview: [MATURITY_VIEW] },
   'credit/united-states': { overview: [GRADE_VIEW] },
 }

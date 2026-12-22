@@ -1,6 +1,6 @@
 import type { HeatColumn, HeatRow, LaneEvent } from '../../instruments/charts-time'
 import type {
-  AfterRelease, AssetReaction, Choices, ClimateEpisode, ClimateRow, Companion, CostSince, CountryReading, IndicatorKnown, IndicatorMarkets, IndicatorMentions, IndicatorOverview, IndicatorReleases, LineRange,
+  AfterRelease, AssetReaction, Choices, ClimateEpisode, ClimateRow, Companion, CostSince, CountryReading, IndicatorKnown, IndicatorMarkets, IndicatorMentions, IndicatorOverview, IndicatorReleases, IndicatorShares, LineRange,
   Mention, MovedAsset, PaceOfMonth, ReleaseCalendar, ReleaseReaction, ReleaseRecord,
 } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
@@ -56,14 +56,21 @@ const valueOn = (period: string, date: string): number => {
 export const inflationAsOf = (day: string): SeriesPoint => last(knownBy(day))
 const firstOf = (period: string) => versions.get(period)![0].value
 
-const PRINTED = released(INFLATION_12M, releaseDay), CORE_PRINTED = released(CORE_12M, releaseDay), CORE_LEVEL = released(CORE_INDEX, releaseDay)
+const PRINTED = released(INFLATION_12M, releaseDay), CORE_PRINTED = released(CORE_12M, releaseDay)
+/** An index says when it was 100: here on average from 1982 to 1984, as the US publishes it. */
+const BASE = 'Average of 1982 to 1984 is 100'
+const based = (points: readonly SeriesPoint[]) => {
+  const base = average(points.filter((point) => point.date >= '1982-01' && point.date <= '1984-12').map((point) => point.value))
+  return points.map((point) => ({ ...point, value: round((point.value / base) * 100, 3) }))
+}
+const PRICE_LEVEL = released(based(PRICE_INDEX), releaseDay), CORE_LEVEL = released(based(CORE_INDEX), releaseDay)
 /** Months out by a date, as they stood that day. */
 const knownBy = (date: string): SeriesPoint[] => asKnownOn(PRINTED, date, (period) => versions.get(period))
 
 /** The index behind those months: a rate not yet revised moves its own month, and the months counted from it. */
 function indexOn(date: string): SeriesPoint[] {
   const known = byDate(knownBy(date)), ratio = new Map<string, number>()
-  return asKnownOn(released(PRICE_INDEX, releaseDay), date).map((point) => {
+  return asKnownOn(PRICE_LEVEL, date).map((point) => {
     const then = known.get(point.date), now = final.get(point.date)
     const times = then === undefined || now === undefined ? 1 : (ratio.get(monthsAfter(point.date, -12)) ?? 1) * ((1 + then / 100) / (1 + now / 100))
     ratio.set(point.date, times)
@@ -119,10 +126,10 @@ const COUNTRIES: CountryReading[] = ([
   })
 /** What is read beside it, with the day of the month after each comes out. */
 const COMPANIONS = ([
-    ['producer', 'Producer prices', 'Turns 3 months before', [[PERIODS[60], 6.8], ['2022-05', 11.1], ['2023-07', 0.6], ['2025-02', 3.3], [LAST_MONTH, 2.4]]],
-    ['wages', 'Hourly wages', 'Turns together', [[PERIODS[60], 5.2], ['2022-04', 6], ['2024-01', 4.4], [LAST_MONTH, 3.7]]],
-    ['rent', 'Rents', 'Turns 12 months after', [[PERIODS[60], 3.3], ['2023-04', 8.3], ['2025-01', 4.6], [LAST_MONTH, 3.4]]],
-    ['households', 'What households expect', 'Turns together', [[PERIODS[60], 5.4], ['2022-07', 6.7], ['2024-06', 3.1], ['2025-05', 3.7], [LAST_MONTH, 3.2]]],
+    ['producer', 'Producer prices', 'Usually moves 3 months earlier', [[PERIODS[60], 6.8], ['2022-05', 11.1], ['2023-07', 0.6], ['2025-02', 3.3], [LAST_MONTH, 2.4]]],
+    ['wages', 'Hourly wages', 'Usually moves at the same time', [[PERIODS[60], 5.2], ['2022-04', 6], ['2024-01', 4.4], [LAST_MONTH, 3.7]]],
+    ['rent', 'Rents', 'Usually moves 12 months later', [[PERIODS[60], 3.3], ['2023-04', 8.3], ['2025-01', 4.6], [LAST_MONTH, 3.4]]],
+    ['households', 'What households expect', 'Usually moves at the same time', [[PERIODS[60], 5.4], ['2022-07', 6.7], ['2024-06', 3.1], ['2025-05', 3.7], [LAST_MONTH, 3.2]]],
   ] as const).map(([key, name, timing, through], index) => ({
   key, name, timing, from: PERIODS[60],
   points: released(monthlySeries(PERIODS[60], { seed: 700 + index, noise: 0.13, absolute: true, decimals: 1, through }), (month) => (key === 'wages' ? jobsDay(monthsAfter(month, 1)) : releaseDay(month))),
@@ -136,6 +143,7 @@ function overviewOn(day: string): IndicatorOverview {
     change: { headline: line('headline', HEADLINE, headline), core: line('core', CORE, asKnownOn(CORE_PRINTED, day)) },
     index: { headline: line('headline', HEADLINE, prices.slice(12)), core: line('core', CORE, asKnownOn(CORE_LEVEL, day).slice(12)) },
   },
+  indexBase: BASE,
   target: { value: 2, label: '2% target' },
   beside: {
     policy: { ...line('policy', 'Policy rate', POLICY_MONTHS.filter((point) => point.date <= until)), draw: 'steps' },
@@ -161,8 +169,9 @@ function overviewOn(day: string): IndicatorOverview {
     }]))
   })(),
   countries,
-  // A month is offered once every country has published it.
-  countryDates: [LAST_MONTH, '2025-11', '2024-11', '2022-10', '2020-10', '2019-11'].filter((month) => countries.every((country) => country.points.some((point) => point.date === month))),
+  // It opens on the last month that every country had published by the day.
+  countryDates: [...new Set([countries.map((country) => last(country.points).date).sort()[0], '2025-11', '2024-11', '2022-10', '2020-10', '2019-11'])]
+    .filter((month) => countries.every((country) => country.points.some((point) => point.date === month))).sort().reverse(),
   companions: COMPANIONS.flatMap(({ from, ...item }): Companion[] => {
     const points = asKnownOn(item.points, day)
     // A year's change only once there is a year.
@@ -173,9 +182,10 @@ function overviewOn(day: string): IndicatorOverview {
 export const INFLATION_OVERVIEWS: Choices<IndicatorOverview> = Object.fromEntries([['today', overviewOn(TODAY)], ...KNOWN_DATES.map((date) => [date, overviewOn(date)] as const)])
 export const INFLATION_OVERVIEW = INFLATION_OVERVIEWS.today
 
+/** The whole line of a rate is read with its last year: what a rate did "since 1960" says nothing. */
 const lineRanges = (lines: readonly (readonly [InstrumentSeries, ChangeStyle])[], until: string): LineRange[] => {
   const sets = lines.map(([series, style]) => rangesFor([{ ...series, points: series.points.filter((point) => point.date <= until) }], RANGES, style))
-  return RANGES.map((key, at) => ({ key, from: sets[0][at].from, changes: Object.fromEntries(sets.flatMap((set) => set[at].changes.map(({ series, ...change }) => [series, change]))) }))
+  return RANGES.map((key, at) => ({ key, from: sets[0][at].from, changes: Object.fromEntries(sets.flatMap((set, line) => set[key === 'All' && lines[line][1].unit === 'points' ? 0 : at].changes.map(({ series, ...change }) => [series, change]))) }))
 }
 
 function known(knownOn: string | null): IndicatorKnown {
@@ -264,8 +274,7 @@ function releasesOn(knownOn: string | null): IndicatorReleases {
         const later = releaseDay(monthsAfter(record.period, months))
         return later <= day ? [round(valueOn(record.period, later) - record.first, 1)] : []
       })
-      const spread = Math.sqrt(average(moves.map((move) => (move - average(moves)) ** 2)))
-      return { months, average: round(average(moves.map(Math.abs)), 2), low: round(average(moves) - spread, 2), high: round(average(moves) + spread, 2), count: moves.length }
+      return { months, average: moves.length ? round(average(moves.map(Math.abs)), 2) : 0, count: moves.length }
     }),
   }
 }
@@ -310,7 +319,8 @@ const ASSETS: readonly (MovedAsset & { move: number; noise: number; drift: numbe
   { key: 'banks', name: 'Banks', unit: 'percent', move: 0.31, noise: 0.8, drift: 0.01 },
   { key: 'qaq', name: 'Qa Fifteen Years of Quarters', href: '/stocks/QAQ', unit: 'percent', move: -0.85, noise: 1.3, drift: 0.02 },
 ]
-export const MOVED_ASSETS: readonly MovedAsset[] = ASSETS.map(({ key, name, href, unit }) => ({ key, name, href, unit }))
+/** Shares of the world first: the page opens on them. */
+export const MOVED_ASSETS: readonly MovedAsset[] = [...ASSETS].sort((a, b) => Number(b.key === 'fund') - Number(a.key === 'fund')).map(({ key, name, href, unit }) => ({ key, name, href, unit }))
 
 const REACTIONS = new Map(ASSETS.map((asset, order) => [asset.key, SURPRISES.map((item, index) => {
   const random = seeded(8000 + order * 400 + index)
@@ -330,7 +340,7 @@ function fitOf(dots: readonly ReleaseReaction[]) {
   const slope = dots.reduce((sum, dot) => sum + (dot.surprise - mx) * (dot.move - my), 0) / dots.reduce((sum, dot) => sum + (dot.surprise - mx) ** 2, 0)
   const spread = Math.sqrt(average(dots.map((dot) => (dot.move - my - slope * (dot.surprise - mx)) ** 2)))
   const ends = [Math.min(...dots.map((dot) => dot.surprise)), Math.max(...dots.map((dot) => dot.surprise))]
-  return { label: 'Two in three', points: ends.map((x) => { const y = my + slope * (x - mx); return { x, y: round(y, 4), low: round(y - spread, 4), high: round(y + spread, 4) } }) }
+  return { label: 'Where 2 of 3 fell', points: ends.map((x) => { const y = my + slope * (x - mx); return { x, y: round(y, 4), low: round(y - spread, 4), high: round(y + spread, 4) } }) }
 }
 
 const SECTORS = [
@@ -343,7 +353,7 @@ const COMPANY_SECTORS = [['energy', 'Energy', 0.6], ['banks', 'Banks', 0.3], ['t
 const COMPANY_WORDS: Record<string, readonly string[]> = {
   energy: ['Northern Oil', 'Basin Drilling', 'Pipeline Trust', 'Refining', 'Coastal Gas', 'Solar Fields', 'Wind Power', 'Fuel Cells'],
   banks: ['Harbour Bank', 'Prairie Savings', 'Card Services', 'City Trust', 'Mortgage Lenders', 'Brokerage', 'Student Loans', 'River Bank'],
-  technology: ['Cloud Works', 'Chip Foundry', 'Payments', 'Search', 'Robotics', 'Memory', 'Storage', 'Security'],
+  technology: ['Cloud Works', 'Chip Foundry', 'Payments', 'Search', 'Robotics', 'Memory', 'Storage', 'Antivirus'],
   utilities: ['Grid', 'Water Works', 'Valley Power', 'Gas Networks', 'Nuclear', 'Heat', 'Metering', 'Hydro'],
 }
 /** The ones that other pages name too; the rest get a code of their own. */
@@ -352,7 +362,8 @@ const codeOf = (word: string) => LISTED_CODES[word] ?? `QAX${word.split(' ').map
 const nameOf = (word: string) => (word === 'Northern Oil' ? 'Qa Northern Oil plc' : `Qa ${word}`)
 const COMPANIES = COMPANY_SECTORS.flatMap(([sector, sectorName, base], order) => COMPANY_WORDS[sector].map((word, index) => {
   const random = seeded(9000 + order * 20 + index)
-  return { key: codeOf(word), name: nameOf(word), seen: 18 + ((65 + index) * 7) % 26, sector, sectorName, large: index < 4, move: base * 0.7 + (random() - 0.5) * 2.4 }
+  const move = base * 0.7 + (random() - 0.5) * 2.4
+  return { key: codeOf(word), name: nameOf(word), seen: 18 + ((65 + index) * 7) % 26, sector, sectorName, large: index < 4, move: { above: move, below: -0.7 * move + (random() - 0.5) * 0.9 } }
 }))
 
 function marketsOn(knownOn: string | null): IndicatorMarkets {
@@ -388,12 +399,11 @@ function marketsOn(knownOn: string | null): IndicatorMarkets {
       return { key, name, releases: count, above: enough ? averageOf(sided.above) : null, below: enough ? averageOf(sided.below) : null }
     }).sort((a, b) => (b.above ?? -99) - (a.above ?? -99))])),
     companies: Object.fromEntries(['all', ...COMPANY_SECTORS.map(([key]) => key)].flatMap((sector) => (['any', 'large'] as const).map((size) => {
-      const rows = COMPANIES.filter((company) => (sector === 'all' || company.sector === sector) && (size === 'any' || company.large)).map((company): RankedRow => {
-        const count = Math.min(sided.above.length, company.seen)
-        return { key: company.key, name: company.name, href: `/stocks/${company.key}`, value: round(company.move * (1 + (out.length % 7) / 40)), basis: `${company.sectorName} · ${count} releases` }
-      }).sort((a, b) => b.value! - a.value!)
-      const most = sector === 'all' ? 6 : 4
-      return [`${sector}:${size}`, { rose: rows.filter((row) => row.value! > 0).slice(0, most), fell: rows.filter((row) => row.value! < 0).reverse().slice(0, most) }]
+      const most = (side: 'above' | 'below') => COMPANIES.filter((company) => (sector === 'all' || company.sector === sector) && (size === 'any' || company.large)).map((company): RankedRow => {
+        const count = Math.min(sided[side].length, company.seen)
+        return { key: company.key, name: company.name, href: `/stocks/${company.key}`, value: round(company.move[side] * (1 + (out.length % 7) / 40), 1), basis: `${company.sectorName} · ${count} releases` }
+      }).sort((a, b) => Math.abs(b.value!) - Math.abs(a.value!)).slice(0, 5).sort((a, b) => b.value! - a.value!)
+      return [`${sector}:${size}`, { higher: most('above'), lower: most('below') }]
     }))),
   }
 }
@@ -406,9 +416,9 @@ const PHRASES = [['inflation', 'Inflation', 1], ['prices', 'Price increases', 0.
 const NAMING = [['staples', 'Consumer staples', 48, 'Pantry Brands'], ['industry', 'Industry', 39, 'Machine Tools'], ['energy', 'Energy', 30, 'Northern Oil'], ['utilities', 'Utilities', 33, 'Water Works'], ['health', 'Health care', 21, 'Medical'], ['property', 'Property', 27, 'Office Towers'], ['materials', 'Materials', 35, 'Steel Mill'], ['retail', 'Retail', 44, 'Corner Shops'], ['banks', 'Banks', 36, 'Harbour Bank'], ['technology', 'Technology', 16, 'Chip Foundry']] as const
 const SHAPE = [0.32, 0.34, 0.4, 0.38, 0.36, 0.82, 1.55, 1.3, 1, 0.86, 0.9]
 const WORDS: Record<string, readonly string[]> = {
-  inflation: ['Inflation raised our input costs by 4% in the year.', 'Margins held as inflation in freight and packaging eased.', 'We expect inflation in our markets to stay near 3%.'],
-  prices: ['Price increases added 3 points to sales growth.', 'Volumes fell 1% after two price increases in the spring.', 'No further price increases are planned for the first half.'],
-  wages: ['Wage costs rose 5%, more than the prices we charge.', 'New contracts fix wage costs for three years.', 'Wage costs are 38% of our expenses.'],
+  inflation: ['Inflation raised our input costs by 4% in the year.', 'Margins held as inflation in freight and packaging eased.', 'We expect inflation in our markets to stay near 3%.', 'Lower inflation let us hold prices for a second year.'],
+  prices: ['Price increases added 3 points to sales growth.', 'Volumes fell 1% after two price increases in the spring.', 'No further price increases are planned for the first half.', 'Two in five price increases were given back as discounts.'],
+  wages: ['Wage costs rose 5%, more than the prices we charge.', 'New contracts fix wage costs for three years.', 'Wage costs are 38% of our expenses.', 'Higher wage costs were met by fewer hours.'],
 }
 
 const MENTIONS: IndicatorMentions = {
@@ -425,10 +435,10 @@ const MENTIONS: IndicatorMentions = {
   }])),
   passages: Object.fromEntries(PHRASES.map(([phrase], at) => [phrase, Object.fromEntries(NAMING.map(([sector, , , company], order) => [sector, WORDS[phrase].map((words, index): Mention => ({
     key: `${phrase}-${sector}-${index}`,
-    company: index === 0 ? nameOf(company) : `Qa ${company} ${['Holdings', 'Group'][index - 1]}`,
-    href: `/stocks/${codeOf(company)}${['', 'XH', 'XG'][index]}`,
+    company: index === 0 ? nameOf(company) : `Qa ${company} ${['Holdings', 'Group', 'Partners'][index - 1]}`,
+    href: `/stocks/${codeOf(company)}${['', 'XH', 'XG', 'XP'][index]}`,
     filing: index === 1 ? 'Quarterly report' : 'Yearly report',
-    date: `2026-${['11', '10', '08'][index]}-${String(6 + ((order * 3 + at * 5) % 20)).padStart(2, '0')}`,
+    date: `2026-${['11', '10', '08', '05'][index]}-${String(6 + ((order * 3 + at * 5) % 20)).padStart(2, '0')}`,
     words,
   }))]))])),
 }
@@ -473,3 +483,19 @@ function climatesOn(day: string): { limits: { low: number; high: number }; rows:
   return { limits, rows: Object.fromEntries(['all', 'rising', 'falling'].map((way) => [way, rowsFor(way)])) }
 }
 export const INFLATION_CLIMATES = Object.fromEntries([['today', climatesOn(TODAY)], ...KNOWN_DATES.map((date) => [date, climatesOn(date)] as const)])
+
+/* ---------- What it meant for shares ---------- */
+
+/** The overview's block on shares: the fund's releases and the past periods of Markets, read again. */
+function sharesOn(key: string): IndicatorShares {
+  const fund = MOVED_ASSETS[0], { sameDay, middle } = INFLATION_MARKETS[key].assets[fund.key], { limits, rows } = INFLATION_CLIMATES[key]
+  const dots = sameDay['10'].dots, moves = new Map(dots.map((dot) => [dot.period, dot.move]))
+  return {
+    name: fund.name, href: fund.href,
+    usualMove: round(quantile(dots.map((dot) => Math.abs(dot.move)), 0.5), 1),
+    after: [0, 5, 20].map((days) => ({ days, higher: middle.above[days], lower: middle.below[days] })),
+    nextYear: { limits, levels: rows.all.filter((row) => row.asset === 'Shares').map((row) => ({ level: row.level, value: row.middle, periods: row.episodes.length })) },
+    recent: INFLATION_RELEASES[key].releases.slice(0, 3).map(({ period, expected, first }) => ({ period, expected, first, move: moves.get(period)! })),
+  }
+}
+export const INFLATION_SHARES: Choices<IndicatorShares> = Object.fromEntries(['today', ...KNOWN_DATES].map((key) => [key, sharesOn(key)]))

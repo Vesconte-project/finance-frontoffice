@@ -149,6 +149,7 @@
 }
 
 .passages li {
+  position: relative;
   display: grid;
   gap: 0.25rem;
   padding-block: 0.75rem;
@@ -174,6 +175,13 @@
   color: var(--text);
   font-weight: 500;
   text-decoration: none;
+}
+
+/* The whole passage takes the touch. */
+.passageName::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .passageName:hover {
@@ -246,4 +254,37 @@
     inset: -0.875rem -0.25rem;
     content: '';
   }
+}
+
+/* Controls that change both cards of a tab's lead stand over the two. */
+.lead {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* A few rows read across, under a chart. */
+.recent {
+  width: 100%;
+  border-top: 1px solid var(--line-soft);
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.recent th {
+  padding: 0.375rem 0;
+  font-weight: 400;
+  text-align: left;
+}
+
+.recent thead th {
+  color: var(--text-small);
+}
+
+.recent td,
+.recent thead th + th {
+  padding-left: 0.5rem;
+  text-align: right;
 }

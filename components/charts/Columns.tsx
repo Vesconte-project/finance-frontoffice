@@ -65,8 +65,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   fills?: boolean
   /** Oldest first: a narrow plot keeps the latest whose columns have room, the range they cover stands over them, and the table starts with them. */
   history?: boolean
-  /** `never` where the value stands elsewhere. */
-  written?: 'fit' | 'never' | 'totals'
+  /** `never` where the value stands elsewhere; `each` writes every bar of a group over it, where they have room. */
+  written?: 'fit' | 'never' | 'totals' | 'each'
   /** The scale two charts share, or a chart keeps while a date moves it. */
   domain?: readonly [number, number]
   itemName?: string
@@ -163,10 +163,10 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             const twoLines = items.length <= 8 && items.some((item) => item.label.includes(' ') && item.label.length * 6.6 + 6 > room)
             // Older ones are left out: the plot says what it covers.
             const range = from > 0 ? [items[0], items.at(-1)!].map((item) => dayOf(item.name ?? item.label)).join(' to ') : null
-            const box = { left: 4, right: width - right, top: (writes ? 22 : 8) + head + (range ? 16 : 0), bottom: tall - 24 - (twoLines ? 14 : 0) - (writes && floor < 0 ? 16 : 0) }
+            const box = { left: 4, right: width - right, top: (writes || written === 'each' ? 22 : 8) + head + (range ? 16 : 0), bottom: tall - 24 - (twoLines ? 14 : 0) - ((writes || written === 'each') && floor < 0 ? 16 : 0) }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
             const slot = (box.right - box.left) / items.length
-            const bar = Math.max(0.5, Math.min(grouped ? 34 * series.length : 56, slot * (items.length > 30 ? 0.76 : 0.6)))
+            const bar = Math.max(0.5, Math.min(grouped ? (written === 'each' ? 56 : 34) * series.length : 56, slot * (grouped && written === 'each' ? 0.8 : items.length > 30 ? 0.76 : 0.6)))
             const labelWide = twoLines ? 0 : Math.max(...items.map((item) => item.label.length)) * 6.6 + (items.length <= 8 ? 6 : 12)
             const labels = everyNth(items.map((item, order) => ({ item, order })), labelWide ? Math.max(2, Math.floor((box.right - box.left) / labelWide)) : items.length)
             const middle = (order: number) => box.left + slot * (order + 0.5)
@@ -186,6 +186,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             const lit = index === null || index < from ? null : index - from
             const over = items.flatMap((item, order) => (typeof item.line === 'number' ? [{ x: middle(order), y: y(item.line) }] : []))
             const each = bar / series.length
+            const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
+            const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each - 2))
             return (
               <div className={styles.canvas}>
                 <svg width={width} height={tall} className={styles.svg} aria-hidden="true">
@@ -218,6 +220,9 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   {over.length > 1 ? <><path d={pathOf(over)} className={styles.halo} /><path d={pathOf(over)} className={styles.over} /></> : null}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {writes ? items.map((item, order) => <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>) : null}
+                  {writesEach ? items.flatMap((item, order) => item.values.map((value, part) => (value === null ? null : (
+                    <text key={`${item.key}-${part}`} x={middle(order) - bar / 2 + each * (part + 0.5) - 1} y={value < 0 ? y(value) + 15 : y(value) - 7} textAnchor="middle" className={styles.value}>{brief(value)}</text>
+                  )))) : null}
                   {labels.map(({ item, order }) => {
                     if (twoLines) {
                       const [first, ...rest] = item.label.split(' ')

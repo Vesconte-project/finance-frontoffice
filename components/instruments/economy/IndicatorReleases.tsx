@@ -39,7 +39,8 @@ export default function IndicatorReleases({ releases, lines, calendars, knownCho
         <Surprises data={data} />
         <Revisions data={data} />
       </PanelPair>
-      <Known key={known} data={data} line={line} today={known === 'today'} />
+      {/* On a past date the page's own control says it. */}
+      {known === 'today' ? <Known data={data} line={line} /> : null}
       <ResearchChapter
         id="calendar"
         label="The year ahead"
@@ -108,11 +109,11 @@ function Surprises({ data }: { data: Releases }) {
   const [count, setCount] = useState<'24' | '60' | '120'>('24')
   const shown = data.releases.slice(0, Number(count)).reverse()
   const counts = data.counts[count]
-  const parts = [['Above', counts.above], ['As expected', counts.asExpected], ['Below', counts.below]] as const
+  const parts = [['Higher', counts.above], ['As expected', counts.asExpected], ['Lower', counts.below]] as const
   return (
     <InstrumentPanel
-      title="Above or below"
-      meta="First published less expected"
+      title="Higher or lower"
+      meta="Than expected, first published"
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={<ChoiceControl label="Range" options={[{ key: '24', label: '2Y' }, { key: '60', label: '5Y' }, { key: '120', label: '10Y' }]} value={count} onChange={setCount} />}
     >
@@ -126,7 +127,7 @@ function Surprises({ data }: { data: Releases }) {
         ariaLabel="First published less expected"
         unit={POINTS}
         signed
-        series={['Less expected']}
+        series={['Difference']}
         written="never"
         height="13rem"
         items={shown.map((record) => ({ key: record.period, label: formatInstrumentDate(record.period), values: [record.surprise], quiet: record.surprise < 0 }))}
@@ -135,31 +136,25 @@ function Surprises({ data }: { data: Releases }) {
   )
 }
 
+/** How large the corrections are: sizes from zero, without a direction. */
 function Revisions({ data }: { data: Releases }) {
   return (
-    <InstrumentPanel title="How far it moves" meta="Since first published" measure={FUNDAMENTALS_MEASURES.dividends}>
-      <DotRows
-        ariaLabel="Revisions since first published"
+    <InstrumentPanel title="Later corrections" meta="Average size, up or down" measure={FUNDAMENTALS_MEASURES.dividends}>
+      <Columns
+        ariaLabel="Average size of later corrections"
         unit={FINE_POINTS}
-        signed
-        zero
-        rowName="After"
-        endName="Months counted"
-        legend={[{ look: 'band', label: 'Two in three' }, { look: 'measureDot', label: 'Average size' }]}
-        rows={data.revisions.filter((row) => row.count > 0).map((row) => ({
-          key: String(row.months),
-          label: row.months === 1 ? '1 month' : `${row.months} months`,
-          span: { low: row.low, high: row.high, label: 'Two in three' },
-          marks: [{ key: 'average', label: 'Average size', value: row.average, look: 'measureDot' }],
-          end: String(row.count),
-        }))}
+        series={['Average size']}
+        itemName="After"
+        height="13rem"
+        fills
+        items={data.revisions.filter((row) => row.count > 0).map((row) => ({ key: String(row.months), label: row.months === 1 ? '1 month' : `${row.months} months`, name: `After ${row.months === 1 ? '1 month' : `${row.months} months`}, ${row.count} releases`, values: [row.average] }))}
       />
     </InstrumentPanel>
   )
 }
 
 /** The line redrawn as it stood after one release, over what it became. */
-function Known({ data, line, today }: { data: Releases; line: InstrumentSeries; today: boolean }) {
+function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
   const [date, setDate] = useState(data.editions[Math.max(0, data.editions.length - 24)].date)
   const edition = data.editions.find((item) => item.date === date) ?? data.editions[data.editions.length - 1]
   const from = edition.points[0].date
@@ -175,12 +170,12 @@ function Known({ data, line, today }: { data: Releases; line: InstrumentSeries; 
           headline="none"
           unit={PERCENT}
           fill="none"
-          series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: today ? 'Today' : 'As known then', points: now }]}
+          series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: 'Today', points: now }]}
         />
         <DateSlider label="As published on" dates={data.editions.map((item) => item.date)} date={edition.date} onChange={setDate} />
         <dl className={styles.figures}>
           <div><dt>{formatInstrumentDate(last.date)}, published then</dt><dd>{formatInstrumentValue(last.value, PERCENT)}</dd></div>
-          <div><dt>The same month {today ? 'today' : 'as known then'}</dt><dd>{formatInstrumentValue(now.find((point) => point.date === last.date)?.value ?? last.value, PERCENT)}</dd></div>
+          <div><dt>The same month today</dt><dd>{formatInstrumentValue(now.find((point) => point.date === last.date)?.value ?? last.value, PERCENT)}</dd></div>
         </dl>
       </InstrumentPanel>
     </ResearchChapter>

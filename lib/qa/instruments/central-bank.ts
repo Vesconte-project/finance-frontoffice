@@ -7,7 +7,8 @@ import { boardHref } from './board'
 import { US } from './bonds'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
 import { bell, INFLATION_12M, LAST_DAY, monthlySeries, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, seeded, WORLD_SHARES } from './economy'
-import { DOLLAR_PRICE, GOLD_PRICE } from './prices'
+import { weightIn } from './companies'
+import { DOLLAR_PRICE, FUND_PRICE, GOLD_PRICE } from './prices'
 import { dailySeries } from './seed'
 import { average, byDate, monthsAfter, round } from './sums'
 
@@ -16,6 +17,7 @@ import { average, byDate, monthsAfter, round } from './sums'
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const MIDDLE = byDate(POLICY_MIDDLE)
 const NOW = POLICY_RATE[POLICY_RATE.length - 1]
+const RATE: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const RANGES = ['1Y', '5Y', '10Y', 'All'] as const
 const monthsBetween = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
 
@@ -45,10 +47,12 @@ const others: Choices<InstrumentSeries> = {
 }
 const rangesOf = (lines: readonly InstrumentSeries[]): LineRange[] => {
   const sets = lines.map((line) => rangesFor([line], RANGES, RATE_CHANGE))
-  return RANGES.map((key, at) => ({ key, from: sets[0][at].from, changes: Object.fromEntries(sets.flatMap((set) => (set[at] ? set[at].changes.map(({ series, ...change }) => [series, change]) : []))) }))
+  // The whole line is read with its last year: what a rate did "since 1954" says nothing.
+  const changes = (key: string, at: number) => (key === 'All' ? 0 : at)
+  return RANGES.map((key, at) => ({ key, from: sets[0][at].from, changes: Object.fromEntries(sets.flatMap((set) => set[changes(key, at)].changes.map(({ series, ...change }) => [series, change]))) }))
 }
 
-/** The last month at the end of each run of rises (or cuts), for turns of a point or more. */
+/** The month of the first cut (or rise) of each turn of a point or more. */
 function turns(kind: 'cuts' | 'rises'): string[] {
   const sign = kind === 'cuts' ? 1 : -1
   const found: string[] = []
@@ -58,7 +62,7 @@ function turns(kind: 'cuts' | 'rises'): string[] {
       // Wait until the rate has gone a point the other way since the last turn.
       if ((point.value - edge.value) * sign >= 1) { looking = true; edge = point } else if ((point.value - edge.value) * sign < 0) edge = point
     } else if ((point.value - edge.value) * sign >= 0) edge = point
-    else if ((edge.value - point.value) * sign >= 1) { found.push(edge.date); looking = false; edge = point }
+    else if ((edge.value - point.value) * sign >= 1) { found.push(monthsAfter(edge.date, 1)); looking = false; edge = point }
   }
   return found.filter((date) => date >= '1974-01')
 }
@@ -71,7 +75,7 @@ function cycle(kind: 'cuts' | 'rises'): RateCycle {
     path: Array.from({ length: Math.min(36, monthsBetween(from, RATE_MONTH)) + 1 }, (_, step) => ({ step, value: value(from, monthsAfter(from, step)) })),
   }))
   return {
-    rate: lines((from, month) => round(MIDDLE.get(month)! - MIDDLE.get(from)!)),
+    rate: lines((from, month) => round(MIDDLE.get(month)! - MIDDLE.get(monthsAfter(from, -1))!)),
     shares: lines((from, month) => round((SHARES.get(month)! / SHARES.get(from)! - 1) * 100, 1)),
   }
 }
@@ -89,7 +93,8 @@ const YEAR_AGO = [3.12, 3.05, 3.02, 2.98, 2.97, 2.96, 2.96, 2.98]
 const meetingLines = MEETINGS.map((date, index) => dailySeries('2025-12-18', {
   seed: 1201, noise: 0.022, absolute: true, decimals: 2, memory: 0.96,
   through: [['2025-12-18', YEAR_AGO[index]], ['2026-04-15', YEAR_AGO[index] + 0.42 - index * 0.01], ['2026-06-17', YEAR_AGO[index] + 0.16], ['2026-09-10', PRICED[index] + 0.2 - index * 0.004], ['2026-11-18', PRICED[index] - 0.07 + index * 0.004], [LAST_DAY, PRICED[index]]],
-}))
+  // The last close is the price of today's path: one value, whichever block says it.
+}).map((point) => (point.date === LAST_DAY ? { ...point, value: PRICED[index] } : point)))
 
 const LONG_PATH: readonly (readonly [string, number])[] = [['2027-12', 2.9], ['2028-06', 2.86], ['2028-12', 2.9], ['2029-12', 3.02]]
 /** What came after, as far as it is known; past that, today's market path. */
@@ -104,7 +109,7 @@ const DOTS: readonly (readonly [string, number, readonly number[]])[] = [
   ['2027-12-31', 3.125, [1, 1, 3, 4, 5, 2, 2, 1]], ['2028-12-31', 3, [1, 2, 3, 5, 4, 2, 1, 1]], ['2029-12-31', 3, [2, 2, 3, 4, 4, 2, 1, 1]],
 ]
 const officials: ExpectedLine = {
-  key: 'officials', label: 'Officials', asOf: '2026-12-09',
+  key: 'officials', label: 'Fed officials', asOf: '2026-12-09',
   points: DOTS.map(([date, middle, counts]) => {
     const each = counts.flatMap((count, index) => Array.from({ length: count }, () => middle + (index - 4 + (date === '2027-12-31' ? 0 : 1)) * 0.25))
     return { date, value: quantile(each, 0.5), each }
@@ -113,7 +118,7 @@ const officials: ExpectedLine = {
 const survey: ExpectedLine = { key: 'survey', label: 'Economists', asOf: '2026-11-13', points: [['2027-03-31', 3.3], ['2027-06-30', 3.2], ['2027-09-30', 3.1], ['2027-12-31', 3], ['2028-12-31', 2.9]].map(([date, value]) => ({ date: date as string, value: value as number })) }
 
 const lastYear: ExpectedLine[] = Array.from({ length: 12 }, (_, index) => {
-  const asOf = meetingLines[0].filter((point) => point.date.startsWith(monthsAfter('2025-12', index)))[0].date
+  const asOf = meetingLines[0].find((point) => point.date.startsWith(monthsAfter('2025-12', index)) && !point.date.endsWith('01-01'))!.date
   const at = (line: readonly SeriesPoint[]) => line.find((point) => point.date === asOf)!.value
   return { key: asOf, label: 'Market', asOf, points: MEETINGS.map((date, meeting) => ({ date, value: at(meetingLines[meeting]) })) }
 })
@@ -127,14 +132,14 @@ function pastPath(source: 'market' | 'officials', asOf: string, index: number): 
   const lean = (source === 'market' ? -0.012 : 0.016) + bell(random) * 0.009
   const months = source === 'market' ? [3, 6, 9, 12, 18, 24, 30] : [12, 24, 36].map((ahead) => ahead - Number(from.slice(5)) + 12).map((ahead) => (ahead > 36 ? 36 : ahead)).filter((ahead, at, all) => all.indexOf(ahead) === at)
   return {
-    key: asOf, label: source === 'market' ? 'Market' : 'Officials', asOf,
+    key: asOf, label: source === 'market' ? 'Market' : 'Fed officials', asOf,
     points: months.map((ahead) => ({ date: monthsAfter(from, ahead), value: round(Math.max(0.1, start + ((future.get(monthsAfter(from, ahead)) ?? start) - start) * seen + lean * ahead)) })),
   }
 }
 const EDITIONS = Array.from({ length: 24 }, (_, index) => monthsAfter('2014-12', index * 6)).map((month) => `${month}-${month.endsWith('06') ? '17' : '16'}`)
 const past = [
   { key: 'market', label: 'Market', editions: EDITIONS.map((asOf, index) => pastPath('market', asOf, index)) },
-  { key: 'officials', label: 'Officials', editions: EDITIONS.map((asOf, index) => pastPath('officials', asOf, index)) },
+  { key: 'officials', label: 'Fed officials', editions: EDITIONS.map((asOf, index) => pastPath('officials', asOf, index)) },
 ]
 /** The path's value a number of months ahead, on the straight line between its points. */
 function ahead(path: ExpectedLine, months: number): number {
@@ -177,24 +182,23 @@ export const FED_OVERVIEW: BankOverview = {
 
 export const FED_PATH: BankPath = {
   actual: { label: 'Policy rate', points: POLICY_MIDDLE },
-  market, officials, survey, rangeLabel: 'Two in three outcomes, market', lastYear,
+  market, officials, survey, rangeLabel: 'Market, where 2 of 3 would fall', lastYear,
   meetings: MEETINGS.map((date, index) => ({ key: date, date, points: meetingLines[index], change: changeOver(meetingLines[index], 'All', RATE_CHANGE)! })),
   past,
   misses: [[6, '6 months'], [12, '1 year'], [24, '2 years']].map(([months, label]) => {
     const [ours, theirs] = past.map((source) => missOf(source.editions, months as number))
-    return { key: String(months), label: label as string, name: `${label} ahead, ${ours.count} paths`, values: [ours.value], tick: theirs.value }
+    return { key: String(months), label: label as string, name: `${label} ahead, ${ours.count} paths`, values: [ours.value, theirs.value] }
   }),
   outcomes: {
-    quarters: QUARTERS.map(([month]): HeatColumn => ({ key: month, label: formatInstrumentDate(month), short: `Q${Number(month.slice(5)) / 3} ${month.slice(2, 4)}`, date: month })),
-    rows: STEPS.map((step, row): HeatRow => ({ key: String(step), label: formatInstrumentRange(low(step), low(step) + 0.25, PERCENT), cells: chances.map((column) => ({ value: column[row] })) })),
-    byQuarter: Object.fromEntries(QUARTERS.map(([month], index) => [month, STEPS.map((step, row) => ({ key: String(step), label: percent(low(step)), name: formatInstrumentRange(low(step), low(step) + 0.25, PERCENT), values: [chances[index][row]], quiet: step !== 0 })).reverse()])),
+    quarters: QUARTERS.map(([month], index): HeatColumn => ({ key: month, label: formatInstrumentDate(month), short: index === 0 || month.endsWith('-03') ? `Q1 ${month.slice(2, 4)}` : `Q${Number(month.slice(5)) / 3}`, date: month })),
+    rows: STEPS.map((step, row): HeatRow => ({ key: String(step), label: formatInstrumentRange(low(step), low(step) + 0.25, PERCENT), cells: chances.map((column) => ({ value: column[row] })), end: step === 0 ? 'Rate now' : undefined })),
   },
 }
 
 export const FED_FACTS: InstrumentFact[] = [
-  { key: 'real', label: 'After inflation', value: { number: real.points[real.points.length - 1].value, unit: PERCENT }, note: formatInstrumentDate(real.points[real.points.length - 1].date) },
-  { key: 'priced', label: 'Priced in 1 year', value: { number: PRICED[7], unit: PERCENT }, note: 'market' },
-  { key: 'officials', label: 'Officials, end 2027', value: { number: officials.points[0].value!, unit: PERCENT }, note: 'middle' },
+  { key: 'real', label: 'After inflation', value: { number: real.points[real.points.length - 1].value, unit: RATE }, note: formatInstrumentDate(real.points[real.points.length - 1].date) },
+  { key: 'priced', label: 'Market expects', value: { number: PRICED[7], unit: RATE }, note: 'in 1 year' },
+  { key: 'officials', label: 'Fed officials expect', value: { number: officials.points[0].value!, unit: RATE }, note: 'end 2027, middle' },
   { key: 'vote', label: 'Last vote', value: { text: '10 to 2' }, note: 'Dec 9, 2026' },
   { key: 'assets', label: 'Assets held', value: { number: 6.48e12, unit: { kind: 'money-compact', currency: 'USD' } }, note: 'Dec 16, 2026' },
   { key: 'minutes', label: 'Next minutes', value: { date: '2026-12-30' } },
@@ -212,4 +216,5 @@ export const FED_CONNECTIONS: Connection[] = [
   { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'issues it', ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
   { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold'), basis: 'priced in dollars', ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
+  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) },
 ]

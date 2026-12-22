@@ -38,7 +38,7 @@ function pointAt(points: readonly Placed[], time: number): Placed | null {
  *
  * Usage: `<ExpectedPath ariaLabel="Policy rate, past and expected" unit={{ kind: 'percent' }} data={rate} stepped />`
  */
-export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition, edition: givenEdition, onEdition, legendBelow = false }: {
+export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition, edition: givenEdition, onEdition, legendBelow = false, eachNamed = true }: {
   data: ExpectedData
   unit: InstrumentUnit
   ariaLabel: string
@@ -53,6 +53,8 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   onEdition?: (key: string) => void
   /** On a phone the legend goes under the plot, for a main chart with many sources. */
   legendBelow?: boolean
+  /** False names the single numbers in their source's own entry: "Officials, each and middle". For a legend of many sources. */
+  eachNamed?: boolean
 }) {
   const earlier = useMemo(() => data.earlier ?? [], [data.earlier])
   const [ownEdition, setEdition] = useState(() => Math.max(0, earlier.findIndex((line) => line.key === defaultEdition)))
@@ -106,8 +108,8 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
     <div className={styles.root} data-legend={legendBelow ? 'below' : undefined}>
       <ChartLegend items={[
         { key: 'actual', label: data.actual.label, look: 'measure' },
-        ...(hasPath ? expected.map(({ line }, order) => ({ key: line.key, label: `${line.label}, ${formatInstrumentDate(line.asOf)}`, look: looks[order] })) : []),
-        ...(eachOf ? [{ key: 'each', label: `${eachOf.label}, each one`, look: 'smallDot' as const }] : []),
+        ...(hasPath ? expected.map(({ line }, order) => ({ key: line.key, label: `${line.label}, ${!eachNamed && line === eachOf ? 'each and middle, ' : ''}${formatInstrumentDate(line.asOf)}`, look: looks[order] })) : []),
+        ...(eachOf && eachNamed ? [{ key: 'each', label: `${eachOf.label}, each one`, look: 'smallDot' as const }] : []),
         ...ranges.map((label, order) => ({ key: label, label, look: order === ranges.length - 1 ? 'band' as const : 'outer' as const })),
         ...(past ? [{ key: 'past', label: `${past.label}, ${formatInstrumentDate(past.asOf)}`, look: 'reference' as const }] : []),
         ...(earlier.length > 1 ? [{ key: 'others', label: 'Other dates', look: 'faint' as const }] : []),

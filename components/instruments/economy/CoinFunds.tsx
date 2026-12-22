@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
 import DotRows from '@/components/charts/DotRows'
@@ -18,7 +18,8 @@ import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/f
 import type { InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
 
 const DOLLARS: InstrumentUnit = { kind: 'money', currency: 'USD' }
-const START: InstrumentUnit = { kind: 'index', decimals: 0 }
+/** What $100 became, in whole dollars. */
+const became = (value: number) => formatInstrumentValue(Math.round(value), DOLLARS).replace(/\.00$/, '')
 const COINS: InstrumentUnit = { kind: 'index' }
 
 /** What each way of owning a coin gave: the funds, the companies that hold it and those that mine it. */
@@ -38,33 +39,32 @@ function Routes({ data, name }: { data: Funds; name: string }) {
   const [dividends, setDividends] = useState<'with' | 'without'>('with')
   const { funds, companies, domain } = data.routes[`${start}:${dividends}`]
   const from = data.starts.find((item) => item.key === start)!.date
-  const controls = (
-    <>
-      <ChoiceControl label="From" options={data.starts.map((item) => ({ key: item.key, label: item.key }))} value={start} onChange={setStart} />
-      <ChoiceControl label="Dividends" options={[{ key: 'with', label: 'Dividends in' }, { key: 'without', label: 'Price only' }]} value={dividends} onChange={setDividends} />
-    </>
-  )
   return (
-    <PanelPair inside>
-      <Route title="Through a fund" name={name} from={from} lines={funds} domain={domain} controls={controls} />
-      <Route title="Through a company" name={name} from={from} lines={companies} domain={domain} />
-    </PanelPair>
+    <div className={styles.lead}>
+      <ChoiceRow>
+        <ChoiceControl listed label="From" options={data.starts.map((item) => ({ key: item.key, label: item.key }))} value={start} onChange={setStart} />
+        <ChoiceControl label="Dividends" options={[{ key: 'with', label: 'Dividends in' }, { key: 'without', label: 'Price only' }]} value={dividends} onChange={setDividends} />
+      </ChoiceRow>
+      <PanelPair inside>
+        <Route title="Through a fund" name={name} from={from} lines={funds} domain={domain} />
+        <Route title="Through a company" name={name} from={from} lines={companies} domain={domain} />
+      </PanelPair>
+    </div>
   )
 }
 
-function Route({ title, name, from, lines, domain, controls }: { title: string; name: string; from: string; lines: readonly InstrumentSeries[]; domain: readonly [number, number]; controls?: ReactNode }) {
+function Route({ title, name, from, lines, domain }: { title: string; name: string; from: string; lines: readonly InstrumentSeries[]; domain: readonly [number, number] }) {
   const [shown, setShown] = useState('all')
   const [coin, ...others] = lines
   const series = shown === 'all' ? lines : [coin, ...others.filter((line) => line.key === shown)]
   return (
-    <InstrumentPanel title={title} meta={`${formatInstrumentDate(from)} is 100`}>
-      <SeriesChart ariaLabel={`${title}, beside ${name}`} headline="return" unit={START} fill="none" domain={domain} series={series} />
+    <InstrumentPanel title={title} meta={`$100 on ${formatInstrumentDate(from)}, in US dollars`}>
+      <SeriesChart ariaLabel={`${title}, beside ${name}`} headline="none" unit={DOLLARS} fill="none" domain={domain} series={series} />
       <dl className={styles.figures}>
-        {series.map((line) => <div key={line.key}><dt>{line.label}</dt><dd>{formatInstrumentValue(line.points[line.points.length - 1].value, START)}</dd></div>)}
+        {series.map((line) => <div key={line.key}><dt>{line.label}</dt><dd>{became(line.points[line.points.length - 1].value)}</dd></div>)}
       </dl>
       <ChoiceRow>
         <ChoiceControl listed label="Lines" options={[{ key: 'all', label: 'All' }, ...others.map((line) => ({ key: line.key, label: line.label }))]} value={shown} onChange={setShown} />
-        {controls}
       </ChoiceRow>
     </InstrumentPanel>
   )
@@ -87,29 +87,9 @@ function Paid({ data, name }: { data: Funds; name: string }) {
         </>
       )}
     >
-      <PanelPair wide="first" inside>
-        <InstrumentPanel>
-          <SeriesChart ariaLabel={`Paid for one dollar of ${name}`} headline="level" unit={DOLLARS} fill="none" reference={{ value: 1, label: '$1' }} series={members.map((company) => ({ key: company.key, label: company.name, points: company.paid[debt] }))} />
-        </InstrumentPanel>
-        <InstrumentPanel title="Now" meta={debt === 'with' ? 'Shares and debt' : 'Shares only'}>
-          <DotRows
-            ariaLabel="Paid now and a year ago"
-            unit={DOLLARS}
-            joined
-            zero
-            rowName="Company"
-            reference={{ value: 1, label: '$1' }}
-            legend={[{ look: 'measureDot', label: 'Now' }, { look: 'ring', label: 'A year ago' }]}
-            rows={data.companies.map((company) => {
-              const points = company.paid[debt], now = points[points.length - 1], before = points[points.length - 53]
-              return {
-                key: company.key, label: company.name, href: company.href, basis: company.business, end: formatInstrumentValue(now.value, DOLLARS),
-                marks: [{ key: 'before', label: 'A year ago', value: before.value, look: 'ring' }, { key: 'now', label: 'Now', value: now.value, look: 'measureDot' }],
-              }
-            })}
-          />
-        </InstrumentPanel>
-      </PanelPair>
+      <InstrumentPanel title={debt === 'with' ? 'Shares and debt' : 'Shares only'} meta="At each week's close">
+        <SeriesChart ariaLabel={`Paid for one dollar of ${name}`} headline="level" unit={DOLLARS} fill="none" reference={{ value: 1, label: '$1' }} series={members.map((company) => ({ key: company.key, label: company.name, points: company.paid[debt] }))} />
+      </InstrumentPanel>
     </ResearchChapter>
   )
 }
@@ -127,12 +107,12 @@ function Behind({ data, name }: { data: Funds; name: string }) {
       actions={(
         <>
           <ChoiceControl listed label="Company" options={data.companies.map((item) => ({ key: item.key, label: item.name }))} value={key} onChange={setKey} />
-          <ChoiceControl label="Share count" options={[{ key: 'basic', label: 'Basic' }, { key: 'full', label: 'Full' }]} value={count} onChange={setCount} />
+          <ChoiceControl label="Share count" options={[{ key: 'basic', label: 'Shares today' }, { key: 'full', label: 'With possible new' }]} value={count} onChange={setCount} />
         </>
       )}
     >
       <PanelPair inside>
-        <InstrumentPanel title={`${name} per 100,000 shares`} meta="At each quarter's end" actions={<Link prefetch={false} href={company.href} className={styles.link}>Open company</Link>}>
+        <InstrumentPanel title={`${name} per 100,000 shares`} meta={company.business} actions={<Link prefetch={false} href={company.href} className={styles.link}>Open company</Link>}>
           <dl className={styles.figures}>
             <div><dt>Now</dt><dd>{formatInstrumentValue(now, COINS)}</dd></div>
             <div><dt>A year before</dt><dd>{formatInstrumentValue(yearAgo, COINS)}</dd></div>
@@ -151,10 +131,10 @@ function FundRows({ data, name }: { data: Funds; name: string }) {
   const [period, setPeriod] = useState<'1M' | '1Y'>('1Y')
   return (
     <PanelPair>
-      <InstrumentPanel title="Gap over a year" meta={`Fund less ${name.toLowerCase()}, dividends in`}>
+      <InstrumentPanel title={`Fund return minus ${name.toLowerCase()}`} meta="Over 1 year, dividends in">
         <RankedBars ariaLabel={`Fund return less ${name}`} unit={{ kind: 'points' }} signed="neutral" rows={data.gaps} />
       </InstrumentPanel>
-      <InstrumentPanel title="Price against holdings" meta="At the close" actions={<ChoiceControl label="Period" options={[{ key: '1M', label: '1 month' }, { key: '1Y', label: '1 year' }]} value={period} onChange={setPeriod} />}>
+      <InstrumentPanel title="Above or below its coins" meta="Price at the close" actions={<ChoiceControl label="Period" options={[{ key: '1M', label: '1 month' }, { key: '1Y', label: '1 year' }]} value={period} onChange={setPeriod} />}>
         <DotRows
           ariaLabel="Gap between a fund's close and its holdings"
           unit={{ kind: 'percent', decimals: 2 }}
@@ -178,7 +158,7 @@ function Miners({ data, name }: { data: Funds; name: string }) {
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={<ChoiceControl label="Cost" options={[{ key: 'cash', label: 'Cash cost' }, { key: 'all', label: 'All costs' }]} value={kind} onChange={setKind} />}
     >
-      <InstrumentPanel title="Cost against price" meta="Per coin, as each miner reports it">
+      <InstrumentPanel title="Cost against price" meta="In US dollars, each miner's last quarter">
         <SeriesChart ariaLabel={`Cost of mining one ${name.toLowerCase()} and its price`} headline="level" unit={DOLLARS} fill="none" series={data.costs[kind]} />
       </InstrumentPanel>
     </ResearchChapter>
