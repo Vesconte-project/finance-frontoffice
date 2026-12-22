@@ -57,13 +57,14 @@
 .count { color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 /* 44px to the finger without a taller chip. */
 @media (pointer: coarse) { .chip::after { content: ''; position: absolute; inset: -5px -2px; } }
-.sectors { display: flex; gap: .125rem 1.125rem; margin-inline: calc(var(--margin) * -1); padding-inline: var(--margin); overflow-x: auto; scrollbar-width: none; }
-.sectors::-webkit-scrollbar { display: none; }
+.sectors { display: flex; flex-wrap: wrap; gap: .125rem 1.125rem; }
+.skySide .sectors { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; margin-top: .625rem; }
+.weekKeys { display: none; }
 .sectors button { position: relative; display: inline-flex; flex: none; height: 28px; align-items: center; gap: .4375rem; padding: 0; border: 0; background: none; color: var(--text-small); font: inherit; font-size: .84375rem; line-height: 1; cursor: pointer; }
 .sectors button:hover { color: var(--text); }
 .sectors button[aria-pressed='true'] { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px var(--hue); }
 .sectors:has([aria-pressed='true']) button[aria-pressed='false'] .dot { opacity: .4; }
-@media (pointer: coarse) { .sectors button::after { content: ''; position: absolute; inset: -8px -6px; } }
+@media (pointer: coarse) { .sectors button { height: 34px; } .sectors button::after { content: ''; position: absolute; inset: -5px -8px; } }
 .find { display: none; }
 .filters[data-searching] > * { display: none; }
 .filters[data-searching] > .find { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 .75rem; }
@@ -216,7 +217,8 @@
   .dayTitle .releases .dot { margin-inline: 0; }
   .dayTitle .textButton { margin-left: auto; }
   .skySide { margin: 0; }
-  .chosen { margin-top: 1rem; padding: .375rem .875rem .25rem; border: 1px solid var(--line); border-radius: 6px; }
+  .weekKeys { display: block; }
+  .chosen { margin-top: .75rem; padding: .375rem .875rem .25rem; border: 1px solid var(--line); border-radius: 6px; }
   .chosen p { font-weight: 500; }
   .chosen .detail a { min-height: 32px; }
   .list { padding: 0; border: 0; border-radius: 0; background: none; }

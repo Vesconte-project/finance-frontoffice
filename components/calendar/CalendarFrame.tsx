@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useMemo, useState, useTransition, type ReactNode } from 'react'
 import CalendarHead from '@/components/calendar/CalendarHead'
+import SectorKeys from '@/components/calendar/SectorKeys'
 import WeekBoard, { WeekSkeleton } from '@/components/calendar/WeekBoard'
 import Button from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
@@ -134,12 +135,8 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
               move(here, hrefTo(here, { focus: { around: related } }))
             },
           } : null}
-          sector={sector}
-          onSector={(next) => {
-            if (view === 'week' && !moving) show({ sector: next })
-            else move(shown, hrefTo(shown, { focus: { ...focus, sector: next ?? undefined } }))
-          }}
         />
+        {isMonth ? <SectorKeys sector={sector} onSector={(next) => move(shown, hrefTo(shown, { focus: { ...focus, sector: next ?? undefined } }))} /> : null}
         {note}
       </div>
 
@@ -154,7 +151,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
               <StatePrompt
                 id={find ? 'calendar.no-match' : 'calendar.watchlist.none'}
                 headingLevel="h2"
-                actions={(copy) => <Button variant="primary" size="sm" onClick={() => { setFind(''); if (!find) show({ own: false }) }}>{copy.primary}</Button>}
+                actions={(copy) => <Button variant="primary" size="sm" onClick={() => { setFind(''); show({ own: find ? own : false, sector: null }) }}>{copy.primary}</Button>}
               />
             ) : visible ? (
               <WeekBoard
@@ -163,6 +160,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
                 filtered={kind !== 'all' || own || sector !== null || find.trim() !== ''}
                 day={visible.some((item) => item.date === openDay) ? openDay : null}
                 onDay={(day) => show({ day })}
+                keys={<SectorKeys sector={sector} onSector={(next) => show({ sector: next })} />}
               />
             ) : null}
             {after}

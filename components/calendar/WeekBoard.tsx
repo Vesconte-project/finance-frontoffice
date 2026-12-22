@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useSyncExternalStore, type CSSProperties } from 'react'
+import { useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import DayView from '@/components/calendar/DayView'
 import { CompanyRow, Releases } from '@/components/calendar/EventParts'
 import { Miniature, SkeletonSky } from '@/components/calendar/Sky'
@@ -69,13 +69,15 @@ function DayHead({ date, today }: { date: string; today: string }) {
  * narrow one the days are a strip that chooses the day under it. The days are the same buttons
  * in both, each with its miniature, all on one scale.
  */
-export default function WeekBoard({ days, today, filtered, day, onDay }: {
+export default function WeekBoard({ days, today, filtered, day, onDay, keys }: {
   days: BoardDay[]
   today: string
   filtered: boolean
   /** The day in the address: open on a wide screen, chosen on a narrow one. */
   day: string | null
   onDay: (day: string | null) => void
+  /** What the colours mean: under the open day's constellation, else under the week. */
+  keys: ReactNode
 }) {
   const wide = useWide()
   const strip = useMemo(() => days.filter((item, index) => !isWeekend(index) || item.companies.length + item.releases.length > 0 || item.date === day), [days, day])
@@ -125,7 +127,7 @@ export default function WeekBoard({ days, today, filtered, day, onDay }: {
             {strip.filter((item) => !weekend.includes(item)).map((item) => <Column key={item.date} day={item} today={today} filtered={filtered} onOpen={() => onDay(item.date)} />)}
           </div>
         )}
-        {open ? <DayView key={open.date} day={open} wide={wide} filtered={filtered} onClose={() => onDay(null)} onStep={step} /> : null}
+        {open ? <DayView key={open.date} day={open} wide={wide} filtered={filtered} onClose={() => onDay(null)} onStep={step} keys={keys} /> : null}
       </div>
       {weekend.length ? (
         <div className={styles.weekend} data-open={day ? '' : undefined}>
@@ -139,6 +141,7 @@ export default function WeekBoard({ days, today, filtered, day, onDay }: {
           ))}
         </div>
       ) : null}
+      {day ? null : <div className={styles.weekKeys}>{keys}</div>}
     </>
   )
 }

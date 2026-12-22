@@ -6,7 +6,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { KindMark, StarMark } from '@/components/calendar/EventParts'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import type { BoardKind } from '@/lib/calendar-board'
-import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, type SectorKey, type CalendarView } from '@/lib/calendar-model'
+import { CALENDAR_CATEGORIES, type CalendarView } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
 
 type Step = { href: string; go: () => void }
@@ -35,12 +35,10 @@ type CalendarHeadProps = {
   onFind: (value: string) => void
   /** The company the search names, whose related companies can be shown instead. */
   related: { symbol: string; go: () => void } | null
-  sector: SectorKey | null
-  onSector: (sector: SectorKey | null) => void
 }
 
 /** The window's name and its controls, the same over the week and the month. */
-export default function CalendarHead({ label, view, onView, unit, previous, next, current, kind, counts, onKind, own, onOwn, find, onFind, related, sector, onSector }: CalendarHeadProps) {
+export default function CalendarHead({ label, view, onView, unit, previous, next, current, kind, counts, onKind, own, onOwn, find, onFind, related }: CalendarHeadProps) {
   // On a narrow screen the search opens over the filters, from its icon.
   const [searching, setSearching] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -99,14 +97,6 @@ export default function CalendarHead({ label, view, onView, unit, previous, next
             <button type="button" className={`${styles.textButton} ${styles.narrowOnly}`} onClick={() => { setSearching(false); onFind('') }}>Cancel</button>
           </div>
         ) : null}
-      </div>
-
-      <div className={styles.sectors} role="group" aria-label="Sector">
-        {CALENDAR_SECTORS.map((item) => (
-          <button key={item.key} type="button" data-sector={item.key} aria-pressed={item.key === sector} onClick={() => onSector(item.key === sector ? null : item.key)} data-analytics-id="calendar_sector" data-analytics-value={item.key}>
-            <i className={styles.dot} aria-hidden="true" />{item.label}
-          </button>
-        ))}
       </div>
     </>
   )

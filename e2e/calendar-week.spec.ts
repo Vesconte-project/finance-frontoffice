@@ -70,6 +70,8 @@ test('a computer shows the whole week, and a day opens in place', async ({ page 
 
   const wednesday = days.nth(2)
   await wednesday.click()
+  // With a day open, the key stands under its constellation, once.
+  await expect(page.getByRole('group', { name: 'Sector' })).toHaveCount(1)
   await expect(page).toHaveURL(/[?&]day=/)
   await expect(wednesday).toHaveAttribute('aria-pressed', 'true')
   await expect(calendar.getByRole('heading', { level: 2, name: /^Wednesday, / })).toBeVisible()
