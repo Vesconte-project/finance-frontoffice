@@ -3,6 +3,7 @@ import test from 'node:test'
 import { BITCOIN_CONNECTIONS, BITCOIN_FUNDS, BITCOIN_IDENTITY, BITCOIN_OVERVIEW } from '../lib/qa/instruments/crypto'
 import { FED_CONNECTIONS, FED_FACTS, FED_IDENTITY, FED_OVERVIEW, FED_PATH } from '../lib/qa/instruments/central-bank'
 import { INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_OVERVIEW, INFLATION_RELEASES, KNOWN_DATES } from '../lib/qa/instruments/macro'
+import { identityView } from '../lib/instruments/identity-view'
 import { disagreements } from './instrument-agreement'
 
 const near = (a: number, b: number, room: number, words: string) => assert.ok(Math.abs(a - b) <= room, `${words}: ${a} and ${b}`)
@@ -11,7 +12,7 @@ const number = (facts: readonly { key: string; value: object }[], key: string) =
 
 test('US inflation agrees with itself today and on every past date', () => {
   for (const [key, view] of Object.entries(INFLATION_KNOWN)) {
-    const said = key === 'today' ? INFLATION_IDENTITY : { ...INFLATION_IDENTITY, ...INFLATION_IDENTITY.views!.known![key] }
+    const said = { ...INFLATION_IDENTITY, ...identityView(INFLATION_IDENTITY, new URLSearchParams({ known: key })) }
     assert.deepEqual(disagreements({ identity: said, facts: view.facts, series: [{ key: 'headline', label: 'All prices', points: view.recent }], connections: INFLATION_CONNECTIONS }), [])
     const { releases, counts } = INFLATION_RELEASES[key]
     assert.equal(releases[0].period, view.until)
@@ -64,7 +65,7 @@ test('the path, the meetings and the chances tell one story', () => {
 
 test('bitcoin agrees with itself in every currency', () => {
   for (const [code, { price, facts, entry }] of Object.entries(BITCOIN_OVERVIEW.currencies)) {
-    const said = code === 'USD' ? BITCOIN_IDENTITY : { ...BITCOIN_IDENTITY, ...BITCOIN_IDENTITY.views!.currency![code] }
+    const said = { ...BITCOIN_IDENTITY, ...identityView(BITCOIN_IDENTITY, new URLSearchParams({ currency: code })) }
     assert.deepEqual(disagreements({ identity: said, facts, series: [{ key: 'price', label: 'Close', points: price.price }], ranges: price.ranges, connections: code === 'USD' ? BITCOIN_CONNECTIONS : [] }), [])
     assert.equal(number(facts, 'fall'), last(price.below).value)
     for (const fall of price.falls) assert.equal(price.below.find((point) => point.date === fall.low)!.value, fall.depth)

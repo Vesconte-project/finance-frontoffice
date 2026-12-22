@@ -187,7 +187,7 @@ const said = (view: IndicatorKnown): Pick<InstrumentIdentity, 'value' | 'change'
 export const INFLATION_IDENTITY: InstrumentIdentity = {
   kind: 'macro', name: 'US inflation', code: null, line: 'Consumer prices', lineEnd: 'change over 12 months',
   ...said(INFLATION_KNOWN.today),
-  views: { known: Object.fromEntries(KNOWN_DATES.map((date) => [date, said(INFLATION_KNOWN[date])])) },
+  views: KNOWN_DATES.map((known) => ({ for: { known }, ...said(INFLATION_KNOWN[known]) })),
 }
 
 const DOLLAR = dailySeries('2024-12-18', { seed: 61, noise: 0.012, through: [['2024-12-18', 107], ['2025-07-01', 97], [LAST_DAY, 101]] })

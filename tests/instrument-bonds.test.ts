@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as credit from '../lib/qa/instruments/credit'
 import * as yields from '../lib/qa/instruments/yields'
+import { identityView } from '../lib/instruments/identity-view'
 import type { InstrumentIdentity } from '../lib/instruments/view'
 import { disagreements } from './instrument-agreement'
 
@@ -9,12 +10,12 @@ const near = (a: number, b: number, room = 0.0101) => assert.ok(Math.abs(a - b) 
 const last = <T>(items: readonly T[]) => items[items.length - 1]
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const numberOf = (facts: readonly { key: string; value: object }[], key: string) => (facts.find((fact) => fact.key === key)!.value as { number: number }).number
-const seenAs = (identity: InstrumentIdentity, view: Pick<InstrumentIdentity, 'value' | 'change'>) => ({ ...identity, ...view })
+const seenAs = (identity: InstrumentIdentity, chosen: Record<string, string>) => ({ ...identity, ...identityView(identity, new URLSearchParams(chosen)) })
 
 test('government bonds say the same on the band, the facts and every tab', () => {
   const { OVERVIEW, CURVE, STOCKS, IDENTITY, MONTHS } = yields
   for (const line of OVERVIEW.maturities) {
-    const identity = seenAs(IDENTITY, IDENTITY.views!.maturity![line.key])
+    const identity = seenAs(IDENTITY, { maturity: line.key })
     assert.deepEqual(disagreements({ identity, series: [line.series], ranges: line.ranges, connections: OVERVIEW.connections }), [])
     const now = last(line.series.points).value
     assert.equal(CURVE.terms.find((row) => row.key === line.key)!.yield, now)
@@ -56,7 +57,7 @@ test('the curve’s arithmetic holds: rises cost price, the longest most, and co
 test('corporate bonds say the same on the band, the facts and every tab', () => {
   const { OVERVIEW, REFINANCING, IDENTITY } = credit
   for (const line of Object.values(OVERVIEW.spreads)) {
-    const identity = seenAs(IDENTITY, IDENTITY.views!.grade![line.key])
+    const identity = seenAs(IDENTITY, { grade: line.key })
     assert.deepEqual(disagreements({ identity, series: [line.series], ranges: line.ranges, connections: OVERVIEW.connections }), [])
     const part = OVERVIEW.earned[0].parts.find((item) => item.grade === line.label)!
     assert.equal(part.spread, last(line.series.points).value)

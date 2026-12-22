@@ -102,7 +102,7 @@ const quoted = (code: string, view: typeof inDollars): Pick<InstrumentIdentity, 
 export const BITCOIN_IDENTITY: InstrumentIdentity = {
   kind: 'crypto', name: 'Bitcoin', code: 'BTC', line: 'Crypto asset', lineEnd: '21 million at most',
   ...quoted('USD', inDollars),
-  views: { currency: { EUR: quoted('EUR', converted.EUR), GBP: quoted('GBP', converted.GBP) } },
+  views: [{ for: { currency: 'EUR' }, ...quoted('EUR', converted.EUR) }, { for: { currency: 'GBP' }, ...quoted('GBP', converted.GBP) }],
 }
 
 /* ---------- A slice in a world fund ---------- */

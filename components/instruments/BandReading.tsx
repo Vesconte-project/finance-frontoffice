@@ -5,21 +5,16 @@ import { useSearchParams } from 'next/navigation'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import MissingValue from '@/components/ui/MissingValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
+import { identityView } from '@/lib/instruments/identity-view'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
 import { cn } from '@/lib/utils'
-import type { ViewParam } from '@/lib/view-params'
 import styles from './InstrumentBand.module.css'
 
 type Said = Pick<InstrumentIdentity, 'value' | 'change'>
 
 /** What the band says under the page-wide choices of the address (`identity.views`). */
 function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said: Said) => ReactNode }) {
-  const params = useSearchParams()
-  const [param, by] = Object.entries(identity.views ?? {}).find(([name, values]) => {
-    const asked = params?.get(name)
-    return asked ? Object.hasOwn(values, asked) : false
-  }) ?? []
-  return draw(param && by ? by[params!.get(param as ViewParam)!] : identity)
+  return draw(identityView(identity, useSearchParams()))
 }
 
 /** Without views it stays plain markup; with them the default stands until the address is read. */

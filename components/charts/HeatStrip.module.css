@@ -250,6 +250,10 @@ p.key {
     font-size: 0.75rem;
   }
 
+  .root[data-names='beside'][data-long-names='true'] .nameCell {
+    width: 3rem;
+  }
+
   .grid[data-tight='true'] .cell > span {
     display: none;
   }

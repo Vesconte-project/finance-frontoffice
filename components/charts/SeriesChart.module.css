@@ -200,6 +200,16 @@
     font-size: 1rem;
   }
 
+  /* Three lines or more: the ranges go under the plot, near the thumb. */
+  .head:has(> .changes > .change:nth-of-type(3)) {
+    display: contents;
+  }
+
+  .head:has(> .changes > .change:nth-of-type(3)) > :not(.changes) {
+    order: 1;
+    align-self: flex-start;
+  }
+
   /* The drawing keeps its own space above the highest value. */
   .plot {
     margin-top: -0.5rem;
@@ -445,5 +455,13 @@
 
   .dot {
     fill: Highlight;
+  }
+}
+
+/* Six ranges in a card at 320: a hair under 44 px wide, still 44 tall. */
+@media (max-width: 359.98px) {
+  .ranges > button {
+    min-width: 39px;
+    padding: 0 6px;
   }
 }

@@ -37,7 +37,7 @@ const said = (key: Maturity): Pick<InstrumentIdentity, 'value' | 'change'> => ({
 })
 export const IDENTITY: InstrumentIdentity = {
   kind: 'yields', name: 'US government bonds', code: null, line: 'Yield, a year', ...said('10y'),
-  views: { maturity: byKey(MATURITIES, said) },
+  views: MATURITIES.map((maturity) => ({ for: { maturity }, ...said(maturity) })),
 }
 
 /* ---------- Overview ---------- */

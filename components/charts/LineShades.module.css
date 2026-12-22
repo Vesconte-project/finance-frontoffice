@@ -1,0 +1,42 @@
+/* Six lines told apart by colour, weight and dash together. The first is the page's own. */
+.line {
+  --tone: var(--text-muted);
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.key {
+  --tone: var(--text-muted);
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  border-top: 2px solid var(--tone);
+}
+
+.dot {
+  --tone: var(--text-muted);
+  fill: var(--tone);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+:is(.line, .key, .dot)[data-look='0'] { --tone: var(--chapter-measure, var(--accent)); }
+:is(.line, .key, .dot)[data-look='1'] { --tone: var(--text); }
+:is(.line, .key, .dot)[data-look='2'] { --tone: color-mix(in oklch, var(--accent) 55%, var(--up)); }
+:is(.line, .key, .dot)[data-look='3'] { --tone: var(--text-muted); }
+:is(.line, .key, .dot)[data-look='4'] { --tone: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+:is(.line, .key, .dot)[data-look='5'] { --tone: color-mix(in srgb, var(--text) 62%, var(--surface)); }
+
+.line[data-look='0'] { stroke-width: 2.75; }
+.line[data-look='3'] { stroke-dasharray: 2 3; }
+.line[data-look='4'] { stroke-dasharray: 8 3; }
+.line[data-look='5'] { stroke-dasharray: 8 3 2 3; }
+.key[data-look='3'] { border-top-style: dotted; }
+.key:is([data-look='4'], [data-look='5']) { border-top-style: dashed; }
+
+@media (forced-colors: active) {
+  .line { stroke: CanvasText; }
+  .line[data-look='0'] { stroke: Highlight; }
+}

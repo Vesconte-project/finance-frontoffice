@@ -54,6 +54,9 @@ export type InstrumentValue = {
   releasedOn?: InstrumentDate
 }
 
+/** A main value under some choices: `{ for: { currency: 'EUR', known: '2024-12-31' }, value, change }`. */
+export type InstrumentView = { for: Partial<Record<ViewParam, string>> } & Pick<InstrumentIdentity, 'value' | 'change'>
+
 export type InstrumentIdentity = {
   kind: InstrumentKind
   name: string
@@ -69,10 +72,10 @@ export type InstrumentIdentity = {
   value: InstrumentValue | null
   change: InstrumentChange | null
   /**
-   * What the band says under a page-wide choice, by parameter and value: the same figure in
-   * another currency, or as it was known on a past date. A choice with nothing here keeps the default.
+   * What the band says under the page-wide choices that alter it: the same figure in another
+   * currency, on a past date, or both at once. The first one is `identity` itself.
    */
-  views?: Partial<Record<ViewParam, Readonly<Record<string, Pick<InstrumentIdentity, 'value' | 'change'>>>>>
+  views?: readonly InstrumentView[]
 }
 
 export type InstrumentRange = {

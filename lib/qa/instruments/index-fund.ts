@@ -1,0 +1,339 @@
+import type { DatedFrame, StreamPart, StreamPoint, TreemapGroup } from '../../instruments/charts'
+import type { CompareSeries, MemberChange, MemberColumn, MemberRow, SpanGrouping } from '../../instruments/charts-funds'
+import type { LaneEvent } from '../../instruments/charts-time'
+import type { IndexMembers, IndexOverview } from '../../instruments/fund'
+import type { InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
+import { boardHref } from './board'
+import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, round, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
+import { changeFact, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
+import { usWeight } from './fund'
+import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
+import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
+import { FUND } from './shell'
+
+/**
+ * The S&P 500 as the page may show it before the index's own level is licensed: through a
+ * fund that follows it, the invented Qa 500 ETF, in changes and never as a level. Its members
+ * are the US companies of the world fund, so both pages give one company one return.
+ */
+
+const PERCENT: InstrumentUnit = { kind: 'percent' }
+const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
+const sectorKeys = Object.keys(SECTORS) as SectorKey[]
+const COUNT = 503
+const MEMBERS = COMPANIES.filter((company) => company.base === 'us').map((company) => ({ ...company, weight: usWeight(company.weight) }))
+const LISTED = round(sum(MEMBERS.map((member) => member.weight)))
+const OTHERS = round(100 - LISTED)
+const othersIn = (sector: SectorKey) => (OTHERS * REST[sector]) / NOT_LISTED
+
+const { payouts: PAYOUTS, reinvested: WITH_DIVIDENDS } = withPayouts(US_PRICE, 1.3)
+const AFTER_TAX = withPayouts(US_PRICE, 1.3 * 0.7).reinvested
+
+/* ---------- Overview ---------- */
+
+/** The falls of a fifth or more, from the high to the low. */
+const FALLS: SeriesSpan[] = (() => {
+  const falls: SeriesSpan[] = []
+  let high = US_PRICE[0], low = US_PRICE[0]
+  for (const point of US_PRICE) {
+    if (point.value >= high.value) {
+      if (low.value / high.value <= 0.8) falls.push({ from: high.date, to: low.date, label: 'Falls of a fifth or more' })
+      high = low = point
+    } else if (point.value < low.value) low = point
+  }
+  if (low.value / high.value <= 0.8) falls.push({ from: high.date, to: low.date, label: 'Falls of a fifth or more' })
+  return falls
+})()
+
+const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentSeries[] => {
+  const all = inCurrency(dividends, currency)
+  return [
+    { key: 'dividends', label: 'With dividends', points: all },
+    { key: 'price', label: 'Price only', points: inCurrency(US_PRICE, currency) },
+    { key: 'real', label: 'After inflation', points: afterInflation(all, currency, LAST_DAY) },
+  ]
+}
+const HISTORY = Object.fromEntries(['USD', 'EUR'].map((currency) => [currency, Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2)]))]))
+
+const at = (points: readonly SeriesPoint[], date: string) => points.find((point) => point.date === date)!.value
+const between = (points: readonly SeriesPoint[], from: string, to: string) => (at(points, to) / at(points, from) - 1) * 100
+const pairs = STOPS.flatMap((from, index) => STOPS.slice(index + 1).map((to) => ({ from, to })))
+const gainOf = (code: string, weight: number, from: Stop, to: Stop) => (weight * returnBetween(code, from, to)) / 100
+const resultsOf = (rows: (from: Stop, to: Stop, price: number) => [string, number][]): SpanGrouping['results'] => Object.fromEntries(pairs.map(({ from, to }) => {
+  const total = round(between(WITH_DIVIDENDS, from, to)), price = round(between(US_PRICE, from, to)), paid = round(total - price)
+  const parts = rows(from, to, price)
+  return [`${from}>${to}`, { total, parts: [...parts, ...(paid > 0 ? [['paid', paid] as const] : [])] }]
+}))
+const PAID = { paid: { name: 'Dividends' } }
+const MOVES: SpanGrouping[] = [
+  {
+    key: 'company', label: 'Company',
+    parts: { ...Object.fromEntries(MEMBERS.map((member) => [member.code, { name: member.name, href: stockHref(member.code) }])), rest: { name: `${COUNT - 8} other companies`, kind: 'rest' }, ...PAID },
+    results: resultsOf((from, to, price) => {
+      const shown = MEMBERS.map((member) => [member.code, round(gainOf(member.code, member.weight, from, to))] as [string, number]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8).sort((a, b) => b[1] - a[1])
+      return [...shown, ['rest', round(price - sum(shown.map((part) => part[1])))]]
+    }),
+  },
+  {
+    key: 'sector', label: 'Sector',
+    parts: { ...Object.fromEntries(sectorKeys.map((key) => [key, { name: SECTORS[key] }])), ...PAID },
+    results: resultsOf((from, to, price) => {
+      const own = MEMBERS.map((member) => ({ sector: member.sector, value: gainOf(member.code, member.weight, from, to) }))
+      const left = price - sum(own.map((member) => member.value))
+      const shown = sectorKeys.map((key) => [key, round(sum(own.filter((member) => member.sector === key).map((member) => member.value)) + (left * othersIn(key)) / OTHERS)] as [string, number]).sort((a, b) => b[1] - a[1])
+      shown[0][1] = round(price - sum(shown.slice(1).map((part) => part[1])))
+      return shown
+    }),
+  },
+]
+
+const MAP_PERIODS = [{ key: '1D', label: '1 day', strong: 1.5, from: '2026-12-17' }, { key: '1M', label: '1 month', strong: 8, from: '2026-11-18' }, { key: '1Y', label: '1 year', strong: 30, from: '2025-12-18' }] as const
+const ZONES = [...new Set(MEMBERS.map((member) => member.zone))]
+/** The members not listed, by zone: each sector's, shared out as its listed ones are. */
+const othersInZone = (zone: string) => sum(sectorKeys.map((sector) => {
+  const own = MEMBERS.filter((member) => member.sector === sector)
+  return (othersIn(sector) * sum(own.filter((member) => member.zone === zone).map((member) => member.weight))) / sum(own.map((member) => member.weight))
+}))
+function mapOf(grouping: 'sector' | 'zone', from: Stop): TreemapGroup[] {
+  const price = between(US_PRICE, from, LAST_DAY)
+  const othersMove = ((price - sum(MEMBERS.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))) / OTHERS) * 100
+  const keys = grouping === 'sector' ? sectorKeys : ZONES
+  return keys.map((key) => {
+    const own = MEMBERS.filter((member) => member[grouping] === key), others = grouping === 'sector' ? othersIn(key as SectorKey) : othersInZone(key)
+    const named = own.filter((member) => member.weight >= 0.75), small = own.filter((member) => member.weight < 0.75)
+    const rest = round(others + sum(small.map((member) => member.weight)))
+    const restGain = (others * othersMove) / 100 + sum(small.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))
+    const members = [
+      ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code), change: round(returnBetween(code, from, LAST_DAY)) })),
+      ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, change: round((restGain / rest) * 100) }] : []),
+    ]
+    const weight = round(sum(members.map((member) => member.weight)))
+    return { key, name: grouping === 'sector' ? SECTORS[key as SectorKey] : key, weight, change: round(sum(members.map((member) => member.weight * member.change)) / weight), members }
+  }).sort((a, b) => b.weight - a.weight)
+}
+
+const region = (seed: number, through: readonly (readonly [string, number])[], noise = 0.018) => dailySeries('2016-12-16', { seed, noise, through: [['2016-12-16', 100], ...through] })
+const REGIONS: { key: string; label: string; href?: string; points: readonly SeriesPoint[] }[] = [
+  { key: 'us', label: 'S&P 500', points: US_PRICE },
+  { key: 'world', label: 'World', href: boardHref('fund', 'qawld'), points: FUND.series.find((line) => line.key === 'price')!.points },
+  { key: 'europe', label: 'Europe', points: region(2101, [['2020-02-19', 124], ['2020-03-18', 80], ['2021-12-31', 146], ['2022-09-29', 104], ['2025-12-18', 171], [LAST_DAY, 187]]) },
+  { key: 'japan', label: 'Japan', points: region(2103, [['2020-02-19', 119], ['2020-03-16', 88], ['2021-09-14', 142], ['2022-10-13', 104], ['2025-12-18', 178], [LAST_DAY, 196]]) },
+  { key: 'emerging', label: 'Emerging markets', points: region(2105, [['2018-01-26', 146], ['2020-03-23', 84], ['2021-02-17', 162], ['2022-10-24', 96], ['2025-12-18', 149], [LAST_DAY, 163]], 0.022) },
+  { key: 'small', label: 'Smaller US companies', points: region(2107, [['2018-08-31', 128], ['2020-03-18', 73], ['2021-11-08', 180], ['2022-09-30', 122], ['2025-12-18', 184], [LAST_DAY, 191]], 0.022) },
+]
+const BESIDE_RANGES = [{ key: '1Y', months: 12, step: 3 }, { key: '5Y', months: 60, step: 14 }, { key: '10Y', months: 120, step: 28 }]
+const beside = (currency: string): CompareSeries[] => REGIONS.map(({ key, label, href, points }) => ({
+  key, label, href,
+  byRange: Object.fromEntries(BESIDE_RANGES.map((range) => {
+    const shown = inCurrency(points.filter((point) => point.date >= daysBefore(range.months)), currency)
+    return [range.key, shown.filter((_, index) => index === 0 || (shown.length - 1 - index) % range.step === 0).map((point) => ({ date: point.date, value: round((point.value / shown[0].value - 1) * 100) }))]
+  })),
+}))
+
+const EVENTS: LaneEvent[] = ([
+  ['results', '2026-12-21', 'Qa Rail', 'QAR', [['Expected a share', '$2.14'], ['Swing priced in', '±4.1%']]],
+  ['results', '2026-12-22', 'Qa Drinks', 'QADR', [['Expected a share', '$0.88'], ['Swing priced in', '±3.2%']]],
+  ['economy', '2026-12-23', 'US consumer spending', null, [['Expected', '0.3%'], ['Before', '0.2%']]],
+  ['index', '2026-12-21', 'Quarterly change of members', null, [['Join', '3'], ['Leave', '3']]],
+  ['dividends', '2026-12-28', 'Qa Card Network', 'QACN', [['A share', '$0.61']]],
+  ['economy', '2027-01-08', 'US jobs report', null, [['Expected', '120,000'], ['Before', '98,000']]],
+  ['results', '2027-01-07', 'Qa Memory Stores', null, [['Expected a share', '$1.32']]],
+  ['dividends', '2027-01-05', 'Qa Pharma Nord', 'QAPN', [['A share', '$0.74']]],
+  ['results', '2027-01-14', 'Qa Mutual Insurance', 'QAMI', [['Expected a share', '$3.05'], ['Swing priced in', '±3.8%']]],
+  ['economy', '2027-01-13', 'US inflation', null, [['Expected', '2.4%'], ['Before', '2.5%']]],
+  ['results', '2027-01-15', 'Qa Diagnostics', 'QADX', [['Expected a share', '$1.96'], ['Swing priced in', '±5.0%']]],
+] as const).filter((event) => event[2] !== 'Qa Memory Stores').map(([lane, date, title, code, facts]): LaneEvent => ({
+  key: `${lane}-${date}-${title}`, lane, date, title, ...(code ? { href: stockHref(code) } : title === 'US inflation' ? { href: boardHref('macro', 'us-inflation') } : {}),
+  major: ['US jobs report', 'US inflation', 'Quarterly change of members'].includes(title), facts: facts.map(([label, value]) => ({ label, value })),
+})).sort((a, b) => a.date.localeCompare(b.date))
+
+const FORWARD = monthlySeries('2016-12', { seed: 2203, noise: 0.012, decimals: 1, through: [['2016-12', 17.1], ['2018-01', 18.6], ['2018-12', 14.4], ['2020-08', 23.4], ['2022-09', 15.3], ['2025-01', 22.1], [LAST_MONTH, 21.4]] })
+const TIMES: InstrumentUnit = { kind: 'index' }
+const high = Math.max(...US_PRICE.slice(-262 * 3).map((point) => point.value))
+const topTen = round(sum(MEMBERS.slice(0, 10).map((member) => member.weight)), 1)
+const earnedAt = (place: 'us' | 'euro') => sum(MEMBERS.map((member) => (member.weight * (earnsOf(member.code, member.sector)[place] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (othersIn(sector) * (earnsOf('', sector)[place] ?? 0)) / 100))
+
+export const SP500: IndexOverview = {
+  identity: {
+    kind: 'index', name: 'S&P 500', code: null, line: 'Index · 503 large US companies', lineEnd: 'seen through Qa 500 ETF',
+    value: null, change: null,
+  },
+  facts: [
+    changeFact(US_PRICE, '1Y', PRICE_CHANGE),
+    { key: 'high', label: 'Below its high', value: { number: round((US_PRICE.at(-1)!.value / high - 1) * 100, 1), unit: PERCENT, signed: 'neutral' } },
+    { key: 'price', label: 'Price to next earnings', value: { number: FORWARD.at(-1)!.value, unit: TIMES }, note: '12 months ahead', range: rangeOver(FORWARD, 'All', TIMES) },
+    { key: 'ten', label: 'Largest 10', value: { number: topTen, unit: PERCENT }, note: 'of the index' },
+    { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(PAYOUTS, US_PRICE, '1Y'), unit: PERCENT }, note: 'of the price' },
+    { key: 'swing', label: 'Swing priced in', value: { text: '±4.3%' }, note: 'next month' },
+  ],
+  currencies: ['USD', 'EUR'],
+  through: { name: 'Qa 500 ETF', code: 'QA500', href: stockHref('QA500') },
+  history: HISTORY,
+  falls: FALLS,
+  moves: { stops: STOPS.map((date) => ({ date, value: round(between(WITH_DIVIDENDS, STOPS[0], date)) })), groupings: MOVES },
+  map: {
+    date: LAST_DAY, groupings: [{ key: 'sector', label: 'Sector' }, { key: 'zone', label: 'Supply chain' }],
+    periods: MAP_PERIODS.map(({ key, label, strong }) => ({ key, label, strong })),
+    groups: Object.fromEntries((['sector', 'zone'] as const).flatMap((grouping) => MAP_PERIODS.map((period) => [`${grouping}:${period.key}`, mapOf(grouping, period.from)]))),
+  },
+  beside: { series: { USD: beside('USD'), EUR: beside('EUR') }, ranges: BESIDE_RANGES.map(({ key, months }) => ({ key, from: daysBefore(months) })), shown: ['us', 'world', 'europe', 'japan', 'emerging'] },
+  due: {
+    lanes: [{ key: 'results', label: 'Results' }, { key: 'economy', label: 'Economy' }, { key: 'dividends', label: 'Dividends' }, { key: 'index', label: 'Members' }],
+    events: EVENTS, from: '2026-12-15', to: '2027-01-17', today: LAST_DAY,
+  },
+  connections: [
+    { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(FUND.series.find((line) => line.key === 'price')!.points, '1Y', PRICE_CHANGE) },
+    { key: 'QAR', kind: 'company', name: 'Qa Rail', href: stockHref('QAR'), basis: `largest member, ${MEMBERS[0].weight.toFixed(1)}%` },
+    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${earnedAt('us').toFixed(0)}% of its revenue is earned here` },
+    { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${earnedAt('euro').toFixed(0)}% of its revenue is earned in it` },
+    { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the yield its shares are priced against' },
+  ],
+}
+
+/* ---------- Members ---------- */
+
+const YEARS = [...Array.from({ length: 36 }, (_, index) => `${1990 + index}-12-31`), LAST_DAY]
+/** Shares on each date, ending at today's and passing by the levels given, adding to 100. */
+function streamOf(parts: readonly StreamPart[], through: Record<string, readonly (readonly [year: number, value: number])[]>, now: Record<string, number>, seed: number): StreamPoint[] {
+  const random = seeded(seed)
+  return YEARS.map((date, index) => {
+    if (index === YEARS.length - 1) return { date, shares: parts.map((part) => now[part.key]) }
+    const year = 1990 + index
+    const raw = parts.map(({ key }) => {
+      const stops = [...through[key], [2026, now[key]] as const]
+      const next = Math.max(1, stops.findIndex((stop) => stop[0] >= year)), [a, from] = stops[next - 1], [b, to] = stops[next]
+      return (from + (to - from) * Math.min(1, Math.max(0, (year - a) / (b - a)))) * (1 + (random() - 0.5) * 0.08)
+    })
+    const values = raw.map((value) => round((value / sum(raw)) * 100, 1))
+    values[0] = round(100 - sum(values.slice(1)), 1)
+    return { date, shares: values }
+  })
+}
+const nowSectors = Object.fromEntries(sectorKeys.map((key) => [key, round(othersIn(key) + sum(MEMBERS.filter((member) => member.sector === key).map((member) => member.weight)), 1)]))
+nowSectors.tech = round(100 - sum(sectorKeys.filter((key) => key !== 'tech').map((key) => nowSectors[key])), 1)
+const PLACES_EARNED = [['us', 'United States'], ['europe', 'Europe'], ['asia', 'Asia'], ['other', 'Other countries'], ['unknown', 'Not disclosed']] as const
+const earned = (keys: readonly string[]) => sum(MEMBERS.map((member) => sum(keys.map((key) => (member.weight * (earnsOf(member.code, member.sector)[key as 'us'] ?? 0)) / 100)))) + sum(sectorKeys.map((sector) => sum(keys.map((key) => (othersIn(sector) * (earnsOf('', sector)[key as 'us'] ?? 0)) / 100))))
+const nowEarned: Record<string, number> = { europe: round(earned(['euro', 'uk', 'switzerland', 'denmark']), 1), asia: round(earned(['japan', 'china', 'taiwan']), 1), other: round(earned(['other', 'canada']), 1), unknown: round(earned(['unknown']), 1) }
+nowEarned.us = round(100 - sum(Object.values(nowEarned)), 1)
+const SECTOR_PARTS: StreamPart[] = sectorKeys.map((key) => ({ key, name: SECTORS[key] }))
+const EARNED_PARTS: StreamPart[] = PLACES_EARNED.map(([key, name]) => ({ key, name, estimated: key !== 'unknown', ...(key === 'unknown' ? { kind: 'unknown' as const } : {}) }))
+
+/** The large ones of the past, and what became of them. */
+const PAST: readonly (readonly [name: string, peak: number, year: number, width: number, end: number, fate: string])[] = [
+  ['Qa Standard Fuels', 4.1, 1990, 9, 2009, 'bought 2009'], ['Qa General Machines', 3.9, 2000, 7, 2018, 'dropped 2018'], ['Qa Business Computers', 3.4, 1988, 9, 2013, 'split up 2013'],
+  ['Qa Long Distance', 2.9, 1992, 7, 2005, 'bought 2005'], ['Qa Network Routers', 4.2, 2000, 2.6, 2019, 'dropped 2019'], ['Qa Home Computers', 3.1, 1999, 4, 2016, 'bought 2016'],
+  ['Qa Tobacco', 2.6, 1992, 6, 2011, 'split up 2011'], ['Qa City Bank', 3.2, 2006, 4, 2010, 'dropped 2010'], ['Qa Car Makers', 1.9, 1990, 7, 2009, 'failed 2009'],
+  ['Qa Photo Film', 1.6, 1991, 6, 2010, 'dropped 2010'], ['Qa Department Stores', 1.7, 1993, 7, 2017, 'failed 2017'], ['Qa Crude Trading', 3.6, 2008, 4, 2021, 'dropped 2021'],
+  ['Qa Smartphones', 4.4, 2014, 4, 2024, 'bought 2024'], ['Qa Household Goods', 2.1, 1996, 9, 2022, 'bought 2022'],
+]
+const TOP: DatedFrame[] = (() => {
+  const random = seeded(2301)
+  const now = MEMBERS.slice(0, 16)
+  const paths = [
+    ...PAST.map(([name, peak, year, width, end, fate]) => ({ key: name, name, fate, href: undefined, latest: null, values: YEARS.map((date) => { const at1 = Number(date.slice(0, 4)); return at1 >= end ? null : round(peak * Math.exp(-((at1 - year) ** 2) / (2 * width * width)) * (0.95 + random() * 0.1)) }) })),
+    ...now.map((member, order) => {
+      const joined = 1996 + ((order * 7) % 19)
+      return { key: member.code, name: member.name, fate: undefined, href: stockHref(member.code), latest: member.weight, values: YEARS.map((date, index) => {
+        const year = Number(date.slice(0, 4))
+        if (index === YEARS.length - 1) return member.weight
+        return year < joined ? null : round((0.35 + (member.weight - 0.35) * ((year - joined) / (2026 - joined)) ** 1.5) * (0.95 + random() * 0.1))
+      }) }
+    }),
+    ...['Qa Paper Mills', 'Qa Chemicals', 'Qa Telephone', 'Qa Drugstores', 'Qa Steel Works', 'Qa Airlines Group'].map((name, order) => ({ key: name, name, fate: undefined, href: undefined, latest: null, values: YEARS.map((date) => { const year = Number(date.slice(0, 4)); return year > 2020 ? null : round((1.5 - order * 0.08) * Math.exp(-((year - 1994 - order * 2) ** 2) / 260) * (0.95 + random() * 0.1)) }) })),
+  ]
+  const top = (index: number) => paths.flatMap(({ values, ...path }) => (values[index] ? [{ ...path, value: values[index]! }] : [])).sort((a, b) => b.value - a.value).slice(0, 10)
+  return YEARS.map((date, index) => {
+    const rows = top(index), before = index > 0 ? top(index - 1) : rows
+    return {
+      date,
+      rows: rows.map(({ latest, fate, href, ...row }) => ({ ...row, href, latest, ...(latest === null ? { mark: 'gone' as const, fate: fate ?? 'smaller today' } : before.some((item) => item.key === row.key) ? {} : { mark: 'entered' as const }) })),
+      left: before.filter((row) => !rows.some((item) => item.key === row.key)).map(({ key, name, value, fate, href }) => ({ key, name, value, href, fate })),
+    }
+  })
+})()
+
+const top50 = round(sum(MEMBERS.slice(0, 50).map((member) => member.weight)))
+const shareOf = (frame: DatedFrame, count: number) => round(sum(frame.rows.slice(0, count).map((row) => row.value)))
+const CONCENTRATION: InstrumentSeries[] = [
+  { key: 'ten', label: 'Largest 10', points: TOP.map((frame) => ({ date: frame.date, value: shareOf(frame, 10) })) },
+  { key: 'fifty', label: 'Largest 50', points: TOP.map((frame, index) => ({ date: frame.date, value: index === TOP.length - 1 ? top50 : round(shareOf(frame, 10) + (top50 - shareOf(TOP.at(-1)!, 10)) * (0.92 + 0.08 * Math.sin(index / 4))) })) },
+  { key: 'one', label: 'Largest', points: TOP.map((frame) => ({ date: frame.date, value: shareOf(frame, 1) })) },
+]
+
+const COLUMNS: MemberColumn[] = [
+  { key: 'joined', label: 'Joined' },
+  { key: 'return', label: 'Return, 1 year', unit: PERCENT, signed: 'price' },
+  { key: 'home', label: 'Earned in the US', unit: { kind: 'percent', decimals: 0 } },
+  { key: 'sector', label: 'Sector', filter: true },
+  { key: 'zone', label: 'Supply chain', filter: true },
+]
+const JOINED = new Map(MEMBERS.map((member, order) => [member.code, order < 16 ? 1996 + ((order * 7) % 19) : 1984 + (seedOf(member.code) % 41)]))
+const ROWS: MemberRow[] = MEMBERS.map((member) => ({
+  key: member.code, code: member.code, name: member.name, href: stockHref(member.code), weight: member.weight,
+  cells: { joined: String(JOINED.get(member.code)), return: round(returnBetween(member.code, '2025-12-18', LAST_DAY), 1), home: earnsOf(member.code, member.sector).us ?? 0, sector: SECTORS[member.sector], zone: member.zone },
+}))
+
+const CHANGES: MemberChange[] = (() => {
+  const random = seeded(2401)
+  const gone = ['Qa Old Works', 'Qa Television', 'Qa Personal Computers', 'Qa Smartphones', 'Qa Household Goods', 'Qa Department Stores', 'Qa General Machines', 'Qa Home Computers', 'Qa Network Routers', 'Qa Crude Trading', 'Qa Coal', 'Qa Shoes', 'Qa Magazines', 'Qa Cruise Line', 'Qa Radio', 'Qa Offices', 'Qa Discount Broker', 'Qa Printers', 'Qa Toys', 'Qa Tractors', 'Qa Regional Bank', 'Qa Shale', 'Qa Games', 'Qa Cable']
+  const reasons: Record<string, readonly [string, number]> = { 'Qa Old Works': ['Bought', 2023], 'Qa Television': ['Failed', 2022], 'Qa Personal Computers': ['Shrank', 2024], 'Qa Smartphones': ['Bought', 2024], 'Qa Household Goods': ['Bought', 2022], 'Qa Department Stores': ['Failed', 2017], 'Qa General Machines': ['Shrank', 2018], 'Qa Home Computers': ['Bought', 2016], 'Qa Network Routers': ['Shrank', 2019], 'Qa Crude Trading': ['Shrank', 2021] }
+  const around = (side: 'in' | 'out', reason: string, date: string) => {
+    const [before, after] = side === 'in' ? [32 + random() * 40, -4 + (random() - 0.5) * 26] : reason === 'Bought' ? [18 + random() * 20, 0] : reason === 'Failed' ? [-62 - random() * 20, -30] : [-34 - random() * 18, 6 + (random() - 0.4) * 24]
+    const known = Math.min(12, (2026 - Number(date.slice(0, 4))) * 12 + 12 - Number(date.slice(5, 7)))
+    const last = side === 'out' && (reason === 'Bought' || reason === 'Failed') ? 0 : known
+    let wander = 0
+    return Array.from({ length: 13 + last }, (_, index) => {
+      const month = index - 12
+      wander = wander * 0.7 + (random() - 0.5) * 9
+      // Counted from the day of the change: before it, what it still had to gain or lose.
+      return { month, value: month === 0 ? 0 : round(month < 0 ? (before * month) / 12 + wander : (after * month) / 12 + wander, 1) }
+    })
+  }
+  const out = gone.map((name, index): MemberChange => {
+    const [reason, year] = reasons[name] ?? [['Shrank', 'Bought', 'Shrank', 'Split off'][index % 4], 2010 + ((index * 5) % 17)]
+    const date = `${year}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`
+    return { key: `out-${name}`, name, side: 'out', reason, ended: reason === 'Bought' || reason === 'Failed', date, weight: round(reason === 'Bought' ? 0.09 + random() * 0.22 : 0.02 + random() * 0.05), around: around('out', reason, date) }
+  })
+  const joined = MEMBERS.filter((member) => (JOINED.get(member.code) ?? 0) >= 2010).map((member, index): MemberChange => {
+    const reason = index % 6 === 5 ? 'Split off' : 'Grew'
+    const date = `${JOINED.get(member.code)}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`
+    return { key: `in-${member.code}`, name: member.name, href: stockHref(member.code), side: 'in', reason, date, weight: round(0.06 + random() * 0.3), around: around('in', reason, date) }
+  })
+  return [...out, ...joined].filter((change) => change.date <= LAST_DAY).sort((a, b) => a.date.localeCompare(b.date))
+})()
+
+const UNCHANGED_FROM = [1996, 2006, 2016]
+const UNCHANGED = UNCHANGED_FROM.map((year) => {
+  const random = seeded(2500 + year)
+  const shown = WITH_DIVIDENDS.filter((point) => point.date >= `${year}-12-31`)
+  const step = Math.round(shown.length / 220)
+  const kept = shown.filter((_, index) => index === 0 || (shown.length - 1 - index) % step === 0)
+  let behind = 0
+  const list = kept.map((point, index) => {
+    // The old list misses what grew later; the first years it often leads.
+    behind += (random() - 0.5) * 0.012 - (index / kept.length) * ({ 1996: 0.0036, 2006: 0.0026, 2016: 0.0048 }[year] ?? 0)
+    return { date: point.date, value: round((point.value / kept[0].value) * 100 * Math.exp(index === 0 ? 0 : behind)) }
+  })
+  const series: InstrumentSeries[] = [
+    { key: 'index', label: 'As it changed', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
+    { key: 'list', label: 'The old list, never changed', points: list },
+  ]
+  return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE })) }
+})
+
+export const SP500_MEMBERS: IndexMembers = {
+  then: {
+    groupings: [
+      { key: 'sector', label: 'Sector', parts: SECTOR_PARTS, points: streamOf(SECTOR_PARTS, { tech: [[1990, 8], [1999, 29], [2002, 14], [2012, 19]], finance: [[1990, 8], [2006, 22], [2009, 14]], health: [[1990, 11], [1998, 12], [2012, 13]], energy: [[1990, 13], [2000, 6], [2008, 13], [2020, 3]], shops: [[1990, 21], [2005, 20], [2015, 21]], industry: [[1990, 21], [2005, 15]], media: [[1990, 9], [2000, 7], [2010, 5]], utilities: [[1990, 9], [2005, 5]] }, nowSectors, 2601) },
+      { key: 'earned', label: 'Where they earn', parts: EARNED_PARTS, points: streamOf(EARNED_PARTS, { us: [[1990, 72], [2010, 60]], europe: [[1990, 13], [2010, 16]], asia: [[1990, 4], [2010, 9]], other: [[1990, 7], [2010, 8]], unknown: [[1990, 4], [2010, 7]] }, nowEarned, 2603) },
+    ],
+    frames: TOP,
+  },
+  concentration: {
+    series: CONCENTRATION, actsLike: actsLike(MEMBERS.map((member) => member.weight)), count: COUNT,
+    beside: { key: 'world', label: 'World', series: [CONCENTRATION[0], { key: 'world', label: 'Largest 10 of the world', points: YEARS.map((date, index) => ({ date, value: index === YEARS.length - 1 ? round(sum(COMPANIES.slice(0, 10).map((company) => company.weight))) : round(CONCENTRATION[0].points[index].value * 0.62 + 4 + Math.sin(index / 5) * 1.6 + index * 0.3) })) }] },
+  },
+  table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: OTHERS },
+  changes: { events: CHANGES, from: '2010-01-01', to: LAST_DAY },
+  unchanged: { series: UNCHANGED[0].series, ranges: UNCHANGED },
+}

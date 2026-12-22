@@ -26,7 +26,7 @@ const said = (grade: GradeKey): Pick<InstrumentIdentity, 'value' | 'change'> => 
   change: changeOver(SPREADS[grade], '1M', RATE_CHANGE),
 })
 export const IDENTITY: InstrumentIdentity = {
-  kind: 'credit', name: 'US corporate bonds', code: null, line: 'Extra yield', ...said('high-yield'), views: { grade: byKey(GRADE_KEYS, said) },
+  kind: 'credit', name: 'US corporate bonds', code: null, line: 'Extra yield', ...said('high-yield'), views: GRADE_KEYS.map((grade) => ({ for: { grade }, ...said(grade) })),
 }
 
 /* ---------- The borrowers ---------- */
