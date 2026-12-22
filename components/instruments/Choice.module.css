@@ -53,6 +53,7 @@
   padding-inline: 0.75rem;
   border-color: var(--line-strong);
   background: var(--surface);
+  font-size: 0.8125rem;
 }
 
 @media (max-width: 767.98px) {
