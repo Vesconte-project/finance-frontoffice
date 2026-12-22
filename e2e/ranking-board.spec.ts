@@ -16,9 +16,9 @@ function company(symbol: string) {
     line: Array.from({ length: 53 }, (_, index) => 120 + index + 9 * Math.sin(index / 3)),
     change: { percent: 24, span: '1Y' },
     standings: {
-      longTerm: { status: 'ranked', position: 2, universeSize: 1482, score: 94 },
+      longTerm: { status: 'ranked', position: 2, universeSize: 575, score: 94 },
       income: { status: 'absent', reason: 'Pays no dividend' },
-      shortTerm: { status: 'ranked', position: 402, universeSize: 1530, score: 66 },
+      shortTerm: { status: 'ranked', position: 402, universeSize: 571, score: 66 },
     },
     marketCap: '$48.2B',
     trailingPe: null,
@@ -111,13 +111,13 @@ test('the site search finds a company in the list and hands its row the focus', 
 
 test('a company below the named places gets a row of its own with its place, and no part score', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await openBoard(page, { outside: { standings: { ...company('QZFAR').standings, longTerm: { status: 'ranked', position: 358, universeSize: 1482, score: 61 } } } })
+  await openBoard(page, { outside: { standings: { ...company('QZFAR').standings, longTerm: { status: 'ranked', position: 358, universeSize: 575, score: 61 } } } })
   await page.getByRole('button', { name: /search/i }).first().click()
   await page.getByRole('combobox').fill('QZFAR')
   await page.getByRole('option', { name: /QZFAR/ }).click()
   const far = row(page, 'QZFAR')
   await expect(far).toContainText('358')
-  await expect(far).toContainText('of 1482')
+  await expect(far).toContainText('of 575')
   await expect(far.locator('[data-measure]')).toHaveCount(0)
   await expect(far.locator('[data-ranking-company="QZFAR"]')).toBeVisible()
   await expect(far.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')

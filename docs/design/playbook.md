@@ -56,7 +56,7 @@ Notes from the wave:
 
 ## Method: reader questions to visual encodings
 
-This is the step that turned the "boring" watchlist into the accepted one. New pages start from the company tabs, the homepage and the Rankings header ([`visual-references.md`](visual-references.md)), not from older screens.
+This is the step that turned the "boring" watchlist into the accepted one. New pages start from the company tabs, the homepage and the ranking pages ([`visual-references.md`](visual-references.md)), not from older screens.
 
 1. **Mode and job.** Write the mode in one line: Operate (company tabs, rankings, watchlist, alerts, account, Model Lab), Read (methodology, FAQ) or Persuade (homepage hero only). On Operate and Read surfaces ambition shows as precision and restraint, not novelty. Then the screen's one job, for example "see how my saved companies stand on the five dimensions and open one".
 2. **Reader questions.** List the 5–8 questions the screen must answer, from data a verified contract actually serves. The watchlist's: is every company covered; where is each one strong or weak; who leads and trails on one dimension; is the list balanced; how does one company sit against the rest; how fresh are the scores; where do I go next.

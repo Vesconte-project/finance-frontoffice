@@ -320,7 +320,7 @@ export default function RankingBoard({
 
   return (
     <div className={styles.stage} data-ranking-board={reading} data-state={state.status}>
-      <RankingsUniverse seed={PICK_READING_CONTENT.longTerm.label} />
+      <RankingsUniverse seed={PICK_READING_CONTENT.longTerm.label} signals={false} />
       {/* The sky turns around the site's own mark, over the header. */}
       <span className={styles.anchor} data-rankings-anchor="" aria-hidden="true" />
       <span className={styles.band} data-rankings-band="" aria-hidden="true" />

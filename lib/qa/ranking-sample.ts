@@ -12,7 +12,7 @@ const NAMES = [
   'Harrow Insurance', 'Castellan Software and Services', 'Penrose Tools', 'Vale Orchard', 'Kestrel Air',
 ] as const
 
-const SIZE: Record<PickReadingKey, number> = { longTerm: 1482, income: 640, shortTerm: 1530 }
+const SIZE: Record<PickReadingKey, number> = { longTerm: 575, income: 312, shortTerm: 571 }
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXY'
 
 /** Repeatable scores between 38 and 98, so every capture is the same. */
