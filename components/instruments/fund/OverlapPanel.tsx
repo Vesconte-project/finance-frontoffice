@@ -22,7 +22,7 @@ export default function OverlapPanel({ data, itemName = 'companies' }: { data: O
   return (
     <div className={styles.root}>
       <div className={styles.main}>
-        <ChoiceRow>{peers.map((item) => <FilterChip key={item.key} label={item.name} active={item.key === key} onClick={() => setKey(item.key)} className="max-md:h-11" analyticsId="fund_overlap" />)}</ChoiceRow>
+        <ChoiceRow>{peers.map((item) => <FilterChip key={item.key} label={item.name} active={item.key === key} onClick={() => setKey(item.key)} analyticsId="fund_overlap" />)}</ChoiceRow>
         <p className={styles.figure}><strong>{formatInstrumentValue(peer.shared, PERCENT)}</strong> the same, in {peer.names.toLocaleString('en-US')} {itemName}</p>
         <OverlapBars own={own} peer={peer} />
       </div>

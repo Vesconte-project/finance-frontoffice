@@ -60,7 +60,7 @@
   text-decoration: none;
 }
 
-.stateRow:hover .stateName {
+a.stateRow:hover .stateName {
   color: var(--accent);
 }
 

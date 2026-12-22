@@ -173,7 +173,7 @@ export type Connection = {
   key: string
   kind: InstrumentKind
   name: string
-  href: string
+  href?: string
   /** Why it is here: "reports in EUR". A connection without one is not shown. */
   basis: string
   /** A short recent history, oldest first; null where the source has no value. */

@@ -39,9 +39,9 @@ export default function ConnectedTo({
             <section key={group} aria-label={group}>
               <h3 className={styles.group}>{group}</h3>
               <ul className={styles.rows}>
-                {rows.map((row) => (
-                  <li key={row.key}>
-                    <Link prefetch={false} href={row.href} className={styles.row}>
+                {rows.map((row) => {
+                  const words = (
+                    <>
                       <span className={styles.words}>
                         <span className={styles.name}>{row.name}</span>
                         <span className={styles.basis}>{row.basis}</span>
@@ -56,9 +56,14 @@ export default function ConnectedTo({
                           ) : null}
                         </span>
                       ) : null}
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  )
+                  return (
+                    <li key={row.key}>
+                      {row.href ? <Link prefetch={false} href={row.href} className={styles.row}>{words}</Link> : <div className={styles.row}>{words}</div>}
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           ))}

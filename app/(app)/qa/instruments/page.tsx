@@ -34,7 +34,7 @@ function Piece({ title, children }: { title: string; children: ReactNode }) {
 export default function InstrumentGallery() {
   if (!stateGalleryEnabled()) notFound()
   const boards = (Object.keys(BOARDS) as (keyof typeof BOARDS)[]).flatMap((kind) =>
-    Object.entries(BOARDS[kind]).map(([slug, board]) => ({ href: boardHref(kind, slug), name: board.identity.name })))
+    Object.entries(BOARDS[kind]).map(([slug, board]) => ({ href: boardHref(kind, slug)!, name: board.identity.name })))
   const oneYear = INFLATION.ranges.slice(0, 1)
   return (
     <div className={styles.gallery}>

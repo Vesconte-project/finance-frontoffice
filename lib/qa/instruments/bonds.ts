@@ -1,11 +1,13 @@
 import type { InstrumentDate, SeriesPoint } from '../../instruments/view'
-import { dailySeries, LAST_DAY, monthlySeries } from './seed'
+import { policyOn } from './banks'
+import { countryFigures } from './countries'
+import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries } from './seed'
 
 /**
  * The one invented bond market behind the government and the corporate bond pages: a yield
  * for every day and length of time, and what companies pay above it. Every figure of either
- * page is worked out from here, so a yield is the same wherever it is named. Policy rate
- * and today's levels by country are those of the economy and country boards.
+ * page is worked out from here, so a yield is the same wherever it is named. Policy
+ * rates come from banks.ts, today's levels by country from countries.ts.
  */
 
 export const round = (value: number, digits = 2) => Number(value.toFixed(digits))
@@ -29,34 +31,6 @@ export function monthEnds(points: readonly SeriesPoint[]): SeriesPoint[] {
   return points.filter((point, index) => points[index + 1]?.date.slice(0, 7) !== point.date.slice(0, 7))
 }
 
-/* ---------- The policy rate ---------- */
-
-const OUTLINE = new Map(monthlySeries('1954-07', {
-  seed: 91, noise: 0.05, absolute: true,
-  through: [['1954-07', 1], ['1957-10', 3.5], ['1958-05', 0.75], ['1959-12', 4], ['1961-07', 1.25], ['1966-11', 5.75], ['1967-07', 3.75], ['1969-09', 9], ['1972-02', 3.25], ['1974-07', 12.75], ['1976-12', 4.75], ['1980-03', 17], ['1980-07', 9.5], ['1981-06', 19], ['1983-02', 8.5],
-    ['1984-08', 11.5], ['1986-10', 5.75], ['1989-04', 9.75], ['1992-10', 3], ['1993-12', 3], ['1995-03', 6], ['1996-02', 5.25], ['1999-05', 4.75], ['2000-06', 6.5], ['2000-12', 6.5], ['2002-01', 1.75], ['2003-07', 1], ['2004-05', 1], ['2006-07', 5.25], ['2007-08', 5.25], ['2008-05', 2], ['2008-11', 1]],
-}, { to: '2008-11' }).map((point) => [point.date, point.value]))
-/** The lower end of the target range from each month on. */
-const RANGE_MOVES: readonly (readonly [string, number])[] = [
-  ['2008-12', 0], ['2015-12', 0.25], ['2016-12', 0.5], ['2017-03', 0.75], ['2017-06', 1], ['2017-12', 1.25], ['2018-03', 1.5], ['2018-06', 1.75], ['2018-09', 2], ['2018-12', 2.25], ['2019-07', 2], ['2019-09', 1.75], ['2019-10', 1.5], ['2020-03', 0],
-  ['2022-03', 0.25], ['2022-05', 0.75], ['2022-06', 1.5], ['2022-07', 2.25], ['2022-09', 3], ['2022-11', 3.75], ['2022-12', 4.25], ['2023-02', 4.5], ['2023-03', 4.75], ['2023-05', 5], ['2023-07', 5.25], ['2024-09', 4.75], ['2024-11', 4.5], ['2024-12', 4.25],
-  ['2025-09', 4], ['2025-10', 3.75], ['2025-12', 3.5], ['2026-06', 3.25],
-]
-const MEETINGS = new Map<string, number>()
-{
-  let rate = 9.75
-  for (const [month, value] of OUTLINE) {
-    if ([1, 3, 5, 6, 7, 9, 11, 12].includes(Number(month.slice(5)))) rate = Math.round(value * 4) / 4
-    MEETINGS.set(month, rate)
-  }
-}
-/** The middle of the target on a day. A month's decision counts from the 17th. */
-function policyOn(date: InstrumentDate): number {
-  const at = date.slice(8) >= '17' ? date.slice(0, 7) : new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7)
-  if (at < '2008-12') return MEETINGS.get(at)!
-  return RANGE_MOVES.filter(([from]) => from <= at).at(-1)![1] + 0.125
-}
-
 /* ---------- US yields ---------- */
 
 const START = '1990-01-05'
@@ -70,7 +44,7 @@ const TEN = endingAt(jolted(thinned(dailySeries('1990-01-02', {
   seed: 1931, noise: 0.24, absolute: true, decimals: 4,
   through: [['1990-01-02', 8], ['1990-09-20', 8.9], ['1993-10-15', 5.3], ['1994-11-07', 7.9], ['1995-12-29', 5.7], ['1997-04-10', 6.8], ['1998-10-05', 4.5], ['2000-01-20', 6.6], ['2003-06-13', 3.3], ['2006-06-28', 5.1], ['2007-07-05', 5], ['2008-12-30', 2.4], ['2010-04-05', 3.9], ['2012-07-24', 1.5],
     ['2013-12-31', 2.9], ['2016-07-08', 1.5], ['2018-10-05', 3.1], ['2020-07-31', 0.6], ['2021-03-31', 1.65], ['2022-10-21', 4.1], ['2023-10-19', 4.85], ['2024-09-16', 3.7], ['2025-01-13', 4.65], ['2025-10-16', 4.05], ['2026-05-20', 4.5], ['2026-09-22', 3.98], [LAST_DAY, 4.12]],
-}))), 4.2)
+}))), countryFigures('united-states').tenYear!)
 const BILL = asMap(endingAt(thinned(dailySeries('1990-01-02', { seed: 1933, noise: 0.05, absolute: true, decimals: 4, through: [['1990-01-02', 0.05], [LAST_DAY, 0.09]] })), 0.09))
 /** What two-year money expects of the policy rate: above it before rises, below it before cuts. */
 const AHEAD = asMap(thinned(dailySeries('1990-01-02', {
@@ -94,15 +68,23 @@ function yieldAt(years: number, bill: number, ten: number, ahead: number): numbe
 }
 const dates = TEN.map((point) => point.date).filter((date) => date >= START)
 const tens = asMap(TEN)
-const billOn = (date: InstrumentDate) => Math.max(0.01, policyOn(date) + BILL.get(date)!)
+const billOn = (date: InstrumentDate) => Math.max(0.01, policyOn('USD', date)! + BILL.get(date)!)
 
 /** The US yield of a length of time, by day since 1990, in percent. */
 export const US: Record<TermKey, SeriesPoint[]> = Object.fromEntries(TERMS.map(([key, , , years]) => [
   key, dates.map((date) => ({ date, value: round(Math.max(0.01, yieldAt(years, billOn(date), tens.get(date)!, AHEAD.get(date)!))) })),
 ])) as Record<TermKey, SeriesPoint[]>
+/** The US 10-year by month since 1962: month ends, with an older outline before the days begin. */
+export const TEN_YEAR: SeriesPoint[] = [
+  ...monthlySeries('1962-01', {
+    seed: 93, noise: 0.16, absolute: true, memory: 0.75,
+    through: [['1962-01', 4], ['1967-01', 4.6], ['1970-06', 7.8], ['1972-01', 6], ['1975-09', 8.4], ['1981-09', 15.3], ['1983-05', 10.4], ['1984-06', 13.5], ['1986-12', 7.1], ['1990-09', 8.9], ['1991-12', 7]],
+  }, { to: '1989-12' }),
+  ...monthEnds(US['10y']).map(({ date, value }) => ({ date: date.slice(0, 7), value })).filter(({ date }) => date <= LAST_MONTH),
+]
 /** The same curve on a day for any number of years. */
 export const yieldOn = (date: InstrumentDate, years: number) => yieldAt(years, billOn(date), tens.get(date)!, AHEAD.get(date)!)
-export const POLICY: SeriesPoint[] = dates.map((date) => ({ date, value: policyOn(date) }))
+export const POLICY: SeriesPoint[] = dates.map((date) => ({ date, value: policyOn('USD', date)! }))
 
 /* ---------- After inflation ---------- */
 
@@ -122,14 +104,19 @@ export const REAL = Object.fromEntries(REAL_TERMS.map(([key, , , years]) => {
 
 export const HOMES = ['USD', 'EUR'] as const
 type Place = readonly [key: string, name: string, currency: string, group: 'euro' | 'europe' | 'other', bill: number, ten: number]
-/** Three-month and 10-year yields today. */
-const PLACES: readonly Place[] = [
-  ['united-kingdom', 'United Kingdom', 'GBP', 'europe', 3.7, 4.4], ['germany', 'Germany', 'EUR', 'euro', 1.95, 2.8], ['france', 'France', 'EUR', 'euro', 2.02, 3.5], ['italy', 'Italy', 'EUR', 'euro', 2.05, 3.6], ['spain', 'Spain', 'EUR', 'euro', 2.01, 3.3], ['portugal', 'Portugal', 'EUR', 'euro', 2, 3.1],
-  ['netherlands', 'Netherlands', 'EUR', 'euro', 1.96, 3], ['greece', 'Greece', 'EUR', 'euro', 2.06, 3.4], ['switzerland', 'Switzerland', 'CHF', 'europe', 0.02, 0.4], ['sweden', 'Sweden', 'SEK', 'europe', 1.8, 2.7], ['norway', 'Norway', 'NOK', 'europe', 3.95, 4.1], ['poland', 'Poland', 'PLN', 'europe', 3.9, 5.2],
-  ['japan', 'Japan', 'JPY', 'other', 0.98, 2], ['canada', 'Canada', 'CAD', 'other', 2.3, 3.3], ['australia', 'Australia', 'AUD', 'other', 3.6, 4.5], ['south-korea', 'South Korea', 'KRW', 'other', 2.5, 3.1],
-]
+/** Three-month yields today; name, currency and 10-year yield are the country's own line. */
+const PLACES: readonly Place[] = ([
+  ['united-kingdom', 'europe', 3.7], ['germany', 'euro', 1.95], ['france', 'euro', 2.02], ['italy', 'euro', 2.05], ['spain', 'euro', 2.01], ['portugal', 'euro', 2],
+  ['netherlands', 'euro', 1.96], ['greece', 'euro', 2.06], ['switzerland', 'europe', 0.02], ['sweden', 'europe', 1.95], ['norway', 'europe', 3.76], ['poland', 'europe', 3.8],
+  ['japan', 'other', 0.98], ['canada', 'other', 2.3], ['australia', 'other', 3.95], ['south-korea', 'other', 2.5],
+] as const).map(([key, group, bill]) => { const { name, currency, tenYear } = countryFigures(key); return [key, name, currency, group, bill, tenYear!] })
+/** Today's yield for three months, two or ten years in a country. */
+export const yieldToday = (key: string, term: '3m' | '2y' | '10y'): number => {
+  const [, , , , bill, ten] = PLACES.find((place) => place[0] === key)!
+  return term === '3m' ? bill : round(yieldAt(term === '2y' ? 2 : 10, bill, ten, 0.02))
+}
 /** What borrowing for three months costs in a currency: the price of giving up its risk. */
-const MONEY: Record<string, number> = { USD: US['3m'].at(-1)!.value, EUR: 1.97, GBP: 3.72, CHF: 0.03, SEK: 1.82, NOK: 3.97, PLN: 3.92, JPY: 0.99, CAD: 2.31, AUD: 3.61, KRW: 2.52 }
+const MONEY: Record<string, number> = { USD: US['3m'].at(-1)!.value, EUR: 1.97, GBP: 3.72, CHF: 0.03, SEK: 1.97, NOK: 3.78, PLN: 3.82, JPY: 0.99, CAD: 2.31, AUD: 3.97, KRW: 2.52 }
 export type WorldYield = { key: string; name: string; group: Place[3] | 'us'; yield: number; kept: Record<(typeof HOMES)[number], number> }
 /** Every government's yield for a term, and what is left once the currency is fixed for a home. */
 export function worldYields(term: '2y' | '5y' | '10y' | '30y'): WorldYield[] {

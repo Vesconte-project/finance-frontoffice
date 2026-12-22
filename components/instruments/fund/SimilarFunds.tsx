@@ -15,7 +15,7 @@ export default function SimilarFunds({ measures, own, others, shown }: FundOverv
     <div className={styles.root}>
       <MeasureDots ariaLabel="Similar funds" measures={measures} own={own} others={others.filter((item) => keys.includes(item.key))} />
       <ChoiceRow>
-        {others.map((item) => <FilterChip key={item.key} label={item.code ?? item.name} title={item.name} active={keys.includes(item.key)} onClick={() => toggle(item.key)} className="max-md:h-11" analyticsId="fund_similar" />)}
+        {others.map((item) => <FilterChip key={item.key} label={item.code ?? item.name} title={item.name} active={keys.includes(item.key)} onClick={() => toggle(item.key)} analyticsId="fund_similar" />)}
       </ChoiceRow>
     </div>
   )

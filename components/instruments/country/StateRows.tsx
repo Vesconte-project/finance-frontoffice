@@ -23,28 +23,27 @@ export default function StateRows({ name, rows }: { name: string; rows: readonly
           const low = Math.min(row.low, beside ?? row.low), high = Math.max(row.high, beside ?? row.high)
           const place = (value: number) => `${((value - low) / (high - low || 1)) * 100}%`
           const text = (value: number) => formatInstrumentValue(value, row.unit)
-          return (
-            <li key={row.key}>
-              <Link prefetch={false} href={row.href} className={styles.stateRow}>
-                <span>
-                  <span className={styles.stateName}>{row.name}</span>
-                  <span className={styles.stateDate}>{row.shared ?? formatInstrumentDate(row.date)}</span>
-                </span>
-                <span className={styles.scale} role="img" aria-label={`20 years from ${text(row.low)} to ${text(row.high)}${beside === null ? '' : `, ${row.beside!.name} ${text(beside)}`}`}>
-                  <i className={styles.reach} style={{ left: place(row.low), right: `calc(100% - ${place(row.high)})` } as CSSProperties} />
-                  <i className={styles.middle} style={{ left: place(row.middle[0]), right: `calc(100% - ${place(row.middle[1])})` }} />
-                  {beside === null ? null : <i className={styles.ring} style={{ left: place(beside) }} />}
-                  {row.value === null ? null : <i className={styles.dot} style={{ left: place(row.value) }} />}
-                  <span className={styles.ends} style={{ left: place(row.low) }}>{text(row.low)}</span>
-                  <span className={styles.ends} data-end="high" style={{ left: place(row.high) }}>{text(row.high)}</span>
-                </span>
-                <span className={styles.stateValue}>
-                  {row.value === null ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} /> : text(row.value)}
-                  {beside === null ? null : <small>{text(beside)}</small>}
-                </span>
-              </Link>
-            </li>
+          const body = (
+            <>
+              <span>
+                <span className={styles.stateName}>{row.name}</span>
+                <span className={styles.stateDate}>{row.shared ?? formatInstrumentDate(row.date)}</span>
+              </span>
+              <span className={styles.scale} role="img" aria-label={`20 years from ${text(row.low)} to ${text(row.high)}${beside === null ? '' : `, ${row.beside!.name} ${text(beside)}`}`}>
+                <i className={styles.reach} style={{ left: place(row.low), right: `calc(100% - ${place(row.high)})` } as CSSProperties} />
+                <i className={styles.middle} style={{ left: place(row.middle[0]), right: `calc(100% - ${place(row.middle[1])})` }} />
+                {beside === null ? null : <i className={styles.ring} style={{ left: place(beside) }} />}
+                {row.value === null ? null : <i className={styles.dot} style={{ left: place(row.value) }} />}
+                <span className={styles.ends} style={{ left: place(row.low) }}>{text(row.low)}</span>
+                <span className={styles.ends} data-end="high" style={{ left: place(row.high) }}>{text(row.high)}</span>
+              </span>
+              <span className={styles.stateValue}>
+                {row.value === null ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} /> : text(row.value)}
+                {beside === null ? null : <small>{text(beside)}</small>}
+              </span>
+            </>
           )
+          return <li key={row.key}>{row.href ? <Link prefetch={false} href={row.href} className={styles.stateRow}>{body}</Link> : <div className={styles.stateRow}>{body}</div>}</li>
         })}
       </ul>
     </>

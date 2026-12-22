@@ -5,8 +5,10 @@ import type { Choices } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
+import { US } from './bonds'
 import { changeFact, changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver, usualMove } from './derive'
-import { average, bell, byDate, LAST_DAY, monthsAfter, quantile, round, seeded, TEN_YEAR, WORLD_SHARES } from './economy'
+import { average, bell, byDate, LAST_DAY, monthsAfter, quantile, round, seeded, WORLD_SHARES } from './economy'
+import { rateBetween } from './prices'
 import { dailySeries, weeklySeries } from './seed'
 
 /** Example data for bitcoin. Every number is invented; what follows from another number is worked out from it. */
@@ -37,13 +39,12 @@ const DAILY: SeriesPoint[] = (() => {
   return points
 })()
 
-const EUR = dailyRate(71, [['2012-12-31', 1.32], ['2014-05-01', 1.38], ['2015-03-15', 1.06], ['2018-02-01', 1.24], ['2020-03-20', 1.07], ['2021-01-05', 1.23], ['2022-09-28', 0.96], ['2024-09-01', 1.11], ['2025-01-10', 1.03], ['2025-09-16', 1.18], [LAST_DAY, 1.14]])
-const GBP = dailyRate(72, [['2012-12-31', 1.62], ['2014-07-01', 1.71], ['2016-06-23', 1.48], ['2016-10-10', 1.22], ['2018-04-15', 1.43], ['2020-03-20', 1.16], ['2021-06-01', 1.42], ['2022-09-26', 1.08], ['2025-07-01', 1.37], [LAST_DAY, 1.31]])
 /** Dollars for one unit, on every day: a weekend keeps Friday's rate. */
-function dailyRate(seed: number, through: readonly (readonly [string, number])[]): (date: string) => number {
-  const rates = byDate(dailySeries('2012-12-31', { seed, noise: 0.008, decimals: 4, through }))
+const everyDay = (code: string): ((date: string) => number) => {
+  const rates = byDate(rateBetween(code, 'USD'))
   return (date) => { for (let time = Date.parse(date); ; time -= DAY) { const rate = rates.get(isoDay(time)); if (rate !== undefined) return rate } }
 }
+const EUR = everyDay('EUR'), GBP = everyDay('GBP')
 
 /** The five deepest falls below a last high, and how long each took. */
 function fallsOf(points: readonly SeriesPoint[]): { below: SeriesPoint[]; falls: DeepFall[] } {
@@ -210,8 +211,8 @@ const QUARTER_ENDS = ['2023-12-31', '2024-03-31', '2024-06-30', '2024-09-30', '2
 const quarterName = (date: string) => `Q${Number(date.slice(5, 7)) / 3} '${date.slice(2, 4)}`
 const HOLDERS: readonly { key: string; name: string; business: string; coins: readonly number[]; shares: readonly number[]; debt: readonly number[]; full: number; seed: number; premium: readonly (readonly [string, number])[] }[] = [
   { key: 'QAHC', name: 'Qa Coin Holdings', business: 'Small software business', full: 1.13, seed: 91, coins: [189, 214, 226, 252, 447, 528, 597, 640, 672, 688, 702, 709], shares: [168, 177, 186, 203, 246, 266, 280, 288, 301, 316, 331, 343], debt: [2.2, 3.6, 3.9, 4.3, 7.3, 8.2, 8.2, 8.2, 8.4, 8.6, 8.8, 8.8], premium: [[FROM, 1.7], ['2024-03-22', 1.95], ['2024-08-09', 1.65], ['2024-11-22', 2.1], ['2025-04-11', 1.6], ['2025-10-10', 1.4], ['2026-02-27', 1.02], ['2026-06-12', 1.15], [LAST_DAY, 0.97]] },
-  { key: 'QAHB', name: 'Qa Harbour Treasury', business: 'Hotels', full: 1.21, seed: 92, coins: [1, 1.4, 2.1, 3.5, 7.8, 12.4, 17.6, 24.1, 27.5, 29.8, 31, 31.6], shares: [92, 96, 104, 121, 168, 214, 262, 322, 371, 411, 446, 470], debt: [0.02, 0.02, 0.03, 0.05, 0.11, 0.18, 0.24, 0.35, 0.38, 0.4, 0.42, 0.42], premium: [[FROM, 2.1], ['2024-06-14', 3.4], ['2024-12-20', 4.1], ['2025-06-20', 3.2], ['2025-11-14', 1.7], ['2026-05-15', 1.25], [LAST_DAY, 0.88]] },
-  { key: 'QAMN', name: 'Qa Mining', business: 'Mines, and sells power', full: 1.08, seed: 93, coins: [15.1, 17.4, 18.5, 26.7, 44.9, 47.5, 49.9, 52.8, 53.2, 52.1, 50.6, 49.4], shares: [222, 268, 286, 302, 341, 352, 368, 377, 384, 389, 393, 397], debt: [0.33, 0.33, 0.35, 0.65, 2.45, 2.5, 2.6, 3.3, 3.3, 3.3, 3.2, 3.2], premium: [[FROM, 6.1], ['2024-04-19', 4.6], ['2024-08-16', 3.6], ['2024-12-06', 2.3], ['2025-04-11', 1.65], ['2025-10-17', 1.9], ['2026-03-13', 1.55], [LAST_DAY, 1.62]] },
+  { key: 'QAHY', name: 'Qa Harbour Treasury', business: 'Hotels', full: 1.21, seed: 92, coins: [1, 1.4, 2.1, 3.5, 7.8, 12.4, 17.6, 24.1, 27.5, 29.8, 31, 31.6], shares: [92, 96, 104, 121, 168, 214, 262, 322, 371, 411, 446, 470], debt: [0.02, 0.02, 0.03, 0.05, 0.11, 0.18, 0.24, 0.35, 0.38, 0.4, 0.42, 0.42], premium: [[FROM, 2.1], ['2024-06-14', 3.4], ['2024-12-20', 4.1], ['2025-06-20', 3.2], ['2025-11-14', 1.7], ['2026-05-15', 1.25], [LAST_DAY, 0.88]] },
+  { key: 'QAMG', name: 'Qa Mining', business: 'Mines, and sells power', full: 1.08, seed: 93, coins: [15.1, 17.4, 18.5, 26.7, 44.9, 47.5, 49.9, 52.8, 53.2, 52.1, 50.6, 49.4], shares: [222, 268, 286, 302, 341, 352, 368, 377, 384, 389, 393, 397], debt: [0.33, 0.33, 0.35, 0.65, 2.45, 2.5, 2.6, 3.3, 3.3, 3.3, 3.2, 3.2], premium: [[FROM, 6.1], ['2024-04-19', 4.6], ['2024-08-16', 3.6], ['2024-12-06', 2.3], ['2025-04-11', 1.65], ['2025-10-17', 1.9], ['2026-03-13', 1.55], [LAST_DAY, 1.62]] },
 ]
 const books = HOLDERS.map((holder) => QUARTER_ENDS.map((date, index): Quarter => ({ date, coins: holder.coins[index] * 1000, shares: holder.shares[index] * 1e6, debt: holder.debt[index] * 1e9 })))
 /** Coins, shares and debt on a week, on the way from one quarter's figures to the next. */
@@ -273,13 +274,13 @@ const yearOf = (line: Line) => { const at = ROUTE_WEEKS.indexOf(YEAR_AGO); retur
 const coinYear = (weekly(LAST_DAY) / weekly(YEAR_AGO) - 1) * 100
 const FUNDS: readonly (readonly [string, string, number, number, readonly [number, number], readonly [number, number]])[] = [
   ['QABT', 'Qa Bitcoin Trust', 25, yearOf(fundLines[0]) - coinYear, [-0.05, 0.08], [-0.14, 0.21]],
-  ['QABC', 'Qa Coin Fund', 150, -1.1, [-0.11, 0.06], [-0.32, 0.24]],
-  ['QABF', 'Qa Bitcoin Futures ETF', 95, yearOf(fundLines[1]) - coinYear, [-0.06, 0.1], [-0.2, 0.26]],
+  ['QACK', 'Qa Coin Fund', 150, -1.1, [-0.11, 0.06], [-0.32, 0.24]],
+  ['QABFU', 'Qa Bitcoin Futures ETF', 95, yearOf(fundLines[1]) - coinYear, [-0.06, 0.1], [-0.2, 0.26]],
   ['QABI', 'Qa Bitcoin Income ETF', 99, yearOf(fundLines[2]) - coinYear, [-0.12, 0.19], [-0.35, 0.48]],
 ]
 const fundHref = (key: string) => boardHref('fund', key.toLowerCase())
 
-const MINERS = [['QAMN', 'Qa Mining', 31, 57], ['QARG', 'Qa Ridge Mining', 36, 64], ['QANH', 'Qa North Hash', 42, 78]] as const
+const MINERS = [['QAMG', 'Qa Mining', 31, 57], ['QARG', 'Qa Ridge Mining', 36, 64], ['QANH', 'Qa North Hash', 42, 78]] as const
 const costs = (kind: 'cash' | 'all'): InstrumentSeries[] => [
   { key: 'coin', label: 'Bitcoin', points: ROUTE_WEEKS.map((date) => ({ date, value: weekly(date) })) },
   ...MINERS.map(([key, name, cash, all], row): InstrumentSeries => ({
@@ -309,8 +310,8 @@ const shareOf = (index: number) => holders[index].weeks.map((week) => ({ date: w
 export const BITCOIN_CONNECTIONS: Connection[] = [
   { key: 'trust', kind: 'fund', name: 'Qa Bitcoin Trust', href: fundHref('QABT'), basis: 'holds 612,000 coins', ...trendOver(TRUST, '1Y', PRICE_CHANGE) },
   { key: 'holder', kind: 'company', name: 'Qa Coin Holdings', href: '/stocks/QAHC', basis: 'owns 709,000 coins', ...trendOver(shareOf(0), '1Y', PRICE_CHANGE) },
-  { key: 'miner', kind: 'company', name: 'Qa Mining', href: '/stocks/QAMN', basis: 'mines it, owns 49,400', ...trendOver(shareOf(2), '1Y', PRICE_CHANGE) },
-  { key: 'exchange', kind: 'company', name: 'Qa Coin Exchange', href: '/stocks/QACE', basis: '61% of sales from trading', ...trendOver(ROUTE_WEEKS.map((date, index) => ({ date, value: round(exchange[index] * 148) })), '1Y', PRICE_CHANGE) },
+  { key: 'miner', kind: 'company', name: 'Qa Mining', href: '/stocks/QAMG', basis: 'mines it, owns 49,400', ...trendOver(shareOf(2), '1Y', PRICE_CHANGE) },
+  { key: 'exchange', kind: 'company', name: 'Qa Coin Exchange', href: '/stocks/QACX', basis: '61% of sales from trading', ...trendOver(ROUTE_WEEKS.map((date, index) => ({ date, value: round(exchange[index] * 148) })), '1Y', PRICE_CHANGE) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'quoted in it' },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(TEN_YEAR, '1Y', RATE_CHANGE) },
+  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
 ]

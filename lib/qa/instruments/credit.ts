@@ -205,7 +205,7 @@ export const OVERVIEW: CreditOverview = {
   mood: { total: { key: 'total', label: 'Spread paid', points: BROAD }, explained: { key: 'explained', label: 'Explained by defaults', points: EXPLAINED }, ranges: rangesFor([{ key: 'total', label: 'Spread paid', points: BROAD }], ['10Y', '20Y', 'All'], RATE_CHANGE) },
   strain: { series: STRAIN, ranges: rangesFor(STRAIN, ['5Y', '10Y', 'All'], RATE_CHANGE).map((range) => ({ ...range, changes: [] })) },
   connections: [
-    { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the yield under every spread', ...trendOver(US['5y'], '1Y', RATE_CHANGE) },
+    { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the yield under every spread', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
     { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'its rate moves loan costs' },
     { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'where they borrow' },
     { key: 'qabnd', kind: 'fund', name: 'Qa US Bond ETF', href: boardHref('fund', 'qabnd'), basis: '24.1% of it lends to companies' },

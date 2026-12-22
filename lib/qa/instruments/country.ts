@@ -7,11 +7,15 @@ import type {
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
+import { decisionDays, monthsAfter, policyMonths, policyOn } from './banks'
 import { boardHref } from './board'
-import { countryFigures, countryHref, WORLD_VALUE, type OwnMarket } from './countries'
+import { weightIn, weightOfCompany } from './companies'
+import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type OwnMarket } from './countries'
 import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver as trend } from './derive'
+import { EXPECTED_INFLATION, INFLATION_12M, jobsDay, releaseDay } from './economy'
+import { RELEASES } from './macro'
+import { EURO_PRICE, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
 import { dailySeries, LAST_DAY, monthlySeries, seeded } from './seed'
-import { EURO, FUND, INFLATION, OIL } from './shell'
 
 /**
  * Portugal and Japan as one invented world each: one market index, one set of companies, one
@@ -46,16 +50,9 @@ function remember<A extends unknown[], T>(make: (...args: A) => T): (...args: A)
 
 /* ---------- Money ---------- */
 
-const euroInDollars = EURO.series[0].points
-const euroInYen = once(() => dailySeries('1999-01-04', { seed: 211, noise: 0.02, memory: 0.98, decimals: 3, through: [['1999-01-04', 133], ['2000-10-26', 91], ['2004-12-30', 139], ['2008-07-23', 169], ['2012-07-24', 95], ['2014-12-08', 148], ['2016-06-24', 113], ['2018-02-02', 136], ['2020-05-06', 115], ['2022-10-21', 146], ['2024-07-10', 174], ['2025-02-28', 156], ['2025-12-18', 183], [LAST_DAY, 171.4]] }))
-const euroInPounds = once(() => dailySeries('1999-01-04', { seed: 223, noise: 0.012, memory: 0.98, decimals: 4, through: [['1999-01-04', 0.71], ['2000-10-26', 0.58], ['2003-05-27', 0.72], ['2008-12-29', 0.96], ['2015-07-17', 0.7], ['2017-08-29', 0.92], ['2020-03-19', 0.92], ['2022-03-07', 0.83], [LAST_DAY, 0.8412]] }))
-
 /** What one unit of a country's money was worth in the reader's, by date. */
 const rateOf = remember((from: string, to: string): Record<string, number> => {
-  const dollars = new Map(euroInDollars.map(({ date, value }) => [date, value]))
-  const yen = new Map(euroInYen().map(({ date, value }) => [date, value])), pounds = new Map(euroInPounds().map(({ date, value }) => [date, value]))
-  const perEuro = (currency: string, date: string) => (currency === 'EUR' ? 1 : currency === 'USD' ? dollars.get(date)! : currency === 'JPY' ? yen.get(date)! : pounds.get(date)!)
-  return Object.fromEntries(euroInDollars.map(({ date }) => [date, perEuro(to, date) / perEuro(from, date)]))
+  return Object.fromEntries(rateBetween(from, to).map(({ date, value }) => [date, value]))
 })
 const inMoney = (points: readonly SeriesPoint[], from: string, to: string, digits = 2): SeriesPoint[] => {
   if (from === to) return [...points]
@@ -65,39 +62,42 @@ const inMoney = (points: readonly SeriesPoint[], from: string, to: string, digit
 
 /* ---------- Releases: when each one comes out ---------- */
 
-type ReleaseRule = { key: string; name: string; months?: readonly number[]; day: number; /** Size of the jumps it has made, in percent. */ jump: number; afterClose?: boolean; href?: string }
+type ReleaseRule = { /** The bank that decides, or the figure whose days another page lists. */ dates?: 'EUR' | 'JPY' | 'USD' | 'inflation' | 'jobs'; key: string; name: string; months?: readonly number[]; day: number; /** Size of the jumps it has made, in percent. */ jump: number; afterClose?: boolean; href?: string }
+/** Older decisions, before the days a bank decided on are listed one by one. */
 const EIGHT = [1, 3, 4, 6, 7, 9, 10, 12] as const
 const QUARTERLY = [2, 5, 8, 11] as const
 
 const RULES: Record<CountrySlug, readonly ReleaseRule[]> = {
   portugal: [
-    { key: 'ecb', name: 'European Central Bank decision', months: EIGHT, day: 17, jump: 1.9, href: boardHref('central-bank', 'ecb') },
-    { key: 'us-inflation', name: 'US inflation', day: 12, jump: 1.5, href: boardHref('macro', 'us-inflation') },
-    { key: 'us-rate', name: 'Federal Reserve decision', months: EIGHT, day: 9, jump: 1.2, afterClose: true, href: boardHref('central-bank', 'federal-reserve') },
-    { key: 'us-jobs', name: 'US jobs', day: 5, jump: 0.9 },
+    { key: 'ecb', dates: 'EUR', name: 'European Central Bank decision', months: EIGHT, day: 17, jump: 1.9, href: boardHref('central-bank', 'european-central-bank') },
+    { key: 'us-inflation', dates: 'inflation', name: 'US inflation', day: 12, jump: 1.5, href: boardHref('macro', 'us-inflation') },
+    { key: 'us-rate', dates: 'USD', name: 'Federal Reserve decision', months: EIGHT, day: 9, jump: 1.2, afterClose: true, href: boardHref('central-bank', 'federal-reserve') },
+    { key: 'us-jobs', dates: 'jobs', name: 'US jobs', day: 5, jump: 0.9 },
     { key: 'inflation', name: 'Portugal inflation', day: 14, jump: 0.35 },
     { key: 'growth', name: 'Portugal growth', months: QUARTERLY, day: 28, jump: 0.3 },
     { key: 'jobs', name: 'Portugal unemployment', day: 30, jump: 0 },
   ],
   japan: [
-    { key: 'boj', name: 'Bank of Japan decision', months: EIGHT, day: 18, jump: 2.6, href: boardHref('central-bank', 'bank-of-japan') },
-    { key: 'us-inflation', name: 'US inflation', day: 12, jump: 1.7, afterClose: true, href: boardHref('macro', 'us-inflation') },
-    { key: 'us-jobs', name: 'US jobs', day: 5, jump: 1.6, afterClose: true },
-    { key: 'us-rate', name: 'Federal Reserve decision', months: EIGHT, day: 9, jump: 1.3, afterClose: true, href: boardHref('central-bank', 'federal-reserve') },
+    { key: 'boj', dates: 'JPY', name: 'Bank of Japan decision', months: EIGHT, day: 18, jump: 2.6, href: boardHref('central-bank', 'bank-of-japan') },
+    { key: 'us-inflation', dates: 'inflation', name: 'US inflation', day: 12, jump: 1.7, afterClose: true, href: boardHref('macro', 'us-inflation') },
+    { key: 'us-jobs', dates: 'jobs', name: 'US jobs', day: 5, jump: 1.6, afterClose: true },
+    { key: 'us-rate', dates: 'USD', name: 'Federal Reserve decision', months: EIGHT, day: 9, jump: 1.3, afterClose: true, href: boardHref('central-bank', 'federal-reserve') },
     { key: 'survey', name: 'Tankan business survey', months: [4, 7, 10, 12], day: 1, jump: 0.7 },
     { key: 'inflation', name: 'Japan inflation', day: 20, jump: 0.45 },
     { key: 'growth', name: 'Japan growth', months: QUARTERLY, day: 15, jump: 0.4 },
   ],
 }
 const datesOf = (rule: ReleaseRule, from: string, to: string): string[] => {
+  const listed = rule.dates && rule.dates !== 'inflation' && rule.dates !== 'jobs' ? decisionDays(rule.dates) : []
   const dates: string[] = []
   for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year += 1) {
     for (const month of rule.months ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
-      const date = weekdayOn(year, month, rule.day)
-      if (date >= from && date <= to) dates.push(date)
+      const at = `${year}-${String(month).padStart(2, '0')}`
+      const date = rule.dates === 'inflation' ? releaseDay(monthsAfter(at, -1)) : rule.dates === 'jobs' ? jobsDay(at) : weekdayOn(year, month, rule.day)
+      if (!(listed.length && at.slice(0, 4) >= listed[0].slice(0, 4)) && date >= from && date <= to) dates.push(date)
     }
   }
-  return dates
+  return [...dates, ...listed.filter((date) => date >= from && date <= to)]
 }
 
 /* ---------- The market: one index a country ---------- */
@@ -267,35 +267,35 @@ const LISTED: Record<CountrySlug, { companies: readonly Listed[]; others: Record
       ['QAE', 'Qa Energia do Tejo', 'Utilities', 19.5, 41, 4.8], ['QAD', 'Qa Mercados do Douro', FOOD, 14.6, 24, 3], ['QAG', 'Qa Gás e Petróleo', 'Energy', 14.2, 38, 3.4],
       ['QAB', 'Qa Banco do Atlântico', BANKS, 13.8, 71, 5.1], ['QARV', 'Qa Renováveis do Tejo', 'Utilities', 9.6, 12, 0.8], ['QAV', 'Qa Papel do Vouga', 'Materials', 4.4, 9, 6.9],
       ['QATS', 'Qa Telecom do Sado', MEDIA, 3.6, 93, 8.4], ['QAT', 'Qa Redes do Minho', 'Utilities', 3.2, 96, 5.6], ['QARN', 'Qa Retalho do Norte', FOOD, 3.1, 88, 5.2],
-      ['QACM', 'Qa Construções do Mondego', 'Industry', 2.8, 19, 3.1], ['QAPP', 'Qa Pasta e Papel', 'Materials', 2.3, 11, 4.4], ['QAST', 'Qa Seguros do Tejo', BANKS, 2.1, 79, 5.9],
-      ['QAC', 'Qa Cortiça', 'Materials', 1.9, 7, 3.6], ['QASP', 'Qa Software do Porto', TECH, 1.3, 22, 0], ['QACO', 'Qa Correios', 'Industry', 1.3, 62, 2.7],
-      ['QAHA', 'Qa Hotéis do Algarve', 'Shops and leisure', 1.2, 66, 1.9], ['QACA', 'Qa Caminhos', 'Industry', 1.1, 44, 2.2],
+      ['QACM', 'Qa Construções do Mondego', 'Industry', 2.8, 19, 3.1], ['QAPX', 'Qa Pasta e Papel', 'Materials', 2.3, 11, 4.4], ['QASJ', 'Qa Seguros do Tejo', BANKS, 2.1, 79, 5.9],
+      ['QAC', 'Qa Cortiça', 'Materials', 1.9, 7, 3.6], ['QASF', 'Qa Software do Porto', TECH, 1.3, 22, 0], ['QACO', 'Qa Correios', 'Industry', 1.3, 62, 2.7],
+      ['QAHA', 'Qa Hotéis do Algarve', 'Shops and leisure', 1.2, 66, 1.9], ['QACW', 'Qa Caminhos', 'Industry', 1.1, 44, 2.2],
     ],
     others: {},
-    since: { QARV: 2008, QACO: 2013, QASP: 2018, QAT: 2007 },
-    gone: [['QABS', 'Qa Banco do Sul', BANKS, 11.5, 2013], ['QATN', 'Qa Telecom Nacional', MEDIA, 16.5, 2014], ['QACI', 'Qa Cimentos', 'Materials', 5.2, 2016], ['QABN', 'Qa Banco do Norte', BANKS, 6.2, 2017]],
+    since: { QARV: 2008, QACO: 2013, QASF: 2018, QAT: 2007 },
+    gone: [['QABU', 'Qa Banco do Sul', BANKS, 11.5, 2013], ['QATN', 'Qa Telecom Nacional', MEDIA, 16.5, 2014], ['QAIM', 'Qa Cimentos', 'Materials', 5.2, 2016], ['QABQ', 'Qa Banco do Norte', BANKS, 6.2, 2017]],
   },
   japan: {
     companies: [
-      ['QAMA', 'Qa Motors Aichi', 'Cars and leisure', 5.1, 23, 3], ['QABM', 'Qa Bank Marunouchi', BANKS, 4.2, 52, 3.1], ['QAET', 'Qa Electronics Tokyo', TECH, 3.9, 28, 0.6],
+      ['QAAI', 'Qa Motors Aichi', 'Cars and leisure', 5.1, 23, 3], ['QABM', 'Qa Bank Marunouchi', BANKS, 4.2, 52, 3.1], ['QAET', 'Qa Electronics Tokyo', TECH, 3.9, 28, 0.6],
       ['QASM', 'Qa Semiconductor Tools', TECH, 3.1, 11, 1.7], ['QAKK', 'Qa Kikai Works', 'Industry', 2.9, 38, 1.4], ['QAIH', 'Qa Investment Holdings', MEDIA, 2.8, 34, 0.5],
-      ['QASH', 'Qa Shosha Trading', 'Industry', 2.6, 44, 3], ['QABO', 'Qa Bank Osaka', BANKS, 2.6, 58, 3.3], ['QASN', 'Qa Sensors', TECH, 2.4, 19, 0.7],
+      ['QASX', 'Qa Shosha Trading', 'Industry', 2.6, 44, 3], ['QABO', 'Qa Bank Osaka', BANKS, 2.6, 58, 3.3], ['QASN', 'Qa Sensors', TECH, 2.4, 19, 0.7],
       ['QAGK', 'Qa Games Kyoto', TECH, 2.3, 24, 1.6], ['QATO', 'Qa Telecom Otemachi', MEDIA, 2.3, 78, 3.4], ['QARK', 'Qa Robotics Kanto', 'Industry', 2.2, 24, 1.9],
-      ['QAMN', 'Qa Mobile Networks Tokyo', MEDIA, 2.2, 89, 3.1], ['QAHI', 'Qa Heavy Industries', 'Industry', 2.1, 49, 1.1], ['QACY', 'Qa Clothing Yamaguchi', 'Cars and leisure', 2, 42, 1],
+      ['QANT', 'Qa Mobile Networks Tokyo', MEDIA, 2.2, 89, 3.1], ['QAHI', 'Qa Heavy Industries', 'Industry', 2.1, 49, 1.1], ['QACY', 'Qa Clothing Yamaguchi', 'Cars and leisure', 2, 42, 1],
       ['QAIT', 'Qa Insurance Tokyo', BANKS, 1.9, 46, 3.6], ['QABK', 'Qa Bank Kanda', BANKS, 1.9, 55, 3.5], ['QASK', 'Qa Shosha Kansai', 'Industry', 1.9, 47, 3.1],
-      ['QADP', 'Qa Denshi Parts', TECH, 1.8, 17, 1.8], ['QACS', 'Qa Chemicals Shin', 'Materials', 1.7, 22, 2.2], ['QAPN', 'Qa Pharma Nihonbashi', HEALTH, 1.7, 18, 2],
-      ['QATE', 'Qa Test Systems', TECH, 1.6, 8, 0.4], ['QATB', 'Qa Tobacco', FOOD, 1.3, 33, 4.6], ['QAMH', 'Qa Motors Hamamatsu', 'Cars and leisure', 1.2, 31, 2.4],
+      ['QADP', 'Qa Denshi Parts', TECH, 1.8, 17, 1.8], ['QAHN', 'Qa Chemicals Shin', 'Materials', 1.7, 22, 2.2], ['QAPH', 'Qa Pharma Nihonbashi', HEALTH, 1.7, 18, 2],
+      ['QATE', 'Qa Test Systems', TECH, 1.6, 8, 0.4], ['QATQ', 'Qa Tobacco', FOOD, 1.3, 33, 4.6], ['QAMH', 'Qa Motors Hamamatsu', 'Cars and leisure', 1.2, 31, 2.4],
       ['QAPO', 'Qa Pharma Osaka', HEALTH, 1.2, 11, 4.7], ['QARE', 'Qa Rail East', 'Industry', 1.1, 98, 1.9], ['QATY', 'Qa Tyres', 'Cars and leisure', 1, 21, 3.7],
-      ['QAFK', 'Qa Foods Kyobashi', FOOD, 1, 38, 1.2], ['QAMD', 'Qa Medical Devices', HEALTH, 0.9, 13, 1.1], ['QAST', 'Qa Convenience Stores', FOOD, 0.8, 27, 2.3],
-      ['QASE', 'Qa Securities', BANKS, 0.7, 69, 4], ['QAMY', 'Qa Motors Yokohama', 'Cars and leisure', 0.7, 20, 0], ['QASL', 'Qa Steel Kimitsu', 'Materials', 0.6, 61, 4.9],
+      ['QAFK', 'Qa Foods Kyobashi', FOOD, 1, 38, 1.2], ['QADM', 'Qa Medical Devices', HEALTH, 0.9, 13, 1.1], ['QACV', 'Qa Convenience Stores', FOOD, 0.8, 27, 2.3],
+      ['QASC', 'Qa Securities', BANKS, 0.7, 69, 4], ['QAYO', 'Qa Motors Yokohama', 'Cars and leisure', 0.7, 20, 0], ['QAKM', 'Qa Steel Kimitsu', 'Materials', 0.6, 61, 4.9],
       ['QAPM', 'Qa Property Marunouchi', 'Property', 0.6, 93, 1.5], ['QAOR', 'Qa Oil Refining', 'Energy', 0.5, 84, 3.9], ['QAPK', 'Qa Power Kansai', 'Utilities', 0.4, 99, 3.2],
     ],
     others: {
       Industry: [7.9, 341], [TECH]: [4.4, 214], 'Cars and leisure': [4, 178], [BANKS]: [3.5, 122], [HEALTH]: [3.2, 71], [FOOD]: [3.3, 98],
       Materials: [2.6, 104], [MEDIA]: [1.2, 19], Property: [1.7, 19], Utilities: [0.7, 9], Energy: [0.3, 3],
     },
-    since: { QAPN: 2005, QAOR: 2010, QAST: 2005, QAMN: 2018 },
-    gone: [['QATV', 'Qa Televisions', TECH, 3.4, 2016], ['QACP', 'Qa Chips and Reactors', 'Industry', 2.6, 2022], ['QABL', 'Qa Bank of Long Credit', BANKS, 1.9, 2004], ['QACF', 'Qa Consumer Finance', BANKS, 1.4, 2009]],
+    since: { QAPH: 2005, QAOR: 2010, QACV: 2005, QANT: 2018 },
+    gone: [['QATW', 'Qa Televisions', TECH, 3.4, 2016], ['QACQ', 'Qa Chips and Reactors', 'Industry', 2.6, 2022], ['QABL', 'Qa Bank of Long Credit', BANKS, 1.9, 2004], ['QACF', 'Qa Consumer Finance', BANKS, 1.4, 2009]],
   },
 }
 
@@ -361,6 +361,9 @@ function marketValue(slug: CountrySlug, currency: string, known: string | null):
   return inOwn * (upTo(local, known).at(-1)!.value / latest(local).value) * rateOf(own, currency)[day]
 }
 
+/** The listed companies with their market value today, in billions of the country's own money. */
+export const companiesOf = (slug: CountrySlug) => LISTED[slug].companies.map(([code, name, sector, weight]) => ({ key: code.toLowerCase(), name, sector, value: round((marketValue(slug, MARKETS[slug].currency, null) * weight) / 1e11, 1) }))
+
 const REGIONS = ['At home', 'Europe', 'Americas', 'Asia', 'Elsewhere', 'Not disclosed'] as const
 /** Where each region's part of the sales made abroad falls, before each company's own lean. */
 const ABROAD: Record<CountrySlug, readonly number[]> = { portugal: [5, 3.2, 0.6, 1.4], japan: [2, 4.2, 4, 0.7] }
@@ -392,17 +395,17 @@ function resultsDay(slug: CountrySlug, code: string, today: string): string {
 const OUTSIDE: Record<CountrySlug, readonly (readonly [code: string, name: string, sector: string, based: string, share: number, money: number, value: number, paid: number])[]> = {
   // Sales here in US$ billions, market value in US$ billions.
   portugal: [
-    ['QAIB', 'Qa Banco Ibérico', BANKS, 'Spain', 21.4, 2.9, 38, 5.2], ['QAGR', 'Qa Gas Ibérica', 'Energy', 'Spain', 14.8, 4.1, 29, 5.6], ['QASU', 'Qa Supermercados Iberia', FOOD, 'Spain', 12.2, 3.6, 17, 3.9],
+    ['QAIB', 'Qa Banco Ibérico', BANKS, 'Spain', 21.4, 2.9, 38, 5.2], ['QAGI', 'Qa Gas Ibérica', 'Energy', 'Spain', 14.8, 4.1, 29, 5.6], ['QASU', 'Qa Supermercados Iberia', FOOD, 'Spain', 12.2, 3.6, 17, 3.9],
     ['QAFO', 'Qa Fibre Networks', MEDIA, 'France', 9.6, 1.2, 9.4, 7.1], ['QAAR', 'Qa Aeroports', 'Industry', 'France', 8.9, 1.9, 62, 3.5], ['QAPR', 'Qa Parking', 'Industry', 'Germany', 7.1, 0.3, 3.1, 1.2],
-    ['QAWP', 'Qa Wood Panels', 'Materials', 'Austria', 6.8, 0.4, 2.4, 2.8], ['QATC', 'Qa Tyre and Cable', 'Industry', 'Germany', 5.9, 2.2, 14, 3.4], ['QAHT', 'Qa Hotels', 'Shops and leisure', 'Spain', 5.2, 0.2, 2.2, 1.6],
-    ['QACL', 'Qa Clinics', HEALTH, 'Germany', 4.4, 0.9, 11, 2.9], ['QAMO', 'Qa Motors', 'Shops and leisure', 'Germany', 3.7, 5.2, 57, 6.4], ['QACR', 'Qa Card Network', BANKS, 'United States', 0.4, 0.1, 480, 0.6],
+    ['QAWX', 'Qa Wood Panels', 'Materials', 'Austria', 6.8, 0.4, 2.4, 2.8], ['QATC', 'Qa Tyre and Cable', 'Industry', 'Germany', 5.9, 2.2, 14, 3.4], ['QAHE', 'Qa Hotels Ibéricos', 'Shops and leisure', 'Spain', 5.2, 0.2, 2.2, 1.6],
+    ['QAKL', 'Qa Kliniken Rhein', HEALTH, 'Germany', 4.4, 0.9, 11, 2.9], ['QAMR', 'Qa Motoren Rhein', 'Shops and leisure', 'Germany', 3.7, 5.2, 57, 6.4], ['QACN', 'Qa Card Network', BANKS, 'United States', 0.4, 0.1, 480, 0.6],
   ],
   japan: [
-    ['QALX', 'Qa Leather Goods', 'Cars and leisure', 'France', 9.4, 8.1, 341, 2.3], ['QASG', 'Qa Slot Games', 'Cars and leisure', 'United States', 26.1, 2.2, 7.8, 1.2], ['QALI', 'Qa Life Insurance', BANKS, 'United States', 51.6, 9.8, 58, 2.2],
+    ['QALG', 'Qa Leather Goods', 'Cars and leisure', 'France', 9.4, 8.1, 341, 2.3], ['QASG', 'Qa Slot Games', 'Cars and leisure', 'United States', 26.1, 2.2, 7.8, 1.2], ['QALI', 'Qa Life Insurance', BANKS, 'United States', 51.6, 9.8, 58, 2.2],
     ['QACE', 'Qa Chip Etching', TECH, 'United States', 9.8, 1.9, 212, 0.7], ['QAGC', 'Qa Coffee Shops', FOOD, 'United States', 7.2, 2.6, 96, 2.7], ['QAMT', 'Qa Medical Tools', HEALTH, 'United States', 6.1, 1.4, 138, 1],
-    ['QAWT', 'Qa Watches', 'Cars and leisure', 'Switzerland', 8.3, 0.7, 11, 3.2], ['QAJW', 'Qa Jewellery', 'Cars and leisure', 'Switzerland', 7.9, 1.8, 108, 1.7], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', TECH, 'Ireland', 6.4, 21.8, 2940, 0.4],
-    ['QAIO', 'Qa Iron Ore', 'Materials', 'Australia', 10.9, 5.9, 118, 5.8], ['QAGN', 'Qa Liquid Gas', 'Energy', 'Australia', 31.2, 4, 29, 6.6], ['QACM', 'Qa Copper Mines', 'Materials', 'Chile', 12.7, 1, 34, 2.9],
-    ['QAPL', 'Qa Phones', TECH, 'United States', 6.8, 27.4, 3810, 0.4], ['QASR', 'Qa Business Software', TECH, 'United States', 8.6, 3.2, 251, 0.6],
+    ['QAWC', 'Qa Watches', 'Cars and leisure', 'Switzerland', 8.3, 0.7, 11, 3.2], ['QAJW', 'Qa Jewellery', 'Cars and leisure', 'Switzerland', 7.9, 1.8, 108, 1.7], ['QAQ', 'Qa Fifteen Years of Quarters Inc.', TECH, 'Ireland', 6.4, 21.8, 2940, 0.4],
+    ['QAIO', 'Qa Iron Ore', 'Materials', 'Australia', 10.9, 5.9, 118, 5.8], ['QAGN', 'Qa Liquid Gas', 'Energy', 'Australia', 31.2, 4, 29, 6.6], ['QACZ', 'Qa Copper Mines', 'Materials', 'Chile', 12.7, 1, 34, 2.9],
+    ['QAPZ', 'Qa Phones', TECH, 'United States', 6.8, 27.4, 3810, 0.4], ['QABW', 'Qa Business Software', TECH, 'United States', 8.6, 3.2, 251, 0.6],
   ],
 }
 
@@ -442,7 +445,7 @@ const OWNERS = ['State', 'Families and companies', 'Home funds', 'Foreign funds'
 const HELD: Record<string, readonly number[]> = {
   portugal: [4.1, 34.6, 6.8, 38.9, 15.6], japan: [3.2, 24.8, 28.3, 31.8, 11.9], spain: [2.6, 27.4, 7.9, 48.2, 13.9], 'united-states': [0.4, 7.1, 68.4, 16.8, 7.3], world: [9.6, 17.9, 39.2, 18.7, 14.6],
   QAE: [0, 28.4, 5.1, 54.2, 12.3], QAD: [0, 56.1, 2.9, 30.8, 10.2], QAG: [8.2, 36.5, 5.4, 39.6, 10.3], QAB: [0, 49.8, 4.2, 31.4, 14.6], QARV: [0, 71.2, 2.6, 21.3, 4.9],
-  QAMA: [0, 27.3, 31.1, 24.9, 16.7], QABM: [0, 8.4, 33.6, 36.2, 21.8], QAET: [0, 1.2, 27.7, 57.4, 13.7], QASM: [0, 3.1, 33.4, 41.9, 21.6], QAKK: [0, 5.4, 34.2, 44.1, 16.3],
+  QAAI: [0, 27.3, 31.1, 24.9, 16.7], QABM: [0, 8.4, 33.6, 36.2, 21.8], QAET: [0, 1.2, 27.7, 57.4, 13.7], QASM: [0, 3.1, 33.4, 41.9, 21.6], QAKK: [0, 5.4, 34.2, 44.1, 16.3],
 }
 
 const SPREAD_BESIDE: Record<string, [string, number][]> = {
@@ -488,32 +491,25 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
 /* ---------- The state of the country ---------- */
 
 type Statistic = 'growth' | 'inflation' | 'unemployment' | 'policy' | 'tenYear' | 'debt'
-const STATISTICS: Record<CountrySlug, Record<Statistic, [string, number][]>> = {
+const STATISTICS: Record<CountrySlug, Record<Exclude<Statistic, 'inflation' | 'policy'>, [string, number][]>> = {
   portugal: {
     growth: [['2000-03', 4.2], ['2003-06', -1.6], ['2007-03', 2.9], ['2009-03', -4.2], ['2010-06', 2], ['2012-12', -4.4], ['2015-06', 1.8], ['2017-06', 3.4], ['2019-12', 2.8], ['2020-06', -15.4], ['2021-06', 14.8], ['2022-12', 3.4], ['2024-12', 2.4], ['2026-09', 1.9]],
-    inflation: [['2000-01', 2.1], ['2001-05', 4.6], ['2004-06', 2.4], ['2008-06', 3.2], ['2009-09', -1.6], ['2011-11', 3.8], ['2014-07', -0.7], ['2017-04', 1.6], ['2020-08', -0.1], ['2022-10', 10.1], ['2024-12', 2.8], ['2026-11', 2.3]],
     unemployment: [['2000-01', 4.6], ['2004-01', 6.9], ['2008-06', 8.6], ['2013-01', 17.6], ['2016-12', 10.4], ['2019-12', 6.7], ['2020-08', 8.2], ['2024-12', 6.5], ['2026-11', 6.1]],
-    policy: [], tenYear: [['2000-01', 5.7], ['2005-09', 3.2], ['2008-06', 4.9], ['2010-03', 4.3], ['2012-01', 13.8], ['2014-12', 2.8], ['2017-02', 4], ['2019-12', 0.4], ['2021-07', 0.3], ['2023-10', 3.7], ['2024-12', 2.8], ['2026-11', 3.1]],
+    tenYear: [['2000-01', 5.7], ['2005-09', 3.2], ['2008-06', 4.9], ['2010-03', 4.3], ['2012-01', 13.8], ['2014-12', 2.8], ['2017-02', 4], ['2019-12', 0.4], ['2021-07', 0.3], ['2023-10', 3.7], ['2024-12', 2.8], ['2026-11', 3.1]],
     debt: [['2000-03', 54], ['2007-12', 73], ['2010-12', 100], ['2014-06', 133], ['2019-12', 117], ['2021-03', 139], ['2024-12', 96.4], ['2026-09', 92]],
   },
   japan: {
     growth: [['2000-03', 2.6], ['2001-12', -1.4], ['2004-03', 3.1], ['2007-03', 1.9], ['2009-03', -8.9], ['2010-09', 5.6], ['2011-06', -1.4], ['2013-12', 2.8], ['2014-06', -0.1], ['2017-09', 2.1], ['2020-06', -10], ['2021-06', 7.8], ['2023-06', 2], ['2024-12', 0.7], ['2026-09', 0.7]],
-    inflation: [['2000-01', -0.8], ['2002-02', -1.5], ['2008-07', 2.3], ['2009-10', -2.4], ['2013-01', -0.3], ['2014-05', 3.7], ['2016-09', -0.5], ['2018-10', 1.4], ['2021-04', -1.1], ['2023-01', 4.3], ['2024-12', 3.6], ['2026-11', 2.4]],
     unemployment: [['2000-01', 4.8], ['2002-08', 5.5], ['2007-07', 3.6], ['2009-07', 5.5], ['2014-12', 3.4], ['2019-12', 2.2], ['2020-10', 3.1], ['2024-12', 2.4], ['2026-11', 2.6]],
-    policy: [], tenYear: [['2000-01', 1.7], ['2003-06', 0.5], ['2006-05', 2], ['2008-06', 1.7], ['2012-12', 0.8], ['2016-07', -0.2], ['2018-10', 0.2], ['2021-12', 0.1], ['2023-10', 0.9], ['2024-12', 1.1], ['2026-11', 2]],
+    tenYear: [['2000-01', 1.7], ['2003-06', 0.5], ['2006-05', 2], ['2008-06', 1.7], ['2012-12', 0.8], ['2016-07', -0.2], ['2018-10', 0.2], ['2021-12', 0.1], ['2023-10', 0.9], ['2024-12', 1.1], ['2026-11', 2]],
     debt: [['2000-03', 132], ['2007-12', 173], ['2012-12', 226], ['2019-12', 236], ['2021-03', 259], ['2024-12', 243.8], ['2026-09', 232]],
   },
-}
-const POLICY: Record<CountrySlug, readonly (readonly [string, number])[]> = {
-  portugal: [['2000-01', 2], ['2000-10', 3.75], ['2001-11', 2.25], ['2003-06', 1], ['2006-03', 1.5], ['2007-06', 3], ['2008-12', 2], ['2009-05', 0.25], ['2011-07', 0.75], ['2012-07', 0], ['2014-09', -0.2], ['2016-03', -0.4], ['2019-09', -0.5], ['2022-07', 0], ['2022-12', 2], ['2023-09', 4], ['2024-06', 3.75], ['2024-12', 3], ['2025-06', 2.25], ['2026-10', 2]],
-  japan: [['2000-01', 0], ['2006-07', 0.25], ['2007-02', 0.5], ['2008-12', 0.1], ['2016-02', -0.1], ['2024-03', 0.1], ['2024-07', 0.25], ['2025-01', 0.5], ['2025-12', 0.75], ['2026-10', 1]],
 }
 const QUARTER_ENDS = ['03', '06', '09', '12']
 
 export const statistic = remember((slug: CountrySlug, key: Statistic): SeriesPoint[] => {
-  if (key === 'policy') {
-    return monthlySeries('2000-01', { seed: 1, noise: 0, through: [['2000-01', 0], ['2026-12', 0]] }, { to: '2026-12' }).map(({ date }) => ({ date, value: POLICY[slug].filter(([from]) => from <= date).at(-1)![1] }))
-  }
+  if (key === 'policy') return policyMonths(MARKETS[slug].currency, '2000-01')
+  if (key === 'inflation') return inflationPath(slug)!
   const quarterly = key === 'growth' || key === 'debt'
   const points = monthlySeries('2000-01', { seed: MARKETS[slug].seed + key.length * 7, absolute: true, decimals: key === 'tenYear' ? 2 : 1, noise: key === 'debt' ? 0.8 : key === 'growth' ? 0.35 : 0.14, through: STATISTICS[slug][key] }, { to: quarterly ? '2026-09' : '2026-11' })
     .filter((point) => !quarterly || QUARTER_ENDS.includes(point.date.slice(5)))
@@ -541,7 +537,7 @@ const STATE: readonly { key: Statistic; name: string; slug: string; kind: 'macro
 const BEFORE: Record<Statistic, number> = { growth: 0.6, inflation: 0.4, unemployment: 0.5, policy: 0.9, tenYear: 0.2, debt: 1.8 }
 
 function stateRows(slug: CountrySlug, { beside, known }: CountryChoice): StateRow[] {
-  const bank = slug === 'portugal' ? 'ecb' : 'bank-of-japan'
+  const bank = slug === 'portugal' ? 'european-central-bank' : 'bank-of-japan'
   return STATE.map(({ key, name, slug: page, kind }) => {
     const points = asKnown(slug, key, known), now = latest(points)
     const recent = points.filter((point) => point.date >= monthsBack(now.date, 240)).map((point) => point.value)
@@ -604,26 +600,26 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
     now: [
       { date: '2026-09-23', title: 'Growth revised', figure: '1.7% to 1.9%', href: boardHref('macro', 'portugal-growth') },
       { date: '2026-10-09', title: 'Credit rating raised', figure: 'A to A+' },
-      { date: '2026-10-19', title: 'Policy rate cut', figure: '2.3% to 2.0%', href: boardHref('central-bank', 'ecb') },
+      { date: '2026-10-29', title: 'Policy rate cut', figure: '2.3% to 2.0%', href: boardHref('central-bank', 'european-central-bank') },
       { date: '2026-11-16', title: 'Qa Hotéis do Algarve joined', figure: '1.2% of the market', href: '/stocks/QAHA' },
       { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027', href: boardHref('macro', 'portugal-public-debt') },
     ],
     before: [
-      { date: '2024-10-10', title: 'State budget presented', figure: '0.3% surplus' }, { date: '2024-10-17', title: 'Policy rate cut', figure: '3.5% to 3.3%', href: boardHref('central-bank', 'ecb') },
-      { date: '2024-11-15', title: 'Credit rating raised', figure: 'A− to A' }, { date: '2024-11-29', title: 'Growth revised', figure: '1.9% to 2.1%', href: boardHref('macro', 'portugal-growth') }, { date: '2024-12-17', title: 'Policy rate cut', figure: '3.3% to 3.0%', href: boardHref('central-bank', 'ecb') },
+      { date: '2024-10-10', title: 'State budget presented', figure: '0.3% surplus' }, { date: '2024-10-17', title: 'Policy rate cut', figure: '3.5% to 3.3%', href: boardHref('central-bank', 'european-central-bank') },
+      { date: '2024-11-15', title: 'Credit rating raised', figure: 'A− to A' }, { date: '2024-11-29', title: 'Growth revised', figure: '1.9% to 2.1%', href: boardHref('macro', 'portugal-growth') }, { date: '2024-12-12', title: 'Policy rate cut', figure: '3.3% to 3.0%', href: boardHref('central-bank', 'european-central-bank') },
     ],
   },
   japan: {
     now: [
       { date: '2026-09-28', title: 'Qa Test Systems moved up', figure: '1.2% to 1.6% of the market', href: '/stocks/QATE' },
-      { date: '2026-10-19', title: 'Policy rate raised', figure: '0.8% to 1.0%', href: boardHref('central-bank', 'bank-of-japan') },
+      { date: '2026-10-30', title: 'Policy rate raised', figure: '0.8% to 1.0%', href: boardHref('central-bank', 'bank-of-japan') },
       { date: '2026-11-16', title: 'Growth revised', figure: '0.9% to 0.7%', href: boardHref('macro', 'japan-growth') },
       { date: '2026-11-30', title: 'Spending package agreed', figure: '2.4% of output' },
       { date: '2026-12-14', title: 'Rating outlook raised', figure: 'Stable to positive' },
     ],
     before: [
       { date: '2024-10-07', title: 'Wages revised', figure: '2.8% to 3.0%' }, { date: '2024-10-28', title: 'Lower house election', figure: 'No majority' }, { date: '2024-11-15', title: 'Growth published', figure: '0.6%', href: boardHref('macro', 'japan-growth') },
-      { date: '2024-11-22', title: 'Spending package agreed', figure: '3.4% of output' }, { date: '2024-12-18', title: 'Policy rate held', figure: '0.3%', href: boardHref('central-bank', 'bank-of-japan') },
+      { date: '2024-11-22', title: 'Spending package agreed', figure: '3.4% of output' }, { date: '2024-12-19', title: 'Policy rate held', figure: '0.3%', href: boardHref('central-bank', 'bank-of-japan') },
     ],
   },
 }
@@ -633,24 +629,23 @@ const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 
 function connections(slug: CountrySlug, known: string | null): Connection[] {
   const spec = MARKETS[slug], tenYear = statistic(slug, 'tenYear')
   const trendOver = (points: readonly SeriesPoint[], range: '1Y', shown: Parameters<typeof trend>[2]) => trend(upTo(points, known), range, shown)
-  const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(OIL.series[0].points, '1Y', PRICE_CHANGE) }
-  const fund = { key: 'fund', kind: 'fund' as const, name: FUND.identity.name, href: HREF.fund, ...trendOver(FUND.series[1].points, '1Y', PRICE_CHANGE) }
+  const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(OIL_PRICE, '1Y', PRICE_CHANGE) }
+  const fund = { key: 'fund', kind: 'fund' as const, name: 'Qa World Equity ETF', href: HREF.fund, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) }
   const yields = { key: 'yields', kind: 'yields' as const, name: `${spec.short} yields`, href: boardHref('yields', slug), basis: 'what its state pays to borrow', ...trendOver(tenYear, '1Y', RATE_CHANGE) }
   if (slug === 'portugal') {
     const spain = besideMarket('spain', 'EUR')
     return [
-      { ...fund, basis: '0.1% of its weight is here' },
-      { key: 'euro', kind: 'currency', name: 'Euro', href: HREF.euro, basis: 'its currency', ...trendOver(euroInDollars, '1Y', PRICE_CHANGE) },
-      { key: 'ecb', kind: 'central-bank', name: 'European Central Bank', href: boardHref('central-bank', 'ecb'), basis: 'sets its rate' },
+      { ...fund, basis: `${weightOfCompany('QAB')}% in Qa Banco do Atlântico` },
+      { key: 'euro', kind: 'currency', name: 'Euro', href: HREF.euro, basis: 'its currency', ...trendOver(EURO_PRICE, '1Y', PRICE_CHANGE) },
+      { key: 'ecb', kind: 'central-bank', name: 'European Central Bank', href: boardHref('central-bank', 'european-central-bank'), basis: 'sets its rate' },
       yields,
       { key: 'spain', kind: 'country', name: 'Spain', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(spain, '1Y', PRICE_CHANGE) },
       { ...oil, basis: 'largest import, 7% of the total' },
     ]
   }
-  const yen = euroInYen().map(({ date, value }, index) => ({ date, value: round((euroInDollars[index].value / value) * 1000, 4) }))
   return [
-    { ...fund, basis: '5.6% of its weight is here' },
-    { key: 'yen', kind: 'currency', name: 'Japanese yen', href: boardHref('currency', 'japanese-yen'), basis: 'its currency, in US dollars', ...trendOver(yen, '1Y', PRICE_CHANGE) },
+    { ...fund, basis: `${weightIn('japan')}% of its weight is here` },
+    { key: 'yen', kind: 'currency', name: 'Japanese yen', href: boardHref('currency', 'japanese-yen'), basis: 'its currency, in US dollars', ...trendOver(rateBetween('JPY', 'USD'), '1Y', PRICE_CHANGE) },
     { key: 'boj', kind: 'central-bank', name: 'Bank of Japan', href: boardHref('central-bank', 'bank-of-japan'), basis: 'sets its rate' },
     yields,
     { key: 'china', kind: 'country', name: 'China', href: boardHref('country', 'china'), basis: 'buys 18% of its exports', ...trendOver(besideMarket('china', 'USD'), '1Y', PRICE_CHANGE) },
@@ -706,13 +701,14 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
   const year = Number(today.slice(0, 4)), text = (value: number) => formatInstrumentValue(value, PERCENT)
   const last = (key: Statistic) => text(latest(asKnown(slug, key, known)).value)
   const own = slug === 'portugal' ? 'Statistics Portugal' : 'Statistics Bureau of Japan'
+  const outNow = RELEASES.find((release) => release.releasedOn <= today)!
   const events: LaneEvent[] = []
   for (const rule of RULES[slug]) {
     const bank = rule.key === 'ecb' || rule.key === 'boj' || rule.key === 'us-rate'
     const figures: Record<string, { before: string; expected?: string; source: string }> = {
       ecb: { before: last('policy'), expected: last('policy'), source: 'European Central Bank' }, boj: { before: last('policy'), expected: last('policy'), source: 'Bank of Japan' },
-      'us-rate': { before: known ? '4.4%' : '3.6%', expected: known ? '4.4%' : '3.6%', source: 'Federal Reserve' }, 'us-inflation': { before: known ? '2.7%' : text(latest(INFLATION.series[0].points).value), expected: known ? '2.8%' : '2.7%', source: 'US Bureau of Labor Statistics' },
-      'us-jobs': { before: known ? '4.2%' : '4.4%', source: 'US Bureau of Labor Statistics' }, inflation: { before: last('inflation'), expected: last('inflation'), source: own }, growth: { before: last('growth'), source: own }, jobs: { before: last('unemployment'), source: own }, survey: { before: '14 points', expected: '13 points', source: 'Bank of Japan' },
+      'us-rate': { before: text(policyOn('USD', today)!), expected: text(policyOn('USD', today)!), source: 'Federal Reserve' }, 'us-inflation': { before: text(outNow.now), expected: text(known ? RELEASES[RELEASES.indexOf(outNow) - 1].expected : EXPECTED_INFLATION), source: 'US Bureau of Labor Statistics' },
+      'us-jobs': { before: known ? '4.2%' : text(countryFigures('united-states').unemployment), source: 'US Bureau of Labor Statistics' }, inflation: { before: last('inflation'), expected: last('inflation'), source: own }, growth: { before: last('growth'), source: own }, jobs: { before: last('unemployment'), source: own }, survey: { before: '14 points', expected: '13 points', source: 'Bank of Japan' },
     }
     const { before, expected, source } = figures[rule.key]
     for (const date of datesOf(rule, from, to)) {
@@ -775,13 +771,15 @@ function releaseHistory(slug: CountrySlug, choice: CountryChoice): ReleaseHistor
     }).slice(-12)
     return { key, label, href: rule.href, unit: PERCENT, items }
   }
+  const usPrices = item('us-inflation', 'US inflation', INFLATION_12M, 1, 0.22)
   const policy = statistic(slug, 'policy')
   // A decision is nearly always expected: the surprise is rare, and a quarter of a point.
   const decisions = item(slug === 'portugal' ? 'ecb' : 'boj', slug === 'portugal' ? 'ECB rate' : 'Bank of Japan rate', policy, 0, 0, 2)
   const surprise = decisions.items.length - 6
   const own = slug === 'portugal' ? 'Portugal' : 'Japan'
   return [
-    item('us-inflation', 'US inflation', INFLATION.series[0].points, 1, 0.22),
+    // What was expected and first published is the indicator's own record.
+    { ...usPrices, items: usPrices.items.map((entry) => { const out = RELEASES.find((release) => release.period === entry.period); return out ? { ...entry, published: out.first, expected: out.expected } : entry }) },
     { ...decisions, items: decisions.items.map((entry, index) => (index === surprise ? { ...entry, expected: entry.published + 0.25 } : entry)) },
     item('inflation', `${own} inflation`, statistic(slug, 'inflation'), 1, 0.2),
     item('growth', `${own} growth`, statistic(slug, 'growth'), 2, 0.4),

@@ -7,8 +7,8 @@ import { boardHref } from './board'
 import { extraOver, HOMES, monthEnds, nameOf, NEIGHBOURS, POLICY, REAL, round, SPREADS, TERMS, US, valueOn, worldYields, yieldOn, type TermKey } from './bonds'
 import { COMPANIES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
 import { changeOver, latest, RATE_CHANGE, rangeFact, rangeOver, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
+import { INFLATION_12M } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
-import { INFLATION } from './shell'
 
 /** US government bonds: every number is invented and follows from `bonds.ts`. */
 
@@ -46,6 +46,11 @@ const SLOPES = { '10y-2y': minus(US['10y'], US['2y']), '10y-3m': minus(US['10y']
 const EXTRA = byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => extraOver(place, term)))
 const NEXT_AUCTION = { date: '2026-12-22', name: '2-year' }
 
+/** Another country's yields, opened on the length of time chosen here. */
+const placeHref = ({ key, group }: { key: string; group: string }, term: string) => {
+  const href = group === 'us' ? undefined : boardHref('yields', key)
+  return href && withViewParam(href, 'maturity', term === '10y' ? null : term)
+}
 const EVENTS: readonly Omit<YieldEvent, 'key'>[] = [
   { date: '2026-10-01', kind: 'release', name: 'Factory survey' }, { date: '2026-10-02', kind: 'release', name: 'Jobs' }, { date: '2026-10-13', kind: 'auction', name: '10-year auction' }, { date: '2026-10-14', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-10-15', kind: 'auction', name: '30-year auction' }, { date: '2026-10-16', kind: 'release', name: 'Retail sales' }, { date: '2026-10-27', kind: 'auction', name: '5-year auction' }, { date: '2026-10-28', kind: 'decision', name: 'Fed decision', href: boardHref('central-bank', 'federal-reserve') },
   { date: '2026-11-02', kind: 'release', name: 'Factory survey' }, { date: '2026-11-06', kind: 'release', name: 'Jobs' }, { date: '2026-11-10', kind: 'auction', name: '10-year auction' }, { date: '2026-11-12', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-11-13', kind: 'auction', name: '30-year auction' }, { date: '2026-11-17', kind: 'release', name: 'Retail sales' }, { date: '2026-11-24', kind: 'auction', name: '5-year auction' },
@@ -73,16 +78,16 @@ export const OVERVIEW: YieldsOverview = {
   ],
   maturities: MATURITIES.map((key) => line(key, labelOf(key), US[key])),
   policy: { key: 'policy', label: 'Fed rate', points: lighter(POLICY), draw: 'steps' },
-  inflation: { ...INFLATION.series[0], label: 'Inflation', points: INFLATION.series[0].points.filter(({ date }) => date >= '1990') },
+  inflation: { key: 'headline', label: 'Inflation', points: INFLATION_12M.filter(({ date }) => date >= '1990') },
   slopes: [line('10y-2y', '10-year minus 2-year', SLOPES['10y-2y']), line('10y-3m', '10-year minus 3-month', SLOPES['10y-3m'])],
-  places: byKey(MATURITIES, (term) => worldYields(term).map((place) => ({ ...place, href: place.group === 'us' ? undefined : withViewParam(boardHref('yields', place.key), 'maturity', term === '10y' ? null : term) }))),
+  places: byKey(MATURITIES, (term) => worldYields(term).map((place) => ({ ...place, href: placeHref(place, term) }))),
   groups: [{ key: 'all', label: 'All' }, { key: 'euro', label: 'Euro area' }, { key: 'europe', label: 'Other Europe' }, { key: 'other', label: 'Asia, Canada' }],
   homes: HOMES,
   extra: byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => line(`${place}-${term}`, `Over ${nameOf(place)}`, EXTRA[place][term], ['5Y', '10Y', 'All']))),
   months: MONTHS,
   connections: [
     { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'sets the shortest rate' },
-    { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), basis: 'what a fixed yield loses to', ...trendOver(INFLATION.series[0].points, '1Y', STATISTIC_CHANGE) },
+    { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), basis: 'what a fixed yield loses to', ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
     { key: 'credit', kind: 'credit', name: 'US corporate bonds', href: boardHref('credit', 'united-states'), basis: 'priced from these yields', ...trendOver(SPREADS['high-yield'], '1Y', RATE_CHANGE) },
     { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the borrower' },
     { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'all of them pay in it' },
@@ -196,7 +201,7 @@ const linkOf = (years: 1 | 3, term: keyof typeof LINK_BY, shift: number): BondLi
 const HIGH = (() => {
   const spans: { from: string; to: string; label: string }[] = []
   let open: string | null = null
-  const points = INFLATION.series[0].points.filter(({ date }) => date >= '1991')
+  const points = INFLATION_12M.filter(({ date }) => date >= '1991')
   points.forEach((point, index) => {
     if (point.value > 4 && !open) open = point.date
     if (open && (point.value <= 4 || index === points.length - 1)) { spans.push({ from: open, to: point.date, label: 'Inflation above 4%' }); open = null }

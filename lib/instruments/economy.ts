@@ -49,7 +49,7 @@ export type PaceOfMonth = { month: InstrumentDate; pace: readonly { months: 1 | 
 /** What an amount of a year costs in each later year, and what the same hours of work pay. */
 export type CostSince = { from: number; years: readonly { year: number; cost: number; pay: number }[] }
 
-export type CountryReading = { key: string; name: string; href: string; group: string; points: readonly SeriesPoint[] }
+export type CountryReading = { key: string; name: string; href?: string; group: string; points: readonly SeriesPoint[] }
 
 /** Another measure read next to this one, and when it usually turns. */
 export type Companion = { key: string; name: string; href?: string; timing: string; points: readonly SeriesPoint[]; change: InstrumentChange }

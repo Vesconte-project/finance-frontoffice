@@ -6,10 +6,12 @@ import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { homeInflation, monthEnds } from './currency'
+import { monthEnds } from './currency'
 import { changeFact, changeOver, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
+import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
+import { GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
-import { FUND, OIL, ONE_LINE_GAP } from './shell'
+import { FUND, OIL } from './shell'
 
 /**
  * Three commodities in one invented world: oil (energy), gold (a precious metal) and wheat (a
@@ -22,7 +24,6 @@ const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
-const INFLATION = ONE_LINE_GAP.series[0].points
 
 function lines(points: readonly SeriesPoint[], label: string, keys: Parameters<typeof rangesFor>[1], style = PRICE_CHANGE as Parameters<typeof rangesFor>[2]): LinesView {
   const series = [{ key: 'price', label, points }]
@@ -36,7 +37,6 @@ const monthsBack = (month: string, count: number) => {
 
 /* ---------- Prices ---------- */
 
-const wti = OIL.series[0].points
 const over = dailySeries('1986-01-02', { seed: 1009, noise: 0.012, decimals: 4, through: [['1986-01-02', 0.97], ['2009-01-02', 1.0], ['2011-09-01', 1.22], ['2015-01-02', 1.05], ['2020-03-02', 1.08], ['2022-06-08', 1.05], [LAST_DAY, 1.055]] })
 const brent = wti.map((point, index) => ({ date: point.date, value: round(point.value > 0 ? point.value * over[index].value : 17.4) }))
 
@@ -44,12 +44,8 @@ export const GRADES = ['WTI', 'Brent'] as const
 export type Grade = (typeof GRADES)[number]
 const PRICE: Record<Grade, readonly SeriesPoint[]> = { WTI: wti, Brent: brent }
 
-/** Consumer prices as a level, built from the shell's 12-month changes. */
-const level = new Map<string, number>()
-INFLATION.forEach((point, index) => {
-  const before = level.get(monthsBack(point.date, 12))
-  level.set(point.date, before ? before * (1 + point.value / 100) : 29 * (1 + (point.value / 1200) * index))
-})
+/** Consumer prices as a level. */
+const level = new Map(PRICE_INDEX.map((point) => [point.date, point.value]))
 const now = level.get(LAST_MONTH)!
 /** In the money of the last month prices are known for. */
 const afterInflation = (points: readonly SeriesPoint[]) => points.map((point) => ({ date: point.date, value: round((point.value * now) / (level.get(point.date.slice(0, 7)) ?? now)) }))
@@ -69,10 +65,6 @@ export const OIL_IDENTITY: InstrumentIdentity = {
   views: GRADES.map((grade) => ({ for: { grade }, ...said(grade) })),
 }
 
-export const GOLD_PRICE = dailySeries('2000-01-03', {
-  seed: 1013, noise: 0.014,
-  through: [['2000-01-03', 284], ['2008-03-14', 1005], ['2008-11-12', 720], ['2011-09-05', 1860], ['2015-12-17', 1055], ['2020-08-06', 2035], ['2022-10-20', 1640], ['2024-10-30', 2760], ['2026-02-10', 4390], [LAST_DAY, 4120]],
-})
 export const GOLD_IDENTITY: InstrumentIdentity = {
   kind: 'commodity', name: 'Gold', code: null, line: 'US$ per ounce',
   value: { value: latest(GOLD_PRICE).value, unit: USD, dateLabel: 'Nearest future, close', date: LAST_DAY },
@@ -418,15 +410,15 @@ export const WHEAT_SUPPLY: CropSupply = {
 
 type Line = readonly [code: string, name: string, country: string, sector: string, revenue: number | null, cost: number | null, filing: string]
 const FILED: readonly Line[] = [
-  ['QASP', 'Qa Sands Petroleum', 'Canada', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Norway', 'Producer', 84, 4, 'annual report, 2025'], ['QASL', 'Qa Shale Partners', 'United States', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'United Kingdom', 'Producer', 78, 21, 'annual report, 2025'],
-  ['QAGP', 'Qa Gás e Petróleo', 'Portugal', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Canada', 'Pipelines', 14, null, '40-F, Dec 2025'],
-  ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 0, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWA', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIB', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
-  ['QAAF', 'Qa Air Freight', 'United States', 'Freight', 0, 27, '10-K, May 2026'], ['QASH', 'Qa Shipping Lines', 'Denmark', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'United States', 'Freight', 0, 11, '10-K, Dec 2025'],
+  ['QASD', 'Qa Sands Petroleum', 'Canada', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Norway', 'Producer', 84, 4, 'annual report, 2025'], ['QAHP', 'Qa Shale Partners', 'United States', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'United Kingdom', 'Producer', 78, 21, 'annual report, 2025'],
+  ['QAG', 'Qa Gás e Petróleo', 'Portugal', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Canada', 'Pipelines', 14, null, '40-F, Dec 2025'],
+  ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 0, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
+  ['QAAF', 'Qa Air Freight', 'United States', 'Freight', 0, 27, '10-K, May 2026'], ['QAHL', 'Qa Shipping Lines', 'Denmark', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'United States', 'Freight', 0, 11, '10-K, Dec 2025'],
 ]
-const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? { QADW: 'Qa Deepwater', QAPR: 'Qa Prairie Oil', QACF: 'Qa Coastal Fields', QABO: 'Qa Basin Operators' }[code] ?? code
+const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? { QADW: 'Qa Deepwater', QAPQ: 'Qa Prairie Oil', QACJ: 'Qa Coastal Fields', QABZ: 'Qa Basin Operators' }[code] ?? code
 const EFFECT: readonly (readonly [code: string, move: string, now: number, before: number])[] = [
-  ['QASP', 'Oil US$10 higher', 21.4, 19.8], ['QASL', 'Oil US$10 higher', 17.2, 18.9], ['QADO', 'Oil US$10 higher', 15.8, 14.1], ['QANO', 'Oil US$10 higher', 9.6, 9.1], ['QAGP', 'Oil US$10 higher', 4.2, 3.7],
-  ['QAWA', 'Fuel 10% dearer', -14.8, -16.3], ['QAIB', 'Fuel 10% dearer', -9.7, -11.2], ['QAAF', 'Fuel 10% dearer', -3.1, -2.8], ['QASH', 'Fuel 10% dearer', -5.4, -4.9],
+  ['QASD', 'Oil US$10 higher', 21.4, 19.8], ['QAHP', 'Oil US$10 higher', 17.2, 18.9], ['QADO', 'Oil US$10 higher', 15.8, 14.1], ['QANO', 'Oil US$10 higher', 9.6, 9.1], ['QAG', 'Oil US$10 higher', 4.2, 3.7],
+  ['QAWJ', 'Fuel 10% dearer', -14.8, -16.3], ['QAIA', 'Fuel 10% dearer', -9.7, -11.2], ['QAAF', 'Fuel 10% dearer', -3.1, -2.8], ['QAHL', 'Fuel 10% dearer', -5.4, -4.9],
 ]
 const oilStated = (year: 2025 | 2024): DotRow[] => EFFECT.map(([code, move, now, before]) => {
   const value = year === 2025 ? now : before
@@ -434,7 +426,7 @@ const oilStated = (year: 2025 | 2024): DotRow[] => EFFECT.map(([code, move, now,
 })
 /** Output in million barrels a day, then cash and all-in cost of a barrel. */
 const COSTS: readonly (readonly [code: string, output: number, cash: number, allIn: number])[] = [
-  ['QADO', 0.9, 12, 34], ['QANO', 2.4, 17, 41], ['QADW', 1.3, 20, 45], ['QAGP', 0.4, 23, 50], ['QASL', 1.6, 25, 56], ['QASP', 1.1, 33, 63],
+  ['QADO', 0.9, 12, 34], ['QANO', 2.4, 17, 41], ['QADW', 1.3, 20, 45], ['QAG', 0.4, 23, 50], ['QAHP', 1.6, 25, 56], ['QASD', 1.1, 33, 63],
 ]
 const GATHERED: readonly (readonly [name: string, output: number, cash: number, allIn: number])[] = [['Others, sea', 1.8, 15, 38], ['Others, land', 2.2, 28, 59], ['Others, heavy oil', 1.2, 46, 82]]
 const blocks = (column: 2 | 3): CostBlock[] => [
@@ -442,8 +434,8 @@ const blocks = (column: 2 | 3): CostBlock[] => [
   ...GATHERED.map((row) => ({ key: row[0], name: row[0], output: row[1], cost: row[column], rest: true })),
 ].sort((a, b) => a.cost - b.cost)
 const AHEAD: readonly (readonly [code: string, ...years: (readonly [share: number, price: number] | null)[]])[] = [
-  ['QASL', [58, 71.4], [31, 69.2], [9, 67.5]], ['QASP', [42, 69.8], [18, 68.1], [0, 0]], ['QAGP', [25, 72.6], [10, 70.3], [0, 0]], ['QADO', [12, 73.1], [0, 0], [0, 0]], ['QANO', [0, 0], [0, 0], [0, 0]], ['QADW', null, null, null],
-  ['QAPR', [47, 70.6], [22, 68.8], [6, 67.1]], ['QACF', [33, 72.2], [15, 70.9], [4, 68.4]], ['QABO', [19, 70.1], [8, 69.3], [0, 0]],
+  ['QAHP', [58, 71.4], [31, 69.2], [9, 67.5]], ['QASD', [42, 69.8], [18, 68.1], [0, 0]], ['QAG', [25, 72.6], [10, 70.3], [0, 0]], ['QADO', [12, 73.1], [0, 0], [0, 0]], ['QANO', [0, 0], [0, 0], [0, 0]], ['QADW', null, null, null],
+  ['QAPQ', [47, 70.6], [22, 68.8], [6, 67.1]], ['QACJ', [33, 72.2], [15, 70.9], [4, 68.4]], ['QABZ', [19, 70.1], [8, 69.3], [0, 0]],
 ]
 const SEASONS = Array.from({ length: 35 }, (_, index) => `${2018 + Math.floor(index / 4)}-${String(((index % 4) + 1) * 3).padStart(2, '0')}`)
 const oilQuarter = SEASONS.map((quarter) => ({ date: quarter, value: round(mean([0, 1, 2].map((back) => oilMonths.find((point) => point.date === monthsBack(quarter, back))!.value))) }))
@@ -465,8 +457,8 @@ export const OIL_COMPANIES: CommodityCompanies = {
     return { key: code, name: oilName(code), href: `/stocks/${code}`, value: sold ? sold[0] : null, missing: 'Not disclosed', basis: sold ? (sold[0] ? `at ${formatInstrumentValue(sold[1], USD)}` : 'nothing sold ahead') : undefined }
   }).sort((a, b) => (b.value ?? -1) - (a.value ?? -1))])),
   margins: {
-    producers: [marginOf('QASP', 'Producer, Canada', 1401, 21, 5.6, 0, -9), marginOf('QADO', 'Producer, Norway', 1409, 38, 4.4, 0, -4), marginOf('QASL', 'Producer, United States', 1423, 24, 6.1, 1, -12), marginOf('QANO', 'Producer, United Kingdom', 1427, 14, 2.8, 0, -8)],
-    users: [marginOf('QAWA', 'Airline, United States', 1429, 9, -1.7, 1, -46), marginOf('QAIB', 'Airline, Spain', 1433, 10, -1.3, 1, -52), marginOf('QAAF', 'Freight, United States', 1439, 8, -0.6, 1, 2), marginOf('QACH', 'Chemicals, Germany', 1447, 11, -1.4, 0, -4)],
+    producers: [marginOf('QASD', 'Producer, Canada', 1401, 21, 5.6, 0, -9), marginOf('QADO', 'Producer, Norway', 1409, 38, 4.4, 0, -4), marginOf('QAHP', 'Producer, United States', 1423, 24, 6.1, 1, -12), marginOf('QANO', 'Producer, United Kingdom', 1427, 14, 2.8, 0, -8)],
+    users: [marginOf('QAWJ', 'Airline, United States', 1429, 9, -1.7, 1, -46), marginOf('QAIA', 'Airline, Spain', 1433, 10, -1.3, 1, -52), marginOf('QAAF', 'Freight, United States', 1439, 8, -0.6, 1, 2), marginOf('QACH', 'Chemicals, Germany', 1447, 11, -1.4, 0, -4)],
   },
 }
 
@@ -484,7 +476,7 @@ function follows(share: number, later: number, slow: number, seed: number, noise
 const STEPS: readonly (Omit<PriceLane, 'points' | 'peak'> & { points: readonly SeriesPoint[] })[] = [
   { key: 'crude', name: 'Crude oil', basis: 'WTI, monthly average', points: oilMonths },
   { key: 'diesel', name: 'Diesel', basis: 'US pumps, monthly average', points: follows(0.62, 0, 1, 1501, 0.03) },
-  { key: 'fuel', name: 'Airline fuel bill', href: '/stocks/QAWA', basis: 'Qa West Airlines, per mile', points: follows(0.66, 2, 3, 1511, 0.02) },
+  { key: 'fuel', name: 'Airline fuel bill', href: '/stocks/QAWJ', basis: 'Qa West Airlines, per mile', points: follows(0.66, 2, 3, 1511, 0.02) },
   { key: 'fares', name: 'Air fares', basis: 'US consumer prices', points: follows(0.24, 5, 4, 1523, 0.02) },
 ]
 function travelFrom(start: string, end: string): PriceLane[] {
@@ -537,7 +529,7 @@ export const OIL_ECONOMY: CommodityEconomy = {
   currencies: { '1Y': moveRows(2), '5Y': moveRows(3), '10Y': moveRows(4) },
   inflation: [
     { key: 'us', name: 'United States', months: inflationParts(INFLATION, 3.4) },
-    { key: 'euro', name: 'Euro area', months: inflationParts(homeInflation, 4.1) },
+    { key: 'euro', name: 'Euro area', months: inflationParts(EURO_INFLATION, 4.1) },
   ],
   rules: {
     lanes: [{ key: 'group', label: 'Producer group' }, { key: 'export', label: 'Export rules' }, { key: 'tariff', label: 'Tariffs' }, { key: 'reserve', label: 'Reserves' }],

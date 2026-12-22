@@ -1,6 +1,9 @@
 import type { CountriesView, CountryBubble, CountryMeasure, CountryRow } from '../../instruments/country'
+import type { SeriesPoint } from '../../instruments/view'
+import { policyOn } from './banks'
 import { boardHref } from './board'
-import { LAST_DAY, seeded } from './seed'
+import { INFLATION_12M } from './economy'
+import { LAST_DAY, LAST_MONTH, monthlySeries, seeded } from './seed'
 
 /**
  * The invented world behind the country boards: one line for each country, with real names,
@@ -20,7 +23,7 @@ type Line = readonly [
 ]
 
 const EUROPE = 'Europe', AMERICAS = 'Americas', ASIA = 'Asia Pacific', SOUTH = 'Middle East, Africa'
-const LINES: readonly Line[] = [
+const TYPED: readonly Line[] = [
   ['united-states', 'United States', 'USA', AMERICAS, -98, 39, 'USD', 63.4, 31.2, 342, 2.2, 2.8, 4.4, 3.6, 4.2, 122, 21.8, 1.3, 11.8, 12.9, 2841],
   ['canada', 'Canada', 'CAN', AMERICAS, -106, 57, 'CAD', 3.6, 2.4, 41, 1.4, 2.2, 6.7, 2.3, 3.3, 108, 16.1, 2.7, 14.2, 11.4, 412],
   ['mexico', 'Mexico', 'MEX', AMERICAS, -102, 23, 'MXN', 0.51, 1.9, 131, 1.1, 3.9, 2.9, 7.3, 8.9, 54, 12.4, 3.9, 17.6, 8.8, 64],
@@ -63,6 +66,15 @@ const LINES: readonly Line[] = [
   ['south-africa', 'South Africa', 'ZAF', SOUTH, 24, -29, 'ZAR', 0.41, 0.43, 64.7, 1.3, 3.5, 31.9, 6.8, 8.4, 78, 11.3, 3.6, 36.4, 14.2, 109],
 ]
 
+/** A policy rate is the central bank's, and US inflation is the indicator's: neither is typed twice. */
+const LINES: readonly Line[] = TYPED.map((line) => {
+  const own = [...line] as unknown as { -readonly [Key in keyof Line]: Line[Key] }
+  const policy = policyOn(line[6], LAST_DAY)
+  if (policy !== null) own[13] = round(policy)
+  if (line[0] === 'united-states') own[11] = INFLATION_12M.at(-1)!.value
+  return own
+})
+
 /** The comparison line "World", used beside a country and never listed as one. */
 const WORLD: Line = ['world', 'World', 'WLD', '', 0, 0, 'USD', 0, 0, 0, 3.1, 3.9, 4.9, 4.1, 3.7, 94, 18.4, 1.8, 13.4, 11.2, 0]
 const lineOf = (key: string): Line => (key === 'world' ? WORLD : LINES.find((line) => line[0] === key)!)
@@ -73,12 +85,22 @@ export function countryFigures(key: string) {
   const [, name, code, region, , , currency, value, output, people, growth, inflation, unemployment, policy, tenYear, debt, priced, paid, , , companies] = lineOf(key)
   return { key, name, code, region, currency, value, output, people, growth, inflation, unemployment, policy, tenYear, debt, priced, paid, companies }
 }
+const INFLATION_THEN: Record<string, readonly (readonly [string, number])[]> = {
+  portugal: [['2000-01', 2.1], ['2001-05', 4.6], ['2004-06', 2.4], ['2008-06', 3.2], ['2009-09', -1.6], ['2011-11', 3.8], ['2014-07', -0.7], ['2017-04', 1.6], ['2020-08', -0.1], ['2022-10', 10.1], ['2024-12', 2.8], ['2026-11', 2.3]],
+  japan: [['2000-01', -0.8], ['2002-02', -1.5], ['2008-07', 2.3], ['2009-10', -2.4], ['2013-01', -0.3], ['2014-05', 3.7], ['2016-09', -0.5], ['2018-10', 1.4], ['2021-04', -1.1], ['2023-01', 4.3], ['2024-12', 3.6], ['2026-11', 2.4]],
+}
+/** Prices over 12 months, month by month, for the countries whose own page draws them; it ends on their line above. */
+export function inflationPath(key: string): SeriesPoint[] | null {
+  if (key === 'united-states') return INFLATION_12M
+  if (!INFLATION_THEN[key]) return null
+  const now = countryFigures(key).inflation
+  return monthlySeries('2000-01', { seed: key === 'portugal' ? 464 : 496, absolute: true, decimals: 1, noise: 0.14, through: INFLATION_THEN[key] })
+    .map((point) => (point.date === LAST_MONTH ? { ...point, value: now } : point))
+}
 /** All countries' stock markets, in US$ trillions. */
 export const WORLD_VALUE = LINES.reduce((sum, line) => sum + line[7], 0)
 
-/** Countries with a page of their own on the boards. */
-const DRAWN = ['portugal', 'japan']
-export const countryHref = (key: string) => (DRAWN.includes(key) ? boardHref('country', key) : undefined)
+export const countryHref = (key: string) => boardHref('country', key)
 
 const FIRST_YEAR = 2000
 export const YEARS = Array.from({ length: 27 }, (_, index) => FIRST_YEAR + index)

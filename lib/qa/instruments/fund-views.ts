@@ -2,12 +2,12 @@ import type { HistoryView, HistoryViews } from '../../instruments/fund'
 import type { InstrumentSeries, SeriesPoint, SeriesRange } from '../../instruments/view'
 import { round } from './companies'
 import { PRICE_CHANGE } from './derive'
-import { LAST_DAY, LAST_MONTH, monthlySeries } from './seed'
-import { EURO, INFLATION } from './shell'
+import { EURO_INFLATION, INFLATION_12M } from './economy'
+import { LAST_DAY } from './seed'
+import { EURO_PRICE } from './prices'
 
 /** What the example fund, bond fund and index share: currencies, prices of consumers, ranges begun together. */
 
-const EURO_RATE = EURO.series[0].points
 const lookup = (points: readonly SeriesPoint[]) => {
   const values = new Map(points.map((point) => [point.date, point.value]))
   const first = points[0].value
@@ -23,7 +23,7 @@ const lookup = (points: readonly SeriesPoint[]) => {
     return points[low - 1]?.value ?? first
   }
 }
-export const usdPerEuro = lookup(EURO_RATE)
+export const usdPerEuro = lookup(EURO_PRICE)
 /** US$ to the reader's currency. */
 export const inCurrency = (points: readonly SeriesPoint[], currency: string, digits = 4): SeriesPoint[] =>
   (currency === 'EUR' ? points.map(({ date, value }) => ({ date, value: round(value / usdPerEuro(date), digits) })) : [...points])
@@ -37,8 +37,8 @@ function pricesOf(rates: readonly SeriesPoint[]) {
   }))
 }
 const PRICES: Record<string, (date: string) => number> = {
-  USD: pricesOf(INFLATION.series[0].points),
-  EUR: pricesOf(monthlySeries('1990-01', { seed: 401, absolute: true, noise: 0.22, decimals: 1, through: [['1990-01', 4.2], ['1999-01', 0.9], ['2008-07', 4], ['2009-07', -0.5], ['2014-12', 0], ['2020-12', -0.2], ['2022-10', 10.4], ['2024-09', 1.9], [LAST_MONTH, 2.1]] })),
+  USD: pricesOf(INFLATION_12M),
+  EUR: pricesOf(EURO_INFLATION),
 }
 /** In the money of `base`. */
 export const afterInflation = (points: readonly SeriesPoint[], currency: string, base: string): SeriesPoint[] =>

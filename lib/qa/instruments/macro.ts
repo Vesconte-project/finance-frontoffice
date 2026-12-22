@@ -5,12 +5,17 @@ import type {
 } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
+import { decisionDays } from './banks'
 import { boardHref } from './board'
+import { weightIn } from './companies'
+import { TEN_YEAR, US } from './bonds'
+import { countryFigures, inflationPath } from './countries'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangeFact, rangesFor, STATISTIC_CHANGE, trendOver, type ChangeStyle } from './derive'
 import {
-  average, bell, byDate, CORE_12M, CORE_INDEX, INFLATION_12M, LAST_MONTH, monthlySeries, monthsAfter, POLICY_MIDDLE, PRICE_INDEX, quantile, releaseDay, round, seeded, TEN_YEAR, TODAY,
+  average, bell, byDate, CORE_12M, CORE_INDEX, EXPECTED_INFLATION, INFLATION_12M, jobsDay, LAST_MONTH, monthlySeries, monthsAfter, POLICY_MIDDLE, PRICE_INDEX, quantile, releaseDay, round, seeded, TODAY,
 } from './economy'
-import { dailySeries, LAST_DAY } from './seed'
+import { DOLLAR_PRICE, FUND_PRICE, OIL_PRICE } from './prices'
+import { LAST_DAY } from './seed'
 
 /** Example data for US inflation. Every number is invented; what follows from another number is worked out from it. */
 
@@ -62,7 +67,7 @@ const SURPRISES = PERIODS.map((period, index) => {
 })
 const USUAL_SURPRISE = average(SURPRISES.map((item) => Math.abs(item.exact)))
 
-const RELEASES: ReleaseRecord[] = SURPRISES.map(({ period, rounded }) => ({
+export const RELEASES: readonly ReleaseRecord[] = SURPRISES.map(({ period, rounded }) => ({
   period, releasedOn: releaseDay(period), expected: round(firstOf(period) - rounded, 1), first: firstOf(period), now: final.get(period)!, surprise: rounded,
 })).reverse()
 
@@ -114,13 +119,18 @@ export const INFLATION_OVERVIEW: IndicatorOverview = {
     ['be', 'Belgium', 'Europe', 1.7, 11.9, 2.1], ['gr', 'Greece', 'Europe', 0.6, 11.7, 2.6], ['ie', 'Ireland', 'Europe', 0.7, 9.1, 2], ['uk', 'United Kingdom', 'Europe', 2.1, 10.9, 3.4], ['ch', 'Switzerland', 'Europe', 0.4, 3.4, 0.3], ['se', 'Sweden', 'Europe', 1.8, 12.1, 0.9],
     ['no', 'Norway', 'Europe', 2.4, 7.3, 2.8], ['pl', 'Poland', 'Europe', 2, 17.6, 3.2], ['hu', 'Hungary', 'Europe', 2.7, 23.8, 4.2], ['jp', 'Japan', 'Asia and Pacific', 0.5, 4.2, 2.7], ['kr', 'South Korea', 'Asia and Pacific', 1.3, 6.2, 2], ['cn', 'China', 'Asia and Pacific', 2, 2.7, 0.4],
     ['in', 'India', 'Asia and Pacific', 4.3, 7.6, 3.7], ['id', 'Indonesia', 'Asia and Pacific', 3.3, 5.9, 2.5], ['au', 'Australia', 'Asia and Pacific', 1.7, 8.1, 3.1], ['nz', 'New Zealand', 'Asia and Pacific', 1.6, 7.3, 2.4],
-  ] as const).map(([key, name, group, before, peak, now], index): CountryReading => ({
-    key, name, group, href: boardHref('country', name.toLowerCase().replaceAll(' ', '-')),
-    points: key === 'us' ? INFLATION_12M.filter((point) => point.date >= PERIODS[0]) : monthlySeries(PERIODS[0], {
-      seed: 600 + index, noise: 0.22, absolute: true, decimals: 1,
-      through: [[PERIODS[0], before], ['2019-06', before + 0.3], ['2020-10', before * 0.3], ['2022-10', peak], ['2024-03', now + 0.9], [LAST_MONTH, now]],
-    }),
-  })),
+  ] as const).map(([key, name, group, before, peak, typed], index): CountryReading => {
+    const slug = name.toLowerCase().replaceAll(' ', '-'), own = inflationPath(slug)
+    // Hungary has no line on the Countries page; every other country ends on its figure there.
+    const now = slug === 'hungary' ? typed : countryFigures(slug).inflation
+    return {
+      key, name, group, href: boardHref('country', slug),
+      points: own ? own.filter((point) => point.date >= PERIODS[0]) : monthlySeries(PERIODS[0], {
+        seed: 600 + index, noise: 0.22, absolute: true, decimals: 1,
+        through: [[PERIODS[0], before], ['2019-06', before + 0.3], ['2020-10', before * 0.3], ['2022-10', peak], ['2024-03', now + 0.9], [LAST_MONTH, now]],
+      }).map((point) => (point.date === LAST_MONTH ? { ...point, value: now } : point)),
+    }
+  }),
   countryDates: [LAST_MONTH, '2025-11', '2024-11', '2022-10', '2020-10', '2019-11'],
   companions: ([
     ['producer', 'Producer prices', 'Turns 3 months before', [[PERIODS[60], 6.8], ['2022-05', 11.1], ['2023-07', 0.6], ['2025-02', 3.3], [LAST_MONTH, 2.4]]],
@@ -148,7 +158,7 @@ function known(knownOn: string | null): IndicatorKnown {
   const following = monthsAfter(until, 1)
   const future = SURPRISES.find((item) => item.period === following)
   // For a past day, what was expected of the release that followed it.
-  const expected = future ? round(firstOf(following) - future.rounded, 1) : 2.9
+  const expected = future ? round(firstOf(following) - future.rounded, 1) : EXPECTED_INFLATION
   const estimate = round(expected + (seeded(Number(until.slice(2, 4)) * 12)() - 0.5) * 0.2, 1)
   const values = points.map((point) => point.value)
   const index = [[lines.index.headline, { unit: 'percent', tone: 'neutral' }], [lines.index.core, { unit: 'percent', tone: 'neutral' }]] as const
@@ -190,17 +200,13 @@ export const INFLATION_IDENTITY: InstrumentIdentity = {
   views: KNOWN_DATES.map((known) => ({ for: { known }, ...said(INFLATION_KNOWN[known]) })),
 }
 
-const DOLLAR = dailySeries('2024-12-18', { seed: 61, noise: 0.012, through: [['2024-12-18', 107], ['2025-07-01', 97], [LAST_DAY, 101]] })
-const QA_FUND = dailySeries('2024-12-18', { seed: 62, noise: 0.015, through: [['2024-12-18', 112], ['2025-04-08', 96], [LAST_DAY, 131]] })
-const QA_OIL = dailySeries('2024-12-18', { seed: 63, noise: 0.03, through: [['2024-12-18', 71], ['2025-05-05', 58], ['2026-04-10', 77], [LAST_DAY, 68]] })
-
 export const INFLATION_CONNECTIONS: Connection[] = [
   { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the prices are paid there' },
   { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'aims for 2% a year', ...trendOver(POLICY_MIDDLE, '1Y', RATE_CHANGE) },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(TEN_YEAR, '1Y', RATE_CHANGE) },
-  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'the prices are in it', ...trendOver(DOLLAR, '1Y', PRICE_CHANGE) },
-  { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: 'energy is 6.9% of the index', ...trendOver(QA_OIL, '1Y', PRICE_CHANGE) },
-  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: '61% of its weight is in the US', ...trendOver(QA_FUND, '1Y', PRICE_CHANGE) },
+  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
+  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'the prices are in it', ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
+  { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: 'energy is 6.9% of the index', ...trendOver(OIL_PRICE, '1Y', PRICE_CHANGE) },
+  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) },
 ]
 
 /* ---------- Releases ---------- */
@@ -241,11 +247,9 @@ export const INFLATION_CALENDAR: ReleaseCalendar = {
       const month = monthsAfter('2026-12', index)
       const own = releaseDay(monthsAfter(month, -1))
       events.push({ key: `own-${month}`, lane: 'own', date: own, title: `${formatInstrumentDate(monthsAfter(month, -1)).slice(0, 3)} prices`, major: true, facts: index === 1 ? [{ label: 'Expected', value: percent(INFLATION_KNOWN.today.next.expected) }, { label: 'Before', value: percent(INFLATION_KNOWN.today.next.last) }] : undefined })
-      let friday = 1
-      while (new Date(`${month}-0${friday}T00:00:00Z`).getUTCDay() !== 5) friday += 1
-      events.push({ key: `jobs-${month}`, lane: 'jobs', date: `${month}-0${friday}`, title: 'Jobs' })
+      events.push({ key: `jobs-${month}`, lane: 'jobs', date: jobsDay(month), title: 'Jobs' })
     }
-    for (const date of ['2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16', '2027-07-28', '2027-09-22', '2027-10-27', '2027-12-15']) events.push({ key: `fed-${date}`, lane: 'fed', date, title: 'Rate decision', href: boardHref('central-bank', 'federal-reserve'), major: true })
+    for (const date of decisionDays('USD').filter((day) => day >= '2026-12')) events.push({ key: `fed-${date}`, lane: 'fed', date, title: 'Rate decision', href: boardHref('central-bank', 'federal-reserve'), major: true })
     for (const date of ['2027-01-28', '2027-04-29', '2027-07-29', '2027-10-28']) events.push({ key: `growth-${date}`, lane: 'growth', date, title: 'Output' })
     return events.filter((event) => event.date <= '2027-12-18').sort((a, b) => a.date.localeCompare(b.date))
   })(),
@@ -299,10 +303,13 @@ const COMPANY_WORDS: Record<string, readonly string[]> = {
   technology: ['Cloud Works', 'Chip Foundry', 'Payments', 'Search', 'Robotics', 'Memory', 'Storage', 'Security'],
   utilities: ['Grid', 'Water Works', 'Valley Power', 'Gas Networks', 'Nuclear', 'Heat', 'Metering', 'Hydro'],
 }
+/** The ones that other pages name too; the rest get a code of their own. */
+const LISTED_CODES: Record<string, string> = { 'Northern Oil': 'QANO', 'Harbour Bank': 'QAHBR', Memory: 'QAMY', Grid: 'QAGD', Medical: 'QAM' }
+const codeOf = (word: string) => LISTED_CODES[word] ?? `QAX${word.split(' ').map((part) => part.slice(0, 2)).join('').toUpperCase()}`
+const nameOf = (word: string) => (word === 'Northern Oil' ? 'Qa Northern Oil plc' : `Qa ${word}`)
 const COMPANIES = COMPANY_SECTORS.flatMap(([sector, sectorName, base], order) => COMPANY_WORDS[sector].map((word, index) => {
   const random = seeded(9000 + order * 20 + index)
-  const code = `QA${sector[0].toUpperCase()}${String.fromCharCode(65 + index)}`
-  return { key: code, name: `Qa ${word}`, sector, sectorName, large: index < 4, move: base * 0.7 + (random() - 0.5) * 2.4 }
+  return { key: codeOf(word), name: nameOf(word), seen: 18 + ((65 + index) * 7) % 26, sector, sectorName, large: index < 4, move: base * 0.7 + (random() - 0.5) * 2.4 }
 }))
 
 function marketsOn(knownOn: string | null): IndicatorMarkets {
@@ -335,7 +342,7 @@ function marketsOn(knownOn: string | null): IndicatorMarkets {
     }).sort((a, b) => (b.above ?? -99) - (a.above ?? -99))])),
     companies: Object.fromEntries(['all', ...COMPANY_SECTORS.map(([key]) => key)].flatMap((sector) => (['any', 'large'] as const).map((size) => {
       const rows = COMPANIES.filter((company) => (sector === 'all' || company.sector === sector) && (size === 'any' || company.large)).map((company): RankedRow => {
-        const count = Math.min(sided.above.length, 18 + (company.key.charCodeAt(3) * 7) % 26)
+        const count = Math.min(sided.above.length, company.seen)
         return { key: company.key, name: company.name, href: `/stocks/${company.key}`, value: round(company.move * (1 + (out.length % 7) / 40)), basis: `${company.sectorName} · ${count} releases` }
       }).sort((a, b) => b.value! - a.value!)
       const most = sector === 'all' ? 6 : 4
@@ -371,8 +378,8 @@ export const INFLATION_MENTIONS: IndicatorMentions = {
   }])),
   passages: Object.fromEntries(PHRASES.map(([phrase], at) => [phrase, Object.fromEntries(NAMING.map(([sector, , , company], order) => [sector, WORDS[phrase].map((words, index): Mention => ({
     key: `${phrase}-${sector}-${index}`,
-    company: index === 0 ? `Qa ${company}` : `Qa ${company} ${['Holdings', 'Group'][index - 1]}`,
-    href: `/stocks/QA${sector[0].toUpperCase()}${index + 1}`,
+    company: index === 0 ? nameOf(company) : `Qa ${company} ${['Holdings', 'Group'][index - 1]}`,
+    href: `/stocks/${codeOf(company)}${['', 'H', 'G'][index]}`,
     filing: index === 1 ? 'Quarterly report' : 'Yearly report',
     date: `2026-${['11', '10', '08'][index]}-${String(6 + ((order * 3 + at * 5) % 20)).padStart(2, '0')}`,
     words,

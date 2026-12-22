@@ -2,10 +2,12 @@ import type { DatedFrame, StreamPart, StreamPoint, TreemapGroup } from '../../in
 import type { CompareSeries, MemberChange, MemberColumn, MemberRow, SpanGrouping } from '../../instruments/charts-funds'
 import type { LaneEvent } from '../../instruments/charts-time'
 import type { IndexMembers, IndexOverview } from '../../instruments/fund'
+import { formatInstrumentValue } from '../../instruments/format'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, round, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
-import { changeFact, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
+import { changeFact, latest, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
+import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
 import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
@@ -130,6 +132,7 @@ const beside = (currency: string): CompareSeries[] => REGIONS.map(({ key, label,
   })),
 }))
 
+const [PRICES_EXPECTED, PRICES_BEFORE] = [EXPECTED_INFLATION, latest(INFLATION_12M).value].map((value) => formatInstrumentValue(value, { kind: 'percent' }))
 const EVENTS: LaneEvent[] = ([
   ['results', '2026-12-21', 'Qa Rail', 'QAR', [['Expected a share', '$2.14'], ['Swing priced in', '±4.1%']]],
   ['results', '2026-12-22', 'Qa Drinks', 'QADR', [['Expected a share', '$0.88'], ['Swing priced in', '±3.2%']]],
@@ -140,7 +143,7 @@ const EVENTS: LaneEvent[] = ([
   ['results', '2027-01-07', 'Qa Memory Stores', null, [['Expected a share', '$1.32']]],
   ['dividends', '2027-01-05', 'Qa Pharma Nord', 'QAPN', [['A share', '$0.74']]],
   ['results', '2027-01-14', 'Qa Mutual Insurance', 'QAMI', [['Expected a share', '$3.05'], ['Swing priced in', '±3.8%']]],
-  ['economy', '2027-01-13', 'US inflation', null, [['Expected', '2.4%'], ['Before', '2.5%']]],
+  ['economy', '2027-01-13', 'US inflation', null, [['Expected', PRICES_EXPECTED], ['Before', PRICES_BEFORE]]],
   ['results', '2027-01-15', 'Qa Diagnostics', 'QADX', [['Expected a share', '$1.96'], ['Swing priced in', '±5.0%']]],
 ] as const).filter((event) => event[2] !== 'Qa Memory Stores').map(([lane, date, title, code, facts]): LaneEvent => ({
   key: `${lane}-${date}-${title}`, lane, date, title, ...(code ? { href: stockHref(code) } : title === 'US inflation' ? { href: boardHref('macro', 'us-inflation') } : {}),

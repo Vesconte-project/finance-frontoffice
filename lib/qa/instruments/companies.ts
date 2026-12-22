@@ -108,6 +108,10 @@ export const REST: Record<SectorKey, number> = (() => {
 /** Where the smaller ones are based. */
 export const REST_HOMES: Partial<Record<PlaceKey, number>> = { us: 0.62, euro: 0.11, japan: 0.1, uk: 0.05, canada: 0.05, switzerland: 0.02, other: 0.05 }
 
+/** Share of the world fund's weight based in a place, in percent. */
+export const weightIn = (place: PlaceKey) => round(COMPANIES.reduce((sum, company) => sum + (company.base === place ? company.weight : 0), (REST_HOMES[place] ?? 0) * NOT_LISTED), 1)
+export const weightOfCompany = (code: string) => COMPANIES.find((company) => company.code === code)!.weight
+
 /** Where a company earns, in percent of its revenue. */
 const EARNS: Record<string, Partial<Record<PlaceKey, number>>> = {
   QANO: { uk: 26, euro: 24, us: 30, other: 20 }, QAQ: { us: 64, euro: 22, china: 8, other: 6 }, QAB: { euro: 72, us: 6, other: 22 },

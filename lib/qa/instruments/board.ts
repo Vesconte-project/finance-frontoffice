@@ -19,8 +19,15 @@ export type BoardView = Readonly<Partial<Record<ViewParam, string>>>
 /** What a file in `app/(app)/qa/instruments/boards/` exports: its instruments, by slug. */
 export type InstrumentBoards = Record<string, InstrumentBoard>
 
-/** The address of a board, for links between boards. */
-export function boardHref(kind: Exclude<InstrumentKind, 'company'>, slug: string, tab?: string): string {
+/** The boards that open, by kind. tests/instrument-world.test.ts holds this list to the boards that exist. */
+export const OPEN_BOARDS: Record<Exclude<InstrumentKind, 'company'>, readonly string[]> = {
+  fund: ['qawld', 'qabnd'], index: ['sp-500'], country: ['portugal', 'japan'], currency: ['euro'], commodity: ['crude-oil', 'gold', 'wheat'], crypto: ['bitcoin'],
+  macro: ['us-inflation'], 'central-bank': ['federal-reserve'], yields: ['united-states'], credit: ['united-states'],
+}
+
+/** The address of a board, for links between boards. Undefined for one that does not exist: its name is then plain text. */
+export function boardHref(kind: Exclude<InstrumentKind, 'company'>, slug: string, tab?: string): string | undefined {
+  if (!OPEN_BOARDS[kind].includes(slug)) return undefined
   const basePath = `/qa/instruments/${kind}/${slug}`
   return tab ? tabHref(INSTRUMENT_KINDS[kind].tabs, basePath, tab) : basePath
 }

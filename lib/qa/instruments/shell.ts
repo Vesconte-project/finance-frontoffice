@@ -1,10 +1,14 @@
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
-import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap } from '../../instruments/view'
+import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
+import { weightIn, weightOfCompany } from './companies'
+import { companiesOf } from './country'
 import {
   changeFact, changeOver, commonStart, latest, paidOver, PRICE_CHANGE, rangeFact, rangeOver, rangesFor, restOf, STATISTIC_CHANGE, trendOver, usualMove,
 } from './derive'
-import { dailySeries, LAST_DAY, monthlySeries, LAST_MONTH, withPayouts } from './seed'
+import { CORE_12M, INFLATION_12M, releaseDay } from './economy'
+import { CURRENCIES, EURO_PRICE as euro, euroIn, FUND_PRICE as fundPrice, OIL_PRICE as oil } from './prices'
+import { dailySeries, LAST_DAY, LAST_MONTH, withPayouts } from './seed'
 
 /**
  * Five example instruments that prove the shared pieces. Every number is invented, and every
@@ -12,31 +16,10 @@ import { dailySeries, LAST_DAY, monthlySeries, LAST_MONTH, withPayouts } from '.
  * that for a new page. tests/instrument-fixtures.test.ts checks that they agree.
  */
 
-const euro = dailySeries('1999-01-04', {
-  seed: 11, noise: 0.022, memory: 0.98, decimals: 4,
-  through: [['1999-01-04', 1.17], ['2000-10-26', 0.84], ['2004-12-30', 1.35], ['2005-11-15', 1.18], ['2008-04-22', 1.58], ['2010-06-07', 1.21], ['2011-05-02', 1.46], ['2015-03-13', 1.07], ['2018-02-01', 1.23], ['2022-09-27', 0.97], ['2025-06-30', 1.16], [LAST_DAY, 1.069]],
-})
-const oil = dailySeries('1986-01-02', {
-  seed: 23, noise: 0.05, memory: 0.965,
-  through: [['1986-01-02', 25], ['1986-07-01', 12], ['1990-07-01', 19], ['1990-10-10', 38], ['1991-03-01', 20], ['1998-12-10', 11.5], ['2006-07-01', 74], ['2008-07-03', 140], ['2008-12-22', 34], ['2011-04-29', 112], ['2014-06-20', 104], ['2016-02-11', 28], ['2018-10-03', 75], ['2020-03-02', 47], ['2020-04-27', 14], ['2022-06-08', 119], ['2024-06-01', 78], [LAST_DAY, 68]],
-}).map((point) => (point.date === '2020-04-20' ? { ...point, value: -35.2 } : point))
+/** The gallery shows a month that never came out, so its lines leave one out. */
+const published = (points: readonly SeriesPoint[]) => points.filter((point) => point.date !== '2025-10')
+const inflation = published(INFLATION_12M), core = published(CORE_12M)
 
-const NOT_PUBLISHED = ['2025-10']
-const inflationShape = { decimals: 1, absolute: true, noise: 0.28 }
-const everyMonth = monthlySeries('1960-01', {
-  ...inflationShape, seed: 31,
-  through: [['1960-01', 1.3], ['1965-01', 1.2], ['1970-01', 6.1], ['1972-06', 2.9], ['1974-11', 12.1], ['1976-12', 5], ['1980-03', 14.6], ['1983-07', 2.6], ['1990-10', 6.2], ['1998-03', 1.5], ['2008-07', 5.4], ['2009-07', -1.9], ['2011-09', 3.8], ['2015-04', 0.1], ['2020-05', 0.3], ['2022-06', 8.9], ['2024-09', 2.5], [LAST_MONTH, 2.8]],
-})
-const inflation = everyMonth.filter((point) => !NOT_PUBLISHED.includes(point.date))
-const core = monthlySeries('1960-01', {
-  ...inflationShape, seed: 37, noise: 0.16,
-  through: [['1960-01', 2], ['1965-01', 1.4], ['1970-01', 6.2], ['1972-06', 3], ['1975-02', 11.6], ['1977-12', 6.4], ['1980-06', 13.4], ['1983-07', 3], ['1990-10', 5.3], ['2000-03', 2.3], ['2010-10', 0.7], ['2016-03', 2.2], ['2021-02', 1.4], ['2022-09', 6.5], [LAST_MONTH, 3]],
-}, { skip: NOT_PUBLISHED })
-
-const fundPrice = dailySeries('2007-03-01', {
-  seed: 53, noise: 0.018,
-  through: [['2007-03-01', 40], ['2009-03-09', 19], ['2015-05-20', 62], ['2016-02-11', 51], ['2020-02-19', 81], ['2020-03-23', 54], ['2021-12-30', 107], ['2022-10-12', 78], [LAST_DAY, 131]],
-})
 const fund = withPayouts(fundPrice, 1.6)
 const quartersPrice = dailySeries('2024-01-02', {
   seed: 67, noise: 0.03,
@@ -49,22 +32,24 @@ const PERCENT: InstrumentUnit = { kind: 'percent' }
 
 export const NOT_PUBLISHED_GAP: SeriesGap = { from: '2025-10', to: '2025-10', reason: 'Not published' }
 
+const IN_EURO = `${Math.round(weightIn('euro'))}% of its weight reports in EUR`, IN_US = `${Math.round(weightIn('us'))}% of its weight is in the US`
+
 /** What each instrument looks like from another one's page. A page adds why it is there. */
 const LINKS = {
   euro: { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), ...trendOver(euro, '1Y', PRICE_CHANGE) },
   oil: { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), ...trendOver(oil, '1Y', PRICE_CHANGE) },
-  inflation: { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), ...trendOver(inflation, '1Y', STATISTIC_CHANGE) },
+  inflation: { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
   portugal: { key: 'pt', kind: 'country', name: 'Portugal', href: boardHref('country', 'portugal') },
   fund: { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), ...trendOver(fundPrice, '1Y', PRICE_CHANGE) },
   quarters: { key: 'qaq', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', ...trendOver(quartersPrice, '1Y', PRICE_CHANGE) },
 } as const satisfies Record<string, Omit<Connection, 'basis'>>
 
 const HELD: RankedRow[] = [
-  { key: 'qano', name: 'Qa Northern Oil plc', value: 7.2, basis: 'Energy · United Kingdom' },
-  { key: 'qaq', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', value: 5.9, basis: 'Technology · Ireland' },
-  { key: 'qab', name: 'Qa Banco do Atlântico, Sociedade Gestora de Participações Sociais, S.A.', value: 4.1, basis: 'Banks · Portugal' },
-  { key: 'qam', name: 'Qa Medical', value: 3.1, basis: 'Health care · Denmark' },
-  { key: 'qar', name: 'Qa Rail', value: 2.4 },
+  { key: 'qano', name: 'Qa Northern Oil plc', value: weightOfCompany('QANO'), basis: 'Energy · United Kingdom' },
+  { key: 'qaq', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', value: weightOfCompany('QAQ'), basis: 'Technology · Ireland' },
+  { key: 'qab', name: 'Qa Banco do Atlântico, Sociedade Gestora de Participações Sociais, S.A.', value: weightOfCompany('QAB'), basis: 'Banks · Portugal' },
+  { key: 'qam', name: 'Qa Medical', value: weightOfCompany('QAM'), basis: 'Health care · Denmark' },
+  { key: 'qar', name: 'Qa Rail', value: weightOfCompany('QAR') },
 ]
 export const HOLDINGS: RankedRow[] = [...HELD, restOf(HELD)]
 const weightOf = (key: string) => formatInstrumentValue(HELD.find((row) => row.key === key)!.value!, PERCENT)
@@ -89,7 +74,7 @@ export const EURO = {
   connections: [
     { ...LINKS.portugal, basis: 'uses the euro' },
     { ...LINKS.quarters, basis: 'reports in EUR' },
-    { ...LINKS.fund, basis: '18% of its weight reports in EUR' },
+    { ...LINKS.fund, basis: IN_EURO },
   ] satisfies Connection[],
 }
 
@@ -116,7 +101,7 @@ export const OIL = {
   ] satisfies Connection[],
 }
 
-const RELEASED = '2026-12-10'
+const RELEASED = releaseDay(LAST_MONTH)
 const INFLATION_LINES: InstrumentSeries[] = [{ key: 'headline', label: 'All prices', points: inflation }, { key: 'core', label: 'Without food and energy', points: core }]
 
 export const INFLATION = {
@@ -140,26 +125,18 @@ export const INFLATION = {
     { ...LINKS.oil, basis: 'energy is 6.9% of the index' },
     { ...LINKS.euro, basis: 'quoted in US dollars' },
     { ...LINKS.quarters, basis: '64% of its sales are in the US' },
-    { ...LINKS.fund, basis: '61% of its weight is in the US' },
+    { ...LINKS.fund, basis: IN_US },
   ] satisfies Connection[],
 }
 
 /** The same two lines when only one of them missed the month. */
 export const ONE_LINE_GAP = {
-  series: [{ key: 'headline', label: 'All prices', points: everyMonth }, INFLATION_LINES[1]],
+  series: [{ key: 'headline', label: 'All prices', points: INFLATION_12M }, INFLATION_LINES[1]],
   gaps: [{ ...NOT_PUBLISHED_GAP, series: 'core' }],
 }
 
-/** Portugal's covered companies and their market value, in billions of euros. */
-const LISTED = [
-  { key: 'qae', name: 'Qa Energia do Tejo', sector: 'Utilities', value: 16.9 },
-  { key: 'qag', name: 'Qa Gás e Petróleo', sector: 'Energy', value: 12.6 },
-  { key: 'qab', name: 'Qa Banco do Atlântico, Sociedade Gestora de Participações Sociais, S.A.', sector: 'Banks', value: 9.8 },
-  { key: 'qad', name: 'Qa Mercados do Douro', sector: 'Consumer staples', value: 8.7 },
-  { key: 'qav', name: 'Qa Papel do Vouga', sector: 'Materials', value: 3.1 },
-  { key: 'qac', name: 'Qa Cortiça', sector: 'Materials', value: 1.4 },
-  { key: 'qat', name: 'Qa Redes do Minho', sector: 'Utilities', value: 2.6 },
-]
+/** Portugal's listed companies and their market value, in billions of euros. */
+const LISTED = companiesOf('portugal')
 const listedValue = LISTED.reduce((sum, company) => sum + company.value, 0)
 const sectorValue = (sector: string) => LISTED.reduce((sum, company) => sum + (company.sector === sector ? company.value : 0), 0)
 const largestListed: RankedRow[] = LISTED.slice(0, 5).map(({ key, name, sector, value }) =>
@@ -205,26 +182,24 @@ export const FUND = {
   connections: [
     { ...LINKS.quarters, basis: `${weightOf('qaq')} of the fund` },
     { ...LINKS.portugal, basis: `${weightOf('qab')} in Qa Banco do Atlântico` },
-    { ...LINKS.euro, basis: '18% of its weight reports in EUR' },
+    { ...LINKS.euro, basis: IN_EURO },
     { ...LINKS.oil, basis: `${weightOf('qano')} in Qa Northern Oil plc` },
   ] satisfies Connection[],
 }
 
-const euroYear = changeOver(euro, '1Y', PRICE_CHANGE)!.value
 /** The euro against others over 1 year, the most gained first. */
 export const PAIRS: RankedRow[] = [
-  { key: 'try', name: 'Turkish lira', value: 18.4, basis: '49.1200 for 1 EUR' },
-  { key: 'jpy', name: 'Japanese yen', value: 6.1, basis: '171.40 for 1 EUR' },
-  { key: 'gbp', name: 'British pound', value: 0.3, basis: '0.8412 for 1 EUR' },
-  { key: 'usd', name: 'US dollar', value: euroYear, basis: `${formatInstrumentValue(latest(euro).value, { kind: 'rate' })} for 1 EUR` },
-  { key: 'chf', name: 'Swiss franc', value: -5.2, basis: '0.9104 for 1 EUR' },
+  ...['TRY', 'JPY', 'GBP', 'USD', 'CHF'].map((code): RankedRow => ({
+    key: code.toLowerCase(), name: CURRENCIES.find((line) => line[0] === code)?.[1] ?? 'US dollar',
+    value: changeOver(euroIn(code), '1Y', PRICE_CHANGE)!.value, basis: `${formatInstrumentValue(latest(euroIn(code)).value, { kind: 'rate' })} for 1 EUR`,
+  })),
   { key: 'ars', name: 'Argentine peso', value: null, missing: 'Not reported' },
 ].sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity))
 
 /** The block at its fullest, for the gallery. The last one has no basis and is never drawn. */
 export const CONNECTIONS: Connection[] = [
   ...FUND.connections,
-  { ...LINKS.inflation, basis: '61% of its weight is in the US' },
+  { ...LINKS.inflation, basis: IN_US },
   { key: 'none', kind: 'company', name: 'Qa Unexplained plc', href: '/stocks/QAN', basis: '' },
 ]
 

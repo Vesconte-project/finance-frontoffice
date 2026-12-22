@@ -29,7 +29,7 @@ function Lines({ series, ranges, shown }: IndexOverview['beside']) {
     <div className={styles.root}>
       <ChoiceRow><ChoiceControl options={ranges.map((item) => ({ key: item.key, label: item.key }))} value={range} onChange={setRange} label="Range" analyticsId="index_beside_range" /></ChoiceRow>
       <CompareLines ariaLabel="The index beside others" series={all.filter((item) => keys.includes(item.key))} order={all.map((item) => item.key)} range={range} />
-      <ChoiceRow>{others.map((item) => <FilterChip key={item.key} label={item.label} active={keys.includes(item.key)} onClick={() => toggle(item.key)} className="max-md:h-11" analyticsId="index_beside" />)}</ChoiceRow>
+      <ChoiceRow>{others.map((item) => <FilterChip key={item.key} label={item.label} active={keys.includes(item.key)} onClick={() => toggle(item.key)} analyticsId="index_beside" />)}</ChoiceRow>
     </div>
   )
 }

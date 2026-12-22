@@ -2,9 +2,12 @@ import type { ExpectedLine, HeatCell, HeatColumn, HeatRow, OverlayLine } from '.
 import type { BankOverview, BankPath, Choices, LineRange, MeetingOutcome, RateCycle } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import { BANKS, decisionDays, policyMonths } from './banks'
 import { boardHref } from './board'
+import { US } from './bonds'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
-import { average, bell, byDate, INFLATION_12M, LAST_DAY, monthlySeries, monthsAfter, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, round, seeded, TEN_YEAR, WORLD_SHARES } from './economy'
+import { average, bell, byDate, INFLATION_12M, LAST_DAY, monthlySeries, monthsAfter, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, round, seeded, WORLD_SHARES } from './economy'
+import { DOLLAR_PRICE, GOLD_PRICE } from './prices'
 import { dailySeries } from './seed'
 
 /** Example data for the Federal Reserve. Every number is invented; what follows from another number is worked out from it. */
@@ -17,31 +20,7 @@ const monthsBetween = (from: string, to: string) => (Number(to.slice(0, 4)) - Nu
 
 /* ---------- Other banks ---------- */
 
-type Through = readonly (readonly [string, number])[]
-/** A rate moved in quarter points at every other month, along an outline. */
-function bankRate(seed: number, from: string, through: Through): SeriesPoint[] {
-  const outline = monthlySeries(from, { seed, noise: 0.02, absolute: true, through }, { to: RATE_MONTH })
-  let rate = Math.round(outline[0].value * 4) / 4
-  return outline.map((point, index) => {
-    if ((index + seed) % 3 !== 1 && Math.abs(point.value - rate) >= 0.13) rate = Math.round(point.value * 4) / 4
-    return { date: point.date, value: rate }
-  })
-}
-const EURO = bankRate(3, '1999-01', [['1999-01', 3], ['1999-06', 2.5], ['2000-10', 4.75], ['2003-06', 2], ['2005-11', 2], ['2007-06', 4], ['2008-07', 4.25], ['2009-05', 1], ['2011-07', 1.5], ['2013-11', 0.25], ['2016-03', 0], ['2022-07', 0.5], ['2023-09', 4], ['2024-06', 3.75], ['2025-06', 2], [RATE_MONTH, 2]])
-const BRITAIN = bankRate(5, '1975-01', [['1975-01', 11.5], ['1977-10', 5], ['1979-11', 17], ['1982-11', 9], ['1985-01', 12], ['1988-05', 7.5], ['1989-10', 15], ['1994-02', 5.25], ['1998-06', 7.5], ['2003-07', 3.5], ['2007-07', 5.75], ['2009-03', 0.5], ['2016-08', 0.25], ['2018-08', 0.75], ['2020-03', 0], ['2021-11', 0], ['2023-08', 5.25], ['2024-07', 5.25], ['2025-08', 4], [RATE_MONTH, 3.5]])
-const BANKS: readonly (readonly [string, string, string, string, Through])[] = [
-  ['boc', 'Bank of Canada', 'Americas', 'bank-of-canada', [['2022-12', 4.25], ['2023-07', 5], ['2024-05', 5], ['2025-09', 2.5], [RATE_MONTH, 2.25]]],
-  ['bcb', 'Central Bank of Brazil', 'Americas', 'central-bank-of-brazil', [['2022-12', 13.75], ['2023-07', 13.75], ['2024-05', 10.5], ['2024-09', 10.75], ['2025-06', 15], ['2026-02', 15], [RATE_MONTH, 12.5]]],
-  ['mxn', 'Bank of Mexico', 'Americas', 'bank-of-mexico', [['2022-12', 10.5], ['2023-04', 11.25], ['2024-03', 11], ['2025-12', 7], [RATE_MONTH, 6.5]]],
-  ['snb', 'Swiss National Bank', 'Europe', 'swiss-national-bank', [['2022-12', 1], ['2023-06', 1.75], ['2024-03', 1.5], ['2025-06', 0], [RATE_MONTH, 0]]],
-  ['rix', 'Bank of Sweden', 'Europe', 'bank-of-sweden', [['2022-12', 2.5], ['2023-09', 4], ['2024-05', 3.75], ['2025-09', 1.75], ['2026-06', 1.75], [RATE_MONTH, 2]]],
-  ['nob', 'Bank of Norway', 'Europe', 'bank-of-norway', [['2022-12', 2.75], ['2023-12', 4.5], ['2025-05', 4.5], ['2025-09', 4], [RATE_MONTH, 3.75]]],
-  ['nbp', 'Bank of Poland', 'Europe', 'bank-of-poland', [['2022-12', 6.75], ['2023-08', 6.75], ['2023-10', 5.75], ['2025-04', 5.75], ['2025-12', 4], [RATE_MONTH, 3.75]]],
-  ['boj', 'Bank of Japan', 'Asia and Pacific', 'bank-of-japan', [['2022-12', 0], ['2024-02', 0], ['2024-08', 0.25], ['2025-01', 0.5], ['2025-12', 0.75], [RATE_MONTH, 1.25]]],
-  ['rba', 'Bank of Australia', 'Asia and Pacific', 'bank-of-australia', [['2022-12', 3], ['2023-11', 4.25], ['2025-01', 4.25], ['2025-08', 3.5], ['2026-02', 3.75], [RATE_MONTH, 4]]],
-  ['rbi', 'Bank of India', 'Asia and Pacific', 'bank-of-india', [['2022-12', 6.25], ['2023-02', 6.5], ['2025-01', 6.5], ['2025-12', 5.25], [RATE_MONTH, 5.25]]],
-  ['bok', 'Bank of Korea', 'Asia and Pacific', 'bank-of-korea', [['2022-12', 3.25], ['2023-01', 3.5], ['2024-09', 3.5], ['2025-05', 2.5], [RATE_MONTH, 2.5]]],
-]
+const EURO = policyMonths('EUR', '1999-01'), BRITAIN = policyMonths('GBP', '1975-01')
 const HEAT_MONTHS = Array.from({ length: 36 }, (_, index) => monthsAfter(RATE_MONTH, index - 35))
 
 function moves(rate: readonly SeriesPoint[]): HeatCell[] {
@@ -98,7 +77,7 @@ function cycle(kind: 'cuts' | 'rises'): RateCycle {
 
 /* ---------- The path ahead ---------- */
 
-const MEETINGS = ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16', '2027-07-28', '2027-09-22', '2027-10-27', '2027-12-15']
+const MEETINGS = decisionDays('USD').filter((date) => date > LAST_DAY)
 const low = (steps: number) => NOW.value + steps * 0.25
 const outcomeOf = (steps: number, move: string, now: number, before: number): MeetingOutcome => ({ key: String(steps), label: formatInstrumentRange(low(steps), low(steps) + 0.25, PERCENT), move, now, before })
 const OUTCOMES = [outcomeOf(-1, 'Cut', 31, 44), outcomeOf(0, 'Hold', 66, 53), outcomeOf(1, 'Raise', 3, 3)]
@@ -111,7 +90,7 @@ const meetingLines = MEETINGS.map((date, index) => dailySeries('2025-12-18', {
   through: [['2025-12-18', YEAR_AGO[index]], ['2026-04-15', YEAR_AGO[index] + 0.42 - index * 0.01], ['2026-06-17', YEAR_AGO[index] + 0.16], ['2026-09-10', PRICED[index] + 0.2 - index * 0.004], ['2026-11-18', PRICED[index] - 0.07 + index * 0.004], [LAST_DAY, PRICED[index]]],
 }))
 
-const LONG_PATH: Through = [['2027-12', 2.9], ['2028-06', 2.86], ['2028-12', 2.9], ['2029-12', 3.02]]
+const LONG_PATH: readonly (readonly [string, number])[] = [['2027-12', 2.9], ['2028-06', 2.86], ['2028-12', 2.9], ['2029-12', 3.02]]
 /** What came after, as far as it is known; past that, today's market path. */
 const future = new Map([...MIDDLE, ...monthlySeries('2027-01', { seed: 9, noise: 0, absolute: true, through: [['2027-01', priced], ...LONG_PATH] }, { to: '2029-12' }).map((point) => [point.date, point.value] as const)])
 
@@ -187,10 +166,10 @@ export const FED_OVERVIEW: BankOverview = {
   meeting: { date: MEETINGS[0], asOf: LAST_DAY, before: '2026-11-18', outcomes: OUTCOMES },
   months: HEAT_MONTHS.map((month): HeatColumn => ({ key: month, label: month.endsWith('-01') || month === HEAT_MONTHS[0] ? month.slice(0, 4) : '', date: month })),
   banks: [
-    bankRow('fed', 'Federal Reserve', 'Americas', 'federal-reserve', POLICY_MIDDLE, formatInstrumentRange(NOW.value, NOW.to!, PERCENT)),
-    bankRow('ecb', 'European Central Bank', 'Europe', 'european-central-bank', EURO, percent(EURO[EURO.length - 1].value)),
-    bankRow('boe', 'Bank of England', 'Europe', 'bank-of-england', BRITAIN, percent(BRITAIN[BRITAIN.length - 1].value)),
-    ...BANKS.map(([key, name, region, slug, through], index) => { const line = bankRate(10 + index, '2022-12', through); return bankRow(key, name, region, slug, line, percent(line[line.length - 1].value)) }),
+    ...BANKS.map(({ currency, name, region, slug }) => {
+      const line = currency === 'USD' ? POLICY_MIDDLE : policyMonths(currency, '2022-12')
+      return bankRow(slug, name, region, slug, line, currency === 'USD' ? formatInstrumentRange(NOW.value, NOW.to!, PERCENT) : percent(line[line.length - 1].value))
+    }),
   ],
   cycles: { cuts: cycle('cuts'), rises: cycle('rises') },
 }
@@ -226,12 +205,10 @@ export const FED_IDENTITY: InstrumentIdentity = {
   change: changeOver(POLICY_RATE, '1Y', RATE_CHANGE),
 }
 
-const DOLLAR = dailySeries('2024-12-18', { seed: 61, noise: 0.012, through: [['2024-12-18', 107], ['2025-07-01', 97], [LAST_DAY, 101]] })
-const GOLD = dailySeries('2024-12-18', { seed: 64, noise: 0.02, through: [['2024-12-18', 2600], ['2025-10-20', 4100], [LAST_DAY, 4380]] })
 export const FED_CONNECTIONS: Connection[] = [
   { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'sets its interest rate' },
   { key: 'inflation', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), basis: 'aims for 2% a year', ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(TEN_YEAR, '1Y', RATE_CHANGE) },
-  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'issues it', ...trendOver(DOLLAR, '1Y', PRICE_CHANGE) },
-  { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold'), basis: 'priced in dollars', ...trendOver(GOLD, '1Y', PRICE_CHANGE) },
+  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
+  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'issues it', ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
+  { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold'), basis: 'priced in dollars', ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
 ]

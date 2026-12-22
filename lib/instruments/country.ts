@@ -43,7 +43,7 @@ export type SectorPair = {
 export type StateRow = {
   key: string
   name: string
-  href: string
+  href?: string
   unit: InstrumentUnit
   value: number | null
   missing?: string
