@@ -163,7 +163,7 @@ The Overview of a fund, index, currency, commodity, coin, bond market, indicator
 - No row of facts over the page and no block of links beside the chart (FV-102). A figure worth reading is a key reading; the rest belongs to the chapter that draws it.
 - `Related` holds one kind of thing: countries, or companies, or currencies, never a mix (FV-108). The nearer a ball, the more closely it moved with the instrument over a year. What has no measured tie is not drawn.
 - `MarketMap` is a country's stock market as one round land: a territory for each industry, divided in a plot for each company, with its area the company's value. What is left of an industry is one more plot, Others, so no territory has an empty part (FV-110). No balls on this map.
-- `tests/instrument-study.test.ts` holds these on every instrument page.
+- `tests/instrument-study.test.ts` checks the readings, the wheel and the map of the pages it lists. A new instrument page joins that list.
 
 ## Copy
 
