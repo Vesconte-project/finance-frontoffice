@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { US } from '../lib/qa/instruments/bonds'
+import { REAL, US } from '../lib/qa/instruments/bonds'
 import * as credit from '../lib/qa/instruments/credit'
 import * as yields from '../lib/qa/instruments/yields'
 import { identityView } from '../lib/instruments/identity-view'
@@ -117,6 +117,7 @@ test('debt due adds up by quality, by sector and by company; new bonds by qualit
     assert.ok(year.covered.amount < year.total)
     near(year.covered.share, (year.covered.amount / year.total) * 100, 0.051)
   }
+  for (const rows of Object.values(REFINANCING.added)) for (const row of rows) assert.ok(row.asked > row.coupon, `${row.name}: a new bond costs more, or there is nothing to add`)
   for (const month of REFINANCING.issuance) near(sum(month.grades), sum(month.uses), 1.1e8)
   for (const fund of COMPANIES_TAB.funds) near(sum(fund.mix!), 100, 0.05)
   for (const issuer of COMPANIES_TAB.issuers) assert.match(issuer.name, /^Qa /)
@@ -132,13 +133,29 @@ test('shares and bonds disagree only beyond the quality group’s own move', () 
   for (const period of Object.keys(from)) {
     const apart = COMPANIES_TAB.issuers.filter((issuer) => issuer.moves[period].apart)
     for (const issuer of COMPANIES_TAB.issuers) near(issuer.moves[period].own, issuer.moves[period].spread - COMPANIES_TAB.groups[issuer.grade][period])
-    for (const { moves } of apart) {
-      assert.ok(moves[period].price * moves[period].own > 0)
-      assert.ok(Math.abs(moves[period].own) >= 0.1 && Math.abs(moves[period].price) >= 2)
+    // The rule the page writes is the whole rule: every company past both limits and with opposite signs is listed.
+    const least = COMPANIES_TAB.least[period]
+    for (const issuer of COMPANIES_TAB.issuers) {
+      const { price, own, counts, apart: listed } = issuer.moves[period]
+      assert.equal(counts, Math.abs(price) >= least.price && Math.abs(own) >= least.own, issuer.name)
+      assert.equal(listed, counts && price * own > 0, issuer.name)
     }
     // Not one market move seen many times: both kinds of disagreement are there.
     assert.equal(new Set(apart.map(({ moves }) => Math.sign(moves[period].own))).size, 2)
   }
+})
+
+test('the largest days of a yield say since when, and are larger than any lately', () => {
+  for (const [side, terms] of Object.entries(yields.STOCKS.jumps)) for (const [term, { since, size }] of Object.entries(terms)) {
+    const points = term === 'real' ? REAL['10y'] : US[term as '2y' | '10y'], days = points.filter(({ date }) => date >= '2025').map(({ value }) => value)
+    assert.equal(String(since), points[0].date.slice(0, 4))
+    const moves = days.slice(1).map((value, index) => (value - days[index]) * (side === 'up' ? 1 : -1)).sort((a, b) => b - a).slice(0, 25)
+    assert.ok(Math.abs(size) > sum(moves) / moves.length, `${side} ${term}`)
+  }
+})
+
+test('the facts about one group name it', () => {
+  for (const [grade, word] of [['investment', 'Safer'], ['high-yield', 'Riskier']]) for (const key of ['defaults', 'due', 'new']) assert.ok(credit.OVERVIEW.facts[grade].find((fact) => fact.key === key)!.label.startsWith(`${word}, `))
 })
 
 test('extra yield by company lists the two ends of its own group', () => {

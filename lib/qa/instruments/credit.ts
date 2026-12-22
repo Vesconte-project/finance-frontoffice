@@ -42,8 +42,8 @@ const COUPON: Record<GradeKey, readonly number[]> = { investment: [2.9, 3.6, 3.3
 
 /** What the whole of a quality group did, in points, by period. */
 const GROUP_MOVES = byKey(GRADE_KEYS, (grade) => Object.fromEntries(Object.entries({ '1M': '2026-11-18', '3M': '2026-09-18', '1Y': '2025-12-18' }).map(([period, from]) => [period, round(latest(SPREADS[grade]).value - valueOn(SPREADS[grade], from))])) as Record<string, number>)
-/** Smaller moves say nothing: of the share price in percent, and of the spread beyond its group's in points. */
-const LEAST: Record<string, readonly [price: number, own: Record<GradeKey, number>]> = { '1M': [2, { investment: 0.1, 'high-yield': 0.3 }], '3M': [3, { investment: 0.1, 'high-yield': 0.3 }], '1Y': [5, { investment: 0.15, 'high-yield': 0.5 }] }
+/** Smaller moves say nothing: of the share price in percent, and of the spread beyond its group's in points. The page writes both. */
+const LEAST: CreditCompanies['least'] = { '1M': { price: 2, own: 0.1 }, '3M': { price: 3, own: 0.1 }, '1Y': { price: 5, own: 0.2 } }
 
 type Issuer = IssuerPoint & { sectorKey: Sector; gradeKey: GradeKey; due: readonly number[]; /** Bank loans repaid in each year, US$ billions. */ loans: readonly number[]; coupons: readonly number[]; profit: number }
 const ISSUERS: Issuer[] = COMPANIES.filter((company): company is (typeof COMPANIES)[number] & { sector: Sector } => company.sector !== 'finance' && company.base === 'us').slice(0, 46).map(({ code, name, sector }, place) => {
@@ -67,8 +67,8 @@ const ISSUERS: Issuer[] = COMPANIES.filter((company): company is (typeof COMPANI
     const investment = gradeKey === 'investment', group = GROUP_MOVES[gradeKey][period], long = period === '1Y'
     const drawnOwn = (random() - 0.5) * (long ? 1.5 : 1) * (investment ? 0.46 : 1.7) - value * (investment ? 0.006 : 0.022)
     const moved = { price: round(value, 1), spread: round(Math.max(group + drawnOwn, -wide * 0.4)) }, own = round(moved.spread - group)
-    const [least, leastOwn] = LEAST[period]
-    return [period, { ...moved, own, apart: moved.price * own > 0 && Math.abs(moved.price) >= least && Math.abs(own) >= leastOwn[gradeKey] }]
+    const counts = Math.abs(moved.price) >= LEAST[period].price && Math.abs(own) >= LEAST[period].own
+    return [period, { ...moved, own, counts, apart: counts && moved.price * own > 0 }]
   }))
   const drift = (random() - 0.45) * 0.8, away = ratio > 5.5 ? -0.15 - Math.abs(drift) : drift, turn = (random() - 0.5) * 0.5
   const carry = ['2021-12', '2022-12', '2023-12', '2024-12', '2025-12', '2026-09'].map((date, index, dates) => {
@@ -124,7 +124,7 @@ const added = (ahead: number): AddedInterest[] => ISSUERS.map((issuer) => {
   const due = issuer.due.slice(0, ahead), owed = sum(due)
   const coupon = owed ? sum(due.map((amount, index) => amount * issuer.coupons[index])) / owed : 0
   const asked = valueOn(US[MATCHED[issuer.gradeKey]], LAST_DAY) + issuer.spread
-  return { key: issuer.key, name: issuer.name, href: issuer.href, sector: issuer.sectorKey, grade: issuer.grade, due: round(owed, 1) * 1e9, coupon: round(coupon), share: round((owed * Math.max(0, asked - coupon)) / issuer.profit, 1) }
+  return { key: issuer.key, name: issuer.name, href: issuer.href, sector: issuer.sectorKey, grade: issuer.grade, due: round(owed, 1) * 1e9, coupon: round(coupon), asked: round(asked), share: round((owed * Math.max(0, asked - coupon)) / issuer.profit, 1) }
 }).filter((row) => row.share > 0).sort((a, b) => b.share - a.share)
 
 /* ---------- New bonds and the banks ---------- */
@@ -172,27 +172,20 @@ const spreadLine = (grade: GradeKey): CreditOverview['spreads'][string] => {
   return { key: grade, label: gradeLabel(grade), term: GRADES.find((item) => item.key === grade)!.short, series, ranges: rangesFor([series], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE), middle: middleOf(MONTHS[grade]), besideShares: rangesFor([{ ...series, points: series.points.filter((point) => point.date >= SHARES.points[0].date) }], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE).map((range) => range.key === 'All' ? { ...range, from: SHARES.points[0].date } : range) }
 }
 const EARNED = [['now', 'Today', LAST_DAY], ['1y', 'A year ago', '2025-12-18'], ['2021', 'End of 2021', '2021-12-31'], ['2008', 'End of 2008', '2008-12-26'], ['2007', 'June 2007', '2007-06-29']] as const
-const monthly = (points: readonly SeriesPoint[]) => points.map((point) => ({ date: point.date.slice(0, 7), value: point.value })).filter((point) => point.date <= '2026-11')
-/** One broad line: what every borrower pays, and the part a model of defaults explains. */
-const BROAD = monthly(MONTHS.investment).map((point, index) => ({ date: point.date, value: round(point.value * 0.8 + MONTHS['high-yield'][index].value * 0.2) }))
-const EXPLAINED = BROAD.map((point, index) => {
-  const near = BROAD.slice(Math.max(0, index - 14), index + 1)
-  return { date: point.date, value: round(0.42 + (sum(near.map((item) => item.value)) / near.length) * 0.62) }
-})
 const owes = [...ISSUERS].sort((a, b) => b.debt - a.debt)[0]
 const thisMonth = ISSUANCE[ISSUANCE.length - 1]
 
 /** Firms that missed a payment in the last 12 months, percent. */
 const FAILED: Record<GradeKey, number> = { investment: 0.1, 'high-yield': 3.4 }
 const factsOf = (grade: GradeKey): InstrumentFact[] => {
-  const at = GRADE_KEYS.indexOf(grade), other = GRADE_KEYS[1 - at]
+  const at = GRADE_KEYS.indexOf(grade), other = GRADE_KEYS[1 - at], group = GRADES[at].label.split(' ')[0]
   return [
     { key: 'other', label: `Extra yield, ${gradeLabel(other).toLowerCase()}`, value: { number: latest(SPREADS[other]).value, unit: SPREAD } },
     { key: 'yield', label: `Yield, ${gradeLabel(grade).toLowerCase()}`, value: { number: NOW[grade], unit: EXACT } },
-    { key: 'place', label: 'Months with lower yields', value: { number: HISTORY[grade]['1973'].lower, unit: { kind: 'percent', decimals: 0 } }, note: 'since 1973' },
-    { key: 'defaults', label: 'Defaults, 12 months', value: { number: FAILED[grade], unit: PERCENT }, note: 'Nov 2026' },
-    { key: 'due', label: 'Due by end of 2028', value: { number: DUE.all.bonds[0].amounts[grade] + DUE.all.bonds[1].amounts[grade], unit: DOLLARS } },
-    { key: 'new', label: 'New bonds, December', value: { number: thisMonth.grades[at], unit: DOLLARS }, note: 'so far' },
+    { key: 'place', label: 'Months with lower extra yield', value: { number: HISTORY[grade]['1973'].lower, unit: { kind: 'percent', decimals: 0 } }, note: 'since 1973' },
+    { key: 'defaults', label: `${group}, defaults in 12 months`, value: { number: FAILED[grade], unit: PERCENT }, note: 'Nov 2026' },
+    { key: 'due', label: `${group}, due by end of 2028`, value: { number: DUE.all.bonds[0].amounts[grade] + DUE.all.bonds[1].amounts[grade], unit: DOLLARS } },
+    { key: 'new', label: `${group}, new bonds in December`, value: { number: thisMonth.grades[at], unit: DOLLARS }, note: 'so far' },
   ]
 }
 
@@ -210,7 +203,6 @@ export const OVERVIEW: CreditOverview = {
     }),
   })),
   history: HISTORY,
-  mood: { total: { key: 'total', label: 'Extra yield paid', points: BROAD }, explained: { key: 'explained', label: 'Explained by defaults', points: EXPLAINED }, ranges: rangesFor([{ key: 'total', label: 'Extra yield paid', points: BROAD }], ['10Y', '20Y', 'All'], RATE_CHANGE) },
   connections: [
     { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'companies pay on top of these', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
     { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'its rate moves loan costs' },
@@ -233,17 +225,6 @@ const FUNDS: BondFund[] = [
   fund('QATOT', 'Qa Total Bond ETF', 'mixed', 8.6, 0.03, 4.53, [76, 11, 13, 0, 0]), fund('QACOR', 'Qa Core Income ETF', 'mixed', 6.8, 0.36, 5.21, [54, 17, 19, 7, 3]), fund('QAFAL', 'Qa Downgraded Bond ETF', 'high-yield', 6.2, 0.25, 6.38, [0, 0, 6, 79, 15]),
   fund('QABND', FUND_NAMES.QABND, 'mixed', 8.4, 0.03, 4.5, [78.6, 11.5, 9.9, 0, 0]),
 ]
-/** What the fund's own board says it holds. */
-const HELD: Record<string, number> = { QACS: 1.2, QAR: 1.1, QAPN: 0.9, QAMN: 0.8, QAPL: 0.7, QAGD: 0.7 }
-const REACH: Record<string, readonly string[]> = { QACRP: ['AAA', 'AA', 'A', 'BBB'], QASCB: ['AAA', 'AA', 'A', 'BBB'], QALCB: ['AAA', 'AA', 'A', 'BBB'], QABBB: ['BBB', 'BB'], QATOT: ['AAA', 'AA', 'A', 'BBB'], QACOR: ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'], QAFAL: ['BB', 'B'], QAHYB: ['BB', 'B'], QASHY: ['BB', 'B'] }
-const ownersOf = (issuer: Issuer): RankedRow[] => [
-  ...Object.entries(REACH).filter(([, ratings]) => ratings.includes(issuer.rating)).map(([code], index) => {
-    const random = seeded(seedOf(issuer.code) + index * 13), broad = ['QATOT', 'QACOR'].includes(code) ? (code === 'QATOT' ? 0.3 : 0.16) : 1, own = FUNDS.find((item) => item.key === code)!
-    return { key: code, name: own.name, href: own.href, value: round((issuer.debt / 1e9) * (issuer.gradeKey === 'investment' ? 0.055 : 0.17) * (0.55 + random() * 0.8) * broad) }
-  }),
-  ...(HELD[issuer.code] ? [{ key: 'QABND', name: FUND_NAMES.QABND, href: boardHref('fund', 'qabnd'), value: HELD[issuer.code] }] : []),
-].sort((a, b) => b.value - a.value)
-
 const ENDS = 5
 /** The highest and the lowest of a group; the whole group when it is hardly longer than both. */
 const payingOf = (grade: GradeKey, sector: string) => {
@@ -257,9 +238,9 @@ export const COMPANIES_TAB: CreditCompanies = {
   sectors: SECTOR_CHOICES.map(({ key, label }) => ({ key: key === 'all' ? key : label, label })),
   issuers: ISSUERS.map(({ key, name, code, href, sector, grade, debt, size, moves, spread, rating, carry }) => ({ key, name, code, href, sector, grade, debt, size, moves, spread, rating, carry })),
   groups: GROUP_MOVES,
+  least: LEAST,
   paying: byKey(GRADE_KEYS, (grade) => byKey(['all', ...SECTOR_KEYS.map((key) => SECTORS[key])], (sector) => payingOf(grade, sector))),
   middle: { owed: middle(ISSUERS.map((issuer) => issuer.carry.at(-1)!.owed)), covers: middle(ISSUERS.map((issuer) => issuer.carry.at(-1)!.covers)) },
-  owners: [...ISSUERS].sort((a, b) => b.debt - a.debt).map((issuer) => ({ key: issuer.key, name: issuer.name, href: issuer.href, rows: ownersOf(issuer) })).filter((owner) => owner.rows.length > 1),
   qualities: QUALITIES,
   funds: FUNDS,
 }

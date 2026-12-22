@@ -17,7 +17,7 @@ const SCALE = [0, 10, 20, 30]
  * Usage: `<FundRows ariaLabel="Funds of US government bonds" funds={funds} />`
  */
 export default function FundRows({ funds, qualities, ariaLabel }: { funds: readonly BondFund[]; qualities?: readonly string[]; ariaLabel: string }) {
-  const last = qualities ? 'Average years' : 'In US'
+  const last = qualities ? 'Average years' : 'In these bonds'
   const shade = orderedShades(qualities?.length ?? 0)
   const late = lateRows(funds.length)
   const percent = (value: number, decimals = 2) => formatInstrumentValue(value, { kind: 'percent', decimals })

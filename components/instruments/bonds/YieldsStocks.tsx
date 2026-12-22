@@ -74,7 +74,7 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
           <ChoiceControl analyticsId="yields_jump_term" label="Yield" value={felt} onChange={setFelt} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: 'real', label: 'After inflation' }]} />
         </ChoiceRow>
       )}>
-        <InstrumentPanel title="Share prices by sector" meta={`${jump.days} largest days, usual move ${formatSignedInstrumentValue(jump.size, { kind: 'points' })}`}>
+        <InstrumentPanel title="Share prices by sector" meta={`${jump.days} largest days since ${jump.since}, usual move ${formatSignedInstrumentValue(jump.size, { kind: 'points' })}`}>
           <DotRows ariaLabel="Share price change by sector on the largest days of the yield" unit={{ kind: 'percent' }} signed zero joined rowName="Sector" legend={[{ look: 'measureDot', label: 'Same day' }, { look: 'ring', label: '20 days later' }]} rows={jump.rows} domain={[-2.7, 2.7]} />
         </InstrumentPanel>
       </ResearchChapter>

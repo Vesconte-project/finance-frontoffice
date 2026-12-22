@@ -84,7 +84,7 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
               <ChoiceControl analyticsId="credit_ahead" label="Due date" value={ahead} onChange={setAhead} options={AHEAD} />
               <ChoiceControl analyticsId="credit_felt_sector" label="Sector" value={feltSector} onChange={setFeltSector} options={data.sectors} />
             </ChoiceRow>
-            <RankedBars flows ariaLabel="Added interest as a share of operating profit" unit={{ kind: 'percent' }} rows={felt.map((row) => ({ key: row.key, name: row.name, href: row.href, value: row.share, basis: `${formatInstrumentValue(row.due, DOLLARS)} due, pays ${formatInstrumentValue(row.coupon, YIELD)}` }))} />
+            <RankedBars flows ariaLabel="Added interest as a share of operating profit" unit={{ kind: 'percent' }} rows={felt.map((row) => ({ key: row.key, name: row.name, href: row.href, value: row.share, basis: `${formatInstrumentValue(row.due, DOLLARS)} due, ${formatInstrumentValue(row.coupon, YIELD)} now, ${formatInstrumentValue(row.asked, YIELD)} new` }))} />
           </InstrumentPanel>
         </div>
       </ResearchChapter>

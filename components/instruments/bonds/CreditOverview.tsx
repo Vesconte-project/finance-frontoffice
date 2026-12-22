@@ -28,7 +28,7 @@ const RISK = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
 export default function CreditOverview({ data, gradeView }: { data: Data; gradeView: ViewChoice }) {
   const grade = useViewValue(gradeView)
   const own = data.spreads[grade], other = Object.values(data.spreads).find((item) => item.key !== grade)!
-  const [both, setBoth] = useState(true)
+  const [both, setBoth] = useState(false)
   const [shares, setShares] = useState(false)
   const [range, setRange] = useState('All')
   const [then, setThen] = useState(data.earned[1].key)
@@ -47,7 +47,7 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
               key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" headline="level" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
               range={range} onRangeChange={setRange} reference={{ value: own.middle, label: `${own.label}, middle since 1973` }} spans={data.recessions} fill="none"
             />
-            {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
+            {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" headline="return" named unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
           </SharedPlot>
           <ChoiceRow>
             <FilterChip label={other.label} active={both} onClick={() => setBoth((shown) => !shown)} analyticsId="credit_both" />
@@ -74,12 +74,6 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
             <Histogram ariaLabel={`Months since ${first} by extra yield of ${own.label.toLowerCase()}`} axisLabel="Extra yield, points" counted="months" unit={POINTS} bins={history.bins} marker={{ value: latest, label: `Today, ${formatInstrumentValue(latest, POINTS, true)}` }} side="below" height="14.5rem" />
           </InstrumentPanel>
         </PanelPair>
-      </ResearchChapter>
-
-      <ResearchChapter id="mood" label="Default risk" measure={RISK}>
-        <InstrumentPanel title="Extra yield and defaults" meta="All companies, points" note="Explained part: a model of defaults, by month.">
-          <SeriesChart ariaLabel="Extra yield paid, and the part default risk explains" headline="level" unit={POINTS} series={[data.mood.total, data.mood.explained]} ranges={data.mood.ranges} defaultRange="All" area={{ label: 'Not explained by defaults', between: ['total', 'explained'] }} />
-        </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>
   )

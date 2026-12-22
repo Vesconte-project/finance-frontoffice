@@ -10,7 +10,7 @@ import ShowAll from '@/components/instruments/ShowAll'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { CreditCompanies as Data, IssuerPoint } from '@/lib/instruments/bonds'
-import { formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
@@ -32,28 +32,27 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
   const [period, setPeriod] = useState('1M')
   const [paySector, setPaySector] = useState('all')
   const [carrySector, setCarrySector] = useState('all')
-  const [ownerKey, setOwner] = useState(data.owners[0].key)
   const [band, setBand] = useState('all')
 
   const within = (issuers: readonly IssuerPoint[], key: string) => issuers.filter((issuer) => key === 'all' || issuer.sector === key)
   const shown = within(data.issuers, sector)
   const apart = shown.filter(({ moves }) => moves[period].apart).sort((a, b) => Math.abs(b.moves[period].own) - Math.abs(a.moves[period].own))
+  const least = data.least[period]
   const late = lateRows(apart.length, { wide: 12 })
   const named = new Set(apart.slice(0, 3).map((issuer) => issuer.key))
   const paying = data.paying[grade][paySector]
   const carried = within(data.issuers, carrySector)
   const heaviest = [...carried].sort((a, b) => b.carry[b.carry.length - 1].owed - a.carry[a.carry.length - 1].owed)[0]
-  const owner = data.owners.find((item) => item.key === ownerKey)!
 
   return (
     <InstrumentPage
       lead={(
         <InstrumentPanel title="Shares and bonds" meta="By company">
           <ScatterPath
-            ariaLabel="Change of share price and extra yield beside the quality group, by company" itemName="Company" sizeLabel="more bonds"
-            x={{ label: `Share price, ${PERIODS.find((item) => item.key === period)!.label}`, unit: PERCENT, signed: true }} y={{ label: 'Extra yield beside quality group, points', unit: POINTS, signed: true }}
+            ariaLabel="Change of share price, and of extra yield less the group's, by company" itemName="Company" sizeLabel="more bonds"
+            x={{ label: `Share price, ${PERIODS.find((item) => item.key === period)!.label}`, unit: PERCENT, signed: true }} y={{ label: 'Change in extra yield, less the group’s, points', unit: POINTS, signed: true }}
             corners={{ topLeft: 'Shares down, bonds say riskier', topRight: 'Shares up, bonds say riskier', bottomLeft: 'Shares down, bonds say safer', bottomRight: 'Shares up, bonds say safer' }}
-            items={[...shown].sort((a, b) => b.size - a.size).map((issuer) => ({ key: issuer.key, name: issuer.name, short: issuer.name.replace(/^Qa /, ''), href: issuer.href, x: issuer.moves[period].price, y: issuer.moves[period].own, size: issuer.size, standsOut: named.has(issuer.key) }))}
+            items={[...shown].sort((a, b) => b.size - a.size).map((issuer) => ({ key: issuer.key, name: issuer.name, short: issuer.name.replace(/^Qa /, ''), href: issuer.href, quiet: !issuer.moves[period].counts, x: issuer.moves[period].price, y: issuer.moves[period].own, size: issuer.size, standsOut: named.has(issuer.key) }))}
           />
           <ChoiceRow>
             <ChoiceControl analyticsId="credit_apart_period" label="Period" value={period} onChange={setPeriod} options={PERIODS} />
@@ -61,7 +60,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
           </ChoiceRow>
           <section className={styles.answer} aria-label="Opposite signals">
             <h3 className={styles.answerTitle}>Opposite signals</h3>
-            <p className={styles.under}>{apart.length} of {shown.length} companies. Extra yield is set against its own quality group.</p>
+            <p className={styles.under}>{apart.length} of {shown.length} companies. Shares moved {formatInstrumentValue(least.price, { kind: 'percent', decimals: 0 })} or more, extra yield {formatInstrumentValue(least.own, { kind: 'points', decimals: 1 })} or more.</p>
             <ShowAll key={`${period}-${sector}`} late={late}>
               <ul className={styles.apart} aria-label="Companies with opposite signals from shares and bonds">
                 {apart.map((issuer, index) => {
@@ -70,7 +69,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
                     <li key={issuer.key} data-late={late[index]}>
                       {issuer.href ? <Link prefetch={false} href={issuer.href} className={styles.link}>{issuer.name}</Link> : <span>{issuer.name}</span>}
                       <span><small>shares</small> <b data-tone={price > 0 ? 'up' : 'down'}>{formatSignedInstrumentValue(price, PERCENT)}</b></span>
-                      <span><small>extra yield</small> <b>{formatSignedInstrumentValue(own, POINTS, true)}</b></span>
+                      <span><small>extra yield change</small> <b>{formatSignedInstrumentValue(own, POINTS)}</b></span>
                     </li>
                   )
                 })}
@@ -106,16 +105,9 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
       </ResearchChapter>
 
       <ResearchChapter id="funds" label="Bond funds" measure={EXTRA} actions={<ChoiceControl analyticsId="credit_funds" label="Borrowers" value={band} onChange={setBand} options={BANDS} />}>
-        <div className={styles.stack}>
-          <InstrumentPanel title="Bond quality">
-            <FundRows ariaLabel="Funds that hold US corporate bonds" qualities={data.qualities} funds={data.funds.filter((fund) => band === 'all' || fund.band === band)} />
-          </InstrumentPanel>
-          <InstrumentPanel title="Funds by company" meta="Share of each fund">
-            <ChoiceRow><ChoiceControl analyticsId="credit_owner" label="Company" listed value={ownerKey} onChange={setOwner} options={data.owners.map((item) => ({ key: item.key, label: item.name }))} /></ChoiceRow>
-            <RankedBars flows ariaLabel={`Funds by weight in bonds of ${owner.name}`} unit={{ kind: 'percent', decimals: 2 }} rows={owner.rows} />
-            {owner.href ? <p className={styles.under}><Link prefetch={false} href={owner.href} className={styles.link}>{owner.name} page</Link></p> : null}
-          </InstrumentPanel>
-        </div>
+        <InstrumentPanel title="Bond quality">
+          <FundRows ariaLabel="Funds that hold US corporate bonds" qualities={data.qualities} funds={data.funds.filter((fund) => band === 'all' || fund.band === band)} />
+        </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>
   )
