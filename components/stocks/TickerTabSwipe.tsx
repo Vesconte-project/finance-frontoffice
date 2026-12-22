@@ -11,6 +11,7 @@ import {
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
 import LoadingPulse from '@/components/ui/LoadingPulse'
@@ -73,7 +74,7 @@ const ARRIVAL_TIMEOUT_MS = 10000
 export function ResearchTabSwipe<T extends ResearchTab>({
   items: tabs,
   basePath,
-  hrefOf: hrefOfTab = (item) => tabHref(tabs, basePath, item.key),
+  hrefOf,
   keyOf = (pathname) => tabKeyFromPath(tabs, basePath, pathname),
 }: {
   items: readonly T[]
@@ -83,7 +84,9 @@ export function ResearchTabSwipe<T extends ResearchTab>({
   keyOf?: (pathname: string) => string
 }) {
   const pathname = usePathname()
+  const withView = useViewHref()
   const router = useRouter()
+  const hrefOfTab = hrefOf ?? ((item: T) => withView(tabHref(tabs, basePath, item.key)))
   const { reducedMotion } = useScrollRuntime()
   const hintRef = useRef<HTMLDivElement>(null)
   const nextPeekRef = useRef<HTMLDivElement>(null)

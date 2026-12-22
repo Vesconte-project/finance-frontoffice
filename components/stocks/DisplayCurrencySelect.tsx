@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Check, Info } from 'lucide-react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
@@ -74,6 +74,81 @@ function ListingSwitch({ ticker, listings, onNavigate }: {
         analyticsId="ticker_listing"
         fill
       />
+    </div>
+  )
+}
+
+/** The control's face: where a converted price comes from, then the currency shown. Shared with `ViewControls`. */
+export function CurrencyFace({ listing, selected }: { listing: string; selected: string | null }) {
+  return (
+    <>
+      {selected ? <span className={styles.faceFrom} aria-hidden="true">{listing}</span> : null}
+      <span className={styles.facePill} data-real={selected ? undefined : ''} aria-hidden="true">
+        {selected ? <span className={styles.approx}>≈</span> : null}
+        {selected ?? listing}
+      </span>
+    </>
+  )
+}
+
+/** The currencies to choose from, the page's own first. Shared with `ViewControls`. */
+export function CurrencyList({ listing, note, selected, options, status, hrefFor, onChoose }: {
+  /** The currency the value is quoted in. */
+  listing: string
+  /** What stands beside it; "Traded price" when nothing is given. */
+  note?: ReactNode
+  selected: string | null
+  options: readonly { code: string; status?: string | null }[]
+  status: 'loading' | 'ready' | 'unavailable'
+  hrefFor: (code: string | null) => string
+  onChoose?: () => void
+}) {
+  return (
+    <div className={styles.currencies} role="group" aria-label="Show prices in" data-display-currencies="">
+      <ul className={styles.list}>
+        <li>
+          <Link
+            href={hrefFor(null)}
+            replace
+            scroll={false}
+            prefetch={false}
+            className={styles.row}
+            aria-current={selected ? undefined : 'true'}
+            data-currency-option=""
+            onClick={onChoose}
+          >
+            <span className={`${styles.code} ${styles.real}`}>{listing}</span>
+            {note ?? <span className={styles.optionNote}>Traded price</span>}
+            {selected ? null : <Check className={styles.check} size={15} strokeWidth={1.5} aria-hidden="true" />}
+          </Link>
+        </li>
+      </ul>
+      {options.length > 0 ? (
+        <ul className={`${styles.list} ${styles.grid}`}>
+          {options.map((option) => (
+            <li key={option.code}>
+              <Link
+                href={hrefFor(option.code)}
+                replace
+                scroll={false}
+                prefetch={false}
+                className={styles.row}
+                aria-current={selected === option.code ? 'true' : undefined}
+                data-currency-option={option.code}
+                onClick={onChoose}
+              >
+                <span className={styles.code}><span className={styles.approx} aria-hidden="true">≈</span>{option.code}</span>
+                <span className={styles.optionNote}>
+                  {[nameOf(currencyNames, option.code), option.status === 'stale' ? 'older rates' : null].filter(Boolean).join(' · ')}
+                </span>
+                {selected === option.code ? <Check className={styles.check} size={15} strokeWidth={1.5} aria-hidden="true" /> : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {status === 'loading' ? <p className={styles.note} role="status">Loading currencies…</p> : null}
+      {status === 'unavailable' ? <p className={styles.note} role="status" data-display-currencies-unavailable="">Other currencies are unavailable.</p> : null}
     </div>
   )
 }
@@ -156,13 +231,7 @@ export default function DisplayCurrencySelect({
             </span>
           </>
         ) : (
-          <>
-            {selected ? <span className={styles.faceFrom} aria-hidden="true">{listingLabel}</span> : null}
-            <span className={styles.facePill} data-real={selected ? undefined : ''} aria-hidden="true">
-              {selected ? <span className={styles.approx}>≈</span> : null}
-              {selected ?? listingLabel}
-            </span>
-          </>
+          <CurrencyFace listing={listingLabel} selected={selected} />
         )}
       </button>
       {/* Always mounted, so closing (also from a link) returns focus to the button. */}
@@ -190,57 +259,20 @@ export default function DisplayCurrencySelect({
 
             {listings ? <ListingSwitch ticker={ticker} listings={listings} onNavigate={close} /> : null}
 
-            <div className={styles.currencies} role="group" aria-label="Show prices in" data-display-currencies="">
-              <ul className={styles.list}>
-                <li>
-                  <Link
-                    href={hrefFor(null)}
-                    replace
-                    scroll={false}
-                    prefetch={false}
-                    className={styles.row}
-                    aria-current={selected ? undefined : 'true'}
-                    data-currency-option=""
-                    onClick={close}
-                  >
-                    <span className={`${styles.code} ${styles.real}`}>{listingLabel}</span>
-                    {currentListing ? (
-                      <span className={styles.optionNote} data-listing-current={currentListing.symbol}>
-                        {placeOf(currentListing)}
-                        <span className="sr-only">, traded price</span>
-                      </span>
-                    ) : <span className={styles.optionNote}>Traded price</span>}
-                    {selected ? null : <Check className={styles.check} size={15} strokeWidth={1.5} aria-hidden="true" />}
-                  </Link>
-                </li>
-              </ul>
-              {options.length > 0 ? (
-                <ul className={`${styles.list} ${styles.grid}`}>
-                  {options.map((option) => (
-                    <li key={option.code}>
-                      <Link
-                        href={hrefFor(option.code)}
-                        replace
-                        scroll={false}
-                        prefetch={false}
-                        className={styles.row}
-                        aria-current={selected === option.code ? 'true' : undefined}
-                        data-currency-option={option.code}
-                        onClick={close}
-                      >
-                        <span className={styles.code}><span className={styles.approx} aria-hidden="true">≈</span>{option.code}</span>
-                        <span className={styles.optionNote}>
-                          {[nameOf(currencyNames, option.code), option.status === 'stale' ? 'older rates' : null].filter(Boolean).join(' · ')}
-                        </span>
-                        {selected === option.code ? <Check className={styles.check} size={15} strokeWidth={1.5} aria-hidden="true" /> : null}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {currencies.status === 'loading' ? <p className={styles.note} role="status">Loading currencies…</p> : null}
-              {unavailable ? <p className={styles.note} role="status" data-display-currencies-unavailable="">Other currencies are unavailable.</p> : null}
-            </div>
+            <CurrencyList
+              listing={listingLabel}
+              note={currentListing ? (
+                <span className={styles.optionNote} data-listing-current={currentListing.symbol}>
+                  {placeOf(currentListing)}
+                  <span className="sr-only">, traded price</span>
+                </span>
+              ) : undefined}
+              selected={selected}
+              options={options}
+              status={unavailable ? 'unavailable' : currencies.status === 'loading' ? 'loading' : 'ready'}
+              hrefFor={hrefFor}
+              onChoose={close}
+            />
           </div>
         </Dialog>
     </>

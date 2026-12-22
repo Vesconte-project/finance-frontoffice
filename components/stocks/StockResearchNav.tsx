@@ -11,6 +11,7 @@ import {
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
 import styles from './StockResearchNav.module.css'
@@ -43,12 +44,13 @@ function chosenStillOnItsWay(items: readonly ResearchTab[], chosen: { key: strin
  * for the same `items`). The active tab is read from the address, by `keyOf`.
  *
  * Usage: `<ResearchTabBar items={tabs} basePath="/currencies/euro" aria-label="Euro pages" />`.
+ * The page-wide choices in the address (lib/view-params.ts) go along to the next tab.
  * `hrefOf` and `keyOf` are only for addresses that are not `basePath/key`.
  */
 export function ResearchTabBar<T extends ResearchTab>({
   items,
   basePath,
-  hrefOf = (item) => tabHref(items, basePath, item.key),
+  hrefOf: hrefOfTab,
   keyOf = (pathname) => tabKeyFromPath(items, basePath, pathname),
   analyticsSurface,
   revealFocused = false,
@@ -64,6 +66,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   'aria-label': string
 }) {
   const pathname = usePathname()
+  const withView = useViewHref()
+  const hrefOf = hrefOfTab ?? ((item: T) => withView(tabHref(items, basePath, item.key)))
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
   const restingRail = useRef({ left: 0, width: 0 })

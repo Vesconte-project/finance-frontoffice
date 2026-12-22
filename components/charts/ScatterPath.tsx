@@ -1,0 +1,198 @@
+'use client'
+
+import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import Link from 'next/link'
+import ChartContainer from '@/components/charts/ChartContainer'
+import temporal from '@/components/charts/TemporalLineChart.module.css'
+import ChartTable from '@/components/charts/ChartTable'
+import { ChartLegend, Reading, ReadingBody, useDismiss, type ReadingRow } from '@/components/charts/chartKit'
+import MissingValue from '@/components/ui/MissingValue'
+import type { ScatterAxis, ScatterItem } from '@/lib/instruments/charts-time'
+import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import styles from './ScatterPath.module.css'
+
+const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSignedInstrumentValue(value, axis.unit) : formatInstrumentValue(value, axis.unit))
+
+/**
+ * Two measures, one dot for each country, company, week or release. The middle of each
+ * measure cuts the plot in four; names stand only beside what is chosen or stands out, and
+ * the chosen one shows the way it came, when it has one.
+ *
+ * Reading: the dot nearest the pointer. Arrow keys move through the dots from left to
+ * right with one tab stop. A dot that stands for a page is a link: Enter or a click opens
+ * it, and a first tap only reads.
+ *
+ * Narrow (under 520 px): a taller plot, and the reading stays under it at full width with
+ * its link, where a thumb does not cover it.
+ *
+ * Usage: `<ScatterPath ariaLabel="Growth and inflation by country" x={growth} y={inflation} items={countries} chosen="pt" />`
+ */
+export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel }: {
+  items: readonly ScatterItem[]
+  x: ScatterAxis
+  y: ScatterAxis
+  ariaLabel: string
+  /** What a dot is, for the table's first column: "Country". */
+  itemName?: string
+  /** The page's own item: accent, named, its trail drawn. */
+  chosen?: string | null
+  /** What a filled and an open dot mean; needs both. */
+  filledLabel?: string
+  plainLabel?: string
+}) {
+  const [active, setActive] = useState<string | null>(null)
+  const clear = useCallback(() => setActive(null), [])
+  const ref = useDismiss<HTMLDivElement>(active !== null, clear)
+  const placed = useMemo(() => items.flatMap((item) => (item.x === null || item.y === null ? [] : [{ ...item, x: item.x, y: item.y }])).sort((a, b) => a.x - b.x || a.y - b.y), [items])
+  const absent = items.filter((item) => item.x === null || item.y === null)
+  const kinds = Boolean(filledLabel && plainLabel)
+
+  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], 0.06), [placed, xAxis])
+  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], 0.08), [placed, yAxis])
+
+  const lit = active ?? chosen
+  const current = placed.find((item) => item.key === lit) ?? null
+  const rowsOf = (item: (typeof placed)[number]): ReadingRow[] => [
+    { key: 'x', label: xAxis.label, value: written(item.x, xAxis) },
+    { key: 'y', label: yAxis.label, value: written(item.y, yAxis) },
+  ]
+  const spoken = (item: (typeof placed)[number]) =>
+    `${item.name}${item.date ? `, ${formatInstrumentDate(item.date)}` : ''}: ${xAxis.label} ${written(item.x, xAxis)}, ${yAxis.label} ${written(item.y, yAxis)}${kinds ? `, ${item.filled ? filledLabel : plainLabel}` : ''}`
+  const titleOf = (item: (typeof placed)[number]) => (item.date ? `${item.name}, ${formatInstrumentDate(item.date)}` : item.name)
+  const noteOf = (item: (typeof placed)[number]) => (item.trail?.length ? `Path since ${formatInstrumentDate(item.trail[0].date)}` : undefined)
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') return clear()
+    const key = (event.target as Element).closest('[data-dot]')?.getAttribute('data-dot')
+    const at = placed.findIndex((item) => item.key === key)
+    if (at === -1) return
+    const next = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1, Home: 0, End: placed.length - 1 }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    const to = placed[Math.max(0, Math.min(placed.length - 1, next))]
+    ref.current?.querySelector<SVGElement>(`[data-dot="${CSS.escape(to.key)}"]`)?.focus()
+  }
+  const stopKey = current?.key ?? placed[0]?.key
+
+  return (
+    <div className={styles.root}>
+      {kinds ? <ChartLegend label="Dots" items={[{ key: 'filled', label: filledLabel!, look: 'dot' }, { key: 'plain', label: plainLabel!, look: 'ring' }]} /> : null}
+      <p className={styles.yName}>{yAxis.label}</p>
+      <div ref={ref} className={styles.plot} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
+        <ChartContainer className={styles.container} loadingText="">
+          {({ width, height }) => {
+            if (placed.length === 0) return null
+            const compact = width <= 519
+            const xTicks = niceTicks(xFrom, xTo, compact ? 4 : 7), yTicks = niceTicks(yFrom, yTo, compact ? 4 : 5)
+            const right = Math.max(...yTicks.map((tick) => formatAxisValue(tick, yAxis.unit).length)) * (compact ? 7.9 : 7.3) + 12
+            const box = { left: 6, right: width - right, top: 8, bottom: height - 24 }
+            const x = scaleOf(xFrom, xTo, box.left, box.right), y = scaleOf(yFrom, yTo, box.bottom, box.top)
+            const places = placed.map((item) => ({ x: x(item.x), y: y(item.y) }))
+            const radius = placed.length > 120 ? 3 : compact ? 4 : 5
+            const at = current ? { x: x(current.x), y: y(current.y) } : null
+            const trail = current?.trail?.length && at ? [...current.trail.map((step) => ({ x: x(step.x), y: y(step.y) })), at] : null
+            // Middle lines are named at their ends; dots' names keep clear of them, of each other and of the lit dot.
+            const middles = [
+              ...(xAxis.middle ? [{ key: 'mx', label: xAxis.middle.label, x: Math.min(box.right - xAxis.middle.label.length * 6.2, x(xAxis.middle.value) + 6), y: box.top + 10, anchor: 'start' as const }] : []),
+              ...(yAxis.middle ? [{ key: 'my', label: yAxis.middle.label, x: box.right - 2, y: y(yAxis.middle.value) - 6, anchor: 'end' as const }] : []),
+            ]
+            const taken = middles.map((name) => {
+              const wide = name.label.length * 6.4
+              const left = name.anchor === 'start' ? name.x : name.x - wide
+              return { left, right: left + wide, top: name.y - 11, bottom: name.y + 3 }
+            })
+            const start = trail && current?.trail ? { label: formatInstrumentDate(current.trail[0].date), at: trail[0] } : null
+            const named = [
+              ...(current ? [current] : []),
+              ...placed.filter((item) => item.key !== lit && (item.standsOut || item.key === chosen)),
+            ]
+            const names = keepClear(named.flatMap((item) => {
+              const label = item.short ?? item.name
+              const wide = label.length * 6.9 + 4
+              const spot = { x: x(item.x), y: y(item.y) }
+              const onRight = spot.x + radius + 5 + wide <= box.right
+              const left = onRight ? spot.x + radius + 5 : spot.x - radius - 5 - wide
+              return [{ key: item.key, label, x: left, y: spot.y + 4, left, right: left + wide, top: spot.y - 8, bottom: spot.y + 8 }]
+            }), taken)
+            const read = (event: PointerEvent<SVGSVGElement>) => {
+              const frame = event.currentTarget.getBoundingClientRect()
+              const nearest = nearestPlace(places, event.clientX - frame.left, event.clientY - frame.top, 44)
+              setActive(nearest === -1 ? null : placed[nearest].key)
+            }
+            return (
+              <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
+                <svg
+                  width={width}
+                  height={height}
+                  className={styles.svg}
+                  onPointerDown={read}
+                  onPointerMove={read}
+                  onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}
+                >
+                  <g aria-hidden="true">
+                    {yTicks.map((tick) => (
+                      <g key={tick}>
+                        <line x1={box.left} x2={box.right} y1={y(tick)} y2={y(tick)} className={tick === 0 ? styles.zero : temporal.gridLine} />
+                        <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{formatAxisValue(tick, yAxis.unit)}</text>
+                      </g>
+                    ))}
+                    {xTicks.map((tick) => (
+                      <g key={tick}>
+                        <line x1={x(tick)} x2={x(tick)} y1={box.top} y2={box.bottom} className={tick === 0 ? styles.zero : temporal.gridLine} />
+                        <text x={Math.max(18, Math.min(box.right - 12, x(tick)))} y={height - 5} textAnchor="middle" className={temporal.axisLabel}>{formatAxisValue(tick, xAxis.unit)}</text>
+                      </g>
+                    ))}
+                    {xAxis.middle ? <line x1={x(xAxis.middle.value)} x2={x(xAxis.middle.value)} y1={box.top} y2={box.bottom} className={styles.middle} /> : null}
+                    {yAxis.middle ? <line x1={box.left} x2={box.right} y1={y(yAxis.middle.value)} y2={y(yAxis.middle.value)} className={styles.middle} /> : null}
+                    {trail ? <path d={pathOf(trail)} className={styles.trail} /> : null}
+                    {trail ? trail.slice(0, -1).map((step, index) => <circle key={index} cx={step.x} cy={step.y} r={index === 0 ? 3.5 : 2.25} className={styles.trailDot} data-start={index === 0 ? 'true' : undefined} />) : null}
+                  </g>
+                  {placed.map((item, index) => {
+                    const { x: cx, y: cy } = places[index]
+                    const isActive = item.key === active
+                    const dot = (
+                      <>
+                        {/* The nearest dot takes the pointer around it, so a click lands on what is read. */}
+                        <circle cx={cx} cy={cy} r={isActive ? 30 : radius} fill="transparent" pointerEvents={isActive ? 'all' : 'none'} />
+                        <circle cx={cx} cy={cy} r={item.key === lit ? radius + 1.5 : radius} className={styles.dot} data-open={kinds && !item.filled ? 'true' : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} />
+                      </>
+                    )
+                    const shared = { 'data-dot': item.key, tabIndex: item.key === stopKey ? 0 : -1, 'aria-label': spoken(item), className: styles.mark, onFocus: () => setActive(item.key) }
+                    return item.href
+                      ? <Link key={item.key} prefetch={false} href={item.href} {...shared}>{dot}</Link>
+                      : <g key={item.key} role="img" {...shared}>{dot}</g>
+                  })}
+                  <g aria-hidden="true" pointerEvents="none">
+                    {/* What is read stands over its neighbours; the mark itself keeps its place, and the focus. */}
+                    {current && at ? <circle cx={at.x} cy={at.y} r={radius + 1.5} className={styles.dot} data-open={kinds && !current.filled ? 'true' : undefined} data-lit="true" data-own={current.key === chosen ? 'true' : undefined} /> : null}
+                    {middles.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.middleName}>{name.label}</text>)}
+                    {start ? <text x={Math.max(30, Math.min(box.right - 30, start.at.x))} y={start.at.y + (at && start.at.y > at.y ? 17 : -9)} textAnchor="middle" className={styles.middleName}>{start.label}</text> : null}
+                    {names.map((name) => <text key={name.key} x={name.x} y={name.y} className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
+                  </g>
+                </svg>
+                {active && current && at && !compact ? <Reading at={at} bounds={{ width, height }} title={titleOf(current)} rows={rowsOf(current)} note={noteOf(current)} /> : null}
+              </div>
+            )
+          }}
+        </ChartContainer>
+      </div>
+      <p className={styles.xName}>{xAxis.label}</p>
+      {current ? (
+        <div className={styles.docked} aria-live="polite">
+          <ReadingBody title={titleOf(current)} rows={rowsOf(current)} note={noteOf(current)} href={current.href} />
+        </div>
+      ) : null}
+      {absent.length > 0 ? (
+        <ul className={styles.absent} aria-label="Without a place">
+          {absent.map((item) => <li key={item.key}>{item.href ? <Link prefetch={false} href={item.href}>{item.name}</Link> : item.name} <MissingValue variant="label" reason={item.missing ?? 'Not known'} /></li>)}
+        </ul>
+      ) : null}
+      <ChartTable
+        caption={ariaLabel}
+        head={[itemName, xAxis.label, yAxis.label]}
+        rows={() => placed.map((item) => ({ key: item.key, cells: [item.href ? <Link key="name" prefetch={false} href={item.href}>{titleOf(item)}</Link> : titleOf(item), written(item.x, xAxis), written(item.y, yAxis)] }))}
+      />
+    </div>
+  )
+}
