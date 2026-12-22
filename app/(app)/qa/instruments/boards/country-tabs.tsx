@@ -39,7 +39,7 @@ import { readCountryChoice } from './country-choices'
  */
 
 const PERCENT = { kind: 'percent' } as const
-const LINK = { kind: 'rate', decimals: 1 } as const
+const LINK = { kind: 'index' } as const
 const percent = (value: number) => formatInstrumentValue(value, PERCENT)
 
 const useChoice = (slug: CountrySlug) => readCountryChoice(slug, useSearchParams())
@@ -203,7 +203,8 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
           </InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="owners" label="Who owns them" measure={COLOURS.dividends}>
-          <InstrumentPanel note={`Reported holdings, ${formatInstrumentDate(view.owners.date)}. Figures are foreign funds.`}>
+          <InstrumentPanel note={`Reported holdings, ${formatInstrumentDate(view.owners.date)}`}>
+            <LeadStat label={view.owners.parts[3]} value={percent(view.owners.rows[0].shares[3])} context="of the whole market" />
             <SplitRows ariaLabel="Owners by kind" itemName="Company" parts={view.owners.parts} rows={view.owners.rows} written={3} />
           </InstrumentPanel>
         </ResearchChapter>

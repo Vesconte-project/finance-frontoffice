@@ -15,7 +15,7 @@ import Select from '@/components/ui/Select'
 import type { CountryMeasure } from '@/lib/instruments/country'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import { COUNTRY_CURRENCIES, countriesView } from '@/lib/qa/instruments/countries'
-import { OWN_MARKETS } from '@/lib/qa/instruments/country'
+import { dollarYears, OWN_MARKETS } from '@/lib/qa/instruments/country'
 
 const NAMED = ['united-states', 'china', 'japan', 'india', 'turkey', 'argentina', 'portugal', 'brazil', 'switzerland']
 
@@ -23,11 +23,10 @@ const NAMED = ['united-states', 'china', 'japan', 'india', 'turkey', 'argentina'
 export default function CountriesBoard() {
   const asked = useSearchParams()?.get('currency') ?? 'USD'
   const currency = (COUNTRY_CURRENCIES as readonly string[]).includes(asked) ? asked : 'USD'
-  const view = countriesView(currency, OWN_MARKETS)
+  const view = countriesView(currency, OWN_MARKETS, dollarYears(currency))
   const [x, setX] = useState('priced')
   const [y, setY] = useState('growth')
   const [region, setRegion] = useState('All')
-  const [picked, setPicked] = useState('')
   const by = (key: string) => view.measures.find((measure) => measure.key === key)!
   const axis = (measure: CountryMeasure) => ({ label: measure.label, unit: measure.unit, middle: { value: view.middles[measure.key], label: `Middle ${formatInstrumentValue(view.middles[measure.key], measure.unit)}` } })
   const [across, up] = [by(x), by(y)]
@@ -65,22 +64,15 @@ export default function CountriesBoard() {
               {pick('Up', y, x, setY)}
               <label className={styles.pick}>
                 Region
-                <Select value={region} onChange={(event) => { setRegion(event.target.value); setPicked('') }}>
+                <Select value={region} onChange={(event) => setRegion(event.target.value)}>
                   {['All', ...view.regions].map((name) => <option key={name}>{name}</option>)}
-                </Select>
-              </label>
-              <label className={styles.pick}>
-                Path
-                <Select value={picked} onChange={(event) => setPicked(event.target.value)}>
-                  <option value="">None</option>
-                  {[...inRegion].sort((a, b) => a.name.localeCompare(b.name)).map((row) => <option key={row.key} value={row.key}>{row.name}</option>)}
                 </Select>
               </label>
             </div>
           )}
         >
           <InstrumentPanel>
-            <ScatterPath ariaLabel={`${up.label} and ${across.label} by country`} itemName="Country" x={axis(across)} y={axis(up)} items={items} chosen={picked || null} />
+            <ScatterPath ariaLabel={`${up.label} and ${across.label} by country`} itemName="Country" x={axis(across)} y={axis(up)} items={items} />
           </InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="table" label="Every country" measure={COLOURS.revenue}>

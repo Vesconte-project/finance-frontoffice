@@ -120,8 +120,8 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
                       >
                         <circle r={r} />
                         {r < 22 ? <circle r={22} style={{ fill: 'transparent', stroke: 'none' }} pointerEvents={narrow ? 'none' : 'auto'} aria-hidden="true" /> : null}
-                        {named || coded ? <text textAnchor="middle" y={r >= 24 ? -1 : 4}>{named ? bubble.name : bubble.code}</text> : null}
-                        {r >= 24 && value !== null ? <text textAnchor="middle" y={14} className={styles.figure}>{shadeText(value)}</text> : null}
+                        {named || coded ? <text textAnchor="middle" y={r >= 28 ? -1 : 4}>{named ? bubble.name : bubble.code}</text> : null}
+                        {r >= 28 && value !== null ? <text textAnchor="middle" y={14} className={styles.figure}>{shadeText(value)}</text> : null}
                       </g>
                     )
                   })}

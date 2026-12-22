@@ -85,11 +85,6 @@ export const YEARS = Array.from({ length: 27 }, (_, index) => FIRST_YEAR + index
 export const YEAR_ENDS = YEARS.map((year) => (year === 2026 ? LAST_DAY : `${year}-12-31`))
 /** The world's stocks in US$ by year, percent: what all markets share. */
 const SHARED = [-13, -16, -19, 32, 15, 10, 20, 11, -41, 30, 12, -6, 16, 23, 5, -1, 8, 23, -9, 27, 16, 18, -18, 23, 17, 16, 13.4]
-/** US$ against the euro and the yen, change of one US$ in the year, percent. */
-const DOLLAR: Record<string, readonly number[]> = {
-  EUR: [7, 5, -15, -17, -7, 14, -10, -10, 4, -2, 7, 3, -2, -4, 14, 11, 3, -12, 5, 2, -8, 7, 6, -3, 6, -8, 2.4],
-  JPY: [12, 15, -10, -10, -4, 15, 1, -6, -19, 3, -13, -5, 13, 21, 14, 0, -3, -4, -3, -1, -5, 11, 14, 8, 11, -1, 3.1],
-}
 
 type Path = (number | null)[]
 /** One value a year that wanders and ends on `now`. */
@@ -132,7 +127,7 @@ function measuresOf(currency: string): CountryMeasure[] {
 const cache = new Map<string, CountriesView>()
 
 /** The Countries page in one reader's currency. */
-export function countriesView(currency: string, own: Record<string, OwnMarket>): CountriesView {
+export function countriesView(currency: string, own: Record<string, OwnMarket>, dollar: readonly number[]): CountriesView {
   const known = cache.get(currency)
   if (known) return known
   const rows: CountryRow[] = [], bubbles: CountryBubble[] = []
@@ -141,16 +136,14 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>):
     const seed = 100 + at * 17
     const random = seeded(seed)
     // In US$ first, then what the reader's currency adds.
-    const made = own[key]
-      ? own[key].yearReturns(currency)
-      : SHARED.map((shared, index) => {
-        const own = index === YEARS.length - 1 ? year : shared * (0.75 + random() * 0.5) + (random() - 0.48) * 26
-        return round(((1 + own / 100) * (1 + (DOLLAR[currency]?.[index] ?? 0) / 100) - 1) * 100)
-      })
-    const five = own[key] ? own[key].fiveYears(currency) : round(((1 + fiveYears / 100) * (1 + ((DOLLAR[currency] ?? []).slice(-5).reduce((sum, change) => sum + change, 0) / 500)) - 1) * 100)
+    const inDollars = own[key]
+      ? own[key].yearReturns('USD')
+      : SHARED.map((shared, index) => (index === YEARS.length - 1 ? year : round(shared * (0.75 + random() * 0.5) + (random() - 0.48) * 26)))
+    const made = own[key] ? own[key].yearReturns(currency) : inDollars.map((change, index) => round(((1 + change / 100) * (1 + dollar[index] / 100) - 1) * 100))
+    const five = own[key] ? own[key].fiveYears(currency) : round(((1 + fiveYears / 100) * (1 + (dollar.slice(-5).reduce((sum, change) => sum + change, 0) / 500)) - 1) * 100)
     // The size of a market a year back is what it is now less that year's return and some new listings.
     const values: number[] = [value]
-    for (let index = YEARS.length - 1; index > 0; index -= 1) values.unshift(Math.max(0.004, values[0] / (1 + ((own[key] ? own[key].yearReturns('USD') : SHARED)[index]) / 100) / (1.005 + random() * 0.02)))
+    for (let index = YEARS.length - 1; index > 0; index -= 1) values.unshift(Math.max(0.004, values[0] / (1 + inDollars[index] / 100) / (1.005 + random() * 0.02)))
     const crisis = { 2008: 1.6, 2009: -4.6, 2020: -5.8, 2021: 3.4 }
     const inflationPath = yearly(seed + 1, inflation, 1.6, 0.62, { 2009: -1.4, 2021: 1.6, 2022: 5.6, 2023: 2.8 })
     const tenYearPath = tenYear === null ? YEARS.map(() => null) : yearly(seed + 4, tenYear, 0.7, 0.86, { 2019: -1.3, 2020: -1.7, 2021: -1.2, 2008: 0.9 })

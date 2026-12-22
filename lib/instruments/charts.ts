@@ -1,4 +1,4 @@
-import type { InstrumentDate, InstrumentUnit } from '@/lib/instruments/view'
+import type { InstrumentDate, InstrumentUnit } from './view'
 
 /**
  * What the shared charts of parts and wholes are drawn from. As in `view.ts`, every figure

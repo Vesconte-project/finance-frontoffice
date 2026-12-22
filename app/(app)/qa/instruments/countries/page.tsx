@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Countries', robots: { index: false, 
 export default function CountriesBoardPage() {
   if (!stateGalleryEnabled()) notFound()
   return (
-    <div className={layout.page}>
+    <div>
       <div className={layout.content}><CountriesBoard /></div>
       <p className={styles.example}>Example data</p>
     </div>

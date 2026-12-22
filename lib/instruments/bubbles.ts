@@ -9,8 +9,8 @@ export type Bubble = { key: string; x: number; y: number; r: number }
 export function spreadBubbles(wanted: readonly Bubble[], width: number, height: number, gap = 2, rounds = 260): Bubble[] {
   const placed = wanted.map((bubble) => ({ ...bubble }))
   for (let round = 0; round < rounds; round += 1) {
-    // The pull home fades, so the last rounds only part what still touches.
-    const pull = 0.06 * (1 - round / rounds)
+    // The pull home fades and stops, so the last rounds only part what still touches.
+    const pull = 0.06 * Math.max(0, 1 - round / (rounds * 0.6))
     placed.forEach((bubble, index) => {
       bubble.x += (wanted[index].x - bubble.x) * pull
       bubble.y += (wanted[index].y - bubble.y) * pull

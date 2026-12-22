@@ -47,7 +47,7 @@ function remember<A extends unknown[], T>(make: (...args: A) => T): (...args: A)
 /* ---------- Money ---------- */
 
 const euroInDollars = EURO.series[0].points
-const euroInYen = once(() => dailySeries('1999-01-04', { seed: 211, noise: 0.02, memory: 0.98, decimals: 3, through: [['1999-01-04', 133], ['2000-10-26', 91], ['2004-12-30', 139], ['2008-07-23', 169], ['2012-07-24', 95], ['2014-12-08', 148], ['2016-06-24', 113], ['2018-02-02', 136], ['2020-05-06', 115], ['2022-10-21', 146], ['2024-07-10', 174], ['2025-02-28', 156], [LAST_DAY, 171.4]] }))
+const euroInYen = once(() => dailySeries('1999-01-04', { seed: 211, noise: 0.02, memory: 0.98, decimals: 3, through: [['1999-01-04', 133], ['2000-10-26', 91], ['2004-12-30', 139], ['2008-07-23', 169], ['2012-07-24', 95], ['2014-12-08', 148], ['2016-06-24', 113], ['2018-02-02', 136], ['2020-05-06', 115], ['2022-10-21', 146], ['2024-07-10', 174], ['2025-02-28', 156], ['2025-12-18', 183], [LAST_DAY, 171.4]] }))
 const euroInPounds = once(() => dailySeries('1999-01-04', { seed: 223, noise: 0.012, memory: 0.98, decimals: 4, through: [['1999-01-04', 0.71], ['2000-10-26', 0.58], ['2003-05-27', 0.72], ['2008-12-29', 0.96], ['2015-07-17', 0.7], ['2017-08-29', 0.92], ['2020-03-19', 0.92], ['2022-03-07', 0.83], [LAST_DAY, 0.8412]] }))
 
 /** What one unit of a country's money was worth in the reader's, by date. */
@@ -146,7 +146,7 @@ function weekdayAfter(date: string): string {
 }
 
 const upTo = (points: readonly SeriesPoint[], date: string | null) => (date === null ? [...points] : points.filter((point) => point.date <= date))
-const marketIn = remember((slug: CountrySlug, currency: string) => inMoney(localMarket(slug), MARKETS[slug].currency, currency, 1))
+export const marketIn = remember((slug: CountrySlug, currency: string) => inMoney(localMarket(slug), MARKETS[slug].currency, currency, 1))
 
 /** What a holder's money grew to when payouts went back in: one price behind both. */
 function withPayments(points: readonly SeriesPoint[], yearly: number): SeriesPoint[] {
@@ -290,8 +290,8 @@ const LISTED: Record<CountrySlug, { companies: readonly Listed[]; others: Record
       ['QAPM', 'Qa Property Marunouchi', 'Property', 0.6, 93, 1.5], ['QAOR', 'Qa Oil Refining', 'Energy', 0.5, 84, 3.9], ['QAPK', 'Qa Power Kansai', 'Utilities', 0.4, 99, 3.2],
     ],
     others: {
-      Industry: [9.6, 341], [TECH]: [5.4, 214], 'Cars and leisure': [4.8, 178], [BANKS]: [4.1, 122], [HEALTH]: [3.2, 71], [FOOD]: [3.3, 98],
-      Materials: [3.1, 104], [MEDIA]: [1.2, 19], Property: [1.7, 19], Utilities: [0.7, 9], Energy: [0.3, 3],
+      Industry: [7.9, 341], [TECH]: [4.4, 214], 'Cars and leisure': [4, 178], [BANKS]: [3.5, 122], [HEALTH]: [3.2, 71], [FOOD]: [3.3, 98],
+      Materials: [2.6, 104], [MEDIA]: [1.2, 19], Property: [1.7, 19], Utilities: [0.7, 9], Energy: [0.3, 3],
     },
     since: { QAPN: 2005, QAOR: 2010, QAST: 2005, QAMN: 2018 },
     gone: [['QATV', 'Qa Televisions', TECH, 3.4, 2016], ['QACP', 'Qa Chips and Reactors', 'Industry', 2.6, 2022], ['QABL', 'Qa Bank of Long Credit', BANKS, 1.9, 2004], ['QACF', 'Qa Consumer Finance', BANKS, 1.4, 2009]],
@@ -816,4 +816,10 @@ export const OWN_MARKETS: Record<string, OwnMarket> = Object.fromEntries((['port
     return round((Math.pow(1 + change / 100, 1 / 5) - 1) * 100)
   },
 }]))
+/** What one US$ gained against a currency in each year, percent: the same rates as the country pages. */
+export function dollarYears(currency: string): number[] {
+  if (currency === 'USD') return frameYears.map(() => 0)
+  const rate = rateOf('USD', currency)
+  return frameYears.map((year) => round((rate[yearEnd(year)] / (year === 2000 ? rate['2000-01-03'] ?? rate['1999-12-31'] : year === 2026 ? rate['2025-12-18'] : rate[yearEnd(year - 1)]) - 1) * 100))
+}
 export { countryHref }

@@ -38,15 +38,27 @@
   min-width: 0;
 }
 
-/* The panel of a paired chapter grows to its neighbour's height. */
-.fill {
-  display: grid;
-  height: 100%;
-}
 
 @container instrument-page (width >= 60rem) {
   .pair {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  /* The panels of a pair start and end together, whatever stands in their heads. */
+  .pair > section,
+  .pair > section > div,
+  .pair > section > div > div,
+  .pair [data-chapter-main] {
+    display: grid;
+    align-content: stretch;
+  }
+
+  .pair > section > div {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .pair > section > div > header {
+    min-height: 3rem;
   }
 }
 
@@ -140,6 +152,8 @@
 
 .stateValue {
   font-family: var(--font-mono), monospace;
+  grid-column: 2;
+  grid-row: 1;
   font-size: 0.9375rem;
   text-align: right;
 }
@@ -210,6 +224,10 @@
   .scale {
     grid-column: 2;
     grid-row: 1;
+  }
+
+  .stateValue {
+    grid-column: 3;
   }
 }
 
@@ -832,6 +850,20 @@ a.rowName:focus-visible,
   position: relative;
   width: 100%;
   height: clamp(28rem, 14rem + 30vw, 38rem);
+}
+
+@container instrument-panel (width >= 60rem) {
+  .compare {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .compare[data-count='4'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .compare[data-count='4'] p {
+    grid-template-columns: 5rem minmax(0, 1fr) 4.25rem;
+  }
 }
 
 @container instrument-panel (width < 40rem) {

@@ -93,7 +93,7 @@ export default function CountryTable({ view }: { view: CountriesView }) {
 /** The chosen countries, one small chart a measure and country, each measure on one scale. */
 function Compared({ rows, measures, years }: { rows: readonly CountryRow[]; measures: readonly CountryMeasure[]; years: number }) {
   return (
-    <div className={styles.compare} role="group" aria-label={`Compared, ${years} years`}>
+    <div className={styles.compare} data-count={measures.length} role="group" aria-label={`Compared, ${years} years`}>
       {measures.map((measure) => {
         const values = rows.flatMap((row) => row.history[measure.key].filter((value): value is number => value !== null))
         const domain = [Math.min(...values), Math.max(...values)] as const
