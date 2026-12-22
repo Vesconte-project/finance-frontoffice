@@ -65,7 +65,7 @@ export function begunTogether(lines: readonly InstrumentSeries[], start: number,
     const from = rangeStart(key, first)
     const series = lines.map((line) => {
       const shown = line.points.filter((point) => point.date >= from)
-      const step = key === 'All' ? 21 : key === '10Y' ? 12 : key === '5Y' ? 5 : 1
+      const step = key === 'All' ? 42 : key === '10Y' ? 20 : key === '5Y' ? 10 : key === '1Y' ? 2 : 1
       const kept = shown.filter((_, index) => (shown.length - 1 - index) % step === 0 || index === 0)
       return { ...line, points: kept.map(({ date, value }) => ({ date, value: round((value / shown[0].value) * start, digits) })) }
     })
