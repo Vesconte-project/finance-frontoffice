@@ -60,3 +60,12 @@
     max-width: min(15rem, 60vw);
   }
 }
+
+/* The choices of a block that has more to say above its drawing. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}

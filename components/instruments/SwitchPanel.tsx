@@ -31,7 +31,8 @@ export type PanelChoice = {
  * Usage: `<SwitchPanel title="Against others" choices={[period]} views={{ '1M': <RankedBars …/>, '1Y': <RankedBars …/> }} />`
  */
 export default function SwitchPanel({ title, meta, metas, note, measure, choices, views, lead = false }: {
-  title: string
+  /** Left out inside a chapter, whose heading says it. */
+  title?: string
   meta?: ReactNode
   /** The unit or basis by combination, where the choice changes it. */
   metas?: Readonly<Record<string, ReactNode>>

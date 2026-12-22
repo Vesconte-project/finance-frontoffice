@@ -1,0 +1,27 @@
+/* Two panels of one chapter, side by side when the chapter has the width. */
+.pair,
+.sides,
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.sides {
+  align-items: start;
+}
+
+@container research-chapter (width >= 56rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sides {
+    align-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stack {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
