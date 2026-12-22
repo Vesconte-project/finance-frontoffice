@@ -27,7 +27,7 @@ export default function ReturnStory({ view, dates, onChange }: {
   const beside = (date: InstrumentDate, by: number) => dates[dates.indexOf(date) + by]
   return (
     <InstrumentPanel title="10,000 invested" meta="Payouts reinvested">
-      <SeriesChart ariaLabel="Value of 10,000 invested" unit={COUNT} series={view.series} ranges={[view.range]} fill="none" height="clamp(14rem, 11rem + 9vw, 18rem)" />
+      <SeriesChart ariaLabel="Value of 10,000 invested" headline="return" unit={COUNT} series={view.series} ranges={[view.range]} fill="none" height="clamp(14rem, 11rem + 9vw, 18rem)" />
       <div className={styles.dates}>
         <DateSlider dates={dates} date={view.from} notAfter={beside(view.to, -1)} label="Bought" onChange={(from) => onChange(from, view.to)} />
         <DateSlider dates={dates} date={view.to} notBefore={beside(view.from, 1)} label="Sold" onChange={(to) => onChange(view.from, to)} />

@@ -5,6 +5,12 @@
   min-width: 0;
 }
 
+.basis {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
 .plot {
   position: relative;
   height: clamp(16rem, 12rem + 12vw, 22rem);

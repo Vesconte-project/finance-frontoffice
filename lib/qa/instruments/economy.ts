@@ -83,4 +83,14 @@ export function jobsDay(month: string): string {
   return `${month}-${String(day).padStart(2, '0')}`
 }
 
+/** The day of the next month on which a country's own prices come out, by its page's address. */
+export const PRICES_DAY: Readonly<Record<string, number>> = { portugal: 14, japan: 18 }
+/** The day another country published a month's prices, never on a weekend. */
+export function pricesOutOn(slug: string, month: string): string {
+  const next = monthsAfter(month, 1)
+  let day = PRICES_DAY[slug] ?? 16
+  while (isWeekend(`${next}-${String(day).padStart(2, '0')}`)) day += 1
+  return `${next}-${String(day).padStart(2, '0')}`
+}
+
 export { LAST_DAY, LAST_MONTH, POLICY_MIDDLE, POLICY_RATE, RATE_CHANGED, RATE_MONTH, monthlySeries, seeded, weeklySeries }

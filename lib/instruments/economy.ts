@@ -52,7 +52,7 @@ export type CostSince = { from: number; years: readonly { year: number; cost: nu
 export type CountryReading = { key: string; name: string; href?: string; group: string; points: readonly SeriesPoint[] }
 
 /** Another measure read next to this one, and when it usually turns. */
-export type Companion = { key: string; name: string; href?: string; timing: string; points: readonly SeriesPoint[]; change: InstrumentChange }
+export type Companion = { key: string; name: string; href?: string; timing: string; points: readonly SeriesPoint[]; /** Null until there is a year to measure. */ change: InstrumentChange | null }
 
 export type IndicatorOverview = {
   /** Change over 12 months and the index itself, since the first record. */

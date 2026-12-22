@@ -61,6 +61,24 @@
   color: var(--text-small);
 }
 
+/* A level comes first; its change is read second. */
+.second {
+  color: var(--text-small);
+}
+
+.second b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.second b[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.second b[data-tone='down'] {
+  color: var(--color-negative);
+}
+
 .ranges {
   --segmented-option-height: 36px;
   --segmented-option-padding: 12px;
@@ -211,15 +229,12 @@
 /* Narrow: the plot comes as high as it can. The period closes the first change row, each
    other line takes its own, and what the drawing needs named goes under it. */
 @container series-chart (width < 32.5rem) {
+  /* The ranges go under the plot, near the thumb. */
   .head {
-    row-gap: 0.125rem;
-  }
-
-  .head[data-ranges='below'] {
     display: contents;
   }
 
-  .head[data-ranges='below'] .ranges {
+  .ranges {
     order: 1;
     align-self: start;
   }
@@ -233,16 +248,6 @@
     font-size: 1rem;
   }
 
-  /* Three lines or more: the ranges go under the plot, near the thumb. */
-  .head:has(> .changes > .change:nth-of-type(3)) {
-    display: contents;
-  }
-
-  .head:has(> .changes > .change:nth-of-type(3)) > :not(.changes) {
-    order: 1;
-    align-self: flex-start;
-  }
-
   /* The drawing keeps its own space above the highest value. */
   .plot {
     margin-top: -0.75rem;
@@ -250,6 +255,11 @@
 
   .changes > .period {
     order: 1;
+  }
+
+  /* The date and the period of several levels close them all. */
+  .changes[data-chart-headline='level'] > .period {
+    order: 3;
   }
 
   .change + .change {

@@ -103,6 +103,8 @@ export type Fall = {
   monthsDown: number
   /** From the low to the new high; null while the fall goes on. */
   monthsBack: number | null
+  /** Percent below the high today, while the fall goes on (negative); null once it is over. */
+  now: number | null
   /** The same fall counted in months since its peak, for the overlay. */
   path: OverlayLine['path']
 }

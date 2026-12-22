@@ -29,8 +29,8 @@ const unitOf = (asset: MovedAsset): InstrumentUnit => (asset.unit === 'points' ?
 export default function IndicatorMarkets({ markets, assets, mentions, climates, knownChoice }: {
   markets: Choices<Markets>
   assets: readonly MovedAsset[]
-  mentions: IndicatorMentions
-  climates: { limits: { low: number; high: number }; rows: Choices<Choices<readonly ClimateRow[]>> }
+  mentions: Choices<IndicatorMentions>
+  climates: Choices<{ limits: { low: number; high: number }; rows: Choices<readonly ClimateRow[]> }>
   knownChoice: ViewChoice
 }) {
   const known = useViewValue(knownChoice)
@@ -45,8 +45,8 @@ export default function IndicatorMarkets({ markets, assets, mentions, climates, 
         <Sectors data={data} />
       </PanelPair>
       <Companies data={data} />
-      <Mentions data={mentions} until={known === 'today' ? null : known.slice(0, 4)} />
-      <Climates rows={climates.rows[known]} limits={climates.limits} />
+      <Mentions data={mentions[known]} />
+      <Climates {...climates[known]} />
     </InstrumentPage>
   )
 }
@@ -159,12 +159,11 @@ function Companies({ data }: { data: Markets }) {
   )
 }
 
-function Mentions({ data, until }: { data: IndicatorMentions; until: string | null }) {
+function Mentions({ data }: { data: IndicatorMentions }) {
   const [phrase, setPhrase] = useState(Object.keys(data.phrases)[0])
   const { rows } = data.phrases[phrase]
   const [sector, setSector] = useState(rows[0].key)
-  const shown = data.years.flatMap((year, index) => (until === null || year.key < until ? [index] : []))
-  const passages = until === null ? data.passages[phrase][sector] : []
+  const passages = data.passages[phrase][sector]
   return (
     <ResearchChapter
       id="mentions"
@@ -176,8 +175,8 @@ function Mentions({ data, until }: { data: IndicatorMentions; until: string | nu
         <InstrumentPanel title="Share of companies" meta="In their reports, each year">
           <HeatStrip
             ariaLabel="Share of companies naming it"
-            columns={shown.map((index) => data.years[index])}
-            rows={rows.map((row) => ({ ...row, cells: shown.map((index) => row.cells[index]) }))}
+            columns={data.years}
+            rows={rows}
             scale={{ kind: 'amount', unit: { kind: 'percent', decimals: 0 }, min: 0, max: 80 }}
             valueLabel="Companies naming it"
           />

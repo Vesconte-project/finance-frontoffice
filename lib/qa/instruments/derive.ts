@@ -1,6 +1,8 @@
 import type {
   Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentRange, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange,
 } from '../../instruments/view'
+import type { Fall } from '../../instruments/charts-time'
+import type { HistogramBin } from '../../instruments/charts-rows'
 import { round } from './sums'
 
 /**
@@ -15,10 +17,14 @@ import { round } from './sums'
 type SpanKey = '1M' | '3M' | '6M' | '1Y' | '3Y' | '5Y' | '10Y' | '20Y'
 /** `1D` is the step from the date before; `All` is the whole series. */
 export type PeriodKey = '1D' | SpanKey | 'All'
-export type ChangeStyle = Pick<InstrumentChange, 'unit' | 'tone' | 'decimals'>
+export type ChangeStyle = Pick<InstrumentChange, 'unit' | 'tone' | 'decimals' | 'basis'>
 
 /** A price: percent, coloured up and down. */
 export const PRICE_CHANGE = { unit: 'percent', tone: 'price' } as const satisfies ChangeStyle
+/** The same, where a holder is also paid: a change then says whether that is counted. */
+export const PRICE_ONLY = { ...PRICE_CHANGE, basis: 'price' } as const satisfies ChangeStyle
+export const WITH_DIVIDENDS = { ...PRICE_CHANGE, basis: 'with dividends' } as const satisfies ChangeStyle
+export const WITH_PAYOUTS = { ...PRICE_CHANGE, basis: 'with payouts' } as const satisfies ChangeStyle
 /** A yield or a policy rate: percentage points, no colour. */
 export const RATE_CHANGE = { unit: 'points', tone: 'neutral' } as const satisfies ChangeStyle
 /** A statistic published to one decimal (inflation, unemployment). */
@@ -75,6 +81,7 @@ export function changeFact(points: readonly SeriesPoint[], key: PeriodKey, style
     key: `change-${key}`,
     label: change.period.replace(/^./, (letter) => letter.toUpperCase()),
     value: { number: change.value, unit: change.unit === 'points' ? { kind: 'points', decimals: change.decimals } : { kind: 'percent' }, signed: change.tone },
+    ...(change.basis ? { note: change.basis } : {}),
   }
 }
 
@@ -162,6 +169,62 @@ export function commonStart(series: readonly InstrumentSeries[], ranges: readonl
       return { ...item, points: shown.map((point) => ({ date: point.date, value: round((point.value / base - 1) * 100) })) }
     }),
   }))
+}
+
+const MONTH_MS = 30.4375 * 86_400_000
+const monthsBetween = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / MONTH_MS))
+
+/**
+ * The falls of a daily series, for every page that shows one: a fall starts at a high and is
+ * over on the day that same value is seen again. Until then it is "not back yet", with today's
+ * distance (`now`). `points` is the distance below the last high on every day.
+ *
+ * `fallsOf(price).falls`, or with names and a least depth:
+ * `fallsOf(price, { names: { 2020: 'Pandemic' }, beyond: -20, most: Infinity })`
+ */
+export function fallsOf(points: readonly SeriesPoint[], { names = {}, beyond = 0, most = 5 }: { names?: Readonly<Record<string, string>>; beyond?: number; most?: number } = {}): { points: SeriesPoint[]; falls: Fall[] } {
+  const under = (value: number, high: number) => round((value / high - 1) * 100, 1)
+  const falls: Fall[] = [], below: SeriesPoint[] = []
+  let top = 0, low = 0
+  const close = (end: number | null) => {
+    const high = points[top], least = points[low], depth = under(least.value, high.value)
+    if (low === top || depth >= 0 || depth > beyond) return
+    const last = end ?? points.length - 1, every = Math.max(1, Math.ceil((last - top) / 120))
+    falls.push({
+      key: high.date, label: names[least.date.slice(0, 4)] ?? least.date.slice(0, 4), depth, from: high.date, low: least.date, recovered: end === null ? null : points[end].date,
+      monthsDown: monthsBetween(high.date, least.date), monthsBack: end === null ? null : monthsBetween(least.date, points[end].date), now: end === null ? under(points[last].value, high.value) : null,
+      path: points.slice(top, last + 1).flatMap((point, index) => (index % every === 0 || top + index === low || top + index === last
+        ? [{ step: round((Date.parse(point.date) - Date.parse(high.date)) / MONTH_MS), value: under(point.value, high.value) }] : [])),
+    })
+  }
+  points.forEach((point, index) => {
+    if (index > 0 && point.value >= points[top].value) { close(index); top = index; low = index } else if (point.value < points[low].value) low = index
+    below.push({ date: point.date, value: under(point.value, points[top].value) })
+  })
+  close(null)
+  return { points: below, falls: falls.sort((a, b) => a.depth - b.depth).slice(0, most) }
+}
+
+/** The dates a drawing of falls may never leave out when it thins the older years. */
+export const datesOf = (falls: readonly Fall[]): string[] => falls.flatMap((fall) => [fall.from, fall.low, ...(fall.recovered ? [fall.recovered] : [])])
+
+/** Fewer days of the older years, enough to draw: every `every`th before `whole`, and all of `keep`. */
+export function fewerDays(points: readonly SeriesPoint[], keep: readonly string[], every = 4, whole = '2025-06-01'): SeriesPoint[] {
+  const kept = new Set(keep)
+  return points.filter((point, index) => point.date >= whole || index % every === 0 || kept.has(point.date))
+}
+
+/**
+ * The bars of a histogram, `step` wide. The bar that `marker` cuts carries how many of its own
+ * stand past it, so the coloured bars add up to the count said beside the chart.
+ */
+export function binsOf(values: readonly number[], step: number, marker: number, side: 'above' | 'below', first?: number): HistogramBin[] {
+  const from = Math.floor((first ?? Math.min(...values)) / step), to = Math.floor(Math.max(...values) / step)
+  return Array.from({ length: to - from + 1 }, (_, index) => {
+    const bin = { from: round((from + index) * step), to: round((from + index + 1) * step) }
+    const own = values.filter((value) => value >= bin.from && value < bin.to)
+    return { ...bin, count: own.length, ...(bin.from < marker && marker < bin.to ? { past: own.filter((value) => (side === 'above' ? value > marker : value < marker)).length } : {}) }
+  })
 }
 
 /** The last row of a list of shares, what the rows above leave: `[...rows, restOf(rows)]`. */

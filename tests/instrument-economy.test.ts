@@ -13,7 +13,7 @@ const number = (facts: readonly { key: string; value: object }[], key: string) =
 test('US inflation agrees with itself today and on every past date', () => {
   for (const [key, view] of Object.entries(INFLATION_KNOWN)) {
     const said = { ...INFLATION_IDENTITY, ...identityView(INFLATION_IDENTITY, new URLSearchParams({ known: key })) }
-    assert.deepEqual(disagreements({ identity: said, facts: view.facts, series: [{ key: 'headline', label: 'All prices', points: view.recent }], connections: INFLATION_CONNECTIONS }), [])
+    assert.deepEqual(disagreements({ identity: said, facts: view.facts, series: [{ key: 'headline', label: 'All prices', points: view.recent }], connections: INFLATION_CONNECTIONS[key] }), [])
     const { releases, counts } = INFLATION_RELEASES[key]
     assert.equal(releases[0].period, view.until)
     assert.equal(releases[0].now, last(view.recent).value)

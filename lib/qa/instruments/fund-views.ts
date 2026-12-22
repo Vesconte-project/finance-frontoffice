@@ -1,5 +1,5 @@
 import type { HistoryView, HistoryViews } from '../../instruments/fund'
-import type { InstrumentSeries, SeriesPoint, SeriesRange } from '../../instruments/view'
+import type { ChangeBasis, InstrumentSeries, SeriesPoint, SeriesRange } from '../../instruments/view'
 import { PRICE_CHANGE } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { LAST_DAY } from './seed'
@@ -56,10 +56,11 @@ const NAMES: Record<RangeKey, string> = { '1W': 'in 1 week', '1M': 'in 1 month',
 export const rangeStart = (key: RangeKey, first: string) => (key === 'All' ? first : key === '1W' ? '2026-12-11' : daysBefore(HISTORY_RANGES[key]))
 
 /**
- * The same lines for every range, each begun at `start` on its first date. Long ranges carry
+ * The same lines for every range, each begun at `start` on its first date. The line called `price`
+ * counts the price alone; the others count what was `paid` too. Long ranges carry
  * fewer dates: a line 900 px wide shows no more.
  */
-export function begunTogether(lines: readonly InstrumentSeries[], start: number, keys: readonly RangeKey[], digits = 0): HistoryView {
+export function begunTogether(lines: readonly InstrumentSeries[], start: number, keys: readonly RangeKey[], digits = 0, paid: ChangeBasis = 'with payouts'): HistoryView {
   const first = lines.map((line) => line.points[0].date).sort().at(-1)!
   const ranges: SeriesRange[] = keys.map((key) => {
     const from = rangeStart(key, first)
@@ -73,7 +74,7 @@ export function begunTogether(lines: readonly InstrumentSeries[], start: number,
       key, from, series, log: key === 'All' || key === '10Y',
       changes: series.map((line, index) => {
         const shown = lines[index].points.filter((point) => point.date >= from)
-        return { series: line.key, value: round((shown.at(-1)!.value / shown[0].value - 1) * 100), period: key === 'All' ? `since ${first.slice(0, 4)}` : NAMES[key], ...PRICE_CHANGE }
+        return { series: line.key, value: round((shown.at(-1)!.value / shown[0].value - 1) * 100), period: key === 'All' ? `since ${first.slice(0, 4)}` : NAMES[key], ...PRICE_CHANGE, basis: line.key === 'price' ? 'price' as const : paid }
       }),
     }
   })

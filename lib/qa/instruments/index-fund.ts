@@ -6,7 +6,7 @@ import { formatInstrumentValue } from '../../instruments/format'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
-import { changeFact, latest, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
+import { changeFact, fallsOf, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeOver, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
 import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
@@ -34,18 +34,7 @@ const AFTER_TAX = withPayouts(US_PRICE, 1.3 * 0.7).reinvested
 /* ---------- Overview ---------- */
 
 /** The falls of a fifth or more, from the high to the low. */
-const FALLS: SeriesSpan[] = (() => {
-  const falls: SeriesSpan[] = []
-  let high = US_PRICE[0], low = US_PRICE[0]
-  for (const point of US_PRICE) {
-    if (point.value >= high.value) {
-      if (low.value / high.value <= 0.8) falls.push({ from: high.date, to: low.date, label: 'Falls of a fifth or more' })
-      high = low = point
-    } else if (point.value < low.value) low = point
-  }
-  if (low.value / high.value <= 0.8) falls.push({ from: high.date, to: low.date, label: 'Falls of a fifth or more' })
-  return falls
-})()
+const FALLS: SeriesSpan[] = fallsOf(US_PRICE, { beyond: -20, most: Infinity }).falls.map((fall) => ({ from: fall.from, to: fall.low, label: 'Falls of a fifth or more' })).sort((a, b) => a.from.localeCompare(b.from))
 
 const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentSeries[] => {
   const all = inCurrency(dividends, currency)
@@ -55,7 +44,7 @@ const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentS
     { key: 'real', label: 'After inflation', points: afterInflation(all, currency, LAST_DAY) },
   ]
 }
-const HISTORY = Object.fromEntries(['USD', 'EUR'].map((currency) => [currency, Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2)]))]))
+const HISTORY = Object.fromEntries(['USD', 'EUR'].map((currency) => [currency, Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2, 'with dividends')]))]))
 
 const at = (points: readonly SeriesPoint[], date: string) => points.find((point) => point.date === date)!.value
 const between = (points: readonly SeriesPoint[], from: string, to: string) => (at(points, to) / at(points, from) - 1) * 100
@@ -168,7 +157,7 @@ export const SP500: IndexOverview = {
     value: null, change: null,
   },
   facts: [
-    changeFact(US_PRICE, '1Y', PRICE_CHANGE),
+    { ...changeFact(US_PRICE, '1Y', PRICE_ONLY), note: 'price, in dollars' },
     { key: 'high', label: 'Below its high', value: { number: round((US_PRICE.at(-1)!.value / high - 1) * 100, 1), unit: PERCENT, signed: 'neutral' } },
     { key: 'price', label: 'Price to next earnings', value: { number: FORWARD.at(-1)!.value, unit: TIMES }, note: '12 months ahead', range: rangeOver(FORWARD, 'All', TIMES) },
     { key: 'ten', label: 'Largest 10', value: { number: topTen, unit: PERCENT }, note: 'of the index' },
@@ -327,7 +316,7 @@ const UNCHANGED = UNCHANGED_FROM.map((year) => {
     { key: 'index', label: 'As it changed', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
     { key: 'list', label: 'The old list, never changed', points: list },
   ]
-  return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE })) }
+  return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE, basis: 'with dividends' as const })) }
 })
 
 export const SP500_MEMBERS: IndexMembers = {

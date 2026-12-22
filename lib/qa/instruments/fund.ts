@@ -6,7 +6,8 @@ import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, Fun
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, NOT_LISTED, PLACE_SLUGS, PLACES, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
-import { changeOver, latest, paidOver, PRICE_CHANGE, rangeFact, rangesFor, RATE_CHANGE, trendOver } from './derive'
+import { changeOver, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE, trendOver, WITH_PAYOUTS } from './derive'
+import { readerQuote } from './reader-money'
 import { actsLike, afterInflation, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { EURO, FUND, OIL } from './shell'
@@ -145,8 +146,7 @@ const SIMILAR = {
 }
 
 const converted = (points: readonly SeriesPoint[], currency: string) => {
-  const own = inCurrency(points, currency, 2)
-  return { value: { value: latest(own).value, unit: { kind: 'money' as const, currency }, dateLabel: 'Close', date: LAST_DAY }, change: changeOver(own, '1D', PRICE_CHANGE) }
+  return readerQuote({ counts: 'price', points, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader, 2), period: '1D', style: PRICE_ONLY })
 }
 
 const weightIn = (key: PlaceKey) => sum(COMPANIES.map(({ code, sector, weight }) => (weight * (earnsOf(code, sector)[key] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (REST[sector] * (earnsOf('', sector)[key] ?? 0)) / 100))
@@ -551,7 +551,7 @@ export const QAWLD_INCOME: FundIncome = {
     series: CAPITAL_LINES[0].series,
     ranges: CAPITAL_LINES.map(({ year, first, series }) => ({
       key: String(year), from: first, series, log: false,
-      changes: series.map((line) => ({ series: line.key, value: round((line.points.at(-1)!.value / line.points[0].value - 1) * 100), period: `since ${year}`, ...PRICE_CHANGE })),
+      changes: series.map((line) => ({ series: line.key, value: round((line.points.at(-1)!.value / line.points[0].value - 1) * 100), period: `since ${year}`, ...(line.key === 'price' ? PRICE_ONLY : WITH_PAYOUTS) })),
     })),
   },
   next: {

@@ -43,13 +43,12 @@ function Rate({ data, beside }: { data: Overview; beside: string }) {
     <InstrumentPanel title={form === 'rate' ? 'Policy rate' : 'After inflation'} meta={form === 'rate' ? 'Target range since 2008' : 'Policy rate less inflation'}>
       <SeriesChart
         key={form}
-        ariaLabel={form === 'rate' ? 'Policy rate and inflation' : 'Policy rate after inflation'}
+        ariaLabel={form === 'rate' ? 'Policy rate and inflation' : 'Policy rate after inflation'} headline="level"
         unit={RATE}
         series={series}
         fill={form === 'real' ? 'zero' : 'none'}
         ranges={data.ranges[form].map((range) => ({ key: range.key, from: range.from, changes: series.flatMap((line) => (range.changes[line.key] ? [{ ...range.changes[line.key], series: line.key }] : [])) }))}
         defaultRange="All"
-        rangesBelow
         reference={form === 'rate' ? data.target : undefined}
       />
       <ChoiceRow>

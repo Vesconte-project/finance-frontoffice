@@ -1,12 +1,14 @@
 import type { ColumnItem, DotRow } from '../../instruments/charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../../instruments/charts-market'
-import type { Fall, FallsData, HeatCell, HeatColumn, LaneEvent, OverlayLine, ScatterItem } from '../../instruments/charts-time'
+import type { FallsData, HeatCell, HeatColumn, LaneEvent, OverlayLine, ScatterItem } from '../../instruments/charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, LinesView, MetalSupply, Producers, StocksView } from '../../instruments/commodity'
 import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
+import { asKnownOn } from '../../instruments/known'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
+import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
-import { changeFact, changeOver, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
+import { changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
@@ -36,6 +38,7 @@ const brent = wti.map((point, index) => ({ date: point.date, value: round(point.
 
 export const GRADES = ['WTI', 'Brent'] as const
 export type Grade = (typeof GRADES)[number]
+export const GRADE_VIEW: ViewChoice = { param: 'grade', label: 'Grade', options: GRADES.map((value) => ({ value, label: value })) }
 const PRICE: Record<Grade, readonly SeriesPoint[]> = { WTI: wti, Brent: brent }
 
 /** Consumer prices as a level. */
@@ -86,12 +89,15 @@ const HELD: Record<keyof typeof PRODUCTS, { through: readonly (readonly [string,
 }
 const weekOf = (date: string) => Math.min(51, Math.floor((Date.parse(date) - Date.parse(`${date.slice(0, 4)}-01-01`)) / (7 * 86_400_000)))
 const PART = { gulf: 0.56, midwest: 0.27, rest: 0.17 }
+/** A week that ends on a Friday comes out on the Wednesday after: the week of today is not known yet. */
+const stocksOut = (friday: string) => new Date(Date.parse(friday) + 5 * 86_400_000).toISOString().slice(0, 10)
 function stocksOf(product: keyof typeof PRODUCTS, order: number): Record<keyof typeof REGIONS, SeriesPoint[]> {
   const { through, swing, peak } = HELD[product]
   const part = (share: number, seed: number) => weeklySeries('2015-01-02', { seed, noise: 0.011, memory: 0.9, decimals: 4, through: through.map(([date, value]) => [date, value * share] as const) })
-    .map((point) => ({ date: point.date, value: round(point.value + share * swing * Math.cos(((weekOf(point.date) - peak) / 52) * 2 * Math.PI), 1) }))
+    .map((point) => ({ date: point.date, releasedOn: stocksOut(point.date), value: round(point.value + share * swing * Math.cos(((weekOf(point.date) - peak) / 52) * 2 * Math.PI), 1) }))
   const gulf = part(PART.gulf, 1031 + order * 7), midwest = part(PART.midwest, 1032 + order * 7), rest = part(PART.rest, 1033 + order * 7)
-  return { gulf, midwest, us: gulf.map((point, index) => ({ date: point.date, value: round(point.value + midwest[index].value + rest[index].value, 1) })) }
+  const all = { gulf, midwest, us: gulf.map((point, index) => ({ date: point.date, releasedOn: point.releasedOn, value: round(point.value + midwest[index].value + rest[index].value, 1) })) }
+  return { gulf: asKnownOn(all.gulf, LAST_DAY), midwest: asKnownOn(all.midwest, LAST_DAY), us: asKnownOn(all.us, LAST_DAY) }
 }
 /** The same week in the five calendar years before. */
 const sameWeek = (points: readonly SeriesPoint[], date: string) => {
@@ -118,28 +124,10 @@ const usualStocks = average(sameWeek(US_CRUDE, latest(US_CRUDE).date).map((item)
 
 /* ---------- Overview ---------- */
 
-/** A fall is over when the price is back within this many percent of the high. */
-export const BACK_WITHIN = 5
-/** Month ends below the highest of the 36 before, and the five deepest stretches. */
-function fallsOf(points: readonly SeriesPoint[]): FallsData {
-  const ends = monthEnds(points)
-  const below = ends.map((point, index) => ({ date: point.date, value: round(Math.min(0, (point.value / Math.max(...ends.slice(Math.max(0, index - 36), index + 1).map((other) => other.value)) - 1) * 100), 1) }))
-  const falls: Fall[] = []
-  for (let start = 0; start < below.length; start += 1) {
-    if (below[start].value >= -BACK_WITHIN) continue
-    let end = start
-    while (end < below.length && below[end].value < -BACK_WITHIN) end += 1
-    const stretch = below.slice(start, end)
-    const low = stretch.reduce((least, point) => (point.value < least.value ? point : least))
-    const down = stretch.indexOf(low) + 1
-    falls.push({
-      key: low.date, label: low.date.slice(0, 4), depth: low.value, from: below[Math.max(0, start - 1)].date, low: low.date, recovered: below[end]?.date ?? null,
-      monthsDown: down, monthsBack: end < below.length ? end - start - down + 1 : null,
-      path: [{ step: 0, value: 0 }, ...stretch.map((point, index) => ({ step: index + 1, value: point.value })), ...(end < below.length ? [{ step: end - start + 1, value: below[end].value }] : [])],
-    })
-    start = end
-  }
-  return { points: below, falls: falls.sort((a, b) => a.depth - b.depth).slice(0, 5) }
+/** The five deepest falls on daily closes, with fewer days of the older years to draw. */
+const deepest = (points: readonly SeriesPoint[]): FallsData => {
+  const { points: below, falls } = fallsOf(points)
+  return { points: fewerDays(below, datesOf(falls), 5), falls }
 }
 
 /** The change since the last close of the year before, at the end of each week of the year. */
@@ -201,9 +189,9 @@ export function oilOverview(grade: Grade): CommodityOverview {
       { ...changeFact(price, '1Y', PRICE_CHANGE), note: 'as traded' },
       { ...rangeFact(real, '10Y', USD), note: 'after inflation' },
       { key: 'move', label: 'Usual daily move', value: { number: usualMove(price, '1Y'), unit: PERCENT }, note: 'in 1 year' },
-      { key: 'stocks', label: 'US stocks against usual', value: { number: round((latest(US_CRUDE).value / usualStocks - 1) * 100, 1), unit: PERCENT, signed: 'neutral' }, note: formatInstrumentDate(latest(US_CRUDE).date) },
+      { key: 'stocks', label: 'US stocks against usual', value: { number: round((latest(US_CRUDE).value / usualStocks - 1) * 100, 1), unit: PERCENT, signed: 'neutral' }, note: `week to ${formatInstrumentDate(latest(US_CRUDE).date).replace(/, \d+$/, '')}` },
       { key: 'roll', label: 'Rolling futures', value: { number: grade === 'WTI' ? 2.3 : 3.1, unit: PERCENT, signed: 'neutral' }, note: 'in 12 months' },
-      { key: 'next', label: 'Next stocks report', value: { date: '2026-12-23' } },
+      { key: 'next', label: 'Next stocks report', value: { date: stocksOut(LAST_DAY) } },
     ],
     price: { asTraded: lines(price, grade, RANGES), afterInflation: lines(real, grade, RANGES) },
     shocks: [
@@ -221,7 +209,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
         { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(DOLLAR_PRICE), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
       ],
     },
-    falls: { asTraded: fallsOf(price), afterInflation: fallsOf(real) },
+    falls: { asTraded: deepest(price), afterInflation: deepest(real) },
     season: { '10': seasonOf(price, 10), '20': seasonOf(price, 20) },
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,

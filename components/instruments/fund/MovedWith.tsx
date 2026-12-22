@@ -40,6 +40,7 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
           <SeriesChart
             key={chosen.key}
             ariaLabel={`Link with ${chosen.name} over time`}
+            headline="level"
             unit={LINK}
             series={[chosen.through.series]}
             ranges={[]}

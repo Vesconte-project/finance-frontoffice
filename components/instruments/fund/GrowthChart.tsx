@@ -53,7 +53,7 @@ function Growth({ views, amount, amounts = [amount], bases, basisLabel, of, area
   const known = shown.ranges.some((item) => item.key === range) ? range : '1Y'
   return (
     <InstrumentPanel title="Growth" meta={<>{written(put, currency)}{of ? <> in <Link prefetch={false} href={of.href} className={styles.of}>{of.name}</Link></> : ' put in'}{basis === 'real' ? ', in today’s money' : ''}</>}>
-      <SeriesChart ariaLabel="Growth" unit={{ kind: 'money', currency }} series={shown.series} ranges={shown.ranges} range={known} onRangeChange={setRange} area={area} spans={spans} />
+      <SeriesChart ariaLabel="Growth" headline="return" unit={{ kind: 'money', currency }} series={shown.series} ranges={shown.ranges} range={known} onRangeChange={setRange} area={area} spans={spans} />
       <ChoiceRow>
         <ChoiceControl options={bases} value={basis} onChange={setBasis} label={basisLabel} analyticsId="instrument_growth_basis" />
         <ChoiceControl options={amounts.map((value) => ({ key: String(value), label: written(value, currency) }))} value={String(put)} onChange={(key) => setPut(Number(key))} label="Amount" analyticsId="instrument_growth_amount" />

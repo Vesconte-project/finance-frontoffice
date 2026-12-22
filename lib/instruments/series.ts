@@ -132,16 +132,23 @@ export function timeTicks(from: number, to: number, limit: number): { time: numb
   })
 }
 
-/** Round values on a scale of equal changes, two or three of them, clear of both edges. */
-export function logTicks(floor: number, ceiling: number): number[] {
+/** Round numbers of a power of ten, from few to many. A scale takes the first list that gives it three. */
+const LOG_UNITS = [[1], [1, 3], [1, 2, 5], [1, 1.5, 2, 3, 5, 7], [1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9]]
+
+/**
+ * Round values on a scale of equal changes, clear of both edges: three at least, one of them in
+ * the lower half, and never more than `limit`. Every chart with such a scale takes its labels here.
+ */
+export function logTicks(floor: number, ceiling: number, limit = 4): number[] {
   const span = Math.log(ceiling / floor)
-  const inside = (value: number) => Math.log(value / floor) > span * 0.08 && Math.log(ceiling / value) > span * 0.08
-  const found = [1, 2, 5].flatMap((unit) => Array.from({ length: 16 }, (_, power) => unit * 10 ** (power - 4))).filter(inside).sort((a, b) => a - b)
-  if (found.length < 2) {
-    const step = span / 3
-    return [floor * Math.exp(step), floor * Math.exp(step * 2)].map((value) => Number(value.toPrecision(2)))
-  }
-  return found.length < 4 ? found : [found[0], found[Math.floor((found.length - 1) / 2)], found[found.length - 1]]
+  const placeOf = (value: number) => Math.log(value / floor) / span
+  const found = LOG_UNITS.map((units) => units.flatMap((unit) => Array.from({ length: 24 }, (_, power) => Number((unit * 10 ** (power - 8)).toPrecision(2)))).filter((value) => placeOf(value) > 0.06 && placeOf(value) < 0.94).sort((a, b) => a - b))
+    .find((ticks) => ticks.length >= 3 && placeOf(ticks[0]) < 0.5)
+  // Values that barely move: three even steps, as round as their distance allows.
+  if (!found) return [0.2, 0.5, 0.8].map((place) => Number((floor * Math.exp(span * place)).toPrecision(3)))
+  if (found.length <= limit) return found
+  const steps = Array.from({ length: limit }, (_, index) => 0.12 + (index / (limit - 1)) * 0.76)
+  return [...new Set(steps.map((step) => found.reduce((best, value) => (Math.abs(placeOf(value) - step) < Math.abs(placeOf(best) - step) ? value : best))))]
 }
 
 /** The last date any of the series has. */

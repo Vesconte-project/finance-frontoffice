@@ -7,8 +7,6 @@ import type { ViewParam } from '../../view-params'
 /** One instrument's board: its band, and what each of its tabs draws. */
 export type InstrumentBoard = {
   identity: InstrumentIdentity
-  /** One page-wide choice in the band (the currency a rate is read against). */
-  control?: ReactNode
   /** By tab key, from `lib/instruments/kinds.ts`. A tab left out does not open. */
   tabs: Record<string, (view: BoardView) => ReactNode>
 }

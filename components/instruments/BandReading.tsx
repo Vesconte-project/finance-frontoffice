@@ -1,9 +1,9 @@
 'use client'
 
 import { Suspense, type ReactNode } from 'react'
-import { useSearchParams } from 'next/navigation'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import MissingValue from '@/components/ui/MissingValue'
+import { useViewParams } from '@/hooks/useViewValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { identityView } from '@/lib/instruments/identity-view'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
@@ -14,7 +14,7 @@ type Said = Pick<InstrumentIdentity, 'value' | 'change'>
 
 /** What the band says under the page-wide choices of the address (`identity.views`). */
 function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said: Said) => ReactNode }) {
-  return draw(identityView(identity, useSearchParams()))
+  return draw(identityView(identity, useViewParams()))
 }
 
 /** Without views it stays plain markup; with them the default stands until the address is read. */
@@ -44,7 +44,7 @@ export function BandQuote({ identity }: { identity: InstrumentIdentity }) {
       </span>
       {change ? (
         <span className={cn(identityStyles.delta, styles.change)} data-tone={changeTone(change.value, change.tone)}>
-          {formatInstrumentChange(change)} <span className={styles.period}>{change.period}</span>
+          {formatInstrumentChange(change)} <span className={styles.period}>{change.period}{change.basis ? `, ${change.basis}` : ''}</span>
         </span>
       ) : null}
     </>

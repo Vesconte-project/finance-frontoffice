@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import SeriesChart from '@/components/charts/SeriesChart'
+import SharedPlot from '@/components/charts/SharedPlot'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import type { LinesView } from '@/lib/instruments/commodity'
@@ -33,11 +34,11 @@ export default function AlignedCharts({ meta, unit, price, drivers }: {
       meta={meta}
       actions={<ChoiceControl label="Beside the price" options={drivers} value={key} onChange={setKey} analyticsId="instrument_driver" />}
     >
-      <div className={styles.charts}>
-        <SeriesChart ariaLabel="Price" unit={unit} series={price.series} ranges={price.ranges} range={range} onRangeChange={setRange} cursor={cursor} onCursor={setCursor} height="11rem" />
+      <SharedPlot><div className={styles.charts}>
+        <SeriesChart ariaLabel="Price" headline="return" unit={unit} series={price.series} ranges={price.ranges} range={range} onRangeChange={setRange} cursor={cursor} onCursor={setCursor} height="11rem" />
         <p className={styles.name}>{driver.unit}</p>
-        <SeriesChart ariaLabel={driver.unit} unit={{ kind: 'index' }} series={driver.view.series} ranges={driver.view.ranges.filter((item) => item.key === range)} range={range} cursor={cursor} onCursor={setCursor} height="9rem" />
-      </div>
+        <SeriesChart ariaLabel={driver.unit} headline="level" unit={{ kind: 'index' }} series={driver.view.series} ranges={driver.view.ranges.filter((item) => item.key === range)} range={range} cursor={cursor} onCursor={setCursor} height="9rem" />
+      </div></SharedPlot>
     </InstrumentPanel>
   )
 }

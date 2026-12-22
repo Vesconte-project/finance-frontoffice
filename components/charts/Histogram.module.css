@@ -39,7 +39,7 @@
   fill: color-mix(in oklab, var(--measure) 30%, color-mix(in srgb, var(--text) 18%, var(--surface)));
 }
 
-.bar[data-lit='true'] {
+[data-lit='true'] > .bar {
   stroke: var(--text);
   stroke-width: 1.25;
 }

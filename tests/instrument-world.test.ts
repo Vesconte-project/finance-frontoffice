@@ -38,14 +38,15 @@ const PAGES: Record<string, object> = {
 }
 
 type Entry = Record<string, unknown>
-const NODES: { page: string; node: Entry }[] = []
+/** `past`: under the answers for a past date, whose changes are that day's. */
+const NODES: { page: string; node: Entry; past: boolean }[] = []
 for (const [page, value] of Object.entries(PAGES)) {
   const seen = new Set<unknown>()
-  const walk = (node: unknown) => {
+  const walk = (node: unknown, past = false) => {
     if (!node || typeof node !== 'object' || seen.has(node)) return
     seen.add(node)
-    if (!Array.isArray(node)) NODES.push({ page, node: node as Entry })
-    Object.values(node).forEach(walk)
+    if (!Array.isArray(node)) NODES.push({ page, node: node as Entry, past })
+    for (const [key, inside] of Object.entries(node)) walk(inside, past || ('today' in node && key !== 'today'))
   }
   walk(value)
 }
@@ -156,7 +157,8 @@ test('a company has one sector and one country on every page', () => {
 test('a link to an instrument shows the same change everywhere', () => {
   const seen = new Map<string, { value: unknown; page: string }>()
   const wrong = new Set<string>()
-  for (const { page, node } of NODES) {
+  for (const { page, node, past } of NODES) {
+    if (past) continue
     const change = node.change as Entry | null | undefined
     if (typeof node.kind !== 'string' || typeof node.name !== 'string' || !change || typeof change.period !== 'string') continue
     const key = `${node.kind}: ${node.name} ${change.period}`, before = seen.get(key)

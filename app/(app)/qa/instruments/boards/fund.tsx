@@ -5,8 +5,6 @@ import River from '@/components/charts/River'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Columns from '@/components/charts/Columns'
 import Treemap from '@/components/charts/Treemap'
-import ViewControls from '@/components/charts/ViewControls'
-import ByCurrency from '@/components/instruments/ByCurrency'
 import ChapterPair from '@/components/instruments/ChapterPair'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
@@ -83,15 +81,15 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
         <ResearchChapter id="price" label={bonds ? 'Yield' : 'Price paid'} measure={MEASURE.dividends} lead={<LeadStat value={bonds ? `${latest(price.measures[0].series.points).toFixed(2)}%` : latest(price.measures[0].series.points).toFixed(1)} context={bonds ? 'a year, if held to the end' : 'years of earnings at today’s price'} />}>
           {bonds ? (
             <InstrumentPanel>
-              <SeriesChart ariaLabel="Yield and coupon" unit={{ kind: 'percent', decimals: 2 }} series={[price.measures[0].series, price.losing!]} ranges={price.measures[0].ranges} height="15rem" />
+              <SeriesChart ariaLabel="Yield and coupon" headline="level" unit={{ kind: 'percent', decimals: 2 }} series={[price.measures[0].series, price.losing!]} ranges={price.measures[0].ranges} height="15rem" />
             </InstrumentPanel>
           ) : (
             <SwitchPanel
               note={`Known for ${share(price.covered)} of the weight`}
               choices={[{ key: 'to', label: 'Price to', options: [...price.measures, { key: 'losing', label: 'At a loss' }] }]}
               views={Object.fromEntries([
-                  ...price.measures.map((measure) => [measure.key, <SeriesChart key={measure.key} ariaLabel={`Price to ${measure.label.toLowerCase()}`} unit={{ kind: 'index' }} series={[measure.series]} ranges={measure.ranges} height="13rem" />] as const),
-                  ['losing', <SeriesChart key="losing" ariaLabel="Weight in companies losing money" unit={PERCENT} series={[price.losing!]} ranges={price.losingRanges} height="13rem" />] as const,
+                  ...price.measures.map((measure) => [measure.key, <SeriesChart key={measure.key} ariaLabel={`Price to ${measure.label.toLowerCase()}`} headline="level" unit={{ kind: 'index' }} series={[measure.series]} ranges={measure.ranges} height="13rem" />] as const),
+                  ['losing', <SeriesChart key="losing" ariaLabel="Weight in companies losing money" headline="level" unit={PERCENT} series={[price.losing!]} ranges={price.losingRanges} height="13rem" />] as const,
               ])}
             />
           )}
@@ -123,15 +121,15 @@ function Exposure({ exposure }: { exposure: FundExposure }) {
         <InstrumentPanel><MovedWith {...exposure.link} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="currency" label="What currency did" measure={MEASURE.dividends}>
-        <ByCurrency
-          own="USD"
-          panels={Object.fromEntries(Object.entries(exposure.currency).map(([code, classes]) => [code, (
-            <SwitchPanel
-              key={code}
-              choices={[{ key: 'class', label: 'Share class', options: classes }]}
-              views={Object.fromEntries(classes.map((item) => [item.key, <Columns key={item.key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} totalLabel={`Return in ${code}`} height="clamp(15rem, 12rem + 8vw, 20rem)" history />]))}
-            />
-          )]))}
+        <SwitchPanel
+          choices={[
+            { key: 'in', label: 'Return in', options: Object.keys(exposure.currency).map((code) => ({ key: code, label: `In ${code}` })) },
+            { key: 'class', label: 'Share class', options: Object.values(exposure.currency)[0] },
+          ]}
+          views={Object.fromEntries(Object.entries(exposure.currency).flatMap(([code, classes]) => classes.map((item) => [
+            `${code}/${item.key}`,
+            <Columns key={item.key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} totalLabel={`Return in ${code}`} height="clamp(15rem, 12rem + 8vw, 20rem)" history />,
+          ])))}
         />
       </ResearchChapter>
       <ResearchChapter id="traits" label="What it leans to" measure={MEASURE.cash}>
@@ -164,7 +162,7 @@ function Income({ income }: { income: FundIncome }) {
         </ResearchChapter>
         <ResearchChapter id="capital" label="Value and payouts" measure={MEASURE.revenue}>
           <InstrumentPanel>
-            <SeriesChart ariaLabel="One share, with and without what it paid" unit={{ kind: 'money', currency: 'USD' }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
+            <SeriesChart ariaLabel="One share, with and without what it paid" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
           </InstrumentPanel>
         </ResearchChapter>
       </ChapterPair>
@@ -181,12 +179,9 @@ function Income({ income }: { income: FundIncome }) {
   )
 }
 
-const money = <ViewControls views={[{ param: 'currency', own: 'USD', note: 'Traded price', codes: ['EUR'] }]} />
-
 const boards: InstrumentBoards = {
   qawld: {
     identity: QAWLD.identity,
-    control: money,
     tabs: {
       overview: () => <Overview fund={QAWLD} inside="Companies by sector" />,
       holdings: () => <Holdings holdings={QAWLD_HOLDINGS} itemName="Company" />,
@@ -196,7 +191,6 @@ const boards: InstrumentBoards = {
   },
   qabnd: {
     identity: QABND.identity,
-    control: money,
     tabs: {
       overview: () => <Overview fund={QABND} inside="Bonds by borrower" />,
       holdings: () => <Holdings holdings={QABND_HOLDINGS} itemName="Bond" />,

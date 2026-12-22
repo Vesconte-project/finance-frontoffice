@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import VesconteMark from '@/components/brand/VesconteMark'
 import { BRAND_NAME } from '@/components/marketing/site-config'
@@ -6,6 +5,7 @@ import chrome from '@/components/stocks/StockTickerChrome.module.css'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
+import { BandChoices } from '@/components/instruments/OfferedChoices'
 import { BandDates, BandQuote } from '@/components/instruments/BandReading'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
 import styles from './InstrumentBand.module.css'
@@ -18,17 +18,15 @@ import styles from './InstrumentBand.module.css'
  * the page below does not say (`lineEnd` and `releasedOn` are left out). It carries no watchlist,
  * export or display currency, which take tickers.
  *
- * Usage: through `InstrumentFrame`. `control` is one page-wide choice that changes the main
- * value, such as the currency a rate is read against. What the band then says is `identity.views`.
+ * Usage: through `InstrumentFrame`. The page-wide choices are the ones the tab offers
+ * (`OfferedChoices`). What the band says under them is `identity.views`.
  */
 export default function InstrumentBand({
   identity,
   basePath,
-  control,
 }: {
   identity: InstrumentIdentity
   basePath: string
-  control?: ReactNode
 }) {
   const { name, code, line, lineEnd, value } = identity
   return (
@@ -58,7 +56,7 @@ export default function InstrumentBand({
                         <span>{line}{lineEnd ? <span className={styles.wide}> · {lineEnd}</span> : null}</span>
                         <BandDates identity={identity} />
                       </p>
-                      {control ? <div className={styles.control}>{control}</div> : null}
+                      <BandChoices />
                     </div>
                   </div>
                 </div>

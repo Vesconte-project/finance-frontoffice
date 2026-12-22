@@ -1,6 +1,6 @@
-import { formatInstrumentDate } from '@/lib/instruments/format'
-import type { InstrumentDate } from '@/lib/instruments/view'
-import type { ViewChoice } from '@/lib/view-params'
+import { formatInstrumentDate } from './format'
+import type { InstrumentDate } from './view'
+import type { ViewChoice } from '../view-params'
 
 /** "Beside": one other thing the page is read next to. Nothing is, by default. */
 export function besideChoice(options: ViewChoice['options']): ViewChoice {

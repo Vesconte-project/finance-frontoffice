@@ -24,6 +24,9 @@ export type InstrumentUnit =
 /** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */
 export type InstrumentDate = string
 
+/** What a change of a price counts. A holder's return is never shown beside a price's without both being named. */
+export type ChangeBasis = 'price' | 'with dividends' | 'with payouts' | 'with interest'
+
 export type InstrumentChange = {
   value: number
   unit: 'percent' | 'points'
@@ -33,6 +36,8 @@ export type InstrumentChange = {
   tone: 'price' | 'neutral'
   /** For points: the decimals the source publishes, when not two (inflation has one). */
   decimals?: number
+  /** Left out where nothing is ever paid (oil, a currency) and for a rate. */
+  basis?: ChangeBasis
 }
 
 export type InstrumentValue = {
@@ -104,6 +109,8 @@ export type SeriesPoint = {
   value: number
   /** The upper end, when the source publishes a range for the date. */
   to?: number
+  /** The day the figure came out, for one published after the period it measures. A page read as known on a date leaves out what came later. */
+  releasedOn?: InstrumentDate
 }
 
 /** A stretch with no values at the source. `from` and `to` are the missing dates, both included. */

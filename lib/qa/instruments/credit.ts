@@ -4,7 +4,7 @@ import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { companyYield, type GradeKey, MATCHED, RECESSIONS, SPREADS, US } from './bonds'
 import { COMPANIES, returnBetween, seedOf, SECTORS, stockHref, US_PRICE, type SectorKey } from './companies'
-import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver } from './derive'
+import { binsOf, changeOver, latest, PRICE_ONLY, rangesFor, RATE_CHANGE, trendOver } from './derive'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byKey, lastDays, round, sum, valueOn } from './sums'
 
@@ -151,9 +151,7 @@ const FIRSTS = ['1973', '1990', '2010'] as const
 const historyOf = (grade: GradeKey, first: string) => {
   const step = grade === 'investment' ? 0.25 : 0.5, now = latest(SPREADS[grade]).value
   const values = MONTHS[grade].filter((point) => point.date >= first).map((point) => point.value)
-  const from = Math.floor(Math.min(...values) / step), to = Math.floor(Math.max(...values) / step)
-  const bins = Array.from({ length: to - from + 1 }, (_, index) => ({ from: round((from + index) * step), to: round((from + index + 1) * step) })).map((bin) => ({ ...bin, count: values.filter((value) => value >= bin.from && value < bin.to).length }))
-  return { bins, months: values.length, lower: Math.round((values.filter((value) => value < now).length / values.length) * 100) }
+  return { bins: binsOf(values, step, now, 'below'), months: values.length, lower: Math.round((values.filter((value) => value < now).length / values.length) * 100) }
 }
 const HISTORY = byKey(GRADE_KEYS, (grade) => byKey(FIRSTS, (first) => historyOf(grade, first)))
 /** Lighter where the eye cannot tell. */
@@ -191,7 +189,7 @@ export const OVERVIEW: CreditOverview = {
   ],
   spreads: byKey(GRADE_KEYS, spreadLine),
   shares: SHARES,
-  sharesRanges: rangesFor([SHARES], ['1Y', '5Y', '10Y', 'All'], PRICE_CHANGE),
+  sharesRanges: rangesFor([SHARES], ['1Y', '5Y', '10Y', 'All'], PRICE_ONLY),
   recessions: RECESSIONS,
   earned: EARNED.map(([key, label, date]) => ({
     key, label, date,

@@ -4,6 +4,7 @@ import type {
   Mention, MovedAsset, PaceOfMonth, ReleaseCalendar, ReleaseReaction, ReleaseRecord,
 } from '../../instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
+import { asKnownOn, released } from '../../instruments/known'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import { decisionDays } from './banks'
 import { boardHref } from './board'
@@ -11,7 +12,7 @@ import { weightIn } from './companies'
 import { TEN_YEAR, US } from './bonds'
 import { countryFigures, inflationPath } from './countries'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangeFact, rangesFor, STATISTIC_CHANGE, trendOver, type ChangeStyle } from './derive'
-import { bell, CORE_12M, CORE_INDEX, EXPECTED_INFLATION, INFLATION_12M, jobsDay, LAST_MONTH, monthlySeries, POLICY_MIDDLE, PRICE_INDEX, quantile, releaseDay, seeded, TODAY } from './economy'
+import { bell, CORE_12M, CORE_INDEX, EXPECTED_INFLATION, INFLATION_12M, jobsDay, LAST_MONTH, monthlySeries, POLICY_MIDDLE, pricesOutOn, PRICE_INDEX, quantile, releaseDay, seeded, TODAY } from './economy'
 import { DOLLAR_PRICE, FUND_PRICE, OIL_PRICE } from './prices'
 import { LAST_DAY } from './seed'
 import { average, byDate, monthsAfter, round } from './sums'
@@ -22,7 +23,6 @@ const PERCENT: InstrumentUnit = { kind: 'percent' }
 const RANGES = ['1Y', '5Y', '10Y', 'All'] as const
 const percent = (value: number) => formatInstrumentValue(value, PERCENT)
 const last = <T,>(items: readonly T[]) => items[items.length - 1]
-const upTo = (points: readonly SeriesPoint[], month: string) => points.filter((point) => point.date <= month)
 
 /* ---------- What was published, and when it changed ---------- */
 
@@ -52,11 +52,24 @@ const valueOn = (period: string, date: string): number => {
   const known = versions.get(period)?.filter((version) => version.on <= date)
   return known?.length ? last(known).value : final.get(period)!
 }
+/** US inflation as a page of that day prints it. */
+export const inflationAsOf = (day: string): SeriesPoint => last(knownBy(day))
 const firstOf = (period: string) => versions.get(period)![0].value
 
+const PRINTED = released(INFLATION_12M, releaseDay), CORE_PRINTED = released(CORE_12M, releaseDay), CORE_LEVEL = released(CORE_INDEX, releaseDay)
 /** Months out by a date, as they stood that day. */
-const knownBy = (date: string): SeriesPoint[] =>
-  INFLATION_12M.filter((point) => releaseDay(point.date) <= date).map((point) => ({ date: point.date, value: valueOn(point.date, date) }))
+const knownBy = (date: string): SeriesPoint[] => asKnownOn(PRINTED, date, (period) => versions.get(period))
+
+/** The index behind those months: a rate not yet revised moves its own month, and the months counted from it. */
+function indexOn(date: string): SeriesPoint[] {
+  const known = byDate(knownBy(date)), ratio = new Map<string, number>()
+  return asKnownOn(released(PRICE_INDEX, releaseDay), date).map((point) => {
+    const then = known.get(point.date), now = final.get(point.date)
+    const times = then === undefined || now === undefined ? 1 : (ratio.get(monthsAfter(point.date, -12)) ?? 1) * ((1 + then / 100) / (1 + now / 100))
+    ratio.set(point.date, times)
+    return times === 1 ? point : { ...point, value: round(point.value * times, 3) }
+  })
+}
 
 const SURPRISES = PERIODS.map((period, index) => {
   const random = seeded(5200 + index)
@@ -79,40 +92,14 @@ const line = (key: string, label: string, points: readonly SeriesPoint[]): Instr
 const HEADLINE = 'All prices', CORE = 'Core, without food and energy'
 const POLICY_MONTHS = POLICY_MIDDLE.filter((point) => point.date <= LAST_MONTH && point.date >= '1960-01')
 
-export const INFLATION_OVERVIEW: IndicatorOverview = {
-  lines: {
-    change: { headline: line('headline', HEADLINE, INFLATION_12M), core: line('core', CORE, CORE_12M) },
-    index: { headline: line('headline', HEADLINE, PRICE_INDEX.slice(12)), core: line('core', CORE, CORE_INDEX.slice(12)) },
-  },
-  target: { value: 2, label: '2% target' },
-  beside: {
-    policy: { ...line('policy', 'Policy rate', POLICY_MONTHS), draw: 'steps' },
-    yield: line('yield', '10-year yield', TEN_YEAR),
-  },
-  pace: PERIODS.slice(-60).map((month): PaceOfMonth => {
-    const index = byDate(PRICE_INDEX)
-    return { month, pace: ([1, 3, 6, 12] as const).map((months) => ({ months, value: round(((index.get(month)! / index.get(monthsAfter(month, -months))!) ** (12 / months) - 1) * 100, 1) })) }
-  }),
-  cost: (() => {
-    const pay = monthlySeries('1959-01', {
-      seed: 41, noise: 0.5, absolute: true, decimals: 3,
-      through: [['1959-01', 3.4], ['1970-01', 6.2], ['1975-01', 7.8], ['1981-01', 9], ['1986-01', 2.8], ['1992-01', 2.6], ['1999-01', 4], ['2005-01', 2.8], ['2012-01', 2], ['2019-06', 3.3], ['2022-03', 5.9], [LAST_MONTH, 3.7]],
-    }).reduce<SeriesPoint[]>((points, pace) => [...points, { date: pace.date, value: (points.at(-1)?.value ?? 2.2) * (1 + pace.value / 1200) }], [])
-    const yearly = (points: readonly SeriesPoint[]) => {
-      const byYear = new Map<number, number[]>()
-      for (const point of points) byYear.set(Number(point.date.slice(0, 4)), [...(byYear.get(Number(point.date.slice(0, 4))) ?? []), point.value])
-      return new Map([...byYear].map(([year, values]) => [year, average(values)]))
-    }
-    const prices = yearly(PRICE_INDEX), wages = yearly(pay)
-    return Object.fromEntries([1970, 1980, 1990, 2000, 2010, 2020].map((from): [string, CostSince] => [String(from), {
-      from,
-      years: Array.from({ length: 2026 - from + 1 }, (_, index) => {
-        const year = from + index
-        return { year, cost: round((prices.get(year)! / prices.get(from)!) * 100, 2), pay: round((wages.get(year)! / wages.get(from)!) * 100, 2) }
-      }),
-    }]))
-  })(),
-  countries: ([
+/** Paid by the hour, as a level. */
+const PAY = released(monthlySeries('1959-01', {
+  seed: 41, noise: 0.5, absolute: true, decimals: 3,
+  through: [['1959-01', 3.4], ['1970-01', 6.2], ['1975-01', 7.8], ['1981-01', 9], ['1986-01', 2.8], ['1992-01', 2.6], ['1999-01', 4], ['2005-01', 2.8], ['2012-01', 2], ['2019-06', 3.3], ['2022-03', 5.9], [LAST_MONTH, 3.7]],
+}).reduce<SeriesPoint[]>((points, pace) => [...points, { date: pace.date, value: (points.at(-1)?.value ?? 2.2) * (1 + pace.value / 1200) }], []), (month) => jobsDay(monthsAfter(month, 1)))
+
+/** Every country with the day each month of it came out. */
+const COUNTRIES: CountryReading[] = ([
     ['us', 'United States', 'Americas', 0, 0, 0], ['ca', 'Canada', 'Americas', 1.6, 8, 2.2], ['mx', 'Mexico', 'Americas', 4.4, 8.6, 3.9], ['br', 'Brazil', 'Americas', 4, 11.6, 4.7], ['cl', 'Chile', 'Americas', 2.4, 13.6, 3.6], ['co', 'Colombia', 'Americas', 3.8, 13.1, 5.2],
     ['pt', 'Portugal', 'Europe', 0.9, 10.1, 2.3], ['es', 'Spain', 'Europe', 1.4, 10.4, 2.9], ['fr', 'France', 'Europe', 1.1, 6.6, 1.1], ['de', 'Germany', 'Europe', 1.5, 9.4, 2.2], ['it', 'Italy', 'Europe', 0.8, 12, 1.4], ['nl', 'Netherlands', 'Europe', 1.5, 13.8, 3],
     ['be', 'Belgium', 'Europe', 1.7, 11.9, 2.1], ['gr', 'Greece', 'Europe', 0.6, 11.7, 2.6], ['ie', 'Ireland', 'Europe', 0.7, 9.1, 2], ['uk', 'United Kingdom', 'Europe', 2.1, 10.9, 3.4], ['ch', 'Switzerland', 'Europe', 0.4, 3.4, 0.3], ['se', 'Sweden', 'Europe', 1.8, 12.1, 0.9],
@@ -124,26 +111,70 @@ export const INFLATION_OVERVIEW: IndicatorOverview = {
     const now = slug === 'hungary' ? typed : countryFigures(slug).inflation
     return {
       key, name, group, href: boardHref('country', slug),
-      points: own ? own.filter((point) => point.date >= PERIODS[0]) : monthlySeries(PERIODS[0], {
+      points: released(own ? own.filter((point) => point.date >= PERIODS[0]) : monthlySeries(PERIODS[0], {
         seed: 600 + index, noise: 0.22, absolute: true, decimals: 1,
         through: [[PERIODS[0], before], ['2019-06', before + 0.3], ['2020-10', before * 0.3], ['2022-10', peak], ['2024-03', now + 0.9], [LAST_MONTH, now]],
-      }).map((point) => (point.date === LAST_MONTH ? { ...point, value: now } : point)),
+      }).map((point) => (point.date === LAST_MONTH ? { ...point, value: now } : point)), (month) => key === 'us' ? releaseDay(month) : pricesOutOn(slug, month)),
     }
-  }),
-  countryDates: [LAST_MONTH, '2025-11', '2024-11', '2022-10', '2020-10', '2019-11'],
-  companions: ([
+  })
+/** What is read beside it, with the day of the month after each comes out. */
+const COMPANIONS = ([
     ['producer', 'Producer prices', 'Turns 3 months before', [[PERIODS[60], 6.8], ['2022-05', 11.1], ['2023-07', 0.6], ['2025-02', 3.3], [LAST_MONTH, 2.4]]],
     ['wages', 'Hourly wages', 'Turns together', [[PERIODS[60], 5.2], ['2022-04', 6], ['2024-01', 4.4], [LAST_MONTH, 3.7]]],
     ['rent', 'Rents', 'Turns 12 months after', [[PERIODS[60], 3.3], ['2023-04', 8.3], ['2025-01', 4.6], [LAST_MONTH, 3.4]]],
     ['households', 'What households expect', 'Turns together', [[PERIODS[60], 5.4], ['2022-07', 6.7], ['2024-06', 3.1], ['2025-05', 3.7], [LAST_MONTH, 3.2]]],
-  ] as const).map(([key, name, timing, through], index): Companion => {
-    const points = monthlySeries(PERIODS[60], { seed: 700 + index, noise: 0.13, absolute: true, decimals: 1, through })
-    return { key, name, timing, points, change: changeOver(points, '1Y', STATISTIC_CHANGE)! }
+  ] as const).map(([key, name, timing, through], index) => ({
+  key, name, timing, from: PERIODS[60],
+  points: released(monthlySeries(PERIODS[60], { seed: 700 + index, noise: 0.13, absolute: true, decimals: 1, through }), (month) => (key === 'wages' ? jobsDay(monthsAfter(month, 1)) : releaseDay(month))),
+}))
+/** The whole overview as it stood on a day: no block of it is cut anywhere else. */
+function overviewOn(day: string): IndicatorOverview {
+  const headline = knownBy(day), prices = indexOn(day), until = last(headline).date
+  const countries = COUNTRIES.map((country) => ({ ...country, points: country.key === 'us' ? headline.filter((point) => point.date >= PERIODS[0]) : asKnownOn(country.points, day) }))
+  return {
+  lines: {
+    change: { headline: line('headline', HEADLINE, headline), core: line('core', CORE, asKnownOn(CORE_PRINTED, day)) },
+    index: { headline: line('headline', HEADLINE, prices.slice(12)), core: line('core', CORE, asKnownOn(CORE_LEVEL, day).slice(12)) },
+  },
+  target: { value: 2, label: '2% target' },
+  beside: {
+    policy: { ...line('policy', 'Policy rate', POLICY_MONTHS.filter((point) => point.date <= until)), draw: 'steps' },
+    yield: line('yield', '10-year yield', TEN_YEAR.filter((point) => point.date <= until)),
+  },
+  pace: PERIODS.filter((month) => month <= until).slice(-60).map((month): PaceOfMonth => {
+    const index = byDate(prices), rate = byDate(headline)
+    return { month, pace: ([1, 3, 6, 12] as const).map((months) => ({ months, value: months === 12 ? rate.get(month)! : round(((index.get(month)! / index.get(monthsAfter(month, -months))!) ** (12 / months) - 1) * 100, 1) })) }
   }),
+  cost: (() => {
+    const yearly = (points: readonly SeriesPoint[]) => {
+      const byYear = new Map<number, number[]>()
+      for (const point of points) byYear.set(Number(point.date.slice(0, 4)), [...(byYear.get(Number(point.date.slice(0, 4))) ?? []), point.value])
+      return new Map([...byYear].map(([year, values]) => [year, average(values)]))
+    }
+    const costs = yearly(prices), wages = yearly(asKnownOn(PAY, day).filter((point) => point.date <= until))
+    return Object.fromEntries([1970, 1980, 1990, 2000, 2010, 2020].map((from): [string, CostSince] => [String(from), {
+      from,
+      years: Array.from({ length: Number(until.slice(0, 4)) - from + 1 }, (_, index) => {
+        const year = from + index
+        return { year, cost: round((costs.get(year)! / costs.get(from)!) * 100, 2), pay: round((wages.get(year)! / wages.get(from)!) * 100, 2) }
+      }),
+    }]))
+  })(),
+  countries,
+  // A month is offered once every country has published it.
+  countryDates: [LAST_MONTH, '2025-11', '2024-11', '2022-10', '2020-10', '2019-11'].filter((month) => countries.every((country) => country.points.some((point) => point.date === month))),
+  companions: COMPANIONS.flatMap(({ from, ...item }): Companion[] => {
+    const points = asKnownOn(item.points, day)
+    // A year's change only once there is a year.
+    return points.length < 2 ? [] : [{ ...item, points, change: last(points).date >= monthsAfter(from, 12) ? changeOver(points, '1Y', STATISTIC_CHANGE) : null }]
+  }),
+  }
 }
+export const INFLATION_OVERVIEWS: Choices<IndicatorOverview> = Object.fromEntries([['today', overviewOn(TODAY)], ...KNOWN_DATES.map((date) => [date, overviewOn(date)] as const)])
+export const INFLATION_OVERVIEW = INFLATION_OVERVIEWS.today
 
 const lineRanges = (lines: readonly (readonly [InstrumentSeries, ChangeStyle])[], until: string): LineRange[] => {
-  const sets = lines.map(([series, style]) => rangesFor([{ ...series, points: upTo(series.points, until) }], RANGES, style))
+  const sets = lines.map(([series, style]) => rangesFor([{ ...series, points: series.points.filter((point) => point.date <= until) }], RANGES, style))
   return RANGES.map((key, at) => ({ key, from: sets[0][at].from, changes: Object.fromEntries(sets.flatMap((set) => set[at].changes.map(({ series, ...change }) => [series, change]))) }))
 }
 
@@ -151,7 +182,7 @@ function known(knownOn: string | null): IndicatorKnown {
   const day = knownOn ?? TODAY
   const points = knownBy(day)
   const until = last(points).date
-  const { lines, beside } = INFLATION_OVERVIEW
+  const { lines, beside } = INFLATION_OVERVIEWS[knownOn ?? 'today']
   const core = byDate(CORE_12M).get(until)!
   const before = points[points.length - 2]
   const following = monthsAfter(until, 1)
@@ -199,14 +230,19 @@ export const INFLATION_IDENTITY: InstrumentIdentity = {
   views: KNOWN_DATES.map((known) => ({ for: { known }, ...said(INFLATION_KNOWN[known]) })),
 }
 
-export const INFLATION_CONNECTIONS: Connection[] = [
+/** A month's policy rate is known from the day it is decided, or from the first when nothing is. */
+const POLICY_DECIDED = released(POLICY_MIDDLE, (month) => decisionDays('USD').find((date) => date.startsWith(month)) ?? `${month}-01`)
+
+/** Its neighbours as they stood on a day. What rests on today's weights is left out of a past one. */
+const connectionsOn = (day: string): Connection[] => ([
   { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the prices are paid there' },
-  { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'aims for 2% a year', ...trendOver(POLICY_MIDDLE, '1Y', RATE_CHANGE) },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
-  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'the prices are in it', ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
-  { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: 'energy is 6.9% of the index', ...trendOver(OIL_PRICE, '1Y', PRICE_CHANGE) },
-  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) },
-]
+  { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'aims for 2% a year', ...trendOver(asKnownOn(POLICY_DECIDED, day), '1Y', RATE_CHANGE) },
+  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(asKnownOn(US['10y'], day), '1Y', RATE_CHANGE) },
+  { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'the prices are in it', ...trendOver(asKnownOn(DOLLAR_PRICE, day), '1Y', PRICE_CHANGE) },
+  { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: 'energy is 6.9% of the index', ...trendOver(asKnownOn(OIL_PRICE, day), '1Y', PRICE_CHANGE) },
+  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: `${Math.round(weightIn('us'))}% of its weight is in the US`, ...trendOver(asKnownOn(FUND_PRICE, day), '1Y', PRICE_CHANGE) },
+] satisfies Connection[]).filter(({ key }) => day === TODAY || (key !== 'fund' && key !== 'oil'))
+export const INFLATION_CONNECTIONS: Choices<readonly Connection[]> = Object.fromEntries([['today', connectionsOn(TODAY)], ...KNOWN_DATES.map((date) => [date, connectionsOn(date)] as const)])
 
 /* ---------- Releases ---------- */
 
@@ -235,24 +271,32 @@ function releasesOn(knownOn: string | null): IndicatorReleases {
 }
 export const INFLATION_RELEASES: Choices<IndicatorReleases> = Object.fromEntries([['today', releasesOn(null)], ...KNOWN_DATES.map((date) => [date, releasesOn(date)] as const)])
 
-export const INFLATION_CALENDAR: ReleaseCalendar = {
-  from: '2026-12-01',
-  today: TODAY,
-  to: '2027-12-18',
-  lanes: [{ key: 'own', label: 'US inflation' }, { key: 'jobs', label: 'Jobs' }, { key: 'fed', label: 'Federal Reserve' }, { key: 'growth', label: 'Growth' }],
-  events: (() => {
-    const events: LaneEvent[] = []
-    for (let index = 0; index < 13; index += 1) {
-      const month = monthsAfter('2026-12', index)
-      const own = releaseDay(monthsAfter(month, -1))
-      events.push({ key: `own-${month}`, lane: 'own', date: own, title: `${formatInstrumentDate(monthsAfter(month, -1)).slice(0, 3)} prices`, major: true, facts: index === 1 ? [{ label: 'Expected', value: percent(INFLATION_KNOWN.today.next.expected) }, { label: 'Before', value: percent(INFLATION_KNOWN.today.next.last) }] : undefined })
-      events.push({ key: `jobs-${month}`, lane: 'jobs', date: jobsDay(month), title: 'Jobs' })
-    }
-    for (const date of decisionDays('USD').filter((day) => day >= '2026-12')) events.push({ key: `fed-${date}`, lane: 'fed', date, title: 'Rate decision', href: boardHref('central-bank', 'federal-reserve'), major: true })
-    for (const date of ['2027-01-28', '2027-04-29', '2027-07-29', '2027-10-28']) events.push({ key: `growth-${date}`, lane: 'growth', date, title: 'Output' })
-    return events.filter((event) => event.date <= '2027-12-18').sort((a, b) => a.date.localeCompare(b.date))
-  })(),
+/** The year ahead of a day: dates are announced long before, figures are what was expected then. */
+function calendarOn(knownOn: string | null): ReleaseCalendar {
+  const today = knownOn ?? TODAY, first = today.slice(0, 7), to = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`
+  const { next } = INFLATION_KNOWN[knownOn ?? 'today']
+  const events: LaneEvent[] = []
+  for (let index = 0; index <= 12; index += 1) {
+    const month = monthsAfter(first, index), period = monthsAfter(month, -1)
+    events.push({ key: `own-${month}`, lane: 'own', date: releaseDay(period), title: `${formatInstrumentDate(period).slice(0, 3)} prices`, major: true, facts: period === next.period ? [{ label: 'Expected', value: percent(next.expected) }, { label: 'Before', value: percent(next.last) }] : undefined })
+    events.push({ key: `jobs-${month}`, lane: 'jobs', date: jobsDay(month), title: 'Jobs' })
+    if (['01', '04', '07', '10'].includes(month.slice(5))) events.push({ key: `growth-${month}`, lane: 'growth', date: outputDay(month), title: 'Output' })
+  }
+  for (const date of decisionDays('USD')) events.push({ key: `fed-${date}`, lane: 'fed', date, title: 'Rate decision', href: boardHref('central-bank', 'federal-reserve'), major: true })
+  const from = `${first}-01`
+  return {
+    from, today, to,
+    lanes: [{ key: 'own', label: 'US inflation' }, { key: 'jobs', label: 'Jobs' }, { key: 'fed', label: 'Federal Reserve' }, { key: 'growth', label: 'Growth' }],
+    events: events.filter((event) => event.date >= from && event.date <= to).sort((a, b) => a.date.localeCompare(b.date)),
+  }
 }
+/** Output comes out on the last Thursday of the month after a quarter. */
+const outputDay = (month: string): string => {
+  let day = 31
+  while (new Date(`${month}-${day}T00:00:00Z`).getUTCMonth() + 1 !== Number(month.slice(5)) || new Date(`${month}-${day}T00:00:00Z`).getUTCDay() !== 4) day -= 1
+  return `${month}-${day}`
+}
+export const INFLATION_CALENDARS: Choices<ReleaseCalendar> = Object.fromEntries([['today', calendarOn(null)], ...KNOWN_DATES.map((date) => [date, calendarOn(date)] as const)])
 
 /* ---------- Markets ---------- */
 
@@ -270,7 +314,7 @@ export const MOVED_ASSETS: readonly MovedAsset[] = ASSETS.map(({ key, name, href
 
 const REACTIONS = new Map(ASSETS.map((asset, order) => [asset.key, SURPRISES.map((item, index) => {
   const random = seeded(8000 + order * 400 + index)
-  const surprise = round(item.exact / USUAL_SURPRISE, 2)
+  const surprise = item.exact / USUAL_SURPRISE
   const move = round(asset.move * surprise + bell(random) * asset.noise, 2)
   const pull = Math.sign(surprise) * asset.drift * Math.sign(asset.move)
   let level = move
@@ -314,15 +358,19 @@ const COMPANIES = COMPANY_SECTORS.flatMap(([sector, sectorName, base], order) =>
 function marketsOn(knownOn: string | null): IndicatorMarkets {
   const day = knownOn ?? TODAY
   const out = SURPRISES.filter((item) => releaseDay(item.period) <= day)
+  // A surprise is measured against the usual size of the ones seen by then.
+  const usual = USUAL_SURPRISE / average(out.map((item) => Math.abs(item.exact)))
+  /** Whether that many trading days after a release were over by the page's day. */
+  const over = (releasedOn: string, tradingDays: number) => Date.parse(releasedOn) + Math.ceil((tradingDays * 7) / 5) * 86_400_000 <= Date.parse(day)
   const sided = { above: out.filter((item) => item.rounded > 0), below: out.filter((item) => item.rounded < 0) }
   return {
     assets: Object.fromEntries(ASSETS.map(({ key, unit }): [string, AssetReaction] => {
       const seen = REACTIONS.get(key)!.filter((item) => item.releasedOn <= day)
-      const after: AfterRelease[] = seen.flatMap((item) => (item.side ? [{ period: item.period, side: item.side, days: item.days }] : [])).slice(-24)
+      const after: AfterRelease[] = seen.flatMap((item) => (item.side && over(item.releasedOn, 20) ? [{ period: item.period, side: item.side, days: item.days }] : [])).slice(-24)
       const middleOf = (side: 'above' | 'below') => Array.from({ length: 21 }, (_, step) => round(quantile(after.filter((item) => item.side === side).map((item) => item.days[step]), 0.5), unit === 'points' ? 3 : 2))
       return [key, {
         sameDay: Object.fromEntries([['5', 60], ['10', 120]].map(([years, count]) => {
-          const dots = seen.slice(-Number(count)).map(({ period, surprise, move }) => ({ period, surprise, move }))
+          const dots = seen.slice(-Number(count)).map(({ period, surprise, move }) => ({ period, surprise: round(surprise * usual, 2), move }))
           return [years, { dots, fit: fitOf(dots) }]
         })),
         after,
@@ -333,7 +381,7 @@ function marketsOn(knownOn: string | null): IndicatorMarkets {
       const count = Math.round(out.length * covered)
       const from = out.length - count
       const averageOf = (side: readonly (typeof out)[number][]) => {
-        const moves = side.filter((item) => out.indexOf(item) >= from).map((item) => (item.exact / USUAL_SURPRISE) * move * grows + bell(seeded(20_000 + order * 1000 + horizon * 300 + out.indexOf(item))) * noise * Math.sqrt(Number(days)) * 0.7)
+        const moves = side.filter((item) => out.indexOf(item) >= from && over(releaseDay(item.period), Number(days) - 1)).map((item) => (item.exact / USUAL_SURPRISE) * move * grows + bell(seeded(20_000 + order * 1000 + horizon * 300 + out.indexOf(item))) * noise * Math.sqrt(Number(days)) * 0.7)
         return moves.length ? round(average(moves)) : 0
       }
       const enough = count >= 24
@@ -363,7 +411,7 @@ const WORDS: Record<string, readonly string[]> = {
   wages: ['Wage costs rose 5%, more than the prices we charge.', 'New contracts fix wage costs for three years.', 'Wage costs are 38% of our expenses.'],
 }
 
-export const INFLATION_MENTIONS: IndicatorMentions = {
+const MENTIONS: IndicatorMentions = {
   years: YEARS.map((year): HeatColumn => ({ key: String(year), label: String(year), short: `'${String(year).slice(2)}` })),
   phrases: Object.fromEntries(PHRASES.map(([key, label, weight], phrase) => [key, {
     label,
@@ -385,33 +433,43 @@ export const INFLATION_MENTIONS: IndicatorMentions = {
   }))]))])),
 }
 
+/** By the reports out on a day: a year counts once it is over, and so are the words quoted from it. */
+function mentionsOn(day: string): IndicatorMentions {
+  const shown = MENTIONS.years.flatMap((year, index) => (day === TODAY || year.key < day.slice(0, 4) ? [index] : []))
+  return {
+    years: shown.map((index) => MENTIONS.years[index]),
+    phrases: Object.fromEntries(Object.entries(MENTIONS.phrases).map(([key, phrase]) => [key, { ...phrase, rows: phrase.rows.map((row) => ({ ...row, cells: shown.map((index) => row.cells[index]) })) }])),
+    passages: Object.fromEntries(Object.entries(MENTIONS.passages).map(([key, sectors]) => [key, Object.fromEntries(Object.entries(sectors).map(([sector, items]) => [sector, items.filter((item) => item.date <= day)]))])),
+  }
+}
+export const INFLATION_MENTIONS: Choices<IndicatorMentions> = Object.fromEntries([['today', mentionsOn(TODAY)], ...KNOWN_DATES.map((date) => [date, mentionsOn(date)] as const)])
+
 /* ---------- What each climate brought ---------- */
 
 const CLIMATE_ASSETS = [['Shares', [9.5, 7.4, 0.4], 13], ['Government bonds', [4.6, 2.2, -2.6], 6.5], ['Gold', [1.4, 1.8, 9.2], 14], ['Cash', [1.6, 0.8, -1.2], 1.6]] as const
 const LEVELS = ['low', 'middle', 'high'] as const
 
-export const INFLATION_CLIMATES: { limits: { low: number; high: number }; rows: Choices<Choices<readonly ClimateRow[]>> } = (() => {
-  const values = INFLATION_12M.map((point) => point.value)
+/** What followed low and high inflation, by the months, the figures and the limits of a day. */
+function climatesOn(day: string): { limits: { low: number; high: number }; rows: Choices<readonly ClimateRow[]> } {
+  const points = knownBy(day), values = points.map((point) => point.value), until = last(points).date
   const limits = { low: round(quantile(values, 1 / 3), 1), high: round(quantile(values, 2 / 3), 1) }
   const levelOf = (value: number) => (value < limits.low ? 'low' : value < limits.high ? 'middle' : 'high')
   const episodes: { level: (typeof LEVELS)[number]; from: string; to: string; rising: boolean }[] = []
-  INFLATION_12M.forEach((point, index) => {
+  points.forEach((point, index) => {
     const level = levelOf(point.value)
     const open = episodes.at(-1)
     if (open?.level === level) open.to = point.date
-    else episodes.push({ level, from: point.date, to: point.date, rising: index > 0 ? point.value > INFLATION_12M[index - 1].value : false })
+    else episodes.push({ level, from: point.date, to: point.date, rising: index > 0 ? point.value > points[index - 1].value : false })
   })
   // A stretch of under half a year is a crossing, not a climate.
-  const long = episodes.filter((episode) => monthsAfter(episode.from, 5) <= episode.to && monthsAfter(episode.from, 12) <= LAST_MONTH)
-  const rowsFor = (day: string, way: string): ClimateRow[] => CLIMATE_ASSETS.flatMap(([asset, middles, wide], order) => LEVELS.map((level, at) => {
-    const results = long.map((episode, index): ClimateEpisode & { level: string; rising: boolean } => ({
+  const long = episodes.filter((episode) => monthsAfter(episode.from, 5) <= episode.to && monthsAfter(episode.from, 12) <= until)
+  const rowsFor = (way: string): ClimateRow[] => CLIMATE_ASSETS.flatMap(([asset, middles, wide], order) => LEVELS.map((level, at) => {
+    const results = long.map((episode): ClimateEpisode & { level: string; rising: boolean } => ({
       level: episode.level, rising: episode.rising, from: episode.from, to: monthsAfter(episode.from, 12),
-      value: round(middles[at] + (episode.rising ? -1 : 1) * wide * 0.12 + bell(seeded(40_000 + order * 500 + index)) * wide * 0.75, 1),
-    })).filter((episode) => episode.level === level && episode.to <= day && (way === 'all' || episode.rising === (way === 'rising')))
+      value: round(middles[at] + (episode.rising ? -1 : 1) * wide * 0.12 + bell(seeded(40_000 + order * 5000 + Number(episode.from.slice(0, 4)) * 12 + Number(episode.from.slice(5)))) * wide * 0.75, 1),
+    })).filter((episode) => episode.level === level && episode.to <= until && (way === 'all' || episode.rising === (way === 'rising')))
     return { asset, level, episodes: results.map(({ from, to, value }) => ({ from, to, value })), middle: results.length ? round(quantile(results.map((episode) => episode.value), 0.5), 1) : 0 }
   }))
-  return {
-    limits,
-    rows: Object.fromEntries(['today', ...KNOWN_DATES].map((date) => [date, Object.fromEntries(['all', 'rising', 'falling'].map((way) => [way, rowsFor((date === 'today' ? TODAY : date).slice(0, 7), way)]))])),
-  }
-})()
+  return { limits, rows: Object.fromEntries(['all', 'rising', 'falling'].map((way) => [way, rowsFor(way)])) }
+}
+export const INFLATION_CLIMATES = Object.fromEntries([['today', climatesOn(TODAY)], ...KNOWN_DATES.map((date) => [date, climatesOn(date)] as const)])
