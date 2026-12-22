@@ -55,19 +55,19 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
         <InstrumentPanel title={`${own.label} yield`} meta="Percent a year">
           <SeriesChart key={`${term}-${second}-${inflation}`} ariaLabel={`${own.label} US government yield`} headline="level" unit={YIELD} series={lines} ranges={ranges} defaultRange="10Y" />
           <ChoiceRow>
-            <ChoiceControl analyticsId="yields_second" label="Second maturity" value={other ? second : 'none'} onChange={setSecond} options={[{ key: 'none', label: 'Alone' }, ...data.maturities.filter((item) => item.key !== term)]} />
+            <ChoiceControl analyticsId="yields_second" label="Second maturity" value={other ? second : 'none'} onChange={setSecond} options={[{ key: 'none', label: 'None' }, ...data.maturities.filter((item) => item.key !== term)]} />
             <FilterChip label="Inflation" active={inflation} onClick={() => setInflation((shown) => !shown)} analyticsId="yields_inflation" />
           </ChoiceRow>
         </InstrumentPanel>
       )}
       rail={<ConnectedTo connections={data.connections} miniPeriod="12 months" />}
     >
-      <ResearchChapter id="pay" label="What each term pays" measure={RATE}>
+      <ResearchChapter id="pay" label="Yields by maturity" measure={RATE}>
         <PanelPair inside>
-          <InstrumentPanel title="What $1,000 earns" meta="US$ in a year, by years to repayment" note="Shorter than a year: renewed at the same yield.">
-            <Columns ariaLabel="What $1,000 earns in a year, by years to repayment" unit={{ kind: 'money', currency: 'USD' }} series={['Interest']} itemName="Term" selected={term} height="13rem" fills items={data.pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.earns] }))} />
+          <InstrumentPanel title="Interest on $1,000" meta="US$ in a year, by years to repayment" note="Shorter than a year: renewed at the same yield.">
+            <Columns ariaLabel="Interest on $1,000 in a year, by years to repayment" unit={{ kind: 'money', currency: 'USD' }} series={['Interest']} itemName="Term" selected={term} height="13rem" fills items={data.pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.earns] }))} />
           </InstrumentPanel>
-          <InstrumentPanel title="How yields moved" meta="Points, by years to repayment" measure={GAP}>
+          <InstrumentPanel title="Change in yields" meta="Points, by years to repayment" measure={GAP}>
             <Columns ariaLabel="Change of the yield in a week and in a month, by years to repayment" unit={POINTS} signed layout="grouped" series={['In 1 week', 'In 1 month']} itemName="Term" selected={term} height="13rem" fills items={data.pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.week, item.month] }))} />
           </InstrumentPanel>
         </PanelPair>
@@ -96,13 +96,13 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
             />
           </InstrumentPanel>
           <InstrumentPanel title={`US minus ${place}`} meta={`${own.label} yield, points`} measure={GAP}>
-            <ChoiceRow><ChoiceControl analyticsId="yields_against" label="Against" value={against} onChange={setAgainst} options={neighbours} /></ChoiceRow>
+            <ChoiceRow><ChoiceControl analyticsId="yields_against" label="Country" value={against} onChange={setAgainst} options={neighbours} /></ChoiceRow>
             <SeriesChart key={extra.key} ariaLabel={`US ${own.label} yield minus ${place}`} headline="level" unit={POINTS} series={[extra.series]} ranges={extra.ranges} defaultRange="All" fill="zero" />
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>
 
-      <ResearchChapter id="month" label="Day by day" measure={RATE} actions={<ChoiceControl analyticsId="yields_month" label="Month" value={monthKey} onChange={setMonth} options={data.months} />}>
+      <ResearchChapter id="month" label="Daily changes" measure={RATE} actions={<ChoiceControl analyticsId="yields_month" label="Month" value={monthKey} onChange={setMonth} options={data.months} />}>
         <PanelPair inside wide="first">
           <InstrumentPanel title={`${own.label} yield, daily change`} meta="Points">
             <p className={styles.stat}><strong>{formatSignedInstrumentValue(month.total[term], POINTS)}</strong> in {month.label}</p>
@@ -114,7 +114,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
               }))}
             />
           </InstrumentPanel>
-          <InstrumentPanel title="What happened" meta="Change that day, points">
+          <InstrumentPanel title="Events" meta="Change that day, points">
             <ul className={styles.events}>
               {month.events.map((event) => (
                 <li key={event.key}>

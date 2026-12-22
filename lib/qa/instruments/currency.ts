@@ -257,11 +257,11 @@ export function euroOverview(reader: Reader): CurrencyOverview {
   const view: CurrencyOverview = {
     identity: { ...EURO_IDENTITY, ...said(reader) },
     facts: [
-      { key: 'basket', label: 'Against its trade basket', value: { number: changeOver(BASKET, '1Y', PRICE_CHANGE)!.value, unit: PERCENT, signed: 'price' }, note: 'in 1 year' },
+      { key: 'basket', label: 'Against trade basket', value: { number: changeOver(BASKET, '1Y', PRICE_CHANGE)!.value, unit: PERCENT, signed: 'price' }, note: 'in 1 year' },
       { ...pairYear, key: 'pair', label: `Against the ${NAMES[other]}`, note: 'in 1 year' },
       { key: 'policy', label: 'ECB rate', value: { number: policyOn('EUR', LAST_DAY)!, unit: { kind: 'percent', decimals: 2 } }, note: `next decision ${formatInstrumentDate(nextDecision('EUR', LAST_DAY))}` },
       { key: 'gap', label: `2-year rate, euro less ${SHORT_NAMES[other]}`, value: { number: gap, unit: { kind: 'points' }, signed: 'neutral' }, note: formatInstrumentDate(LAST_DAY) },
-      { key: 'real', label: 'Against its usual value', value: { number: realGap, unit: PERCENT, signed: 'neutral' }, note: 'after inflation, 20-year average' },
+      { key: 'real', label: 'Against usual value', value: { number: realGap, unit: PERCENT, signed: 'neutral' }, note: 'after inflation, 20-year average' },
       // What options price: a middling year's daily move over the 63 trading days of a quarter.
       { key: 'priced', label: 'Expected move, 3 months', value: { text: `±${formatInstrumentValue(round(usualMove(rate, '1Y') * 1.48 * Math.sqrt(63) * 0.55, 1), PERCENT)}` }, note: `against the ${SHORT_NAMES[other]}, by options` },
     ],
@@ -417,7 +417,7 @@ export const EURO_COMPANIES: CurrencyCompanies = {
   stated: { 'profit/2025': statedRows('profit', 2025), 'profit/2024': statedRows('profit', 2024), 'equity/2025': statedRows('equity', 2025), 'equity/2024': statedRows('equity', 2024) },
   growth: [growthOf('QALG', 971, [9, 7, 4, 3, 2, 1, 1, 2, 4, 5, 6, 5], 0.76), growthOf('QAMR', 977, [6, 4, 2, -1, -3, -2, 1, 2, 3, 2, 3, 4], 0.62), growthOf('QAFD', 983, [6, 5, 4, 3, 3, 3, 2, 2, 3, 3, 3, 4], 0.35)],
   sellsWhere: {
-    stages: [{ key: 'home', name: 'Based in' }, { key: 'company', name: 'Reports in EUR' }, { key: 'place', name: 'Sells in' }],
+    stages: [{ key: 'home', name: 'Home country' }, { key: 'company', name: 'Companies' }, { key: 'place', name: 'Sales region' }],
     nodes: [
       ...HOMES.map((home) => ({ key: home, name: home, stage: 'home', value: through(home), href: boardHref('country', home.toLowerCase()) })),
       ...[...SALES].sort((a, b) => HOMES.indexOf(homeOf(a[0])) - HOMES.indexOf(homeOf(b[0])) || b[1] - a[1]).map(([code]) => ({ key: code, name: companyName(code), stage: 'company', value: through(code), href: `/stocks/${code}` })),

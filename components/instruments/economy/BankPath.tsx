@@ -26,12 +26,12 @@ export default function BankPath({ data }: { data: Path }) {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="The path ahead" meta="Policy rate, middle of the range">
+        <InstrumentPanel title="Expected rate path" meta="Policy rate, middle of the range">
           <ExpectedPath
-            ariaLabel="Policy rate and where it is expected"
+            ariaLabel="Policy rate and expected path"
             unit={RATE}
             data={{ actual: { ...actual, points: actual.points.filter((point) => point.date >= '2021-01') }, expected: [data.market, data.officials, data.survey], rangeLabels: [data.rangeLabel], earlier: before === 'earlier' ? data.lastYear : undefined }}
-            editionLabel="Market on"
+            editionLabel="Date"
             stepped
             legendBelow
             eachNamed={false}
@@ -56,12 +56,12 @@ function Meetings({ data }: { data: Path }) {
   const rate = data.actual.points.filter((point) => point.date >= points[0].date.slice(0, 7))
   return (
     <InstrumentPanel
-      title="How expectations changed"
+      title="Expected rate history"
       meta="Rate the market expects after one meeting, each close"
       actions={<ChoiceControl listed label="Meeting" options={data.meetings.map((item) => ({ key: item.key, label: formatInstrumentDate(item.date) }))} value={key} onChange={setKey} />}
     >
       <dl className={styles.figures}>
-        <div><dt>Market expects now</dt><dd>{formatInstrumentValue(points[points.length - 1].value, RATE)}</dd></div>
+        <div><dt>Expected now</dt><dd>{formatInstrumentValue(points[points.length - 1].value, RATE)}</dd></div>
         <div><dt>Change since {formatInstrumentDate(points[0].date)}</dt><dd>{formatInstrumentChange(meeting.change)}</dd></div>
       </dl>
       <SeriesChart
@@ -82,18 +82,18 @@ function Past({ data }: { data: Path }) {
   return (
     <ResearchChapter
       id="past"
-      label="Were past paths right?"
+      label="Forecast record"
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={<ChoiceControl label="Source" options={data.past.map((item) => ({ key: item.key, label: item.label }))} value={source} onChange={setSource} />}
     >
       <PanelPair wide="first" inside>
-        <InstrumentPanel title="Paths and what followed" meta={`${shown.editions.length} paths`}>
+        <InstrumentPanel title="Past paths" meta={`${shown.editions.length} paths`}>
           <ExpectedPath
             key={source}
             ariaLabel={`Past paths, ${shown.label}`}
             unit={RATE}
             data={{ actual: { ...data.actual, points: data.actual.points.filter((point) => point.date >= '2014-06') }, expected: [], earlier: shown.editions }}
-            editionLabel="Path of"
+            editionLabel="Date"
             defaultEdition={shown.editions.find((item) => item.asOf.startsWith('2021-12'))?.key}
           />
         </InstrumentPanel>
@@ -107,9 +107,9 @@ function Past({ data }: { data: Path }) {
 
 function Quarters({ data: { outcomes } }: { data: Path }) {
   return (
-    <ResearchChapter id="outcomes" label="Chance of each rate" measure={FUNDAMENTALS_MEASURES.dividends}>
-      <InstrumentPanel title="Quarter by quarter" meta="Darker is likelier">
-        <HeatStrip ariaLabel="Chance of each rate by quarter" columns={outcomes.quarters} rows={outcomes.rows} scale={{ kind: 'amount', unit: CHANCE, min: 0, max: 45 }} valueLabel="Chance" endLabel="Today" />
+    <ResearchChapter id="outcomes" label="Rate probabilities" measure={FUNDAMENTALS_MEASURES.dividends}>
+      <InstrumentPanel title="By quarter" meta="Darker is likelier">
+        <HeatStrip ariaLabel="Rate probabilities by quarter" columns={outcomes.quarters} rows={outcomes.rows} scale={{ kind: 'amount', unit: CHANCE, min: 0, max: 45 }} valueLabel="Chance" endLabel="Today" />
       </InstrumentPanel>
     </ResearchChapter>
   )

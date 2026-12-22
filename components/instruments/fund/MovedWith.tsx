@@ -11,7 +11,7 @@ import type { Factor, FundExposure } from '@/lib/instruments/fund'
 import styles from './MovedWith.module.css'
 
 const LINK = { kind: 'index', decimals: 2 } as const
-const VIEWS = [{ key: 'time', label: 'Over time' }, { key: 'weeks', label: 'Week by week' }] as const
+const VIEWS = [{ key: 'time', label: 'Over time' }, { key: 'weeks', label: 'By week' }] as const
 type View = (typeof VIEWS)[number]['key']
 
 /**
@@ -27,7 +27,7 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
     <div className={styles.root} data-spread-path="">
       <ChoiceRow><ChoiceControl options={windows} value={span} onChange={setSpan} label="Window" analyticsId="fund_link_window" /></ChoiceRow>
       <p className={styles.scale}>1 is always together, −1 always opposite</p>
-      <RankedBars ariaLabel="Moved with" unit={LINK} signed="neutral" max={1} selected={key ?? undefined} onSelect={(next) => setKey(next === key ? null : next)} rows={[...factors].sort((a, b) => Math.abs(b.link[span]) - Math.abs(a.link[span])).map((item) => ({ key: item.key, name: item.name, value: item.link[span] }))} />
+      <RankedBars ariaLabel="Correlation" unit={LINK} signed="neutral" max={1} selected={key ?? undefined} onSelect={(next) => setKey(next === key ? null : next)} rows={[...factors].sort((a, b) => Math.abs(b.link[span]) - Math.abs(a.link[span])).map((item) => ({ key: item.key, name: item.name, value: item.link[span] }))} />
       {chosen ? (
         <section className={styles.chosen} aria-label={chosen.name} aria-live="polite">
           <div className={styles.head}>
@@ -38,12 +38,12 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
           {view === 'time' ? (
             <SeriesChart
               key={chosen.key}
-              ariaLabel={`Link with ${chosen.name} over the year before each date`}
+              ariaLabel={`Correlation with ${chosen.name} over the year before each date`}
               headline="level"
               unit={LINK}
               series={[chosen.through.series]}
               ranges={[]}
-              area={{ label: 'Where it could lie', points: chosen.through.range }}
+              area={{ label: 'Margin of error', points: chosen.through.range }}
               reference={{ value: 0, label: 'No link' }}
               height="15rem"
             />

@@ -99,17 +99,17 @@ export default function InstrumentGallery() {
           </InstrumentPanel>
         </Piece>
         <Piece title="Bars: around zero, one missing">
-          <InstrumentPanel title="Against others" meta="Change in 1 year">
+          <InstrumentPanel title="Change by currency" meta="Change in 1 year">
             <RankedBars ariaLabel="Euro against other currencies" unit={{ kind: 'percent' }} rows={PAIRS} signed="price" />
           </InstrumentPanel>
         </Piece>
       </div>
 
       <div className={styles.pair}>
-        <Piece title="Connected to: full">
+        <Piece title="Related: full">
           <ConnectedTo connections={CONNECTIONS} miniPeriod="12 months" />
         </Piece>
-        <Piece title="Connected to: one">
+        <Piece title="Related: one">
           <ConnectedTo connections={CONNECTIONS.slice(0, 1)} />
         </Piece>
       </div>

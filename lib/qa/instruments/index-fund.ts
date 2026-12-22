@@ -133,17 +133,17 @@ const beside = (currency: string): CompareSeries[] => REGIONS.map(({ key, label,
 
 const [PRICES_EXPECTED, PRICES_BEFORE] = [EXPECTED_INFLATION, latest(INFLATION_12M).value].map((value) => formatInstrumentValue(value, { kind: 'percent' }))
 const EVENTS: LaneEvent[] = ([
-  ['results', '2026-12-21', 'Qa Rail', 'QAR', [['Expected a share', '$2.14'], ['Swing priced in', '±4.1%']]],
-  ['results', '2026-12-22', 'Qa Drinks', 'QADR', [['Expected a share', '$0.88'], ['Swing priced in', '±3.2%']]],
+  ['results', '2026-12-21', 'Qa Rail', 'QAR', [['Expected a share', '$2.14'], ['Expected swing', '±4.1%']]],
+  ['results', '2026-12-22', 'Qa Drinks', 'QADR', [['Expected a share', '$0.88'], ['Expected swing', '±3.2%']]],
   ['economy', '2026-12-23', 'US consumer spending', null, [['Expected', '0.3%'], ['Before', '0.2%']]],
   ['index', '2026-12-21', 'Quarterly change of members', null, [['Join', '3'], ['Leave', '3']]],
   ['dividends', '2026-12-28', 'Qa Card Network', 'QACN', [['A share', '$0.61']]],
   ['economy', '2027-01-08', 'US jobs report', null, [['Expected', '120,000'], ['Before', '98,000']]],
   ['results', '2027-01-07', 'Qa Memory Stores', null, [['Expected a share', '$1.32']]],
   ['dividends', '2027-01-05', 'Qa Pharma Nord', 'QAPN', [['A share', '$0.74']]],
-  ['results', '2027-01-14', 'Qa Mutual Insurance', 'QAMI', [['Expected a share', '$3.05'], ['Swing priced in', '±3.8%']]],
+  ['results', '2027-01-14', 'Qa Mutual Insurance', 'QAMI', [['Expected a share', '$3.05'], ['Expected swing', '±3.8%']]],
   ['economy', '2027-01-13', 'US inflation', null, [['Expected', PRICES_EXPECTED], ['Before', PRICES_BEFORE]]],
-  ['results', '2027-01-15', 'Qa Diagnostics', 'QADX', [['Expected a share', '$1.96'], ['Swing priced in', '±5.0%']]],
+  ['results', '2027-01-15', 'Qa Diagnostics', 'QADX', [['Expected a share', '$1.96'], ['Expected swing', '±5.0%']]],
 ] as const).filter((event) => event[2] !== 'Qa Memory Stores').map(([lane, date, title, code, facts]): LaneEvent => ({
   key: `${lane}-${date}-${title}`, lane, date, title, ...(code ? { href: stockHref(code) } : title === 'US inflation' ? { href: boardHref('macro', 'us-inflation') } : {}),
   major: ['US jobs report', 'US inflation', 'Quarterly change of members'].includes(title), facts: facts.map(([label, value]) => ({ label, value })),
@@ -163,11 +163,11 @@ const factsIn = (currency: string): InstrumentFact[] => {
   const price = inCurrency(US_PRICE, currency), high = price.reduce((most, point) => (point.value > most.value ? point : most))
   return [
     changeFact(price, '1M', PRICE_ONLY),
-    { key: 'high', label: 'Below its high', value: { number: round((latest(price).value / high.value - 1) * 100), unit: PERCENT, signed: 'neutral' }, note: `price, ${formatInstrumentDate(high.date)}` },
+    { key: 'high', label: 'Below high', value: { number: round((latest(price).value / high.value - 1) * 100), unit: PERCENT, signed: 'neutral' }, note: `price, ${formatInstrumentDate(high.date)}` },
     { key: 'price', label: 'Price to next earnings', value: { number: FORWARD.at(-1)!.value, unit: TIMES }, note: '12 months ahead', range: rangeOver(FORWARD, 'All', TIMES) },
     { key: 'ten', label: 'Largest 10', value: { number: topTen, unit: PERCENT }, note: 'of the index' },
-    { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), price, '1Y'), unit: PERCENT }, note: 'of the price' },
-    { key: 'swing', label: 'Swing priced in', value: { text: '±4.3%' }, note: 'next month' },
+    { key: 'paid', label: 'Payouts, 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), price, '1Y'), unit: PERCENT }, note: 'of the price' },
+    { key: 'swing', label: 'Expected swing', value: { text: '±4.3%' }, note: 'next month' },
   ]
 }
 const connectionsIn = (currency: string): Connection[] => [
@@ -328,8 +328,8 @@ const UNCHANGED = UNCHANGED_FROM.map((year) => {
     return { date: point.date, value: round((point.value / kept[0].value) * 100 * Math.exp(index === 0 ? 0 : behind)) }
   })
   const series: InstrumentSeries[] = [
-    { key: 'index', label: 'As it changed', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
-    { key: 'list', label: 'The old list, never changed', points: list },
+    { key: 'index', label: 'With changes', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
+    { key: 'list', label: 'Without changes', points: list },
   ]
   return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE, basis: 'with dividends' as const })) }
 })
@@ -338,7 +338,7 @@ export const SP500_MEMBERS: IndexMembers = {
   then: {
     groupings: [
       { key: 'sector', label: 'Sector', parts: SECTOR_PARTS, points: streamOf(SECTOR_PARTS, { tech: [[1990, 8], [1999, 29], [2002, 14], [2012, 19]], finance: [[1990, 8], [2006, 22], [2009, 14]], health: [[1990, 11], [1998, 12], [2012, 13]], energy: [[1990, 13], [2000, 6], [2008, 13], [2020, 3]], shops: [[1990, 21], [2005, 20], [2015, 21]], industry: [[1990, 21], [2005, 15]], media: [[1990, 9], [2000, 7], [2010, 5]], utilities: [[1990, 9], [2005, 5]] }, nowSectors, 2601) },
-      { key: 'earned', label: 'Where they earn', parts: EARNED_PARTS, points: streamOf(EARNED_PARTS, { us: [[1990, 72], [2010, 60]], europe: [[1990, 13], [2010, 16]], asia: [[1990, 4], [2010, 9]], other: [[1990, 7], [2010, 8]], unknown: [[1990, 4], [2010, 7]] }, nowEarned, 2603) },
+      { key: 'earned', label: 'Sales region', parts: EARNED_PARTS, points: streamOf(EARNED_PARTS, { us: [[1990, 72], [2010, 60]], europe: [[1990, 13], [2010, 16]], asia: [[1990, 4], [2010, 9]], other: [[1990, 7], [2010, 8]], unknown: [[1990, 4], [2010, 7]] }, nowEarned, 2603) },
     ],
     frames: TOP,
   },

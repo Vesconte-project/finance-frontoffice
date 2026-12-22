@@ -46,7 +46,7 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Debt falling due" meta={debts === 'bonds' ? 'Bonds, US$ by year' : 'Bonds and loans, US$ by year'}>
+        <InstrumentPanel title="Debt maturities" meta={debts === 'bonds' ? 'Bonds, US$ by year' : 'Bonds and loans, US$ by year'}>
           <Columns
             ariaLabel="Corporate debt falling due by year" unit={DOLLARS} series={['Safer companies', 'Riskier companies']} tickLabel="As seen a year ago" itemName="Year" written="totals" height="clamp(13rem, 8rem + 12vw, 20rem)" selected={year} onSelect={setYear}
             items={years.map((item) => ({ key: item.key, label: item.label, name: `Due in ${item.label}`, values: [item.amounts.investment, item.amounts['high-yield']], ...(item.before === null ? {} : { tick: item.before }) }))}
@@ -61,14 +61,14 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
             <p className={styles.stat}><strong>{formatInstrumentValue(chosen.covered.amount, DOLLARS)}</strong> of {formatInstrumentValue(chosen.total, DOLLARS)} is owed by companies we cover</p>
             <span className={styles.share} role="img" aria-label={`${chosen.covered.share}% of the whole`}><i style={{ width: `${chosen.covered.share}%` }} /></span>
             <p className={styles.under}>{chosen.companies.length < chosen.covered.companies ? `${chosen.companies.length} largest of ${chosen.covered.companies} companies` : 'Every company we cover'}, {debts === 'bonds' ? 'bonds' : 'bonds and loans'}</p>
-            <RankedBars flows ariaLabel={`Companies we cover with debt due in ${chosen.label}`} unit={DOLLARS} rows={chosen.companies} />
+            <RankedBars flows ariaLabel={`Covered companies with debt due in ${chosen.label}`} unit={DOLLARS} rows={chosen.companies} />
           </section>
         </InstrumentPanel>
       )}
     >
-      <ResearchChapter id="cost" label="What renewing costs" measure={COST}>
+      <ResearchChapter id="cost" label="Refinancing cost" measure={COST}>
         <div className={styles.stack}>
-          <InstrumentPanel title="Old rate, new rate" meta={`${gradeName}, by year due`}>
+          <InstrumentPanel title="Old and new rates" meta={`${gradeName}, by year due`}>
             <ChoiceRow>
               <ChoiceControl analyticsId="credit_cost_grade" label={gradeView.label} value={grade} onChange={setGrade} options={viewOptions(gradeView)} />
               <ChoiceControl analyticsId="credit_cost_sector" label="Sector" value={costSector} onChange={setCostSector} options={data.sectors} />
@@ -81,7 +81,7 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
           </InstrumentPanel>
           <InstrumentPanel title="Added interest by company" meta="Percent of operating profit" note="Renewed at each company's yield today. Operating profit of the last 12 months.">
             <ChoiceRow>
-              <ChoiceControl analyticsId="credit_ahead" label="Due within" value={ahead} onChange={setAhead} options={AHEAD} />
+              <ChoiceControl analyticsId="credit_ahead" label="Due date" value={ahead} onChange={setAhead} options={AHEAD} />
               <ChoiceControl analyticsId="credit_felt_sector" label="Sector" value={feltSector} onChange={setFeltSector} options={data.sectors} />
             </ChoiceRow>
             <RankedBars flows ariaLabel="Added interest as a share of operating profit" unit={{ kind: 'percent' }} rows={felt.map((row) => ({ key: row.key, name: row.name, href: row.href, value: row.share, basis: `${formatInstrumentValue(row.due, DOLLARS)} due, pays ${formatInstrumentValue(row.coupon, YIELD)}` }))} />
@@ -89,9 +89,9 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
         </div>
       </ResearchChapter>
 
-      <ResearchChapter id="door" label="Is new money available" measure={DEBT}>
+      <ResearchChapter id="door" label="New lending" measure={DEBT}>
         <PanelPair inside>
-          <InstrumentPanel title="New bonds sold" meta="US$, by month" note="December so far.">
+          <InstrumentPanel title="New bonds" meta="US$, by month" note="December so far.">
             <ChoiceRow>
               <ChoiceControl analyticsId="credit_split" label="Split" value={split} onChange={setSplit} options={[{ key: 'grades', label: 'By borrower' }, { key: 'uses', label: 'By use' }]} />
               <ChoiceControl analyticsId="credit_months" label="Months" value={months} onChange={setMonths} options={[{ key: '12', label: '1 year' }, { key: '36', label: '3 years' }]} />
@@ -101,7 +101,7 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
               items={issued.map((item) => ({ key: item.month, label: formatMonthTick(item.month) ?? item.month, name: `${formatInstrumentDate(item.month)}${item.partial ? ', so far' : ''}`, values: item[split === 'grades' ? 'grades' : 'uses'], tick: item.usual }))}
             />
           </InstrumentPanel>
-          <InstrumentPanel title="Banks tightening loans" meta="Banks tightening minus easing, percent" measure={COST}>
+          <InstrumentPanel title="Bank lending standards" meta="Banks tightening minus easing, percent" measure={COST}>
             <ChoiceRow><ChoiceControl analyticsId="credit_firms" label="Borrowers" value={firms} onChange={setFirms} options={[{ key: 'large', label: 'Large firms' }, { key: 'small', label: 'Small firms' }]} /></ChoiceRow>
             <Columns
               ariaLabel={`Net share of banks tightening loans to ${firms} firms`} unit={{ kind: 'percent', decimals: 0 }} signed series={['Tighter minus easier']} itemName="Quarter" height="18.75rem"

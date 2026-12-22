@@ -270,19 +270,18 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
   const total = round((Math.exp(whole) - 1) * 100, 1)
   const scale = whole === 0 ? 100 : ((Math.exp(whole) - 1) * 100) / whole
   const parts: SplitPart[] = [
-    { key: 'profits', name: 'Profits grew', value: round((price - paid) * scale, 1) },
-    { key: 'price', name: 'Price paid for them', value: round(paid * scale, 1) },
+    { key: 'profits', name: 'Profit growth', value: round((price - paid) * scale, 1) },
+    { key: 'price', name: 'Valuation', value: round(paid * scale, 1) },
     { key: 'payouts', name: 'Payouts', value: round((whole - price - money) * scale, 1) },
     ...(currency === own ? [] : [{ key: 'currency', name: 'Currency', value: round(money * scale, 1), href: boardHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro') }]),
   ]
-  if (parts[0].value < 0) parts[0].name = 'Profits fell'
   // The largest part takes the rounding, so the parts add up as written.
   const largest = parts.reduce((most, part) => (Math.abs(part.value) > Math.abs(most.value) ? part : most))
   largest.value = round(largest.value + total - parts.reduce((sum, part) => sum + part.value, 0), 1)
   const worst = fallsOf(mine, { most: 1 }).falls[0]
   return {
     from, to, currency, series, put: START, worth: latest(mine).value, parts, fall: worst ? { depth: worst.depth, from: worst.from, low: worst.low, words: long ? fallWords(worst) : `${formatInstrumentDate(worst.from)} to ${formatInstrumentDate(worst.low)}, ${worst.recovered ? `back ${formatInstrumentDate(worst.recovered)}` : 'not back yet'}` } : null,
-    total: { name: `${currency === own ? 'Return' : 'My return'}${long ? ' a year' : ''}`, value: total },
+    total: { name: long ? 'Return a year' : 'Return', value: total },
     range: {
       key: 'window', from,
       changes: series.map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100, 2), ...WITH_DIVIDENDS, period: `since ${formatInstrumentDate(long ? from.slice(0, 7) : from)}` })),
@@ -678,12 +677,12 @@ function sectorPairs(slug: CountrySlug, choice: CountryChoice, by: 'value' | 'pr
 type Tie = readonly [key: string, name: string, href: string | undefined, threeMonths: number, year: number, fiveYears: number, steady: number]
 const TIES: Record<CountrySlug, readonly Tie[]> = {
   portugal: [
-    ['spain', 'Spain, its largest customer', undefined, 0.8, 0.8, 0.8, 0.08], ['world', 'World stocks', boardHref('fund', 'qawld'), 0.5, 0.6, 0.6, 0.18], ['oil', 'Crude oil', boardHref('commodity', 'crude-oil'), 0.1, 0.3, 0.4, 0.34],
+    ['spain', 'Spain, largest customer', undefined, 0.8, 0.8, 0.8, 0.08], ['world', 'World stocks', boardHref('fund', 'qawld'), 0.5, 0.6, 0.6, 0.18], ['oil', 'Crude oil', boardHref('commodity', 'crude-oil'), 0.1, 0.3, 0.4, 0.34],
     ['copper', 'Copper', boardHref('commodity', 'copper'), 0.2, 0.3, 0.3, 0.2], ['us10', 'US 10-year yield', boardHref('yields', 'united-states'), -0.3, -0.1, 0.1, 0.4], ['dollar', 'US dollar', boardHref('currency', 'us-dollar'), -0.1, -0.2, -0.3, 0.22],
   ],
   japan: [
     ['dollar', 'US dollar against the yen', boardHref('currency', 'japanese-yen'), 0.4, 0.6, 0.5, 0.42], ['world', 'World stocks', boardHref('fund', 'qawld'), 0.6, 0.6, 0.6, 0.12], ['chips', 'Chip makers', undefined, 0.7, 0.5, 0.5, 0.26],
-    ['us10', 'US 10-year yield', boardHref('yields', 'united-states'), 0.1, 0.3, 0.3, 0.38], ['china', 'China, its largest customer', undefined, 0.2, 0.3, 0.3, 0.2], ['oil', 'Crude oil', boardHref('commodity', 'crude-oil'), -0.2, -0.1, 0.1, 0.3],
+    ['us10', 'US 10-year yield', boardHref('yields', 'united-states'), 0.1, 0.3, 0.3, 0.38], ['china', 'China, largest customer', undefined, 0.2, 0.3, 0.3, 0.2], ['oil', 'Crude oil', boardHref('commodity', 'crude-oil'), -0.2, -0.1, 0.1, 0.3],
   ],
 }
 function links(slug: CountrySlug, known: string | null): CountryOverview['links'] {
@@ -770,7 +769,7 @@ function leadOf(slug: CountrySlug, known: string | null): CountryLead {
       line('largest', largest.name, (groups) => groups.flatMap((group) => group.members).find((member) => member.key === largest.key)?.weight),
     ]
     return {
-      title: 'Weight of utilities', unit: PERCENT, headline: 'level', series, ranges: rangesFor(series, ['All'], { unit: 'points', tone: 'neutral', decimals: 1 }), meta: 'Share of market value',
+      title: 'Utilities weight', unit: PERCENT, headline: 'level', series, ranges: rangesFor(series, ['All'], { unit: 'points', tone: 'neutral', decimals: 1 }), meta: 'Share of market value',
     }
   }
   // Companies that sell most of what they make abroad gain when the yen falls; the others pay more for what they buy.
@@ -783,7 +782,7 @@ function leadOf(slug: CountrySlug, known: string | null): CountryLead {
   const series: InstrumentSeries[] = [{ key: 'exporters', label: 'Exporters', points: exporters }, { key: 'others', label: 'Other companies', points: others }, { key: 'dollar', label: 'US dollar', points: dollar.map(({ date, value }) => ({ date, value: round(value, 3) })) }]
   return {
     title: 'Yen and exporters', unit: PERCENT, headline: 'return', series, ranges: commonStart(series, rangesFor(series, ['10Y'], PRICE_CHANGE)),
-    stat: { label: 'Exporters when the yen falls', value: typical(exporters), unit: PERCENT, signed: 'price', context: `a month, others ${formatSignedInstrumentValue(typical(others), PERCENT)}` }, meta: 'In yen, price only',
+    stat: { label: 'Exporters, weaker yen', value: typical(exporters), unit: PERCENT, signed: 'price', context: `a month, others ${formatSignedInstrumentValue(typical(others), PERCENT)}` }, meta: 'In yen, price only',
   }
 }
 

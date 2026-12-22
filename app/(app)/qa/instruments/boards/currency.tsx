@@ -39,7 +39,7 @@ function Overview({ view }: { view: BoardView }) {
     const [side, moves] = key.split('/') as ['pair' | 'basket', string]
     return (
       <SeriesChart
-        ariaLabel={side === 'pair' ? `Euro in ${PLURALS[reader]}` : 'Euro against its trade basket'}
+        ariaLabel={side === 'pair' ? `Euro in ${PLURALS[reader]}` : 'Euro against trade basket'}
         headline="return"
         unit={side === 'pair' ? { kind: 'rate', currency: reader } : { kind: 'index' }}
         series={page.rate[side]!.series}
@@ -56,7 +56,7 @@ function Overview({ view }: { view: BoardView }) {
       facts={page.facts}
       lead={(
         <SwitchPanel
-          title="Rate"
+          title="Exchange rate"
           lead
           choices={[against, shading]}
           metas={{ 'pair/moves': pair, 'pair/none': pair, 'basket/moves': basket, 'basket/none': basket }}
@@ -65,10 +65,10 @@ function Overview({ view }: { view: BoardView }) {
       )}
       rail={<ConnectedTo connections={page.connections} miniPeriod="12 months" />}
     >
-      <ResearchChapter id="against-others" label="Against others" measure={MEASURES.revenue}>
+      <ResearchChapter id="against-others" label="Currency comparison" measure={MEASURES.revenue}>
         <div className={styles.sides}>
           <SwitchPanel
-            title="Euro against each"
+            title="Change by currency"
             meta="20 currencies"
             choices={[periods]}
             views={views(Object.keys(page.others), (period) => (
@@ -77,16 +77,16 @@ function Overview({ view }: { view: BoardView }) {
           />
           <div className={styles.stack}>
             <InstrumentPanel title="Days at each rate" meta={own ? 'Trade basket' : `${reader} for 1 euro`}>
-              <DensityStrips ariaLabel="How often each rate was seen" unit={{ kind: own ? 'index' : 'rate' }} value={page.levels.value} valueLabel={formatInstrumentDate(page.levels.date)} rows={page.levels.rows} />
+              <DensityStrips ariaLabel="Days at each rate" unit={{ kind: own ? 'index' : 'rate' }} value={page.levels.value} valueLabel={formatInstrumentDate(page.levels.date)} rows={page.levels.rows} />
             </InstrumentPanel>
             <SwitchPanel
-              title="When shares fall"
+              title="Euro and shares"
               meta="One dot a month"
               measure={MEASURES.dividends}
               choices={[{ key: 'years', label: 'Years', defaultValue: '5', options: options(['5', '5Y'], ['10', '10Y'], ['all', 'All']) }]}
               views={views(Object.keys(page.withShares), (years) => (
                 <ScatterPath
-                  ariaLabel="World shares and the euro, month by month"
+                  ariaLabel="World shares and the euro by month"
                   itemName="Month"
                   items={page.withShares[years]}
                   x={{ label: FUND_NAMES.QAWLD, unit: PERCENT, signed: true }}
@@ -99,7 +99,7 @@ function Overview({ view }: { view: BoardView }) {
           </div>
         </div>
       </ResearchChapter>
-      <ResearchChapter id="your-return" label="Your return" measure={MEASURES.cash}>
+      <ResearchChapter id="your-return" label="Fund return by currency" measure={MEASURES.cash}>
         <SwitchPanel
           meta={own ? `${page.funds[0].name}, counted in euros` : `A euro fund, counted in ${PLURALS[reader]}`}
           choices={[
@@ -108,9 +108,9 @@ function Overview({ view }: { view: BoardView }) {
           ]}
           views={Object.fromEntries(page.funds.flatMap((fund) => Object.entries(fund.periods).map(([period, data]) => [`${fund.key}/${period}`, (
             <div className={styles.parts} key="parts">
-              <ReturnInMoney ariaLabel={`${fund.name}: what 10,000 became`} data={data} home={own ? 'dollars' : 'euros'} own={PLURALS[reader]} rateName={own ? 'Dollar' : 'Euro'} />
-              <h3 className={styles.part}>Year by year</h3>
-              <Columns ariaLabel={`${fund.name}, year by year`} itemName="Year" layout="grouped" unit={PERCENT} signed series={[`Fund, in ${own ? 'dollars' : 'euros'}`, own ? 'Dollar in euros' : `Euro in ${reader}`]} items={fund.years} totalLabel="Your return" height="15rem" fills history />
+              <ReturnInMoney ariaLabel={`${fund.name}: value of 10,000 invested`} data={data} home={own ? 'dollars' : 'euros'} own={PLURALS[reader]} rateName={own ? 'Dollar' : 'Euro'} />
+              <h3 className={styles.part}>By year</h3>
+              <Columns ariaLabel={`${fund.name}, by year`} itemName="Year" layout="grouped" unit={PERCENT} signed series={[`Fund, in ${own ? 'dollars' : 'euros'}`, own ? 'Dollar in euros' : `Euro in ${reader}`]} items={fund.years} totalLabel="Total return" height="15rem" fills history />
             </div>
           )])))}
         />
@@ -127,10 +127,10 @@ function Rates({ view }: { view: BoardView }) {
     <InstrumentPage
       lead={<BankPaths key={reader} banks={page.banks} />}
     >
-      <ResearchChapter id="pays" label={`EUR against ${other}`} measure={MEASURES.revenue}>
+      <ResearchChapter id="pays" label={`EUR and ${other} yields`} measure={MEASURES.revenue}>
         <SwitchPanel
           meta="Government yields, daily"
-          choices={[{ key: 'length', label: 'Length', defaultValue: '2Y', options: options(['3M', '3 months'], ['2Y', '2 years'], ['10Y', '10 years']) }]}
+          choices={[{ key: 'length', label: 'Maturity', defaultValue: '2Y', options: options(['3M', '3 months'], ['2Y', '2 years'], ['10Y', '10 years']) }]}
           views={views(Object.keys(page.yields), (length) => (
             <SeriesChart ariaLabel="Yields" headline="level" unit={YIELD} series={page.yields[length].series} ranges={page.yields[length].ranges} defaultRange="10Y" area={{ between: ['eur', 'other'], label: 'EUR pays more', crossed: `${other} pays more` }} gap={page.yields[length].gap} />
           ))}
@@ -139,16 +139,16 @@ function Rates({ view }: { view: BoardView }) {
       <ResearchChapter id="protection" label="Cost of protection" measure={MEASURES.dividends}>
         <SwitchPanel
           meta={`Holding ${held}, counting in ${counted}, estimate`}
-          choices={[{ key: 'length', label: 'Fixed for', defaultValue: '3M', options: options(['1M', '1 month'], ['3M', '3 months']) }]}
+          choices={[{ key: 'length', label: 'Period', defaultValue: '3M', options: options(['1M', '1 month'], ['3M', '3 months']) }]}
           views={views(Object.keys(by), (length) => (
             <div className={styles.parts}>
               <p className={market.said}><strong>{formatSignedInstrumentValue(by[length].today, PERCENT)}</strong> <span>{by[length].today < 0 ? 'cost' : 'gain'} a year today</span></p>
-              <Columns ariaLabel="Protection and the exchange rate, year by year" layout="grouped" itemName="Year" unit={PERCENT} signed series={['Protection', `${held} in ${counted}`]} items={by[length].years} height="15rem" fills history />
+              <Columns ariaLabel="Protection and the exchange rate by year" layout="grouped" itemName="Year" unit={PERCENT} signed series={['Protection', `${held} in ${counted}`]} items={by[length].years} height="15rem" fills history />
             </div>
           ))}
         />
       </ResearchChapter>
-      <ResearchChapter id="after-inflation" label="After inflation" measure={MEASURES.revenue}>
+      <ResearchChapter id="after-inflation" label="Policy rate after inflation" measure={MEASURES.revenue}>
         <SwitchPanel
           meta="ECB rate and euro area prices"
           choices={[{ key: 'prices', label: 'Inflation', options: options(['past', 'Past'], ['expected', 'Survey']) }]}
@@ -167,25 +167,25 @@ function Companies() {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Who earns, who pays" meta="Share in EUR, as filed">
+        <InstrumentPanel title="Revenue, costs and debt" meta="Share in EUR, as filed">
           <ExposureLedger ariaLabel="Share of revenue, costs and debt in euros" rows={page.exposures} sorts={['revenue', 'cost', 'debt']} withDebt />
         </InstrumentPanel>
       )}
       rail={(
         <SwitchPanel
-          title="Funds holding it"
+          title="Funds by euro weight"
           meta="Weight in EUR"
-          choices={[{ key: 'listed', label: 'Listed in', options: options(['all', 'All'], ['us', 'US'], ['europe', 'Europe']) }]}
+          choices={[{ key: 'listed', label: 'Listing', options: options(['all', 'All'], ['us', 'US'], ['europe', 'Europe']) }]}
           views={views(Object.keys(page.funds), (listed) => <RankedBars ariaLabel="Share of each fund in euros" unit={{ kind: 'percent', decimals: 0 }} max={100} rows={page.funds[listed]} />)}
         />
       )}
     >
       <ChapterPair>
-        <ResearchChapter id="stated-effect" label="If the euro rises" measure={MEASURES.dividends}>
+        <ResearchChapter id="stated-effect" label="Euro sensitivity" measure={MEASURES.dividends}>
           <SwitchPanel
             meta="Each company's own move and filing"
             choices={[
-              { key: 'measure', label: 'Effect on', options: options(['profit', 'Profit'], ['equity', 'Equity']) },
+              { key: 'measure', label: 'Measure', options: options(['profit', 'Profit'], ['equity', 'Equity']) },
               { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) },
             ]}
             views={views(Object.keys(page.stated), (key) => (
@@ -193,7 +193,7 @@ function Companies() {
             ))}
           />
         </ResearchChapter>
-        <ResearchChapter id="growth" label="Sales, currency removed" measure={MEASURES.revenue}>
+        <ResearchChapter id="growth" label="Currency effect on sales" measure={MEASURES.revenue}>
           <SwitchPanel
             meta="Growth in a year, by quarter"
             choices={[{ key: 'company', label: 'Company', listed: true, options: page.growth.map((company) => ({ key: company.key, label: company.name })) }]}
@@ -203,12 +203,12 @@ function Companies() {
           />
         </ResearchChapter>
       </ChapterPair>
-      <ResearchChapter id="shares-moved" label="Shares when it moved" measure={MEASURES.revenue}>
+      <ResearchChapter id="shares-moved" label="Share price reaction" measure={MEASURES.revenue}>
         <InstrumentPanel meta="Average month in 10 years, less world shares">
           <DotRows ariaLabel="Shares in months the euro moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `Euro fell ${EURO_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `Euro rose ${EURO_MOVED}% or more, ${page.moved.up} months` }]} />
         </InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="sells-where" label="Where they sell" measure={MEASURES.cash}>
+      <ResearchChapter id="sells-where" label="Sales by region" measure={MEASURES.cash}>
         <InstrumentPanel meta="Sales of companies that report in EUR">
           <River ariaLabel="Sales by home, company and place" unit={{ kind: 'money-compact', currency: 'EUR' }} stages={page.sellsWhere.stages} nodes={page.sellsWhere.nodes} flows={page.sellsWhere.flows} />
         </InstrumentPanel>

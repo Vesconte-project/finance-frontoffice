@@ -27,7 +27,7 @@ export default function OverlapPanel({ data, itemName = 'companies' }: { data: O
         <OverlapBars own={own} peer={peer} />
       </div>
       <div className={styles.side} data-spread-path="">
-        <h3 className={styles.title}>Largest in both</h3>
+        <h3 className={styles.title}>Largest shared holdings</h3>
         <MirrorBars
           ariaLabel={`Weight in ${own.name} and in ${peer.name}`}
           unit={{ kind: 'percent', decimals: 2 }}
@@ -36,9 +36,9 @@ export default function OverlapPanel({ data, itemName = 'companies' }: { data: O
         />
       </div>
       <div className={styles.grid}>
-        <h3 className={styles.title}>Every pair</h3>
+        <h3 className={styles.title}>All pairs</h3>
         <HeatStrip
-          ariaLabel="Shared weight for every pair of funds"
+          ariaLabel="Shared weight by pair of funds"
           valueLabel="Shared weight"
           scale={{ kind: 'amount', unit: { kind: 'percent', decimals: 0 }, min: Math.min(0, ...cells), max: Math.max(...cells) }}
           columns={funds.map((fund) => ({ key: fund.key, label: fund.code }))}

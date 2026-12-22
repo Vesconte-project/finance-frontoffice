@@ -83,11 +83,11 @@ function Level({ data, view }: { data: Overview; view: IndicatorKnown }) {
   }))
   return (
     <InstrumentPanel
-      title={form === 'change' ? 'Change over 12 months' : 'Price index'}
-      meta={[form === 'index' ? data.indexBase : null, view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : null].filter(Boolean).join('. ') || undefined}
+      title={form === 'change' ? 'Inflation rate' : 'Price index'}
+      meta={[form === 'index' ? data.indexBase : 'Change over 12 months', view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : null].filter(Boolean).join('. ') || undefined}
     >
       <SeriesChart
-        ariaLabel={form === 'change' ? 'Change over 12 months' : 'Price index'}
+        ariaLabel={form === 'change' ? 'Inflation rate, change over 12 months' : 'Price index'}
         headline="level"
         unit={form === 'change' ? PERCENT : { kind: 'index' }}
         series={series}
@@ -99,7 +99,7 @@ function Level({ data, view }: { data: Overview; view: IndicatorKnown }) {
       <ChoiceRow>
         <ChoiceControl label="Lines" options={[{ key: 'both', label: 'Both' }, { key: 'headline', label: 'All prices' }, { key: 'core', label: 'Core' }]} value={shown} onChange={setShown} />
         <ChoiceControl label="Form" options={[{ key: 'change', label: 'Rate' }, { key: 'index', label: 'Index' }]} value={form} onChange={setForm} />
-        {form === 'change' ? <ChoiceControl listed label="Beside" options={[{ key: 'none', label: 'Nothing' }, ...Object.entries(data.beside).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
+        {form === 'change' ? <ChoiceControl listed label="Compare" options={[{ key: 'none', label: 'None' }, ...Object.entries(data.beside).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
       </ChoiceRow>
     </InstrumentPanel>
   )
@@ -112,9 +112,9 @@ function Pace({ data }: { data: Overview }) {
   const chosen = months.find((item) => item.month === month) ?? months[months.length - 1]
   if (!chosen) return null
   return (
-    <InstrumentPanel title="Speed of price rises" meta="As a yearly rate">
+    <InstrumentPanel title="Inflation pace" meta="As a yearly rate">
       <Columns
-        ariaLabel={`Speed of price rises in ${formatInstrumentDate(chosen.month)}`}
+        ariaLabel={`Inflation pace in ${formatInstrumentDate(chosen.month)}`}
         unit={PERCENT}
         series={['All prices']}
         items={chosen.pace.map((item) => ({ key: String(item.months), label: item.months === 1 ? '1 month' : `${item.months} months`, values: [item.value], quiet: item.months === 12 }))}
@@ -123,7 +123,7 @@ function Pace({ data }: { data: Overview }) {
         fills
         itemName="Over"
       />
-      <DateSlider label="Up to" dates={months.map((item) => item.month)} date={chosen.month} onChange={setMonth} />
+      <DateSlider label="Month" dates={months.map((item) => item.month)} date={chosen.month} onChange={setMonth} />
     </InstrumentPanel>
   )
 }
@@ -136,7 +136,7 @@ function Next({ view: { next }, shares }: { view: IndicatorKnown; shares: Indica
         <div><dt>Date</dt><dd>{formatInstrumentDate(next.date)}</dd></div>
         <div><dt>Expected</dt><dd>{formatInstrumentValue(next.expected, PERCENT)}</dd></div>
         <div><dt>Daily estimate</dt><dd>{formatInstrumentValue(next.estimate.value, PERCENT)} <small>{formatInstrumentDate(next.estimate.date)}</small></dd></div>
-        <div><dt>Shares that day, usually</dt><dd>{formatInstrumentValue(shares.usualMove, PERCENT)} <small>up or down</small></dd></div>
+        <div><dt>Usual share move</dt><dd>{formatInstrumentValue(shares.usualMove, PERCENT)} <small>up or down</small></dd></div>
       </dl>
       <Columns
         ariaLabel="Forecasts at each value"
@@ -147,8 +147,8 @@ function Next({ view: { next }, shares }: { view: IndicatorKnown; shares: Indica
         items={next.forecasts.spread.map((item) => ({ key: String(item.value), label: formatInstrumentValue(item.value, PERCENT), values: [item.count], quiet: item.value !== next.expected }))}
       />
       <table className={styles.recent}>
-        <caption className="sr-only">The last releases</caption>
-        <thead><tr><th scope="col">Last releases</th><th scope="col">Expected</th><th scope="col">Published</th><th scope="col">Shares that day</th></tr></thead>
+        <caption className="sr-only">Last releases</caption>
+        <thead><tr><th scope="col">Month</th><th scope="col">Expected</th><th scope="col">Published</th><th scope="col">Share move</th></tr></thead>
         <tbody>
           {shares.recent.map((item) => (
             <tr key={item.period}><th scope="row">{formatInstrumentDate(item.period)}</th><td>{formatInstrumentValue(item.expected, PERCENT)}</td><td>{formatInstrumentValue(item.first, PERCENT)}</td><td>{formatSignedInstrumentValue(item.move, PERCENT)}</td></tr>
@@ -164,11 +164,11 @@ function Shares({ data }: { data: IndicatorShares }) {
   const { limits, levels } = data.nextYear
   const names = { low: `Below ${formatInstrumentValue(limits.low, PERCENT)}`, middle: 'Between', high: `Above ${formatInstrumentValue(limits.high, PERCENT)}` }
   return (
-    <ResearchChapter id="shares" label="What shares did" measure={FUNDAMENTALS_MEASURES.revenue}>
+    <ResearchChapter id="shares" label="Share returns" measure={FUNDAMENTALS_MEASURES.revenue}>
       <PanelPair inside>
-        <InstrumentPanel title="After a release" meta={`${data.name}, typical move`} actions={data.href ? <Link prefetch={false} href={data.href} className={styles.link}>Open fund</Link> : undefined}>
+        <InstrumentPanel title="Release reaction" meta={`${data.name}, typical move`} actions={data.href ? <Link prefetch={false} href={data.href} className={styles.link}>Open fund</Link> : undefined}>
           <Columns
-            ariaLabel={`${data.name} after a release`}
+            ariaLabel={`${data.name}: release reaction`}
             unit={PERCENT}
             signed
             layout="grouped"
@@ -180,9 +180,9 @@ function Shares({ data }: { data: IndicatorShares }) {
             items={data.after.map((item) => ({ key: String(item.days), label: item.days === 0 ? 'That day' : `${item.days} days`, name: item.days === 0 ? 'That day' : `${item.days} trading days after`, values: [item.higher, item.lower] }))}
           />
         </InstrumentPanel>
-        <InstrumentPanel title="Over the next year" meta="Shares, after inflation, typical period">
+        <InstrumentPanel title="Next 12 months" meta="Shares, after inflation, typical period">
           <Columns
-            ariaLabel="Return of shares by level of inflation"
+            ariaLabel="Share returns by inflation level"
             unit={PERCENT}
             signed
             series={['Return after inflation']}
@@ -208,22 +208,22 @@ function Money({ data }: { data: Overview }) {
   return (
     <ResearchChapter
       id="money"
-      label={`What ${whole(100)} became`}
+      label="Purchasing power"
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={(
         <>
-          <ChoiceControl listed label="Since" options={Object.keys(data.cost).map((year) => ({ key: year, label: year }))} value={start} onChange={setStart} />
+          <ChoiceControl listed label="Start" options={Object.keys(data.cost).map((year) => ({ key: year, label: year }))} value={start} onChange={setStart} />
           <ChoiceControl label="Amount" options={AMOUNTS.map((value) => ({ key: value, label: `$${Number(value).toLocaleString('en-US')}` }))} value={amount} onChange={setAmount} />
         </>
       )}
     >
       <InstrumentPanel>
         <dl className={styles.figures}>
-          <div><dt>Costs in {last.year}</dt><dd>{whole(last.cost)}</dd></div>
+          <div><dt>Cost in {last.year}</dt><dd>{whole(last.cost)}</dd></div>
           <div><dt>Pay for the same hours</dt><dd>{whole(last.pay)}</dd></div>
         </dl>
         <Columns
-          ariaLabel={`What ${whole(100)} of ${start} costs in each year`}
+          ariaLabel={`Cost by year of what ${whole(100)} bought in ${start}`}
           unit={DOLLARS}
           series={['Cost of the same things']}
           tickLabel="Pay for the same hours"
@@ -252,7 +252,7 @@ function Countries({ data, own }: { data: Overview; own: string }) {
   return (
     <ResearchChapter
       id="countries"
-      label="Country by country"
+      label="Inflation by country"
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={<ChoiceControl listed label="Month" options={dates.map((value) => ({ key: value, label: formatInstrumentDate(value) }))} value={month} onChange={setDate} />}
     >

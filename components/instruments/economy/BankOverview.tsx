@@ -38,7 +38,7 @@ function Rate({ data }: { data: Overview }) {
   const other = data.others[beside]
   const series = form === 'real' ? [data.real] : [data.rate, data.inflation, ...(other ? [other] : [])]
   return (
-    <InstrumentPanel title={form === 'rate' ? 'Policy rate' : 'After inflation'} meta={form === 'rate' ? 'Target range since 2008' : 'Policy rate less inflation'}>
+    <InstrumentPanel title={form === 'rate' ? 'Policy rate' : 'Policy rate after inflation'} meta={form === 'rate' ? 'Target range since 2008' : 'Policy rate less inflation'}>
       <SeriesChart
         key={form}
         ariaLabel={form === 'rate' ? 'Policy rate and inflation' : 'Policy rate after inflation'} headline="level"
@@ -51,7 +51,7 @@ function Rate({ data }: { data: Overview }) {
       />
       <ChoiceRow>
         <ChoiceControl label="Form" options={[{ key: 'rate', label: 'As set' }, { key: 'real', label: 'After inflation' }]} value={form} onChange={setForm} />
-        {form === 'rate' ? <ChoiceControl listed label="Beside" options={[{ key: 'none', label: 'Nothing' }, ...Object.entries(data.others).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
+        {form === 'rate' ? <ChoiceControl listed label="Compare" options={[{ key: 'none', label: 'None' }, ...Object.entries(data.others).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
       </ChoiceRow>
     </InstrumentPanel>
   )
@@ -80,7 +80,7 @@ function Banks({ data }: { data: Overview }) {
   const regions = ['All', ...new Set(data.banks.map((bank) => bank.region))]
   return (
     <InstrumentPanel
-      title="Bank by bank"
+      title="Rate moves by bank"
       meta="Larger moves stronger"
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={<ChoiceControl listed label="Region" options={regions.map((value) => ({ key: value, label: value }))} value={region} onChange={setRegion} />}
@@ -100,7 +100,7 @@ function Turns({ data }: { data: Overview }) {
   return (
     <ResearchChapter
       id="turns"
-      label={`After the first ${what}`}
+      label="Rate cycles"
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={(
         <>
@@ -110,10 +110,10 @@ function Turns({ data }: { data: Overview }) {
       )}
     >
       <PanelPair inside>
-        <InstrumentPanel title="Policy rate" meta="Points since the month before">
+        <InstrumentPanel title="Policy rate" meta={`Points since the month before the first ${what}`}>
           <OverlayChart ariaLabel={`Policy rate after the first ${what}`} unit={{ kind: 'points' }} stepName="month" startLabel={`first ${what}`} lines={rate} chosen={lit} onChoose={setChosen} />
         </InstrumentPanel>
-        <InstrumentPanel title="World shares" meta={`Change since the month of the ${what}`}>
+        <InstrumentPanel title="World shares" meta={`Change since the month of the first ${what}`}>
           <OverlayChart ariaLabel={`World shares after the first ${what}`} unit={{ kind: 'percent' }} stepName="month" startLabel={`first ${what}`} lines={shares} chosen={lit} onChoose={setChosen} />
         </InstrumentPanel>
       </PanelPair>

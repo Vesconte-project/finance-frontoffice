@@ -63,7 +63,7 @@ export const EURO = {
     changeFact(euro, '5Y', PRICE_CHANGE),
     rangeFact(euro, '1Y', { kind: 'rate' }),
     { key: 'move', label: 'Usual daily move', value: { number: usualMove(euro, '1Y'), unit: PERCENT } },
-    { key: 'reports', label: 'Companies reporting in it', value: { number: 118, unit: { kind: 'count' } } },
+    { key: 'reports', label: 'Companies reporting in EUR', value: { number: 118, unit: { kind: 'count' } } },
   ] satisfies InstrumentFact[],
   series: EURO_LINES,
   ranges: rangesFor(EURO_LINES, RANGES, PRICE_CHANGE),
@@ -144,7 +144,7 @@ export const PORTUGAL = {
   } satisfies InstrumentIdentity,
   facts: [
     { key: 'covered', label: 'Companies covered', value: { number: LISTED.length, unit: { kind: 'count' } } },
-    { key: 'value', label: 'Their market value', value: { number: Math.round(listedValue * 1e9), unit: { kind: 'money-compact', currency: 'EUR' } }, note: formatInstrumentDate(LAST_DAY) },
+    { key: 'value', label: 'Market value', value: { number: Math.round(listedValue * 1e9), unit: { kind: 'money-compact', currency: 'EUR' } }, note: formatInstrumentDate(LAST_DAY) },
     { key: 'sector', label: 'Largest sector', value: { text: LISTED.map((company) => company.sector).reduce((most, sector) => (sectorValue(sector) > sectorValue(most) ? sector : most)) } },
     { key: 'yield', label: '10-year yield', value: { missing: 'Not collected' } },
   ] satisfies InstrumentFact[],
@@ -203,8 +203,8 @@ const euroRange = rangeOver(euro, '1Y', { kind: 'rate' })
 /** The euro's own mark, and one at each end. */
 export const RANGE_MARKS = [
   { label: '1 year', range: euroRange },
-  { label: 'At its low', range: { ...euroRange, position: 0 } },
-  { label: 'At its high', range: { ...euroRange, position: 1 } },
+  { label: 'At the low', range: { ...euroRange, position: 0 } },
+  { label: 'At the high', range: { ...euroRange, position: 1 } },
 ]
 
 export const MINI_WITH_GAP: (number | null)[] = LINKS.euro.mini.map((value, index) => (index > 12 && index < 18 ? null : value))

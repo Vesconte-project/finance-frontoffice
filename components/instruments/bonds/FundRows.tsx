@@ -27,7 +27,7 @@ export default function FundRows({ funds, qualities, ariaLabel }: { funds: reado
       <div>
         <div className={styles.head} aria-hidden="true">
           <span>Fund</span>
-          {qualities ? <span>Quality of its bonds</span> : <span className={styles.scale}>{SCALE.map((years) => <span key={years} style={{ left: `${(years / 30) * 100}%` }}>{years === 0 ? '0 years' : years}</span>)}</span>}
+          {qualities ? <span>Quality</span> : <span className={styles.scale}>{SCALE.map((years) => <span key={years} style={{ left: `${(years / 30) * 100}%` }}>{years === 0 ? '0 years' : years}</span>)}</span>}
           <span>Yield</span><span>Yearly cost</span><span>{last}</span>
         </div>
         <ShowAll late={late}>

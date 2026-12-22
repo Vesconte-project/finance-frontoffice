@@ -32,8 +32,8 @@ export default function ConnectedTo({
   })
   const lines = shown.some((connection) => connection.mini || connection.change)
   return (
-    <nav className={styles.root} aria-label="Connected to" data-connected-to="">
-      <ChapterCard heading="h2" title="Connected to" meta={lines ? miniPeriod : undefined}>
+    <nav className={styles.root} aria-label="Related" data-connected-to="">
+      <ChapterCard heading="h2" title="Related" meta={lines ? miniPeriod : undefined}>
         <div className={styles.groups}>
           {groups.map(({ group, rows }) => (
             <section key={group} aria-label={group}>

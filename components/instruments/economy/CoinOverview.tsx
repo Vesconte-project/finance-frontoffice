@@ -29,13 +29,13 @@ export default function CoinOverview({ data, name, own, rail }: { data: Overview
       facts={view.facts}
       lead={(
         <InstrumentPanel title="Price and falls" meta={`${currency}, close at 00:00 UTC`}>
-          <PriceWithFalls ariaLabel={`${name} in ${currency}, with its falls`} headline="return" unit={{ kind: 'money', currency }} data={view.price} defaultRange="5Y" />
+          <PriceWithFalls ariaLabel={`${name} in ${currency} and falls`} headline="return" unit={{ kind: 'money', currency }} data={view.price} defaultRange="5Y" />
         </InstrumentPanel>
       )}
       rail={rail}
     >
       <Slice data={data.slice} name={name} />
-      <ResearchChapter id="entry" label="Year in, year out" measure={FUNDAMENTALS_MEASURES.revenue}>
+      <ResearchChapter id="entry" label="Returns by holding period" measure={FUNDAMENTALS_MEASURES.revenue}>
         <InstrumentPanel title="Return per year" meta={`In ${currency}`}>
           <EntryExitGrid key={currency} ariaLabel={`${name}, return per year by year bought and sold`} data={view.entry} ownYear={2021} full={100} />
         </InstrumentPanel>
@@ -55,16 +55,16 @@ function Slice({ data, name }: { data: SliceData; name: string }) {
   const alone = data.alone[start], reset = data.withSlice[`${start}:${slice}:rebalanced`], left = data.withSlice[`${start}:${slice}:left`]
   // One scale for every slice of the start year, so that the bars can be compared as the slice changes.
   const all = Object.entries(data.withSlice).flatMap(([key, item]) => (key.startsWith(`${start}:`) ? [item] : []))
-  const pairs = ([['worst', 'Worst fall', PERCENT], ['wait', 'Longest wait, months', { kind: 'count' }], ['yearly', 'Return per year', PERCENT]] as const).map(([key, title, unit]) => ({
+  const pairs = ([['worst', 'Worst fall', PERCENT], ['wait', 'Longest recovery, months', { kind: 'count' }], ['yearly', 'Return per year', PERCENT]] as const).map(([key, title, unit]) => ({
     key, title, unit, values: [alone[key], reset[key], left[key]], range: all.map((item) => item[key]),
   }))
   return (
     <ResearchChapter
       id="slice"
-      label={`With and without ${name.toLowerCase()}`}
+      label={`Portfolio with ${name.toLowerCase()}`}
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={(
-        <ChoiceControl listed label="Since" options={data.starts.map((year) => ({ key: String(year), label: String(year) }))} value={start} onChange={setStart} />
+        <ChoiceControl listed label="Start" options={data.starts.map((year) => ({ key: String(year), label: String(year) }))} value={start} onChange={setStart} />
       )}
     >
       <InstrumentPanel title="World fund" meta="In US dollars, past months">
@@ -72,7 +72,7 @@ function Slice({ data, name }: { data: SliceData; name: string }) {
           <ChoiceControl label={`Share in ${name}`} options={data.slices.map((value) => ({ key: String(value), label: `${value}%` }))} value={slice} onChange={setSlice} />
           <dl className={styles.figures}>
             {([['Reset monthly', reset], ['Never reset', left]] as const).map(([label, record]) => (
-              <div key={label}><dt>Ups and downs from {name.toLowerCase()}, {label.toLowerCase()}</dt><dd>{formatInstrumentValue(record.swings, { kind: 'percent', decimals: 0 })}</dd></div>
+              <div key={label}><dt>Swings from {name.toLowerCase()}, {label.toLowerCase()}</dt><dd>{formatInstrumentValue(record.swings, { kind: 'percent', decimals: 0 })}</dd></div>
             ))}
           </dl>
         </ChoiceRow>
@@ -101,11 +101,11 @@ function Links({ data, name }: { data: Overview; name: string }) {
   const [years, setYears] = useState<'1' | '2'>('1')
   return (
     <InstrumentPanel
-      title="Moves together with"
+      title="Correlation"
       meta={`${name}, by week: 1 always, 0 no link`}
-      actions={<ChoiceControl label="Years counted" options={[{ key: '1', label: '1 year' }, { key: '2', label: '2 years' }]} value={years} onChange={setYears} />}
+      actions={<ChoiceControl label="Window" options={[{ key: '1', label: '1 year' }, { key: '2', label: '2 years' }]} value={years} onChange={setYears} />}
     >
-      <SeriesChart ariaLabel={`How ${name} moves with other assets`} headline="level" unit={{ kind: 'index', decimals: 2 }} fill="none" domain={[-1, 1]} series={data.links[years]} />
+      <SeriesChart ariaLabel={`Correlation of ${name} with other assets`} headline="level" unit={{ kind: 'index', decimals: 2 }} fill="none" domain={[-1, 1]} series={data.links[years]} />
     </InstrumentPanel>
   )
 }

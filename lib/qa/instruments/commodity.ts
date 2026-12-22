@@ -194,7 +194,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
       { ...rangeFact(real, '10Y', USD), note: 'after inflation' },
       { key: 'move', label: 'Usual daily move', value: { number: usualMove(price, '1Y'), unit: PERCENT }, note: 'in 1 year' },
       { key: 'stocks', label: 'US storage against usual', value: { number: round((latest(US_CRUDE).value / usualStocks - 1) * 100, 1), unit: PERCENT, signed: 'neutral' }, note: `week to ${formatInstrumentDate(latest(US_CRUDE).date).replace(/, \d+$/, '')}` },
-      { key: 'roll', label: 'Rolling futures gained', value: { number: grade === 'WTI' ? 2.3 : 3.1, unit: PERCENT, signed: 'neutral' }, note: 'in 12 months' },
+      { key: 'roll', label: 'Rolling futures return', value: { number: grade === 'WTI' ? 2.3 : 3.1, unit: PERCENT, signed: 'neutral' }, note: 'in 12 months' },
       { key: 'next', label: 'Next storage report', value: { date: stocksOut(LAST_DAY) } },
     ],
     price: { asTraded: lines(price, grade, RANGES), afterInflation: lines(real, grade, RANGES) },

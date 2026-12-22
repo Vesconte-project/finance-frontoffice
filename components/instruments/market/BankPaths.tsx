@@ -17,7 +17,7 @@ export default function BankPaths({ banks }: { banks: CurrencyRates['banks'] }) 
     </ChoiceRow>
   )
   return (
-    <InstrumentPanel title="Expected and actual" meta="Policy rate" actions={controls('head')}>
+    <InstrumentPanel title="Expected rate path" meta="Policy rate" actions={controls('head')}>
       <ExpectedPath key={bank.key} ariaLabel={`${bank.name}: policy rate and what markets expected`} data={bank.path} unit={{ kind: 'percent', decimals: 2 }} stepped edition={edition} onEdition={setEdition} />
       {controls('foot')}
     </InstrumentPanel>

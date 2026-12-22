@@ -43,7 +43,7 @@ export default function IndicatorReleases({ releases, lines, calendars, knownCho
       {known === 'today' ? <Known data={data} line={line} /> : null}
       <ResearchChapter
         id="calendar"
-        label="The year ahead"
+        label="Release calendar"
         measure={FUNDAMENTALS_MEASURES.revenue}
         actions={<a className={styles.link} href={calendarFile(calendar)} download="us-inflation.ics">Save dates</a>}
       >
@@ -79,12 +79,12 @@ function ReleaseList({ data, known }: { data: Releases; known: string }) {
   const rows = data.releases.slice(0, Number(count))
   return (
     <InstrumentPanel
-      title="Release by release"
+      title="Expected and published"
       meta={known === 'today' ? 'Change over 12 months' : `As known on ${formatInstrumentDate(known)}`}
       actions={<ChoiceControl label="Releases" options={[{ key: '12', label: '12' }, { key: '24', label: '24' }, { key: '120', label: 'All' }]} value={count} onChange={setCount} />}
     >
       <DotRows
-        ariaLabel="Release by release"
+        ariaLabel="Expected and published, by month"
         unit={PERCENT}
         rowName="Month"
         endName="Difference"
@@ -112,8 +112,8 @@ function Surprises({ data }: { data: Releases }) {
   const parts = [['Higher', counts.above], ['As expected', counts.asExpected], ['Lower', counts.below]] as const
   return (
     <InstrumentPanel
-      title="Higher or lower"
-      meta="Than expected, first published"
+      title="Surprises"
+      meta="First published less expected"
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={<ChoiceControl label="Range" options={[{ key: '24', label: '2Y' }, { key: '60', label: '5Y' }, { key: '120', label: '10Y' }]} value={count} onChange={setCount} />}
     >
@@ -139,9 +139,9 @@ function Surprises({ data }: { data: Releases }) {
 /** How large the corrections are: sizes from zero, without a direction. */
 function Revisions({ data }: { data: Releases }) {
   return (
-    <InstrumentPanel title="Later corrections" meta="Average size, up or down" measure={FUNDAMENTALS_MEASURES.dividends}>
+    <InstrumentPanel title="Revisions" meta="Average size, up or down" measure={FUNDAMENTALS_MEASURES.dividends}>
       <Columns
-        ariaLabel="Average size of later corrections"
+        ariaLabel="Average size of revisions"
         unit={FINE_POINTS}
         series={['Average size']}
         itemName="After"
@@ -163,7 +163,7 @@ function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
   const newest = data.releases[0].period
   const now = line.points.filter((point) => point.date >= from && point.date <= until && point.date <= newest)
   return (
-    <ResearchChapter id="known" label="What was known then" measure={FUNDAMENTALS_MEASURES.revenue}>
+    <ResearchChapter id="known" label="Original and revised figures" measure={FUNDAMENTALS_MEASURES.revenue}>
       <InstrumentPanel>
         <SeriesChart
           ariaLabel={`As published on ${formatInstrumentDate(edition.date)}`}
@@ -172,7 +172,7 @@ function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
           fill="none"
           series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: 'Today', points: now }]}
         />
-        <DateSlider label="As published on" dates={data.editions.map((item) => item.date)} date={edition.date} onChange={setDate} />
+        <DateSlider label="Published on" dates={data.editions.map((item) => item.date)} date={edition.date} onChange={setDate} />
         <dl className={styles.figures}>
           <div><dt>{formatInstrumentDate(last.date)}, published then</dt><dd>{formatInstrumentValue(last.value, PERCENT)}</dd></div>
           <div><dt>The same month today</dt><dd>{formatInstrumentValue(now.find((point) => point.date === last.date)?.value ?? last.value, PERCENT)}</dd></div>

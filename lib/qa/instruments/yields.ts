@@ -56,7 +56,7 @@ const factsOf = (term: Maturity): InstrumentFact[] => {
     { key: 'slope', label: `${name} minus ${near === '3m' ? '3-month' : '2-year'}`, value: { number: round(now - latest(US[near]).value), unit: { kind: 'points' }, signed: 'neutral' } },
     // Bonds that follow prices are sold for five years and longer.
     ...(term === '2y' ? [] : [{ key: 'real', label: `${name} after inflation`, value: { number: latest(REAL[term]).value, unit: YIELD } }]),
-    { key: 'place', label: 'Months that paid less', value: { number: Math.round((months.filter(({ value }) => value < now).length / months.length) * 100), unit: { kind: 'percent', decimals: 0 } }, note: 'last 10 years' },
+    { key: 'place', label: 'Months with lower yields', value: { number: Math.round((months.filter(({ value }) => value < now).length / months.length) * 100), unit: { kind: 'percent', decimals: 0 } }, note: 'last 10 years' },
     { key: 'extra', label: `${name}, US minus Germany`, value: { number: latest(EXTRA.germany[term]).value, unit: { kind: 'points' }, signed: 'neutral' } },
     { key: 'auction', label: `Next ${name} auction`, value: { date: NEXT_AUCTION[term] } },
   ]

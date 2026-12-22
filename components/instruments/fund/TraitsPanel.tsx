@@ -15,7 +15,7 @@ export default function TraitsPanel({ strips, own, others }: FundExposure['trait
         <option value="">Compare with a fund</option>
         {others.map((fund) => <option key={fund.key} value={fund.key}>{fund.name}</option>)}
       </Select>
-      <TraitStrips ariaLabel="Traits of what it holds" strips={strips} own={own} other={others.find((fund) => fund.key === key) ?? null} middleLabel="Middle company of the world" />
+      <TraitStrips ariaLabel="Fund profile" strips={strips} own={own} other={others.find((fund) => fund.key === key) ?? null} middleLabel="Middle company of the world" />
     </div>
   )
 }

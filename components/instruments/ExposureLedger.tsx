@@ -48,8 +48,8 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, bySide =
     <ChoiceRow place={place}>
       <ChoiceControl listed label={homeLabel} options={homes} value={home} onChange={setHome} />
       {bySide
-        ? <ChoiceControl label="Show" options={SIDES} value={side} onChange={(next) => { setSide(next); setHome('All') }} analyticsId="instrument_ledger_side" />
-        : <ChoiceControl label="Sort by" options={sorts.map((key) => ({ key, label: SORTS[key] }))} value={sort} onChange={setSort} analyticsId="instrument_ledger_sort" />}
+        ? <ChoiceControl label="Companies" options={SIDES} value={side} onChange={(next) => { setSide(next); setHome('All') }} analyticsId="instrument_ledger_side" />
+        : <ChoiceControl label="Order" options={sorts.map((key) => ({ key, label: SORTS[key] }))} value={sort} onChange={setSort} analyticsId="instrument_ledger_sort" />}
     </ChoiceRow>
   )
   return (

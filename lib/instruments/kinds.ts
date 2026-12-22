@@ -1,6 +1,6 @@
 /**
  * The kinds of thing a reader can look up, and the tabs each one's page has.
- * One list for the page navigation, the page titles and the groups of "Connected to".
+ * One list for the page navigation, the page titles and the groups of "Related".
  *
  * Funds keep their ticker address (/stocks/SPY) and get their own tabs there, so
  * links, the watchlist and the sitemap stay as they are. Every other kind has a
@@ -15,7 +15,7 @@ export type InstrumentTab = { key: string; label: string }
 export type InstrumentKindInfo = {
   /** One of them, as the search row and the page's identity line name it. */
   label: string
-  /** Its heading in "Connected to". Kinds with the same heading share a group. */
+  /** Its heading in "Related". Kinds with the same heading share a group. */
   group: string
   /** The first path segment of the page. */
   basePath: string
@@ -38,7 +38,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   index: {
     label: 'Index', group: 'Indices', basePath: '/indices',
-    tabs: tabs(['members', 'Members'], ['value', 'Earnings & value'], ['breadth', 'Breadth & mood'], ['history', 'History'], ['funds', 'Ways to own it']),
+    tabs: tabs(['members', 'Members'], ['value', 'Earnings & value'], ['breadth', 'Breadth & mood'], ['history', 'History'], ['funds', 'Funds']),
   },
   country: {
     label: 'Country', group: 'Countries', basePath: '/countries',
@@ -54,19 +54,19 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   crypto: {
     label: 'Crypto', group: 'Crypto', basePath: '/crypto',
-    tabs: tabs(['supply-use', 'Supply & use'], ['owners', 'Who owns it'], ['funds-companies', 'Funds & companies'], ['market', 'Market']),
+    tabs: tabs(['supply-use', 'Supply & use'], ['owners', 'Owners'], ['funds-companies', 'Funds & companies'], ['market', 'Market']),
   },
   macro: {
     label: 'Indicator', group: 'Economy', basePath: '/economy',
-    tabs: tabs(['inside', 'Inside'], ['expected', 'Expected'], ['releases', 'Releases'], ['markets', 'Markets']),
+    tabs: tabs(['inside', 'Components'], ['expected', 'Forecasts'], ['releases', 'Releases'], ['markets', 'Markets']),
   },
   'central-bank': {
     label: 'Central bank', group: 'Economy', basePath: '/central-banks',
-    tabs: tabs(['path', 'Path'], ['decisions', 'Decisions'], ['reach', 'Reach']),
+    tabs: tabs(['path', 'Rate path'], ['decisions', 'Decisions'], ['reach', 'Reach']),
   },
   yields: {
     label: 'Government bonds', group: 'Bonds', basePath: '/yields',
-    tabs: tabs(['curve', 'Curve'], ['inside', 'What\u2019s inside'], ['supply', 'Supply'], ['stocks', 'Stocks']),
+    tabs: tabs(['curve', 'Curve'], ['inside', 'Components'], ['supply', 'Supply'], ['stocks', 'Stocks']),
   },
   credit: {
     label: 'Corporate bonds', group: 'Bonds', basePath: '/credit',
@@ -74,7 +74,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
 }
 
-/** The headings of "Connected to", in the order they are listed. */
+/** The headings of "Related", in the order they are listed. */
 export const INSTRUMENT_GROUPS = [...new Set(Object.values(INSTRUMENT_KINDS).map((kind) => kind.group))]
 
 const kept = new Map<string, readonly InstrumentTab[]>()

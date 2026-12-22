@@ -25,14 +25,14 @@ export default function ReturnInMoney({ data, home, own, rateName, ariaLabel }: 
 }) {
   const most = Math.max(data.putIn, data.atHome.amount, data.yours.amount)
   const rows = [
-    { key: 'in', name: 'Put in', by: null, change: 0, amount: data.putIn },
+    { key: 'in', name: 'Invested', by: null, change: 0, amount: data.putIn },
     { key: 'home', name: `In ${home}`, by: 'Fund', change: data.atHome.change, amount: data.atHome.amount },
     { key: 'own', name: `In ${own}`, by: rateName, change: data.currency, amount: data.yours.amount },
   ]
   return (
     <div className={styles.money}>
       <p className={styles.said}>
-        <strong data-tone={changeTone(data.yours.change, 'price')}>{formatSignedInstrumentValue(data.yours.change, PERCENT)}</strong> <span>your return</span>
+        <strong data-tone={changeTone(data.yours.change, 'price')}>{formatSignedInstrumentValue(data.yours.change, PERCENT)}</strong> <span>total return</span>
       </p>
       <ol className={styles.steps} aria-label={ariaLabel}>
         {rows.map((row) => (

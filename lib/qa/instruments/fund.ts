@@ -38,7 +38,7 @@ const INDEX = REINVESTED.map(({ date, value }) => ({ date, value: value * Math.e
 const GROWTH: InstrumentSeries[] = [
   { key: 'return', label: 'Payouts reinvested', points: REINVESTED },
   { key: 'price', label: 'Price only', points: PRICE },
-  { key: 'index', label: 'Its index', points: INDEX },
+  { key: 'index', label: 'Index', points: INDEX },
 ]
 
 /** One name for a period, over the chart and over what moved it. */
@@ -172,8 +172,8 @@ const LARGEST_TEN = round(sum(COMPANIES.slice(0, 10).map((company) => company.we
 const factsIn = (currency: string): InstrumentFact[] => [
   { key: 'cost', label: 'Yearly cost', value: { number: 0.14, unit: COST }, note: costNote(0.14, currency) },
   { key: 'size', label: 'Fund size', value: { number: amountIn(SIZE, currency), unit: { kind: 'money-compact', currency } } },
-  { key: 'inside', label: 'Companies inside', value: { number: FUND_COUNT, unit: { kind: 'count' } }, note: `${LARGEST_TEN.toFixed(0)}% in 10 of them` },
-  { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
+  { key: 'inside', label: 'Companies', value: { number: FUND_COUNT, unit: { kind: 'count' } }, note: `${LARGEST_TEN.toFixed(0)}% in 10 of them` },
+  { key: 'paid', label: 'Payouts, 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
   { key: 'gap', label: 'Gap to index a year', value: { number: YEARLY_GAP, unit: { kind: 'points' }, signed: 'neutral' }, note: '5 years' },
   rangeFact(inCurrency(PRICE, currency, 2), '1Y', { kind: 'money', currency }),
 ]
@@ -323,7 +323,7 @@ const OVERLAP: OverlapData = {
   peers: [
     ...PEERS.map((code) => ({ key: code, code, name: PEER_NAMES[code], href: stockHref(code), ...sharedWith(code) })),
     {
-      key: 'watchlist', code: 'Watchlist', name: 'My watchlist', names: SAVED.length,
+      key: 'watchlist', code: 'Watchlist', name: 'Watchlist', names: SAVED.length,
       shared: round(sum(SAVED.map((company) => Math.min(company.weight, 100 / SAVED.length))), 1),
       largest: SAVED.map((company) => ({ key: company.code, name: company.name, href: stockHref(company.code), own: company.weight, other: round(100 / SAVED.length) })),
     },
@@ -438,7 +438,7 @@ const weekly = (label: string, unit: InstrumentUnit = PERCENT): ScatterAxis => (
 const YEARS = Array.from({ length: 10 }, (_, index) => 2017 + index)
 const endOf = (points: readonly SeriesPoint[], year: number) => points.filter((point) => point.date <= `${year}-12-31`).at(-1)!.value
 const yearly = (points: readonly SeriesPoint[], year: number) => (endOf(points, year) / endOf(points, year - 1) - 1) * 100
-const LOCAL: ColumnSeries = { key: 'local', name: 'In the companies’ own money' }
+const LOCAL: ColumnSeries = { key: 'local', name: 'In company currencies' }
 function byYear(currency: string): { key: string; label: string; series: ColumnSeries[]; columns: ColumnItem[] }[] {
   const local = (year: number) => round(yearly(REINVESTED, year) - yearly(EURO.series[0].points, year) * FOREIGN, 1)
   const columns = (effect: (year: number) => number) => YEARS.map((year) => ({
@@ -467,8 +467,8 @@ const TRAITS: TraitStrip[] = [
 export const QAWLD_EXPOSURE: FundExposure = {
   start: 'QAQ',
   paths: [
-    { key: 'earns', label: 'Earns in', ...river(({ code, sector }) => earnsOf(code, sector), 'Earned in, by currency', 'estimate') },
-    { key: 'based', label: 'Based in', ...river(({ base }) => (base ? { [base]: 100 } : restHomes), 'Based in, by currency') },
+    { key: 'earns', label: 'Sales', ...river(({ code, sector }) => earnsOf(code, sector), 'Sales, by currency', 'estimate') },
+    { key: 'based', label: 'Home', ...river(({ base }) => (base ? { [base]: 100 } : restHomes), 'Home, by currency') },
   ],
   link: {
     weeks: WEEK_DATES, own: OWN_MOVES, ownAxis: weekly('Fund in the week'),
@@ -553,7 +553,7 @@ function incomeIn(currency: string): FundIncome {
     })
     const step = year < 2012 ? 10 : 5
     const kept = <T,>(points: readonly T[]) => points.filter((_, index) => index === 0 || (points.length - 1 - index) % step === 0)
-    return { year, first, series: [{ key: 'both', label: 'With its payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
+    return { year, first, series: [{ key: 'both', label: 'With payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
   })
   const paidOn = (month: string) => payouts.find((payout) => payout.date.startsWith(month))!
   const low = (index: number) => index >= 4 && payouts[index].value < payouts[index - 4].value * 0.995
@@ -563,7 +563,7 @@ function incomeIn(currency: string): FundIncome {
     yearly: [
       { key: 'share', label: '1 share', unit: money, series: PAY_SERIES, columns: yearColumns(() => 1, 2, true), lineLabel: 'After inflation, in 2007 money' },
       { key: 'hundred', label: '100 shares', unit: money, series: PAY_SERIES, columns: yearColumns(() => 100, 0, true), lineLabel: 'After inflation, in 2007 money' },
-      { key: 'price', label: 'Of the price', unit: { kind: 'percent', decimals: 2 }, series: PAY_SERIES, columns: yearColumns((year) => 100 / averageIn(year), 2, false), lineLabel: '' },
+      { key: 'price', label: 'Yield', unit: { kind: 'percent', decimals: 2 }, series: PAY_SERIES, columns: yearColumns((year) => 100 / averageIn(year), 2, false), lineLabel: '' },
     ],
     capital: {
       series: capital[0].series,

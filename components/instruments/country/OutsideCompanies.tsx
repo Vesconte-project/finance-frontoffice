@@ -18,7 +18,7 @@ const NAMED = 6
  */
 export default function OutsideCompanies({ rows, country, currency }: { /** Most sales here first. */ rows: readonly OutsideCompany[]; country: string; currency: string }) {
   const money = { kind: 'money-compact', currency } as const
-  const sales = `Sales in ${country}`, share = `${country}, share of their sales`
+  const sales = `Sales in ${country}`, share = `Share of sales from ${country}`
   return (
     <>
       <div className={styles.dots}>

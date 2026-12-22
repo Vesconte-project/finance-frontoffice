@@ -15,12 +15,12 @@ export default function ThenMembers({ groupings, frames }: IndexMembers['then'])
   return (
     <div className={styles.root}>
       <div className={styles.stream}>
-        <ShareStream key={by} ariaLabel="Shares of the index" parts={shown.parts} points={shown.points} dateLabel="On" date={date} onDateChange={setDate} />
-        <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="By" analyticsId="index_then_by" /></ChoiceRow>
+        <ShareStream key={by} ariaLabel="Members over time" parts={shown.parts} points={shown.points} dateLabel="Date" date={date} onDateChange={setDate} />
+        <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="Group" analyticsId="index_then_by" /></ChoiceRow>
       </div>
       <div className={styles.top}>
         <h3>Ten largest</h3>
-        <DatedBars ariaLabel="Ten largest members" unit={{ kind: 'percent' }} frames={frames} dateLabel="On" date={date} slider={false} />
+        <DatedBars ariaLabel="Ten largest members" unit={{ kind: 'percent' }} frames={frames} dateLabel="Date" date={date} slider={false} />
       </div>
     </div>
   )

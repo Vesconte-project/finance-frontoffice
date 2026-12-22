@@ -57,10 +57,10 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
       )}
       rail={<ConnectedTo connections={data.connections} miniPeriod="12 months" />}
     >
-      <ResearchChapter id="earned" label="Is that a lot" measure={EXTRA}>
+      <ResearchChapter id="earned" label="Extra yield history" measure={EXTRA}>
         <PanelPair inside>
-          <InstrumentPanel title="What a holder earns" meta="Yield, percent a year">
-            <ChoiceRow><ChoiceControl analyticsId="credit_then" label="Compared with" listed value={then} onChange={setThen} options={data.earned.slice(1)} /></ChoiceRow>
+          <InstrumentPanel title="Yield breakdown" meta="Yield, percent a year">
+            <ChoiceRow><ChoiceControl analyticsId="credit_then" label="Compare" listed value={then} onChange={setThen} options={data.earned.slice(1)} /></ChoiceRow>
             <Columns
               ariaLabel="Yield of new corporate bonds in two parts" unit={YIELD} series={['Government yield', 'Extra yield']} written="totals" itemName="Bonds" height="17rem" fills
               items={data.earned[0].parts.flatMap((part, index) => [now, past].map((item, order) => ({
@@ -68,15 +68,15 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
               })))}
             />
           </InstrumentPanel>
-          <InstrumentPanel title="Extra yield, every month" meta={own.label} measure={RISK}>
-            <ChoiceRow><ChoiceControl analyticsId="credit_since" label="Since" value={first} onChange={setFirst} options={['1973', '1990', '2010'].map((key) => ({ key, label: `Since ${key}` }))} /></ChoiceRow>
+          <InstrumentPanel title="Months by extra yield" meta={own.label} measure={RISK}>
+            <ChoiceRow><ChoiceControl analyticsId="credit_since" label="Start" value={first} onChange={setFirst} options={['1973', '1990', '2010'].map((key) => ({ key, label: `Since ${key}` }))} /></ChoiceRow>
             <p className={styles.stat}><strong>{history.lower}%</strong> of {history.months} months paid less than today</p>
             <Histogram ariaLabel={`Months since ${first} by extra yield of ${own.label.toLowerCase()}`} axisLabel="Extra yield, points" counted="months" unit={POINTS} bins={history.bins} marker={{ value: latest, label: `Today, ${formatInstrumentValue(latest, POINTS, true)}` }} side="below" height="14.5rem" />
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>
 
-      <ResearchChapter id="mood" label="Why the extra yield" measure={RISK}>
+      <ResearchChapter id="mood" label="Default risk" measure={RISK}>
         <InstrumentPanel title="Extra yield and defaults" meta="All companies, points" note="Explained part: a model of defaults, by month.">
           <SeriesChart ariaLabel="Extra yield paid, and the part default risk explains" headline="level" unit={POINTS} series={[data.mood.total, data.mood.explained]} ranges={data.mood.ranges} defaultRange="All" area={{ label: 'Not explained by defaults', between: ['total', 'explained'] }} />
         </InstrumentPanel>

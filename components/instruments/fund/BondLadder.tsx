@@ -12,7 +12,7 @@ export default function BondLadder({ grades, frames, max }: NonNullable<FundHold
   const frame = frames.find((item) => item.date === date)!
   return (
     <div className={styles.root}>
-      <DateSlider dates={frames.map((item) => item.date)} date={date} onChange={setDate} label="Held on" />
+      <DateSlider dates={frames.map((item) => item.date)} date={date} onChange={setDate} label="Date" />
       <Columns ariaLabel="Weight by the year bonds fall due" unit={{ kind: 'percent' }} series={grades} ordered items={frame.columns} domain={[0, max]} totalLabel="Total" itemName="Due" height="clamp(15rem, 12rem + 8vw, 20rem)" />
     </div>
   )
