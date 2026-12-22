@@ -121,7 +121,7 @@ test('US inflation: every block of every tab holds only what was out on the page
   for (const [key, day] of [['today', LAST_DAY], ...macro.KNOWN_DATES.map((date) => [date, date])]) {
     const view = macro.INFLATION_KNOWN[key], overview = macro.INFLATION_OVERVIEWS[key]
     const blocks = {
-      facts: view.facts, known: { ...view }, overview, connections: macro.INFLATION_CONNECTIONS[key], releases: macro.INFLATION_RELEASES[key], markets: macro.INFLATION_MARKETS[key],
+      facts: view.facts, known: { ...view }, overview, connections: macro.INFLATION_CONNECTIONS[key], releases: macro.INFLATION_RELEASES[key], markets: macro.INFLATION_MARKETS[key], shares: macro.INFLATION_SHARES[key],
       mentions: macro.INFLATION_MENTIONS[key], climates: macro.INFLATION_CLIMATES[key], calendar: macro.INFLATION_CALENDARS[key],
     }
     for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${name} on ${day}`)

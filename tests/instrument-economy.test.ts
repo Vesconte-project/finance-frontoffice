@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BITCOIN_CONNECTIONS, BITCOIN_FUNDS, BITCOIN_IDENTITY, BITCOIN_OVERVIEW } from '../lib/qa/instruments/crypto'
 import { FED_CONNECTIONS, FED_FACTS, FED_IDENTITY, FED_OVERVIEW, FED_PATH } from '../lib/qa/instruments/central-bank'
-import { INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_OVERVIEW, INFLATION_RELEASES, KNOWN_DATES } from '../lib/qa/instruments/macro'
+import { INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_OVERVIEW, INFLATION_RELEASES, INFLATION_SHARES, INFLATION_CLIMATES, KNOWN_DATES } from '../lib/qa/instruments/macro'
 import { identityView } from '../lib/instruments/identity-view'
 import { disagreements } from './instrument-agreement'
 
@@ -43,6 +43,30 @@ test('the pace, the change and the index are one series', () => {
   assert.equal(last(INFLATION_OVERVIEW.countries.find((country) => country.key === 'us')!.points).value, INFLATION_IDENTITY.value!.value)
 })
 
+test('what shares did is what Markets and the past periods say', () => {
+  for (const [key, shares] of Object.entries(INFLATION_SHARES)) {
+    const fund = INFLATION_MARKETS[key].assets.fund
+    for (const { days, higher, lower } of shares.after) assert.deepEqual([higher, lower], [fund.middle.above[days], fund.middle.below[days]])
+    for (const { level, value } of shares.nextYear.levels) assert.equal(value, INFLATION_CLIMATES[key].rows.all.find((row) => row.asset === 'Shares' && row.level === level)!.middle)
+    for (const release of shares.recent) assert.equal(release.move, fund.sameDay['10'].dots.find((dot) => dot.period === release.period)!.move)
+    assert.ok(shares.usualMove > 0)
+  }
+})
+
+test('the price index stands at 100 on average from 1982 to 1984', () => {
+  for (const line of [INFLATION_OVERVIEW.lines.index.headline, INFLATION_OVERVIEW.lines.index.core]) {
+    const base = line.points.filter((point) => point.date >= '1982-01' && point.date <= '1984-12')
+    near(base.reduce((sum, point) => sum + point.value, 0) / 36, 100, 0.1, line.label)
+  }
+})
+
+test('a turn of the policy rate starts in the month it moved', () => {
+  for (const [side, { rate, shares }] of Object.entries(FED_OVERVIEW.cycles)) {
+    for (const { key, path } of rate) assert.ok(side === 'cuts' ? path[0].value < 0 : path[0].value > 0, `${side} ${key}: ${path[0].value}`)
+    for (const { path } of shares) assert.equal(path[0].value, 0)
+  }
+})
+
 test('the Federal Reserve agrees with itself and with inflation', () => {
   const { rate, inflation, real, meeting, banks } = FED_OVERVIEW
   const identity = { ...FED_IDENTITY, value: { ...FED_IDENTITY.value!, date: last(rate.points).date } }
@@ -58,7 +82,7 @@ test('the Federal Reserve agrees with itself and with inflation', () => {
 test('the path, the meetings and the chances tell one story', () => {
   const { market, meetings, outcomes, lastYear } = FED_PATH
   assert.equal(number(FED_FACTS, 'priced'), market.points.find((point) => point.date === last(meetings).date)!.value)
-  for (const meeting of meetings) near(last(meeting.points).value, market.points.find((point) => point.date === meeting.date)!.value!, 0.03, meeting.key)
+  for (const meeting of meetings) assert.equal(last(meeting.points).value, market.points.find((point) => point.date === meeting.date)!.value, meeting.key)
   for (const edition of lastYear) assert.equal(edition.points.length, meetings.length)
   outcomes.quarters.forEach((_, column) => assert.equal(outcomes.rows.reduce((sum, row) => sum + row.cells[column]!.value!, 0), 100))
 })
