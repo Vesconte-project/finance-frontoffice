@@ -83,3 +83,10 @@ export function readingPartsDetail(measured: ReadingPart[] | null, missing: Read
   }
   return sections.length > 0 ? sections.join(' · ') : null
 }
+
+/** Who a ranking leaves out for thin data, in one sentence, from the rule the backend reports. */
+export function rankingCoverage(filters?: { eligibility: EligibilityRule | null; minCoverage: number }): string {
+  if (filters?.eligibility) return eligibilitySentence(filters.eligibility)
+  if (filters && filters.minCoverage > 0) return `A reading built from less than ${Math.round(filters.minCoverage * 100)}% of its parts is not ranked.`
+  return 'A reading built from too little of its data is not ranked.'
+}

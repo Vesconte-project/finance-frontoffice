@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import PromptPanel from '@/components/ui/PromptPanel'
+import PromptPanel, { type PromptMeasure } from '@/components/ui/PromptPanel'
 import { stateCopy, type ResolvedStateCopy, type StateId, type StateParams } from '@/lib/state-copy'
 
 type StatePromptProps = {
@@ -23,13 +23,17 @@ type StatePromptProps = {
   preview?: ReactNode
   /** `inline` only: the one-line compact band (a warning beside a table that still renders). */
   compact?: boolean
+  /** `overlay` only: what the locked result weighs, drawn as the panel's constellation. */
+  measures?: readonly PromptMeasure[]
+  /** Where the entry's `offer` row goes. The row shows only when the entry could fill its words. */
+  offerLink?: { href: string; analyticsId?: string }
 }
 
 /**
  * A PromptPanel drawn from one `lib/state-copy.ts` entry, so a caller adds
  * behaviour (links, retry) and never words (`docs/design/design-system.md`, "States").
  */
-export default function StatePrompt({ id, params, actions, ...rest }: StatePromptProps) {
+export default function StatePrompt({ id, params, actions, offerLink, ...rest }: StatePromptProps) {
   const copy = stateCopy(id, params)
   return (
     <PromptPanel
@@ -41,6 +45,7 @@ export default function StatePrompt({ id, params, actions, ...rest }: StatePromp
       section={copy.section}
       note={copy.note}
       short={copy.short}
+      offer={copy.offer && offerLink ? { ...copy.offer, ...offerLink } : undefined}
       {...rest}
       actions={actions(copy)}
     />

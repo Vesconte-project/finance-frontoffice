@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { BRAND_NAME } from '@/components/marketing/site-config'
 import VesconteMark from '@/components/brand/VesconteMark'
 import { ATLAS_PICK_TICKER } from '@/lib/atlas-ticker-pick'
+import { RANKING_PICK_TICKER } from '@/lib/ranking-pick'
 
 const PANEL_ID = 'site-header-menu'
 const SEARCH_ID = 'site-header-search'
@@ -53,11 +54,12 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
     if (active instanceof HTMLElement && searchFieldRef.current?.contains(active)) active.blur()
   }, [searchOpen])
 
-  // A pick on the atlas stays on the page, so no navigation closes the compact search: close it here.
+  // A pick on the atlas or a ranking stays on the page, so no navigation closes the compact search: close it here.
   useEffect(() => {
     const onPick = () => close()
-    window.addEventListener(ATLAS_PICK_TICKER, onPick)
-    return () => window.removeEventListener(ATLAS_PICK_TICKER, onPick)
+    const picks = [ATLAS_PICK_TICKER, RANKING_PICK_TICKER]
+    picks.forEach((pick) => window.addEventListener(pick, onPick))
+    return () => picks.forEach((pick) => window.removeEventListener(pick, onPick))
   }, [close])
 
   function toggleSearch(trigger: HTMLButtonElement, viaKeyboard: boolean) {

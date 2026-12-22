@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore, type CSSProperties } from 'react'
 import { previewRows } from '@/lib/ranking-preview'
-import styles from './Rankings.module.css'
+import styles from './ranking/RankingBoard.module.css'
 
 const subscribe = () => () => {}
 
@@ -17,7 +17,8 @@ function useInBrowser() {
  * so the server's HTML carries none, nothing is fetched for them, and editing this
  * code can only reveal Latin placeholder words and symbols no exchange lists. The
  * `overlay` surface draws them blurred, dimmed, hidden from assistive technology and
- * inert; the prompt over them is what a reader reads.
+ * inert; the prompt over them is what a reader reads. A new seed changes the same rows
+ * in place, so switching rankings moves the bars.
  */
 export default function RankingPreview({ seed }: { seed: string }) {
   const inBrowser = useInBrowser()
@@ -31,23 +32,16 @@ export default function RankingPreview({ seed }: { seed: string }) {
           <span className={styles.identity}>
             <span className={styles.ticker} data-preview-symbol="">{row.symbol}</span>
             <span className={styles.name}>{row.name}</span>
-            <span className={styles.meta}>{row.meta}</span>
           </span>
           <span className={styles.parts}>
-            {row.parts.map((part) => (
-              <span key={part.label} className={styles.part}>
-                <span className={styles.partLabel}>{part.label}</span>
-                <span className={styles.partValue}>{part.score}</span>
-                <span className={styles.track}>
-                  <span className={styles.fill} style={{ '--w': `${part.score}%`, '--i': index } as CSSProperties} />
-                </span>
+            {row.parts.map((part, measure) => (
+              <span key={part.label} className={styles.part} data-measure={measure + 1}>
+                <span className={styles.track}><span className={styles.fill} style={{ width: `${part.score}%` }} /></span>
+                <span className={styles.value}>{part.score}</span>
               </span>
             ))}
           </span>
-          <span className={styles.score}>
-            <span className={styles.scoreValue}>{row.score}</span>
-            <span className={styles.scoreLabel}>score</span>
-          </span>
+          <span className={styles.score}>{row.score}</span>
         </div>
       ))}
     </div>
