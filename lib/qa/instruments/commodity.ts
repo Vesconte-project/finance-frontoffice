@@ -1,5 +1,5 @@
-import type { DotRow } from '../../instruments/charts-rows'
-import type { CostBlock, MarginPanel, PeriodItem, PriceLane } from '../../instruments/charts-market'
+import type { ColumnItem, DotRow } from '../../instruments/charts-rows'
+import type { CostBlock, MarginPanel, PriceLane } from '../../instruments/charts-market'
 import type { Fall, FallsData, HeatCell, HeatColumn, LaneEvent, OverlayLine, ScatterItem } from '../../instruments/charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, LinesView, MetalSupply, Producers, StocksView } from '../../instruments/commodity'
 import type { Exposure } from '../../instruments/currency'
@@ -324,7 +324,7 @@ goldTonnes[5][4] = 428
 const OUNCES = 32_150.7
 const goldQuarter = (quarter: string) => mean(GOLD_PRICE.filter((point) => point.date.slice(0, 7) > monthsBack(quarter, 3) && point.date.slice(0, 7) <= quarter).map((point) => point.value))
 const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
-const buyerItems = (values: readonly (readonly number[])[]): PeriodItem[] => QUARTERS.map((quarter, index) => ({
+const buyerItems = (values: readonly (readonly number[])[]): ColumnItem[] => QUARTERS.map((quarter, index) => ({
   key: quarter, label: `Q${Number(quarter.slice(5)) / 3} '${quarter.slice(2, 4)}`, name: quarterName(quarter), values: values[index], total: total(values[index]),
 }))
 const goldUse: SeriesPoint[] = [...QUARTERS.map((quarter, index) => ({ date: quarter, value: total(goldTonnes[index]) })), ...[1118, 1126, 1105, 1121, 1140].map((value, index) => ({ date: monthsBack('2026-12', -3 * index), value }))]
@@ -512,7 +512,7 @@ const moveRows = (column: 2 | 3 | 4): DotRow[] => [...MOVES].sort((a, b) => b[co
 }))
 
 /** Oil's part of a 12-month rate: its own 12-month change, times its weight, times what reaches the shop. */
-function inflationParts(rate: readonly SeriesPoint[], weight: number): PeriodItem[] {
+function inflationParts(rate: readonly SeriesPoint[], weight: number): ColumnItem[] {
   return rate.slice(-36).map((point) => {
     const at = oilMonths.findIndex((month) => month.date === point.date)
     const own = round((oilMonths[at].value / oilMonths[at - 12].value - 1) * weight * 0.8, 1)

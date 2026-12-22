@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { useSearchParams } from 'next/navigation'
 import ScatterPath from '@/components/charts/ScatterPath'
 import ViewControls from '@/components/charts/ViewControls'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import CountryMap from '@/components/instruments/country/CountryMap'
 import CountryTable from '@/components/instruments/country/CountryTable'
 import styles from '@/components/instruments/country/Country.module.css'
@@ -11,7 +11,8 @@ import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
-import Select from '@/components/ui/Select'
+import { everyOption } from '@/lib/choice'
+import { useReaderCurrency } from '@/hooks/useViewValue'
 import type { CountryMeasure } from '@/lib/instruments/country'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import { COUNTRY_CURRENCIES, countriesView } from '@/lib/qa/instruments/countries'
@@ -21,8 +22,7 @@ const NAMED = ['united-states', 'china', 'japan', 'india', 'turkey', 'argentina'
 
 /** The Countries page on made-up data: every market at once, any two measures, one table. */
 export default function CountriesBoard() {
-  const asked = useSearchParams()?.get('currency') ?? 'USD'
-  const currency = (COUNTRY_CURRENCIES as readonly string[]).includes(asked) ? asked : 'USD'
+  const currency = useReaderCurrency('USD', COUNTRY_CURRENCIES)
   const view = countriesView(currency, OWN_MARKETS, dollarYears(currency))
   const [x, setX] = useState('priced')
   const [y, setY] = useState('growth')
@@ -39,14 +39,7 @@ export default function CountriesBoard() {
       return from === null || to === null ? [] : [{ date: date.slice(0, 4), x: from, y: to }]
     }),
   }))
-  const pick = (label: string, value: string, other: string, onChange: (key: string) => void) => (
-    <label className={styles.pick}>
-      {label}
-      <Select value={value} onChange={(event) => onChange(event.target.value)}>
-        {view.measures.filter((measure) => measure.key !== other).map((measure) => <option key={measure.key} value={measure.key}>{measure.short}</option>)}
-      </Select>
-    </label>
-  )
+  const measuresBut = (other: string) => view.measures.filter((measure) => measure.key !== other).map((measure) => ({ key: measure.key, label: measure.short }))
   return (
     <>
       <header className={styles.top}>
@@ -59,16 +52,11 @@ export default function CountriesBoard() {
           label="Any two measures"
           measure={COLOURS.revenue}
           actions={(
-            <div className={styles.controls}>
-              {pick('Across', x, y, setX)}
-              {pick('Up', y, x, setY)}
-              <label className={styles.pick}>
-                Region
-                <Select value={region} onChange={(event) => setRegion(event.target.value)}>
-                  {['All', ...view.regions].map((name) => <option key={name}>{name}</option>)}
-                </Select>
-              </label>
-            </div>
+            <ChoiceRow>
+              <ChoiceControl listed label="Across" options={measuresBut(y)} value={x} onChange={setX} />
+              <ChoiceControl listed label="Up" options={measuresBut(x)} value={y} onChange={setY} />
+              <ChoiceControl listed label="Region" options={everyOption(view.regions)} value={region} onChange={setRegion} />
+            </ChoiceRow>
           )}
         >
           <InstrumentPanel>

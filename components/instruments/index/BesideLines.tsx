@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react'
 import CompareLines from '@/components/charts/CompareLines'
 import FilterChip from '@/components/ui/FilterChip'
-import { useReaderCurrency } from '@/components/instruments/ByCurrency'
+import { useReaderCurrency } from '@/hooks/useViewValue'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import styles from '@/components/instruments/Choice.module.css'
 import type { IndexOverview } from '@/lib/instruments/fund'

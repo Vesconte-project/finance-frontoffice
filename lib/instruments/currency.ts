@@ -1,6 +1,6 @@
-import type { DensityRow, PeriodItem } from './charts-market'
+import type { DensityRow } from './charts-market'
 import type { RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal } from './charts'
-import type { DotRow } from './charts-rows'
+import type { ColumnItem, DotRow } from './charts-rows'
 import type { ExpectedData, ScatterItem } from './charts-time'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint, SeriesRange, SeriesSpan } from './view'
 
@@ -23,7 +23,7 @@ export type ForeignFund = {
   /** By period key: 1Y, 5Y, 10Y. */
   periods: Readonly<Record<string, ReachedYou>>
   /** One item a calendar year: `values` are the fund at home and the currency, `total` what arrived. */
-  years: readonly PeriodItem[]
+  years: readonly ColumnItem[]
 }
 
 export type CurrencyOverview = {
@@ -48,9 +48,9 @@ export type CurrencyRates = {
   /** By maturity: this currency's yield, then the other's, from one source and date. */
   yields: Readonly<Record<string, RateView>>
   /** By hedge length: hedge gain (or cost, below zero) and currency change, one item a year. */
-  hedge: Readonly<Record<string, readonly PeriodItem[]>>
+  hedge: Readonly<Record<string, readonly ColumnItem[]>>
   /** Extra interest and currency change, with their sum. */
-  extra: readonly PeriodItem[]
+  extra: readonly ColumnItem[]
   /** Policy rate and prices: `past` inflation or the survey's `expected` one. */
   afterInflation: Readonly<Record<'past' | 'expected', RateView>>
 }
@@ -79,7 +79,7 @@ export type CurrencyCompanies = {
   /** Each company's own stated effect of its own stated move, by measure and year. Never rescaled. */
   stated: Readonly<Record<string, readonly DotRow[]>>
   /** Growth as reported and without currency, one item a quarter, by company. */
-  growth: readonly { key: string; name: string; quarters: readonly PeriodItem[] }[]
+  growth: readonly { key: string; name: string; quarters: readonly ColumnItem[] }[]
   sellsWhere: { stages: readonly RiverStage[]; nodes: readonly RiverNode[]; flows: readonly RiverFlow[] }
   /** Share of each fund's weight in this currency, by where the fund is listed. */
   funds: Readonly<Record<string, readonly RankedRow[]>>

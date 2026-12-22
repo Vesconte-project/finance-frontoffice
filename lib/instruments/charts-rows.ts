@@ -43,14 +43,25 @@ export type SwarmItem = { key: string; name: string; value: number; /** Named at
 
 /* ---------- Columns ---------- */
 
+/** A part's name; with a `kind`, the rest of a whole or what nobody knows. */
+export type ColumnSeries = string | { key: string; name: string; kind?: 'rest' | 'unknown' }
+
 export type ColumnItem = {
   key: string
   /** Under the column: "Mar", "2024", "3.25–3.50%". */
   label: string
   /** For the reading; `label` when absent. */
   name?: string
-  /** One size per series, in their order, stacked away from zero. */
-  values: readonly number[]
+  /** One signed size per series, in their order; null when there is none. */
+  values: readonly (number | null)[]
+  /** Why a value is null, 1–3 words. Without it the reading leaves the part out. */
+  missing?: string
+  /** What the parts come to, as sent. */
+  total?: number
+  /** The value here of a line that runs over the columns. */
+  line?: number | null
+  /** Still running, or an estimate: drawn hollow, with its word in the reading. */
+  open?: string
   /** A second value on the same scale, drawn as a line across the column. */
   tick?: number
   /** Drawn lighter: the other side of a comparison. */

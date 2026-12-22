@@ -1,18 +1,19 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { useSearchParams } from 'next/navigation'
 import Columns from '@/components/charts/Columns'
 import DotRows from '@/components/charts/DotRows'
 import EntryExitGrid from '@/components/charts/EntryExitGrid'
 import PriceWithFalls from '@/components/charts/PriceWithFalls'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { BlockChoice, BlockRow } from '@/components/instruments/economy/Blocks'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
+import { useReaderCurrency } from '@/hooks/useViewValue'
 import type { CoinOverview as Overview, SliceData } from '@/lib/instruments/crypto'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -21,8 +22,7 @@ const PERCENT: InstrumentUnit = { kind: 'percent' }
 
 /** What a coin has done, what it cost to hold and what a slice of it did to a world fund. */
 export default function CoinOverview({ data, name, own, rail }: { data: Overview; name: string; /** The currency it is quoted in. */ own: string; rail: ReactNode }) {
-  const asked = useSearchParams()?.get('currency') ?? own
-  const currency = Object.hasOwn(data.currencies, asked) ? asked : own
+  const currency = useReaderCurrency(own, Object.keys(data.currencies))
   const view = data.currencies[currency]
   return (
     <InstrumentPage
@@ -40,10 +40,10 @@ export default function CoinOverview({ data, name, own, rail }: { data: Overview
           <EntryExitGrid key={currency} ariaLabel={`${name}, return per year by year bought and sold`} data={view.entry} ownYear={2021} full={100} />
         </InstrumentPanel>
       </ResearchChapter>
-      <BlockRow split="wide-left">
+      <PanelPair wide="first">
         <Links data={data} name={name} />
         <Swings data={data} />
-      </BlockRow>
+      </PanelPair>
     </InstrumentPage>
   )
 }
@@ -66,18 +66,18 @@ function Slice({ data, name }: { data: SliceData; name: string }) {
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={(
         <>
-          <BlockChoice list label="Since" options={data.starts.map((year) => ({ value: String(year), label: String(year) }))} value={start} onChange={setStart} />
-          <BlockChoice label="Rest" options={[{ value: 'rebalanced', label: 'Rebalanced' }, { value: 'left', label: 'Left alone' }]} value={kept} onChange={setKept} />
+          <ChoiceControl listed label="Since" options={data.starts.map((year) => ({ key: String(year), label: String(year) }))} value={start} onChange={setStart} />
+          <ChoiceControl label="Rest" options={[{ key: 'rebalanced', label: 'Rebalanced' }, { key: 'left', label: 'Left alone' }]} value={kept} onChange={setKept} />
         </>
       )}
     >
       <InstrumentPanel title="World fund with a slice" meta="Past months only">
-        <div className={styles.foot}>
-          <BlockChoice label={`Share in ${name}`} options={data.slices.map((value) => ({ value: String(value), label: `${value}%` }))} value={slice} onChange={setSlice} />
+        <ChoiceRow>
+          <ChoiceControl label={`Share in ${name}`} options={data.slices.map((value) => ({ key: String(value), label: `${value}%` }))} value={slice} onChange={setSlice} />
           <dl className={styles.figures}>
             <div><dt>Share of all swings</dt><dd>{formatInstrumentValue(mixed.swings, { kind: 'percent', decimals: 0 })}</dd></div>
           </dl>
-        </div>
+        </ChoiceRow>
         <div className={styles.thirds}>
           {pairs.map((pair) => (
             <section key={pair.key} aria-label={pair.title}>
@@ -105,7 +105,7 @@ function Links({ data, name }: { data: Overview; name: string }) {
     <InstrumentPanel
       title="Moves with"
       meta={`${name}, weekly returns, 1 is in step`}
-      actions={<BlockChoice label="Years counted" options={[{ value: '1', label: '1 year' }, { value: '2', label: '2 years' }]} value={years} onChange={setYears} />}
+      actions={<ChoiceControl label="Years counted" options={[{ key: '1', label: '1 year' }, { key: '2', label: '2 years' }]} value={years} onChange={setYears} />}
     >
       <SeriesChart ariaLabel={`How ${name} moves with other assets`} unit={{ kind: 'index', decimals: 2 }} fill="none" domain={[-1, 1]} series={data.links[years]} />
     </InstrumentPanel>
@@ -126,9 +126,9 @@ function Swings({ data }: { data: Overview }) {
         legend={[{ look: 'measureDot', label: 'Now' }, { look: 'dot', label: 'Five years ago' }]}
         rows={data.swings[period]}
       />
-      <div className={styles.foot}>
-        <BlockChoice label="Period" options={[{ value: '1M', label: '1 month' }, { value: '1Y', label: '1 year' }, { value: '3Y', label: '3 years' }]} value={period} onChange={setPeriod} />
-      </div>
+      <ChoiceRow>
+        <ChoiceControl label="Period" options={[{ key: '1M', label: '1 month' }, { key: '1Y', label: '1 year' }, { key: '3Y', label: '3 years' }]} value={period} onChange={setPeriod} />
+      </ChoiceRow>
     </InstrumentPanel>
   )
 }

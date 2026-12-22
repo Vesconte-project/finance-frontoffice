@@ -1,7 +1,7 @@
 import DensityStrips from '@/components/charts/DensityStrips'
 import DotRows from '@/components/charts/DotRows'
 import ExpectedPath from '@/components/charts/ExpectedPath'
-import PeriodBars from '@/components/charts/PeriodBars'
+import Columns from '@/components/charts/Columns'
 import River from '@/components/charts/River'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
@@ -24,7 +24,7 @@ import styles from './FxCommodity.module.css'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
-const options = (...pairs: readonly (readonly [value: string, label: string])[]) => pairs.map(([value, label]) => ({ value, label }))
+const options = (...pairs: readonly (readonly [key: string, label: string])[]) => pairs.map(([key, label]) => ({ key, label }))
 /** One view for each pair of two choices, joined as `SwitchPanel` reads them. */
 const views = <T,>(keys: readonly string[], draw: (key: string) => T) => Object.fromEntries(keys.map((key) => [key, draw(key)]))
 
@@ -100,14 +100,14 @@ function Overview({ view }: { view: BoardView }) {
         <SwitchPanel
           meta={`A fund held from ${reader}`}
           choices={[
-            { key: 'fund', label: 'Fund', as: 'list', options: page.funds.map((fund) => ({ value: fund.key, label: fund.name })) },
+            { key: 'fund', label: 'Fund', listed: true, options: page.funds.map((fund) => ({ key: fund.key, label: fund.name })) },
             { key: 'period', label: 'Period', defaultValue: '5Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) },
           ]}
           views={Object.fromEntries(page.funds.flatMap((fund) => Object.entries(fund.periods).map(([period, reached]) => [`${fund.key}/${period}`, (
             <div className={styles.parts} key="parts">
               <Waterfall ariaLabel={`${fund.name}: what reached you`} unit={PERCENT} tone="price" parts={reached.parts} total={reached.total} />
               <h3 className={styles.part}>Year by year</h3>
-              <PeriodBars ariaLabel={`${fund.name}, year by year`} itemName="Year" unit={PERCENT} signed series={['Fund, in euros', 'Currency']} items={fund.years} totalLabel="What reached you" />
+              <Columns ariaLabel={`${fund.name}, year by year`} itemName="Year" unit={PERCENT} signed series={['Fund, in euros', 'Currency']} items={fund.years} totalLabel="What reached you" height="15rem" fills history />
             </div>
           )])))}
         />
@@ -126,7 +126,7 @@ function Rates({ view }: { view: BoardView }) {
           title="Expected and actual"
           meta="Policy rate"
           lead
-          choices={[{ key: 'bank', label: 'Central bank', as: 'list', options: page.banks.map((bank) => ({ value: bank.key, label: bank.name })) }]}
+          choices={[{ key: 'bank', label: 'Central bank', listed: true, options: page.banks.map((bank) => ({ key: bank.key, label: bank.name })) }]}
           views={Object.fromEntries(page.banks.map((bank) => [bank.key, (
             <ExpectedPath key={bank.key} ariaLabel={`${bank.name}: policy rate and what markets expected`} data={bank.path} unit={YIELD} stepped defaultEdition={bank.path.earlier?.at(-10)?.key} />
           )]))}
@@ -148,13 +148,13 @@ function Rates({ view }: { view: BoardView }) {
             meta={`Held in ${reader}, estimate`}
             choices={[{ key: 'length', label: 'Hedge', defaultValue: '3M', options: options(['1M', '1 month'], ['3M', '3 months']) }]}
             views={views(Object.keys(page.hedge), (length) => (
-              <PeriodBars ariaLabel="Hedge and currency, year by year" layout="grouped" itemName="Year" unit={PERCENT} signed series={['Hedge', 'Currency']} items={page.hedge[length]} />
+              <Columns ariaLabel="Hedge and currency, year by year" layout="grouped" itemName="Year" unit={PERCENT} signed series={['Hedge', 'Currency']} items={page.hedge[length]} height="15rem" fills history />
             ))}
           />
         </ResearchChapter>
         <ResearchChapter id="extra-interest" label="Extra interest" measure={MEASURES.cash}>
           <InstrumentPanel meta={`EUR cash instead of ${reader}`}>
-            <PeriodBars ariaLabel="Extra interest and currency, year by year" itemName="Year" unit={PERCENT} signed series={['Interest', 'Currency']} items={page.extra} totalLabel="Together" />
+            <Columns ariaLabel="Extra interest and currency, year by year" itemName="Year" unit={PERCENT} signed series={['Interest', 'Currency']} items={page.extra} totalLabel="Together" height="15rem" fills history />
           </InstrumentPanel>
         </ResearchChapter>
       </ChapterPair>
@@ -206,9 +206,9 @@ function Companies() {
         <ResearchChapter id="growth" label="Sales without currency" measure={MEASURES.revenue}>
           <SwitchPanel
             meta="Growth in a year, by quarter"
-            choices={[{ key: 'company', label: 'Company', as: 'list', options: page.growth.map((company) => ({ value: company.key, label: company.name })) }]}
+            choices={[{ key: 'company', label: 'Company', listed: true, options: page.growth.map((company) => ({ key: company.key, label: company.name })) }]}
             views={Object.fromEntries(page.growth.map((company) => [company.key, (
-              <PeriodBars key={company.key} ariaLabel={`${company.name}: sales growth`} layout="grouped" itemName="Quarter" unit={PERCENT} signed series={['As reported', 'Without currency']} items={company.quarters} />
+              <Columns key={company.key} ariaLabel={`${company.name}: sales growth`} layout="grouped" itemName="Quarter" unit={PERCENT} signed series={['As reported', 'Without currency']} items={company.quarters} height="15rem" fills history />
             )]))}
           />
         </ResearchChapter>

@@ -1,4 +1,4 @@
-import TabViews from '@/components/instruments/economy/TabViews'
+import TabViews from '@/components/instruments/TabViews'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import IndicatorMarkets from '@/components/instruments/economy/IndicatorMarkets'
 import IndicatorOverview from '@/components/instruments/economy/IndicatorOverview'

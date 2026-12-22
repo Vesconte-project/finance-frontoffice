@@ -5,26 +5,6 @@ import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
  * kind of page. As in `view.ts`, every figure arrives; the charts only place it.
  */
 
-/* ---------- StackedColumns ---------- */
-
-export type ColumnSeries = { key: string; name: string; kind?: 'rest' | 'unknown' }
-
-export type ColumnPeriod = {
-  key: string
-  /** For the axis: "2024". */
-  label: string
-  /** For the reading, when the label is short: "Due in 2031". */
-  name?: string
-  /** One per series, in their order; null where there is none. Below zero only side by side. */
-  values: readonly (number | null)[]
-  /** What the parts add up to, as reported. */
-  total?: number
-  /** The line's value in this period. */
-  line?: number | null
-  /** Still running, or an estimate: drawn hollow, with its word in the reading. */
-  open?: string
-}
-
 /* ---------- MeasureDots ---------- */
 
 export type DotMeasure = { key: string; label: string; unit: InstrumentUnit; signed?: boolean; /** Both ends of its scale. */ from: number; to: number }

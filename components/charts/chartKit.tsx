@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Reac
 import Link from 'next/link'
 import { placeReading } from '@/lib/chart-measure'
 import { stepInGrid } from '@/lib/instruments/charts-time-geometry'
+import { cn } from '@/lib/utils'
+import shades from './PartShades.module.css'
 import styles from './chartKit.module.css'
 
 /**
@@ -13,7 +15,7 @@ import styles from './chartKit.module.css'
 
 export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'inkBand' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'tick' | 'measureDot' | 'box' | 'quietBox'
 
-export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; note?: string }
+export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; /** Of `PartShades`, in place of a look. */ shade?: string; note?: string }
 
 /**
  * What a mark says, beside it. `href` adds a way on, for a tap that cannot hover first.
@@ -48,7 +50,7 @@ export function ReadingBody({ title, rows, note, href }: { title: ReactNode; row
       <p className={styles.readingTitle}>{title}</p>
       {rows.map((row) => (
         <p key={row.key} className={styles.readingRow}>
-          {row.label ? <span>{row.look ? <i className={styles.swatch} data-look={row.look} aria-hidden="true" /> : null}{row.label}</span> : null}
+          {row.label ? <span><Key look={row.look} shade={row.shade} />{row.label}</span> : null}
           <strong>{row.value}</strong>
           {row.note ? <small>{row.note}</small> : null}
         </p>
@@ -59,11 +61,18 @@ export function ReadingBody({ title, rows, note, href }: { title: ReactNode; row
   )
 }
 
+export type LegendItem = { key: string; label: string; look?: MarkLook; /** Of `PartShades`, in place of a look. */ shade?: string }
+
+function Key({ look, shade }: { look?: MarkLook; shade?: string }) {
+  if (shade !== undefined) return <i className={cn(shades.shade, shades.swatch)} data-shade={shade} aria-hidden="true" />
+  return look ? <i className={styles.swatch} data-look={look} aria-hidden="true" /> : null
+}
+
 /** Names what is drawn, never a value. */
-export function ChartLegend({ items, label = 'Lines' }: { items: readonly { key: string; label: string; look: MarkLook }[]; label?: string }) {
+export function ChartLegend({ items, label = 'Lines' }: { items: readonly LegendItem[]; label?: string }) {
   return (
     <ul className={styles.legend} aria-label={label}>
-      {items.map((item) => <li key={item.key}><i className={styles.swatch} data-look={item.look} aria-hidden="true" />{item.label}</li>)}
+      {items.map((item) => <li key={item.key}><Key look={item.look} shade={item.shade} />{item.label}</li>)}
     </ul>
   )
 }

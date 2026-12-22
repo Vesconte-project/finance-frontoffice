@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import DateSlider from '@/components/charts/DateSlider'
-import StackedColumns from '@/components/charts/StackedColumns'
+import Columns from '@/components/charts/Columns'
 import styles from '@/components/instruments/Choice.module.css'
 import type { FundHoldings } from '@/lib/instruments/fund'
 
@@ -13,7 +13,7 @@ export default function BondLadder({ grades, frames, max }: NonNullable<FundHold
   return (
     <div className={styles.root}>
       <DateSlider dates={frames.map((item) => item.date)} date={date} onChange={setDate} label="Held on" />
-      <StackedColumns ariaLabel="Weight by the year bonds fall due" unit={{ kind: 'percent' }} series={grades} columns={frame.columns} max={max} periodName="Due" />
+      <Columns ariaLabel="Weight by the year bonds fall due" unit={{ kind: 'percent' }} series={grades} items={frame.columns} domain={[0, max]} totalLabel="Total" itemName="Due" height="clamp(15rem, 12rem + 8vw, 20rem)" />
     </div>
   )
 }

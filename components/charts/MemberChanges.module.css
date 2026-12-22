@@ -5,13 +5,6 @@
   min-width: 0;
 }
 
-.controls {
-  display: flex;
-  min-width: 0;
-  max-width: 100%;
-  min-width: 0;
-}
-
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 22rem;
@@ -177,14 +170,4 @@
   }
 }
 
-@media (max-width: 429.98px) {
-  .controls {
-    --segmented-option-padding: 6px;
-  }
-}
 
-@media (max-width: 359.98px) {
-  .controls {
-    --segmented-option-padding: 2px;
-  }
-}

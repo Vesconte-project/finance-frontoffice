@@ -6,12 +6,14 @@ import DateSlider from '@/components/charts/DateSlider'
 import DotRows from '@/components/charts/DotRows'
 import EventLanes from '@/components/charts/EventLanes'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { BlockChoice, BlockRow, useViewChoice } from '@/components/instruments/economy/Blocks'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { Choices, IndicatorReleases as Releases, ReleaseCalendar } from '@/lib/instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
@@ -28,14 +30,14 @@ export default function IndicatorReleases({ releases, line, calendar, knownChoic
   calendar: ReleaseCalendar
   knownChoice: ViewChoice
 }) {
-  const known = useViewChoice(knownChoice)
+  const known = useViewValue(knownChoice)
   const data = releases[known]
   return (
     <InstrumentPage lead={<ReleaseList data={data} known={known} />}>
-      <BlockRow split="wide-left">
+      <PanelPair wide="first">
         <Surprises data={data} />
         <Revisions data={data} />
-      </BlockRow>
+      </PanelPair>
       <Known key={known} data={data} line={line} />
       <ResearchChapter
         id="calendar"
@@ -75,7 +77,7 @@ function ReleaseList({ data, known }: { data: Releases; known: string }) {
     <InstrumentPanel
       title="Release by release"
       meta={known === 'today' ? 'Change over 12 months' : `As known on ${formatInstrumentDate(known)}`}
-      actions={<BlockChoice label="Releases" options={[{ value: '12', label: '12' }, { value: '24', label: '24' }, { value: '120', label: 'All' }]} value={count} onChange={setCount} />}
+      actions={<ChoiceControl label="Releases" options={[{ key: '12', label: '12' }, { key: '24', label: '24' }, { key: '120', label: 'All' }]} value={count} onChange={setCount} />}
     >
       <DotRows
         ariaLabel="Release by release"
@@ -109,7 +111,7 @@ function Surprises({ data }: { data: Releases }) {
       title="Above or below"
       meta="First published less expected"
       measure={FUNDAMENTALS_MEASURES.dividends}
-      actions={<BlockChoice label="Range" options={[{ value: '24', label: '2Y' }, { value: '60', label: '5Y' }, { value: '120', label: '10Y' }]} value={count} onChange={setCount} />}
+      actions={<ChoiceControl label="Range" options={[{ key: '24', label: '2Y' }, { key: '60', label: '5Y' }, { key: '120', label: '10Y' }]} value={count} onChange={setCount} />}
     >
       <div className={styles.split}>
         <span className={styles.splitBar} aria-hidden="true">{parts.map(([name, value], index) => <i key={name} data-part={index} style={{ '--share': value } as CSSProperties} />)}</span>

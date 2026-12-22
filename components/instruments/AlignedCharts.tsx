@@ -2,13 +2,11 @@
 
 import { useState } from 'react'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import SegmentedControl from '@/components/ui/SegmentedControl'
-import { offersChoice } from '@/lib/choice'
 import type { LinesView } from '@/lib/instruments/commodity'
 import type { InstrumentDate, InstrumentUnit } from '@/lib/instruments/view'
 import styles from './AlignedCharts.module.css'
-import controls from './SwitchPanel.module.css'
 
 export type Driver = { key: string; label: string; unit: string; view: LinesView }
 
@@ -33,9 +31,7 @@ export default function AlignedCharts({ meta, unit, price, drivers }: {
   return (
     <InstrumentPanel
       meta={meta}
-      actions={offersChoice(drivers) ? (
-        <SegmentedControl options={drivers.map((item) => item.key)} optionDetails={Object.fromEntries(drivers.map((item) => [item.key, { label: item.label }]))} value={key} onChange={setKey} ariaLabel="Beside the price" analyticsId="instrument_driver" className={controls.segments} />
-      ) : undefined}
+      actions={<ChoiceControl label="Beside the price" options={drivers} value={key} onChange={setKey} analyticsId="instrument_driver" />}
     >
       <div className={styles.charts}>
         <SeriesChart ariaLabel="Price" unit={unit} series={price.series} ranges={price.ranges} range={range} onRangeChange={setRange} cursor={cursor} onCursor={setCursor} height="11rem" />

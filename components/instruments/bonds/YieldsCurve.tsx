@@ -4,15 +4,15 @@ import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
 import CurveChart from '@/components/charts/CurveChart'
 import CurveField from '@/components/charts/CurveField'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { YieldsCurve as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import Choose from './Choose'
 import TermTable from './TermTable'
-import styles from './Bonds.module.css'
 
 const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const POINTS: InstrumentUnit = { kind: 'points' }
@@ -46,33 +46,33 @@ export default function YieldsCurve({ data }: { data: Data }) {
             ariaLabel="US government yields by maturity" unit={YIELD} axisLabel="Years to repayment" terms={kind.terms} minorKeys={['3m', '6m', '1y', '3y']}
             lines={[{ key: 'now', label: 'Last close', ...kind.history[kind.history.length - 1] }, past]} history={kind.history} historyLabel="Curve on" date={shown} onDateChange={setDate} close
           />
-          <div className={styles.choices}>
-            <Choose id="yields_curve_kind" label="Yield" value={kindKey} onChange={setKind} options={data.kinds} />
-            <Choose id="yields_curve_past" label="Compared with" listed value={pastKey} onChange={setPast} options={steepest} />
-          </div>
+          <ChoiceRow>
+            <ChoiceControl analyticsId="yields_curve_kind" label="Yield" value={kindKey} onChange={setKind} options={data.kinds} />
+            <ChoiceControl analyticsId="yields_curve_past" label="Compared with" listed value={pastKey} onChange={setPast} options={steepest} />
+          </ChoiceRow>
         </InstrumentPanel>
       )}
     >
-      <ResearchChapter id="field" label="Every curve since 1990" measure={RATE} actions={<Choose id="yields_field" label="Shade" value={measureKey} onChange={setMeasure} options={data.field.measures} />}>
+      <ResearchChapter id="field" label="Every curve since 1990" measure={RATE} actions={<ChoiceControl analyticsId="yields_field" label="Shade" value={measureKey} onChange={setMeasure} options={data.field.measures} />}>
         <InstrumentPanel title={measure.label} meta="Press a date to see its curve">
           <CurveField ariaLabel={`${measure.label} by maturity since 1990`} terms={data.field.terms} dates={data.field.dates} measure={measure} date={date} onChoose={setDate} />
         </InstrumentPanel>
       </ResearchChapter>
 
       <ResearchChapter id="risk" label="If yields rise" measure={TIME}>
-        <div className={styles.pair}>
+        <PanelPair inside>
           <InstrumentPanel title="Rise the income covers" meta="Yield, points">
-            <div className={styles.choices}><Choose id="yields_held" label="Held for" value={held} onChange={setHeld} options={[{ key: '1', label: 'Held 1 year' }, { key: '3', label: 'Held 3 years' }]} /></div>
+            <ChoiceRow><ChoiceControl analyticsId="yields_held" label="Held for" value={held} onChange={setHeld} options={[{ key: '1', label: 'Held 1 year' }, { key: '3', label: 'Held 3 years' }]} /></ChoiceRow>
             <Columns ariaLabel={`Rise in yield that takes ${held === '1' ? "one year's" : "three years'"} income away, by maturity`} unit={POINTS} series={['Rise in yield']} itemName="Maturity" items={data.cushion[held].map((item) => ({ key: item.term, label: item.term, values: [item.value] }))} />
           </InstrumentPanel>
           <InstrumentPanel title="What the price loses" meta="Bond price, percent">
-            <div className={styles.choices}><Choose id="yields_rise" label="Yields rise by" value={size} onChange={setSize} options={SIZES.map((key) => ({ key, label: `+${formatInstrumentValue(Number(key), { kind: 'points', decimals: key === '0.5' ? 1 : 0 })}` }))} /></div>
+            <ChoiceRow><ChoiceControl analyticsId="yields_rise" label="Yields rise by" value={size} onChange={setSize} options={SIZES.map((key) => ({ key, label: `+${formatInstrumentValue(Number(key), { kind: 'points', decimals: key === '0.5' ? 1 : 0 })}` }))} /></ChoiceRow>
             <Columns ariaLabel={`Change of a bond's price if yields rise ${size} points, by maturity`} unit={{ kind: 'percent' }} signed tone="price" series={['Bond price']} itemName="Maturity" domain={[Math.min(...data.fall['2'].map((item) => item.value)), 0]} items={data.fall[size].map((item) => ({ key: item.term, label: item.term, values: [item.value] }))} />
           </InstrumentPanel>
-        </div>
+        </PanelPair>
       </ResearchChapter>
 
-      <ResearchChapter id="ahead" label="Rates already priced in" measure={RATE} actions={<Choose id="yields_forward_past" label="Compared with" listed value={forwardPast} onChange={setForwardPast} options={data.forwards.past} />}>
+      <ResearchChapter id="ahead" label="Rates already priced in" measure={RATE} actions={<ChoiceControl analyticsId="yields_forward_past" label="Compared with" listed value={forwardPast} onChange={setForwardPast} options={data.forwards.past} />}>
         <InstrumentPanel title="1-year rate, each year ahead" meta="Percent">
           <CurveChart ariaLabel="One-year rate implied for each coming year" unit={YIELD} axisLabel="Years from now" stepped terms={data.forwards.terms} lines={[data.forwards.now, compared]} reference={{ value: data.forwards.today, label: `1-year today, ${formatInstrumentValue(data.forwards.today, YIELD)}` }} />
         </InstrumentPanel>

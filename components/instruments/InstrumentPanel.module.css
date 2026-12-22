@@ -47,6 +47,11 @@
   margin-left: auto;
 }
 
+/* With no heading to stand across from, controls start where the chart does. */
+.actions:only-child {
+  margin-left: 0;
+}
+
 .waiting,
 .failed {
   display: grid;

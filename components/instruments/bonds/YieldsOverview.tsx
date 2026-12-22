@@ -5,8 +5,10 @@ import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
 import DotRows from '@/components/charts/DotRows'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import FilterChip from '@/components/ui/FilterChip'
@@ -16,7 +18,6 @@ import type { YieldsOverview as Data } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
-import Choose from './Choose'
 import styles from './Bonds.module.css'
 
 const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
@@ -51,27 +52,27 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
       lead={(
         <InstrumentPanel title={`${own.label} yield`} meta="Percent a year">
           <SeriesChart key={`${term}-${second}-${inflation}`} ariaLabel={`${own.label} US government yield`} unit={YIELD} series={lines} ranges={ranges} defaultRange="10Y" />
-          <div className={styles.choices}>
-            <Choose id="yields_second" label="Second maturity" value={other ? second : 'none'} onChange={setSecond} options={[{ key: 'none', label: 'Alone' }, ...data.maturities.filter((item) => item.key !== term)]} />
-            <FilterChip label="Inflation" active={inflation} onClick={() => setInflation((shown) => !shown)} className={styles.toggle} analyticsId="yields_inflation" />
-          </div>
+          <ChoiceRow>
+            <ChoiceControl analyticsId="yields_second" label="Second maturity" value={other ? second : 'none'} onChange={setSecond} options={[{ key: 'none', label: 'Alone' }, ...data.maturities.filter((item) => item.key !== term)]} />
+            <FilterChip label="Inflation" active={inflation} onClick={() => setInflation((shown) => !shown)} analyticsId="yields_inflation" />
+          </ChoiceRow>
         </InstrumentPanel>
       )}
       rail={<ConnectedTo connections={data.connections} miniPeriod="12 months" />}
     >
-      <ResearchChapter id="slope" label="Short against long" measure={GAP} actions={<Choose id="yields_slope" label="Difference" value={slopeKey} onChange={setSlope} options={data.slopes.map(({ key, label }) => ({ key, label: label.replace('10-year minus ', 'Minus ') }))} />}>
+      <ResearchChapter id="slope" label="Short against long" measure={GAP} actions={<ChoiceControl analyticsId="yields_slope" label="Difference" value={slopeKey} onChange={setSlope} options={data.slopes.map(({ key, label }) => ({ key, label: label.replace('10-year minus ', 'Minus ') }))} />}>
         <InstrumentPanel title={slope.label} meta="Points">
           <SeriesChart key={slopeKey} ariaLabel={slope.label} unit={POINTS} series={[slope.series]} ranges={slope.ranges} defaultRange="All" fill="zero" height="15rem" />
         </InstrumentPanel>
       </ResearchChapter>
 
       <ResearchChapter id="countries" label="Who pays more" measure={RATE}>
-        <div className={styles.pair}>
+        <PanelPair inside>
           <InstrumentPanel title={`${own.label}, by country`} meta="Percent a year">
-            <div className={styles.choices}>
-              <Choose id="yields_group" label="Countries" listed value={group} onChange={setGroup} options={data.groups} />
-              <Choose id="yields_home" label="Investor's currency" value={home} onChange={setHome} options={data.homes.map((code) => ({ key: code, label: `In ${code}` }))} />
-            </div>
+            <ChoiceRow>
+              <ChoiceControl analyticsId="yields_group" label="Countries" listed value={group} onChange={setGroup} options={data.groups} />
+              <ChoiceControl analyticsId="yields_home" label="Investor's currency" value={home} onChange={setHome} options={data.homes.map((code) => ({ key: code, label: `In ${code}` }))} />
+            </ChoiceRow>
             <DotRows
               ariaLabel={`${own.label} yields by country, and with the currency fixed in ${home}`} unit={YIELD} joined dense zero rowName="Country"
               legend={[{ look: 'measureDot', label: 'Yield' }, { look: 'ring', label: `Currency fixed to ${home}` }]}
@@ -84,11 +85,11 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
           <InstrumentPanel title={`Above ${place}`} meta={`${own.label}, points`} measure={GAP}>
             <SeriesChart key={extra.key} ariaLabel={`US ${own.label} yield above ${place}`} unit={POINTS} series={[extra.series]} ranges={extra.ranges} defaultRange="All" fill="zero" />
           </InstrumentPanel>
-        </div>
+        </PanelPair>
       </ResearchChapter>
 
-      <ResearchChapter id="month" label="Day by day" measure={RATE} actions={<Choose id="yields_month" label="Month" value={monthKey} onChange={setMonth} options={data.months} />}>
-        <div className={styles.pair} data-wide="first">
+      <ResearchChapter id="month" label="Day by day" measure={RATE} actions={<ChoiceControl analyticsId="yields_month" label="Month" value={monthKey} onChange={setMonth} options={data.months} />}>
+        <PanelPair inside wide="first">
           <InstrumentPanel title={`${own.label} yield, daily change`} meta="Points">
             <p className={styles.stat}><strong>{formatSignedInstrumentValue(month.total[term], POINTS)}</strong> in {month.label}</p>
             <Columns
@@ -110,7 +111,7 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
               ))}
             </ul>
           </InstrumentPanel>
-        </div>
+        </PanelPair>
       </ResearchChapter>
     </InstrumentPage>
   )

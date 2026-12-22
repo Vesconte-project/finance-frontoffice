@@ -1,5 +1,5 @@
-import type { CostBlock, MapPlace, MarginPanel, PeriodItem, PriceLane } from './charts-market'
-import type { DotRow } from './charts-rows'
+import type { CostBlock, MapPlace, MarginPanel, PriceLane } from './charts-market'
+import type { ColumnItem, DotRow } from './charts-rows'
 import type { EventLane, FallsData, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterItem } from './charts-time'
 import type { Exposure } from './currency'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, SeriesArea, SeriesMark, SeriesRange } from './view'
@@ -35,7 +35,7 @@ export type StocksView = LinesView & {
   /** Lowest and highest of the same week in the five years before. */
   usual: SeriesArea
   /** Change of each week, with the five-year average change of that week as `tick`. */
-  weeks: readonly PeriodItem[]
+  weeks: readonly ColumnItem[]
 }
 
 /** The ten largest by one measure, with what they add up to, and where they are. */
@@ -61,11 +61,11 @@ export type EnergySupply = {
 export type MetalSupply = {
   /** Oldest first; `values` in the order of `buyers`, by measure (tonnes, dollars). */
   buyers: readonly string[]
-  demand: Readonly<Record<string, readonly PeriodItem[]>>
+  demand: Readonly<Record<string, readonly ColumnItem[]>>
   producers: Producers
   balance: Balance
   editions: ForecastEditions
-  mines: { byYear: readonly PeriodItem[]; largest: readonly RankedRow[] }
+  mines: { byYear: readonly ColumnItem[]; largest: readonly RankedRow[] }
 }
 
 export type CropSupply = {
@@ -97,6 +97,6 @@ export type CommodityEconomy = {
   /** Correlation of monthly changes, minus one to one, by window. */
   currencies: Readonly<Record<string, readonly DotRow[]>>
   /** 12-month inflation in two parts, by country. */
-  inflation: readonly { key: string; name: string; months: readonly PeriodItem[] }[]
+  inflation: readonly { key: string; name: string; months: readonly ColumnItem[] }[]
   rules: { lanes: readonly EventLane[]; events: readonly LaneEvent[]; from: InstrumentDate; to: InstrumentDate }
 }

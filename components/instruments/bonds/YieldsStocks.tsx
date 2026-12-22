@@ -4,7 +4,9 @@ import { useState } from 'react'
 import DotRows from '@/components/charts/DotRows'
 import Histogram from '@/components/charts/Histogram'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -13,7 +15,6 @@ import type { YieldsStocks as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
-import Choose from './Choose'
 import FundRows from './FundRows'
 import styles from './Bonds.module.css'
 
@@ -50,18 +51,18 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
             series={[earnings.earnings, data.nominal, data.real]} ranges={earnings.ranges} defaultRange="All" area={{ label: 'Difference', between: ['earnings', 'nominal'] }}
           />
           <p className={styles.stat}><strong>{formatSignedInstrumentValue(earnings.gap, { kind: 'points' })}</strong> shares over the 10-year, {earnings.gapPlace}</p>
-          <div className={styles.choices}>
-            <Choose id="yields_sector" label="Companies" listed value={sector} onChange={setSector} options={data.sectors} />
-            <Choose id="yields_earnings" label="Earnings" value={basis} onChange={setBasis} options={[{ key: 'expected', label: 'Expected profit' }, { key: 'past', label: 'Past profit' }]} />
-          </div>
+          <ChoiceRow>
+            <ChoiceControl analyticsId="yields_sector" label="Companies" listed value={sector} onChange={setSector} options={data.sectors} />
+            <ChoiceControl analyticsId="yields_earnings" label="Earnings" value={basis} onChange={setBasis} options={[{ key: 'expected', label: 'Expected profit' }, { key: 'past', label: 'Past profit' }]} />
+          </ChoiceRow>
         </InstrumentPanel>
       )}
     >
       <ResearchChapter id="link" label="Falling together" measure={PAID} actions={(
-        <div className={styles.choices}>
-          <Choose id="yields_link_term" label="Bonds" value={linkTerm} onChange={setLinkTerm} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: '30y', label: '30-year' }]} />
-          <Choose id="yields_link_window" label="Window" value={window} onChange={setWindow} options={[{ key: '1', label: '1 year' }, { key: '3', label: '3 years' }]} />
-        </div>
+        <ChoiceRow>
+          <ChoiceControl analyticsId="yields_link_term" label="Bonds" value={linkTerm} onChange={setLinkTerm} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: '30y', label: '30-year' }]} />
+          <ChoiceControl analyticsId="yields_link_window" label="Window" value={window} onChange={setWindow} options={[{ key: '1', label: '1 year' }, { key: '3', label: '3 years' }]} />
+        </ChoiceRow>
       )}>
         <InstrumentPanel title="Shares and bond prices" meta="1 always together, −1 always apart">
           <SeriesChart ariaLabel="Link between the daily returns of shares and of bonds" unit={{ kind: 'index', decimals: 2 }} series={[link.series]} fill="zero" domain={[-1, 1]} spans={data.highInflation} height="16rem" />
@@ -69,10 +70,10 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
       </ResearchChapter>
 
       <ResearchChapter id="jumps" label="When yields jump" measure={PROFIT} actions={(
-        <div className={styles.choices}>
-          <Choose id="yields_jump_side" label="Direction" value={side} onChange={setSide} options={[{ key: 'up', label: 'Jump up' }, { key: 'down', label: 'Drop' }]} />
-          <Choose id="yields_jump_term" label="Yield" value={felt} onChange={setFelt} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: 'real', label: 'After inflation' }]} />
-        </div>
+        <ChoiceRow>
+          <ChoiceControl analyticsId="yields_jump_side" label="Direction" value={side} onChange={setSide} options={[{ key: 'up', label: 'Jump up' }, { key: 'down', label: 'Drop' }]} />
+          <ChoiceControl analyticsId="yields_jump_term" label="Yield" value={felt} onChange={setFelt} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: 'real', label: 'After inflation' }]} />
+        </ChoiceRow>
       )}>
         <InstrumentPanel title="Share prices by sector" meta={`${jump.days} largest days, usual move ${formatSignedInstrumentValue(jump.size, { kind: 'points' })}`}>
           <DotRows ariaLabel="Share price change by sector on the largest days of the yield" unit={{ kind: 'percent' }} signed zero joined rowName="Sector" legend={[{ look: 'measureDot', label: 'Same day' }, { look: 'ring', label: '20 days later' }]} rows={jump.rows} domain={[-2.7, 2.7]} />
@@ -80,24 +81,24 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
       </ResearchChapter>
 
       <ResearchChapter id="paying" label="Paying more than bonds" measure={PAID} actions={(
-        <Choose id="yields_paying" label="Measure" value={measure} onChange={setMeasure} options={[{ key: 'dividend', label: 'Dividend' }, { key: 'cash', label: 'Free cash' }]} />
+        <ChoiceControl analyticsId="yields_paying" label="Measure" value={measure} onChange={setMeasure} options={[{ key: 'dividend', label: 'Dividend' }, { key: 'cash', label: 'Free cash' }]} />
       )}>
-        <div className={styles.pair} data-wide="first">
+        <PanelPair inside wide="first">
           <InstrumentPanel title={measure === 'dividend' ? 'Dividend yield' : 'Free cash yield'} meta={`${paying.counted} large companies`} note={measure === 'dividend' ? 'A dividend can be cut; a government bond’s interest is fixed.' : 'Cash left after investment, against the share price.'}>
             <p className={styles.stat}><strong>{paying.above[measure][term]}</strong> of {paying.counted} above the {termName}</p>
             <Histogram ariaLabel={`Companies by ${measure === 'dividend' ? 'dividend' : 'free cash'} yield`} axisLabel="Percent of the share price" counted="companies" unit={{ kind: 'percent', decimals: 1 }} bins={paying.bins[measure]} marker={{ value: mark, label: `${termName}, ${formatInstrumentValue(mark, YIELD)}` }} side="above" height="18rem" />
           </InstrumentPanel>
           <InstrumentPanel title="Above the line" meta={`${above.length} companies`}>
-            <div className={styles.choices}><Choose id="yields_paying_order" label="Order" value={order} onChange={setOrder} options={[{ key: 'paid', label: 'Highest yield' }, { key: 'size', label: 'Largest' }]} /></div>
+            <ChoiceRow><ChoiceControl analyticsId="yields_paying_order" label="Order" value={order} onChange={setOrder} options={[{ key: 'paid', label: 'Highest yield' }, { key: 'size', label: 'Largest' }]} /></ChoiceRow>
             <div className={styles.scrolls} tabIndex={0} role="region" aria-label="Companies above the line" data-lenis-prevent="">
               <RankedBars ariaLabel={`Companies paying more than the ${termName}`} unit={{ kind: 'percent' }} rows={above.map((company) => ({ key: company.key, name: company.name, href: company.href, value: company.values[measure], basis: company.sector }))} />
             </div>
           </InstrumentPanel>
-        </div>
+        </PanelPair>
       </ResearchChapter>
 
       <ResearchChapter id="funds" label="Funds of these bonds" measure={PROFIT} actions={(
-        <Choose id="yields_funds" label="Maturity" value={band} onChange={setBand} options={[{ key: 'all', label: 'All' }, { key: 'short', label: 'Short' }, { key: 'middle', label: 'Middle' }, { key: 'long', label: 'Long' }]} />
+        <ChoiceControl analyticsId="yields_funds" label="Maturity" value={band} onChange={setBand} options={[{ key: 'all', label: 'All' }, { key: 'short', label: 'Short' }, { key: 'middle', label: 'Middle' }, { key: 'long', label: 'Long' }]} />
       )}>
         <InstrumentPanel title="Years to repayment">
           <FundRows ariaLabel="Funds that hold US government bonds" funds={funds} />

@@ -1,5 +1,6 @@
+import type { ColumnItem } from '../../instruments/charts-rows'
 import type { SplitPart, TreemapGroup } from '../../instruments/charts'
-import type { ColumnPeriod, ColumnSeries, DotItem, DotMeasure, MemberColumn, MemberRow } from '../../instruments/charts-funds'
+import type { DotItem, DotMeasure, MemberColumn, MemberRow } from '../../instruments/charts-funds'
 import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments/fund'
 import type { InstrumentSeries, InstrumentUnit } from '../../instruments/view'
 import { boardHref } from './board'
@@ -24,7 +25,7 @@ const sum = (values: readonly number[]) => values.reduce((all, value) => all + v
 
 /* ---------- The bonds ---------- */
 
-const GRADES: ColumnSeries[] = ['AAA', 'AA', 'A', 'BBB'].map((key) => ({ key, name: key }))
+const GRADES = ['AAA', 'AA', 'A', 'BBB'].map((key) => ({ key, name: key }))
 type Kind = 'government' | 'mortgages' | 'companies' | 'others'
 const KINDS: Record<Kind, readonly [name: string, weight: number]> = { government: ['US government', 45.6], mortgages: ['Mortgages', 24.8], companies: ['Companies', 24.1], others: ['Other governments', 5.5] }
 type Issuer = readonly [key: string, name: string, kind: Kind, grade: string, weight: number, href?: string]
@@ -63,7 +64,7 @@ const LADDER = REPORTS.map((date, frame) => {
     return own * (Math.exp(-away / 5.4) * 11 + 1.7 * Math.exp(-((away - 9.4) ** 2) / 1.6) + (away > 15 ? 0.75 + 0.035 * (away - 15) : 0) + 0.12)
   })
   const total = sum(raw)
-  const columns: ColumnPeriod[] = DUE.map((year, index) => {
+  const columns: ColumnItem[] = DUE.map((year, index) => {
     const whole = (raw[index] / total) * 100, away = year - today
     const mix = { ...GRADE_MIX, BBB: GRADE_MIX.BBB * (away > 11 && away < 20 ? 0.4 : 1.1), A: GRADE_MIX.A * (0.9 + frame * 0.004) }
     const all = sum(Object.values(mix))

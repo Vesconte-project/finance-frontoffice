@@ -1,5 +1,6 @@
+import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from './charts'
-import type { ColumnPeriod, ColumnSeries, CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanStop, TraitStrip } from './charts-funds'
+import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanStop, TraitStrip } from './charts-funds'
 import type { EventLane, HeatColumn, HeatRow, LaneEvent, ScatterAxis } from './charts-time'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange, SeriesSpan } from './view'
 
@@ -44,7 +45,7 @@ export type PriceMeasure = { key: string; label: string; series: InstrumentSerie
 export type FundHoldings = {
   /** Shares, or a bond fund's ladder in their place. */
   past?: readonly DatedGrouping[]
-  ladder?: { grades: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnPeriod[] }[]; max: number }
+  ladder?: { grades: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
   concentration: Concentration
   table: { columns: readonly MemberColumn[]; rows: readonly MemberRow[]; /** All of them, listed here or not. */ count: number; /** Weight of those not listed. */ rest: number }
   overlap: OverlapData
@@ -69,15 +70,15 @@ export type FundExposure = {
   paths: readonly { key: string; label: string; stages: readonly RiverStage[]; nodes: readonly RiverNode[]; flows: readonly RiverFlow[] }[]
   link: { weeks: readonly InstrumentDate[]; own: readonly number[]; ownAxis: ScatterAxis; windows: readonly { key: string; label: string; weeks: number }[]; factors: readonly Factor[] }
   /** By currency, then share class. */
-  currency: Readonly<Record<string, readonly { key: string; label: string; series: readonly ColumnSeries[]; columns: readonly ColumnPeriod[] }[]>>
+  currency: Readonly<Record<string, readonly { key: string; label: string; series: readonly ColumnSeries[]; columns: readonly ColumnItem[] }[]>>
   traits: { strips: readonly TraitStrip[]; own: { key: string; name: string }; others: readonly { key: string; name: string }[] }
 }
 
 export type FundIncome = {
   currency: string
   /** Per share, and in percent of the year's average price. */
-  yearly: readonly { key: string; label: string; unit: InstrumentUnit; series: readonly ColumnSeries[]; columns: readonly ColumnPeriod[]; lineLabel: string }[]
-  madeOf: readonly { key: string; label: string; series: readonly ColumnSeries[]; columns: readonly ColumnPeriod[] }[]
+  yearly: readonly { key: string; label: string; unit: InstrumentUnit; series: readonly ColumnSeries[]; columns: readonly ColumnItem[]; lineLabel: string }[]
+  madeOf: readonly { key: string; label: string; series: readonly ColumnSeries[]; columns: readonly ColumnItem[] }[]
   /** One range for each first year. */
   capital: HistoryView
   next: { quarters: readonly PayoutQuarter[]; today: InstrumentDate }

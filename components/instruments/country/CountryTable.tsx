@@ -2,11 +2,11 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
 import MissingValue from '@/components/ui/MissingValue'
-import SegmentedControl from '@/components/ui/SegmentedControl'
-import Select from '@/components/ui/Select'
+import { everyOption } from '@/lib/choice'
 import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow, type CountrySet } from '@/lib/instruments/country'
 import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import styles from './Country.module.css'
@@ -39,15 +39,10 @@ export default function CountryTable({ view }: { view: CountriesView }) {
   const tick = (key: string) => setTicked(ticked.includes(key) ? ticked.filter((item) => item !== key) : [...ticked, key].slice(-4))
   return (
     <InstrumentPanel>
-      <div className={styles.controls}>
-        <SegmentedControl ariaLabel="Columns" options={COUNTRY_SETS} value={set} onChange={setSet} />
-        <label className={styles.pick}>
-          Region
-          <Select value={region} onChange={(event) => setRegion(event.target.value)}>
-            {['All', ...view.regions].map((name) => <option key={name}>{name}</option>)}
-          </Select>
-        </label>
-      </div>
+      <ChoiceRow>
+        <ChoiceControl label="Columns" options={COUNTRY_SETS.map((name) => ({ key: name, label: name }))} value={set} onChange={setSet} />
+        <ChoiceControl listed label="Region" options={everyOption(view.regions)} value={region} onChange={setRegion} />
+      </ChoiceRow>
       {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} /> : null}
       <table className={styles.table}>
         <thead>

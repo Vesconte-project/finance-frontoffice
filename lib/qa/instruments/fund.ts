@@ -1,5 +1,6 @@
+import type { ColumnItem, ColumnSeries } from '../../instruments/charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, TreemapGroup } from '../../instruments/charts'
-import type { ColumnPeriod, ColumnSeries, DotItem, DotMeasure, MemberColumn, MemberRow, OverlapData, PayoutQuarter, PayoutSource, TraitStrip } from '../../instruments/charts-funds'
+import type { DotItem, DotMeasure, MemberColumn, MemberRow, OverlapData, PayoutQuarter, PayoutSource, TraitStrip } from '../../instruments/charts-funds'
 import type { ScatterAxis } from '../../instruments/charts-time'
 import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, FundOverview, MoveGrouping, PriceMeasure } from '../../instruments/fund'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
@@ -398,7 +399,7 @@ const YEARS = Array.from({ length: 10 }, (_, index) => 2017 + index)
 const endOf = (points: readonly SeriesPoint[], year: number) => points.filter((point) => point.date <= `${year}-12-31`).at(-1)!.value
 const yearly = (points: readonly SeriesPoint[], year: number) => (endOf(points, year) / endOf(points, year - 1) - 1) * 100
 const LOCAL: ColumnSeries = { key: 'local', name: 'In the companies’ own money' }
-function byYear(currency: string): { key: string; label: string; series: ColumnSeries[]; columns: ColumnPeriod[] }[] {
+function byYear(currency: string): { key: string; label: string; series: ColumnSeries[]; columns: ColumnItem[] }[] {
   const local = (year: number) => round(yearly(REINVESTED, year) - yearly(EURO.series[0].points, year) * FOREIGN, 1)
   const columns = (effect: (year: number) => number) => YEARS.map((year) => ({
     key: String(year), label: String(year), values: [local(year), effect(year)], total: round(local(year) + effect(year), 1),
@@ -457,8 +458,9 @@ const slots = (year: number, value: (payout: SeriesPoint) => number) => ['03', '
   const payout = paidIn(year).find((item) => item.date.slice(5, 7) === month)
   return payout ? value(payout) : null
 })
-const yearColumns = (scale: (year: number) => number, digits: number, withLine: boolean): ColumnPeriod[] => PAY_YEARS.map((year) => ({
+const yearColumns = (scale: (year: number) => number, digits: number, withLine: boolean): ColumnItem[] => PAY_YEARS.map((year) => ({
   key: String(year), label: String(year),
+  missing: 'Not paid',
   values: slots(year, (payout) => round(payout.value * scale(year), digits + 1)),
   // From the cents of one share, so that 100 shares are paid a hundred times what one is.
   total: round(round(sum(paidIn(year).map((payout) => payout.value)), 2) * scale(year), digits),
@@ -467,7 +469,7 @@ const yearColumns = (scale: (year: number) => number, digits: number, withLine: 
 }))
 
 const ORIGINS: ColumnSeries[] = [{ key: 'dividends', name: 'Dividends' }, { key: 'gains', name: 'Gains' }, { key: 'capital', name: 'Own capital returned' }]
-const originsOf = (estimate: boolean): ColumnPeriod[] => {
+const originsOf = (estimate: boolean): ColumnItem[] => {
   const random = seeded(estimate ? 903 : 901)
   return PAY_YEARS.map((year) => {
     const rough = [2008, 2009, 2020].includes(year)

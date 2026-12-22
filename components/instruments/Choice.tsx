@@ -1,56 +1,58 @@
 'use client'
 
-import { Fragment, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import SegmentedControl from '@/components/ui/SegmentedControl'
-import { offersChoice } from '@/lib/choice'
+import Select from '@/components/ui/Select'
+import { offersChoice, type ChoiceOption } from '@/lib/choice'
 import styles from './Choice.module.css'
 
-export type ChoiceOption = { key: string; label: string }
-
-/** The control alone, for a block that holds its own state. Nothing is drawn for one option. */
-export function ChoiceControl({ options, value, onChange, label, analyticsId }: {
-  options: readonly ChoiceOption[]
-  value: string
-  onChange: (key: string) => void
+/**
+ * A choice that changes one block, for a block that holds its own state. A few short
+ * options stand open as the site's segmented control; many (more than five, unless as short as
+ * "1Y"), or long names (`listed`), fold into a named list. Nothing is drawn for one option. `SwitchPanel` holds the state
+ * itself, for a panel whose versions are all drawn ahead.
+ *
+ * Usage: `<ChoiceControl label="Measure" options={options} value={key} onChange={setKey} />`
+ */
+export function ChoiceControl<T extends string>({ label, options, value, onChange, listed = options.length > 5 && options.reduce((sum, option) => sum + option.label.length, 0) > 24, analyticsId = 'instrument_choice' }: {
+  /** What is chosen, in one or two words. Written before a list, spoken for the open form. */
   label: string
-  analyticsId: string
+  options: readonly ChoiceOption<T>[]
+  value: T
+  onChange: (key: T) => void
+  listed?: boolean
+  analyticsId?: string
 }) {
+  const id = useId()
   if (!offersChoice(options)) return null
+  if (listed) {
+    return (
+      <label className={styles.list} htmlFor={id}>
+        <span>{label}</span>
+        <Select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={styles.select} data-analytics-id={analyticsId}>
+          {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+        </Select>
+      </label>
+    )
+  }
   return (
     <SegmentedControl
       options={options.map((option) => option.key)}
-      optionDetails={Object.fromEntries(options.map((option) => [option.key, { label: option.label }]))}
+      optionDetails={Object.fromEntries(options.map((option) => [option.key, { label: option.label }])) as Partial<Record<T, { label: string }>>}
       value={value}
       onChange={onChange}
       ariaLabel={label}
       analyticsId={analyticsId}
+      className={styles.segments}
     />
   )
 }
 
-/** One or more controls in a row above (or under) a chart. */
-export function ChoiceRow({ children }: { children: ReactNode }) {
-  return <div className={styles.row} data-swipe-ignore="">{children}</div>
-}
-
 /**
- * One block in a few versions, by a segmented choice: the same chart by company, sector or
- * country. Every version is given; the choice only shows one.
- *
- * Usage: `<Choice label="By" analyticsId="fund_river" options={options} panels={{ earns: <River …/>, based: <River …/> }} />`
+ * The controls and filter chips of one block, on a line. `place` is for a block that draws the
+ * line twice, over its chart and under it: a phone shows the one under, so that the chart opens
+ * in the first screen.
  */
-export default function Choice({ options, panels, label, analyticsId, defaultKey }: {
-  options: readonly ChoiceOption[]
-  panels: Readonly<Record<string, ReactNode>>
-  label: string
-  analyticsId: string
-  defaultKey?: string
-}) {
-  const [key, setKey] = useState(defaultKey ?? options[0].key)
-  return (
-    <div className={styles.root}>
-      <ChoiceRow><ChoiceControl options={options} value={key} onChange={setKey} label={label} analyticsId={analyticsId} /></ChoiceRow>
-      <Fragment key={key}>{panels[key]}</Fragment>
-    </div>
-  )
+export function ChoiceRow({ place, children }: { place?: 'head' | 'foot'; children: ReactNode }) {
+  return <div className={styles.row} data-place={place} data-swipe-ignore="">{children}</div>
 }

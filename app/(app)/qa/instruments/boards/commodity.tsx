@@ -5,7 +5,7 @@ import FallsChart from '@/components/charts/FallsChart'
 import HeatStrip from '@/components/charts/HeatStrip'
 import MarginPanels from '@/components/charts/MarginPanels'
 import OverlayChart from '@/components/charts/OverlayChart'
-import PeriodBars from '@/components/charts/PeriodBars'
+import Columns from '@/components/charts/Columns'
 import PlaceMap from '@/components/charts/PlaceMap'
 import PriceLanes from '@/components/charts/PriceLanes'
 import ScatterPath from '@/components/charts/ScatterPath'
@@ -17,6 +17,7 @@ import ConnectedTo from '@/components/instruments/ConnectedTo'
 import ExposureLedger from '@/components/instruments/ExposureLedger'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import PanelPair from '@/components/instruments/PanelPair'
 import RankedBars from '@/components/instruments/RankedBars'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -38,7 +39,7 @@ const AMOUNT: InstrumentUnit = { kind: 'index' }
 const TONNES: InstrumentUnit = { kind: 'count' }
 const GRADE: ViewChoice = { param: 'grade', label: 'Grade', options: GRADES.map((value) => ({ value, label: value })) }
 
-const options = (...pairs: readonly (readonly [value: string, label: string])[]) => pairs.map(([value, label]) => ({ value, label }))
+const options = (...pairs: readonly (readonly [key: string, label: string])[]) => pairs.map(([key, label]) => ({ key, label }))
 const views = <T,>(keys: readonly string[], draw: (key: string) => T) => Object.fromEntries(keys.map((key) => [key, draw(key)]))
 const cross = (first: readonly string[], second: readonly string[]) => first.flatMap((a) => second.map((b) => `${a}/${b}`))
 
@@ -113,7 +114,7 @@ function ProducersChapter({ producers, labels, unitName }: { producers: Producer
     <ResearchChapter id="producers" label="Who produces it" measure={MEASURES.revenue}>
       <SwitchPanel
         meta={unitName}
-        choices={[{ key: 'measure', label: 'Measure', options: Object.entries(labels).map(([value, label]) => ({ value, label })) }]}
+        choices={[{ key: 'measure', label: 'Measure', options: Object.entries(labels).map(([key, label]) => ({ key, label })) }]}
         views={views(Object.keys(producers), (measure) => (
           <div className={styles.places}>
             <PlaceMap ariaLabel={`${labels[measure]} by country`} unit={PERCENT} valueLabel="Share of the world" places={producers[measure].places} />
@@ -134,7 +135,7 @@ function EditionsChapter({ label, meta, editions, places, unit, startLabel }: { 
     <ResearchChapter id="forecast" label={label} measure={MEASURES.dividends}>
       <SwitchPanel
         meta={meta}
-        choices={[{ key: 'place', label: 'Place', options: Object.keys(editions).map((value) => ({ value, label: places[value] })) }]}
+        choices={[{ key: 'place', label: 'Place', options: Object.keys(editions).map((key) => ({ key, label: places[key] })) }]}
         views={views(Object.keys(editions), (place) => <OverlayChart key={place} ariaLabel={`${label}, by month it was made`} unit={unit} stepName="month" startLabel={startLabel} fromZero={false} lines={editions[place]} />)}
       />
     </ResearchChapter>
@@ -152,8 +153,8 @@ function OilSupply() {
           meta="Million barrels, each week"
           lead
           choices={[
-            { key: 'product', label: 'Product', options: Object.entries(products).map(([value, label]) => ({ value, label })) },
-            { key: 'region', label: 'Region', as: 'list', options: Object.entries(regions).map(([value, label]) => ({ value, label })) },
+            { key: 'product', label: 'Product', options: Object.entries(products).map(([key, label]) => ({ key, label })) },
+            { key: 'region', label: 'Region', listed: true, options: Object.entries(regions).map(([key, label]) => ({ key, label })) },
           ]}
           views={views(cross(Object.keys(products), Object.keys(regions)), (key) => {
             const stocks = page.stocks[key]
@@ -161,7 +162,7 @@ function OilSupply() {
               <div className={styles.parts}>
                 <SeriesChart ariaLabel="Stocks" unit={AMOUNT} series={stocks.series} ranges={stocks.ranges} defaultRange="3Y" area={stocks.usual} fill="none" />
                 <h3 className={styles.part}>Change each week</h3>
-                <PeriodBars ariaLabel="Change of stocks, week by week" itemName="Week" unit={AMOUNT} signed series={['Change']} tickLabel="Usual for the week" items={stocks.weeks} height="10rem" />
+                <Columns ariaLabel="Change of stocks, week by week" itemName="Week" unit={AMOUNT} signed series={['Change']} tickLabel="Usual for the week" items={stocks.weeks} height="10rem" fills history written="never" />
               </div>
             )
           })}
@@ -252,7 +253,7 @@ function OilEconomy() {
           title="From well to ticket"
           meta="Change since the start"
           lead
-          choices={[{ key: 'start', label: 'Start', options: page.travel.map(({ key, label }) => ({ value: key, label })) }]}
+          choices={[{ key: 'start', label: 'Start', options: page.travel.map(({ key, label }) => ({ key, label })) }]}
           views={Object.fromEntries(page.travel.map(({ key, label, lanes }) => [key, <PriceLanes key={key} ariaLabel={`Prices since ${label}`} lanes={lanes} />]))}
         />
       )}
@@ -262,7 +263,7 @@ function OilEconomy() {
           <SwitchPanel
             meta="Net oil exports, share of GDP"
             choices={[
-              { key: 'region', label: 'Region', as: 'list', options: TRADE_REGIONS.map((value) => ({ value, label: value })) },
+              { key: 'region', label: 'Region', listed: true, options: TRADE_REGIONS.map((key) => ({ key, label: key })) },
               { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2015', '2015']) },
             ]}
             views={views(Object.keys(page.netExports), (key) => <RankedBars ariaLabel="Net oil exports by country" unit={PERCENT} signed="neutral" rows={page.netExports[key]} />)}
@@ -281,9 +282,9 @@ function OilEconomy() {
       <ResearchChapter id="inflation" label="Part of inflation" measure={MEASURES.revenue}>
         <SwitchPanel
           meta="Prices over 12 months"
-          choices={[{ key: 'country', label: 'Country', options: page.inflation.map(({ key, name }) => ({ value: key, label: name })) }]}
+          choices={[{ key: 'country', label: 'Country', options: page.inflation.map(({ key, name }) => ({ key, label: name })) }]}
           views={Object.fromEntries(page.inflation.map(({ key, months }) => [key, (
-            <PeriodBars key={key} ariaLabel="Oil's part of inflation, month by month" itemName="Month" unit={PERCENT} series={['Oil and fuel', 'Everything else']} items={months} totalLabel="All prices" />
+            <Columns key={key} ariaLabel="Oil's part of inflation, month by month" itemName="Month" unit={PERCENT} series={['Oil and fuel', 'Everything else']} items={months} totalLabel="All prices" height="15rem" fills history />
           )]))}
         />
       </ResearchChapter>
@@ -310,20 +311,23 @@ function GoldSupply() {
           metas={Object.fromEntries(buyers.flatMap((buyer) => [[`tonnes/${buyer}`, 'Tonnes, each quarter'], [`dollars/${buyer}`, 'US$, each quarter']]))}
           choices={[
             { key: 'unit', label: 'Unit', options: options(['tonnes', 'Tonnes'], ['dollars', 'US$']) },
-            { key: 'buyer', label: 'Buyer', as: 'list', options: buyers.map((value) => ({ value, label: value === 'all' ? 'All buyers' : value })) },
+            { key: 'buyer', label: 'Buyer', listed: true, options: buyers.map((key) => ({ key, label: key === 'all' ? 'All buyers' : key })) },
           ]}
           views={views(cross(['tonnes', 'dollars'], buyers), (key) => {
             const [unit, buyer] = key.split('/'), order = page.buyers.indexOf(buyer), items = page.demand[unit]
             return (
-              <PeriodBars
+              <Columns
                 ariaLabel="Gold bought, by buyer"
+                fills
+                history
+                written="never"
                 itemName="Quarter"
                 height="22rem"
                 unit={unit === 'tonnes' ? TONNES : { kind: 'money-compact', currency: 'USD' }}
                 series={order === -1 ? page.buyers : [buyer]}
                 items={order === -1 ? items : items.map(({ key, label, name, values }) => ({ key, label, name, values: [values[order]] }))}
                 totalLabel={order === -1 ? 'All buyers' : undefined}
-                shadeFrom={Math.max(0, order)}
+                shadeFrom={order === -1 ? undefined : order}
               />
             )
           })}
@@ -340,14 +344,14 @@ function GoldSupply() {
         <EditionsChapter label="Mine forecasts" meta="By target year, tonnes" editions={page.editions} places={{ world: 'World' }} unit={TONNES} startLabel="first forecast" />
       </ChapterPair>
       <ResearchChapter id="coming" label="New mines" measure={MEASURES.revenue}>
-        <div className={styles.pair}>
+        <PanelPair inside>
           <InstrumentPanel title="By start year" meta="Tonnes a year">
-            <PeriodBars ariaLabel="New mines by start year" itemName="Start" unit={AMOUNT} series={['Being built', 'Planned']} items={page.mines.byYear} />
+            <Columns ariaLabel="New mines by start year" itemName="Start" unit={AMOUNT} series={['Being built', 'Planned']} items={page.mines.byYear} height="15rem" fills history />
           </InstrumentPanel>
           <InstrumentPanel title="Largest" meta="Tonnes a year">
             <RankedBars ariaLabel="Largest new mines" unit={AMOUNT} rows={page.mines.largest} />
           </InstrumentPanel>
-        </div>
+        </PanelPair>
       </ResearchChapter>
     </InstrumentPage>
   )
@@ -381,14 +385,14 @@ function WheatSupply() {
         <EditionsChapter label="Harvest forecasts" meta="Million tonnes" editions={page.editions} places={{ world: 'World', us: 'US' }} unit={AMOUNT} startLabel="first estimate" />
       </ChapterPair>
       <ResearchChapter id="coming" label="In the fields" measure={MEASURES.dividends}>
-        <div className={styles.pair}>
+        <PanelPair inside>
           <InstrumentPanel title="Planting and harvest" meta="By month">
             <HeatStrip ariaLabel="Planting and harvest by country" columns={page.calendar.months} rows={page.calendar.rows} scale={{ kind: 'states', states: [{ key: 'plant', label: 'Planting', mark: 'low' }, { key: 'grow', label: 'Growing', mark: 'flat' }, { key: 'harvest', label: 'Harvest', mark: 'full' }] }} />
           </InstrumentPanel>
           <InstrumentPanel title="Rain and crops" meta="Rain against usual, %">
             <HeatStrip ariaLabel="Rain by country and month" valueLabel="Rain against usual" endLabel="Condition" columns={page.rain.months} rows={page.rain.rows} scale={{ kind: 'signed', unit: WHOLE, full: 60, tone: 'neutral' }} />
           </InstrumentPanel>
-        </div>
+        </PanelPair>
       </ResearchChapter>
     </InstrumentPage>
   )

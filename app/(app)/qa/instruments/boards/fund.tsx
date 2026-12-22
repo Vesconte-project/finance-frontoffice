@@ -3,15 +3,15 @@ import HeatStrip from '@/components/charts/HeatStrip'
 import PayoutRun from '@/components/charts/PayoutRun'
 import River from '@/components/charts/River'
 import SeriesChart from '@/components/charts/SeriesChart'
-import StackedColumns from '@/components/charts/StackedColumns'
+import Columns from '@/components/charts/Columns'
 import Treemap from '@/components/charts/Treemap'
 import ViewControls from '@/components/charts/ViewControls'
 import ByCurrency from '@/components/instruments/ByCurrency'
 import ChapterPair from '@/components/instruments/ChapterPair'
-import Choice from '@/components/instruments/Choice'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import SwitchPanel from '@/components/instruments/SwitchPanel'
 import BondLadder from '@/components/instruments/fund/BondLadder'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
 import GrowthChart from '@/components/instruments/fund/GrowthChart'
@@ -81,21 +81,20 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
           <InstrumentPanel><ConcentrationLines series={concentration.series} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="price" label={bonds ? 'Yield' : 'Price paid'} measure={MEASURE.dividends} lead={<LeadStat value={bonds ? `${latest(price.measures[0].series.points).toFixed(2)}%` : latest(price.measures[0].series.points).toFixed(1)} context={bonds ? 'a year, if held to the end' : 'years of earnings at today’s price'} />}>
-          <InstrumentPanel note={bonds ? undefined : `Known for ${share(price.covered)} of the weight`}>
-            {bonds ? (
+          {bonds ? (
+            <InstrumentPanel>
               <SeriesChart ariaLabel="Yield and coupon" unit={{ kind: 'percent', decimals: 2 }} series={[price.measures[0].series, price.losing!]} ranges={price.measures[0].ranges} height="15rem" />
-            ) : (
-              <Choice
-                label="Price to"
-                analyticsId="fund_price_measure"
-                options={[...price.measures, { key: 'losing', label: 'At a loss' }]}
-                panels={Object.fromEntries([
+            </InstrumentPanel>
+          ) : (
+            <SwitchPanel
+              note={`Known for ${share(price.covered)} of the weight`}
+              choices={[{ key: 'to', label: 'Price to', options: [...price.measures, { key: 'losing', label: 'At a loss' }] }]}
+              views={Object.fromEntries([
                   ...price.measures.map((measure) => [measure.key, <SeriesChart key={measure.key} ariaLabel={`Price to ${measure.label.toLowerCase()}`} unit={{ kind: 'index' }} series={[measure.series]} ranges={measure.ranges} height="13rem" />] as const),
                   ['losing', <SeriesChart key="losing" ariaLabel="Weight in companies losing money" unit={PERCENT} series={[price.losing!]} ranges={price.losingRanges} height="13rem" />] as const,
-                ])}
-              />
-            )}
-          </InstrumentPanel>
+              ])}
+            />
+          )}
         </ResearchChapter>
       </ChapterPair>
       <ResearchChapter id="all" label={`Every ${itemName.toLowerCase()}`} measure={MEASURE.revenue}>
@@ -112,34 +111,28 @@ function Exposure({ exposure }: { exposure: FundExposure }) {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Where $100 goes">
-          <Choice
-            label="Country"
-            analyticsId="fund_river"
-            options={exposure.paths}
-            panels={Object.fromEntries(exposure.paths.map((path) => [path.key, <River key={path.key} ariaLabel="Where each $100 goes" unit={{ kind: 'money', currency: 'USD' }} stages={path.stages} nodes={path.nodes} flows={path.flows} />]))}
-          />
-        </InstrumentPanel>
+        <SwitchPanel
+          title="Where $100 goes"
+          lead
+          choices={[{ key: 'by', label: 'Country', options: exposure.paths }]}
+          views={Object.fromEntries(exposure.paths.map((path) => [path.key, <River key={path.key} ariaLabel="Where each $100 goes" unit={{ kind: 'money', currency: 'USD' }} stages={path.stages} nodes={path.nodes} flows={path.flows} />]))}
+        />
       )}
     >
       <ResearchChapter id="moved-with" label="What it moved with" measure={MEASURE.revenue}>
         <InstrumentPanel><MovedWith {...exposure.link} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="currency" label="What currency did" measure={MEASURE.dividends}>
-        <InstrumentPanel>
-          <ByCurrency
-            own="USD"
-            panels={Object.fromEntries(Object.entries(exposure.currency).map(([code, classes]) => [code, (
-              <Choice
-                key={code}
-                label="Share class"
-                analyticsId="fund_currency_class"
-                options={classes}
-                panels={Object.fromEntries(classes.map((item) => [item.key, <StackedColumns key={item.key} mode="side" ariaLabel="Return by year, split by currency" unit={PERCENT} series={item.series} columns={item.columns} totalName={`Return in ${code}`} />]))}
-              />
-            )]))}
-          />
-        </InstrumentPanel>
+        <ByCurrency
+          own="USD"
+          panels={Object.fromEntries(Object.entries(exposure.currency).map(([code, classes]) => [code, (
+            <SwitchPanel
+              key={code}
+              choices={[{ key: 'class', label: 'Share class', options: classes }]}
+              views={Object.fromEntries(classes.map((item) => [item.key, <Columns key={item.key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} totalLabel={`Return in ${code}`} height="clamp(15rem, 12rem + 8vw, 20rem)" history />]))}
+            />
+          )]))}
+        />
       </ResearchChapter>
       <ResearchChapter id="traits" label="What it leans to" measure={MEASURE.cash}>
         <InstrumentPanel><TraitsPanel {...exposure.traits} /></InstrumentPanel>
@@ -153,26 +146,21 @@ function Income({ income }: { income: FundIncome }) {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Paid each year" measure={MEASURE.dividends}>
-          <Choice
-            label="For"
-            analyticsId="fund_payout_basis"
-            options={income.yearly}
-            panels={Object.fromEntries(income.yearly.map((basis) => [basis.key, <StackedColumns key={basis.key} ariaLabel="Payouts by year" unit={basis.unit} series={basis.series} columns={basis.columns} line={basis.lineLabel || undefined} />]))}
-          />
-        </InstrumentPanel>
+        <SwitchPanel
+          title="Paid each year"
+          measure={MEASURE.dividends}
+          lead
+          choices={[{ key: 'for', label: 'For', options: income.yearly }]}
+          views={Object.fromEntries(income.yearly.map((basis) => [basis.key, <Columns key={basis.key} ariaLabel="Payouts by year" itemName="Year" unit={basis.unit} series={basis.series} items={basis.columns} totalLabel="Total" lineLabel={basis.lineLabel || undefined} height="clamp(15rem, 12rem + 8vw, 20rem)" history />]))}
+        />
       )}
     >
       <ChapterPair>
         <ResearchChapter id="made-of" label="What it’s made of" measure={MEASURE.dividends}>
-          <InstrumentPanel>
-            <Choice
-              label="Figures"
-              analyticsId="fund_payout_origin"
-              options={income.madeOf}
-              panels={Object.fromEntries(income.madeOf.map((item) => [item.key, <StackedColumns key={item.key} ariaLabel="Where payouts came from" unit={PERCENT} series={item.series} columns={item.columns} />]))}
-            />
-          </InstrumentPanel>
+          <SwitchPanel
+            choices={[{ key: 'figures', label: 'Figures', options: income.madeOf }]}
+            views={Object.fromEntries(income.madeOf.map((item) => [item.key, <Columns key={item.key} ariaLabel="Where payouts came from" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} height="clamp(15rem, 12rem + 8vw, 20rem)" history />]))}
+          />
         </ResearchChapter>
         <ResearchChapter id="capital" label="Value and payouts" measure={MEASURE.revenue}>
           <InstrumentPanel>
@@ -181,15 +169,10 @@ function Income({ income }: { income: FundIncome }) {
         </ResearchChapter>
       </ChapterPair>
       <ResearchChapter id="next" label="Who pays the next one" measure={MEASURE.dividends}>
-        <InstrumentPanel>
-          <Choice
-            label="Quarter"
-            analyticsId="fund_next_quarter"
-            defaultKey={income.next.quarters.at(-1)!.key}
-            options={income.next.quarters}
-            panels={Object.fromEntries(income.next.quarters.map((quarter) => [quarter.key, <PayoutRun key={quarter.key} ariaLabel={`Payers from ${quarter.label}`} quarter={quarter} today={income.next.today} max={most} />]))}
-          />
-        </InstrumentPanel>
+        <SwitchPanel
+          choices={[{ key: 'quarter', label: 'Quarter', defaultValue: income.next.quarters.at(-1)!.key, options: income.next.quarters }]}
+          views={Object.fromEntries(income.next.quarters.map((quarter) => [quarter.key, <PayoutRun key={quarter.key} ariaLabel={`Payers from ${quarter.label}`} quarter={quarter} today={income.next.today} max={most} />]))}
+        />
       </ResearchChapter>
       <ResearchChapter id="record" label="Every payment" measure={MEASURE.dividends}>
         <InstrumentPanel><HeatStrip ariaLabel="Each payment since 2007" columns={income.record.columns} rows={income.record.rows} scale={{ kind: 'states', states: PAYMENT_STATES }} /></InstrumentPanel>

@@ -7,7 +7,8 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
 import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import { ChartLegend } from '@/components/charts/chartKit'
-import SegmentedControl from '@/components/ui/SegmentedControl'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import { everyOption } from '@/lib/choice'
 import type { MemberChange } from '@/lib/instruments/charts-funds'
 import { domainOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -36,7 +37,7 @@ export default function MemberChanges({ events, from, to, ariaLabel, defaultKey 
   /** The one chosen on opening; the latest to join by default. */
   defaultKey?: string
 }) {
-  const reasons = useMemo(() => ['All', ...new Set(events.map((event) => event.reason))], [events])
+  const reasons = useMemo(() => everyOption([...new Set(events.map((event) => event.reason))]), [events])
   const [reason, setReason] = useState('All')
   const [chosen, setChosen] = useState(defaultKey ?? events.findLast((event) => event.side === 'in')?.key ?? '')
   const shown = events.filter((event) => reason === 'All' || event.reason === reason)
@@ -57,7 +58,7 @@ export default function MemberChanges({ events, from, to, ariaLabel, defaultKey 
 
   return (
     <div className={styles.root}>
-      <div className={styles.controls}><SegmentedControl options={reasons} value={reason} onChange={setReason} ariaLabel="Reason" analyticsId="index_change_reason" /></div>
+      <ChoiceRow><ChoiceControl label="Reason" options={reasons} value={reason} onChange={setReason} analyticsId="index_change_reason" /></ChoiceRow>
       <div className={styles.grid}>
         <div className={styles.plot} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} data-swipe-ignore="">
           <ChartContainer className={styles.container} loadingText="">

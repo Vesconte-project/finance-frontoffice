@@ -1,16 +1,14 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import { useState } from 'react'
 import MirrorBars from '@/components/charts/MirrorBars'
-import SegmentedControl from '@/components/ui/SegmentedControl'
-import Select from '@/components/ui/Select'
-import { offersChoice } from '@/lib/choice'
+import { everyOption } from '@/lib/choice'
 import type { MirrorSeries } from '@/lib/instruments/charts'
 import type { Exposure } from '@/lib/instruments/currency'
-import styles from './SwitchPanel.module.css'
 
-const SIDES = { all: 'All', producers: 'Producers', users: 'Users' } as const
-type Side = keyof typeof SIDES
+const SIDES = [{ key: 'all', label: 'All' }, { key: 'producers', label: 'Producers' }, { key: 'users', label: 'Users' }] as const
+type Side = (typeof SIDES)[number]['key']
 type Sort = 'revenue' | 'cost' | 'debt' | 'net'
 const SORTS: Record<Sort, string> = { revenue: 'Revenue', cost: 'Costs', debt: 'Debt', net: 'Net' }
 
@@ -32,11 +30,10 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, bySide =
   /** What `home` parts the companies by. */
   homeLabel?: string
 }) {
-  const id = useId()
   const [sort, setSort] = useState<Sort>(sorts[0])
   const [home, setHome] = useState('All')
   const [side, setSide] = useState<Side>('all')
-  const homes = ['All', ...new Set(rows.filter((row) => side === 'all' || (side === 'producers') === Boolean(row.revenue)).map((row) => row.home))]
+  const homes = everyOption([...new Set(rows.filter((row) => side === 'all' || (side === 'producers') === Boolean(row.revenue)).map((row) => row.home))])
   const series: MirrorSeries[] = [
     { key: 'cost', name: 'Costs', side: 'left' },
     ...(withDebt ? [{ key: 'debt', name: 'Debt', side: 'left' as const }] : []),
@@ -48,19 +45,12 @@ export default function ExposureLedger({ rows, sorts, withDebt = false, bySide =
     .sort((a, b) => order(b) - order(a))
   // Over the chart; on a phone under it, so that the first rows open in the first screen.
   const bar = (place: 'head' | 'foot') => (
-    <div className={styles.bar} data-place={place}>
-      <label className={styles.list} htmlFor={`${id}-${place}`}>
-        <span>{homeLabel}</span>
-        <Select id={`${id}-${place}`} value={home} onChange={(event) => setHome(event.target.value)} className={styles.select}>
-          {homes.map((option) => <option key={option} value={option}>{option}</option>)}
-        </Select>
-      </label>
-      {bySide ? (
-        <SegmentedControl options={Object.keys(SIDES) as Side[]} optionDetails={Object.fromEntries(Object.entries(SIDES).map(([key, label]) => [key, { label }]))} value={side} onChange={(next) => { setSide(next); setHome('All') }} ariaLabel="Show" analyticsId="instrument_ledger_side" className={styles.segments} />
-      ) : offersChoice(sorts) ? (
-        <SegmentedControl options={sorts} optionDetails={Object.fromEntries(sorts.map((key) => [key, { label: SORTS[key] }]))} value={sort} onChange={setSort} ariaLabel="Sort by" analyticsId="instrument_ledger_sort" className={styles.segments} />
-      ) : null}
-    </div>
+    <ChoiceRow place={place}>
+      <ChoiceControl listed label={homeLabel} options={homes} value={home} onChange={setHome} />
+      {bySide
+        ? <ChoiceControl label="Show" options={SIDES} value={side} onChange={(next) => { setSide(next); setHome('All') }} analyticsId="instrument_ledger_side" />
+        : <ChoiceControl label="Sort by" options={sorts.map((key) => ({ key, label: SORTS[key] }))} value={sort} onChange={setSort} analyticsId="instrument_ledger_sort" />}
+    </ChoiceRow>
   )
   return (
     <>

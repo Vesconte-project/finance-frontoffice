@@ -6,9 +6,10 @@ import DotRows from '@/components/charts/DotRows'
 import ExpectedPath from '@/components/charts/ExpectedPath'
 import HeatStrip from '@/components/charts/HeatStrip'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { BlockChoice, BlockRow } from '@/components/instruments/economy/Blocks'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -52,11 +53,11 @@ function Meetings({ data }: { data: Path }) {
   const low = Math.min(...data.meetings.flatMap((item) => item.points.map((point) => point.value))), high = Math.max(...data.meetings.flatMap((item) => item.points.map((point) => point.value)))
   const rate = data.actual.points.filter((point) => point.date >= points[0].date.slice(0, 7))
   return (
-    <BlockRow split="wide-left">
+    <PanelPair wide="first">
       <InstrumentPanel
         title="How pricing moved"
         meta="Rate priced for one meeting, each close"
-        actions={<BlockChoice list label="Meeting" options={data.meetings.map((item) => ({ value: item.key, label: formatInstrumentDate(item.date) }))} value={key} onChange={setKey} />}
+        actions={<ChoiceControl listed label="Meeting" options={data.meetings.map((item) => ({ key: item.key, label: formatInstrumentDate(item.date) }))} value={key} onChange={setKey} />}
       >
         <dl className={styles.figures}>
           <div><dt>Priced now</dt><dd>{formatInstrumentValue(points[points.length - 1].value, RATE)}</dd></div>
@@ -83,7 +84,7 @@ function Meetings({ data }: { data: Path }) {
           }))}
         />
       </InstrumentPanel>
-    </BlockRow>
+    </PanelPair>
   )
 }
 
@@ -95,9 +96,9 @@ function Past({ data }: { data: Path }) {
       id="past"
       label="Were past paths right?"
       measure={FUNDAMENTALS_MEASURES.revenue}
-      actions={<BlockChoice label="Source" options={data.past.map((item) => ({ value: item.key, label: item.label }))} value={source} onChange={setSource} />}
+      actions={<ChoiceControl label="Source" options={data.past.map((item) => ({ key: item.key, label: item.label }))} value={source} onChange={setSource} />}
     >
-      <BlockRow split="wide-left" inside>
+      <PanelPair wide="first" inside>
         <InstrumentPanel title="Paths and what followed" meta={`${shown.editions.length} paths`}>
           <ExpectedPath
             key={source}
@@ -111,7 +112,7 @@ function Past({ data }: { data: Path }) {
         <InstrumentPanel title="Usual miss" meta="In points, either way">
           <Columns ariaLabel="Usual miss by time ahead" unit={{ kind: 'points' }} series={['Market']} tickLabel="Officials" itemName="Time ahead" height="clamp(14rem, 40vw, 21rem)" items={data.misses} />
         </InstrumentPanel>
-      </BlockRow>
+      </PanelPair>
     </ResearchChapter>
   )
 }
@@ -123,16 +124,16 @@ function Quarters({ data: { outcomes } }: { data: Path }) {
       id="outcomes"
       label="How unsure it is"
       measure={FUNDAMENTALS_MEASURES.dividends}
-      actions={<BlockChoice list label="Quarter to" options={outcomes.quarters.map((item) => ({ value: item.key, label: formatInstrumentDate(item.key) }))} value={quarter} onChange={setQuarter} />}
+      actions={<ChoiceControl listed label="Quarter to" options={outcomes.quarters.map((item) => ({ key: item.key, label: formatInstrumentDate(item.key) }))} value={quarter} onChange={setQuarter} />}
     >
-      <BlockRow inside>
+      <PanelPair inside>
         <InstrumentPanel title={formatInstrumentDate(quarter)} meta="Lower end of each rate, today's strong">
           <Columns ariaLabel={`Chance of each rate, ${formatInstrumentDate(quarter)}`} unit={CHANCE} series={['Chance']} itemName="Rate" height="clamp(15rem, 40vw, 24rem)" items={outcomes.byQuarter[quarter]} />
         </InstrumentPanel>
         <InstrumentPanel title="Quarter by quarter" meta="Chance of each rate">
           <HeatStrip ariaLabel="Chance of each rate by quarter" columns={outcomes.quarters} rows={outcomes.rows} scale={{ kind: 'amount', unit: CHANCE, min: 0, max: 45 }} valueLabel="Chance" />
         </InstrumentPanel>
-      </BlockRow>
+      </PanelPair>
     </ResearchChapter>
   )
 }

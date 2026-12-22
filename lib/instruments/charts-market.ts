@@ -1,28 +1,10 @@
 import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
 
 /**
- * What the charts first drawn for currencies and commodities are drawn from: `PeriodBars`,
+ * What the charts first drawn for currencies and commodities are drawn from:
  * `DensityStrips`, `CostCurve`, `PriceLanes`, `PlaceMap` and `MarginPanels`. As in `view.ts`,
  * every figure arrives; the charts only place it.
  */
-
-/* ---------- PeriodBars ---------- */
-
-export type PeriodItem = {
-  key: string
-  /** Under the column: "2019", "Q3 '26". */
-  label: string
-  /** For the reading; `label` when absent. */
-  name?: string
-  /** One signed size per series, in their order; null when it is not known. */
-  values: readonly (number | null)[]
-  /** Why a value is null, 1–3 words. */
-  missing?: string
-  /** What the parts come to, as sent: a mark over the stack. */
-  total?: number
-  /** A second value on the same scale, a line across the column: the usual change of the week. */
-  tick?: number
-}
 
 /* ---------- DensityStrips ---------- */
 

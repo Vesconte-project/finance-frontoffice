@@ -6,13 +6,15 @@ import Columns from '@/components/charts/Columns'
 import DateSlider from '@/components/charts/DateSlider'
 import DotSwarm from '@/components/charts/DotSwarm'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
-import { BlockChoice, BlockRow, useViewChoice } from '@/components/instruments/economy/Blocks'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { Choices, IndicatorKnown, IndicatorOverview as Overview } from '@/lib/instruments/economy'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
@@ -33,14 +35,14 @@ export default function IndicatorOverview({ data, known, besideChoice, knownChoi
   own: string
   rail: ReactNode
 }) {
-  const view = known[useViewChoice(knownChoice)]
-  const beside = useViewChoice(besideChoice)
+  const view = known[useViewValue(knownChoice)]
+  const beside = useViewValue(besideChoice)
   return (
     <InstrumentPage facts={view.facts} lead={<Level data={data} view={view} beside={beside} />} rail={rail}>
-      <BlockRow split="even">
+      <PanelPair>
         <Pace data={data} view={view} />
         <Next view={view} />
-      </BlockRow>
+      </PanelPair>
       <Money data={data} view={view} />
       <Countries data={data} view={view} own={own} />
       <ResearchChapter id="companions" label="Read beside it" measure={FUNDAMENTALS_MEASURES.revenue}>
@@ -93,10 +95,10 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
         reference={form === 'change' ? data.target : undefined}
         band={form === 'change' && shown !== 'core' ? { ...view.usual, label: `Middle half since ${headline.points[0].date.slice(0, 4)}` } : undefined}
       />
-      <div className={styles.foot}>
-        <BlockChoice label="Lines" options={[{ value: 'both', label: 'Both' }, { value: 'headline', label: 'All prices' }, { value: 'core', label: 'Core' }]} value={shown} onChange={setShown} />
-        <BlockChoice label="Form" options={[{ value: 'change', label: 'Rate' }, { value: 'index', label: 'Index' }]} value={form} onChange={setForm} />
-      </div>
+      <ChoiceRow>
+        <ChoiceControl label="Lines" options={[{ key: 'both', label: 'Both' }, { key: 'headline', label: 'All prices' }, { key: 'core', label: 'Core' }]} value={shown} onChange={setShown} />
+        <ChoiceControl label="Form" options={[{ key: 'change', label: 'Rate' }, { key: 'index', label: 'Index' }]} value={form} onChange={setForm} />
+      </ChoiceRow>
     </InstrumentPanel>
   )
 }
@@ -159,8 +161,8 @@ function Money({ data, view }: { data: Overview; view: IndicatorKnown }) {
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={(
         <>
-          <BlockChoice list label="Since" options={Object.keys(data.cost).map((year) => ({ value: year, label: year }))} value={start} onChange={setStart} />
-          <BlockChoice label="Amount" options={AMOUNTS.map((value) => ({ value, label: `$${Number(value).toLocaleString('en-US')}` }))} value={amount} onChange={setAmount} />
+          <ChoiceControl listed label="Since" options={Object.keys(data.cost).map((year) => ({ key: year, label: year }))} value={start} onChange={setStart} />
+          <ChoiceControl label="Amount" options={AMOUNTS.map((value) => ({ key: value, label: `$${Number(value).toLocaleString('en-US')}` }))} value={amount} onChange={setAmount} />
         </>
       )}
     >
@@ -201,9 +203,9 @@ function Countries({ data, view, own }: { data: Overview; view: IndicatorKnown; 
       id="countries"
       label="Country by country"
       measure={FUNDAMENTALS_MEASURES.revenue}
-      actions={<BlockChoice list label="Month" options={dates.map((value) => ({ value, label: formatInstrumentDate(value) }))} value={month} onChange={setDate} />}
+      actions={<ChoiceControl listed label="Month" options={dates.map((value) => ({ key: value, label: formatInstrumentDate(value) }))} value={month} onChange={setDate} />}
     >
-      <BlockRow split="wide-left" inside>
+      <PanelPair wide="first" inside>
         <InstrumentPanel title={formatInstrumentDate(month)} meta="Each country counts prices its own way">
           <DotSwarm
             ariaLabel={`Inflation by country, ${formatInstrumentDate(month)}`}
@@ -214,12 +216,12 @@ function Countries({ data, view, own }: { data: Overview; view: IndicatorKnown; 
             onChoose={(key) => { if (key !== own) setChosen(key) }}
             items={members.map((country) => ({ key: country.key, name: country.name, value: at(country), named: ['br', 'ch', 'de', 'uk', 'cn', 'in', 'hu', 'pt'].includes(country.key) }))}
           />
-          <div className={styles.foot}><BlockChoice list label="Countries" options={groups.map((value) => ({ value, label: value }))} value={group} onChange={setGroup} /></div>
+          <ChoiceRow><ChoiceControl listed label="Countries" options={groups.map((value) => ({ key: value, label: value }))} value={group} onChange={setGroup} /></ChoiceRow>
         </InstrumentPanel>
         <InstrumentPanel title={other.name} actions={<Link prefetch={false} href={other.href} className={styles.link}>Open country</Link>}>
           <SeriesChart ariaLabel={`${ours.name} and ${other.name}`} unit={PERCENT} series={[line(ours), line(other)]} height="13rem" />
         </InstrumentPanel>
-      </BlockRow>
+      </PanelPair>
     </ResearchChapter>
   )
 }

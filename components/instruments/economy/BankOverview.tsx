@@ -5,12 +5,14 @@ import Columns from '@/components/charts/Columns'
 import HeatStrip from '@/components/charts/HeatStrip'
 import OverlayChart from '@/components/charts/OverlayChart'
 import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
+import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { BlockChoice, BlockRow, useViewChoice } from '@/components/instruments/economy/Blocks'
 import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { BankOverview as Overview } from '@/lib/instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentFact, InstrumentUnit } from '@/lib/instruments/view'
@@ -23,11 +25,11 @@ const MOVES = { kind: 'states', states: [{ key: 'raise', label: 'Raised', mark: 
 /** Where the rate is, what the next meeting may do, who moves with it and how past turns went. */
 export default function BankOverview({ data, facts, besideChoice, rail }: { data: Overview; facts: readonly InstrumentFact[]; besideChoice: ViewChoice; rail: ReactNode }) {
   return (
-    <InstrumentPage facts={facts} lead={<Rate data={data} beside={useViewChoice(besideChoice)} />} rail={rail}>
-      <BlockRow split="wide-right">
+    <InstrumentPage facts={facts} lead={<Rate data={data} beside={useViewValue(besideChoice)} />} rail={rail}>
+      <PanelPair wide="last">
         <Meeting data={data} />
         <Banks data={data} />
-      </BlockRow>
+      </PanelPair>
       <Turns data={data} />
     </InstrumentPage>
   )
@@ -50,9 +52,9 @@ function Rate({ data, beside }: { data: Overview; beside: string }) {
         rangesBelow
         reference={form === 'rate' ? data.target : undefined}
       />
-      <div className={styles.foot}>
-        <BlockChoice label="Form" options={[{ value: 'rate', label: 'As set' }, { value: 'real', label: 'After inflation' }]} value={form} onChange={setForm} />
-      </div>
+      <ChoiceRow>
+        <ChoiceControl label="Form" options={[{ key: 'rate', label: 'As set' }, { key: 'real', label: 'After inflation' }]} value={form} onChange={setForm} />
+      </ChoiceRow>
     </InstrumentPanel>
   )
 }
@@ -86,7 +88,7 @@ function Banks({ data }: { data: Overview }) {
       title="Bank by bank"
       meta="Larger moves stronger"
       measure={FUNDAMENTALS_MEASURES.dividends}
-      actions={<BlockChoice list label="Region" options={regions.map((value) => ({ value, label: value }))} value={region} onChange={setRegion} />}
+      actions={<ChoiceControl listed label="Region" options={regions.map((value) => ({ key: value, label: value }))} value={region} onChange={setRegion} />}
     >
       <HeatStrip ariaLabel="Rate moves by bank" columns={data.months} rows={data.banks.filter((bank) => region === 'All' || bank.region === region)} scale={MOVES} endLabel="Rate now" />
     </InstrumentPanel>
@@ -107,19 +109,19 @@ function Turns({ data }: { data: Overview }) {
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={(
         <>
-          <BlockChoice list label="Cycle" options={[...rate].reverse().map((line) => ({ value: line.key, label: line.label }))} value={lit!} onChange={setChosen} />
-          <BlockChoice label="Turn" options={[{ value: 'cuts', label: 'Cuts' }, { value: 'rises', label: 'Rises' }]} value={turn} onChange={setTurn} />
+          <ChoiceControl listed label="Cycle" options={[...rate].reverse().map((line) => ({ key: line.key, label: line.label }))} value={lit!} onChange={setChosen} />
+          <ChoiceControl label="Turn" options={[{ key: 'cuts', label: 'Cuts' }, { key: 'rises', label: 'Rises' }]} value={turn} onChange={setTurn} />
         </>
       )}
     >
-      <BlockRow inside>
+      <PanelPair inside>
         <InstrumentPanel title="Policy rate" meta="Change in points">
           <OverlayChart ariaLabel={`Policy rate after the first ${what}`} unit={{ kind: 'points' }} stepName="month" startLabel={`first ${what}`} lines={rate} chosen={lit} onChoose={setChosen} />
         </InstrumentPanel>
         <InstrumentPanel title="World shares" meta="Change in percent">
           <OverlayChart ariaLabel={`World shares after the first ${what}`} unit={{ kind: 'percent' }} stepName="month" startLabel={`first ${what}`} lines={shares} chosen={lit} onChoose={setChosen} />
         </InstrumentPanel>
-      </BlockRow>
+      </PanelPair>
     </ResearchChapter>
   )
 }

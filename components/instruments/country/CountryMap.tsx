@@ -7,9 +7,10 @@ import ChartContainer from '@/components/charts/ChartContainer'
 import ChartTable from '@/components/charts/ChartTable'
 import DateSlider from '@/components/charts/DateSlider'
 import { Reading, useDismiss } from '@/components/charts/chartKit'
+import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MissingValue from '@/components/ui/MissingValue'
-import SegmentedControl from '@/components/ui/SegmentedControl'
+import { optionsOf } from '@/lib/choice'
 import { spreadBubbles, type Bubble } from '@/lib/instruments/bubbles'
 import type { CountriesView, CountryBubble } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -77,10 +78,10 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
       meta={`${formatInstrumentValue(total, SIZES[size].unit)} in all`}
       note={`${NOTES[shade]}${shade === 'year' ? `, ${currency}` : ''}. Sizes in ${size === 'people' ? 'people' : 'US$'}.`}
     >
-      <div className={styles.controls}>
-        <SegmentedControl ariaLabel="Size" options={Object.keys(SIZES) as SizeKey[]} optionDetails={SIZES} value={size} onChange={setSize} />
-        <SegmentedControl ariaLabel="Colour" options={Object.keys(SHADES) as ShadeKey[]} optionDetails={SHADES} value={shade} onChange={setShade} />
-      </div>
+      <ChoiceRow>
+        <ChoiceControl label="Size" options={optionsOf(SIZES)} value={size} onChange={setSize} />
+        <ChoiceControl label="Colour" options={optionsOf(SHADES)} value={shade} onChange={setShade} />
+      </ChoiceRow>
       <div ref={ref} className={styles.map} role="group" aria-label="Countries" onKeyDown={onKeyDown} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }} data-swipe-ignore="">
         <ChartContainer className={styles.mapFrame} loadingText="">
           {({ width, height }) => {
