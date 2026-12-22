@@ -251,6 +251,29 @@ button.row:focus-visible {
   }
 }
 
+/* A taller neighbour: the rows share the card's height, and the bars thicken a little. */
+@container instrument-page (width >= 60rem) {
+  .list[data-spreads] .row {
+    height: 100%;
+  }
+
+  .list[data-spreads] .track {
+    height: auto;
+    align-self: stretch;
+  }
+
+  .list[data-spreads] .bar {
+    inset-block: auto;
+    top: 50%;
+    height: clamp(14px, 38%, 24px);
+    translate: 0 -50%;
+  }
+
+  .list[data-spreads] :is(.zero, .reference) {
+    inset-block: -0.5rem;
+  }
+}
+
 @media (forced-colors: active) {
   .bar {
     background: CanvasText !important;

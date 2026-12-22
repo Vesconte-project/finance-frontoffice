@@ -68,14 +68,14 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   const tab = exists(stop.r, stop.c) ? stop : { r: first, c: 0 }
 
   return (
-    <div className={styles.root} data-dot-rows={dense ? 'dense' : ''} data-ends={ends ? 'true' : undefined}>
+    <div className={styles.root} data-spread-path="" data-dot-rows={dense ? 'dense' : ''} data-ends={ends ? 'true' : undefined}>
       <ChartLegend label="Marks" items={[
         ...legend.map((item) => ({ key: item.label, label: item.label, look: item.look === 'ring' ? 'inkRing' as const : item.look })),
         ...(reference ? [{ key: 'reference', label: reference.label, look: 'reference' as const }] : []),
       ]} />
-      <div ref={ref} className={styles.frame} role="group" aria-label={ariaLabel} data-swipe-ignore="" data-nearest={byMark ? '' : undefined} {...handlers}>
+      <div ref={ref} className={styles.frame} data-spread-path="" role="group" aria-label={ariaLabel} data-swipe-ignore="" data-nearest={byMark ? '' : undefined} {...handlers}>
         <ShowAll late={late} onFewer={home}>
-          <ol className={styles.list}>
+          <ol className={styles.list} data-spreads="" style={{ '--rows': rows.length } as CSSProperties}>
             {drawn.map((row, r) => (
               <li key={row.key} className={styles.item} data-late={late[r]}>
                 {row.group && row.group !== drawn[r - 1]?.group ? <p className={styles.group}>{row.group}</p> : null}

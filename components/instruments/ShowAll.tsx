@@ -22,7 +22,7 @@ export default function ShowAll({ late, onFewer, children }: {
   const [all, setAll] = useState(false)
   const from = late.includes('always') ? 'always' : late.includes('phone') ? 'phone' : null
   return (
-    <div className={styles.root} data-all={all || undefined}>
+    <div className={styles.root} data-spread-path="" data-all={all || undefined}>
       {children}
       {from ? (
         <button type="button" className={styles.button} data-from={from} aria-expanded={all} onClick={() => { if (all) onFewer?.(); setAll(!all) }}>

@@ -54,6 +54,5 @@
 @container instrument-panel (width >= 56rem) {
   .root {
     grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-    align-items: start;
   }
 }

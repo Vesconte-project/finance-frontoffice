@@ -26,7 +26,7 @@ export default function OverlapPanel({ data, itemName = 'companies' }: { data: O
         <p className={styles.figure}><strong>{formatInstrumentValue(peer.shared, PERCENT)}</strong> the same, in {peer.names.toLocaleString('en-US')} {itemName}</p>
         <OverlapBars own={own} peer={peer} />
       </div>
-      <div className={styles.side}>
+      <div className={styles.side} data-spread-path="">
         <h3 className={styles.title}>Largest in both</h3>
         <MirrorBars
           ariaLabel={`Weight in ${own.name} and in ${peer.name}`}

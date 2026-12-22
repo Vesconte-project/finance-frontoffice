@@ -237,6 +237,8 @@
   }
 
   .track {
+    --row-height: 28px;
+
     height: 28px;
   }
 
@@ -264,6 +266,24 @@
 
   .root[data-dot-rows='dense'] .item + .item {
     padding-top: 0;
+  }
+}
+
+/* A taller neighbour: the rows share the card's height. */
+@container instrument-page (width >= 60rem) {
+  .item {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .item > .row {
+    flex: 1 1 auto;
+  }
+
+  .item .track {
+    height: auto;
+    min-height: var(--row-height);
+    align-self: stretch;
   }
 }
 

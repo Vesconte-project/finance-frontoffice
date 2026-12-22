@@ -228,6 +228,7 @@ a.row:focus-visible {
   }
 
   .named .row {
+    height: 100%;
     padding-block: 0.125rem;
     min-height: 32px;
   }

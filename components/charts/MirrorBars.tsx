@@ -71,8 +71,8 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   )
 
   return (
-    <div className={styles.root} data-mirror-bars={projected ? 'projected' : ''} data-leads={leads}>
-      <div className={cn(styles.grid, centred ? styles.centred : styles.named)} style={{ '--left-room': room(0), '--right-room': room(1) } as CSSProperties}>
+    <div className={styles.root} data-spread-path={centred ? undefined : ''} data-mirror-bars={projected ? 'projected' : ''} data-leads={leads}>
+      <div className={cn(styles.grid, centred ? styles.centred : styles.named)} data-spread-path={centred ? undefined : ''} style={{ '--left-room': room(0), '--right-room': room(1) } as CSSProperties}>
         <div className={styles.head} aria-hidden="true">
           {sides.map(({ side, items }) => (
             <p key={side} data-side={side}>
@@ -81,7 +81,7 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
           ))}
         </div>
         <ShowAll late={late}>
-          <ul className={styles.rows} aria-label={ariaLabel}>
+          <ul className={styles.rows} aria-label={ariaLabel} data-spreads={centred ? undefined : ''} style={{ '--rows': rows.length } as CSSProperties}>
             {rows.map((row, index) => {
               const body = (
                 <>

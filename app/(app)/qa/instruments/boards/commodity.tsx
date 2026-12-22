@@ -363,7 +363,7 @@ function GoldSupply() {
       <ChapterPair>
         <ResearchChapter id="above-ground" label="Gold above ground" measure={MEASURES.cash}>
           <InstrumentPanel meta="All ever mined, tonnes, end of 2025">
-            <div className={styles.parts}>
+            <div className={styles.parts} data-spread-path="">
               <p className={market.said}><strong>{formatInstrumentValue(page.aboveGround.total, TONNES)}</strong> <span>a year of mining adds {formatInstrumentValue(page.aboveGround.share, PERCENT)}</span></p>
               <RankedBars ariaLabel="Gold above ground by holder, and a year of mining" unit={TONNES} rows={page.aboveGround.rows} />
             </div>

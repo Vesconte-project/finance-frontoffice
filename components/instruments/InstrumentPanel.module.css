@@ -20,6 +20,39 @@
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 
+/* A list beside a taller card shares its height between its rows, up to 5.5rem each. The
+   list says it can (`data-spreads`) and what stands around it lets it (`data-spread-path`). */
+@container instrument-page (width >= 60rem) {
+  .panel:has(> [data-spread-path] [data-spreads]),
+  .panel [data-spread-path]:has([data-spreads]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel:has(> [data-spread-path] [data-spreads]) > *,
+  .panel [data-spread-path]:has([data-spreads]) > * {
+    align-self: stretch;
+  }
+
+  .panel [data-spread-path]:has([data-spreads]) > button {
+    align-self: flex-start;
+  }
+
+  .panel [data-spread-path]:has([data-spreads]) {
+    flex: 1 1 auto;
+  }
+
+  .panel [data-spreads] {
+    display: grid;
+    flex: 1 1 auto;
+    max-height: calc(var(--rows) * 5.5rem);
+  }
+
+  .panel table[data-spreads] {
+    display: table;
+  }
+}
+
 @media (max-width: 767.98px) {
   .panel {
     gap: 0.375rem;

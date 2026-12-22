@@ -24,7 +24,7 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
   const [view, setView] = useState<View>('time')
   const chosen = factors.find((item) => item.key === key)
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-spread-path="">
       <ChoiceRow><ChoiceControl options={windows} value={span} onChange={setSpan} label="Window" analyticsId="fund_link_window" /></ChoiceRow>
       <p className={styles.scale}>1 is always together, −1 always opposite</p>
       <RankedBars ariaLabel="Moved with" unit={LINK} signed="neutral" max={1} selected={key ?? undefined} onSelect={(next) => setKey(next === key ? null : next)} rows={[...factors].sort((a, b) => Math.abs(b.link[span]) - Math.abs(a.link[span])).map((item) => ({ key: item.key, name: item.name, value: item.link[span] }))} />

@@ -27,6 +27,8 @@ import styles from './RankedBars.module.css'
  * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
  * `ends` says what a bar to the left and one to the right mean: "Euro fell", "Euro rose".
  *
+ * On a wide page the rows share the height of a card that a neighbour makes taller.
+ *
  * `flows` runs a list across two columns where the panel has the width, down the first and then
  * the second: a list whose length varies then never leaves a tall empty card.
  *
@@ -74,7 +76,7 @@ export default function RankedBars({
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
-      <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
+      <ol data-spreads={flows ? undefined : ''} className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%`, '--rows': rows.length } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
         {rows.map((row) => {
           const bar = row.rest ? null : row.value
           const body = (
@@ -117,7 +119,7 @@ export default function RankedBars({
   )
   if (!reference && !miniLabel && !ends) return list
   return (
-    <div className={styles.keyed}>
+    <div className={styles.keyed} data-spread-path="">
       {reference || miniLabel ? <p className={styles.key}>
         {reference ? <span className={styles.referenceName}><i aria-hidden="true" />{reference.label} <strong>{signed ? formatSignedInstrumentValue(reference.value, unit) : formatInstrumentValue(reference.value, unit)}</strong></span> : null}
         {miniLabel ? <span>{miniLabel}</span> : null}
