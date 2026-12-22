@@ -232,7 +232,7 @@ const binsOf = (measure: string) => Array.from({ length: 24 }, (_, index) => ({ 
   .filter((bin, index, all) => all.slice(index).some(({ count }) => count > 0))
 
 const fund = (code: string, name: string, from: number, to: number, band: string, cost: number, share: number): BondFund => ({
-  key: code, name, href: boardHref('fund', code.toLowerCase()), from, to, band, cost, share, yield: round(yieldOn(LAST_DAY, (from + to) / 2) - (band === 'all' ? 0.1 : 0) + (share < 60 ? 0.42 : 0)),
+  key: code, name, href: code === 'QABND' ? boardHref('fund', 'qabnd') : stockHref(code), from, to, band, cost, share, yield: round(yieldOn(LAST_DAY, (from + to) / 2) - (band === 'all' ? 0.1 : 0) + (share < 60 ? 0.42 : 0)),
 })
 
 export const STOCKS: YieldsStocks = {

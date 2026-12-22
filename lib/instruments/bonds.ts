@@ -204,7 +204,7 @@ export type IssuerPoint = {
   debt: number
   size: number
   /** By period: share price in percent, spread in points. */
-  moves: ByChoice<{ price: number; spread: number }>
+  moves: ByChoice<{ price: number; spread: number; /** The two say opposite things about the company. */ apart: boolean }>
   spread: number
   rating: string
   /** Years of operating profit owed, and times it covers the interest, by year, oldest first. */

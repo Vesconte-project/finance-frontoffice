@@ -54,11 +54,11 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   const absent = items.filter((item) => item.x === null || item.y === null)
   const kinds = Boolean(filledLabel && plainLabel)
 
-  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], 0.06), [placed, xAxis])
-  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], 0.08), [placed, yAxis])
+  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], corners ? 0.1 : 0.06), [placed, xAxis, corners])
+  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], corners ? 0.2 : 0.08), [placed, yAxis, corners])
   const legend: { key: string; label: string; look: MarkLook }[] = [
     ...(kinds ? [{ key: 'filled', label: filledLabel!, look: 'dot' as const }, { key: 'plain', label: plainLabel!, look: 'ring' as const }] : []),
-    ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'dot' as const }] : []),
+    ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'own' as const }] : []),
     ...(fit ? [{ key: 'fit', label: fit.label, look: 'band' as const }] : []),
   ]
 
@@ -114,12 +114,18 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
               const left = name.anchor === 'start' ? name.x : name.x - wide
               return { left, right: left + wide, top: name.y - 11, bottom: name.y + 3 }
             })
-            const cornerNames = corners ? [
-              { key: 'tl', label: corners.topLeft, x: box.left + 4, y: box.top + 12, anchor: 'start' as const }, { key: 'tr', label: corners.topRight, x: box.right - 4, y: box.top + 12, anchor: 'end' as const },
-              { key: 'bl', label: corners.bottomLeft, x: box.left + 4, y: box.bottom - 7, anchor: 'start' as const }, { key: 'br', label: corners.bottomRight, x: box.right - 4, y: box.bottom - 7, anchor: 'end' as const },
-            ].filter((name) => name.label) : []
+            // Two names share a line; where half the plot is too narrow for one, it breaks at its comma.
+            const spots = corners ? [
+              { key: 'tl', label: corners.topLeft, x: box.left + 4, y: box.top + 12, anchor: 'start' as const, up: false }, { key: 'tr', label: corners.topRight, x: box.right - 4, y: box.top + 12, anchor: 'end' as const, up: false },
+              { key: 'bl', label: corners.bottomLeft, x: box.left + 4, y: box.bottom - 7, anchor: 'start' as const, up: true }, { key: 'br', label: corners.bottomRight, x: box.right - 4, y: box.bottom - 7, anchor: 'end' as const, up: true },
+            ] : []
+            const cornerNames = spots.flatMap(({ label, up, ...spot }) => {
+              if (!label) return []
+              const parts = label.length * 6.6 > (box.right - box.left) / 2 - 12 ? label.split(', ') : [label]
+              return parts.map((part, line) => ({ ...spot, key: `${spot.key}${line}`, label: part, y: spot.y + (up ? line - parts.length + 1 : line) * 14 }))
+            })
             taken.push(...cornerNames.map((name) => {
-              const wide = name.label!.length * 6.6, left = name.anchor === 'start' ? name.x : name.x - wide
+              const wide = name.label.length * 6.6, left = name.anchor === 'start' ? name.x : name.x - wide
               return { left, right: left + wide, top: name.y - 11, bottom: name.y + 4 }
             }))
             const start = trail && current?.trail ? { label: formatInstrumentDate(current.trail[0].date), at: trail[0] } : null

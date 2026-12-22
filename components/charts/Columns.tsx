@@ -111,13 +111,21 @@ export default function Columns({ items, series, unit, ariaLabel, signed = false
             const head = eventLabel ? 14 : 0
             const ticks = writes ? [] : niceTicks(floor, ceiling, compact ? 3 : 4)
             const right = writes ? 4 : Math.max(0, ...ticks.map((tick) => formatAxisValue(tick, unit).length)) * (compact ? 7.9 : 7.3) + 12
-            const box = { left: 4, right: width - right, top: (writes ? 22 : 8) + head, bottom: tall - 24 - (writes && floor < 0 ? 16 : 0) }
+            // Names of two words take two lines where one line would leave some out.
+            const room = (width - 4 - right) / items.length
+            const twoLines = items.length <= 8 && items.some((item) => item.label.includes(' ') && item.label.length * 6.6 + 6 > room)
+            const box = { left: 4, right: width - right, top: (writes ? 22 : 8) + head, bottom: tall - 24 - (twoLines ? 14 : 0) - (writes && floor < 0 ? 16 : 0) }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
             const slot = (box.right - box.left) / items.length
             const bar = Math.max(0.5, Math.min(56, slot * (items.length > 30 ? 0.76 : 0.6)))
-            const labelWide = Math.max(...items.map((item) => item.label.length)) * 6.6 + 12
-            const labels = everyNth(items.map((item, order) => ({ item, order })), Math.max(2, Math.floor((box.right - box.left) / labelWide)))
+            const labelWide = twoLines ? 0 : Math.max(...items.map((item) => item.label.length)) * 6.6 + (items.length <= 8 ? 6 : 12)
+            const labels = everyNth(items.map((item, order) => ({ item, order })), labelWide ? Math.max(2, Math.floor((box.right - box.left) / labelWide)) : items.length)
             const middle = (order: number) => box.left + slot * (order + 0.5)
+            // A value stands on its own column; a line across the space it needs lifts it.
+            const over = (order: number) => {
+              const top = y(stacks[order].high), tick = items[order].tick
+              return tick !== undefined && y(tick) > top - 22 && y(tick) < top ? y(tick) : top
+            }
             const read = (event: PointerEvent<SVGRectElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
               setIndex(Math.max(0, Math.min(items.length - 1, Math.floor(((event.clientX - frame.left) / frame.width) * items.length))))
@@ -139,13 +147,17 @@ export default function Columns({ items, series, unit, ariaLabel, signed = false
                       ))}
                       {item.tick === undefined ? null : <line x1={middle(order) - bar / 2 - Math.min(4, slot * 0.12)} x2={middle(order) + bar / 2 + Math.min(4, slot * 0.12)} y1={y(item.tick)} y2={y(item.tick)} className={styles.tick} />}
                       {writes ? (
-                        <text x={middle(order)} y={stacks[order].low < 0 ? y(stacks[order].low) + 15 : Math.min(y(stacks[order].high), item.tick === undefined ? Infinity : y(item.tick)) - 7} textAnchor="middle" className={styles.value}>{write(stacks[order].high + stacks[order].low)}</text>
+                        <text x={middle(order)} y={stacks[order].low < 0 ? y(stacks[order].low) + 15 : over(order) - 7} textAnchor="middle" className={styles.value}>{write(stacks[order].high + stacks[order].low)}</text>
                       ) : null}
                     </g>
                   ))}
                   <line x1={box.left} x2={box.right} y1={y(0)} y2={y(0)} className={styles.zero} />
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {labels.map(({ item, order }) => {
+                    if (twoLines) {
+                      const [first, ...rest] = item.label.split(' ')
+                      return <text key={item.key} y={tall - 19} textAnchor="middle" className={temporal.axisLabel}><tspan x={middle(order)}>{first}</tspan><tspan x={middle(order)} dy={14}>{rest.join(' ')}</tspan></text>
+                    }
                     const half = (item.label.length * 6.6) / 2
                     return <text key={item.key} x={Math.max(half, Math.min(width - half, middle(order)))} y={tall - 5} textAnchor="middle" className={temporal.axisLabel} data-chosen={item.key === selected ? 'true' : undefined}>{item.label}</text>
                   })}
