@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
-import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import type { InstrumentFact, InstrumentRange } from '@/lib/instruments/view'
+import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import type { InstrumentFact, InstrumentRange, InstrumentUnit } from '@/lib/instruments/view'
 import styles from './FactStrip.module.css'
 
 /**
@@ -23,6 +23,12 @@ export function RangeMark({ label, range }: { label: string; range: InstrumentRa
   )
 }
 
+/** A change reads here as it does in the band and above a chart, to the same decimals. */
+function signedText(number: number, unit: InstrumentUnit): string {
+  if (unit.kind === 'percent') return formatInstrumentChange({ value: number, unit: 'percent' })
+  return formatSignedInstrumentValue(number, unit)
+}
+
 function FactValue({ fact }: { fact: InstrumentFact }) {
   const { value } = fact
   if ('missing' in value) return <MissingValue variant="label" reason={value.missing} />
@@ -30,7 +36,7 @@ function FactValue({ fact }: { fact: InstrumentFact }) {
   if ('date' in value) return <time className={styles.words} dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
   return (
     <span className={styles.number} data-tone={changeTone(value.number, value.signed)}>
-      {value.signed ? formatSignedInstrumentValue(value.number, value.unit) : formatInstrumentValue(value.number, value.unit)}
+      {value.signed ? signedText(value.number, value.unit) : formatInstrumentValue(value.number, value.unit)}
     </span>
   )
 }

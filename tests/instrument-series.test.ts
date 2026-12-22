@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '../lib/instruments/format'
-import { runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
+import { gapAt, gapsOf, runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
 
 test('a gap breaks the line and stays a place to stop on', () => {
   const points = timed(['2025-08', '2025-09', '2025-11'].map((date, value) => ({ date, value })), 0)
   const gaps = [{ from: '2025-10', to: '2025-10', reason: 'Not published' }]
   assert.deepEqual(runsOf(points, gaps).map((run) => run.length), [2, 1])
   assert.deepEqual(stopsOf([points], gaps, 0).map((stop) => stop.gap?.reason ?? stop.date), ['2025-08', '2025-09', 'Not published', '2025-11'])
+})
+
+test('a gap that names a series breaks only that line', () => {
+  const points = timed(['2025-08', '2025-09', '2025-11'].map((date, value) => ({ date, value })), 0)
+  const gaps = [{ from: '2025-10', to: '2025-10', reason: 'Not published', series: 'core' }]
+  assert.equal(runsOf(points, gapsOf(gaps, 'core')).length, 2)
+  assert.equal(runsOf(points, gapsOf(gaps, 'headline')).length, 1)
+  assert.equal(gapAt(gaps, timeOf('2025-10-31')), gaps[0])
+  assert.equal(gapAt(gaps, timeOf('2025-11-01')), null)
 })
 
 test('thinning keeps the one day below zero', () => {
@@ -27,4 +36,15 @@ test('a yield moves in points and a minus stands before the currency', () => {
   assert.equal(formatInstrumentValue(-35.2, { kind: 'money', currency: 'USD' }), '\u2212$35.20')
   assert.equal(formatInstrumentValue(1.0431, { kind: 'rate', currency: 'USD' }), '1.0431 USD')
   assert.equal(formatAxisValue(100, { kind: 'money', currency: 'USD' }), '$100')
+})
+
+test('digits are grouped, a rate keeps four decimals and a statistic its one', () => {
+  const usd = { kind: 'money', currency: 'USD' } as const
+  assert.equal(formatInstrumentValue(97123.45, usd), '$97,123.45')
+  assert.equal(formatInstrumentValue(-2650.1, usd, true), '\u2212$2,650.10')
+  assert.equal(formatInstrumentValue(70.13, usd), '$70.13')
+  assert.equal(formatInstrumentValue(1234567, { kind: 'money', currency: 'JPY' }), '\u00a51,234,567')
+  assert.equal(formatInstrumentValue(97123.45, { kind: 'money', currency: 'CHF' }), '97,123.45 CHF')
+  assert.equal(formatInstrumentValue(1.0412, { kind: 'rate', currency: 'USD' }, true), '1.0412')
+  assert.equal(formatInstrumentChange({ value: -0.1, unit: 'points', decimals: 1 }), '\u22120.1 pts')
 })

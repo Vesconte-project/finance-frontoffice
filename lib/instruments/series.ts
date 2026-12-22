@@ -21,6 +21,20 @@ export function timed(points: readonly SeriesPoint[], from: number, to = Infinit
   })
 }
 
+/** The gaps that stop one line: its own, and those that name no series. */
+export function gapsOf(gaps: readonly SeriesGap[], key: string): SeriesGap[] {
+  return gaps.filter((gap) => gap.series === undefined || gap.series === key)
+}
+
+/** The gap a date falls in. A month is missing to its last day. */
+export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | null {
+  return gaps.find((gap) => {
+    const end = new Date(timeOf(gap.to))
+    const last = gap.to.length === 7 ? Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0) : end.getTime()
+    return time >= timeOf(gap.from) && time <= last
+  }) ?? null
+}
+
 /** The points as unbroken runs: a gap ends one and starts the next. */
 export function runsOf(points: readonly TimedPoint[], gaps: readonly SeriesGap[]): TimedPoint[][] {
   const breaks = gaps.map((gap) => timeOf(gap.from))

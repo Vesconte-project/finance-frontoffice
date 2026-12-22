@@ -55,9 +55,45 @@
   color: var(--text-small);
 }
 
+/* The line, then how much it moved: under it in a narrow card, beside it in the others. */
+.trend {
+  display: grid;
+  gap: 0.125rem;
+  justify-items: end;
+}
+
 .mini {
-  width: 4.5rem;
+  width: 4rem;
   margin-right: 3px;
+}
+
+.change {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.change[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.change[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+@container connected-to (width >= 20rem) {
+  .trend {
+    grid-template-columns: auto minmax(4rem, auto);
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .change:only-child {
+    grid-column: 2;
+  }
 }
 
 .row:hover .name {

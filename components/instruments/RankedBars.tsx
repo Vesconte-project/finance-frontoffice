@@ -10,6 +10,9 @@ import styles from './RankedBars.module.css'
  * rests on, a bar and the value. With `signed` the bars leave a shared zero line, losses to
  * the left; `price` colours them up and down, `neutral` keeps the measure's colour.
  *
+ * A `rest` row ("Everything else") is written as a value with no bar: it is often larger than
+ * every row above it, and would flatten them.
+ *
  * Bars share one scale from zero. `max` fixes it, for two lists read together.
  *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
@@ -27,27 +30,28 @@ export default function RankedBars({
   signed?: 'price' | 'neutral'
   max?: number
 }) {
-  const values = rows.flatMap((row) => (row.value === null ? [] : [row.value]))
+  const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, ...values)
   const low = Math.min(0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
   return (
-    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'}>
+    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
       {rows.map((row) => {
+        const bar = row.rest ? null : row.value
         const body = (
           <>
             <span className={styles.name}>
               <span className={styles.nameText}>{row.name}</span>
               {row.basis ? <span className={styles.basis}>{row.basis}</span> : null}
             </span>
-            <span className={styles.track} aria-hidden="true">
+            <span className={styles.track} aria-hidden="true" data-empty={bar === null ? 'true' : undefined}>
               {low < 0 ? <i className={styles.zero} /> : null}
-              {row.value === null ? null : (
+              {bar === null ? null : (
                 <i
                   className={styles.bar}
-                  data-side={row.value < 0 ? 'below' : 'above'}
-                  style={{ '--size': `${(Math.abs(row.value) / span) * 100}%` } as CSSProperties}
+                  data-side={bar < 0 ? 'below' : 'above'}
+                  style={{ '--size': `${(Math.abs(bar) / span) * 100}%` } as CSSProperties}
                 />
               )}
             </span>

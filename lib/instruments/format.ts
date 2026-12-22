@@ -8,22 +8,25 @@ function decimals(value: number, digits: number): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
 
+/** $97123.45 as $97,123.45. The shared company formatter does not group. */
+const grouped = (text: string) => text.replace(/\d+/, (whole) => (whole.length > 3 ? Number(whole).toLocaleString('en-US') : whole))
+
 /** The number without its sign. `short` is for an axis or the ends of a range. */
 function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
   switch (unit.kind) {
     case 'money':
-      return short && value >= 10_000 ? formatCompactMoney(value, unit.currency) : formatMoney(value, unit.currency)
+      return short && value >= 10_000 ? formatCompactMoney(value, unit.currency) : grouped(formatMoney(value, unit.currency))
     case 'money-compact':
       return formatCompactMoney(value, unit.currency)
     case 'rate': {
       // Four decimals; a rate in the hundreds has none to spare for them.
-      const digits = value >= 100 ? 2 : short ? 2 : 4
+      const digits = value >= 100 ? 2 : 4
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
       return `${decimals(value, 1)}%`
     case 'points':
-      return `${decimals(value, 2)}${short ? '' : ' pts'}`
+      return `${decimals(value, unit.decimals ?? 2)}${short ? '' : ' pts'}`
     case 'index':
       return decimals(value, 1)
     case 'count':
@@ -60,13 +63,13 @@ export function formatSignedInstrumentValue(value: number, unit: InstrumentUnit,
 }
 
 /** "+4.2%" for a price, "+0.40 pts" for a rate or a yield. */
-export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 'unit'>): string {
+export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 'unit' | 'decimals'>): string {
   // A day's move is often under 1%, where one decimal says too little.
   if (change.unit === 'percent' && Math.abs(change.value) < 1) {
     const text = `${decimals(Math.abs(change.value), 2)}%`
     return /[1-9]/.test(text) ? `${change.value < 0 ? MINUS : '+'}${text}` : text
   }
-  return formatSignedInstrumentValue(change.value, { kind: change.unit })
+  return formatSignedInstrumentValue(change.value, change.unit === 'points' ? { kind: 'points', decimals: change.decimals } : { kind: 'percent' })
 }
 
 /** `Dec 18, 2026`, or `Nov 2026` for a monthly figure. */

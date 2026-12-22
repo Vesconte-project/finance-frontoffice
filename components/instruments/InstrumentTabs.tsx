@@ -11,7 +11,7 @@ import { INSTRUMENT_KINDS, instrumentTabs, type InstrumentKind } from '@/lib/ins
 export default function InstrumentTabs({ kind, name, basePath, without }: { kind: InstrumentKind; name: string; basePath: string; without?: readonly string[] }) {
   const tabs = instrumentTabs(kind, without)
   if (!offersChoice(tabs)) return null
-  return <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" aria-label={`${name} pages`} />
+  return <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" revealFocused aria-label={`${name} pages`} />
 }
 
 /** A sideways swipe between the same tabs, on a phone. Usage: through `InstrumentFrame`. */

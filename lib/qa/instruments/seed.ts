@@ -1,9 +1,9 @@
-import type { InstrumentChange, SeriesPoint, SeriesRange } from '@/lib/instruments/view'
+import type { SeriesPoint } from '../../instruments/view'
 
 /**
  * Invented histories for the instrument boards: seeded, so a board draws the same picture
  * on every load, and shaped like the real thing (length, frequency, size of the moves).
- * Only boards import this. The changes worked out here stand in for fields that arrive.
+ * Only boards import this. What follows from a series (changes, ranges) is in derive.ts.
  */
 
 /** The last day of every daily fixture. */
@@ -83,54 +83,22 @@ export function monthlySeries(from: string, shape: Shape, { to = LAST_MONTH, ski
   return shaped(times, { memory: 0.8, ...shape }, (time) => isoDay(time).slice(0, 7)).filter((point) => !skip.includes(point.date))
 }
 
-const SPANS: Record<string, { months: number; period: string }> = {
-  '1M': { months: 1, period: 'in 1 month' },
-  '3M': { months: 3, period: 'in 3 months' },
-  '1Y': { months: 12, period: 'in 1 year' },
-  '5Y': { months: 60, period: 'in 5 years' },
-  '10Y': { months: 120, period: 'in 10 years' },
-  '20Y': { months: 240, period: 'in 20 years' },
-}
-
-function monthsBefore(date: string, months: number): string {
-  const [year, month, day] = date.split('-').map(Number)
-  if (!day) return isoDay(Date.UTC(year, month - 1 - months, 1)).slice(0, 7)
-  const lastOfMonth = new Date(Date.UTC(year, month - months, 0)).getUTCDate()
-  return isoDay(Date.UTC(year, month - 1 - months, Math.min(day, lastOfMonth)))
-}
-
 /**
- * The ranges of a chart with the change over each, as they would arrive. A percent change
- * is left out when it starts at or below zero, where it means nothing.
+ * A price's payouts, four a year, and what one share grew into with them reinvested: one
+ * price behind both lines, so they part only by what was paid. `yearly` is in percent.
  */
-export function rangesFor(
-  series: readonly { key: string; points: readonly SeriesPoint[] }[],
-  keys: readonly ('1M' | '3M' | '1Y' | '5Y' | '10Y' | '20Y' | 'All')[],
-  { unit, tone }: Pick<InstrumentChange, 'unit' | 'tone'>,
-): SeriesRange[] {
-  const first = series.map((item) => item.points[0].date).sort()[0]
-  const last = series.map((item) => item.points.at(-1)!.date).sort().at(-1)!
-  return keys.map((key) => {
-    const span = SPANS[key]
-    const from = span ? monthsBefore(last, span.months) : first
-    const period = span?.period ?? `since ${first.slice(0, 4)}`
-    return {
-      key,
-      from,
-      changes: series.flatMap((item) => {
-        const start = item.points.find((point) => point.date >= from)
-        const end = item.points.at(-1)
-        if (!start || !end || (unit === 'percent' && start.value <= 0)) return []
-        const value = unit === 'percent' ? (end.value / start.value - 1) * 100 : end.value - start.value
-        return [{ series: item.key, value: Number(value.toFixed(2)), unit, tone, period }]
-      }),
+export function withPayouts(price: readonly SeriesPoint[], yearly: number): { payouts: SeriesPoint[]; reinvested: SeriesPoint[] } {
+  const payouts: SeriesPoint[] = []
+  let shares = 1
+  const reinvested = price.map(({ date, value }, index) => {
+    // The first day traded from the 15th of March, June, September and December.
+    const due = Number(date.slice(5, 7)) % 3 === 0 && date.slice(8) >= '15'
+    if (due && index > 0 && price[index - 1].date < `${date.slice(0, 8)}15`) {
+      const paid = Number((value * (yearly / 400)).toFixed(3))
+      payouts.push({ date, value: paid })
+      shares *= 1 + paid / value
     }
+    return { date, value: Number((value * shares).toFixed(2)) }
   })
-}
-
-/** The last `count` values, evenly spaced over the last `span` points, for a small line. */
-export function miniOf(points: readonly SeriesPoint[], span: number, count = 40): number[] {
-  const tail = points.slice(-span)
-  const steps = Math.min(count, tail.length)
-  return Array.from({ length: steps }, (_, index) => tail[Math.round((index / Math.max(1, steps - 1)) * (tail.length - 1))].value)
+  return { payouts, reinvested }
 }

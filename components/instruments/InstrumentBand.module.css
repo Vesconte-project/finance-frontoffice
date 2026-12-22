@@ -63,6 +63,11 @@
 }
 
 @media (max-width: 767.98px) {
+  /* Said again further down the page. */
+  .wide {
+    display: none;
+  }
+
   .quoteLead {
     flex-wrap: wrap;
     row-gap: 2px;
@@ -95,8 +100,11 @@
       opacity var(--motion-fast, 120ms) ease;
   }
 
+  /* The day joins the line when both fit in one. */
   .words {
-    justify-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 10px;
     text-align: left;
   }
 

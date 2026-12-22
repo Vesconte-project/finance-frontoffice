@@ -14,8 +14,8 @@ export type InstrumentUnit =
   /** An exchange rate, four decimals, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
   | { kind: 'percent' }
-  /** Percentage points. */
-  | { kind: 'points' }
+  /** Percentage points. Two decimals, or as many as the source publishes. */
+  | { kind: 'points'; decimals?: number }
   | { kind: 'index' }
   | { kind: 'count' }
 
@@ -29,6 +29,8 @@ export type InstrumentChange = {
   period: string
   /** `price` takes the up and down colours. Inflation, unemployment and yields are `neutral`. */
   tone: 'price' | 'neutral'
+  /** For points: the decimals the source publishes, when not two (inflation has one). */
+  decimals?: number
 }
 
 export type InstrumentValue = {
@@ -41,7 +43,10 @@ export type InstrumentValue = {
   /** What the date is: "Close", "Daily rate", "Month". */
   dateLabel: string
   date: InstrumentDate
-  /** When the figure came out, for a statistic published later than the month it measures. */
+  /**
+   * When the figure came out, for a statistic published later than the month it measures.
+   * A phone's band leaves it out: give the overview a "Released" fact too.
+   */
   releasedOn?: InstrumentDate
 }
 
@@ -52,6 +57,8 @@ export type InstrumentIdentity = {
   code: string | null
   /** One line: "Currency · euro area", "US$ per barrel · spot". */
   line: string
+  /** The end of that line, left out on a phone because the main panel's title says it: "change over 12 months". */
+  lineEnd?: string
   /** Tab keys this one leaves out, because they would have nothing to say. */
   without?: readonly string[]
   /** Null for an instrument with no main value (a country). */
@@ -83,7 +90,14 @@ export type InstrumentFact = {
 export type SeriesPoint = { date: InstrumentDate; value: number }
 
 /** A stretch with no values at the source. `from` and `to` are the missing dates, both included. */
-export type SeriesGap = { from: InstrumentDate; to: InstrumentDate; /** "Not published" */ reason: string }
+export type SeriesGap = {
+  from: InstrumentDate
+  to: InstrumentDate
+  /** "Not published" */
+  reason: string
+  /** The key of the one series it belongs to; without it, every line stops there. */
+  series?: string
+}
 
 export type InstrumentSeries = {
   key: string
@@ -100,6 +114,12 @@ export type SeriesRange = {
   from: InstrumentDate
   /** The change over the range, one per series that has one. */
   changes: readonly (InstrumentChange & { series: string })[]
+  /**
+   * The lines as this range draws them, when they are compared from a common start: every one
+   * begins at the same value (0%) on the range's first date. Same keys as the chart's `series`,
+   * in the chart's `unit`. Left out, the chart draws `series` from `from`.
+   */
+  series?: readonly InstrumentSeries[]
 }
 
 export type RankedRow = {
@@ -110,7 +130,7 @@ export type RankedRow = {
   missing?: string
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
-  /** "Everything else": quieter, never a link. */
+  /** "Everything else": its value is written, with no bar, and does not set the scale. Never a link. */
   rest?: boolean
 }
 
@@ -123,4 +143,6 @@ export type Connection = {
   basis: string
   /** A short recent history, oldest first; null where the source has no value. */
   mini?: readonly (number | null)[]
+  /** What `mini` draws, first value to last: percent for a price, points for a rate. */
+  change?: InstrumentChange
 }

@@ -6,6 +6,11 @@
   list-style: none;
 }
 
+/* Each row lays itself out: room for the reason in all of them keeps one zero line. */
+.list[data-some-missing='true'] {
+  --value-width: 7rem;
+}
+
 .item + .item {
   border-top: 1px solid var(--line-soft);
 }
@@ -55,6 +60,11 @@
   height: 8px;
 }
 
+/* No bar, no line for it. Side by side, the column stays so the values line up. */
+.track[data-empty='true'] {
+  display: none;
+}
+
 .zero {
   position: absolute;
   inset-block: -4px;
@@ -86,10 +96,6 @@
   background: var(--down);
 }
 
-.item[data-rest='true'] .bar {
-  background: color-mix(in srgb, var(--text) 30%, transparent);
-}
-
 .item[data-rest='true'] .nameText {
   font-weight: 400;
   color: var(--text-body);
@@ -107,7 +113,7 @@ a.row:focus-visible {
 
 @container ranked-bars (width >= 32rem) {
   .row {
-    grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) minmax(4.5rem, max-content);
+    grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) minmax(var(--value-width, 4.5rem), max-content);
     align-items: center;
   }
 
@@ -115,6 +121,10 @@ a.row:focus-visible {
     grid-column: 2;
     grid-row: 1;
     height: 14px;
+  }
+
+  .track[data-empty='true'] {
+    display: block;
   }
 
   .zero {

@@ -3,6 +3,7 @@
   --line-measure: var(--chapter-measure, var(--accent));
   --line-ink: var(--text);
   --line-quiet: var(--text-muted);
+  container: series-chart / inline-size;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -50,6 +51,11 @@
   font-size: 1.125rem;
 }
 
+.changeName .swatch {
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
 .period {
   color: var(--text-small);
 }
@@ -64,6 +70,7 @@
   .ranges {
     --segmented-option-height: 44px;
     margin-left: 0;
+    padding: 1px;
   }
 
   .ranges button {
@@ -121,6 +128,46 @@
   border: 1px dashed var(--line-strong);
   border-radius: 2px;
   background: var(--surface-soft);
+}
+
+/* Narrow: the plot comes as high as it can. The period closes the first change row, each
+   other line takes its own, and what the drawing needs named goes under it. */
+@container series-chart (width < 32.5rem) {
+  .head {
+    row-gap: 0.125rem;
+  }
+
+  .changes {
+    gap: 0 0.5rem;
+    line-height: 1.25;
+  }
+
+  .change:not(:only-of-type) strong {
+    font-size: 1rem;
+  }
+
+  /* The drawing keeps its own space above the highest value. */
+  .plot {
+    margin-top: -0.5rem;
+  }
+
+  .changes > .period {
+    order: 1;
+  }
+
+  .change + .change {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .legend {
+    order: 1;
+    font-size: 0.75rem;
+  }
+
+  .gaps {
+    order: 1;
+  }
 }
 
 .plot {

@@ -3,7 +3,7 @@ import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import type { InstrumentBoards } from '@/lib/qa/instruments/board'
-import { CONNECTIONS, OIL } from '@/lib/qa/instruments/shell'
+import { OIL } from '@/lib/qa/instruments/shell'
 
 /** The frame around an example, until this kind's page replaces the file. */
 const boards: InstrumentBoards = {
@@ -18,7 +18,7 @@ const boards: InstrumentBoards = {
               <SeriesChart ariaLabel="Price" unit={{ kind: 'money', currency: 'USD' }} series={OIL.series} ranges={OIL.ranges} defaultRange="10Y" />
             </InstrumentPanel>
           )}
-          rail={<ConnectedTo connections={CONNECTIONS.filter((item) => item.kind !== 'commodity')} miniPeriod="12 months" />}
+          rail={<ConnectedTo connections={OIL.connections} miniPeriod="12 months" />}
         />
       ),
     },

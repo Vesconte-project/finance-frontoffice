@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { INSTRUMENT_KINDS, type InstrumentKind } from '@/lib/instruments/kinds'
-import type { InstrumentIdentity } from '@/lib/instruments/view'
-import { tabHref } from '@/lib/research-tabs'
+import { INSTRUMENT_KINDS, type InstrumentKind } from '../../instruments/kinds'
+import type { InstrumentIdentity } from '../../instruments/view'
+import { tabHref } from '../../research-tabs'
 
 /** One instrument's board: its band, and what each of its tabs draws. */
 export type InstrumentBoard = {

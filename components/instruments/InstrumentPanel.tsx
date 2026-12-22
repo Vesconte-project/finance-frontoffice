@@ -34,7 +34,7 @@ export default function InstrumentPanel({
   /** The quiet line at the foot: source and date. */
   note?: ReactNode
   state?: 'ready' | 'loading' | 'failed'
-  /** Height kept while loading, as a CSS length, so the page does not move. */
+  /** Height kept while loading and when it fails, as a CSS length, so the page does not move. */
   minHeight?: string
   children?: ReactNode
 }) {
@@ -54,11 +54,13 @@ export default function InstrumentPanel({
       {state === 'loading' ? (
         <div className={styles.waiting}><LoadingPulse label={`Loading ${title ?? 'chart'}`} /></div>
       ) : state === 'failed' ? (
-        <StatePrompt
-          id="company.failed"
-          params={{ ticker: title ?? 'Chart' }}
-          actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}
-        />
+        <div className={styles.failed}>
+          <StatePrompt
+            id="company.failed"
+            params={{ ticker: title ?? 'Chart' }}
+            actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}
+          />
+        </div>
       ) : children}
       {note && state === 'ready' ? <p className={styles.note}>{note}</p> : null}
     </section>

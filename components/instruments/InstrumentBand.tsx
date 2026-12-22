@@ -16,7 +16,8 @@ import styles from './InstrumentBand.module.css'
  * The band at the top of an instrument page: its name, code, main value with its date,
  * the change over a named period and one identity line, then the tabs. It shares the
  * company band's drawing (StockTickerChrome, StockTickerIdentity) and folds with it: on a
- * phone the name and the identity line leave as the page scrolls. It carries no watchlist,
+ * phone the name and the identity line leave as the page scrolls, and the line keeps only what
+ * the page below does not say (`lineEnd` and `releasedOn` are left out). It carries no watchlist,
  * export or display currency, which take tickers.
  *
  * Usage: through `InstrumentFrame`. `control` is one page-wide choice that changes the main
@@ -31,7 +32,8 @@ export default function InstrumentBand({
   basePath: string
   control?: ReactNode
 }) {
-  const { name, code, line, value, change } = identity
+  const { name, code, line, lineEnd, value, change } = identity
+  const monthly = value ? /^\d{4}-\d{2}$/.test(value.date) : false
   return (
     <section className={chrome.chrome} data-ticker-hero="" data-instrument-band={identity.kind} aria-label={`${name} research`}>
       <div className={chrome.content}>
@@ -71,11 +73,12 @@ export default function InstrumentBand({
                     ) : null}
                     <div className={styles.meta} data-instrument-line="">
                       <p className={styles.words}>
-                        <span>{line}</span>
+                        <span>{line}{lineEnd ? <span className={styles.wide}> · {lineEnd}</span> : null}</span>
                         {value ? (
                           <span className={styles.dates}>
-                            {value.dateLabel} <time dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
-                            {value.releasedOn ? <>, released <time dateTime={value.releasedOn}>{formatInstrumentDate(value.releasedOn)}</time></> : null}
+                            {/* "Nov 2026" already reads as a month; "Close" and "Daily rate" say what the day is. */}
+                            <span className={monthly ? styles.wide : undefined}>{value.dateLabel} </span><time dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
+                            {value.releasedOn ? <span className={styles.wide}>, released <time dateTime={value.releasedOn}>{formatInstrumentDate(value.releasedOn)}</time></span> : null}
                           </span>
                         ) : null}
                       </p>

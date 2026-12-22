@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from 'react'
 import { usePathname } from 'next/navigation'
 import {
   stockResearchHref,
@@ -51,6 +51,7 @@ export function ResearchTabBar<T extends ResearchTab>({
   hrefOf = (item) => tabHref(items, basePath, item.key),
   keyOf = (pathname) => tabKeyFromPath(items, basePath, pathname),
   analyticsSurface,
+  revealFocused = false,
   'aria-label': ariaLabel,
 }: {
   items: readonly T[]
@@ -58,6 +59,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   hrefOf?: (item: T) => string
   keyOf?: (pathname: string) => string
   analyticsSurface: string
+  /** Slides a tab reached by keyboard fully into the bar. Company pages leave it to the browser. */
+  revealFocused?: boolean
   'aria-label': string
 }) {
   const pathname = usePathname()
@@ -109,6 +112,15 @@ export function ResearchTabBar<T extends ResearchTab>({
     // A new tab or window, or another handler, leaves this page where it is.
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     setChosen(key === activeKey ? null : { key, from: activeKey })
+  }
+
+  const reveal = (event: FocusEvent<HTMLAnchorElement>) => {
+    const scroller = scrollerRef.current
+    const item = event.currentTarget.parentElement
+    if (!scroller || !item || !event.currentTarget.matches(':focus-visible')) return
+    // Centred, as the chosen tab is: it is where the bar's own snapping would settle.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    scroller.scrollTo({ left: Math.max(0, item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2), behavior: reduced ? 'auto' : 'smooth' })
   }
 
   // During a sideways swipe the rail slides toward the neighbouring tab with the finger.
@@ -172,6 +184,7 @@ export function ResearchTabBar<T extends ResearchTab>({
                   href={hrefOf(item)}
                   aria-current={activeKey === item.key ? 'page' : undefined}
                   onClick={(event) => choose(event, item.key)}
+                  onFocus={revealFocused ? reveal : undefined}
                   className={styles.link}
                 >
                   <span className={styles.linkLabel}>{item.label}</span>

@@ -10,7 +10,7 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
 import RankedBars from '@/components/instruments/RankedBars'
 import { boardHref } from '@/lib/qa/instruments/board'
-import { CONNECTIONS, EURO, FUND, HOLDINGS, INFLATION, MINI_WITH_GAP, NOT_PUBLISHED_GAP, OIL, PAIRS, PORTUGAL } from '@/lib/qa/instruments/shell'
+import { CONNECTIONS, EURO, FUND, HOLDINGS, INFLATION, MINI_WITH_GAP, NOT_PUBLISHED_GAP, OIL, ONE_LINE_GAP, PAIRS, PORTUGAL, RANGE_MARKS } from '@/lib/qa/instruments/shell'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 import styles from './Boards.module.css'
 
@@ -64,6 +64,19 @@ export default function InstrumentGallery() {
       </Piece>
 
       <div className={styles.pair}>
+        <Piece title="Chart: a gap in one line">
+          <InstrumentPanel title="Change over 12 months" meta="Monthly">
+            <SeriesChart ariaLabel="US inflation, a gap in one line" unit={{ kind: 'percent' }} series={ONE_LINE_GAP.series} ranges={INFLATION.ranges} defaultRange="5Y" gaps={ONE_LINE_GAP.gaps} reference={INFLATION.reference} />
+          </InstrumentPanel>
+        </Piece>
+        <Piece title="Chart: a common start">
+          <InstrumentPanel title="Price and payouts" meta="Change in US$">
+            <SeriesChart ariaLabel="Price and payouts" unit={{ kind: 'percent' }} series={FUND.series} ranges={FUND.ranges} defaultRange="1Y" />
+          </InstrumentPanel>
+        </Piece>
+      </div>
+
+      <div className={styles.pair}>
         <Piece title="Chart: one range, no control">
           <InstrumentPanel title="Last 12 months" measure="var(--up)">
             <SeriesChart ariaLabel="US inflation, last 12 months" unit={{ kind: 'percent' }} series={INFLATION.series.slice(0, 1)} ranges={oneYear.map((range) => ({ ...range, changes: range.changes.slice(0, 1) }))} gaps={[NOT_PUBLISHED_GAP]} height="14rem" />
@@ -73,21 +86,19 @@ export default function InstrumentGallery() {
           <InstrumentPanel title="Marks">
             <div className={styles.marks}>
               <MiniLine values={MINI_WITH_GAP} ariaLabel="Euro, last 12 months" />
-              <RangeMark label="1 year" range={{ low: 1.0412, high: 1.1385, position: 0.29, unit: { kind: 'rate' } }} />
-              <RangeMark label="At its low" range={{ low: 1.0412, high: 1.1385, position: 0, unit: { kind: 'rate' } }} />
-              <RangeMark label="At its high" range={{ low: 1.0412, high: 1.1385, position: 1, unit: { kind: 'rate' } }} />
+              {RANGE_MARKS.map((mark) => <RangeMark key={mark.label} {...mark} />)}
             </div>
           </InstrumentPanel>
         </Piece>
       </div>
 
       <div className={styles.pair}>
-        <Piece title="Bars: long name, one missing, the rest">
+        <Piece title="Bars: long name, the rest">
           <InstrumentPanel title="Largest holdings" meta="Share of the fund">
             <RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={HOLDINGS} />
           </InstrumentPanel>
         </Piece>
-        <Piece title="Bars: around zero">
+        <Piece title="Bars: around zero, one missing">
           <InstrumentPanel title="Against others" meta="Change in 1 year">
             <RankedBars ariaLabel="Euro against other currencies" unit={{ kind: 'percent' }} rows={PAIRS} signed="price" />
           </InstrumentPanel>
