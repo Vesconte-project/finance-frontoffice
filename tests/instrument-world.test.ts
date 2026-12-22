@@ -27,7 +27,7 @@ const countryPages = (slug: 'portugal' | 'japan', money: string) => {
   return {
     overview: country.countryOverview(slug, choice), companies: country.countryCompanies(slug, choice), calendar: country.countryCalendar(slug, choice),
     market: country.marketFrame(slug, money, '2026-12-18', '1Y'), based: country.companyList(slug, choice, 'based', 'All', 'value'),
-    listed: country.companyList(slug, choice, 'listed', 'All', 'value'), earns: country.companyList(slug, choice, 'earns', 'All', 'value'), outside: country.outsideEarners(slug, choice, 'All', 'share'),
+    listed: country.companyList(slug, choice, 'listed', 'All', 'value'), earns: country.companyList(slug, choice, 'earns', 'All', 'value'), outside: country.outsideEarners(slug, choice, 'All'),
   }
 }
 const euro = currency.euroOverview('USD'), rates = currency.euroRates('USD'), oil = commodity.oilOverview('WTI')
@@ -190,7 +190,7 @@ test('inflation, policy rates and yields agree', () => {
     ...every('central bank', centralBank.FED_OVERVIEW.inflation.points), ...every('yields', yields.OVERVIEW.inflation.points), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
   ])
   const day = '2026-12-18', pathOf = (key: string) => rates.banks.find((bank) => bank.key === key)!.path.actual.points
-  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', yields.OVERVIEW.policy.points), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2]])
+  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', yields.OVERVIEW.policy.points), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
   agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, centralBank.FED_OVERVIEW.others.ecb.points.at(-1)!.value], ['portugal', day, factOf(country.countryOverview('portugal', inMoney('EUR')), 'policy')], ['countries', day, countryFigures('portugal').policy]])
   agree('the US 10-year yield', [
     last('yields', yields.OVERVIEW.maturities.find((item) => item.key === '10y')!.series.points), ['countries', day, countryFigures('united-states').tenYear], ['yields fact', day, factOf(yields.OVERVIEW, 'range-10Y')],

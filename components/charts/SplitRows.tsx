@@ -85,7 +85,7 @@ export default function SplitRows({ rows, parts, ariaLabel, itemName, written, u
               at={place}
               bounds={place.bounds}
               title={read.name}
-              rows={[{ key: 'part', label: parts[place.c], value: text(read.shares[place.c]) }, ...(money && read.money ? [{ key: 'money', label: 'Amount', value: formatInstrumentValue((read.money * read.shares[place.c]) / 100, money) }] : [])]}
+              rows={[{ key: 'part', label: parts[place.c], value: text(read.shares[place.c]) }, ...(money && read.amounts ? [{ key: 'money', label: 'Amount', value: formatInstrumentValue(read.amounts[place.c], money) }] : [])]}
             />
           ) : null}
         </div>

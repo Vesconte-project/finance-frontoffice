@@ -69,7 +69,7 @@ const TYPED: readonly Line[] = [
 const LINES: readonly Line[] = TYPED.map((line) => {
   const own = [...line] as unknown as { -readonly [Key in keyof Line]: Line[Key] }
   const policy = policyOn(line[6], LAST_DAY)
-  if (policy !== null) own[13] = round(policy, 1)
+  if (policy !== null) own[13] = policy
   if (line[0] === 'united-states') own[11] = INFLATION_12M.at(-1)!.value
   return own
 })
@@ -123,21 +123,24 @@ export type OwnMarket = { yearReturns: (currency: string) => readonly number[]; 
 
 export const COUNTRY_CURRENCIES = ['USD', 'EUR', 'JPY'] as const
 
+/** Each year's last rate and its change over that year, for US$ 1 in the reader's currency. */
+export type DollarYears = { change: readonly number[]; worth: readonly number[] }
+
 function measuresOf(currency: string): CountryMeasure[] {
-  const PERCENT = { kind: 'percent' } as const, USD = { kind: 'money-compact', currency: 'USD' } as const
+  const PERCENT = { kind: 'percent' } as const, RATE = { kind: 'percent', decimals: 2 } as const, MONEY = { kind: 'money-compact', currency } as const
   const month = '2026-11', year = '2026'
   return [
     { key: 'year', label: `Return in 1 year, ${currency}`, short: '1 year', set: 'Market', unit: PERCENT, signed: 'price', date: LAST_DAY },
     { key: 'fiveYears', label: `Return a year over 5, ${currency}`, short: '5 years, a year', set: 'Market', unit: PERCENT, signed: 'price', date: LAST_DAY },
-    { key: 'value', label: 'Market value', short: 'Market value', set: 'Market', unit: USD, date: LAST_DAY },
+    { key: 'value', label: 'Market value', short: 'Market value', set: 'Market', unit: MONEY, date: LAST_DAY },
     { key: 'priced', label: 'Price to expected profit', short: 'Price to profit', set: 'Market', unit: { kind: 'index' }, date: LAST_DAY },
     { key: 'paid', label: 'Dividend yield', short: 'Dividend yield', set: 'Market', unit: PERCENT, date: LAST_DAY },
     { key: 'growth', label: 'Growth in a year', short: 'Growth', set: 'Economy', unit: PERCENT, date: '2026-09' },
     { key: 'inflation', label: 'Inflation in a year', short: 'Inflation', set: 'Economy', unit: PERCENT, date: month },
     { key: 'unemployment', label: 'Unemployment', short: 'Unemployment', set: 'Economy', unit: PERCENT, date: month },
-    { key: 'output', label: 'Output', short: 'Output', set: 'Economy', unit: USD, date: `${year}-09` },
-    { key: 'policy', label: 'Policy rate', short: 'Policy rate', set: 'Rates', unit: PERCENT, date: LAST_DAY },
-    { key: 'tenYear', label: '10-year yield', short: '10-year yield', set: 'Rates', unit: PERCENT, date: LAST_DAY },
+    { key: 'output', label: 'Output', short: 'Output', set: 'Economy', unit: MONEY, date: `${year}-09` },
+    { key: 'policy', label: 'Policy rate', short: 'Policy rate', set: 'Rates', unit: RATE, date: LAST_DAY },
+    { key: 'tenYear', label: '10-year yield', short: '10-year yield', set: 'Rates', unit: RATE, date: LAST_DAY },
     { key: 'real', label: '10-year yield after inflation', short: 'After inflation', set: 'Rates', unit: { kind: 'points', decimals: 1 }, signed: 'neutral', date: month },
     { key: 'debt', label: 'Public debt, share of output', short: 'Public debt', set: 'Debt', unit: PERCENT, date: '2026-09' },
     { key: 'gap', label: 'State balance, share of output', short: 'State balance', set: 'Debt', unit: PERCENT, signed: 'neutral', date: '2026-09' },
@@ -148,7 +151,7 @@ function measuresOf(currency: string): CountryMeasure[] {
 const cache = new Map<string, CountriesView>()
 
 /** The Countries page in one reader's currency. */
-export function countriesView(currency: string, own: Record<string, OwnMarket>, dollar: readonly number[]): CountriesView {
+export function countriesView(currency: string, own: Record<string, OwnMarket>, { change: dollar, worth }: DollarYears): CountriesView {
   const known = cache.get(currency)
   if (known) return known
   const rows: CountryRow[] = [], bubbles: CountryBubble[] = []
@@ -167,18 +170,18 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>, 
     for (let index = YEARS.length - 1; index > 0; index -= 1) values.unshift(Math.max(0.004, values[0] / (1 + inDollars[index] / 100) / (1.005 + random() * 0.02)))
     const crisis = { 2008: 1.6, 2009: -4.6, 2020: -5.8, 2021: 3.4 }
     const inflationPath = yearly(seed + 1, inflation, 1.6, 0.62, { 2009: -1.4, 2021: 1.6, 2022: 5.6, 2023: 2.8 })
-    const tenYearPath = tenYear === null ? YEARS.map(() => null) : yearly(seed + 4, tenYear, 0.7, 0.86, { 2019: -1.3, 2020: -1.7, 2021: -1.2, 2008: 0.9 })
+    const tenYearPath = tenYear === null ? YEARS.map(() => null) : yearly(seed + 4, tenYear, 0.7, 0.86, { 2019: -1.3, 2020: -1.7, 2021: -1.2, 2008: 0.9 }, 2)
     const history: Record<string, Path> = {
       year: [...made],
       fiveYears: made.map((_, index) => (index < 4 ? null : index === made.length - 1 ? five : round((Math.pow(made.slice(index - 4, index + 1).reduce((all, change) => all * (1 + change / 100), 1), 1 / 5) - 1) * 100, 1))),
-      value: values.map((item) => round(item * 1e12, 0)),
+      value: values.map((item, index) => round(item * 1e12 * worth[index], 0)),
       priced: yearly(seed + 5, priced, 4.4, 0.72, { 2008: -4, 2020: 4 }),
       paid: yearly(seed + 6, paid, 0.7, 0.8, { 2008: 1.6 }).map((item) => Math.max(0.4, item!)),
       growth: yearly(seed + 7, growth, 1.7, 0.4, crisis),
       inflation: inflationPath,
       unemployment: yearly(seed + 2, unemployment, 1.1, 0.9, { 2020: 1.4 }).map((item) => Math.max(0.5, item!)),
-      output: YEARS.map((_, index) => round(output * 1e12 * Math.pow(1.043, index - YEARS.length + 1), 0)),
-      policy: yearly(seed + 3, policy, 0.9, 0.85, { 2020: -1.8, 2021: -1.8 }).map((item) => Math.max(-0.8, item!)),
+      output: YEARS.map((_, index) => round(output * 1e12 * Math.pow(1.043, index - YEARS.length + 1) * worth[index], 0)),
+      policy: yearly(seed + 3, policy, 0.9, 0.85, { 2020: -1.8, 2021: -1.8 }, 2).map((item) => Math.max(-0.8, item!)),
       tenYear: tenYearPath,
       real: tenYearPath.map((item, index) => (item === null ? null : round(item - inflationPath[index]!, 1))),
       debt: YEARS.map((_, index) => round(debt * (0.62 + 0.38 * (index / (YEARS.length - 1))) + (random() - 0.5) * (index === YEARS.length - 1 ? 0 : 5), 1)),
@@ -198,7 +201,11 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>, 
     const sorted = rows.flatMap((row) => (row.values[key] === null ? [] : [row.values[key]!])).sort((a, b) => a - b)
     return [key, sorted[Math.floor(sorted.length / 2)]]
   }))
-  const view = { regions: [EUROPE, AMERICAS, ASIA, SOUTH], years: YEAR_ENDS, measures, middles, rows, bubbles }
+  const sizes = ([['value', 'Market', { kind: 'money-compact', currency }], ['output', 'Output', { kind: 'money-compact', currency }], ['people', 'People', { kind: 'count' }]] as const).map(([key, label, unit]) => {
+    const totals = YEARS.map((_, index) => bubbles.reduce((sum, bubble) => sum + bubble.sizes[key][index], 0))
+    return { key, label, unit, totals, most: Math.max(...totals) }
+  })
+  const view = { sizes, regions: [EUROPE, AMERICAS, ASIA, SOUTH], years: YEAR_ENDS, measures, middles, rows, bubbles }
   cache.set(currency, view)
   return view
 }

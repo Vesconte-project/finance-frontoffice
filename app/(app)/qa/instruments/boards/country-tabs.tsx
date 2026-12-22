@@ -11,6 +11,8 @@ import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
 import CompanyTable from '@/components/instruments/country/CompanyTable'
 import styles from '@/components/instruments/country/Country.module.css'
+import LeadBlock from '@/components/instruments/country/LeadBlock'
+import OutsideCompanies from '@/components/instruments/country/OutsideCompanies'
 import PastReleases from '@/components/instruments/country/PastReleases'
 import RecentChanges from '@/components/instruments/country/RecentChanges'
 import ReturnStory from '@/components/instruments/country/ReturnStory'
@@ -27,8 +29,8 @@ import { everyOption } from '@/lib/choice'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import {
-  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, DEFAULT_BOUGHT, marketFrame, outsideEarners, RELEASE_MEASURES,
-  releaseMoves, RETURN_PERIODS, returnDates, returnWindow, type CountrySlug, type ReleaseMeasureKey,
+  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, marketFrame, outsideEarners, RELEASE_MEASURES,
+  releaseMoves, RETURN_PERIODS, returnDates, returnWindow, WINDOWS, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
 } from '@/lib/qa/instruments/country'
 import { countryFigures } from '@/lib/qa/instruments/countries'
 import { countryViews } from '@/lib/qa/instruments/choices'
@@ -50,9 +52,11 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   const choice = useChoice(slug)
   const view = countryOverview(slug, choice)
   const dates = returnDates(choice.known)
-  const [chosen, setChosen] = useState({ from: DEFAULT_BOUGHT, to: '' })
+  const [chosen, setChosen] = useState({ from: '', to: '' })
   const to = dates.includes(chosen.to) ? chosen.to : dates[dates.length - 1]
-  const from = dates.includes(chosen.from) && chosen.from < to ? chosen.from : dates[dates.indexOf(to) - 1]
+  const start = (key: WindowKey) => windowStart(key, choice.known)
+  const from = [chosen.from, start('10Y')].find((date) => dates.includes(date) && date < to) ?? dates[dates.indexOf(to) - 1]
+  const windows = WINDOWS.map(({ key }) => ({ key, from: start(key) }))
   const [by, setBy] = useState<'value' | 'profit'>('value')
   const [period, setPeriod] = useState('1Y')
   const pairs = by === 'value' ? view.sectors.byValue : view.sectors.byProfit
@@ -62,9 +66,10 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   return (
     <InstrumentPage
       facts={view.facts}
-      lead={<ReturnStory view={returnWindow(slug, choice, from, to)} dates={dates} onChange={(start, end) => setChosen({ from: start, to: end })} />}
+      lead={<ReturnStory view={returnWindow(slug, choice, from, to)} dates={dates} windows={windows} onChange={(bought, sold) => setChosen({ from: bought, to: sold })} />}
       rail={<ConnectedTo connections={view.connections} miniPeriod="12 months" />}
     >
+      <LeadBlock lead={view.lead} />
       <ResearchChapter
         id="market-economy"
         label="Market and economy"
@@ -118,13 +123,12 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   const [sort, setSort] = useState<EarnedSort>('value')
   const [measure, setMeasure] = useState<'share' | 'money'>('share')
   const [outSector, setOutSector] = useState('All')
-  const [outBy, setOutBy] = useState<'share' | 'money'>('share')
   const [set, setSet] = useState<CompanySet>('based')
   const [sector, setSector] = useState('All')
   const [order, setOrder] = useState<CompanySort>('value')
   const [whole, ...companies] = view.earned
   const sorted = sort === 'home' ? [...companies].sort((a, b) => b.shares[0] - a.shares[0]) : companies
-  const outside = outsideEarners(slug, choice, outSector, outBy)
+  const outside = outsideEarners(slug, choice, outSector)
   const list = companyList(slug, choice, set, sector, order)
   // Each of these two is set beside another market by itself: the tab's main chart is not.
   const others = viewOptions(countryViews(slug).beside)
@@ -134,8 +138,8 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Market by company" note="Area: share of market value. Colour: return.">
-          <Treemap ariaLabel="Market by sector and company" groups={frame.groups} date={date} period={period.period} strong={period.years === 1 ? 20 : 100} />
+        <InstrumentPanel title="Market by company" meta={`Return ${period.period}`} note="Area: share of market value. Colour: return.">
+          <Treemap ariaLabel="Market by sector and company" groups={frame.groups} date={date} period={period.period} strong={period.strong} periodInTitle />
           <div className={styles.when}>
             <DateSlider dates={view.dates} date={date} onChange={setAsked} label="Market on" />
             <ChoiceControl label="Return over" value={years} onChange={setYears} options={RETURN_PERIODS.map((item) => ({ key: item.key as string, label: item.key }))} />
@@ -163,15 +167,10 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
         id="outside"
         label="Foreign companies here"
         measure={COLOURS.dividends}
-        actions={(
-          <ChoiceRow>
-            <ChoiceControl listed label="Sector" value={outside.sectors.includes(outSector) ? outSector : 'All'} options={everyOption(outside.sectors)} onChange={setOutSector} />
-            <ChoiceControl label="Measure" value={outBy} onChange={setOutBy} options={[{ key: 'share', label: 'Share' }, { key: 'money', label: 'Money' }]} />
-          </ChoiceRow>
-        )}
+        actions={<ChoiceControl listed label="Sector" value={outside.sectors.includes(outSector) ? outSector : 'All'} options={everyOption(outside.sectors)} onChange={setOutSector} />}
       >
-        <InstrumentPanel title={outBy === 'share' ? `Share of sales in ${country}` : `Sales in ${country}`} note={`Reported sales, ${view.salesYear}`}>
-          <RankedBars ariaLabel={`Sales in ${country}`} unit={outBy === 'share' ? PERCENT : money} rows={outside.rows} />
+        <InstrumentPanel note={`Reported sales, ${view.salesYear}`}>
+          <OutsideCompanies country={country} rows={outside.rows} currency={choice.currency} />
         </InstrumentPanel>
       </ResearchChapter>
       <ChapterPair>
@@ -221,13 +220,19 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
   const days = biggestDays(slug, choice, span === '3' ? 3 : span === '10' ? 10 : 26)
   const unit = RELEASE_MEASURES.find((item) => item.key === measure)!.unit
   const week = new Date(Date.parse(view.today) + 13 * 86_400_000).toISOString().slice(0, 10)
+  const [shown, setShown] = useState<'90 days' | '2 weeks'>('90 days')
   const lane = view.lanes.find((item) => item.label === kind)
   const top = moves.rows[0]
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Next 90 days" actions={<ChoiceControl listed label="Show" value={lane?.label ?? 'All'} options={everyOption(view.lanes.map((item) => item.label))} onChange={setKind} />}>
-          <EventLanes ariaLabel="Dated events" lanes={lane ? [lane] : view.lanes} events={lane ? view.events.filter((event) => event.lane === lane.key) : view.events} from={view.from} to={view.to} today={view.today} spans={[{ key: '90 days', from: view.from, to: view.to }, { key: '2 weeks', from: view.today, to: week }]} />
+        <InstrumentPanel title="Events" actions={(
+          <ChoiceRow>
+            <div className={styles.wideOnly}><ChoiceControl label="Days shown" value={shown} onChange={setShown} options={[{ key: '90 days', label: '90 days' }, { key: '2 weeks', label: '2 weeks' }]} /></div>
+            <ChoiceControl listed label="Show" value={lane?.label ?? 'All'} options={everyOption(view.lanes.map((item) => item.label))} onChange={setKind} />
+          </ChoiceRow>
+        )}>
+          <EventLanes ariaLabel="Dated events" lanes={lane ? [lane] : view.lanes} events={lane ? view.events.filter((event) => event.lane === lane.key) : view.events} from={view.from} to={view.to} today={view.today} span={shown} spans={[{ key: '90 days', from: view.from, to: view.to }, { key: '2 weeks', from: view.today, to: week }]} />
         </InstrumentPanel>
       )}
     >

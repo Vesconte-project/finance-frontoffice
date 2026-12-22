@@ -4,9 +4,10 @@ import { spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
 import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/qa/instruments/countries'
 import {
-  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryOverview, countryQuote, dollarYears, FREE_ROWS, marketFrame, marketIn, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow,
+  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryOverview, countryQuote, dollarYears, FREE_ROWS, marketFrame, marketIn, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
   type CountryChoice, type CountrySlug,
 } from '../lib/qa/instruments/country'
+import { policyOn } from '../lib/qa/instruments/banks'
 import { disagreements } from './instrument-agreement'
 
 const near = (one: number, two: number, slack: number, what: string) => assert.ok(Math.abs(one - two) <= slack, `${what}: ${one} and ${two}`)
@@ -83,7 +84,7 @@ for (const slug of SLUGS) {
       assert.ok(list.rows.length <= FREE_ROWS && list.total >= list.rows.length)
       assert.ok(list.rows.every((row) => row.href.startsWith('/stocks/')))
     }
-    assert.ok(outsideEarners(slug, choice, 'All', 'share').rows.length > 5)
+    assert.ok(outsideEarners(slug, choice, 'All').rows.length > 5)
   })
 
   test(`${slug}: the days a release came out move the market more than an ordinary day`, () => {
@@ -99,6 +100,84 @@ for (const slug of SLUGS) {
     assert.deepEqual(disagreements({ identity: countryIdentity(slug), facts: view.facts, connections: view.connections, series: [{ key: 'market', label: 'Market', points: marketIn(slug, choice.currency) }, ...companies.concentration.series], ranges: companies.concentration.ranges }), [])
   })
 }
+
+for (const slug of SLUGS) {
+  const own: CountryChoice = { currency: COUNTRY_CHOICES[slug].own, beside: null, known: null }, past: CountryChoice = { ...own, known: '2024-12-31' }
+
+  test(`${slug}: a policy rate is written to the quarter point`, () => {
+    for (const choice of [own, past]) {
+      const { facts, state, recent } = countryOverview(slug, choice)
+      const units = [facts.find((fact) => fact.key === 'policy')!.value, ...state.filter((row) => row.key === 'policy' || row.key === 'tenYear')].map((item) => ('unit' in item ? item.unit : null))
+      for (const unit of units) assert.deepEqual(unit, { kind: 'percent', decimals: 2 })
+      const moves = recent.marks.filter((mark) => mark.title.startsWith('Policy rate'))
+      assert.ok(moves.length > 0)
+      for (const mark of moves) assert.equal(Number(/([\d.]+)%$/.exec(mark.figure!)![1]), policyOn(own.currency, mark.date), mark.title)
+      const decisions = countryCalendar(slug, choice).history[1]
+      assert.deepEqual(decisions.unit, { kind: 'percent', decimals: 2 })
+    }
+  })
+
+  test(`${slug}: a window under a year gives its whole return, and names its worst fall`, () => {
+    const dates = returnDates(null), last = dates[dates.length - 1]
+    for (const { key } of WINDOWS) {
+      const from = windowStart(key, null), window = returnWindow(slug, own, from, last)
+      assert.ok(dates.includes(from), key)
+      const whole = (window.worth / window.put - 1) * 100, short = key === '1M' || key === '3M' || key === '1Y'
+      assert.equal(window.total.name, short ? 'Return' : 'Return a year')
+      if (short) near(window.total.value, whole, 0.06, key)
+      // The headline is the change of the money written below it, to the second decimal a small change is read at.
+      near(window.range.changes[0].value, whole, 0.006, `${key} headline`)
+      const { points } = window.series[0], at = (date: string) => points.find((point) => point.date === date)!.value
+      let high = 0
+      const deepest = Math.min(...points.map((point) => { high = Math.max(high, point.value); return (point.value / high - 1) * 100 }))
+      near(window.fall!.depth, deepest, 0.06, `${key} worst fall`)
+      near(window.fall!.depth, (at(window.fall!.low) / at(window.fall!.from) - 1) * 100, 0.06, `${key} fall by its own dates`)
+    }
+    // Every trading day of the last year can be chosen.
+    assert.ok(dates.filter((date) => date >= '2025-12-18').length > 255)
+    // Profits do not jump from one day to the next: a day's return is what is paid for them.
+    const day = returnWindow(slug, own, dates[dates.length - 2], last)
+    assert.ok(Math.abs(day.parts[0].value) < 0.2)
+  })
+
+  test(`${slug}: what came out on the page's day is not still to come`, () => {
+    for (const choice of [own, past]) {
+      const { events, history, today } = countryCalendar(slug, choice)
+      for (const event of events) {
+        if (event.out) assert.ok(event.date <= today && event.facts!.every((fact) => fact.label === 'Published'), event.key)
+        else assert.ok(!event.facts?.some((fact) => fact.label === 'Published'), event.key)
+      }
+      const decided = history[1].items.at(-1)!
+      for (const event of events) if (event.date === decided.date && event.lane === 'bank' && event.title === history[1].label) assert.ok(event.out)
+    }
+  })
+
+  test(`${slug}: under a past date, shares and owners are that date's`, () => {
+    const now = countryCompanies(slug, own), then = countryCompanies(slug, past)
+    assert.notEqual(now.earned[0].shares[0], then.earned[0].shares[0])
+    assert.notDeepEqual(now.owners.rows[0].shares, then.owners.rows[0].shares)
+    const shares = (choice: CountryChoice) => Object.fromEntries(outsideEarners(slug, choice, 'All').rows.map((row) => [row.key, row.share]))
+    assert.notDeepEqual(shares(own), shares(past))
+    const list = Object.fromEntries(companyList(slug, past, 'earns', 'All', 'value').rows.map((row) => [row.key, row.salesHere]))
+    assert.deepEqual(list, shares(past))
+  })
+}
+
+test('one release has one forecast, on every country page', () => {
+  const [first, ...others] = SLUGS.map((slug) => countryCalendar(slug, { currency: COUNTRY_CHOICES[slug].own, beside: null, known: null }).history.find((item) => item.key === 'us-inflation')!.items.map(({ period, published, expected }) => ({ period, published, expected })))
+  assert.equal(first.length, 12)
+  for (const other of others) assert.deepEqual(other, first)
+})
+
+test('sizes on the Countries page are in the reader’s money, as on the country’s own page', () => {
+  for (const slug of SLUGS) for (const currency of COUNTRY_CHOICES[slug].codes.filter((code) => (COUNTRY_CURRENCIES as readonly string[]).includes(code))) {
+    const view = countriesView(currency, OWN_MARKETS, dollarYears(currency)), value = view.rows.find((item) => item.key === slug)!.values.value!
+    const fact = countryOverview(slug, { currency, beside: null, known: null }).facts.find((item) => item.key === 'value')!.value as { number: number }
+    near(value / fact.number, 1, 0.001, `${slug} in ${currency}`)
+    for (const measure of view.measures) if (measure.unit.kind === 'money-compact') assert.equal(measure.unit.currency, currency)
+    for (const size of view.sizes) near(size.totals.at(-1)! / view.bubbles.reduce((all, bubble) => all + bubble.sizes[size.key].at(-1)!, 0), 1, 1e-9, size.key)
+  }
+})
 
 test('the Countries page and a country page give one return, value and state', () => {
   for (const currency of COUNTRY_CURRENCIES) {

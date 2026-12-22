@@ -5,6 +5,31 @@
   gap: 0.75rem 2rem;
 }
 
+.fall {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.fall dt {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.fall dd {
+  margin: 0;
+}
+
+.fall dd[data-tone='down'] {
+  color: var(--color-negative);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9375rem;
+}
+
 .why {
   display: grid;
   gap: 0.75rem;
@@ -160,6 +185,33 @@ a.stateRow:hover .stateName {
 
   .stateValue {
     grid-column: 3;
+  }
+}
+
+/* ---------- Companies from abroad ---------- */
+
+.dots {
+  display: none;
+}
+
+@container instrument-panel (width >= 44rem) {
+  .dots {
+    display: block;
+  }
+
+  .bars {
+    display: none;
+  }
+}
+
+/* A phone's agenda has no window to choose. */
+.wideOnly {
+  display: none;
+}
+
+@container instrument-panel (width >= 44rem) {
+  .wideOnly {
+    display: block;
   }
 }
 

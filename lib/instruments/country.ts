@@ -11,18 +11,21 @@ import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, Inst
 
 /* ---------- Overview ---------- */
 
-/** What 10,000 became between two dates the reader chose, and why. */
+/** What an amount became between two dates the reader chose, and why. */
 export type ReturnWindow = {
   from: InstrumentDate
   to: InstrumentDate
-  /** Lines from 10,000 on the first date, payouts reinvested. The reader's own money first. */
+  /** Lines from the amount put in on the first date, payouts reinvested. The reader's own money first. */
   series: readonly InstrumentSeries[]
   /** The whole change of each line over the window. */
   range: SeriesRange
   currency: string
-  /** What the first line ended at. */
+  /** What was put in, and what the first line ended at, both in `currency`. */
+  put: number
   worth: number
-  /** Points a year, adding up to `total`. */
+  /** The deepest fall of the first line inside the window; null when it never fell. */
+  fall: { depth: number; from: InstrumentDate; low: InstrumentDate; /** "20 months down, 71 back". */ words: string } | null
+  /** Points a year, or for the whole of a window under a year; they add up to `total`. */
   parts: readonly SplitPart[]
   total: SplitTotal
 }
@@ -71,8 +74,23 @@ export type LineMark = {
 
 export type LinkPeriod = { key: string; label: string; rows: readonly RankedRow[] }
 
+/** The one block that differs by country: what drives this market, named by whoever answers. */
+export type CountryLead = {
+  title: string
+  /** Left out where the lines' own figures say it. */
+  stat?: { label: string; value: number; unit: InstrumentUnit; signed?: 'price'; context: string }
+  /** What the lines count, and in what money. */
+  meta: string
+  unit: InstrumentUnit
+  headline: 'level' | 'return'
+  series: readonly InstrumentSeries[]
+  /** One period: the block says one thing, and has no control. */
+  ranges: readonly SeriesRange[]
+}
+
 export type CountryOverview = {
   facts: readonly InstrumentFact[]
+  lead: CountryLead
   sectors: { byValue: readonly SectorPair[]; byProfit: readonly SectorPair[]; year: string }
   state: readonly StateRow[]
   /** Link with others, -1 to 1; each row's `mini` is the link over one year, through five years. */
@@ -93,6 +111,8 @@ export type SplitRow = {
   /** Percent, adding to 100. */
   shares: readonly number[]
   money?: number
+  /** Each part's own amount, in the order of `shares`. */
+  amounts?: readonly number[]
   /** The whole market, set apart from the companies. */
   whole?: boolean
 }
@@ -126,7 +146,23 @@ export type CompanyList = {
   largest: number
 }
 
-export type OutsideEarners = { rows: readonly RankedRow[]; sectors: readonly string[] }
+/** A company based elsewhere, by what it sells in this country. */
+export type OutsideCompany = {
+  key: string
+  name: string
+  href: string
+  sector: string
+  based: string
+  /** Of all its sales, in percent. */
+  share: number
+  /** Its sales here and its market value, in the reader's currency. */
+  money: number
+  value: number
+  /** Its value against the largest of them all, 0 to 1. */
+  size: number
+}
+/** Most sales here first. */
+export type OutsideEarners = { rows: readonly OutsideCompany[]; sectors: readonly string[] }
 
 export type MarketFrame = { date: InstrumentDate; groups: readonly TreemapGroup[] }
 
@@ -224,4 +260,6 @@ export type CountriesView = {
   middles: Readonly<Record<string, number>>
   rows: readonly CountryRow[]
   bubbles: readonly CountryBubble[]
+  /** What a bubble can be sized by: all countries together, one a year, and the largest of those years. */
+  sizes: readonly { key: string; label: string; unit: InstrumentUnit; totals: readonly number[]; most: number }[]
 }
