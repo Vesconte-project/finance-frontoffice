@@ -160,10 +160,11 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             const items = all.slice(from)
             // Names of two words take two lines where one line would leave some out.
             const room = (width - 4 - right) / items.length
+            const under = items.some((item) => item.under) ? 15 : 0
             const twoLines = items.length <= 8 && items.some((item) => item.label.includes(' ') && item.label.length * 6.6 + 6 > room)
             // Older ones are left out: the plot says what it covers.
             const range = from > 0 ? [items[0], items.at(-1)!].map((item) => dayOf(item.name ?? item.label)).join(' to ') : null
-            const box = { left: 4, right: width - right, top: (writes || written === 'each' ? 22 : 8) + head + (range ? 16 : 0), bottom: tall - 24 - (twoLines ? 14 : 0) - ((writes || written === 'each') && floor < 0 ? 16 : 0) }
+            const box = { left: 4, right: width - right, top: (writes || written === 'each' ? 22 : 8) + head + (range ? 16 : 0), bottom: tall - 24 - under - (twoLines ? 14 : 0) - ((writes || written === 'each') && floor < 0 ? 16 : 0) }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
             const slot = (box.right - box.left) / items.length
             const bar = Math.max(0.5, Math.min(grouped ? (written === 'each' ? 56 : 34) * series.length : 56, slot * (grouped && written === 'each' ? 0.8 : items.length > 30 ? 0.76 : 0.6)))
@@ -226,11 +227,12 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   {labels.map(({ item, order }) => {
                     if (twoLines) {
                       const [first, ...rest] = item.label.split(' ')
-                      return <text key={item.key} y={tall - 19} textAnchor="middle" className={temporal.axisLabel}><tspan x={middle(order)}>{first}</tspan><tspan x={middle(order)} dy={14}>{rest.join(' ')}</tspan></text>
+                      return <text key={item.key} y={tall - 19 - under} textAnchor="middle" className={temporal.axisLabel}><tspan x={middle(order)}>{first}</tspan><tspan x={middle(order)} dy={14}>{rest.join(' ')}</tspan></text>
                     }
                     const half = (item.label.length * 6.6) / 2
-                    return <text key={item.key} x={Math.max(half, Math.min(width - half, middle(order)))} y={tall - 5} textAnchor="middle" className={temporal.axisLabel} data-chosen={item.key === selected ? 'true' : undefined}>{item.label}</text>
+                    return <text key={item.key} x={Math.max(half, Math.min(width - half, middle(order)))} y={tall - 5 - under} textAnchor="middle" className={temporal.axisLabel} data-chosen={item.key === selected ? 'true' : undefined}>{item.label}</text>
                   })}
+                  {under ? items.map((item, order) => (item.under ? <text key={item.key} x={middle(order)} y={tall - 5} textAnchor="middle" className={temporal.axisLabel}>{item.under}</text> : null)) : null}
                   <rect
                     x={box.left}
                     y={0}

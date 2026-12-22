@@ -28,7 +28,7 @@ const WRITTEN = 14
  *
  * Usage: `<HeatStrip ariaLabel="Return by month" scale={{ kind: 'signed', unit, full: 8, tone: 'price' }} columns={months} rows={years} />`
  */
-export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel, endLabel }: {
+export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel, endLabel, numbers = false }: {
   rows: readonly HeatRow[]
   /** At most 60. */
   columns: readonly HeatColumn[]
@@ -38,6 +38,8 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   valueLabel?: string
   /** Names the facts at the end of the rows: "Year". */
   endLabel?: string
+  /** The numbers stay on a phone too, on the plain shades: for two digits in at most eight columns. */
+  numbers?: boolean
 }) {
   const { ref, place, stop, handlers, home } = useCells({
     rows: rows.length,
@@ -83,7 +85,7 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
       <Key scale={scale} tint={tint} />
       <div ref={ref} className={styles.frame} data-spread-path="" {...handlers}>
         <ShowAll late={late} onFewer={home}>
-          <table role="grid" aria-label={ariaLabel} className={styles.grid} data-spreads="" data-written={written ? 'true' : undefined} data-tight={columns.length > 7 ? 'true' : undefined} style={{ '--columns': columns.length, '--rows': rows.length + 1 } as CSSProperties}>
+          <table role="grid" aria-label={ariaLabel} className={styles.grid} data-spreads="" data-written={written ? 'true' : undefined} data-tight={columns.length > 7 && !numbers ? 'true' : undefined} style={{ '--columns': columns.length, '--rows': rows.length + 1 } as CSSProperties}>
             <thead>
               <tr>
                 <td className={styles.nameCell} />
