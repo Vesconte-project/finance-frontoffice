@@ -1,7 +1,8 @@
 import 'server-only'
 
 import { fetchBackendJson } from '@/lib/backend'
-import { eventCategory, monthBounds, type CalendarCategory, type CalendarEvent } from '@/lib/calendar-model'
+import { eventCategory, monthBounds, shiftDay, type CalendarCategory, type CalendarEvent } from '@/lib/calendar-model'
+import { marketLimitNotice, type MarketLimitNotice } from '@/lib/market-limit'
 
 type PublicRow = {
   domain: string
@@ -12,6 +13,11 @@ type PublicRow = {
   occursAt: string | null
   occursAtRole: string
   source: string | null
+  marketCapUsd?: number | null
+  epsEstimate?: number | null
+  epsActual?: number | null
+  cashAmount?: number | null
+  currency?: string | null
 }
 
 type PublicCalendarPayload = {
@@ -23,25 +29,25 @@ type PublicCalendarPayload = {
 }
 
 export type CalendarResult = {
+  /** False when the read failed: never to be shown as a week without events. */
   available: boolean
-  reason: string | null
+  /** The reader's own limit was reached (429): it says when, and is no fault. */
+  limit: MarketLimitNotice | null
   unavailableDomains: string[]
+  /** More events exist than one read returns. */
   truncated: boolean
   events: CalendarEvent[]
 }
+
+type Range = { start: string; end: string }
 
 export async function getPublicCalendar(month: string, category: CalendarCategory, symbol?: string): Promise<CalendarResult> {
   return getPublicCalendarRange(monthBounds(month), category, symbol)
 }
 
-export async function getPublicCalendarRange({ start, end }: { start: string; end: string }, category: CalendarCategory, symbol?: string): Promise<CalendarResult> {
-  if (category === 'holidays') return {
-    available: false,
-    reason: 'Verified country holiday calendars are not connected yet. Exchange closures and national holidays are different schedules, so no dates are inferred here.',
-    unavailableDomains: ['countryHolidays'],
-    truncated: false,
-    events: [],
-  }
+const number = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
+
+export async function getPublicCalendarRange({ start, end }: Range, category: CalendarCategory, symbol?: string): Promise<CalendarResult> {
   const params = new URLSearchParams({ startDate: start, endDate: end, category })
   if (symbol && category !== 'macro') params.set('symbol', symbol)
   try {
@@ -51,7 +57,7 @@ export async function getPublicCalendarRange({ start, end }: { start: string; en
     })
     return {
       available: payload.available,
-      reason: payload.reason,
+      limit: null,
       unavailableDomains: payload.unavailableDomains ?? [],
       truncated: Boolean(payload.truncated),
       events: (payload.rows ?? []).flatMap((row) => {
@@ -67,10 +73,40 @@ export async function getPublicCalendarRange({ start, end }: { start: string; en
           symbol: row.symbol,
           source: row.source,
           detail: row.domain === 'economicReleases' ? 'Scheduled release · UTC' : null,
+          marketCapUsd: number(row.marketCapUsd),
+          epsEstimate: number(row.epsEstimate),
+          epsActual: number(row.epsActual),
+          cashAmount: number(row.cashAmount),
+          currency: row.currency ?? null,
         }]
       }),
     }
-  } catch {
-    return { available: false, reason: 'The event calendar is temporarily unavailable.', unavailableDomains: [], truncated: false, events: [] }
+  } catch (error) {
+    console.error('[calendar] events unavailable', { start, end, category, message: error instanceof Error ? error.message : String(error) })
+    return { available: false, limit: marketLimitNotice(error), unavailableDomains: [], truncated: false, events: [] }
+  }
+}
+
+/**
+ * Every event of a range. One read returns 500 events at most and keeps the latest, so a full
+ * week would lose its first days; a cut read is repeated in two halves until each fits.
+ */
+export async function getWholeCalendarRange(range: Range, category: CalendarCategory): Promise<CalendarResult> {
+  const read = await getPublicCalendarRange(range, category)
+  const days = Math.round((Date.parse(range.end) - Date.parse(range.start)) / 86_400_000)
+  if (!read.truncated || days < 1) return read
+  const middle = shiftDay(range.start, Math.floor(days / 2))
+  const [first, second] = await Promise.all([
+    getWholeCalendarRange({ start: range.start, end: middle }, category),
+    getWholeCalendarRange({ start: shiftDay(middle, 1), end: range.end }, category),
+  ])
+  // A half that failed leaves the first read, still marked as cut.
+  if (!first.available || !second.available) return read
+  return {
+    available: true,
+    limit: null,
+    unavailableDomains: [...new Set([...first.unavailableDomains, ...second.unavailableDomains])],
+    truncated: first.truncated || second.truncated,
+    events: [...first.events, ...second.events],
   }
 }

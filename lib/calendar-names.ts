@@ -2,14 +2,18 @@ import 'server-only'
 import { cache } from 'react'
 
 import { fetchBackendJson } from '@/lib/backend'
-import { normalizeTickerIndexPayload, type TickerIndexPayload } from '@/lib/ticker-search'
+import { normalizeTickerIndexPayload, tickerEntityDisplayName, type TickerIndexPayload } from '@/lib/ticker-search'
 
 const loadNames = cache(async (): Promise<Map<string, string>> => {
   return fetchBackendJson<TickerIndexPayload>('/v1/tickers/index', {
     context: 'site.calendar.names',
     timeoutMs: 4000,
     init: { cache: 'no-store' },
-  }).then((payload) => new Map((normalizeTickerIndexPayload(payload, null)?.items ?? []).map((item) => [item.symbol.toUpperCase(), item.name])))
+  }).then((payload) => new Map((normalizeTickerIndexPayload(payload, null)?.items ?? []).flatMap((item) => {
+    // The index keeps one row per company; its other listings carry the same name.
+    const name = tickerEntityDisplayName(item)
+    return [...(item.siblingSymbols ?? []), item.symbol].map((symbol) => [symbol.toUpperCase(), name] as const)
+  })))
 })
 
 /**
@@ -23,7 +27,7 @@ export async function getCalendarNames(symbols: Iterable<string>): Promise<Recor
     const names = await loadNames()
     return Object.fromEntries(wanted.flatMap((symbol) => {
       const name = names.get(symbol)
-      return name && name.toUpperCase() !== symbol ? [[symbol, name]] : []
+      return name && name !== symbol ? [[symbol, name]] : []
     }))
   } catch (error) {
     console.error('[calendar] company names unavailable', { message: error instanceof Error ? error.message : String(error) })

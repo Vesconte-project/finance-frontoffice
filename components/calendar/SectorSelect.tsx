@@ -16,7 +16,7 @@ export default function SectorSelect({ action, hidden, sectors, value, className
   return (
     <form className={className} action={action} method="get" aria-label="Atlas region">
       {Object.entries(hidden).map(([name, current]) => <input key={name} type="hidden" name={name} value={current} />)}
-      <label htmlFor="calendar-sector">Region</label>
+      <label className="sr-only" htmlFor="calendar-sector">Region</label>
       <select id="calendar-sector" name="sector" defaultValue={value ?? ''} onChange={(event) => event.currentTarget.form?.requestSubmit()} data-analytics-id="calendar_focus_sector">
         <option value="">All regions</option>
         {value && !sectors.some((item) => item.sector === value) ? <option value={value}>{value} (0)</option> : null}

@@ -1,8 +1,9 @@
-import CalendarLanding, { type CalendarQuery } from '@/components/calendar/CalendarLanding'
+import CalendarStage from '@/components/calendar/CalendarStage'
+import type { CalendarQuery } from '@/components/calendar/CalendarLanding'
 
 // Dynamic: what a viewer receives depends on their session (lib/calendar-model resolveCalendarWindow).
 export const dynamic = 'force-dynamic'
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<CalendarQuery> }) {
-  return <CalendarLanding category="all" query={await searchParams} />
+  return <CalendarStage category="all" query={await searchParams} />
 }

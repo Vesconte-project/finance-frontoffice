@@ -1,25 +1,32 @@
-import { formatDayRange, formatFullDay, formatWeekday } from './format-date'
-export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'macro' | 'holidays'
+import { formatDayMonthRange, formatDayRange, formatFullDay, formatWeekday } from './format-date'
+export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'macro'
 
 /** What an event is: a calendar category, or a company event (a split) that only the company's own page shows. */
-export type EventKind = Exclude<CalendarCategory, 'all' | 'holidays'> | 'company'
+export type EventKind = Exclude<CalendarCategory, 'all'> | 'company'
 
 export type CalendarEvent = {
   id: string
   date: string
   title: string
-  category: Exclude<CalendarCategory, 'all' | 'holidays'>
+  category: Exclude<CalendarCategory, 'all'>
   symbol: string | null
   source: string | null
   detail: string | null
+  /** The company's market value in USD, rounded; null when it is not known. */
+  marketCapUsd?: number | null
+  /** Earnings per share, as published: the source names no currency for it. */
+  epsEstimate?: number | null
+  epsActual?: number | null
+  /** A dividend's cash per share and the currency it is paid in. */
+  cashAmount?: number | null
+  currency?: string | null
 }
 
 export const CALENDAR_CATEGORIES: Array<{ key: CalendarCategory; label: string }> = [
   { key: 'all', label: 'All events' },
   { key: 'earnings', label: 'Earnings' },
   { key: 'dividends', label: 'Dividends' },
-  { key: 'macro', label: 'Economic releases' },
-  { key: 'holidays', label: 'Holidays' },
+  { key: 'macro', label: 'Economy' },
 ]
 
 export function calendarMonth(raw: string | null | undefined, fallback = new Date()): string {
@@ -125,8 +132,11 @@ export function resolveCalendarWindow({ view, week, month, day, today }: {
   }
 }
 
-export function humanWeek(monday: string): string {
-  return formatDayRange(monday, shiftDay(monday, 6)) ?? monday
+/** `Nov 2 – 8` this year, `Nov 2 – 8, 2025` outside it. */
+export function humanWeek(monday: string, today?: string): string {
+  const sunday = shiftDay(monday, 6)
+  const year = today?.slice(0, 4)
+  return (year === monday.slice(0, 4) && year === sunday.slice(0, 4) ? formatDayMonthRange(monday, sunday) : formatDayRange(monday, sunday)) ?? monday
 }
 
 /** Event wording from the source, readable: `cash_dividend ex-date` → `Cash dividend ex-date`. */
@@ -149,8 +159,9 @@ export function calendarHref({ category, view, week, month, day, focus = {} }: {
     params.set('view', 'month')
     if (month) params.set('month', month)
     if (day) params.set('day', day)
-  } else if (week) {
-    params.set('week', week)
+  } else {
+    if (week) params.set('week', week)
+    if (day) params.set('day', day)
   }
   const query = params.toString()
   return query ? `${path}?${query}` : path
