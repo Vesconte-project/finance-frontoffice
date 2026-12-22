@@ -43,7 +43,7 @@ export type TickerProfileSummary = {
   // used for an as-of card or scorecard/model interpretation.
   latestMarketCap: number | null
   latestMarketCapUpdatedAt: string | null
-  latestMarketCapSource: 'feature_store.entity_attributes_static' | null
+  latestMarketCapSource: 'feature_store.instrument' | null
   trailingPe: number | null
   /** In percent, as the company page prints it. */
   dividendYield?: number | null

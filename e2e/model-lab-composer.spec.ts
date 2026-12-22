@@ -973,7 +973,7 @@ test('Rules keep the rules on confidence and the Positions group open, in the bo
   const short = direction.locator('[data-option="long_short"]')
   await expect(short).toBeDisabled()
   await expect(short).toContainText('Not yet')
-  await expect(short).toContainText('Short costs are not modelled yet.')
+  await expect(short).toContainText('The research worker does not run this setting yet.')
   await expect(step.locator('[data-every-setting] [data-param="direction"], [data-every-setting] [data-param="portfolio"], [data-every-setting] [data-param="topn"]')).toHaveCount(0)
   await expect(positions.getByRole('radiogroup', { name: 'Position size' }).getByRole('radio', { name: 'Same each time' })).toBeChecked()
   // A number drawn as a box takes a typed value.

@@ -1,6 +1,5 @@
 /**
- * finance-backend `docs/model-lab-capabilities.v1.json` at commit c296a3b (finance-backend main, PR #286: the default search ranges `search.space`; PR #285: each `model` option's `what_it_does`, `flexibility` and `facts_reason`; PR #284: the D1 settings `direction`, `portfolio`, `topn`,
- * `window`, `margin` and the `ticker` benchmark served available; per-job `measure`, `classes` and `benchmark_role`), copied as served:
+ * finance-backend `docs/model-lab-capabilities.v1.json` at commit 9bfa1f2 (PR #321: the listings come from `feature_store.instrument`), copied as served:
  * the served payload for a viewer on the `internal` plan.
  * The backend file is the source of truth; this copy is never sent. Re-copy it whenever the export changes:
  *   git -C <finance-backend> show <commit>:docs/model-lab-capabilities.v1.json, pasted after `= ` below.
@@ -71,6 +70,24 @@ export const CAPABILITIES_V1: unknown = {
           ],
           "model": [
             "ridge"
+          ]
+        }
+      ]
+    },
+    {
+      "availability": null,
+      "effect": "adjust",
+      "message": "Staying in until confidence drops applies to long-only runs; with long and short it is off.",
+      "reason_code": "adjusted",
+      "setting": "exitgap",
+      "values": null,
+      "when": [
+        {
+          "direction": [
+            "long_short"
+          ],
+          "exitgap_below_conf": [
+            true
           ]
         }
       ]
@@ -448,7 +465,7 @@ export const CAPABILITIES_V1: unknown = {
         "lookback_days": null,
         "minimum_lag_days": 0,
         "source": "entity_attribute",
-        "table": "feature_store.entity_attributes_static"
+        "table": "feature_store.instrument"
       },
       {
         "asof_timing": "macro_asof_t",
@@ -561,7 +578,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of daily_return across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of daily_return across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_daily_return",
         "in_runs": false,
@@ -576,7 +593,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of dist_sma_200 across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of dist_sma_200 across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_dist_sma_200",
         "in_runs": false,
@@ -591,7 +608,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of kaufman_efficiency across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of kaufman_efficiency across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_kaufman_efficiency",
         "in_runs": false,
@@ -606,7 +623,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of price_dist_z200 across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of price_dist_z200 across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_price_dist_z200",
         "in_runs": false,
@@ -621,7 +638,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of ret_20d across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of ret_20d across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_ret_20d",
         "in_runs": false,
@@ -636,7 +653,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of ret_5d across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of ret_5d across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_ret_5d",
         "in_runs": false,
@@ -651,7 +668,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of rolling_vol_20 across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of rolling_vol_20 across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_rolling_vol_20",
         "in_runs": false,
@@ -666,7 +683,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of rsi_14 across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of rsi_14 across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_rsi_14",
         "in_runs": false,
@@ -681,7 +698,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of vol_macro_stress_max across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of vol_macro_stress_max across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_vol_macro_stress_max",
         "in_runs": false,
@@ -696,7 +713,7 @@ export const CAPABILITIES_V1: unknown = {
           "reason": "No family a run can choose takes this measure yet.",
           "state": "not_yet"
         },
-        "description": "Date-level cross-sectional percentile rank of vol_macro_stress_mean across the requested universe.",
+        "description": "Date-level cross-sectional percentile rank of vol_macro_stress_mean across the research population of that day.",
         "group": "outside",
         "id": "cs_rank_vol_macro_stress_mean",
         "in_runs": false,
@@ -1753,7 +1770,7 @@ export const CAPABILITIES_V1: unknown = {
         "lookback_days": null,
         "minimum_lag_days": 0,
         "source": "entity_attribute",
-        "table": "feature_store.entity_attributes_static"
+        "table": "feature_store.instrument"
       },
       {
         "asof_timing": "close_t",
@@ -1798,7 +1815,7 @@ export const CAPABILITIES_V1: unknown = {
         "lookback_days": null,
         "minimum_lag_days": 0,
         "source": "entity_attribute",
-        "table": "feature_store.entity_attributes_static"
+        "table": "feature_store.instrument"
       },
       {
         "asof_timing": "close_t",
@@ -4614,7 +4631,7 @@ export const CAPABILITIES_V1: unknown = {
             },
             {
               "availability": {
-                "reason": "Short costs are not modelled yet.",
+                "reason": "The research worker does not run this setting yet.",
                 "state": "not_yet"
               },
               "id": "long_short",
