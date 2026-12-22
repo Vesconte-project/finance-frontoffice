@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
 import DateSlider from '@/components/charts/DateSlider'
 import DotSwarm from '@/components/charts/DotSwarm'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -17,7 +18,7 @@ import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures
 import { useViewValue } from '@/hooks/useViewValue'
 import type { Choices, IndicatorKnown, IndicatorOverview as Overview } from '@/lib/instruments/economy'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import type { InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
+import type { Connection, InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
@@ -25,31 +26,31 @@ const DOLLARS: InstrumentUnit = { kind: 'money', currency: 'USD' }
 const AMOUNTS = ['100', '1000', '10000'] as const
 
 /** Where an indicator stands, how fast it moves, what it did to money and whether it is only here. */
-export default function IndicatorOverview({ data, known, besideChoice, knownChoice, own, rail }: {
-  data: Overview
-  /** By the `known` choice; `today` is the plain page. */
+export default function IndicatorOverview({ overviews, known, connections, besideChoice, knownChoice, own }: {
+  /** By the `known` choice, like the two after it: each holds only what was out that day. `today` is the plain page. */
+  overviews: Choices<Overview>
   known: Choices<IndicatorKnown>
+  connections: Choices<readonly Connection[]>
   besideChoice: ViewChoice
   knownChoice: ViewChoice
   /** The key of the page's own country. */
   own: string
-  rail: ReactNode
 }) {
-  const view = known[useViewValue(knownChoice)]
+  const day = useViewValue(knownChoice)
+  const view = known[day], data = overviews[day]
   const beside = useViewValue(besideChoice)
   return (
-    <InstrumentPage facts={view.facts} lead={<Level data={data} view={view} beside={beside} />} rail={rail}>
+    <InstrumentPage facts={view.facts} lead={<Level data={data} view={view} beside={beside} />} rail={<ConnectedTo connections={connections[day]} miniPeriod="12 months" />}>
       <PanelPair>
-        <Pace data={data} view={view} />
+        <Pace data={data} />
         <Next view={view} />
       </PanelPair>
-      <Money data={data} view={view} />
-      <Countries data={data} view={view} own={own} />
-      <ResearchChapter id="companions" label="Read beside it" measure={FUNDAMENTALS_MEASURES.revenue}>
+      <Money data={data} />
+      <Countries data={data} own={own} />
+      {data.companions.length ? <ResearchChapter id="companions" label="Read beside it" measure={FUNDAMENTALS_MEASURES.revenue}>
         <ul className={styles.small}>
           {data.companions.map((item) => {
-            const points = item.points.filter((point) => point.date <= view.until)
-            if (points.length < 2) return null
+            const { points } = item
             const latest = points[points.length - 1]
             return (
               <li key={item.key} className={styles.smallItem}>
@@ -57,12 +58,12 @@ export default function IndicatorOverview({ data, known, besideChoice, knownChoi
                 <p>{item.timing}</p>
                 <MiniLine values={points.map((point) => point.value)} ariaLabel={`${item.name} since ${formatInstrumentDate(points[0].date)}`} className={styles.smallLine} />
                 <span className={styles.ends}><span>{formatInstrumentDate(points[0].date)}</span><span>{formatInstrumentDate(latest.date)}</span></span>
-                <p><strong>{formatInstrumentValue(latest.value, PERCENT)}</strong> {latest === item.points[item.points.length - 1] ? `${formatInstrumentChange(item.change)} ${item.change.period}` : null}</p>
+                <p><strong>{formatInstrumentValue(latest.value, PERCENT)}</strong> {item.change ? `${formatInstrumentChange(item.change)} ${item.change.period}` : null}</p>
               </li>
             )
           })}
         </ul>
-      </ResearchChapter>
+      </ResearchChapter> : null}
     </InstrumentPage>
   )
 }
@@ -72,10 +73,9 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
   const [shown, setShown] = useState<'both' | 'headline' | 'core'>('both')
   const [form, setForm] = useState<'change' | 'index'>('change')
   const lines = data.lines[form]
-  const cut = (series: InstrumentSeries): InstrumentSeries => ({ ...series, points: series.points.filter((point) => point.date <= view.until) })
-  const headline: InstrumentSeries = form === 'index' ? cut(lines.headline) : { ...lines.headline, points: [...lines.headline.points.filter((point) => point.date < view.recent[0].date), ...view.recent] }
+  const { headline, core } = lines
   const added = form === 'change' ? data.beside[beside] : undefined
-  const series = [...(shown === 'core' ? [] : [headline]), ...(shown === 'headline' ? [] : [cut(lines.core)]), ...(added ? [cut(added)] : [])]
+  const series = [...(shown === 'core' ? [] : [headline]), ...(shown === 'headline' ? [] : [core]), ...(added ? [added] : [])]
   const ranges = view.ranges[form].map((range) => ({
     key: range.key, from: range.from,
     changes: series.flatMap((item) => (range.changes[item.key] ? [{ ...range.changes[item.key], series: item.key }] : [])),
@@ -83,7 +83,7 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
   return (
     <InstrumentPanel
       title={form === 'change' ? 'Change over 12 months' : 'Price index'}
-      meta={view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : 'Seasonally adjusted'}
+      meta={view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : undefined}
     >
       <SeriesChart
         ariaLabel={form === 'change' ? 'Change over 12 months' : 'Price index'}
@@ -105,8 +105,8 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
 }
 
 /** Four yearly paces on one axis: the shorter ones above the longer mean it is speeding up. */
-function Pace({ data, view }: { data: Overview; view: IndicatorKnown }) {
-  const months = data.pace.filter((item) => item.month <= view.until)
+function Pace({ data }: { data: Overview }) {
+  const months = data.pace
   const [month, setMonth] = useState<string | null>(null)
   const chosen = months.find((item) => item.month === month) ?? months[months.length - 1]
   if (!chosen) return null
@@ -148,10 +148,10 @@ function Next({ view: { next } }: { view: IndicatorKnown }) {
 }
 
 /** What an amount of the start year costs in every year since, and what the same work pays. */
-function Money({ data, view }: { data: Overview; view: IndicatorKnown }) {
+function Money({ data }: { data: Overview }) {
   const [start, setStart] = useState('2000')
   const [amount, setAmount] = useState<(typeof AMOUNTS)[number]>('100')
-  const years = data.cost[start].years.filter((item) => item.year <= Number(view.until.slice(0, 4)))
+  const { years } = data.cost[start]
   const times = Number(amount) / 100
   const last = years[years.length - 1]
   const whole = (value: number) => formatInstrumentValue(Math.round(value * times), DOLLARS).replace(/\.00$/, '')
@@ -187,10 +187,10 @@ function Money({ data, view }: { data: Overview; view: IndicatorKnown }) {
 }
 
 /** Every country a dot on one axis; the chosen one's line stands beside ours. */
-function Countries({ data, view, own }: { data: Overview; view: IndicatorKnown; own: string }) {
+function Countries({ data, own }: { data: Overview; own: string }) {
   const [chosen, setChosen] = useState('jp')
   const [group, setGroup] = useState('All')
-  const dates = data.countryDates.filter((date) => date <= view.until)
+  const dates = data.countryDates
   const [date, setDate] = useState<string | null>(null)
   const month = date && dates.includes(date) ? date : dates[0]
   const groups = ['All', ...new Set(data.countries.map((country) => country.group))]
@@ -198,7 +198,7 @@ function Countries({ data, view, own }: { data: Overview; view: IndicatorKnown; 
   const other = data.countries.find((country) => country.key === chosen)!
   const ours = data.countries.find((country) => country.key === own)!
   const at = (country: (typeof data.countries)[number]) => country.points.find((point) => point.date === month)!.value
-  const line = (country: typeof ours): InstrumentSeries => ({ key: country.key, label: country.name, points: country.points.filter((point) => point.date <= view.until) })
+  const line = (country: typeof ours): InstrumentSeries => ({ key: country.key, label: country.name, points: country.points })
   return (
     <ResearchChapter
       id="countries"

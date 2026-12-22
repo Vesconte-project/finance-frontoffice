@@ -24,21 +24,22 @@ const POINTS: InstrumentUnit = { kind: 'points', decimals: 1 }
 const FINE_POINTS: InstrumentUnit = { kind: 'points', decimals: 2 }
 
 /** The number's own history: what was expected, what came out and what became of it. */
-export default function IndicatorReleases({ releases, line, calendar, knownChoice }: {
+export default function IndicatorReleases({ releases, lines, calendars, knownChoice }: {
   releases: Choices<Releases>
-  line: InstrumentSeries
-  calendar: ReleaseCalendar
+  /** The headline and the year ahead, by the same choice. */
+  lines: Choices<InstrumentSeries>
+  calendars: Choices<ReleaseCalendar>
   knownChoice: ViewChoice
 }) {
   const known = useViewValue(knownChoice)
-  const data = releases[known]
+  const data = releases[known], line = lines[known], calendar = calendars[known]
   return (
     <InstrumentPage lead={<ReleaseList data={data} known={known} />}>
       <PanelPair wide="first">
         <Surprises data={data} />
         <Revisions data={data} />
       </PanelPair>
-      <Known key={known} data={data} line={line} />
+      <Known key={known} data={data} line={line} today={known === 'today'} />
       <ResearchChapter
         id="calendar"
         label="The year ahead"
@@ -53,13 +54,15 @@ export default function IndicatorReleases({ releases, line, calendar, knownChoic
             from={calendar.from}
             to={calendar.to}
             today={calendar.today}
-            spans={[{ key: '3 months', from: calendar.from, to: '2027-03-18' }, { key: '12 months', from: calendar.from, to: calendar.to }]}
+            spans={[{ key: '3 months', from: calendar.from, to: `${monthsLater(calendar.today, 3)}${calendar.today.slice(7)}` }, { key: '12 months', from: calendar.from, to: calendar.to }]}
           />
         </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>
   )
 }
+
+const monthsLater = (day: string, count: number) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + count, 1)).toISOString().slice(0, 7)
 
 /** The page's own dates as whole days in a calendar file. */
 function calendarFile({ lanes, events }: ReleaseCalendar): string {
@@ -156,7 +159,7 @@ function Revisions({ data }: { data: Releases }) {
 }
 
 /** The line redrawn as it stood after one release, over what it became. */
-function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
+function Known({ data, line, today }: { data: Releases; line: InstrumentSeries; today: boolean }) {
   const [date, setDate] = useState(data.editions[Math.max(0, data.editions.length - 24)].date)
   const edition = data.editions.find((item) => item.date === date) ?? data.editions[data.editions.length - 1]
   const from = edition.points[0].date
@@ -172,12 +175,12 @@ function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
           headline="none"
           unit={PERCENT}
           fill="none"
-          series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: 'Today', points: now }]}
+          series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: today ? 'Today' : 'As known then', points: now }]}
         />
         <DateSlider label="As published on" dates={data.editions.map((item) => item.date)} date={edition.date} onChange={setDate} />
         <dl className={styles.figures}>
           <div><dt>{formatInstrumentDate(last.date)}, published then</dt><dd>{formatInstrumentValue(last.value, PERCENT)}</dd></div>
-          <div><dt>The same month today</dt><dd>{formatInstrumentValue(now.find((point) => point.date === last.date)?.value ?? last.value, PERCENT)}</dd></div>
+          <div><dt>The same month {today ? 'today' : 'as known then'}</dt><dd>{formatInstrumentValue(now.find((point) => point.date === last.date)?.value ?? last.value, PERCENT)}</dd></div>
         </dl>
       </InstrumentPanel>
     </ResearchChapter>
