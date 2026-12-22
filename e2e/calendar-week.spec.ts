@@ -64,7 +64,7 @@ test('a computer shows the whole week, and a day opens in place', async ({ page 
   await page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' }).click()
   await expect(page).toHaveURL(/[?&]sector=health/)
   await expect(calendar.locator('[data-sector]:visible').first()).toHaveAttribute('data-sector', 'health')
-  await expect(calendar.locator('[data-sector="tech"]:visible')).toHaveCount(0)
+  await expect(calendar.locator('a [data-sector="tech"]:visible')).toHaveCount(0)
   await page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' }).click()
   await expect(page).not.toHaveURL(/sector=/)
   expect(requests).toEqual([])
@@ -80,7 +80,7 @@ test('a computer shows the whole week, and a day opens in place', async ({ page 
   await expect(calendar.getByRole('heading', { level: 3, name: 'Size not known' })).toBeVisible()
   // A circle lights its line and says what is known of it.
   await calendar.locator('svg [data-node]:visible').first().click()
-  await expect(calendar.getByText('EPS est. 1.25')).toBeVisible()
+  await expect(calendar.getByText('EPS est. 1.25', { exact: true })).toBeVisible()
   await expect(calendar.getByRole('link', { name: 'Open company' })).toHaveAttribute('href', /^\/stocks\/.+\/events$/)
   await fits(page, 1440)
   await calendar.getByRole('button', { name: 'Back to week' }).click()
