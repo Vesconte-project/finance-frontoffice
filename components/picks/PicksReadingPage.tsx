@@ -1,7 +1,7 @@
 import RankingBoard from '@/components/picks/ranking/RankingBoard'
 import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
 import { getPickRankingSummary, getWeeklyRanking } from '@/lib/picks'
-import { resolveVisiblePicksFor, type VisiblePicks } from '@/lib/picks-access'
+import { resolveVisiblePicks, type VisiblePicks } from '@/lib/picks-access'
 import { PICK_READING_KEYS, type PickReadingKey } from '@/lib/picks-content'
 import { boardRows, type BoardReading, type RankingBoardData } from '@/lib/ranking-board'
 import { stateCopy } from '@/lib/state-copy'
@@ -16,7 +16,7 @@ import { stateCopy } from '@/lib/state-copy'
  * under a 200 status. Three real routes make an unknown path miss the router
  * entirely, which is a true 404 with no code involved.
  *
- * The entitlement cut happens in `resolveVisiblePicksFor`, server-side, before anything
+ * The entitlement cut happens in `resolveVisiblePicks`, server-side, before anything
  * reaches the board. All three rankings are read together, so the switch changes the rows
  * in place; a reader who may not see them gets three times "locked" and no row at all.
  */
@@ -41,7 +41,7 @@ async function weeklySector(): Promise<string | null> {
 
 export default async function PicksReadingPage({ reading }: { reading: PickReadingKey }) {
   const [results, summary] = await Promise.all([
-    resolveVisiblePicksFor(PICK_READING_KEYS),
+    resolveVisiblePicks(PICK_READING_KEYS),
     getPickRankingSummary().catch(() => null),
   ])
   const readings = Object.fromEntries(results.map((result) => [result.reading, boardReading(result)])) as RankingBoardData['readings']

@@ -27,24 +27,17 @@ export { PICK_VISIBLE_LIMITS } from './picks-access-rules'
 export type { VisiblePicks } from './picks-resolution'
 
 /**
- * Resolve one ranking for the current viewer.
+ * Resolve rankings for the current viewer, asking once who they are. A refused account gets
+ * every one of them locked before any ranking is requested; otherwise each ranking stands or
+ * fails by itself.
  *
  * The upstream read is cached and shared between viewers (see `getPickRanking`),
  * which is safe because it never leaves the server. The cut below is per request,
  * against the live session, and is never cached. Pages calling this must be dynamic:
  * a cached page would hand one viewer's HTML to the next.
  */
-export async function resolveVisiblePicks(reading: PickReadingKey, options: { publicPage?: boolean } = {}): Promise<VisiblePicks> {
-  return (await resolveVisiblePicksFor([reading], options))[0]!
-}
-
-/**
- * Several rankings for one viewer, asking once who they are. A refused account gets every
- * one of them locked before any ranking is requested; otherwise each ranking stands or fails
- * by itself.
- */
-export async function resolveVisiblePicksFor(readings: readonly PickReadingKey[], options: { publicPage?: boolean } = {}): Promise<VisiblePicks[]> {
-  if (platformEnabled() && !options.publicPage) {
+export async function resolveVisiblePicks(readings: readonly PickReadingKey[]): Promise<VisiblePicks[]> {
+  if (platformEnabled()) {
     const refusal = (reading: PickReadingKey, error: unknown): VisiblePicks =>
       error instanceof PlatformError && [401, 403].includes(error.status)
         ? { status: 'locked', reading, tier: error.status === 401 ? 'anonymous' : 'free' }
@@ -72,7 +65,7 @@ export async function resolveVisiblePicksFor(readings: readonly PickReadingKey[]
       }
     }))
   }
-  const tier = tierFor(await getViewerAccess(options))
+  const tier = tierFor(await getViewerAccess())
   return Promise.all(readings.map((reading) =>
     resolvePicksFor(reading, tier, { ranking: getPickRanking, summary: getPickRankingSummary })))
 }
