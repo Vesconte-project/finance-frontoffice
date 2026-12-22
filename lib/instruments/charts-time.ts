@@ -198,6 +198,8 @@ export type HeatColumn = {
   key: string
   /** For the axis: "Jan", "2019". */
   label: string
+  /** In place of the label where a cell is narrower than it: "J". */
+  short?: string
   /** For the reading; `label` when absent. */
   date?: InstrumentDate
 }

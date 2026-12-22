@@ -12,7 +12,7 @@ import styles from './timeKit.module.css'
  * legend, the date slider, the table for a screen reader, and moving by keyboard.
  */
 
-export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'outline' | 'faint' | 'dot' | 'ring'
+export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing'
 
 export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; note?: string }
 

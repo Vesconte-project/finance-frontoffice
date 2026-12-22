@@ -1,0 +1,159 @@
+'use client'
+
+import type { CSSProperties } from 'react'
+import Link from 'next/link'
+import { Reading, useCells } from '@/components/charts/timeKit'
+import MissingValue from '@/components/ui/MissingValue'
+import type { HeatCell, HeatColumn, HeatRow, HeatScale } from '@/lib/instruments/charts-time'
+import { strengthOf } from '@/lib/instruments/charts-time-geometry'
+import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import styles from './HeatStrip.module.css'
+
+/** Past this many columns a cell has no room for its number. */
+const WRITTEN = 14
+
+/**
+ * A condition through time: one line for each year, country or part, one cell for each
+ * month, week or payment. Three scales: an amount in one hue, a change around zero, or
+ * named states told apart by shape. Up to 14 columns each cell writes its number.
+ *
+ * A single long history is given as one row a year, so a season reads down and a year
+ * across. Narrow (under 32rem): the names of the rows move above their cells, which take
+ * the whole width; short names (a year) stay beside them. Past seven columns the numbers
+ * give way to the shade, with a shorter mark below zero, and a tap reads them.
+ *
+ * Reading: hover, tap or drag; arrow keys with one tab stop. A row's name can be a link.
+ *
+ * Usage: `<HeatStrip ariaLabel="Return by month" scale={{ kind: 'signed', unit, full: 8, tone: 'price' }} columns={months} rows={years} />`
+ */
+export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel, endLabel }: {
+  rows: readonly HeatRow[]
+  /** At most 60. */
+  columns: readonly HeatColumn[]
+  scale: HeatScale
+  ariaLabel: string
+  /** What a cell's number is, for the reading: "Above their average". */
+  valueLabel?: string
+  /** Names the facts at the end of the rows: "Year". */
+  endLabel?: string
+}) {
+  const { ref, place, stop, handlers } = useCells({
+    rows: rows.length,
+    columns: columns.length,
+    exists: (r, c) => Boolean(rows[r]?.cells[c]),
+    rest: { r: 0, c: rows[0]?.cells.findIndex(Boolean) ?? 0 },
+  })
+  const written = scale.kind !== 'states' && columns.length <= WRITTEN
+  const short = rows.every((row) => row.label.length <= 5)
+  const ends = rows.some((row) => row.end)
+  const step = Math.ceil(columns.length / 13)
+  const stateOf = (cell: HeatCell) => (scale.kind === 'states' ? scale.states.find((state) => state.key === cell.state) : undefined)
+  const wordsOf = (cell: HeatCell): string | null => {
+    if (scale.kind === 'states') return stateOf(cell)?.label ?? null
+    if (cell.value === undefined) return null
+    return scale.kind === 'signed' ? formatSignedInstrumentValue(cell.value, scale.unit) : formatInstrumentValue(cell.value, scale.unit)
+  }
+  const brief = (value: number) => {
+    const size = Math.abs(value)
+    const text = size.toFixed(size < 9.95 && scale.kind === 'signed' ? 1 : 0)
+    return Number(text) === 0 ? '0' : `${value < 0 ? '\u2212' : scale.kind === 'signed' ? '+' : ''}${text}`
+  }
+  const lookOf = (cell: HeatCell): { sign?: string; strength: number } => {
+    if (scale.kind === 'states') return { strength: cell.strength ?? 1 }
+    const value = cell.value ?? 0
+    if (scale.kind === 'amount') return { sign: 'amount', strength: strengthOf(value - scale.min, scale.max - scale.min) }
+    const side = value < 0 ? 'below' : value > 0 ? 'above' : 'zero'
+    return { sign: `${scale.tone}-${side}`, strength: strengthOf(value, scale.full) }
+  }
+  // A cell that carries a number stays light enough to read it on.
+  const tint = (strength: number) => ({ '--tint': `${Math.round(8 + strength * (written ? 48 : 82))}%` }) as CSSProperties
+  const titleOf = (row: HeatRow, c: number) => {
+    const date = row.cells[c]?.date ?? columns[c].date
+    return date ? formatInstrumentDate(date) : `${columns[c].label} ${row.label}`
+  }
+  const read = place ? { row: rows[place.r], cell: rows[place.r]?.cells[place.c] ?? null, c: place.c } : null
+  const named = (row: HeatRow, c: number) => (short ? titleOf(row, c) : `${row.label}, ${titleOf(row, c)}`)
+
+  return (
+    <div className={styles.root} data-names={short ? 'beside' : 'above'}>
+      <Key scale={scale} tint={tint} />
+      <div ref={ref} className={styles.frame} {...handlers}>
+        <table role="grid" aria-label={ariaLabel} className={styles.grid} data-written={written ? 'true' : undefined} data-tight={columns.length > 7 ? 'true' : undefined} style={{ '--columns': columns.length } as CSSProperties}>
+          <thead>
+            <tr>
+              <td className={styles.nameCell} />
+              {columns.map((column, c) => (
+                <th key={column.key} scope="col" className={styles.column}>
+                  {c % step === 0 ? <span className={styles.columnName} data-second={(c / step) % 2 === 1 && !written ? 'true' : undefined} data-last={c > 0 && c === columns.length - 1 && !written ? 'true' : undefined}><span className={column.short ? styles.long : undefined}>{column.label}</span>{column.short ? <span className={styles.short} aria-hidden="true">{column.short}</span> : null}</span> : <span className="sr-only">{column.label}</span>}
+                </th>
+              ))}
+              {ends ? <th scope="col" className={styles.endHead}>{endLabel}</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, r) => (
+              <tr key={row.key}>
+                <th scope="row" className={styles.nameCell}>{row.href ? <Link prefetch={false} href={row.href}>{row.label}</Link> : <span>{row.label}</span>}</th>
+                {columns.map((column, c) => {
+                  const cell = row.cells[c]
+                  if (!cell) return <td key={column.key} className={styles.void} />
+                  const words = wordsOf(cell)
+                  const look = lookOf(cell)
+                  return (
+                    <td
+                      key={column.key}
+                      role="gridcell"
+                      className={styles.cell}
+                      data-r={r}
+                      data-c={c}
+                      data-sign={words === null ? 'missing' : look.sign}
+                      data-lit={place?.r === r && place.c === c ? 'true' : undefined}
+                      tabIndex={stop.r === r && stop.c === c ? 0 : -1}
+                      aria-label={`${named(row, c)}: ${words ?? cell.missing ?? 'Not known'}`}
+                      style={words === null ? undefined : tint(look.strength)}
+                    >
+                      {words === null ? null : scale.kind === 'states'
+                        ? <i className={styles.mark} data-mark={stateOf(cell)!.mark} aria-hidden="true" />
+                        : written && cell.value !== undefined ? <span aria-hidden="true">{brief(cell.value)}</span> : null}
+                    </td>
+                  )
+                })}
+                {ends ? <td className={styles.end}>{row.end}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {place && read?.cell ? (
+          <Reading
+            at={place}
+            bounds={place.bounds}
+            title={named(read.row, read.c)}
+            rows={[{ key: 'value', label: valueLabel, value: wordsOf(read.cell) ?? <MissingValue variant="label" reason={read.cell.missing ?? 'Not known'} /> }]}
+            note={read.cell.note}
+          />
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function Key({ scale, tint }: { scale: HeatScale; tint: (strength: number) => CSSProperties }) {
+  if (scale.kind === 'states') {
+    return (
+      <ul className={styles.key} aria-label="Marks">
+        {scale.states.map((state) => <li key={state.key}><span className={styles.keyCell} style={tint(1)}><i className={styles.mark} data-mark={state.mark} aria-hidden="true" /></span>{state.label}</li>)}
+      </ul>
+    )
+  }
+  const amount = scale.kind === 'amount'
+  const steps = amount ? [0, 0.25, 0.5, 0.75, 1] : [-1, -0.6, -0.2, 0.2, 0.6, 1]
+  return (
+    <p className={styles.key} aria-hidden="true">
+      <span>{amount ? formatInstrumentValue(scale.min, scale.unit) : formatSignedInstrumentValue(-scale.full, scale.unit)}</span>
+      <span className={styles.ramp}>
+        {steps.map((step) => <i key={step} className={styles.rampStep} data-sign={amount ? 'amount' : `${scale.tone}-${step < 0 ? 'below' : 'above'}`} style={tint(Math.abs(step))} />)}
+      </span>
+      <span>{amount ? formatInstrumentValue(scale.max, scale.unit) : formatSignedInstrumentValue(scale.full, scale.unit)}</span>
+    </p>
+  )
+}

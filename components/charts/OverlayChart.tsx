@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
-import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/timeKit'
+import { ChartTable, ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/timeKit'
 import type { OverlayLine } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -152,6 +152,14 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
         </ChartContainer>
       </div>
       <p className={styles.axis}>{`${stepName[0].toUpperCase()}${stepName.slice(1)}s since the ${startLabel}`}</p>
+      <ChartTable
+        caption={ariaLabel}
+        head={['Case', 'Last', 'Lowest', 'Highest', `${stepName[0].toUpperCase()}${stepName.slice(1)}s`]}
+        rows={() => lines.filter((line) => line.path.length > 0).map((line) => {
+          const values = line.path.map((point) => point.value)
+          return { key: line.key, cells: [line.label, ...[values[values.length - 1], Math.min(...values), Math.max(...values)].map((value) => formatSignedInstrumentValue(value, unit)), line.path[line.path.length - 1].step] }
+        })}
+      />
     </div>
   )
 }

@@ -1,0 +1,192 @@
+.root {
+  --own: var(--chapter-measure, var(--accent));
+  container: scatter-path / inline-size;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: clamp(20rem, 16rem + 10vw, 27rem);
+  min-width: 0;
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.yName,
+.xName {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.yName {
+  text-align: right;
+}
+
+.xName {
+  text-align: center;
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.middle {
+  stroke: var(--text-small);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+}
+
+.middleName,
+.name {
+  stroke: var(--surface);
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+.middleName {
+  fill: var(--text-small);
+  font-size: 11px;
+}
+
+.name {
+  fill: var(--text-body);
+  font-size: 12px;
+}
+
+.name[data-lit='true'] {
+  fill: var(--text);
+  font-weight: 500;
+}
+
+.mark {
+  outline: none;
+}
+
+.dot {
+  fill: color-mix(in srgb, var(--text-muted) 70%, var(--surface));
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.dot[data-quiet='true'] {
+  fill: color-mix(in srgb, var(--text-muted) 60%, transparent);
+  stroke: none;
+}
+
+.dot[data-open='true'] {
+  fill: var(--surface);
+  stroke: var(--text-muted);
+}
+
+.dot[data-own='true'] {
+  fill: var(--own);
+}
+
+.dot[data-lit='true'] {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.dot[data-own='true'][data-lit='true'] {
+  stroke: var(--surface);
+}
+
+.dot[data-open='true'][data-own='true'] {
+  fill: var(--surface);
+  stroke: var(--own);
+}
+
+.mark:focus-visible .dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.trail {
+  fill: none;
+  stroke: color-mix(in srgb, var(--own) 55%, var(--surface));
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.trailDot {
+  fill: var(--own);
+}
+
+.trailDot[data-start='true'] {
+  fill: var(--surface);
+  stroke: var(--own);
+  stroke-width: 1.5;
+}
+
+.docked {
+  display: none;
+}
+
+.absent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+@container scatter-path (max-width: 32.49rem) {
+  .docked {
+    display: grid;
+    gap: 2px;
+    min-height: 6.5rem;
+    align-content: start;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line-soft);
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .absent a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+@media (forced-colors: active) {
+  .dot {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+
+  .dot[data-open='true'] {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .dot[data-lit='true'] {
+    fill: Highlight;
+  }
+
+  .trail,
+  .middle {
+    stroke: CanvasText;
+  }
+}
