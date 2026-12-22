@@ -9,11 +9,12 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ShowAll from '@/components/instruments/ShowAll'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditCompanies as Data, IssuerPoint } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
+import { viewOptions, type ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
 import styles from './Bonds.module.css'
 
@@ -27,7 +28,7 @@ const BANDS = [{ key: 'all', label: 'All' }, { key: 'investment', label: 'Safer'
 
 /** The companies behind the market: where bonds and shares part, who pays most, who can carry it, who lends. */
 export default function CreditCompanies({ data, gradeView }: { data: Data; gradeView: ViewChoice }) {
-  const [grade, setGrade] = useState(viewDefault(gradeView))
+  const [grade, setGrade] = useState(useViewValue(gradeView))
   const [sector, setSector] = useState('all')
   const [period, setPeriod] = useState('1M')
   const [paySector, setPaySector] = useState('all')

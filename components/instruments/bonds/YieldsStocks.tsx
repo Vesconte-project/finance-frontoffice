@@ -10,10 +10,11 @@ import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { YieldsStocks as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
+import { viewOptions, type ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
 import styles from './Bonds.module.css'
 
@@ -23,7 +24,7 @@ const PAID = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
 
 /** Bonds beside shares: which pays more, whether they fall together, who feels a jump, and what to hold instead. */
 export default function YieldsStocks({ data, maturityView }: { data: Data; maturityView: ViewChoice }) {
-  const [term, setTerm] = useState(viewDefault(maturityView))
+  const [term, setTerm] = useState(useViewValue(maturityView))
   const [sector, setSector] = useState(data.sectors[0].key)
   const [basis, setBasis] = useState('expected')
   const [window, setWindow] = useState('1')

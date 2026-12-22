@@ -10,11 +10,12 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import FilterChip from '@/components/ui/FilterChip'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditRefinancing as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { formatMonthTick } from '@/lib/format-date'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
+import { viewOptions, type ViewChoice } from '@/lib/view-params'
 import styles from './Bonds.module.css'
 
 const DOLLARS: InstrumentUnit = { kind: 'money-compact', currency: 'USD' }
@@ -25,7 +26,7 @@ const AHEAD = [{ key: '1', label: '1 year' }, { key: '2', label: '2 years' }, { 
 
 /** What companies must renew: how much and when, at what new cost, and whether lenders are open. */
 export default function CreditRefinancing({ data, gradeView }: { data: Data; gradeView: ViewChoice }) {
-  const [grade, setGrade] = useState(viewDefault(gradeView))
+  const [grade, setGrade] = useState(useViewValue(gradeView))
   const gradeName = gradeView.options.find((option) => option.value === grade)!.label
   const [sector, setSector] = useState('all')
   const [debts, setDebts] = useState('bonds')
