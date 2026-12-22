@@ -48,6 +48,21 @@
   text-underline-offset: 0.2em;
 }
 
+/* A phone lists every stage: the chosen name and Clear stay under the band while they scroll. */
+@media (max-width: 767.98px) {
+  :global([data-instrument-panel]):has(.root) {
+    overflow: clip;
+  }
+
+  .chosen {
+    position: sticky;
+    z-index: 2;
+    top: calc(6rem + env(safe-area-inset-top, 0px));
+    border-bottom: 1px solid var(--line-soft);
+    background: var(--surface);
+  }
+}
+
 .root :is(a, button):focus-visible {
   border-radius: 4px;
   outline: 2px solid var(--accent);

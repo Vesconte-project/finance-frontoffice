@@ -14,8 +14,6 @@ import { formatInstrumentDate } from '@/lib/instruments/format'
 import { timeOf, timeTicks } from '@/lib/instruments/series'
 import styles from './PayoutRun.module.css'
 
-const cents = (value: number, digits = 1) => `${value.toFixed(digits)}¢`
-
 /**
  * How a payment is gathered: one mark for each payer on the day it pays, its size what it
  * adds to one share, standing on the running total. A line across is what was then paid.
@@ -25,13 +23,16 @@ const cents = (value: number, digits = 1) => `${value.toFixed(digits)}¢`
  *
  * Usage: `<PayoutRun ariaLabel="Payers of the next payment" quarter={quarter} today="2026-12-18" max={60} />`
  */
-export default function PayoutRun({ quarter, today, ariaLabel, max }: {
+export default function PayoutRun({ quarter, today, ariaLabel, max, mark = '¢' }: {
   quarter: PayoutQuarter
   today: string
   ariaLabel: string
   /** Top of the scale in cents, the same for every quarter. */
   max: number
+  /** Written after an amount: a euro's cents have no sign of their own. */
+  mark?: string
 }) {
+  const cents = (value: number, digits = 1) => `${value.toFixed(digits)}${mark}`
   const [active, setActive] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
   const ref = useDismiss<HTMLDivElement>(active !== null, clear)
