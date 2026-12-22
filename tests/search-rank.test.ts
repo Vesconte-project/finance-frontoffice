@@ -232,8 +232,8 @@ test('searches that went wrong once open the right page on both shapes', () => {
     ['State Street SPDR S&P Bank ETF', '/stocks/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
     ['micro', '/stocks/MSFT'], ['tsmc', '/stocks/TSM'], ['sales force', '/stocks/CRM'], ['energy t', '/stocks/ET'], ['space ex', '/stocks/SPCX'],
     ['aplle', '/stocks/AAPL'], ['tsela', '/stocks/TSLA'], ['nividia', '/stocks/NVDA'], ['mircosoft', '/stocks/MSFT'], ['addidas', '/stocks/ADS.DE'],
-    ['luis vuitton', '/stocks/MC.PA'], ['microsoft earnings date', '/stocks/MSFT/events'], ['tesla stock today', '/stocks/TSLA'],
-    ['openai', null], ['twitter', null], ['bosch', null], ['stripe', null], ['cars', null], ['maersk', null],
+    ['luis vuitton', '/stocks/MC.PA'], ['microsoft earnings date', '/stocks/MSFT/events'], ['tesla stock today', '/stocks/TSLA'], ['maersk', '/stocks/MAERSK-B.CO'],
+    ['openai', null], ['twitter', null], ['bosch', null], ['stripe', null], ['cars', null],
   ]
   for (const [shape, items] of SHAPES) for (const [query, page] of both) assert.equal(opens(items, query), page, `${shape}: ${query}`)
 
