@@ -69,8 +69,8 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
             <div className={styles.choices}><Choose id="credit_cost_sector" label="Sector" value={costSector} onChange={setCostSector} options={data.sectors} /></div>
             <DotRows
               ariaLabel="Coupon falling due and the yield of a new bond, by year" unit={YIELD} joined rowName="Year due" endName="Difference"
-              legend={[{ look: 'ring', label: 'Coupon now' }, { look: 'own', label: 'Yield of a new bond' }]}
-              rows={renewing.map((item) => ({ key: item.year, label: item.year, end: formatSignedInstrumentValue(item.difference, { kind: 'points' }), marks: [{ key: 'coupon', label: 'Coupon now', value: item.coupon, look: 'ring' }, { key: 'now', label: 'Yield of a new bond', value: item.now, look: 'own' }] }))}
+              legend={[{ look: 'ring', label: 'Coupon now' }, { look: 'measureDot', label: 'Yield of a new bond' }]}
+              rows={renewing.map((item) => ({ key: item.year, label: item.year, end: formatSignedInstrumentValue(item.difference, { kind: 'points' }), marks: [{ key: 'coupon', label: 'Coupon now', value: item.coupon, look: 'ring' }, { key: 'now', label: 'Yield of a new bond', value: item.now, look: 'measureDot' }] }))}
             />
           </InstrumentPanel>
           <InstrumentPanel title="Who feels it most" meta="Added interest, share of profit" note="Renewed at each company's yield today. Operating profit of the last 12 months.">

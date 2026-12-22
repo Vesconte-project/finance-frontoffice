@@ -75,7 +75,7 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
         </div>
       )}>
         <InstrumentPanel title="Share prices by sector" meta={`${jump.days} largest days, usual move ${formatSignedInstrumentValue(jump.size, { kind: 'points' })}`}>
-          <DotRows ariaLabel="Share price change by sector on the largest days of the yield" unit={{ kind: 'percent' }} signed zero joined rowName="Sector" legend={[{ look: 'own', label: 'Same day' }, { look: 'ring', label: '20 days later' }]} rows={jump.rows} domain={[-2.7, 2.7]} />
+          <DotRows ariaLabel="Share price change by sector on the largest days of the yield" unit={{ kind: 'percent' }} signed zero joined rowName="Sector" legend={[{ look: 'measureDot', label: 'Same day' }, { look: 'ring', label: '20 days later' }]} rows={jump.rows} domain={[-2.7, 2.7]} />
         </InstrumentPanel>
       </ResearchChapter>
 

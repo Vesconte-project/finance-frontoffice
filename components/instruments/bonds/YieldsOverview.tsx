@@ -74,10 +74,10 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
             </div>
             <DotRows
               ariaLabel={`${own.label} yields by country, and with the currency fixed in ${home}`} unit={YIELD} joined dense zero rowName="Country"
-              legend={[{ look: 'own', label: 'Yield' }, { look: 'ring', label: `Currency fixed to ${home}` }]}
+              legend={[{ look: 'measureDot', label: 'Yield' }, { look: 'ring', label: `Currency fixed to ${home}` }]}
               rows={places.map((item) => ({
                 key: item.key, label: item.name, href: item.href,
-                marks: [{ key: 'yield', label: 'Yield', value: item.yield, look: 'own' }, { key: 'kept', label: `Fixed to ${home}`, value: item.kept[home], look: 'ring' }],
+                marks: [{ key: 'yield', label: 'Yield', value: item.yield, look: 'measureDot' }, { key: 'kept', label: `Fixed to ${home}`, value: item.kept[home], look: 'ring' }],
               }))}
             />
           </InstrumentPanel>

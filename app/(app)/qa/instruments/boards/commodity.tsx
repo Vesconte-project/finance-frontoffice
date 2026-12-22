@@ -218,7 +218,7 @@ function OilCompanies() {
             meta="On yearly profit, own filings"
             choices={[{ key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) }]}
             views={views(['2025', '2024'], (year) => (
-              <DotRows ariaLabel="Stated effect on profit" unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-20, 25]} rows={page.stated[year]} legend={[{ look: 'own', label: 'Effect on profit' }]} />
+              <DotRows ariaLabel="Stated effect on profit" unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-20, 25]} rows={page.stated[year]} legend={[{ look: 'measureDot', label: 'Effect on profit' }]} />
             ))}
           />
         </ResearchChapter>
@@ -273,7 +273,7 @@ function OilEconomy() {
             meta="1 is always together, −1 always opposite"
             choices={[{ key: 'years', label: 'Period', defaultValue: '10Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) }]}
             views={views(Object.keys(page.currencies), (years) => (
-              <DotRows ariaLabel="How closely currencies moved with oil" unit={{ kind: 'index', decimals: 2 }} signed zero rowName="Currency" endName="Moved with oil" domain={[-1, 1]} rows={page.currencies[years]} legend={[{ look: 'own', label: 'Monthly changes' }, { look: 'band', label: 'Range, single years' }]} />
+              <DotRows ariaLabel="How closely currencies moved with oil" unit={{ kind: 'index', decimals: 2 }} signed zero rowName="Currency" endName="Moved with oil" domain={[-1, 1]} rows={page.currencies[years]} legend={[{ look: 'measureDot', label: 'Monthly changes' }, { look: 'band', label: 'Range, single years' }]} />
             ))}
           />
         </ResearchChapter>

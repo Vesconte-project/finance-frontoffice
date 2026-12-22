@@ -165,6 +165,8 @@ export type RankedRow = {
   basis?: string
   /** "Everything else": its value is written, with no bar, and does not set the scale. Never a link. */
   rest?: boolean
+  /** The value through time, oldest first, drawn beside the bar. */
+  mini?: readonly (number | null)[]
 }
 
 export type Connection = {

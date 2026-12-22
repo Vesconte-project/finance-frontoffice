@@ -388,7 +388,7 @@ const companyName = (code: string) => LEDGER.find((line) => line[0] === code)![1
 function statedRows(measure: 'profit' | 'equity', year: 2025 | 2024): DotRow[] {
   return STATED.map(([code, move, filing, profit, equity]) => {
     const value = (measure === 'profit' ? profit : equity)[year === 2025 ? 0 : 1]
-    return { key: code, label: companyName(code), basis: `${filing}, ${year}`, href: `/stocks/${code}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'own' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
+    return { key: code, label: companyName(code), basis: `${filing}, ${year}`, href: `/stocks/${code}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
   })
 }
 

@@ -123,7 +123,7 @@ function Swings({ data }: { data: Overview }) {
         joined
         rowName="Asset"
         endName="Now, written"
-        legend={[{ look: 'own', label: 'Now' }, { look: 'dot', label: 'Five years ago' }]}
+        legend={[{ look: 'measureDot', label: 'Now' }, { look: 'dot', label: 'Five years ago' }]}
         rows={data.swings[period]}
       />
       <div className={styles.foot}>

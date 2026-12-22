@@ -76,10 +76,10 @@ function Meetings({ data }: { data: Path }) {
           unit={RATE}
           rowName="Meeting"
           joined
-          legend={[{ look: 'own', label: 'Now' }, { look: 'ring', label: 'A year ago' }]}
+          legend={[{ look: 'measureDot', label: 'Now' }, { look: 'ring', label: 'A year ago' }]}
           rows={data.meetings.map((item) => ({
             key: item.key, label: formatInstrumentDate(item.date),
-            marks: [{ key: 'before', label: 'A year ago', value: item.points[0].value, look: 'ring' }, { key: 'now', label: 'Now', value: item.points[item.points.length - 1].value, look: 'own' }],
+            marks: [{ key: 'before', label: 'A year ago', value: item.points[0].value, look: 'ring' }, { key: 'now', label: 'Now', value: item.points[item.points.length - 1].value, look: 'measureDot' }],
           }))}
         />
       </InstrumentPanel>

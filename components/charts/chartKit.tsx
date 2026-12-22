@@ -11,7 +11,7 @@ import styles from './chartKit.module.css'
  * keyboard. The date slider and the table have files of their own.
  */
 
-export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'tick' | 'own' | 'box' | 'quietBox'
+export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'inkBand' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'tick' | 'measureDot' | 'box' | 'quietBox'
 
 export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; note?: string }
 

@@ -167,7 +167,7 @@ function linkOf(years: number): InstrumentSeries[] {
 const upTo = (date: string) => DAILY.filter((point) => point.date <= date)
 const SWINGS: Choices<readonly DotRow[]> = Object.fromEntries(([['1M', [1, 0.6, 0.5], [0.8, 0.5, 0.6]], ['1Y', [0.9, 0.7, 0.5], [1, 0.6, 0.5]], ['3Y', [0.9, 0.6, 0.5], [1.1, 0.6, 0.7]]] as const).map(([period, now, then]) => {
   const own = [usualMove(DAILY, period), usualMove(upTo('2021-12-18'), period)]
-  const row = (key: string, label: string, values: readonly number[], href?: string): DotRow => ({ key, label, href, marks: [{ key: 'then', label: 'Five years ago', value: values[1], look: 'dot' }, { key: 'now', label: 'Now', value: values[0], look: 'own' }], end: `${formatInstrumentValue(values[0], { kind: 'percent' })}` })
+  const row = (key: string, label: string, values: readonly number[], href?: string): DotRow => ({ key, label, href, marks: [{ key: 'then', label: 'Five years ago', value: values[1], look: 'dot' }, { key: 'now', label: 'Now', value: values[0], look: 'measureDot' }], end: `${formatInstrumentValue(values[0], { kind: 'percent' })}` })
   return [period, [row('coin', 'Bitcoin', own), row('tech', 'Tech shares', [now[0], then[0]]), row('gold', 'Gold', [now[1], then[1]], boardHref('commodity', 'gold')), row('world', 'World shares', [now[2], then[2]], boardHref('fund', 'qawld'))]]
 }))
 
@@ -299,7 +299,7 @@ export const BITCOIN_FUNDS: CoinFunds = {
   gaps: FUNDS.map(([key, name, fee, gap]): RankedRow => ({ key, name, href: fundHref(key), value: round(gap), basis: `$${fee} a year for $10,000` })).sort((a, b) => b.value! - a.value!),
   premiums: Object.fromEntries((['1M', '1Y'] as const).map((period, at) => [period, FUNDS.map(([key, name, , , month, year]): DotRow => {
     const [low, high] = at === 0 ? month : year
-    return { key, label: name, href: fundHref(key), span: { low, high, label: 'Usual range' }, marks: [{ key: 'last', label: 'Last close', value: round(low + (high - low) * quantile([0.3, 0.7], seeded(key.charCodeAt(3))())), look: 'own' }] }
+    return { key, label: name, href: fundHref(key), span: { low, high, label: 'Usual range' }, marks: [{ key: 'last', label: 'Last close', value: round(low + (high - low) * quantile([0.3, 0.7], seeded(key.charCodeAt(3))())), look: 'measureDot' }] }
   })])),
   costs: { cash: costs('cash'), all: costs('all') },
 }

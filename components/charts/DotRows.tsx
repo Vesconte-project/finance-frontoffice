@@ -24,7 +24,7 @@ import styles from './DotRows.module.css'
  * Narrow (under 36rem): the name and the end stand above the track, which takes the width.
  *
  * Usage: `<DotRows ariaLabel="Expected and published" unit={{ kind: 'percent' }} rows={rows}
- *   legend={[{ look: 'ring', label: 'Expected' }, { look: 'own', label: 'First published' }]} />`
+ *   legend={[{ look: 'ring', label: 'Expected' }, { look: 'measureDot', label: 'First published' }]} />`
  */
 export default function DotRows({ rows, unit, ariaLabel, legend, signed = false, zero = false, reference, readBy = 'row', joined = false, dense = false, rowName = 'Name', endName, domain }: {
   rows: readonly DotRow[]

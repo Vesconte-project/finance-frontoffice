@@ -365,6 +365,15 @@ export const STATE_COPY = {
     secondary: 'Sign in',
     where: 'Picks: a ranking the account refuses without Pro, signed out, in the list’s place under its header and tabs',
   },
+  'country.companies.more': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Pro feature',
+    title: '{count} more companies',
+    description: 'The whole list opens with Pro.',
+    primary: 'See plans',
+    where: 'Country page, Companies: under the first 20 rows, without a paid plan',
+  },
   'picks.locked-rows': {
     status: 'locked',
     surface: 'overlay',

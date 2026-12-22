@@ -58,7 +58,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], corners ? 0.2 : 0.08), [placed, yAxis, corners])
   const legend: { key: string; label: string; look: MarkLook }[] = [
     ...(kinds ? [{ key: 'filled', label: filledLabel!, look: 'dot' as const }, { key: 'plain', label: plainLabel!, look: 'ring' as const }] : []),
-    ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'own' as const }] : []),
+    ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'measureDot' as const }] : []),
     ...(fit ? [{ key: 'fit', label: fit.label, look: 'band' as const }] : []),
   ]
 

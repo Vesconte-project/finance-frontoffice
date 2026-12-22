@@ -430,7 +430,7 @@ const EFFECT: readonly (readonly [code: string, move: string, now: number, befor
 ]
 const oilStated = (year: 2025 | 2024): DotRow[] => EFFECT.map(([code, move, now, before]) => {
   const value = year === 2025 ? now : before
-  return { key: code, label: oilName(code), basis: `annual filing, ${year}`, href: `/stocks/${code}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'own' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
+  return { key: code, label: oilName(code), basis: `annual filing, ${year}`, href: `/stocks/${code}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
 })
 /** Output in million barrels a day, then cash and all-in cost of a barrel. */
 const COSTS: readonly (readonly [code: string, output: number, cash: number, allIn: number])[] = [
@@ -508,7 +508,7 @@ const MOVES: readonly (readonly [name: string, slug: string, year: number, five:
   ['Indian rupee', 'indian-rupee', -0.33, -0.24, -0.2, -0.47, 0.06],
 ]
 const moveRows = (column: 2 | 3 | 4): DotRow[] => [...MOVES].sort((a, b) => b[column] - a[column]).map((row) => ({
-  key: row[1], label: row[0], href: boardHref('currency', row[1]), marks: [{ key: 'now', label: 'Moved with oil', value: row[column], look: 'own' }], span: { low: row[5], high: row[6], label: 'Range, single years' }, end: `${row[column] > 0 ? '+' : '\u2212'}${Math.abs(row[column]).toFixed(2)}`,
+  key: row[1], label: row[0], href: boardHref('currency', row[1]), marks: [{ key: 'now', label: 'Moved with oil', value: row[column], look: 'measureDot' }], span: { low: row[5], high: row[6], label: 'Range, single years' }, end: `${row[column] > 0 ? '+' : '\u2212'}${Math.abs(row[column]).toFixed(2)}`,
 }))
 
 /** Oil's part of a 12-month rate: its own 12-month change, times its weight, times what reaches the shop. */

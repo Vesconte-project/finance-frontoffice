@@ -98,12 +98,12 @@ function Paid({ data, name }: { data: Funds; name: string }) {
             zero
             rowName="Company"
             reference={{ value: 1, label: '$1' }}
-            legend={[{ look: 'own', label: 'Now' }, { look: 'ring', label: 'A year ago' }]}
+            legend={[{ look: 'measureDot', label: 'Now' }, { look: 'ring', label: 'A year ago' }]}
             rows={data.companies.map((company) => {
               const points = company.paid[debt], now = points[points.length - 1], before = points[points.length - 53]
               return {
                 key: company.key, label: company.name, href: company.href, basis: company.business, end: formatInstrumentValue(now.value, DOLLARS),
-                marks: [{ key: 'before', label: 'A year ago', value: before.value, look: 'ring' }, { key: 'now', label: 'Now', value: now.value, look: 'own' }],
+                marks: [{ key: 'before', label: 'A year ago', value: before.value, look: 'ring' }, { key: 'now', label: 'Now', value: now.value, look: 'measureDot' }],
               }
             })}
           />
@@ -160,7 +160,7 @@ function FundRows({ data, name }: { data: Funds; name: string }) {
           signed
           zero
           rowName="Fund"
-          legend={[{ look: 'band', label: 'Usual range' }, { look: 'own', label: 'Last close' }]}
+          legend={[{ look: 'band', label: 'Usual range' }, { look: 'measureDot', label: 'Last close' }]}
           rows={data.premiums[period]}
         />
       </InstrumentPanel>

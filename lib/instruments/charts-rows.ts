@@ -8,7 +8,7 @@ import type { InstrumentDate, SeriesPoint, SeriesRange } from './view'
 /* ---------- DotRows ---------- */
 
 /** `own` is the page's own mark; `tick` a value that stands for a later or an earlier one. */
-export type DotLook = 'own' | 'dot' | 'ring' | 'tick' | 'smallDot'
+export type DotLook = 'measureDot' | 'dot' | 'ring' | 'tick' | 'smallDot'
 
 export type DotMark = {
   key: string

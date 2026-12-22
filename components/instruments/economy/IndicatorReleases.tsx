@@ -83,7 +83,7 @@ function ReleaseList({ data, known }: { data: Releases; known: string }) {
         rowName="Month"
         endName="Difference"
         dense
-        legend={[{ look: 'ring', label: 'Expected' }, { look: 'own', label: 'First published' }, { look: 'tick', label: known === 'today' ? 'Today' : 'As known then' }]}
+        legend={[{ look: 'ring', label: 'Expected' }, { look: 'measureDot', label: 'First published' }, { look: 'tick', label: known === 'today' ? 'Today' : 'As known then' }]}
         rows={rows.map((record) => ({
           key: record.period,
           label: formatInstrumentDate(record.period),
@@ -91,7 +91,7 @@ function ReleaseList({ data, known }: { data: Releases; known: string }) {
           marks: [
             { key: 'now', label: known === 'today' ? 'Today' : 'As known then', value: record.now, look: 'tick' },
             { key: 'expected', label: 'Expected', value: record.expected, look: 'ring' },
-            { key: 'first', label: 'First published', value: record.first, look: 'own', note: formatInstrumentDate(record.releasedOn) },
+            { key: 'first', label: 'First published', value: record.first, look: 'measureDot', note: formatInstrumentDate(record.releasedOn) },
           ],
         }))}
       />
@@ -140,12 +140,12 @@ function Revisions({ data }: { data: Releases }) {
         zero
         rowName="After"
         endName="Months counted"
-        legend={[{ look: 'band', label: 'Two in three' }, { look: 'own', label: 'Average size' }]}
+        legend={[{ look: 'band', label: 'Two in three' }, { look: 'measureDot', label: 'Average size' }]}
         rows={data.revisions.filter((row) => row.count > 0).map((row) => ({
           key: String(row.months),
           label: row.months === 1 ? '1 month' : `${row.months} months`,
           span: { low: row.low, high: row.high, label: 'Two in three' },
-          marks: [{ key: 'average', label: 'Average size', value: row.average, look: 'own' }],
+          marks: [{ key: 'average', label: 'Average size', value: row.average, look: 'measureDot' }],
           end: String(row.count),
         }))}
       />

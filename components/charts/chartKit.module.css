@@ -119,6 +119,13 @@
   background: color-mix(in srgb, var(--chapter-measure, var(--accent)) 24%, var(--surface));
 }
 
+.swatch[data-look='inkBand'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 22%, var(--surface));
+}
+
 .swatch[data-look='outer'] {
   height: 10px;
   border: 0;
@@ -141,8 +148,8 @@
   border-radius: 50%;
 }
 
-/* A page's own mark: the measure's colour, filled. */
-.swatch[data-look='own'] {
+/* The measure's own mark, filled. */
+.swatch[data-look='measureDot'] {
   width: 10px;
   height: 10px;
   border: 0;

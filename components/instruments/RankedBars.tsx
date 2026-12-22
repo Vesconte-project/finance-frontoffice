@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
+import MiniLine from '@/components/instruments/MiniLine'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit, RankedRow } from '@/lib/instruments/view'
@@ -18,6 +19,9 @@ import styles from './RankedBars.module.css'
  * With `onSelect` a row is chosen instead of opened, for a list that leads another chart; the
  * chosen one is marked. Rows then carry no link.
  *
+ * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
+ * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
+ *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
  */
 export default function RankedBars({
@@ -29,7 +33,9 @@ export default function RankedBars({
   min,
   selected,
   onSelect,
-  mark,
+  reference,
+  miniDomain,
+  miniLabel,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -40,17 +46,19 @@ export default function RankedBars({
   min?: number
   selected?: string
   onSelect?: (key: string) => void
-  /** One value to hold every row against, a line down through them ("Trade basket"), named above. */
-  mark?: { value: number; label: string }
+  /** One value to hold every row against, named and written above them: "Trade basket". */
+  reference?: { value: number; label: string }
+  miniDomain?: readonly [number, number]
+  miniLabel?: string
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
-  const high = Math.max(0, max ?? 0, mark?.value ?? 0, ...values)
-  const low = Math.min(0, min ?? 0, mark?.value ?? 0, ...values)
+  const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
+  const low = Math.min(0, min ?? 0, reference?.value ?? 0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
-  const at = mark ? `${((mark.value - low) / span) * 100}%` : null
+  const minis = rows.some((row) => row.mini)
   const list = (
-    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
+    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
       {rows.map((row) => {
         const bar = row.rest ? null : row.value
         const body = (
@@ -61,7 +69,6 @@ export default function RankedBars({
             </span>
             <span className={styles.track} aria-hidden="true" data-empty={bar === null ? 'true' : undefined}>
               {low < 0 ? <i className={styles.zero} /> : null}
-              {at ? <i className={styles.mark} style={{ left: at }} /> : null}
               {bar === null ? null : (
                 <i
                   className={styles.bar}
@@ -69,7 +76,9 @@ export default function RankedBars({
                   style={{ '--size': `${(Math.abs(bar) / span) * 100}%` } as CSSProperties}
                 />
               )}
+              {reference ? <i className={styles.reference} style={{ left: `${((reference.value - low) / span) * 100}%` }} /> : null}
             </span>
+            {row.mini ? <MiniLine values={row.mini} domain={miniDomain} className={styles.mini} /> : null}
             <span className={styles.value}>
               {row.value === null
                 ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} />
@@ -89,10 +98,13 @@ export default function RankedBars({
       })}
     </ol>
   )
-  if (!mark) return list
+  if (!reference && !miniLabel) return list
   return (
-    <div className={styles.marked}>
-      <p className={styles.markName}><i aria-hidden="true" />{mark.label} <strong>{signed ? formatSignedInstrumentValue(mark.value, unit) : formatInstrumentValue(mark.value, unit)}</strong></p>
+    <div className={styles.keyed}>
+      <p className={styles.key}>
+        {reference ? <span className={styles.referenceName}><i aria-hidden="true" />{reference.label} <strong>{signed ? formatSignedInstrumentValue(reference.value, unit) : formatInstrumentValue(reference.value, unit)}</strong></span> : null}
+        {miniLabel ? <span>{miniLabel}</span> : null}
+      </p>
       {list}
     </div>
   )

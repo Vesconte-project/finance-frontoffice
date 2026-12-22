@@ -69,7 +69,7 @@ function Overview({ view }: { view: BoardView }) {
             meta="Change of the euro"
             choices={[periods]}
             views={views(Object.keys(page.others), (period) => (
-              <RankedBars ariaLabel="Change of the euro against each currency" unit={PERCENT} signed="price" rows={page.others[period].rows} mark={{ value: page.others[period].basket, label: 'Trade basket' }} />
+              <RankedBars ariaLabel="Change of the euro against each currency" unit={PERCENT} signed="price" rows={page.others[period].rows} reference={{ value: page.others[period].basket, label: 'Trade basket' }} />
             ))}
           />
           <div className={styles.stack}>
@@ -199,7 +199,7 @@ function Companies() {
               { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) },
             ]}
             views={views(Object.keys(page.stated), (key) => (
-              <DotRows ariaLabel={`Stated effect on ${key.split('/')[0]}`} unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-10, 5]} rows={page.stated[key]} legend={[{ look: 'own', label: `Effect on ${key.split('/')[0]}` }]} />
+              <DotRows ariaLabel={`Stated effect on ${key.split('/')[0]}`} unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-10, 5]} rows={page.stated[key]} legend={[{ look: 'measureDot', label: `Effect on ${key.split('/')[0]}` }]} />
             ))}
           />
         </ResearchChapter>

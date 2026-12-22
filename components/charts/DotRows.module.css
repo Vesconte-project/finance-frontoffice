@@ -152,7 +152,7 @@
   content: '';
 }
 
-.mark[data-look='own'] {
+.mark[data-look='measureDot'] {
   z-index: 1;
 }
 
