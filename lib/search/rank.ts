@@ -35,7 +35,8 @@ export type SearchableRow = {
 }
 
 /* Slips allowed by the length of the word, as Algolia does; a four-letter word forgives only a finger's slip. */
-const TYPO_LETTERS = { finger: 4, one: 5, two: 8 } as const
+const TYPO_LETTERS = { finger: 4, one: 5, long: 6, two: 8 } as const
+const INSIDE_LETTERS = { typed: 4, before: 3 } as const
 const MAX_WORDS = 8
 const KEPT_LOOKUPS = 60
 /* Rows prepared between two pauses. */
@@ -290,7 +291,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
 
 /* ---- One typed word against the index ---- */
 
-type TermMatch = { term: number; quality: number; how: 'whole word' | 'start of' | 'inside' | 'mistyped'; slips: number }
+type TermMatch = { term: number; quality: number; how: 'whole word' | 'start of' | 'inside' | 'mistyped'; slips: number; changed?: boolean }
 
 function firstAtOrAfter(terms: readonly string[], word: string): number {
   let low = 0
@@ -320,6 +321,14 @@ function wholeWord(index: PreparedIndex, word: string): TermMatch[] {
   return index.terms[term] === word ? [{ term, quality: WEIGHTS.word.whole, how: 'whole word', slips: 0 }] : []
 }
 
+/** "soft" in Microsoft, "flix" in Netflix: the last part of a compound name, with a part before it. */
+function lastPart(index: PreparedIndex, word: string): TermMatch[] {
+  if (word.length < INSIDE_LETTERS.typed) return []
+  return [...index.openable].flatMap((term): TermMatch[] => index.lengths[term] >= word.length + INSIDE_LETTERS.before && index.terms[term].endsWith(word)
+    ? [{ term, quality: WEIGHTS.word.inside, how: 'inside', slips: 0 }]
+    : [])
+}
+
 function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boolean): TermMatch[] {
   const { terms, masks, lengths } = index
   const { word: weights } = WEIGHTS
@@ -337,40 +346,32 @@ function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boo
     })
   }
   const limit = slipsAllowed(word, alone)
-  const mask = letterMask(word)
-  if (word.length >= 3) {
-    for (const term of index.openable) {
-      if (lengths[term] <= word.length || (mask & ~masks[term]) !== 0) continue
-      const other = terms[term]
-      if (!other.startsWith(word) && other.includes(word)) {
-        found.push({ term, quality: weights.inside, how: 'inside', slips: 0 })
-      }
-    }
-  }
   if (limit > 0) {
+    const mask = letterMask(word)
+    const short = word.length < TYPO_LETTERS.long
     const missing = Math.ceil(limit)
     const shortest = word.length - missing
     for (const term of index.slippable) {
       if (lengths[term] < shortest || bitCount(mask & ~masks[term]) > missing) continue
       const other = terms[term]
       if (other.startsWith(word)) continue
+      // A wrong first letter is believed in a long word, from the key beside it.
       const right = other[0] === word[0] || (other[0] === word[1] && other[1] === word[0])
-      // A wrong first letter is believed in a whole word, with no other slip.
-      if (!right && other.length > word.length + 1) continue
-      // A whole word a slip away, or the beginning of a longer one.
-      const near = typingDistance(word, other, right ? limit : Math.min(limit, 1))
+      if (!right && short) continue
+      const near = typingDistance(word, other, right ? limit : FINGER_SLIP)
       if (!near) continue
+      const changed = short && ((mask & ~masks[term]) !== 0 || (near.length === word.length && near.cost > FINGER_SLIP))
       const complete = near.length === other.length
-      if (!right && !complete) continue
-      // Not whole yet: its last letter has to agree, or it is the start of another word ("login" is not Logitech).
-      if (!complete && (word.length < TYPO_LETTERS.one || !endsAlike(word, other, near.length))) continue
+      // Not whole yet: only in a long word, and its last letter has to agree, or it is the start of another word ("login" is not Logitech).
+      if (!complete && (short || !right || !endsAlike(word, other, near.length))) continue
       // Four letters forgive a letter left out ("luis"), not one changed ("novo", Nova).
-      if (word.length < TYPO_LETTERS.one && near.cost > FINGER_SLIP && near.length === word.length) continue
+      if (changed && word.length < TYPO_LETTERS.one) continue
       found.push({
         term,
         quality: (complete ? weights.whole : last ? weights.halfTyped : weights.cutShort) * (1 - weights.slip * near.cost) * (right ? 1 : weights.wrongFirstLetter),
         how: 'mistyped',
         slips: near.cost,
+        changed,
       })
     }
   }
@@ -400,12 +401,14 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
     const rows = new Map<number, { quality: number; slips: number }>()
     const letter = typed[j].length === 1
     const short = typed.length === 1 && typed[j].length <= 2
-    for (const { term, quality, how, slips } of terms) {
+    for (const { term, quality, how, slips, changed } of terms) {
       for (const posting of postings[term]) {
         const field = fields[posting.field]
         if (before && !before.has(field.row)) continue
         // One or two letters only begin a name or a code; otherwise they are in everything.
         if (short && how !== 'whole word' && (posting.at > 0 && letter || field.type === 'place' || field.type === 'subject' || field.type === 'alias')) continue
+        // A changed letter makes a short word another word ("beer" is not beef), unless it is all of a row's own name ("adobi").
+        if (changed && typed.length === 1 && (field.type !== 'name' || field.size > 1 || posting.quality === WEIGHTS.word.sameMeaning)) continue
         if (how === 'inside' && (field.type !== 'name' || posting.span > 1)) continue
         // A code one letter off is another code, and one that more words follow is typed in full.
         if (isCode(field.type) && (slips > 0 || (how !== 'whole word' && j < typed.length - 1))) continue
@@ -520,6 +523,8 @@ type Reading = {
   open: boolean
   /** Only a whole word will do: a code written with its mark. */
   exact?: boolean
+  /** Only the end of a longer word: read when no word begins so. */
+  inside?: boolean
   /** Only read when the words as typed find nothing. */
   fallback?: boolean
   /** Everything typed is in it, so a row that answers it answers the whole query. */
@@ -583,6 +588,8 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   if (main.length < all.length) read(main, reading.withoutForms, 'without the small words', { complete: true })
   const useful = main.filter((word) => !isFiller(word))
   if (useful.length < main.length) read(useful, reading.withoutFiller, 'without the words that add nothing', { fallback: true })
+
+  if (all.length === 1) list.push({ words: all, weight: 1, open: false, inside: true, fallback: true, note: 'the end of a longer word' })
 
   // "sales force": side by side, when a word of the index begins so. Lone letters are a code, read above.
   for (let i = 0; i + 1 < all.length; i += 1) {
@@ -669,6 +676,7 @@ function tabFor(kind: string, topics: readonly string[]): string | undefined {
 function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number, Candidate> {
   const find = (reading: Reading) => (word: string, last: boolean, alone: boolean) => {
     if (reading.exact) return wholeWord(index, word)
+    if (reading.inside) return lastPart(index, word)
     const key = `${word}|${last}|${alone}`
     let found = index.lookups.get(key)
     if (!found) {

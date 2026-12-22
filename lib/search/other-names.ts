@@ -56,7 +56,7 @@ export const COMPANY_NAMES: Readonly<Record<string, readonly string[]>> = {
   'nu': ['nubank'],
   'compagnie financiere richemont': ['cartier'],
   'swatch': ['omega'],
-  'loreal': ['garnier', 'maybelline'],
+  'oreal': ['loreal', 'garnier', 'maybelline'],
   'beiersdorf': ['nivea'],
   'nestle': ['nespresso', 'nescafe'],
   'essilorluxottica': ['ray ban'],

@@ -9,7 +9,7 @@ import type { InstrumentKind } from '../instruments/kinds'
 /** Company forms and share classes. People leave them out, so they never count as missing, and none is the start of another word. */
 export const COMPANY_FORMS = new Set([
   'inc', 'incorporated', 'corp', 'corporation', 'co', 'company', 'companies', 'ltd', 'limited', 'llc', 'lp', 'plc', 'sa', 'se', 'ag', 'nv', 'bv', 'ab', 'asa',
-  'as', 'oyj', 'abp', 'spa', 'sab', 'cv', 'kgaa', 'gmbh', 'sgps', 'pjsc', 'psc', 'jsc', 'tbk', 'bhd', 'berhad', 'kk', 'reit', 'trust', 'etf', 'fund', 'adr', 'ads',
+  'as', 'oyj', 'abp', 'spa', 'sab', 'cv', 'kgaa', 'gmbh', 'sgps', 'pjsc', 'psc', 'jsc', 'tbk', 'bhd', 'berhad', 'kk', 'reit', 'trust', 'etf', 'etfs', 'fund', 'funds', 'adr', 'ads',
   'holding', 'holdings', 'group', 'grupo', 'class', 'cl', 'common', 'stock', 'shares', 'share', 'ordinary', 'ord', 'preference', 'preferred', 'publ', 'registered', 'com', 'sponsored', 'aktiengesellschaft',
 ])
 
@@ -47,7 +47,7 @@ export const SAME_WORD: readonly (readonly string[])[] = [
   ['prices', 'price', 'precos', 'preco'],
   ['year', 'years', 'yr', 'y', 'anos', 'ano'],
   ['month', 'months', 'meses', 'mes'],
-  ['bank', 'banco'],
+  ['bank', 'banks', 'banco', 'bancos'],
   ['energy', 'energia'],
   ['water', 'agua'],
   ['technology', 'tecnologia', 'tech'],
