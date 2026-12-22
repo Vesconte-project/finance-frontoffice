@@ -110,7 +110,7 @@ export const WEIGHTS = {
   pair: { whole: 1, halfTyped: 0.93 },
   /** A slip next to a row that matched well without one. */
   slipBesideGood: 0.3,
-  goodMatch: 0.76,
+  goodMatch: 0.6,
   /** From here up a match is a whole name, or its first word in full. */
   wholeName: 0.85,
   /** Rows under this share of the best score are not worth showing. */
