@@ -318,9 +318,6 @@ function listedOn(slug: CountrySlug, known: string | null): Listed[] {
   return LISTED[slug].companies.flatMap(([code, name, sector, , home, paid]): Listed[] => (of.has(code) ? [[code, name, sector, round(of.get(code)!, 2), Math.round(shareThen(code, home)), shareThen(`${code}-paid`, paid)]] : [])).sort((a, b) => b[3] - a[3])
 }
 
-/** The listed companies with their market value today, in billions of the country's own money. */
-export const companiesOf = (slug: CountrySlug) => LISTED[slug].companies.map(([code, name, sector, weight]) => ({ key: code.toLowerCase(), name, sector, value: round((marketValue(slug, MARKETS[slug].currency, null) * weight) / 1e11, 1) }))
-
 const REGIONS = ['At home', 'Europe', 'Americas', 'Asia', 'Elsewhere', 'Not disclosed'] as const
 /** Where each region's part of the sales made abroad falls, before each company's own lean. */
 const ABROAD: Record<CountrySlug, readonly number[]> = { portugal: [5, 3.2, 0.6, 1.4], japan: [2, 4.2, 4, 0.7] }

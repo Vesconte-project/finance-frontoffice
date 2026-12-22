@@ -156,7 +156,6 @@ export type CountryCompanies = {
 
 /* ---------- Calendar ---------- */
 
-export type ReleaseMeasure = { key: string; label: string; unit: InstrumentUnit }
 /** The typical daily change, close to close, on the day each release came out. */
 export type ReleaseMoves = { rows: readonly RankedRow[]; ordinary: number }
 

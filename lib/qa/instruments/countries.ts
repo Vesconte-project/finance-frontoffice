@@ -81,7 +81,6 @@ const LINES: readonly Line[] = TYPED.map((line) => {
 const WORLD: Line = ['world', 'World', 'WLD', '', 0, 0, 'USD', 0, 0, 0, 3.1, 3.9, 4.9, 4.1, 3.7, 94, 18.4, 1.8, 13.4, 11.2, 0]
 const lineOf = (key: string): Line => (key === 'world' ? WORLD : LINES.find((line) => line[0] === key)!)
 
-export type CountryFigures = ReturnType<typeof countryFigures>
 /** A country's line by name: what its page, a comparison and the Countries page all read. */
 export function countryFigures(key: string) {
   const [, name, code, region, , , currency, value, output, people, growth, inflation, unemployment, policy, tenYear, debt, priced, paid, , , companies] = lineOf(key)
