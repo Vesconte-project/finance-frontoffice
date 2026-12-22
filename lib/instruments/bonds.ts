@@ -1,6 +1,7 @@
 import type { CurveLine, CurveSnapshot, CurveTerm } from './charts-time'
 import type { DotRow, HistogramBin } from './charts-rows'
-import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, InstrumentUnit, RankedRow, SeriesRange } from './view'
+import type { StudyView } from './study'
+import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesRange } from './view'
 
 /**
  * What the pages of government and corporate bonds are drawn from: the proposal the backend
@@ -52,24 +53,20 @@ export type TermPay = {
   month: number
 }
 export type YieldsOverview = {
-  /** By maturity: they follow the page's choice, and none repeats the band. */
-  facts: ByChoice<readonly InstrumentFact[]>
+  /** The first chapter, by maturity: the yield, and what it is studied by. */
+  studies: ByChoice<StudyView>
   /** Nearest first. */
   pay: readonly TermPay[]
-  /** The maturities offered, by key: "10y". */
-  maturities: readonly BondLine[]
-  /** Drawn behind them: the central bank's rate, in steps. */
-  policy: InstrumentSeries
-  inflation: InstrumentSeries
-  /** Long minus short. */
-  slopes: readonly BondLine[]
   places: ByChoice<readonly YieldPlace[]>
   groups: readonly { key: string; label: string }[]
   homes: readonly string[]
   /** Yield above another government's, by that government and by maturity. */
   extra: ByChoice<ByChoice<BondLine>>
   months: readonly YieldMonth[]
-  connections: readonly Connection[]
+  /** Other governments' bonds, by maturity. */
+  connections: ByChoice<readonly Connection[]>
+  /** The yield's own last 12 months, by maturity, behind theirs. */
+  lastYear: ByChoice<Connection['mini']>
 }
 
 /* ---------- Government bonds: Curve ---------- */
@@ -173,18 +170,16 @@ export type YieldsStocks = {
 
 export type Grade = { key: string; label: string; short: string }
 export type CreditOverview = {
-  /** By grade: they follow the page's choice, and none repeats the band. */
-  facts: ByChoice<readonly InstrumentFact[]>
-  /** Spread over government bonds by grade, with the middle of its whole history. */
-  spreads: ByChoice<BondLine & { /** The specialist's name for the group: "Investment grade". */ term: string; middle: number; /** The same ranges, from the first date the shares have. */ besideShares: readonly SeriesRange[] }>
-  shares: InstrumentSeries
-  sharesRanges: readonly SeriesRange[]
-  recessions: readonly { from: InstrumentDate; to: InstrumentDate; label: string }[]
+  /** The first chapter, by grade: the spread over government bonds, and what it is studied by. */
+  studies: ByChoice<StudyView>
   /** What a new bond pays, in two parts that add up, by date. */
   earned: readonly { key: string; label: string; date: InstrumentDate; parts: readonly { grade: string; government: number; spread: number; total: number }[] }[]
   /** Months at each spread, by grade and first year. */
   history: ByChoice<ByChoice<{ bins: readonly HistogramBin[]; months: number; /** Share of the months below today's, percent. */ lower: number }>>
-  connections: readonly Connection[]
+  /** Other markets for corporate bonds, by grade. */
+  connections: ByChoice<readonly Connection[]>
+  /** The spread's own last 12 months, by grade, behind theirs. */
+  lastYear: ByChoice<Connection['mini']>
 }
 
 export type DueYear = {

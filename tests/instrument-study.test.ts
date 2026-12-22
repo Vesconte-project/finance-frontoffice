@@ -6,10 +6,14 @@ import type { StudyView } from '../lib/instruments/study'
 import type { Connection } from '../lib/instruments/view'
 import { GRADES, oilOverview, oilStudy } from '../lib/qa/instruments/commodity'
 import { COUNTRY_CHOICES, countryMap, countryOverview, countryRanking, countryStudy, marketFrame, type CountryChoice } from '../lib/qa/instruments/country'
+import { countryFigures } from '../lib/qa/instruments/countries'
+import { OVERVIEW as CREDIT } from '../lib/qa/instruments/credit'
 import { PRICE_ONLY } from '../lib/qa/instruments/derive'
 import { LAST_DAY } from '../lib/qa/instruments/seed'
+import { OVERVIEW as YIELDS } from '../lib/qa/instruments/yields'
 
-const CHOICES: CountryChoice[] = COUNTRY_CHOICES.portugal.codes.flatMap((currency) => [null, ...COUNTRY_CHOICES.portugal.known].map((known) => ({ currency, beside: null, known })))
+const COUNTRIES = ['portugal', 'japan'] as const
+const choicesOf = (slug: (typeof COUNTRIES)[number]): CountryChoice[] => COUNTRY_CHOICES[slug].codes.flatMap((currency) => [null, ...COUNTRY_CHOICES[slug].known].map((known) => ({ currency, beside: null, known })))
 const own: CountryChoice = { currency: 'EUR', beside: null, known: null }
 
 function check(name: string, view: StudyView, day: string) {
@@ -27,21 +31,27 @@ function check(name: string, view: StudyView, day: string) {
   }
 }
 
-test('Portugal: the readings of the first chapter hold in every currency and on every known day', () => {
-  for (const choice of CHOICES) check(`Portugal ${choice.currency} ${choice.known}`, countryStudy('portugal', choice), choice.known ?? LAST_DAY)
-  const { measures } = countryStudy('portugal', own), { facts, state } = countryOverview('portugal', own)
-  const now = (key: string) => measures.find((measure) => measure.key === key)!.points.at(-1)!.value
-  const fact = (key: string) => (facts.find((item) => item.key === key)!.value as { number: number }).number
-  assert.equal(now('priced'), fact('priced'))
-  assert.equal(now('policy'), fact('policy'))
-  for (const key of ['inflation', 'growth', 'tenYear']) assert.equal(now(key), state.find((row) => row.key === key)!.value, key)
+for (const slug of COUNTRIES) test(`${slug}: the readings of the first chapter hold in every currency and on every known day`, () => {
+  for (const choice of choicesOf(slug)) check(`${slug} ${choice.currency} ${choice.known}`, countryStudy(slug, choice), choice.known ?? LAST_DAY)
+  const { measures } = countryStudy(slug, { ...own, currency: COUNTRY_CHOICES[slug].own }), figures = countryFigures(slug)
+  for (const key of ['priced', 'policy', 'inflation', 'growth', 'tenYear'] as const) assert.equal(measures.find((measure) => measure.key === key)!.points.at(-1)!.value, figures[key], key)
+})
+
+test('US government and corporate bonds: the readings of the first chapter hold for every maturity and grade', () => {
+  for (const [term, view] of Object.entries(YIELDS.studies)) check(term, view, LAST_DAY)
+  for (const [grade, view] of Object.entries(CREDIT.studies)) check(grade, view, LAST_DAY)
+  assert.deepEqual([Object.keys(YIELDS.studies).length, Object.keys(CREDIT.studies).length], [4, 2])
 })
 
 test('oil: the readings of the first chapter hold for both grades', () => {
   for (const grade of GRADES) check(grade, oilStudy(grade), LAST_DAY)
 })
 
-const PAGES: [string, readonly Connection[]][] = [['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections]]
+const PAGES: [string, readonly Connection[]][] = [
+  ['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections],
+  ...choicesOf('japan').map((choice): [string, readonly Connection[]] => [`Japan ${choice.currency} ${choice.known ?? 'today'}`, countryOverview('japan', choice).connections]),
+  ...Object.entries(YIELDS.connections).map(([term, connections]): [string, readonly Connection[]] => [`yields ${term}`, connections]), ...Object.entries(CREDIT.connections).map(([grade, connections]): [string, readonly Connection[]] => [`credit ${grade}`, connections]),
+]
 for (const [name, connections] of PAGES) {
   test(`${name}: the wheel holds one kind of thing, each once and in one sector`, () => {
     const groups = relatedGroups(connections), drawn = groups.flatMap(({ items }) => items)

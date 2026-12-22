@@ -210,18 +210,20 @@ const agree = (what: string, said: readonly Said[]) => {
 const last = (page: string, points: readonly { date: string; value: number }[]): Said => [page, points[points.length - 1].date, points[points.length - 1].value]
 const every = (page: string, points: readonly { date: string; value: number }[]): Said[] => points.map((point) => [page, point.date, point.value])
 const factOf = (page: { facts?: readonly { key: string; value: unknown }[] }, key: string) => (page.facts?.find((fact) => fact.key === key)?.value as { number?: number } | undefined)?.number
+const readingOf = (view: { measures: readonly { key: string; points: readonly Point[] }[] }, key: string) => view.measures.find((measure) => measure.key === key)!.points
 const linesIn = (page: string, label: string) => NODES.filter((entry) => entry.page === page && entry.node.label === label && Array.isArray(entry.node.points)).map((entry) => entry.node.points as { date: string; value: number }[])
 
 test('inflation, policy rates and yields agree', () => {
   agree('US inflation', [
     ['inflation', macro.INFLATION_IDENTITY.value!.date, macro.INFLATION_IDENTITY.value!.value], ['gallery', gallery.INFLATION.identity.value.date, gallery.INFLATION.identity.value.value],
-    ...every('central bank', centralBank.FED_OVERVIEW.inflation.points), ...every('yields', yields.OVERVIEW.inflation.points), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
+    ...every('central bank', centralBank.FED_OVERVIEW.inflation.points), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
   ])
   const day = '2026-12-18', pathOf = (key: string) => rates.banks.find((bank) => bank.key === key)!.path.actual.points
-  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', yields.OVERVIEW.policy.points), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
-  agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, centralBank.FED_OVERVIEW.others.ecb.points.at(-1)!.value], ['portugal', day, factOf(country.countryOverview('portugal', inMoney('EUR')), 'policy')], ['countries', day, countryFigures('portugal').policy]])
+  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', readingOf(yields.OVERVIEW.studies['10y'], 'policy')), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
+  agree('what US interest costs', [last('yields', readingOf(yields.OVERVIEW.studies['10y'], 'interest')), ['countries', '2026-09', countriesView('USD', country.OWN_MARKETS, country.dollarYears('USD')).rows.find((row) => row.key === 'united-states')!.values.interest]])
+  agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, centralBank.FED_OVERVIEW.others.ecb.points.at(-1)!.value], ['portugal', day, readingOf(country.countryStudy('portugal', inMoney('EUR')), 'policy').at(-1)!.value], ['countries', day, countryFigures('portugal').policy]])
   agree('the US 10-year yield', [
-    last('yields', yields.OVERVIEW.maturities.find((item) => item.key === '10y')!.series.points), ['countries', day, countryFigures('united-states').tenYear], ['yields fact', day, factOf({ facts: yields.OVERVIEW.facts['2y'] }, 'beside')],
+    last('yields', yields.OVERVIEW.studies['10y'].series[0].points), ['countries', day, countryFigures('united-states').tenYear], ['Yields by country', day, yields.OVERVIEW.places['10y'].find((place) => place.key === 'united-states')!.yield],
     ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
   ])
 })
