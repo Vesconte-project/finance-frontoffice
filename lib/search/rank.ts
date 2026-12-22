@@ -550,7 +550,7 @@ function bare(all: string[]): { main: string[]; useful: string[] } {
   return { main, useful: firstOf(main.filter((word) => !ADDS_NOTHING.has(word)), main) }
 }
 
-function readings(query: string, ended: boolean, known: (word: string) => boolean): Reading[] {
+function readings(query: string, ended: boolean, known: (word: string) => boolean, begun: (word: string) => boolean): Reading[] {
   const all = words(query).filter((word) => word !== '&').slice(0, MAX_WORDS)
   if (all.length === 0) return []
   const { reading } = WEIGHTS
@@ -569,10 +569,11 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   if (useful.length < main.length) list.push({ words: useful, weight: reading.withoutFiller, open: isOpen(useful), fallback: true, note: 'without the words that add nothing' })
 
   if (all.length === 1) return list
-  // "sales force": side by side, with every other word still there. Lone letters are a code, read above.
+  // "sales force": side by side, when a word of the index begins so. Lone letters are a code, read above.
   for (let i = 0; i + 1 < all.length; i += 1) {
-    if (all[i].length < 2 || all[i + 1].length < 2) continue
-    const joined = [...all.slice(0, i), all[i] + all[i + 1], ...all.slice(i + 2)]
+    const both = all[i] + all[i + 1]
+    if (all[i].length < 2 || all[i + 1].length < 2 || !begun(both)) continue
+    const joined = [...all.slice(0, i), both, ...all.slice(i + 2)]
     list.push({ words: joined, weight: reading.joined, open: !ended, complete: true, note: 'two words as one' })
   }
   // What is left of the query when one word says what about it, or which kind.
@@ -710,7 +711,7 @@ function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number,
 export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, rawQuery: string, options: RankOptions = {}): RankedRow<Row>[] {
   const { limit = 8, recent = [] } = options
   const query = fold(rawQuery)
-  const list = readings(query, /\s$/.test(rawQuery), (word) => rowsWith(index, word) > 0)
+  const list = readings(query, /\s$/.test(rawQuery), (word) => rowsWith(index, word) > 0, (word) => index.terms[firstAtOrAfter(index.terms, word)]?.startsWith(word) ?? false)
   if (list.length === 0) return []
 
   let found = candidates(index, list)
