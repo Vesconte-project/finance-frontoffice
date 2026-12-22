@@ -1,0 +1,58 @@
+.root {
+  display: grid;
+  gap: 1.5rem 3rem;
+  min-width: 0;
+}
+
+.span {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.line {
+  position: relative;
+  height: 9rem;
+}
+
+.container {
+  position: absolute !important;
+  inset: 0;
+}
+
+.svg {
+  display: block;
+}
+
+.shaded {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 10%, transparent);
+}
+
+.year {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.chosen {
+  fill: none;
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2.5;
+}
+
+.stop {
+  fill: var(--text-muted);
+}
+
+.stop[data-end='true'] {
+  fill: var(--surface);
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2.5;
+}
+
+@container instrument-panel (width >= 56rem) {
+  .root {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  }
+}

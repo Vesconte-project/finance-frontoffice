@@ -1,0 +1,9 @@
+.title {
+  margin: -0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.waiting {
+  min-height: 24rem;
+}

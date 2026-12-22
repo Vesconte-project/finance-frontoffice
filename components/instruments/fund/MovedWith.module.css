@@ -1,0 +1,40 @@
+.root,
+.list,
+.dots,
+.through {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  gap: 1.5rem 3rem;
+  min-width: 0;
+}
+
+.root h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.root h3 a {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.scale {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+@container instrument-panel (width >= 56rem) {
+  .grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
