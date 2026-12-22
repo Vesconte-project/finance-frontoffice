@@ -1,0 +1,49 @@
+.plate {
+  display: block;
+  min-width: 0;
+}
+
+.plate svg {
+  display: block;
+  overflow: visible;
+}
+
+.column {
+  opacity: 0.6;
+}
+
+/* Already pale. */
+.column:has([data-tone='rest']) {
+  opacity: 0.9;
+}
+
+.column[data-read] {
+  opacity: 1;
+}
+
+.column rect {
+  fill: var(--tone);
+}
+
+.base {
+  stroke: var(--line-strong);
+}
+
+.thread {
+  fill: none;
+  stroke: var(--accent);
+}
+
+.said,
+.end,
+.under {
+  fill: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.end {
+  fill: var(--text-small);
+  font-weight: 400;
+}

@@ -1,0 +1,10 @@
+.sections {
+  position: relative;
+  z-index: 20;
+}
+
+/* Once the field follows the sections it shortens its own stage to 28svh; this
+   gives the first screen back to the hero, so nothing rises over the search. */
+.sections[data-field-story-live] {
+  padding-top: 72svh;
+}

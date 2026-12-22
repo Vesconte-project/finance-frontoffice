@@ -1,0 +1,747 @@
+/* The record: a rail of twenty years, and under it the folder of the chosen one.
+   Sizes, weights and colours are those of our Financials, Fundamentals and instrument pages. */
+
+.record {
+  --quiet-ground: color-mix(in srgb, var(--text) 10%, var(--surface));
+  min-width: 0;
+}
+
+.record [data-role='sales'] { --measure: var(--accent); }
+.record [data-role='cost'] { --measure: color-mix(in srgb, var(--down) 90%, var(--bg)); }
+.record [data-role='profit'] { --measure: var(--up); }
+
+/* ---- Title, figure, unit ---- */
+
+.head {
+  position: relative;
+  display: grid;
+  gap: 8px 24px;
+  margin-bottom: 18px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 34px;
+  letter-spacing: -0.015em;
+}
+
+/* The switch stands in the rail's own head, just under this one: where the whole instrument is on
+   screen it is still clear of the site's header. A phone keeps it under the figure. */
+.head .switch {
+  --segmented-option-height: 30px;
+  position: absolute;
+  top: calc(100% + 27px);
+  right: 28px;
+  z-index: 1;
+}
+
+.lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 0;
+}
+
+.figure {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 44px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.phrase {
+  color: var(--text-body);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+/* ---- The plate ---- */
+
+.plate {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.rail {
+  position: relative;
+  padding: 8px 28px 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 5px 5px 0 0;
+  background: var(--surface-soft);
+}
+
+.railHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--measure);
+}
+
+.legend i[data-part='kept'] {
+  background: var(--up);
+}
+
+.step {
+  display: none;
+}
+
+.track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  height: 172px;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.track[data-held] {
+  cursor: grabbing;
+}
+
+.track:focus-visible {
+  outline: none;
+}
+
+.track:focus-visible .tab {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.tab {
+  position: absolute;
+  inset: 0 auto -1px 0;
+  width: 5%;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--accent);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--surface);
+  transform: translateX(calc(var(--at) * 100%));
+  cursor: grab;
+}
+
+.tab[data-slide] {
+  transition: transform 220ms var(--motion-ease-standard);
+}
+
+.track[data-held] .tab {
+  cursor: grabbing;
+}
+
+.shoulder {
+  position: absolute;
+  bottom: 0;
+  width: 9px;
+  height: 9px;
+}
+
+.shoulder[data-side='left'] { right: 100%; }
+.shoulder[data-side='right'] { left: 100%; }
+
+.shoulderFill { fill: var(--surface); }
+.shoulderLine { fill: none; stroke: var(--line); }
+
+.grip {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 14px;
+  height: 5px;
+  border-block: 1px solid var(--line-strong);
+  transform: translateX(-50%);
+}
+
+.year {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 34px;
+  justify-items: center;
+  min-width: 0;
+}
+
+.column {
+  position: relative;
+  width: 58%;
+  max-width: 40px;
+  margin-top: 36px;
+  container-type: size;
+}
+
+.bar,
+.kept {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--measure) 46%, var(--quiet-ground));
+  transform-origin: bottom;
+}
+
+.kept {
+  background: color-mix(in oklab, var(--up) 46%, var(--quiet-ground));
+}
+
+.year[data-pointed] .bar { background: color-mix(in oklab, var(--measure) 62%, var(--quiet-ground)); }
+.year[data-pointed] .kept { background: color-mix(in oklab, var(--up) 62%, var(--quiet-ground)); }
+.year[data-now] .bar { background: var(--measure); }
+.year[data-now] .kept { background: var(--up); }
+
+.barValue {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--text-small);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.year[data-now] .barValue,
+.year[data-pointed] .barValue {
+  opacity: 1;
+}
+
+.year[data-now] .barValue {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.yearName {
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.yearName b {
+  font-weight: inherit;
+}
+
+.year[data-now] .yearName {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---- The folder ---- */
+
+.folder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.flow {
+  min-width: 0;
+  padding: 30px 28px 28px;
+}
+
+.drawing {
+  position: relative;
+}
+
+.drawing:not([data-variant='wide']),
+.closing {
+  display: none;
+}
+
+.drawing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.drawing svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.outline {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  transition: opacity var(--motion-slow) ease;
+}
+
+.outline rect { stroke: var(--line-strong); }
+
+.outline[data-off] {
+  opacity: 0;
+}
+
+.outlineYear {
+  position: absolute;
+  right: calc(100% - var(--bar) + 8px);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--text-muted);
+  transform: translateY(-50%);
+}
+
+.band {
+  fill: color-mix(in srgb, var(--measure) 30%, transparent);
+  cursor: pointer;
+  transition: fill var(--motion-fast) ease;
+}
+
+.band[data-lit='hot'] { fill: color-mix(in srgb, var(--measure) 40%, transparent); }
+.band[data-lit='chosen'] { fill: color-mix(in srgb, var(--measure) 46%, transparent); }
+
+.node {
+  fill: var(--measure);
+  cursor: pointer;
+}
+
+/* A name lies on its own band, or on the paper beside it, never on another line's band. */
+.label {
+  position: absolute;
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+  margin-inline: 5px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.label:is([data-side='left'], [data-side='right'], [data-side='in'], [data-side='on']) { transform: translateY(-50%); }
+
+.label:is([data-side='left'], [data-side='in'], [data-side='on']) {
+  justify-items: end;
+  text-align: right;
+}
+
+.label[data-side='in'] { background: transparent; }
+/* Right to its band: the latest year's outline ends over the name, not under it. */
+.label[data-side='on'] {
+  margin-right: -7px;
+  box-shadow: 0 4px 0 var(--surface);
+}
+
+.label::after {
+  position: absolute;
+  inset: -4px;
+  content: '';
+}
+
+.label[data-hot] {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.label[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.label:disabled { cursor: default; }
+
+.label:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.name {
+  color: var(--text-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+}
+
+.other {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+/* ---- The readings: the rows of the instrument pages ---- */
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 28px 24px;
+  border-left: 1px solid var(--line-soft);
+}
+
+.asideTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 0 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.asideTitle span {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-small);
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 56px;
+  column-gap: 16px;
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+.readings li,
+.reading {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.reading {
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+.reading:hover { color: var(--text); }
+
+.reading[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+}
+
+.reading:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.reading strong {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.readingValue {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.reading[aria-pressed='true'] .readingValue { color: var(--accent); }
+
+.place {
+  position: relative;
+  height: 12px;
+  container-type: inline-size;
+}
+
+.place::before {
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  content: '';
+}
+
+.place i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+
+.place b {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.reading[aria-pressed='true'] .place b {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: var(--text-small);
+  font-size: 12px;
+}
+
+.key i {
+  width: 22px;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+
+.slip {
+  position: relative;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.slip dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--text-body);
+}
+
+.slip dd { margin: 0; }
+
+.link {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 19px;
+}
+
+.link::after {
+  position: absolute;
+  inset: -12px -8px;
+  content: '';
+}
+
+/* ---- A laptop's screen: the title, the rail, the drawing and the filing still fit together ---- */
+
+@media (min-width: 1200px) and (max-height: 860px) {
+  .track { height: 150px; }
+  .flow { padding: 20px 28px; }
+  .drawing[data-variant='wide'] { display: none; }
+  .drawing[data-variant='low'] { display: block; }
+
+  .aside { gap: 10px; padding-block: 16px; }
+  .asideTitle { margin-bottom: 4px; padding-bottom: 8px; }
+  .reading { min-height: 33px; }
+  .key { margin-top: 6px; }
+  .slip { padding-top: 10px; }
+}
+
+/* ---- Tablet: the readings lie under the drawing ---- */
+
+@media (max-width: 1199.98px) {
+  .folder { grid-template-columns: minmax(0, 1fr); }
+
+  .aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 40px;
+    border-top: 1px solid var(--line-soft);
+    border-left: 0;
+  }
+
+  .slip { display: grid; align-content: space-between; margin: 0; padding: 0; border: 0; }
+
+  .label .other { display: none; }
+
+  .closing {
+    display: block;
+    margin: 10px 0 0;
+    color: var(--text-small);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: right;
+  }
+  .link { position: relative; justify-self: start; }
+}
+
+/* A tab narrower than its figure leaves it to the lead. */
+@media (max-width: 1080px) {
+  .barValue { display: none; }
+}
+
+/* The narrowest tablets: the names keep closer to their bars, clear of the next band. */
+@media (max-width: 810px) {
+  .label[data-side='right'] { margin-inline: 1px; padding-inline: 4px; }
+}
+
+/* ---- Phone: the same instrument, drawn for a thumb ---- */
+
+@media (max-width: 767.98px) {
+  .head {
+    justify-items: start;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .title {
+    font-size: 26px;
+    line-height: 32px;
+  }
+
+  .lead { gap: 0 10px; }
+  .figure { font-size: 34px; line-height: 40px; }
+  .phrase { font-size: 15px; }
+
+  .head .switch {
+    --segmented-option-height: 34px;
+    position: relative;
+    inset: auto;
+    order: 3;
+    margin-top: 6px;
+  }
+
+  .rail { padding: 6px 12px 0; }
+
+  .railHead { min-height: 44px; }
+  .legend { gap: 14px; padding-left: 4px; }
+
+  .step {
+    display: flex;
+    align-items: center;
+    margin-right: -8px;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .step button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .step button:disabled { color: var(--text-muted); opacity: 0.45; }
+  .step button:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 6px; }
+
+  .track { height: 132px; }
+  .year { grid-template-rows: minmax(0, 1fr) 28px; }
+  .column { width: 66%; margin-top: 16px; }
+  .grip { display: none; }
+  .tab { border-radius: 4px 4px 0 0; }
+
+  /* Two figures fit under a bar; the first, every fifth and the read one are named. */
+  .yearName { font-size: 12px; }
+  .yearName b { display: none; }
+  .year:not(:nth-child(5n + 2), [data-now]) .yearName,
+  .year[data-now] + .year .yearName,
+  .year:has(+ .year[data-now]) .yearName { visibility: hidden; }
+
+  /* What is spent is named over the drawing, what is kept under it. */
+  .flow { padding: 58px 12px 16px; }
+  .drawing[data-variant='wide'] { display: none; }
+  .drawing[data-variant='compact'] { display: block; }
+
+  .label,
+  .label[data-side] {
+    margin: 0 -5px;
+    padding: 2px 4px;
+    background: transparent;
+  }
+
+  .label[data-side='over'] { bottom: calc(100% + 4px); }
+  .label[data-side='under'] { top: calc(100% + 4px); }
+  .label[aria-pressed='true'] { background: var(--surface); }
+  .value { font-size: 13px; }
+
+  .outline path { display: none; }
+  .outlineYear { right: auto; left: 0; margin-top: -9px; }
+
+  .closing { margin-top: 48px; }
+
+  .aside {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px 16px 8px;
+  }
+
+  .readings { margin: 0 -8px; }
+  .reading { min-height: 44px; padding: 0 8px; }
+
+  .slip { display: block; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+
+  .link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 359px) {
+  .legend { gap: 10px; padding-left: 0; font-size: 12px; white-space: nowrap; }
+  .legend span { gap: 6px; }
+  .flow { padding-inline: 5px; }
+  .label { letter-spacing: -0.04em; }
+  .value { font-size: 12px; }
+}

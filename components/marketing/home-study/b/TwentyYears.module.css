@@ -1,0 +1,103 @@
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The year and the scale ---- */
+
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-body);
+  font-size: 14px;
+}
+
+.stepper {
+  display: flex;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.stepper > * {
+  display: inline-flex;
+  min-width: 44px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text);
+}
+
+.stepper > span {
+  min-width: 64px;
+  border-inline: 1px solid var(--line);
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper button { position: relative; cursor: pointer; }
+/* The border is part of the target. */
+.stepper button::after { position: absolute; inset: -1px; content: ''; }
+@media (hover: hover) {
+  .stepper button:hover:not(:disabled) { background: var(--surface-soft); }
+}
+.stepper button:disabled { cursor: default; color: var(--line-strong); }
+.stepper button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.unit {
+  --segmented-option-height: 34px;
+  --segmented-option-padding: 13px;
+  --segmented-option-font-size: 13px;
+}
+
+/* ---- Record, split, readings: one height, one baseline ---- */
+
+.plot {
+  --plot: 484px;
+  --pill: 26%;
+  --quiet: 24%;
+  --bands: 28%;
+  position: relative;
+  display: grid;
+  grid-template-columns: 640fr 344fr minmax(290px, 312fr);
+  padding-bottom: 30px;
+}
+
+.plot [data-role='cost'] { --hue: color-mix(in srgb, var(--down) 90%, var(--bg)); }
+.plot [data-role='profit'] { --hue: var(--up); }
+
+/* The early years are low: the headline stands in the room they leave. */
+@media (min-width: 1200px) {
+  .head > :global(p) { position: relative; z-index: 1; max-width: 49%; height: 52px; margin-bottom: -56px; }
+}
+
+/* A smaller desktop keeps the headline on one line: the year stands in the control beside it. */
+@media (min-width: 1200px) and (max-width: 1399px) {
+  .head > :global(p) { font-size: 15px; }
+  .tail { display: none; }
+}
+
+@media (max-width: 1199px) {
+  .plot { --plot: 420px; display: block; padding-bottom: 0; }
+  .choose { order: 3; width: 100%; margin-top: 14px; }
+}
+
+@media (max-width: 767px) {
+  .plot { --plot: 290px; }
+  .choose { margin-top: 0; justify-content: space-between; }
+  .label { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+  .tail { display: none; }
+}
+
+/* On ink a tint needs more of its colour to be read as the same tint. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .plot { --pill: 42%; --quiet: 30%; --bands: 34%; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .plot { --pill: 42%; --quiet: 30%; --bands: 34%; }

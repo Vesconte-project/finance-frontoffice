@@ -1,0 +1,259 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 24px 28px 22px;
+  border-left: 1px solid var(--line);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.head h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.head span {
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.readings {
+  display: grid;
+  gap: 2px;
+  margin: 8px -10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reading {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 10px 13px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast, 120ms) ease;
+}
+
+.reading[data-lit] {
+  background: var(--surface-soft);
+}
+
+.reading[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+
+.reading:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.words {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.words strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.words i {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.value {
+  margin-left: auto;
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale {
+  position: relative;
+  display: block;
+  height: 8px;
+}
+
+.scale::before {
+  position: absolute;
+  inset: 3px 0 auto;
+  height: 2px;
+  background: var(--line);
+  content: '';
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tone) 30%, var(--surface));
+}
+
+.other {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 8px;
+  margin-left: -0.5px;
+  background: color-mix(in srgb, var(--tone) 62%, var(--surface));
+}
+
+.dot {
+  position: absolute;
+  top: -1px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text);
+  box-sizing: content-box;
+  transform: translateY(-2px);
+}
+
+/* Where the latest year stands, while another one is read. */
+.before {
+  position: absolute;
+  top: -1px;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.reading[aria-pressed='true'] .dot {
+  background: var(--accent);
+}
+
+.foot {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0 0;
+  color: var(--text-small);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.foot span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.foot i {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text-muted) 30%, var(--surface));
+}
+
+.foot i[data-ring] {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-left: 8px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.source {
+  display: grid;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (max-width: 1199px) {
+  .panel {
+    padding: 20px 24px;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .source {
+    margin-top: 18px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .readings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  .panel {
+    padding: 18px 16px;
+  }
+
+  .readings {
+    margin-inline: -8px;
+  }
+
+  .reading {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 359px) {
+  .note {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading {
+    transition: none;
+  }
+}

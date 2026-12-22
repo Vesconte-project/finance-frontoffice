@@ -1,0 +1,140 @@
+/* The columns settle on the same curve as the split beside them, so both change scale as one drawing. */
+.record {
+  --settle: cubic-bezier(0.215, 0.61, 0.355, 1);
+  position: relative;
+  height: var(--plot);
+}
+
+.drawing {
+  display: block;
+  width: 100%;
+  height: var(--plot);
+  overflow: visible;
+}
+
+.scale,
+.base,
+.frame { vector-effect: non-scaling-stroke; }
+
+/* The dollar scale belongs to amounts; at full height every column is its own hundred per cent. */
+.scale { fill: none; stroke: var(--line-soft); stroke-width: 1; }
+.base { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+
+.value {
+  position: absolute;
+  left: 0;
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+.scale,
+.value { transition: opacity 180ms ease; }
+.record[data-unit='share'] :is(.scale, .value) { opacity: 0; }
+
+/* ---- A block: one line of one year ---- */
+
+.block {
+  fill: color-mix(in srgb, var(--hue) var(--tint), var(--surface));
+  transition: y 320ms var(--settle), height 320ms var(--settle), fill 180ms ease;
+}
+
+.block[data-line='cost'] { --tint: var(--quiet); }
+.block:is([data-line='selling'], [data-line='tax']) { --tint: 32%; }
+.block[data-line='research'] { --tint: 42%; }
+.block[data-line='net'] { --tint: 30%; }
+.block[data-state='near'] { --tint: 50%; }
+.block[data-state='near'][data-line='cost'] { --tint: 38%; }
+.block[data-state='chosen'][data-role='cost'] { --tint: 50%; }
+.block[data-state='chosen'][data-role='profit'] { --tint: 78%; }
+
+g[data-year] .block { --tint: 42%; }
+g[data-year] .block[data-state='near'] { --tint: 64%; }
+g[data-year] .block[data-state='chosen'] { fill: var(--hue); }
+
+.frame {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  opacity: 0;
+  transition: y 320ms var(--settle), height 320ms var(--settle);
+}
+
+g[data-year] .frame { opacity: 1; }
+
+/* ---- The year on show: its sales over the column, its number under it ---- */
+
+.tag {
+  position: absolute;
+  right: calc(100% - max(51px, var(--x)));
+  bottom: calc(100% - var(--y) + 5px);
+  margin: 0;
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.record[data-unit='share'] .tag { right: calc(100% - max(105px, var(--x))); }
+.record[data-unit='amount'] .tag { background: var(--surface); }
+.tag strong { color: var(--text); font-size: 14px; font-weight: 600; }
+
+.axis {
+  position: absolute;
+  top: calc(var(--plot) + 7px);
+  right: 0;
+  left: 0;
+  height: 18px;
+  color: var(--text-small);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.axis span { position: absolute; transform: translateX(-50%); }
+.axis span[data-shown] { color: var(--text); font-weight: 600; }
+
+.surface {
+  position: absolute;
+  top: calc(var(--plot) * 84 / 484);
+  right: 0;
+  left: 0;
+  height: calc(var(--plot) * 400 / 484 + 28px);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.surface:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+@media (max-width: 1399px) {
+  .axis span[data-beside] { display: none; }
+}
+
+@media (max-width: 1199px) {
+  .record { margin-bottom: 28px; }
+}
+
+@media (max-width: 767px) {
+  .tag { bottom: calc(100% - var(--y-narrow) + 4px); }
+  /* On a phone the label of an early year stands where the first value of the scale does. */
+  .value[data-taken] { opacity: 0; transition: none; }
+  .axis span:not([data-shown], [data-sparse]) { display: none; }
+  .axis span[data-shown][data-edge='start'] { left: 0 !important; transform: none; }
+  .axis span[data-shown][data-edge='end'] { left: 100% !important; transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block, .frame, .scale, .value { transition: none; }
+}

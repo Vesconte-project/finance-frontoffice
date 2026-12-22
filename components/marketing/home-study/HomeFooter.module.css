@@ -1,0 +1,81 @@
+/* The site footer from the layout gives way to this one while it is under review. */
+:global(body:has([data-home-footer]) .site-footer) {
+  display: none;
+}
+
+.footer {
+  position: relative;
+  z-index: 20;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.column {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 56px 24px 32px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 40px 24px;
+}
+
+.brand {
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.columns nav {
+  grid-column: span 2;
+}
+
+.columns h2 {
+  margin: 0 0 14px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.columns ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer a:hover {
+  color: var(--text);
+}
+
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+@media (max-width: 1199px) {
+  .brand { grid-column: 1 / -1; }
+  .columns nav { grid-column: span 3; }
+}
+
+@media (max-width: 767px) {
+  .column { padding: 40px 20px 28px; }
+  .columns nav { grid-column: span 6; }
+  .columns ul { gap: 0; }
+  .columns li a { display: inline-block; padding: 8px 0; }
+  .columns h2 { margin-bottom: 4px; }
+}

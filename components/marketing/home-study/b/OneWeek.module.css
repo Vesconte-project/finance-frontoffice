@@ -1,0 +1,240 @@
+/* The switch beside the title; the reading, its dates and the sample mark on the line below. */
+.reading {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.date {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.switch {
+  --segmented-option-height: 34px;
+  --segmented-option-padding: 13px;
+  --segmented-option-font-size: 13px;
+}
+
+/* Three groups of columns, one for each page: ranking, calendar, relationships. */
+.table {
+  --row: 44px;
+  --head: 47px;
+  --arcs: 78px;
+  --columns: 30px 130px minmax(0, 1fr) 38px 200px 38px;
+  position: relative;
+  margin-top: 20px;
+}
+
+.heads,
+.ruled,
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  column-gap: 16px;
+  padding-right: calc(var(--arcs) + 6px);
+  padding-left: 8px;
+}
+
+.heads {
+  height: var(--head);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.headParts,
+.parts {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.headParts { grid-column: 3; }
+.headParts > span,
+.parts > span { display: flex; min-width: 0; align-items: center; gap: 6px; }
+.headParts svg { flex: none; color: var(--measure); }
+.headParts > span { white-space: nowrap; }
+.table [data-measure='1'] { --measure: var(--rank-1); flex: 40 1 0; }
+.table [data-measure='2'] { --measure: var(--rank-2); flex: 35 1 0; }
+.table [data-measure='3'] { --measure: var(--rank-3); flex: 25 1 0; }
+.headScore { justify-self: end; color: var(--text-body); font-weight: 400; }
+
+.headDays {
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(5, 1fr);
+  color: var(--text-body);
+  font-weight: 400;
+}
+
+.headDays > span { display: grid; align-content: center; justify-items: center; font-size: 12px; line-height: 16px; }
+.headDays b { color: var(--text); font-weight: 500; }
+.headDays > span[data-lit],
+.headDays > span[data-lit] b { color: var(--accent); }
+.headTies { grid-column: 6; width: calc(var(--arcs) + 40px); white-space: nowrap; }
+
+/* The group the rows are ordered by is the one in ink. */
+.table[data-order='Ranking'] .headScore,
+.table[data-order='Relationships'] .headTies { color: var(--text); font-weight: 600; }
+.table:not([data-order='Relationships']) .headTies { color: var(--text-body); font-weight: 400; }
+.table[data-order='Calendar'] .headDays > span:not([data-lit]) { color: var(--text); }
+.table[data-order='Calendar'] .headDays b { font-weight: 600; }
+
+/* The ruling: five day lines, and a line under each place. None of it moves when the companies do. */
+.ruled {
+  position: absolute;
+  inset: 0;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.ruled > span { display: grid; grid-column: 5; grid-template-columns: repeat(5, 1fr); }
+.ruled i { border-left: 1px solid var(--line-soft); }
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  position: relative;
+  height: var(--row);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.rows li:last-child { border-bottom: 0; }
+
+/* While the companies change places, the one being read passes over the others. */
+.rows li[data-own] { z-index: 1; }
+
+.row {
+  width: 100%;
+  height: calc(var(--row) - 1px);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform: translateY(calc(var(--shift) * var(--row)));
+}
+
+/* The others are faint on the way, so two names never read as one. */
+.rows li[data-moved='0'] .row { animation: pass-even 320ms linear; }
+.rows li[data-moved='1'] .row { animation: pass-odd 320ms linear; }
+@keyframes pass-even { 25%, 75% { opacity: 0.2; } }
+@keyframes pass-odd { 25%, 75% { opacity: 0.2; } }
+
+.rows li[data-own] .row { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+
+.rank { color: var(--text-small); font-family: var(--font-mono); font-size: 14px; text-align: right; }
+.rows li[data-own] .rank { color: var(--accent); }
+.name { overflow: hidden; font-size: 15px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+
+.parts i { display: block; flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: var(--line-soft); }
+.parts b { display: block; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--measure) 88%, var(--surface)); }
+.score { font-family: var(--font-mono); font-size: 18px; line-height: 1; text-align: right; }
+
+.days { display: block; height: 100%; }
+
+.event {
+  display: inline-flex;
+  width: 20%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-left: calc(var(--day) * 20%);
+}
+
+/* Results filled, a dividend open, in ink; the key below repeats the marks exactly. */
+.event i,
+.key i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--mark, var(--text)); }
+.event i[data-kind='Dividend'],
+.key i[data-kind='Dividend'] { border: 2px solid var(--mark, var(--text)); background: none; }
+.rows li[data-own] { --mark: var(--accent); }
+
+.tie { color: var(--accent); font-family: var(--font-mono); font-size: 14px; text-align: right; }
+
+/* Over the rows, so the arcs of the company being read leave from its own line. */
+.arcs {
+  position: absolute;
+  z-index: 2;
+  top: var(--head);
+  right: 0;
+  width: var(--arcs);
+  height: calc(var(--row) * 10);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.arcs path { fill: none; stroke: color-mix(in srgb, var(--text-muted) 26%, var(--surface)); stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke 180ms ease; }
+.arcs path[data-lit] { stroke: var(--accent); }
+.arcs .origin { stroke: var(--accent); stroke-width: 8; }
+
+.key { display: flex; gap: 14px; margin: 0; color: var(--text-small); font-size: 12px; }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* The week beside the filing on a small desktop, and alone on a tablet. */
+@media (max-width: 1399px) {
+  .table { --arcs: 70px; --columns: 30px 130px minmax(0, 1fr) 38px 175px 38px; }
+  .heads,
+  .ruled,
+  .row { column-gap: 12px; }
+  .headParts svg { display: none; }
+}
+
+/* The phone: one page of the week at a time, beside the same ten names. */
+@media (max-width: 767px) {
+  .head { flex-direction: column; }
+  .reading { display: contents; }
+  .switch { order: 3; }
+  .date { order: 4; margin-top: 12px; }
+  .tail { display: none; }
+  .switch { --segmented-option-height: 44px; }
+  .table { --row: 48px; --head: 40px; --arcs: 116px; margin-top: 8px; }
+
+  .heads,
+  .ruled,
+  .row { column-gap: 8px; padding-right: 6px; padding-left: 0; }
+
+  .headParts,
+  .parts { gap: 8px; }
+  .table [data-measure] { flex: 1 1 0; }
+  .table:not([data-order='Calendar']) + footer .key { display: none; }
+
+  .headParts > span,
+  .headScore { font-size: 12px; }
+  .score { font-size: 17px; }
+
+  .table[data-order='Ranking'] { --columns: 28px 126px minmax(0, 1fr) 34px; }
+  .table[data-order='Calendar'] { --columns: 28px 126px minmax(0, 1fr); }
+  .table[data-order='Relationships'] { --columns: 28px 126px minmax(0, 1fr); }
+  .table[data-order='Relationships'] .row { padding-right: calc(var(--arcs) + 10px); }
+
+  .table:not([data-order='Ranking']) :is(.headParts, .headScore, .parts, .score),
+  .table:not([data-order='Calendar']) :is(.headDays, .days, .ruled > span),
+  .table:not([data-order='Relationships']) :is(.headTies, .tie, .arcs) { display: none; }
+
+  .headDays,
+  .ruled > span,
+  .headTies { grid-column: 3; }
+  .headTies { width: auto; text-align: right; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rows li[data-moved] .row { animation: none; }
+}

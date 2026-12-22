@@ -1,0 +1,811 @@
+.flow,
+.ties,
+.calendar {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.flow svg,
+.ties svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ---- Accounts: solid nodes, bands in a third of their colour, as on Financials ---- */
+
+.band {
+  fill: color-mix(in srgb, var(--tone) 30%, var(--surface));
+  cursor: pointer;
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.node {
+  fill: var(--tone);
+  cursor: pointer;
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.band[data-off],
+.node[data-off] {
+  opacity: 0.6;
+}
+
+/* The latest year, while another one is read. */
+.latest {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.node[data-chosen] {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.label {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  min-height: 36px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.label span {
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.label strong {
+  font-family: var(--font-mono), monospace;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 19px;
+}
+
+.label[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.label:focus-visible,
+.tieLabel:focus-visible,
+.block:focus-visible,
+.measure:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.flow[data-tall] .label {
+  gap: 0;
+  padding: 1px 4px;
+}
+
+.flow[data-tall] .label span {
+  font-size: 12px;
+}
+
+.flow[data-tall] .label strong {
+  font-size: 13px;
+}
+
+/* The name of sales, over its bar. */
+.flow[data-tall] .label[data-line] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 28px;
+}
+
+/* ---- Relationships ---- */
+
+.petal {
+  cursor: pointer;
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.petal[data-off] {
+  opacity: 0.6;
+}
+
+.track {
+  fill: color-mix(in srgb, var(--line) 26%, var(--surface));
+}
+
+.leaf {
+  fill: color-mix(in srgb, var(--tone) 28%, var(--surface));
+  transition: fill var(--motion-fast, 120ms) ease;
+}
+
+.rim {
+  fill: var(--tone);
+  transition: fill var(--motion-fast, 120ms) ease;
+}
+
+.ring {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-muted) 45%, transparent);
+  stroke-dasharray: 2 5;
+  pointer-events: none;
+}
+
+.axis {
+  stroke: var(--line-strong);
+}
+
+.core {
+  fill: var(--accent);
+}
+
+.coreText {
+  fill: var(--surface);
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.subject {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.scaleText {
+  fill: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.tieLabel {
+  position: absolute;
+  display: grid;
+  gap: 1px;
+  min-height: 40px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translate(0, -50%);
+}
+
+.tieLabel[data-side='end'] {
+  text-align: right;
+  transform: translate(-100%, -50%);
+}
+
+.tieLabel[data-side='middle'] {
+  text-align: center;
+  transform: translate(-50%, -100%);
+}
+
+.tieLabel[data-lit] span {
+  color: var(--accent);
+}
+
+.tieLabel span {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.tieLabel strong {
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.ties[data-tall] .tieLabel {
+  padding: 0;
+}
+
+.ties[data-tall] .tieLabel span {
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ties[data-tall] .tieLabel strong {
+  font-size: 12px;
+}
+
+/* ---- Rankings: the board's own rows ---- */
+
+.ranking {
+  display: grid;
+  grid-template-rows: 32px 1fr;
+  height: 100%;
+}
+
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: 28px 168px minmax(0, 1fr) 48px;
+  align-items: center;
+  column-gap: 18px;
+}
+
+.columns {
+  margin: 0 -8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.columns .parts {
+  grid-column: 3;
+}
+
+.parts {
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+}
+
+.measure {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text-body);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.measure svg {
+  flex: none;
+  color: var(--tone);
+}
+
+.measure small {
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.columns > .measure {
+  justify-content: flex-end;
+}
+
+.measure:hover,
+.measure[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.measure[aria-pressed='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.rows {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  position: absolute;
+  inset: 0 -8px auto;
+  height: 10%;
+  border-bottom: 1px solid var(--line-soft);
+  transform: translateY(calc(var(--place) * 100%));
+  transition: transform var(--motion-xslow, 420ms) var(--motion-ease-standard, ease);
+}
+
+.row {
+  width: 100%;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast, 120ms) ease;
+}
+
+.row[data-lit] {
+  background: var(--surface-soft);
+}
+
+/* The company being read passes over the others when the order changes. */
+.rows li:has(.row[aria-pressed='true']) {
+  z-index: 1;
+}
+
+.row[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.place {
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+}
+
+.row[aria-pressed='true'] .place {
+  color: var(--accent);
+}
+
+.who {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.part {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.part[data-off] .fill {
+  opacity: 0.6;
+}
+
+.part[data-read] .partValue {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.missing {
+  flex: none;
+}
+
+.trackLine {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-soft);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tone) 88%, var(--surface));
+  transition: opacity var(--motion-normal, 180ms) ease;
+}
+
+.partValue {
+  min-width: 18px;
+  color: var(--text-body);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  text-align: right;
+}
+
+.score {
+  font-family: var(--font-mono), monospace;
+  font-size: 20px;
+  line-height: 1;
+  text-align: right;
+}
+
+.ranking[data-tall] {
+  grid-template-rows: 1fr;
+}
+
+.ranking[data-tall] .columns {
+  display: none;
+}
+
+.ranking[data-tall] .row {
+  grid-template-columns: 24px minmax(0, 1fr) 30px;
+  grid-template-rows: 20px 8px;
+  align-content: center;
+  gap: 2px 8px;
+}
+
+.ranking[data-tall] .parts {
+  grid-row: 2;
+  grid-column: 2;
+  gap: 8px;
+}
+
+.ranking[data-tall] .score {
+  grid-row: 1 / 3;
+  grid-column: 3;
+}
+
+.ranking[data-tall] .place {
+  grid-row: 1 / 3;
+}
+
+.ranking[data-tall] .partValue {
+  display: none;
+}
+
+/* Only the dashed mark has room there; the panel says why. */
+.ranking[data-tall] .missing > span {
+  width: 22px;
+  height: 8px;
+  overflow: hidden;
+  padding: 0;
+  color: transparent;
+}
+
+/* ---- Calendar: a day is divided among the companies that report on it ---- */
+
+.day {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.day::after {
+  position: absolute;
+  right: 0;
+  bottom: 48px;
+  left: 0;
+  height: 1px;
+  background: var(--line-strong);
+  content: '';
+}
+
+.dayName {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.day > .dayName {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 38px;
+}
+
+.dayName span {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.dayName strong {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.dayTotal {
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.day > .dayTotal {
+  position: absolute;
+  left: 0;
+}
+
+.closed {
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.closed small {
+  display: block;
+  color: var(--text-small);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.day > .closed {
+  position: absolute;
+  right: 0;
+  bottom: 50px;
+  left: 0;
+  display: grid;
+  align-content: center;
+  height: 64px;
+  padding: 0 12px;
+  border: 1px dashed var(--line-strong);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--surface-soft);
+}
+
+.block {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: hidden;
+  padding: 3px 7px 0;
+  border: 0;
+  border-top: 3px solid var(--tone);
+  border-radius: 0;
+  background: color-mix(in srgb, var(--tone) 22%, var(--surface));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-normal, 180ms) ease, border-color var(--motion-normal, 180ms) ease;
+}
+
+.block span,
+.block strong {
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.block strong,
+.block span[data-code] {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.block strong {
+  color: var(--text-body);
+  font-weight: 400;
+}
+
+/* The marks go pale, never the names in them. */
+.block[data-off] {
+  border-top-color: color-mix(in srgb, var(--tone) 55%, var(--surface));
+  background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+}
+
+.block[data-lit] {
+  background: color-mix(in srgb, var(--tone) 40%, var(--surface));
+}
+
+.block[data-chosen] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  border-top-color: var(--accent);
+}
+
+/* The small ones of a day, together. */
+.block[data-rest] {
+  border-top-color: var(--text-muted);
+  background: var(--surface-soft);
+}
+
+.block[data-rest]:hover {
+  background: color-mix(in srgb, var(--text-muted) 14%, var(--surface));
+}
+
+/* Every company of one day. */
+.open {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+
+.open[data-card] {
+  bottom: 48px;
+  padding: 0 14px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+.open:not([data-card]) {
+  inset: 0;
+}
+
+.openHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.openHead .dayTotal {
+  margin-left: auto;
+}
+
+.openHead svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.openHead:hover svg {
+  color: var(--accent);
+}
+
+.open ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.open li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto 48px;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.open:not([data-card]) li {
+  min-height: 46px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 15px;
+}
+
+.open li i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+.open li small {
+  color: var(--text-small);
+  font-size: 13px;
+}
+
+.open li b {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* On a phone a day is a row: how much reports, in its sectors, and the two largest by name. */
+.dayRow {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.dayRow {
+  cursor: pointer;
+}
+
+.dayRow:last-child {
+  border-bottom: 0;
+}
+
+.dayRow .dayName {
+  display: grid;
+  gap: 0;
+}
+
+.dayRow .dayName span {
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.dayRow .dayName strong {
+  line-height: 24px;
+}
+
+.dayBody {
+  display: grid;
+  gap: 7px;
+}
+
+.dayBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dayBar > span:first-child {
+  display: flex;
+  gap: 1px;
+  height: 30px;
+}
+
+.dayBar i {
+  min-width: 2px;
+  border-top: 3px solid var(--tone);
+  background: color-mix(in srgb, var(--tone) 26%, var(--surface));
+}
+
+.dayBar i[data-off] {
+  opacity: 0.6;
+}
+
+.dayWho {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.dayWho span {
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-weight: 400;
+}
+
+.openHead:focus-visible,
+.dayRow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* A name waits until its box has room for it. */
+.block > * {
+  transition: opacity var(--motion-fast, 120ms) ease;
+}
+
+.day[data-growing] .block > * {
+  opacity: 0;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band,
+  .node,
+  .petal,
+  .leaf,
+  .rim,
+  .rows li,
+  .row,
+  .fill,
+  .block,
+  .block > * {
+    transition: none;
+  }
+}
