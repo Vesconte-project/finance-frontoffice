@@ -89,7 +89,7 @@ export default function InstrumentBand({
           <TickerMobileControls ticker={name} />
         </div>
         <div className={chrome.navigation} data-ticker-navigation="" data-chrome-collision="">
-          <InstrumentTabs kind={identity.kind} name={name} basePath={basePath} />
+          <InstrumentTabs kind={identity.kind} name={name} basePath={basePath} without={identity.without} />
         </div>
       </div>
     </section>

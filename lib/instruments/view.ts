@@ -1,4 +1,4 @@
-import type { InstrumentKind } from '@/lib/instruments/kinds'
+import type { InstrumentKind } from './kinds'
 
 /**
  * What the shared frame of an instrument page is drawn from. These shapes are the
@@ -52,6 +52,8 @@ export type InstrumentIdentity = {
   code: string | null
   /** One line: "Currency · euro area", "US$ per barrel · spot". */
   line: string
+  /** Tab keys this one leaves out, because they would have nothing to say. */
+  without?: readonly string[]
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null

@@ -1,6 +1,6 @@
-import { formatCompactMoney, formatMoney } from '@/lib/currency'
-import { formatFullDay, formatMonth } from '@/lib/format-date'
-import type { InstrumentChange, InstrumentDate, InstrumentUnit } from '@/lib/instruments/view'
+import { formatCompactMoney, formatMoney } from '../currency'
+import { formatFullDay, formatMonth } from '../format-date'
+import type { InstrumentChange, InstrumentDate, InstrumentUnit } from './view'
 
 const MINUS = '\u2212'
 

@@ -31,7 +31,7 @@ export default function InstrumentFrame({
       <TickerUniverse node={identity.code ?? identity.name} />
       <InstrumentBand identity={identity} basePath={basePath} control={control} />
       <div className={layout.content} data-arrival-part="content">{children}</div>
-      <InstrumentTabSwipe kind={identity.kind} basePath={basePath} />
+      <InstrumentTabSwipe kind={identity.kind} basePath={basePath} without={identity.without} />
     </div>
   )
 }

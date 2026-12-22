@@ -1,5 +1,5 @@
-import { formatDayMonth, formatMonthTick, formatYearTick, parseDate } from '@/lib/format-date'
-import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint } from '@/lib/instruments/view'
+import { formatDayMonth, formatMonthTick, formatYearTick, parseDate } from '../format-date'
+import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint } from './view'
 
 /** The geometry a long series is drawn from: time positions, gaps, thinning and ticks. */
 

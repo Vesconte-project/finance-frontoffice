@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '@/lib/instruments/format'
-import { runsOf, stopsOf, thin, timed, timeOf } from '@/lib/instruments/series'
+import { formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '../lib/instruments/format'
+import { runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
 
 test('a gap breaks the line and stays a place to stop on', () => {
   const points = timed(['2025-08', '2025-09', '2025-11'].map((date, value) => ({ date, value })), 0)
