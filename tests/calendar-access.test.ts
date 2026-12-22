@@ -16,6 +16,9 @@ test('weeks run Monday to Sunday', () => {
   assert.equal(weekStart('2026-10-11'), '2026-10-05')
   assert.equal(weekStart('2026-11-01'), '2026-10-26')
   assert.equal(humanWeek('2026-10-05'), 'Oct 5 – 11, 2026')
+  // Inside the current year the year goes without saying.
+  assert.equal(humanWeek('2026-10-05', '2026-10-08'), 'Oct 5 – 11')
+  assert.equal(humanWeek('2026-10-05', '2027-01-04'), 'Oct 5 – 11, 2026')
   assert.equal(humanWeek('2026-10-26'), 'Oct 26 – Nov 1, 2026')
   assert.equal(humanWeek('2026-12-28'), 'Dec 28, 2026 – Jan 3, 2027')
 })
@@ -41,12 +44,14 @@ test('malformed input falls back to the current week', () => {
 test('calendar links keep the view and the week', () => {
   assert.equal(calendarHref({ category: 'all', view: 'week', week: '2026-10-05' }), '/calendar?week=2026-10-05')
   assert.equal(calendarHref({ category: 'earnings', view: 'month', month: '2026-10', day: '2026-10-08' }), '/calendar/earnings?view=month&month=2026-10&day=2026-10-08')
+  assert.equal(calendarHref({ category: 'earnings', view: 'week', week: '2026-10-05', day: '2026-10-08' }), '/calendar/earnings?week=2026-10-05&day=2026-10-08')
   assert.equal(readableTitle('cash_dividend ex-date'), 'Cash dividend ex-date')
 })
 
 test('public calendar windows are fetched and the full index stays on the server', () => {
   const landing = readRepoFile('components/calendar/CalendarLanding.tsx')
-  assert.match(landing, /getPublicCalendarRange\(shown, category\)/)
+  // A week is read whole and once; its types are chosen in the browser.
+  assert.match(landing, /getWholeCalendarRange\(range, 'all'\)/)
   assert.doesNotMatch(landing, /shown\.locked|calendar_locked_sign_up/)
   assert.match(readRepoFile('lib/calendar-names.ts'), /^import 'server-only'/)
   // The month grid no longer shows a bare count without saying what it counts.
@@ -97,5 +102,5 @@ test('the calendar reads earnings, dividends and releases; splits stay on the co
   for (const domain of ['investorEvents', 'fundDistributions', 'fundRebalances', 'guidance', 'somethingNew']) {
     assert.equal(eventCategory(domain, 'earnings', 'Earnings call'), null)
   }
-  assert.deepEqual(CALENDAR_CATEGORIES.map((item) => item.key), ['all', 'earnings', 'dividends', 'macro', 'holidays'])
+  assert.deepEqual(CALENDAR_CATEGORIES.map((item) => item.key), ['all', 'earnings', 'dividends', 'macro'])
 })

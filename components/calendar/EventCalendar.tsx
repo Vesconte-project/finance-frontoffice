@@ -55,7 +55,7 @@ export default function EventCalendar({ month, selectedDay, category, events, sc
     if (scope === 'ticker' && targetCategory !== 'all') params.set('type', targetCategory)
     return `${path}?${params}`
   }
-  const categories = scope === 'ticker' ? CALENDAR_CATEGORIES.filter((item) => !['macro', 'holidays'].includes(item.key)) : CALENDAR_CATEGORIES
+  const categories = scope === 'ticker' ? CALENDAR_CATEGORIES.filter((item) => item.key !== 'macro') : CALENDAR_CATEGORIES
 
   return (
     <section className={styles.calendar} aria-label="Event calendar">

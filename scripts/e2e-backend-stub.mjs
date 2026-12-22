@@ -34,7 +34,7 @@ import {
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
 import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
-import { calendarFixture } from '../e2e/fixtures/calendar.mjs'
+import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
@@ -234,6 +234,10 @@ const server = createServer((request, response) => {
 
   // The public calendar, for whatever range the page asks for.
   if (path === '/v1/calendar' && url.searchParams.get('startDate') && url.searchParams.get('endDate') && !url.searchParams.get('symbol')) {
+    if (calendarFails(url.searchParams.get('startDate'))) {
+      send(response, 503, { detail: 'fixture failure' })
+      return
+    }
     send(response, 200, calendarFixture(url.searchParams.get('startDate'), url.searchParams.get('endDate'), url.searchParams.get('category') || 'all'))
     return
   }

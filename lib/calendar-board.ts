@@ -37,7 +37,7 @@ export type BoardKind = CalendarCategory
 
 export const KIND_LABEL: Record<BoardEvent['kind'], string> = { earnings: 'Earnings', dividends: 'Dividend', macro: 'Economy' }
 
-const LEGAL_FORM = /[\s,]+(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|llc|l\.?p|n\.?v|s\.?a|s\.?a\.?b|s\.?e|s\.?p\.?a|a\/s|asa|ab|ag|oyj|holdings? (?:inc|ltd|limited|plc|corp))\.?$/i
+const LEGAL_FORM = /[\s,]+(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|llc|l\.?p|n\.?v|s\.?a|s\.?a\.?b|s\.?e|s\.?p\.?a|a\/s|asa|ab|ag|oyj)\.?$/i
 const SHARE_CLASS = /[\s,]+(?:class [a-c]|common stock|ordinary shares?|american depositary shares?|adr|ads)$/i
 
 /** A company's name without its legal form ("Apple Inc." → "Apple"). Never re-cased. */

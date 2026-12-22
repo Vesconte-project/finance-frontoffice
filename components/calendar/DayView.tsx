@@ -120,7 +120,7 @@ export default function DayView({ day, wide, filtered, onClose, onStep }: {
       <header className={styles.dayTitle}>
         <h2>{formatWeekday(day.date, 'long')}, {formatDayMonth(day.date)}</h2>
         <Releases events={day.releases} />
-        <button type="button" className={styles.textButton} onClick={onClose}>Back to the week</button>
+        <button type="button" className={styles.textButton} onClick={onClose}>Back to week</button>
       </header>
       {total ? (
         <div className={styles.skySide}>

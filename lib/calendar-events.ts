@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { fetchBackendJson } from '@/lib/backend'
-import { eventCategory, monthBounds, shiftDay, type CalendarCategory, type CalendarEvent } from '@/lib/calendar-model'
-import { marketLimitNotice, type MarketLimitNotice } from '@/lib/market-limit'
+import { fetchBackendJson } from './backend'
+import { eventCategory, monthBounds, shiftDay, type CalendarCategory, type CalendarEvent } from './calendar-model'
+import { marketLimitNotice, type MarketLimitNotice } from './market-limit'
 
 type PublicRow = {
   domain: string

@@ -1,12 +1,13 @@
 import { CompanyRow } from '@/components/calendar/EventParts'
 import { boardDays, boardEvent, type BoardEvent } from '@/lib/calendar-board'
 import { getWholeCalendarRange } from '@/lib/calendar-events'
-import { shiftDay } from '@/lib/calendar-model'
+import { shiftDay, type CalendarEvent } from '@/lib/calendar-model'
 import { getCalendarNames } from '@/lib/calendar-names'
 import { formatWeekdayDay } from '@/lib/format-date'
 import styles from './CalendarWeek.module.css'
 
-const WEEKS_AHEAD = 5
+/** The weeks read, nearest first. The second stretch is read only when the first is as quiet as the week shown. */
+const AHEAD = [{ from: 1, weeks: 2 }, { from: 3, weeks: 3 }] as const
 const LARGE = 1e11
 const DAYS = 5
 
@@ -15,13 +16,16 @@ const DAYS = 5
  * answers what is coming. Nothing is drawn when the read fails or no size is known.
  */
 export default async function NextReports({ week }: { week: string }) {
-  const range = { start: shiftDay(week, 7), end: shiftDay(week, 6 + WEEKS_AHEAD * 7) }
-  const read = await getWholeCalendarRange(range, 'earnings')
-  // A cut read would skip the nearest dates and name later ones as the next.
-  if (!read.available || read.truncated) return null
-  const large = read.events.filter((event) => (event.marketCapUsd ?? 0) >= LARGE)
+  const large: CalendarEvent[] = []
+  for (const { from, weeks } of AHEAD) {
+    const read = await getWholeCalendarRange({ start: shiftDay(week, from * 7), end: shiftDay(week, (from + weeks) * 7 - 1) }, 'earnings')
+    // A stretch that failed or was cut would skip dates and name later ones as the next.
+    if (!read.available || read.truncated) break
+    large.push(...read.events.filter((event) => (event.marketCapUsd ?? 0) >= LARGE))
+    if (new Set(large.map((event) => event.date)).size >= DAYS) break
+  }
   const names = await getCalendarNames(large.flatMap((event) => event.symbol ? [event.symbol] : []))
-  const days: Array<{ date: string; companies: BoardEvent[] }> = Array.from({ length: WEEKS_AHEAD }, (_, index) => shiftDay(range.start, index * 7))
+  const days: Array<{ date: string; companies: BoardEvent[] }> = [1, 2, 3, 4, 5].map((ahead) => shiftDay(week, ahead * 7))
     .flatMap((monday) => boardDays(monday, large.map((event) => boardEvent(event, names, new Set()))))
     .filter((day) => day.companies.length > 0)
     .slice(0, DAYS)
