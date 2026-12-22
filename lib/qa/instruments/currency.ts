@@ -248,7 +248,7 @@ function studyOf(reader: Reader): StudyView {
 
 /** Why each currency stands beside the euro, and how closely the two moved over one year. */
 const RELATED: readonly (readonly [code: string, group: string, basis: string, tie: number])[] = [
-  ['PLN', 'Europe', 'builds goods for Germany', 0.84], ['SEK', 'Europe', 'sells mostly to the euro area', 0.81], ['GBP', 'Europe', 'close trade partner', 0.72], ['CHF', 'Europe', 'neighbour, held for safety', 0.69], ['NOK', 'Europe', 'sells oil and gas to Europe', 0.58],
+  ['DKK', 'Europe', 'held to the euro by its central bank', 0.99], ['PLN', 'Europe', 'builds goods for Germany', 0.84], ['SEK', 'Europe', 'sells mostly to the euro area', 0.81], ['GBP', 'Europe', 'close trade partner', 0.72], ['CHF', 'Europe', 'neighbour, held for safety', 0.69], ['NOK', 'Europe', 'sells oil and gas to Europe', 0.58],
   ['CAD', 'Americas', 'sells oil to the US', 0.46], ['MXN', 'Americas', 'builds cars for the US', 0.31], ['BRL', 'Americas', 'sells iron ore and soy', 0.24], ['USD', 'Americas', 'other side of most trades', 0.38],
   ['AUD', 'Asia and Pacific', 'sells iron ore to China', 0.55], ['JPY', 'Asia and Pacific', 'low rates, held for safety', 0.43], ['CNY', 'Asia and Pacific', 'largest seller to the euro area', 0.36], ['KRW', 'Asia and Pacific', 'sells chips and ships', 0.4],
   ['ZAR', 'Africa', 'sells gold and platinum', 0.34],

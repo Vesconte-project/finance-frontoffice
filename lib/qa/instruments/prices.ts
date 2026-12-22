@@ -28,7 +28,7 @@ export const GOLD_PRICE = dailySeries('2000-01-03', {
 /* ---------- Currencies ---------- */
 
 const STOPS = ['1999-01-04', '2003-01-01', '2008-04-01', '2012-01-02', '2016-01-04', '2020-03-20', '2022-10-03', '2025-06-30', '2025-12-18', LAST_DAY]
-/** Units for one US dollar on the dates above, and the weight in the euro's trade basket. */
+/** Units for one US dollar on the dates above (the krone: for one euro, which its central bank holds it to), and the weight in the euro's trade basket. */
 export const CURRENCIES: readonly (readonly [code: string, name: string, slug: string, weight: number, levels: readonly number[]])[] = [
   ['GBP', 'British pound', 'british-pound', 11, [0.61, 0.62, 0.503, 0.645, 0.68, 0.86, 0.885, 0.73, 0.748, 0.806]],
   ['JPY', 'Japanese yen', 'japanese-yen', 5, [112, 119, 100, 77, 119, 110, 145, 144, 155.4, 164.3]],
@@ -36,7 +36,7 @@ export const CURRENCIES: readonly (readonly [code: string, name: string, slug: s
   ['CNY', 'Chinese yuan', 'chinese-yuan', 18, [8.28, 8.28, 7.01, 6.3, 6.53, 7.1, 7.12, 7.17, 7.04, 7.12]],
   ['SEK', 'Swedish krona', 'swedish-krona', 4, [8.1, 8.7, 5.94, 6.9, 8.44, 10.3, 11.1, 9.5, 9.42, 10.02]],
   ['NOK', 'Norwegian krone', 'norwegian-krone', 2, [7.6, 6.9, 5.08, 5.98, 8.85, 11.4, 10.9, 10.1, 10.15, 10.94]],
-  ['DKK', 'Danish krone', 'danish-krone', 2, [6.34, 7.1, 4.73, 5.74, 6.85, 6.95, 7.63, 6.36, 6.85, 7.16]],
+  ['DKK', 'Danish krone', 'danish-krone', 2, [7.45, 7.43, 7.459, 7.434, 7.461, 7.472, 7.437, 7.461, 7.469, 7.466]],
   ['PLN', 'Polish zloty', 'polish-zloty', 7, [3.5, 3.83, 2.22, 3.42, 3.94, 4.2, 4.95, 3.62, 3.88, 4.02]],
   ['CZK', 'Czech koruna', 'czech-koruna', 4, [30, 30.1, 15.9, 19.7, 24.8, 25.6, 25.2, 21, 22.1, 23.2]],
   ['HUF', 'Hungarian forint', 'hungarian-forint', 2, [216, 225, 164, 241, 290, 327, 432, 340, 351, 388]],
@@ -54,8 +54,8 @@ const decimalsOf = (code: string) => (['JPY', 'HUF', 'KRW', 'INR'].includes(code
 
 const inOther = new Map<string, readonly SeriesPoint[]>([['USD', EURO_PRICE]])
 CURRENCIES.forEach(([code, , , , levels], index) => {
-  const dollar = dailySeries(STOPS[0], { seed: 401 + index * 13, noise: code === 'DKK' ? 0.001 : 0.011, memory: 0.985, decimals: 6, through: STOPS.map((date, at) => [date, levels[at]] as const) })
-  inOther.set(code, EURO_PRICE.map((point, at) => ({ date: point.date, value: round(point.value * dollar[at].value, decimalsOf(code)) })))
+  const held = code === 'DKK', units = dailySeries(STOPS[0], { seed: 401 + index * 13, noise: held ? 0.0004 : 0.011, memory: 0.985, decimals: 6, through: STOPS.map((date, at) => [date, levels[at]] as const) })
+  inOther.set(code, EURO_PRICE.map((point, at) => ({ date: point.date, value: round(units[at].value * (held ? 1 : point.value), decimalsOf(code)) })))
 })
 /** One euro in another currency, day by day. */
 export const euroIn = (code: string): readonly SeriesPoint[] => inOther.get(code)!
