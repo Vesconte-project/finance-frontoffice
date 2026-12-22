@@ -9,15 +9,15 @@ import type { Exposure } from '@/lib/instruments/currency'
 
 const SIDES = [{ key: 'all', label: 'All' }, { key: 'producers', label: 'Producers' }, { key: 'users', label: 'Users' }] as const
 type Side = (typeof SIDES)[number]['key']
-type Sort = 'revenue' | 'cost' | 'debt' | 'net'
-const SORTS: Record<Sort, string> = { revenue: 'Revenue', cost: 'Costs', debt: 'Debt', net: 'Net' }
+type Sort = 'revenue' | 'cost' | 'debt'
+const SORTS: Record<Sort, string> = { revenue: 'Revenue', cost: 'Costs', debt: 'Debt' }
 
 /**
  * Who earns in it and who pays in it: a company a row, its share of revenue to the right, of
  * costs (and debt) to the left, each as filed. A share nobody disclosed is marked, never
  * guessed. The reader sorts it and keeps one home or one side.
  *
- * Usage: `<ExposureLedger ariaLabel="Share in euros" rows={exposures} sorts={['revenue', 'debt', 'net']} withDebt />`
+ * Usage: `<ExposureLedger ariaLabel="Share in euros" rows={exposures} sorts={['revenue', 'cost', 'debt']} withDebt />`
  */
 export default function ExposureLedger({ rows, sorts, withDebt = false, bySide = false, ariaLabel, homeLabel = 'Home' }: {
   rows: readonly Exposure[]
