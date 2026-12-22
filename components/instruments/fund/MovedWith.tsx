@@ -17,7 +17,7 @@ const LINK = { kind: 'index', decimals: 2 } as const
  * and whether the link held, year by year, with the range it could lie in.
  */
 export default function MovedWith({ weeks, own, ownAxis, windows, factors }: FundExposure['link']) {
-  const [span, setSpan] = useState(windows[1].key)
+  const [span, setSpan] = useState(windows[2].key)
   const [key, setKey] = useState(factors[1].key)
   const chosen = factors.find((item) => item.key === key)!
   const count = windows.find((item) => item.key === span)!.weeks
@@ -35,23 +35,23 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
           <p className={styles.scale}>1 is always together, −1 always opposite</p>
           <RankedBars ariaLabel="Moved with" unit={LINK} signed="neutral" max={1} selected={key} onSelect={setKey} rows={[...factors].sort((a, b) => Math.abs(b.link[span]) - Math.abs(a.link[span])).map((item) => ({ key: item.key, name: item.name, value: item.link[span] }))} />
         </div>
+        <div className={styles.through}>
+          <h3>The link over the year before</h3>
+          <SeriesChart
+            key={chosen.key}
+            ariaLabel={`Link with ${chosen.name} over time`}
+            unit={LINK}
+            series={[chosen.through.series]}
+            ranges={[]}
+            area={{ label: 'Where it could lie', points: chosen.through.range }}
+            reference={{ value: 0, label: 'No link' }}
+            height="15rem"
+          />
+        </div>
         <div className={styles.dots}>
           <h3>{chosen.href ? <Link prefetch={false} href={chosen.href}>{chosen.name}</Link> : chosen.name}, week by week</h3>
           <ScatterPath ariaLabel={`Weeks of the fund and of ${chosen.name}`} itemName="Week" x={chosen.axis} y={ownAxis} items={dots} />
         </div>
-      </div>
-      <div className={styles.through}>
-        <h3>The link over the year before</h3>
-        <SeriesChart
-          key={chosen.key}
-          ariaLabel={`Link with ${chosen.name} over time`}
-          unit={LINK}
-          series={[chosen.through.series]}
-          ranges={[]}
-          area={{ label: 'Where it could lie', points: chosen.through.range }}
-          reference={{ value: 0, label: 'No link' }}
-          height="15rem"
-        />
       </div>
     </div>
   )

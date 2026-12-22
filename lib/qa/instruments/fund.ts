@@ -103,7 +103,7 @@ const INSIDE: TreemapGroup[] = sectorKeys.map((key) => {
     members: [
       ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code) })),
       { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const },
-    ].sort((a, b) => b.weight - a.weight),
+    ],
   }
 }).sort((a, b) => b.weight - a.weight)
 
@@ -137,7 +137,7 @@ const holding = (code: string) => COMPANIES.find((company) => company.code === c
 
 export const QAWLD: FundOverview = {
   identity: {
-    kind: 'fund', name: FUND.identity.name, code: 'QAWLD', line: 'ETF · follows the Qa World Index',
+    kind: 'fund', name: FUND.identity.name, code: 'QAWLD', line: 'ETF', lineEnd: 'follows the Qa World Index',
     ...converted(PRICE, 'USD'),
     converted: { EUR: converted(PRICE, 'EUR') },
   },
@@ -266,7 +266,7 @@ const sharedWith = (code: string) => {
   const both = COMPANIES.map((company) => ({ company, own: company.weight, other: OTHER_WEIGHTS[code](company) })).filter((row) => row.other > 0)
   return {
     shared: round(sum(both.map((row) => Math.min(row.own, row.other))) + SMALL[code][0], 1), names: both.length + SMALL[code][1],
-    largest: both.sort((a, b) => Math.min(b.own, b.other) - Math.min(a.own, a.other)).slice(0, 6).map(({ company, own, other }) => ({ key: company.code, name: company.name, href: stockHref(company.code), own, other })),
+    largest: both.sort((a, b) => Math.min(b.own, b.other) - Math.min(a.own, a.other)).slice(0, 11).map(({ company, own, other }) => ({ key: company.code, name: company.name, href: stockHref(company.code), own, other })),
   }
 }
 const SAVED = ['QAQ', 'QAM', 'QACS', 'QAR', 'QAVD', 'QAFD'].map((code) => COMPANIES.find((company) => company.code === code)!)
@@ -358,7 +358,15 @@ const deviation = (values: readonly number[]) => {
   const mean = sum(values) / values.length
   return Math.sqrt(sum(values.map((value) => (value - mean) ** 2)) / values.length)
 }
-function together(a: readonly number[], b: readonly number[]): number {
+/** By the order of the weeks, not their size: one crash week would else speak for the whole window. */
+const ranks = (values: readonly number[]) => {
+  const order = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value)
+  const out: number[] = Array(values.length)
+  order.forEach((item, rank) => { out[item.index] = rank })
+  return out
+}
+function together(first: readonly number[], second: readonly number[]): number {
+  const a = ranks(first), b = ranks(second)
   const ma = sum(a) / a.length, mb = sum(b) / b.length
   return sum(a.map((value, index) => (value - ma) * (b[index] - mb))) / a.length / (deviation(a) * deviation(b))
 }
@@ -368,7 +376,7 @@ function factor(key: string, name: string, href: string | undefined, axis: Scatt
   const bell = () => (random() + random() + random() + random() - 2) * Math.sqrt(3)
   const moves = OWN_MOVES.map((move, index) => {
     const link = strength(index / (OWN_MOVES.length - 1))
-    return round((link * (move / own) + Math.sqrt(1 - link * link) * bell()) * size)
+    return round((link * Math.max(-3, Math.min(3, move / own)) + Math.sqrt(1 - link * link) * bell()) * size)
   })
   const over = (weeks: number) => round(together(moves.slice(-weeks), OWN_MOVES.slice(-weeks)))
   const dates = WEEK_DATES.map((date, index) => ({ date, index })).filter(({ index }) => index >= 51 && (WEEK_DATES.length - 1 - index) % 4 === 0)
@@ -410,7 +418,7 @@ const hump = (middle: number, wide: number, seed: number) => {
 }
 const TRAITS: TraitStrip[] = [
   { key: 'size', label: 'Size', ends: ['Small', 'Large'], spread: hump(0.34, 0.17, 701), middle: 0.35, middleText: '$9B', places: { QAWLD: { at: 0.78, text: '$168B' }, QAWSM: { at: 0.2, text: '$3B' }, QA500: { at: 0.84, text: '$241B' }, QADIV: { at: 0.66, text: '$74B' } } },
-  { key: 'price', label: 'Price to earnings', ends: ['Low', 'High'], spread: hump(0.42, 0.18, 703), middle: 0.43, middleText: '17.2', places: { QAWLD: { at: 0.56, text: '20.8' }, QAWSM: { at: 0.39, text: '16.1' }, QA500: { at: 0.65, text: '23.9' }, QADIV: { at: 0.25, text: '12.8' } } },
+  { key: 'price', label: 'Price to earnings', ends: ['Low', 'High'], spread: hump(0.42, 0.18, 703), middle: 0.43, middleText: '17.2', places: { QAWLD: { at: 0.56, text: latest(QAWLD_HOLDINGS.price.measures[0].series.points).value.toFixed(1) }, QAWSM: { at: 0.39, text: '16.1' }, QA500: { at: 0.65, text: '23.9' }, QADIV: { at: 0.25, text: '12.8' } } },
   { key: 'profit', label: 'Profit on equity', ends: ['Low', 'High'], spread: hump(0.45, 0.15, 705), middle: 0.46, middleText: '11%', places: { QAWLD: { at: 0.68, text: '19%' }, QAWSM: { at: 0.36, text: '8%' }, QA500: { at: 0.76, text: '23%' }, QADIV: { at: 0.58, text: '15%' } } },
   { key: 'growth', label: 'Sales growth, 5 years', ends: ['Shrinking', 'Fast'], spread: hump(0.48, 0.16, 707), middle: 0.48, middleText: '4% a year', places: { QAWLD: { at: 0.57, text: '7% a year' }, QAWSM: { at: 0.6, text: '8% a year' }, QA500: { at: 0.63, text: '9% a year' }, QADIV: { at: 0.41, text: '2% a year' } } },
 ]
@@ -452,7 +460,8 @@ const slots = (year: number, value: (payout: SeriesPoint) => number) => ['03', '
 const yearColumns = (scale: (year: number) => number, digits: number, withLine: boolean): ColumnPeriod[] => PAY_YEARS.map((year) => ({
   key: String(year), label: String(year),
   values: slots(year, (payout) => round(payout.value * scale(year), digits + 1)),
-  total: round(sum(paidIn(year).map((payout) => payout.value)) * scale(year), digits),
+  // From the cents of one share, so that 100 shares are paid a hundred times what one is.
+  total: round(round(sum(paidIn(year).map((payout) => payout.value)), 2) * scale(year), digits),
   ...(withLine ? { line: round(sum(paidIn(year).map((payout) => realPaid.get(payout.date)!)) * scale(year), digits) } : {}),
   ...(year === 2007 ? { open: 'from March' } : {}),
 }))
@@ -530,10 +539,10 @@ export const QAWLD_INCOME: FundIncome = {
   next: {
     today: LAST_DAY,
     quarters: [
-      quarterOf('2026-03-17', '2026-06-15', 'Mar to Jun', 1001, paidOn('2026-06'), '2026-06-14'),
-      quarterOf('2026-06-16', '2026-09-15', 'Jun to Sep', 1003, paidOn('2026-09'), '2026-09-14'),
-      quarterOf('2026-09-16', '2026-12-15', 'Sep to Dec', 1005, paidOn('2026-12'), '2026-12-14'),
-      quarterOf('2026-12-16', '2027-03-15', 'Dec to Mar', 1007, null, '2027-02-12'),
+      quarterOf('2026-03-17', '2026-06-15', 'Jun 2026', 1001, paidOn('2026-06'), '2026-06-14'),
+      quarterOf('2026-06-16', '2026-09-15', 'Sep 2026', 1003, paidOn('2026-09'), '2026-09-14'),
+      quarterOf('2026-09-16', '2026-12-15', 'Dec 2026', 1005, paidOn('2026-12'), '2026-12-14'),
+      quarterOf('2026-12-16', '2027-03-15', 'Mar 2027', 1007, null, '2027-02-12'),
     ],
   },
   record: {

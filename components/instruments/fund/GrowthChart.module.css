@@ -1,9 +1,9 @@
-.title {
-  margin: -0.5rem 0 0;
-  color: var(--text-small);
-  font-size: 0.8125rem;
+.of {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
 }
 
 .waiting {
-  min-height: 24rem;
+  min-height: 30rem;
 }

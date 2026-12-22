@@ -33,12 +33,12 @@ export default function MemberChanges({ events, from, to, ariaLabel, defaultKey 
   from: string
   to: string
   ariaLabel: string
-  /** The one chosen on opening; the latest by default. */
+  /** The one chosen on opening; the latest to join by default. */
   defaultKey?: string
 }) {
   const reasons = useMemo(() => ['All', ...new Set(events.map((event) => event.reason))], [events])
   const [reason, setReason] = useState('All')
-  const [chosen, setChosen] = useState(defaultKey ?? events.at(-1)?.key ?? '')
+  const [chosen, setChosen] = useState(defaultKey ?? events.findLast((event) => event.side === 'in')?.key ?? '')
   const shown = events.filter((event) => reason === 'All' || event.reason === reason)
   const picked = shown.find((event) => event.key === chosen) ?? shown.at(-1)
   const most = Math.max(...events.map((event) => event.weight))
@@ -67,20 +67,20 @@ export default function MemberChanges({ events, from, to, ariaLabel, defaultKey 
               const x = scaleOf(timeOf(from), timeOf(to), 14, width - 14)
               const ticks = timeTicks(timeOf(from), timeOf(to), compact ? 4 : 8)
               const labels = placeXLabels(ticks.map((tick, index) => ({ index, label: tick.label })), ticks.map((tick) => ({ date: String(tick.time), x: x(tick.time) })), 14, width - 28)
-              const radius = (weight: number) => 4 + Math.sqrt(weight / most) * (compact ? 5 : 8)
+              const radius = (weight: number) => 4 + Math.sqrt(weight / most) * (compact ? 5 : 11)
               // Marks of the same months stand further out, so none hides another.
               const levels = new Map((['in', 'out'] as const).flatMap((side) => {
                 const own = shown.filter((event) => event.side === side)
                 const taken: { x: number; level: number }[] = []
                 return own.map((event) => {
-                  const place = x(timeOf(event.date)), reach = compact ? 15 : 21
+                  const place = x(timeOf(event.date)), reach = compact ? 15 : 27
                   let level = 0
                   while (taken.some((item) => item.level === level && Math.abs(item.x - place) < reach)) level += 1
                   taken.push({ x: place, level })
                   return [event.key, level] as const
                 })
               }))
-              const most1 = Math.max(1, ...levels.values()), rise = Math.min(compact ? 17 : 23, (middle - 30) / (most1 + 0.6))
+              const most1 = Math.max(1, ...levels.values()), rise = Math.min(compact ? 20 : 34, (middle - 30) / (most1 + 0.6))
               return (
                 <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
                   <svg width={width} height={height} className={styles.svg} aria-hidden="true">
@@ -103,7 +103,7 @@ export default function MemberChanges({ events, from, to, ariaLabel, defaultKey 
                         tabIndex={event.key === picked?.key ? 0 : -1}
                         aria-label={`${event.name}, ${event.side === 'in' ? 'joined' : 'left'} ${formatInstrumentDate(event.date)}, ${event.reason.toLowerCase()}, ${formatInstrumentValue(event.weight, SHARE)} of the index`}
                         title={event.name}
-                        style={{ left: x(timeOf(event.date)), top: middle + sign * (16 + (levels.get(event.key) ?? 0) * rise), width: size, height: size }}
+                        style={{ left: x(timeOf(event.date)), top: middle + sign * ((compact ? 16 : 22) + (levels.get(event.key) ?? 0) * rise), width: size, height: size }}
                         onClick={() => pick(event.key)}
                       />
                     )
@@ -127,7 +127,7 @@ export default function MemberChanges({ events, from, to, ariaLabel, defaultKey 
 /** The chosen one against the index, twelve months each side of its day. */
 function Around({ change }: { change: MemberChange }) {
   const { around } = change
-  const end = around[around.length - 1], stopped = end.month < 12
+  const end = around[around.length - 1], stopped = Boolean(change.ended)
   const said = `Before: ${formatSignedInstrumentValue(-around[0].value, POINTS)}. ${stopped ? 'Trading ended.' : `After: ${formatSignedInstrumentValue(end.value, POINTS)}.`}`
   return (
     <section className={styles.around} aria-label={`${change.name} against the index`}>
@@ -135,7 +135,7 @@ function Around({ change }: { change: MemberChange }) {
       <p className={styles.fact}>{change.side === 'in' ? 'Joined' : 'Left'} {formatInstrumentDate(change.date)} · {change.reason.toLowerCase()} · {formatInstrumentValue(change.weight, SHARE)}</p>
       <dl className={styles.figures}>
         <div><dt>12 months before</dt><dd>{formatSignedInstrumentValue(-around[0].value, POINTS)}</dd></div>
-        <div><dt>12 months after</dt><dd>{stopped ? 'Trading ended' : formatSignedInstrumentValue(end.value, POINTS)}</dd></div>
+        <div><dt>{stopped || end.month === 12 ? '12 months' : `${end.month} month${end.month === 1 ? '' : 's'}`} after</dt><dd>{stopped ? 'Trading ended' : formatSignedInstrumentValue(end.value, POINTS)}</dd></div>
       </dl>
       <ChartLegend items={[{ key: 'gap', label: 'Against the index', look: 'measure' }]} />
       <div className={styles.small} role="img" aria-label={said}>

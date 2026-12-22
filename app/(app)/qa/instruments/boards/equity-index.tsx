@@ -25,16 +25,14 @@ function Overview({ index }: { index: IndexOverview }) {
       <InstrumentPage
         facts={index.facts}
         lead={(
-          <InstrumentPanel title="Growth">
-            <GrowthChart
-              views={index.history}
-              amount={100}
-              bases={[{ key: 'before', label: 'Before tax' }, { key: 'after', label: 'After 30% dividend tax' }]}
-              basisLabel="Dividends"
-              of={index.through.name}
-              spans={index.falls}
-            />
-          </InstrumentPanel>
+          <GrowthChart
+            views={index.history}
+            amount={100}
+            bases={[{ key: 'before', label: 'Before tax' }, { key: 'after', label: 'After 30% dividend tax' }]}
+            basisLabel="Dividends"
+            of={index.through}
+            spans={index.falls}
+          />
         )}
         rail={<ConnectedTo connections={index.connections} miniPeriod="12 months" />}
       >

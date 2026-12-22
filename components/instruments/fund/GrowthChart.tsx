@@ -1,10 +1,12 @@
 'use client'
 
 import { Suspense, useMemo, useState } from 'react'
+import Link from 'next/link'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { useReaderCurrency } from '@/components/instruments/ByCurrency'
 import { ChoiceControl, ChoiceRow, type ChoiceOption } from '@/components/instruments/Choice'
 import { formatInstrumentValue } from '@/lib/instruments/format'
+import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import type { HistoryView, HistoryViews } from '@/lib/instruments/fund'
 import type { SeriesArea, SeriesSpan } from '@/lib/instruments/view'
 import { usePeriodFollow } from './PeriodFollow'
@@ -26,8 +28,8 @@ type Props = {
   amounts?: readonly number[]
   bases: readonly ChoiceOption[]
   basisLabel: string
-  /** Named under the title: the fund the lines are of. */
-  of?: string
+  /** Named beside the title: the fund the lines are of. */
+  of?: { name: string; href: string }
   area?: SeriesArea
   spans?: readonly SeriesSpan[]
 }
@@ -49,13 +51,12 @@ function Growth({ views, amount, amounts = [amount], bases, basisLabel, of, area
   const shown = useMemo(() => forAmount(view, put / amount), [view, put, amount])
   const known = shown.ranges.some((item) => item.key === range) ? range : '1Y'
   return (
-    <>
-      <p className={styles.title}>{written(put, currency)}{of ? ` in ${of}` : ' put in'}{basis === 'real' ? ', in today’s money' : ''}</p>
+    <InstrumentPanel title="Growth" meta={<>{written(put, currency)}{of ? <> in <Link prefetch={false} href={of.href} className={styles.of}>{of.name}</Link></> : ' put in'}{basis === 'real' ? ', in today’s money' : ''}</>}>
       <SeriesChart ariaLabel="Growth" unit={{ kind: 'money', currency }} series={shown.series} ranges={shown.ranges} range={known} onRangeChange={setRange} area={area} spans={spans} />
       <ChoiceRow>
         <ChoiceControl options={bases} value={basis} onChange={setBasis} label={basisLabel} analyticsId="instrument_growth_basis" />
         <ChoiceControl options={amounts.map((value) => ({ key: String(value), label: written(value, currency) }))} value={String(put)} onChange={(key) => setPut(Number(key))} label="Amount" analyticsId="instrument_growth_amount" />
       </ChoiceRow>
-    </>
+    </InstrumentPanel>
   )
 }

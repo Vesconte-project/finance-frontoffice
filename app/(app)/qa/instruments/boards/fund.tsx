@@ -40,16 +40,14 @@ function Overview({ fund, inside }: { fund: FundOverview; inside: string }) {
       <InstrumentPage
         facts={fund.facts}
         lead={(
-          <InstrumentPanel title="Growth">
-            <GrowthChart
-              views={fund.growth}
-              amount={fund.amount}
-              amounts={[1_000, 10_000, 100_000]}
-              bases={[{ key: 'nominal', label: 'Before inflation' }, { key: 'real', label: 'After inflation' }]}
-              basisLabel="Inflation"
-              area={{ label: 'What payouts added', between: ['return', 'price'] }}
-            />
-          </InstrumentPanel>
+          <GrowthChart
+            views={fund.growth}
+            amount={fund.amount}
+            amounts={[1_000, 10_000, 100_000]}
+            bases={[{ key: 'nominal', label: 'Before inflation' }, { key: 'real', label: 'After inflation' }]}
+            basisLabel="Inflation"
+            area={{ label: 'What payouts added', between: ['return', 'price'] }}
+          />
         )}
         rail={<ConnectedTo connections={fund.connections} miniPeriod="12 months" />}
       >

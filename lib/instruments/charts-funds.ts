@@ -89,7 +89,9 @@ export type MemberChange = {
   reason: string
   /** Share of the index on the day, in percent. */
   weight: number
-  /** The company against the index, in points, by months from the change (−12 to 12). It ends where trading did. */
+  /** Its shares stopped trading that day. */
+  ended?: boolean
+  /** The company against the index, in points, by months from the change (−12 to 12). It ends where trading did, or today. */
   around: readonly { month: number; value: number }[]
 }
 

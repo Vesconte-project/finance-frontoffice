@@ -75,7 +75,7 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   const named = (row: HeatRow, c: number) => (short ? titleOf(row, c) : `${row.label}, ${titleOf(row, c)}`)
 
   return (
-    <div className={styles.root} data-names={short ? 'beside' : 'above'}>
+    <div className={styles.root} data-names={short ? 'beside' : 'above'} data-long-names={short && rows.some((row) => row.label.length === 5) ? 'true' : undefined}>
       <Key scale={scale} tint={tint} />
       <div ref={ref} className={styles.frame} {...handlers}>
         <table role="grid" aria-label={ariaLabel} className={styles.grid} data-written={written ? 'true' : undefined} data-tight={columns.length > 7 ? 'true' : undefined} style={{ '--columns': columns.length } as CSSProperties}>

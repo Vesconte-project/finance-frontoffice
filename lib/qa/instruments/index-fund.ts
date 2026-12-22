@@ -50,7 +50,7 @@ const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentS
   return [
     { key: 'dividends', label: 'With dividends', points: all },
     { key: 'price', label: 'Price only', points: inCurrency(US_PRICE, currency) },
-    { key: 'real', label: 'With dividends, after inflation', points: afterInflation(all, currency, LAST_DAY) },
+    { key: 'real', label: 'After inflation', points: afterInflation(all, currency, LAST_DAY) },
   ]
 }
 const HISTORY = Object.fromEntries(['USD', 'EUR'].map((currency) => [currency, Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2)]))]))
@@ -106,7 +106,7 @@ function mapOf(grouping: 'sector' | 'zone', from: Stop): TreemapGroup[] {
     const members = [
       ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code), change: round(returnBetween(code, from, LAST_DAY)) })),
       ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, change: round((restGain / rest) * 100) }] : []),
-    ].sort((a, b) => b.weight - a.weight)
+    ]
     const weight = round(sum(members.map((member) => member.weight)))
     return { key, name: grouping === 'sector' ? SECTORS[key as SectorKey] : key, weight, change: round(sum(members.map((member) => member.weight * member.change)) / weight), members }
   }).sort((a, b) => b.weight - a.weight)
@@ -179,7 +179,7 @@ export const SP500: IndexOverview = {
   beside: { series: { USD: beside('USD'), EUR: beside('EUR') }, ranges: BESIDE_RANGES.map(({ key, months }) => ({ key, from: daysBefore(months) })), shown: ['us', 'world', 'europe', 'japan', 'emerging'] },
   due: {
     lanes: [{ key: 'results', label: 'Results' }, { key: 'economy', label: 'Economy' }, { key: 'dividends', label: 'Dividends' }, { key: 'index', label: 'Members' }],
-    events: EVENTS, from: '2026-12-18', to: '2027-01-15', today: LAST_DAY,
+    events: EVENTS, from: '2026-12-15', to: '2027-01-17', today: LAST_DAY,
   },
   connections: [
     { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(FUND.series.find((line) => line.key === 'price')!.points, '1Y', PRICE_CHANGE) },
@@ -277,9 +277,10 @@ const CHANGES: MemberChange[] = (() => {
   const random = seeded(2401)
   const gone = ['Qa Old Works', 'Qa Television', 'Qa Personal Computers', 'Qa Smartphones', 'Qa Household Goods', 'Qa Department Stores', 'Qa General Machines', 'Qa Home Computers', 'Qa Network Routers', 'Qa Crude Trading', 'Qa Coal', 'Qa Shoes', 'Qa Magazines', 'Qa Cruise Line', 'Qa Radio', 'Qa Offices', 'Qa Discount Broker', 'Qa Printers', 'Qa Toys', 'Qa Tractors', 'Qa Regional Bank', 'Qa Shale', 'Qa Games', 'Qa Cable']
   const reasons: Record<string, readonly [string, number]> = { 'Qa Old Works': ['Bought', 2023], 'Qa Television': ['Failed', 2022], 'Qa Personal Computers': ['Shrank', 2024], 'Qa Smartphones': ['Bought', 2024], 'Qa Household Goods': ['Bought', 2022], 'Qa Department Stores': ['Failed', 2017], 'Qa General Machines': ['Shrank', 2018], 'Qa Home Computers': ['Bought', 2016], 'Qa Network Routers': ['Shrank', 2019], 'Qa Crude Trading': ['Shrank', 2021] }
-  const around = (side: 'in' | 'out', reason: string) => {
+  const around = (side: 'in' | 'out', reason: string, date: string) => {
     const [before, after] = side === 'in' ? [32 + random() * 40, -4 + (random() - 0.5) * 26] : reason === 'Bought' ? [18 + random() * 20, 0] : reason === 'Failed' ? [-62 - random() * 20, -30] : [-34 - random() * 18, 6 + (random() - 0.4) * 24]
-    const last = side === 'out' && (reason === 'Bought' || reason === 'Failed') ? 0 : 12
+    const known = Math.min(12, (2026 - Number(date.slice(0, 4))) * 12 + 12 - Number(date.slice(5, 7)))
+    const last = side === 'out' && (reason === 'Bought' || reason === 'Failed') ? 0 : known
     let wander = 0
     return Array.from({ length: 13 + last }, (_, index) => {
       const month = index - 12
@@ -290,11 +291,13 @@ const CHANGES: MemberChange[] = (() => {
   }
   const out = gone.map((name, index): MemberChange => {
     const [reason, year] = reasons[name] ?? [['Shrank', 'Bought', 'Shrank', 'Split off'][index % 4], 2010 + ((index * 5) % 17)]
-    return { key: `out-${name}`, name, side: 'out', reason, date: `${year}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`, weight: round(reason === 'Bought' ? 0.09 + random() * 0.22 : 0.02 + random() * 0.05), around: around('out', reason) }
+    const date = `${year}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`
+    return { key: `out-${name}`, name, side: 'out', reason, ended: reason === 'Bought' || reason === 'Failed', date, weight: round(reason === 'Bought' ? 0.09 + random() * 0.22 : 0.02 + random() * 0.05), around: around('out', reason, date) }
   })
   const joined = MEMBERS.filter((member) => (JOINED.get(member.code) ?? 0) >= 2010).map((member, index): MemberChange => {
     const reason = index % 6 === 5 ? 'Split off' : 'Grew'
-    return { key: `in-${member.code}`, name: member.name, href: stockHref(member.code), side: 'in', reason, date: `${JOINED.get(member.code)}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`, weight: round(0.06 + random() * 0.3), around: around('in', reason) }
+    const date = `${JOINED.get(member.code)}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`
+    return { key: `in-${member.code}`, name: member.name, href: stockHref(member.code), side: 'in', reason, date, weight: round(0.06 + random() * 0.3), around: around('in', reason, date) }
   })
   return [...out, ...joined].filter((change) => change.date <= LAST_DAY).sort((a, b) => a.date.localeCompare(b.date))
 })()
@@ -313,7 +316,7 @@ const UNCHANGED = UNCHANGED_FROM.map((year) => {
   })
   const series: InstrumentSeries[] = [
     { key: 'index', label: 'The index as it changed', points: kept.map((point) => ({ date: point.date, value: round((point.value / kept[0].value) * 100) })) },
-    { key: 'list', label: `The ${year} list, never changed`, points: list },
+    { key: 'list', label: 'The old list, never changed', points: list },
   ]
   return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE })) }
 })

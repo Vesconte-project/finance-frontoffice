@@ -37,4 +37,8 @@
   .grid {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
+
+  .dots {
+    grid-area: 1 / 2 / span 2;
+  }
 }

@@ -46,7 +46,7 @@ const INSIDE: TreemapGroup[] = kinds.map((kind) => ({
       ? ([['1 to 3 years', 13.1], ['3 to 5 years', 10.2], ['5 to 10 years', 11.9], ['10 to 20 years', 4.3], ['Over 20 years', 6.1]] as const).map(([name, weight]) => ({ key: name, name, weight, href: boardHref('yields', 'united-states') }))
       : ISSUERS.filter((issuer) => issuer[2] === kind).map(([key, name, , , weight, href]) => ({ key, name, weight, href, ...(key.startsWith('QA') ? { code: key } : {}) }))),
     ...(restOf(kind) > 0 ? [{ key: `${kind}-rest`, name: 'Others', weight: restOf(kind), kind: 'rest' as const }] : []),
-  ].sort((a, b) => b.weight - a.weight),
+  ],
 }))
 
 /** By the year they fall due and by grade, on each report's date. */
@@ -70,7 +70,8 @@ const LADDER = REPORTS.map((date, frame) => {
     const values = GRADES.map((grade) => round((whole * mix[grade.key as keyof typeof mix]) / all))
     return { key: String(year), label: String(year), name: `Due in ${year}`, values, total: round(sum(values)) }
   })
-  return { date, columns }
+  // Each report begins at its own first year: a bond leaves the index in its last one.
+  return { date, columns: columns.filter((column) => column.total! > 0) }
 })
 
 /* ---------- Overview ---------- */
@@ -113,7 +114,7 @@ const converted = (currency: string) => {
 }
 
 export const QABND: FundOverview = {
-  identity: { kind: 'fund', name: 'Qa US Bond ETF', code: 'QABND', line: 'ETF · follows the Qa US Bond Index', ...converted('USD'), converted: { EUR: converted('EUR') } },
+  identity: { kind: 'fund', name: 'Qa US Bond ETF', code: 'QABND', line: 'ETF', lineEnd: 'follows the Qa US Bond Index', ...converted('USD'), converted: { EUR: converted('EUR') } },
   facts: [
     { key: 'cost', label: 'Yearly cost', value: { number: 0.03, unit: EXACT }, note: '$3 on $10,000' },
     { key: 'size', label: 'Fund size', value: { number: SIZE, unit: { kind: 'money-compact', currency: 'USD' } } },
@@ -190,7 +191,7 @@ export const QABND_HOLDINGS: FundHoldings = {
     own: { key: 'QABND', code: 'QABND', name: 'Qa US Bond ETF' },
     peers: ([['QATOT', 'Qa Total Bond ETF', 81.3, 8204], ['QAGOV', 'Qa Government Bond ETF', 43.9, 311], ['QACRP', 'Qa Company Bond ETF', 17.6, 2471]] as const).map(([code, name, shared, names], order) => ({
       key: code, code, name, href: stockHref(code), shared, names,
-      largest: ROWS.filter((row) => (code === 'QAGOV' ? row.cells.kind === 'US government' : code === 'QACRP' ? row.cells.kind === 'Companies' : true)).slice(0, 6).map((row) => ({ key: row.key, name: `${row.name}, ${row.cells.due}`, href: row.href, own: row.weight, other: round(row.weight * [0.92, 2.2, 3.9][order]) })),
+      largest: ROWS.filter((row) => (code === 'QAGOV' ? row.cells.kind === 'US government' : code === 'QACRP' ? row.cells.kind === 'Companies' : true)).slice(0, 9).map((row) => ({ key: row.key, name: `${row.name}, ${row.cells.due}`, href: row.href, own: row.weight, other: round(row.weight * [0.92, 2.2, 3.9][order]) })),
     })),
     pairs: { 'QABND>QATOT': 81.3, 'QATOT>QABND': 81.3, 'QABND>QAGOV': 43.9, 'QAGOV>QABND': 43.9, 'QABND>QACRP': 17.6, 'QACRP>QABND': 17.6, 'QATOT>QAGOV': 41.2, 'QAGOV>QATOT': 41.2, 'QATOT>QACRP': 19.3, 'QACRP>QATOT': 19.3, 'QAGOV>QACRP': 0, 'QACRP>QAGOV': 0 },
   },
