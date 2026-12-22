@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({ params }: { params: Promise<{ ticker: string }> }): Promise<Metadata> {
   const { ticker } = await params
   return {
-    title: `${ticker.toUpperCase()} Relationships - Vesconte`,
+    title: 'Relationships',
     description: `Where ${ticker.toUpperCase()} sits on the weekly market atlas and the companies it moves with.`,
   }
 }

@@ -84,7 +84,7 @@ test('homepage canonical metadata resolves against the configured public origin'
 
   assert.match(layout, /metadataBase:\s*new URL\(siteOrigin\(\)\)/)
   assert.match(homepage, /alternates:\s*\{ canonical: '\/' \}/)
-  assert.match(homepage, /openGraph:\s*\{ url: '\/' \}/)
+  assert.match(homepage, /openGraph:\s*\{ url: '\/', title: HOME_SHARE_TITLE \}/)
 })
 
 test('security contact is published at the standard well-known path', () => {

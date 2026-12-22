@@ -38,7 +38,7 @@ const readThesis = cache(async (thesisId: string) => {
   return load(() => source.getThesis(thesisId))
 })
 
-/** Each evidence page under Checks names itself in the document title: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"); every other view is the run. */
+/** Each evidence page under Checks names itself in the document title: "Placebo and leakage · Dec 4 run" (§9 "Focus on arrival"); every other view is the run. */
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const [{ id }, query] = await Promise.all([params, searchParams])
   const page = one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null

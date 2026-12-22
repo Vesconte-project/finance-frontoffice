@@ -2,6 +2,8 @@ import StockMethodologyResearch from '@/components/stocks/StockMethodologyResear
 import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getStockResearchData } from '@/lib/stock-research'
 
+export const metadata = { title: 'Methodology' }
+
 export default async function StockMethodologyPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker: rawTicker } = await params
   const ticker = rawTicker.toUpperCase()

@@ -213,7 +213,7 @@ export const STATE_COPY = {
   'atlas.unpublished': {
     status: 'empty',
     surface: 'page',
-    section: 'Market atlas',
+    section: 'Correlation',
     statusLabel: 'Being built',
     title: 'The weekly atlas isn’t published yet',
     primary: 'Open weekly ranking',
@@ -223,7 +223,7 @@ export const STATE_COPY = {
   'atlas.failed': {
     status: 'error',
     surface: 'page',
-    section: 'Market atlas',
+    section: 'Correlation',
     statusLabel: 'Error',
     title: 'The atlas didn’t load',
     primary: 'Try again',

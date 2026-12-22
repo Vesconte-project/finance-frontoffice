@@ -7,6 +7,8 @@ import { annualSeries, incomeSeries, reportedYears } from '@/lib/statement-readi
 import { getStockResearchIdentity } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
+export const metadata = { title: 'Financials' }
+
 export default async function FinancialsPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[] }> }) {
   const { ticker: rawTicker } = await params
   const ticker = rawTicker.toUpperCase()

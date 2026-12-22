@@ -12,6 +12,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 import { stateCopy } from '@/lib/state-copy'
 
+export const metadata = { title: 'Panels' }
 export const dynamic = 'force-dynamic'
 
 const STOCKS_SHOWN = 8

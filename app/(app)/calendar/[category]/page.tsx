@@ -1,9 +1,20 @@
+import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import CalendarStage from '@/components/calendar/CalendarStage'
 import type { CalendarQuery } from '@/components/calendar/CalendarLanding'
 import type { CalendarCategory } from '@/lib/calendar-model'
 
 export const dynamic = 'force-dynamic'
+
+const TITLES: Partial<Record<string, string>> = {
+  earnings: 'Earnings calendar',
+  dividends: 'Dividend calendar',
+  macro: 'Economic calendar',
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
+  return { title: TITLES[(await params).category] ?? 'Not found' }
+}
 
 const categories = new Set<CalendarCategory>(['earnings', 'dividends', 'macro'])
 

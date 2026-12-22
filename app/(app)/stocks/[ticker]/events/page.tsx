@@ -6,6 +6,8 @@ import { getClosesIn } from '@/lib/finance'
 import { getStockResearchIdentity } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
+export const metadata = { title: 'Events' }
+
 function isoDate(value: Date): string {
   return value.toISOString().slice(0, 10)
 }

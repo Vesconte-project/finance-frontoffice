@@ -12,6 +12,7 @@ import { getAiResearchRunById, type AiResearchRun } from '@/lib/ai-research'
 import { PlatformError } from '@/lib/platform-client'
 import { stateCopy } from '@/lib/state-copy'
 
+export const metadata = { title: 'Saved answer' }
 export const dynamic = 'force-dynamic'
 
 function asRunId(value: string): string | null {

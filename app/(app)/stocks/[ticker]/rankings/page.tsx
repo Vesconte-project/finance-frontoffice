@@ -2,6 +2,8 @@ import StockRankingsResearch from '@/components/stocks/StockRankingsResearch'
 import { getTickerReadingsPayload } from '@/lib/canonical-research'
 import { parseTickerReadings } from '@/lib/ticker-readings'
 
+export const metadata = { title: 'Rankings' }
+
 /**
  * A company's standing in each ranking. Free to every reader, so nothing here
  * depends on the session.

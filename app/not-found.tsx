@@ -3,10 +3,11 @@ import Link from 'next/link'
 import AppLayout from '@/app/(app)/layout'
 import { buttonClass } from '@/components/ui/Button'
 import PromptPanel from '@/components/ui/PromptPanel'
+import { brandedTitle } from '@/lib/page-title'
 import { stateCopy } from '@/lib/state-copy'
 
 export const metadata: Metadata = {
-  title: 'Not found | Vesconte',
+  title: { absolute: brandedTitle('Not found') },
   robots: { index: false, follow: false },
 }
 

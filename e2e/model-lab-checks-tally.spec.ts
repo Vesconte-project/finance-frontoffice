@@ -204,7 +204,7 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   await expect(page.locator('[data-evidence-entry="calib"]')).toContainText('Beats base rate (locked)')
   await luck.getByRole('link').click()
   await expect(page).toHaveURL(/evidence=luck$/)
-  await expect(page).toHaveTitle(/^Could it be luck\? · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
+  await expect(page).toHaveTitle(/^Could it be luck\? · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
   // One block, headed by its own title, which takes focus on arrival; the plan's panel over its shape (C2-luck-locked).
   await expect(page.getByRole('heading', { name: 'Could it be luck?', exact: true })).toBeFocused()
   const locked = page.locator('[data-luck-locked]')
@@ -219,7 +219,7 @@ test('All evidence on Pro: luck is locked by plan, and each page names itself, f
   // "‹ All evidence" returns to the index with focus on the entry of the page left.
   await nav.getByRole('link', { name: '‹ All evidence' }).click()
   await expect(page).toHaveURL(/evidence=all#evidence-entry-luck$/)
-  await expect(page).toHaveTitle(/^All evidence · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
+  await expect(page).toHaveTitle(/^All evidence · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
   await expect(page.locator('#evidence-entry-luck a')).toBeFocused()
   // Every entry, What drove it included, names what the run served, or Being built: never an empty status.
   for (const entry of await page.locator('[data-evidence-entry]').all()) await expect(entry.locator('a > span').nth(1)).not.toBeEmpty()
@@ -388,7 +388,7 @@ test('Back from an evidence page returns to the row, with focus on its link', as
     if (width < 768) await lineButton(page, 'guards').click()
     await page.locator('#check-snapshot_by_content_hash a').click()
     await expect(page).toHaveURL(/evidence=tested/)
-    await expect(page).toHaveTitle(/^What was tested · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
+    await expect(page).toHaveTitle(/^What was tested · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
     await page.goBack()
     await expect(page).toHaveURL(/tab=checks#check-snapshot_by_content_hash$/)
     await expect(page.locator('#check-snapshot_by_content_hash a')).toBeFocused()
@@ -398,7 +398,7 @@ test('Back from an evidence page returns to the row, with focus on its link', as
 test('Placebo and leakage on a phone: each group behind one line that keeps its values, within 1700 px closed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page, `${QUIET}?tab=checks&evidence=leak`, 'role=investor;plan=internal;detail=audit')
-  await expect(page).toHaveTitle(/^Placebo and leakage · [A-Z][a-z]{2} \d{1,2} run · Model Lab$/)
+  await expect(page).toHaveTitle(/^Placebo and leakage · [A-Z][a-z]{2} \d{1,2} run · Vesconte$/)
   await expect(page.getByRole('heading', { name: 'Placebo and leakage', exact: true })).toBeFocused()
   const lines = page.locator('[data-phone-line^="audit-"]')
   expect(await lines.count()).toBeGreaterThan(0)
