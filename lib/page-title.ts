@@ -6,8 +6,11 @@
  */
 export const PAGE_TITLE_TEMPLATE = '%s · Vesconte'
 
-/** The homepage's title, and the only one that opens with the brand. */
-export const HOME_TITLE = 'Vesconte · Market research, signals, and context'
+/** The homepage's title: the brand alone (founder, 2026-12-22). */
+export const HOME_TITLE = 'Vesconte'
+
+/** What a shared link to the homepage says, and what search engines can read beside the short title. */
+export const HOME_SHARE_TITLE = 'Vesconte · Market research, signals, and context'
 
 /** A title with the brand, for the places the template does not reach: Open Graph and the root 404. */
 export function brandedTitle(page: string): string {

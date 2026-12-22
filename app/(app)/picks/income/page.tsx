@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 const CONTENT = PICK_READING_CONTENT.income
 
 export const metadata: Metadata = {
-  title: `${CONTENT.label} stock ranking`,
+  title: `${CONTENT.label} ranking`,
   description: CONTENT.subtitle,
   alternates: { canonical: '/picks/income' },
 }

@@ -375,6 +375,6 @@ test('the run day in the h1 and the document title: "Dec 4 run", or null, never 
   assert.match(runDayTitle(tests, 'a') ?? '', /^Dec 4(, \d{4})? run$/)
   assert.equal(runDayTitle(tests, 'b'), null)
   assert.equal(runDayTitle(tests, 'missing'), null)
-  assert.equal(evidenceDocumentTitle('leak', runDayTitle(tests, 'b') ?? 'Run'), 'Placebo and leakage · Run · Model Lab')
+  assert.equal(evidenceDocumentTitle('leak', runDayTitle(tests, 'b') ?? 'Run'), 'Placebo and leakage · Run')
   assert.doesNotMatch(evidenceDocumentTitle('all', runDayTitle(tests, 'b') ?? 'Run'), /null/)
 })

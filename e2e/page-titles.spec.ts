@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test'
 
 /** What the browser tab says, as Next resolves it from the root template and each page's own title. */
 const TITLES: ReadonlyArray<readonly [path: string, title: string]> = [
-  ['/', 'Vesconte · Market research, signals, and context'],
+  ['/', 'Vesconte'],
   ['/calendar', 'Calendar · Vesconte'],
   ['/calendar/earnings', 'Earnings calendar · Vesconte'],
   ['/pricing', 'Pricing · Vesconte'],
   ['/faq', 'FAQ · Vesconte'],
-  ['/picks/income', 'Income stock ranking · Vesconte'],
+  ['/picks/weekly', "This week's ranking · Vesconte"],
+  ['/markets/network', 'Correlation · Vesconte'],
+  ['/picks/income', 'Income ranking · Vesconte'],
   // The overview shares the layout's segment, so it writes its ticker itself; the tabs take it from the layout.
   ['/stocks/QAS', 'QAS · Qa Short stock · Vesconte'],
   ['/stocks/qas/financials', 'QAS Financials · Vesconte'],
@@ -36,7 +38,9 @@ test('the title follows the reader from one company tab to the next', async ({ p
   await expect(page).toHaveTitle('QAS Financials · Vesconte')
 })
 
-test('Open Graph carries the brand too', async ({ page }) => {
+test('Open Graph carries the brand too, and the homepage says there what the site is', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Vesconte · Market research, signals, and context')
   await page.goto('/faq')
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'FAQ · Vesconte')
 })

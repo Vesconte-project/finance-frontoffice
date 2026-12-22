@@ -52,7 +52,7 @@ test('one separator, the page first and the brand last, except on the homepage',
   assert.equal(PAGE_TITLE_TEMPLATE.replace('%s', 'Calendar'), 'Calendar · Vesconte')
   assert.equal(brandedTitle('Calendar'), PAGE_TITLE_TEMPLATE.replace('%s', 'Calendar'))
   assert.equal(companyTabTemplate('AMZN').replace('%s', 'Financials'), 'AMZN Financials · Vesconte')
-  assert.ok(HOME_TITLE.startsWith('Vesconte · '))
+  assert.equal(HOME_TITLE, 'Vesconte')
 })
 
 test('a company title leads with its ticker and drops the legal form', () => {
