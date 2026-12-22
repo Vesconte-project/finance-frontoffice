@@ -1,4 +1,4 @@
-import type { DatedFrame, TreemapGroup } from '@/lib/instruments/charts'
+import type { DatedFrame, SplitPart, SplitTotal, TreemapGroup } from '@/lib/instruments/charts'
 import { LAST_DAY, seeded } from '@/lib/qa/instruments/seed'
 
 /** Invented examples for the charts of parts and wholes. Every number is made up and the same on every load. */
@@ -82,3 +82,45 @@ export const HOLDING_FRAMES: DatedFrame[] = QUARTERS.map((date, index) => {
     left: before.filter((row) => !rows.some((item) => item.code === row.code)).map(({ name, code, value }) => ({ key: code, name, value, fate: BOUGHT[code] })),
   }
 })
+
+export const RETURN_SPLIT: { parts: SplitPart[]; total: SplitTotal } = {
+  parts: [
+    { key: 'profits', name: 'Profits grew', value: 7.4 },
+    { key: 'price', name: 'Price paid for them', value: -2.1 },
+    { key: 'payouts', name: 'Payouts', value: 2.3 },
+    { key: 'currency', name: 'Currency', value: -1.3 },
+  ],
+  total: { name: 'My return', value: 6.3 },
+}
+/** The parts fall 0.9 short of the total: the difference is drawn. */
+export const YIELD_SPLIT: { parts: SplitPart[]; total: SplitTotal } = {
+  parts: [{ key: 'real', name: 'Real yield', value: 1.6 }, { key: 'inflation', name: 'Inflation priced in', value: 1.7 }],
+  total: { name: '10-year yield', value: 4.2 },
+}
+export const CONTRIBUTIONS: { parts: SplitPart[]; total: SplitTotal } = {
+  parts: [
+    { key: 'QACS', name: 'Qa Cloud Systems', value: 1.12, href: '/stocks/QACS' },
+    { key: 'QAQ', name: 'Qa Fifteen Years of Quarters Inc.', value: 0.84, href: '/stocks/QAQ' },
+    { key: 'QASW', name: 'Qa Semiconductor Works', value: -0.78, href: '/stocks/QASW' },
+    { key: 'QAMI', name: 'Qa Mutual Insurance', value: 0.52, href: '/stocks/QAMI' },
+    { key: 'QAVD', name: 'Qa Video', value: -0.49, href: '/stocks/QAVD' },
+    { key: 'QAOM', name: 'Qa Online Market', value: -0.41, href: '/stocks/QAOM' },
+    { key: 'QATB', name: 'Qa Turbines', value: 0.36, href: '/stocks/QATB' },
+    { key: 'QABA', name: 'Qa Banco do Atlântico', value: 0.28, href: '/stocks/QABA' },
+    { key: 'rest', name: '1,241 other companies', value: 1.94, kind: 'rest' },
+    { key: 'payouts', name: 'Payouts', value: 0.41 },
+    { key: 'currency', name: 'Currency', value: -0.63 },
+  ],
+  total: { name: 'Fund in 3 months', value: 3.16 },
+}
+export const INFLATION_STEPS: { start: SplitTotal; parts: SplitPart[]; total: SplitTotal } = {
+  start: { name: 'October', value: 2.9 },
+  parts: [
+    { key: 'energy', name: 'Energy', value: -0.21 },
+    { key: 'food', name: 'Food', value: 0.06 },
+    { key: 'homes', name: 'Homes', value: -0.09 },
+    { key: 'goods', name: 'Other goods', value: 0.05 },
+    { key: 'services', name: 'Other services', value: 0.09 },
+  ],
+  total: { name: 'November', value: 2.8 },
+}

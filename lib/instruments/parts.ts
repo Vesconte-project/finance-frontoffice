@@ -266,3 +266,23 @@ export function indexAt(dates: readonly string[], date: string): number {
   for (let index = 0; index < dates.length; index += 1) if (dates[index] <= date) found = index
   return found
 }
+
+const DECIMALS: Record<string, number> = { money: 2, points: 2, rate: 4, count: 0 }
+
+/** Decimals a unit is written with, by its kind; one for the kinds not listed. */
+export const unitDecimals = (kind: string): number => DECIMALS[kind] ?? 1
+
+/**
+ * The parts with the difference to the reported total, when it is more than rounding. The
+ * total is never adjusted to its parts: a gap is drawn and named.
+ */
+export function checkedParts<T extends { value: number }>(parts: readonly T[], total: number, unitKind: string): (T | { key: string; name: string; value: number; kind: 'unknown'; href?: undefined })[] {
+  const gap = unexplained(parts.map((part) => part.value), total, unitDecimals(unitKind))
+  return gap === 0 ? [...parts] : [...parts, { key: 'unexplained', name: 'Not explained', value: gap, kind: 'unknown' }]
+}
+
+/** Which shade of `PartShades.module.css` a part takes, by its place among the named parts. */
+export function partShades(parts: readonly { kind?: 'rest' | 'unknown' }[]): string[] {
+  let named = 0
+  return parts.map((part) => part.kind ?? String(named++ % 8))
+}

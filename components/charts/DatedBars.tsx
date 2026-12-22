@@ -10,7 +10,7 @@ import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/f
 import type { InstrumentDate } from '@/lib/instruments/view'
 import styles from './DatedBars.module.css'
 
-const MARKS = { entered: 'New', gone: 'Not here today' } as const
+const MARKS = { entered: 'New', gone: 'Not listed today' } as const
 
 function Name({ row, children }: { row: { href?: string; kind?: string }; children: ReactNode }) {
   return row.href && !row.kind ? <Link prefetch={false} href={row.href} className={styles.link}>{children}</Link> : <span className={styles.link}>{children}</span>
@@ -89,7 +89,7 @@ export default function DatedBars({ frames, unit, ariaLabel, dateLabel, date, de
       </ol>
       {frame.left?.length ? (
         <section className={styles.left} aria-label="Left since the date before">
-          <h4>Left since {formatInstrumentDate(dates[Math.max(0, dates.indexOf(frame.date) - 1)])}</h4>
+          <h4>Left the list since {formatInstrumentDate(dates[Math.max(0, dates.indexOf(frame.date) - 1)])}</h4>
           <ul>
             {frame.left.map((row) => (
               <li key={row.key}><Name row={row}>{row.name}</Name><span>{[row.fate, `was ${formatInstrumentValue(row.value, unit)}`].filter(Boolean).join(', ')}</span></li>

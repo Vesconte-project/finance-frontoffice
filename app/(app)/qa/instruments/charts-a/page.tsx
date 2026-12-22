@@ -3,9 +3,11 @@ import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import styles from '@/app/(app)/qa/instruments/Boards.module.css'
 import DatedBars from '@/components/charts/DatedBars'
+import SplitBar from '@/components/charts/SplitBar'
 import Treemap from '@/components/charts/Treemap'
+import Waterfall from '@/components/charts/Waterfall'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { FUND_DATE, FUND_GROUPS, HOLDING_FRAMES } from '@/lib/qa/instruments/charts-a'
+import { CONTRIBUTIONS, FUND_DATE, FUND_GROUPS, HOLDING_FRAMES, INFLATION_STEPS, RETURN_SPLIT, YIELD_SPLIT } from '@/lib/qa/instruments/charts-a'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 
 export const dynamic = 'force-dynamic'
@@ -46,6 +48,28 @@ export default function PartsGallery() {
           <DatedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} frames={HOLDING_FRAMES} dateLabel="Holdings on" defaultDate={HOLDING_FRAMES[10].date} />
         </InstrumentPanel>
       </Piece>
+      <Piece title="Split: signed parts">
+        <InstrumentPanel title="Where it came from" meta="Points a year, Dec 2016 to Dec 2026">
+          <SplitBar ariaLabel="Yearly return by source" unit={{ kind: 'percent' }} {...RETURN_SPLIT} />
+        </InstrumentPanel>
+      </Piece>
+      <Piece title="Split: parts that fall short of the total">
+        <InstrumentPanel title="What it holds" meta="Percent, Dec 18, 2026">
+          <SplitBar ariaLabel="10-year yield by part" unit={{ kind: 'percent' }} signed={false} {...YIELD_SPLIT} />
+        </InstrumentPanel>
+      </Piece>
+      <div className={styles.pair}>
+        <Piece title="Waterfall: contributors to a return">
+          <InstrumentPanel title="What moved it" meta="Points, Sep 18 to Dec 18, 2026">
+            <Waterfall ariaLabel="Contribution to the fund's return" unit={{ kind: 'percent' }} stepUnit={{ kind: 'points' }} tone="price" {...CONTRIBUTIONS} />
+          </InstrumentPanel>
+        </Piece>
+        <Piece title="Waterfall: from one level to another">
+          <InstrumentPanel title="What changed" meta="Inflation over 12 months">
+            <Waterfall ariaLabel="Change in inflation by part" unit={{ kind: 'percent' }} stepUnit={{ kind: 'points' }} {...INFLATION_STEPS} />
+          </InstrumentPanel>
+        </Piece>
+      </div>
       <p className={styles.example}>Example data</p>
     </div>
   )
