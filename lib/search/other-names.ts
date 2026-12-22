@@ -18,6 +18,7 @@ export const COMPANY_NAMES: Readonly<Record<string, readonly string[]>> = {
   'taiwan semiconductor manufacturing': ['tsmc'],
   'strategy': ['microstrategy'],
   'berkshire hathaway': ['buffett', 'warren buffett'],
+  'us bancorp': ['us bank'],
   'jpmorgan chase': ['jp morgan', 'chase bank'],
   'bank of america': ['bofa', 'merrill lynch'],
   'citigroup': ['citibank', 'citi'],
@@ -176,9 +177,9 @@ export const COMPANY_NAMES: Readonly<Record<string, readonly string[]>> = {
 /** By a phrase in the name of anything that is not a company. */
 export const THING_NAMES: ReadonlyArray<readonly [phrase: string, names: readonly string[]]> = [
   // Prices and activity
-  ['consumer price index', ['inflation', 'cpi', 'inflacao', 'ipc', 'cost of living', 'consumer prices']],
+  ['consumer price index', ['inflation', 'inflation rate', 'cpi', 'inflacao', 'ipc', 'cost of living', 'consumer prices']],
   ['cpi annual rate', ['inflation', 'inflacao', 'ipc', 'consumer prices']],
-  ['index of consumer prices', ['inflation', 'hicp', 'cpi', 'inflacao', 'ihpc', 'ipc']],
+  ['index of consumer prices', ['inflation', 'inflation rate', 'hicp', 'cpi', 'inflacao', 'ihpc', 'ipc']],
   ['inflation', ['cpi', 'consumer prices', 'inflacao', 'ipc']],
   ['less food and energy', ['core inflation', 'core cpi', 'inflacao subjacente']],
   ['personal consumption expenditures', ['pce', 'pce inflation']],

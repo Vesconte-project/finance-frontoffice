@@ -5,7 +5,7 @@ const AND = '&'
 
 /**
  * Lower case, no accents, one space between words. "J.P. Morgan" and "U.S." lose
- * their dots, "McDonald's" its apostrophe; every other mark separates words.
+ * their dots, "E.ON" too, "McDonald's" its apostrophe; every other mark separates words.
  */
 export function fold(raw: string): string {
   return raw
@@ -14,7 +14,7 @@ export function fold(raw: string): string {
     .toLowerCase()
     .replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ı/g, 'i')
     .replace(/['’`´]/g, '')
-    .replace(/\b([a-z])\.(?=[a-z]\b)/g, '$1')
+    .replace(/\b([a-z])\.(?=[a-z])/g, '$1')
     .replace(/&/g, ` ${AND} `)
     .replace(/[^\p{L}\p{N}&]+/gu, ' ')
     .trim()
@@ -25,7 +25,7 @@ export function words(folded: string): string[] {
 }
 
 /** Words that only join others. They are never needed for a match. */
-const JOINING = new Set([AND, 'and', 'the', 'of', 'e', 'y', 'und', 'et', 'de', 'do', 'da', 'dos', 'das', 'del', 'la', 'le', 'a', 'o', 'in', 'for', 'to', 'em', 'para', 'vs', 'versus'])
+const JOINING = new Set([AND, 'and', 'the', 'of', 'e', 'y', 'und', 'et', 'de', 'do', 'da', 'dos', 'das', 'del', 'la', 'le', 'los', 'las', 'du', 'des', 'a', 'o', 'in', 'for', 'to', 'em', 'para', 'vs', 'versus'])
 
 export function isJoining(word: string): boolean {
   return JOINING.has(word)

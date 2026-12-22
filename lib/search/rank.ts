@@ -1,6 +1,8 @@
-import { TOPICS, COMPANY_FORMS, KIND_WORDS, NAME_LANGUAGES, SAME_WORD } from './vocabulary'
+import { ADDS_NOTHING, COMPANY_FORMS, KIND_WORDS, SAME_WORD, TOPICS } from './vocabulary'
 import { COMPANY_NAMES, COUNTRY_ADJECTIVES, COUNTRY_NAMES, EURO_AREA_NAMES, THING_NAMES } from './other-names'
+import { displayNames, moneyWord, type SpokenName } from './spoken-names'
 import { FINGER_SLIP, bitCount, fold, isJoining, letterMask, typingDistance, words } from './text'
+import { WEIGHTS } from './weights'
 
 /**
  * Which rows a query should bring up, and in what order.
@@ -8,9 +10,9 @@ import { FINGER_SLIP, bitCount, fold, isJoining, letterMask, typingDistance, wor
  *   score = how sure the match is × how wanted the row is
  *
  * How sure: each typed word finds words of the index (whole, half typed, inside,
- * or mistyped); a row is judged by its best field: how much of that name was
- * typed, from where, and in what order. How wanted: the row's `rank` in the index.
- * Then the first rows are spread over the kinds that match about as well.
+ * or mistyped); a row is judged by its best field: whether that is the whole name,
+ * its start or a word inside. How wanted: the row's `rank` in the index. Rows that
+ * score the same keep the order of their codes. Every number is in weights.ts.
  *
  * Pure: no React, no network, no clock. `prepare` once per index, `rankRows` per key.
  */
@@ -33,106 +35,21 @@ export type SearchableRow = {
   siblingSymbols?: readonly string[]
 }
 
-/* ---- Weights. Every number that shapes the order is here. ---- */
-
-export const WEIGHTS = {
-  /** How a typed word meets a word of the index. */
-  word: {
-    whole: 1,
-    /** The last word, still being typed. */
-    halfTyped: 0.95,
-    /** An earlier word cut short: "inter brok". */
-    cutShort: 0.86,
-    /** In the middle of a word: "soft" in Microsoft. */
-    inside: 0.5,
-    /** Taken off for each typing slip. */
-    slip: 0.2,
-    /** Kept when the first letter is wrong; people rarely miss it. */
-    wrongFirstLetter: 0.8,
-    /** Kept when the index word is a translation or an everyday word for the row's own. */
-    sameMeaning: 0.93,
-  },
-  /** Where in the name the words sit. */
-  shape: {
-    start: 0.8,
-    inside: 0.62,
-    /** Added as more of the name is typed. */
-    cover: 0.15,
-    /** Kept when the words come in another order, or not side by side. */
-    otherOrder: 0.94,
-  },
-  /** Fields: alone, and when they only complete what another field matched. */
-  field: {
-    code: { alone: 1, beside: 0.9 },
-    otherCode: { alone: 0.96, beside: 0.9 },
-    name: { alone: 1, beside: 0.95 },
-    alias: { alone: 0.97, beside: 0.95 },
-    /** What a fund is about, or the index it follows: its subject, not its name. */
-    subject: { alone: 0.88, beside: 0.95 },
-    adjective: { alone: 0.72, beside: 0.9 },
-    initials: { alone: 0.8, beside: 0.7 },
-    place: { alone: 0.6, beside: 0.97 },
-    line: { alone: 0.5, beside: 0.9 },
-    venue: { alone: 0.4, beside: 0.85 },
-  },
-  /** Another name only counts in full; half of one says less than half of the row's own name. */
-  partOfAlias: 0.83,
-  /** A code only counts from its start; half of one says less than half of a name. */
-  codeStart: 0.72,
-  /** How steeply a weaker match costs. */
-  sureness: 2.6,
-  /** What the least wanted row keeps. */
-  leastWanted: 0.16,
-  /** The rank at which nobody wants a row any more. */
-  lastRank: 9000,
-  /** What a row is taken to rank when the index sends none: a company with several listings, one in its own market, any other. */
-  guessedRank: { severalListings: 300, plainCode: 900, other: 1500 },
-  reading: {
-    /** Two typed words read as one ("game stop"). */
-    joined: 0.97,
-    /** Every letter typed spells a code ("brk-a"), so a reading that leaves one out is worth less. */
-    besideCode: 0.85,
-    /** The second word says what about it ("apple dividend"). */
-    topic: 0.93,
-    /** … and the kind has no such tab. */
-    topicWithoutTab: 0.7,
-    /** … or another row answers to both words by itself, which is this sure. */
-    topicBesideAnswer: 0.55,
-    answer: 0.6,
-    /** The second word names the kind ("gold etf"). */
-    kindMeant: 1,
-    otherKind: 0.5,
-    /** The last word is barely begun, and is left out for now ("apple e"). */
-    begun: 0.8,
-    /** Nothing matched it all: the closest without one word. */
-    withoutOneWord: 0.6,
-  },
-  pair: { whole: 1, halfTyped: 0.93 },
-  /** A slip next to a row that matched well without one. */
-  slipBesideGood: 0.3,
-  goodMatch: 0.6,
-  /** From here up a match is a whole name, or its first word in full. */
-  wholeName: 0.85,
-  /** Rows under this share of the best score are not worth showing. */
-  noise: 0.07,
-  /** Each earlier row of the same kind costs the next one this much, up to three. */
-  sameKind: 0.86,
-  /** The most a row opened lately gains, the newest first. */
-  habit: 0.14,
-} as const
-
 /* Slips allowed by the length of the word, as Algolia does; a four-letter word forgives only a finger's slip. */
 const TYPO_LETTERS = { finger: 4, one: 5, two: 8 } as const
-const MAX_WORDS = 6
+const MAX_WORDS = 8
 const KEPT_LOOKUPS = 60
+/* Rows prepared between two pauses. */
+const ROWS_A_STEP = 16
 
 /* ---- The prepared index ---- */
 
 type FieldType = keyof typeof WEIGHTS.field
 
-type Posting = { field: number; at: number; span: number; letters: number; quality: number }
+/** Where a term stands in a field: its first word, and how many of the field's words it is (none for a joining word or a legal form). `past`: the letters before the last of them. */
+type Posting = { field: number; at: number; span: number; past: number; quality: number }
 
-type Field = { row: number; type: FieldType; letters: number; text: string }
+type Field = { row: number; type: FieldType; size: number; text: string }
 
 type Money = { row: number; code: string }
 
@@ -152,6 +69,10 @@ export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   wanted: Float64Array
   /** Every whole name of a currency, and its code. */
   money: Map<string, Money>
+  /** Rows by their full name, legal form and all. */
+  fullNames: Map<string, number[]>
+  /** Each row's own names, a space before every word. */
+  names: string[]
 }
 
 const sameWords = new Map<string, readonly string[]>()
@@ -175,31 +96,7 @@ function isWeak(all: readonly string[], i: number, listing: boolean): boolean {
   return i > 0 && all[i].length <= 2 && (all[i - 1] === 'class' || all[i - 1] === 'series')
 }
 
-function displayNames(type: 'region' | 'currency', code: string): string[] {
-  const names = new Set<string>()
-  for (const language of NAME_LANGUAGES) {
-    const name = namesIn(language, type)?.of(code)
-    if (name && name !== code) names.add(fold(name))
-  }
-  return [...names]
-}
-
-const nameReaders = new Map<string, Intl.DisplayNames | null>()
-function namesIn(language: string, type: 'region' | 'currency'): Intl.DisplayNames | null {
-  const key = `${language}:${type}`
-  if (!nameReaders.has(key)) {
-    let reader: Intl.DisplayNames | null = null
-    try {
-      reader = new Intl.DisplayNames([language], { type, fallback: 'code' })
-    } catch {
-      // A browser without the data keeps the names the index sends.
-    }
-    nameReaders.set(key, reader)
-  }
-  return nameReaders.get(key) ?? null
-}
-
-const isCode = (type: FieldType) => type === 'code' || type === 'otherCode' || type === 'initials'
+const isCode = (type: FieldType) => type === 'code' || type === 'otherCode'
 
 /* Phrases by their first word, so a name is only compared with the few that could be in it. */
 type Phrases<Value> = Map<string, Array<{ phrase: string; value: Value }>>
@@ -231,10 +128,22 @@ function wantedShare(row: SearchableRow): number {
   return Math.max(0, 1 - Math.log(rank) / Math.log(WEIGHTS.lastRank))
 }
 
+/** The whole index at once. */
 export function prepare<Row extends SearchableRow>(rows: readonly Row[]): PreparedIndex<Row> {
+  const steps = prepareSteps(rows)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+
+/** The same work in short steps, so whoever runs it can let the page breathe between them. */
+export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): Generator<void, PreparedIndex<Row>, void> {
   const byTerm = new Map<string, Posting[]>()
   const fields: Field[] = []
   const money = new Map<string, Money>()
+  const fullNames = new Map<string, number[]>()
+  const nameTexts: string[] = []
 
   const post = (term: string, posting: Posting) => {
     const known = byTerm.get(term)
@@ -248,25 +157,25 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
     const strong = core(folded, listing)
     const only = strong.length === all.length
     const field = fields.length
-    fields.push({ row, type, letters: strong.join('').length, text: folded })
+    fields.push({ row, type, size: strong.length, text: folded })
     let at = 0
     const seen: string[] = []
     all.forEach((word, i) => {
       if (!only && isWeak(all, i, listing)) {
-        if (word !== '&') post(word, { field, at, span: 0, letters: 0, quality: 1 })
+        if (word !== '&') post(word, { field, at, span: 0, past: 0, quality: WEIGHTS.word.small })
         return
       }
-      post(word, { field, at, span: 1, letters: word.length, quality: 1 })
+      post(word, { field, at, span: 1, past: 0, quality: 1 })
       if (type === 'name' || type === 'alias' || type === 'subject') {
         for (const other of sameWords.get(word) ?? []) {
-          if (other !== word) post(other, { field, at, span: 1, letters: word.length, quality: WEIGHTS.word.sameMeaning })
+          if (other !== word) post(other, { field, at, span: 1, past: 0, quality: WEIGHTS.word.sameMeaning })
         }
       }
       // "JP Morgan" is also typed "jpmorgan", "S&P 500" "sp500".
       let joined = word
       for (let back = 1; back <= 2 && back <= seen.length; back += 1) {
         joined = seen[seen.length - back] + joined
-        post(joined, { field, at: at - back, span: back + 1, letters: joined.length, quality: 1 })
+        post(joined, { field, at: at - back, span: back + 1, past: joined.length - word.length, quality: 1 })
       }
       seen.push(word)
       at += 1
@@ -279,20 +188,22 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
   for (const row of rows) {
     if (row.kind !== 'country' || !row.code) continue
     const own = fold(row.name)
-    const names = [...new Set([...displayNames('region', row.code), ...(COUNTRY_NAMES[row.code] ?? []), row.code.toLowerCase()])].filter((name) => name !== own)
+    const names = [...new Set([...displayNames('region', row.code).map(({ name }) => name), ...(COUNTRY_NAMES[row.code] ?? []), row.code.toLowerCase()])].filter((name) => name !== own)
     countryNames.set(row.id, names)
     const place = { code: row.code.toLowerCase(), names: [own, ...names, ...(COUNTRY_ADJECTIVES[row.code] ?? [])] }
     // Two letters are a country only in "US": "de" and "no" are words.
     for (const name of [own, ...names]) if (name.length > 2 || name === 'us' || name === 'uk') addPhrase(places, name, place)
+    yield
   }
 
-  rows.forEach((row, r) => {
+  for (const [r, row] of rows.entries()) {
+    if (r % ROWS_A_STEP === 0) yield
     const listing = row.kind === 'company' || row.kind === 'fund'
     if (row.code) {
-      const folded = fold(row.code)
-      const compact = folded.replace(/ /g, '')
+      const compact = fold(row.code).replace(/ /g, '')
       addField(r, 'code', compact)
-      const local = words(folded)[0]
+      // The code without its venue or class: "NOVO-B" in NOVO-B.CO, "BRK" in BRK.B.
+      const local = fold(row.code.replace(/[.-][^.-]*$/, '')).replace(/ /g, '')
       if (local !== compact && local.length > 1) addField(r, 'otherCode', local)
     }
     for (const sibling of row.siblingSymbols ?? []) {
@@ -300,7 +211,11 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
     }
 
     const names = [...new Set([row.name, row.displayName, row.legalName].flatMap((name) => (name ? [fold(name)] : [])))]
-    for (const name of names) addField(r, 'name', name, listing)
+    for (const name of names) {
+      addField(r, 'name', name, listing)
+      fullNames.set(name, [...(fullNames.get(name) ?? []), r])
+    }
+    nameTexts.push(` ${names.join(' ')}`)
     const cores = names.map((name) => core(name, listing))
     const own = new Set(cores.map((name) => name.join(' ')))
 
@@ -323,9 +238,8 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
     if (row.kind === 'country' && row.code) for (const name of COUNTRY_ADJECTIVES[row.code] ?? []) addField(r, 'adjective', fold(name))
     if (row.kind === 'currency' && row.code) {
       const spoken = displayNames('currency', row.code)
-      for (const name of spoken) aliases.add(name)
-      // "yen", "real", "libra": the word for the money itself, last in English and first in the others.
-      const short = [...own].map((name) => name.split(' ').pop()!).concat(spoken.map((name) => name.split(' ')[0]))
+      for (const { name } of spoken) aliases.add(name)
+      const short = [...names.map((name): SpokenName => ({ name, language: 'en' })), ...spoken].map(moneyWord)
       for (const name of [row.code.toLowerCase(), ...own, ...aliases, ...short]) {
         const known = money.get(name)
         if (known === undefined || (rows[known.row].rank ?? Infinity) > (row.rank ?? Infinity)) money.set(name, { row: r, code: row.code })
@@ -338,35 +252,43 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
     for (const alias of aliases) if (alias && !own.has(alias)) addField(r, 'alias', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
 
-    if (row.kind === 'company') {
-      for (const name of cores) if (name.length > 1) addField(r, 'initials', name.map((word) => word[0]).join(''))
-    }
     if (row.line) addField(r, 'line', fold(row.line))
     if (row.exchange) addField(r, 'venue', fold(row.exchange))
     if (row.venue && row.venue !== row.exchange) addField(r, 'venue', fold(row.venue))
-  })
+  }
 
+  yield
   const terms = [...byTerm.keys()].sort()
+  yield
   const postings = terms.map((term) => byTerm.get(term)!)
+  yield
+  const masks = Int32Array.from(terms, letterMask)
+  yield
   const which = (test: (posting: Posting) => boolean) => Int32Array.from(terms.keys()).filter((term) => postings[term].some(test))
+  const slippable = which((posting) => !isCode(fields[posting.field].type))
+  yield
+  const openable = which((posting) => posting.span <= 1 && fields[posting.field].type === 'name')
+  yield
   return {
     rows,
     terms,
-    masks: Int32Array.from(terms, letterMask),
+    masks,
     lengths: Uint8Array.from(terms, (term) => Math.min(255, term.length)),
     postings,
-    slippable: which((posting) => !isCode(fields[posting.field].type)),
-    openable: which((posting) => posting.span <= 1 && fields[posting.field].type === 'name'),
+    slippable,
+    openable,
     lookups: new Map(),
     fields,
     wanted: Float64Array.from(rows, wantedShare),
     money,
+    fullNames,
+    names: nameTexts,
   }
 }
 
 /* ---- One typed word against the index ---- */
 
-type TermMatch = { term: number; quality: number; share: number; how: string; slips: number }
+type TermMatch = { term: number; quality: number; how: 'whole word' | 'start of' | 'inside' | 'mistyped'; slips: number }
 
 function firstAtOrAfter(terms: readonly string[], word: string): number {
   let low = 0
@@ -379,18 +301,24 @@ function firstAtOrAfter(terms: readonly string[], word: string): number {
   return low
 }
 
-function slipsAllowed(word: string, more: boolean): number {
+/* Beside other words a short one may miss a letter too: "luis vuitton". */
+function slipsAllowed(word: string, alone: boolean): number {
   if (/\d/.test(word) || word.length < TYPO_LETTERS.finger) return 0
-  if (more) return word.length >= 10 ? 3 : word.length >= 6 ? 2 : 0
-  return word.length >= TYPO_LETTERS.two ? 2 : word.length >= TYPO_LETTERS.one ? 1 : FINGER_SLIP
+  return word.length >= TYPO_LETTERS.two ? 2 : word.length >= TYPO_LETTERS.one || !alone ? 1 : FINGER_SLIP
+}
+
+/** The last letter typed is where the beginning of the other word ends, or was swapped with the one before. */
+function endsAlike(word: string, other: string, length: number): boolean {
+  const [before, last] = [word[word.length - 2], word[word.length - 1]]
+  return other[length - 1] === last || (other[length - 1] === before && other[length - 2] === last)
 }
 
 function wholeWord(index: PreparedIndex, word: string): TermMatch[] {
   const term = firstAtOrAfter(index.terms, word)
-  return index.terms[term] === word ? [{ term, quality: WEIGHTS.word.whole, share: 1, how: 'whole word', slips: 0 }] : []
+  return index.terms[term] === word ? [{ term, quality: WEIGHTS.word.whole, how: 'whole word', slips: 0 }] : []
 }
 
-function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boolean, slips: 'none' | 'some' | 'more'): TermMatch[] {
+function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boolean): TermMatch[] {
   const { terms, masks, lengths } = index
   const { word: weights } = WEIGHTS
   const found: TermMatch[] = []
@@ -402,19 +330,18 @@ function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boo
     found.push({
       term: at,
       quality: whole ? weights.whole : last ? weights.halfTyped : weights.cutShort,
-      share: word.length / terms[at].length,
       how: whole ? 'whole word' : 'start of',
       slips: 0,
     })
   }
-  const limit = slips === 'none' ? 0 : slipsAllowed(word, slips === 'more')
+  const limit = slipsAllowed(word, alone)
   const mask = letterMask(word)
-  if (word.length >= 3 && slips !== 'none') {
+  if (word.length >= 3) {
     for (const term of index.openable) {
       if (lengths[term] <= word.length || (mask & ~masks[term]) !== 0) continue
       const other = terms[term]
       if (!other.startsWith(word) && other.includes(word)) {
-        found.push({ term, quality: weights.inside, share: word.length / other.length, how: 'inside', slips: 0 })
+        found.push({ term, quality: weights.inside, how: 'inside', slips: 0 })
       }
     }
   }
@@ -429,14 +356,17 @@ function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boo
       // A wrong first letter is believed in a whole word, with no other slip.
       if (!right && other.length > word.length + 1) continue
       // A whole word a slip away, or the beginning of a longer one.
-      const near = typingDistance(word, other, right ? limit : 1)
+      const near = typingDistance(word, other, right ? limit : Math.min(limit, 1))
       if (!near) continue
       const complete = near.length === other.length
       if (!right && !complete) continue
+      // Not whole yet: its last letter has to agree, or it is the start of another word ("login" is not Logitech).
+      if (!complete && (word.length < TYPO_LETTERS.one || !endsAlike(word, other, near.length))) continue
+      // Four letters forgive a letter left out ("luis"), not one changed ("novo", Nova).
+      if (word.length < TYPO_LETTERS.one && near.cost > FINGER_SLIP && near.length === word.length) continue
       found.push({
         term,
         quality: (complete ? weights.whole : last ? weights.halfTyped : weights.cutShort) * (1 - weights.slip * near.cost) * (right ? 1 : weights.wrongFirstLetter),
-        share: near.length / other.length,
         how: 'mistyped',
         slips: near.cost,
       })
@@ -447,7 +377,8 @@ function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boo
 
 /* ---- One reading of the query against the rows ---- */
 
-type FieldHit = { quality: number; at: number; span: number; letters: number; how: string; slips: number }
+/** `places` has a bit for each position of the field the word was met at, as well. */
+type FieldHit = { quality: number; places: number; span: number; how: TermMatch['how']; slips: number }
 
 type Match = { row: number; sure: number; slips: number; field: number }
 
@@ -465,21 +396,23 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
     const hits = new Map<number, FieldHit>()
     const rows = new Map<number, { quality: number; slips: number }>()
     const letter = typed[j].length === 1
-    for (const { term, quality, share, how, slips } of terms) {
+    const short = typed.length === 1 && typed[j].length <= 2
+    for (const { term, quality, how, slips } of terms) {
       for (const posting of postings[term]) {
         const field = fields[posting.field]
         if (before && !before.has(field.row)) continue
-        // One letter only begins a name or a code; otherwise it is in everything.
-        if (letter && typed.length === 1 && how !== 'whole word' && (posting.at > 0 || field.type === 'place' || field.type === 'subject')) continue
+        // One or two letters only begin a name or a code; otherwise they are in everything.
+        if (short && how !== 'whole word' && (posting.at > 0 && letter || field.type === 'place' || field.type === 'subject' || field.type === 'alias')) continue
         if (how === 'inside' && (field.type !== 'name' || posting.span > 1)) continue
-        // A code one letter off is another code, not a typing slip.
-        if (slips > 0 && isCode(field.type)) continue
+        // A code one letter off is another code, and one that more words follow is typed in full.
+        if (isCode(field.type) && (slips > 0 || (how !== 'whole word' && j < typed.length - 1))) continue
+        // "braz" is the start of "brazilian", not yet of "brazilianreal".
+        if (posting.past > 0 && how !== 'whole word' && typed[j].length <= posting.past) continue
         const value = quality * posting.quality
         const known = hits.get(posting.field)
-        const letters = posting.letters * share
-        if (!known || value > known.quality || (value === known.quality && letters > known.letters)) {
-          hits.set(posting.field, { quality: value, at: posting.at, span: posting.span, letters, how, slips })
-        }
+        if (!known || value > known.quality || (value === known.quality && posting.span > known.span)) {
+          hits.set(posting.field, { quality: value, places: 1 << posting.at, span: posting.span, how, slips })
+        } else if (value === known.quality && posting.span === known.span) known.places |= 1 << posting.at
         const beside = value * WEIGHTS.field[field.type].beside
         const row = rows.get(field.row)
         if (!row || beside > row.quality) rows.set(field.row, { quality: beside, slips })
@@ -500,7 +433,9 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
       done.add(f)
       const field = fields[f]
       if (typed.some((_, other) => !perRow[other].has(field.row))) continue
-      const { sure, slips } = judgeField(index, f, typed, perWord, perRow, total)
+      const judged = judgeField(index, f, typed, perWord, perRow, total, lastOpen)
+      if (!judged) continue
+      const { sure, slips } = judged
       const known = best.get(field.row)
       if (!known || sure > known.sure) best.set(field.row, { row: field.row, sure, slips, field: f })
     }
@@ -515,15 +450,19 @@ function judgeField(
   perWord: ReadonlyArray<Map<number, FieldHit>>,
   perRow: ReadonlyArray<Map<number, { quality: number; slips: number }>>,
   total: number,
-): { sure: number; slips: number } {
+  lastOpen: boolean,
+): { sure: number; slips: number } | null {
   const field = index.fields[f]
   const { shape } = WEIGHTS
   let quality = 0
   let slips = 0
-  let letters = 0
+  let size = 0
   let whole = true
   let start = false
+  let clean = false
+  let finished = true
   let inOrder = true
+  // The positions the next word may have to follow the ones before it.
   let next = -1
   for (let j = 0; j < typed.length; j += 1) {
     const part = typed[j].length / total
@@ -532,24 +471,28 @@ function judgeField(
       const other = perRow[j].get(field.row)!
       quality += part * other.quality
       slips += other.slips
+      if (other.slips === 0) clean = true
       continue
     }
     quality += part * hit.quality
     slips += hit.slips
-    letters += hit.letters
-    if (hit.how !== 'whole word') whole = false
-    if (hit.at === 0 && hit.how !== 'inside') start = true
-    if (next >= 0 && hit.at !== next) inOrder = false
-    next = hit.at + hit.span
+    size += hit.span
+    if (hit.slips === 0) clean = true
+    if (hit.how !== 'whole word') {
+      whole = false
+      if (j < typed.length - 1 || !lastOpen) finished = false
+    }
+    if (hit.places & 1 && hit.how !== 'inside') start = true
+    if ((hit.places & next) === 0) inOrder = false
+    next = (hit.places & next || hit.places) << hit.span
   }
-  const cover = Math.min(1, letters / Math.max(1, field.letters))
-  const all = cover >= 0.999
-  const from = field.type === 'code' || field.type === 'otherCode' ? WEIGHTS.codeStart : shape.start
+  // A slip alone is believed at the start of a name; further in, only in a long word.
+  if (slips > WEIGHTS.slipsInside * total && !clean && !start) return null
+  const all = size >= field.size
+  const code = isCode(field.type)
   const part = !(all && whole) && (field.type === 'alias' || field.type === 'subject') ? WEIGHTS.partOfAlias : 1
-  const place = all && whole ? 1 : (start ? from : shape.inside) + shape.cover * cover
-  // Slips over a whole name still beat half of another one.
-  const sure = quality * place * (inOrder ? 1 : shape.otherOrder) * WEIGHTS.field[field.type].alone * part
-  return { sure, slips }
+  const place = all && whole ? 1 : code ? WEIGHTS.codeStart : all && start && finished && inOrder ? shape.begun : start ? shape.start : shape.inside
+  return { sure: quality * place * (inOrder ? 1 : shape.otherOrder) * WEIGHTS.field[field.type].alone * part, slips }
 }
 
 /* ---- Readings: what the words could mean ---- */
@@ -561,9 +504,13 @@ type Reading = {
   open: boolean
   /** Only a whole word will do: a code written with its mark. */
   exact?: boolean
-  /** The word made of two typed ones: not also searched for slips. */
-  joined?: string
+  /** Only read when the words as typed find nothing. */
+  fallback?: boolean
+  /** Everything typed is in it, so a row that answers it answers the whole query. */
+  complete?: boolean
+  /** What the second word asks about, and the word as typed. */
   topics?: string[]
+  second?: string
   kinds?: readonly string[]
   note: string
 }
@@ -574,60 +521,70 @@ for (const [topic, { words: list }] of Object.entries(TOPICS)) {
 }
 const secondWords = [...new Set([...topicWords.keys(), ...Object.keys(KIND_WORDS)])].sort()
 
-function secondWord(word: string, last: boolean): { word: string; begun: boolean } | null {
-  if (topicWords.has(word) || Object.hasOwn(KIND_WORDS, word)) return { word, begun: false }
+const isSecondWord = (word: string) => topicWords.has(word) || Object.hasOwn(KIND_WORDS, word)
+
+/** The topic or kind a word stands for. A legal form or a joining word is never the start of one: "inc" is not "income". */
+function secondWord(word: string, last: boolean, known: (word: string) => boolean): string | null {
+  if (isSecondWord(word)) return word
+  if (word.length < 3 || isJoining(word) || COMPANY_FORMS.has(word)) return null
   if (last) {
     const from = firstAtOrAfter(secondWords, word)
-    if (secondWords[from]?.startsWith(word)) return { word: secondWords[from], begun: word.length < 3 }
+    if (secondWords[from]?.startsWith(word)) return secondWords[from]
   }
-  if (word.length < 5) return null
-  const near = secondWords.find((other) => {
+  // A word of the index is itself, not a slip: "shake" is not "share".
+  if (word.length < 5 || known(word)) return null
+  return secondWords.find((other) => {
     const distance = other.length >= word.length - 1 ? typingDistance(word, other, 1) : null
     return distance !== null && (last || distance.length === other.length)
-  })
-  return near ? { word: near, begun: false } : null
+  }) ?? null
 }
 
-function readings(query: string, ended: boolean): Reading[] {
-  const all = words(query).slice(0, MAX_WORDS)
-  const strong = all.filter((word) => !isJoining(word) && !COMPANY_FORMS.has(word))
-  const main = strong.length > 0 ? strong : all.filter((word) => word !== '&')
-  if (main.length === 0) return []
+/** The first list that is not empty. */
+const firstOf = (...lists: string[][]) => lists.find((list) => list.length > 0) ?? []
+
+const carries = (word: string) => !isJoining(word) && !COMPANY_FORMS.has(word)
+
+/** The words without joining words and legal forms, and then without those that add nothing. */
+function bare(all: string[]): { main: string[]; useful: string[] } {
+  const main = firstOf(all.filter(carries), all)
+  return { main, useful: firstOf(main.filter((word) => !ADDS_NOTHING.has(word)), main) }
+}
+
+function readings(query: string, ended: boolean, known: (word: string) => boolean): Reading[] {
+  const all = words(query).filter((word) => word !== '&').slice(0, MAX_WORDS)
+  if (all.length === 0) return []
   const { reading } = WEIGHTS
-  // "bank of a": a joining word at the end may be the start of another one; it is simply not needed.
-  const open = !ended && all[all.length - 1] === main[main.length - 1]
-  // "gold etf": the legal form is left out of the name, but it did say which kind.
-  const kind = all.length > main.length ? all.find((word) => COMPANY_FORMS.has(word) && Object.hasOwn(KIND_WORDS, word)) : undefined
-  const list: Reading[] = [{ words: main, weight: 1, open, ...(kind ? { kinds: KIND_WORDS[kind] } : {}), note: 'as typed' }]
+  const { main, useful } = bare(all)
+  const isOpen = (list: string[]) => !ended && list[list.length - 1] === all[all.length - 1]
+  const list: Reading[] = []
   // "brk-a", "sap.de": a code written with its mark.
   const compact = all.join('')
-  if (all.length > 1 && compact.length <= 8) list.unshift({ words: [compact], weight: 1, open: false, exact: true, note: 'one code' })
+  if (all.length > 1 && compact.length <= 8) list.push({ words: [compact], weight: 1, open: false, exact: true, note: 'one code' })
+  list.push({ words: all, weight: 1, open: !ended, complete: true, note: 'as typed' })
+  if (main.length < all.length) {
+    // "gold etf": the legal form is left out of the name, but it did say which kind.
+    const kind = all.find((word) => COMPANY_FORMS.has(word) && Object.hasOwn(KIND_WORDS, word))
+    list.push({ words: main, weight: reading.withoutForms, open: isOpen(main), complete: true, ...(kind ? { kinds: KIND_WORDS[kind] } : {}), note: 'without the small words' })
+  }
+  if (useful.length < main.length) list.push({ words: useful, weight: reading.withoutFiller, open: isOpen(useful), fallback: true, note: 'without the words that add nothing' })
 
-  if (main.length > 1) {
-    for (let i = 0; i + 1 < main.length; i += 1) {
-      const joined = [...main.slice(0, i), main[i] + main[i + 1], ...main.slice(i + 2)]
-      list.push({ words: joined, joined: joined[i], weight: reading.joined, open, note: 'two words as one' })
-    }
+  if (all.length === 1) return list
+  // "sales force": side by side, with every other word still there.
+  for (let i = 0; i + 1 < all.length; i += 1) {
+    const joined = [...all.slice(0, i), all[i] + all[i + 1], ...all.slice(i + 2)]
+    list.push({ words: joined, weight: reading.joined, open: !ended, complete: true, note: 'two words as one' })
   }
-  // Legal forms double as kind words ("gold etf", "apple stock"), so they are looked for in every word.
-  if (all.length > 1) {
-    all.forEach((word, i) => {
-      if (word === '&') return
-      const last = i === all.length - 1 && !ended
-      const second = secondWord(word, last)
-      if (!second) return
-      const rest = all.filter((other, at) => at !== i && !isJoining(other) && !COMPANY_FORMS.has(other))
-      if (rest.length === 0) return
-      const topics = topicWords.get(second.word)
-      const kinds = Object.hasOwn(KIND_WORDS, second.word) ? KIND_WORDS[second.word] : undefined
-      const openRest = !last && open
-      if (second.begun) list.push({ words: rest, weight: reading.begun, open: openRest, note: `"${word}" barely begun` })
-      else {
-        if (kinds) list.push({ words: rest, weight: 1, open: openRest, kinds, note: `"${second.word}" names the kind` })
-        if (topics) list.push({ words: rest, weight: reading.topic, open: openRest, topics, note: `"${second.word}" says what about it` })
-      }
-    })
-  }
+  // What is left of the query when one word says what about it, or which kind.
+  all.forEach((word, i) => {
+    const second = secondWord(word, i === all.length - 1 && !ended, known)
+    if (!second) return
+    const others = all.filter((other, at) => at !== i && carries(other) && !ADDS_NOTHING.has(other))
+    const rest = firstOf(others.filter((other) => !isSecondWord(other)), others)
+    if (rest.length === 0) return
+    const topics = topicWords.get(second)
+    if (topics) list.push({ words: rest, weight: reading.topic, open: isOpen(rest), topics, second: word, note: `"${second}" says what about it` })
+    else list.push({ words: rest, weight: 1, open: isOpen(rest), kinds: KIND_WORDS[second], note: `"${second}" names the kind` })
+  })
   return list
 }
 
@@ -680,8 +637,6 @@ export type ScoreParts = {
   wanted: number
   /** What the reader's own recent opens added; 1 is nothing. */
   habit: number
-  /** What earlier rows of the same kind took off; 1 is nothing. */
-  spread: number
   score: number
 }
 
@@ -711,40 +666,42 @@ function tabFor(kind: string, topics: readonly string[]): string | undefined {
 }
 
 /* A row that answers to every word is the thing asked for, so a tab of another row is the lesser reading. */
-function candidates(index: PreparedIndex, list: readonly Reading[], more: boolean): Map<number, Candidate> {
+function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number, Candidate> {
   const find = (reading: Reading) => (word: string, last: boolean, alone: boolean) => {
     if (reading.exact) return wholeWord(index, word)
-    const slips = word === reading.joined ? 'none' : more ? 'more' : 'some'
-    const key = `${word}|${last}|${alone}|${slips}`
+    const key = `${word}|${last}|${alone}`
     let found = index.lookups.get(key)
     if (!found) {
       if (index.lookups.size >= KEPT_LOOKUPS) index.lookups.clear()
-      index.lookups.set(key, (found = matchWord(index, word, last, alone, slips)))
+      index.lookups.set(key, (found = matchWord(index, word, last, alone)))
     }
     return found
   }
   const best = new Map<number, Candidate>()
   const { reading: weights } = WEIGHTS
   let answered = false
-  let codeFound = false
+  let clean = false
   for (const reading of list) {
+    if (reading.fallback && clean) continue
     for (const match of matchRows(index, reading.words, find(reading), reading.open).values()) {
       const kind = index.rows[match.row].kind
-      let weight = reading.weight * (codeFound ? weights.besideCode : 1)
+      let weight = reading.weight
       let tab: string | undefined
       if (reading.topics) {
         tab = tabFor(kind, reading.topics)
-        if (!tab) weight *= weights.topicWithoutTab
+        // "Realty Income", "Capital One": the word is the row's own name, not a question about it.
+        if (index.names[match.row].includes(` ${reading.second}`)) tab = undefined
+        else if (!tab) weight *= weights.topicWithoutTab
         else if (answered) weight *= weights.topicBesideAnswer
       }
-      if (reading.kinds?.length) weight *= reading.kinds.includes(kind) ? weights.kindMeant : weights.otherKind
+      if (reading.kinds) weight *= reading.kinds.includes(kind) ? weights.kindMeant : weights.otherKind
       const known = best.get(match.row)
       const sure = match.sure * weight
-      if (!known || sure > known.sure) best.set(match.row, { ...match, sure, reading, weight, tab: tab ?? undefined })
+      if (!known || sure > known.sure) best.set(match.row, { ...match, sure, reading, weight, tab })
       else if (tab && !known.tab) known.tab = tab
     }
-    if (reading.exact && best.size > 0) codeFound = true
-    if (reading.note === 'as typed' && reading.words.length > 1) for (const { sure, slips } of best.values()) if (slips === 0 && sure >= weights.answer) answered = true
+    if (reading.complete) clean ||= [...best.values()].some(({ slips }) => slips === 0)
+    if (reading.complete && reading.words.length > 1) for (const { sure, slips } of best.values()) if (slips === 0 && sure >= weights.answer) answered = true
   }
   return best
 }
@@ -752,19 +709,22 @@ function candidates(index: PreparedIndex, list: readonly Reading[], more: boolea
 export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, rawQuery: string, options: RankOptions = {}): RankedRow<Row>[] {
   const { limit = 8, recent = [] } = options
   const query = fold(rawQuery)
-  const list = readings(query, /\s$/.test(rawQuery))
+  const list = readings(query, /\s$/.test(rawQuery), (word) => rowsWith(index, word) > 0)
   if (list.length === 0) return []
 
-  let found = candidates(index, list, false)
+  let found = candidates(index, list)
   const pair = turnToTheOther(readPair(index, rawQuery))
-  if (found.size === 0 && !pair) found = closest(index, list.find(({ exact }) => !exact)!)
-  if (pair) {
+  if (found.size === 0 && !pair) found = closest(index, bare(words(query)).useful)
+  const begun = [...found.values()].some(({ sure, slips }) => slips === 0 && sure >= WEIGHTS.pair.nameBegun)
+  if (pair && (pair.whole || !begun)) {
     const weight = pair.whole ? WEIGHTS.pair.whole : WEIGHTS.pair.halfTyped
     const reading: Reading = { words: words(query), weight, open: false, note: 'a pair of currencies' }
     // The other currency stays in the list, right under the pair.
     found.set(pair.against.row, { row: pair.against.row, sure: WEIGHTS.pair.halfTyped * weight, slips: 0, field: -1, reading, weight })
     found.set(pair.base, { row: pair.base, sure: weight, slips: 0, field: -1, reading, weight, against: pair.against })
   }
+  // A full name typed or pasted is that row, whatever else is wanted more; one word may also be a code ("GOLD").
+  const named = new Set(query.includes(' ') || !hasCode(index, query) ? index.fullNames.get(query) : [])
 
   let cleanest = 0
   for (const { sure, slips } of found.values()) if (slips === 0 && sure > cleanest) cleanest = sure
@@ -774,13 +734,17 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
     const wanted = index.wanted[candidate.row]
     const place = recent.indexOf(index.rows[candidate.row].id)
     const habit = place < 0 ? 1 : 1 + WEIGHTS.habit * (1 - place / Math.max(1, recent.length))
-    const forced = candidate.against ? 1 : 0
+    const forced = (candidate.against && pair?.whole) || named.has(candidate.row) ? 1 : 0
     return { candidate, sure, wanted, habit, score: forced + sure ** WEIGHTS.sureness * (WEIGHTS.leastWanted + (1 - WEIGHTS.leastWanted) * wanted) * habit }
   })
-  scored.sort((a, b) => b.score - a.score || index.rows[a.candidate.row].name.length - index.rows[b.candidate.row].name.length || a.candidate.row - b.candidate.row)
+  // The same score: a code typed in full first, then by code.
+  const codeOf = ({ row }: Candidate) => index.rows[row].code ?? index.rows[row].id
+  const byCode = ({ field }: Candidate) => field >= 0 && isCode(index.fields[field].type) ? 0 : 1
+  scored.sort(({ candidate: a, score: high }, { candidate: b, score: low }) =>
+    Math.abs(low - high) > 1e-9 ? low - high : byCode(a) - byCode(b) || (codeOf(a) < codeOf(b) ? -1 : 1))
 
-  const floor = scored.length > 0 ? Math.min(1, scored[0].score) * WEIGHTS.noise : 0
-  return spread(index, scored.filter(({ score }) => score >= floor), limit).map(({ candidate, sure, wanted, habit, score, spread: share }) => ({
+  const floor = scored.length > 0 ? Math.min(1, scored[0].score) * (cleanest > 0 ? WEIGHTS.noise : WEIGHTS.noiseAmongSlips) : 0
+  return scored.filter(({ score }) => score >= floor).slice(0, limit).map(({ candidate, sure, wanted, habit, score }) => ({
     row: index.rows[candidate.row],
     ...(candidate.tab ? { tab: candidate.tab } : {}),
     ...(candidate.against ? { against: { code: candidate.against.code, row: index.rows[candidate.against.row] } } : {}),
@@ -791,27 +755,31 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
       slips: candidate.slips,
       wanted,
       habit,
-      spread: share,
       score,
     },
   }))
 }
 
-/** Nothing matched every word: one more slip per word, then every word but one. */
-function closest(index: PreparedIndex, asTyped: Reading): Map<number, Candidate> {
-  const looser = candidates(index, [asTyped], true)
-  if (looser.size > 0 || asTyped.words.length === 1) return looser
-  // One word may be left out, the commoner the better, when the others are a whole name or its first word:
-  // "nvidia amd" finds both, "barrick gold" finds Barrick Mining, "red bull" finds nothing.
-  const rarity = asTyped.words.map((word) => Math.log(1 + index.rows.length / (1 + rowsWith(index, word))))
+function hasCode(index: PreparedIndex, word: string): boolean {
+  const term = firstAtOrAfter(index.terms, word)
+  return index.terms[term] === word && index.postings[term].some(({ field }) => index.fields[field].type === 'code')
+}
+
+/**
+ * Nothing matched every word. One may be left out, the commoner the better, when the
+ * others are a whole name or its first word: "nvidia amd" finds both, "barrick gold"
+ * finds Barrick Mining, "red bull" finds nothing.
+ */
+function closest(index: PreparedIndex, typed: readonly string[]): Map<number, Candidate> {
+  if (typed.length === 1) return new Map()
+  const rarity = typed.map((word) => Math.log(1 + index.rows.length / (1 + rowsWith(index, word))))
   const total = rarity.reduce((sum, value) => sum + value, 0)
-  const without = asTyped.words.map((_, i): Reading => ({
-    words: asTyped.words.filter((_, at) => at !== i),
+  const found = candidates(index, typed.map((word, i): Reading => ({
+    words: typed.filter((_, at) => at !== i),
     weight: 1 - rarity[i] / total,
     open: false,
-    note: `without "${asTyped.words[i]}"`,
-  }))
-  const found = candidates(index, without, false)
+    note: `without "${word}"`,
+  })).filter((reading) => reading.words.join('').length > 1))
   for (const [row, match] of found) {
     if (match.slips > 0 || match.sure / match.weight < WEIGHTS.wholeName) found.delete(row)
     else match.sure *= WEIGHTS.reading.withoutOneWord
@@ -824,38 +792,6 @@ function rowsWith(index: PreparedIndex, word: string): number {
   return index.terms[term] === word ? index.postings[term].length : 0
 }
 
-type Scored = { candidate: Candidate; sure: number; wanted: number; habit: number; score: number }
-
-/** Takes the best row each time, each kind a little less the more of it is already there. */
-function spread(index: PreparedIndex, scored: readonly Scored[], limit: number): Array<Scored & { spread: number }> {
-  // A row this far down cannot reach the list, whatever the kinds above it.
-  const pool = scored.slice(0, 400)
-  const queues = new Map<string, Scored[]>()
-  for (const entry of pool) {
-    const kind = index.rows[entry.candidate.row].kind
-    const queue = queues.get(kind)
-    if (queue) queue.push(entry)
-    else queues.set(kind, [entry])
-  }
-  const taken = new Map<string, number>()
-  const out: Array<Scored & { spread: number }> = []
-  while (out.length < limit) {
-    let pick: { kind: string; value: number; share: number } | null = null
-    for (const [kind, queue] of queues) {
-      const n = taken.get(kind) ?? 0
-      if (n >= queue.length) continue
-      const share = WEIGHTS.sameKind ** Math.min(3, n)
-      const value = queue[n].score * share
-      if (!pick || value > pick.value) pick = { kind, value, share }
-    }
-    if (!pick) break
-    const n = taken.get(pick.kind) ?? 0
-    out.push({ ...queues.get(pick.kind)![n], spread: pick.share })
-    taken.set(pick.kind, n + 1)
-  }
-  return out
-}
-
 /** Why the rows of a query rank where they do, one line each. For the console and the tests. */
 export function explainRanking<Row extends SearchableRow>(index: PreparedIndex<Row>, query: string, options: RankOptions = {}): string {
   return rankRows(index, query, options)
@@ -865,7 +801,6 @@ export function explainRanking<Row extends SearchableRow>(index: PreparedIndex<R
         `score ${parts.score.toFixed(3)} = sure ${parts.sure.toFixed(2)}^${WEIGHTS.sureness} × wanted ${parts.wanted.toFixed(2)}`,
         parts.slips > 0 ? `slips ${parts.slips.toFixed(1)}` : null,
         parts.habit > 1 ? `opened lately ×${parts.habit.toFixed(2)}` : null,
-        parts.spread < 1 ? `same kind above ×${parts.spread.toFixed(2)}` : null,
         `read as ${parts.reading}`,
         `met ${parts.field}`,
       ].filter(Boolean).join(' · '),
