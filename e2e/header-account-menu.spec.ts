@@ -374,7 +374,7 @@ test.describe('signed out', () => {
   })
 
   // The search column narrows below 1100px; the long placeholder was cut off there.
-  for (const [width, placeholder] of [[820, 'Name or code'], [1024, 'Name or code'], [1440, 'Search by name or code']] as const) {
+  for (const [width, placeholder] of [[820, 'Search'], [1024, 'Search'], [1440, 'Search by name or code']] as const) {
     test(`the header search placeholder fits at ${width}px`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.setViewportSize({ width, height: 900 })
