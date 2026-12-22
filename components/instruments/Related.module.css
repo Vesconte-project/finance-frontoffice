@@ -1,0 +1,264 @@
+/* The calendar's hues, here for the kind of thing: a circle and its mark, always beside a name. */
+.root {
+  --hue: var(--network-node);
+  container: related / inline-size;
+  min-width: 0;
+}
+
+.root [data-kind='company'] { --hue: var(--sector-tech); }
+.root [data-kind='fund'] { --hue: var(--sector-finance); }
+.root [data-kind='country'] { --hue: var(--sector-health); }
+.root [data-kind='currency'] { --hue: var(--sector-consumer); }
+.root [data-kind='commodity'] { --hue: var(--sector-resources); }
+.root [data-kind='crypto'] { --hue: var(--sector-consumer); }
+.root [data-kind='macro'],
+.root [data-kind='central-bank'] { --hue: var(--sector-industry); }
+
+.side {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.keys li,
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.keys i,
+.kind i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hue);
+}
+
+.field {
+  display: none;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.field[data-shape='phone'] {
+  display: block;
+  max-width: 26rem;
+  margin-inline: auto;
+}
+
+.node {
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a.node {
+  cursor: pointer;
+}
+
+.node circle {
+  fill: color-mix(in srgb, var(--hue) 17%, var(--surface));
+  stroke: var(--hue);
+  stroke-width: 1.2;
+  transition: fill var(--motion-fast) ease;
+}
+
+.node .reach {
+  fill: transparent;
+  stroke: none;
+}
+
+.node text {
+  fill: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-weight: 500;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.node[data-lit] circle:not(.reach) {
+  fill: color-mix(in srgb, var(--hue) 34%, var(--surface));
+  stroke-width: 2.4;
+}
+
+.root a.node:focus-visible {
+  outline: none;
+}
+
+.node:focus-visible circle:not(.reach) {
+  stroke: var(--text);
+  stroke-width: 3;
+}
+
+.size {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.size svg {
+  flex: none;
+  width: 44px;
+  height: 18px;
+}
+
+.size circle {
+  fill: none;
+  stroke: var(--text-small);
+  stroke-width: 1.2;
+}
+
+.card {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.card p {
+  margin: 0;
+}
+
+.kind {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.name {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.basis {
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.line {
+  width: calc(100% - 6px);
+  height: 4.5rem;
+  margin-block: 0.75rem 0.5rem;
+}
+
+.facts {
+  display: grid;
+  margin: 0.5rem 0 0;
+}
+
+.facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.facts dt {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dd[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.facts dd[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.open:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@container instrument-panel (width >= 36rem) {
+  .field[data-shape='phone'] { display: none; }
+  .field[data-shape='band'] { display: block; }
+
+  .card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 2rem;
+  }
+
+  .kind,
+  .name,
+  .basis,
+  .open { grid-column: 1; }
+  .line { grid-area: 1 / 2 / span 3; }
+  .facts { grid-area: 4 / 2 / span 2; }
+  .facts:nth-child(4) { grid-row: 1 / span 5; }
+}
+
+@container instrument-panel (width >= 58rem) {
+  .root {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    gap: 2.5rem;
+    align-items: stretch;
+  }
+
+  .field[data-shape='band'] { display: none; }
+  .field[data-shape='field'] { display: block; }
+
+  .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    margin: 0;
+    padding: 0 0 0 2rem;
+    border-top: 0;
+    border-left: 1px solid var(--line-soft);
+  }
+
+  .card > * { grid-area: auto; }
+  .card .facts:nth-child(4) { grid-row: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node circle { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .node circle:not(.reach) { stroke: CanvasText; }
+  .node[data-lit] circle:not(.reach) { stroke: Highlight; }
+}

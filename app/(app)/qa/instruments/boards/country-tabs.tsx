@@ -15,6 +15,7 @@ import LeadBlock from '@/components/instruments/country/LeadBlock'
 import OutsideCompanies from '@/components/instruments/country/OutsideCompanies'
 import PastReleases from '@/components/instruments/country/PastReleases'
 import RecentChanges from '@/components/instruments/country/RecentChanges'
+import ReturnParts from '@/components/instruments/country/ReturnParts'
 import ReturnStory from '@/components/instruments/country/ReturnStory'
 import StateRows from '@/components/instruments/country/StateRows'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
@@ -22,6 +23,8 @@ import ChapterPair from '@/components/instruments/ChapterPair'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
+import Related from '@/components/instruments/Related'
+import StudyChart from '@/components/instruments/StudyChart'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { useViewParams } from '@/hooks/useViewValue'
@@ -29,7 +32,7 @@ import { everyOption } from '@/lib/choice'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import {
-  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, marketFrame, outsideEarners, RELEASE_MEASURES,
+  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, countryStudy, marketFrame, outsideEarners, RELEASE_MEASURES,
   releaseMoves, RETURN_PERIODS, returnDates, returnWindow, WINDOWS, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
 } from '@/lib/qa/instruments/country'
 import { countryFigures } from '@/lib/qa/instruments/countries'
@@ -63,12 +66,22 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   const links = view.links.find((item) => item.key === period) ?? view.links[0]
   const strongest = links.rows[0]
   const highest = pairs[0]
+  const story = returnWindow(slug, choice, from, to), onDates = (bought: string, sold: string) => setChosen({ from: bought, to: sold })
+  // Three tops are being compared on Portugal; Japan keeps the one before.
+  const study = slug === 'portugal' ? countryStudy(slug, choice) : null
   return (
     <InstrumentPage
-      facts={view.facts}
-      lead={<ReturnStory view={returnWindow(slug, choice, from, to)} dates={dates} windows={windows} onChange={(bought, sold) => setChosen({ from: bought, to: sold })} />}
-      rail={<ConnectedTo connections={view.connections} miniPeriod="12 months" />}
+      facts={study ? undefined : view.facts}
+      lead={study
+        ? <StudyChart title={`${formatInstrumentValue(story.put, { kind: 'money', currency: choice.currency }).replace(/\.00$/, '')} invested`} views={[{ key: 'value', label: 'Value', meta: null, view: study }]} defaultRange="10Y" onRange={(key) => setChosen({ from: start(key as WindowKey), to: '' })} />
+        : <ReturnStory view={story} dates={dates} windows={windows} onChange={onDates} />}
+      rail={study ? undefined : <ConnectedTo connections={view.connections} miniPeriod="12 months" />}
     >
+      {study ? (
+        <ResearchChapter id="sources" label="Return by source" measure={COLOURS.revenue}>
+          <ReturnParts view={story} dates={dates} onChange={onDates} />
+        </ResearchChapter>
+      ) : null}
       <LeadBlock lead={view.lead} />
       <ResearchChapter
         id="market-economy"
@@ -104,6 +117,11 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
           <RecentChanges recent={view.recent} />
         </InstrumentPanel>
       </ResearchChapter>
+      {study ? (
+        <ResearchChapter id="related" label="Related" measure={COLOURS.dividends}>
+          <Related name={countryFigures(slug).name} connections={view.connections} />
+        </ResearchChapter>
+      ) : null}
     </InstrumentPage>
   )
 }

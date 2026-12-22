@@ -6,9 +6,12 @@ import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import { asKnownOn } from '../../instruments/known'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
+import type { StudyMeasure, StudyRange, StudyView } from '../../instruments/study'
 import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
-import { changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
+import { priceOf } from './companies'
+import { tieOf } from './country'
+import { changeFact, changeOver, datesOf, extremesOf, fallsOf, fewerDays, latest, middleHalf, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
@@ -170,16 +173,21 @@ function quarterDots(points: readonly SeriesPoint[], other: readonly SeriesPoint
   }))
 }
 
-const OIL_LINKS: readonly Connection[] = [
-  { key: 'qano', kind: 'company', name: 'Qa Northern Oil plc', href: '/stocks/QANO', basis: 'oil is 78% of its revenue' },
-  { key: 'qaaf', kind: 'company', name: 'Qa Air Freight', href: '/stocks/QAAF', basis: 'fuel is 27% of its costs' },
+/** The link with oil's price over one year, by weekly changes. Portugal's is on its own page. */
+const OIL_TIES: Readonly<Record<string, number>> = { qano: 0.8, qado: 0.7, qawj: -0.5, qaaf: -0.3, fund: 0.3, no: 0.5, pt: tieOf('portugal', 'oil'), nok: 0.6, gold: 0.2, cpi: 0.4 }
+const tied = (links: readonly Connection[]): Connection[] => links.map((link) => ({ ...link, tie: OIL_TIES[link.key] }))
+const OIL_LINKS: readonly Connection[] = tied([
+  { key: 'qano', kind: 'company', name: 'Qa Northern Oil plc', href: '/stocks/QANO', basis: 'oil is 78% of its revenue', ...trendOver(priceOf('QANO'), '1Y', PRICE_CHANGE) },
+  { key: 'qaaf', kind: 'company', name: 'Qa Air Freight', href: '/stocks/QAAF', basis: 'fuel is 27% of its costs', ...trendOver(priceOf('QAAF'), '1Y', PRICE_CHANGE) },
   { ...OIL.connections[0] },
   { key: 'no', kind: 'country', name: 'Norway', href: boardHref('country', 'norway'), basis: 'net oil exports are 13.4% of GDP' },
   { ...OIL.connections[1] },
   { key: 'nok', kind: 'currency', name: 'Norwegian krone', href: boardHref('currency', 'norwegian-krone'), basis: 'has moved closest with oil' },
   { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold', 'supply-demand'), basis: 'also priced in US dollars', ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
+  { key: 'qado', kind: 'company', name: 'Qa Delta Offshore', href: '/stocks/QADO', basis: 'oil is 84% of its revenue' },
+  { key: 'qawj', kind: 'company', name: 'Qa West Airlines', href: '/stocks/QAWJ', basis: 'fuel is 31% of its costs' },
   { ...OIL.connections[2] },
-]
+])
 
 const overviews = new Map<Grade, CommodityOverview>()
 export function oilOverview(grade: Grade): CommodityOverview {
@@ -221,6 +229,25 @@ export function oilOverview(grade: Grade): CommodityOverview {
   }
   overviews.set(grade, view)
   return view
+}
+
+/* ---------- Overview: the main chart ---------- */
+
+/** Of each week, the lowest and highest of the same week in the five years before, once there are five. */
+const usualWeeks = US_CRUDE.filter((point) => point.date >= '2020').map((point) => { const same = sameWeek(US_CRUDE, point.date).map((item) => item.value); return { date: point.date, low: Math.min(...same), high: Math.max(...same) } })
+const OIL_MEASURES: readonly StudyMeasure[] = [
+  { key: 'stocks', label: 'Storage', name: 'US crude in storage, million barrels', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1 }, points: US_CRUDE, usual: { label: 'Same week, 5 years before', points: usualWeeks } },
+  { key: 'dollar', label: 'Dollar', name: 'US dollar by trade, index', unit: { kind: 'index', decimals: 1 }, points: DOLLAR_PRICE, usual: { label: 'Middle half of 20 years', ...middleHalf(DOLLAR_PRICE) } },
+]
+/** The main chart of oil, as traded and in today's money: what happened to it, its next report, and what explains it. */
+export function oilStudy(grade: Grade): Record<'asTraded' | 'afterInflation', StudyView> {
+  const { price, shocks } = oilOverview(grade)
+  const study = ({ series, ranges }: LinesView): StudyView => ({
+    series, unit: USD, measures: OIL_MEASURES, marks: { label: 'Events', items: shocks },
+    ranges: ranges.map((range): StudyRange => ({ ...range, ...extremesOf(series[0].points.filter((point) => point.date >= range.from)), fall: null })),
+    next: [{ key: 'report', date: stocksOut(LAST_DAY), label: 'Storage report' }],
+  })
+  return { asTraded: study(price.asTraded), afterInflation: study(price.afterInflation) }
 }
 
 /* ---------- Producers ---------- */

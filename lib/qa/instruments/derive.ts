@@ -138,6 +138,22 @@ export function trendOver(points: readonly SeriesPoint[], key: SpanKey, style: C
   return { change, mini: Array.from({ length: steps }, (_, index) => shown[Math.round((index / (steps - 1)) * (shown.length - 1))].value) }
 }
 
+/** The highest day, the lowest and the deepest fall of a line, for a chart that marks them (`StudyChart`). */
+export function extremesOf(points: readonly SeriesPoint[]): { high: SeriesPoint; low: SeriesPoint; fall: { from: InstrumentDate; low: InstrumentDate; depth: number } | null } {
+  const [worst] = fallsOf(points, { most: 1 }).falls
+  return {
+    high: points.reduce((best, point) => (point.value > best.value ? point : best)),
+    low: points.reduce((least, point) => (point.value < least.value ? point : least)),
+    fall: worst ? { from: worst.from, low: worst.low, depth: worst.depth } : null,
+  }
+}
+
+/** The middle half of the last 20 years: a quarter of the values lie below it and a quarter above. */
+export function middleHalf(points: readonly SeriesPoint[]): { low: number; high: number } {
+  const sorted = within(points, '20Y').map((point) => point.value).sort((a, b) => a - b), at = (share: number) => sorted[Math.round((sorted.length - 1) * share)]
+  return { low: at(0.25), high: at(0.75) }
+}
+
 /** A chart's ranges, each with the change over it: `rangesFor(series, ['1Y', '5Y', 'All'], PRICE_CHANGE)`. */
 export function rangesFor(series: readonly InstrumentSeries[], keys: readonly Exclude<PeriodKey, '1D'>[], style: ChangeStyle): SeriesRange[] {
   const first = series.map((item) => item.points[0].date).sort()[0]
