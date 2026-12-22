@@ -81,6 +81,12 @@
     font-size: 12px;
   }
 
+  /* A long change takes a second line before it runs under the buttons. */
+  span.change {
+    min-width: 0;
+    white-space: normal;
+  }
+
   .change,
   .words > span {
     background-color: var(--page-bg);
