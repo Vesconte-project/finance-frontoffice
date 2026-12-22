@@ -6,10 +6,8 @@ import chrome from '@/components/stocks/StockTickerChrome.module.css'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
-import MissingValue from '@/components/ui/MissingValue'
-import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { BandDates, BandQuote } from '@/components/instruments/BandReading'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
-import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
 /**
@@ -21,7 +19,7 @@ import styles from './InstrumentBand.module.css'
  * export or display currency, which take tickers.
  *
  * Usage: through `InstrumentFrame`. `control` is one page-wide choice that changes the main
- * value, such as the currency a rate is read against.
+ * value, such as the currency a rate is read against. What the band then says is `identity.views`.
  */
 export default function InstrumentBand({
   identity,
@@ -32,8 +30,7 @@ export default function InstrumentBand({
   basePath: string
   control?: ReactNode
 }) {
-  const { name, code, line, lineEnd, value, change } = identity
-  const monthly = value ? /^\d{4}-\d{2}$/.test(value.date) : false
+  const { name, code, line, lineEnd, value } = identity
   return (
     <section className={chrome.chrome} data-ticker-hero="" data-instrument-band={identity.kind} aria-label={`${name} research`}>
       <div className={chrome.content}>
@@ -53,34 +50,13 @@ export default function InstrumentBand({
                   <div className={identityStyles.line}>
                     {code || value ? (
                       <span className={identityStyles.quote} data-ticker-quote="">
-                        <span className={cn(identityStyles.quoteLead, styles.quoteLead)}>
-                          {code ? <span className={identityStyles.tickerBadge}>{code}</span> : null}
-                          {value ? (
-                            <span className={styles.value}>
-                              {value.lead ? <span className={styles.lead}>{value.lead}</span> : null}
-                              {value.value === null
-                                ? <MissingValue variant="label" subject={name} reason={value.missing ?? 'Not known'} />
-                                : <strong className={identityStyles.price} data-instrument-value="">{formatInstrumentValue(value.value, value.unit)}</strong>}
-                            </span>
-                          ) : null}
-                        </span>
-                        {change ? (
-                          <span className={cn(identityStyles.delta, styles.change)} data-tone={changeTone(change.value, change.tone)}>
-                            {formatInstrumentChange(change)} <span className={styles.period}>{change.period}</span>
-                          </span>
-                        ) : null}
+                        <BandQuote identity={identity} />
                       </span>
                     ) : null}
                     <div className={styles.meta} data-instrument-line="">
                       <p className={styles.words}>
                         <span>{line}{lineEnd ? <span className={styles.wide}> · {lineEnd}</span> : null}</span>
-                        {value ? (
-                          <span className={styles.dates}>
-                            {/* "Nov 2026" already reads as a month; "Close" and "Daily rate" say what the day is. */}
-                            <span className={monthly ? styles.wide : undefined}>{value.dateLabel} </span><time dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
-                            {value.releasedOn ? <span className={styles.wide}>, released <time dateTime={value.releasedOn}>{formatInstrumentDate(value.releasedOn)}</time></span> : null}
-                          </span>
-                        ) : null}
+                        <BandDates identity={identity} />
                       </p>
                       {control ? <div className={styles.control}>{control}</div> : null}
                     </div>

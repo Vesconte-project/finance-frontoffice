@@ -26,7 +26,8 @@ function pointAt(points: readonly Placed[], time: number): Placed | null {
 
 /**
  * What happened, then what was published about what comes next: a dashed path, a range as
- * a fan, or both; a second source as dots on its own dates. An earlier edition lies in grey behind what followed, and a slider steps
+ * a fan, or both; a second and a third source as dots on their own dates, with each person's
+ * number around the median where one is published. An earlier edition lies in grey behind what followed, and a slider steps
  * through the editions, so the reader sees how good past ones were. Every path carries the
  * date it was published; none is drawn as the truth.
  *
@@ -54,8 +55,8 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   const clear = useCallback(() => setIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
 
-  const past = earlier[edition] ?? null
-  const expected = useMemo(() => data.expected.slice(0, 2).map((line) => ({ line, points: place(line) })), [data.expected])
+  const past = earlier[Math.min(edition, earlier.length - 1)] ?? null
+  const expected = useMemo(() => data.expected.slice(0, 3).map((line) => ({ line, points: place(line) })), [data.expected])
   const editions = useMemo(() => earlier.map((line) => ({ line, points: place(line) })), [earlier])
   const actual = useMemo(() => timed(data.actual.points, -Infinity), [data.actual.points])
   const now = actual.at(-1)?.time ?? Math.min(...expected.flatMap(({ points }) => points.map((point) => point.time)))
@@ -68,7 +69,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
     return [...byTime.values()].sort((a, b) => a.time - b.time)
   }, [actual, expected, now])
 
-  const looks: readonly MarkLook[] = ['expected', 'inkRing']
+  const looks: readonly MarkLook[] = ['expected', 'inkRing', 'diamond']
   const rowsAt = (time: number): ReadingRow[] => {
     const rows: ReadingRow[] = []
     const happened = time <= now ? valueAt(actual, time) : null
@@ -90,6 +91,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   }
   const last = stops.length - 1
   const rest = Math.max(0, stops.findIndex((stop) => stop.time === now))
+  const eachOf = expected.find(({ points }) => points.some((point) => point.each?.length))?.line
   const spoken = (at: number) => (stops[at] ? `${formatInstrumentDate(stops[at].date)}: ${rowsAt(stops[at].time).map((row) => `${row.label} ${String(row.value)}`).join(', ')}` : '')
   const hasPath = expected.some(({ points }) => points.some((point) => point.value !== undefined))
   const ranges = expected[0]?.points.some((point) => point.ranges?.length) ? data.rangeLabels ?? [] : []
@@ -99,6 +101,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
       <ChartLegend items={[
         { key: 'actual', label: data.actual.label, look: 'measure' },
         ...(hasPath ? expected.map(({ line }, order) => ({ key: line.key, label: `${line.label}, ${formatInstrumentDate(line.asOf)}`, look: looks[order] })) : []),
+        ...(eachOf ? [{ key: 'each', label: `${eachOf.label}, each one`, look: 'smallDot' as const }] : []),
         ...ranges.map((label, order) => ({ key: label, label, look: order === ranges.length - 1 ? 'band' as const : 'outer' as const })),
         ...(past ? [{ key: 'past', label: `${past.label}, ${formatInstrumentDate(past.asOf)}`, look: 'reference' as const }] : []),
         ...(earlier.length > 1 ? [{ key: 'others', label: 'Other dates', look: 'faint' as const }] : []),
@@ -131,7 +134,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
             const inView = editions.map(({ line, points }) => ({ line, points: points.filter((point) => point.time >= from) }))
             const values = [
               ...shown.map((point) => point.value),
-              ...[...expected, ...inView].flatMap(({ points }) => points.flatMap((point) => [...(point.value === undefined ? [] : [point.value]), ...(point.ranges?.flatMap((range) => [range.low, range.high]) ?? [])])),
+              ...[...expected, ...inView].flatMap(({ points }) => points.flatMap((point) => [...(point.value === undefined ? [] : [point.value]), ...(point.each ?? []), ...(point.ranges?.flatMap((range) => [range.low, range.high]) ?? [])])),
               ...(reference ? [reference.value] : []),
             ]
             const [floor, ceiling] = domainOf(values)
@@ -208,9 +211,22 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
                   {lastActual ? <text x={divide - 6} y={box.top - 5} textAnchor="end" className={styles.label}>{formatInstrumentDate(lastActual.date)}</text> : null}
                   <text x={divide + 6} y={box.top - 5} className={styles.label}>{divide + 60 < width ? 'Expected' : ''}</text>
                   <path d={pathOf((stepped ? shown : thin(shown, (time) => Math.round(x(time)))).map((point) => ({ x: x(point.time), y: y(point.value) })), stepped)} className={styles.actual} />
+                  {expected.map(({ line, points }) => points.flatMap((point) => {
+                    // Equal numbers stand side by side.
+                    const beside = new Map<number, number>()
+                    const total = (value: number) => point.each!.filter((other) => other === value).length
+                    return (point.each ?? []).map((value, at) => {
+                      const place = beside.get(value) ?? 0
+                      beside.set(value, place + 1)
+                      const pitch = compact ? 4.5 : 6
+                      return <circle key={`${line.key}-${point.date}-${at}`} cx={x(point.time) + (place - (total(value) - 1) / 2) * pitch} cy={y(value)} r={compact ? 1.75 : 2.5} className={styles.each} />
+                    })
+                  }))}
                   {expected.map(({ line, points }, order) => ({ line, points, order })).reverse().map(({ line, points, order }) => (
                     <g key={line.key} className={styles.expected} data-order={order}>
-                      {order === 0 ? <path d={pathOf(withStart(line, points), stepped)} /> : joined(points).map((point, at) => <circle key={at} cx={point.x} cy={point.y} r="4.5" />)}
+                      {order === 0 ? <path d={pathOf(withStart(line, points), stepped)} /> : joined(points).map((point, at) => (order === 1
+                        ? <circle key={at} cx={point.x} cy={point.y} r="4.5" />
+                        : <rect key={at} x={point.x - 4} y={point.y - 4} width="8" height="8" transform={`rotate(45 ${point.x} ${point.y})`} />))}
                     </g>
                   ))}
                   {xLabels.map(({ key, x: at, label }) => <text key={key} x={at} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{label}</text>)}
@@ -233,7 +249,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
           }}
         </ChartContainer>
       </div>
-      {data.expected.length === 0 ? <MissingValue variant="label" reason="No expectations" /> : null}
+      {data.expected.length === 0 && earlier.length === 0 ? <MissingValue variant="label" reason="No expectations" /> : null}
       <DateSlider label={editionLabel} dates={earlier.map((line) => line.asOf)} date={past?.asOf ?? ''} onChange={(date) => setEdition(earlier.findIndex((line) => line.asOf === date))} />
       <ChartTable
         caption={ariaLabel}

@@ -1,0 +1,82 @@
+import type { InstrumentDate, SeriesPoint, SeriesRange } from './view'
+
+/**
+ * What the charts of rows and columns are drawn from: `DotRows`, `DotSwarm`, `Columns` and
+ * `PriceWithFalls`. As in `view.ts`, every figure arrives; the charts only place it.
+ */
+
+/* ---------- DotRows ---------- */
+
+/** `own` is the page's own mark; `tick` a value that stands for a later or an earlier one. */
+export type DotLook = 'own' | 'dot' | 'ring' | 'tick' | 'smallDot'
+
+export type DotMark = {
+  key: string
+  /** What it is, in the legend's words: "First published". */
+  label: string
+  value: number
+  look: DotLook
+  /** One more fact for the reading: "Mar 2021 to Jun 2023". */
+  note?: string
+}
+
+export type DotRow = {
+  key: string
+  label: string
+  /** What the row rests on: "48 releases". */
+  basis?: string
+  href?: string
+  /** Rows with the same group stand under its name. */
+  group?: string
+  marks: readonly DotMark[]
+  /** A soft bar behind the marks: a usual range. */
+  span?: { low: number; high: number; label: string }
+  /** A fact at the end of the row, already written: "+0.2 pts". */
+  end?: string
+  /** Why the row has no marks, 1–3 words. */
+  missing?: string
+}
+
+/* ---------- DotSwarm ---------- */
+
+export type SwarmItem = { key: string; name: string; value: number; /** Named at rest. */ named?: boolean }
+
+/* ---------- Columns ---------- */
+
+export type ColumnItem = {
+  key: string
+  /** Under the column: "Mar", "2024", "3.25–3.50%". */
+  label: string
+  /** For the reading; `label` when absent. */
+  name?: string
+  /** One size per series, in their order, stacked away from zero. */
+  values: readonly number[]
+  /** A second value on the same scale, drawn as a line across the column. */
+  tick?: number
+  /** Drawn lighter: the other side of a comparison. */
+  quiet?: boolean
+}
+
+/* ---------- PriceWithFalls ---------- */
+
+export type DeepFall = {
+  key: string
+  label: string
+  /** Percent below the high before it (negative). */
+  depth: number
+  from: InstrumentDate
+  low: InstrumentDate
+  /** Null while it goes on. */
+  recovered: InstrumentDate | null
+  monthsDown: number
+  monthsBack: number | null
+}
+
+export type PriceFallsData = {
+  price: readonly SeriesPoint[]
+  /** Percent below the last high on the same dates, zero or less. */
+  below: readonly SeriesPoint[]
+  /** The deepest first, at most five. */
+  falls: readonly DeepFall[]
+  ranges: readonly SeriesRange[]
+}

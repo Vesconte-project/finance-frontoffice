@@ -71,10 +71,15 @@
   stroke-dasharray: 6 4;
 }
 
-.expected circle {
+.expected circle,
+.expected rect {
   fill: var(--surface);
   stroke: var(--text);
   stroke-width: 1.75;
+}
+
+.each {
+  fill: color-mix(in srgb, var(--text-muted) 70%, var(--surface));
 }
 
 .fan {

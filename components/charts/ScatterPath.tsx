@@ -5,9 +5,9 @@ import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
-import { ChartLegend, Reading, ReadingBody, useDismiss, type ReadingRow } from '@/components/charts/chartKit'
+import { ChartLegend, Reading, ReadingBody, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
-import type { ScatterAxis, ScatterItem } from '@/lib/instruments/charts-time'
+import type { ScatterAxis, ScatterFit, ScatterItem } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import styles from './ScatterPath.module.css'
@@ -28,7 +28,7 @@ const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSigne
  *
  * Usage: `<ScatterPath ariaLabel="Growth and inflation by country" x={growth} y={inflation} items={countries} chosen="pt" />`
  */
-export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel }: {
+export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, fit }: {
   items: readonly ScatterItem[]
   x: ScatterAxis
   y: ScatterAxis
@@ -40,6 +40,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   /** What a filled and an open dot mean; needs both. */
   filledLabel?: string
   plainLabel?: string
+  /** The usual relation between the two, drawn behind the dots with its spread. */
+  fit?: ScatterFit
 }) {
   const [active, setActive] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
@@ -50,6 +52,10 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
 
   const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], 0.06), [placed, xAxis])
   const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], 0.08), [placed, yAxis])
+  const legend: { key: string; label: string; look: MarkLook }[] = [
+    ...(kinds ? [{ key: 'filled', label: filledLabel!, look: 'dot' as const }, { key: 'plain', label: plainLabel!, look: 'ring' as const }] : []),
+    ...(fit ? [{ key: 'fit', label: fit.label, look: 'band' as const }] : []),
+  ]
 
   const lit = active ?? chosen
   const current = placed.find((item) => item.key === lit) ?? null
@@ -77,7 +83,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
 
   return (
     <div className={styles.root}>
-      {kinds ? <ChartLegend label="Dots" items={[{ key: 'filled', label: filledLabel!, look: 'dot' }, { key: 'plain', label: plainLabel!, look: 'ring' }]} /> : null}
+      {legend.length ? <ChartLegend label="Dots" items={legend} /> : null}
       <p className={styles.yName}>{yAxis.label}</p>
       <div ref={ref} className={styles.plot} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
         <ChartContainer className={styles.container} loadingText="">
@@ -143,6 +149,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                         <text x={Math.max(18, Math.min(box.right - 12, x(tick)))} y={height - 5} textAnchor="middle" className={temporal.axisLabel}>{formatAxisValue(tick, xAxis.unit)}</text>
                       </g>
                     ))}
+                    {fit ? <path d={`${pathOf(fit.points.map((point) => ({ x: x(point.x), y: y(point.high) })))}${pathOf([...fit.points].reverse().map((point) => ({ x: x(point.x), y: y(point.low) }))).replace('M', 'L')}Z`} className={styles.spread} /> : null}
+                    {fit ? <path d={pathOf(fit.points.map((point) => ({ x: x(point.x), y: y(point.y) })))} className={styles.fit} /> : null}
                     {xAxis.middle ? <line x1={x(xAxis.middle.value)} x2={x(xAxis.middle.value)} y1={box.top} y2={box.bottom} className={styles.middle} /> : null}
                     {yAxis.middle ? <line x1={box.left} x2={box.right} y1={y(yAxis.middle.value)} y2={y(yAxis.middle.value)} className={styles.middle} /> : null}
                     {trail ? <path d={pathOf(trail)} className={styles.trail} /> : null}

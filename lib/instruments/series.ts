@@ -5,7 +5,7 @@ import type { InstrumentDate, InstrumentSeries, SeriesGap, SeriesPoint } from '.
 
 const DAY_MS = 86_400_000
 
-export type TimedPoint = { time: number; date: InstrumentDate; value: number }
+export type TimedPoint = { time: number; date: InstrumentDate; value: number; to?: number }
 
 /** A place the reader can stop on: a date with a value, or a stretch without one. */
 export type SeriesStop = { time: number; date: InstrumentDate; gap: SeriesGap | null }
@@ -17,7 +17,7 @@ export function timeOf(date: InstrumentDate): number {
 export function timed(points: readonly SeriesPoint[], from: number, to = Infinity): TimedPoint[] {
   return points.flatMap((point) => {
     const time = timeOf(point.date)
-    return time >= from && time <= to && Number.isFinite(point.value) ? [{ time, date: point.date, value: point.value }] : []
+    return time >= from && time <= to && Number.isFinite(point.value) ? [{ time, date: point.date, value: point.value, ...(point.to === undefined ? null : { to: point.to }) }] : []
   })
 }
 

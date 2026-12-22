@@ -6,19 +6,20 @@ import { placeXLabels, twoGridValues } from '@/components/charts/TemporalLineCha
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
-import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
+import { pathOf } from '@/lib/instruments/charts-time-geometry'
 import { gapAt, gapsOf, lastTime, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import type { InstrumentSeries, InstrumentUnit, SeriesGap, SeriesRange } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
 
 /** The first line carries the measure's colour; the others are ink, told apart by weight and dash. */
-const LINES = ['measure', 'ink', 'quiet'] as const
+const LINES = ['measure', 'ink', 'quiet', 'dashed'] as const
 
 const gapName = (gap: SeriesGap) =>
   gap.from === gap.to ? formatInstrumentDate(gap.from) : `${formatInstrumentDate(gap.from)} to ${formatInstrumentDate(gap.to)}`
 
 /**
- * A long history of one to three series on one scale, drawn to true time.
+ * A long history of one to four series on one scale, drawn to true time.
  *
  * It is not `TemporalLineChart`: that one spaces a single price series evenly by session and
  * carries candles, measuring and a paused tail. Gaps, a second line and time positions would
@@ -43,10 +44,12 @@ export default function SeriesChart({
   defaultRange,
   gaps = [],
   reference,
+  band,
+  domain,
   fill,
   height = 'clamp(15rem, 12rem + 12vw, 20rem)',
 }: {
-  /** One to three. The first is the subject. */
+  /** One to four. The first is the subject. */
   series: readonly InstrumentSeries[]
   unit: InstrumentUnit
   ariaLabel: string
@@ -58,6 +61,10 @@ export default function SeriesChart({
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
   reference?: { value: number; label: string }
+  /** A soft stretch behind the lines, named in the legend: "Middle half since 1960". */
+  band?: { low: number; high: number; label: string }
+  /** Lowest and highest value the scale must hold, so that two charts beside each other share one. */
+  domain?: readonly [low: number, high: number]
   /** `floor` shades under a single line, `zero` between it and zero (a difference). One line shades by default. */
   fill?: 'floor' | 'zero' | 'none'
   /** Least height of the plot; it grows with its panel. */
@@ -138,7 +145,7 @@ export default function SeriesChart({
       if (!gap && !point) return []
       return [{
         key: item.key, label: item.label, line, point,
-        value: point ? formatInstrumentValue(point.value, unit) : gap!.reason,
+        value: point ? (point.to === undefined ? formatInstrumentValue(point.value, unit) : formatInstrumentRange(point.value, point.to, unit)) : gap!.reason,
         otherDate: !point || point.date === stop.date ? null : formatInstrumentDate(point.date),
       }]
     })
@@ -158,7 +165,7 @@ export default function SeriesChart({
   const onePeriod = changes.every((change) => change.period === changes[0].period)
   // A line is named once: on its change row, or in the legend when it has none.
   const unnamed = series.length === 1
-    ? (reference ? [0] : [])
+    ? (reference || band ? [0] : [])
     : series.flatMap((item, index) => (changes.some((change) => change.series === item.key) ? [] : [index]))
 
   return (
@@ -191,12 +198,13 @@ export default function SeriesChart({
         </div>
       ) : null}
 
-      {unnamed.length > 0 || reference ? (
+      {unnamed.length > 0 || reference || band ? (
         <ul className={styles.legend} aria-label="Lines">
           {unnamed.map((index) => (
-            <li key={series[index].key}><i className={styles.swatch} data-line={LINES[index]} aria-hidden="true" />{series[index].label}</li>
+            <li key={series[index].key}><i className={styles.swatch} data-line={LINES[index]} data-draw={series[index].draw} aria-hidden="true" />{series[index].label}</li>
           ))}
           {reference ? <li><i className={styles.swatch} data-line="reference" aria-hidden="true" />{reference.label}</li> : null}
+          {band ? <li><i className={styles.bandSwatch} aria-hidden="true" />{band.label}</li> : null}
         </ul>
       ) : null}
 
@@ -221,6 +229,8 @@ export default function SeriesChart({
             const values = lines.flatMap((points) => points.map((point) => point.value))
             if (values.length === 0) return null
             if (reference) values.push(reference.value)
+            if (band) values.push(band.low, band.high)
+            if (domain) values.push(...domain)
             if (shading === 'zero') values.push(0)
             // Not Math.min(...values): a daily history since the sixties is too many arguments.
             const min = values.reduce((low, value) => Math.min(low, value), Infinity)
@@ -240,7 +250,7 @@ export default function SeriesChart({
             const baseline = shading === 'zero' || crossesZero ? yOf(0) : box.top + box.height
             const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key)).map((run) => {
               const kept = thin(run, (time) => Math.round(xOf(time)))
-              const drawing = kept.map((point, index) => `${index ? 'L' : 'M'}${xOf(point.time).toFixed(1)} ${yOf(point.value).toFixed(1)}`).join('')
+              const drawing = pathOf(kept.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })), series[line].draw === 'steps')
               return { line: drawing, area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z` }
             }))
             const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
@@ -270,6 +280,7 @@ export default function SeriesChart({
                       <text x={width - 2} y={yOf(tick) + 4} textAnchor="end" className={temporal.axisValue}>{labels[index]}</text>
                     </g>
                   ))}
+                  {band ? <rect x={box.left} y={yOf(band.high)} width={box.width} height={Math.max(1, yOf(band.low) - yOf(band.high))} className={styles.band} /> : null}
                   {shownGaps.map((gap) => {
                     // As wide as the stretch, and never too thin to see in a history of decades.
                     const left = xOf(Math.max(from, timeOf(gap.from))), end = xOf(Math.min(to, timeOf(gap.to)))
@@ -281,7 +292,9 @@ export default function SeriesChart({
                   ))}
                   {reference ? <line x1={box.left} x2={box.left + box.width} y1={yOf(reference.value)} y2={yOf(reference.value)} className={styles.reference} /> : null}
                   {/* The subject is drawn last, over the others. */}
-                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => runs.map((run, index) => (
+                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => series[line].draw === 'dots' ? lines[line].map((point) => (
+                    <circle key={`${key}-${line}-${point.date}`} cx={xOf(point.time)} cy={yOf(point.value)} r={compact ? 3 : 4} className={styles.spot} data-line={LINES[line]} />
+                  )) : runs.map((run, index) => (
                     <path key={`${key}-${line}-${index}`} d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
                   )))}
                   {xLabels.map(({ key: id, x, label }) => (

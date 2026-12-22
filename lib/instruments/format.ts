@@ -42,6 +42,12 @@ export function formatInstrumentValue(value: number, unit: InstrumentUnit, short
   return value < 0 && /[1-9]/.test(text) ? `${MINUS}${text}` : text
 }
 
+/** A value published as a range: "3.25–3.50%". Rates keep two decimals. */
+export function formatInstrumentRange(low: number, high: number, unit: InstrumentUnit): string {
+  if (unit.kind === 'percent') return `${low < 0 ? MINUS : ''}${decimals(Math.abs(low), 2)}\u2013${decimals(Math.abs(high), 2)}%`
+  return `${formatInstrumentValue(low, unit)} to ${formatInstrumentValue(high, unit)}`
+}
+
 /** A gridline's value: as many decimals as it needs to be true, no unit words. */
 export function formatAxisValue(value: number, unit: InstrumentUnit): string {
   const sign = value < 0 ? MINUS : ''
