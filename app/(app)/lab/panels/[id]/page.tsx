@@ -13,6 +13,7 @@ import { ModelLabError } from '@/lib/model-lab/contract'
 import { isUuid } from '@/lib/model-lab/validate'
 import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 
+export const metadata = { title: 'Panel' }
 export const dynamic = 'force-dynamic'
 
 const BACK = { href: labHref.panels(), label: 'All panels' }

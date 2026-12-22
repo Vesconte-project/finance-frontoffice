@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import FaqPage from '@/components/marketing/FaqPage'
 import { faqPageJsonLd } from '@/lib/faq-content'
+import { brandedTitle } from '@/lib/page-title'
 
-const TITLE = 'FAQ | Vesconte'
+const TITLE = 'FAQ'
 const DESCRIPTION = 'Clear answers about Vesconte signals, market data, features, accounts, and plans.'
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     url: '/faq',
-    title: TITLE,
+    title: brandedTitle(TITLE),
     description: DESCRIPTION,
   },
 }

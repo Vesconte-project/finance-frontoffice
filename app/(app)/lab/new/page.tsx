@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import Composer, { type ComposerInitial } from '@/components/model-lab/Composer'
 import Problem from '@/components/model-lab/Problem'
@@ -23,6 +24,14 @@ type Search = { idea?: string; job?: string; thesis?: string; reuse?: string; ed
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
 const TITLE: Readonly<Record<ComposerInitial['mode'], string>> = { new: 'New thesis', again: 'Test again', edit: 'Edit thesis' }
+
+/** The tab says what the page's heading says, read from the address alone: the same choice of mode as below. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  const { again, reuse, thesis, edit } = await searchParams
+  const fromThesis = reuse !== undefined || (again === undefined && thesis !== undefined)
+  const mode = fromThesis ? (edit === '1' ? 'edit' : 'again') : again !== undefined ? 'again' : 'new'
+  return { title: TITLE[mode] }
+}
 
 /**
  * `/lab/new`: the composer as a stepper (FO-3). The page reads, on the server, the thesis

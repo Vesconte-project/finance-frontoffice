@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 const CONTENT = PICK_READING_CONTENT.shortTerm
 
 export const metadata: Metadata = {
-  title: `${CONTENT.label} ranking — ${CONTENT.headline}`,
+  title: `${CONTENT.label} ranking`,
   description: CONTENT.subtitle,
   alternates: { canonical: '/picks/short-term' },
 }

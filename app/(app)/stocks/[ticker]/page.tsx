@@ -11,6 +11,7 @@ import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
 import { lifecycleView } from '@/lib/listing-lifecycle'
+import { companyTitle, tickerFromParam } from '@/lib/page-title'
 import {
   backendErrorDetails,
   runWithBackendRequestLogContext,
@@ -25,7 +26,6 @@ import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 import {
   getConvertedOhlc,
   getOhlcData,
-  getStockQuote,
   getTickerFundamentals,
   type TickerFundamentals,
 } from '@/lib/finance'
@@ -206,11 +206,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const resolvedParams = await params
   const ticker = resolvedParams.ticker.toUpperCase()
-  const quote = await getStockQuote(ticker).catch(() => null)
-  const name = quote?.name || ticker
+  const summary = await getTickerPageSummary(ticker).catch(() => null)
+  const name = summary?.quote?.name || ticker
 
   return {
-    title: `${ticker} Markets Signal, Research & Overview - Vesconte`,
+    title: companyTitle({ ticker: tickerFromParam(ticker), name: summary?.quote?.name, assetType: summary?.asset?.assetType }),
     description: `Explore price history, available signals, scorecard context, fundamentals, and asset relationships for ${name} (${ticker}).`,
   }
 }

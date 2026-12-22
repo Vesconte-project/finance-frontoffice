@@ -3,7 +3,7 @@ import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import AboutPage from '@/components/marketing/AboutPage'
 
 export const metadata: Metadata = {
-  title: 'About | Vesconte',
+  title: 'About',
   description: 'Learn about Vesconte and the product principles behind the weekly signal.',
 }
 

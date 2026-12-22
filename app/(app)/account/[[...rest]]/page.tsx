@@ -6,7 +6,7 @@ import { loadAccountPlan } from '@/lib/account-plan'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Account | Vesconte',
+  title: 'Account',
   robots: { index: false, follow: false },
 }
 

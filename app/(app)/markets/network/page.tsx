@@ -6,7 +6,7 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { getAtlasOverview } from '@/lib/atlas'
 
 export const metadata: Metadata = {
-  title: 'Market Atlas - Vesconte',
+  title: 'Correlation',
   description: 'A weekly map of which companies move together beyond the market.',
 }
 
@@ -23,7 +23,7 @@ export default async function MarketAtlasPage() {
     return (
       <>
         {/* The map is the page; its name is for assistive technology and the compact header. */}
-        <h1 className="sr-only">Market atlas</h1>
+        <h1 className="sr-only">Correlation</h1>
         <AtlasExplorer initial={result.data} />
       </>
     )
