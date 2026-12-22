@@ -1,7 +1,7 @@
 /* The public calendar, in the site's identity: the market universe turns behind the
    controls as it does on Rankings, and a day is a constellation of the companies on it.
-   The accent marks earnings, today and the choice made; green a dividend; the neutral
-   network colour a release. Below 1024px the five columns become a strip of days over
+   Colour is the company's sector and shape its type; the accent marks today and the
+   choice made. Below 1024px the five columns become a strip of days over
    one day. */
 
 /* As on a company page: the stage runs up under the fixed header by the space
@@ -20,12 +20,17 @@
 .wideOnly { display: none; }
 
 /* ---- Marks ---- */
-.page [data-kind='earnings'] { --kind: var(--accent); }
-.page [data-kind='dividends'] { --kind: var(--up); }
-.page [data-kind='macro'] { --kind: var(--network-node); }
-.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--kind); }
+.page { --hue: var(--network-node); }
+.page [data-sector='tech'] { --hue: var(--sector-tech); }
+.page [data-sector='health'] { --hue: var(--sector-health); }
+.page [data-sector='finance'] { --hue: var(--sector-finance); }
+.page [data-sector='consumer'] { --hue: var(--sector-consumer); }
+.page [data-sector='industry'] { --hue: var(--sector-industry); }
+.page [data-sector='resources'] { --hue: var(--sector-resources); }
+.dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hue); }
+.dot[data-kind='dividends'] { border: 2px solid var(--hue); background: none; }
 .dot[data-kind='macro'] { border-radius: 1px; transform: rotate(45deg) scale(.9); }
-.star { flex: none; width: 14px; height: 14px; fill: var(--kind, var(--accent)); }
+.star { flex: none; width: 14px; height: 14px; fill: var(--hue); }
 .mark { flex: none; display: grid; width: 14px; place-items: center; }
 
 /* ---- Controls: the window's name, its steps, and week or month; then the filters ---- */
@@ -52,7 +57,13 @@
 .count { color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 /* 44px to the finger without a taller chip. */
 @media (pointer: coarse) { .chip::after { content: ''; position: absolute; inset: -5px -2px; } }
-.region select { height: 36px; max-width: 13rem; padding: 0 1.75rem 0 .75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-small); font-size: .84375rem; }
+.sectors { display: flex; gap: .125rem 1.125rem; margin-inline: calc(var(--margin) * -1); padding-inline: var(--margin); overflow-x: auto; scrollbar-width: none; }
+.sectors::-webkit-scrollbar { display: none; }
+.sectors button { position: relative; display: inline-flex; flex: none; height: 28px; align-items: center; gap: .4375rem; padding: 0; border: 0; background: none; color: var(--text-small); font: inherit; font-size: .84375rem; line-height: 1; cursor: pointer; }
+.sectors button:hover { color: var(--text); }
+.sectors button[aria-pressed='true'] { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px var(--hue); }
+.sectors:has([aria-pressed='true']) button[aria-pressed='false'] .dot { opacity: .4; }
+@media (pointer: coarse) { .sectors button::after { content: ''; position: absolute; inset: -8px -6px; } }
 .find { display: none; }
 .filters[data-searching] > * { display: none; }
 .filters[data-searching] > .find { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 0 .75rem; }
@@ -66,7 +77,7 @@
 .note { max-width: 60rem; margin: 0; color: var(--text-body); font-size: .875rem; line-height: 1.5; }
 .note strong { color: var(--text); font-weight: 500; }
 .note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-.stepper a:focus-visible, .chip:focus-visible, .find input:focus-visible, .region select:focus-visible, .textButton:focus-visible, .row:focus-visible, .dayHead:focus-visible, .tickers a:focus-visible, .detail a:focus-visible, .note a:focus-visible, .weekend button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stepper a:focus-visible, .chip:focus-visible, .sectors button:focus-visible, .find input:focus-visible, .textButton:focus-visible, .row:focus-visible, .dayHead:focus-visible, .tickers a:focus-visible, .detail a:focus-visible, .note a:focus-visible, .weekend button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (min-width: 720px) { .count { display: inline; } }
 @media (max-width: 719.98px) { .chip .count { display: none; } }
 @media (max-width: 719.98px) { .head { gap: .5rem .375rem; } .range { font-size: 1.25rem; } .views { --segmented-option-padding: 9px; } .stepper a { min-width: 38px; } }
@@ -82,8 +93,6 @@
   .kinds { flex: 1; gap: .875rem; }
   .chip { height: 34px; padding: 0 .8125rem; font-size: .875rem; }
   .chip.watchlist { order: 2; width: auto; padding: 0 .8125rem; }
-  .region { order: 3; }
-  .region select { height: 34px; font-size: .875rem; }
   .find, .filters[data-searching] > .find { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: .75rem; order: 1; }
   .filters[data-searching] > * { display: flex; }
   .related { flex: none; order: -1; }
@@ -103,21 +112,21 @@
 
 /* ---- Constellations ---- */
 .sky { display: block; overflow: visible; }
-.sky path { fill: color-mix(in srgb, var(--kind) 45%, var(--surface)); }
-.sky path[data-tone='ring'] { fill: color-mix(in srgb, var(--kind) 16%, var(--surface)); stroke: var(--kind); stroke-width: 1.2; }
-.sky path[data-tone='own'] { fill: var(--kind); }
+.sky path { fill: color-mix(in srgb, var(--hue) 62%, var(--surface)); }
+.sky path[data-tone='ring'] { fill: color-mix(in srgb, var(--hue) 22%, var(--surface)); stroke: var(--hue); stroke-width: 1.2; }
+.sky path[data-tone='own'] { fill: var(--hue); }
 .miniature[data-size='large'] { display: none; }
 .miniature[data-size='small'] { width: 46px; max-width: 100%; height: auto; }
 .daySky { display: none; width: 100%; height: auto; }
 .node { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.node circle { fill: color-mix(in srgb, var(--kind) 11%, var(--surface)); stroke: var(--kind); stroke-width: 1.2; transition: fill var(--motion-fast) ease; }
+.node circle { fill: color-mix(in srgb, var(--hue) 17%, var(--surface)); stroke: var(--hue); stroke-width: 1.2; transition: fill var(--motion-fast) ease; }
 .node .reach { fill: transparent; stroke: none; }
 .node text { fill: var(--text); font-family: var(--font-body), sans-serif; font-weight: 500; letter-spacing: 0; text-anchor: middle; pointer-events: none; }
-@media (hover: hover) { .node:hover circle:not(.reach) { fill: color-mix(in srgb, var(--kind) 24%, var(--surface)); } }
-.node[data-own] circle:not(.reach) { fill: var(--kind); }
+@media (hover: hover) { .node:hover circle:not(.reach) { fill: color-mix(in srgb, var(--hue) 32%, var(--surface)); } }
+.node[data-own] circle:not(.reach) { fill: var(--hue); }
 .node[data-own] text { fill: var(--surface); }
 .node[data-lit] circle:not(.reach) { stroke: var(--text); stroke-width: 3; }
-.node[data-lit]:not([data-own]) circle:not(.reach) { fill: color-mix(in srgb, var(--kind) 24%, var(--surface)); }
+.node[data-lit]:not([data-own]) circle:not(.reach) { fill: color-mix(in srgb, var(--hue) 32%, var(--surface)); }
 
 /* ---- Narrow: a strip of days over the day chosen ---- */
 .week { min-width: 0; }

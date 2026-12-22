@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { CALENDAR_CATEGORIES, calendarFocus, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorCounts, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
+import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
+import { WEEKLY_SECTORS } from '../lib/picks-weekly'
 
 const TODAY = '2026-10-08' // a Thursday
 
@@ -83,15 +84,20 @@ test('narrowing keeps the named companies and every economic release', () => {
   assert.match(readRepoFile('components/calendar/CalendarLanding.tsx'), /keepCompanies\(fetched\.events, kept\)/)
 })
 
-test('a sector keeps its companies and the economic releases', () => {
-  const sectors = new Map([['AAPL', 'Technology'], ['MSFT', 'Technology'], ['KO', 'Consumer Defensive']])
-  const events = [{ symbol: 'AAPL' }, { symbol: 'KO' }, { symbol: 'MSFT' }, { symbol: 'TCS.NS' }, { symbol: null }]
-  assert.deepEqual(sectorCounts(events, sectors), [{ sector: 'Technology', count: 2 }, { sector: 'Consumer Defensive', count: 1 }])
-  assert.deepEqual(keepSector(events, 'Technology', sectors).map((event) => event.symbol), ['AAPL', 'MSFT', null])
-  assert.equal(keepSector(events, 'Technology', null).length, 5)
-  assert.deepEqual(calendarFocus({ sector: 'Consumer Defensive', list: 'watchlist' }), { list: 'watchlist', sector: 'Consumer Defensive' })
+test('a stored sector is one of six colours, and an unknown one has none', () => {
+  assert.equal(sectorKey('Technology'), 'tech')
+  assert.equal(sectorKey('Communication Services'), 'tech')
+  assert.equal(sectorKey('Consumer Defensive'), 'consumer')
+  assert.equal(sectorKey(' basic materials '), 'resources')
+  for (const sector of [null, undefined, '', 'Something new']) assert.equal(sectorKey(sector), null)
+  // Every sector the rankings name has a colour, and no sector has two.
+  for (const sector of WEEKLY_SECTORS) assert.equal(CALENDAR_SECTORS.filter((item) => item.includes.includes(sector.toLowerCase())).length, 1, sector)
+  const events = [{ id: 1, sector: 'Technology' }, { id: 2, sector: 'Energy' }, { id: 3, sector: null }]
+  assert.deepEqual(keepSector(events, 'tech').map((event) => event.id), [1])
+  assert.equal(keepSector(events, undefined).length, 3)
+  assert.deepEqual(calendarFocus({ sector: 'health', list: 'watchlist' }), { list: 'watchlist', sector: 'health' })
   assert.deepEqual(calendarFocus({ sector: '<b>' }), {})
-  assert.equal(calendarHref({ category: 'all', view: 'week', week: '2026-10-05', focus: { sector: 'Technology' } }), '/calendar?sector=Technology&week=2026-10-05')
+  assert.equal(calendarHref({ category: 'all', view: 'week', week: '2026-10-05', focus: { sector: 'tech' } }), '/calendar?sector=tech&week=2026-10-05')
 })
 
 test('the calendar reads earnings, dividends and releases; splits stay on the company page and other domains are left out', () => {

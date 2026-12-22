@@ -1,5 +1,5 @@
 import { formatMoney } from './currency'
-import { weekDays, type CalendarCategory, type CalendarEvent } from './calendar-model'
+import { sectorKey, weekDays, type CalendarCategory, type CalendarEvent, type SectorKey } from './calendar-model'
 
 /**
  * One week of the public calendar, ready to draw: which companies a day holds, in what
@@ -17,6 +17,8 @@ export type BoardEvent = {
   symbol: string | null
   /** The name drawn: the company's without its legal form, or the release's title. */
   name: string
+  /** The colour it is drawn in; null when its sector is not known. */
+  sector: SectorKey | null
   /** Market value in USD; null when it is not known. */
   size: number | null
   /** On the reader's watchlist. */
@@ -71,6 +73,7 @@ export function boardEvent(event: CalendarEvent, names: Record<string, string>, 
     kind: event.category,
     symbol,
     name: symbol ? (name ? shortCompanyName(name) : symbol) : event.title,
+    sector: symbol ? sectorKey(event.sector) : null,
     size: size !== null && size > 0 ? size : null,
     own: symbol !== null && watchlist.has(symbol),
     amount: event.category === 'dividends' && event.currency ? formatMoney(event.cashAmount ?? null, event.currency) : null,
@@ -102,19 +105,20 @@ export function boardDays(week: string, events: readonly BoardEvent[]): BoardDay
   return [...days.values()]
 }
 
-export type BoardFilter = { kind: BoardKind; own: boolean; find: string }
+export type BoardFilter = { kind: BoardKind; own: boolean; find: string; sector?: SectorKey | null }
 
-/** What the reader's filters keep. A search or the watchlist asks about companies, so releases step aside. */
-export function filterDays(days: readonly BoardDay[], { kind, own, find }: BoardFilter): BoardDay[] {
+/** What the reader's filters keep. A search, the watchlist or a sector asks about companies, so releases step aside. */
+export function filterDays(days: readonly BoardDay[], { kind, own, find, sector = null }: BoardFilter): BoardDay[] {
   const query = find.trim().toLowerCase()
-  if (kind === 'all' && !own && !query) return [...days]
+  if (kind === 'all' && !own && !query && !sector) return [...days]
   return days.map((day) => ({
     date: day.date,
     companies: day.companies.filter((event) =>
       (kind === 'all' || event.kind === kind)
       && (!own || event.own)
+      && (!sector || event.sector === sector)
       && (!query || `${event.symbol} ${event.name}`.toLowerCase().includes(query))),
-    releases: (kind === 'all' || kind === 'macro') && !own && !query ? day.releases : [],
+    releases: (kind === 'all' || kind === 'macro') && !own && !query && !sector ? day.releases : [],
   }))
 }
 

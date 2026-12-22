@@ -102,15 +102,15 @@ function pack(days: readonly BoardDay[], width: number, height: number, { min, g
 const n = (value: number) => value.toFixed(1)
 const circlePath = ({ x, y, r }: Placed) => `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0`
 
-/** Circles that carry no name are one path per type and weight, not one element each. */
-export type SkyPath = { kind: BoardEvent['kind']; tone: 'own' | 'ring' | 'dot'; d: string }
+/** Circles that carry no name are one path per colour and weight, not one element each. */
+export type SkyPath = { sector: BoardEvent['sector']; tone: 'own' | 'ring' | 'dot'; d: string }
 
 function joinPaths(circles: readonly Placed[], ringFrom: number): SkyPath[] {
   const paths = new Map<string, SkyPath>()
   for (const circle of circles) {
     const tone = circle.event.own ? 'own' : circle.r >= ringFrom ? 'ring' : 'dot'
-    const key = `${circle.event.kind} ${tone}`
-    const path = paths.get(key) ?? { kind: circle.event.kind, tone, d: '' }
+    const key = `${circle.event.sector} ${tone}`
+    const path = paths.get(key) ?? { sector: circle.event.sector, tone, d: '' }
     path.d += circlePath(circle)
     paths.set(key, path)
   }

@@ -59,6 +59,13 @@ test('a computer shows the whole week, and a day opens in place', async ({ page 
   await expect(calendar.getByText('$0.42').first()).toBeVisible()
   await expect(calendar.getByText('No match').first()).toBeVisible()
   await page.getByRole('button', { name: /^All/ }).click()
+  // So does a colour of the key, which is a company's sector.
+  await page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' }).click()
+  await expect(page).toHaveURL(/[?&]sector=health/)
+  await expect(calendar.locator('[data-sector]:visible').first()).toHaveAttribute('data-sector', 'health')
+  await expect(calendar.locator('[data-sector="tech"]:visible')).toHaveCount(0)
+  await page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' }).click()
+  await expect(page).not.toHaveURL(/sector=/)
   expect(requests).toEqual([])
 
   const wednesday = days.nth(2)
@@ -152,8 +159,8 @@ test('related companies and the watchlist need an account', async ({ page }) => 
   expect(errors).toEqual([])
 })
 
-test('anonymous calendar never reads the session-only map for sectors', async ({ page }) => {
-  await page.goto('/calendar?sector=Technology')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Region' })).toHaveCount(0)
+test('the sectors are open to a signed-out reader, in the month too', async ({ page }) => {
+  await page.goto('/calendar?view=month&sector=health')
+  await expect(page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Health' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Event calendar' }).locator('a[href*="day="]').first()).toBeVisible()
 })

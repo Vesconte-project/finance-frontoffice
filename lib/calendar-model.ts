@@ -17,6 +17,8 @@ export type CalendarEvent = {
   /** Earnings per share, as published: the source names no currency for it. */
   epsEstimate?: number | null
   epsActual?: number | null
+  /** The company's sector as stored, null when it has none. */
+  sector?: string | null
   /** A dividend's cash per share and the currency it is paid in. */
   cashAmount?: number | null
   currency?: string | null
@@ -168,10 +170,10 @@ export function calendarHref({ category, view, week, month, day, focus = {} }: {
 }
 
 /** Narrowing the calendar to some companies: the reader's watchlist, or a company and what surrounds it in the atlas. */
-export type CalendarFocusQuery = { list?: 'watchlist'; around?: string; sector?: string }
+export type CalendarFocusQuery = { list?: 'watchlist'; around?: string; sector?: SectorKey }
 
 export function calendarFocus(raw: { list?: string | null; around?: string | null; sector?: string | null }): CalendarFocusQuery {
-  const sector = calendarSector(raw.sector)
+  const sector = CALENDAR_SECTORS.find((item) => item.key === raw.sector)?.key
   const withSector = sector ? { sector } : {}
   if (raw.list === 'watchlist') return { list: 'watchlist', ...withSector }
   const around = typeof raw.around === 'string' ? raw.around.trim().toUpperCase() : ''
@@ -195,23 +197,25 @@ export function keepCompanies<T extends { symbol: string | null }>(events: T[], 
   return events.filter((event) => !event.symbol || symbols.has(event.symbol.toUpperCase()))
 }
 
-export function calendarSector(raw: string | null | undefined): string | null {
-  const sector = typeof raw === 'string' ? raw.trim() : ''
-  return sector && sector.length <= 60 && /^[\p{L}\p{N} &,.'/-]+$/u.test(sector) ? sector : null
+/** The colour families of the calendar: a company's sector, gathered into six so each colour stays easy to tell apart. */
+export type SectorKey = 'tech' | 'health' | 'finance' | 'consumer' | 'industry' | 'resources'
+
+export const CALENDAR_SECTORS: Array<{ key: SectorKey; label: string; includes: readonly string[] }> = [
+  { key: 'tech', label: 'Tech', includes: ['technology', 'communication services'] },
+  { key: 'health', label: 'Health', includes: ['healthcare'] },
+  { key: 'finance', label: 'Finance', includes: ['financial services', 'real estate'] },
+  { key: 'consumer', label: 'Consumer', includes: ['consumer cyclical', 'consumer defensive'] },
+  { key: 'industry', label: 'Industry', includes: ['industrials'] },
+  { key: 'resources', label: 'Resources', includes: ['energy', 'basic materials', 'utilities'] },
+]
+
+/** The family of a stored sector; null when the company has none, which is drawn neutral. */
+export function sectorKey(sector: string | null | undefined): SectorKey | null {
+  const name = sector?.trim().toLowerCase()
+  return name ? CALENDAR_SECTORS.find((item) => item.includes.includes(name))?.key ?? null : null
 }
 
-/** Sectors present among the window's company events, busiest first. */
-export function sectorCounts(events: Array<{ symbol: string | null }>, sectors: Map<string, string>): Array<{ sector: string; count: number }> {
-  const counts = new Map<string, number>()
-  for (const event of events) {
-    const sector = event.symbol ? sectors.get(event.symbol.toUpperCase()) : undefined
-    if (sector) counts.set(sector, (counts.get(sector) ?? 0) + 1)
-  }
-  return [...counts].map(([sector, count]) => ({ sector, count })).sort((a, b) => b.count - a.count || a.sector.localeCompare(b.sector))
-}
-
-/** Keep company events in one sector; economic releases stay. */
-export function keepSector<T extends { symbol: string | null }>(events: T[], sector: string | null, sectors: Map<string, string> | null): T[] {
-  if (!sector || !sectors) return events
-  return events.filter((event) => !event.symbol || sectors.get(event.symbol.toUpperCase()) === sector)
+/** Keep the companies of one family. Releases have no sector and step aside. */
+export function keepSector<T extends { sector?: string | null }>(events: T[], key: SectorKey | null | undefined): T[] {
+  return key ? events.filter((event) => sectorKey(event.sector) === key) : events
 }

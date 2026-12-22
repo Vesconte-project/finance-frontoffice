@@ -7,7 +7,7 @@ import WeekBoard, { WeekSkeleton } from '@/components/calendar/WeekBoard'
 import Button from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { boardDays, countKinds, filterDays, namedCompany, type BoardEvent, type BoardKind } from '@/lib/calendar-board'
-import { calendarFocus, calendarHref, humanWeek, shiftDay, shiftMonth, weekStart, type CalendarCategory, type CalendarView } from '@/lib/calendar-model'
+import { calendarFocus, calendarHref, humanWeek, shiftDay, shiftMonth, weekStart, type CalendarCategory, type CalendarView, type SectorKey } from '@/lib/calendar-model'
 import { formatMonth } from '@/lib/format-date'
 import styles from './CalendarWeek.module.css'
 
@@ -28,7 +28,6 @@ type CalendarFrameProps = CalendarFrameBase & {
   note?: ReactNode
   /** One sentence when the read is known to be incomplete. */
   missing?: string | null
-  region?: ReactNode
   failed?: ReactNode
   after?: ReactNode
   /** The month's grid. */
@@ -45,7 +44,7 @@ const KINDS = new Set<string>(['earnings', 'dividends', 'macro'])
  * open day only filter what is already here, and live in the address so that a link or the
  * back button returns to the same view.
  */
-export default function CalendarFrame({ view, week, month, thisWeek, today, signedIn, events, note, missing, region, failed, after, children }: CalendarFrameProps) {
+export default function CalendarFrame({ view, week, month, thisWeek, today, signedIn, events, note, missing, failed, after, children }: CalendarFrameProps) {
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams()
@@ -58,14 +57,15 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
   const focus = useMemo(() => calendarFocus({ list: search.get('list'), around: search.get('around'), sector: search.get('sector') }), [search])
   const own = signedIn && focus.list === 'watchlist'
   const openDay = search.get('day')
-  const inRegion = focus.sector ? { sector: focus.sector } : {}
+  const sector = focus.sector ?? null
+  const inSector = focus.sector ? { sector: focus.sector } : {}
 
   const shown = moving && target ? target : { view, week, month }
   const isMonth = shown.view === 'month'
   const loading = events === null || moving
 
   const days = useMemo(() => events && view === 'week' ? boardDays(week, events) : null, [events, view, week])
-  const visible = useMemo(() => days && filterDays(days, { kind, own, find }), [days, kind, own, find])
+  const visible = useMemo(() => days && filterDays(days, { kind, own, find, sector }), [days, kind, own, find, sector])
   const counts = useMemo(() => days && !failed ? countKinds(days) : null, [days, failed])
 
   const hrefTo = (to: Target, overrides: { kind?: BoardKind; focus?: typeof focus } = {}) => calendarHref({
@@ -80,13 +80,14 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     startMoving(() => router.push(href, { scroll: false }))
   }
   /** The view of the week already here, written in the address without a request. */
-  const show = (next: { kind?: BoardKind; own?: boolean; day?: string | null }) => {
+  const show = (next: { kind?: BoardKind; own?: boolean; sector?: SectorKey | null; day?: string | null }) => {
+    const within = next.sector === undefined ? inSector : next.sector ? { sector: next.sector } : {}
     window.history.replaceState(null, '', calendarHref({
       category: next.kind ?? kind,
       view: 'week',
       week: week !== thisWeek ? week : null,
       day: next.day === undefined ? openDay : next.day,
-      focus: (next.own ?? own) ? { ...inRegion, list: 'watchlist' } : { ...inRegion, ...(focus.around ? { around: focus.around } : {}) },
+      focus: (next.own ?? own) ? { ...within, list: 'watchlist' } : { ...within, ...(focus.around ? { around: focus.around } : {}) },
     }))
   }
 
@@ -122,7 +123,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
           onOwn={() => {
             // Around one company the server sent only that group, so the list needs a new read.
             if (view === 'week' && !moving && !focus.around) show({ own: !own })
-            else move(shown, hrefTo(shown, { focus: own ? inRegion : { ...inRegion, list: 'watchlist' } }))
+            else move(shown, hrefTo(shown, { focus: own ? inSector : { ...inSector, list: 'watchlist' } }))
           }}
           find={isMonth || failed ? null : find}
           onFind={setFind}
@@ -133,7 +134,11 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
               move(here, hrefTo(here, { focus: { around: related } }))
             },
           } : null}
-          region={region}
+          sector={sector}
+          onSector={(next) => {
+            if (view === 'week' && !moving) show({ sector: next })
+            else move(shown, hrefTo(shown, { focus: { ...focus, sector: next ?? undefined } }))
+          }}
         />
         {note}
       </div>
@@ -155,7 +160,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
               <WeekBoard
                 days={visible}
                 today={today}
-                filtered={kind !== 'all' || own || find.trim() !== ''}
+                filtered={kind !== 'all' || own || sector !== null || find.trim() !== ''}
                 day={visible.some((item) => item.date === openDay) ? openDay : null}
                 onDay={(day) => show({ day })}
               />

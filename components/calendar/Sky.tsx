@@ -8,7 +8,7 @@ import styles from './CalendarWeek.module.css'
  * from assistive technology: the list says every name, and says it once.
  */
 
-const Paths = ({ paths }: { paths: SkyPath[] }) => paths.map((path) => <path key={`${path.kind} ${path.tone}`} data-kind={path.kind} data-tone={path.tone} d={path.d} />)
+const Paths = ({ paths }: { paths: SkyPath[] }) => paths.map((path) => <path key={`${path.sector} ${path.tone}`} data-sector={path.sector ?? undefined} data-tone={path.tone} d={path.d} />)
 
 /** A day at a glance. The same days on the same scale, so a full Thursday looks full. */
 export function Miniature({ size, paths }: { size: keyof typeof MINIATURES; paths: SkyPath[] }) {
@@ -22,7 +22,7 @@ export function DayConstellation({ sky, shape, lit, onPick }: { sky: DaySky; sha
     <svg className={cn(styles.sky, styles.daySky)} data-shape={shape} viewBox={`0 0 ${sky.width} ${sky.height}`} aria-hidden="true">
       <Paths paths={sky.paths} />
       {sky.nodes.map(({ event, x, y, r, font, lines }) => (
-        <g key={event.id} className={styles.node} data-kind={event.kind} data-own={event.own || undefined} data-lit={lit === event.id || undefined} data-node={event.symbol ?? undefined} onClick={() => onPick(event)}>
+        <g key={event.id} className={styles.node} data-sector={event.sector ?? undefined} data-own={event.own || undefined} data-lit={lit === event.id || undefined} data-node={event.symbol ?? undefined} onClick={() => onPick(event)}>
           <title>{event.name}</title>
           <circle className={styles.reach} cx={x} cy={y} r={Math.max(r, 13)} />
           <circle cx={x} cy={y} r={r} />

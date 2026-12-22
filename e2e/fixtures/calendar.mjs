@@ -4,7 +4,8 @@
  */
 import { tickerIndexFixture } from './market-atlas.mjs'
 
-const EMPTY = { marketCapUsd: null, epsEstimate: null, epsActual: null, cashAmount: null, currency: null }
+const EMPTY = { marketCapUsd: null, epsEstimate: null, epsActual: null, cashAmount: null, currency: null, sector: null }
+const SECTORS = ['Technology', 'Healthcare', 'Energy', 'Industrials', null]
 
 function shift(date, days) {
   const parsed = new Date(`${date}T12:00:00Z`)
@@ -38,7 +39,7 @@ export function calendarFixture(startDate, endDate, category = 'all') {
     const count = weekday === 3 ? Math.min(24, symbols.length) : weekday === 1 ? 0 : 2 + (offset % 3)
     for (let index = 0; index < count; index += 1) {
       const symbol = symbols[(offset * 5 + index) % symbols.length]
-      rows.push({ ...EMPTY, domain: 'earningsEvents', eventId: `fx-e-${date}-${symbol}`, symbol, eventType: 'earnings', title: 'Earnings 2026Q3 estimated', occursAt: date, occursAtRole: 'report_date', source: 'fixture', marketCapUsd: index % 5 === 4 ? null : 4e11 / (index + 1) ** 2, epsEstimate: 1.25 })
+      rows.push({ ...EMPTY, domain: 'earningsEvents', eventId: `fx-e-${date}-${symbol}`, symbol, eventType: 'earnings', title: 'Earnings 2026Q3 estimated', occursAt: date, occursAtRole: 'report_date', source: 'fixture', marketCapUsd: index % 5 === 4 ? null : 4e11 / (index + 1) ** 2, epsEstimate: 1.25, sector: SECTORS[index % SECTORS.length] })
     }
     if (weekday === 2) rows.push({ ...EMPTY, domain: 'corporateActions', eventId: `fx-d-${date}`, symbol: symbols[offset % symbols.length], eventType: 'cash_dividend', title: 'cash_dividend ex-date', occursAt: date, occursAtRole: 'ex_date', source: 'fixture', marketCapUsd: 6e10, cashAmount: 0.42, currency: 'USD' })
     if (weekday === 4) rows.push({ ...EMPTY, domain: 'economicReleases', eventId: `fx-m-${date}`, symbol: null, eventType: 'release', title: 'Synthetic labour release', occursAt: `${date}T12:30:00Z`, occursAtRole: 'scheduled_release_timestamp_utc', source: 'fixture' })

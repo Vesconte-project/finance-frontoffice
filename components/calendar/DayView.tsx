@@ -39,7 +39,7 @@ function WideList({ groups, lit }: { groups: BoardGroup[]; lit: string | null })
           {group.events.map((event) => (
             <li key={event.id}>
               <Link prefetch={false} href={companyHref(event)} title={event.name} aria-label={`${KIND_LABEL[event.kind]}: ${event.name}`}>
-                <KindMark kind={event.kind} />{tickerIsNumber(event.symbol ?? '') ? event.name : event.symbol}
+                <KindMark kind={event.kind} sector={event.sector} />{tickerIsNumber(event.symbol ?? '') ? event.name : event.symbol}
               </Link>
             </li>
           ))}

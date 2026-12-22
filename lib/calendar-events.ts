@@ -14,6 +14,7 @@ type PublicRow = {
   occursAtRole: string
   source: string | null
   marketCapUsd?: number | null
+  sector?: string | null
   epsEstimate?: number | null
   epsActual?: number | null
   cashAmount?: number | null
@@ -74,6 +75,7 @@ export async function getPublicCalendarRange({ start, end }: Range, category: Ca
           source: row.source,
           detail: row.domain === 'economicReleases' ? 'Scheduled release · UTC' : null,
           marketCapUsd: number(row.marketCapUsd),
+          sector: typeof row.sector === 'string' ? row.sector : null,
           epsEstimate: number(row.epsEstimate),
           epsActual: number(row.epsActual),
           cashAmount: number(row.cashAmount),

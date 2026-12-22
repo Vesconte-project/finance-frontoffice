@@ -65,7 +65,7 @@ test('a long list is cut across its groups and keeps the company chosen', () => 
 
 test('the type, the watchlist and a search narrow the week already read', () => {
   const days = boardDays(WEEK, board([
-    event('PFE', { marketCapUsd: 1e11 }), event('AAPL'), event('KO', { category: 'dividends' }), event(null, { category: 'macro', title: 'Jobless claims' }),
+    event('PFE', { marketCapUsd: 1e11, sector: 'Healthcare' }), event('AAPL', { sector: 'Technology' }), event('KO', { category: 'dividends' }), event(null, { category: 'macro', title: 'Jobless claims' }),
   ], ['PFE'], { PFE: 'Pfizer Inc.' }))
   const seen = (kind: 'all' | 'dividends' | 'macro', own: boolean, find: string) => {
     const [day] = filterDays(days, { kind, own, find })
@@ -76,6 +76,8 @@ test('the type, the watchlist and a search narrow the week already read', () => 
   assert.deepEqual(seen('all', true, ''), ['PFE'])
   assert.deepEqual(seen('all', false, ' pfiz'), ['PFE'])
   assert.deepEqual(seen('all', false, 'nobody'), [])
+  const [tech] = filterDays(days, { kind: 'all', own: false, find: '', sector: 'tech' })
+  assert.deepEqual([tech.companies.map((item) => item.symbol), tech.releases.length], [['AAPL'], 0])
   assert.equal(namedCompany(days, 'pfiz'), 'PFE')
   assert.equal(namedCompany(days, 'TSLA'), 'TSLA')
   assert.equal(namedCompany(days, 'nobody'), null)

@@ -3,16 +3,14 @@ import { Suspense } from 'react'
 import CalendarFrame, { type CalendarFrameBase } from '@/components/calendar/CalendarFrame'
 import EventCalendar from '@/components/calendar/EventCalendar'
 import NextReports from '@/components/calendar/NextReports'
-import SectorSelect from '@/components/calendar/SectorSelect'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import { boardEvent } from '@/lib/calendar-board'
 import { getPublicCalendarRange, getWholeCalendarRange, type CalendarResult } from '@/lib/calendar-events'
 import { focusSymbols, resolveCalendarFocus, type CalendarFocus } from '@/lib/calendar-focus'
-import { calendarFocus, calendarHref, focusParams, keepCompanies, keepSector, monthBounds, sectorCounts, shiftDay } from '@/lib/calendar-model'
+import { calendarFocus, calendarHref, focusParams, keepCompanies, keepSector, monthBounds, shiftDay } from '@/lib/calendar-model'
 import { getCalendarNames } from '@/lib/calendar-names'
-import { getCalendarSectors } from '@/lib/calendar-sectors'
 import { marketLimitWait } from '@/lib/market-limit'
 import styles from './CalendarWeek.module.css'
 
@@ -77,11 +75,10 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
   const isMonth = view === 'month'
   const focusQuery = calendarFocus(query)
   const range = isMonth ? monthBounds(month) : { start: week, end: shiftDay(week, 6) }
-  const [fetched, focus, sectors, watchlist] = await Promise.all([
+  const [fetched, focus, watchlist] = await Promise.all([
     // The week is read whole and filtered in the browser; a month is read one type at a time.
     isMonth ? getPublicCalendarRange(range, category) : getWholeCalendarRange(range, 'all'),
     resolveCalendarFocus(focusQuery, signedIn),
-    getCalendarSectors(),
     // Signed in, the week marks the reader's own companies whether or not it is narrowed to them.
     signedIn && !isMonth && focusQuery.list !== 'watchlist' ? resolveCalendarFocus({ list: 'watchlist' }, true) : null,
   ])
@@ -91,12 +88,11 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
   // in the week the watchlist is a filter over the events already there.
   const kept = focus.kind === 'watchlist' && !isMonth ? null : focusSymbols(focus)
   const companies = keepCompanies(fetched.events, kept)
-  const sector = sectors ? focusQuery.sector ?? null : null
-  const events = keepSector(companies, sector, sectors)
+  const sector = focusQuery.sector
+  const events = isMonth ? keepSector(companies, sector) : companies
   const names = await getCalendarNames([...events.flatMap((event) => event.symbol ? [event.symbol] : []), ...(focus.kind === 'around' ? [focus.center] : [])])
 
   const here = calendarHref({ category, view, week, month, focus: focusQuery })
-  const window: Record<string, string> = isMonth ? { view: 'month', month } : { week }
   const note = (
     <FocusNote
       focus={focus}
@@ -114,17 +110,8 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
       events={isMonth || !fetched.available ? [] : events.map((event) => boardEvent(event, names, new Set(own?.symbols)))}
       note={note}
       missing={missing ? (isMonth ? 'Some events of this month are missing. Pick a type to see more.' : 'Some events of this week are missing.') : null}
-      region={sectors && fetched.available ? (
-        <SectorSelect
-          className={styles.region}
-          action={calendarHref({ category, view })}
-          hidden={{ ...window, ...focusParams({ ...focusQuery, sector: undefined }) }}
-          sectors={sectorCounts(companies, sectors)}
-          value={sector}
-        />
-      ) : null}
       failed={fetched.available ? null : <FailedCalendar result={fetched} signedIn={signedIn} here={here} />}
-      after={!isMonth && fetched.available && !kept && !sector && week >= thisWeek && reporting < LIGHT_WEEK ? <Suspense fallback={null}><NextReports week={week} /></Suspense> : null}
+      after={!isMonth && fetched.available && !kept && week >= thisWeek && reporting < LIGHT_WEEK ? <Suspense fallback={null}><NextReports week={week} /></Suspense> : null}
     >
       {isMonth && fetched.available ? (
         <EventCalendar

@@ -2,9 +2,9 @@ import Link from 'next/link'
 import { KIND_LABEL, tickerIsNumber, type BoardEvent } from '@/lib/calendar-board'
 import styles from './CalendarWeek.module.css'
 
-/** An event's type: a dot for a company's, a small square turned on its corner for a release. */
-export function KindMark({ kind }: { kind: BoardEvent['kind'] }) {
-  return <i className={styles.dot} data-kind={kind} aria-hidden="true" />
+/** An event's type by shape: a full dot for results, a ring for a dividend, a square on its corner for a release. */
+export function KindMark({ kind, sector }: { kind: BoardEvent['kind']; sector?: BoardEvent['sector'] }) {
+  return <i className={styles.dot} data-kind={kind} data-sector={sector ?? undefined} aria-hidden="true" />
 }
 
 export function StarMark() {
@@ -15,11 +15,11 @@ export function StarMark() {
   )
 }
 
-/** The mark before a company: its type's colour, as a star when the reader watches it. */
+/** The mark before a company: its sector's colour, as a star when the reader watches it. */
 export function EventMark({ event }: { event: BoardEvent }) {
   return (
-    <span className={styles.mark} data-kind={event.kind}>
-      {event.own ? <StarMark /> : <KindMark kind={event.kind} />}
+    <span className={styles.mark} data-sector={event.sector ?? undefined}>
+      {event.own ? <StarMark /> : <KindMark kind={event.kind} sector={event.sector} />}
       <span className="sr-only">{KIND_LABEL[event.kind]}: </span>
     </span>
   )
