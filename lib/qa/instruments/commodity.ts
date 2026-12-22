@@ -1,7 +1,7 @@
 import type { ColumnItem, DotRow } from '../../instruments/charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../../instruments/charts-market'
-import type { FallsData, HeatCell, HeatColumn, LaneEvent, OverlayLine, ScatterItem } from '../../instruments/charts-time'
-import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, LinesView, MetalSupply, Producers, StocksView } from '../../instruments/commodity'
+import type { FallsData, HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../../instruments/charts-time'
+import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, ForecastErrors, LinesView, MetalSupply, Producers, StocksView } from '../../instruments/commodity'
 import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import { asKnownOn } from '../../instruments/known'
@@ -10,6 +10,7 @@ import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
+import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
 import { FUND, OIL } from './shell'
@@ -23,6 +24,7 @@ import { average, monthEnds, monthsAfter, round } from './sums'
  */
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
+const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
 const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
 
 function lines(points: readonly SeriesPoint[], label: string, keys: Parameters<typeof rangesFor>[1], style = PRICE_CHANGE as Parameters<typeof rangesFor>[2]): LinesView {
@@ -64,7 +66,7 @@ export const OIL_IDENTITY: InstrumentIdentity = {
 
 export const GOLD_IDENTITY: InstrumentIdentity = {
   kind: 'commodity', name: 'Gold', code: null, line: 'US$ per ounce',
-  value: { value: latest(GOLD_PRICE).value, unit: USD, dateLabel: 'Nearest future, close', date: LAST_DAY },
+  value: { value: latest(GOLD_PRICE).value, unit: USD, dateLabel: 'Feb 2027 future, close', date: LAST_DAY },
   change: changeOver(GOLD_PRICE, '1D', PRICE_CHANGE),
 }
 export const WHEAT_PRICE = monthlySeries('2000-01', {
@@ -72,7 +74,7 @@ export const WHEAT_PRICE = monthlySeries('2000-01', {
   through: [['2000-01', 108], ['2003-08', 146], ['2008-03', 415], ['2010-05', 188], ['2011-05', 330], ['2012-11', 356], ['2016-09', 162], ['2019-05', 198], ['2022-05', 498], ['2024-08', 236], ['2025-10', 214], [LAST_MONTH, 229]],
 })
 export const WHEAT_IDENTITY: InstrumentIdentity = {
-  kind: 'commodity', name: 'Wheat', code: null, line: 'US$ per tonne',
+  kind: 'commodity', name: 'Wheat', code: null, line: 'US hard winter, US$ per tonne',
   value: { value: latest(WHEAT_PRICE).value, unit: USD, dateLabel: 'Monthly average', date: LAST_MONTH },
   change: null,
 }
@@ -106,7 +108,7 @@ const sameWeek = (points: readonly SeriesPoint[], date: string) => {
 }
 function stocksView(points: readonly SeriesPoint[]): StocksView {
   const shown = points.filter((point) => point.date >= '2020')
-  const series = [{ key: 'stocks', label: 'Stocks', points: shown }]
+  const series = [{ key: 'stocks', label: 'In storage', points: shown }]
   const past = shown.map((point) => ({ date: point.date, same: sameWeek(points, point.date) }))
   return {
     series, ranges: rangesFor(series, ['1Y', '3Y', 'All'], { unit: 'percent', tone: 'neutral' }),
@@ -130,26 +132,28 @@ const deepest = (points: readonly SeriesPoint[]): FallsData => {
   return { points: fewerDays(below, datesOf(falls), 5), falls }
 }
 
-/** The change since the last close of the year before, at the end of each week of the year. */
-function yearPath(points: readonly SeriesPoint[], year: number): number[] {
-  const start = points.filter((point) => point.date < `${year}`).at(-1)!.value
-  const own = points.filter((point) => point.date.startsWith(String(year)))
-  return Array.from({ length: 52 }, (_, week) => {
-    const point = own.filter((item) => weekOf(item.date) === week).at(-1)
-    return point ? round((point.value / start - 1) * 100, 1) : NaN
-  }).filter((value) => !Number.isNaN(value))
+/** The spans of the returns block, in the days a market is open. */
+const SPANS = [['1W', '1 week', 5], ['1M', '1 month', 21], ['3M', '3 months', 63], ['6M', '6 months', 126], ['1Y', '12 months', 261]] as const
+/** The change over each span, and the size of a middling one over the same span in ten years. */
+function returnsOf(points: readonly SeriesPoint[]): RankedRow[] {
+  const last = latest(points)
+  return SPANS.map(([key, name, days]) => {
+    const change = key === '1W' ? round((last.value / points.filter((point) => point.date <= '2026-12-11').at(-1)!.value - 1) * 100) : changeOver(points, key, PRICE_CHANGE)!.value
+    const recent = points.slice(-2610).filter((point) => point.value > 0)
+    const sizes = recent.slice(days).map((point, index) => Math.abs(point.value / recent[index].value - 1) * 100).sort((a, b) => a - b)
+    return { key, name, value: change, basis: `usually ±${formatInstrumentValue(round(sizes[Math.floor(sizes.length / 2)], 1), PERCENT)}` }
+  })
 }
-function seasonOf(points: readonly SeriesPoint[], years: number): CommodityOverview['season'][string] {
-  const past = Array.from({ length: years }, (_, index) => yearPath(points, 2025 - index))
-  const day = (week: number) => new Date(Date.UTC(2026, 0, 2 + week * 7)).toISOString().slice(0, 10)
-  return {
-    year: { key: 'year', label: '2026', points: yearPath(points, 2026).map((value, week) => ({ date: day(week), value })) },
-    // Without the lowest and the highest one: a single wild year would set the whole scale.
-    band: { label: `${2026 - years} to 2025, without the two extremes`, points: Array.from({ length: 52 }, (_, week) => {
-      const ranked = past.flatMap((path) => (path[week] === undefined ? [] : [path[week]])).sort((a, b) => a - b).slice(1, -1)
-      return { date: day(week), low: ranked[0], high: ranked[ranked.length - 1] }
-    }) },
-  }
+
+/** Reports of two years: how the week's change of oil in storage stood against the usual one, and the price after it. */
+const REPORTS = 104
+function reportsOf(points: readonly SeriesPoint[], days: 1 | 5): ScatterItem[] {
+  return US_CRUDE.slice(-REPORTS).flatMap((report) => {
+    const at = US_CRUDE.indexOf(report), before = points.findIndex((point) => point.date >= report.releasedOn!) - 1
+    if (before < 0 || before + days >= points.length) return []
+    const usual = sameWeek(US_CRUDE, report.date).filter((item) => item.index > 0).map((item) => US_CRUDE[item.index].value - US_CRUDE[item.index - 1].value)
+    return [{ key: report.date, name: `Report of ${formatInstrumentDate(report.releasedOn!)}`, x: round(report.value - US_CRUDE[at - 1].value - average(usual), 1), y: round((points[before + days].value / points[before].value - 1) * 100, 1) }]
+  })
 }
 
 const bonds = dailySeries('2007-03-01', { seed: 1051, noise: 0.007, through: [['2007-03-01', 71], ['2008-11-03', 69], ['2012-08-01', 92], ['2016-07-08', 101], ['2018-11-08', 97], ['2020-08-05', 113], ['2022-10-20', 86], ['2024-09-16', 96], [LAST_DAY, 99]] })
@@ -182,16 +186,16 @@ export function oilOverview(grade: Grade): CommodityOverview {
   const known = overviews.get(grade)
   if (known) return known
   const price = PRICE[grade], real = afterInflation(price)
-  const RANGES = ['1Y', '5Y', '10Y', 'All'] as const, SHORT = ['1Y', '3Y', '5Y'] as const
+  const RANGES = ['1M', '3M', '1Y', '5Y', '10Y', 'All'] as const, SHORT = ['1Y', '3Y', '5Y'] as const
   const recent = (points: readonly SeriesPoint[]) => points.filter((point) => point.date >= '2021-12-01')
   const view: CommodityOverview = {
     facts: [
       { ...changeFact(price, '1Y', PRICE_CHANGE), note: 'as traded' },
       { ...rangeFact(real, '10Y', USD), note: 'after inflation' },
       { key: 'move', label: 'Usual daily move', value: { number: usualMove(price, '1Y'), unit: PERCENT }, note: 'in 1 year' },
-      { key: 'stocks', label: 'US stocks against usual', value: { number: round((latest(US_CRUDE).value / usualStocks - 1) * 100, 1), unit: PERCENT, signed: 'neutral' }, note: `week to ${formatInstrumentDate(latest(US_CRUDE).date).replace(/, \d+$/, '')}` },
-      { key: 'roll', label: 'Rolling futures', value: { number: grade === 'WTI' ? 2.3 : 3.1, unit: PERCENT, signed: 'neutral' }, note: 'in 12 months' },
-      { key: 'next', label: 'Next stocks report', value: { date: stocksOut(LAST_DAY) } },
+      { key: 'stocks', label: 'US storage against usual', value: { number: round((latest(US_CRUDE).value / usualStocks - 1) * 100, 1), unit: PERCENT, signed: 'neutral' }, note: `week to ${formatInstrumentDate(latest(US_CRUDE).date).replace(/, \d+$/, '')}` },
+      { key: 'roll', label: 'Rolling futures gained', value: { number: grade === 'WTI' ? 2.3 : 3.1, unit: PERCENT, signed: 'neutral' }, note: 'in 12 months' },
+      { key: 'next', label: 'Next storage report', value: { date: stocksOut(LAST_DAY) } },
     ],
     price: { asTraded: lines(price, grade, RANGES), afterInflation: lines(real, grade, RANGES) },
     shocks: [
@@ -200,17 +204,18 @@ export function oilOverview(grade: Grade): CommodityOverview {
       { key: 'opec', date: '2014-11-27', label: 'OPEC keeps output' },
       { key: 'covid', date: '2020-03-11', label: 'Lockdowns' },
       { key: 'ukraine', date: '2022-02-24', label: 'Russia invades Ukraine' },
-      { key: 'cuts', date: '2023-04-03', label: 'OPEC+ cuts output' },
+      { key: 'cuts', date: '2023-04-03', label: 'OPEC+ cuts' },
     ],
     drivers: {
       price: lines(recent(price), grade, SHORT),
       by: [
-        { key: 'stocks', label: 'Stocks', unit: 'US crude, million barrels', view: lines(recent(US_CRUDE), 'US crude stocks', SHORT, { unit: 'percent', tone: 'neutral' }) },
+        { key: 'stocks', label: 'In storage', unit: 'US crude in storage, million barrels', view: lines(recent(US_CRUDE), 'US crude in storage', SHORT, { unit: 'percent', tone: 'neutral' }) },
         { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(DOLLAR_PRICE), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
       ],
     },
     falls: { asTraded: deepest(price), afterInflation: deepest(real) },
-    season: { '10': seasonOf(price, 10), '20': seasonOf(price, 20) },
+    returns: returnsOf(price),
+    reports: { '1': reportsOf(price, 1), '5': reportsOf(price, 5) },
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,
   }
@@ -237,18 +242,32 @@ function producersOf(measures: readonly string[], places: readonly Place[]): Pro
   }))
 }
 
-const editionsOf = (seed: number, finals: Readonly<Record<string, number>>, { steps, miss, name, decimals = 1, current, sofar }: { steps: number; miss: number; name: (year: string) => string; decimals?: number; current: string; sofar: number }): OverlayLine[] => {
-  const random = seeded(seed)
-  return Object.entries(finals).map(([year, final]) => {
-    const error = (random() - 0.45) * 2 * miss, last = year === current ? sofar : steps
-    return {
-      key: year, label: name(year), current: year === current,
-      path: Array.from({ length: last + 1 }, (_, step) => {
-        const left = 1 - step / last
-        return { step, value: round(final + error * left ** 1.3 + (random() - 0.5) * miss * 0.35 * Math.min(1, left * 3), decimals) }
-      }),
-    }
-  })
+/** Shares by country gathered by region, the largest region first, and the countries of each. */
+function regionsOf(measures: readonly string[], places: readonly (readonly [region: string, name: string, slug: string, ...shares: number[]])[]): EnergySupply['producers'] {
+  return Object.fromEntries(measures.map((measure, column) => {
+    const names = [...new Set(places.map((place) => place[0]))]
+    return [measure, bySum(names.map((name) => {
+      const own = bySum(places.filter((place) => place[0] === name), (place) => place[3 + column] as number)
+      return { key: name, name, value: round(total(own.map((place) => place[3 + column] as number)), 1), countries: own.map((place) => ({ key: place[2], name: place[1], href: boardHref('country', place[2]), value: place[3 + column] as number })) }
+    }), (region) => (region.key === 'Elsewhere' ? -1 : region.value))]
+  }))
+}
+
+/**
+ * Forecasts of a yearly figure: each finished year as forecast less final figure, by the month it
+ * was made, so that zero is right; and the years still open, as the number forecast now.
+ */
+const errorsOf = (seed: number, finals: Readonly<Record<string, number>>, { steps, miss, name, decimals = 1, open }: { steps: number; miss: number; name: (year: string) => string; decimals?: number; /** Months of forecasts so far, for a year without a final figure. */ open: Readonly<Record<string, number>> }): ForecastErrors => {
+  const random = seeded(seed), years = Object.entries(finals).map(([year, value]) => ({ year, final: round(value, decimals) }))
+  const wrong = () => {
+    const error = (random() - 0.45) * 2 * miss
+    return (step: number) => (error * (1 - step / steps) ** 1.3 + (random() - 0.5) * miss * 0.12 * Math.min(1, (1 - step / steps) * 3))
+  }
+  const made = years.map((item) => ({ ...item, wrong: wrong() }))
+  return {
+    past: made.filter(({ year }) => !(year in open)).map(({ year, final, wrong: off }) => ({ key: year, label: name(year), final, path: Array.from({ length: steps + 1 }, (_, step) => ({ step, value: round(off(step), decimals) })) })),
+    open: made.filter(({ year }) => year in open).map(({ year, final, wrong: off }) => ({ key: year, label: name(year), first: round(final + off(0), decimals), now: final })),
+  }
 }
 
 /* ---------- Oil: supply and demand ---------- */
@@ -266,20 +285,20 @@ const TARGETS = ['2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027']
 
 export const OIL_SUPPLY: EnergySupply = {
   stocks: Object.fromEntries(allStocks.flatMap(([product, regions]) => (Object.keys(REGIONS) as (keyof typeof REGIONS)[]).map((region) => [`${product}/${region}`, stocksView(regions[region])]))),
-  producers: producersOf(['output', 'exports', 'reserves'], [
-    ['United States', 'united-states', -99, 34, 20.1, 9.1, 4.1], ['Saudi Arabia', 'saudi-arabia', 45, 24, 11.4, 14.8, 15.4], ['Russia', 'russia', 68, 60, 10.9, 11.2, 4.6], ['Canada', 'canada', -112, 56, 6, 9.4, 9.8],
-    ['Iraq', 'iraq', 43, 33, 4.5, 8.3, 8.4], ['China', 'china', 104, 36, 4.3, 0.1, 1.5], ['Iran', 'iran', 55, 32, 4.2, 3.7, 12.1], ['United Arab Emirates', 'united-arab-emirates', 54, 23, 4.1, 6.6, 6.5],
-    ['Brazil', 'brazil', -44, -14, 3.6, 4.1, 0.9], ['Kuwait', 'kuwait', 48, 29, 2.7, 3.9, 5.9], ['Norway', 'norway', 8, 61, 1.9, 3.8, 0.4], ['Kazakhstan', 'kazakhstan', 67, 48, 1.9, 3.2, 1.7], ['Nigeria', 'nigeria', 8, 9, 1.5, 3.3, 2.1], ['Venezuela', 'venezuela', -66, 8, 0.9, 1.2, 17.4],
+  producers: regionsOf(['output', 'exports', 'reserves'], [
+    ['Gulf', 'Saudi Arabia', 'saudi-arabia', 11.4, 14.8, 15.4], ['Gulf', 'Iraq', 'iraq', 4.5, 8.3, 8.4], ['Gulf', 'Iran', 'iran', 4.2, 3.7, 12.1], ['Gulf', 'United Arab Emirates', 'united-arab-emirates', 4.1, 6.6, 6.5], ['Gulf', 'Kuwait', 'kuwait', 2.7, 3.9, 5.9],
+    ['North America', 'United States', 'united-states', 20.1, 9.1, 4.1], ['North America', 'Canada', 'canada', 6, 9.4, 9.8], ['Russia and Kazakhstan', 'Russia', 'russia', 10.9, 11.2, 4.6], ['Russia and Kazakhstan', 'Kazakhstan', 'kazakhstan', 1.9, 3.2, 1.7],
+    ['South America', 'Brazil', 'brazil', 3.6, 4.1, 0.9], ['South America', 'Venezuela', 'venezuela', 0.9, 1.2, 17.4], ['Elsewhere', 'China', 'china', 4.3, 0.1, 1.5], ['Elsewhere', 'Norway', 'norway', 1.9, 3.8, 0.4], ['Elsewhere', 'Nigeria', 'nigeria', 1.5, 3.3, 2.1],
   ]),
   balance: {
     eia: balanceOf(eiaSupply, eiaUse, ['3Y', '5Y', 'All'], { date: LAST_MONTH, label: 'EIA forecast' }),
     opec: balanceOf(eiaSupply.map((point) => ({ date: point.date, value: round(point.value - 0.2) })), eiaUse.map((point) => ({ date: point.date, value: round(point.value + 0.7 + (point.date > LAST_MONTH ? 0.9 : 0)) })), ['3Y', '5Y', 'All'], { date: LAST_MONTH, label: 'OPEC forecast' }),
   },
   editions: {
-    world: editionsOf(1117, Object.fromEntries(TARGETS.map((year) => [year, yearMean(eiaUse, year)])), { steps: 24, miss: 2.4, name: String, current: '2027', sofar: 11 }),
-    us: editionsOf(1123, { 2020: 18.2, 2021: 19.9, 2022: 20, 2023: 20.3, 2024: 20.4, 2025: 20.5, 2026: 20.6, 2027: 20.5 }, { steps: 24, miss: 0.7, name: String, current: '2027', sofar: 11 }),
+    world: errorsOf(1117, Object.fromEntries(TARGETS.map((year) => [year, yearMean(eiaUse, year)])), { steps: 24, miss: 2.4, name: String, open: { 2026: 23, 2027: 11 } }),
+    us: errorsOf(1123, { 2020: 18.2, 2021: 19.9, 2022: 20, 2023: 20.3, 2024: 20.4, 2025: 20.5, 2026: 20.6, 2027: 20.5 }, { steps: 24, miss: 0.7, name: String, open: { 2026: 23, 2027: 11 } }),
   },
-  spare: lines(monthlySeries('2010-01', { seed: 1129, noise: 0.18, absolute: true, decimals: 2, through: [['2010-01', 4.4], ['2011-09', 2.4], ['2016-06', 1.3], ['2018-10', 1.6], ['2020-06', 8.8], ['2022-08', 2.1], ['2024-02', 4.6], ['2025-12', 3.4], [LAST_MONTH, 2.9]] }), 'Spare capacity', ['5Y', '10Y', 'All'], { unit: 'percent', tone: 'neutral' }),
+  spare: lines(monthlySeries('2010-01', { seed: 1129, noise: 0.18, absolute: true, decimals: 2, through: [['2010-01', 4.4], ['2011-09', 2.4], ['2016-06', 1.3], ['2018-10', 1.6], ['2020-06', 8.8], ['2022-08', 2.1], ['2024-02', 4.6], ['2025-12', 3.4], [LAST_MONTH, 2.9]] }), 'Output held back', ['5Y', '10Y', 'All'], { unit: 'percent', tone: 'neutral' }),
   rigs: lines(weeklySeries('2010-01-01', { seed: 1151, noise: 0.02, decimals: 0, memory: 0.92, through: [['2010-01-01', 420], ['2014-10-10', 1590], ['2016-05-27', 318], ['2018-11-16', 885], ['2020-08-14', 175], ['2022-12-02', 625], ['2024-06-07', 492], [LAST_DAY, 418]] }), 'US oil rigs', ['5Y', '10Y', 'All'], { unit: 'percent', tone: 'neutral' }),
 }
 export const STOCK_CHOICES = { products: PRODUCTS, regions: REGIONS }
@@ -296,12 +315,13 @@ goldTonnes[5][0] = 251
 goldTonnes[5][4] = 428
 const OUNCES = 32_150.7
 const goldQuarter = (quarter: string) => average(GOLD_PRICE.filter((point) => point.date.slice(0, 7) > monthsAfter(quarter, -3) && point.date.slice(0, 7) <= quarter).map((point) => point.value))
-const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
 const buyerItems = (values: readonly (readonly number[])[]): ColumnItem[] => QUARTERS.map((quarter, index) => ({
   key: quarter, label: `Q${Number(quarter.slice(5)) / 3} '${quarter.slice(2, 4)}`, name: quarterName(quarter), values: values[index], total: total(values[index]),
 }))
-const goldUse: SeriesPoint[] = [...QUARTERS.map((quarter, index) => ({ date: quarter, value: total(goldTonnes[index]) })), ...[1118, 1126, 1105, 1121, 1140].map((value, index) => ({ date: monthsAfter('2026-12', 3 * index), value }))]
-const goldSupply: SeriesPoint[] = goldUse.map((point, index) => ({ date: point.date, value: Math.round(1090 + index * 4.4 + (index % 4 === 0 ? -48 : index % 4 === 2 ? 36 : 6) - (index === 5 ? 90 : 0)) }))
+/** Tonnes a year, as counted at its end. */
+const MINED = 3690
+/** All the gold ever mined, by who holds it now, in tonnes. */
+const HELD_AS: readonly (readonly [key: string, name: string, tonnes: number])[] = [['jewellery', 'Jewellery', 97_400], ['bars', 'Bars, coins and funds', 50_200], ['banks', 'Central banks', 37_900], ['other', 'Industry and other', 34_100]]
 const MINES: readonly (readonly [name: string, place: string, start: number, tonnes: number, built: boolean, code: string])[] = [
   ['Qa Cedar', 'Ghana', 2027, 12.4, true, 'QAGM'], ['Qa Falcon Ridge', 'Canada', 2028, 15.8, true, 'QACU'], ['Qa Lantern', 'Australia', 2027, 8.1, true, 'QAGM'], ['Qa Juniper', 'Peru', 2029, 14.2, false, 'QAAM'],
   ['Qa Granite Pass', 'United States', 2030, 17.6, false, 'QAAM'], ['Qa Willow', 'Brazil', 2028, 6.3, false, 'QAGM'], ['Qa Delta', 'Tanzania', 2029, 9.4, false, 'QACU'], ['Qa Beacon', 'Canada', 2031, 11.7, false, 'QAAM'], ['Qa Orchard', 'Australia', 2030, 5.2, false, 'QAGM'],
@@ -313,9 +333,12 @@ export const GOLD_SUPPLY: MetalSupply = {
     ['China', 'china', 104, 36, 10.4, 1.1, 4.9], ['Russia', 'russia', 98, 57, 9.3, 2.4, 18.8], ['Australia', 'australia', 134, -25, 8, 9.6, 18.8], ['Canada', 'canada', -108, 56, 5.6, 6.9, 5], ['United States', 'united-states', -104, 40, 4.5, 8.8, 4.7],
     ['Ghana', 'ghana', -1, 8, 4.1, 4.8, 1.6], ['Mexico', 'mexico', -102, 23, 3.7, 2.2, 2.2], ['Indonesia', 'indonesia', 114, -2, 3.5, 2, 5.6], ['Peru', 'peru', -75, -10, 3.4, 3.8, 3.9], ['Uzbekistan', 'uzbekistan', 64, 41, 3.3, 3.1, 2.8], ['South Africa', 'south-africa', 25, -29, 2.8, 5.4, 7.8], ['Brazil', 'brazil', -52, -10, 2.2, 1.4, 3.8], ['Switzerland', 'switzerland', 8, 47, 0, 21.3, 0], ['United Kingdom', 'united-kingdom', -2, 53, 0, 10.7, 0],
   ]),
-  balance: balanceOf(goldSupply, goldUse, ['3Y', '5Y', 'All'], { date: '2026-09', label: 'Survey forecast' }),
+  aboveGround: {
+    total: total(HELD_AS.map((held) => held[2])), mined: MINED, share: round((MINED / total(HELD_AS.map((held) => held[2]))) * 100, 1),
+    rows: [...HELD_AS.map(([key, name, value]) => ({ key, name, value })), { key: 'mined', name: 'Mined in 2025', value: MINED }],
+  },
   editions: {
-    world: editionsOf(1213, { 2020: 3480, 2021: 3570, 2022: 3625, 2023: 3645, 2024: 3660, 2025: 3690, 2026: 3715, 2027: 3760 }, { steps: 24, miss: 130, decimals: 0, name: String, current: '2027', sofar: 11 }),
+    world: errorsOf(1213, { 2020: 3480, 2021: 3570, 2022: 3625, 2023: 3645, 2024: 3660, 2025: MINED, 2026: 3715, 2027: 3760 }, { steps: 24, miss: 130, decimals: 0, name: String, open: { 2026: 23, 2027: 11 } }),
   },
   mines: {
     byYear: [2027, 2028, 2029, 2030, 2031].map((year) => ({ key: String(year), label: String(year), values: [true, false].map((built) => round(MINES.reduce((sum, mine) => (mine[2] === year && mine[4] === built ? sum + mine[3] : sum), 0), 1)) })),
@@ -363,8 +386,8 @@ export const WHEAT_SUPPLY: CropSupply = {
   ]),
   balance: balanceOf(cropSupply, cropUse, ['10Y', 'All'], { date: '2026-06', label: 'USDA forecast' }),
   editions: {
-    world: editionsOf(1321, Object.fromEntries([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].map((year) => [year, cropOf(year)])), { steps: 13, miss: 16, decimals: 0, name: cropName, current: '2026', sofar: 7 }),
-    us: editionsOf(1327, { 2018: 51.3, 2019: 52.6, 2020: 49.8, 2021: 44.8, 2022: 44.9, 2023: 49.1, 2024: 53.7, 2025: 54, 2026: 50.6 }, { steps: 13, miss: 3.4, name: cropName, current: '2026', sofar: 7 }),
+    world: errorsOf(1321, Object.fromEntries([2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026].map((year) => [year, cropOf(year)])), { steps: 13, miss: 16, decimals: 0, name: cropName, open: { 2026: 7 } }),
+    us: errorsOf(1327, { 2018: 51.3, 2019: 52.6, 2020: 49.8, 2021: 44.8, 2022: 44.9, 2023: 49.1, 2024: 53.7, 2025: 54, 2026: 50.6 }, { steps: 13, miss: 3.4, name: cropName, open: { 2026: 7 } }),
   },
   calendar: {
     months: YEAR_MONTHS,
@@ -401,7 +424,8 @@ const EFFECT: readonly (readonly [code: string, move: string, now: number, befor
   ['QASD', 'Oil US$10 higher', 21.4, 19.8], ['QAHP', 'Oil US$10 higher', 17.2, 18.9], ['QADO', 'Oil US$10 higher', 15.8, 14.1], ['QANO', 'Oil US$10 higher', 9.6, 9.1], ['QAG', 'Oil US$10 higher', 4.2, 3.7],
   ['QAWJ', 'Fuel 10% dearer', -14.8, -16.3], ['QAIA', 'Fuel 10% dearer', -9.7, -11.2], ['QAAF', 'Fuel 10% dearer', -3.1, -2.8], ['QAHL', 'Fuel 10% dearer', -5.4, -4.9],
 ]
-const oilStated = (year: 2025 | 2024): DotRow[] => EFFECT.map(([code, move, now, before]) => {
+/** Each stated move in order, in the year shown: from the most helped to the most harmed. */
+const oilStated = (year: 2025 | 2024): DotRow[] => [...EFFECT].sort((a, b) => b[1].localeCompare(a[1]) || (year === 2025 ? b[2] - a[2] : b[3] - a[3])).map(([code, move, now, before]) => {
   const value = year === 2025 ? now : before
   return { key: code, label: oilName(code), basis: `annual filing, ${year}`, href: `/stocks/${code}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
 })
@@ -428,8 +452,11 @@ function marginOf(code: string, role: string, seed: number, base: number, perTen
     margin: oilQuarter.map((point, index) => ({ date: point.date, value: round(base + ((oilQuarter[Math.max(0, index - later)].value - 65) / 10) * perTen + (index > 8 && index < 13 ? lockdown * (1 - Math.abs(index - 9.5) / 4) : 0) + (random() - 0.5) * 3, 1) })),
   }
 }
-const exposure = ([code, name, country, sector, revenue, cost, filing]: Line): Exposure => ({ key: code, name, href: `/stocks/${code}`, home: country, sector: `${sector} · ${country}`, revenue, cost, filing, net: revenue === null || cost === null ? null : revenue - cost })
+const exposure = ([code, name, country, sector, revenue, cost, filing]: Line): Exposure => ({ key: code, name, href: `/stocks/${code}`, home: country, sector: `${sector} · ${country}`, revenue, cost, filing })
+/** Months in which oil moved this much, up or down. */
+export const OIL_MOVED = 5
 export const OIL_COMPANIES: CommodityCompanies = {
+  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, , sector, revenue, cost]) => ({ code, name, follows: 0.0034 * ((revenue ?? 0) - 1.8 * (sector === 'Refiner' ? 12 : cost ?? 10)) }))),
   exposures: FILED.map(exposure),
   stated: { '2025': oilStated(2025), '2024': oilStated(2024) },
   costs: { cash: blocks(2), allIn: blocks(3) },
@@ -493,11 +520,11 @@ function inflationParts(rate: readonly SeriesPoint[], weight: number): ColumnIte
   })
 }
 
-const RULES: readonly (readonly [date: string, lane: string, title: string, major: boolean, source: string, fact?: string])[] = [
-  ['2024-06-02', 'group', 'Producer group extends its cuts', true, 'OPEC+', '3.7 million barrels a day'], ['2024-08-01', 'reserve', 'US buys oil for its reserve', false, 'US Department of Energy', '4.5 million barrels'], ['2024-12-05', 'group', 'Return of output delayed', false, 'OPEC+'],
-  ['2025-01-10', 'export', 'Limits on Russian tankers', true, 'US Treasury', '183 ships'], ['2025-03-04', 'tariff', 'US tariff on Canadian oil', true, 'White House', '10%'], ['2025-04-03', 'group', 'Output rises faster', true, 'OPEC+', '411,000 barrels a day'], ['2025-07-18', 'export', 'EU lowers its price cap', false, 'Council of the EU', '47.60 USD a barrel'], ['2025-10-05', 'group', 'Small rise in output', false, 'OPEC+', '137,000 barrels a day'],
-  ['2026-02-01', 'group', 'Output held', false, 'OPEC+'], ['2026-03-17', 'reserve', 'US releases reserve oil', true, 'US Department of Energy', '15 million barrels'], ['2026-06-07', 'group', 'Producer group sets 2027 output', true, 'OPEC+'], ['2026-08-20', 'tariff', 'India raises its import tax', false, 'Government of India', '5%'], ['2026-10-02', 'export', 'Russia bans petrol exports', true, 'Government of Russia', 'to Jan 31, 2027'], ['2026-11-29', 'group', 'Cuts kept to March', false, 'OPEC+'],
-  ['2027-03-01', 'group', 'Producer group meets', true, 'OPEC+'],
+const RULES: readonly (readonly [date: string, lane: string, title: string, major: boolean, source: string, ...fact: string[]])[] = [
+  ['2024-06-02', 'group', 'Producer group extends its cuts', true, 'OPEC+', 'Cut', '3.7 million barrels a day'], ['2024-08-01', 'reserve', 'US buys oil for its reserve', false, 'US Department of Energy', 'Bought', '4.5 million barrels'], ['2024-12-05', 'group', 'Return of output delayed', false, 'OPEC+'],
+  ['2025-01-10', 'export', 'Limits on Russian tankers', true, 'US Treasury', 'Reach', '183 ships'], ['2025-03-04', 'tariff', 'US tariff on Canadian oil', true, 'White House', 'Rate', '10%'], ['2025-04-03', 'group', 'Output rises faster', true, 'OPEC+', 'Added', '411,000 barrels a day'], ['2025-07-18', 'export', 'EU lowers its price cap', false, 'Council of the EU', 'New cap', '47.60 USD a barrel'], ['2025-10-05', 'group', 'Small rise in output', false, 'OPEC+', 'Added', '137,000 barrels a day'],
+  ['2026-02-01', 'group', 'Output held', false, 'OPEC+'], ['2026-03-17', 'reserve', 'US releases reserve oil', true, 'US Department of Energy', 'Released', '15 million barrels'], ['2026-06-07', 'group', 'Producer group sets 2027 output', true, 'OPEC+'], ['2026-08-20', 'tariff', 'India raises its import tax', false, 'Government of India', 'New rate', '5%'], ['2026-10-02', 'export', 'Russia bans petrol exports', true, 'Government of Russia', 'Until', 'Jan 31, 2027'], ['2026-11-29', 'group', 'Cuts kept to March', false, 'OPEC+'],
+  ['2027-03-01', 'group', 'Group meets', true, 'OPEC+'],
 ]
 export const OIL_ECONOMY: CommodityEconomy = {
   travel: [
@@ -514,8 +541,8 @@ export const OIL_ECONOMY: CommodityEconomy = {
   ],
   rules: {
     lanes: [{ key: 'group', label: 'Producer group' }, { key: 'export', label: 'Export rules' }, { key: 'tariff', label: 'Tariffs' }, { key: 'reserve', label: 'Reserves' }],
-    events: RULES.map(([date, lane, title, major, source, fact]): LaneEvent => ({ key: `${date}-${lane}`, lane, date, title, major, source, facts: fact ? [{ label: 'Size', value: fact }] : undefined })),
-    from: '2024-05-01', to: '2027-04-30',
+    events: RULES.map(([date, lane, title, major, source, ...fact]): LaneEvent => ({ key: `${date}-${lane}`, lane, date, title, major, source, facts: fact.length ? [{ label: fact[0], value: fact[1] }] : undefined })),
+    from: '2024-05-01', to: '2027-07-31',
   },
 }
 export const TRADE_REGIONS = REGION_KEYS

@@ -38,7 +38,7 @@ function pointAt(points: readonly Placed[], time: number): Placed | null {
  *
  * Usage: `<ExpectedPath ariaLabel="Policy rate, past and expected" unit={{ kind: 'percent' }} data={rate} stepped />`
  */
-export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition, legendBelow = false }: {
+export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition, edition: givenEdition, onEdition, legendBelow = false }: {
   data: ExpectedData
   unit: InstrumentUnit
   ariaLabel: string
@@ -48,11 +48,15 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   editionLabel?: string
   /** Key of the earlier edition lit at first; the oldest by default. */
   defaultEdition?: string
+  /** Key of the edition shown, when the block holds it, so that another path keeps the date; with `onEdition`. */
+  edition?: string
+  onEdition?: (key: string) => void
   /** On a phone the legend goes under the plot, for a main chart with many sources. */
   legendBelow?: boolean
 }) {
   const earlier = useMemo(() => data.earlier ?? [], [data.earlier])
-  const [edition, setEdition] = useState(() => Math.max(0, earlier.findIndex((line) => line.key === defaultEdition)))
+  const [ownEdition, setEdition] = useState(() => Math.max(0, earlier.findIndex((line) => line.key === defaultEdition)))
+  const edition = givenEdition === undefined ? ownEdition : Math.max(0, earlier.findIndex((line) => line.key === givenEdition))
   const [index, setIndex] = useState<number | null>(null)
   const clear = useCallback(() => setIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
@@ -252,7 +256,11 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
         </ChartContainer>
       </div>
       {data.expected.length === 0 && earlier.length === 0 ? <MissingValue variant="label" reason="No expectations" /> : null}
-      <DateSlider label={editionLabel} dates={earlier.map((line) => line.asOf)} date={past?.asOf ?? ''} onChange={(date) => setEdition(earlier.findIndex((line) => line.asOf === date))} />
+      <DateSlider label={editionLabel} dates={earlier.map((line) => line.asOf)} date={past?.asOf ?? ''} onChange={(date) => {
+        const next = earlier.findIndex((line) => line.asOf === date)
+        setEdition(next)
+        onEdition?.(earlier[next].key)
+      }} />
       <ChartTable
         caption={ariaLabel}
         head={['Date', 'Source', 'Published', 'Value', ...(ranges.length ? ranges : [])]}

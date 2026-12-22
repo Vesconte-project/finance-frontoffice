@@ -4,7 +4,6 @@ import EventLanes from '@/components/charts/EventLanes'
 import FallsChart from '@/components/charts/FallsChart'
 import HeatStrip from '@/components/charts/HeatStrip'
 import MarginPanels from '@/components/charts/MarginPanels'
-import OverlayChart from '@/components/charts/OverlayChart'
 import Columns from '@/components/charts/Columns'
 import PlaceMap from '@/components/charts/PlaceMap'
 import PriceLanes from '@/components/charts/PriceLanes'
@@ -16,16 +15,20 @@ import ConnectedTo from '@/components/instruments/ConnectedTo'
 import ExposureLedger from '@/components/instruments/ExposureLedger'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import ForecastMisses from '@/components/instruments/market/ForecastMisses'
+import market from '@/components/instruments/market/Market.module.css'
+import RegionBars from '@/components/instruments/market/RegionBars'
 import PanelPair from '@/components/instruments/PanelPair'
 import RankedBars from '@/components/instruments/RankedBars'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Balance, ForecastEditions, Producers } from '@/lib/instruments/commodity'
+import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import {
-  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADE_VIEW, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
+  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADE_VIEW, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_MOVED, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
 } from '@/lib/qa/instruments/commodity'
 import { LAST_DAY } from '@/lib/qa/instruments/seed'
 import { viewValue } from '@/lib/view-params'
@@ -64,6 +67,11 @@ function Overview({ view }: { view: BoardView }) {
       )}
       rail={<ConnectedTo connections={page.connections} miniPeriod="12 months" />}
     >
+      <ResearchChapter id="returns" label="Change by period" measure={MEASURES.revenue}>
+        <InstrumentPanel meta={`${grade} spot, to ${formatInstrumentDate(LAST_DAY)}`}>
+          <RankedBars ariaLabel="Change of the price by period" unit={PERCENT} signed="price" rows={page.returns} />
+        </InstrumentPanel>
+      </ResearchChapter>
       <ResearchChapter id="moves-with" label="Moving with it" measure={MEASURES.revenue}>
         <AlignedCharts meta={`${grade} spot, US$ a barrel`} unit={USD} price={page.drivers.price} drivers={page.drivers.by} />
       </ResearchChapter>
@@ -75,12 +83,19 @@ function Overview({ view }: { view: BoardView }) {
         />
       </ResearchChapter>
       <ChapterPair>
-        <ResearchChapter id="season" label="Through the year" measure={MEASURES.dividends}>
+        <ResearchChapter id="after-reports" label="After storage reports" measure={MEASURES.dividends}>
           <SwitchPanel
-            meta="Change since January 1"
-            choices={[{ key: 'years', label: 'Years before', options: options(['10', '10Y'], ['20', '20Y']) }]}
-            views={views(Object.keys(page.season), (years) => (
-              <SeriesChart ariaLabel="This year over the years before" headline="none" unit={PERCENT} series={[page.season[years].year]} area={page.season[years].band} fill="none" />
+            meta="One dot a weekly report, 2 years"
+            choices={[{ key: 'days', label: 'Price after', options: options(['1', '1 day'], ['5', '1 week']) }]}
+            views={views(['1', '5'], (days) => (
+              <ScatterPath
+                ariaLabel="Oil in storage and the price after each report"
+                itemName="Report"
+                items={page.reports[days as '1' | '5']}
+                x={{ label: 'US crude against usual, million barrels', unit: AMOUNT, signed: true }}
+                y={{ label: `${grade} after ${days === '1' ? '1 day' : '1 week'}`, unit: PERCENT, signed: true }}
+                corners={{ topLeft: 'Less oil, price up', bottomRight: 'More oil, price down' }}
+              />
             ))}
           />
         </ResearchChapter>
@@ -106,15 +121,16 @@ function Overview({ view }: { view: BoardView }) {
   )
 }
 
-function ProducersChapter({ producers, labels, unitName }: { producers: Producers; labels: Readonly<Record<string, string>>; unitName: string }) {
+/** With `map` where the place explains the supply: a crop's weather, not a mine's. */
+function ProducersChapter({ label, producers, labels, unitName, map = false }: { label: string; producers: Producers; labels: Readonly<Record<string, string>>; unitName: string; map?: boolean }) {
   return (
-    <ResearchChapter id="producers" label="Who produces it" measure={MEASURES.revenue}>
+    <ResearchChapter id="producers" label={label} measure={MEASURES.revenue}>
       <SwitchPanel
         meta={unitName}
         choices={[{ key: 'measure', label: 'Measure', options: Object.entries(labels).map(([key, label]) => ({ key, label })) }]}
         views={views(Object.keys(producers), (measure) => (
-          <div className={styles.places}>
-            <PlaceMap ariaLabel={`${labels[measure]} by country`} unit={PERCENT} valueLabel="Share of the world" places={producers[measure].places} />
+          <div key="places" className={map ? styles.places : undefined}>
+            {map ? <PlaceMap ariaLabel={`${labels[measure]} by country`} unit={PERCENT} valueLabel="Share of the world" places={producers[measure].places} /> : null}
             <RankedBars ariaLabel={`${labels[measure]}: the ten largest`} unit={PERCENT} rows={producers[measure].rows} />
           </div>
         ))}
@@ -133,7 +149,7 @@ function EditionsChapter({ label, meta, editions, places, unit, startLabel }: { 
       <SwitchPanel
         meta={meta}
         choices={[{ key: 'place', label: 'Place', options: Object.keys(editions).map((key) => ({ key, label: places[key] })) }]}
-        views={views(Object.keys(editions), (place) => <OverlayChart key={place} ariaLabel={`${label}, by month it was made`} unit={unit} stepName="month" startLabel={startLabel} counts="level" lines={editions[place]} />)}
+        views={views(Object.keys(editions), (place) => <ForecastMisses key={place} ariaLabel={label} unit={unit} startLabel={startLabel} data={editions[place]} />)}
       />
     </ResearchChapter>
   )
@@ -146,7 +162,7 @@ function OilSupply() {
     <InstrumentPage
       lead={(
         <SwitchPanel
-          title="Stocks"
+          title="Oil in storage"
           meta="Million barrels, each week"
           lead
           choices={[
@@ -157,16 +173,22 @@ function OilSupply() {
             const stocks = page.stocks[key]
             return (
               <div className={styles.parts}>
-                <SeriesChart ariaLabel="Stocks" headline="level" unit={AMOUNT} series={stocks.series} ranges={stocks.ranges} defaultRange="3Y" area={stocks.usual} fill="none" />
+                <SeriesChart ariaLabel="Oil in storage" headline="level" unit={AMOUNT} series={stocks.series} ranges={stocks.ranges} defaultRange="3Y" area={stocks.usual} fill="none" />
                 <h3 className={styles.part}>Change each week</h3>
-                <Columns ariaLabel="Change of stocks, week by week" itemName="Week" unit={AMOUNT} signed series={['Change']} tickLabel="Usual for the week" items={stocks.weeks} height="10rem" fills history written="never" />
+                <Columns ariaLabel="Change of oil in storage, week by week" itemName="Week" unit={AMOUNT} signed series={['Change']} tickLabel="Usual for the week" items={stocks.weeks} height="10rem" fills history written="never" />
               </div>
             )
           })}
         />
       )}
     >
-      <ProducersChapter producers={page.producers} labels={{ output: 'Output', exports: 'Exports', reserves: 'In the ground' }} unitName="Share of the world, 2025" />
+      <ResearchChapter id="producers" label="Who pumps it" measure={MEASURES.revenue}>
+        <SwitchPanel
+          meta="Share of the world, 14 countries, 2025"
+          choices={[{ key: 'measure', label: 'Measure', options: options(['output', 'Output'], ['exports', 'Exports'], ['reserves', 'In the ground']) }]}
+          views={views(Object.keys(page.producers), (measure) => <RegionBars key={measure} ariaLabel="Share of the world by region" unit={PERCENT} regions={page.producers[measure]} />)}
+        />
+      </ResearchChapter>
       <ResearchChapter id="balance" label="Supply and use" measure={MEASURES.cash}>
         <SwitchPanel
           meta="Million barrels a day"
@@ -175,13 +197,13 @@ function OilSupply() {
         />
       </ResearchChapter>
       <ChapterPair>
-        <EditionsChapter label="Forecasts of use" meta="By target year, million barrels a day" editions={page.editions} places={{ world: 'World', us: 'US' }} unit={AMOUNT} startLabel="first forecast" />
+        <EditionsChapter label="Forecasts of use" meta="Forecast less final figure, million barrels a day" editions={page.editions} places={{ world: 'World', us: 'US' }} unit={AMOUNT} startLabel="first forecast" />
         <ResearchChapter id="coming" label="What is coming" measure={MEASURES.revenue}>
           <SwitchPanel
             metas={{ spare: 'Million barrels a day', rigs: 'Drilling for oil in the US' }}
-            choices={[{ key: 'what', label: 'Show', options: options(['spare', 'Spare capacity'], ['rigs', 'Rigs']) }]}
+            choices={[{ key: 'what', label: 'Show', options: options(['spare', 'Output held back'], ['rigs', 'Rigs']) }]}
             views={{
-              spare: <SeriesChart ariaLabel="Spare capacity" headline="level" unit={AMOUNT} series={page.spare.series} ranges={page.spare.ranges} defaultRange="10Y" />,
+              spare: <SeriesChart ariaLabel="Output held back" headline="level" unit={AMOUNT} series={page.spare.series} ranges={page.spare.ranges} defaultRange="10Y" />,
               rigs: <SeriesChart ariaLabel="US oil rigs" headline="level" unit={TONNES} series={page.rigs.series} ranges={page.rigs.ranges} defaultRange="10Y" />,
             }}
           />
@@ -196,7 +218,7 @@ function OilCompanies() {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Who sells, who buys" meta="Oil and fuel, as filed">
+        <InstrumentPanel title="Companies: earn or pay" meta="Oil and fuel, as filed">
           <ExposureLedger ariaLabel="Oil's share of revenue and costs" rows={page.exposures} sorts={['revenue']} bySide homeLabel="Country" />
         </InstrumentPanel>
       )}
@@ -204,14 +226,14 @@ function OilCompanies() {
       <ResearchChapter id="cost" label="Cost of a barrel" measure={MEASURES.revenue}>
         <SwitchPanel
           meta="Listed producers, US$ a barrel"
-          choices={[{ key: 'cost', label: 'Cost', defaultValue: 'allIn', options: options(['cash', 'Cash cost'], ['allIn', 'All-in']) }]}
+          choices={[{ key: 'cost', label: 'Cost', defaultValue: 'allIn', options: options(['cash', 'Cash cost'], ['allIn', 'Full cost']) }]}
           views={views(['cash', 'allIn'], (cost) => (
             <CostCurve ariaLabel="Cost of a barrel by producer" unit={USD} outputLabel="Million barrels a day" blocks={page.costs[cost as 'cash' | 'allIn']} price={{ value: OIL_IDENTITY.value!.value!, label: 'WTI spot' }} />
           ))}
         />
       </ResearchChapter>
       <ChapterPair>
-        <ResearchChapter id="stated-effect" label="Their stated effect" measure={MEASURES.dividends}>
+        <ResearchChapter id="stated-effect" label="If oil rises" measure={MEASURES.dividends}>
           <SwitchPanel
             meta="On yearly profit, own filings"
             choices={[{ key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) }]}
@@ -220,7 +242,7 @@ function OilCompanies() {
             ))}
           />
         </ResearchChapter>
-        <ResearchChapter id="sold-ahead" label="Already sold" measure={MEASURES.cash}>
+        <ResearchChapter id="sold-ahead" label="Price already fixed" measure={MEASURES.cash}>
           <SwitchPanel
             meta="Output at a fixed price"
             choices={[{ key: 'year', label: 'Year', options: options(['2027', '2027'], ['2028', '2028'], ['2029', '2029']) }]}
@@ -228,6 +250,11 @@ function OilCompanies() {
           />
         </ResearchChapter>
       </ChapterPair>
+      <ResearchChapter id="shares-moved" label="Shares when it moved" measure={MEASURES.revenue}>
+        <InstrumentPanel meta="Average month in 10 years, less world shares">
+          <DotRows ariaLabel="Shares in months oil moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `Oil fell ${OIL_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `Oil rose ${OIL_MOVED}% or more, ${page.moved.up} months` }]} />
+        </InstrumentPanel>
+      </ResearchChapter>
       <ResearchChapter id="margins" label="Margins and price" measure={MEASURES.margin}>
         <SwitchPanel
           meta="By quarter"
@@ -256,7 +283,7 @@ function OilEconomy() {
       )}
     >
       <ChapterPair>
-        <ResearchChapter id="net-exports" label="Who sells, who buys" measure={MEASURES.revenue}>
+        <ResearchChapter id="net-exports" label="Countries: sell or buy" measure={MEASURES.revenue}>
           <SwitchPanel
             meta="Net oil exports, share of GDP"
             choices={[
@@ -266,7 +293,7 @@ function OilEconomy() {
             views={views(Object.keys(page.netExports), (key) => <RankedBars ariaLabel="Net oil exports by country" unit={PERCENT} signed="neutral" rows={page.netExports[key]} />)}
           />
         </ResearchChapter>
-        <ResearchChapter id="currencies" label="Currencies beside it" measure={MEASURES.dividends}>
+        <ResearchChapter id="currencies" label="Currencies that follow oil" measure={MEASURES.dividends}>
           <SwitchPanel
             meta="1 is always together, −1 always opposite"
             choices={[{ key: 'years', label: 'Period', defaultValue: '10Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) }]}
@@ -331,14 +358,17 @@ function GoldSupply() {
         />
       )}
     >
-      <ProducersChapter producers={page.producers} labels={{ output: 'Output', exports: 'Exports', reserves: 'In the ground' }} unitName="Share of the world, 2025" />
+      <ProducersChapter label="Who mines it" producers={page.producers} labels={{ output: 'Output', exports: 'Exports', reserves: 'In the ground' }} unitName="Share of the world, 2025" />
       <ChapterPair>
-        <ResearchChapter id="balance" label="Supply and use" measure={MEASURES.cash}>
-          <InstrumentPanel meta="Tonnes, each quarter">
-            <BalanceChart balance={page.balance} unit={TONNES} defaultRange="5Y" />
+        <ResearchChapter id="above-ground" label="Gold above ground" measure={MEASURES.cash}>
+          <InstrumentPanel meta="All ever mined, tonnes, end of 2025">
+            <div className={styles.parts}>
+              <p className={market.said}><strong>{formatInstrumentValue(page.aboveGround.total, TONNES)}</strong> <span>a year of mining adds {formatInstrumentValue(page.aboveGround.share, PERCENT)}</span></p>
+              <RankedBars ariaLabel="Gold above ground by holder, and a year of mining" unit={TONNES} rows={page.aboveGround.rows} />
+            </div>
           </InstrumentPanel>
         </ResearchChapter>
-        <EditionsChapter label="Mine forecasts" meta="By target year, tonnes" editions={page.editions} places={{ world: 'World' }} unit={TONNES} startLabel="first forecast" />
+        <EditionsChapter label="Mine forecasts" meta="Forecast less final figure, tonnes" editions={page.editions} places={{ world: 'World' }} unit={TONNES} startLabel="first forecast" />
       </ChapterPair>
       <ResearchChapter id="coming" label="New mines" measure={MEASURES.revenue}>
         <PanelPair inside>
@@ -367,19 +397,19 @@ function WheatSupply() {
           lead
           choices={[{ key: 'who', label: 'Where', options: options(['world', 'World'], ['exporters', 'Main exporters']) }]}
           views={views(['world', 'exporters'], (who) => (
-            <ScatterPath ariaLabel="Wheat left at the end of the year, and its price" itemName="Crop year" items={page.scarcity[who]} chosen={page.thisYear} x={{ label: 'Stocks left, share of use', unit: PERCENT }} y={{ label: 'Price after inflation, US$ a tonne', unit: { kind: 'count' } }} />
+            <ScatterPath ariaLabel="Wheat left at the end of the year, and its price" itemName="Crop year" items={page.scarcity[who]} chosen={page.thisYear} x={{ label: 'Stocks left, share of use', unit: PERCENT }} y={{ label: 'Price in Nov 2026 US$, a tonne', unit: { kind: 'count' } }} />
           ))}
         />
       )}
     >
-      <ProducersChapter producers={page.producers} labels={{ output: 'Harvest', exports: 'Exports', stocks: 'Stocks' }} unitName="Share of the world, 2025/26" />
+      <ProducersChapter map label="Who grows it" producers={page.producers} labels={{ output: 'Harvest', exports: 'Exports', stocks: 'Stocks' }} unitName="Share of the world, 2025/26" />
       <ChapterPair>
         <ResearchChapter id="balance" label="Harvest and use" measure={MEASURES.cash}>
           <InstrumentPanel meta="Million tonnes, crop years to June">
             <BalanceChart balance={page.balance} unit={TONNES} defaultRange="10Y" />
           </InstrumentPanel>
         </ResearchChapter>
-        <EditionsChapter label="Harvest forecasts" meta="Million tonnes" editions={page.editions} places={{ world: 'World', us: 'US' }} unit={AMOUNT} startLabel="first estimate" />
+        <EditionsChapter label="Harvest forecasts" meta="Forecast less final figure, million tonnes" editions={page.editions} places={{ world: 'World', us: 'US' }} unit={AMOUNT} startLabel="first estimate" />
       </ChapterPair>
       <ResearchChapter id="coming" label="In the fields" measure={MEASURES.dividends}>
         <PanelPair inside>

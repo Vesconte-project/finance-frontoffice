@@ -30,7 +30,7 @@ const country = (slug: CountrySlug): TabChoices => {
 export const INFLATION_BESIDE = besideChoice(Object.entries(INFLATION_OVERVIEW.beside).map(([value, line]) => ({ value, label: line.label })))
 export const INFLATION_KNOWN_ON = knownOnChoice(KNOWN_DATES)
 export const FED_BESIDE = besideChoice(Object.entries(FED_OVERVIEW.others).map(([value, line]) => ({ value, label: line.label })))
-const EURO_READERS = dollars(READERS, 'Daily rate')
+const EURO_READERS: CurrencyView = { ...dollars(READERS, 'Daily rate'), exact: true }
 
 const CHOICES: Readonly<Record<string, TabChoices>> = {
   'fund/qawld': { overview: [dollars(['EUR'])] },

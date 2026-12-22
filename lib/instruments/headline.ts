@@ -32,6 +32,9 @@ export type HeadlineView = {
   basis: ChangeBasis | null
 }
 
+/** What stands between two lines today, as sent: "Euro less dollar, −1.33 pts". It is read first. */
+export type HeadlineGap = { label: string; value: number; unit: InstrumentUnit }
+
 /** A return past this many percent says little: the price then and the price now take its place. */
 const TOO_LARGE = 1000
 
@@ -71,7 +74,7 @@ export function headlineOf({ headline, series, range, unit, expectedFrom }: {
       return {
         key: item.key, label: item.label, line, draw: item.draw, change, basis,
         level: headline === 'level' && now
-          ? (now.to === undefined ? formatInstrumentValue(now.value, unit) : formatInstrumentRange(now.value, now.to, unit))
+          ? (now.to === undefined ? formatInstrumentValue(now.value, item.unit ?? unit) : formatInstrumentRange(now.value, now.to, item.unit ?? unit))
           : then && now ? `${formatInstrumentValue(then.value, unit)} to ${formatInstrumentValue(now.value, unit)}` : null,
         otherDate: dates.size > 1 && now ? now.date : null,
       }

@@ -25,6 +25,7 @@ import styles from './RankedBars.module.css'
  *
  * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
  * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
+ * `ends` says what a bar to the left and one to the right mean: "Euro fell", "Euro rose".
  *
  * `flows` runs a list across two columns where the panel has the width, down the first and then
  * the second: a list whose length varies then never leaves a tall empty card.
@@ -44,6 +45,7 @@ export default function RankedBars({
   miniDomain,
   miniLabel,
   flows = false,
+  ends,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -60,6 +62,7 @@ export default function RankedBars({
   miniLabel?: string
   /** Two columns on a wide panel. */
   flows?: boolean
+  ends?: readonly [left: string, right: string]
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
@@ -112,13 +115,14 @@ export default function RankedBars({
       </ol>
     </ShowAll>
   )
-  if (!reference && !miniLabel) return list
+  if (!reference && !miniLabel && !ends) return list
   return (
     <div className={styles.keyed}>
-      <p className={styles.key}>
+      {reference || miniLabel ? <p className={styles.key}>
         {reference ? <span className={styles.referenceName}><i aria-hidden="true" />{reference.label} <strong>{signed ? formatSignedInstrumentValue(reference.value, unit) : formatInstrumentValue(reference.value, unit)}</strong></span> : null}
         {miniLabel ? <span>{miniLabel}</span> : null}
-      </p>
+      </p> : null}
+      {ends ? <p className={styles.ends}><span>← {ends[0]}</span><span>{ends[1]} →</span></p> : null}
       {list}
     </div>
   )

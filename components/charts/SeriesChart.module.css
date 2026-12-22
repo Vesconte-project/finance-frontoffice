@@ -52,6 +52,15 @@
   font-size: 1.125rem;
 }
 
+/* Read first, on a line of its own; the two lines it stands between follow. */
+.gapToday {
+  flex-basis: 100%;
+}
+
+.gapToday ~ .change strong {
+  font-size: 1.125rem;
+}
+
 .changeName .swatch {
   margin-right: 0.5rem;
   vertical-align: middle;

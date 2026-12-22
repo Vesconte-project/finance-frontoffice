@@ -1,7 +1,8 @@
 import type { DensityRow } from './charts-market'
-import type { RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal } from './charts'
+import type { RiverFlow, RiverNode, RiverStage } from './charts'
 import type { ColumnItem, DotRow } from './charts-rows'
 import type { ExpectedData, ScatterItem } from './charts-time'
+import type { HeadlineGap } from './headline'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint, SeriesRange, SeriesSpan } from './view'
 
 /**
@@ -10,28 +11,41 @@ import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, In
  */
 
 /** Line, ranges and change of one way to read the rate: against one currency, or the trade basket. */
-export type RateView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
+export type RateView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; /** Today's difference, where two lines are drawn for it. */ gap?: HeadlineGap }
 
-/** A foreign fund as it reached the reader: the parts add up to the total exactly. */
-export type ReachedYou = { parts: readonly SplitPart[]; total: SplitTotal; from: InstrumentDate; to: InstrumentDate }
+/**
+ * What a fund priced in another currency made of the reader's money, step by step. The changes
+ * multiply, they do not add: `currency` is the exchange rate's own change over the dates, and
+ * `yours` is both, one after the other.
+ */
+export type YourReturn = {
+  putIn: number
+  /** After the fund's own return, in its currency. */
+  atHome: { amount: number; change: number }
+  currency: number
+  /** After the exchange rate too, in the reader's. */
+  yours: { amount: number; change: number }
+  from: InstrumentDate
+  to: InstrumentDate
+}
 export type ForeignFund = {
   key: string
   name: string
-  href: string
+  href?: string
   /** The currency its return at home is measured in. */
   currency: string
   /** By period key: 1Y, 5Y, 10Y. */
-  periods: Readonly<Record<string, ReachedYou>>
-  /** One item a calendar year: `values` are the fund at home and the currency, `total` what arrived. */
+  periods: Readonly<Record<string, YourReturn>>
+  /** One item a calendar year: `values` are the fund at home and the exchange rate, `total` both together. */
   years: readonly ColumnItem[]
 }
 
 export type CurrencyOverview = {
   identity: InstrumentIdentity
   facts: readonly InstrumentFact[]
-  /** `pair` against the reader's currency, `basket` trade-weighted (index, 100 on a named date). */
-  rate: { pair: RateView; basket: RateView }
-  /** Stretches in which its central bank raised or cut, from its first move to its last. */
+  /** `pair` against the reader's currency, none when that is the euro itself; `basket` trade-weighted (index, 100 on a named date). */
+  rate: { pair?: RateView; basket: RateView }
+  /** Stretches in which its central bank kept raising or cutting; a time without moves is in none. */
   policy: readonly SeriesSpan[]
   /** Its change against each currency, by period, and against the basket. */
   others: Readonly<Record<string, { rows: readonly RankedRow[]; basket: number }>>
@@ -47,10 +61,11 @@ export type CurrencyRates = {
   banks: readonly { key: string; name: string; path: ExpectedData }[]
   /** By maturity: this currency's yield, then the other's, from one source and date. */
   yields: Readonly<Record<string, RateView>>
-  /** By hedge length: hedge gain (or cost, below zero) and currency change, one item a year. */
-  hedge: Readonly<Record<string, readonly ColumnItem[]>>
-  /** Extra interest and currency change, with their sum. */
-  extra: readonly ColumnItem[]
+  /**
+   * What fixing the exchange rate costs (below zero) or pays, a year, by length: `today`, and one
+   * item a year beside the change of the rate it protects from. `held` is counted in `counted`.
+   */
+  protection: { held: string; counted: string; by: Readonly<Record<string, { today: number; years: readonly ColumnItem[] }>> }
   /** Policy rate and prices: `past` inflation or the survey's `expected` one. */
   afterInflation: Readonly<Record<'past' | 'expected', RateView>>
 }
@@ -68,13 +83,15 @@ export type Exposure = {
   revenue: number | null
   cost: number | null
   debt?: number | null
-  /** Revenue less cost and debt; null when one of them is not disclosed. */
-  net: number | null
   /** "10-K, Dec 2025". */
   filing: string
 }
 
+/** Average change of each company's shares, less the world's, in the months in which something moved up and down. */
+export type SharesWhenMoved = { up: number; down: number; from: InstrumentDate; rows: readonly DotRow[] }
+
 export type CurrencyCompanies = {
+  moved: SharesWhenMoved
   exposures: readonly Exposure[]
   /** Each company's own stated effect of its own stated move, by measure and year. Never rescaled. */
   stated: Readonly<Record<string, readonly DotRow[]>>

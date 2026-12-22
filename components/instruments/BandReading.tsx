@@ -55,8 +55,8 @@ export function BandQuote({ identity }: { identity: InstrumentIdentity }) {
 export function BandDates({ identity }: { identity: InstrumentIdentity }) {
   return reading(identity, ({ value }) => (value ? (
     <span className={styles.dates}>
-      {/* "Nov 2026" already reads as a month; "Close" and "Daily rate" say what the day is. */}
-      <span className={/^\d{4}-\d{2}$/.test(value.date) ? styles.wide : undefined}>{value.dateLabel} </span><time dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
+      {/* "Nov 2026" already reads as a month; "Close", "Daily rate" and "Monthly average" say what the figure is. */}
+      <span className={value.dateLabel === 'Month' ? styles.wide : undefined}>{value.dateLabel} </span><time dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
       {value.releasedOn ? <span className={styles.wide}>, released <time dateTime={value.releasedOn}>{formatInstrumentDate(value.releasedOn)}</time></span> : null}
     </span>
   ) : null))

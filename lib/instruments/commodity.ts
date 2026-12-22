@@ -1,7 +1,7 @@
 import type { CostBlock, MapPlace, MarginPanel, PriceLane } from './charts-market'
 import type { ColumnItem, DotRow } from './charts-rows'
 import type { EventLane, FallsData, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterItem } from './charts-time'
-import type { Exposure } from './currency'
+import type { Exposure, SharesWhenMoved } from './currency'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, SeriesArea, SeriesMark, SeriesRange } from './view'
 
 /**
@@ -23,8 +23,10 @@ export type CommodityOverview = {
   drivers: { price: LinesView; by: readonly { key: string; label: string; unit: string; view: LinesView }[] }
   /** Month ends, percent below the highest of the three years before. */
   falls: { asTraded: FallsData; afterInflation: FallsData }
-  /** This year from its first day, over the years before without the lowest and the highest one, by how many. */
-  season: Readonly<Record<string, { year: InstrumentSeries; band: SeriesArea }>>
+  /** The change over 1 week, 1, 3, 6 and 12 months; `basis` says the usual size of one. */
+  returns: readonly RankedRow[]
+  /** One dot a weekly storage report: the week's change against the usual one, and the price so many trading days after it came out. */
+  reports: Readonly<Record<'1' | '5', readonly ScatterItem[]>>
   /** One dot a quarter; the ones with high inflation are `filled`. */
   withOthers: Readonly<Record<'shares' | 'bonds', readonly ScatterItem[]>>
   connections: readonly Connection[]
@@ -44,13 +46,24 @@ export type Producers = Readonly<Record<string, { rows: readonly RankedRow[]; pl
 /** Supply and use in one unit; the part after `expectedFrom` is the agency's forecast. */
 export type Balance = LinesView & { expectedFrom: { date: InstrumentDate; label: string } }
 
-/** One line a target year: the forecast for it, by the month it was made. */
-export type ForecastEditions = Readonly<Record<string, readonly OverlayLine[]>>
+/**
+ * Forecasts of a yearly figure. `past` years as forecast less final figure, by the month it was
+ * made (zero was right); `open` years have no final figure: the first number and the one now.
+ */
+export type ForecastErrors = {
+  past: readonly (OverlayLine & { final: number })[]
+  open: readonly { key: string; label: string; first: number; now: number }[]
+}
+export type ForecastEditions = Readonly<Record<string, ForecastErrors>>
+
+/** Shares of the world by region, each with its countries, the largest first. */
+export type ProducerRegion = { key: string; name: string; value: number; countries: readonly { key: string; name: string; href?: string; value: number }[] }
 
 export type EnergySupply = {
   /** By `product/region`. */
   stocks: Readonly<Record<string, StocksView>>
-  producers: Producers
+  /** By measure. */
+  producers: Readonly<Record<string, readonly ProducerRegion[]>>
   /** By agency. */
   balance: Readonly<Record<string, Balance>>
   editions: ForecastEditions
@@ -63,7 +76,8 @@ export type MetalSupply = {
   buyers: readonly string[]
   demand: Readonly<Record<string, readonly ColumnItem[]>>
   producers: Producers
-  balance: Balance
+  /** All the gold ever mined by who holds it, with a year's mining last, in tonnes; `share` is that year's part of the whole, in percent. */
+  aboveGround: { total: number; mined: number; share: number; rows: readonly RankedRow[] }
   editions: ForecastEditions
   mines: { byYear: readonly ColumnItem[]; largest: readonly RankedRow[] }
 }
@@ -81,6 +95,7 @@ export type CropSupply = {
 }
 
 export type CommodityCompanies = {
+  moved: SharesWhenMoved
   exposures: readonly Exposure[]
   stated: Readonly<Record<string, readonly DotRow[]>>
   /** By measure of cost, cheapest first. */

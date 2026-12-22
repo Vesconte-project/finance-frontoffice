@@ -10,7 +10,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
-import { headlineOf, type Headline } from '@/lib/instruments/headline'
+import { headlineOf, type Headline, type HeadlineGap } from '@/lib/instruments/headline'
 import { gapAt, gapsOf, lastTime, logTicks, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
@@ -51,6 +51,7 @@ export default function SeriesChart({
   unit,
   ariaLabel,
   headline,
+  gap: gapToday,
   ranges = [],
   defaultRange,
   range: givenRange,
@@ -74,6 +75,8 @@ export default function SeriesChart({
   ariaLabel: string
   /** The large figure: `level` for what the title names today, `return` for a price, `none` when the block writes it above. */
   headline: Headline
+  /** Today's difference between two lines, read before both: for a chart that is about it. */
+  gap?: HeadlineGap
   /** Shortest first. With fewer than two there is no control. */
   ranges?: readonly SeriesRange[]
   /** A range's key; the longest by default. */
@@ -190,7 +193,7 @@ export default function SeriesChart({
       if (!gap && !point) return []
       return [{
         key: item.key, label: item.label, line, point,
-        value: point ? (point.to === undefined ? formatInstrumentValue(point.value, unit) : formatInstrumentRange(point.value, point.to, unit)) : gap!.reason,
+        value: point ? (point.to === undefined ? formatInstrumentValue(point.value, item.unit ?? unit) : formatInstrumentRange(point.value, point.to, item.unit ?? unit)) : gap!.reason,
         otherDate: !point || point.date === stop.date ? null : formatInstrumentDate(point.date),
       }]
     })
@@ -255,7 +258,7 @@ export default function SeriesChart({
     <div className={styles.root} data-series-chart="">
       {head || ranges.length > 1 ? (
         <div className={styles.head}>
-          <ChartHeadline view={head} named={series.length > 1} />
+          <ChartHeadline view={head} named={series.length > 1} gap={gapToday} />
           {ranges.length > 1 ? <SegmentedControl
             options={ranges.map((item) => item.key)}
             value={range?.key ?? ''}
@@ -335,16 +338,22 @@ export default function SeriesChart({
               const point = valueAt(lines[0], timeOf(mark.date))
               return point ? [{ mark, number: index + 1, x: xOf(timeOf(mark.date)), y: yOf(point.value) }] : []
             })
-            // Names stand on two lines at the top; one without room keeps its number, and the list below names it.
-            const names = compact ? [] : keepClear([14, 30, 46].flatMap((y) => spots.map((spot) => {
+            // Names stand on three lines at the top; one without room keeps its dot, and its reading names it.
+            const nameAt = (spot: (typeof spots)[number], y: number) => {
               const wide = spot.mark.label.length * 6.3 + 6
               const left = spot.x + 6 + wide <= box.left + box.width ? spot.x + 6 : spot.x - 6 - wide
               return { ...spot, y0: spot.y, y: box.top + y, atRight: left > spot.x, left, right: left + wide, top: box.top + y - 11, bottom: box.top + y + 4 }
-            })).filter((name, index, all) => {
-              // One line of the three each: the first where it covers no other's line down.
-              const same = all.filter((other) => other.mark.key === name.mark.key)
-              return same.indexOf(name) === spots.findIndex((spot) => spot.mark.key === name.mark.key) % 3
-            }), spots.map((spot) => ({ left: spot.x - 1, right: spot.x + 1, top: spot.y - 6, bottom: spot.y + 6 })))
+            }
+            const names: ReturnType<typeof nameAt>[] = []
+            if (!compact) {
+              // The three lines in turn; a name whose own line is taken tries the other two.
+              const dots = spots.map((spot) => ({ left: spot.x - 1, right: spot.x + 1, top: spot.y - 6, bottom: spot.y + 6 }))
+              for (const pass of [0, 1, 2]) for (const [line, y] of [14, 30, 46].entries()) spots.forEach((spot, index) => {
+                if ((index + pass) % 3 !== line || names.some((name) => name.mark.key === spot.mark.key)) return
+                const name = nameAt(spot, y)
+                if (keepClear([...names, name], dots).length > names.length) names.push(name)
+              })
+            }
 
             const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
             const xLabels = placeXLabels(
