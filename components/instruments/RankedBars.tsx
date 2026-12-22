@@ -15,6 +15,9 @@ import styles from './RankedBars.module.css'
  *
  * Bars share one scale from zero. `max` fixes it, for two lists read together.
  *
+ * With `onSelect` a row is chosen instead of opened, for a list that leads another chart; the
+ * chosen one is marked. Rows then carry no link.
+ *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
  */
 export default function RankedBars({
@@ -24,6 +27,8 @@ export default function RankedBars({
   signed,
   max,
   min,
+  selected,
+  onSelect,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -32,6 +37,8 @@ export default function RankedBars({
   max?: number
   /** Lowest value of the scale, so that a list of falls shares it with a list of rises. */
   min?: number
+  selected?: string
+  onSelect?: (key: string) => void
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, ...values)
@@ -67,7 +74,9 @@ export default function RankedBars({
         )
         return (
           <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined}>
-            {row.href && !row.rest
+            {onSelect && !row.rest && row.value !== null
+              ? <button type="button" className={styles.row} aria-pressed={row.key === selected} onClick={() => onSelect(row.key)}>{body}</button>
+              : row.href && !row.rest
               ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link>
               : <div className={styles.row}>{body}</div>}
           </li>

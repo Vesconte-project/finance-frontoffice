@@ -123,7 +123,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
             rows={own
               ? [{ key: own.key, label: own.label, value: written(own.value) }]
               : [
-                ...read.marks.map((mark) => ({ key: mark.key, label: mark.label, look: mark.look, value: written(mark.value), note: mark.note })),
+                ...read.marks.map((mark) => ({ key: mark.key, label: mark.label, look: mark.look === 'ring' ? 'inkRing' as const : mark.look, value: written(mark.value), note: mark.note })),
                 ...(read.span ? [{ key: 'span', label: read.span.label, look: 'band' as const, value: `${written(read.span.low)} to ${written(read.span.high)}` }] : []),
               ]}
             note={own?.note}

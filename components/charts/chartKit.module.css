@@ -134,6 +134,13 @@
 
 .swatch[data-look='dot'],
 .swatch[data-look='ring'],
+.swatch[data-look='inkRing'] {
+  width: 10px;
+  height: 10px;
+  border: 1.75px solid var(--text-muted);
+  border-radius: 50%;
+}
+
 /* A page's own mark: the measure's colour, filled. */
 .swatch[data-look='own'] {
   width: 10px;
@@ -176,13 +183,6 @@
   height: 14px;
   border: 0;
   background: var(--text);
-}
-
-.swatch[data-look='inkRing'] {
-  width: 10px;
-  height: 10px;
-  border: 1.75px solid var(--text-muted);
-  border-radius: 50%;
 }
 
 .swatch[data-look='dot'] {

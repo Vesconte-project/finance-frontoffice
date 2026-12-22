@@ -28,7 +28,7 @@ const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSigne
  *
  * Usage: `<ScatterPath ariaLabel="Growth and inflation by country" x={growth} y={inflation} items={countries} chosen="pt" />`
  */
-export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, fit }: {
+export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, fit, corners, sizeLabel }: {
   items: readonly ScatterItem[]
   x: ScatterAxis
   y: ScatterAxis
@@ -42,6 +42,10 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   plainLabel?: string
   /** The usual relation between the two, drawn behind the dots with its spread. */
   fit?: ScatterFit
+  /** What each quarter of the plot holds, around zero or the middles. */
+  corners?: { topLeft?: string; topRight?: string; bottomLeft?: string; bottomRight?: string }
+  /** What a larger dot means: "Bonds outstanding". */
+  sizeLabel?: string
 }) {
   const [active, setActive] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
@@ -50,10 +54,11 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   const absent = items.filter((item) => item.x === null || item.y === null)
   const kinds = Boolean(filledLabel && plainLabel)
 
-  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], 0.06), [placed, xAxis])
-  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], 0.08), [placed, yAxis])
+  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], corners ? 0.1 : 0.06), [placed, xAxis, corners])
+  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], corners ? 0.2 : 0.08), [placed, yAxis, corners])
   const legend: { key: string; label: string; look: MarkLook }[] = [
     ...(kinds ? [{ key: 'filled', label: filledLabel!, look: 'dot' as const }, { key: 'plain', label: plainLabel!, look: 'ring' as const }] : []),
+    ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'own' as const }] : []),
     ...(fit ? [{ key: 'fit', label: fit.label, look: 'band' as const }] : []),
   ]
 
@@ -96,6 +101,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
             const x = scaleOf(xFrom, xTo, box.left, box.right), y = scaleOf(yFrom, yTo, box.bottom, box.top)
             const places = placed.map((item) => ({ x: x(item.x), y: y(item.y) }))
             const radius = placed.length > 120 ? 3 : compact ? 4 : 5
+            const radiusOf = (item: { size?: number }) => (item.size === undefined ? radius : (compact ? 3 : 4) + Math.sqrt(item.size) * (compact ? 9 : 14))
             const at = current ? { x: x(current.x), y: y(current.y) } : null
             const trail = current?.trail?.length && at ? [...current.trail.map((step) => ({ x: x(step.x), y: y(step.y) })), at] : null
             // Middle lines are named at their ends; dots' names keep clear of them, of each other and of the lit dot.
@@ -108,6 +114,20 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
               const left = name.anchor === 'start' ? name.x : name.x - wide
               return { left, right: left + wide, top: name.y - 11, bottom: name.y + 3 }
             })
+            // Two names share a line; where half the plot is too narrow for one, it breaks at its comma.
+            const spots = corners ? [
+              { key: 'tl', label: corners.topLeft, x: box.left + 4, y: box.top + 12, anchor: 'start' as const, up: false }, { key: 'tr', label: corners.topRight, x: box.right - 4, y: box.top + 12, anchor: 'end' as const, up: false },
+              { key: 'bl', label: corners.bottomLeft, x: box.left + 4, y: box.bottom - 7, anchor: 'start' as const, up: true }, { key: 'br', label: corners.bottomRight, x: box.right - 4, y: box.bottom - 7, anchor: 'end' as const, up: true },
+            ] : []
+            const cornerNames = spots.flatMap(({ label, up, ...spot }) => {
+              if (!label) return []
+              const parts = label.length * 6.6 > (box.right - box.left) / 2 - 12 ? label.split(', ') : [label]
+              return parts.map((part, line) => ({ ...spot, key: `${spot.key}${line}`, label: part, y: spot.y + (up ? line - parts.length + 1 : line) * 14 }))
+            })
+            taken.push(...cornerNames.map((name) => {
+              const wide = name.label.length * 6.6, left = name.anchor === 'start' ? name.x : name.x - wide
+              return { left, right: left + wide, top: name.y - 11, bottom: name.y + 4 }
+            }))
             const start = trail && current?.trail ? { label: formatInstrumentDate(current.trail[0].date), at: trail[0] } : null
             const named = [
               ...(current ? [current] : []),
@@ -117,8 +137,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
               const label = item.short ?? item.name
               const wide = label.length * 6.9 + 4
               const spot = { x: x(item.x), y: y(item.y) }
-              const onRight = spot.x + radius + 5 + wide <= box.right
-              const left = onRight ? spot.x + radius + 5 : spot.x - radius - 5 - wide
+              const reach = radiusOf(item) + 5
+              const left = spot.x + reach + wide <= box.right ? spot.x + reach : spot.x - reach - wide
               return [{ key: item.key, label, x: left, y: spot.y + 4, left, right: left + wide, top: spot.y - 8, bottom: spot.y + 8 }]
             }), taken)
             const read = (event: PointerEvent<SVGSVGElement>) => {
@@ -162,8 +182,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                     const dot = (
                       <>
                         {/* The nearest dot takes the pointer around it, so a click lands on what is read. */}
-                        <circle cx={cx} cy={cy} r={isActive ? 30 : radius} fill="transparent" pointerEvents={isActive ? 'all' : 'none'} />
-                        <circle cx={cx} cy={cy} r={item.key === lit ? radius + 1.5 : radius} className={styles.dot} data-open={kinds && !item.filled ? 'true' : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} />
+                        <circle cx={cx} cy={cy} r={isActive ? 30 : radiusOf(item)} fill="transparent" pointerEvents={isActive ? 'all' : 'none'} />
+                        <circle cx={cx} cy={cy} r={radiusOf(item) + (item.key === lit ? 1.5 : 0)} data-sized={item.size === undefined ? undefined : 'true'} className={styles.dot} data-open={kinds && !item.filled ? 'true' : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} />
                       </>
                     )
                     const shared = { 'data-dot': item.key, tabIndex: item.key === stopKey ? 0 : -1, 'aria-label': spoken(item), className: styles.mark, onFocus: () => setActive(item.key) }
@@ -173,7 +193,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                   })}
                   <g aria-hidden="true" pointerEvents="none">
                     {/* What is read stands over its neighbours; the mark itself keeps its place, and the focus. */}
-                    {current && at ? <circle cx={at.x} cy={at.y} r={radius + 1.5} className={styles.dot} data-open={kinds && !current.filled ? 'true' : undefined} data-lit="true" data-own={current.key === chosen ? 'true' : undefined} /> : null}
+                    {current && at ? <circle cx={at.x} cy={at.y} r={radiusOf(current) + 1.5} className={styles.dot} data-open={kinds && !current.filled ? 'true' : undefined} data-lit="true" data-own={current.key === chosen ? 'true' : undefined} /> : null}
+                    {cornerNames.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.corner}>{name.label}</text>)}
                     {middles.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.middleName}>{name.label}</text>)}
                     {start ? <text x={Math.max(30, Math.min(box.right - 30, start.at.x))} y={start.at.y + (at && start.at.y > at.y ? 17 : -9)} textAnchor="middle" className={styles.middleName}>{start.label}</text> : null}
                     {names.map((name) => <text key={name.key} x={name.x} y={name.y} className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}

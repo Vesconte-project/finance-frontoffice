@@ -1,0 +1,111 @@
+'use client'
+
+import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import ChartContainer from '@/components/charts/ChartContainer'
+import ChartTable from '@/components/charts/ChartTable'
+import temporal from '@/components/charts/TemporalLineChart.module.css'
+import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
+import type { HistogramBin } from '@/lib/instruments/charts-rows'
+import { niceTicks, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { formatAxisValue, formatInstrumentValue } from '@/lib/instruments/format'
+import type { InstrumentUnit } from '@/lib/instruments/view'
+import styles from './Histogram.module.css'
+
+/**
+ * How many months, companies or days stand at each level of one measure, with one named
+ * value drawn across them: is today high or low for this, and how many are past it. The side
+ * of the marker that is the point carries the colour.
+ *
+ * `Columns` has one column for a named thing; here the columns touch, the axis is the
+ * measure itself and the marker stands at its true place. `DotSwarm` names each item.
+ *
+ * Reading: hover, tap or the arrow keys.
+ *
+ * Usage: `<Histogram ariaLabel="Months by spread" unit={unit} bins={bins} marker={{ value: 3.09, label: 'Today, 3.09' }} side="below" counted="months" axisLabel="Spread" />`
+ */
+export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, marker, side, height = '15rem' }: {
+  /** From the lowest, each beginning where the last ends. */
+  bins: readonly HistogramBin[]
+  unit: InstrumentUnit
+  ariaLabel: string
+  axisLabel: string
+  /** What is counted, in the plural: "months". */
+  counted: string
+  marker?: { value: number; label: string }
+  /** Which side of the marker is coloured in full; all of it by default. */
+  side?: 'above' | 'below'
+  height?: string
+}) {
+  const [index, setIndex] = useState<number | null>(null)
+  const clear = useCallback(() => setIndex(null), [])
+  const ref = useDismiss<HTMLDivElement>(index !== null, clear)
+  const from = bins[0]?.from ?? 0, to = bins[bins.length - 1]?.to ?? 1
+  const most = Math.max(1, ...bins.map((bin) => bin.count))
+  const nameOf = (bin: HistogramBin) => `${formatInstrumentValue(bin.from, unit, true).replace('%', '')}\u2013${formatInstrumentValue(bin.to, unit)}`
+  const quiet = (bin: HistogramBin) => marker !== undefined && side !== undefined && (side === 'above' ? (bin.from + bin.to) / 2 < marker.value : (bin.from + bin.to) / 2 > marker.value)
+  const spoken = (at: number) => (bins[at] ? `${nameOf(bins[at])}: ${bins[at].count} ${counted}` : '')
+  return (
+    <div className={styles.root}>
+      <div
+        ref={ref}
+        className={styles.plot}
+        style={{ height }}
+        role="slider"
+        tabIndex={0}
+        aria-label={marker ? `${ariaLabel}. ${marker.label}` : ariaLabel}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, bins.length - 1)}
+        aria-valuenow={index ?? 0}
+        aria-valuetext={spoken(index ?? 0)}
+        onKeyDown={(event: KeyboardEvent) => {
+          const next = stepKey(event, index, bins.length, 0)
+          if (next !== undefined) setIndex(next)
+        }}
+        onBlur={clear}
+        data-swipe-ignore=""
+      >
+        <ChartContainer className={styles.container} loadingText="">
+          {({ width, height: tall }) => {
+            const compact = width <= 519
+            const counts = niceTicks(0, most, 3).filter((tick) => tick > 0 && Number.isInteger(tick))
+            const right = Math.max(1, ...counts.map((tick) => String(tick).length)) * 7.6 + 12
+            const box = { left: 4, right: width - right, top: marker ? 24 : 8, bottom: tall - 24 }
+            const x = scaleOf(from, to, box.left, box.right), y = scaleOf(0, most, box.bottom, box.top)
+            const ticks = niceTicks(from, to, compact ? 5 : 9)
+            const read = (event: PointerEvent<SVGRectElement>) => {
+              const frame = event.currentTarget.getBoundingClientRect()
+              const value = from + ((event.clientX - frame.left) / frame.width) * (to - from)
+              setIndex(Math.max(0, bins.findIndex((bin) => value < bin.to)))
+            }
+            const shown = index === null ? null : bins[index]
+            const at = marker ? x(marker.value) : 0
+            const half = marker ? marker.label.length * 3.5 : 0
+            return (
+              <div className={styles.canvas}>
+                <svg width={width} height={tall} className={styles.svg} aria-hidden="true">
+                  {counts.map((tick) => (
+                    <g key={tick}>
+                      <line x1={box.left} x2={box.right} y1={y(tick)} y2={y(tick)} className={temporal.gridLine} />
+                      <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{tick}</text>
+                    </g>
+                  ))}
+                  {bins.map((bin, order) => (bin.count === 0 ? null : (
+                    <rect key={bin.from} x={x(bin.from) + 0.75} width={Math.max(1, x(bin.to) - x(bin.from) - 1.5)} y={y(bin.count)} height={box.bottom - y(bin.count)} rx={1.5} className={styles.bar} data-quiet={quiet(bin) ? 'true' : undefined} data-lit={order === index ? 'true' : undefined} />
+                  )))}
+                  <line x1={box.left} x2={box.right} y1={box.bottom} y2={box.bottom} className={styles.base} />
+                  {ticks.map((tick) => <text key={tick} x={Math.max(12, Math.min(box.right - 6, x(tick)))} y={tall - 5} textAnchor="middle" className={temporal.axisLabel}>{formatAxisValue(tick, unit)}</text>)}
+                  {marker ? <line x1={at} x2={at} y1={18} y2={box.bottom} className={styles.marker} /> : null}
+                  {marker ? <text x={Math.max(half, Math.min(width - half, at))} y={12} textAnchor="middle" className={styles.markerName}>{marker.label}</text> : null}
+                  <rect x={box.left} y={0} width={Math.max(1, box.right - box.left)} height={tall} fill="transparent" onPointerDown={read} onPointerMove={read} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }} />
+                </svg>
+                {shown ? <Reading at={{ x: x((shown.from + shown.to) / 2), y: y(shown.count) }} bounds={{ width, height: tall }} title={nameOf(shown)} rows={[{ key: 'count', value: `${shown.count} ${counted}` }]} /> : null}
+              </div>
+            )
+          }}
+        </ChartContainer>
+      </div>
+      <p className={styles.axisName}>{axisLabel}</p>
+      <ChartTable caption={ariaLabel} head={[axisLabel, counted[0].toUpperCase() + counted.slice(1)]} rows={() => bins.map((bin) => ({ key: String(bin.from), cells: [nameOf(bin), bin.count] }))} />
+    </div>
+  )
+}

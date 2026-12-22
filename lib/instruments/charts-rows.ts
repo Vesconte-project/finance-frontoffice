@@ -55,7 +55,13 @@ export type ColumnItem = {
   tick?: number
   /** Drawn lighter: the other side of a comparison. */
   quiet?: boolean
+  /** What happened then, marked at the head of the plot and named in the reading: "Jobs". */
+  event?: string
 }
+
+/* ---------- Histogram ---------- */
+
+export type HistogramBin = { from: number; to: number; count: number }
 
 /* ---------- PriceWithFalls ---------- */
 

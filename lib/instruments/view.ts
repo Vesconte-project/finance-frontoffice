@@ -136,7 +136,18 @@ export type SeriesRange = {
    * in the chart's `unit`. Left out, the chart draws `series` from `from`.
    */
   series?: readonly InstrumentSeries[]
+  /** Equal distances are equal changes: for a stretch in which the values multiply. Every value is above zero. */
+  log?: boolean
 }
+
+/** A shaded stretch between two of the chart's own lines, or between a low and a high of its own. */
+export type SeriesArea = { label: string } & (
+  | { between: readonly [upper: string, lower: string] }
+  | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+)
+
+/** A named stretch of dates shaded behind the lines: a long fall. */
+export type SeriesSpan = { from: InstrumentDate; to: InstrumentDate; label: string }
 
 export type RankedRow = {
   key: string

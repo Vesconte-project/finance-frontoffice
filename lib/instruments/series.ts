@@ -132,6 +132,18 @@ export function timeTicks(from: number, to: number, limit: number): { time: numb
   })
 }
 
+/** Round values on a scale of equal changes, two or three of them, clear of both edges. */
+export function logTicks(floor: number, ceiling: number): number[] {
+  const span = Math.log(ceiling / floor)
+  const inside = (value: number) => Math.log(value / floor) > span * 0.08 && Math.log(ceiling / value) > span * 0.08
+  const found = [1, 2, 5].flatMap((unit) => Array.from({ length: 16 }, (_, power) => unit * 10 ** (power - 4))).filter(inside).sort((a, b) => a - b)
+  if (found.length < 2) {
+    const step = span / 3
+    return [floor * Math.exp(step), floor * Math.exp(step * 2)].map((value) => Number(value.toPrecision(2)))
+  }
+  return found.length < 4 ? found : [found[0], found[Math.floor((found.length - 1) / 2)], found[found.length - 1]]
+}
+
 /** The last date any of the series has. */
 export function lastTime(series: readonly InstrumentSeries[]): number {
   return Math.max(...series.map((item) => timeOf(item.points.at(-1)?.date ?? '')).filter(Number.isFinite))

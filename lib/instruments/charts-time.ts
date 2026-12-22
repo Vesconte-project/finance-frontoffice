@@ -142,6 +142,8 @@ export type ScatterItem = {
   standsOut?: boolean
   /** Meets the condition the legend names ("Inflation above 5%"). */
   filled?: boolean
+  /** How large its dot is, 0 to 1, for a third measure (`sizeLabel` names it). */
+  size?: number
   /** Its past places, oldest first, ending before today's. */
   trail?: readonly { date: InstrumentDate; x: number; y: number }[]
 }
