@@ -25,7 +25,7 @@ export default function CountriesBoard() {
   const currency = useReaderCurrency('USD', COUNTRY_CURRENCIES)
   const view = countriesView(currency, OWN_MARKETS, dollarYears(currency))
   const [x, setX] = useState('priced')
-  const [y, setY] = useState('growth')
+  const [y, setY] = useState('fiveYears')
   const [region, setRegion] = useState('All')
   const by = (key: string) => view.measures.find((measure) => measure.key === key)!
   const axis = (measure: CountryMeasure) => ({ label: measure.label, unit: measure.unit, middle: { value: view.middles[measure.key], label: `Middle ${formatInstrumentValue(view.middles[measure.key], measure.unit)}` } })

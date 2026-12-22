@@ -184,7 +184,7 @@ test('countries: a past date holds nothing learned later, on every tab', () => {
   for (const slug of ['portugal', 'japan'] as const) for (const known of [null, ...country.COUNTRY_CHOICES[slug].known]) {
     const day = known ?? LAST_DAY, choice = { currency: country.COUNTRY_CHOICES[slug].own, beside: null, known }
     const { facts, ...overview } = country.countryOverview(slug, choice)
-    const blocks = { facts: facts.filter((fact) => fact.key !== 'next'), overview, companies: country.countryCompanies(slug, choice), history: country.countryCalendar(slug, choice).history, days: country.biggestDays(slug, choice, 26), window: country.returnWindow(slug, choice, country.windowStart('10Y', known), day), abroad: country.outsideEarners(slug, choice, 'All') }
+    const blocks = { facts: facts.filter((fact) => fact.key !== 'next'), overview, companies: country.countryCompanies(slug, choice), history: country.countryCalendar(slug, choice).history, days: country.biggestDays(slug, choice, 26), window: country.returnWindow(slug, choice, country.windowStart('10Y', known), day), abroad: country.outsideEarners(slug, choice) }
     for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${slug} ${name} on ${day}`)
   }
   const past = { currency: 'EUR', beside: null, known: '2024-12-31' }, frame = country.marketFrame('portugal', 'EUR', '2024-12-31', '1Y')

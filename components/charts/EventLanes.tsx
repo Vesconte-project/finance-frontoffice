@@ -16,8 +16,8 @@ import styles from './EventLanes.module.css'
 
 const DAY = 86_400_000
 const ROW = 26
-/** What an agenda opens with: the days ahead, and events behind. */
-const AHEAD = 14, BEHIND = 4
+/** What an agenda opens with: events ahead, whatever their date, and behind. */
+const AHEAD = 5, BEHIND = 4
 const monday = (time: number) => time - ((new Date(time).getUTCDay() + 6) % 7) * DAY
 /** Earlier than today, or out already on the day itself. */
 const isPast = (event: LaneEvent, now: number) => timeOf(event.date) < now || event.out === true
@@ -29,7 +29,7 @@ const day = (time: number) => new Date(time).toISOString().slice(0, 10)
  * wait for hover, focus or a tap. Days are the smallest step.
  *
  * Narrow (under 44rem): an agenda, because a 90-day line on a phone gives a day three pixels.
- * The next two weeks by week (or the next event, when it is later), each with its lane and
+ * The next five events by week, whatever their date, each with its lane and
  * its figures written out, then the last four past ones with their years. "Show all" opens
  * the rest of the days asked for.
  *
@@ -80,7 +80,7 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
     return Math.max(1, ...days.values())
   })
   const crowded = lanes.map((lane) => shown.filter((event) => event.lane === lane.key).length)
-  const rows = lanes.map((_, index) => Math.max(busiest[index], crowded[index] > 12 ? 3 : crowded[index] > 3 ? 2 : 1))
+  const rows = lanes.map((_, index) => Math.max(busiest[index], crowded[index] > 8 ? 3 : crowded[index] > 3 ? 2 : 1))
   const tops = rows.map((_, index) => 26 + rows.slice(0, index).reduce((sum, count) => sum + count * ROW + 14, 0))
   const height = 26 + rows.reduce((sum, count) => sum + count * ROW + 14, 0)
 
@@ -134,11 +134,12 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
                     const body = <><i aria-hidden="true" />{place.labelled ? <span aria-hidden="true">{event.title}</span> : null}</>
                     const shared = {
                       className: styles.event,
-                      style: { left: place.x - 7, top: place.y - ROW / 2 },
+                      style: { ...(place.before ? { right: width - place.x - 7 } : { left: place.x - 7 }), top: place.y - ROW / 2 },
+                      'data-before': place.before ? 'true' : undefined,
                       'data-event': event.key,
                       'data-past': isPast(event, now) ? 'true' : undefined,
                       'data-major': event.major ? 'true' : undefined,
-                      'data-crosses': place.x < x(now) && place.x + event.title.length * 6.6 + 14 > x(now) ? 'true' : undefined,
+                      'data-crosses': (place.before ? place.x > x(now) && place.x - event.title.length * 6.6 - 14 < x(now) : place.x < x(now) && place.x + event.title.length * 6.6 + 14 > x(now)) ? 'true' : undefined,
                       'data-lit': event.key === active ? 'true' : undefined,
                       tabIndex: event.key === stopKey ? 0 : -1,
                       'aria-label': `${formatFullDay(event.date)}, ${laneName(event.lane)}: ${event.title}${event.facts?.length ? `. ${event.facts.map((fact) => `${fact.label} ${fact.value}`).join(', ')}` : ''}`,
@@ -175,7 +176,7 @@ function Agenda({ events, from, to, today, laneName }: { events: readonly LaneEv
   const now = timeOf(today)
   const all = events.filter((event) => timeOf(event.date) >= timeOf(from) && timeOf(event.date) <= timeOf(to))
   const coming = all.filter((event) => !isPast(event, now)), past = all.filter((event) => isPast(event, now)).reverse()
-  const later: Late[] = coming.map((event) => (event.date === coming[0].date || timeOf(event.date) <= now + AHEAD * DAY ? undefined : 'always'))
+  const later: Late[] = coming.map((_, index) => (index < AHEAD ? undefined : 'always'))
   const older: Late[] = past.map((_, index) => (index < BEHIND ? undefined : 'always'))
   const weeks = [...new Set(coming.map((event) => monday(timeOf(event.date))))]
   return (

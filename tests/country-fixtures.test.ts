@@ -85,7 +85,7 @@ for (const slug of SLUGS) {
       assert.ok(list.rows.length <= FREE_ROWS && list.total >= list.rows.length)
       assert.ok(list.rows.every((row) => row.href.startsWith('/stocks/')))
     }
-    assert.ok(outsideEarners(slug, choice, 'All').rows.length > 5)
+    assert.ok(outsideEarners(slug, choice).rows.length > 5)
   })
 
   test(`${slug}: the days a release came out move the market more than an ordinary day`, () => {
@@ -101,6 +101,35 @@ for (const slug of SLUGS) {
     assert.deepEqual(disagreements({ identity: countryIdentity(slug), facts: view.facts, connections: view.connections, series: [{ key: 'market', label: 'Market', points: marketIn(slug, choice.currency) }, ...companies.concentration.series], ranges: companies.concentration.ranges }), [])
   })
 }
+
+for (const slug of SLUGS) for (const known of [null, '2024-12-31']) {
+  const choice: CountryChoice = { currency: COUNTRY_CHOICES[slug].own, beside: null, known }
+
+  test(`${slug}, ${known ?? 'today'}: what changed and what comes next are what the calendar says`, () => {
+    const view = countryOverview(slug, choice), calendar = countryCalendar(slug, choice), record = calendar.history.find((item) => item.key === 'growth')!.items
+    const marks = view.recent.marks.filter((mark) => mark.title.startsWith('Growth'))
+    assert.ok(marks.length > 0)
+    for (const mark of marks) assert.equal(mark.figure, `${record.find((item) => item.date === mark.date)!.published.toFixed(1)}%`, mark.date)
+    assert.equal(Number.parseFloat(marks.at(-1)!.figure!), view.state.find((row) => row.key === 'growth')!.value)
+    const first = calendar.events.find((event) => event.date > calendar.today && (event.lane === 'economy' || event.lane === 'bank'))!
+    const next = view.facts.find((fact) => fact.key === 'next')!
+    assert.deepEqual([next.value, next.note], [{ date: first.date }, first.title])
+  })
+
+  test(`${slug}, ${known ?? 'today'}: each period of a link has figures of its own`, () => {
+    const said = countryOverview(slug, choice).links.map(({ rows }) => JSON.stringify([...rows].sort((a, b) => a.key.localeCompare(b.key)).map((row) => row.value)))
+    assert.equal(new Set(said).size, 3)
+  })
+}
+
+test('what stands beside a country follows the reader’s currency', () => {
+  const changeOf = (slug: 'japan' | 'portugal', key: string, currency: string) => countryOverview(slug, { currency, beside: null, known: null }).connections.find((item) => item.key === key)!.change!.value
+  for (const [slug, key, name] of [['japan', 'china', 'china'], ['portugal', 'spain', 'spain']] as const) for (const currency of ['USD', 'EUR']) {
+    const row = countriesView(currency, OWN_MARKETS, dollarYears(currency)).rows.find((item) => item.key === name)!
+    assert.ok(Math.abs(changeOf(slug, key, currency) - row.values.year!) < 0.06, `${name} ${currency}: ${changeOf(slug, key, currency)}, ${row.values.year}`)
+  }
+  for (const key of ['fund', 'oil']) assert.notEqual(changeOf('portugal', key, 'EUR'), changeOf('portugal', key, 'USD'), key)
+})
 
 for (const slug of SLUGS) {
   const own: CountryChoice = { currency: COUNTRY_CHOICES[slug].own, beside: null, known: null }, past: CountryChoice = { ...own, known: '2024-12-31' }
@@ -157,7 +186,7 @@ for (const slug of SLUGS) {
     const now = countryCompanies(slug, own), then = countryCompanies(slug, past)
     assert.notEqual(now.earned[0].shares[0], then.earned[0].shares[0])
     assert.notDeepEqual(now.owners.rows[0].shares, then.owners.rows[0].shares)
-    const shares = (choice: CountryChoice) => Object.fromEntries(outsideEarners(slug, choice, 'All').rows.map((row) => [row.key, row.share]))
+    const shares = (choice: CountryChoice) => Object.fromEntries(outsideEarners(slug, choice).rows.map((row) => [row.key, row.share]))
     assert.notDeepEqual(shares(own), shares(past))
     const list = Object.fromEntries(companyList(slug, past, 'earns', 'All', 'value').rows.map((row) => [row.key, row.salesHere]))
     assert.deepEqual(list, shares(past))

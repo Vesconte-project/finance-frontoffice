@@ -36,7 +36,7 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
             <ChoiceControl options={VIEWS} value={view} onChange={setView} label="View" analyticsId="fund_link_view" />
           </div>
           <p className={styles.figure}>
-            <strong>{formatSignedInstrumentValue(chosen.link[span], LINK)}</strong> over {window.label}
+            <span><strong>{formatSignedInstrumentValue(chosen.link[span], LINK)}</strong> over {window.label}</span>
             {window.weeks > 52 ? <span>{formatSignedInstrumentValue(chosen.through.series.points.at(-1)!.value, LINK)} over the last 12 months</span> : null}
           </p>
           {view === 'time' ? <p className={styles.scale}>Each date counts the year before it</p> : null}

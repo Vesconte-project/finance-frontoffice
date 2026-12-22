@@ -137,13 +137,14 @@ export function everyNth<T>(items: readonly T[], limit: number): T[] {
   return items.filter((_, index) => (items.length - 1 - index) % step === 0)
 }
 
-export type LanePlace = { key: string; x: number; row: number; labelled: boolean }
+export type LanePlace = { key: string; x: number; row: number; labelled: boolean; /** Its title stands before the mark, where there was no room after it. */ before?: true }
 
 /**
  * Events of one lane, in date order, on as few rows as hold them. Each takes the first row
  * where its mark and its title are clear. Past the rows allowed the mark stands alone and
  * its title waits for the reading; a mark is never dropped. A `major` event is named first:
- * the title of a lesser one gives way to its own.
+ * the title of a lesser one gives way to its own. Titles left over then take whatever room is
+ * still free, after or before their mark, on their own row or another: the major ones first.
  */
 export function stackLane(
   events: readonly { key: string; x: number; width: number; major?: boolean }[],
@@ -151,7 +152,7 @@ export function stackLane(
 ): LanePlace[] {
   /** For each row: where it is free from, and where its last mark ends. */
   const lines: { free: number; mark: number; last: LanePlace; major: boolean }[] = []
-  return events.map((event) => {
+  const places = events.map((event) => {
     const start = event.x - mark / 2
     const markEnd = event.x + mark / 2 + gap
     const labelled = event.x + mark / 2 + event.width <= end
@@ -168,6 +169,25 @@ export function stackLane(
     lines[place.row] = { free: place.labelled ? markEnd + event.width : markEnd, mark: markEnd, last: place, major: Boolean(event.major) }
     return place
   })
+  const reach = (index: number, before: boolean | null): [number, number] => {
+    const { x, width } = events[index]
+    return [x - mark / 2 - (before === true ? width : 0), x + mark / 2 + (before === false ? width : 0)]
+  }
+  const clear = (index: number, row: number, before: boolean) => {
+    const [from, to] = reach(index, before)
+    return from >= 0 && to <= end && places.every((other, at) => {
+      if (at === index || other.row !== row) return true
+      const [left, right] = reach(at, other.labelled ? Boolean(other.before) : null)
+      return right + gap <= from || left >= to + gap
+    })
+  }
+  const waiting = places.map((_, index) => index).filter((index) => !places[index].labelled).sort((a, b) => Number(Boolean(events[b].major)) - Number(Boolean(events[a].major)))
+  for (const index of waiting) {
+    const spots = [places[index].row, ...lines.keys()].flatMap((row) => [false, true].map((before) => ({ row, before })))
+    const spot = spots.find(({ row, before }) => clear(index, row, before))
+    if (spot) places[index] = { key: places[index].key, x: places[index].x, row: spot.row, labelled: true, ...(spot.before ? { before: true } : {}) }
+  }
+  return places
 }
 
 /** The next cell that exists that way in a grid with holes, the same one at an edge, or null for another key. */

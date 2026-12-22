@@ -43,6 +43,9 @@ export default function PastReleases({ history, market }: { history: ReleaseHist
             const [low, high] = domainOf(items.flatMap((item) => [item.published, ...(item.expected === null ? [] : [item.expected])]), 0.14)
             const y = scaleOf(low, high, split - 14, 12)
             const most = Math.max(...items.map((item) => Math.abs(item.move)), 0.1)
+            // As many decimals as the finest line needs, the same on each: 2.40%, 2.20%, 2.00%.
+            const ticks = niceTicks(low, high, 4), finest = Math.max(...ticks.map((tick) => String(Number(tick.toFixed(4))).split('.')[1]?.length ?? 0))
+            const tickUnit = unit.kind === 'percent' ? { ...unit, decimals: Math.max(finest, unit.decimals ?? 0) } : unit
             const top = split + 26, foot = height - 24, zero = (top + foot) / 2, reach = (foot - top) / 2
             const every = step < 44 ? 3 : step < 70 ? 2 : 1
             const read = (event: PointerEvent<SVGSVGElement>) => {
@@ -54,10 +57,10 @@ export default function PastReleases({ history, market }: { history: ReleaseHist
               <>
                 <svg width={width} height={height} aria-hidden="true" onPointerMove={read} onPointerDown={read}>
                   {active === null ? null : <rect x={x(active) - step / 2} y={0} width={step} height={height - 18} className={styles.lit} />}
-                  {niceTicks(low, high, 4).map((tick) => (
+                  {ticks.map((tick) => (
                     <g key={tick}>
                       <line x1={0} x2={width - right} y1={y(tick)} y2={y(tick)} className={styles.grid} />
-                      <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={styles.tick}>{formatAxisValue(tick, unit)}</text>
+                      <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={styles.tick}>{formatInstrumentValue(tick, tickUnit)}</text>
                     </g>
                   ))}
                   <text x={0} y={split + 14} className={styles.caption}>{market} that day</text>

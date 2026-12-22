@@ -93,11 +93,13 @@ export type CountryOverview = {
   lead: CountryLead
   sectors: { byValue: readonly SectorPair[]; byProfit: readonly SectorPair[]; year: string }
   state: readonly StateRow[]
-  /** Link with others, -1 to 1; each row's `mini` is the link over one year, through five years. */
+  /** Link with others, -1 to 1. */
   links: readonly LinkPeriod[]
   /** The market's last 90 days, and what changed in them. */
   recent: { points: readonly SeriesPoint[]; marks: readonly LineMark[]; unit: InstrumentUnit; name: string }
   connections: readonly Connection[]
+  /** The money the changes of their prices are read in: "in euros". */
+  pricesIn: string
 }
 
 /* ---------- Companies ---------- */

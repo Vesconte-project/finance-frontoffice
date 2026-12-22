@@ -14,6 +14,7 @@ import { boardHref } from './board'
 import { FUND_NAMES, weightIn } from './companies'
 import { countryFigures, countryHref, inflationPath, shareOfWorld, WORLD_VALUE, type DollarYears, type OwnMarket } from './countries'
 import { changeOver, commonStart, fallsOf, latest, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, trendOver as trend, WITH_DIVIDENDS } from './derive'
+import { inMoney as ofMoney } from './fund-views'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { inflationAsOf, RELEASES } from './macro'
@@ -372,10 +373,10 @@ const outsideOn = (slug: CountrySlug, known: string | null) => (known === null ?
   return [code, name, sector, based, then, round(money * (then / share) * 0.92, 2), value * worldThen(known), shareThen(`${code}-paid`, paid)] as const
 }))
 
-export const outsideEarners = remember((slug: CountrySlug, choice: CountryChoice, sector: string): OutsideEarners => {
+export const outsideEarners = remember((slug: CountrySlug, choice: CountryChoice): OutsideEarners => {
   const all = outsideOn(slug, choice.known), rate = rateOf('USD', choice.currency)[lastDay(choice)]
   const largest = Math.max(...all.map((row) => row[6]))
-  const rows = all.filter((row) => sector === 'All' || row[2] === sector).map(([code, name, kind, based, share, money, value]): OutsideCompany => ({
+  const rows = all.map(([code, name, kind, based, share, money, value]): OutsideCompany => ({
     key: code, name, href: companyHref(code), sector: kind, based, share, money: Math.round(money * 1e9 * rate), value: Math.round(value * 1e9 * rate), size: round(value / largest, 4),
   })).sort((a, b) => b.money - a.money)
   return { rows, sectors: [...new Set(all.map((row) => row[2]))].sort() }
@@ -565,44 +566,47 @@ const TIES: Record<CountrySlug, readonly Tie[]> = {
   ],
 }
 function links(slug: CountrySlug, known: string | null): CountryOverview['links'] {
-  const rows = (pick: (tie: Tie) => number) => TIES[slug].map((tie, index): RankedRow => {
-    const [key, name, href, , year, five, steady] = tie
-    // The link over one year, through five: it wanders around its middle and ends where it stands.
-    const random = seeded(1500 + index * 9 + slug.length + (known ? 40 : 0))
-    const end = known ? round(five, 1) : year
-    const mini = Array.from({ length: 21 }, (_, step) => round(Math.max(-0.95, Math.min(0.95, five + (end - five) * (step / 20) + (step === 20 ? 0 : (random() - 0.5) * 2 * steady))), 2))
-    return { key, name, href, value: known ? five : pick(tie), mini }
+  const rows = (months: number, pick: (tie: Tie) => number) => TIES[slug].map((tie, index): RankedRow => {
+    const [key, name, href, , , five, steady] = tie
+    // On an earlier day each period had a figure of its own: the shorter it is, the further from today's.
+    const random = seeded(1500 + index * 9 + slug.length + months)
+    return { key, name, href, value: known ? round(Math.max(-0.9, Math.min(0.9, five + (random() - 0.5) * 2 * steady * (months < 12 ? 1.6 : months < 60 ? 1 : 0.3))), 1) : pick(tie) }
   }).sort((a, b) => Math.abs(b.value!) - Math.abs(a.value!))
-  return [{ key: '3M', label: '3 months', rows: rows((tie) => tie[3]) }, { key: '1Y', label: '1 year', rows: rows((tie) => tie[4]) }, { key: '5Y', label: '5 years', rows: rows((tie) => tie[5]) }]
+  return [{ key: '3M', label: '3 months', rows: rows(3, (tie) => tie[3]) }, { key: '1Y', label: '1 year', rows: rows(12, (tie) => tie[4]) }, { key: '5Y', label: '5 years', rows: rows(60, (tie) => tie[5]) }]
 }
 
 const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; before: readonly Omit<LineMark, 'key'>[] }> = {
   portugal: {
     now: [
-      { date: '2026-09-23', title: 'Growth revised', figure: '1.7% to 1.9%', href: boardHref('macro', 'portugal-growth') },
       { date: '2026-10-09', title: 'Credit rating raised', figure: 'A to A+' },
       { date: '2026-10-29', title: 'Policy rate cut', figure: rateMove('EUR', '2026-10-29'), href: boardHref('central-bank', 'european-central-bank') },
-      { date: '2026-11-16', title: 'Qa Hotéis do Algarve joined', figure: '1.2% of the market', href: '/stocks/QAHA' },
+      { date: '2026-11-16', title: 'Qa Hotéis do Algarve split', figure: '4 shares for 1', href: '/stocks/QAHA' },
       { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027', href: boardHref('macro', 'portugal-public-debt') },
     ],
     before: [
       { date: '2024-10-10', title: 'State budget presented', figure: '0.3% surplus' }, { date: '2024-10-17', title: 'Policy rate cut', figure: rateMove('EUR', '2024-10-17'), href: boardHref('central-bank', 'european-central-bank') },
-      { date: '2024-11-15', title: 'Credit rating raised', figure: 'A− to A' }, { date: '2024-11-29', title: 'Growth revised', figure: '1.9% to 2.1%', href: boardHref('macro', 'portugal-growth') }, { date: '2024-12-12', title: 'Policy rate cut', figure: rateMove('EUR', '2024-12-12'), href: boardHref('central-bank', 'european-central-bank') },
+      { date: '2024-11-15', title: 'Credit rating raised', figure: 'A− to A' }, { date: '2024-12-12', title: 'Policy rate cut', figure: rateMove('EUR', '2024-12-12'), href: boardHref('central-bank', 'european-central-bank') },
     ],
   },
   japan: {
     now: [
       { date: '2026-09-28', title: 'Qa Test Systems moved up', figure: '1.2% to 1.6% of the market', href: '/stocks/QATE' },
       { date: '2026-10-30', title: 'Policy rate raised', figure: rateMove('JPY', '2026-10-30'), href: boardHref('central-bank', 'bank-of-japan') },
-      { date: '2026-11-16', title: 'Growth revised', figure: '0.9% to 0.7%', href: boardHref('macro', 'japan-growth') },
       { date: '2026-11-30', title: 'Spending package agreed', figure: '2.4% of output' },
       { date: '2026-12-14', title: 'Rating outlook raised', figure: 'Stable to positive' },
     ],
     before: [
-      { date: '2024-10-07', title: 'Wages revised', figure: '2.8% to 3.0%' }, { date: '2024-10-28', title: 'Lower house election', figure: 'No majority' }, { date: '2024-11-15', title: 'Growth published', figure: '0.6%', href: boardHref('macro', 'japan-growth') },
+      { date: '2024-10-07', title: 'Wages revised', figure: '2.8% to 3.0%' }, { date: '2024-10-28', title: 'Lower house election', figure: 'No majority' },
       { date: '2024-11-22', title: 'Spending package agreed', figure: '3.4% of output' }, { date: '2024-12-19', title: 'Policy rate held', figure: formatInstrumentValue(policyOn('JPY', '2024-12-19')!, RATE), href: boardHref('central-bank', 'bank-of-japan') },
     ],
   },
+}
+
+/** What changed since a day: the events above, and growth on the days the release record says it came out. */
+function changes(slug: CountrySlug, choice: CountryChoice, from: string): LineMark[] {
+  const growth = releaseHistory(slug, choice).find((item) => item.key === 'growth')!.items.filter((item) => item.date >= from)
+  return [...CHANGED[slug][choice.known ? 'before' : 'now'], ...growth.map((item) => ({ date: item.date, title: 'Growth published', figure: formatInstrumentValue(item.published, PERCENT), href: boardHref('macro', `${slug}-growth`) }))]
+    .map((mark) => ({ ...mark, key: mark.date })).sort((a, b) => a.date.localeCompare(b.date))
 }
 
 const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 'crude-oil'), fund: boardHref('fund', 'qawld') }
@@ -611,18 +615,20 @@ const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 
 const connections = (slug: CountrySlug, choice: CountryChoice) => connectionsOf(slug, choice).filter(({ basis }) => choice.known === null || !/\d/.test(basis))
 function connectionsOf(slug: CountrySlug, { currency, known }: CountryChoice): Connection[] {
   const spec = MARKETS[slug], against = currency === spec.currency ? 'USD' : currency, itsMoney = `its currency, in ${MONEY_NAMES[against]}`, tenYear = statistic(slug, 'tenYear')
+  // Every price here is in the reader's currency, like the rest of the page.
+  const priceIn = { ...PRICE_CHANGE, basis: `price${ofMoney(currency)}` as const }
   const trendOver = (points: readonly SeriesPoint[], range: '1Y', shown: Parameters<typeof trend>[2]) => trend(upTo(points, known), range, shown)
-  const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(OIL_PRICE, '1Y', PRICE_CHANGE) }
-  const fund = { key: 'fund', kind: 'fund' as const, name: FUND_NAMES.QAWLD, href: HREF.fund, ...trendOver(FUND_PRICE, '1Y', PRICE_CHANGE) }
+  const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(inMoney(OIL_PRICE, 'USD', currency, 4), '1Y', priceIn) }
+  const fund = { key: 'fund', kind: 'fund' as const, name: FUND_NAMES.QAWLD, href: HREF.fund, ...trendOver(inMoney(FUND_PRICE, 'USD', currency, 4), '1Y', priceIn) }
   const yields = { key: 'yields', kind: 'yields' as const, name: `${spec.short} yields`, href: boardHref('yields', slug), basis: 'what its state pays to borrow', ...trendOver(tenYear, '1Y', RATE_CHANGE) }
   if (slug === 'portugal') {
-    const spain = besideMarket('spain', 'EUR')
+    const spain = besideMarket('spain', currency)
     return [
       { ...fund, basis: `${formatInstrumentValue(shareOfWorld(slug), { kind: 'percent', decimals: 2 })} of its weight is here` },
       { key: 'euro', kind: 'currency', name: 'Euro', href: HREF.euro, basis: itsMoney, ...trendOver(against === 'USD' ? EURO_PRICE : rateBetween('EUR', against), '1Y', PRICE_CHANGE) },
       { key: 'ecb', kind: 'central-bank', name: 'European Central Bank', href: boardHref('central-bank', 'european-central-bank'), basis: 'sets its rate' },
       yields,
-      { key: 'spain', kind: 'country', name: 'Spain', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(spain, '1Y', PRICE_CHANGE) },
+      { key: 'spain', kind: 'country', name: 'Spain', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(spain, '1Y', priceIn) },
       { ...oil, basis: 'largest import, 7% of the total' },
     ]
   }
@@ -631,7 +637,7 @@ function connectionsOf(slug: CountrySlug, { currency, known }: CountryChoice): C
     { key: 'yen', kind: 'currency', name: 'Japanese yen', href: boardHref('currency', 'japanese-yen'), basis: itsMoney, ...trendOver(rateBetween('JPY', against), '1Y', PRICE_CHANGE) },
     { key: 'boj', kind: 'central-bank', name: 'Bank of Japan', href: boardHref('central-bank', 'bank-of-japan'), basis: 'sets its rate' },
     yields,
-    { key: 'china', kind: 'country', name: 'China', href: boardHref('country', 'china'), basis: 'buys 18% of its exports', ...trendOver(besideMarket('china', 'USD'), '1Y', PRICE_CHANGE) },
+    { key: 'china', kind: 'country', name: 'China', href: boardHref('country', 'china'), basis: 'buys 18% of its exports', ...trendOver(besideMarket('china', currency), '1Y', priceIn) },
     { ...oil, basis: 'largest import, 10% of the total' },
   ]
 }
@@ -675,7 +681,8 @@ export const countryOverview = remember((slug: CountrySlug, choice: CountryChoic
   // The reader's own money says nothing about itself: it is then read against the dollar.
   const against = currency === spec.currency ? 'USD' : currency
   const rate = upTo(Object.entries(rateOf(spec.currency, against)).map(([date, value]) => ({ date, value })), known)
-  const next = eventsOf(slug, choice).filter((event) => event.date > day && event.lane !== 'closed' && event.lane !== 'results' && event.major)[0]
+  // The first release of its calendar, large or not.
+  const next = eventsOf(slug, { ...choice, beside: null }).find((event) => event.date > day && (event.lane === 'economy' || event.lane === 'bank'))!
   const inflation = latest(asKnown(slug, 'inflation', known)), policy = latest(asKnown(slug, 'policy', known))
   const facts: InstrumentFact[] = [
     { key: 'value', label: 'Market value', value: { number: Math.round(value), unit: { kind: 'money-compact', currency } }, note: `${round((marketValue(slug, 'USD', known) / worldValue(known)) * 100, figures.value < 1 ? 2 : 1)}% of the world` },
@@ -683,7 +690,7 @@ export const countryOverview = remember((slug: CountrySlug, choice: CountryChoic
     { key: 'currency', label: `${spec.money.replace(/^./, (letter) => letter.toUpperCase())} in ${MONEY_NAMES[against]}`, value: { number: changeOver(rate, '1Y', PRICE_CHANGE)!.value, unit: PERCENT, signed: 'price' }, note: 'in 1 year' },
     { key: 'policy', label: 'Policy rate', value: { number: policy.value, unit: RATE }, note: slug === 'portugal' ? 'euro area' : 'Bank of Japan' },
     { key: 'inflation', label: 'Inflation', value: { number: inflation.value, unit: PERCENT }, note: formatInstrumentDate(inflation.date) },
-    { key: 'next', label: 'Next event', value: { date: next.date }, note: next.title },
+    { key: 'next', label: 'Next release', value: { date: next.date }, note: next.title },
   ]
   const from = addDays(day, -90)
   return {
@@ -692,8 +699,8 @@ export const countryOverview = remember((slug: CountrySlug, choice: CountryChoic
     sectors: { byValue: sectorPairs(slug, choice, 'value'), byProfit: sectorPairs(slug, choice, 'profit'), year: known ? '2023' : '2025' },
     state: stateRows(slug, choice),
     links: links(slug, known),
-    recent: { points: market.filter((point) => point.date >= from), marks: CHANGED[slug][known ? 'before' : 'now'].map((mark) => ({ ...mark, key: mark.date })), unit: { kind: 'index' }, name: spec.index },
-    connections: connections(slug, choice),
+    recent: { points: market.filter((point) => point.date >= from), marks: changes(slug, choice, from), unit: { kind: 'index' }, name: spec.index },
+    connections: connections(slug, choice), pricesIn: `in ${MONEY_NAMES[currency]}`,
   }
 })
 
