@@ -28,8 +28,8 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
     case 'money-compact':
       return compact(value, unit.currency)
     case 'rate': {
-      // Four decimals; a rate in the hundreds has none to spare for them.
-      const digits = value >= 100 ? 2 : 4
+      // Four decimals; a rate near a hundred or past it has none to spare for them.
+      const digits = value >= 50 ? 2 : 4
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
@@ -37,7 +37,7 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
     case 'points':
       return `${decimals(value, unit.decimals ?? 2)}${short ? '' : ' pts'}`
     case 'index':
-      return decimals(value, unit.decimals ?? 1)
+      return `${decimals(value, unit.decimals ?? 1)}${unit.after ?? ''}`
     case 'count':
       return short && value >= 10_000
         ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })

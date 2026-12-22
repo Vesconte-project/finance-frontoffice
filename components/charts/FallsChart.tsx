@@ -173,7 +173,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
 
       {falls.length === 0 ? <MissingValue variant="label" reason="No falls yet" /> : (
         <div className={styles.falls}>
-          <p className={styles.key} aria-hidden="true"><i data-part="down" />Months down<i data-part="back" />Months back</p>
+          <p className={styles.key} aria-hidden="true"><i data-part="down" />Months down<i data-part="back" />{data.back === 'half' ? 'Months to half back' : 'Months back'}</p>
           <ol className={styles.list} aria-label="Deepest falls">
             {falls.map((fall, index) => (
               <li key={fall.key}>
@@ -187,13 +187,13 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
                   onPointerLeave={(event) => { if (event.pointerType === 'mouse') setOver(null) }}
                 >
                   <span className={styles.rank} aria-hidden="true">{index + 1}</span>
-                  <span className={styles.fallName}>{fall.label}<small>{formatInstrumentDate(fall.from)} to {fall.recovered ? formatInstrumentDate(fall.recovered) : 'today'}</small></span>
+                  <span className={styles.fallName}>{fall.label}{fall.belowZero ? ', price below zero' : ''}<small>{formatInstrumentDate(fall.from)} to {fall.recovered ? formatInstrumentDate(fall.recovered) : 'today'}</small></span>
                   <strong className={styles.depth}>{formatInstrumentValue(fall.depth, PERCENT)}</strong>
                   <span className={styles.length}>
                     <span className={styles.lengthTrack} aria-hidden="true" style={{ '--months-down': `${(fall.monthsDown / longest) * 100}%`, '--months-back': `${((fall.monthsBack ?? 0) / longest) * 100}%` } as CSSProperties}>
                       <i data-part="down" /><i data-part="back" />
                     </span>
-                    <span className={styles.lengthText}>{fallWords(fall)}</span>
+                    <span className={styles.lengthText}>{fallWords(fall, data.back)}</span>
                   </span>
                 </button>
               </li>

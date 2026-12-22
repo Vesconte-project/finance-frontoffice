@@ -81,8 +81,8 @@ function studyIn(points: readonly SeriesPoint[], currency: string): StudyView {
     series: [{ ...daily[0], points: fewerDays(points, keep) }], unit: { kind: 'money', currency }, ranges, usualLabel: 'Usual range, since 2013',
     marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: 'Fed decision', date: nextDecision('USD', LAST_DAY) },
     measures: [
-      { key: 'fall', label: 'From peak', name: 'Below the last high', unit: PERCENT, points: fallen, ...standing(fallen) },
-      { key: 'swing', label: 'Volatility', name: 'Usual daily move over 1 year', unit: { kind: 'percent', decimals: 2 }, points: swing, ...standing(swing) },
+      { key: 'fall', label: 'Below high', name: 'Below the last high', unit: PERCENT, points: fallen, ...standing(fallen) },
+      { key: 'swing', label: 'Daily move', name: 'Usual daily move over 1 year', unit: { kind: 'percent', decimals: 2 }, points: swing, ...standing(swing) },
       { key: 'cost', label: 'Price to cost', name: 'Price over the average price paid by holders', unit: { kind: 'index', decimals: 2 }, points: OVER_COST, ...standing(OVER_COST) },
       { key: 'held', label: 'Fund holdings', name: 'Held by funds and companies, share of coins issued', href: boardHref('crypto', 'bitcoin', 'funds-companies'), unit: PERCENT, points: HELD, ...standing(HELD) },
       { key: 'issued', label: 'New coins', name: 'New coins a year, share of coins issued', unit: { kind: 'percent', decimals: 2 }, draw: 'steps', points: NEW_COINS, ...standing(NEW_COINS) },

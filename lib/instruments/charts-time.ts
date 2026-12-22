@@ -98,18 +98,22 @@ export type Fall = {
   depth: number
   from: InstrumentDate
   low: InstrumentDate
-  /** Date of the new high; null while the fall goes on. */
+  /** Date of the new high, or of half of it regained (`FallsData.back`); null while the fall goes on. */
   recovered: InstrumentDate | null
   monthsDown: number
-  /** From the low to the new high; null while the fall goes on. */
+  /** From the low to that date; null while the fall goes on. */
   monthsBack: number | null
   /** Percent below the high today, while the fall goes on (negative); null once it is over. */
   now: number | null
+  /** The price itself went under zero, which is how a fall can pass 100%. */
+  belowZero?: true
   /** The same fall counted in months since its peak, for the overlay. */
   path: OverlayLine['path']
 }
 
 export type FallsData = {
+  /** What ends a fall: the old high again, or half of what was lost, for a price that may never see its high again. */
+  back?: 'high' | 'half'
   /** Percent below the last high, zero or less, oldest first. */
   points: readonly SeriesPoint[]
   /** The deepest first, at most five drawn. */

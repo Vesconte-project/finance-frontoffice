@@ -2,6 +2,7 @@
 .lines {
   --line-measure: var(--accent);
   --line-ink: var(--text);
+  --line-quiet: var(--text-muted);
 }
 
 .root {

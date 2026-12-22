@@ -212,13 +212,29 @@ test('a fall ends the day its own high is seen again, on every page', () => {
     }
   }
   for (const [name, points] of Object.entries(daily)) check(name, points, fallsOf(points, { most: Infinity, beyond: -5 }).falls)
-  // The pages print the same function's answer. Oil closed below zero in April 2020.
-  const { falls } = commodity.oilOverview('WTI').falls.asTraded
-  check('oil page', OIL_PRICE, falls)
-  assert.deepEqual(falls, fallsOf(OIL_PRICE).falls)
-  assert.ok(falls.some((fall) => fall.low === '2020-04-20' && fall.depth < -100))
   // Bitcoin's page draws fewer days, and never leaves out the start or the end of a deep fall.
   for (const [code, { study }] of Object.entries(crypto.BITCOIN_OVERVIEW.currencies)) check(`bitcoin in ${code}`, study.series[0].points, fallsOf(study.series[0].points).falls)
+})
+
+test('oil: each crash is a fall of its own, over once half of it was regained', () => {
+  const { asTraded, afterInflation } = commodity.oilOverview('WTI').falls, on = new Map(OIL_PRICE.map((point) => [point.date, point.value]))
+  for (const { falls, back } of [asTraded, afterInflation]) {
+    assert.equal(back, 'half')
+    // No two share a day, and none begins under the end of the one before.
+    const inOrder = [...falls].sort((a, b) => a.from.localeCompare(b.from))
+    inOrder.slice(1).forEach((fall, index) => assert.ok(inOrder[index].recovered !== null && fall.from >= inOrder[index].recovered!, fall.from))
+  }
+  for (const fall of asTraded.falls) {
+    const high = on.get(fall.from)!, low = on.get(fall.low)!
+    assert.ok(Math.abs(fall.depth - (low / high - 1) * 100) < 0.06, fall.low)
+    if (fall.recovered) assert.ok(on.get(fall.recovered)! >= (high + low) / 2, `${fall.recovered}: half of the loss`)
+    // Deeper than 100% only where the price itself went below zero, and the page says so.
+    assert.equal(fall.belowZero === true, low < 0)
+    assert.equal(fall.depth < -100, low < 0)
+  }
+  const years = asTraded.falls.map((fall) => fall.low.slice(0, 4))
+  for (const year of ['2016', '2020']) assert.ok(years.includes(year), `${year} in ${years}`)
+  assert.ok(years.includes('2008') || years.includes('2009'), `the banking crisis in ${years}`)
 })
 
 test('the coloured bars add up to the count said beside them', () => {
@@ -239,5 +255,14 @@ test('a log axis has three labels or more, one in its lower half', () => {
     assert.ok(ticks.length >= 3 && ticks.length <= 4, `${floor} to ${ceiling}: ${ticks}`)
     assert.ok(ticks.every((tick, index) => tick > floor && tick < ceiling && (index === 0 || tick > ticks[index - 1])))
     assert.ok(ticks[0] < Math.sqrt(floor * ceiling), `${floor} to ${ceiling}: ${ticks}`)
+  }
+})
+
+test('the names over a chart find the colour of every line, on the first chart as in a panel', () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8'), names = read('components/charts/SeriesChart.module.css')
+  const used = new Set([...names.matchAll(/\.swatch[^{]*\{[^}]*var\((--line-(?:measure|ink|quiet))/g)].map((found) => found[1]))
+  assert.equal(used.size, 3)
+  for (const colour of used) for (const file of ['components/charts/SeriesChart.module.css', 'components/instruments/InstrumentHero.module.css']) {
+    assert.ok(read(file).includes(`${colour}:`), `${file} gives no ${colour}`)
   }
 })

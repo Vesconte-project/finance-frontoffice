@@ -334,7 +334,7 @@ function studyIn(currency: string): StudyView {
   const price = inCurrency(PRICE, currency), paid = paidThrough(inCurrency(PAYOUTS, currency), price), below = fallsOf(inCurrency(REINVESTED, currency)).points, ten = CONCENTRATION[0].points
   return {
     ...begunTogether(LINES.map((line) => ({ ...line, points: inCurrency(line.points, currency) })), 'with payouts'), unit: { kind: 'money', currency },
-    marks: happened('crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range',
+    marks: happened('crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range, 20 years',
     measures: [
       { key: 'priced', label: 'Valuation', name: 'Price to earnings of the holdings', href: holdingsHref, unit: { kind: 'index' }, points: PRICED.series.points, draw: 'steps', ...standing(PRICED.series.points) },
       { key: 'paid', label: 'Payout yield', name: 'Payouts over 12 months, share of the price', href: boardHref('fund', 'qawld', 'income'), unit: { kind: 'percent', decimals: 2 }, points: paid, ...standing(paid) },

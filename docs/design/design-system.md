@@ -161,8 +161,11 @@ Weekdays (`Mon`, `Monday`) and ranges (`Nov 24 – 30, 2026`) come from the same
 The Overview of a fund, index, currency, commodity, coin, bond market, indicator, central bank or country opens with `InstrumentHero`: the instrument's own chart and, beside it, at most six key readings, each with today's place in its usual range. Pressing a reading draws its history under the chart, on the same dates.
 
 - No row of facts over the page and no block of links beside the chart (FV-102). A figure worth reading is a key reading; the rest belongs to the chapter that draws it.
+- Every block stands under a chapter heading, in ink. The colour of a measure is for its lines and bars, never for a title here.
+- An event on the chart is read on its own day. A price that rose ten times over or more is written then and now, on a scale of equal changes.
+- A fall ends at the old high. For a commodity, which may never see an old high again, a fall ends once half of the loss is regained (`fallsOf`, `back: 'half'`).
 - `Related` holds one kind of thing: countries, or companies, or currencies, never a mix (FV-108). The nearer a ball, the more closely it moved with the instrument over a year. What has no measured tie is not drawn.
-- `MarketMap` is a country's stock market as one round land: a territory for each industry, divided in a plot for each company, with its area the company's value. What is left of an industry is one more plot, Others, so no territory has an empty part (FV-110). No balls on this map.
+- `MarketMap` is a country's stock market as one round land: a territory for each industry, divided in a plot for each company, with its area the company's value. Every industry reaches the coast, where its name stands. What is left of an industry is one more plot, Others, so no territory has an empty part (FV-110). No balls on this map.
 - `tests/instrument-study.test.ts` checks the readings, the wheel and the map of the pages it lists. A new instrument page joins that list.
 
 ## Copy

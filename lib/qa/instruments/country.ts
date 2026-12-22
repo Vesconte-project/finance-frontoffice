@@ -694,9 +694,10 @@ export const countryStudy = remember((slug: CountrySlug, choice: CountryChoice):
 /** The market's largest companies in the site's three rankings. */
 export const countryRanking = remember((slug: CountrySlug, currency: string): RankedCompanies => {
   const members = marketFrame(slug, currency, LAST_DAY, '1Y').groups.flatMap((group) => group.members).filter((member) => !member.kind), of = new Map(members.map((member) => [member.key, member]))
+  const own = MARKETS[slug].currency, rate = rateOf(own, currency)[LAST_DAY] * (own === 'JPY' ? 100 : 1)
   return rankedCompanies(LISTED[slug].companies.flatMap(([code, name, , weight, , paid], index) => {
     const change = of.get(code)?.change
-    return change === undefined || change === null ? [] : [{ symbol: code, name, currency, value: (marketValue(slug, currency, null) * weight) / 100, dividendYield: paid, change, line: movesWith(marketIn(slug, currency), 0.5, change, 91 + index).mini }]
+    return change === undefined || change === null ? [] : [{ symbol: code, name, currency, rate, value: (marketValue(slug, currency, null) * weight) / 100, dividendYield: paid, change, line: movesWith(marketIn(slug, currency), 0.5, change, 91 + index).mini }]
   }))
 })
 

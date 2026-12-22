@@ -23,10 +23,12 @@ const MOVES = { kind: 'states', states: [{ key: 'raise', label: 'Raised', mark: 
 export default function BankOverview({ data, connections }: { data: Overview; /** Other central banks. */ connections: readonly Connection[] }) {
   return (
     <InstrumentPage lead={<InstrumentHero label="Policy rate" view={data.study} context="middle of the target" defaultRange="10Y" />}>
-      <PanelPair wide="last">
-        <Meeting data={data} />
-        <Banks data={data} />
-      </PanelPair>
+      <ResearchChapter id="decisions" label="Rate decisions">
+        <PanelPair inside wide="last">
+          <Meeting data={data} />
+          <Banks data={data} />
+        </PanelPair>
+      </ResearchChapter>
       <Turns data={data} />
       <Related label="Related central banks" name="Federal Reserve" said="the Fed" line={data.lastYear} connections={connections} />
     </InstrumentPage>

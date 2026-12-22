@@ -35,10 +35,12 @@ export default function CoinOverview({ data, name, own, connections }: { data: O
           <EntryExitGrid key={currency} ariaLabel={`${name}, return per year by year bought and sold`} data={view.entry} ownYear={2021} full={100} />
         </InstrumentPanel>
       </ResearchChapter>
-      <PanelPair wide="first">
-        <Links data={data} name={name} />
-        <Swings data={data} />
-      </PanelPair>
+      <ResearchChapter id="others" label={`${name} and other assets`}>
+        <PanelPair inside wide="first">
+          <Links data={data} name={name} />
+          <Swings data={data} />
+        </PanelPair>
+      </ResearchChapter>
       <Related label="Related coins" name={name} said={name.toLowerCase()} line={view.lastYear} connections={connections[currency]} />
     </InstrumentPage>
   )

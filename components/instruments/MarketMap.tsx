@@ -54,7 +54,9 @@ export default function MarketMap({ label, name, value, currency, industries, li
   const root = useDismiss<HTMLDivElement>(place !== null, clear)
   if (!industries.length) return null
   const read = (next: Place | null) => { setPlace(next); if (next) setLast(next) }
-  const shown: Place = place ?? last ?? { industry: industries[0].key, plot: industries[0].companies[0]?.key }
+  // It opens on the largest company, wherever its industry comes.
+  const largest = industries.flatMap((item) => item.companies.map((company) => ({ industry: item.key, plot: company.key, weight: company.weight }))).reduce<(Place & { weight: number }) | null>((most, item) => (most && most.weight >= item.weight ? most : item), null)
+  const shown: Place = place ?? last ?? largest ?? { industry: industries[0].key }
   const industry = industries.find((item) => item.key === shown.industry) ?? industries[0]
   const companies = industries.reduce((sum, item) => sum + item.companies.length + (item.others?.count ?? 0), 0)
   return (

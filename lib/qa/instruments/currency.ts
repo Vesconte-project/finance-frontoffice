@@ -239,7 +239,7 @@ function studyOf(reader: Reader): StudyView {
       { key: 'yields', label: 'Yield gap', name: `2-year yield, euro less ${SHORT_NAMES[other]}`, href: boardHref('currency', 'euro', 'rates'), unit: { kind: 'points' }, points: yieldGap, ...standing(yieldGap) },
       { key: 'inflation', label: 'Inflation gap', name: `Inflation, euro area less ${PLACE_NAMES[other]}`, unit: { kind: 'points', decimals: 1 }, points: priceGap, ...standing(priceGap) },
       { key: 'fair', label: 'Fair value', name: 'After inflation, from the 20-year average of the trade basket', unit: PERCENT, points: fairValue, ...standing(fairValue) },
-      { key: 'swing', label: 'Volatility', name: 'Usual daily move over 3 months', unit: { kind: 'percent', decimals: 2 }, points: swing, ...standing(swing) },
+      { key: 'swing', label: 'Daily move', name: 'Usual daily move over 3 months', unit: { kind: 'percent', decimals: 2 }, points: swing, ...standing(swing) },
       { key: 'positions', label: 'Positions', name: 'Futures bets on a rise less a fall, share of all open', unit: PERCENT, points: POSITIONS, ...standing(POSITIONS) },
       { key: 'trade', label: 'Trade balance', name: 'Euro area exports less imports, share of output', unit: PERCENT, points: TRADE, ...standing(TRADE) },
     ],
@@ -258,7 +258,7 @@ const inBasket = byDate(BASKET)
 const connectionsOf = (reader: Reader): Connection[] => RELATED.filter(([code]) => code !== reader).map(([code, group, basis, tie]) => {
   const [, name, slug] = LISTED.find((item) => item[0] === code)!
   const own = reader === 'EUR', price = rateBetween(code, reader), points = own ? price.flatMap(({ date, value }) => (inBasket.has(date) ? [{ date, value: value * inBasket.get(date)! }] : [])) : price
-  return { key: code, kind: 'currency', name, short: code, href: boardHref('currency', slug), basis, tie, group, ...trendOver(points, '1Y', reader === 'USD' ? PRICE_CHANGE : { ...PRICE_CHANGE, basis: `price, in ${own ? '20 currencies by trade' : MONEY_NAMES[reader]}` }) }
+  return { key: code, kind: 'currency', name, short: code, href: boardHref('currency', slug), basis, tie, group, ...trendOver(points, '1Y', { ...PRICE_CHANGE, basis: `price, in ${own ? '20 currencies by trade' : MONEY_NAMES[reader]}` }) }
 })
 
 const overviews = new Map<Reader, CurrencyOverview>()

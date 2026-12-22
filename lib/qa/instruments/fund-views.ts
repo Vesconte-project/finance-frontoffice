@@ -62,10 +62,10 @@ export const byCurrency = <T,>(make: (currency: string) => T): Readonly<Record<s
 /** Written after a basis when the money is not the page's own: "price, in euros". */
 export const inMoney = (currency: string): '' | `, in ${string}` => (currency === 'USD' ? '' : `, in ${MONEY_NAMES[currency]}`)
 
-export const HISTORY_RANGES = { '1W': 0, '1M': 1, '1Y': 12, '5Y': 60, '10Y': 120, All: 0 } as const
+export const HISTORY_RANGES = { '1W': 0, '1M': 1, '3M': 3, '1Y': 12, '5Y': 60, '10Y': 120, All: 0 } as const
 type RangeKey = keyof typeof HISTORY_RANGES
-const NAMES: Record<RangeKey, string> = { '1W': 'in 1 week', '1M': 'in 1 month', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years', All: '' }
-const CHAPTER_RANGES = ['1M', '1Y', '5Y', '10Y', 'All'] as const satisfies readonly RangeKey[]
+const NAMES: Record<RangeKey, string> = { '1W': 'in 1 week', '1M': 'in 1 month', '3M': 'in 3 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years', All: '' }
+const CHAPTER_RANGES = ['1M', '3M', '1Y', '5Y', '10Y', 'All'] as const satisfies readonly RangeKey[]
 const PUT_IN = 10_000
 export const rangeStart = (key: RangeKey, first: string) => (key === 'All' ? first : key === '1W' ? '2026-12-11' : daysBefore(HISTORY_RANGES[key]))
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { marketMap } from '../lib/instruments/market-map'
+import { RANKED_ROWS } from '../lib/instruments/ranked'
 import { relatedGroups } from '../lib/instruments/related'
 import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry } from '../lib/relationship-orbit'
 import type { StudyView } from '../lib/instruments/study'
@@ -12,6 +13,7 @@ import { countryFigures } from '../lib/qa/instruments/countries'
 import { OVERVIEW as CREDIT } from '../lib/qa/instruments/credit'
 import { BITCOIN_CONNECTIONS, BITCOIN_OVERVIEW, COIN_CURRENCIES } from '../lib/qa/instruments/crypto'
 import { euroOverview, READERS } from '../lib/qa/instruments/currency'
+import { rateOf } from '../lib/qa/instruments/markets'
 import { INFLATION_CONNECTIONS, INFLATION_KNOWN, KNOWN_DATES } from '../lib/qa/instruments/macro'
 import { PRICE_ONLY } from '../lib/qa/instruments/derive'
 import { QAWLD } from '../lib/qa/instruments/fund'
@@ -125,6 +127,8 @@ test('the market map divides the whole of each industry by company, and Others i
   for (const slug of ['portugal', 'japan'] as const) for (const [box, named] of [[{ width: 900, height: 590 }, true], [{ width: 350, height: 350 }, false]] as const) {
     const { industries } = countryMap(slug, { ...own, currency: slug === 'japan' ? 'JPY' : 'EUR' }), map = marketMap(industries, box, named), where = `${slug} ${box.width}`
     assert.deepEqual(map.territories.map((territory) => territory.key), industries.map((industry) => industry.key))
+    // On a wide page every industry is named outside the land, never on one of its companies.
+    if (named) for (const territory of map.territories) assert.ok(territory.name && territory.plots.every((plot) => !plot.label?.industry.length), `${where} ${territory.key}: its name stands at its coast`)
     const whole = industries.reduce((sum, industry) => sum + industry.weight, 0), land = Math.PI * map.radius * map.radius
     for (const territory of map.territories) {
       const industry = industries.find((item) => item.key === territory.key)!, plots = territory.plots.filter((plot) => !plot.others)
@@ -180,10 +184,20 @@ test('the market map says what the page says elsewhere', () => {
 })
 
 test('the country ranks only companies of its own market, each with a card', () => {
-  const { rows, companies, first } = countryRanking('portugal', 'EUR'), members = new Set(marketFrame('portugal', 'EUR', LAST_DAY, '1Y').groups.flatMap((group) => group.members.map((member) => member.key)))
+  const { rows, companies } = countryRanking('portugal', 'EUR'), members = new Set(marketFrame('portugal', 'EUR', LAST_DAY, '1Y').groups.flatMap((group) => group.members.map((member) => member.key)))
   for (const [reading, list] of Object.entries(rows)) {
     assert.ok(list.length > 5, reading)
     for (const row of list) assert.ok(members.has(row.symbol) && companies[row.symbol], `${reading} ${row.symbol}`)
   }
-  assert.ok(companies[first])
+  for (const slug of ['portugal', 'japan'] as const) for (const [reading, symbol] of Object.entries(countryRanking(slug, 'USD').first)) {
+    // One of the rows shown, and never the top one (FV-96).
+    const at = countryRanking(slug, 'USD').rows[reading as keyof typeof rows].findIndex((row) => row.symbol === symbol)
+    assert.ok(at > 0 && at < RANKED_ROWS, `${slug} ${reading}`)
+  }
+})
+
+test('a share price is the same amount in every currency', () => {
+  const amount = (text: string) => Number(text.replace(/[^\d.]/g, ''))
+  const yen = countryRanking('japan', 'JPY').companies, dollars = countryRanking('japan', 'USD').companies, rate = rateOf('JPY', 'USD')[LAST_DAY]
+  for (const [symbol, company] of Object.entries(yen)) assert.ok(Math.abs(amount(company.price!) * rate - amount(dollars[symbol].price!)) < 0.02, `${symbol}: ${company.price} and ${dollars[symbol].price}`)
 })

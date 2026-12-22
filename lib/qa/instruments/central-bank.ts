@@ -203,10 +203,9 @@ const HAPPENED = [
 ] as const
 /** The rate, and the readings it is studied by. */
 const FED_STUDY: StudyView = (() => {
-  const series: InstrumentSeries[] = [{ key: 'rate', label: 'Policy rate', points: RATE_DAYS }], ranges = rangesFor(series, RANGES, RATE_CHANGE), year = ranges.find((range) => range.key === '1Y')!
+  const series: InstrumentSeries[] = [{ key: 'rate', label: 'Policy rate', points: RATE_DAYS }], ranges = rangesFor(series, RANGES, RATE_CHANGE)
   return {
-    // The whole line is read with its last year: what a rate did "since 1954" says nothing.
-    series, unit: RATE, ranges: ranges.map((range) => (range.key === 'All' ? { ...range, changes: year.changes } : range)), usualLabel: 'Usual range, 20 years',
+    series, unit: RATE, ranges, usualLabel: 'Usual range, 20 years',
     marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: 'Minutes', date: '2026-12-30' },
     measures: [
       { key: 'inflation', label: 'Inflation', name: 'US consumer prices over 12 months', href: boardHref('macro', 'us-inflation'), unit: PERCENT, points: INFLATION_12M, ...standing(INFLATION_12M) },

@@ -26,6 +26,15 @@
   color: var(--surface);
 }
 
+.held {
+  display: block;
+  overflow: hidden;
+  max-width: 13rem;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .refused {
   align-self: center;
   color: var(--text-small);

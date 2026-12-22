@@ -13,7 +13,7 @@ import { placeReading } from '@/lib/chart-measure'
 import { niceTicks, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
-import { evened, nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { evened, logTicks, nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentUnit, SeriesMark } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -42,8 +42,9 @@ function inForce(points: readonly TimedPoint[], time: number, steps: boolean): T
   return points.reduce<TimedPoint | null>((found, point) => (point.time <= time ? point : found), null)
 }
 
-function domain(values: readonly number[], room: number): [number, number] {
+function domain(values: readonly number[], room: number, log = false): [number, number] {
   const low = values.reduce((a, b) => Math.min(a, b), Infinity), high = values.reduce((a, b) => Math.max(a, b), -Infinity)
+  if (log) return [low / (high / low) ** room, high * (high / low) ** room]
   const spread = high - low || Math.max(1, Math.abs(high) * 0.05)
   return [low - spread * room, high + spread * room]
 }
@@ -97,9 +98,10 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
     return { from, to, lines, stops: lines[0].map(({ time, date }): SeriesStop => ({ time, date, gap: null })) }
   }, [view, range])
   const { from, to, lines, stops } = drawn, last = stops.length - 1
-  const reading = stop === null ? null : stops[stop] ?? null
+  const stood = stop === null ? null : stops[stop] ?? null
   const marks = useMemo(() => (view.marks ?? []).map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [view, from, to])
-  const mark = reading ? marks.find((item) => Math.abs(item.time - reading.time) <= ((to - from) / 900) * 5) ?? null : null
+  // An event is read at the step nearest to it, on its own day and not on the day the line happens to have there.
+  const mark = stood ? marks.find((item) => nearestStop(stops, item.time) === stop) ?? null : null, reading: SeriesStop | null = stood && mark ? { ...stood, time: mark.time, date: mark.date } : stood
   const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${view.series.flatMap((item, line) => { const point = valueAt(lines[line], at.time); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
 
   const read = (event: PointerEvent<SVGElement>, scale: TimeScale) => {
@@ -113,15 +115,15 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
     if (next !== undefined) setStop(next)
   }
 
-  const change = range.changes[0] ?? null
+  const change = range.changes[0] ?? null, head = headlineOf({ headline: 'return', series: view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
   return (
     <ResearchChapter
       id="study"
       label={label}
       lead={view.series.length > 1
-        ? <div className={styles.lines}><ChartHeadline view={headlineOf({ headline: 'return', series: view.series, range, unit: view.unit })} named /></div>
-        : change ? <LeadStat value={formatInstrumentChange(change)} context={[change.period, context].filter(Boolean).join(', ')} /> : null}
+        ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
+        : change ? <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={[change.period, context].filter(Boolean).join(', ')} /> : null}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings">
           <ul className={styles.readings} aria-label="Key readings">
@@ -140,9 +142,9 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
       ) : null}
     >
       <div ref={root} className={styles.root} data-instrument-hero="">
-        <div className={styles.main} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? last} aria-valuetext={spoken(reading ?? stops[last])} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
+        <div className={styles.main} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? last} aria-valuetext={`${spoken(reading ?? stops[last])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
           <ChartContainer className={styles.canvas} loadingText="">
-            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} {...panes} />}
+            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (head?.rows[0]?.level ?? null) !== null} {...panes} />}
           </ChartContainer>
         </div>
         {measure ? (
@@ -189,15 +191,15 @@ const listens = ({ onRead, onLeave }: Pane, scale: TimeScale) => ({
   onPointerLeave: (event: PointerEvent) => { if (event.pointerType === 'mouse') onLeave() },
 })
 
-function MainPane(props: Pane & { view: StudyView; lines: readonly (readonly TimedPoint[])[]; marks: readonly Mark[]; mark: Mark | null; measure?: StudyMeasure }) {
-  const { width, height, from, to, reading, view, lines, marks, mark, measure } = props, top = view.marks?.length ? LANE : 6
+function MainPane(props: Pane & { view: StudyView; lines: readonly (readonly TimedPoint[])[]; marks: readonly Mark[]; mark: Mark | null; /** Equal steps for equal percentages: a line that rose many times over is flat at its start on a plain scale. */ log: boolean; measure?: StudyMeasure }) {
+  const { width, height, from, to, reading, view, lines, marks, mark, measure } = props, values = lines.flatMap((line) => line.map((point) => point.value)), log = props.log && values.every((value) => value > 0), sized = log ? Math.log : (value: number) => value, top = view.marks?.length ? LANE : 6
   const shade = useId()
   const [size, setSize] = useState({ width: 160, height: 80 })
   const sizeRef = useCallback((element: HTMLDivElement | null) => {
     if (element) setSize((now) => (now.width === element.offsetWidth && now.height === element.offsetHeight ? now : { width: element.offsetWidth, height: element.offsetHeight }))
   }, [])
   const scale = timeScale(width, from, to), { x, end, compact } = scale
-  const [low, high] = domain(lines.flatMap((line) => line.map((point) => point.value)), 0.08), y = (value: number) => top + (1 - (value - low) / (high - low)) * (height - top - 2)
+  const [low, high] = domain(values, 0.08, log), y = (value: number) => top + (1 - (sized(value) - sized(low)) / (sized(high) - sized(low))) * (height - top - 2)
   const placed = (line: readonly TimedPoint[]) => pathOf(thin(line, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })), false)
   const last = lines[0][lines[0].length - 1]
   const rows = reading ? view.series.flatMap((item, line) => { const point = valueAt(lines[line], reading.time); return point ? [{ key: item.key, label: item.label, line, value: point.value }] : [] }) : []
@@ -209,7 +211,7 @@ function MainPane(props: Pane & { view: StudyView; lines: readonly (readonly Tim
       <svg width={width} height={height} aria-hidden="true" className={styles.svg} {...listens(props, scale)}>
         <defs><linearGradient id={shade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className={styles.shadeTop} /><stop offset="1" className={styles.shadeEnd} /></linearGradient></defs>
         <rect width={width} height={height} fill="transparent" />
-        <Scale ticks={niceTicks(low, high, 3)} y={y} unit={view.unit} end={end} />
+        <Scale ticks={log ? logTicks(low, high) : niceTicks(low, high, 3)} y={y} unit={view.unit} end={end} />
         {lines.length === 1 ? <path d={`${placed(lines[0])}L${end.toFixed(1)} ${height}L${x(lines[0][0].time).toFixed(1)} ${height}Z`} fill={`url(#${shade})`} /> : null}
         {lines.map((line, index) => ({ line, index })).reverse().map(({ line, index }) => <path key={view.series[index].key} d={placed(line)} className={styles.line} data-line={LINE_LOOKS[index]} />)}
         {marks.map((item) => { const point = valueAt(lines[0], item.time); return point ? (

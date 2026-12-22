@@ -142,8 +142,7 @@ function studyOn(day: string, next: NextRelease): StudyView {
   const index = byDate(indexOn(day)), three = [...index].flatMap(([date, value]) => { const before = index.get(monthsAfter(date, -3)); return before === undefined ? [] : [{ date, value: round(((value / before) ** 4 - 1) * 100, 1) }] })
   const reading = (key: string, label: string, name: string, points: readonly SeriesPoint[], rest: Partial<StudyMeasure> = {}): StudyMeasure => ({ key, label, name, unit: PERCENT, points, ...standing(points), ...rest })
   return {
-    // The whole line is read with its last year: what a rate did "since 1960" says nothing.
-    series, unit: PERCENT, ranges: ranges.map((range) => (range.key === 'All' ? { ...range, changes: ranges[0].changes } : range)), usualLabel: 'Usual range, 20 years',
+    series, unit: PERCENT, ranges, usualLabel: 'Usual range, 20 years',
     marks: HAPPENED.filter(([date]) => date <= day).map(([date, label]) => ({ key: date, date, label })), next: { label: `${formatInstrumentDate(next.period).slice(0, 3)} prices`, date: next.date, href: boardHref('macro', 'us-inflation', 'releases') },
     measures: [
       reading('core', 'Core', 'Without food and energy, over 12 months', asKnownOn(CORE_PRINTED, day)),
@@ -151,7 +150,7 @@ function studyOn(day: string, next: NextRelease): StudyView {
       reading('energy', 'Energy', 'Energy over 12 months', asKnownOn(ENERGY, day)),
       reading('three', 'Last 3 months', 'All prices over 3 months, as a yearly rate', three),
       reading('pay', 'Pay growth', 'Hourly pay over 12 months', asKnownOn(PAY_12M, day)),
-      reading('expected', 'Expected', 'Inflation priced into 10-year bonds', asKnownOn(BOND_PRICED, day), { href: boardHref('yields', 'united-states') }),
+      reading('expected', 'Future inflation', 'Inflation priced into 10-year bonds', asKnownOn(BOND_PRICED, day), { href: boardHref('yields', 'united-states') }),
     ],
   }
 }

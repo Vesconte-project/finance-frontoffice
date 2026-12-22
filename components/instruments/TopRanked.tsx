@@ -7,31 +7,32 @@ import board from '@/components/picks/ranking/RankingBoard.module.css'
 import { HeadParts, RowParts } from '@/components/picks/ranking/RankingParts'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import SegmentedControl from '@/components/ui/SegmentedControl'
+import { RANKED_ROWS } from '@/lib/instruments/ranked'
 import { PICK_READING_CONTENT, PICK_READING_KEYS, PICK_READING_TO_SLUG, type PickReadingKey } from '@/lib/picks-content'
 import type { BoardRow } from '@/lib/ranking-board'
 import styles from './TopRanked.module.css'
 
 const LABELS = Object.fromEntries(PICK_READING_KEYS.map((key) => [key, { label: PICK_READING_CONTENT[key].label }])) as Record<PickReadingKey, { label: string }>
-const SHOWN = 6
 
 /**
  * A page's companies in the site's three rankings, drawn as the Rankings page draws them: its
- * rows, its measures and the card of the one being read. The card opens on `first`, never on
- * the top of the list, which would read as "buy this one" (FV-96).
+ * rows, its measures and the card of the one being read. The card opens on the ranking's `first`,
+ * one of the rows, never the top of the list, which would read as "buy this one" (FV-96).
  *
- * Usage: `<TopRanked label="Company rankings" rows={rows} read={cards} first="QAE" />`
+ * Usage: `<TopRanked label="Company rankings" rows={rows} read={cards} first={opens} />`
  */
 export default function TopRanked({ label, rows, read, first, onRetry }: {
   label: string
   rows: Record<PickReadingKey, readonly BoardRow[]>
   read: (symbol: string) => CompanyRead
-  first: string
+  first: Readonly<Record<PickReadingKey, string>>
   onRetry?: (symbol: string) => void
 }) {
   const [reading, setReading] = useState<PickReadingKey>('longTerm')
-  const [chosen, setChosen] = useState(first)
-  const shown = rows[reading].slice(0, SHOWN)
-  const name = shown.find((row) => row.symbol === chosen)?.name ?? null
+  const [pressed, setPressed] = useState<string | null>(null)
+  const shown = rows[reading].slice(0, RANKED_ROWS)
+  // A company pressed in one ranking stays only while the other one shows it too.
+  const { symbol: chosen, name } = shown.find((row) => row.symbol === pressed) ?? shown.find((row) => row.symbol === first[reading]) ?? shown[0]
   return (
     <ResearchChapter
       id="rankings"
@@ -46,7 +47,7 @@ export default function TopRanked({ label, rows, read, first, onRetry }: {
             <li key={row.symbol} className={board.item} data-selected={row.symbol === chosen ? '' : undefined} style={{ '--i': index } as CSSProperties}>
               <div className={board.row}>
                 <span className={board.rank}>{String(index + 1).padStart(2, '0')}</span>
-                <button type="button" className={board.identity} aria-pressed={row.symbol === chosen} onClick={() => setChosen(row.symbol)} data-analytics-id="instrument_ranking_row">
+                <button type="button" className={board.identity} aria-pressed={row.symbol === chosen} onClick={() => setPressed(row.symbol)} data-analytics-id="instrument_ranking_row">
                   <span className={board.ticker}>{row.symbol}</span>
                   <span className={board.name}>{row.name}</span>
                 </button>

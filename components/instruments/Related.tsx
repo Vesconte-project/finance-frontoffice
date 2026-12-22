@@ -37,6 +37,8 @@ export default function Related({ label, name, said = name, line, connections }:
 }) {
   const groups = relatedGroups(connections)
   if (!groups.length) return null
+  // "price, in euros": what every change of the list is counted in, where it is not the page's own money.
+  const counted = connections[0].change?.basis?.split(', ')[1]
   const zones: Record<string, OrbitZone> = Object.fromEntries(groups.map(({ key }) => [key, { label: key, hue: hueOf(key) }]))
   const ties = groups.flatMap(({ key, items }) => items.map((item): OrbitCompany & { item: Connection } => ({
     // A code opens by its code, a word cut short by its whole name.
@@ -51,7 +53,7 @@ export default function Related({ label, name, said = name, line, connections }:
         aside={(
           <>
             <OrbitReading variant="aside" />
-            <ChapterCard title="Closest" meta="12 months"><Closest ties={ties.slice(0, LISTED)} /></ChapterCard>
+            <ChapterCard title="Closest" meta={counted ? `12 months, ${counted}` : '12 months'}><Closest ties={ties.slice(0, LISTED)} /></ChapterCard>
           </>
         )}
       >

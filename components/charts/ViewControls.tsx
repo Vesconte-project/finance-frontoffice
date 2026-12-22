@@ -76,7 +76,9 @@ function Controls({ views }: { views: readonly View[] }) {
   const face = (view: View) => (isCurrency(view)
     ? <CurrencyFace listing={view.own} selected={selected} exact={view.exact} />
     : <span className={cn(currency.facePill, styles.pill)} data-changed={changed(view) ? '' : undefined} aria-hidden="true">{labelOf(view)}</span>)
-  const changes = views.filter(changed).length
+  const changes = views.some(changed)
+  // One capsule for all: the first choice, as on a page with one, then whatever the reader changed.
+  const held = views.filter((view, index) => index === 0 || changed(view)).map(labelOf).join(', ')
 
   const list = (view: View) => (isCurrency(view) ? (
     <CurrencyList
@@ -134,7 +136,7 @@ function Controls({ views }: { views: readonly View[] }) {
       {views.length > 1 ? (
         <button type="button" className={cn(currency.face, styles.all)} aria-haspopup="dialog" aria-expanded={sheet} aria-label={`View: ${views.map((view) => `${nameOf(view)} ${labelOf(view)}`).join(', ')}`} onClick={show('all')}>
           <span className={styles.name} aria-hidden="true">View</span>
-          <span className={cn(currency.facePill, styles.pill)} data-changed={changes ? '' : undefined} aria-hidden="true">{changes ? `${changes} changed` : 'Default'}</span>
+          <span className={cn(currency.facePill, styles.pill, styles.held)} data-changed={changes ? '' : undefined} aria-hidden="true">{held}</span>
         </button>
       ) : null}
       <Dialog open={open !== null} onClose={() => setOpen(null)} labelledBy={titleId} returnFocusRef={opener} className={cn(currency.dialog, styles.dialog)}>

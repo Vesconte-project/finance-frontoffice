@@ -5,6 +5,11 @@
   min-width: 0;
 }
 
+/* Every chapter's heading is ink: here a colour belongs to a line or a bar, and says nothing on a title. */
+.content [data-research-chapter][data-measure='true'] > div > header > h2 {
+  color: var(--text);
+}
+
 .grid {
   display: grid;
   gap: 1rem 1.5rem;

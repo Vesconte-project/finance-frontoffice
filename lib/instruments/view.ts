@@ -12,13 +12,14 @@ export type InstrumentUnit =
   | { kind: 'money'; currency: string }
   /** A large amount: $1.2T. */
   | { kind: 'money-compact'; currency: string }
-  /** An exchange rate, four decimals, with the currency it is quoted in: 1.0690 USD. */
+  /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
   | { kind: 'percent'; decimals?: number }
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number }
-  | { kind: 'index'; decimals?: number }
+  /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
+  | { kind: 'index'; decimals?: number; after?: string }
   | { kind: 'count' }
 
 /** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */

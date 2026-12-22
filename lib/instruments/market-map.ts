@@ -91,20 +91,24 @@ const bordersOf = (sites: readonly (Point & { weight: number })[]) => sites.map(
   return [{ nx: dx / length, ny: dy / length, d: (other.x ** 2 + other.y ** 2 - site.x ** 2 - site.y ** 2 - other.weight + site.weight) / (2 * length) }]
 }))
 
-/** Divides a convex land so that each part's area is its share. */
-function divide(shares: readonly number[], land: readonly Point[]): Side[][] {
+/** Divides a convex land so that each part's area is its share. With `coast` a part left in the middle of a round land moves out until it reaches the edge. */
+function divide(shares: readonly number[], land: readonly Point[], coast = false): Side[][] {
   const whole = measure(land), size = Math.sqrt(whole.area / Math.PI)
   const sites = shares.map((_, index) => {
     const away = size * 0.72 * Math.sqrt((index + 0.4) / shares.length), angle = index * 2.4 + 2.5
     return { x: whole.x + away * Math.cos(angle), y: whole.y + away * Math.sin(angle), weight: 0 }
   })
   for (let step = 0; step < 400; step += 1) {
-    const parts = bordersOf(sites).map((sides) => measure(sides.reduce(clip, [...land])))
+    const outlines = bordersOf(sites).map((sides) => sides.reduce(clip, [...land])), parts = outlines.map(measure)
     const off = Math.max(...parts.map(({ area }, index) => Math.abs(area / whole.area / shares[index] - 1)))
     if (step > 60 && off < 0.004) break
     sites.forEach((site, index) => {
       const { area, x, y } = parts[index]
-      if (area > 0 && step < 60) { site.x += (x - site.x) * 0.5; site.y += (y - site.y) * 0.5 }
+      if (area > 0 && step < 60) {
+        const from = Math.hypot(site.x, site.y) || 1, inland = coast && outlines[index].filter((point) => Math.hypot(point.x, point.y) > size - 1).length < RIM * 0.08
+        const out = inland ? (size * 0.04) / from : 0
+        site.x += (x - site.x) * 0.5 + site.x * out; site.y += (y - site.y) * 0.5 + site.y * out
+      }
       site.weight += ((shares[index] * whole.area - area) / Math.PI) * 0.5
     })
   }
@@ -142,7 +146,7 @@ function together(members: readonly { weight: number; change?: InstrumentChange 
 }
 
 type Written = Omit<PlotLabel, 'x' | 'y'> & { width: number; height: number; clear: number }
-const CODE = { width: 8, height: 17 }, SMALL = { width: 6.4, height: 12 }, NAME = { width: 5.9, height: 14 }, INDUSTRY = { width: 7.2, height: 13 }
+const CODE = { width: 8, height: 17 }, SMALL = { width: 6.4, height: 12 }, NAME = { width: 5.9, height: 14 }, INDUSTRY = { width: 6, height: 11 }
 /** What a plot could say, from the most to the least. */
 function sayings(code: string, name: string | null, industry: string | null): Written[] {
   const lines = (texts: readonly string[], letter: number) => Math.max(0, ...texts.map((text) => text.length)) * letter
@@ -202,7 +206,7 @@ export function marketMap(industries: readonly MapIndustry[], box: PlotBox, name
   const centre = { x: box.width / 2, y: box.height / 2 }, radius = Math.min(box.width, box.height) / 2 - (named ? NAMES : 2)
   const kept = industries.filter((industry) => industry.weight > 0), whole = kept.reduce((sum, industry) => sum + industry.weight, 0)
   if (!kept.length) return { box, centre, radius, territories: [] }
-  const land = disc(radius), area = Math.PI * radius * radius, parts = divide(kept.map((industry) => industry.weight / whole), land)
+  const land = disc(radius), area = Math.PI * radius * radius
 
   // The land's own unevenness: borders shared by two parts bend together, and the coast stays round.
   const sway = radius * 0.03, wave = (2 * Math.PI) / (radius * 0.62)
@@ -218,14 +222,20 @@ export function marketMap(industries: readonly MapIndustry[], box: PlotBox, name
   const inside = (sides: readonly Side[], outline: readonly Point[], gap: number) => sides.map((side) => ({ ...side, d: side.d - gap / 2 })).reduce(clip, [...outline])
   const placed = ({ x, y }: Point) => ({ x: round(centre.x + x), y: round(centre.y + y) })
 
-  const lands = kept.map((_, index) => inside(parts[index], land, GAP)), grounds = kept.map((_, index) => inside(parts[index], land, 2))
-  const coasts = lands.map((outline) => {
-    const angles = outline.filter((point) => Math.hypot(point.x, point.y) > radius - 1).map((point) => Math.atan2(point.y, point.x)).sort((a, b) => a - b)
-    // A coast that crosses the end of the circle is read as one.
-    const cut = angles.findIndex((angle, at) => at > 0 && angle - angles[at - 1] > 0.6)
-    return cut < 1 ? angles : [...angles.slice(cut), ...angles.slice(0, cut).map((angle) => angle + 2 * Math.PI)]
-  })
-  const names = named ? around(coasts, kept.map((industry) => industry.name), radius, box) : kept.map(() => null)
+  /** The industries on the land, and where each name stands. */
+  const settled = (coast: boolean) => {
+    const parts = divide(kept.map((industry) => industry.weight / whole), land, coast)
+    const lands = parts.map((sides) => inside(sides, land, GAP)), grounds = parts.map((sides) => inside(sides, land, 2))
+    const coasts = lands.map((outline) => {
+      const angles = outline.filter((point) => Math.hypot(point.x, point.y) > radius - 1).map((point) => Math.atan2(point.y, point.x)).sort((a, b) => a - b)
+      // A coast that crosses the end of the circle is read as one.
+      const cut = angles.findIndex((angle, at) => at > 0 && angle - angles[at - 1] > 0.6)
+      return cut < 1 ? angles : [...angles.slice(cut), ...angles.slice(0, cut).map((angle) => angle + 2 * Math.PI)]
+    })
+    return { lands, grounds, names: named ? around(coasts, kept.map((industry) => industry.name), radius, box) : kept.map(() => null) }
+  }
+  // An industry with no coast has nowhere to be named but on one of its companies: the land is then divided again, with a coast for each.
+  const first = settled(false), { lands, grounds, names } = named && !first.names.every(Boolean) ? settled(true) : first
 
   return {
     box, centre, radius,

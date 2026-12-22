@@ -130,8 +130,8 @@ export const US_CRUDE = allStocks[0][1].us
 
 /** The five deepest falls on daily closes, with fewer days of the older years to draw. */
 const deepest = (points: readonly SeriesPoint[]): FallsData => {
-  const { points: below, falls } = fallsOf(points)
-  return { points: fewerDays(below, datesOf(falls), 5), falls }
+  const { points: below, falls } = fallsOf(points, { back: 'half' })
+  return { back: 'half', points: fewerDays(below, datesOf(falls), 5), falls }
 }
 
 /** The spans of the returns block, in the days a market is open. */
@@ -221,20 +221,22 @@ const STOCKS_YEARS = US_CRUDE.filter((point) => point.date >= '2021-12-18').map(
 /** The spare output of the producers' group, and what the first year of futures says against today: above zero, oil now costs more than oil later. */
 const FUTURES_GAP = weeklySeries('2006-01-06', { seed: 1181, noise: 0.9, absolute: true, memory: 0.93, decimals: 1, through: [['2006-01-06', -6.2], ['2009-01-16', -21], ['2011-03-04', 3.1], ['2013-08-30', 9.8], ['2015-02-06', -13.4], ['2018-05-25', 5.2], ['2020-04-24', -28], ['2022-03-11', 19.6], ['2024-04-12', 7.4], ['2025-10-17', 2.1], [LAST_DAY, 3.2]] })
 const OIL_REAL = afterInflation(monthEnds(wti).map((point) => ({ date: point.date.slice(0, 7), value: point.value })))
+/** The price after inflation against the average of its ten years to that month: the price itself is the chart above. */
+const OIL_LEVEL = OIL_REAL.flatMap(({ date, value }, index) => (index < 119 ? [] : [{ date, value: round((value / (OIL_REAL.slice(index - 119, index + 1).reduce((sum, point) => sum + point.value, 0) / 120) - 1) * 100, 1) }]))
 const OIL_MEASURES: readonly StudyMeasure[] = [
   {
-    key: 'stocks', label: 'Storage', name: 'US crude in storage, million barrels', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1 }, points: US_CRUDE, usual: { points: usualWeeks },
+    key: 'stocks', label: 'Storage', name: 'US crude in storage, barrels', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1, after: 'M' }, points: US_CRUDE, usual: { points: usualWeeks },
     place: { low: Math.min(...STOCKS_YEARS), high: Math.max(...STOCKS_YEARS), usual: [usualWeeks.at(-1)!.low, usualWeeks.at(-1)!.high] },
   },
-  { key: 'spare', label: 'Spare output', name: 'Output held back, million barrels a day', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1 }, points: SPARE_OUTPUT, ...standing(SPARE_OUTPUT) },
+  { key: 'spare', label: 'Spare output', name: 'Output held back, barrels a day', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1, after: 'M' }, points: SPARE_OUTPUT, ...standing(SPARE_OUTPUT) },
   { key: 'futures', label: 'Futures', name: 'Oil now against oil in 12 months', href: boardHref('commodity', 'crude-oil', 'futures'), unit: PERCENT, points: FUTURES_GAP, ...standing(FUTURES_GAP) },
   { key: 'dollar', label: 'US dollar', name: 'US dollar by trade, index', href: boardHref('currency', 'us-dollar'), unit: { kind: 'index', decimals: 1 }, points: DOLLAR_PRICE, ...standing(DOLLAR_PRICE) },
-  { key: 'real', label: 'After inflation', name: 'Price in Nov 2026 US$', unit: USD, points: OIL_REAL, ...standing(OIL_REAL) },
+  { key: 'level', label: 'Price level', name: 'Price after inflation, against a 10-year average', unit: PERCENT, points: OIL_LEVEL, ...standing(OIL_LEVEL) },
 ]
 /** The first chapter of oil: its price, what happened to it, its next report, and the readings it is studied by. */
 export function oilStudy(grade: Grade): StudyView {
   const { price, shocks } = oilOverview(grade)
-  return { ...price.asTraded, unit: USD, measures: OIL_MEASURES, usualLabel: 'Usual range', marks: shocks, next: { label: 'Storage report', date: stocksOut(LAST_DAY) } }
+  return { ...price.asTraded, unit: USD, measures: OIL_MEASURES, usualLabel: 'Usual range, 20 years', marks: shocks, next: { label: 'Storage report', date: stocksOut(LAST_DAY) } }
 }
 
 /* ---------- Producers ---------- */

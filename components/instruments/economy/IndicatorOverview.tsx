@@ -51,31 +51,33 @@ export default function IndicatorOverview({ overviews, known, shares, connection
 /** The release to come: what others expect, how far they disagree, and what shares did on the last ones. */
 function Next({ view: { next }, shares }: { view: IndicatorKnown; shares: IndicatorShares }) {
   return (
-    <InstrumentPanel title="Next release" meta={`${formatInstrumentDate(next.period)}, ${next.forecasts.count} forecasts`}>
-      <dl className={styles.figures}>
-        <div><dt>Date</dt><dd>{formatInstrumentDate(next.date)}</dd></div>
-        <div><dt>Expected</dt><dd>{formatInstrumentValue(next.expected, PERCENT)}</dd></div>
-        <div><dt>Daily estimate</dt><dd>{formatInstrumentValue(next.estimate.value, PERCENT)} <small>{formatInstrumentDate(next.estimate.date)}</small></dd></div>
-        <div><dt>Usual share move</dt><dd>{formatInstrumentValue(shares.usualMove, PERCENT)} <small>up or down</small></dd></div>
-      </dl>
-      <Columns
-        ariaLabel="Forecasts at each value"
-        unit={{ kind: 'count' }}
-        series={['Forecasts']}
-        itemName="Value"
-        height="13rem"
-        items={next.forecasts.spread.map((item) => ({ key: String(item.value), label: formatInstrumentValue(item.value, PERCENT), values: [item.count], quiet: item.value !== next.expected }))}
-      />
-      <table className={styles.recent}>
-        <caption className="sr-only">Last releases</caption>
-        <thead><tr><th scope="col">Month</th><th scope="col">Expected</th><th scope="col">Published</th><th scope="col">Share move</th></tr></thead>
-        <tbody>
-          {shares.recent.map((item) => (
-            <tr key={item.period}><th scope="row">{formatInstrumentDate(item.period)}</th><td>{formatInstrumentValue(item.expected, PERCENT)}</td><td>{formatInstrumentValue(item.first, PERCENT)}</td><td>{formatSignedInstrumentValue(item.move, PERCENT)}</td></tr>
-          ))}
-        </tbody>
-      </table>
-    </InstrumentPanel>
+    <ResearchChapter id="next" label="Next release">
+      <InstrumentPanel meta={`${formatInstrumentDate(next.period)}, ${next.forecasts.count} forecasts`}>
+        <dl className={styles.figures}>
+          <div><dt>Date</dt><dd>{formatInstrumentDate(next.date)}</dd></div>
+          <div><dt>Expected</dt><dd>{formatInstrumentValue(next.expected, PERCENT)}</dd></div>
+          <div><dt>Daily estimate</dt><dd>{formatInstrumentValue(next.estimate.value, PERCENT)} <small>{formatInstrumentDate(next.estimate.date)}</small></dd></div>
+          <div><dt>Usual share move</dt><dd>{formatInstrumentValue(shares.usualMove, PERCENT)} <small>up or down</small></dd></div>
+        </dl>
+        <Columns
+          ariaLabel="Forecasts at each value"
+          unit={{ kind: 'count' }}
+          series={['Forecasts']}
+          itemName="Value"
+          height="13rem"
+          items={next.forecasts.spread.map((item) => ({ key: String(item.value), label: formatInstrumentValue(item.value, PERCENT), values: [item.count], quiet: item.value !== next.expected }))}
+        />
+        <table className={styles.recent}>
+          <caption className="sr-only">Last releases</caption>
+          <thead><tr><th scope="col">Month</th><th scope="col">Expected</th><th scope="col">Published</th><th scope="col">Share move</th></tr></thead>
+          <tbody>
+            {shares.recent.map((item) => (
+              <tr key={item.period}><th scope="row">{formatInstrumentDate(item.period)}</th><td>{formatInstrumentValue(item.expected, PERCENT)}</td><td>{formatInstrumentValue(item.first, PERCENT)}</td><td>{formatSignedInstrumentValue(item.move, PERCENT)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </InstrumentPanel>
+    </ResearchChapter>
   )
 }
 

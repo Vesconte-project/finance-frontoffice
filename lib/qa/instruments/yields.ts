@@ -10,7 +10,7 @@ import { COMPANIES, FUND_NAMES, SECTORS, seedOf, stockHref, type SectorKey } fro
 import { SHORT_NAMES, countriesView, YEAR_ENDS } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
 import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
-import { INFLATION_12M } from './economy'
+import { INFLATION_12M, jobsDay } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
 
@@ -82,7 +82,7 @@ function measuresOf(term: Maturity): StudyMeasure[] {
 }
 const studyOf = (term: Maturity): StudyView => {
   const { series, ranges } = line(term, labelOf(term), US[term])
-  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }, measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
+  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: [{ label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }, { label: 'US jobs report', date: jobsDay('2027-01') }].sort((a, b) => a.date.localeCompare(b.date))[0], measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
 }
 
 /** How closely two monthly lines moved over their last 12 months, −1 to 1. */

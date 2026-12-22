@@ -327,13 +327,13 @@ function studyIn(currency: string): StudyView {
   const paid = paidThrough(inCurrency(PAYOUTS, currency), inCurrency(US_PRICE, currency)), ten = CONCENTRATION[0].points, next = EVENTS.find((event) => event.date > LAST_DAY && event.major)!
   return {
     ...begunTogether([{ key: 'dividends', label: 'S&P 500', points: inCurrency(WITH_DIVIDENDS, currency) }], 'with dividends'), unit: { kind: 'money', currency },
-    marks: happened('peak', 'crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: next.title, date: next.date }, usualLabel: 'Usual range',
+    marks: happened('peak', 'crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: next.title, date: next.date }, usualLabel: 'Usual range, 20 years',
     measures: [
       { key: 'priced', label: 'Valuation', name: 'Price to expected profit', unit: { kind: 'index', decimals: 1 }, points: PRICED, ...standing(PRICED) },
       { key: 'growth', label: 'Profit growth', name: 'Expected profit over 12 months', unit: PERCENT, points: PROFIT_GROWTH, ...standing(PROFIT_GROWTH) },
       { key: 'paid', label: 'Dividend yield', name: 'Dividends over 12 months, share of the price', unit: { kind: 'percent', decimals: 2 }, points: paid, ...standing(paid) },
       { key: 'breadth', label: 'Breadth', name: 'Members above a 200-day average', unit: PERCENT, points: ABOVE, ...standing(ABOVE) },
-      { key: 'swing', label: 'Volatility', name: 'Expected move over the next month, up or down', unit: PERCENT, points: SWING, ...standing(SWING) },
+      { key: 'swing', label: 'Expected move', name: 'Expected move over the next month, up or down', unit: PERCENT, points: SWING, ...standing(SWING) },
       { key: 'ten', label: 'Largest 10', name: 'Weight of the 10 largest members', href: membersHref, unit: PERCENT, points: ten, ...standing(ten) },
     ],
   }

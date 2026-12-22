@@ -282,7 +282,7 @@ function studyIn(currency: string): StudyView {
   const below = fallsOf(inCurrency(REINVESTED, currency)).points
   return {
     ...begunTogether(LINES.map((line) => ({ ...line, points: inCurrency(line.points, currency) })), 'with payouts'), unit: { kind: 'money', currency },
-    marks: happened('crisis', 'fewer', 'lockdowns', 'rise', 'cut', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range',
+    marks: happened('crisis', 'fewer', 'lockdowns', 'rise', 'cut', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range, 20 years',
     measures: [
       { key: 'yield', label: 'Yield', name: 'Yield a year, held to the end', href: holdingsHref, unit: EXACT, points: YIELD.points, draw: 'steps', ...standing(YIELD.points) },
       { key: 'duration', label: 'Duration', name: 'Fall in price if yields rise 1 point', unit: PERCENT, points: FALLS_BY, draw: 'steps', ...standing(FALLS_BY) },
