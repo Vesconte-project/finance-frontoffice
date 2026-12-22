@@ -104,6 +104,12 @@
   text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface);
 }
 
+/* A title that reaches past today stands on the surface, so the line does not run through it. */
+.event[data-crosses='true'] span {
+  padding-inline: 2px;
+  background: var(--surface);
+}
+
 .event i {
   flex: none;
   box-sizing: border-box;
