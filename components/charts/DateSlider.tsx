@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { offersChoice } from '@/lib/choice'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import { timeOf } from '@/lib/instruments/series'
+import { indexAt } from '@/lib/instruments/parts'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import styles from './DateSlider.module.css'
 
@@ -66,5 +66,5 @@ export default function DateSlider({ dates, date, onChange, label, showDate = tr
 
 /** The date of the list in force on `date`: the last one not after it, or the first. */
 export function dateInForce(dates: readonly InstrumentDate[], date: InstrumentDate): InstrumentDate | undefined {
-  return dates.findLast((item) => timeOf(item) <= timeOf(date)) ?? dates[0]
+  return dates[indexAt(dates, date)]
 }

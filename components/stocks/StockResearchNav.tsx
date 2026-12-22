@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import {
   stockResearchHref,
   stockResearchKeyFromPath,
@@ -13,6 +13,7 @@ import {
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
+import { carryViewParams } from '@/lib/view-params'
 import styles from './StockResearchNav.module.css'
 
 type ActiveRail = {
@@ -43,12 +44,13 @@ function chosenStillOnItsWay(items: readonly ResearchTab[], chosen: { key: strin
  * for the same `items`). The active tab is read from the address, by `keyOf`.
  *
  * Usage: `<ResearchTabBar items={tabs} basePath="/currencies/euro" aria-label="Euro pages" />`.
+ * The page-wide choices in the address (lib/view-params.ts) go along to the next tab.
  * `hrefOf` and `keyOf` are only for addresses that are not `basePath/key`.
  */
 export function ResearchTabBar<T extends ResearchTab>({
   items,
   basePath,
-  hrefOf = (item) => tabHref(items, basePath, item.key),
+  hrefOf: hrefOfTab,
   keyOf = (pathname) => tabKeyFromPath(items, basePath, pathname),
   analyticsSurface,
   'aria-label': ariaLabel,
@@ -61,6 +63,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   'aria-label': string
 }) {
   const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const hrefOf = hrefOfTab ?? ((item: T) => carryViewParams(tabHref(items, basePath, item.key), searchParams))
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
   const restingRail = useRef({ left: 0, width: 0 })

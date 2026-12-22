@@ -1,5 +1,8 @@
 import type { DatedFrame, MirrorRow, MirrorSeries, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from '@/lib/instruments/charts'
+import type { InstrumentIdentity } from '@/lib/instruments/view'
+import { besideChoice, knownOnChoice } from '@/lib/instruments/view-choices'
 import { LAST_DAY, seeded } from '@/lib/qa/instruments/seed'
+import type { ViewChoice } from '@/lib/view-params'
 
 /** Invented examples for the charts of parts and wholes. Every number is made up and the same on every load. */
 
@@ -230,4 +233,17 @@ export const AGES: { series: MirrorSeries[]; frames: { date: string; rows: Mirro
   series: [{ key: 'men', name: 'Men', side: 'left' }, { key: 'women', name: 'Women', side: 'right' }],
   frames: AGE_FRAMES,
   max: Math.max(...AGE_FRAMES.flatMap((frame) => frame.rows.flatMap((row) => row.values))),
+}
+
+/** Page-wide choices: a country's three, and a page with one of its own. */
+export const COUNTRY_VIEWS = [
+  { param: 'currency', own: 'JPY', note: 'Exchange price', codes: ['EUR', 'USD', 'GBP', 'CHF', 'BRL'] },
+  besideChoice(['Germany', 'France', 'Portugal', 'South Korea', 'United Kingdom', 'United States'].map((label) => ({ value: label.toLowerCase().replace(/ /g, '-'), label }))),
+  knownOnChoice(['2026-11', '2026-10', '2026-09', '2026-06', '2025-12', '2025-06', '2024-12', '2023-12', '2022-12']),
+] as const
+export const CREDIT_VIEW: ViewChoice = { param: 'grade', label: 'Grade', defaultValue: 'high-yield', options: [{ value: 'investment', label: 'Investment grade' }, { value: 'high-yield', label: 'High yield' }] }
+export const VIEW_IDENTITY: InstrumentIdentity = {
+  kind: 'country', name: 'Qa Country', code: null, line: 'Country · yen · Tokyo exchange',
+  value: { value: 2784.1, unit: { kind: 'index' }, date: LAST_DAY, dateLabel: 'Close' },
+  change: { value: 11.4, unit: 'percent', period: 'in 1 year', tone: 'price' },
 }

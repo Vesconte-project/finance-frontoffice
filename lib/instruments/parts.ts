@@ -239,6 +239,13 @@ export function stackShares(points: readonly { shares: readonly (number | null)[
   return parts
 }
 
+/** What each date's parts leave short of 100, one decimal; null when that is rounding on every date. */
+export function openShares(points: readonly { shares: readonly (number | null)[] }[]): number[] | null {
+  const open = points.map(({ shares }) => Math.max(0, Math.round((100 - shares.reduce<number>((sum, share) => sum + (share ?? 0), 0)) * 10) / 10))
+  const rounding = (points[0]?.shares.length ?? 0) * 0.05 + 0.05
+  return open.some((share) => share > rounding) ? open : null
+}
+
 /**
  * Where a band can carry its own name: the middle of the stretch, `length` wide, where it is
  * thickest at its thinnest point. Null when it is never `thick` enough.

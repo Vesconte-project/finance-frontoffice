@@ -10,7 +10,7 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import MissingValue from '@/components/ui/MissingValue'
 import type { StreamPart, StreamPoint } from '@/lib/instruments/charts'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { bandLabelSpot, partShades, stackShares } from '@/lib/instruments/parts'
+import { bandLabelSpot, openShares, partShades, stackShares } from '@/lib/instruments/parts'
 import { timeOf, timeTicks } from '@/lib/instruments/series'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import styles from './ShareStream.module.css'
@@ -19,8 +19,8 @@ const share = (value: number) => formatInstrumentValue(value, { kind: 'percent' 
 
 /**
  * Shares of one whole through time, stacked to 100%, with the chosen date's values beside it
- * in the same order. What the parts leave short of 100 stays open and is drawn as such; send
- * the undisclosed part as a part of its own (`unknown`) to have it named.
+ * in the same order. What the parts leave short of 100 becomes a hatched part, "Not
+ * disclosed"; send your own `unknown` part to name it otherwise.
  *
  * Hover reads a date, a press or the arrow keys choose it. Names stand in the bands where
  * they fit; the list beside always has them all.
@@ -31,9 +31,9 @@ const share = (value: number) => formatInstrumentValue(value, { kind: 'percent' 
  * Usage: `<ShareStream ariaLabel="Sector shares" parts={sectors} points={points} dateLabel="Shares in" />`.
  * Give `date` and `onDateChange` to move it together with another chart (`DatedBars`).
  */
-export default function ShareStream({ parts, points, ariaLabel, dateLabel, date, defaultDate, onDateChange }: {
+export default function ShareStream({ parts: given, points: known, ariaLabel, dateLabel, date, defaultDate, onDateChange }: {
   /** Top to bottom, 2 to 12. */
-  parts: readonly (StreamPart & { /** Drawn hatched: worked out, not reported. */ estimated?: boolean })[]
+  parts: readonly StreamPart[]
   /** Oldest first. */
   points: readonly StreamPoint[]
   ariaLabel: string
@@ -43,6 +43,9 @@ export default function ShareStream({ parts, points, ariaLabel, dateLabel, date,
   defaultDate?: InstrumentDate
   onDateChange?: (date: InstrumentDate) => void
 }) {
+  const open = openShares(known)
+  const parts = open ? [...given, { key: 'open', name: 'Not disclosed', kind: 'unknown' as const }] : given
+  const points = open ? known.map((item, index) => ({ ...item, shares: [...item.shares, open[index]] })) : known
   const dates = points.map((point) => point.date)
   const [own, setOwn] = useState(defaultDate ?? dates.at(-1) ?? '')
   const [hovered, setHovered] = useState<number | null>(null)

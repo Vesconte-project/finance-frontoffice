@@ -9,9 +9,10 @@ import River from '@/components/charts/River'
 import ShareStream from '@/components/charts/ShareStream'
 import SplitBar from '@/components/charts/SplitBar'
 import Treemap from '@/components/charts/Treemap'
+import ViewControls from '@/components/charts/ViewControls'
 import Waterfall from '@/components/charts/Waterfall'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { CONTRIBUTIONS, FUND_DATE, FUND_GROUPS, HOLDING_FRAMES, INFLATION_STEPS, LEDGER, RETURN_SPLIT, RIVER, STREAM_PARTS, STREAM_POINTS, TRADE, YIELD_SPLIT } from '@/lib/qa/instruments/charts-a'
+import { CONTRIBUTIONS, COUNTRY_VIEWS, CREDIT_VIEW, FUND_DATE, FUND_GROUPS, HOLDING_FRAMES, INFLATION_STEPS, LEDGER, RETURN_SPLIT, RIVER, STREAM_PARTS, STREAM_POINTS, TRADE, YIELD_SPLIT } from '@/lib/qa/instruments/charts-a'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 
 export const dynamic = 'force-dynamic'
@@ -101,6 +102,12 @@ export default function PartsGallery() {
           </InstrumentPanel>
         </Piece>
       </div>
+      <Piece title="Page-wide choices: three, and one alone">
+        <InstrumentPanel title="Choices">
+          <ViewControls views={COUNTRY_VIEWS} />
+          <ViewControls views={[CREDIT_VIEW]} />
+        </InstrumentPanel>
+      </Piece>
       <p className={styles.example}>Example data</p>
     </div>
   )

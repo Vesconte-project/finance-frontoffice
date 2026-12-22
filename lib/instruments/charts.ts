@@ -81,7 +81,8 @@ export type RiverNode = Part & {
 /** One amount followed from the first stage to the last: a node key for each stage, in order. */
 export type RiverFlow = { path: readonly string[]; value: number }
 
-export type StreamPart = Part
+/** `estimated`: worked out, not reported; drawn hatched and said. */
+export type StreamPart = { key: string; name: string; href?: string; kind?: PartKind; estimated?: boolean }
 
 export type StreamPoint = {
   date: InstrumentDate
@@ -103,20 +104,5 @@ export type MirrorRow = {
   /** Why a value is null, in 1 to 3 words. */
   missing?: string
 }
-
-export type ViewChoice = { value: string; label: string }
-
-/** The page-wide choices a page offers. One left out, or with a single option, is not drawn. */
-export type ViewOptions = {
-  /** Reader's currencies, by code. The first is the default. */
-  currencies?: readonly ViewChoice[]
-  /** What the page can be read beside. None is the default. */
-  beside?: readonly ViewChoice[]
-  /** Dates the page can be read as known on, newest first. Today is the default. */
-  knownOn?: readonly InstrumentDate[]
-}
-
-/** The reader's choices, as the address carries them; null is the default. */
-export type ViewState = { currency: string | null; beside: string | null; knownOn: InstrumentDate | null }
 
 export type { InstrumentUnit }
