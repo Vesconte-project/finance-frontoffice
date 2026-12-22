@@ -11,15 +11,20 @@ import styles from './MatchedColumns.module.css'
 const PERCENT = { kind: 'percent' } as const
 const POINTS = { kind: 'points', decimals: 1 } as const
 const NODE = 12
+/** Two shares this close, in points, are as good as equal: neither side's colour. */
+const CLOSE = 2
+const sideOf = (part: MatchedPart) => (Math.abs(part.gap) < CLOSE ? 'same' : part.gap > 0 ? 'left' : 'right')
+const gapText = (part: MatchedPart) => formatSignedInstrumentValue(part.gap, POINTS)
 
 export type MatchedPart = { key: string; name: string; /** Share of each whole, in percent. */ left: number; right: number; /** Left less right, as sent. */ gap: number }
 
 /**
  * Two wholes made of the same parts, side by side: each part's band runs from its share of
  * one to its share of the other, so a band that narrows or widens is the answer. Bands wider
- * on the left take the measure's colour, the others are ink.
+ * on the left take the measure's colour, wider ones on the right are ink, and nearly equal
+ * ones neither. The difference is written at the band's end.
  *
- * Phone: mirrored bars, one row a part. Bands 100 px long could not show a slope.
+ * Phone: mirrored bars, one row a part, the widest differences first, in the same colours. Bands 100 px long could not show a slope.
  *
  * Usage: `<MatchedColumns ariaLabel="Market and economy by sector" left="Stock market" right="Economy" parts={parts} />`
  */
@@ -40,7 +45,7 @@ export default function MatchedColumns({ parts, left, right, ariaLabel, height =
           {({ width, height: tall }) => {
             const top = 26, gap = 5, pitch = 19
             const scale = riverScale([parts.map((part) => part.left), parts.map((part) => part.right)], tall - top - 4, gap, pitch)
-            const label = Math.min(220, width * 0.3), x0 = label, x1 = width - label - NODE
+            const label = Math.min(270, width * 0.34), x0 = label, x1 = width - label - NODE
             const place = (side: 'left' | 'right') => {
               const slots = parts.map((part) => Math.max(part[side] * scale + gap, pitch))
               let y = top + (tall - top - 4 - slots.reduce((sum, slot) => sum + slot, 0)) / 2
@@ -62,12 +67,12 @@ export default function MatchedColumns({ parts, left, right, ariaLabel, height =
                     // A part with nothing on one side still leaves from a line.
                     const as = Math.max(1, a.size), bs = Math.max(1, b.size)
                     return (
-                      <g key={part.key} className={styles.part} data-side={part.gap > 0 ? 'left' : 'right'} data-on={active === part.key ? '' : undefined} onPointerEnter={() => setActive(part.key)} onPointerDown={() => setActive(part.key)}>
+                      <g key={part.key} className={styles.part} data-side={sideOf(part)} data-on={active === part.key ? '' : undefined} onPointerEnter={() => setActive(part.key)} onPointerDown={() => setActive(part.key)}>
                         <path className={styles.band} d={`M${x0 + NODE} ${a.y}C${middle} ${a.y} ${middle} ${b.y} ${x1} ${b.y}V${b.y + bs}C${middle} ${b.y + bs} ${middle} ${a.y + as} ${x0 + NODE} ${a.y + as}Z`} />
                         <rect x={x0} y={a.y} width={NODE} height={as} className={styles.node} />
                         <rect x={x1} y={b.y} width={NODE} height={bs} className={styles.node} />
                         <text x={x0 - 8} y={a.y + a.size / 2 + 4} textAnchor="end" className={styles.name}>{part.name} <tspan className={styles.value}>{text(part.left)}</tspan></text>
-                        <text x={x1 + NODE + 8} y={b.y + b.size / 2 + 4} className={styles.name}><tspan className={styles.value}>{text(part.right)}</tspan> {part.name}</text>
+                        <text x={x1 + NODE + 8} y={b.y + b.size / 2 + 4} className={styles.name}><tspan className={styles.value}>{text(part.right)}</tspan> {part.name} {sideOf(part) === 'same' ? null : <tspan className={styles.gap}>{gapText(part)}</tspan>}</text>
                       </g>
                     )
                   })}
@@ -77,7 +82,7 @@ export default function MatchedColumns({ parts, left, right, ariaLabel, height =
                     at={{ x: middle, y: (from[read].y + to[read].y) / 2 }}
                     bounds={{ width, height: tall }}
                     title={parts[read].name}
-                    rows={[{ key: 'l', label: left, value: text(parts[read].left) }, { key: 'r', label: right, value: text(parts[read].right) }, { key: 'g', label: 'Difference', value: formatSignedInstrumentValue(parts[read].gap, POINTS) }]}
+                    rows={[{ key: 'l', label: left, value: text(parts[read].left) }, { key: 'r', label: right, value: text(parts[read].right) }, { key: 'g', label: 'Difference', value: gapText(parts[read]) }]}
                   />
                 ) : null}
               </>
@@ -86,10 +91,10 @@ export default function MatchedColumns({ parts, left, right, ariaLabel, height =
         </ChartContainer>
       </div>
       <div className={styles.legend}>
-        <ChartLegend label="Bands" items={[{ key: 'l', label: `Larger in the ${left.toLowerCase()}`, look: 'band' }, { key: 'r', label: `Larger in the ${right.toLowerCase()}`, look: 'inkBand' }]} />
+        <ChartLegend label="Bands" items={[{ key: 'l', label: `Larger in the ${left.toLowerCase()}`, look: 'band' }, { key: 'r', label: `Larger in the ${right.toLowerCase()}`, look: 'inkBand' }, ...(parts.some((part) => sideOf(part) === 'same') ? [{ key: 's', label: 'Within 2 points', look: 'outline' as const }] : [])]} />
       </div>
       <div className={styles.narrow}>
-        <MirrorBars ariaLabel={ariaLabel} unit={PERCENT} series={[{ key: 'l', name: left, side: 'left' }, { key: 'r', name: right, side: 'right' }]} rows={parts.map((part) => ({ key: part.key, name: part.name, values: [part.left, part.right] }))} />
+        <MirrorBars ariaLabel={ariaLabel} unit={PERCENT} leads="left" series={[{ key: 'l', name: left, side: 'left' }, { key: 'r', name: right, side: 'right' }]} rows={[...parts].sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap)).map((part) => ({ key: part.key, name: part.name, basis: gapText(part), values: [part.left, part.right] }))} />
       </div>
     </div>
   )

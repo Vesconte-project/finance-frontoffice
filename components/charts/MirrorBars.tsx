@@ -23,7 +23,7 @@ import styles from './MirrorBars.module.css'
  *
  * Usage: `<MirrorBars ariaLabel="Trade by product" unit={{ kind: 'percent' }} series={[{ key: 'in', name: 'Bought', side: 'left' }, { key: 'out', name: 'Sold', side: 'right' }]} rows={rows} />`
  */
-export default function MirrorBars({ series, rows, unit, ariaLabel, projected = false, max }: {
+export default function MirrorBars({ series, rows, unit, ariaLabel, projected = false, max, leads = 'right' }: {
   /** One or two a side. */
   series: readonly MirrorSeries[]
   /** In drawing order; up to about 25. */
@@ -33,6 +33,8 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   projected?: boolean
   /** Fixes the scale, so that a chart moved by date does not rescale under the reader. */
   max?: number
+  /** The side drawn in the measure's colour; the other is ink. */
+  leads?: 'left' | 'right'
 }) {
   if (rows.length === 0) return <MissingValue variant="label" subject={ariaLabel} reason="Not known" />
   const sides = (['left', 'right'] as const).map((side) => ({ side, items: series.flatMap((item, index) => (item.side === side ? [{ item, index }] : [])) }))
@@ -69,7 +71,7 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   )
 
   return (
-    <div className={styles.root} data-mirror-bars={projected ? 'projected' : ''}>
+    <div className={styles.root} data-mirror-bars={projected ? 'projected' : ''} data-leads={leads}>
       <div className={cn(styles.grid, centred ? styles.centred : styles.named)} style={{ '--left-room': room(0), '--right-room': room(1) } as CSSProperties}>
         <div className={styles.head} aria-hidden="true">
           {sides.map(({ side, items }) => (
