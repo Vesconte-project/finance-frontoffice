@@ -146,6 +146,10 @@ export type ScatterItem = {
   filled?: boolean
   /** How large its dot is, 0 to 1, for a third measure (`sizeLabel` names it). */
   size?: number
+  /** That measure itself, written when the dot is read; the chart's `sizeUnit` says in what. */
+  sizeValue?: number
+  /** What it is, under the figures: "Energy · Spain". */
+  basis?: string
   /** Its past places, oldest first, ending before today's. */
   trail?: readonly { date: InstrumentDate; x: number; y: number }[]
 }
@@ -247,6 +251,8 @@ export type LaneEvent = {
   href?: string
   /** The few that matter most are drawn larger. */
   major?: boolean
+  /** Already over on the day the page is read: drawn with the past ones. An earlier date always is. */
+  out?: boolean
   /** "Expected 2.4%", "Before 2.6%". */
   facts?: readonly { label: string; value: string }[]
   source?: string
