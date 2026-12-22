@@ -6,7 +6,7 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { domainOf, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import type { LineMark } from '@/lib/instruments/country'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate } from '@/lib/instruments/format'
-import { thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import { logTicks, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import type { InstrumentUnit, SeriesPoint } from '@/lib/instruments/view'
 import styles from './MarkedLine.module.css'
 
@@ -37,7 +37,7 @@ export default function MarkedLine({ points, unit, marks, active, onActive, numb
         {({ width, height: tall }) => {
           const on = (value: number) => (log ? Math.log(value) : value)
           const [low, high] = domainOf(values.map((point) => on(point.value)), 0.12)
-          const ticks = log ? niceTicks(0, Math.exp(high), 5).filter((tick) => tick > 0 && Math.log(tick) >= low) : niceTicks(low, high, 4)
+          const ticks = log ? logTicks(Math.exp(low), Math.exp(high)) : niceTicks(low, high, 4)
           const right = Math.max(...ticks.map((tick) => formatAxisValue(tick, unit).length)) * 7.4 + 12
           const x = scaleOf(from, to, 4, width - right), y = scaleOf(low, high, tall - 24, 8)
           const line = thin(values, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(on(point.value)) }))

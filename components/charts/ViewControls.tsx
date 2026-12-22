@@ -10,22 +10,8 @@ import Dialog from '@/components/ui/Dialog'
 import { useDisplayCurrencies, useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { offersChoice } from '@/lib/choice'
 import { cn } from '@/lib/utils'
-import { viewDefault, viewValue, withViewParam, type ViewChoice } from '@/lib/view-params'
+import { viewDefault, viewValue, withViewParam, type CurrencyView, type PageView as View, type PageViews } from '@/lib/view-params'
 import styles from './ViewControls.module.css'
-
-/** The reader's currency: the same `?currency=` choice as on a company page. */
-export type CurrencyView = {
-  param: 'currency'
-  /** The currency the page's value is quoted in, which is the default. */
-  own: string
-  /** What stands beside it in the list: "Traded price", "Daily rate". */
-  note?: string
-  /** Codes, when a page takes fewer than the site converts to. Left out, all of those. */
-  codes?: readonly string[]
-}
-type View = CurrencyView | ViewChoice
-/** Three at most: a fourth page-wide choice belongs in the block it changes. */
-type Views = readonly [View] | readonly [View, View] | readonly [View, View, View]
 
 const isCurrency = (view: View): view is CurrencyView => view.param === 'currency'
 const nameOf = (view: View) => (isCurrency(view) ? 'In' : view.label)
@@ -40,11 +26,11 @@ const drawn = (view: View) => (isCurrency(view) ? !view.codes || view.codes.some
  * Phone: two or three become one capsule that opens a sheet with all of them; one alone
  * stays as it is.
  *
- * Usage, in `InstrumentFrame`'s `control`:
+ * Usage: an instrument page gives `InstrumentFrame` its choices by tab. Elsewhere:
  * `<ViewControls views={[{ param: 'currency', own: 'USD' }, besideChoice(countries), knownOnChoice(dates)]} />`.
  * A new choice is first named in `lib/view-params.ts`. The page reads it with `viewValue`.
  */
-export default function ViewControls({ views }: { views: Views }) {
+export default function ViewControls({ views }: { views: PageViews }) {
   const shown = views.filter(drawn)
   if (shown.length === 0) return null
   return (
@@ -72,6 +58,9 @@ function Controls({ views }: { views: readonly View[] }) {
   // As on a company page, a code the site does not convert to is ignored.
   const known = !money?.codes && currencies.status !== 'ready' ? true : options.some((option) => option.code === asked)
   const selected = money && asked && asked !== money.own && known ? asked : null
+
+  // Never the page's own currency in silence for a reader who asked for another.
+  const refused = money && asked && asked !== money.own && !selected ? asked : null
 
   const address = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`
   const sheet = open === 'all'
@@ -140,6 +129,7 @@ function Controls({ views }: { views: readonly View[] }) {
           {face(view)}
         </button>
       ))}
+      {refused ? <span className={styles.refused}>{refused} not offered</span> : null}
       {views.length > 1 ? (
         <button type="button" className={cn(currency.face, styles.all)} aria-haspopup="dialog" aria-expanded={sheet} aria-label={`View: ${views.map((view) => `${nameOf(view)} ${labelOf(view)}`).join(', ')}`} onClick={show('all')}>
           <span className={styles.name} aria-hidden="true">View</span>

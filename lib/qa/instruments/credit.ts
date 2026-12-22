@@ -4,7 +4,7 @@ import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { companyYield, type GradeKey, MATCHED, RECESSIONS, SPREADS, US } from './bonds'
 import { COMPANIES, returnBetween, seedOf, SECTORS, stockHref, US_PRICE, type SectorKey } from './companies'
-import { binsOf, changeOver, latest, PRICE_CHANGE, rangesFor, RATE_CHANGE, trendOver } from './derive'
+import { binsOf, changeOver, latest, PRICE_ONLY, rangesFor, RATE_CHANGE, trendOver } from './derive'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byKey, lastDays, round, sum, valueOn } from './sums'
 
@@ -189,7 +189,7 @@ export const OVERVIEW: CreditOverview = {
   ],
   spreads: byKey(GRADE_KEYS, spreadLine),
   shares: SHARES,
-  sharesRanges: rangesFor([SHARES], ['1Y', '5Y', '10Y', 'All'], PRICE_CHANGE),
+  sharesRanges: rangesFor([SHARES], ['1Y', '5Y', '10Y', 'All'], PRICE_ONLY),
   recessions: RECESSIONS,
   earned: EARNED.map(([key, label, date]) => ({
     key, label, date,

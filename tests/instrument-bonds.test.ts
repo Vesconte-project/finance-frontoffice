@@ -47,9 +47,12 @@ test('the curve’s arithmetic holds: rises cost price, the longest most, and co
   for (const rows of Object.values(CURVE.fall)) rows.forEach((row, index) => assert.ok(row.value < (index ? rows[index - 1].value : 0)))
   for (const rows of Object.values(CURVE.cushion)) rows.forEach((row, index) => assert.ok(row.value > 0 && (index === 0 || row.value < rows[index - 1].value)))
   for (const measure of CURVE.field.measures) for (const row of measure.rows) assert.equal(row.length, CURVE.field.dates.length)
-  for (const [measure, bins] of Object.entries(STOCKS.paying.bins)) {
-    assert.equal(sum(bins.map((bin) => bin.count)), STOCKS.paying.counted)
-    for (const [term, count] of Object.entries(STOCKS.paying.above[measure])) assert.equal(STOCKS.paying.companies.filter((company) => company.values[measure] > STOCKS.paying.yields[term]).length, count)
+  for (const [measure, terms] of Object.entries(STOCKS.paying.bins)) for (const [term, bins] of Object.entries(terms)) {
+    // Every company is in one bar, the ones that pay nothing in their own; the coloured part is the count said.
+    assert.equal(sum(bins.map((bin) => bin.count)) + STOCKS.paying.none[measure], STOCKS.paying.counted)
+    const line = STOCKS.paying.yields[term], count = STOCKS.paying.above[measure][term]
+    assert.equal(sum(bins.map((bin) => bin.past ?? (bin.from >= line ? bin.count : 0))), count)
+    assert.equal(STOCKS.paying.companies.filter((company) => company.values[measure] > line).length, count)
   }
   for (const views of Object.values(STOCKS.earnings)) for (const view of Object.values(views)) near(view.gap, last(view.earnings.points).value - last(STOCKS.nominal.points).value)
 })

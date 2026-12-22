@@ -1,10 +1,11 @@
 import type { ColumnItem, DotRow } from '../../instruments/charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../../instruments/charts-market'
-import type { Fall, FallsData, HeatCell, HeatColumn, LaneEvent, OverlayLine, ScatterItem } from '../../instruments/charts-time'
+import type { FallsData, HeatCell, HeatColumn, LaneEvent, OverlayLine, ScatterItem } from '../../instruments/charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, LinesView, MetalSupply, Producers, StocksView } from '../../instruments/commodity'
 import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
+import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
@@ -36,6 +37,7 @@ const brent = wti.map((point, index) => ({ date: point.date, value: round(point.
 
 export const GRADES = ['WTI', 'Brent'] as const
 export type Grade = (typeof GRADES)[number]
+export const GRADE_VIEW: ViewChoice = { param: 'grade', label: 'Grade', options: GRADES.map((value) => ({ value, label: value })) }
 const PRICE: Record<Grade, readonly SeriesPoint[]> = { WTI: wti, Brent: brent }
 
 /** Consumer prices as a level. */

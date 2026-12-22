@@ -10,7 +10,6 @@ import PlaceMap from '@/components/charts/PlaceMap'
 import PriceLanes from '@/components/charts/PriceLanes'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
-import ViewControls from '@/components/charts/ViewControls'
 import AlignedCharts from '@/components/instruments/AlignedCharts'
 import ChapterPair from '@/components/instruments/ChapterPair'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
@@ -26,10 +25,10 @@ import type { Balance, ForecastEditions, Producers } from '@/lib/instruments/com
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import {
-  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADES, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
+  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADE_VIEW, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
 } from '@/lib/qa/instruments/commodity'
 import { LAST_DAY } from '@/lib/qa/instruments/seed'
-import { viewValue, type ViewChoice } from '@/lib/view-params'
+import { viewValue } from '@/lib/view-params'
 import styles from './FxCommodity.module.css'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
@@ -37,7 +36,6 @@ const WHOLE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
 const AMOUNT: InstrumentUnit = { kind: 'index' }
 const TONNES: InstrumentUnit = { kind: 'count' }
-const GRADE: ViewChoice = { param: 'grade', label: 'Grade', options: GRADES.map((value) => ({ value, label: value })) }
 
 const options = (...pairs: readonly (readonly [key: string, label: string])[]) => pairs.map(([key, label]) => ({ key, label }))
 const views = <T,>(keys: readonly string[], draw: (key: string) => T) => Object.fromEntries(keys.map((key) => [key, draw(key)]))
@@ -46,7 +44,7 @@ const cross = (first: readonly string[], second: readonly string[]) => first.fla
 /* ---------- Oil ---------- */
 
 function Overview({ view }: { view: BoardView }) {
-  const grade = viewValue(GRADE, view.grade) as Grade
+  const grade = viewValue(GRADE_VIEW, view.grade) as Grade
   const page = oilOverview(grade)
   const money: PanelChoice = { key: 'money', label: 'Money', options: options(['asTraded', 'Price'], ['afterInflation', 'After inflation']) }
   const kinds = ['asTraded', 'afterInflation'] as const
@@ -400,7 +398,6 @@ function WheatSupply() {
 const boards: InstrumentBoards = {
   'crude-oil': {
     identity: OIL_IDENTITY,
-    control: <ViewControls views={[GRADE]} />,
     tabs: {
       overview: (view) => <Overview view={view} />,
       'supply-demand': () => <OilSupply />,

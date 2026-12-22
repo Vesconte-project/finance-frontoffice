@@ -10,11 +10,10 @@ import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
-import { useViewValue } from '@/hooks/useViewValue'
 import type { YieldsStocks as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import type { ViewChoice } from '@/lib/view-params'
+import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
 import styles from './Bonds.module.css'
 
@@ -24,7 +23,7 @@ const PAID = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
 
 /** Bonds beside shares: which pays more, whether they fall together, who feels a jump, and what to hold instead. */
 export default function YieldsStocks({ data, maturityView }: { data: Data; maturityView: ViewChoice }) {
-  const term = useViewValue(maturityView)
+  const [term, setTerm] = useState(viewDefault(maturityView))
   const [sector, setSector] = useState(data.sectors[0].key)
   const [basis, setBasis] = useState('expected')
   const [window, setWindow] = useState('1')
@@ -81,7 +80,10 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
       </ResearchChapter>
 
       <ResearchChapter id="paying" label="Paying more than bonds" measure={PAID} actions={(
-        <ChoiceControl analyticsId="yields_paying" label="Measure" value={measure} onChange={setMeasure} options={[{ key: 'dividend', label: 'Dividend' }, { key: 'cash', label: 'Free cash' }]} />
+        <ChoiceRow>
+          <ChoiceControl analyticsId="yields_paying" label="Measure" value={measure} onChange={setMeasure} options={[{ key: 'dividend', label: 'Dividend' }, { key: 'cash', label: 'Free cash' }]} />
+          <ChoiceControl analyticsId="yields_paying_term" label="Bonds" value={term} onChange={setTerm} options={viewOptions(maturityView)} />
+        </ChoiceRow>
       )}>
         <PanelPair inside wide="first">
           <InstrumentPanel title={measure === 'dividend' ? 'Dividend yield' : 'Free cash yield'} meta={`${paying.counted} large companies`} note={measure === 'dividend' ? 'A dividend can be cut; a government bond’s interest is fixed.' : 'Cash left after investment, against the share price.'}>

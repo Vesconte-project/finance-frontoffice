@@ -1,21 +1,16 @@
-import TabViews from '@/components/instruments/TabViews'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import IndicatorMarkets from '@/components/instruments/economy/IndicatorMarkets'
 import IndicatorOverview from '@/components/instruments/economy/IndicatorOverview'
 import IndicatorReleases from '@/components/instruments/economy/IndicatorReleases'
-import { besideChoice, knownOnChoice } from '@/lib/instruments/view-choices'
 import type { InstrumentBoards } from '@/lib/qa/instruments/board'
+import { INFLATION_BESIDE as beside, INFLATION_KNOWN_ON as known } from '@/lib/qa/instruments/choices'
 import {
-  INFLATION_CALENDAR, INFLATION_CLIMATES, INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_MENTIONS, INFLATION_OVERVIEW, INFLATION_RELEASES, KNOWN_DATES, MOVED_ASSETS,
+  INFLATION_CALENDAR, INFLATION_CLIMATES, INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_MENTIONS, INFLATION_OVERVIEW, INFLATION_RELEASES, MOVED_ASSETS,
 } from '@/lib/qa/instruments/macro'
-
-const beside = besideChoice(Object.entries(INFLATION_OVERVIEW.beside).map(([value, line]) => ({ value, label: line.label })))
-const known = knownOnChoice(KNOWN_DATES)
 
 const boards: InstrumentBoards = {
   'us-inflation': {
     identity: INFLATION_IDENTITY,
-    control: <TabViews first={[beside, known]} tabs={{ releases: [known], markets: [known] }} />,
     tabs: {
       overview: () => (
         <IndicatorOverview

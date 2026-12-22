@@ -1,5 +1,4 @@
 import { Suspense } from 'react'
-import ViewControls from '@/components/charts/ViewControls'
 import CreditCompanies from '@/components/instruments/bonds/CreditCompanies'
 import CreditOverview from '@/components/instruments/bonds/CreditOverview'
 import CreditRefinancing from '@/components/instruments/bonds/CreditRefinancing'
@@ -10,7 +9,6 @@ import { COMPANIES_TAB, GRADE_VIEW, IDENTITY, OVERVIEW, REFINANCING } from '@/li
 const boards: InstrumentBoards = {
   'united-states': {
     identity: IDENTITY,
-    control: <ViewControls views={[GRADE_VIEW]} />,
     tabs: {
       overview: () => <Suspense><CreditOverview data={OVERVIEW} gradeView={GRADE_VIEW} /></Suspense>,
       refinancing: () => <Suspense><CreditRefinancing data={REFINANCING} gradeView={GRADE_VIEW} /></Suspense>,

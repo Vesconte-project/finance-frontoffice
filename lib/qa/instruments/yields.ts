@@ -30,7 +30,7 @@ const minus = (long: readonly SeriesPoint[], short: readonly SeriesPoint[]) => l
 /* ---------- The band ---------- */
 
 export const MATURITY_VIEW: ViewChoice = { param: 'maturity', label: 'Maturity', defaultValue: '10y', options: MATURITIES.map((value) => ({ value, label: labelOf(value) })) }
-export const AGAINST_VIEW: ViewChoice = { param: 'against', label: 'Against', options: NEIGHBOURS.map((value) => ({ value, label: nameOf(value) })) }
+export const NEIGHBOUR_OPTIONS = NEIGHBOURS.map((key) => ({ key, label: nameOf(key) }))
 const said = (key: Maturity): Pick<InstrumentIdentity, 'value' | 'change'> => ({
   value: { value: latest(US[key]).value, unit: YIELD, lead: `${labelOf(key)} yield`, dateLabel: 'Close', date: LAST_DAY },
   change: changeOver(US[key], '1D', RATE_CHANGE),

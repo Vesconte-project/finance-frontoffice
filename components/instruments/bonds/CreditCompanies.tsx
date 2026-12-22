@@ -9,11 +9,10 @@ import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
-import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditCompanies as Data, IssuerPoint } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import type { ViewChoice } from '@/lib/view-params'
+import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
 import styles from './Bonds.module.css'
 
@@ -28,7 +27,7 @@ const LISTED = 8
 
 /** The companies behind the market: where bonds and shares part, who pays most, who can carry it, who lends. */
 export default function CreditCompanies({ data, gradeView }: { data: Data; gradeView: ViewChoice }) {
-  const grade = useViewValue(gradeView)
+  const [grade, setGrade] = useState(viewDefault(gradeView))
   const gradeName = gradeView.options.find((option) => option.value === grade)!.label
   const [sector, setSector] = useState('all')
   const [period, setPeriod] = useState('1M')
@@ -83,7 +82,12 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
         </PanelPair>
       )}
     >
-      <ResearchChapter id="paying" label="Who pays most" measure={EXTRA} actions={<ChoiceControl analyticsId="credit_pay_sector" label="Sector" value={paySector} onChange={setPaySector} options={data.sectors.filter((item) => item.key === 'all' || within(graded, item.key).length > 1)} />}>
+      <ResearchChapter id="paying" label="Who pays most" measure={EXTRA} actions={(
+        <ChoiceRow>
+          <ChoiceControl analyticsId="credit_pay_grade" label={gradeView.label} value={grade} onChange={(next) => { setGrade(next); setPaySector('all') }} options={viewOptions(gradeView)} />
+          <ChoiceControl analyticsId="credit_pay_sector" label="Sector" value={paySector} onChange={setPaySector} options={data.sectors.filter((item) => item.key === 'all' || within(graded, item.key).length > 1)} />
+        </ChoiceRow>
+      )}>
         <PanelPair inside>
           <InstrumentPanel title="Highest spread" meta={`${gradeName}, points`}>
             <RankedBars ariaLabel="Companies that pay most above government" unit={POINTS} max={most} rows={paying.slice(0, half).map(row)} />

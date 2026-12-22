@@ -6,7 +6,8 @@ import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/f
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { US } from './bonds'
-import { changeFact, changeOver, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, RATE_CHANGE, trendOver, usualMove } from './derive'
+import { changeFact, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, RATE_CHANGE, trendOver, usualMove } from './derive'
+import { readerQuote } from './reader-money'
 import { bell, LAST_DAY, quantile, seeded, WORLD_SHARES } from './economy'
 import { rateBetween } from './prices'
 import { weeklySeries } from './seed'
@@ -47,7 +48,7 @@ const everyDay = (code: string): ((date: string) => number) => {
 const EUR = everyDay('EUR'), GBP = everyDay('GBP')
 
 const money = (currency: string) => ({ kind: 'money', currency }) as const
-function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency & { change: InstrumentIdentity['change'] } {
+function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency {
   const { points: below, falls: found } = fallsOf(points)
   const falls = found.map(({ path: _, ...fall }): DeepFall => fall)
   const keep = [...datesOf(found), ...rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE).map((range) => range.from)]
@@ -62,7 +63,6 @@ function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency & { change: 
   return {
     price: { price: fewerDays(points, keep), below: fewerDays(below, keep), falls, ranges: rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE) },
     entry,
-    change: changeOver(points, '1D', PRICE_CHANGE),
     facts: [
       { key: 'fall', label: 'From its peak', value: { number: last(below).value, unit: { kind: 'percent' }, signed: 'price' }, note: formatInstrumentDate(falls.find((fall) => fall.recovered === null)?.from ?? last(points).date) },
       changeFact(points, '1Y', PRICE_CHANGE),
@@ -74,16 +74,15 @@ function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency & { change: 
   }
 }
 const inDollars = inCurrency(DAILY)
-const converted = { EUR: inCurrency(DAILY.map((point) => ({ date: point.date, value: round(point.value / EUR(point.date)) }))), GBP: inCurrency(DAILY.map((point) => ({ date: point.date, value: round(point.value / GBP(point.date)) }))) }
+const convert = (points: readonly SeriesPoint[], currency: string) => points.map(({ date, value }) => ({ date, value: round(value / (currency === 'EUR' ? EUR : GBP)(date)) }))
+const converted = { EUR: inCurrency(convert(DAILY, 'EUR')), GBP: inCurrency(convert(DAILY, 'GBP')) }
 export const COIN_CURRENCIES = ['USD', 'EUR', 'GBP'] as const
 
-const quoted = (code: string, view: typeof inDollars): Pick<InstrumentIdentity, 'value' | 'change'> => ({
-  value: { value: last(view.price.price).value, unit: money(code), dateLabel: 'Close, 00:00 UTC,', date: LAST_DAY }, change: view.change,
-})
+const quoted = (reader: string) => readerQuote({ counts: 'price', points: DAILY, own: 'USD', reader, convert, period: '1D', style: PRICE_CHANGE, dateLabel: 'Close, 00:00 UTC,' })
 export const BITCOIN_IDENTITY: InstrumentIdentity = {
   kind: 'crypto', name: 'Bitcoin', code: 'BTC', line: 'Crypto asset', lineEnd: '21 million at most',
-  ...quoted('USD', inDollars),
-  views: [{ for: { currency: 'EUR' }, ...quoted('EUR', converted.EUR) }, { for: { currency: 'GBP' }, ...quoted('GBP', converted.GBP) }],
+  ...quoted('USD'),
+  views: [{ for: { currency: 'EUR' }, ...quoted('EUR') }, { for: { currency: 'GBP' }, ...quoted('GBP') }],
 }
 
 /* ---------- A slice in a world fund ---------- */

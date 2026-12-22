@@ -4,7 +4,7 @@ import { boardHref } from './board'
 import { weightIn, weightOfCompany } from './companies'
 import { companiesOf } from './country'
 import {
-  changeFact, changeOver, commonStart, latest, paidOver, PRICE_CHANGE, rangeFact, rangeOver, rangesFor, restOf, STATISTIC_CHANGE, trendOver, usualMove,
+  changeFact, changeOver, commonStart, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangeOver, rangesFor, restOf, STATISTIC_CHANGE, trendOver, usualMove,
 } from './derive'
 import { CORE_12M, INFLATION_12M, releaseDay } from './economy'
 import { CURRENCIES, EURO_PRICE as euro, euroIn, FUND_PRICE as fundPrice, OIL_PRICE as oil } from './prices'
@@ -166,7 +166,7 @@ export const FUND = {
   identity: {
     kind: 'fund', name: 'Qa World Equity ETF', code: 'QAWLD', line: 'ETF · follows the Qa World Index',
     value: { value: latest(fundPrice).value, unit: USD, dateLabel: 'Close', date: latest(fundPrice).date },
-    change: changeOver(fundPrice, '1D', PRICE_CHANGE),
+    change: changeOver(fundPrice, '1D', PRICE_ONLY),
   } satisfies InstrumentIdentity,
   facts: [
     { key: 'cost', label: 'Yearly cost', value: { missing: 'Not reported' } },
@@ -178,7 +178,7 @@ export const FUND = {
   ] satisfies InstrumentFact[],
   /** US$ per share. The ranges carry the same lines from a common start, in percent. */
   series: FUND_LINES,
-  ranges: commonStart(FUND_LINES, rangesFor(FUND_LINES, RANGES, PRICE_CHANGE)),
+  ranges: commonStart(FUND_LINES, rangesFor(FUND_LINES, RANGES, PRICE_CHANGE).map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, basis: change.series === 'price' ? 'price' as const : 'with payouts' as const })) }))),
   connections: [
     { ...LINKS.quarters, basis: `${weightOf('qaq')} of the fund` },
     { ...LINKS.portugal, basis: `${weightOf('qab')} in Qa Banco do Atlântico` },

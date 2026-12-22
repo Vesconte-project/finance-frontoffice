@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import styles from '@/app/(app)/qa/instruments/Boards.module.css'
-import ViewControls from '@/components/charts/ViewControls'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import { instrumentTabs } from '@/lib/instruments/kinds'
 import { COUNTRY_VIEWS, VIEW_IDENTITY } from '@/lib/qa/instruments/charts-a'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 import { viewValue } from '@/lib/view-params'
@@ -22,7 +22,7 @@ export default async function ViewControlsBoard({ searchParams }: { searchParams
   const [, beside, known] = COUNTRY_VIEWS
   return (
     <>
-      <InstrumentFrame identity={VIEW_IDENTITY} basePath="/qa/instruments/charts-a/band" control={<ViewControls views={COUNTRY_VIEWS} />}>
+      <InstrumentFrame identity={VIEW_IDENTITY} basePath="/qa/instruments/charts-a/band" choices={Object.fromEntries(instrumentTabs(VIEW_IDENTITY.kind, VIEW_IDENTITY.without).map(({ key }) => [key, COUNTRY_VIEWS]))}>
         <InstrumentPanel title="What the page reads">
           <p data-read="">{[asked.currency ?? 'JPY', viewValue(beside, asked.beside), viewValue(known, asked.known)].join(', ')}</p>
         </InstrumentPanel>

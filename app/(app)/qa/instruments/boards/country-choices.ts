@@ -1,14 +1,8 @@
-import { COUNTRY_CHOICES, type CountryChoice, type CountrySlug } from '@/lib/qa/instruments/country'
-import { besideChoice, knownOnChoice } from '@/lib/instruments/view-choices'
+import type { CountryChoice, CountrySlug } from '@/lib/qa/instruments/country'
+import { countryViews } from '@/lib/qa/instruments/choices'
 import { viewValue } from '@/lib/view-params'
 
-/** The three page-wide choices of a country's board, and how its tabs read them. */
-export const countryViews = (slug: CountrySlug) => ({
-  currency: { param: 'currency' as const, own: COUNTRY_CHOICES[slug].own, note: 'Traded price', codes: COUNTRY_CHOICES[slug].codes },
-  beside: besideChoice(COUNTRY_CHOICES[slug].beside),
-  known: knownOnChoice(COUNTRY_CHOICES[slug].known),
-})
-
+/** How the tabs of a country's board read its page-wide choices. */
 export function readCountryChoice(slug: CountrySlug, asked: { get(name: string): string | null } | null): CountryChoice {
   const { currency, beside, known } = countryViews(slug)
   const money = asked?.get('currency') ?? currency.own, other = viewValue(beside, asked?.get('beside')), day = viewValue(known, asked?.get('known'))

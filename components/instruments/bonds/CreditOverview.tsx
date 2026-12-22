@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
 import Histogram from '@/components/charts/Histogram'
 import SeriesChart from '@/components/charts/SeriesChart'
+import SharedPlot from '@/components/charts/SharedPlot'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
@@ -41,11 +42,13 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
       facts={data.facts}
       lead={(
         <InstrumentPanel title="Spread" meta="Points above government">
-          <SeriesChart
-            key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" headline="level" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
-            range={range} onRangeChange={setRange} reference={{ value: own.middle, label: `${own.label}, middle since 1973` }} spans={data.recessions} fill="none"
-          />
-          {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
+          <SharedPlot>
+            <SeriesChart
+              key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" headline="level" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
+              range={range} onRangeChange={setRange} reference={{ value: own.middle, label: `${own.label}, middle since 1973` }} spans={data.recessions} fill="none"
+            />
+            {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
+          </SharedPlot>
           <ChoiceRow>
             <FilterChip label={other.label} active={both} onClick={() => setBoth((shown) => !shown)} analyticsId="credit_both" />
             <FilterChip label="US shares" active={shares} onClick={() => setShares((shown) => !shown)} analyticsId="credit_shares" />

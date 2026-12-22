@@ -1,7 +1,6 @@
 import EventLanes from '@/components/charts/EventLanes'
 import MemberChanges from '@/components/charts/MemberChanges'
 import SeriesChart from '@/components/charts/SeriesChart'
-import ViewControls from '@/components/charts/ViewControls'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -78,7 +77,6 @@ function Members({ members }: { members: IndexMembers }) {
 const boards: InstrumentBoards = {
   'sp-500': {
     identity: SP500.identity,
-    control: <ViewControls views={[{ param: 'currency', own: 'USD', note: 'Traded price', codes: ['EUR'] }]} />,
     tabs: {
       overview: () => <Overview index={SP500} />,
       members: () => <Members members={SP500_MEMBERS} />,

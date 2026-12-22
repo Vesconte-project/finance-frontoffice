@@ -5,7 +5,6 @@ import Columns from '@/components/charts/Columns'
 import River from '@/components/charts/River'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
-import ViewControls from '@/components/charts/ViewControls'
 import Waterfall from '@/components/charts/Waterfall'
 import ChapterPair from '@/components/instruments/ChapterPair'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
@@ -19,7 +18,7 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
-import { EURO_COMPANIES, EURO_IDENTITY, euroOverview, euroRates, PLURALS, READERS, readerOf } from '@/lib/qa/instruments/currency'
+import { EURO_COMPANIES, EURO_IDENTITY, euroOverview, euroRates, PLURALS, readerOf } from '@/lib/qa/instruments/currency'
 import styles from './FxCommodity.module.css'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
@@ -226,7 +225,6 @@ function Companies() {
 const boards: InstrumentBoards = {
   euro: {
     identity: EURO_IDENTITY,
-    control: <ViewControls views={[{ param: 'currency', own: 'USD', note: 'Daily rate', codes: READERS }]} />,
     tabs: {
       overview: (view) => <Overview view={view} />,
       rates: (view) => <Rates view={view} />,

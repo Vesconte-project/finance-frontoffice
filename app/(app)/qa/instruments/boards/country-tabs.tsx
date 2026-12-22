@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useSearchParams } from 'next/navigation'
 import DateSlider, { dateInForce } from '@/components/charts/DateSlider'
 import EventLanes from '@/components/charts/EventLanes'
 import MatchedColumns from '@/components/charts/MatchedColumns'
@@ -23,6 +22,7 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
+import { useViewParams } from '@/hooks/useViewValue'
 import { everyOption } from '@/lib/choice'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
@@ -31,6 +31,8 @@ import {
   releaseMoves, RETURN_PERIODS, returnDates, returnWindow, type CountrySlug, type ReleaseMeasureKey,
 } from '@/lib/qa/instruments/country'
 import { countryFigures } from '@/lib/qa/instruments/countries'
+import { countryViews } from '@/lib/qa/instruments/choices'
+import { viewOptions } from '@/lib/view-params'
 import { readCountryChoice } from './country-choices'
 
 /**
@@ -42,8 +44,7 @@ const PERCENT = { kind: 'percent' } as const
 const LINK = { kind: 'index' } as const
 const percent = (value: number) => formatInstrumentValue(value, PERCENT)
 
-const useChoice = (slug: CountrySlug) => readCountryChoice(slug, useSearchParams())
-
+const useChoice = (slug: CountrySlug) => readCountryChoice(slug, useViewParams())
 
 export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   const choice = useChoice(slug)
@@ -126,7 +127,11 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   const sorted = sort === 'home' ? [...companies].sort((a, b) => b.shares[0] - a.shares[0]) : companies
   const outside = outsideEarners(slug, choice, outSector, outBy)
   const list = companyList(slug, choice, set, sector, order)
-  const ten = view.concentration.series[0].points
+  // Each of these two is set beside another market by itself: the tab's main chart is not.
+  const others = viewOptions(countryViews(slug).beside)
+  const [weighed, setWeighed] = useState('none'), [owned, setOwned] = useState('none')
+  const besideOf = (key: string) => (key === 'none' ? view : countryCompanies(slug, { ...choice, beside: key }))
+  const { concentration } = besideOf(weighed), { owners } = besideOf(owned)
   return (
     <InstrumentPage
       lead={(
@@ -173,15 +178,16 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
       </ResearchChapter>
       <ChapterPair>
         <ResearchChapter id="concentration" label="Weight of the largest" measure={COLOURS.revenue}>
-          <InstrumentPanel>
-            <LeadStat label="Top 10 companies" value={percent(ten[ten.length - 1].value)} context="of the market’s value" />
-            <SeriesChart ariaLabel="Share of the largest companies" headline="level" unit={PERCENT} series={view.concentration.series} ranges={view.concentration.ranges} defaultRange="All" fill="none" height="16rem" />
+          <InstrumentPanel meta="Of the market’s value">
+            <ChoiceRow><ChoiceControl label="Beside" value={weighed} onChange={setWeighed} options={others} /></ChoiceRow>
+            <SeriesChart ariaLabel="Share of the largest companies" headline="level" unit={PERCENT} key={weighed} series={concentration.series} ranges={concentration.ranges} defaultRange="All" fill="none" height="16rem" />
           </InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="owners" label="Who owns them" measure={COLOURS.dividends}>
-          <InstrumentPanel note={`Reported holdings, ${formatInstrumentDate(view.owners.date)}`}>
-            <LeadStat label={view.owners.parts[3]} value={percent(view.owners.rows[0].shares[3])} context="of the whole market" />
-            <SplitRows ariaLabel="Owners by kind" itemName="Company" parts={view.owners.parts} rows={view.owners.rows} written={3} />
+          <InstrumentPanel note={`Reported holdings, ${formatInstrumentDate(owners.date)}`}>
+            <ChoiceRow><ChoiceControl label="Beside" value={owned} onChange={setOwned} options={others} /></ChoiceRow>
+            <LeadStat label={owners.parts[3]} value={percent(owners.rows[0].shares[3])} context="of the whole market" />
+            <SplitRows ariaLabel="Owners by kind" itemName="Company" parts={owners.parts} rows={owners.rows} written={3} />
           </InstrumentPanel>
         </ResearchChapter>
       </ChapterPair>

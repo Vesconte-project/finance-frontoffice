@@ -16,6 +16,34 @@ export type ViewChoice = {
   defaultValue?: string
 }
 
+/** The reader's currency: the same `?currency=` choice as on a company page. */
+export type CurrencyView = {
+  param: 'currency'
+  /** The currency the page's value is quoted in, which is the default. */
+  own: string
+  /** What stands beside it in the list: "Traded price", "Daily rate". */
+  note?: string
+  /** Codes, when a page takes fewer than the site converts to. Left out, all of those. */
+  codes?: readonly string[]
+}
+export type PageView = CurrencyView | ViewChoice
+/** Three at most: a fourth choice belongs in the block it changes. */
+export type PageViews = readonly PageView[]
+
+/**
+ * The page-wide choices of each tab, by tab key: the ones its main chart follows, and no other.
+ * The band draws them and every block of the tab reads them. A tab left out has none: a choice
+ * that changes one of its blocks stands in that block.
+ */
+export type TabChoices = Readonly<Record<string, PageViews>>
+
+type Address = { get(name: string): string | null } | null | undefined
+
+/** An address as a tab reads it: a choice carried from another tab and not offered here says nothing. */
+export const offeredIn = (views: PageViews, from: Address): { get(name: string): string | null } => ({
+  get: (name) => (views.some((view) => view.param === name) ? from?.get(name) ?? null : null),
+})
+
 export function withViewParam(href: string, param: ViewParam, value: string | null): string {
   const [pathAndQuery, hash] = href.split('#', 2)
   const [path, query = ''] = pathAndQuery.split('?', 2)
@@ -33,6 +61,9 @@ export function carryViewParams(href: string, from: { get(name: string): string 
     return value ? withViewParam(to, param, value) : to
   }, href)
 }
+
+/** The options of a choice for a control inside a block, where a tab offers it there and not in the band. */
+export const viewOptions = (choice: ViewChoice): { key: string; label: string }[] => choice.options.map(({ value, label }) => ({ key: value, label }))
 
 export const viewDefault = (choice: ViewChoice): string => choice.defaultValue ?? choice.options[0]?.value ?? ''
 

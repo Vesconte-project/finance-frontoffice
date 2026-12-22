@@ -26,6 +26,12 @@
   color: var(--surface);
 }
 
+.refused {
+  align-self: center;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
 .all {
   display: none;
 }

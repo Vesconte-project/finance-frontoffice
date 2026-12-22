@@ -5,8 +5,9 @@ import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments
 import type { InstrumentSeries, InstrumentUnit } from '../../instruments/view'
 import { boardHref } from './board'
 import { stockHref } from './companies'
-import { changeOver, latest, paidOver, PRICE_CHANGE, rangeFact, rangesFor, RATE_CHANGE } from './derive'
+import { paidOver, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE } from './derive'
 import { PERIODS } from './fund'
+import { readerQuote } from './reader-money'
 import { actsLike, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { round, sum } from './sums'
@@ -109,10 +110,8 @@ const MEASURES: DotMeasure[] = [
   { key: 'gap', label: 'Gap to index a year', unit: EXACT, signed: true, from: -0.4, to: 0.1 },
 ]
 const peer = (code: string, name: string, cost: number, size: number, gap: number): DotItem => ({ key: code, code, name, href: stockHref(code), values: [cost, size, gap] })
-const converted = (currency: string) => {
-  const own = inCurrency(PRICE, currency, 2)
-  return { value: { value: latest(own).value, unit: { kind: 'money' as const, currency }, dateLabel: 'Close', date: LAST_DAY }, change: changeOver(own, '1D', PRICE_CHANGE) }
-}
+const converted = (currency: string) =>
+  readerQuote({ counts: 'price', points: PRICE, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader, 2), period: '1D', style: PRICE_ONLY })
 
 export const QABND: FundOverview = {
   identity: { kind: 'fund', name: 'Qa US Bond ETF', code: 'QABND', line: 'ETF', lineEnd: 'follows the Qa US Bond Index', ...converted('USD'), views: [{ for: { currency: 'EUR' }, ...converted('EUR') }] },

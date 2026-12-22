@@ -11,7 +11,8 @@ import { decisionDays, policyMonths, policyOn } from './banks'
 import { boardHref } from './board'
 import { weightIn, weightOfCompany } from './companies'
 import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type OwnMarket } from './countries'
-import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver as trend } from './derive'
+import { changeOver, latest, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, trendOver as trend, WITH_DIVIDENDS } from './derive'
+import { MONEY_NAMES, readerQuote } from './reader-money'
 import { EXPECTED_INFLATION, INFLATION_12M, jobsDay, releaseDay } from './economy'
 import { RELEASES } from './macro'
 import { EURO_PRICE, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
@@ -145,7 +146,7 @@ function weekdayAfter(date: string): string {
 }
 
 const upTo = (points: readonly SeriesPoint[], date: string | null) => (date === null ? [...points] : points.filter((point) => point.date <= date))
-export const marketIn = remember((slug: CountrySlug, currency: string) => inMoney(localMarket(slug), MARKETS[slug].currency, currency, 1))
+export const marketIn = remember((slug: CountrySlug, currency: string) => inMoney(localMarket(slug), MARKETS[slug].currency, currency, 4))
 
 /** What a holder's money grew to when payouts went back in: one price behind both. */
 function withPayments(points: readonly SeriesPoint[], yearly: number): SeriesPoint[] {
@@ -172,17 +173,13 @@ export const COUNTRY_CHOICES = {
   japan: { own: 'JPY', codes: ['JPY', 'EUR', 'USD'], beside: [{ value: 'united-states', label: 'United States' }, { value: 'world', label: 'World' }], known: ['2024-12-31'] },
 } as const satisfies Record<CountrySlug, { own: string; codes: readonly string[]; beside: readonly { value: string; label: string }[]; known: readonly string[] }>
 
-const MONEY_NAMES: Record<string, string> = { EUR: 'euros', USD: 'dollars', JPY: 'yen', GBP: 'pounds' }
 const lastDay = (choice: CountryChoice) => choice.known ?? LAST_DAY
 
 /* ---------- Band ---------- */
 
 export function countryQuote(slug: CountrySlug, currency: string, known: string | null): { value: InstrumentValue; change: InstrumentChange | null } {
-  const points = upTo(marketIn(slug, currency), known)
-  return {
-    value: { value: latest(points).value, unit: { kind: 'index' }, lead: MARKETS[slug].index, dateLabel: 'Close', date: latest(points).date },
-    change: changeOver(points, '1Y', PRICE_CHANGE),
-  }
+  const { currency: own, index } = MARKETS[slug]
+  return readerQuote({ counts: 'level', points: upTo(localMarket(slug), known), own, reader: currency, convert: (points, reader) => inMoney(points, own, reader, 4), period: '1Y', style: PRICE_ONLY, lead: index })
 }
 
 export function countryIdentity(slug: CountrySlug): InstrumentIdentity {
@@ -250,7 +247,7 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
     total: { name: currency === own ? 'Return a year' : 'My return a year', value: total },
     range: {
       key: 'window', from,
-      changes: series.filter((item) => item.key !== 'next').map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100, 1), unit: 'percent' as const, tone: 'price' as const, period: `since ${formatInstrumentDate(from.slice(0, 7))}` })),
+      changes: series.filter((item) => item.key !== 'next').map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100, 1), ...WITH_DIVIDENDS, period: `since ${formatInstrumentDate(from.slice(0, 7))}` })),
     },
   }
 })
@@ -653,7 +650,8 @@ function connections(slug: CountrySlug, known: string | null): Connection[] {
 
 export const countryOverview = remember((slug: CountrySlug, choice: CountryChoice): CountryOverview => {
   const { currency, known } = choice, spec = MARKETS[slug], figures = countryFigures(slug), day = lastDay(choice)
-  const market = upTo(marketIn(slug, currency), known)
+  // A published level stays as published, whatever the reader's currency (`reader-money.ts`).
+  const market = upTo(localMarket(slug), known)
   const priced = PRICE_TO_PROFIT(slug).filter((point) => point.date <= day.slice(0, 7)), now = latest(priced).value
   const below = Math.round((priced.filter((point) => point.value < now).length / priced.length) * 100)
   const value = marketValue(slug, currency, known)
@@ -786,7 +784,7 @@ function releaseHistory(slug: CountrySlug, choice: CountryChoice): ReleaseHistor
 
 export const biggestDays = remember((slug: CountrySlug, choice: CountryChoice, years: 3 | 10 | 26): BigDays => {
   const day = lastDay(choice), from = years === 26 ? '2000-01-04' : `${Number(day.slice(0, 4)) - years}${day.slice(4)}`
-  const points = upTo(marketIn(slug, choice.currency), choice.known).filter((point) => point.date >= from)
+  const points = upTo(localMarket(slug), choice.known).filter((point) => point.date >= from)
   const moves = [...dailyMoves(slug, choice.currency)].filter(([date]) => date > from && date <= day).sort((a, b) => b[1] - a[1])
   const mark = ([date, change]: [string, number]): LineMark => {
     const rule = RULES[slug].find((candidate) => datesOf(candidate, addDays(date, -4), date).some((out) => reactsOn(candidate, out) === date))

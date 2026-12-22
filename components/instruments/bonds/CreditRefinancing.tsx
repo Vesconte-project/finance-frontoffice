@@ -9,12 +9,11 @@ import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
-import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditRefinancing as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { formatMonthTick } from '@/lib/format-date'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import type { ViewChoice } from '@/lib/view-params'
+import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
 import styles from './Bonds.module.css'
 
 const DOLLARS: InstrumentUnit = { kind: 'money-compact', currency: 'USD' }
@@ -25,7 +24,7 @@ const AHEAD = [{ key: '1', label: '1 year' }, { key: '2', label: '2 years' }, { 
 
 /** What companies must renew: how much and when, at what new cost, and whether lenders are open. */
 export default function CreditRefinancing({ data, gradeView }: { data: Data; gradeView: ViewChoice }) {
-  const grade = useViewValue(gradeView)
+  const [grade, setGrade] = useState(viewDefault(gradeView))
   const gradeName = gradeView.options.find((option) => option.value === grade)!.label
   const [sector, setSector] = useState('all')
   const [debts, setDebts] = useState('bonds')
@@ -67,7 +66,10 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
       <ResearchChapter id="cost" label="What renewing costs" measure={COST}>
         <PanelPair inside>
           <InstrumentPanel title="Old coupon, new yield" meta={`${gradeName}, by year due`}>
-            <ChoiceRow><ChoiceControl analyticsId="credit_cost_sector" label="Sector" value={costSector} onChange={setCostSector} options={data.sectors} /></ChoiceRow>
+            <ChoiceRow>
+              <ChoiceControl analyticsId="credit_cost_grade" label={gradeView.label} value={grade} onChange={setGrade} options={viewOptions(gradeView)} />
+              <ChoiceControl analyticsId="credit_cost_sector" label="Sector" value={costSector} onChange={setCostSector} options={data.sectors} />
+            </ChoiceRow>
             <DotRows
               ariaLabel="Coupon falling due and the yield of a new bond, by year" unit={YIELD} joined rowName="Year due" endName="Difference"
               legend={[{ look: 'ring', label: 'Coupon now' }, { look: 'measureDot', label: 'Yield of a new bond' }]}
