@@ -9,10 +9,9 @@ import PlaceMap from '@/components/charts/PlaceMap'
 import PriceLanes from '@/components/charts/PriceLanes'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
-import AlignedCharts from '@/components/instruments/AlignedCharts'
 import ChapterPair from '@/components/instruments/ChapterPair'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
 import ExposureLedger from '@/components/instruments/ExposureLedger'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ForecastMisses from '@/components/instruments/market/ForecastMisses'
@@ -20,6 +19,7 @@ import market from '@/components/instruments/market/Market.module.css'
 import RegionBars from '@/components/instruments/market/RegionBars'
 import PanelPair from '@/components/instruments/PanelPair'
 import RankedBars from '@/components/instruments/RankedBars'
+import Related from '@/components/instruments/Related'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -29,7 +29,7 @@ import type { InstrumentUnit } from '@/lib/instruments/view'
 import { FUND_NAMES } from '@/lib/qa/instruments/companies'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import {
-  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADE_VIEW, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_MOVED, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
+  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADE_VIEW, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_MOVED, OIL_SUPPLY, oilOverview, oilStudy, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
 } from '@/lib/qa/instruments/commodity'
 import { LAST_DAY } from '@/lib/qa/instruments/seed'
 import { viewValue } from '@/lib/view-params'
@@ -49,41 +49,26 @@ const cross = (first: readonly string[], second: readonly string[]) => first.fla
 
 function Overview({ view }: { view: BoardView }) {
   const grade = viewValue(GRADE_VIEW, view.grade) as Grade
-  const page = oilOverview(grade)
+  const page = oilOverview(grade), study = oilStudy(grade)
   const money: PanelChoice = { key: 'money', label: 'Prices', options: options(['asTraded', 'Price'], ['afterInflation', 'After inflation']) }
   const kinds = ['asTraded', 'afterInflation'] as const
   return (
     <InstrumentPage
-      facts={page.facts}
-      lead={(
-        <SwitchPanel
-          title="Price"
-          lead
-          choices={[money]}
-          metas={{ asTraded: `${grade} spot, US$ a barrel`, afterInflation: `${grade} spot, in Nov 2026 US$` }}
-          views={views(kinds, (kind) => (
-            <SeriesChart ariaLabel="Price" headline="return" unit={USD} series={page.price[kind as typeof kinds[number]].series} ranges={page.price[kind as typeof kinds[number]].ranges} defaultRange="All" marks={page.shocks} />
-          ))}
-        />
-      )}
-      rail={<ConnectedTo connections={page.connections} miniPeriod="12 months" />}
+      lead={<InstrumentHero label="Price" view={study} context={`${grade}, US$ a barrel`} defaultRange="5Y" />}
     >
-      <ResearchChapter id="returns" label="Change by period" measure={MEASURES.revenue}>
+      <ResearchChapter id="returns" label="Change by period">
         <InstrumentPanel meta={`${grade} spot, to ${formatInstrumentDate(LAST_DAY)}`}>
           <RankedBars ariaLabel="Change of the price by period" unit={PERCENT} signed="price" rows={page.returns} />
         </InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="moves-with" label="Price, storage and dollar" measure={MEASURES.revenue}>
-        <AlignedCharts meta={`${grade} spot, US$ a barrel`} unit={USD} price={page.drivers.price} drivers={page.drivers.by} />
-      </ResearchChapter>
-      <ResearchChapter id="falls" label="Deepest falls" measure="var(--down)">
+      <ResearchChapter id="falls" label="Deepest falls">
         <SwitchPanel
           metas={{ asTraded: `${grade} spot, daily closes`, afterInflation: `${grade} spot, in Nov 2026 US$` }}
           choices={[money]}
           views={views(kinds, (kind) => <FallsChart ariaLabel="Below the last high" data={page.falls[kind as typeof kinds[number]]} />)}
         />
       </ResearchChapter>
-      <ResearchChapter id="when-others-fall" label="Oil and other assets" measure={MEASURES.revenue}>
+      <ResearchChapter id="when-others-fall" label="Oil and other assets">
         <SwitchPanel
           meta="One dot a quarter"
           choices={[{ key: 'other', label: 'Compare', options: options(['shares', 'Shares'], ['bonds', 'Bonds']) }]}
@@ -100,6 +85,7 @@ function Overview({ view }: { view: BoardView }) {
           ))}
         />
       </ResearchChapter>
+      <Related label="Related companies" name="Oil" said="oil" line={page.lastYear} connections={page.connections} />
     </InstrumentPage>
   )
 }

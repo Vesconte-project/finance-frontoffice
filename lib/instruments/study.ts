@@ -1,0 +1,41 @@
+import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesMark, SeriesPoint, SeriesRange } from './view'
+
+/**
+ * What the first chapter of an instrument page is drawn from (`InstrumentHero`): the subject
+ * over time, and the few readings it is studied by, each with its own history and its usual
+ * range. Every usual range, place and change arrives as a field.
+ */
+
+/** One reading: a row beside the chart, and the lower pane when it is the chosen one. */
+export type StudyMeasure = {
+  key: string
+  /** One or two words, on the row: "Valuation". */
+  label: string
+  /** What is counted, over the lower pane: "Price to expected profit". */
+  name: string
+  href?: string
+  unit: InstrumentUnit
+  points: readonly SeriesPoint[]
+  /** `steps` for a figure in force until the next one. */
+  draw?: 'line' | 'steps'
+  /** The usual range: one for all dates, or one for each. */
+  usual?: { low: number; high: number } | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+  /** Where today's value stands: its lowest and highest, and the usual range of today. */
+  place: { low: number; high: number; usual: readonly [low: number, high: number] }
+}
+
+export type StudyView = {
+  /** One to three lines on one scale. The first is the subject. */
+  series: readonly InstrumentSeries[]
+  unit: InstrumentUnit
+  /** Shortest first. */
+  ranges: readonly SeriesRange[]
+  /** What happened, read with its day. */
+  marks?: readonly SeriesMark[]
+  /** What comes next for it: "Storage report". */
+  next?: { label: string; date: InstrumentDate; href?: string }
+  /** The first is shown first. */
+  measures: readonly StudyMeasure[]
+  /** What the shaded range of every reading is: "Usual range, 20 years". */
+  usualLabel: string
+}

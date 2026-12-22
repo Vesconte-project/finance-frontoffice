@@ -194,6 +194,8 @@ export type Connection = {
   key: string
   kind: InstrumentKind
   name: string
+  /** The name where there is little room, on the orbit: "QAE", "Krone". */
+  short?: string
   href?: string
   /** Why it is here: "reports in EUR". A connection without one is not shown. */
   basis: string
@@ -201,4 +203,8 @@ export type Connection = {
   mini?: readonly (number | null)[]
   /** What `mini` draws, first value to last: percent for a price, points for a rate. */
   change?: InstrumentChange
+  /** How closely it moved with this instrument over one year, by weekly changes: 1 together, -1 opposite. `Related` draws only those that have it. */
+  tie?: number
+  /** Its sector on the orbit: a part of the world for a country, an industry for a company. */
+  group?: string
 }

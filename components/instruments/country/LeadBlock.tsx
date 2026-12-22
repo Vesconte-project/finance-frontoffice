@@ -1,6 +1,5 @@
 import SeriesChart from '@/components/charts/SeriesChart'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import type { CountryLead } from '@/lib/instruments/country'
 import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -19,7 +18,6 @@ export default function LeadBlock({ lead }: { lead: CountryLead }) {
     <ResearchChapter
       id="lead"
       label={lead.title}
-      measure={COLOURS.dividends}
       lead={stat ? <LeadStat label={stat.label} value={stat.signed ? formatSignedInstrumentValue(stat.value, stat.unit) : formatInstrumentValue(stat.value, stat.unit)} tone={changeTone(stat.value, stat.signed)} context={stat.context} /> : undefined}
     >
       <InstrumentPanel meta={lead.meta}>

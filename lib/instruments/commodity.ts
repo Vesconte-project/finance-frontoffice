@@ -19,6 +19,8 @@ export type CommodityOverview = {
   price: { asTraded: LinesView; afterInflation: LinesView }
   /** Named supply shocks. */
   shocks: readonly SeriesMark[]
+  /** Its own last 12 months as a small line, behind the ones of what it moves with. */
+  lastYear: Connection['mini']
   /** The price and each thing that moves with it, on the same ranges. */
   drivers: { price: LinesView; by: readonly { key: string; label: string; unit: string; view: LinesView }[] }
   /** Month ends, percent below the highest of the three years before. */

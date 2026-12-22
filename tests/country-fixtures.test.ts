@@ -128,7 +128,7 @@ test('what stands beside a country follows the reader’s currency', () => {
     const row = countriesView(currency, OWN_MARKETS, dollarYears(currency)).rows.find((item) => item.key === name)!
     assert.ok(Math.abs(changeOf(slug, key, currency) - row.values.year!) < 0.06, `${name} ${currency}: ${changeOf(slug, key, currency)}, ${row.values.year}`)
   }
-  for (const key of ['fund', 'oil']) assert.notEqual(changeOf('portugal', key, 'EUR'), changeOf('portugal', key, 'USD'), key)
+  for (const [slug, key] of [['japan', 'fund'], ['japan', 'oil'], ['portugal', 'italy'], ['portugal', 'japan']] as const) assert.notEqual(changeOf(slug, key, 'EUR'), changeOf(slug, key, 'USD'), `${slug} ${key}`)
 })
 
 for (const slug of SLUGS) {

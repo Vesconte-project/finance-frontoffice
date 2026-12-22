@@ -3,6 +3,8 @@ import type {
 } from '../../instruments/view'
 import type { Fall } from '../../instruments/charts-time'
 import type { HistogramBin } from '../../instruments/charts-rows'
+import type { StudyMeasure } from '../../instruments/study'
+import { seeded } from './seed'
 import { round } from './sums'
 
 /**
@@ -136,6 +138,35 @@ export function trendOver(points: readonly SeriesPoint[], key: SpanKey, style: C
   }
   const steps = Math.min(40, shown.length)
   return { change, mini: Array.from({ length: steps }, (_, index) => shown[Math.round((index / (steps - 1)) * (shown.length - 1))].value) }
+}
+
+/** The middle half of the last 20 years: a quarter of the values lie below it and a quarter above. */
+export function middleHalf(points: readonly SeriesPoint[]): { low: number; high: number } {
+  const sorted = within(points, '20Y').map((point) => point.value).sort((a, b) => a - b), at = (share: number) => sorted[Math.round((sorted.length - 1) * share)]
+  return { low: at(0.25), high: at(0.75) }
+}
+
+/** A reading's usual range over 20 years, and where today stands in all it has been: `...standing(priced)`. */
+export function standing(points: readonly SeriesPoint[], usual = middleHalf(points)): Pick<StudyMeasure, 'usual' | 'place'> {
+  const { low, high } = rangeOver(points, '20Y', { kind: 'index' })
+  return { usual, place: { low, high, usual: [usual.low, usual.high] } }
+}
+
+/**
+ * A made-up year of something that moves with `own` as closely as `tie` says, and ends at
+ * `change`: `beside(OIL_PRICE, 0.7, 12.4, 31)`. For the small lines of what has no series here.
+ */
+export function beside(own: readonly SeriesPoint[], tie: number, change: number, seed: number, style: ChangeStyle = PRICE_CHANGE): Required<Pick<Connection, 'mini' | 'change'>> {
+  const line = trendOver(own, '1Y', PRICE_CHANGE).mini.map((value) => value ?? 0), last = line.length - 1, random = seeded(seed)
+  const level = (values: readonly number[]) => values.map((value, index) => value - values[0] - (index / last) * (values[last] - values[0]))
+  const size = (values: readonly number[]) => Math.max(...values.map(Math.abs)) || 1
+  let step = 0
+  const shape = level(line), noise = level(line.map(() => (step = step * 0.8 + random() - 0.5)))
+  const swing = Math.max(6, Math.abs(change) * 0.6)
+  return {
+    change: { value: change, period: 'in 1 year', ...style },
+    mini: shape.map((value, index) => round(100 + (change * index) / last + swing * ((tie * value) / size(shape) + ((1 - Math.abs(tie)) * noise[index]) / size(noise)), 2)),
+  }
 }
 
 /** A chart's ranges, each with the change over it: `rangesFor(series, ['1Y', '5Y', 'All'], PRICE_CHANGE)`. */

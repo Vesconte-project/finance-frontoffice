@@ -1,0 +1,57 @@
+.year {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.line {
+  height: 64px;
+  margin-top: 0.25rem;
+}
+
+.line path:last-of-type {
+  stroke: var(--accent);
+}
+
+.keys,
+.change {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.keys i {
+  width: 12px;
+  border-top: 2px solid var(--accent);
+}
+
+.keys [data-behind] i {
+  border-color: var(--text-muted);
+}
+
+.change strong {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.change strong[data-tone='up'] {
+  color: var(--up-ink, var(--up));
+}
+
+.change strong[data-tone='down'] {
+  color: var(--down);
+}

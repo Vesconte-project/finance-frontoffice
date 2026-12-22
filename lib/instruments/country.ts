@@ -100,6 +100,8 @@ export type CountryOverview = {
   connections: readonly Connection[]
   /** The money the changes of their prices are read in: "in euros". */
   pricesIn: string
+  /** The market's own last 12 months as a small line, behind the ones of what it moves with. */
+  lastYear: Connection['mini']
 }
 
 /* ---------- Companies ---------- */
