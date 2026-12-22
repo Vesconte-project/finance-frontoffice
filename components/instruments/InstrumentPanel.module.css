@@ -23,6 +23,13 @@
 @media (max-width: 767.98px) {
   .panel {
     gap: 0.375rem;
+    padding: 0.875rem;
+  }
+
+  /* The touch area of a table's name is taller than its words: its own room ends the card. */
+  .panel:not(:has(> .note)) > :last-child :global([data-chart-table]:last-child),
+  .panel > :global([data-chart-table]:last-child) {
+    margin-bottom: -0.625rem;
   }
 }
 

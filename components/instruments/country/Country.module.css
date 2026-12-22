@@ -173,6 +173,21 @@ a.stateRow:hover .stateName {
   transform: translateX(-100%);
 }
 
+/* On a phone the date stands beside the name. */
+@container instrument-panel (width < 30rem) {
+  .stateRow {
+    gap: 0.25rem 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .stateRow > span:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.5rem;
+  }
+}
+
 @container instrument-panel (width >= 30rem) {
   .stateRow {
     grid-template-columns: 7.5rem minmax(0, 1fr) 5rem;
@@ -263,6 +278,25 @@ a.stateRow:hover .stateName {
 .changeItem span {
   color: var(--text-body);
   font-size: 0.8125rem;
+}
+
+/* A phone reads the day and the figure on one line, over it what happened. */
+@media (max-width: 767.98px) {
+  .changeItem {
+    padding-block: 0.375rem;
+  }
+
+  .changeItem > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+    align-items: baseline;
+  }
+
+  .changeItem strong {
+    flex: 0 0 100%;
+    order: -1;
+  }
 }
 
 .changes li[data-on] strong,

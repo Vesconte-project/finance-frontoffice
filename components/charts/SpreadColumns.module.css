@@ -35,7 +35,7 @@
 
 .plot {
   position: relative;
-  height: clamp(15rem, 12rem + 8vw, 19rem);
+  height: calc(clamp(15rem, 12rem + 8vw, 19rem) * var(--plot-scale, 1));
   min-width: 0;
   margin-bottom: 1.125rem;
   border-radius: 6px;
@@ -43,7 +43,7 @@
 }
 
 .plot[data-level='true'] {
-  height: clamp(21rem, 18rem + 9vw, 26rem);
+  height: calc(clamp(21rem, 18rem + 9vw, 26rem) * var(--plot-scale, 1));
 }
 
 .plot:focus-visible {

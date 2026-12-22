@@ -55,6 +55,32 @@ export function keepClear<T extends Box>(boxes: readonly T[], taken: readonly Bo
   return kept
 }
 
+/** A name to stand beside its mark: the mark's middle, how far it reaches, how wide the words are. */
+export type NamedMark = Place & { key: string; label: string; reach: number; wide: number }
+
+/**
+ * Names beside their marks, the more important first. Each takes the first free place of
+ * eight around its mark, covering no other mark, no name already placed and nothing in
+ * `taken`, inside `within`; with no free place it is left out, for the reading to say.
+ */
+export function namesBeside(marks: readonly NamedMark[], dots: readonly (Place & { r: number })[], taken: readonly Box[], within: Box): (Box & { key: string; label: string })[] {
+  const kept: (Box & { key: string; label: string })[] = []
+  const covers = (box: Box, dot: Place & { r: number }) =>
+    Math.hypot(dot.x - Math.max(box.left, Math.min(box.right, dot.x)), dot.y - Math.max(box.top, Math.min(box.bottom, dot.y))) < dot.r + 1
+  for (const { key, label, x, y, reach, wide } of marks) {
+    const beside = reach + 5, slant = reach * 0.7 + 3
+    const spots: [left: number, middle: number][] = [
+      [x + beside, y], [x - beside - wide, y], [x - wide / 2, y - reach - 10], [x - wide / 2, y + reach + 10],
+      [x + slant, y - slant - 6], [x + slant, y + slant + 6], [x - slant - wide, y - slant - 6], [x - slant - wide, y + slant + 6],
+    ]
+    const box = spots
+      .map(([left, middle]) => ({ key, label, left, right: left + wide, top: middle - 7, bottom: middle + 7 }))
+      .find((spot) => keepClear([spot], [...taken, ...kept], within).length > 0 && !dots.some((dot) => covers(spot, dot)))
+    if (box) kept.push(box)
+  }
+  return kept
+}
+
 /** A curve as solid stretches, joined by dashed ones across the terms that have no value. */
 export function curveStretches(points: readonly (Place | null)[]): { points: Place[]; dashed: boolean }[] {
   const stretches: { points: Place[]; dashed: boolean }[] = []

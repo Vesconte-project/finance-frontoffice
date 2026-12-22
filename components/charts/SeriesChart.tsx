@@ -287,7 +287,7 @@ export default function SeriesChart({
       <div
         ref={plotRef}
         className={styles.plot}
-        style={{ minHeight: height }}
+        style={{ minHeight: `calc(${height} * var(--plot-scale, 1))` }}
         role="slider"
         tabIndex={0}
         aria-label={ariaLabel}

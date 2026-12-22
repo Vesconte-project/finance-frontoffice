@@ -8,7 +8,7 @@ import ChartTable from '@/components/charts/ChartTable'
 import { ChartLegend, Reading, ReadingBody, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ScatterAxis, ScatterFit, ScatterItem } from '@/lib/instruments/charts-time'
-import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { domainOf, namesBeside, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './ScatterPath.module.css'
@@ -17,8 +17,9 @@ const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSigne
 
 /**
  * Two measures, one dot for each country, company, week or release. The middle of each
- * measure cuts the plot in four; names stand only beside what is chosen or stands out, and
- * the chosen one shows the way it came, when it has one.
+ * measure cuts the plot in four; names stand only beside what is chosen or stands out, the
+ * largest first, where they cover no dot and no other name; the rest is read by touch, hover or
+ * focus. The chosen one shows the way it came, when it has one.
  *
  * Reading: the dot nearest the pointer. Arrow keys move through the dots from left to
  * right with one tab stop. A dot that stands for a page is a link: Enter or a click opens
@@ -133,19 +134,18 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
               const wide = name.label.length * 6.6, left = name.anchor === 'start' ? name.x : name.x - wide
               return { left, right: left + wide, top: name.y - 11, bottom: name.y + 4 }
             }))
-            const start = trail && current?.trail ? { label: formatInstrumentDate(current.trail[0].date), at: trail[0] } : null
+            const start = trail && current?.trail ? { ...trail[0], key: 'trail-start', label: formatInstrumentDate(current.trail[0].date), reach: 3.5 } : null
+            // The one read first, then the page's own, then the largest of those that stand out.
             const named = [
               ...(current ? [current] : []),
-              ...placed.filter((item) => item.key !== lit && (item.standsOut || item.key === chosen)),
-            ]
-            const names = keepClear(named.flatMap((item) => {
-              const label = item.short ?? item.name
-              const wide = label.length * 6.9 + 4
-              const spot = { x: x(item.x), y: y(item.y) }
-              const reach = radiusOf(item) + 5
-              const left = spot.x + reach + wide <= box.right ? spot.x + reach : spot.x - reach - wide
-              return [{ key: item.key, label, x: left, y: spot.y + 4, left, right: left + wide, top: spot.y - 8, bottom: spot.y + 8 }]
-            }), taken)
+              ...placed.filter((item) => item.key !== lit && (item.standsOut || item.key === chosen)).sort((a, b) => Number(b.key === chosen) - Number(a.key === chosen) || (b.size ?? 0) - (a.size ?? 0)),
+            ].map((item) => ({ key: item.key, label: item.short ?? item.name, x: x(item.x), y: y(item.y), reach: radiusOf(item) + (item.key === lit ? 1.5 : 0) }))
+            const names = namesBeside(
+              [...named.slice(0, 1), ...(start ? [start] : []), ...named.slice(1)].map((name) => ({ ...name, wide: name.label.length * 6.9 + 4 })),
+              [...places.map((place, index) => ({ ...place, r: radiusOf(placed[index]) })), ...(trail?.map((step) => ({ ...step, r: 3 })) ?? [])],
+              taken,
+              { left: 0, right: box.right, top: 0, bottom: box.bottom },
+            )
             const read = (event: PointerEvent<SVGSVGElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
               const nearest = nearestPlace(places, event.clientX - frame.left, event.clientY - frame.top, 44)
@@ -201,8 +201,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                     {current && at ? <circle cx={at.x} cy={at.y} r={radiusOf(current) + 1.5} className={styles.dot} data-open={kinds && !current.filled ? 'true' : undefined} data-lit="true" data-own={current.key === chosen ? 'true' : undefined} /> : null}
                     {cornerNames.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.corner}>{name.label}</text>)}
                     {middles.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor={name.anchor} className={styles.middleName}>{name.label}</text>)}
-                    {start ? <text x={Math.max(30, Math.min(box.right - 30, start.at.x))} y={start.at.y + (at && start.at.y > at.y ? 17 : -9)} textAnchor="middle" className={styles.middleName}>{start.label}</text> : null}
-                    {names.map((name) => <text key={name.key} x={name.x} y={name.y} className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
+                    {names.map((name) => <text key={name.key} x={name.left} y={(name.top + name.bottom) / 2 + 4} className={name.key === 'trail-start' ? styles.middleName : styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
                   </g>
                 </svg>
                 {active && current && at && !compact ? <Reading at={at} bounds={{ width, height }} title={titleOf(current)} rows={rowsOf(current)} note={noteOf(current)} /> : null}

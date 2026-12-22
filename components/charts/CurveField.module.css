@@ -7,7 +7,7 @@
 
 .plot {
   position: relative;
-  height: clamp(15rem, 10rem + 14vw, 23rem);
+  height: calc(clamp(15rem, 10rem + 14vw, 23rem) * var(--plot-scale, 1));
   min-width: 0;
   border-radius: 6px;
   outline-offset: 4px;

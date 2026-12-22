@@ -4,8 +4,10 @@ import OfferedChoices from '@/components/instruments/OfferedChoices'
 import InstrumentBand from '@/components/instruments/InstrumentBand'
 import { InstrumentTabSwipe } from '@/components/instruments/InstrumentTabs'
 import TickerUniverse from '@/components/stocks/TickerUniverse'
+import page from '@/components/instruments/InstrumentPage.module.css'
 import { instrumentTabs } from '@/lib/instruments/kinds'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
+import { cn } from '@/lib/utils'
 import type { TabChoices } from '@/lib/view-params'
 
 /**
@@ -34,7 +36,7 @@ export default function InstrumentFrame({
       <div className={layout.page} data-stock-ticker-layout="" data-instrument-page={identity.kind}>
         <TickerUniverse node={identity.code ?? identity.name} />
         <InstrumentBand identity={identity} basePath={basePath} />
-        <div className={layout.content} data-arrival-part="content">{children}</div>
+        <div className={cn(layout.content, page.content)} data-arrival-part="content">{children}</div>
         <InstrumentTabSwipe kind={identity.kind} basePath={basePath} without={identity.without} />
       </div>
     </OfferedChoices>

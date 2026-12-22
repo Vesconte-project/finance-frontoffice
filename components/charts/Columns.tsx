@@ -131,7 +131,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
       <div
         ref={ref}
         className={styles.plot}
-        style={fills ? { minHeight: height } : { height }}
+        style={{ [fills ? 'minHeight' : 'height']: `calc(${height} * var(--plot-scale, 1))` }}
         role="slider"
         tabIndex={0}
         aria-label={ariaLabel}

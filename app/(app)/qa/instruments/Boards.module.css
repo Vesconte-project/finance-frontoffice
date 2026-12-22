@@ -59,6 +59,14 @@
 }
 
 
+/* The page ends above; its board mark takes no strip of its own. */
+@media (max-width: 767.98px) {
+  .example {
+    margin-top: -28px;
+    padding-bottom: 0;
+  }
+}
+
 @media (min-width: 768px) {
   .example,
   .gallery {

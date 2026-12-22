@@ -7,7 +7,7 @@
   container: series-chart / inline-size;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--series-gap, 0.75rem);
   min-width: 0;
   height: 100%;
 }

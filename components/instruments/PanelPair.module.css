@@ -5,6 +5,13 @@
   padding-block: 0.5rem 1.5rem;
 }
 
+@media (max-width: 767.98px) {
+  .pair {
+    gap: 0.625rem;
+    padding-block: 0.125rem 1.125rem;
+  }
+}
+
 .pair[data-inside='true'] {
   padding-block: 0;
 }

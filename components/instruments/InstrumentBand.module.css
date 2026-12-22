@@ -94,10 +94,20 @@
     justify-content: flex-start;
     gap: 4px 12px;
     max-height: 8rem;
+    /* The folding edge stands clear of the touch area over and under a choice. */
+    padding-block: 8px 5px;
+    margin-block: -8px -5px;
     overflow: hidden;
     transition:
       max-height var(--motion-base, 200ms) var(--motion-ease-standard, ease),
       opacity var(--motion-fast, 120ms) ease;
+  }
+
+  /* The tabs start right under the line, so a choice takes its 44 px from above. */
+  .meta button::after {
+    position: absolute;
+    inset: -8px 0 -4px;
+    content: '';
   }
 
   /* The day joins the line when both fit in one. */
@@ -110,6 +120,8 @@
 
   :global(html.chrome-scrolled) .meta {
     max-height: 0;
+    padding-block: 0;
+    margin-block: 0;
     opacity: 0;
     visibility: hidden;
   }

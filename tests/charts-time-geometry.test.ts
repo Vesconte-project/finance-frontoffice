@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { curveStretches, domainOf, everyNth, keepClear, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { curveStretches, domainOf, everyNth, keepClear, namesBeside, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
+
+test('a name covers no other mark and no other name, the first in the list wins', () => {
+  const within = { left: 0, right: 200, top: 0, bottom: 200 }
+  const mark = (key: string, x: number, y: number) => ({ key, label: key, x, y, reach: 5, wide: 40, r: 5 })
+  const alone = namesBeside([mark('a', 100, 100)], [mark('a', 100, 100)], [], within)
+  assert.equal(alone[0].left, 110)
+  const blocked = [mark('a', 100, 100), mark('b', 125, 100)]
+  assert.ok(namesBeside(blocked, blocked, [], within)[0].right <= 90, 'a dot on the right sends the name to the left')
+  const crowd = Array.from({ length: 49 }, (_, at) => mark(`${at}`, 70 + (at % 7) * 10, 70 + Math.floor(at / 7) * 10))
+  assert.ok(!namesBeside([crowd[24]], crowd, [], within).length, 'no room, no name')
+})
 
 test('a scale is straight, and an empty domain sits in the middle', () => {
   assert.equal(scaleOf(0, 10, 100, 200)(2.5), 125)

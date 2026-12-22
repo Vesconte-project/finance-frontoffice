@@ -8,7 +8,7 @@
 
 .plot {
   position: relative;
-  height: clamp(20rem, 16rem + 10vw, 27rem);
+  height: calc(clamp(20rem, 16rem + 10vw, 27rem) * var(--plot-scale, 1));
   min-width: 0;
 }
 

@@ -166,6 +166,7 @@ test('the search and the pages call one thing by one name', () => {
     if (kind && kind === node.kind && kind !== 'fund') say(`${kind}:${slug}`, node.name, page)
   }
   for (const [id, identity] of [['macro:us-inflation', macro.INFLATION_IDENTITY], ['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY], ['fund', fund.QAWLD.identity]] as const) say(id === 'fund' ? 'QAWLD' : id, identity.name, 'its page')
+  for (const { kind, id } of SEARCH_BOARD_ROWS) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
   let compared = 0
   const wrong: string[] = []
   for (const row of SEARCH_BOARD_ROWS) {
