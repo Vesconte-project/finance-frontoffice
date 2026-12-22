@@ -2,14 +2,14 @@ import type { DatedFrame, StreamPart, StreamPoint, TreemapGroup } from '../../in
 import type { CompareSeries, MemberChange, MemberColumn, MemberRow, SpanGrouping } from '../../instruments/charts-funds'
 import type { LaneEvent } from '../../instruments/charts-time'
 import type { IndexMembers, IndexOverview } from '../../instruments/fund'
-import { formatInstrumentValue } from '../../instruments/format'
-import type { InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
+import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
+import type { Connection, InstrumentFact, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
-import { changeFact, fallsOf, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeOver, trendOver } from './derive'
+import { changeFact, changeOver, fallsOf, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeOver, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
-import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
+import { actsLike, afterInflation, begunTogether, byCurrency, daysBefore, inCurrency, inMoney, returnIn } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { FUND } from './shell'
 import { allot, round, sum } from './sums'
@@ -41,34 +41,37 @@ const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentS
   return [
     { key: 'dividends', label: 'With dividends', points: all },
     { key: 'price', label: 'Price only', points: inCurrency(US_PRICE, currency) },
-    { key: 'real', label: 'After inflation', points: afterInflation(all, currency, LAST_DAY) },
+    { key: 'real', label: 'With dividends, after inflation', points: afterInflation(all, currency, LAST_DAY) },
   ]
 }
-const HISTORY = Object.fromEntries(['USD', 'EUR'].map((currency) => [currency, Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2, 'with dividends')]))]))
+const HISTORY = byCurrency((currency) => Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2, 'with dividends')])))
 
 const at = (points: readonly SeriesPoint[], date: string) => points.find((point) => point.date === date)!.value
 const between = (points: readonly SeriesPoint[], from: string, to: string) => (at(points, to) / at(points, from) - 1) * 100
 const pairs = STOPS.flatMap((from, index) => STOPS.slice(index + 1).map((to) => ({ from, to })))
 const gainOf = (code: string, weight: number, from: Stop, to: Stop) => (weight * returnBetween(code, from, to)) / 100
-const resultsOf = (rows: (from: Stop, to: Stop, price: number) => [string, number][]): SpanGrouping['results'] => Object.fromEntries(pairs.map(({ from, to }) => {
-  const total = round(between(WITH_DIVIDENDS, from, to)), price = round(between(US_PRICE, from, to)), paid = round(total - price)
+const resultsOf = (currency: string, rows: (from: Stop, to: Stop, price: number) => [string, number][]): SpanGrouping['results'] => {
+  const reader = inCurrency(WITH_DIVIDENDS, currency)
+  return Object.fromEntries(pairs.map(({ from, to }) => {
+  const total = round(between(reader, from, to)), inDollars = round(between(WITH_DIVIDENDS, from, to)), price = round(between(US_PRICE, from, to)), paid = round(inDollars - price)
   const parts = rows(from, to, price)
-  return [`${from}>${to}`, { total, parts: [...parts, ...(paid > 0 ? [['paid', paid] as const] : [])] }]
+  return [`${from}>${to}`, { total, parts: [...parts, ...(paid > 0 ? [['paid', paid] as const] : []), ...(currency === 'USD' ? [] : [['currency', round(total - inDollars)] as const])] }]
 }))
-const PAID = { paid: { name: 'Dividends' } }
-const MOVES: SpanGrouping[] = [
+}
+const PAID = { paid: { name: 'Dividends' }, currency: { name: 'Currency' } }
+const movesIn = (currency: string): SpanGrouping[] => [
   {
     key: 'company', label: 'Company',
-    parts: { ...Object.fromEntries(MEMBERS.map((member) => [member.code, { name: member.name, href: stockHref(member.code) }])), rest: { name: `${COUNT - 8} other companies`, kind: 'rest' }, ...PAID },
-    results: resultsOf((from, to, price) => {
-      const shown = MEMBERS.map((member) => [member.code, round(gainOf(member.code, member.weight, from, to))] as [string, number]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8).sort((a, b) => b[1] - a[1])
+    parts: { ...Object.fromEntries(MEMBERS.map((member) => [member.code, { name: member.name, href: stockHref(member.code) }])), rest: { name: `${COUNT - 5} other companies`, kind: 'rest' }, ...PAID },
+    results: resultsOf(currency, (from, to, price) => {
+      const shown = MEMBERS.map((member) => [member.code, round(gainOf(member.code, member.weight, from, to))] as [string, number]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5).sort((a, b) => b[1] - a[1])
       return [...shown, ['rest', round(price - sum(shown.map((part) => part[1])))]]
     }),
   },
   {
     key: 'sector', label: 'Sector',
     parts: { ...Object.fromEntries(sectorKeys.map((key) => [key, { name: SECTORS[key] }])), ...PAID },
-    results: resultsOf((from, to, price) => {
+    results: resultsOf(currency, (from, to, price) => {
       const own = MEMBERS.map((member) => ({ sector: member.sector, value: gainOf(member.code, member.weight, from, to) }))
       const left = price - sum(own.map((member) => member.value))
       const shown = sectorKeys.map((key) => [key, round(sum(own.filter((member) => member.sector === key).map((member) => member.value)) + (left * othersIn(key)) / OTHERS)] as [string, number]).sort((a, b) => b[1] - a[1])
@@ -91,7 +94,8 @@ const UNLISTED = (() => {
 })()
 /** From this weight on a member has its own tile. */
 const NAMED_FROM = 0.3
-function mapOf(grouping: 'sector' | 'zone', from: Stop): TreemapGroup[] {
+function mapOf(grouping: 'sector' | 'zone', from: Stop, currency: string): TreemapGroup[] {
+  const reader = (change: number) => round(returnIn(change, from, currency))
   const price = between(US_PRICE, from, LAST_DAY)
   const othersMove = ((price - sum(MEMBERS.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))) / OTHERS) * 100
   const keys = grouping === 'sector' ? sectorKeys : ZONES
@@ -101,8 +105,8 @@ function mapOf(grouping: 'sector' | 'zone', from: Stop): TreemapGroup[] {
     const rest = round(others + sum(small.map((member) => member.weight)))
     const restGain = (others * othersMove) / 100 + sum(small.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))
     const members = [
-      ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code), change: round(returnBetween(code, from, LAST_DAY)) })),
-      ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(unlisted.map((group) => group.count)), change: round((restGain / rest) * 100) }] : []),
+      ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code), change: reader(returnBetween(code, from, LAST_DAY)) })),
+      ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(unlisted.map((group) => group.count)), change: reader((restGain / rest) * 100) }] : []),
     ]
     const weight = round(sum(members.map((member) => member.weight)))
     return { key, name: grouping === 'sector' ? SECTORS[key as SectorKey] : key, weight, change: round(sum(members.map((member) => member.weight * member.change)) / weight), members }
@@ -147,45 +151,56 @@ const EVENTS: LaneEvent[] = ([
 
 const FORWARD = monthlySeries('2016-12', { seed: 2203, noise: 0.012, decimals: 1, through: [['2016-12', 17.1], ['2018-01', 18.6], ['2018-12', 14.4], ['2020-08', 23.4], ['2022-09', 15.3], ['2025-01', 22.1], [LAST_MONTH, 21.4]] })
 const TIMES: InstrumentUnit = { kind: 'index' }
-const high = Math.max(...US_PRICE.slice(-262 * 3).map((point) => point.value))
 const topTen = round(sum(MEMBERS.slice(0, 10).map((member) => member.weight)), 1)
 const earnedAt = (place: 'us' | 'euro') => sum(MEMBERS.map((member) => (member.weight * (earnsOf(member.code, member.sector)[place] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (othersIn(sector) * (earnsOf('', sector)[place] ?? 0)) / 100))
 
-export const SP500: IndexOverview = {
-  identity: {
-    kind: 'index', name: 'S&P 500', code: null, line: 'Index · 503 large US companies', lineEnd: 'seen through Qa 500 ETF',
-    value: null, change: null,
-  },
-  facts: [
-    { ...changeFact(US_PRICE, '1Y', PRICE_ONLY), note: 'price, in dollars' },
-    { key: 'high', label: 'Below its high', value: { number: round((US_PRICE.at(-1)!.value / high - 1) * 100, 1), unit: PERCENT, signed: 'neutral' } },
+/** The index's own level is not licensed: what the fund that follows it did, by name and day. */
+const throughIn = (currency: string): InstrumentThrough => ({
+  name: 'Qa 500 ETF', dateLabel: 'close', date: LAST_DAY,
+  changes: (['1D', '1Y'] as const).map((key) => changeOver(inCurrency(US_PRICE, currency), key, PRICE_ONLY)!),
+})
+const factsIn = (currency: string): InstrumentFact[] => {
+  const price = inCurrency(US_PRICE, currency), high = price.reduce((most, point) => (point.value > most.value ? point : most))
+  return [
+    changeFact(price, '1M', PRICE_ONLY),
+    { key: 'high', label: 'Below its high', value: { number: round((latest(price).value / high.value - 1) * 100), unit: PERCENT, signed: 'neutral' }, note: `price, ${formatInstrumentDate(high.date)}` },
     { key: 'price', label: 'Price to next earnings', value: { number: FORWARD.at(-1)!.value, unit: TIMES }, note: '12 months ahead', range: rangeOver(FORWARD, 'All', TIMES) },
     { key: 'ten', label: 'Largest 10', value: { number: topTen, unit: PERCENT }, note: 'of the index' },
-    { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(PAYOUTS, US_PRICE, '1Y'), unit: PERCENT }, note: 'of the price' },
+    { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), price, '1Y'), unit: PERCENT }, note: 'of the price' },
     { key: 'swing', label: 'Swing priced in', value: { text: '±4.3%' }, note: 'next month' },
-  ],
+  ]
+}
+const connectionsIn = (currency: string): Connection[] => [
+  { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(inCurrency(FUND.series.find((line) => line.key === 'price')!.points, currency), '1Y', { ...PRICE_ONLY, basis: `price${inMoney(currency)}` }) },
+  { key: 'QAR', kind: 'company', name: 'Qa Rail', href: stockHref('QAR'), basis: `largest member, ${MEMBERS[0].weight.toFixed(1)}%` },
+  { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${earnedAt('us').toFixed(0)}% of its revenue is earned here` },
+  { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${earnedAt('euro').toFixed(0)}% of its revenue is earned in it` },
+  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the yield its shares are priced against' },
+]
+
+export const SP500: IndexOverview = {
+  identity: {
+    kind: 'index', name: 'S&P 500', code: null, line: 'Index', lineEnd: '503 large US companies',
+    value: null, change: null, through: throughIn('USD'),
+    views: [{ for: { currency: 'EUR' }, value: null, change: null, through: throughIn('EUR') }],
+  },
+  facts: byCurrency(factsIn),
   currencies: ['USD', 'EUR'],
   through: { name: 'Qa 500 ETF', code: 'QA500', href: stockHref('QA500') },
   history: HISTORY,
   falls: FALLS,
-  moves: { stops: STOPS.map((date) => ({ date, value: round(between(WITH_DIVIDENDS, STOPS[0], date)) })), groupings: MOVES },
-  map: {
-    date: LAST_DAY, groupings: [{ key: 'sector', label: 'Sector' }, { key: 'zone', label: 'Supply chain' }],
+  moves: byCurrency((currency) => ({ stops: STOPS.map((date) => ({ date, value: round(between(inCurrency(WITH_DIVIDENDS, currency), STOPS[0], date)) })), groupings: movesIn(currency) })),
+  map: byCurrency((currency) => ({
+    date: LAST_DAY, basis: `price${inMoney(currency)}`, groupings: [{ key: 'sector', label: 'Sector' }, { key: 'zone', label: 'Supply chain' }],
     periods: MAP_PERIODS.map(({ key, label, strong }) => ({ key, label, strong })),
-    groups: Object.fromEntries((['sector', 'zone'] as const).flatMap((grouping) => MAP_PERIODS.map((period) => [`${grouping}:${period.key}`, mapOf(grouping, period.from)]))),
-  },
-  beside: { series: { USD: beside('USD'), EUR: beside('EUR') }, ranges: BESIDE_RANGES.map(({ key, months }) => ({ key, from: daysBefore(months) })), shown: ['us', 'world', 'europe', 'japan', 'emerging'] },
+    groups: Object.fromEntries((['sector', 'zone'] as const).flatMap((grouping) => MAP_PERIODS.map((period) => [`${grouping}:${period.key}`, mapOf(grouping, period.from, currency)]))),
+  })),
+  beside: { series: byCurrency(beside), ranges: BESIDE_RANGES.map(({ key, months }) => ({ key, from: daysBefore(months) })), shown: ['us', 'world', 'europe', 'japan', 'emerging'] },
   due: {
     lanes: [{ key: 'results', label: 'Results' }, { key: 'economy', label: 'Economy' }, { key: 'dividends', label: 'Dividends' }, { key: 'index', label: 'Members' }],
     events: EVENTS, from: '2026-12-15', to: '2027-01-17', today: LAST_DAY,
   },
-  connections: [
-    { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(FUND.series.find((line) => line.key === 'price')!.points, '1Y', PRICE_CHANGE) },
-    { key: 'QAR', kind: 'company', name: 'Qa Rail', href: stockHref('QAR'), basis: `largest member, ${MEMBERS[0].weight.toFixed(1)}%` },
-    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${earnedAt('us').toFixed(0)}% of its revenue is earned here` },
-    { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${earnedAt('euro').toFixed(0)}% of its revenue is earned in it` },
-    { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the yield its shares are priced against' },
-  ],
+  connections: byCurrency(connectionsIn),
 }
 
 /* ---------- Members ---------- */
@@ -260,7 +275,7 @@ const CONCENTRATION: InstrumentSeries[] = [
 
 const COLUMNS: MemberColumn[] = [
   { key: 'joined', label: 'Joined' },
-  { key: 'return', label: 'Return, 1 year', unit: PERCENT, signed: 'price' },
+  { key: 'return', label: 'Price, 1 year', unit: PERCENT, signed: 'price' },
   { key: 'home', label: 'Earned in the US', unit: { kind: 'percent', decimals: 0 } },
   { key: 'sector', label: 'Sector', filter: true },
   { key: 'zone', label: 'Supply chain', filter: true },
@@ -328,7 +343,7 @@ export const SP500_MEMBERS: IndexMembers = {
     frames: TOP,
   },
   concentration: {
-    series: CONCENTRATION, actsLike: actsLike(MEMBERS.map((member) => member.weight)), count: COUNT,
+    series: CONCENTRATION, lead: { share: topTen, unit: { kind: 'percent', decimals: 0 }, words: 'of the index in its largest 10' }, actsLike: actsLike(MEMBERS.map((member) => member.weight)), count: COUNT,
     beside: { key: 'world', label: 'World', series: [CONCENTRATION[0], { key: 'world', label: 'Largest 10 of the world', points: YEARS.map((date, index) => ({ date, value: index === YEARS.length - 1 ? round(sum(COMPANIES.slice(0, 10).map((company) => company.weight))) : round(CONCENTRATION[0].points[index].value * 0.62 + 4 + Math.sin(index / 5) * 1.6 + index * 0.3) })) }] },
   },
   table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: OTHERS, others: UNLISTED.map(({ sector, zone, count, weight }) => ({ cells: { sector: SECTORS[sector as SectorKey], zone }, count, weight })) },

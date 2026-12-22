@@ -4,6 +4,7 @@ import { PRICE_CHANGE } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { LAST_DAY } from './seed'
 import { EURO_PRICE } from './prices'
+import { MONEY_NAMES } from './reader-money'
 import { round } from './sums'
 
 /** What the example fund, bond fund and index share: currencies, prices of consumers, ranges begun together. */
@@ -49,6 +50,17 @@ export const daysBefore = (months: number, date = LAST_DAY) => {
   const last = new Date(Date.UTC(year, month - months, 0)).getUTCDate()
   return new Date(Date.UTC(year, month - 1 - months, Math.min(day, last))).toISOString().slice(0, 10)
 }
+
+/** A return measured in US$ between a date and today, as the reader's: "+5.2%" for a dollar holder is less in a euro that rose. */
+export const returnIn = (change: number, from: string, currency: string): number =>
+  (currency === 'EUR' ? ((1 + change / 100) * (usdPerEuro(from) / usdPerEuro(LAST_DAY)) - 1) * 100 : change)
+/** An amount of US$ today, in the reader's currency. */
+export const amountIn = (amount: number, currency: string): number => (currency === 'EUR' ? amount / usdPerEuro(LAST_DAY) : amount)
+/** The currencies these pages are worked out in, and one view for each. */
+export const READER_CURRENCIES = ['USD', 'EUR'] as const
+export const byCurrency = <T,>(make: (currency: string) => T): Readonly<Record<string, T>> => Object.fromEntries(READER_CURRENCIES.map((currency) => [currency, make(currency)]))
+/** Written after a basis when the money is not the page's own: "price, in euros". */
+export const inMoney = (currency: string): '' | `, in ${string}` => (currency === 'USD' ? '' : `, in ${MONEY_NAMES[currency]}`)
 
 export const HISTORY_RANGES = { '1W': 0, '1M': 1, '1Y': 12, '5Y': 60, '10Y': 120, All: 0 } as const
 type RangeKey = keyof typeof HISTORY_RANGES

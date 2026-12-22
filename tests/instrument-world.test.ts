@@ -161,7 +161,9 @@ test('a link to an instrument shows the same change everywhere', () => {
     if (past) continue
     const change = node.change as Entry | null | undefined
     if (typeof node.kind !== 'string' || typeof node.name !== 'string' || !change || typeof change.period !== 'string') continue
-    const key = `${node.kind}: ${node.name} ${change.period}`, before = seen.get(key)
+    // A fund's page gives the same link in the reader's money too, and says so.
+    const money = typeof change.basis === 'string' ? /, in \w+$/.exec(change.basis)?.[0] ?? '' : ''
+    const key = `${node.kind}: ${node.name} ${change.period}${money}`, before = seen.get(key)
     if (before && before.value !== change.value) wrong.add(`${key}: ${before.value} (${before.page}), ${change.value} (${page})`)
     if (!before) seen.set(key, { value: change.value, page })
   }

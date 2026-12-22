@@ -58,7 +58,7 @@ export default function SpanMoves({ stops, groupings }: { stops: readonly SpanSt
         stepUnit={{ kind: 'points' }}
         tone="price"
         parts={result.parts.map(([key, value]) => ({ key, value, ...grouping.parts[key] }))}
-        total={{ name: 'Between the two dates', value: result.total }}
+        total={{ name: 'With dividends', value: result.total }}
       />
     </div>
   )

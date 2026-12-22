@@ -33,7 +33,7 @@ export const FED_BESIDE = besideChoice(Object.entries(FED_OVERVIEW.others).map((
 const EURO_READERS = dollars(READERS, 'Daily rate')
 
 const CHOICES: Readonly<Record<string, TabChoices>> = {
-  'fund/qawld': { overview: [dollars(['EUR'])] },
+  'fund/qawld': { overview: [dollars(['EUR'])], income: [dollars(['EUR'])] },
   'fund/qabnd': { overview: [dollars(['EUR'])] },
   'index/sp-500': { overview: [dollars(['EUR'])] },
   'country/portugal': country('portugal'),

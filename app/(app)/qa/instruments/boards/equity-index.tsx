@@ -14,15 +14,17 @@ import SpanMoves from '@/components/instruments/index/SpanMoves'
 import ThenMembers from '@/components/instruments/index/ThenMembers'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
+import { formatInstrumentValue } from '@/lib/instruments/format'
+import { LIST_FIRST } from '@/lib/instruments/rows'
 import type { IndexMembers, IndexOverview } from '@/lib/instruments/fund'
 import type { InstrumentBoards } from '@/lib/qa/instruments/board'
 import { SP500, SP500_MEMBERS } from '@/lib/qa/instruments/index-fund'
 
-function Overview({ index }: { index: IndexOverview }) {
+function Overview({ index, currency }: { index: IndexOverview; currency: string }) {
   return (
-    <PeriodFollow defaultRange="All" periods={[]}>
+    <PeriodFollow defaultRange="10Y" periods={[]}>
       <InstrumentPage
-        facts={index.facts}
+        facts={index.facts[currency]}
         lead={(
           <GrowthChart
             views={index.history}
@@ -33,13 +35,13 @@ function Overview({ index }: { index: IndexOverview }) {
             spans={index.falls}
           />
         )}
-        rail={<ConnectedTo connections={index.connections} miniPeriod="12 months" />}
+        rail={<ConnectedTo connections={index.connections[currency]} miniPeriod={currency === 'EUR' ? '12 months, in euros' : '12 months, price'} />}
       >
         <ResearchChapter id="moved" label="What moved it" measure={MEASURE.revenue}>
-          <InstrumentPanel><SpanMoves {...index.moves} /></InstrumentPanel>
+          <InstrumentPanel><SpanMoves {...index.moves[currency]} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="map" label="Every member" measure={MEASURE.dividends}>
-          <InstrumentPanel><MarketMap {...index.map} /></InstrumentPanel>
+          <InstrumentPanel><MarketMap {...index.map[currency]} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="beside" label="Beside other markets" measure={MEASURE.revenue}>
           <InstrumentPanel><BesideLines {...index.beside} /></InstrumentPanel>
@@ -56,11 +58,11 @@ function Members({ members }: { members: IndexMembers }) {
   const { concentration, table, changes, unchanged } = members
   return (
     <InstrumentPage lead={<InstrumentPanel title="Members, then and now"><ThenMembers {...members.then} /></InstrumentPanel>}>
-      <ResearchChapter id="concentration" label="How concentrated" measure={MEASURE.revenue} lead={<LeadStat value={concentration.actsLike} context="equal companies would spread it as widely" />}>
-        <InstrumentPanel><ConcentrationLines series={concentration.series} beside={concentration.beside} /></InstrumentPanel>
+      <ResearchChapter id="concentration" label="How concentrated" measure={MEASURE.revenue} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
+        <InstrumentPanel note={`As spread as ${concentration.actsLike} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} beside={concentration.beside} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="all" label="Every member" measure={MEASURE.dividends}>
-        <InstrumentPanel><MembersTable ariaLabel="All members" itemName="Company" columns={table.columns} rows={table.rows} others={table.others} /></InstrumentPanel>
+        <InstrumentPanel><MembersTable ariaLabel="All members" itemName="Company" columns={table.columns} rows={table.rows} others={table.others} phone={LIST_FIRST} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="changes" label="Who came and went" measure={MEASURE.revenue}>
         <InstrumentPanel><MemberChanges ariaLabel="Members in and out since 2010" {...changes} /></InstrumentPanel>
@@ -78,7 +80,7 @@ const boards: InstrumentBoards = {
   'sp-500': {
     identity: SP500.identity,
     tabs: {
-      overview: () => <Overview index={SP500} />,
+      overview: (view) => <Overview index={SP500} currency={view.currency && Object.hasOwn(SP500.facts, view.currency) ? view.currency : 'USD'} />,
       members: () => <Members members={SP500_MEMBERS} />,
     },
   },
