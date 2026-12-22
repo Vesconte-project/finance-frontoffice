@@ -211,7 +211,7 @@ const wealth = remember((slug: CountrySlug, currency: string) => withPayments(ma
 const besideWealth = remember((key: string, currency: string) => withPayments(besideMarket(key, currency), BESIDE[key].yields))
 
 export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, from: string, to: string): ReturnWindow => {
-  const { currency, beside, known } = choice
+  const { currency, beside } = choice
   const spec = MARKETS[slug], own = spec.currency
   const cut = (points: readonly SeriesPoint[], start: string, end: string, first: number) => {
     const shown = points.filter((point) => point.date >= start && point.date <= end)
@@ -220,9 +220,7 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
   const mine = cut(wealth(slug, currency), from, to, START)
   const series: InstrumentSeries[] = [{ key: 'mine', label: currency === own ? spec.short : `In ${MONEY_NAMES[currency]}`, points: mine }]
   if (beside) series.push({ key: 'beside', label: BESIDE[beside].name, points: cut(besideWealth(beside, currency), from, to, START) })
-  // Read from a past date, the third line is what came after it.
-  if (known && to === known) series.push({ key: 'next', label: 'What came next', points: cut(wealth(slug, currency), known, LAST_DAY, latest(mine).value) })
-  else if (currency !== own) series.push({ key: 'local', label: `In ${MONEY_NAMES[own]}`, points: cut(wealth(slug, own), from, to, START) })
+  if (currency !== own) series.push({ key: 'local', label: `In ${MONEY_NAMES[own]}`, points: cut(wealth(slug, own), from, to, START) })
 
   const at = (points: readonly SeriesPoint[], date: string) => points.find((point) => point.date >= date)!.value
   const years = (timeOf(to) - timeOf(from)) / (365.25 * DAY)
@@ -248,7 +246,7 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
     total: { name: currency === own ? 'Return a year' : 'My return a year', value: total },
     range: {
       key: 'window', from,
-      changes: series.filter((item) => item.key !== 'next').map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100, 1), ...WITH_DIVIDENDS, period: `since ${formatInstrumentDate(from.slice(0, 7))}` })),
+      changes: series.map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100, 1), ...WITH_DIVIDENDS, period: `since ${formatInstrumentDate(from.slice(0, 7))}` })),
     },
   }
 })

@@ -259,14 +259,14 @@ export default function SeriesChart({
       {head || ranges.length > 1 ? (
         <div className={styles.head} data-ranges={rangesBelow ? 'below' : undefined}>
           <ChartHeadline view={head} named={series.length > 1} />
-          <SegmentedControl
+          {ranges.length > 1 ? <SegmentedControl
             options={ranges.map((item) => item.key)}
             value={range?.key ?? ''}
             onChange={chooseRange}
             ariaLabel="Range"
             analyticsId="instrument_chart_range"
             className={styles.ranges}
-          />
+          /> : null}
         </div>
       ) : null}
 

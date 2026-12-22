@@ -14,7 +14,9 @@ export type HeadlineRow = {
   /** The place of its line in the chart, for its swatch. */
   line: number
   level: string | null
-  /** The line's own date, when it is not the headline's. */
+  /** How the line is drawn, so that its key looks like it. */
+  draw: InstrumentSeries['draw']
+  /** The line's own date, on every row when the lines do not end together. */
   otherDate: InstrumentDate | null
   change: InstrumentChange | null
   /** Written on the row when the lines count different things and its name does not say which. */
@@ -23,7 +25,7 @@ export type HeadlineRow = {
 
 export type HeadlineView = {
   rows: readonly HeadlineRow[]
-  /** The date of the levels; null over a return. */
+  /** The one date of the levels; null over a return, and where each row writes its own. */
   date: InstrumentDate | null
   /** One period and basis for every row; null when each row writes its own. */
   period: string | null
@@ -52,7 +54,8 @@ export function headlineOf({ headline, series, range, unit, expectedFrom }: {
     const known = expectedFrom ? item.points.filter((point) => point.date <= expectedFrom) : item.points
     return known[known.length - 1] ?? null
   }
-  const date = headline === 'level' ? nowOf(shown[0].item)?.date ?? null : null
+  const dates = new Set(headline === 'level' ? shown.flatMap(({ item }) => nowOf(item)?.date ?? []) : [])
+  const date = dates.size === 1 ? [...dates][0] : null
   const made = shown.flatMap(({ item }) => changeOf(item.key) ?? [])
   const onePeriod = made.every((change) => change.period === made[0].period)
   const oneBasis = made.every((change) => change.basis === made[0].basis)
@@ -64,13 +67,13 @@ export function headlineOf({ headline, series, range, unit, expectedFrom }: {
       const now = nowOf(item), change = changeOf(item.key)
       const huge = headline === 'return' && shown.length === 1 && change?.unit === 'percent' && change.value >= TOO_LARGE && !range?.series
       const then = huge ? item.points.find((point) => point.date >= range!.from) : undefined
-      const basis = oneBasis || !change?.basis || item.label.toLowerCase().includes(change.basis) ? null : change.basis
+      const basis = oneBasis || !change?.basis || item.label.toLowerCase().includes(change.basis.replace('with ', '')) ? null : change.basis
       return {
-        key: item.key, label: item.label, line, change, basis,
+        key: item.key, label: item.label, line, draw: item.draw, change, basis,
         level: headline === 'level' && now
           ? (now.to === undefined ? formatInstrumentValue(now.value, unit) : formatInstrumentRange(now.value, now.to, unit))
           : then && now ? `${formatInstrumentValue(then.value, unit)} to ${formatInstrumentValue(now.value, unit)}` : null,
-        otherDate: date && now && now.date !== date ? now.date : null,
+        otherDate: dates.size > 1 && now ? now.date : null,
       }
     }),
   }

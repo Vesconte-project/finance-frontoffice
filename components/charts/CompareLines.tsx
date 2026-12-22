@@ -10,6 +10,7 @@ import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareSeries } from '@/lib/instruments/charts-funds'
 import { domainOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import type { ChangeBasis } from '@/lib/instruments/view'
 import { formatAxisValue, formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { spreadLabels } from '@/lib/instruments/parts'
 import { timed, timeTicks, valueAt } from '@/lib/instruments/series'
@@ -24,11 +25,13 @@ const PERCENT = { kind: 'percent' } as const
  *
  * Narrow: the names leave the plot for a list under it, ranked, with the same end values.
  *
- * Usage: `<CompareLines ariaLabel="The index beside others" series={shown} range="5Y" />`
+ * Usage: `<CompareLines ariaLabel="The index beside others" series={shown} range="5Y" basis="price" />`
  */
-export default function CompareLines({ series, range, ariaLabel, order = series.map((item) => item.key) }: {
+export default function CompareLines({ series, range, basis, ariaLabel, order = series.map((item) => item.key) }: {
   series: readonly CompareSeries[]
   range: string
+  /** What every line counts: the price alone, or what was paid out too. */
+  basis: ChangeBasis
   ariaLabel: string
   /** Every key there is, so that a line keeps its look when others are taken away. */
   order?: readonly string[]
@@ -49,6 +52,7 @@ export default function CompareLines({ series, range, ariaLabel, order = series.
 
   return (
     <div className={styles.root}>
+      <p className={styles.basis}>{`Change to ${formatInstrumentDate(dates[dates.length - 1].date)}, ${basis}`}</p>
       <div
         ref={ref}
         className={styles.plot}

@@ -45,16 +45,16 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
   const from = bins[0]?.from ?? 0, to = bins[bins.length - 1]?.to ?? 1
   const most = Math.max(1, none?.count ?? 0, ...bins.map((bin) => bin.count))
+  const cut = (bin: HistogramBin) => marker !== undefined && side !== undefined && bin.past !== undefined && bin.from < marker.value && marker.value < bin.to
+  const nameOf = (bin: HistogramBin) => `${formatInstrumentValue(bin.from, unit, true).replace('%', '')}\u2013${formatInstrumentValue(bin.to, unit)}`
   // The reading steps through what is drawn, from the left.
   const stops = [...(none ? [{ name: none.label, count: none.count, past: null }] : []), ...bins.map((bin) => ({ name: nameOf(bin), count: bin.count, past: cut(bin) ? bin.past! : null }))]
-  const cut = (bin: HistogramBin) => marker !== undefined && side !== undefined && bin.past !== undefined && bin.from < marker.value && marker.value < bin.to
   /** How many of a bar stand on the side that is the point. */
   const coloured = (bin: HistogramBin) => {
     if (!marker || !side) return bin.count
     if (cut(bin)) return bin.past!
     return (side === 'above' ? (bin.from + bin.to) / 2 > marker.value : (bin.from + bin.to) / 2 < marker.value) ? bin.count : 0
   }
-  const nameOf = (bin: HistogramBin) => `${formatInstrumentValue(bin.from, unit, true).replace('%', '')}\u2013${formatInstrumentValue(bin.to, unit)}`
   const said = (stop: (typeof stops)[number]) => `${stop.count} ${counted}${stop.past === null ? '' : `, ${stop.past} ${side}`}`
   const spoken = (at: number) => (stops[at] ? `${stops[at].name}: ${said(stops[at])}` : '')
   return (

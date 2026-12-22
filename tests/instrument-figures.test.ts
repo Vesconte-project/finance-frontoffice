@@ -47,6 +47,10 @@ test('a large figure is a level with its date, or a return with its basis', () =
   assert.equal(headlineOf({ headline: 'level', series, range, unit: { kind: 'percent' }, expectedFrom: '2025-12-18' })!.date, '2025-12-18')
   const huge = headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 449_000, unit: 'percent', tone: 'price' }] }, unit: { kind: 'money', currency: 'USD' } })!
   assert.equal(huge.rows[0].level, '$3.00 to $3.40')
+  // Lines that end on different days each say their own.
+  const older = headlineOf({ headline: 'level', series: [...series, { key: 'core', label: 'Core', points: points.slice(0, 1) }], range: { ...range, changes: [] }, unit: { kind: 'percent' } })!
+  assert.equal(older.date, null)
+  assert.deepEqual(older.rows.map((row) => row.otherDate), ['2026-12-18', '2025-12-18'])
   assert.equal(headlineOf({ headline: 'none', series, range, unit: { kind: 'percent' } }), null)
   for (const change of QAWLD.growth.USD.nominal.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, change.series === 'price' ? 'price' : 'with payouts')
   for (const change of SP500.history.USD.before.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, change.series === 'price' ? 'price' : 'with dividends')
@@ -139,7 +143,7 @@ test('countries: a past date holds nothing learned later, on every tab', () => {
   for (const slug of ['portugal', 'japan'] as const) for (const known of [null, ...country.COUNTRY_CHOICES[slug].known]) {
     const day = known ?? LAST_DAY, choice = { currency: country.COUNTRY_CHOICES[slug].own, beside: null, known }
     const { facts, ...overview } = country.countryOverview(slug, choice)
-    const blocks = { facts: facts.filter((fact) => fact.key !== 'next'), overview, companies: country.countryCompanies(slug, choice), history: country.countryCalendar(slug, choice).history, days: country.biggestDays(slug, choice, 26) }
+    const blocks = { facts: facts.filter((fact) => fact.key !== 'next'), overview, companies: country.countryCompanies(slug, choice), history: country.countryCalendar(slug, choice).history, days: country.biggestDays(slug, choice, 26), window: country.returnWindow(slug, choice, country.DEFAULT_BOUGHT, day) }
     for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${slug} ${name} on ${day}`)
   }
   const past = { currency: 'EUR', beside: null, known: '2024-12-31' }, frame = country.marketFrame('portugal', 'EUR', '2024-12-31', '1Y')
