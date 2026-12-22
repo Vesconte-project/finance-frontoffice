@@ -51,7 +51,7 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
       facts={data.facts}
       lead={(
         <InstrumentPanel title={`${own.label} yield`} meta="Percent a year">
-          <SeriesChart key={`${term}-${second}-${inflation}`} ariaLabel={`${own.label} US government yield`} unit={YIELD} series={lines} ranges={ranges} defaultRange="10Y" />
+          <SeriesChart key={`${term}-${second}-${inflation}`} ariaLabel={`${own.label} US government yield`} headline="level" unit={YIELD} series={lines} ranges={ranges} defaultRange="10Y" />
           <ChoiceRow>
             <ChoiceControl analyticsId="yields_second" label="Second maturity" value={other ? second : 'none'} onChange={setSecond} options={[{ key: 'none', label: 'Alone' }, ...data.maturities.filter((item) => item.key !== term)]} />
             <FilterChip label="Inflation" active={inflation} onClick={() => setInflation((shown) => !shown)} analyticsId="yields_inflation" />
@@ -62,7 +62,7 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
     >
       <ResearchChapter id="slope" label="Short against long" measure={GAP} actions={<ChoiceControl analyticsId="yields_slope" label="Difference" value={slopeKey} onChange={setSlope} options={data.slopes.map(({ key, label }) => ({ key, label: label.replace('10-year minus ', 'Minus ') }))} />}>
         <InstrumentPanel title={slope.label} meta="Points">
-          <SeriesChart key={slopeKey} ariaLabel={slope.label} unit={POINTS} series={[slope.series]} ranges={slope.ranges} defaultRange="All" fill="zero" height="15rem" />
+          <SeriesChart key={slopeKey} ariaLabel={slope.label} headline="level" unit={POINTS} series={[slope.series]} ranges={slope.ranges} defaultRange="All" fill="zero" height="15rem" />
         </InstrumentPanel>
       </ResearchChapter>
 
@@ -83,7 +83,7 @@ export default function YieldsOverview({ data, maturityView, againstView }: { da
             />
           </InstrumentPanel>
           <InstrumentPanel title={`Above ${place}`} meta={`${own.label}, points`} measure={GAP}>
-            <SeriesChart key={extra.key} ariaLabel={`US ${own.label} yield above ${place}`} unit={POINTS} series={[extra.series]} ranges={extra.ranges} defaultRange="All" fill="zero" />
+            <SeriesChart key={extra.key} ariaLabel={`US ${own.label} yield above ${place}`} headline="level" unit={POINTS} series={[extra.series]} ranges={extra.ranges} defaultRange="All" fill="zero" />
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>

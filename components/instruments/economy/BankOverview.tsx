@@ -43,7 +43,7 @@ function Rate({ data, beside }: { data: Overview; beside: string }) {
     <InstrumentPanel title={form === 'rate' ? 'Policy rate' : 'After inflation'} meta={form === 'rate' ? 'Target range since 2008' : 'Policy rate less inflation'}>
       <SeriesChart
         key={form}
-        ariaLabel={form === 'rate' ? 'Policy rate and inflation' : 'Policy rate after inflation'}
+        ariaLabel={form === 'rate' ? 'Policy rate and inflation' : 'Policy rate after inflation'} headline="level"
         unit={RATE}
         series={series}
         fill={form === 'real' ? 'zero' : 'none'}

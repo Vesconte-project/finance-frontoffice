@@ -13,7 +13,7 @@ export default function ConcentrationLines({ series, beside }: Pick<Concentratio
   const [key, setKey] = useState('own')
   return (
     <>
-      <SeriesChart key={key} ariaLabel="Weight of the largest" unit={SHARE} series={key === 'own' || !beside ? series : beside.series} fill="none" height="17rem" />
+      <SeriesChart key={key} ariaLabel="Weight of the largest" headline="level" unit={SHARE} series={key === 'own' || !beside ? series : beside.series} fill="none" height="17rem" />
       {beside ? <ChoiceRow><ChoiceControl options={[{ key: 'own', label: 'This index' }, { key: beside.key, label: `Beside the ${beside.label.toLowerCase()}` }]} value={key} onChange={setKey} label="Compare" analyticsId="index_concentration" /></ChoiceRow> : null}
     </>
   )

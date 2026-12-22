@@ -2,18 +2,18 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
+import ChartHeadline, { LINE_LOOKS as LINES } from '@/components/charts/ChartHeadline'
+import { useSharedLabels } from '@/components/charts/SharedPlot'
 import { placeXLabels, twoGridValues } from '@/components/charts/TemporalLineChart'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
-import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
+import { formatAxisValue, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { keepClear, pathOf } from '@/lib/instruments/charts-time-geometry'
+import { headlineOf, type Headline } from '@/lib/instruments/headline'
 import { gapAt, gapsOf, lastTime, logTicks, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesMark, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
-
-/** The first line carries the measure's colour; the others are ink, told apart by weight and dash. */
-const LINES = ['measure', 'ink', 'quiet', 'dashed'] as const
 
 const gapName = (gap: SeriesGap) =>
   gap.from === gap.to ? formatInstrumentDate(gap.from) : `${formatInstrumentDate(gap.from)} to ${formatInstrumentDate(gap.to)}`
@@ -40,13 +40,17 @@ const gapName = (gap: SeriesGap) =>
  * the same day. `marks` names what happened on a date, on the line and in its reading.
  * `expectedFrom` draws the lines dashed from the date on which they become a forecast.
  *
+ * `headline` decides the large figure (`lib/instruments/headline.ts`). Two charts one above the
+ * other go in a `SharedPlot`, and their dates line up.
+ *
  * Usage: `<SeriesChart ariaLabel="US dollars for one euro" unit={{ kind: 'rate', currency: 'USD' }}
- *   series={[{ key: 'eur', label: 'Rate', points }]} ranges={ranges} defaultRange="10Y" />`
+ *   headline="return" series={[{ key: 'eur', label: 'Rate', points }]} ranges={ranges} defaultRange="10Y" />`
  */
 export default function SeriesChart({
   series,
   unit,
   ariaLabel,
+  headline,
   ranges = [],
   defaultRange,
   range: givenRange,
@@ -69,6 +73,8 @@ export default function SeriesChart({
   series: readonly InstrumentSeries[]
   unit: InstrumentUnit
   ariaLabel: string
+  /** The large figure: `level` for what the title names today, `return` for a price, `none` when the block writes it above. */
+  headline: Headline
   /** Shortest first. With fewer than two there is no control. */
   ranges?: readonly SeriesRange[]
   /** A range's key; the longest by default. */
@@ -217,32 +223,42 @@ export default function SeriesChart({
     return `${dateAt(index)}: ${gap ? gap.reason : values}${bandAt(index) ? `, ${area!.label} ${bandAt(index)}` : ''}${mark ? `. ${mark.label}` : ''}`
   }
 
-  const changes = range?.changes ?? []
-  const onePeriod = changes.every((change) => change.period === changes[0].period)
-  // A line is named once: on its change row, or in the legend when it has none.
+  // Worked out before the drawing is measured, so that charts drawn together can share their label width.
+  const scale = (() => {
+    const values = lines.flatMap((points) => points.map((point) => point.value))
+    if (values.length === 0) return null
+    if (reference) values.push(reference.value)
+    if (band) values.push(band.low, band.high)
+    if (domain) values.push(...domain)
+    if (areaBand) values.push(...areaBand.flatMap((point) => [point.low, point.high]))
+    if (shading === 'zero') values.push(0)
+    // Not Math.min(...values): a daily history since the sixties is too many arguments.
+    const min = values.reduce((low, value) => Math.min(low, value), Infinity)
+    const max = values.reduce((high, value) => Math.max(high, value), -Infinity)
+    const log = range?.log === true && min > 0
+    const spread = max - min || Math.max(1, Math.abs(min) * 0.03)
+    const floor = log ? min / (max / min) ** 0.08 : min - spread * 0.08
+    const ceiling = log ? max * (max / min) ** 0.08 : max + spread * 0.08
+    const crossesZero = floor < 0 && ceiling > 0
+    // Zero is written when the scale crosses it, in place of a gridline beside it.
+    const ticks = (log ? logTicks(floor, ceiling) : twoGridValues(floor, ceiling)).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
+    if (crossesZero) ticks.push(0)
+    const labels = ticks.map((tick) => formatAxisValue(tick, unit))
+    return { floor, ceiling, log, ticks, labels, crossesZero }
+  })()
+  const letters = useSharedLabels(scale ? Math.max(...scale.labels.map((label) => label.length)) : 0)
+
+  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date })
+  // A line is named once: on its row in the head, or in the legend when it has none.
   const unnamed = series.length === 1
     ? (reference || band || area || shownSpans.length > 0 || expectedFrom ? [0] : [])
-    : series.flatMap((item, index) => (changes.some((change) => change.series === item.key) ? [] : [index]))
+    : series.flatMap((item, index) => (head?.rows.some((row) => row.key === item.key) ? [] : [index]))
 
   return (
     <div className={styles.root} data-series-chart="">
-      {changes.length > 0 || ranges.length > 1 ? (
+      {head || ranges.length > 1 ? (
         <div className={styles.head} data-ranges={rangesBelow ? 'below' : undefined}>
-          <p className={styles.changes} aria-live="polite">
-            {changes.map((change) => (
-              <span key={change.series} className={styles.change}>
-                {series.length > 1 ? (
-                  <span className={styles.changeName}>
-                    <i className={styles.swatch} data-line={LINES[series.findIndex((item) => item.key === change.series)]} aria-hidden="true" />
-                    {series.find((item) => item.key === change.series)?.label}{' '}
-                  </span>
-                ) : null}
-                <strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong>
-                {onePeriod ? null : <span className={styles.period}> {change.period}</span>}
-              </span>
-            ))}
-            {onePeriod && changes[0] ? <span className={styles.period}>{changes[0].period}</span> : null}
-          </p>
+          <ChartHeadline view={head} named={series.length > 1} />
           <SegmentedControl
             options={ranges.map((item) => item.key)}
             value={range?.key ?? ''}
@@ -286,26 +302,9 @@ export default function SeriesChart({
         <ChartContainer className={styles.container} loadingText="">
           {({ width, height: tall }) => {
             const compact = width <= 519
-            const values = lines.flatMap((points) => points.map((point) => point.value))
-            if (values.length === 0) return null
-            if (reference) values.push(reference.value)
-            if (band) values.push(band.low, band.high)
-            if (domain) values.push(...domain)
-            if (areaBand) values.push(...areaBand.flatMap((point) => [point.low, point.high]))
-            if (shading === 'zero') values.push(0)
-            // Not Math.min(...values): a daily history since the sixties is too many arguments.
-            const min = values.reduce((low, value) => Math.min(low, value), Infinity)
-            const max = values.reduce((high, value) => Math.max(high, value), -Infinity)
-            const log = range?.log === true && min > 0
-            const spread = max - min || Math.max(1, Math.abs(min) * 0.03)
-            const floor = log ? min / (max / min) ** 0.08 : min - spread * 0.08
-            const ceiling = log ? max * (max / min) ** 0.08 : max + spread * 0.08
-            const crossesZero = floor < 0 && ceiling > 0
-            // Zero is written when the scale crosses it, in place of a gridline beside it.
-            const ticks = (log ? logTicks(floor, ceiling) : twoGridValues(floor, ceiling)).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
-            if (crossesZero) ticks.push(0)
-            const labels = ticks.map((tick) => formatAxisValue(tick, unit))
-            const right = Math.max(...labels.map((label) => label.length)) * (compact ? 7.9 : 7.3) + 12
+            if (!scale) return null
+            const { floor, ceiling, log, ticks, labels, crossesZero } = scale
+            const right = letters * (compact ? 7.9 : 7.3) + 12
             const box = { left: 4, top: 10, width: Math.max(1, width - 4 - right), height: Math.max(1, tall - 34) }
             const xOf = (time: number) => box.left + (to > from ? (time - from) / (to - from) : 0.5) * box.width
             const yOf = (value: number) => box.top + (1 - (log ? Math.log(value / floor) / Math.log(ceiling / floor) : (value - floor) / (ceiling - floor))) * box.height

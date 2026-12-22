@@ -175,7 +175,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
         <ResearchChapter id="concentration" label="Weight of the largest" measure={COLOURS.revenue}>
           <InstrumentPanel>
             <LeadStat label="Top 10 companies" value={percent(ten[ten.length - 1].value)} context="of the market’s value" />
-            <SeriesChart ariaLabel="Share of the largest companies" unit={PERCENT} series={view.concentration.series} ranges={view.concentration.ranges} defaultRange="All" fill="none" height="16rem" />
+            <SeriesChart ariaLabel="Share of the largest companies" headline="level" unit={PERCENT} series={view.concentration.series} ranges={view.concentration.ranges} defaultRange="All" fill="none" height="16rem" />
           </InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="owners" label="Who owns them" measure={COLOURS.dividends}>

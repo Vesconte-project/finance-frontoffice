@@ -42,7 +42,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   plainLabel?: string
   /** The usual relation between the two, drawn behind the dots with its spread. */
   fit?: ScatterFit
-  /** What each quarter of the plot holds, around zero or the middles. */
+  /** What each quarter of the plot holds, around zero or the middles. Both axes then include zero. */
   corners?: { topLeft?: string; topRight?: string; bottomLeft?: string; bottomRight?: string }
   /** What a larger dot means: "Bonds outstanding". */
   sizeLabel?: string
@@ -54,8 +54,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   const absent = items.filter((item) => item.x === null || item.y === null)
   const kinds = Boolean(filledLabel && plainLabel)
 
-  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : [])], corners ? 0.1 : 0.06), [placed, xAxis, corners])
-  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : [])], corners ? 0.2 : 0.08), [placed, yAxis, corners])
+  const [xFrom, xTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.x, ...(item.trail?.map((step) => step.x) ?? [])]), ...(xAxis.middle ? [xAxis.middle.value] : []), ...(corners ? [0] : [])], corners ? 0.1 : 0.06), [placed, xAxis, corners])
+  const [yFrom, yTo] = useMemo(() => domainOf([...placed.flatMap((item) => [item.y, ...(item.trail?.map((step) => step.y) ?? [])]), ...(yAxis.middle ? [yAxis.middle.value] : []), ...(corners ? [0] : [])], corners ? 0.2 : 0.08), [placed, yAxis, corners])
   const legend: { key: string; label: string; look: MarkLook }[] = [
     ...(kinds ? [{ key: 'filled', label: filledLabel!, look: 'dot' as const }, { key: 'plain', label: plainLabel!, look: 'ring' as const }] : []),
     ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'measureDot' as const }] : []),

@@ -53,25 +53,25 @@ export default function InstrumentGallery() {
 
       <Piece title="Chart: one line, below zero for a day">
         <InstrumentPanel title="Price" meta="US$ per barrel" note="Close, Dec 18, 2026">
-          <SeriesChart ariaLabel="Crude oil price" unit={{ kind: 'money', currency: 'USD' }} series={OIL.series} ranges={OIL.ranges} />
+          <SeriesChart ariaLabel="Crude oil price" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={OIL.series} ranges={OIL.ranges} />
         </InstrumentPanel>
       </Piece>
 
       <Piece title="Chart: two lines, a gap and a level">
         <InstrumentPanel title="Change over 12 months" meta="Monthly">
-          <SeriesChart ariaLabel="US inflation" unit={{ kind: 'percent' }} series={INFLATION.series} ranges={INFLATION.ranges} defaultRange="5Y" gaps={INFLATION.gaps} reference={INFLATION.reference} />
+          <SeriesChart ariaLabel="US inflation" headline="level" unit={{ kind: 'percent' }} series={INFLATION.series} ranges={INFLATION.ranges} defaultRange="5Y" gaps={INFLATION.gaps} reference={INFLATION.reference} />
         </InstrumentPanel>
       </Piece>
 
       <div className={styles.pair}>
         <Piece title="Chart: a gap in one line">
           <InstrumentPanel title="Change over 12 months" meta="Monthly">
-            <SeriesChart ariaLabel="US inflation, a gap in one line" unit={{ kind: 'percent' }} series={ONE_LINE_GAP.series} ranges={INFLATION.ranges} defaultRange="5Y" gaps={ONE_LINE_GAP.gaps} reference={INFLATION.reference} />
+            <SeriesChart ariaLabel="US inflation, a gap in one line" headline="level" unit={{ kind: 'percent' }} series={ONE_LINE_GAP.series} ranges={INFLATION.ranges} defaultRange="5Y" gaps={ONE_LINE_GAP.gaps} reference={INFLATION.reference} />
           </InstrumentPanel>
         </Piece>
         <Piece title="Chart: a common start">
           <InstrumentPanel title="Price and payouts" meta="Change in US$">
-            <SeriesChart ariaLabel="Price and payouts" unit={{ kind: 'percent' }} series={FUND.series} ranges={FUND.ranges} defaultRange="1Y" />
+            <SeriesChart ariaLabel="Price and payouts" headline="return" unit={{ kind: 'percent' }} series={FUND.series} ranges={FUND.ranges} defaultRange="1Y" />
           </InstrumentPanel>
         </Piece>
       </div>
@@ -79,7 +79,7 @@ export default function InstrumentGallery() {
       <div className={styles.pair}>
         <Piece title="Chart: one range, no control">
           <InstrumentPanel title="Last 12 months" measure="var(--up)">
-            <SeriesChart ariaLabel="US inflation, last 12 months" unit={{ kind: 'percent' }} series={INFLATION.series.slice(0, 1)} ranges={oneYear.map((range) => ({ ...range, changes: range.changes.slice(0, 1) }))} gaps={[NOT_PUBLISHED_GAP]} height="14rem" />
+            <SeriesChart ariaLabel="US inflation, last 12 months" headline="level" unit={{ kind: 'percent' }} series={INFLATION.series.slice(0, 1)} ranges={oneYear.map((range) => ({ ...range, changes: range.changes.slice(0, 1) }))} gaps={[NOT_PUBLISHED_GAP]} height="14rem" />
           </InstrumentPanel>
         </Piece>
         <Piece title="Small lines and range marks">

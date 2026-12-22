@@ -14,26 +14,7 @@
 }
 
 .change {
-  margin: 0;
-  color: var(--text-small);
-  font-size: 0.875rem;
-}
-
-.change strong {
-  color: var(--text);
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.change strong[data-tone='up'] {
-  color: var(--up-ink);
-}
-
-.change strong[data-tone='down'] {
-  color: var(--color-negative);
+  min-width: 0;
 }
 
 .controls {
@@ -178,9 +159,16 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* The lengths take a line of their own where the three do not fit. */
   .falls li {
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
     padding-block: 0.5rem;
+  }
+
+  .falls strong {
+    min-width: 4rem;
   }
 
   .falls li + li {
@@ -188,7 +176,7 @@
   }
 
   .falls small {
-    grid-column: auto;
+    margin-left: auto;
   }
 
   .control {

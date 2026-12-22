@@ -29,7 +29,7 @@ export default function CoinOverview({ data, name, own, rail }: { data: Overview
       facts={view.facts}
       lead={(
         <InstrumentPanel title="Price and falls" meta={`${currency}, close at 00:00 UTC`}>
-          <PriceWithFalls ariaLabel={`${name} in ${currency}, with its falls`} unit={{ kind: 'money', currency }} data={view.price} defaultRange="All" />
+          <PriceWithFalls ariaLabel={`${name} in ${currency}, with its falls`} headline="return" unit={{ kind: 'money', currency }} data={view.price} defaultRange="All" />
         </InstrumentPanel>
       )}
       rail={rail}
@@ -107,7 +107,7 @@ function Links({ data, name }: { data: Overview; name: string }) {
       meta={`${name}, weekly returns, 1 is in step`}
       actions={<ChoiceControl label="Years counted" options={[{ key: '1', label: '1 year' }, { key: '2', label: '2 years' }]} value={years} onChange={setYears} />}
     >
-      <SeriesChart ariaLabel={`How ${name} moves with other assets`} unit={{ kind: 'index', decimals: 2 }} fill="none" domain={[-1, 1]} series={data.links[years]} />
+      <SeriesChart ariaLabel={`How ${name} moves with other assets`} headline="level" unit={{ kind: 'index', decimals: 2 }} fill="none" domain={[-1, 1]} series={data.links[years]} />
     </InstrumentPanel>
   )
 }

@@ -9,13 +9,13 @@ import SegmentedControl from '@/components/ui/SegmentedControl'
 import MissingValue from '@/components/ui/MissingValue'
 import type { Fall, FallsData } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { fallWords } from '@/lib/instruments/falls'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { nearestStop, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import styles from './FallsChart.module.css'
 
 const PERCENT = { kind: 'percent' } as const
 const VIEWS = ['Over time', 'From the peak'] as const
-const months = (count: number) => (count === 1 ? '1 month' : `${count} months`)
 
 /**
  * How bad it got and how long the way back took. One drawing at a time: the distance below
@@ -32,6 +32,8 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
   const falls = data.falls.slice(0, 5)
   const [view, setView] = useState<(typeof VIEWS)[number]>(VIEWS[0])
   const [chosen, setChosen] = useState<string | null>(null)
+  // The row under the pointer lights its fall and leaves; a press keeps it.
+  const [over, setOver] = useState<string | null>(null)
   const [stopIndex, setStopIndex] = useState<number | null>(null)
   const clear = useCallback(() => setStopIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(stopIndex !== null, clear)
@@ -46,7 +48,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
   const endOf = (fall: Fall) => (fall.recovered ? timeOf(fall.recovered) : to)
   const fallAt = (time: number) => falls.find((fall) => time >= timeOf(fall.from) && time <= endOf(fall))
   const stop = stopIndex === null ? null : stops[stopIndex] ?? null
-  const lit = stop ? fallAt(stop.time)?.key ?? null : chosen
+  const lit = stop ? fallAt(stop.time)?.key ?? null : over ?? chosen
   const spoken = (index: number) => {
     const at = stops[index]
     const value = at ? valueAt(line, at.time) : null
@@ -70,7 +72,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
           ariaLabel={`${ariaLabel}, counted from each peak`}
           stepName="month"
           startLabel="peak"
-          chosen={chosen}
+          chosen={over ?? chosen}
           onChoose={setChosen}
         />
       ) : (
@@ -181,8 +183,8 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
                   aria-pressed={chosen === fall.key}
                   data-lit={lit === fall.key ? 'true' : undefined}
                   onClick={() => setChosen((current) => (current === fall.key ? null : fall.key))}
-                  onPointerEnter={(event) => { if (event.pointerType === 'mouse') setChosen(fall.key) }}
-                  onPointerLeave={(event) => { if (event.pointerType === 'mouse') setChosen(null) }}
+                  onPointerEnter={(event) => { if (event.pointerType === 'mouse') setOver(fall.key) }}
+                  onPointerLeave={(event) => { if (event.pointerType === 'mouse') setOver(null) }}
                 >
                   <span className={styles.rank} aria-hidden="true">{index + 1}</span>
                   <span className={styles.fallName}>{fall.label}<small>{formatInstrumentDate(fall.from)} to {fall.recovered ? formatInstrumentDate(fall.recovered) : 'today'}</small></span>
@@ -191,7 +193,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
                     <span className={styles.lengthTrack} aria-hidden="true" style={{ '--months-down': `${(fall.monthsDown / longest) * 100}%`, '--months-back': `${((fall.monthsBack ?? 0) / longest) * 100}%` } as CSSProperties}>
                       <i data-part="down" /><i data-part="back" />
                     </span>
-                    <span className={styles.lengthText}>{months(fall.monthsDown)} down, {fall.monthsBack === null ? 'not back yet' : `${fall.monthsBack} back`}</span>
+                    <span className={styles.lengthText}>{fallWords(fall)}</span>
                   </span>
                 </button>
               </li>

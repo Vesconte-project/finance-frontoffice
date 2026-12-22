@@ -65,6 +65,7 @@ function Meetings({ data }: { data: Path }) {
         </dl>
         <SeriesChart
           ariaLabel={`Rate priced for ${formatInstrumentDate(meeting.date)}`}
+          headline="none"
           unit={RATE}
           fill="none"
           domain={[low, high]}

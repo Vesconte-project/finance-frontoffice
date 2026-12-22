@@ -1,4 +1,5 @@
-import type { InstrumentDate, SeriesPoint, SeriesRange } from './view'
+import type { Fall } from './charts-time'
+import type { SeriesPoint, SeriesRange } from './view'
 
 /**
  * What the charts of rows and columns are drawn from: `DotRows`, `DotSwarm`, `Columns` and
@@ -72,22 +73,18 @@ export type ColumnItem = {
 
 /* ---------- Histogram ---------- */
 
-export type HistogramBin = { from: number; to: number; count: number }
+export type HistogramBin = {
+  from: number
+  to: number
+  count: number
+  /** How many of them stand past the chart's marker, on the coloured side: only for the bar the marker cuts. */
+  past?: number
+}
 
 /* ---------- PriceWithFalls ---------- */
 
-export type DeepFall = {
-  key: string
-  label: string
-  /** Percent below the high before it (negative). */
-  depth: number
-  from: InstrumentDate
-  low: InstrumentDate
-  /** Null while it goes on. */
-  recovered: InstrumentDate | null
-  monthsDown: number
-  monthsBack: number | null
-}
+/** A fall as `FallsChart` draws it, without its path. */
+export type DeepFall = Omit<Fall, 'path'>
 
 export type PriceFallsData = {
   price: readonly SeriesPoint[]

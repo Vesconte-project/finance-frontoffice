@@ -26,7 +26,7 @@ import type { Balance, ForecastEditions, Producers } from '@/lib/instruments/com
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import {
-  BACK_WITHIN, BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADES, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
+  BUYERS, GOLD_IDENTITY, GOLD_SUPPLY, GRADES, HIGH_INFLATION, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, oilOverview, STOCK_CHOICES, TRADE_REGIONS, WHEAT_IDENTITY, WHEAT_SUPPLY, type Grade,
 } from '@/lib/qa/instruments/commodity'
 import { LAST_DAY } from '@/lib/qa/instruments/seed'
 import { viewValue, type ViewChoice } from '@/lib/view-params'
@@ -60,7 +60,7 @@ function Overview({ view }: { view: BoardView }) {
           choices={[money]}
           metas={{ asTraded: `${grade} spot, US$ a barrel`, afterInflation: `${grade} spot, in Nov 2026 US$` }}
           views={views(kinds, (kind) => (
-            <SeriesChart ariaLabel="Price" unit={USD} series={page.price[kind as typeof kinds[number]].series} ranges={page.price[kind as typeof kinds[number]].ranges} defaultRange="All" marks={page.shocks} />
+            <SeriesChart ariaLabel="Price" headline="return" unit={USD} series={page.price[kind as typeof kinds[number]].series} ranges={page.price[kind as typeof kinds[number]].ranges} defaultRange="All" marks={page.shocks} />
           ))}
         />
       )}
@@ -71,10 +71,9 @@ function Overview({ view }: { view: BoardView }) {
       </ResearchChapter>
       <ResearchChapter id="falls" label="Its deepest falls" measure="var(--down)">
         <SwitchPanel
-          meta="Month ends, below their 3-year high"
-          note={`Back is within ${BACK_WITHIN}% of the high.`}
+          metas={{ asTraded: `${grade} spot, daily closes`, afterInflation: `${grade} spot, in Nov 2026 US$` }}
           choices={[money]}
-          views={views(kinds, (kind) => <FallsChart ariaLabel="Below the 3-year high" data={page.falls[kind as typeof kinds[number]]} />)}
+          views={views(kinds, (kind) => <FallsChart ariaLabel="Below the last high" data={page.falls[kind as typeof kinds[number]]} />)}
         />
       </ResearchChapter>
       <ChapterPair>
@@ -83,7 +82,7 @@ function Overview({ view }: { view: BoardView }) {
             meta="Change since January 1"
             choices={[{ key: 'years', label: 'Years before', options: options(['10', '10Y'], ['20', '20Y']) }]}
             views={views(Object.keys(page.season), (years) => (
-              <SeriesChart ariaLabel="This year over the years before" unit={PERCENT} series={[page.season[years].year]} area={page.season[years].band} fill="none" />
+              <SeriesChart ariaLabel="This year over the years before" headline="none" unit={PERCENT} series={[page.season[years].year]} area={page.season[years].band} fill="none" />
             ))}
           />
         </ResearchChapter>
@@ -127,7 +126,7 @@ function ProducersChapter({ producers, labels, unitName }: { producers: Producer
 }
 
 function BalanceChart({ balance, unit, defaultRange }: { balance: Balance; unit: InstrumentUnit; defaultRange: string }) {
-  return <SeriesChart ariaLabel="Supply and use" unit={unit} series={balance.series} ranges={balance.ranges} defaultRange={defaultRange} area={{ between: ['supply', 'use'], label: 'Surplus', crossed: 'Shortage' }} expectedFrom={balance.expectedFrom} />
+  return <SeriesChart ariaLabel="Supply and use" headline="level" unit={unit} series={balance.series} ranges={balance.ranges} defaultRange={defaultRange} area={{ between: ['supply', 'use'], label: 'Surplus', crossed: 'Shortage' }} expectedFrom={balance.expectedFrom} />
 }
 
 function EditionsChapter({ label, meta, editions, places, unit, startLabel }: { label: string; meta: string; editions: ForecastEditions; places: Readonly<Record<string, string>>; unit: InstrumentUnit; startLabel: string }) {
@@ -136,7 +135,7 @@ function EditionsChapter({ label, meta, editions, places, unit, startLabel }: { 
       <SwitchPanel
         meta={meta}
         choices={[{ key: 'place', label: 'Place', options: Object.keys(editions).map((key) => ({ key, label: places[key] })) }]}
-        views={views(Object.keys(editions), (place) => <OverlayChart key={place} ariaLabel={`${label}, by month it was made`} unit={unit} stepName="month" startLabel={startLabel} fromZero={false} lines={editions[place]} />)}
+        views={views(Object.keys(editions), (place) => <OverlayChart key={place} ariaLabel={`${label}, by month it was made`} unit={unit} stepName="month" startLabel={startLabel} counts="level" lines={editions[place]} />)}
       />
     </ResearchChapter>
   )
@@ -160,7 +159,7 @@ function OilSupply() {
             const stocks = page.stocks[key]
             return (
               <div className={styles.parts}>
-                <SeriesChart ariaLabel="Stocks" unit={AMOUNT} series={stocks.series} ranges={stocks.ranges} defaultRange="3Y" area={stocks.usual} fill="none" />
+                <SeriesChart ariaLabel="Stocks" headline="level" unit={AMOUNT} series={stocks.series} ranges={stocks.ranges} defaultRange="3Y" area={stocks.usual} fill="none" />
                 <h3 className={styles.part}>Change each week</h3>
                 <Columns ariaLabel="Change of stocks, week by week" itemName="Week" unit={AMOUNT} signed series={['Change']} tickLabel="Usual for the week" items={stocks.weeks} height="10rem" fills history written="never" />
               </div>
@@ -184,8 +183,8 @@ function OilSupply() {
             metas={{ spare: 'Million barrels a day', rigs: 'Drilling for oil in the US' }}
             choices={[{ key: 'what', label: 'Show', options: options(['spare', 'Spare capacity'], ['rigs', 'Rigs']) }]}
             views={{
-              spare: <SeriesChart ariaLabel="Spare capacity" unit={AMOUNT} series={page.spare.series} ranges={page.spare.ranges} defaultRange="10Y" />,
-              rigs: <SeriesChart ariaLabel="US oil rigs" unit={TONNES} series={page.rigs.series} ranges={page.rigs.ranges} defaultRange="10Y" />,
+              spare: <SeriesChart ariaLabel="Spare capacity" headline="level" unit={AMOUNT} series={page.spare.series} ranges={page.spare.ranges} defaultRange="10Y" />,
+              rigs: <SeriesChart ariaLabel="US oil rigs" headline="level" unit={TONNES} series={page.rigs.series} ranges={page.rigs.ranges} defaultRange="10Y" />,
             }}
           />
         </ResearchChapter>

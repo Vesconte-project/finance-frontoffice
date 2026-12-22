@@ -47,7 +47,7 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
       lead={(
         <InstrumentPanel title="Shares against bonds" meta="Percent a year">
           <SeriesChart
-            key={`${sector}-${basis}`} ariaLabel={`Earnings yield of ${data.sectors.find((item) => item.key === sector)!.label.toLowerCase()} and the 10-year yield`} unit={YIELD}
+            key={`${sector}-${basis}`} ariaLabel={`Earnings yield of ${data.sectors.find((item) => item.key === sector)!.label.toLowerCase()} and the 10-year yield`} headline="level" unit={YIELD}
             series={[earnings.earnings, data.nominal, data.real]} ranges={earnings.ranges} defaultRange="All" area={{ label: 'Difference', between: ['earnings', 'nominal'] }}
           />
           <p className={styles.stat}><strong>{formatSignedInstrumentValue(earnings.gap, { kind: 'points' })}</strong> shares over the 10-year, {earnings.gapPlace}</p>
@@ -65,7 +65,7 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
         </ChoiceRow>
       )}>
         <InstrumentPanel title="Shares and bond prices" meta="1 always together, −1 always apart">
-          <SeriesChart ariaLabel="Link between the daily returns of shares and of bonds" unit={{ kind: 'index', decimals: 2 }} series={[link.series]} fill="zero" domain={[-1, 1]} spans={data.highInflation} height="16rem" />
+          <SeriesChart ariaLabel="Link between the daily returns of shares and of bonds" headline="level" unit={{ kind: 'index', decimals: 2 }} series={[link.series]} fill="zero" domain={[-1, 1]} spans={data.highInflation} height="16rem" />
         </InstrumentPanel>
       </ResearchChapter>
 
@@ -86,7 +86,7 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
         <PanelPair inside wide="first">
           <InstrumentPanel title={measure === 'dividend' ? 'Dividend yield' : 'Free cash yield'} meta={`${paying.counted} large companies`} note={measure === 'dividend' ? 'A dividend can be cut; a government bond’s interest is fixed.' : 'Cash left after investment, against the share price.'}>
             <p className={styles.stat}><strong>{paying.above[measure][term]}</strong> of {paying.counted} above the {termName}</p>
-            <Histogram ariaLabel={`Companies by ${measure === 'dividend' ? 'dividend' : 'free cash'} yield`} axisLabel="Percent of the share price" counted="companies" unit={{ kind: 'percent', decimals: 1 }} bins={paying.bins[measure]} marker={{ value: mark, label: `${termName}, ${formatInstrumentValue(mark, YIELD)}` }} side="above" height="18rem" />
+            <Histogram ariaLabel={`Companies by ${measure === 'dividend' ? 'dividend' : 'free cash'} yield`} axisLabel="Percent of the share price" counted="companies" unit={{ kind: 'percent', decimals: 1 }} bins={paying.bins[measure][term]} none={paying.none[measure] > 0 ? { label: measure === 'dividend' ? 'No dividend' : 'No free cash', count: paying.none[measure] } : undefined} marker={{ value: mark, label: `${termName}, ${formatInstrumentValue(mark, YIELD)}` }} side="above" height="18rem" />
           </InstrumentPanel>
           <InstrumentPanel title="Above the line" meta={`${above.length} companies`}>
             <ChoiceRow><ChoiceControl analyticsId="yields_paying_order" label="Order" value={order} onChange={setOrder} options={[{ key: 'paid', label: 'Highest yield' }, { key: 'size', label: 'Largest' }]} /></ChoiceRow>

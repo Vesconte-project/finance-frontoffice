@@ -6,7 +6,7 @@ import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { changeFact, changeOver, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
+import { changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
@@ -118,28 +118,10 @@ const usualStocks = average(sameWeek(US_CRUDE, latest(US_CRUDE).date).map((item)
 
 /* ---------- Overview ---------- */
 
-/** A fall is over when the price is back within this many percent of the high. */
-export const BACK_WITHIN = 5
-/** Month ends below the highest of the 36 before, and the five deepest stretches. */
-function fallsOf(points: readonly SeriesPoint[]): FallsData {
-  const ends = monthEnds(points)
-  const below = ends.map((point, index) => ({ date: point.date, value: round(Math.min(0, (point.value / Math.max(...ends.slice(Math.max(0, index - 36), index + 1).map((other) => other.value)) - 1) * 100), 1) }))
-  const falls: Fall[] = []
-  for (let start = 0; start < below.length; start += 1) {
-    if (below[start].value >= -BACK_WITHIN) continue
-    let end = start
-    while (end < below.length && below[end].value < -BACK_WITHIN) end += 1
-    const stretch = below.slice(start, end)
-    const low = stretch.reduce((least, point) => (point.value < least.value ? point : least))
-    const down = stretch.indexOf(low) + 1
-    falls.push({
-      key: low.date, label: low.date.slice(0, 4), depth: low.value, from: below[Math.max(0, start - 1)].date, low: low.date, recovered: below[end]?.date ?? null,
-      monthsDown: down, monthsBack: end < below.length ? end - start - down + 1 : null,
-      path: [{ step: 0, value: 0 }, ...stretch.map((point, index) => ({ step: index + 1, value: point.value })), ...(end < below.length ? [{ step: end - start + 1, value: below[end].value }] : [])],
-    })
-    start = end
-  }
-  return { points: below, falls: falls.sort((a, b) => a.depth - b.depth).slice(0, 5) }
+/** The five deepest falls on daily closes, with fewer days of the older years to draw. */
+const deepest = (points: readonly SeriesPoint[]): FallsData => {
+  const { points: below, falls } = fallsOf(points)
+  return { points: fewerDays(below, datesOf(falls), 5), falls }
 }
 
 /** The change since the last close of the year before, at the end of each week of the year. */
@@ -221,7 +203,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
         { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(DOLLAR_PRICE), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
       ],
     },
-    falls: { asTraded: fallsOf(price), afterInflation: fallsOf(real) },
+    falls: { asTraded: deepest(price), afterInflation: deepest(real) },
     season: { '10': seasonOf(price, 10), '20': seasonOf(price, 20) },
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,

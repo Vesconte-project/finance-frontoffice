@@ -2,36 +2,21 @@
 
 import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
+import ChartHeadline from '@/components/charts/ChartHeadline'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import type { PriceFallsData } from '@/lib/instruments/charts-rows'
 import { domainOf, keepClear, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
-import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { nearestStop, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import { fallWords } from '@/lib/instruments/falls'
+import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { headlineOf, type Headline } from '@/lib/instruments/headline'
+import { logTicks, nearestStop, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './PriceWithFalls.module.css'
 
 const PERCENT = { kind: 'percent' } as const
 const SCALES = ['Log', 'Plain'] as const
-const months = (count: number) => `${count} month${count === 1 ? '' : 's'}`
-
-/** 1, 2 and 5 of each power of ten inside the scale, or the powers alone when that is too many. */
-function logTicks(low: number, high: number, limit: number): number[] {
-  const all = (units: readonly number[]) => {
-    const found: number[] = []
-    for (let power = Math.floor(Math.log10(low)); power <= Math.ceil(Math.log10(high)); power += 1) for (const unit of units) {
-      const tick = unit * 10 ** power
-      if (tick >= low && tick <= high) found.push(tick)
-    }
-    return found
-  }
-  for (const units of [[1, 2, 5], [1, 3], [1]]) {
-    const ticks = all(units)
-    if (ticks.length <= limit) return ticks
-  }
-  return all([1]).filter((_, index) => index % 2 === 0)
-}
 
 /**
  * A price and, under it on the same days, how far it stood below its last high. The two
@@ -44,12 +29,14 @@ function logTicks(low: number, high: number, limit: number): number[] {
  * Narrow (under 520 px): the falls keep their depth in the drawing; when they came and how
  * long they lasted stands in the list under it.
  *
- * Usage: `<PriceWithFalls ariaLabel="Bitcoin in US dollars" unit={{ kind: 'money', currency: 'USD' }} data={data} defaultRange="All" />`
+ * Usage: `<PriceWithFalls ariaLabel="Bitcoin in US dollars" unit={{ kind: 'money', currency: 'USD' }} headline="return" data={data} defaultRange="All" />`
  */
-export default function PriceWithFalls({ data, unit, ariaLabel, defaultRange }: {
+export default function PriceWithFalls({ data, unit, ariaLabel, headline, defaultRange }: {
   data: PriceFallsData
   unit: InstrumentUnit
   ariaLabel: string
+  /** The large figure over the chart, as in `SeriesChart`. A return past 1,000% gives way to the price then and now. */
+  headline: Headline
   defaultRange?: string
 }) {
   const [rangeKey, setRangeKey] = useState(defaultRange ?? data.ranges.at(-1)?.key ?? '')
@@ -65,7 +52,6 @@ export default function PriceWithFalls({ data, unit, ariaLabel, defaultRange }: 
   const start = price[0]?.time ?? from, to = price.at(-1)?.time ?? from
   const falls = data.falls.filter((fall) => timeOf(fall.low) >= from)
   const last = stops.length - 1
-  const change = range?.changes[0]
   const spoken = (at: number) => {
     const stop = stops[at]
     const value = stop && valueAt(price, stop.time), under = stop && valueAt(below, stop.time)
@@ -74,11 +60,7 @@ export default function PriceWithFalls({ data, unit, ariaLabel, defaultRange }: 
   return (
     <div className={styles.root}>
       <div className={styles.head}>
-        {change ? (
-          <p className={styles.change} aria-live="polite">
-            <strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong> {change.period}
-          </p>
-        ) : <span />}
+        <div className={styles.change}><ChartHeadline view={headlineOf({ headline, series: [{ key: range?.changes[0]?.series ?? 'price', label: 'Close', points: data.price }], range, unit })} /></div>
         <div className={styles.controls}>
           <SegmentedControl options={SCALES} value={scale} onChange={setScale} ariaLabel="Scale" analyticsId="price_falls_scale" className={styles.control} />
           <SegmentedControl options={data.ranges.map((item) => item.key)} value={range?.key ?? ''} onChange={(key) => { setRangeKey(key); clear() }} ariaLabel="Range" analyticsId="price_falls_range" className={styles.control} />
@@ -181,7 +163,7 @@ export default function PriceWithFalls({ data, unit, ariaLabel, defaultRange }: 
             <li key={fall.key}>
               <strong>{formatInstrumentValue(fall.depth, PERCENT)}</strong>
               <span>{formatInstrumentDate(fall.from.slice(0, 7))}</span>
-              <small>{months(fall.monthsDown)} down, {fall.monthsBack === null ? 'not back yet' : `${fall.monthsBack} back`}</small>
+              <small>{fallWords(fall)}</small>
             </li>
           ))}
         </ol>

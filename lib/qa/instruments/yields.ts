@@ -6,7 +6,7 @@ import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, SPREADS, TERMS, US, worldYields, yieldOn, type TermKey } from './bonds'
 import { COMPANIES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
-import { changeOver, latest, RATE_CHANGE, rangeFact, rangeOver, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
+import { binsOf, changeOver, latest, rangeFact, rangeOver, rangesFor, RATE_CHANGE, STATISTIC_CHANGE, trendOver } from './derive'
 import { INFLATION_12M } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
@@ -232,9 +232,7 @@ const PAYING: PayingCompany[] = COMPANIES.map(({ code, name, sector, weight }) =
   return { key: code, name, href: stockHref(code), size: Math.round(weight * 62) * 1e9, sector: SECTORS[sector], values: { dividend: none ? 0 : round(dividend * (0.45 + random() * 1.15), 1), cash: round(Math.max(0.1, cash * (0.4 + random() * 1.25)), 1) } }
 })
 const PAY_YIELDS = byKey(MATURITIES, (term) => latest(US[term]).value)
-const binsOf = (measure: string) => Array.from({ length: 24 }, (_, index) => ({ from: index / 2, to: (index + 1) / 2 }))
-  .map((bin) => ({ ...bin, count: PAYING.filter(({ values }) => values[measure] >= bin.from && values[measure] < bin.to).length }))
-  .filter((bin, index, all) => all.slice(index).some(({ count }) => count > 0))
+const payingOf = (measure: string) => PAYING.map(({ values }) => values[measure]).filter((value) => value > 0)
 
 const fund = (code: string, name: string, from: number, to: number, band: string, cost: number, share: number): BondFund => ({
   key: code, name, href: code === 'QABND' ? boardHref('fund', 'qabnd') : stockHref(code), from, to, band, cost, share, yield: round(yieldOn(LAST_DAY, (from + to) / 2) - (band === 'all' ? 0.1 : 0) + (share < 60 ? 0.42 : 0)),
@@ -249,7 +247,8 @@ export const STOCKS: YieldsStocks = {
   highInflation: HIGH,
   jumps: { up: Object.fromEntries(YIELDS.map((item) => [item[0], jumpsOf(1, item)])), down: Object.fromEntries(YIELDS.map((item) => [item[0], jumpsOf(-1, item)])) },
   paying: {
-    bins: { dividend: binsOf('dividend'), cash: binsOf('cash') },
+    bins: byKey(['dividend', 'cash'] as const, (measure) => byKey(MATURITIES, (term) => binsOf(payingOf(measure), 0.5, PAY_YIELDS[term], 'above', 0))),
+    none: byKey(['dividend', 'cash'] as const, (measure) => PAYING.length - payingOf(measure).length),
     yields: PAY_YIELDS,
     above: byKey(['dividend', 'cash'] as const, (measure) => byKey(MATURITIES, (term) => PAYING.filter(({ values }) => values[measure] > PAY_YIELDS[term]).length)),
     counted: PAYING.length,

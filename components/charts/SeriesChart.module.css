@@ -61,6 +61,24 @@
   color: var(--text-small);
 }
 
+/* A level comes first; its change is read second. */
+.second {
+  color: var(--text-small);
+}
+
+.second b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.second b[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.second b[data-tone='down'] {
+  color: var(--color-negative);
+}
+
 .ranges {
   --segmented-option-height: 36px;
   --segmented-option-padding: 12px;

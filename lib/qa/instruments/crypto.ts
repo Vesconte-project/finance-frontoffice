@@ -6,7 +6,7 @@ import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/f
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { US } from './bonds'
-import { changeFact, changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver, usualMove } from './derive'
+import { changeFact, changeOver, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, RATE_CHANGE, trendOver, usualMove } from './derive'
 import { bell, LAST_DAY, quantile, seeded, WORLD_SHARES } from './economy'
 import { rateBetween } from './prices'
 import { weeklySeries } from './seed'
@@ -17,7 +17,6 @@ import { average, byDate, monthsAfter, round } from './sums'
 const DAY = 86_400_000
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10)
 const last = <T,>(items: readonly T[]) => items[items.length - 1]
-const monthsBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / (30.4375 * DAY))
 
 /* ---------- The price: a close every day of the week ---------- */
 
@@ -47,31 +46,11 @@ const everyDay = (code: string): ((date: string) => number) => {
 }
 const EUR = everyDay('EUR'), GBP = everyDay('GBP')
 
-/** The five deepest falls below a last high, and how long each took. */
-function fallsOf(points: readonly SeriesPoint[]): { below: SeriesPoint[]; falls: DeepFall[] } {
-  const falls: DeepFall[] = []
-  let high = points[0], low = points[0]
-  const close = (end: SeriesPoint | null) => {
-    if (low === high) return
-    falls.push({ key: high.date, label: low.date.slice(0, 4), depth: round((low.value / high.value - 1) * 100, 1), from: high.date, low: low.date, recovered: end?.date ?? null, monthsDown: monthsBetween(high.date, low.date), monthsBack: end ? monthsBetween(low.date, end.date) : null })
-  }
-  const below = points.map((point) => {
-    if (point.value >= high.value) { close(point); high = point; low = point } else if (point.value < low.value) low = point
-    return { date: point.date, value: round((point.value / high.value - 1) * 100, 1) }
-  })
-  close(null)
-  return { below, falls: falls.sort((a, b) => a.depth - b.depth).slice(0, 5) }
-}
-
 const money = (currency: string) => ({ kind: 'money', currency }) as const
-/** Every fourth day of the older years is enough to draw; peaks and lows are always kept. */
-function drawn(points: readonly SeriesPoint[], keep: ReadonlySet<string>): SeriesPoint[] {
-  return points.filter((point, index) => point.date >= '2025-06-01' || index % 4 === 0 || keep.has(point.date))
-}
-
 function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency & { change: InstrumentIdentity['change'] } {
-  const { below, falls } = fallsOf(points)
-  const keep = new Set([...falls.flatMap((fall) => [fall.from, fall.low, fall.recovered ?? fall.low]), ...rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE).map((range) => range.from)])
+  const { points: below, falls: found } = fallsOf(points)
+  const falls = found.map(({ path: _, ...fall }): DeepFall => fall)
+  const keep = [...datesOf(found), ...rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE).map((range) => range.from)]
   const ends = new Map(points.map((point) => [Number(point.date.slice(0, 4)), point.value]))
   const entry: EntryExitData = {
     from: 2013, to: 2026, lastDate: LAST_DAY,
@@ -81,7 +60,7 @@ function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency & { change: 
     })),
   }
   return {
-    price: { price: drawn(points, keep), below: drawn(below, keep), falls, ranges: rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE) },
+    price: { price: fewerDays(points, keep), below: fewerDays(below, keep), falls, ranges: rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE) },
     entry,
     change: changeOver(points, '1D', PRICE_CHANGE),
     facts: [

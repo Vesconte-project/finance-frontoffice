@@ -137,7 +137,10 @@ export type YieldsStocks = {
   jumps: ByChoice<ByChoice<{ days: number; size: number; rows: readonly DotRow[] }>>
   paying: {
     /** By measure: "dividend", "cash". */
-    bins: ByChoice<readonly HistogramBin[]>
+    /** By measure and maturity: the bar at the yield says how many of it pay more. */
+    bins: ByChoice<ByChoice<readonly HistogramBin[]>>
+    /** Companies that pay none of it, by measure; they are in no bar. */
+    none: ByChoice<number>
     /** Today's yields by maturity, for the line. */
     yields: ByChoice<number>
     /** How many pay more than the government, by measure and maturity. */

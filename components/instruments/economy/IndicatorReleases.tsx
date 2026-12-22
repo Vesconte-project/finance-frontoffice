@@ -169,6 +169,7 @@ function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
       <InstrumentPanel>
         <SeriesChart
           ariaLabel={`As published on ${formatInstrumentDate(edition.date)}`}
+          headline="none"
           unit={PERCENT}
           fill="none"
           series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: 'Today', points: now }]}

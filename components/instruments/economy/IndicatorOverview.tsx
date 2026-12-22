@@ -87,6 +87,7 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
     >
       <SeriesChart
         ariaLabel={form === 'change' ? 'Change over 12 months' : 'Price index'}
+        headline="level"
         unit={form === 'change' ? PERCENT : { kind: 'index' }}
         series={series}
         ranges={ranges}
@@ -219,7 +220,7 @@ function Countries({ data, view, own }: { data: Overview; view: IndicatorKnown; 
           <ChoiceRow><ChoiceControl listed label="Countries" options={groups.map((value) => ({ key: value, label: value }))} value={group} onChange={setGroup} /></ChoiceRow>
         </InstrumentPanel>
         <InstrumentPanel title={other.name} actions={other.href ? <Link prefetch={false} href={other.href} className={styles.link}>Open country</Link> : undefined}>
-          <SeriesChart ariaLabel={`${ours.name} and ${other.name}`} unit={PERCENT} series={[line(ours), line(other)]} height="13rem" />
+          <SeriesChart ariaLabel={`${ours.name} and ${other.name}`} headline="level" unit={PERCENT} series={[line(ours), line(other)]} height="13rem" />
         </InstrumentPanel>
       </PanelPair>
     </ResearchChapter>

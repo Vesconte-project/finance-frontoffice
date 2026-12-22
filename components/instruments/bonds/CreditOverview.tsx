@@ -42,10 +42,10 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
       lead={(
         <InstrumentPanel title="Spread" meta="Points above government">
           <SeriesChart
-            key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
+            key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" headline="level" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
             range={range} onRangeChange={setRange} reference={{ value: own.middle, label: `${own.label}, middle since 1973` }} spans={data.recessions} fill="none"
           />
-          {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
+          {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
           <ChoiceRow>
             <FilterChip label={other.label} active={both} onClick={() => setBoth((shown) => !shown)} analyticsId="credit_both" />
             <FilterChip label="US shares" active={shares} onClick={() => setShares((shown) => !shown)} analyticsId="credit_shares" />
@@ -76,10 +76,10 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
       <ResearchChapter id="mood" label="Risk or mood" measure={RISK}>
         <PanelPair inside wide="first">
           <InstrumentPanel title="Spread and default risk" meta="All companies, points" note="Explained part: a model of defaults, by month.">
-            <SeriesChart ariaLabel="Spread paid, and the part default risk explains" unit={POINTS} series={[data.mood.total, data.mood.explained]} ranges={data.mood.ranges} defaultRange="All" area={{ label: 'The rest', between: ['total', 'explained'] }} />
+            <SeriesChart ariaLabel="Spread paid, and the part default risk explains" headline="level" unit={POINTS} series={[data.mood.total, data.mood.explained]} ranges={data.mood.ranges} defaultRange="All" area={{ label: 'The rest', between: ['total', 'explained'] }} />
           </InstrumentPanel>
           <InstrumentPanel title="Market strain" meta="0 calm, 1 distress" measure={EXTRA}>
-            <SeriesChart ariaLabel="Strain in trading corporate bonds" unit={{ kind: 'index', decimals: 2 }} series={data.strain.series} ranges={data.strain.ranges} defaultRange="All" domain={[0, 1]} />
+            <SeriesChart ariaLabel="Strain in trading corporate bonds" headline="level" unit={{ kind: 'index', decimals: 2 }} series={data.strain.series} ranges={data.strain.ranges} defaultRange="All" domain={[0, 1]} />
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>

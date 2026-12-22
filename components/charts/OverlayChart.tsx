@@ -7,7 +7,7 @@ import ChartTable from '@/components/charts/ChartTable'
 import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/chartKit'
 import type { OverlayLine } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
-import { formatAxisValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './FallsChart.module.css'
 
@@ -21,7 +21,7 @@ import styles from './FallsChart.module.css'
  *
  * Usage: `<OverlayChart ariaLabel="Falls from their peak" unit={{ kind: 'percent' }} stepName="month" lines={falls} />`
  */
-export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false, fromZero = true }: {
+export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false, counts = 'change' }: {
   lines: readonly OverlayLine[]
   unit: InstrumentUnit
   ariaLabel: string
@@ -36,21 +36,22 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
   groups?: readonly [string, string]
   /** Tells the groups apart by colour as well as by dash, for many crossing lines. */
   toned?: boolean
-  /** Off for levels far from zero (a yearly output), whose differences would vanish. */
-  fromZero?: boolean
+  /** `change` since the start: signed, on a scale with zero. `level`: a yearly output or a forecast of one, written plainly on a scale of its own. */
+  counts?: 'change' | 'level'
 }) {
   const [place, setPlace] = useState<{ line: number; point: number } | null>(null)
   const clear = useCallback(() => setPlace(null), [])
   const ref = useDismiss<HTMLDivElement>(place !== null, clear)
   const longest = useMemo(() => Math.max(1, ...lines.map((line) => line.path.at(-1)?.step ?? 0)), [lines])
-  const [floor, ceiling] = useMemo(() => domainOf([...(fromZero ? [0] : []), ...lines.flatMap((line) => line.path.map((point) => point.value))], 0.06), [lines, fromZero])
+  const written = counts === 'change' ? formatSignedInstrumentValue : formatInstrumentValue
+  const [floor, ceiling] = useMemo(() => domainOf([...(counts === 'change' ? [0] : []), ...lines.flatMap((line) => line.path.map((point) => point.value))], 0.06), [lines, counts])
   const lit = place ? lines[place.line]?.key : chosen ?? lines.find((line) => line.current)?.key
   const steps = (count: number) => {
     const whole = Math.round(count)
     return `${whole} ${stepName}${whole === 1 ? '' : 's'}`
   }
   const spoken = place
-    ? `${lines[place.line].label}, ${steps(lines[place.line].path[place.point].step)} after the ${startLabel}: ${formatSignedInstrumentValue(lines[place.line].path[place.point].value, unit)}`
+    ? `${lines[place.line].label}, ${steps(lines[place.line].path[place.point].step)} after the ${startLabel}: ${written(lines[place.line].path[place.point].value, unit)}`
     : `${lines.length} cases, the longest ${steps(longest)}`
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -148,7 +149,7 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
                     at={at}
                     bounds={{ width, height }}
                     title={lines[place.line].label}
-                    rows={[{ key: 'value', label: `${steps(lines[place.line].path[place.point].step)} in`, value: formatSignedInstrumentValue(lines[place.line].path[place.point].value, unit) }]}
+                    rows={[{ key: 'value', label: `${steps(lines[place.line].path[place.point].step)} in`, value: written(lines[place.line].path[place.point].value, unit) }]}
                   />
                 ) : null}
               </div>
@@ -162,7 +163,7 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
         head={['Case', 'Last', 'Lowest', 'Highest', `${stepName[0].toUpperCase()}${stepName.slice(1)}s`]}
         rows={() => lines.filter((line) => line.path.length > 0).map((line) => {
           const values = line.path.map((point) => point.value)
-          return { key: line.key, cells: [line.label, ...[values[values.length - 1], Math.min(...values), Math.max(...values)].map((value) => formatSignedInstrumentValue(value, unit)), line.path[line.path.length - 1].step] }
+          return { key: line.key, cells: [line.label, ...[values[values.length - 1], Math.min(...values), Math.max(...values)].map((value) => written(value, unit)), line.path[line.path.length - 1].step] }
         })}
       />
     </div>

@@ -58,7 +58,7 @@ function Route({ title, name, from, lines, domain, controls }: { title: string; 
   const series = shown === 'all' ? lines : [coin, ...others.filter((line) => line.key === shown)]
   return (
     <InstrumentPanel title={title} meta={`${formatInstrumentDate(from)} is 100`}>
-      <SeriesChart ariaLabel={`${title}, beside ${name}`} unit={START} fill="none" domain={domain} series={series} />
+      <SeriesChart ariaLabel={`${title}, beside ${name}`} headline="return" unit={START} fill="none" domain={domain} series={series} />
       <dl className={styles.figures}>
         {series.map((line) => <div key={line.key}><dt>{line.label}</dt><dd>{formatInstrumentValue(line.points[line.points.length - 1].value, START)}</dd></div>)}
       </dl>
@@ -89,7 +89,7 @@ function Paid({ data, name }: { data: Funds; name: string }) {
     >
       <PanelPair wide="first" inside>
         <InstrumentPanel>
-          <SeriesChart ariaLabel={`Paid for one dollar of ${name}`} unit={DOLLARS} fill="none" reference={{ value: 1, label: '$1' }} series={members.map((company) => ({ key: company.key, label: company.name, points: company.paid[debt] }))} />
+          <SeriesChart ariaLabel={`Paid for one dollar of ${name}`} headline="level" unit={DOLLARS} fill="none" reference={{ value: 1, label: '$1' }} series={members.map((company) => ({ key: company.key, label: company.name, points: company.paid[debt] }))} />
         </InstrumentPanel>
         <InstrumentPanel title="Now" meta={debt === 'with' ? 'Shares and debt' : 'Shares only'}>
           <DotRows
@@ -179,7 +179,7 @@ function Miners({ data, name }: { data: Funds; name: string }) {
       actions={<ChoiceControl label="Cost" options={[{ key: 'cash', label: 'Cash cost' }, { key: 'all', label: 'All costs' }]} value={kind} onChange={setKind} />}
     >
       <InstrumentPanel title="Cost against price" meta="Per coin, as each miner reports it">
-        <SeriesChart ariaLabel={`Cost of mining one ${name.toLowerCase()} and its price`} unit={DOLLARS} fill="none" series={data.costs[kind]} />
+        <SeriesChart ariaLabel={`Cost of mining one ${name.toLowerCase()} and its price`} headline="level" unit={DOLLARS} fill="none" series={data.costs[kind]} />
       </InstrumentPanel>
     </ResearchChapter>
   )

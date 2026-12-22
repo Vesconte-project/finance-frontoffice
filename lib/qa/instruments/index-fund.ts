@@ -6,7 +6,7 @@ import { formatInstrumentValue } from '../../instruments/format'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
-import { changeFact, latest, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
+import { changeFact, fallsOf, latest, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
 import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
@@ -34,18 +34,7 @@ const AFTER_TAX = withPayouts(US_PRICE, 1.3 * 0.7).reinvested
 /* ---------- Overview ---------- */
 
 /** The falls of a fifth or more, from the high to the low. */
-const FALLS: SeriesSpan[] = (() => {
-  const falls: SeriesSpan[] = []
-  let high = US_PRICE[0], low = US_PRICE[0]
-  for (const point of US_PRICE) {
-    if (point.value >= high.value) {
-      if (low.value / high.value <= 0.8) falls.push({ from: high.date, to: low.date, label: 'Falls of a fifth or more' })
-      high = low = point
-    } else if (point.value < low.value) low = point
-  }
-  if (low.value / high.value <= 0.8) falls.push({ from: high.date, to: low.date, label: 'Falls of a fifth or more' })
-  return falls
-})()
+const FALLS: SeriesSpan[] = fallsOf(US_PRICE, { beyond: -20, most: Infinity }).falls.map((fall) => ({ from: fall.from, to: fall.low, label: 'Falls of a fifth or more' })).sort((a, b) => a.from.localeCompare(b.from))
 
 const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentSeries[] => {
   const all = inCurrency(dividends, currency)

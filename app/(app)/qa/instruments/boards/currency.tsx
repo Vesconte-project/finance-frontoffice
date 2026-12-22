@@ -39,6 +39,7 @@ function Overview({ view }: { view: BoardView }) {
     return (
       <SeriesChart
         ariaLabel={side === 'pair' ? `Euro in ${PLURALS[reader]}` : 'Euro against its trade basket'}
+        headline="return"
         unit={side === 'pair' ? { kind: 'rate', currency: reader } : { kind: 'index' }}
         series={page.rate[side].series}
         ranges={page.rate[side].ranges}
@@ -138,7 +139,7 @@ function Rates({ view }: { view: BoardView }) {
           meta="Government yields, daily"
           choices={[{ key: 'length', label: 'Length', defaultValue: '2Y', options: options(['3M', '3 months'], ['2Y', '2 years'], ['10Y', '10 years']) }]}
           views={views(Object.keys(page.yields), (length) => (
-            <SeriesChart ariaLabel="Yields" unit={YIELD} series={page.yields[length].series} ranges={page.yields[length].ranges} defaultRange="10Y" area={{ between: ['eur', 'other'], label: 'EUR pays more', crossed: `${reader} pays more` }} />
+            <SeriesChart ariaLabel="Yields" headline="level" unit={YIELD} series={page.yields[length].series} ranges={page.yields[length].ranges} defaultRange="10Y" area={{ between: ['eur', 'other'], label: 'EUR pays more', crossed: `${reader} pays more` }} />
           ))}
         />
       </ResearchChapter>
@@ -164,7 +165,7 @@ function Rates({ view }: { view: BoardView }) {
           choices={[{ key: 'prices', label: 'Inflation', options: options(['past', 'Past'], ['expected', 'Survey']) }]}
           views={views(Object.keys(page.afterInflation), (key) => {
             const prices = page.afterInflation[key as 'past' | 'expected']
-            return <SeriesChart ariaLabel="Policy rate and inflation" unit={PERCENT} series={prices.series} ranges={prices.ranges} defaultRange="10Y" area={{ between: ['policy', 'prices'], label: 'Rate is higher', crossed: 'Prices rise faster' }} />
+            return <SeriesChart ariaLabel="Policy rate and inflation" headline="level" unit={PERCENT} series={prices.series} ranges={prices.ranges} defaultRange="10Y" area={{ between: ['policy', 'prices'], label: 'Rate is higher', crossed: 'Prices rise faster' }} />
           })}
         />
       </ResearchChapter>

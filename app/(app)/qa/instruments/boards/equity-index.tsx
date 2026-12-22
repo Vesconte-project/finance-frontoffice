@@ -68,7 +68,7 @@ function Members({ members }: { members: IndexMembers }) {
       </ResearchChapter>
       <ResearchChapter id="unchanged" label="If nobody had changed" measure={MEASURE.dividends}>
         <InstrumentPanel note="The old list keeps its members; cash from a sale is spread over the rest.">
-          <SeriesChart ariaLabel="The index beside its old list" unit={{ kind: 'money', currency: 'USD' }} series={unchanged.series} ranges={unchanged.ranges} defaultRange={unchanged.ranges[1].key} />
+          <SeriesChart ariaLabel="The index beside its old list" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={unchanged.series} ranges={unchanged.ranges} defaultRange={unchanged.ranges[1].key} />
         </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>

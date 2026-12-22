@@ -27,7 +27,7 @@ export default function ReturnStory({ view, dates, onChange }: {
   const at = (date: InstrumentDate) => dates.indexOf(date)
   return (
     <InstrumentPanel title="10,000 invested" meta="Payouts reinvested">
-      <SeriesChart ariaLabel="Value of 10,000 invested" unit={COUNT} series={view.series} ranges={[view.range]} fill="none" height="clamp(14rem, 11rem + 9vw, 18rem)" />
+      <SeriesChart ariaLabel="Value of 10,000 invested" headline="return" unit={COUNT} series={view.series} ranges={[view.range]} fill="none" height="clamp(14rem, 11rem + 9vw, 18rem)" />
       <div className={styles.dates}>
         <DateSlider dates={dates.slice(0, -1)} date={view.from} label="Bought" onChange={(from) => onChange(from, at(from) < at(view.to) ? view.to : dates[at(from) + 1])} />
         <DateSlider dates={dates.slice(1)} date={view.to} label="Sold" onChange={(to) => onChange(at(view.from) < at(to) ? view.from : dates[at(to) - 1], to)} />
