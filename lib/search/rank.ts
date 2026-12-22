@@ -569,8 +569,9 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   if (useful.length < main.length) list.push({ words: useful, weight: reading.withoutFiller, open: isOpen(useful), fallback: true, note: 'without the words that add nothing' })
 
   if (all.length === 1) return list
-  // "sales force": side by side, with every other word still there.
+  // "sales force": side by side, with every other word still there. Lone letters are a code, read above.
   for (let i = 0; i + 1 < all.length; i += 1) {
+    if (all[i].length < 2 || all[i + 1].length < 2) continue
     const joined = [...all.slice(0, i), all[i] + all[i + 1], ...all.slice(i + 2)]
     list.push({ words: joined, weight: reading.joined, open: !ended, complete: true, note: 'two words as one' })
   }
