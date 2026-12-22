@@ -1,0 +1,154 @@
+/** Pure geometry of the charts in `charts-time.ts`. It places values; it derives none. */
+
+export type Place = { x: number; y: number }
+export type Box = { left: number; right: number; top: number; bottom: number }
+
+/** A straight scale from a domain to pixels. An empty domain sits in the middle. */
+export function scaleOf(from: number, to: number, start: number, end: number): (value: number) => number {
+  return (value) => (to === from ? (start + end) / 2 : start + ((value - from) / (to - from)) * (end - start))
+}
+
+/** Lowest and highest, widened by a share of their distance. */
+export function domainOf(values: readonly number[], pad = 0.08): [number, number] {
+  let low = Infinity, high = -Infinity
+  for (const value of values) {
+    if (!Number.isFinite(value)) continue
+    low = Math.min(low, value)
+    high = Math.max(high, value)
+  }
+  if (low > high) return [0, 1]
+  const spread = high - low || Math.max(1, Math.abs(low) * 0.05)
+  return [low - spread * pad, high + spread * pad]
+}
+
+/** Round values inside the domain, at most `limit` of them. */
+export function niceTicks(from: number, to: number, limit: number): number[] {
+  const span = to - from
+  if (!(span > 0) || limit < 1) return []
+  const size = 10 ** Math.floor(Math.log10(span / limit))
+  for (const unit of [1, 2, 2.5, 5, 10, 20, 50, 100]) {
+    const step = unit * size
+    const ticks: number[] = []
+    for (let index = Math.ceil(from / step - 1e-9); index * step <= to + step * 1e-9; index += 1) ticks.push(Number((index * step).toPrecision(12)))
+    if (ticks.length <= limit) return ticks
+  }
+  return []
+}
+
+/** Strength of a tint, 0 to 1, never past the scale's end. */
+export function strengthOf(value: number, full: number): number {
+  return full > 0 ? Math.min(1, Math.abs(value) / full) : 0
+}
+
+const apart = (a: Box, b: Box) => a.left >= b.right || a.right <= b.left || a.top >= b.bottom || a.bottom <= b.top
+
+/**
+ * Labels that compete for room, the more important first: each is kept only if it covers
+ * none of those already kept, nothing in `taken`, and stays inside `within`.
+ */
+export function keepClear<T extends Box>(boxes: readonly T[], taken: readonly Box[] = [], within?: Box): T[] {
+  const kept: T[] = []
+  for (const box of boxes) {
+    if (within && (box.left < within.left || box.right > within.right || box.top < within.top || box.bottom > within.bottom)) continue
+    if (kept.every((other) => apart(box, other)) && taken.every((other) => apart(box, other))) kept.push(box)
+  }
+  return kept
+}
+
+/** A curve as solid stretches, joined by dashed ones across the terms that have no value. */
+export function curveStretches(points: readonly (Place | null)[]): { points: Place[]; dashed: boolean }[] {
+  const stretches: { points: Place[]; dashed: boolean }[] = []
+  let run: Place[] = []
+  let skipped = false
+  for (const point of points) {
+    if (!point) {
+      skipped = run.length > 0
+      continue
+    }
+    if (skipped) {
+      stretches.push({ points: run, dashed: false }, { points: [run[run.length - 1], point], dashed: true })
+      run = []
+      skipped = false
+    }
+    run.push(point)
+  }
+  if (run.length > 0) stretches.push({ points: run, dashed: false })
+  return stretches
+}
+
+/** `stepped` holds each value until the next one: a rate set on a date. */
+export function pathOf(points: readonly Place[], stepped = false): string {
+  return points.map(({ x, y }, index) => {
+    if (index === 0) return `M${x.toFixed(1)} ${y.toFixed(1)}`
+    return stepped ? `H${x.toFixed(1)}V${y.toFixed(1)}` : `L${x.toFixed(1)} ${y.toFixed(1)}`
+  }).join('')
+}
+
+/** The nearest of some places to a pointer, or -1 when all are farther than `reach`. */
+export function nearestPlace(places: readonly Place[], x: number, y: number, reach = Infinity): number {
+  let best = -1, distance = reach
+  places.forEach((place, index) => {
+    const away = Math.hypot(place.x - x, place.y - y)
+    if (away <= distance) {
+      best = index
+      distance = away
+    }
+  })
+  return best
+}
+
+/** The index of the number nearest to `value` in an ascending list. */
+export function nearestOf(sorted: readonly number[], value: number): number {
+  let best = 0
+  sorted.forEach((item, index) => { if (Math.abs(item - value) < Math.abs(sorted[best] - value)) best = index })
+  return best
+}
+
+/** Every nth item, counted back from the last, which always stays: a week's days for one. */
+export function everyNth<T>(items: readonly T[], limit: number): T[] {
+  if (items.length <= limit || limit < 1) return [...items]
+  const step = Math.ceil(items.length / limit)
+  return items.filter((_, index) => (items.length - 1 - index) % step === 0)
+}
+
+export type LanePlace = { key: string; x: number; row: number; labelled: boolean }
+
+/**
+ * Events of one lane, in date order, on as few rows as hold them. Each takes the first row
+ * where its mark and its title are clear. Past the rows allowed the mark stands alone and
+ * its title waits for the reading; a mark is never dropped.
+ */
+export function stackLane(
+  events: readonly { key: string; x: number; width: number }[],
+  { mark, gap, rows, end }: { mark: number; gap: number; rows: number; end: number },
+): LanePlace[] {
+  /** For each row: where it is free from, and where its last mark ends. */
+  const lines: { free: number; mark: number; last: LanePlace }[] = []
+  return events.map((event) => {
+    const start = event.x - mark / 2
+    const markEnd = event.x + mark / 2 + gap
+    const labelled = event.x + mark / 2 + event.width <= end
+    let row = lines.findIndex((line) => line.free <= start)
+    if (row === -1 && lines.length < rows) row = lines.length
+    const place: LanePlace = { key: event.key, x: event.x, row, labelled: labelled && row !== -1 }
+    if (row === -1) {
+      // It would stand on a title: that title gives way, never the mark.
+      place.row = lines.reduce((best, line, index) => (line.mark < lines[best].mark ? index : best), 0)
+      lines[place.row].last.labelled = false
+    }
+    lines[place.row] = { free: place.labelled ? markEnd + event.width : markEnd, mark: markEnd, last: place }
+    return place
+  })
+}
+
+/** The next cell that exists that way in a grid with holes, the same one at an edge, or null for another key. */
+export function stepInGrid(at: { r: number; c: number }, key: string, exists: (r: number, c: number) => boolean, rows: number, columns: number): { r: number; c: number } | null {
+  if (key === 'Home' || key === 'End') {
+    const across = Array.from({ length: columns }, (_, c) => c).filter((c) => exists(at.r, c))
+    return across.length ? { r: at.r, c: key === 'Home' ? across[0] : across[across.length - 1] } : at
+  }
+  const by = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[key]
+  if (!by) return null
+  for (let r = at.r + by[0], c = at.c + by[1]; r >= 0 && c >= 0 && r < rows && c < columns; r += by[0], c += by[1]) if (exists(r, c)) return { r, c }
+  return at
+}

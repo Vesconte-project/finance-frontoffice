@@ -1,0 +1,357 @@
+.root {
+  container: entry-exit / inline-size;
+  min-width: 0;
+}
+
+.wide {
+  position: relative;
+  /* A vertical swipe scrolls the page; a tap or a sideways drag reads. */
+  touch-action: pan-y;
+}
+
+.narrow {
+  display: none;
+}
+
+.grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  table-layout: fixed;
+  /* The number follows the cell, not the page. */
+  font-size: clamp(0.625rem, calc(100cqi / var(--columns) * 0.27), 0.875rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid th {
+  padding: 0;
+  color: var(--text-small);
+  font-weight: 400;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.grid th[data-lit='true'] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.sold {
+  padding-bottom: 4px !important;
+}
+
+.brief {
+  display: none;
+}
+
+@container entry-exit (max-width: 64rem) {
+  .long {
+    display: none;
+  }
+
+  .brief {
+    display: inline;
+  }
+}
+
+.void {
+  padding: 0;
+}
+
+.bought {
+  height: clamp(1.25rem, calc(100cqi / var(--columns) * 0.56), 2rem);
+}
+
+.grid[data-dense='true'] .bought {
+  position: relative;
+}
+
+/* A year is wider than its cell here: it stands to the left, over the empty corner. */
+.grid[data-dense='true'] .boughtYear {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+}
+
+.cell {
+  position: relative;
+  height: clamp(1.25rem, calc(100cqi / var(--columns) * 0.56), 2rem);
+  padding: 0;
+  border-radius: 3px;
+  color: var(--text);
+  text-align: center;
+  cursor: default;
+}
+
+.cell[data-sign='up'],
+.scale i[data-sign='up'] {
+  background: color-mix(in srgb, var(--up) var(--tint), var(--surface));
+}
+
+.cell[data-sign='down'],
+.scale i[data-sign='down'] {
+  background: color-mix(in srgb, var(--down) var(--tint), var(--surface));
+}
+
+.cell[data-sign='flat'] {
+  background: var(--surface-soft);
+}
+
+.cell[data-sign='missing'] {
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-soft);
+}
+
+.cell i {
+  font-style: normal;
+}
+
+/* Too many years for numbers: a loss is a smaller square, so the sign never rests on colour. */
+.grid[data-dense='true'] {
+  border-spacing: 1px;
+}
+
+.grid[data-dense='true'] .cell,
+.grid[data-dense='true'] .bought {
+  height: calc(100cqi / var(--columns) * 0.7);
+  border-radius: 1px;
+  font-size: 0;
+}
+
+.grid[data-dense='true'] .bought,
+.grid[data-dense='true'] .sold {
+  overflow: visible;
+  font-size: 0.625rem;
+  line-height: 0;
+}
+
+.grid[data-dense='true'] .cell[data-sign='down'] {
+  background: none;
+}
+
+.grid[data-dense='true'] .cell[data-sign='down'] i {
+  position: absolute;
+  inset: 18%;
+  background: color-mix(in srgb, var(--down) calc(var(--tint) + 25%), var(--surface));
+}
+
+/* The reader's year: one outline around the whole row. */
+.grid tr[data-own='true'] .bought {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.grid tr[data-own='true'] .cell {
+  border-radius: 0;
+  box-shadow: 0 -2px 0 var(--accent), 0 2px 0 var(--accent);
+}
+
+.grid tr[data-own='true'] .cell::after {
+  content: '';
+  position: absolute;
+  inset: -2px -2px -2px auto;
+  width: 2px;
+  background: transparent;
+}
+
+.grid tr[data-own='true'] .cell:not([data-last='true'])::after {
+  /* Closes the outline over the gap between two cells. */
+  width: 2px;
+  right: -2px;
+  border-block: 2px solid var(--accent);
+}
+
+.grid tr[data-own='true'] .cell[data-first='true'] {
+  box-shadow: 0 -2px 0 var(--accent), 0 2px 0 var(--accent), -2px 0 0 var(--accent);
+}
+
+.grid tr[data-own='true'] .cell[data-last='true'] {
+  box-shadow: 0 -2px 0 var(--accent), 0 2px 0 var(--accent), 2px 0 0 var(--accent);
+}
+
+.grid tr[data-own='true'] .cell[data-first='true'][data-last='true'] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.cell[data-lit='true'],
+.cell:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+  z-index: 1;
+}
+
+/* The corner the triangle leaves empty. */
+.key {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  width: 34%;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.axes {
+  display: grid;
+  margin: 0;
+  color: var(--text-body);
+}
+
+.scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale i {
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.scale span:first-child {
+  margin-right: 4px;
+}
+
+.scale span:last-child {
+  margin-left: 4px;
+}
+
+.own {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.select {
+  width: 6.5rem;
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+@container entry-exit (max-width: 43.99rem) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: grid;
+    gap: 0.75rem;
+  }
+}
+
+.listHead {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.list li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 32px;
+  font-size: 0.875rem;
+}
+
+.year {
+  display: grid;
+  color: var(--text-body);
+}
+
+.year small {
+  color: var(--text-small);
+  font-size: 0.6875rem;
+}
+
+.value {
+  text-align: right;
+}
+
+.track {
+  position: relative;
+  height: 14px;
+}
+
+.zero {
+  position: absolute;
+  inset: -12px auto -12px var(--zero);
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0;
+  width: max(2px, var(--size));
+  transition: width var(--motion-slow, 280ms) var(--motion-ease-soft, ease);
+}
+
+.bar[data-sign='up'] {
+  left: var(--zero);
+  border-radius: 0 3px 3px 0;
+  background: var(--up);
+}
+
+.bar[data-sign='down'] {
+  right: calc(100% - var(--zero));
+  border-radius: 3px 0 0 3px;
+  background: var(--down);
+}
+
+.bar[data-sign='flat'] {
+  left: var(--zero);
+  background: var(--text-muted);
+}
+
+.more {
+  min-height: 44px;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cell {
+    border: 1px solid CanvasText;
+  }
+
+  .bar {
+    background: CanvasText;
+  }
+}
