@@ -60,6 +60,13 @@
   inset: -0.5rem -0.25rem;
 }
 
+/* A finger needs more: 44 px high, over the row it stands in. */
+@media (pointer: coarse) {
+  .trigger::before {
+    inset: -1.0625rem -0.75rem;
+  }
+}
+
 .trigger:focus-visible {
   outline: none;
 }

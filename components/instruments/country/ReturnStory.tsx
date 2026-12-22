@@ -24,13 +24,13 @@ export default function ReturnStory({ view, dates, onChange }: {
   dates: readonly InstrumentDate[]
   onChange: (from: InstrumentDate, to: InstrumentDate) => void
 }) {
-  const at = (date: InstrumentDate) => dates.indexOf(date)
+  const beside = (date: InstrumentDate, by: number) => dates[dates.indexOf(date) + by]
   return (
     <InstrumentPanel title="10,000 invested" meta="Payouts reinvested">
       <SeriesChart ariaLabel="Value of 10,000 invested" unit={COUNT} series={view.series} ranges={[view.range]} fill="none" height="clamp(14rem, 11rem + 9vw, 18rem)" />
       <div className={styles.dates}>
-        <DateSlider dates={dates.slice(0, -1)} date={view.from} label="Bought" onChange={(from) => onChange(from, at(from) < at(view.to) ? view.to : dates[at(from) + 1])} />
-        <DateSlider dates={dates.slice(1)} date={view.to} label="Sold" onChange={(to) => onChange(at(view.from) < at(to) ? view.from : dates[at(to) - 1], to)} />
+        <DateSlider dates={dates} date={view.from} notAfter={beside(view.to, -1)} label="Bought" onChange={(from) => onChange(from, view.to)} />
+        <DateSlider dates={dates} date={view.to} notBefore={beside(view.from, 1)} label="Sold" onChange={(to) => onChange(view.from, to)} />
       </div>
       <div className={styles.why}>
         <p className={styles.whyHead}>

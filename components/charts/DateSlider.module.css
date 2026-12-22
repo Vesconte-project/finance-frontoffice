@@ -37,11 +37,11 @@
   place-items: center;
 }
 
-.step:hover:not(:disabled) {
+.step:hover:not([aria-disabled]) {
   background: var(--surface-soft);
 }
 
-.step:disabled {
+.step[aria-disabled] {
   color: var(--line-strong);
   cursor: default;
 }
@@ -82,13 +82,13 @@
 .track input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--progress), var(--line-strong) var(--progress));
+  background: linear-gradient(to right, var(--line) var(--from), var(--accent) var(--from) var(--progress), var(--line-strong) var(--progress) var(--to), var(--line) var(--to));
 }
 
 .track input::-moz-range-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(to right, var(--accent) var(--progress), var(--line-strong) var(--progress));
+  background: linear-gradient(to right, var(--line) var(--from), var(--accent) var(--from) var(--progress), var(--line-strong) var(--progress) var(--to), var(--line) var(--to));
 }
 
 .track input::-webkit-slider-thumb {

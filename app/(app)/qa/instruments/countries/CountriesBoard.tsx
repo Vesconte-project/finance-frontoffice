@@ -36,7 +36,7 @@ export default function CountriesBoard() {
     // Five years back, one step a year.
     trail: view.years.slice(-6, -1).flatMap((date, index) => {
       const at = view.years.length - 6 + index, from = row.history[x][at], to = row.history[y][at]
-      return from === null || to === null ? [] : [{ date: date.slice(0, 4), x: from, y: to }]
+      return from === null || to === null ? [] : [{ date, x: from, y: to }]
     }),
   }))
   const measuresBut = (other: string) => view.measures.filter((measure) => measure.key !== other).map((measure) => ({ key: measure.key, label: measure.short }))

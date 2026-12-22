@@ -25,8 +25,6 @@ export default function SpanMoves({ stops, groupings }: { stops: readonly SpanSt
   const [by, setBy] = useState(groupings[0].key)
   const grouping = groupings.find((item) => item.key === by)!
   const result = grouping.results[`${from}>${to}`]
-  // An end never passes the other.
-  const fromDates = dates.filter((date) => date < to), toDates = dates.filter((date) => date > from)
   const [low, high] = domainOf(stops.map((stop) => stop.value), 0.1)
   return (
     <div className={styles.root}>
@@ -50,8 +48,8 @@ export default function SpanMoves({ stops, groupings }: { stops: readonly SpanSt
             }}
           </ChartContainer>
         </div>
-        <DateSlider dates={fromDates} date={from} onChange={setFrom} label="From" />
-        <DateSlider dates={toDates} date={to} onChange={setTo} label="To" />
+        <DateSlider dates={dates} date={from} notAfter={dates[dates.indexOf(to) - 1]} onChange={setFrom} label="From" />
+        <DateSlider dates={dates} date={to} notBefore={dates[dates.indexOf(from) + 1]} onChange={setTo} label="To" />
         <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="By" analyticsId="index_moves_by" /></ChoiceRow>
       </div>
       <Waterfall

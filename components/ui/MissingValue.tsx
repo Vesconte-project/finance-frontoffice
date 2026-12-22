@@ -109,6 +109,8 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
           }
         }}
         onClick={(event) => {
+          // Inside a row that is a link the press is the mark's own: it never opens the page.
+          event.preventDefault()
           event.stopPropagation()
           setPinned((value) => !value)
         }}
