@@ -187,7 +187,7 @@ export const THING_NAMES: ReadonlyArray<readonly [phrase: string, names: readonl
   ['producer price index', ['ppi', 'producer prices', 'factory prices']],
   ['breakeven inflation', ['inflation expectations', 'breakevens']],
   ['gross domestic product', ['gdp', 'pib', 'economic growth', 'crescimento economico']],
-  ['total nonfarm', ['nonfarm payrolls', 'non farm payrolls', 'nfp', 'payrolls', 'jobs report', 'employment', 'emprego']],
+  ['total nonfarm', ['nonfarm payrolls', 'non farm payrolls', 'nfp', 'payrolls', 'jobs', 'jobs report', 'employment', 'emprego']],
   ['job openings', ['jolts', 'vacancies']],
   ['unemployment', ['jobless rate', 'desemprego', 'taxa de desemprego']],
   ['initial claims', ['jobless claims', 'unemployment claims', 'weekly claims']],

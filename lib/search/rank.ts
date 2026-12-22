@@ -527,6 +527,8 @@ type Reading = {
   exact?: boolean
   /** Only the end of a longer word: read when no word begins so. */
   inside?: boolean
+  /** Only for a row these words name: all of a name, or its first word in full. */
+  named?: boolean
   /** Only read when the words as typed find nothing. */
   fallback?: boolean
   /** Everything typed is in it, so a row that answers it answers the whole query. */
@@ -580,7 +582,7 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   const read = (left: string[], weight: number, note: string, more: Partial<Reading> = {}) => {
     const kind = all.find((word) => isKind(word) && !left.includes(word))
     // "best etf": what is left says nothing by itself.
-    if (left.length === 0 || (left.length < main.length || kind) && left.every(isFiller)) return
+    if (left.length === 0 || ((left.length < main.length || kind) && left.every(isFiller))) return
     list.push({ words: left, weight, note, open: !ended && left[left.length - 1] === all[all.length - 1], ...(kind ? { kinds: KIND_WORDS[kind] } : {}), ...more })
   }
   // "brk-a", "sap.de": a code written with its mark.
@@ -589,7 +591,8 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   list.push({ words: all, weight: 1, open: !ended, complete: true, note: 'as typed' })
   if (main.length < all.length) read(main, reading.withoutForms, 'without the small words', { complete: true })
   const useful = main.filter((word) => !isFiller(word))
-  if (useful.length < main.length) read(useful, reading.withoutFiller, 'without the words that add nothing', { fallback: true })
+  // "best buy earnings date": when only the question is left, it has to be a name itself ("gdp per capita") or say which fund ("best dividend etf").
+  if (useful.length < main.length) read(useful, reading.withoutFiller, 'without the words that add nothing', { fallback: true, named: !all.some(isKind) && useful.every(isSecondWord) })
 
   if (all.length === 1) list.push({ words: all, weight: 1, open: false, inside: true, fallback: true, note: 'the end of a longer word' })
 
@@ -606,7 +609,7 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
     if (!second) return
     const rest = all.filter((other, at) => at !== i && !isJoining(other))
     const topics = topicWords.get(second)
-    if (topics) read(rest, reading.topic, `"${second}" says what about it`, { topics, second: word })
+    if (topics) read(rest, reading.topic, `"${second}" says what about it`, { topics, second: word, named: rest.some((other) => topicWords.has(other)) })
     else read(rest, 1, `"${second}" names the kind`, { kinds: KIND_WORDS[second] })
   })
   return list
@@ -705,9 +708,11 @@ function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number,
         else if (!tab) weight *= weights.topicWithoutTab
         else if (answered) weight *= weights.topicBesideAnswer
       }
+      const byName = match.slips === 0 && match.sure >= WEIGHTS.wholeName
+      if (reading.named && (!byName || isCode(index.fields[match.field].type))) continue
       if (reading.kinds && !reading.kinds.includes(kind)) {
         // Another kind only by its name: "best gold etf" may still show gold, "crypto market" no stock fund.
-        if (has && (match.slips > 0 || match.sure < WEIGHTS.wholeName)) continue
+        if (has && !byName) continue
         weight *= weights.otherKind
       }
       const known = best.get(match.row)
@@ -788,26 +793,32 @@ function closest(index: PreparedIndex, typed: readonly string[]): Map<number, Ca
   const asked = typed.find((word) => topicWords.has(word))
   const kind = typed.find(isKind)
   const about = { open: false, ...(asked ? { topics: topicWords.get(asked), second: asked } : {}), ...(kind ? { kinds: KIND_WORDS[kind] } : {}) }
-  const named = (list: Reading[], onlyWhole: boolean) => {
+  const named = (list: Reading[], sure: (match: Candidate) => boolean) => {
     const found = candidates(index, list.filter((reading) => reading.words.join('').length > 1))
     for (const [row, match] of found) {
-      if (onlyWhole || match.slips > 0 ? !match.whole : match.sure / match.weight < WEIGHTS.wholeName) found.delete(row)
-      else match.sure *= WEIGHTS.reading.closest
+      if (sure(match)) match.sure *= WEIGHTS.reading.closest
+      else found.delete(row)
     }
     return found
   }
+  const byName = (match: Candidate) => match.slips === 0 && match.sure / match.weight >= WEIGHTS.wholeName
   if (subject.length < typed.length) {
-    const found = named([{ ...about, words: subject, weight: 1, note: 'what the question is about' }], false)
+    const found = named([{ ...about, words: subject, weight: 1, note: 'what the question is about' }],
+      (match) => byName(match) || (match.slips > 0 && match.sure / match.weight >= WEIGHTS.goodMatch))
     if (found.size > 0) return found
   }
   const unknown = subject.filter((word) => rowsWith(index, word) === 0)
   if (unknown.length > 0) {
     const left = subject.filter((word) => !unknown.includes(word))
-    return left.length === 0 ? new Map() : named([{ ...about, words: left, weight: 1, note: `without "${unknown.join(' ')}"` }], unknown.length > 1)
+    return left.length === 0 ? new Map() : named([{ ...about, words: left, weight: 1, note: `without "${unknown.join(' ')}"` }],
+      (match) => byName(match) && (match.whole || unknown.length === 1))
   }
   const rarity = subject.map((word) => Math.log(1 + index.rows.length / (1 + rowsWith(index, word))))
   const total = rarity.reduce((sum, value) => sum + value, 0)
-  return subject.length === 1 ? new Map() : named(subject.map((word, i) => ({ ...about, words: subject.filter((_, at) => at !== i), weight: 1 - rarity[i] / total, note: `without "${word}"` })), false)
+  if (subject.length === 1) return new Map()
+  // A number is never the word too many: "s&p 500 pe" is not S&P Global.
+  return named(subject.flatMap((word, i) => (/^\d+$/.test(word) ? []
+    : [{ ...about, words: subject.filter((_, at) => at !== i), weight: 1 - rarity[i] / total, note: `without "${word}"` }])), byName)
 }
 
 function rowsWith(index: PreparedIndex, word: string): number {

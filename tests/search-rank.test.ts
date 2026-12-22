@@ -204,6 +204,8 @@ const opens = (items: typeof today, query: string) => {
   return top ? searchHref(top) : null
 }
 
+const idsIn = (items: typeof today, query: string) => searchIndexItems(items, query).map(({ item }) => item.id)
+
 test('the full name of every company and fund opens its own first page', () => {
   // Two listings of Toyota share one name to the letter, so either may lead.
   const twins = new Set(['TM', '7203.T'])
@@ -247,6 +249,81 @@ test('searches that went wrong once open the right page on both shapes', () => {
   assert.equal(dividend.item.kind, 'fund')
   // The local code of a listing in the list opens that listing.
   assert.equal(first('novo-b'), 'NOVO-B.CO')
+})
+
+/** Each search and the page it opens (null: nothing found), on the shapes named. */
+const checkPages = (shapes: ReadonlyArray<readonly [string, typeof today]>, pages: ReadonlyArray<readonly [string, string | null]>) => {
+  for (const [shape, items] of shapes) for (const [query, page] of pages) assert.equal(opens(items, query), page, `${shape}: ${query}`)
+}
+const EVERY = SHAPES.slice(1)
+
+test('a half-typed everyday word finds the thing before a company of that name', () => {
+  checkPages(EVERY, [
+    ['petrol', '/commodities/wti'], ['petroleu', '/commodities/wti'], ['gas', '/commodities/natgas'], ['our', '/commodities/gold'], ['platin', '/commodities/platinum'],
+    ['dola', '/currencies/usd'], ['peso', '/currencies/mxn'], ['franc', '/currencies/chf'], ['krona', '/currencies/sek'], ['sterl', '/currencies/gbp'],
+  ])
+  for (const query of ['petrol', 'gas']) assert.equal(searchIndexItems(every, query)[1].item.id, 'commodity:gasoline', query)
+  // Half of a brand does not beat the company whose own name begins so.
+  assert.equal(opens(today, 'cad'), '/stocks/CDNS')
+})
+
+test('a question with several extra words finds its subject and the tab that answers it', () => {
+  checkPages(SHAPES, [
+    ['pfizer free cash flow', '/stocks/PFE/financials'], ['costco net income', '/stocks/COST/financials'], ['who owns ford', '/stocks/F/ownership'],
+    ['quem controla a galp', '/stocks/GALP.LS/ownership'], ['visa market cap', '/stocks/V/valuation'], ['when does boeing report results', '/stocks/BA/events'],
+    ['nestle dividendo 2027', '/stocks/NESN.SW/fundamentals'], ['nvidea earnings date', '/stocks/NVDA/events'], ['netflix password sharing', '/stocks/NFLX'],
+  ])
+  checkPages(EVERY, [
+    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'],
+    ['ienes para euros', '/currencies/jpy?against=EUR'], ['libras em reais', '/currencies/gbp?against=BRL'],
+  ])
+  const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)
+  assert.deepEqual(new Set(both), new Set(['V', 'MA']))
+})
+
+test('a question whose subject is not in the index finds nothing', () => {
+  checkPages(SHAPES, [['new york times', null], ['new jersey devils', null], ['best buy earnings date', null], ['who owns', null], ['real estate agent', null], ['red bull net income', null]])
+  // Without its number it would be another thing.
+  assert.equal(opens(today, 's&p 500 pe ratio'), null)
+})
+
+test('a slip or a piece of a word never makes another word', () => {
+  checkPages(SHAPES, [
+    // Another first letter, a changed letter, a translation or another name a letter away.
+    ['roof', null], ['coat', null], ['garden', null], ['spice', null], ['crime', null], ['livro', null], ['carne', null], ['porta', null], ['horse', null],
+    // Letters inside a word, where no part of a name begins or ends; two words are never looked for inside others.
+    ['road', null], ['rice', null], ['tempo', null], ['luxo', null], ['pao', null],
+    // The slips people make still work, short words too.
+    ['intil', '/stocks/INTC'], ['nkie', '/stocks/NKE'], ['bvidia', '/stocks/NVDA'], ['wells fergo', '/stocks/WFC'],
+    // The last part of a compound name.
+    ['flix', '/stocks/NFLX'], ['zeneca', '/stocks/AZN'], ['stone', '/stocks/BX'],
+    // The article of a French name is a word of its own.
+    ['air liquide', '/stocks/AI.PA'], ["l'oreal", '/stocks/OR.PA'], ['oreal', '/stocks/OR.PA'], ['loreal', '/stocks/OR.PA'],
+  ])
+  assert.equal(opens(today, 'house loans'), null)
+  for (const [, items] of SHAPES) assert.match(opens(items, 'gogle')!, /^\/stocks\/GOOGL?$/)
+})
+
+test('a word that names the kind counts when the words around it add nothing', () => {
+  for (const query of ['best uranium etf', 'top semiconductor etfs', 'melhor etf ouro', 'best bond etf', 'best currency etf']) {
+    assert.equal(searchIndexItems(every, query)[0].item.kind, 'fund', query)
+  }
+  checkPages(EVERY, [['swiss currency', '/currencies/chf'], ['top crypto', '/crypto/btc']])
+  checkPages(SHAPES, [['best etf', null], ['best stock', null]])
+})
+
+test('a code typed in full beats a weaker name and is always among the first three', () => {
+  // Names equal to the code only without "Holding", "Limited" or "Class A", and local codes of other markets.
+  for (const code of ['ON', 'FOX', 'TSCO', 'SU', 'DTE', 'COR', 'SLB']) assert.equal(idsIn(every, code)[0], code)
+  // A whole name or a country far more wanted may come first.
+  assert.equal(opens(every, 'GOLD'), '/commodities/gold')
+  for (const [shape, items] of SHAPES) {
+    const low = LISTED.flatMap(([, symbol]) => {
+      const place = idsIn(items, symbol).indexOf(symbol)
+      return items.some(({ id }) => id === symbol) && (place < 0 || place > 2) ? [`${shape}: ${symbol} is ${place + 1}`] : []
+    })
+    assert.deepEqual(low, [])
+  }
 })
 
 test('rows that score the same are listed by code', () => {
