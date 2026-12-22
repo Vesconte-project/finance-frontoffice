@@ -1,0 +1,108 @@
+/* The capsule, its pill and its lists are the company page's currency control. */
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.name {
+  padding: 0 0.375rem 0 0.625rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+/* Quiet while the page reads as usual; ink once the reader has changed it. */
+.pill {
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+}
+
+.pill[data-changed] {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.all {
+  display: none;
+}
+
+.option {
+  font-size: 0.875rem;
+}
+
+.group {
+  border-top: 1px solid var(--line-soft);
+}
+
+.group summary {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.group summary > span:first-child {
+  margin-right: auto;
+}
+
+.group summary svg {
+  color: var(--text-small);
+  transition: rotate 160ms ease;
+}
+
+.group[open] summary svg {
+  rotate: 180deg;
+}
+
+.group summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 767.98px) {
+  .root {
+    justify-content: flex-start;
+  }
+
+  /* Room for the focus ring and the touch area, which the band's folding line would cut. */
+  .root {
+    padding: 4px;
+    margin: -4px;
+  }
+
+  .each {
+    display: none;
+  }
+
+  .all {
+    display: inline-flex;
+  }
+
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: min(80dvh, 40rem);
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 14px 14px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group summary svg {
+    transition: none;
+  }
+}
