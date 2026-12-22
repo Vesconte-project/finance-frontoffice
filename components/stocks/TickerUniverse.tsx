@@ -26,6 +26,8 @@ import styles from './TickerUniverse.module.css'
 // The page rises over the universe this long after the flight began.
 const RISE_AFTER_MS = 700
 const RISE_MS = 520
+// What rises over the universe (app/globals.css, universe-arrival-rise).
+const RISING = '[data-arrival-part], [data-ticker-navigation]'
 
 /**
  * The market universe behind the ticker's identity band. Arriving from the
@@ -66,6 +68,7 @@ export default function TickerUniverse() {
     let remembered = false
 
     let rising = 0
+    let latecomers: MutationObserver | null = null
     if (arriving) {
       // The page rises on the flight's clock, however long it took to load;
       // a page that arrives late still rises, just without waiting.
@@ -74,7 +77,25 @@ export default function TickerUniverse() {
       html.dataset.universeArrival = ''
       // The identity node stays hidden while the flying node stands in for it.
       html.dataset.universeOrb = ''
-      rising = window.setTimeout(() => delete html.dataset.universeArrival, RISE_AFTER_MS - elapsed + 360 + RISE_MS)
+      // The company's data replaces the loading header while it rises. The new elements join the rise
+      // where it is; on the clock above they would start it again, and the header would vanish.
+      const clock = performance.now() - elapsed
+      latecomers = new MutationObserver((records) => {
+        const now = performance.now() - clock + 'ms'
+        for (const { addedNodes } of records) {
+          for (const node of addedNodes) {
+            if (!(node instanceof HTMLElement)) continue
+            for (const part of [node, ...node.querySelectorAll<HTMLElement>(RISING)]) {
+              if (part.matches(RISING)) part.style.setProperty('--universe-arrival-elapsed', now)
+            }
+          }
+        }
+      })
+      latecomers.observe(canvas.parentElement!, { childList: true, subtree: true })
+      rising = window.setTimeout(() => {
+        latecomers?.disconnect()
+        delete html.dataset.universeArrival
+      }, RISE_AFTER_MS - elapsed + 360 + RISE_MS)
       // The homepage may have been scrolled; the ticker page opens at its top.
       window.scrollTo({ top: 0, behavior: 'instant' })
     } else if (flight) {
@@ -193,6 +214,7 @@ export default function TickerUniverse() {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
       window.clearTimeout(rising)
+      latecomers?.disconnect()
       delete html.dataset.universeArrival
       delete html.dataset.universeOrb
       if (flight && !done) releaseFlight(flight)

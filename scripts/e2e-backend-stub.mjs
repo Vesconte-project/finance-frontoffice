@@ -228,7 +228,7 @@ const server = createServer((request, response) => {
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/tickers/index') {
     const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
     return
   }
 
@@ -432,7 +432,8 @@ const server = createServer((request, response) => {
   if (tickerRoute && isFixtureTicker(decodeURIComponent(tickerRoute[1]))) {
     const ticker = decodeURIComponent(tickerRoute[1])
     const periodDays = url.searchParams.get('period_days')
-    if (tickerRoute[2] === 'summary') sendTickerRead(response, url, 'summary', ticker, tickerSummaryFixture(ticker))
+    if (tickerRoute[2] === 'summary' && ticker === 'QAWAIT') setTimeout(() => sendTickerRead(response, url, 'summary', ticker, tickerSummaryFixture(ticker)), SLOW_SUMMARY_MS)
+    else if (tickerRoute[2] === 'summary') sendTickerRead(response, url, 'summary', ticker, tickerSummaryFixture(ticker))
     // Suspended listings without a readable history: one fails, one has none stored.
     else if (tickerRoute[2] === 'history' && ticker === 'QAPAUSEFAIL') send(response, 503, { error: 'fixture_history_unavailable', path })
     else if (tickerRoute[2] === 'history' && ['QAPAUSENONE', 'QAREMOVED'].includes(ticker)) sendTickerRead(response, url, 'history', ticker, [])
@@ -472,6 +473,9 @@ const server = createServer((request, response) => {
 })
 
 const SLOW_HISTORY_MS = 6_000
+const LATE_TICKER = { symbol: 'QAWAIT', name: 'Qa Late Summary Inc.' }
+// About when the header is rising after the flight from the homepage (e2e/company-arrival.spec.ts).
+const SLOW_SUMMARY_MS = 1_100
 
 function servePricePage(response, url, ticker, resource, periodDays) {
   const page = tickerPricePageFixture(ticker, resource, periodDays, url.searchParams.get('endDate') || undefined)

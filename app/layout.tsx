@@ -5,6 +5,7 @@ import AnalyticsProvider from '@/components/analytics/AnalyticsProvider'
 import OptionalSessionReplay from '@/components/analytics/OptionalSessionReplay'
 import SiteChromeMotion from '@/components/marketing/SiteChromeMotion'
 import { ScrollRuntimeProvider } from '@/components/motion/ScrollRuntime'
+import TabTitleWhileLoading from '@/components/TabTitleWhileLoading'
 import ConditionalFooter from '@/components/ConditionalFooter'
 import SiteFooter from '@/components/SiteFooter'
 import { clerkAppearance } from '@/lib/clerk-appearance'
@@ -52,6 +53,7 @@ export default function RootLayout({
         <ClerkProvider appearance={clerkAppearance}>
           <ScrollRuntimeProvider defaultProfile="standard">
             <SiteChromeMotion />
+            <TabTitleWhileLoading />
             <AnalyticsProvider />
             <OptionalSessionReplay />
             {children}
