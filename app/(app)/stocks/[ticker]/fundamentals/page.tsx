@@ -13,6 +13,8 @@ import { annualSeries, dividendHistory, lineItemOrigin, measureOrigin, periodSer
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
+export const metadata = { title: 'Fundamentals' }
+
 /**
  * The reader's history tier, as the backend picks it from the same session: signed out
  * without a session, free when the plan cannot be read. It only chooses the lock's prompt;

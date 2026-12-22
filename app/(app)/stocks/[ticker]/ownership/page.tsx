@@ -10,6 +10,8 @@ import { summaryDate } from '@/lib/statement-reading'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
+export const metadata = { title: 'Ownership' }
+
 
 export default async function OwnershipPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[] }> }) {
   const { ticker: rawTicker } = await params

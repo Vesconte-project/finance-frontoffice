@@ -3,7 +3,7 @@ import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import PricingPage from '@/components/marketing/PricingPage'
 
 export const metadata: Metadata = {
-  title: 'Pricing | Vesconte',
+  title: 'Pricing',
   description: 'Pricing for access to the Vesconte signal workspace, markets coverage, research, watchlists, and alerts.',
 }
 

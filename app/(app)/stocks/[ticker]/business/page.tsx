@@ -3,6 +3,8 @@ import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
+export const metadata = { title: 'Business' }
+
 export default async function BusinessPage({ params, searchParams }: { params: Promise<{ ticker: string }>; searchParams: Promise<{ currency?: string | string[] }> }) {
   const { ticker: rawTicker } = await params
   const ticker = rawTicker.toUpperCase()

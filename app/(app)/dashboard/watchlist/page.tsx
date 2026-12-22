@@ -10,6 +10,7 @@ import { getViewerUserId } from '@/lib/auth'
 import { stateCopy } from '@/lib/state-copy'
 import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-workspace'
 
+export const metadata = { title: 'Watchlist' }
 export const dynamic = 'force-dynamic'
 
 export default async function WatchlistPage() {

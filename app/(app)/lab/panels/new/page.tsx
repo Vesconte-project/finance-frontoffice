@@ -4,6 +4,7 @@ import Problem from '@/components/model-lab/Problem'
 import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 
+export const metadata = { title: 'New panel' }
 export const dynamic = 'force-dynamic'
 
 export default async function NewPanelPage({ searchParams }: { searchParams: Promise<{ models?: string }> }) {

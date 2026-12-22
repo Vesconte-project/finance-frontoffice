@@ -6,7 +6,7 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { getAtlasOverview } from '@/lib/atlas'
 
 export const metadata: Metadata = {
-  title: 'Market Atlas - Vesconte',
+  title: 'Market atlas',
   description: 'A weekly map of which companies move together beyond the market.',
 }
 

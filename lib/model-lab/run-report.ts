@@ -70,7 +70,7 @@ export function runDayTitle(tests: readonly Readonly<{ id: string; at: string }>
   return day ? `${day} ${RUN.one}` : null
 }
 
-/** The document title of an evidence page or the index: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"). */
+/** The document title of an evidence page or the index, before the brand: "Placebo and leakage · Dec 4 run · Model Lab" (§9 "Focus on arrival"). */
 export function evidenceDocumentTitle(page: EvidencePage | 'all', run: string): string {
   return `${page === 'all' ? 'All evidence' : EVIDENCE_TITLE[page]} · ${run} · Model Lab`
 }

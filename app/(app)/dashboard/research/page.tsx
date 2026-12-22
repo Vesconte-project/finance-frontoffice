@@ -13,6 +13,7 @@ import { getRecentAiResearchRuns, type AiResearchRun } from '@/lib/ai-research'
 import { getViewerUserId } from '@/lib/auth'
 import { stateCopy } from '@/lib/state-copy'
 
+export const metadata = { title: 'Saved research' }
 export const dynamic = 'force-dynamic'
 
 /** The most the saved-runs read returns in one page. */
