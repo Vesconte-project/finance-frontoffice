@@ -61,7 +61,7 @@ function Members({ members }: { members: IndexMembers }) {
         <InstrumentPanel><ConcentrationLines series={concentration.series} beside={concentration.beside} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="all" label="Every member" measure={MEASURE.dividends}>
-        <InstrumentPanel><MembersTable ariaLabel="All members" itemName="Company" columns={table.columns} rows={table.rows} count={table.count} rest={table.rest} /></InstrumentPanel>
+        <InstrumentPanel><MembersTable ariaLabel="All members" itemName="Company" columns={table.columns} rows={table.rows} others={table.others} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="changes" label="Who came and went" measure={MEASURE.revenue}>
         <InstrumentPanel><MemberChanges ariaLabel="Members in and out since 2010" {...changes} /></InstrumentPanel>

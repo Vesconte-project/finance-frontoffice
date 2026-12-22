@@ -160,6 +160,19 @@
   }
 }
 
+/* A name is as easy to press as a button. */
+@media (pointer: coarse) {
+  .root h3 a {
+    position: relative;
+  }
+
+  .root h3 a::after {
+    position: absolute;
+    inset: -0.875rem -0.25rem;
+    content: '';
+  }
+}
+
 @media (forced-colors: active) {
   .mark {
     border-color: CanvasText;

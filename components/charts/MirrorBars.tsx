@@ -1,8 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react'
 import Link from 'next/link'
+import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import type { InstrumentUnit, MirrorRow, MirrorSeries } from '@/lib/instruments/charts'
 import { formatInstrumentValue } from '@/lib/instruments/format'
+import { lateRows } from '@/lib/instruments/rows'
 import { cn } from '@/lib/utils'
 import styles from './MirrorBars.module.css'
 
@@ -13,7 +15,8 @@ import styles from './MirrorBars.module.css'
  *
  * Short names (ages) stand in the centre at every width. Long ones stand left of the bars on
  * a wide screen; on a phone the name stands above the bars and the figures under them, so
- * the two sides keep the whole width.
+ * the two sides keep the whole width, and the list opens on five rows. Ages are all drawn: their
+ * shape is what is read.
  *
  * Moving a date (a `DateSlider` beside it) slides the bars to their new sizes; `projected`
  * draws them hollow, for years that have not happened.
@@ -40,6 +43,8 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   // Each side's figures get the room its longest line needs, so the bars keep the rest.
   const room = (side: 0 | 1) => `${Math.max(3, ...rows.map((row) => written(row, side).map((value) => (value === null ? '000' : text(value))).join('00').length)) * 0.47 + 0.1}rem`
   const centred = rows.every((row) => row.name.length <= 9 && !row.basis)
+
+  const late = centred ? [] : lateRows(rows.length)
 
   const bars = (row: MirrorRow, side: 0 | 1): ReactNode => (
     <span className={styles.track} data-side={sides[side].side} aria-hidden="true">
@@ -73,20 +78,22 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
             </p>
           ))}
         </div>
-        <ul className={styles.rows} aria-label={ariaLabel}>
-          {rows.map((row) => {
-            const body = (
-              <>
-                <span className={styles.name}>{row.name}{row.basis ? <small>{row.basis}</small> : null}</span>
-                {values(row, 0)}
-                {bars(row, 0)}
-                {bars(row, 1)}
-                {values(row, 1)}
-              </>
-            )
-            return <li key={row.key}>{row.href ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link> : <div className={styles.row}>{body}</div>}</li>
-          })}
-        </ul>
+        <ShowAll late={late}>
+          <ul className={styles.rows} aria-label={ariaLabel}>
+            {rows.map((row, index) => {
+              const body = (
+                <>
+                  <span className={styles.name}>{row.name}{row.basis ? <small>{row.basis}</small> : null}</span>
+                  {values(row, 0)}
+                  {bars(row, 0)}
+                  {bars(row, 1)}
+                  {values(row, 1)}
+                </>
+              )
+              return <li key={row.key} data-late={late[index]}>{row.href ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link> : <div className={styles.row}>{body}</div>}</li>
+            })}
+          </ul>
+        </ShowAll>
       </div>
       {projected ? <p className={styles.projected}><i aria-hidden="true" />Projected</p> : null}
     </div>

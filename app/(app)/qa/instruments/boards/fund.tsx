@@ -98,7 +98,7 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
         </ResearchChapter>
       </ChapterPair>
       <ResearchChapter id="all" label={`Every ${itemName.toLowerCase()}`} measure={MEASURE.revenue}>
-        <InstrumentPanel><MembersTable ariaLabel="All holdings" itemName={itemName} columns={table.columns} rows={table.rows} count={table.count} rest={table.rest} /></InstrumentPanel>
+        <InstrumentPanel><MembersTable ariaLabel="All holdings" itemName={itemName} columns={table.columns} rows={table.rows} others={table.others} /></InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="overlap" label="Shared with others" measure={MEASURE.dividends}>
         <InstrumentPanel><OverlapPanel data={holdings.overlap} itemName={bonds ? 'bonds' : 'companies'} /></InstrumentPanel>

@@ -2,12 +2,11 @@
 
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
-import SortHead from '@/components/instruments/SortHead'
+import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { CompanyList, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import styles from './Country.module.css'
 
 const PERCENT = { kind: 'percent' } as const
 
@@ -24,38 +23,22 @@ export default function CompanyTable({ list, sort, onSort, currency, country, sh
   /** Some of these are based elsewhere, and say where. */
   showBased: boolean
 }) {
-  const heads: readonly { key: CompanySort; label: string; bar?: boolean }[] = [
-    { key: 'value', label: 'Market value', bar: true }, { key: 'salesHere', label: `Sales in ${country}` }, { key: 'dividendYield', label: 'Dividend yield' }, { key: 'nextResults', label: 'Next results' },
+  const money = { kind: 'money-compact', currency } as const
+  const columns: SortColumn<CompanyList['rows'][number]>[] = [
+    { key: 'name', label: 'Company', cell: (row) => <Link prefetch={false} href={row.href}>{row.name}</Link> },
+    { key: 'sector', label: 'Sector', cell: (row) => `${row.sector}${showBased && row.based ? ` · ${row.based}` : ''}` },
+    {
+      key: 'value', label: 'Market value', numeric: true, value: (row) => row.value, cell: (row) => formatInstrumentValue(row.value, money),
+      drawing: (row) => <span data-bar="" aria-hidden="true"><i style={{ width: `${(row.value / list.largest) * 100}%` }} /></span>,
+    },
+    { key: 'salesHere', label: `Sales in ${country}`, numeric: true, value: (row) => row.salesHere, cell: (row) => (row.salesHere === null ? <MissingValue reason="Not disclosed" /> : formatInstrumentValue(row.salesHere, PERCENT)) },
+    { key: 'dividendYield', label: 'Dividend yield', numeric: true, value: (row) => row.dividendYield, cell: (row) => (row.dividendYield === null ? <MissingValue reason="Not reported" /> : row.dividendYield === 0 ? 'None paid' : formatInstrumentValue(row.dividendYield, PERCENT)) },
+    { key: 'nextResults', label: 'Next results', numeric: true, upFirst: true, value: (row) => row.nextResults, cell: (row) => (row.nextResults === null ? <MissingValue reason="No date" /> : formatInstrumentDate(row.nextResults)) },
   ]
-  const label = (key: CompanySort) => <span className={styles.label}>{heads.find((head) => head.key === key)!.label}</span>
   const hidden = list.total - list.rows.length
   return (
     <>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Company</th>
-            <th scope="col">Sector</th>
-            {heads.map((head) => (
-              <SortHead key={head.key} className={head.bar ? undefined : styles.number} sorted={sort === head.key ? (head.key === 'nextResults' ? 'up' : 'down') : null} onSort={() => onSort(head.key)}>{head.label}</SortHead>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {list.rows.map((row) => (
-            <tr key={row.key}>
-              <th scope="row"><Link prefetch={false} href={row.href} className={styles.rowName}>{row.name}</Link></th>
-              <td className={styles.wideCell}>{row.sector}{showBased && row.based ? ` · ${row.based}` : ''}</td>
-              <td className={styles.wideCell}>
-                <span className={styles.bar}><span><i style={{ display: 'block', width: `${Math.max(1, (row.value / list.largest) * 100)}%` }} /></span><span className={styles.number}>{formatInstrumentValue(row.value, { kind: 'money-compact', currency })}</span></span>
-              </td>
-              <td className={styles.number}>{label('salesHere')}{row.salesHere === null ? <MissingValue reason="Not disclosed" /> : formatInstrumentValue(row.salesHere, PERCENT)}</td>
-              <td className={styles.number}>{label('dividendYield')}{row.dividendYield === null ? <MissingValue reason="Not reported" /> : row.dividendYield === 0 ? 'None paid' : formatInstrumentValue(row.dividendYield, PERCENT)}</td>
-              <td className={`${styles.number} ${styles.wideCell}`}>{label('nextResults')}{row.nextResults === null ? <MissingValue reason="No date" /> : formatInstrumentDate(row.nextResults)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <SortTable ariaLabel="Companies" columns={columns} rows={list.rows} rowKey={(row) => row.key} order={{ key: sort, down: sort !== 'nextResults' }} onOrder={(next) => onSort(next.key as CompanySort)} oneWay wide={list.rows.length} />
       {hidden > 0 ? (
         <StatePrompt
           id="country.companies.more"

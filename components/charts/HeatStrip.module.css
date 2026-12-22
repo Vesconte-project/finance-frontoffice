@@ -345,6 +345,15 @@ p.key {
   }
 }
 
+@media (pointer: coarse) {
+  .nameCell a,
+  .root[data-names='above'] .nameCell a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 @media (forced-colors: active) {
   .cell,
   .mark {

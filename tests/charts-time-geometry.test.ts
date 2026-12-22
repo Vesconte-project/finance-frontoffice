@@ -69,6 +69,13 @@ test('events of a lane share rows, titles give way and no mark is lost', () => {
   assert.ok(places.every((place) => place.row >= 0 && place.row < 2))
 })
 
+test('a major event takes the title of a lesser one, never the other way', () => {
+  const line = { mark: 14, gap: 6, rows: 1, end: 400 }
+  const named = (events: Parameters<typeof stackLane>[0]) => stackLane(events, line).filter((place) => place.labelled).map((place) => place.key)
+  assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'rates', x: 40, width: 80, major: true }]), ['rates'])
+  assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'other', x: 40, width: 80 }]), [])
+})
+
 test('arrow keys skip cells that do not exist and stop at the edge', () => {
   const exists = (r: number, c: number) => c >= r
   assert.deepEqual(stepInGrid({ r: 0, c: 1 }, 'ArrowDown', exists, 3, 3), { r: 1, c: 1 })

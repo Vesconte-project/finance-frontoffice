@@ -160,6 +160,19 @@
   }
 }
 
+/* A name is as easy to press as a button. */
+@media (pointer: coarse) {
+  .name a {
+    position: relative;
+  }
+
+  .name a::after {
+    position: absolute;
+    inset: -0.875rem -0.25rem;
+    content: '';
+  }
+}
+
 @media (forced-colors: active) {
   .line,
   .base,

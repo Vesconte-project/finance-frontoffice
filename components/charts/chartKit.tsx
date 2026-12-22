@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { placeReading } from '@/lib/chart-measure'
 import { stepInGrid } from '@/lib/instruments/charts-time-geometry'
@@ -110,6 +110,39 @@ export function stepKey(event: KeyboardEvent, index: number | null, count: numbe
   return Math.max(0, Math.min(count - 1, next))
 }
 
+/** How far from a mark a finger can land and still take it, in pixels: half of 44, and a little. */
+const REACH = 26
+
+/**
+ * The mark nearest to a touch, when one is within reach. A dot is smaller than a finger and
+ * its neighbour may lie over it: what counts is whose centre is closest, not which is on top.
+ */
+export function nearestMark(root: HTMLElement, selector: string, x: number, y: number): HTMLElement | null {
+  let best: HTMLElement | null = null, least = Infinity
+  for (const mark of root.querySelectorAll<HTMLElement>(selector)) {
+    const box = mark.getBoundingClientRect()
+    if (box.width === 0) continue
+    const beside = Math.max(box.left - x, 0, x - box.right), under = Math.max(box.top - y, 0, y - box.bottom)
+    const away = Math.hypot(beside, under), centre = Math.hypot((box.left + box.right) / 2 - x, (box.top + box.bottom) / 2 - y)
+    if (away <= REACH && centre < least) { best = mark; least = centre }
+  }
+  return best
+}
+
+/**
+ * For a chart whose marks are buttons or links: a tap near one presses it. Give it to
+ * `onClickCapture` of the plot. A mouse is exact and keeps what it points at.
+ */
+export function pressNearest(event: MouseEvent<HTMLElement>, selector: string) {
+  if (!event.nativeEvent.isTrusted || event.detail === 0 || !window.matchMedia('(pointer: coarse)').matches) return
+  const near = nearestMark(event.currentTarget, selector, event.clientX, event.clientY)
+  if (!near || near.contains(event.target as Node)) return
+  event.preventDefault()
+  event.stopPropagation()
+  near.focus({ preventScroll: true })
+  near.click()
+}
+
 /**
  * Reading a grid of cells: hover, tap or drag, and the arrow keys with one tab stop.
  * Cells carry `data-r` and `data-c`; spread `handlers` on the element `ref` is given to.
@@ -129,8 +162,15 @@ export function useCells({ rows, columns, exists, rest }: { rows: number; column
     setPlace({ r, c, x: box.left - frame.left + box.width / 2, y: box.top - frame.top + box.height / 2, bounds: { width: frame.width, height: frame.height } })
     setStop({ r, c })
   }
-  // A press in the gap between two cells reads the one beside it.
-  const read = (event: { clientX: number; clientY: number }) => {
+  // A press in the gap between two cells reads the one beside it; a finger reads the nearest.
+  const read = (event: { clientX: number; clientY: number; pointerType: string; target: EventTarget }) => {
+    const root = ref.current
+    if (root && event.pointerType === 'touch') {
+      // Dots lie over each other: the nearest centre wins. Cells that touch are taken where they are.
+      const direct = root.dataset.nearest === undefined ? document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-r]') : null
+      if (!direct && (event.target as HTMLElement).closest('a, button')) return
+      return show(direct ?? nearestMark(root, '[data-r]', event.clientX, event.clientY))
+    }
     for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [2, 2]]) {
       const cell = document.elementFromPoint(event.clientX + dx, event.clientY + dy)?.closest<HTMLElement>('[data-r]')
       if (cell) return show(cell)
@@ -155,5 +195,7 @@ export function useCells({ rows, columns, exists, rest }: { rows: number; column
       ref.current?.querySelector<HTMLElement>(`[data-r="${next.r}"][data-c="${next.c}"]`)?.focus()
     },
   }
-  return { ref, place, stop, handlers }
+  /** Puts the tab stop back where it began, for a list that grew short again. */
+  const home = () => setStop(rest)
+  return { ref, place, stop, handlers, home }
 }

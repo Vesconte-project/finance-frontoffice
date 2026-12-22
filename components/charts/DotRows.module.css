@@ -267,6 +267,14 @@
   }
 }
 
+@media (pointer: coarse) {
+  .link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 @media (forced-colors: active) {
   .mark {
     border-color: CanvasText;

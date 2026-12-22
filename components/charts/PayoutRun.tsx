@@ -5,7 +5,7 @@ import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
-import { ChartLegend, Reading, useDismiss } from '@/components/charts/chartKit'
+import { ChartLegend, pressNearest, Reading, useDismiss } from '@/components/charts/chartKit'
 import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import MissingValue from '@/components/ui/MissingValue'
 import type { PayoutQuarter } from '@/lib/instruments/charts-funds'
@@ -55,7 +55,7 @@ export default function PayoutRun({ quarter, today, ariaLabel, max }: {
   return (
     <div className={styles.root}>
       <ChartLegend items={[{ key: 'run', label: 'Running total for one share', look: 'measure' }, ...(quarter.paid ? [{ key: 'paid', label: 'Paid by the fund', look: 'reference' as const }] : [{ key: 'next', label: 'Announced, still to come', look: 'ring' as const }])]} />
-      <div ref={ref} className={styles.plot} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} data-swipe-ignore="">
+      <div ref={ref} className={styles.plot} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} onClickCapture={(event) => pressNearest(event, '[data-payer]')} data-swipe-ignore="">
         <ChartContainer className={styles.container} loadingText="">
           {({ width, height }) => {
             const compact = width <= 519

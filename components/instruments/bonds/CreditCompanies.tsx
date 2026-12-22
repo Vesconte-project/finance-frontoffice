@@ -7,11 +7,13 @@ import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import ShowAll from '@/components/instruments/ShowAll'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditCompanies as Data, IssuerPoint } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { lateRows, TABLE_FIRST } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
@@ -41,6 +43,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
   const within = (issuers: readonly IssuerPoint[], key: string) => issuers.filter((issuer) => key === 'all' || issuer.sector === key)
   const shown = within(data.issuers, sector)
   const apart = shown.filter(({ moves }) => moves[period].apart).sort((a, b) => Math.abs(b.moves[period].spread) - Math.abs(a.moves[period].spread))
+  const late = lateRows(apart.length, { first: TABLE_FIRST, wide: 10 })
   const named = new Set(apart.slice(0, 3).map((issuer) => issuer.key))
   const paying = within(graded, paySector).sort((a, b) => b.spread - a.spread)
   const half = Math.min(LISTED, Math.floor(paying.length / 2))
@@ -67,18 +70,20 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
             </ChoiceRow>
           </InstrumentPanel>
           <InstrumentPanel title="Where they disagree" meta={`${apart.length} of ${shown.length}`}>
-            <table className={styles.table}>
-              <thead><tr><th scope="col">Company</th><th scope="col">Shares</th><th scope="col">Spread</th></tr></thead>
-              <tbody>
-                {apart.slice(0, 10).map((issuer) => (
-                  <tr key={issuer.key}>
-                    <th scope="row">{issuer.href ? <Link prefetch={false} href={issuer.href} className={styles.link}>{issuer.name}</Link> : issuer.name}</th>
-                    <td data-tone={issuer.moves[period].price > 0 ? 'up' : 'down'}>{formatSignedInstrumentValue(issuer.moves[period].price, PERCENT)}</td>
-                    <td>{formatSignedInstrumentValue(issuer.moves[period].spread, POINTS)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ShowAll late={late}>
+              <table className={styles.table}>
+                <thead><tr><th scope="col">Company</th><th scope="col">Shares</th><th scope="col">Spread</th></tr></thead>
+                <tbody>
+                  {apart.map((issuer, index) => (
+                    <tr key={issuer.key} data-late={late[index]}>
+                      <th scope="row">{issuer.href ? <Link prefetch={false} href={issuer.href} className={styles.link}>{issuer.name}</Link> : issuer.name}</th>
+                      <td data-tone={issuer.moves[period].price > 0 ? 'up' : 'down'}>{formatSignedInstrumentValue(issuer.moves[period].price, PERCENT)}</td>
+                      <td>{formatSignedInstrumentValue(issuer.moves[period].spread, POINTS)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ShowAll>
           </InstrumentPanel>
         </PanelPair>
       )}

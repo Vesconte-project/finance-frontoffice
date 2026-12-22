@@ -116,7 +116,6 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   const frame = marketFrame(slug, choice.currency, date, years)
   const [sort, setSort] = useState<EarnedSort>('value')
   const [measure, setMeasure] = useState<'share' | 'money'>('share')
-  const [all, setAll] = useState(false)
   const [outSector, setOutSector] = useState('All')
   const [outBy, setOutBy] = useState<'share' | 'money'>('share')
   const [set, setSet] = useState<CompanySet>('based')
@@ -152,8 +151,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
         lead={<LeadStat label={`Sales in ${country}`} value={percent(whole.shares[0])} context={`of ${formatInstrumentValue(whole.money ?? 0, money)}`} />}
       >
         <InstrumentPanel note={`Reported sales, ${view.salesYear}`}>
-          <SplitRows ariaLabel="Sales by region" itemName="Company" parts={view.regions} rows={[whole, ...(all ? sorted : sorted.slice(0, 10))]} written={0} unknown={view.regions.length - 1} money={measure === 'money' ? money : undefined} />
-          <button type="button" className={styles.more} aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show 10' : `Show all ${sorted.length}`}</button>
+          <SplitRows ariaLabel="Sales by region" itemName="Company" parts={view.regions} rows={[whole, ...sorted]} written={0} unknown={view.regions.length - 1} money={measure === 'money' ? money : undefined} />
         </InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter

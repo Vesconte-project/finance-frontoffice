@@ -1,0 +1,226 @@
+.root {
+  container: sort-table / inline-size;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.order {
+  display: none;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+
+.table :is(th, td) {
+  height: 44px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  border-bottom-color: var(--line);
+  color: var(--text-small);
+}
+
+.table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+.table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.table [data-numeric='true'] {
+  text-align: right;
+}
+
+.table td[data-numeric='true'] {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.table tbody th {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.table tbody tr:hover {
+  background: var(--surface-soft);
+}
+
+.table tbody th a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.table tbody th a:hover {
+  color: var(--accent);
+}
+
+.table a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.label {
+  display: none;
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* The drawing stands before its figure, and both take one width in every row: bars start on one line. */
+.value > :is([data-mini-line], [data-bar]) + span {
+  min-width: 4.25rem;
+  text-align: right;
+}
+
+.value > [data-mini-line],
+.value > [data-bar] {
+  flex: none;
+  width: 6rem;
+}
+
+.value > [data-mini-line] {
+  height: 1.375rem;
+}
+
+.value > [data-bar] {
+  height: 8px;
+}
+
+.value > [data-bar] > i {
+  display: block;
+  height: 100%;
+  min-width: 1px;
+  border-radius: 0 3px 3px 0;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.table [data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.table [data-tone='down'] {
+  color: var(--color-negative);
+}
+
+.last > * {
+  color: var(--text-small);
+}
+
+@container sort-table (width < 44rem) {
+  .order {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .order > button {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
+    place-items: center;
+  }
+
+  .order > button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  /* The name and its figure on one line, then the others, as many a line as fit. */
+  .table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1rem;
+    padding-block: 0.25rem 0.625rem;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .table tbody tr::after {
+    flex: 0 0 100%;
+    order: 2;
+    content: '';
+  }
+
+  .table tbody :is(th, td) {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .table tbody th {
+    flex: 1 1 0;
+    order: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .table tbody td {
+    order: 3;
+    line-height: 1.6;
+  }
+
+  .table tbody td[data-lead='true'] {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .table tbody td[data-lead='true'] .value > :is([data-mini-line], [data-bar]) {
+    width: 3.5rem;
+  }
+
+  .table tbody td[data-lead='true'] .label,
+  .table tbody td[data-empty='true'] {
+    display: none;
+  }
+
+  .label {
+    display: inline;
+    margin-right: 0.375rem;
+    color: var(--text-small);
+    font-family: var(--font-sans), sans-serif;
+    font-size: 0.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .value > [data-bar] > i {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

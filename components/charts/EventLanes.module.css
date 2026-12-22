@@ -153,7 +153,8 @@
 }
 
 @container event-lanes (max-width: 43.99rem) {
-  .wide {
+  .wide,
+  .spans {
     display: none;
   }
 
@@ -161,6 +162,10 @@
     display: grid;
     gap: 1rem;
   }
+}
+
+.weekGroup + .weekGroup {
+  margin-top: 1rem;
 }
 
 .weekGroup h3 {
@@ -191,8 +196,7 @@
   font-size: 0.875rem;
 }
 
-a.agendaRow:focus-visible,
-.past summary:focus-visible {
+a.agendaRow:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -240,16 +244,6 @@ a.agendaRow .what strong {
 .what small {
   color: var(--text-small);
   font-size: 0.75rem;
-}
-
-.past summary {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  color: var(--accent);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
 }
 
 @media (forced-colors: active) {

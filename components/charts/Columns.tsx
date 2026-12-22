@@ -19,6 +19,9 @@ const LOOKS: readonly MarkLook[] = ['box', 'quietBox']
 /** A column whose value is written and that has nothing more to say needs no reading. */
 const complete = (column: ColumnItem) => column.tick === undefined && column.name === undefined && column.event === undefined && column.open === undefined
 
+/** A period named by its last day ("Week to Jul 10, 2026") is that day in a range. */
+const dayOf = (name: string) => name.split(' to ').at(-1)!
+
 /**
  * Columns from a zero line: one for each period, horizon or outcome. A column is one value, a
  * stack of signed parts, or up to four values beside each other (`grouped`). It can carry what
@@ -60,7 +63,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   height?: string
   /** `height` is its least; it grows with its panel. */
   fills?: boolean
-  /** Oldest first: a narrow plot keeps the latest whose columns have room, and the table starts with them. */
+  /** Oldest first: a narrow plot keeps the latest whose columns have room, the range they cover stands over them, and the table starts with them. */
   history?: boolean
   /** `never` where the value stands elsewhere. */
   written?: 'fit' | 'never' | 'totals'
@@ -158,7 +161,9 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             // Names of two words take two lines where one line would leave some out.
             const room = (width - 4 - right) / items.length
             const twoLines = items.length <= 8 && items.some((item) => item.label.includes(' ') && item.label.length * 6.6 + 6 > room)
-            const box = { left: 4, right: width - right, top: (writes ? 22 : 8) + head, bottom: tall - 24 - (twoLines ? 14 : 0) - (writes && floor < 0 ? 16 : 0) }
+            // Older ones are left out: the plot says what it covers.
+            const range = from > 0 ? [items[0], items.at(-1)!].map((item) => dayOf(item.name ?? item.label)).join(' to ') : null
+            const box = { left: 4, right: width - right, top: (writes ? 22 : 8) + head + (range ? 16 : 0), bottom: tall - 24 - (twoLines ? 14 : 0) - (writes && floor < 0 ? 16 : 0) }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
             const slot = (box.right - box.left) / items.length
             const bar = Math.max(0.5, Math.min(grouped ? 34 * series.length : 56, slot * (items.length > 30 ? 0.76 : 0.6)))
@@ -184,6 +189,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             return (
               <div className={styles.canvas}>
                 <svg width={width} height={tall} className={styles.svg} aria-hidden="true">
+                  {range ? <text x={box.left} y={11} className={temporal.axisLabel} data-range="">{range}</text> : null}
                   {ticks.map((tick) => (
                     <g key={tick}>
                       {tick === 0 ? null : <line x1={box.left} x2={box.right} y1={y(tick)} y2={y(tick)} className={temporal.gridLine} />}
@@ -195,7 +201,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                     const { spans, low, high } = stacks[from + order]
                     return (
                       <g key={item.key} className={styles.column} data-quiet={item.quiet ? 'true' : undefined} data-open={item.open ? 'true' : undefined} data-chosen={item.key === selected ? 'true' : undefined} data-tone={tone && high + low !== 0 ? (high + low > 0 ? 'up' : 'down') : undefined}>
-                        {item.event ? <path d={`M${middle(order)} 3l4.5 4.5l-4.5 4.5l-4.5 -4.5Z`} className={styles.event} /> : null}
+                        {item.event ? <path d={`M${middle(order)} ${range ? 19 : 3}l4.5 4.5l-4.5 4.5l-4.5 -4.5Z`} className={styles.event} /> : null}
                         {spans.map((span, part) => {
                           const value = item.values[part]
                           if (value === null || (value === 0 && series.length > 1)) return null

@@ -7,3 +7,16 @@
 .waiting {
   min-height: 30rem;
 }
+
+/* A name is as easy to press as a button. */
+@media (pointer: coarse) {
+  .of {
+    position: relative;
+  }
+
+  .of::after {
+    position: absolute;
+    inset: -0.875rem -0.25rem;
+    content: '';
+  }
+}

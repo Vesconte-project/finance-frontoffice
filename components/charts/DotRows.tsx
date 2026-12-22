@@ -4,10 +4,12 @@ import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { ChartLegend, Reading, useCells } from '@/components/charts/chartKit'
 import ChartTable from '@/components/charts/ChartTable'
+import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import type { DotLook, DotRow } from '@/lib/instruments/charts-rows'
 import { domainOf, niceTicks } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './DotRows.module.css'
 
@@ -21,6 +23,7 @@ import styles from './DotRows.module.css'
  *
  * Reading: hover, tap, or the arrow keys with one tab stop. `readBy="row"` reads all the
  * marks of a row together (a release); `mark` reads one dot (an episode).
+ * A phone opens on five rows, or on all of a `dense` list, whose shape is what is read.
  * Narrow (under 36rem): the name and the end stand above the track, which takes the width.
  *
  * Usage: `<DotRows ariaLabel="Expected and published" unit={{ kind: 'percent' }} rows={rows}
@@ -56,7 +59,8 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   const drawn = rows.map((row) => ({ ...row, marks: byMark ? [...row.marks].sort((a, b) => a.value - b.value) : row.marks }))
   const exists = (r: number, c: number) => (byMark ? Boolean(drawn[r]?.marks[c]) : c === 0 && Boolean(drawn[r]?.marks.length))
   const first = Math.max(0, drawn.findIndex((row) => row.marks.length > 0))
-  const { ref, place, stop, handlers } = useCells({ rows: rows.length, columns: byMark ? Math.max(1, ...drawn.map((row) => row.marks.length)) : 1, exists, rest: { r: first, c: 0 } })
+  const { ref, place, stop, handlers, home } = useCells({ rows: rows.length, columns: byMark ? Math.max(1, ...drawn.map((row) => row.marks.length)) : 1, exists, rest: { r: first, c: 0 } })
+  const late = dense ? [] : lateRows(rows.length)
   const read = place ? drawn[place.r] : null
   const own = read && byMark ? read.marks[place!.c] : null
   const ends = rows.some((row) => row.end)
@@ -69,57 +73,59 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
         ...legend.map((item) => ({ key: item.label, label: item.label, look: item.look === 'ring' ? 'inkRing' as const : item.look })),
         ...(reference ? [{ key: 'reference', label: reference.label, look: 'reference' as const }] : []),
       ]} />
-      <div ref={ref} className={styles.frame} role="group" aria-label={ariaLabel} data-swipe-ignore="" {...handlers}>
-        <ol className={styles.list}>
-          {drawn.map((row, r) => (
-            <li key={row.key} className={styles.item}>
-              {row.group && row.group !== drawn[r - 1]?.group ? <p className={styles.group}>{row.group}</p> : null}
-              <div className={styles.row}>
-                <span className={styles.name}>
-                  {row.href ? <Link prefetch={false} href={row.href} className={styles.link}>{row.label}</Link> : <span>{row.label}</span>}
-                  {row.basis ? <small>{row.basis}</small> : null}
-                </span>
-                <span
-                  className={styles.track}
-                  {...(!byMark && row.marks.length ? {
-                    'data-r': r, 'data-c': 0, role: 'img', tabIndex: tab.r === r ? 0 : -1,
-                    'aria-label': `${row.label}: ${row.marks.map((mark) => `${mark.label} ${written(mark.value)}`).join(', ')}`,
-                  } : null)}
-                  data-read={place?.r === r && !byMark ? 'true' : undefined}
-                >
-                  {ticks.map((tick) => <i key={tick} className={styles.grid} data-zero={tick === 0 ? 'true' : undefined} style={{ left: `${at(tick)}%` }} />)}
-                  {reference ? <i className={styles.reference} style={{ left: `${at(reference.value)}%` }} /> : null}
-                  {row.marks.length === 0 ? <span className={styles.missing}><MissingValue variant="label" reason={row.missing ?? 'Not known'} /></span> : null}
-                  {row.span ? <i className={styles.span} style={{ left: `${at(row.span.low)}%`, width: `${at(row.span.high) - at(row.span.low)}%` }} /> : null}
-                  {joined && row.marks.length > 1 ? (
-                    <i className={styles.join} style={{ left: `${at(Math.min(...row.marks.map((mark) => mark.value)))}%`, width: `${at(Math.max(...row.marks.map((mark) => mark.value))) - at(Math.min(...row.marks.map((mark) => mark.value)))}%` }} />
-                  ) : null}
-                  {row.marks.map((mark, c) => (
-                    <span
-                      key={mark.key}
-                      className={styles.mark}
-                      data-look={mark.look}
-                      data-lit={byMark && place?.r === r && place.c === c ? 'true' : undefined}
-                      style={{ '--at': `${at(mark.value)}%` } as CSSProperties}
-                      {...(byMark ? { 'data-r': r, 'data-c': c, role: 'img', tabIndex: tab.r === r && tab.c === c ? 0 : -1, 'aria-label': `${row.label}, ${mark.label}: ${written(mark.value)}${mark.note ? `, ${mark.note}` : ''}` } : null)}
-                    />
-                  ))}
-                </span>
-                {ends ? <span className={styles.end}>{row.end}</span> : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div className={styles.row} aria-hidden="true">
-          <span className={styles.name} />
-          <span className={styles.axis}>{ticks.map((tick, order) => <span key={tick} data-second={ticks.length > 4 && order % 2 !== Math.max(0, ticks.indexOf(0)) % 2 ? 'true' : undefined} style={{ left: `${at(tick)}%` }}>{formatAxisValue(tick, unit)}</span>)}</span>
-          {ends ? <span className={styles.end} /> : null}
-        </div>
+      <div ref={ref} className={styles.frame} role="group" aria-label={ariaLabel} data-swipe-ignore="" data-nearest={byMark ? '' : undefined} {...handlers}>
+        <ShowAll late={late} onFewer={home}>
+          <ol className={styles.list}>
+            {drawn.map((row, r) => (
+              <li key={row.key} className={styles.item} data-late={late[r]}>
+                {row.group && row.group !== drawn[r - 1]?.group ? <p className={styles.group}>{row.group}</p> : null}
+                <div className={styles.row}>
+                  <span className={styles.name}>
+                    {row.href ? <Link prefetch={false} href={row.href} className={styles.link}>{row.label}</Link> : <span>{row.label}</span>}
+                    {row.basis ? <small>{row.basis}</small> : null}
+                  </span>
+                  <span
+                    className={styles.track}
+                    {...(!byMark && row.marks.length ? {
+                      'data-r': r, 'data-c': 0, role: 'img', tabIndex: tab.r === r ? 0 : -1,
+                      'aria-label': `${row.label}: ${row.marks.map((mark) => `${mark.label} ${written(mark.value)}`).join(', ')}`,
+                    } : null)}
+                    data-read={place?.r === r && !byMark ? 'true' : undefined}
+                  >
+                    {ticks.map((tick) => <i key={tick} className={styles.grid} data-zero={tick === 0 ? 'true' : undefined} style={{ left: `${at(tick)}%` }} />)}
+                    {reference ? <i className={styles.reference} style={{ left: `${at(reference.value)}%` }} /> : null}
+                    {row.marks.length === 0 ? <span className={styles.missing}><MissingValue variant="label" reason={row.missing ?? 'Not known'} /></span> : null}
+                    {row.span ? <i className={styles.span} style={{ left: `${at(row.span.low)}%`, width: `${at(row.span.high) - at(row.span.low)}%` }} /> : null}
+                    {joined && row.marks.length > 1 ? (
+                      <i className={styles.join} style={{ left: `${at(Math.min(...row.marks.map((mark) => mark.value)))}%`, width: `${at(Math.max(...row.marks.map((mark) => mark.value))) - at(Math.min(...row.marks.map((mark) => mark.value)))}%` }} />
+                    ) : null}
+                    {row.marks.map((mark, c) => (
+                      <span
+                        key={mark.key}
+                        className={styles.mark}
+                        data-look={mark.look}
+                        data-lit={byMark && place?.r === r && place.c === c ? 'true' : undefined}
+                        style={{ '--at': `${at(mark.value)}%` } as CSSProperties}
+                        {...(byMark ? { 'data-r': r, 'data-c': c, role: 'img', tabIndex: tab.r === r && tab.c === c ? 0 : -1, 'aria-label': `${row.label}, ${mark.label}: ${written(mark.value)}${mark.note ? `, ${mark.note}` : ''}` } : null)}
+                      />
+                    ))}
+                  </span>
+                  {ends ? <span className={styles.end}>{row.end}</span> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className={styles.row} aria-hidden="true">
+            <span className={styles.name} />
+            <span className={styles.axis}>{ticks.map((tick, order) => <span key={tick} data-second={ticks.length > 4 && order % 2 !== Math.max(0, ticks.indexOf(0)) % 2 ? 'true' : undefined} style={{ left: `${at(tick)}%` }}>{formatAxisValue(tick, unit)}</span>)}</span>
+            {ends ? <span className={styles.end} /> : null}
+          </div>
+        </ShowAll>
         {place && read ? (
           <Reading
             at={{ x: own ? place.x : place.x, y: place.y }}
             bounds={place.bounds}
-            title={read.group ? `${read.group}, ${read.label.toLowerCase()}` : read.label}
+            title={read.group ? `${read.group}, ${read.label}` : read.label}
             rows={own
               ? [{ key: own.key, label: own.label, value: written(own.value) }]
               : [
@@ -134,7 +140,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
         caption={ariaLabel}
         head={byMark ? [rowName, 'Case', 'Value'] : [rowName, ...legend.map((item) => item.label), ...(ends ? [endName ?? 'Difference'] : [])]}
         rows={() => (byMark
-          ? drawn.flatMap((row) => row.marks.map((mark) => ({ key: `${row.key}-${mark.key}`, cells: [row.group ? `${row.group}, ${row.label.toLowerCase()}` : row.label, mark.note ?? mark.label, written(mark.value)] })))
+          ? drawn.flatMap((row) => row.marks.map((mark) => ({ key: `${row.key}-${mark.key}`, cells: [row.group ? `${row.group}, ${row.label}` : row.label, mark.note ?? mark.label, written(mark.value)] })))
           : drawn.map((row) => ({
             key: row.key,
             cells: [

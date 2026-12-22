@@ -116,14 +116,15 @@ export type LanePlace = { key: string; x: number; row: number; labelled: boolean
 /**
  * Events of one lane, in date order, on as few rows as hold them. Each takes the first row
  * where its mark and its title are clear. Past the rows allowed the mark stands alone and
- * its title waits for the reading; a mark is never dropped.
+ * its title waits for the reading; a mark is never dropped. A `major` event is named first:
+ * the title of a lesser one gives way to its own.
  */
 export function stackLane(
-  events: readonly { key: string; x: number; width: number }[],
+  events: readonly { key: string; x: number; width: number; major?: boolean }[],
   { mark, gap, rows, end }: { mark: number; gap: number; rows: number; end: number },
 ): LanePlace[] {
   /** For each row: where it is free from, and where its last mark ends. */
-  const lines: { free: number; mark: number; last: LanePlace }[] = []
+  const lines: { free: number; mark: number; last: LanePlace; major: boolean }[] = []
   return events.map((event) => {
     const start = event.x - mark / 2
     const markEnd = event.x + mark / 2 + gap
@@ -133,10 +134,12 @@ export function stackLane(
     const place: LanePlace = { key: event.key, x: event.x, row, labelled: labelled && row !== -1 }
     if (row === -1) {
       // It would stand on a title: that title gives way, never the mark.
-      place.row = lines.reduce((best, line, index) => (line.mark < lines[best].mark ? index : best), 0)
+      const cost = (line: (typeof lines)[number]) => (line.major && line.last.labelled ? 1e6 : 0) + line.mark
+      place.row = lines.reduce((best, line, index) => (cost(line) < cost(lines[best]) ? index : best), 0)
       lines[place.row].last.labelled = false
+      place.labelled = Boolean(event.major) && labelled && lines[place.row].mark <= start
     }
-    lines[place.row] = { free: place.labelled ? markEnd + event.width : markEnd, mark: markEnd, last: place }
+    lines[place.row] = { free: place.labelled ? markEnd + event.width : markEnd, mark: markEnd, last: place, major: Boolean(event.major) }
     return place
   })
 }

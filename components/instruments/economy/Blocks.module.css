@@ -234,3 +234,16 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* A name is as easy to press as a button. */
+@media (pointer: coarse) {
+  .passageName {
+    position: relative;
+  }
+
+  .passageName::after {
+    position: absolute;
+    inset: -0.875rem -0.25rem;
+    content: '';
+  }
+}

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
-import SortHead from '@/components/instruments/SortHead'
+import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
 import { everyOption } from '@/lib/choice'
 import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow, type CountrySet } from '@/lib/instruments/country'
@@ -13,7 +13,6 @@ import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '
 import styles from './Country.module.css'
 
 const written = (value: number, measure: CountryMeasure) => (measure.signed ? formatSignedInstrumentValue(value, measure.unit) : formatInstrumentValue(value, measure.unit))
-const FIRST = 15
 
 /**
  * Every country on one set of measures at a time, sorted by any of them, with 2 to 4 of them
@@ -23,21 +22,36 @@ const FIRST = 15
  */
 export default function CountryTable({ view }: { view: CountriesView }) {
   const [set, setSet] = useState<CountrySet>('Market')
-  const [sort, setSort] = useState('value')
-  const [up, setUp] = useState(false)
   const [region, setRegion] = useState('All')
-  const [all, setAll] = useState(false)
   const [ticked, setTicked] = useState<readonly string[]>(['portugal', 'japan'])
   const measures = view.measures.filter((measure) => measure.set === set)
-  const by = measures.find((measure) => measure.key === sort) ?? measures[0]
-  const rows = view.rows.filter((row) => region === 'All' || row.region === region).sort((a, b) => {
-    const one = a.values[by.key], two = b.values[by.key]
-    if (one === null || two === null) return one === two ? 0 : one === null ? 1 : -1
-    return up ? one - two : two - one
-  })
-  const shown = all ? rows : rows.slice(0, FIRST)
+  const rows = view.rows.filter((row) => region === 'All' || row.region === region)
   const chosen = ticked.flatMap((key) => view.rows.filter((row) => row.key === key))
   const tick = (key: string) => setTicked(ticked.includes(key) ? ticked.filter((item) => item !== key) : [...ticked, key].slice(-4))
+  const columns: SortColumn<CountryRow>[] = [
+    {
+      key: 'name', label: 'Country', value: (row) => row.name,
+      cell: (row) => (
+        <span className={styles.nameCell}>
+          <label className={styles.tickBox}><input type="checkbox" className={styles.tick2} checked={ticked.includes(row.key)} onChange={() => tick(row.key)} aria-label={`Compare ${row.name}`} /></label>
+          {row.href ? <Link prefetch={false} href={row.href}>{row.name}</Link> : row.name}
+        </span>
+      ),
+    },
+    ...measures.map((measure): SortColumn<CountryRow> => {
+      const seen = rows.flatMap((row) => row.history[measure.key].slice(-10).filter((value): value is number => value !== null))
+      const domain = [Math.min(...seen), Math.max(...seen)] as const
+      return {
+        key: measure.key, label: measure.short, numeric: true, value: (row) => row.values[measure.key],
+        cell: (row) => {
+          const value = row.values[measure.key]
+          return value === null ? <MissingValue reason={row.missing ?? 'Not known'} /> : <span data-tone={measure.signed === 'price' ? changeTone(value, 'price') : undefined}>{written(value, measure)}</span>
+        },
+        // Ten years beside the figure, every country on one scale.
+        drawing: (row) => <MiniLine values={row.history[measure.key].slice(-10)} domain={domain} />,
+      }
+    }),
+  ]
   return (
     <InstrumentPanel>
       <ChoiceRow>
@@ -45,41 +59,7 @@ export default function CountryTable({ view }: { view: CountriesView }) {
         <ChoiceControl listed label="Region" options={everyOption(view.regions)} value={region} onChange={setRegion} />
       </ChoiceRow>
       {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} /> : null}
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th scope="col">Country</th>
-            {measures.map((measure) => (
-              <SortHead key={measure.key} className={styles.number} sorted={by.key === measure.key ? (up ? 'up' : 'down') : null} onSort={() => { setUp(by.key === measure.key ? !up : false); setSort(measure.key) }}>{measure.short}</SortHead>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.map((row) => (
-            <tr key={row.key}>
-              <th scope="row">
-                <span className={styles.nameCell}>
-                  <label className={styles.tickBox}><input type="checkbox" className={styles.tick2} checked={ticked.includes(row.key)} onChange={() => tick(row.key)} aria-label={`Compare ${row.name}`} /></label>
-                  {row.href ? <Link prefetch={false} href={row.href} className={styles.rowName}>{row.name}</Link> : <span className={styles.rowName}>{row.name}</span>}
-                </span>
-              </th>
-              {measures.map((measure) => {
-                const value = row.values[measure.key]
-                return (
-                  <td key={measure.key} className={styles.number}>
-                    <span className={styles.label}>{measure.short}</span>
-                    <span className={styles.cell}>
-                      <MiniLine values={row.history[measure.key].slice(-10)} className={styles.mini} />
-                      {value === null ? <MissingValue reason={row.missing ?? 'Not known'} /> : <span data-tone={measure.signed === 'price' ? changeTone(value, 'price') : undefined}>{written(value, measure)}</span>}
-                    </span>
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {rows.length > FIRST ? <button type="button" className={styles.more} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Show ${FIRST}` : `Show all ${rows.length}`}</button> : null}
+      <SortTable ariaLabel={`Countries, ${set.toLowerCase()}`} columns={columns} rows={rows} rowKey={(row) => row.key} first="value" />
     </InstrumentPanel>
   )
 }
