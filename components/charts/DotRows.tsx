@@ -112,7 +112,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
         </ol>
         <div className={styles.row} aria-hidden="true">
           <span className={styles.name} />
-          <span className={styles.axis}>{ticks.map((tick) => <span key={tick} style={{ left: `${at(tick)}%` }}>{formatAxisValue(tick, unit)}</span>)}</span>
+          <span className={styles.axis}>{ticks.map((tick, order) => <span key={tick} data-second={ticks.length > 4 && order % 2 !== Math.max(0, ticks.indexOf(0)) % 2 ? 'true' : undefined} style={{ left: `${at(tick)}%` }}>{formatAxisValue(tick, unit)}</span>)}</span>
           {ends ? <span className={styles.end} /> : null}
         </div>
         {place && read ? (

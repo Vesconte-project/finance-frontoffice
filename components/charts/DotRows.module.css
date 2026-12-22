@@ -283,3 +283,10 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* On a phone every other value is written, so that neighbours never touch. */
+@media (max-width: 767.98px) {
+  .axis > [data-second='true'] {
+    display: none;
+  }
+}
