@@ -3,37 +3,42 @@ import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/f
 import type { DotRow } from '../../instruments/charts-rows'
 import type { DensityRow } from '../../instruments/charts-market'
 import type { ExpectedLine, ScatterItem } from '../../instruments/charts-time'
-import type { CurrencyCompanies, CurrencyOverview, CurrencyRates, Exposure, ForeignFund, RateView, ReachedYou } from '../../instruments/currency'
+import type { CurrencyCompanies, CurrencyOverview, CurrencyRates, Exposure, ForeignFund, RateView, YourReturn } from '../../instruments/currency'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { bankOf, nextDecision, policyOn, stepsOf } from './banks'
+import { sharesWhenMoved, type Moved } from './moved'
 import { boardHref } from './board'
 import { weightIn } from './companies'
 import { US, yieldToday } from './bonds'
 import { changeFact, changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded } from './seed'
-import { BASKET, CURRENCIES, euroIn, FUND_PRICE, OIL_PRICE } from './prices'
+import { BASKET, CURRENCIES, euroIn, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
 import { EURO } from './shell'
 import { monthEnds, round } from './sums'
 
 /**
- * The euro's example world. Every rate comes from prices.ts and every policy rate from banks.ts, so the pairs, the trade basket, the ranking, what reached the reader and the
- * hedges cannot disagree. All of it is invented. tests/currency-commodity-fixtures.test.ts
+ * The euro's example world. Every rate comes from prices.ts and every policy rate from banks.ts, so the pairs, the trade basket, the ranking, the reader's return and the
+ * cost of protection cannot disagree. All of it is invented. tests/currency-commodity-fixtures.test.ts
  * checks the sums.
  */
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 /* ---------- Rates ---------- */
 
-/** The currencies a reader can choose on this board; the first is the page's default. */
-export const READERS = ['USD', 'GBP', 'JPY', 'CHF'] as const
+/** The currencies a reader can choose on this board; the first is the page's default. Someone whose own money is the euro reads it against its trade basket. */
+export const READERS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF'] as const
 export type Reader = (typeof READERS)[number]
-const NAMES: Record<Reader, string> = { USD: 'US dollar', GBP: 'British pound', JPY: 'Japanese yen', CHF: 'Swiss franc' }
-export const PLURALS: Record<Reader, string> = { USD: 'US dollars', GBP: 'British pounds', JPY: 'Japanese yen', CHF: 'Swiss francs' }
+/** The currency a page names beside the euro: the reader's, or the dollar for a reader in euros. */
+type Other = Exclude<Reader, 'EUR'>
+export const otherOf = (reader: Reader): Other => (reader === 'EUR' ? 'USD' : reader)
+const NAMES: Record<Other, string> = { USD: 'US dollar', GBP: 'British pound', JPY: 'Japanese yen', CHF: 'Swiss franc' }
+const SHORT_NAMES: Record<Other, string> = { USD: 'dollar', GBP: 'pound', JPY: 'yen', CHF: 'franc' }
+export const PLURALS: Record<Reader, string> = { USD: 'US dollars', EUR: 'euros', GBP: 'British pounds', JPY: 'Japanese yen', CHF: 'Swiss francs' }
 export const readerOf = (asked: string | null | undefined): Reader => READERS.find((code) => code === asked) ?? 'USD'
 const rateUnit = (code: string): InstrumentUnit => ({ kind: 'rate', currency: code })
 
-const KEYS = ['1Y', '5Y', '10Y', 'All'] as const
+const KEYS = ['1M', '3M', '1Y', '5Y', '10Y', 'All'] as const
 function rateView(points: readonly SeriesPoint[], label: string): RateView {
   const series: InstrumentSeries[] = [{ key: 'rate', label, points }]
   return { series, ranges: rangesFor(series, KEYS, PRICE_CHANGE) }
@@ -41,7 +46,7 @@ function rateView(points: readonly SeriesPoint[], label: string): RateView {
 
 /* ---------- Central banks ---------- */
 
-type Money = Reader | 'EUR'
+type Money = Reader
 /** What markets price on the last day: by quarter from March 2027. */
 const PRICED: Record<Money, readonly number[]> = {
   EUR: [2, 2, 1.95, 1.9, 1.9, 1.95, 2.05, 2.15], USD: [3.3, 3.15, 3, 2.95, 2.95, 3, 3.05, 3.1], GBP: [3.4, 3.25, 3.15, 3.1, 3.1, 3.15, 3.2, 3.25], JPY: [1.1, 1.25, 1.35, 1.45, 1.5, 1.55, 1.6, 1.65], CHF: [0, -0.05, -0.05, 0, 0.05, 0.1, 0.2, 0.3],
@@ -76,14 +81,17 @@ function pathOf(money: Money, index: number): CurrencyRates['banks'][number] {
   }
 }
 
-/** Rising and cutting stretches: from the first move that way to the last before the next turn. */
+/** Moves this far apart are two stretches: between them the rate stood still. */
+const STILL_DAYS = 250
+/** Rising and cutting stretches: moves the same way that follow each other closely. A lone move is a day. */
 function policySpans(money: Money): SeriesSpan[] {
   const moves = stepsOf(money).slice(1).map(([date, value], index) => ({ date, up: value > stepsOf(money)[index][1] }))
   const spans: SeriesSpan[] = []
   moves.forEach((move, index) => {
-    if (index > 0 && moves[index - 1].up === move.up) return
+    const follows = (at: number) => at > 0 && moves[at - 1].up === moves[at].up && Date.parse(moves[at].date) - Date.parse(moves[at - 1].date) <= STILL_DAYS * 86_400_000
+    if (follows(index)) return
     const run = moves.slice(index)
-    const turn = run.findIndex((other) => other.up !== move.up)
+    const turn = run.findIndex((_, step) => step > 0 && !follows(index + step))
     const last = run[turn === -1 ? run.length - 1 : turn - 1]
     spans.push({ from: move.date, to: last.date, label: move.up ? 'ECB raising' : 'ECB cutting', look: move.up ? 'measure' : 'ink' })
   })
@@ -152,11 +160,16 @@ const EURO_FUNDS = [
   { key: 'qaeus', name: 'Qa Euro Stocks ETF', points: dailySeries('2014-12-31', { seed: 941, noise: 0.018, through: [['2014-12-31', 31], ['2016-02-11', 28], ['2018-01-22', 40], ['2020-02-19', 43], ['2020-03-18', 27], ['2021-11-17', 52], ['2022-09-29', 39], ['2024-12-30', 61], ['2025-12-18', 73], [LAST_DAY, 82]] }) },
   { key: 'qaeub', name: 'Qa Euro Government Bond ETF', points: dailySeries('2014-12-31', { seed: 947, noise: 0.006, through: [['2014-12-31', 104], ['2016-09-01', 111], ['2018-10-01', 107], ['2020-12-15', 119], ['2022-10-21', 92], ['2023-10-19', 90], ['2025-12-18', 99], [LAST_DAY, 101]] }) },
 ]
-function reached(fund: readonly SeriesPoint[], rate: readonly SeriesPoint[], from: string, to: string): ReachedYou {
-  const on = (points: readonly SeriesPoint[], date: string) => points.filter((point) => point.date <= date).at(-1)!
-  const home = round((on(fund, to).value / on(fund, from).value - 1) * 100, 1)
-  const total = round((on(fund, to).value * on(rate, to).value / (on(fund, from).value * on(rate, from).value) - 1) * 100, 1)
-  return { parts: [{ key: 'home', name: 'Fund, in euros', value: home }, { key: 'currency', name: 'Currency', value: round(total - home, 1) }], total: { name: 'What reached you', value: total }, from, to }
+/** Ten thousand put in: what the fund made of it at home, then what the exchange rate made of that. */
+const PUT_IN = 10_000
+const fromTo = (points: readonly SeriesPoint[], from: string, to: string) => {
+  const on = (date: string) => points.filter((point) => point.date <= date).at(-1)!.value
+  return on(to) / on(from)
+}
+function yourReturn(fund: readonly SeriesPoint[], rate: readonly SeriesPoint[], from: string, to: string): YourReturn {
+  const home = fromTo(fund, from, to), currency = fromTo(rate, from, to)
+  const percent = (ratio: number) => round((ratio - 1) * 100, 1)
+  return { putIn: PUT_IN, atHome: { amount: Math.round(PUT_IN * home), change: percent(home) }, yours: { amount: Math.round(PUT_IN * home * currency), change: percent(home * currency) }, currency: percent(currency), from, to }
 }
 const SINCE = { '1Y': '2025-12-18', '5Y': '2021-12-17', '10Y': '2016-12-16' } as const
 
@@ -202,16 +215,15 @@ function monthDots(rate: readonly SeriesPoint[], years: number): ScatterItem[] {
 
 /* ---------- Overview ---------- */
 
-const said = (code: Reader): Pick<InstrumentIdentity, 'value' | 'change'> => ({
-  value: { value: latest(euroIn(code)).value, unit: rateUnit(code), lead: '1 EUR =', dateLabel: 'Daily rate', date: LAST_DAY },
-  change: changeOver(euroIn(code), '1D', PRICE_CHANGE),
-})
+const said = (code: Reader): Pick<InstrumentIdentity, 'value' | 'change'> => (code === 'EUR'
+  ? { value: { value: latest(BASKET).value, unit: { kind: 'index' }, lead: 'Trade basket', dateLabel: 'Daily rate', date: LAST_DAY }, change: changeOver(BASKET, '1D', PRICE_CHANGE) }
+  : { value: { value: latest(euroIn(code)).value, unit: rateUnit(code), lead: '1 EUR =', dateLabel: 'Daily rate', date: LAST_DAY }, change: changeOver(euroIn(code), '1D', PRICE_CHANGE) })
 export const EURO_IDENTITY: InstrumentIdentity = {
   kind: 'currency', name: 'Euro', code: 'EUR', line: 'Currency', lineEnd: 'euro area', ...said('USD'),
   views: READERS.map((currency) => ({ for: { currency }, ...said(currency) })),
 }
 
-function connectionsOf(reader: Reader): Connection[] {
+function connectionsOf(reader: Other): Connection[] {
   const portugal = EURO.connections.find((item) => item.key === 'pt')!
   const rates: Connection = { key: 'ecb', kind: 'central-bank', name: bankOf('EUR').name, href: boardHref('central-bank', bankOf('EUR').slug), basis: 'sets its interest rate' }
   const other: Connection = { key: 'bank', kind: 'central-bank', name: bankOf(reader).name, href: boardHref('central-bank', bankOf(reader).slug), basis: `sets the rate for ${PLURALS[reader]}` }
@@ -229,38 +241,44 @@ const overviews = new Map<Reader, CurrencyOverview>()
 export function euroOverview(reader: Reader): CurrencyOverview {
   const known = overviews.get(reader)
   if (known) return known
-  const rate = euroIn(reader)
-  const gap = round(latest(yieldOf('EUR', '2Y')).value - latest(yieldOf(reader, '2Y')).value)
+  const other = otherOf(reader), own = reader === 'EUR'
+  const rate = euroIn(other)
+  const gap = round(latest(yieldOf('EUR', '2Y')).value - latest(yieldOf(other, '2Y')).value)
   const pairYear = changeFact(rate, '1Y', PRICE_CHANGE)
-  const funds: ForeignFund[] = EURO_FUNDS.map(({ key, name, points }) => ({
-    key, name, href: `${INSTRUMENT_KINDS.fund.basePath}/${key.toUpperCase()}`, currency: 'EUR',
-    periods: Object.fromEntries(Object.entries(SINCE).map(([period, from]) => [period, reached(points, rate, from, LAST_DAY)])),
+  // A reader in euros holds something priced abroad: the same rate, read from the other side.
+  const abroad = own ? rateBetween(other, 'EUR') : rate
+  const held = own ? [{ key: 'qawld', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), points: FUND_PRICE }] : EURO_FUNDS.map((fund) => ({ ...fund, href: `${INSTRUMENT_KINDS.fund.basePath}/${fund.key.toUpperCase()}` }))
+  const funds: ForeignFund[] = held.map(({ key, name, href, points }) => ({
+    key, name, href, currency: own ? other : 'EUR',
+    periods: Object.fromEntries(Object.entries(SINCE).map(([period, from]) => [period, yourReturn(points, abroad, from, LAST_DAY)])),
     years: YEARS.map((year) => {
-      const { parts, total } = reached(points, rate, `${year - 1}-12-31`, year === 2026 ? LAST_DAY : `${year}-12-31`)
-      return { ...yearItem(year), values: parts.map((part) => part.value), total: total.value }
+      const { atHome, currency, yours } = yourReturn(points, abroad, `${year - 1}-12-31`, year === 2026 ? LAST_DAY : `${year}-12-31`)
+      return { ...yearItem(year), values: [atHome.change, currency], total: yours.change }
     }),
   }))
+  // How usual the level is, and how it moved beside shares, follow what the page opens on.
+  const read = own ? BASKET : rate
   const view: CurrencyOverview = {
     identity: { ...EURO_IDENTITY, ...said(reader) },
     facts: [
       { key: 'basket', label: 'Against its trade basket', value: { number: changeOver(BASKET, '1Y', PRICE_CHANGE)!.value, unit: PERCENT, signed: 'price' }, note: 'in 1 year' },
-      { ...pairYear, key: 'pair', label: `Against the ${NAMES[reader]}`, note: 'in 1 year' },
+      { ...pairYear, key: 'pair', label: `Against the ${NAMES[other]}`, note: 'in 1 year' },
       { key: 'policy', label: 'ECB rate', value: { number: policyOn('EUR', LAST_DAY)!, unit: { kind: 'percent', decimals: 2 } }, note: `next decision ${formatInstrumentDate(nextDecision('EUR', LAST_DAY))}` },
-      { key: 'gap', label: `2-year yield, less ${reader}`, value: { number: gap, unit: { kind: 'points' }, signed: 'neutral' }, note: formatInstrumentDate(LAST_DAY) },
-      { key: 'real', label: 'Real value', value: { number: realGap, unit: PERCENT, signed: 'neutral' }, note: 'from its 20-year average' },
+      { key: 'gap', label: `2-year rate, euro less ${SHORT_NAMES[other]}`, value: { number: gap, unit: { kind: 'points' }, signed: 'neutral' }, note: formatInstrumentDate(LAST_DAY) },
+      { key: 'real', label: 'Against its usual value', value: { number: realGap, unit: PERCENT, signed: 'neutral' }, note: 'after inflation, 20-year average' },
       // What options price: a middling year's daily move over the 63 trading days of a quarter.
-      { key: 'priced', label: 'Move priced, 3 months', value: { text: `±${formatInstrumentValue(round(usualMove(rate, '1Y') * 1.48 * Math.sqrt(63) * 0.55, 1), PERCENT)}` }, note: 'by options, 68% of outcomes' },
+      { key: 'priced', label: 'Expected move, 3 months', value: { text: `±${formatInstrumentValue(round(usualMove(rate, '1Y') * 1.48 * Math.sqrt(63) * 0.55, 1), PERCENT)}` }, note: `against the ${SHORT_NAMES[other]}, by options` },
     ],
-    rate: { pair: rateView(rate, 'Rate'), basket: rateView(BASKET, 'Trade basket') },
+    rate: { ...(own ? {} : { pair: rateView(rate, 'Rate') }), basket: rateView(BASKET, 'Trade basket') },
     policy: policySpans('EUR'),
     others: allOthers(),
     funds,
     levels: {
-      value: latest(rate).value, date: LAST_DAY,
-      rows: ([['1 year', 261], ['5 years', 1305], ['10 years', 2609], ['Since 1999', rate.length]] as const).map(([label, days]) => densityOf(rate.slice(-days), label, label)),
+      value: latest(read).value, date: LAST_DAY,
+      rows: ([['1 year', 261], ['5 years', 1305], ['10 years', 2609], ['Since 1999', read.length]] as const).map(([label, days]) => densityOf(read.slice(-days), label, label)),
     },
-    withShares: { '5': monthDots(rate, 5), '10': monthDots(rate, 10), all: monthDots(rate, 40) },
-    connections: connectionsOf(reader),
+    withShares: { '5': monthDots(read, 5), '10': monthDots(read, 10), all: monthDots(read, 40) },
+    connections: connectionsOf(other),
   }
   overviews.set(reader, view)
   return view
@@ -269,29 +287,31 @@ export function euroOverview(reader: Reader): CurrencyOverview {
 /* ---------- Rates tab ---------- */
 
 export function euroRates(reader: Reader): CurrencyRates {
-  const rate = euroIn(reader)
+  const other = otherOf(reader), own = reader === 'EUR'
   const lines = (tenor: Tenor): RateView => {
-    const series: InstrumentSeries[] = [{ key: 'eur', label: 'EUR', points: yieldOf('EUR', tenor) }, { key: 'other', label: reader, points: yieldOf(reader, tenor) }]
-    return { series, ranges: rangesFor(series, ['1Y', '5Y', '10Y'], RATE_CHANGE) }
+    const series: InstrumentSeries[] = [{ key: 'eur', label: 'EUR', points: yieldOf('EUR', tenor) }, { key: 'other', label: other, points: yieldOf(other, tenor) }]
+    return { series, ranges: rangesFor(series, ['1Y', '5Y', '10Y'], RATE_CHANGE), gap: { label: `euro less ${SHORT_NAMES[other]}`, value: round(latest(series[0].points).value - latest(series[1].points).value), unit: { kind: 'points' } } }
   }
+  // What is held is in one currency and counted in another: euros counted in the reader's, or dollars counted in euros.
+  const [held, counted]: [Money, Money] = own ? [other, 'EUR'] : ['EUR', other]
+  const rate = own ? rateBetween(other, 'EUR') : euroIn(other)
+  const at = (money: Money, tenor: '1M' | '3M') => (tenor === '3M' ? latest(yieldOf(money, '3M')).value : policyOn(money, LAST_DAY)!)
   const inYear = (money: Money, tenor: '1M' | '3M', year: number) => (tenor === '3M'
     ? mean(yearsOf(yieldOf(money, '3M'), year))
     : mean(months(`${year}-01`).filter((month) => month.startsWith(String(year))).map((month) => ({ date: month, value: policyOn(money, `${month}-28`)! }))))
-  const hedge = (tenor: '1M' | '3M') => YEARS.map((year) => ({
-    ...yearItem(year), values: [round(inYear(reader, tenor, year) - inYear('EUR', tenor, year), 1), round(yearChange(rate, year), 1)],
-  }))
+  const protection = (tenor: '1M' | '3M') => ({
+    today: round(at(counted, tenor) - at(held, tenor), 1),
+    years: YEARS.map((year) => ({ ...yearItem(year), values: [round(inYear(counted, tenor, year) - inYear(held, tenor, year), 1), round(yearChange(rate, year), 1)] })),
+  })
   const prices = (points: readonly SeriesPoint[], label: string): RateView => {
-    const series: InstrumentSeries[] = [{ key: 'policy', label: 'ECB rate', points: policyMonths, draw: 'steps' }, { key: 'prices', label, points }]
-    return { series, ranges: rangesFor(series, ['5Y', '10Y', 'All'], STATISTIC_CHANGE) }
+    const series: InstrumentSeries[] = [{ key: 'policy', label: 'ECB rate', points: policyMonths, draw: 'steps' }, { key: 'prices', label, points, unit: PERCENT }]
+    // The rate is published to two decimals and prices to one: their difference has the one.
+    return { series, ranges: rangesFor(series, ['5Y', '10Y', 'All'], STATISTIC_CHANGE), gap: { label: 'ECB rate less inflation', value: round(latest(policyMonths).value - latest(points).value, 1), unit: { kind: 'points', decimals: 1 } } }
   }
   return {
-    banks: [pathOf('EUR', 0), pathOf(reader, MONEY.indexOf(reader))],
+    banks: [pathOf('EUR', 0), pathOf(other, MONEY.indexOf(other))],
     yields: { '3M': lines('3M'), '2Y': lines('2Y'), '10Y': lines('10Y') },
-    hedge: { '1M': hedge('1M'), '3M': hedge('3M') },
-    extra: YEARS.map((year) => {
-      const interest = round(inYear('EUR', '3M', year) - inYear(reader, '3M', year), 1), currency = round(yearChange(rate, year), 1)
-      return { ...yearItem(year), values: [interest, currency], total: round(interest + currency, 1) }
-    }),
+    protection: { held, counted, by: { '1M': protection('1M'), '3M': protection('3M') } },
     afterInflation: { past: prices(homeInflation, 'Inflation'), expected: prices(homeExpected, 'Inflation expected') },
   }
 }
@@ -318,7 +338,6 @@ const LEDGER: readonly Line[] = [
 const inEuroArea = (country: string) => ['Portugal', 'France', 'Germany', 'Spain', 'Ireland'].includes(country)
 const EXPOSURES: Exposure[] = LEDGER.map(([code, name, country, sector, revenue, cost, debt, filing]) => ({
   key: code, name, href: `/stocks/${code}`, home: inEuroArea(country) ? EURO_AREA : ABROAD, sector: `${sector} · ${country}`, revenue, cost, debt, filing,
-  net: revenue === null || cost === null || debt === null ? null : round(revenue - cost - debt, 0),
 }))
 
 /** Effect of the company's own stated move, in percent of profit or equity, for two years. */
@@ -335,8 +354,10 @@ const STATED: readonly (readonly [code: string, move: string, filing: string, pr
 ]
 const companyName = (code: string) => LEDGER.find((line) => line[0] === code)![1]
 function statedRows(measure: 'profit' | 'equity', year: 2025 | 2024): DotRow[] {
-  return STATED.map(([code, move, filing, profit, equity]) => {
-    const value = (measure === 'profit' ? profit : equity)[year === 2025 ? 0 : 1]
+  const shown = (row: (typeof STATED)[number]) => (measure === 'profit' ? row[3] : row[4])[year === 2025 ? 0 : 1]
+  // Each stated move in order: from the most harmed to the most helped, in the year shown.
+  return [...STATED].sort((a, b) => a[1].localeCompare(b[1]) || shown(a) - shown(b)).map((row) => {
+    const [code, move, filing] = row, value = shown(row)
     return { key: code, label: companyName(code), basis: `${filing}, ${year}`, href: `/stocks/${code}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
   })
 }
@@ -387,7 +408,15 @@ const FUNDS: readonly (readonly [code: string, name: string, listed: 'us' | 'eur
 const fundRows = (listed: 'all' | 'us' | 'europe'): RankedRow[] => FUNDS.filter((fund) => listed === 'all' || fund[2] === listed).sort((a, b) => b[3] - a[3])
   .map(([code, name, , share, note]) => ({ key: code, name, href: code === 'QAWLD' ? boardHref('fund', 'qawld') : `/stocks/${code}`, value: share, basis: note }))
 
+/** Months in which the euro moved this much against its trade basket, up or down. */
+export const EURO_MOVED = 1
+/** What a stronger euro does to a company's shares follows what it earns and pays in euros. */
+const euroMoved: Moved = sharesWhenMoved('Euro', BASKET, EURO_MOVED, LEDGER.map(([code, name, , , revenue, cost, debt]) => ({
+  code, name, follows: 0.011 * ((revenue ?? 0) - 0.7 * (cost ?? 45) - 0.15 * (debt ?? 40)) - (revenue !== null && revenue < 40 && (cost ?? 0) > 50 ? 0.25 : 0),
+})))
+
 export const EURO_COMPANIES: CurrencyCompanies = {
+  moved: euroMoved,
   exposures: EXPOSURES,
   stated: { 'profit/2025': statedRows('profit', 2025), 'profit/2024': statedRows('profit', 2024), 'equity/2025': statedRows('equity', 2025), 'equity/2024': statedRows('equity', 2024) },
   growth: [growthOf('QALG', 971, [9, 7, 4, 3, 2, 1, 1, 2, 4, 5, 6, 5], 0.76), growthOf('QAMR', 977, [6, 4, 2, -1, -3, -2, 1, 2, 3, 2, 3, 4], 0.62), growthOf('QAFD', 983, [6, 5, 4, 3, 3, 3, 2, 2, 3, 3, 3, 4], 0.35)],
