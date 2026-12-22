@@ -242,7 +242,7 @@ test('the catalog has one entry for every status on every surface, and no route 
   assert.ok(overlays.some(([, entry]) => entry.status === 'locked'), 'overlay/locked has no entry')
   for (const [id, entry] of overlays) assert.ok(entry.status === 'invite' || entry.status === 'locked', `${id}: an overlay is only for a gated block`)
   // Every locked ranking state draws the overlay (founder decision, 2026-12-01).
-  for (const id of ['picks.pro-only', 'picks.pro-only.signed-out', 'picks.locked-rows', 'picks.locked-rows.signed-out'] as const) {
+  for (const id of ['picks.pro-only', 'picks.pro-only.signed-out'] as const) {
     assert.equal(STATE_COPY[id].surface, 'overlay', id)
   }
 })
@@ -264,11 +264,13 @@ test('status labels: Being built for a whole unpublished route or tab, Empty for
 
 test('placeholders are filled, and a missing value throws instead of printing a brace', () => {
   assert.equal(stateCopy('watchlist.save.signed-out', { ticker: 'AAPL' }).title, 'Save AAPL to your watchlist')
-  assert.equal(stateCopy('picks.locked-rows', { count: 120 }).title, '120 companies ranked')
+  assert.equal(stateCopy('picks.pro-only', { list: 'Income', sector: 'Energy' }).offer?.title, 'Top 10 in Energy')
+  // The free row needs a sector to name; a week with none leaves the row out, never "Top 10 in ".
+  assert.equal(stateCopy('picks.pro-only', { list: 'Income' }).offer, undefined)
   assert.throws(() => stateCopy('research.failed'), /\{ticker\}/)
   for (const [id] of entries) {
-    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income', name: 'RSI', wait: 'in about 3 hours' })
-    for (const text of [copy.title, copy.description ?? '']) assert.doesNotMatch(text, /[{}]/, id)
+    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income', sector: 'Energy', name: 'RSI', wait: 'in about 3 hours' })
+    for (const text of [copy.title, copy.description ?? '', copy.offer?.title ?? '']) assert.doesNotMatch(text, /[{}]/, id)
   }
 })
 
@@ -296,7 +298,9 @@ test('the state gallery is closed without its flag, and always on Vercel Product
   assert.equal(stateGalleryEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'preview' }), true)
   assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
   assert.match(readRepoFile('app/(app)/qa/states/page.tsx'), /robots: \{ index: false, follow: false \}/)
-  // The forced route error behind the same flag.
+  // The made-up ranking board and the forced route error behind the same flag.
+  assert.match(readRepoFile('app/(app)/qa/rankings/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
+  assert.match(readRepoFile('app/(app)/qa/rankings/page.tsx'), /robots: \{ index: false, follow: false \}/)
   assert.match(readRepoFile('app/(app)/qa/route-error/page.tsx'), /if \(!stateGalleryEnabled\(\)\) notFound\(\)/)
   assert.match(readRepoFile('app/(app)/qa/route-error/page.tsx'), /robots: \{ index: false, follow: false \}/)
 })

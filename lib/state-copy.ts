@@ -55,6 +55,11 @@ export type StateCopy = {
    * that cannot be read): the button then opens the company search.
    */
   fallback?: string
+  /**
+   * What the reader can open for free instead, as one row under the panel's foot: locked
+   * only. Its title may name `{sector}`; without a sector the row is left out.
+   */
+  offer?: { label: string; title: string }
   /** Small print under the actions, 5 words or fewer: invite and locked only. */
   note?: string
   /** Shown beside the glyph on a page without a ticker. */
@@ -350,40 +355,19 @@ export const STATE_COPY = {
     surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{list} ranking, in full',
-    description: 'The weekly ranking stays free.',
     primary: 'See plans',
-    secondary: 'Open weekly ranking',
-    where: 'Picks: a ranking the account refuses without Pro, signed in, in the list’s place under its header and tabs',
+    offer: { label: 'Free this week', title: 'Top 10 in {sector}' },
+    where: 'Picks: a ranking without Pro, signed in, in the list’s place beside its dots',
   },
   'picks.pro-only.signed-out': {
     status: 'locked',
     surface: 'overlay',
     statusLabel: 'Pro feature',
     title: '{list} ranking, in full',
-    description: 'The weekly ranking stays free.',
     primary: 'See plans',
     secondary: 'Sign in',
-    where: 'Picks: a ranking the account refuses without Pro, signed out, in the list’s place under its header and tabs',
-  },
-  'picks.locked-rows': {
-    status: 'locked',
-    surface: 'overlay',
-    statusLabel: 'Pro feature',
-    title: '{count} companies ranked',
-    description: 'Their names and order open with Pro.',
-    primary: 'See plans',
-    secondary: 'Open weekly ranking',
-    where: 'Picks: the rows above a free reader’s cut, signed in',
-  },
-  'picks.locked-rows.signed-out': {
-    status: 'locked',
-    surface: 'overlay',
-    statusLabel: 'Pro feature',
-    title: '{count} companies ranked',
-    description: 'Their names and order open with Pro.',
-    primary: 'See plans',
-    secondary: 'Sign in',
-    where: 'Picks: the rows above the cut, signed out',
+    offer: { label: 'Free this week', title: 'Top 10 in {sector}' },
+    where: 'Picks: a ranking without Pro, signed out, in the list’s place beside its dots',
   },
 
   // Fundamentals in Quarters (quarterly-view-spec.md, section 3). The years come from the one
@@ -1760,12 +1744,12 @@ export const STATE_COPY = {
 
 export type StateId = keyof typeof STATE_COPY
 
-export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string }
+export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string; sector?: string }
 
 export type ResolvedStateCopy = Omit<StateCopy, 'where'> & { id: StateId }
 
 function fill(text: string, params: StateParams): string {
-  return text.replace(/\{(ticker|count|list|name|wait)\}/g, (match, key: keyof StateParams) => {
+  return text.replace(/\{(ticker|count|list|name|wait|sector)\}/g, (match, key: keyof StateParams) => {
     const value = params[key]
     if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
     return String(value)
@@ -1781,6 +1765,7 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
     id,
     title: fill(entry.title, params),
     description: entry.description === undefined ? undefined : fill(entry.description, params),
+    offer: entry.offer && params.sector ? { ...entry.offer, title: fill(entry.offer.title, params) } : undefined,
   }
 }
 

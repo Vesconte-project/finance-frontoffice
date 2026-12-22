@@ -4214,6 +4214,11 @@ html.chrome-scrolled .dock-search {
   --fam-quality: #894D97;
   --fam-calm: #036EAE;
   --fam-volume: #587502;
+  /* A ranking's three measures, in the order the page names them (scoped exception,
+     design-system.md; FV-92, FV-96): stars, icons and bars only, never text or large areas. */
+  --rank-1: #4467AD;
+  --rank-2: #2F7F6B;
+  --rank-3: #8A5E9E;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -4242,6 +4247,9 @@ html.chrome-scrolled .dock-search {
     --fam-quality: #D398E0;
     --fam-calm: #6BB9F8;
     --fam-volume: #A0BE66;
+    --rank-1: #6B8FD0;
+    --rank-2: #5CAA95;
+    --rank-3: #B189C2;
     color-scheme: dark;
   }
 }
@@ -4271,6 +4279,9 @@ html.chrome-scrolled .dock-search {
   --fam-quality: #D398E0;
   --fam-calm: #6BB9F8;
   --fam-volume: #A0BE66;
+  --rank-1: #6B8FD0;
+  --rank-2: #5CAA95;
+  --rank-3: #B189C2;
   color-scheme: dark;
 }
 

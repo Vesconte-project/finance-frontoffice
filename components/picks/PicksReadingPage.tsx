@@ -1,25 +1,14 @@
-import type { ReactNode } from 'react'
-import RetryButton from '@/components/ui/RetryButton'
-import Link from 'next/link'
-import PickCard from '@/components/picks/PickCard'
-import PickDisclosure from '@/components/picks/PickDisclosure'
-import PickGatedRows from '@/components/picks/PickGatedRows'
-import PickReadingRail from '@/components/picks/PickReadingRail'
-import RankingPreview from '@/components/picks/RankingPreview'
-import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
-import StatePrompt from '@/components/ui/StatePrompt'
+import RankingBoard from '@/components/picks/ranking/RankingBoard'
 import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
-import { buttonClass } from '@/components/ui/Button'
-import { resolveVisiblePicks } from '@/lib/picks-access'
-import { PICK_READING_CONTENT, PICK_SCORE_CAVEAT, formatSnapshotDate, picksSignInHref, type PickReadingKey } from '@/lib/picks-content'
-import type { PickFilters } from '@/lib/picks'
-import { DEFAULT_PICK_FILTERS } from '@/lib/picks-resolution'
-import styles from './Rankings.module.css'
+import { getPickRankingSummary, getWeeklyRanking } from '@/lib/picks'
+import { resolveVisiblePicksFor, type VisiblePicks } from '@/lib/picks-access'
+import { PICK_READING_KEYS, type PickReadingKey } from '@/lib/picks-content'
+import { boardRows, type BoardReading, type RankingBoardData } from '@/lib/ranking-board'
+import { stateCopy } from '@/lib/state-copy'
 
 /**
- * The body of a ranking page, shared by the three routes. Every row gets the same card:
- * a featured first place would read as "buy this one", and the gap between neighbouring
- * ranks is smaller than the model can resolve.
+ * The page of a ranking, shared by the three routes: the switch between them, the list and the
+ * field of dots, one per company.
  *
  * The routes are static paths rather than one `[reading]` segment on purpose. With a
  * dynamic segment, an unknown slug can only be rejected during render — and by then a
@@ -27,133 +16,47 @@ import styles from './Rankings.module.css'
  * under a 200 status. Three real routes make an unknown path miss the router
  * entirely, which is a true 404 with no code involved.
  *
- * The entitlement cut happens in `resolveVisiblePicks`, server-side, before anything
- * reaches this component. Nothing here filters or hides rows.
+ * The entitlement cut happens in `resolveVisiblePicksFor`, server-side, before anything
+ * reaches the board. All three rankings are read together, so the switch changes the rows
+ * in place; a reader who may not see them gets three times "locked" and no row at all.
  */
+
+function boardReading(result: VisiblePicks): BoardReading {
+  if (result.status === 'locked') return { status: 'locked' }
+  if (result.status === 'unavailable') return { status: 'failed' }
+  if (result.totalRanked === 0) return { status: 'empty' }
+  if (result.items.length === 0) return { status: 'locked' }
+  return { status: 'ranked', asOf: result.asOf, rows: boardRows(result.reading, result.items), filters: result.filters }
+}
+
+/** Only the sector: the weekly list's names are free, and a locked page still carries none. */
+async function weeklySector(): Promise<string | null> {
+  try {
+    const week = await getWeeklyRanking()
+    return week.ranking.items.length > 0 ? week.sector : null
+  } catch {
+    return null
+  }
+}
+
 export default async function PicksReadingPage({ reading }: { reading: PickReadingKey }) {
-  const content = PICK_READING_CONTENT[reading]
-  const result = await resolveVisiblePicks(reading)
-  const asOfLabel = result.status === 'ok' ? formatSnapshotDate(result.asOf) : null
-
-  const head = (
-    <RankingsHeader
-      eyebrow="Rankings"
-      title={content.label}
-      subtitle={content.subtitle}
-      stamp={asOfLabel}
-      active={reading}
-    />
-  )
-
-  // Every state of a ranking (locked, failed, empty) sits where its list would be,
-  // under the header and tabs and beside its method, so a reader can still switch
-  // ranking or read how this one works. The header holds the page's h1, so the
-  // state's title is an h2.
-  const framed = (state: ReactNode, filters: PickFilters, stamp: string | null) => (
-    <RankingsStage seed={content.label}>
-      {head}
-      <div className={styles.body}>
-        <div className={styles.main}>{state}</div>
-        <PickReadingRail reading={reading} filters={filters} />
-      </div>
-      <PickDisclosure asOfLabel={stamp} />
-    </RankingsStage>
-  )
-
-  // Refused by the account: nothing of the ranking is read or shown. The rows under
-  // the prompt are made up in the browser (`RankingPreview`).
-  if (result.status === 'locked') {
-    const signedOut = result.tier === 'anonymous'
-    return framed(
-      <div className={styles.state} data-picks-pro-only="">
-        <StatePrompt
-          id={signedOut ? 'picks.pro-only.signed-out' : 'picks.pro-only'}
-          params={{ list: content.label }}
-          headingLevel="h2"
-          preview={<RankingPreview seed={reading} />}
-          actions={(copy) => (
-            <>
-              <Link href="/pricing" data-analytics-id="picks_locked_pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>
-                {copy.primary}
-              </Link>
-              <Link
-                href={signedOut ? picksSignInHref(reading) : '/picks/weekly'}
-                data-analytics-id={signedOut ? 'picks_locked_sign_in' : 'picks_locked_weekly'}
-                className={buttonClass({ variant: 'ghost', size: 'sm' })}
-              >
-                {copy.secondary}
-              </Link>
-            </>
-          )}
-        />
-      </div>,
-      DEFAULT_PICK_FILTERS,
-      null,
-    )
-  }
-
-  if (result.status === 'unavailable') {
-    return framed(
-      <div className={styles.state} data-analytics-id={`picks_unavailable:${reading}`}>
-        <StatePrompt
-          id="picks.failed"
-          params={{ list: content.label }}
-          headingLevel="h2"
-          actions={(copy) => (
-            <RetryButton feedback={false} variant="primary" size="sm" analyticsId="picks_unavailable_retry">
-              {copy.primary}
-            </RetryButton>
-          )}
-        />
-      </div>,
-      DEFAULT_PICK_FILTERS,
-      null,
-    )
-  }
-
-  if (result.totalRanked === 0) {
-    return framed(
-      <div className={styles.state} data-picks-empty="">
-        <StatePrompt
-          id="picks.empty"
-          headingLevel="h2"
-          actions={(copy) => <WeeklyRankingWayOut copy={copy} size="sm" analyticsId="picks_empty" />}
-        />
-      </div>,
-      result.filters,
-      asOfLabel,
-    )
-  }
+  const [results, summary] = await Promise.all([
+    resolveVisiblePicksFor(PICK_READING_KEYS),
+    getPickRankingSummary().catch(() => null),
+  ])
+  const readings = Object.fromEntries(results.map((result) => [result.reading, boardReading(result)])) as RankingBoardData['readings']
+  const states = Object.values(readings)
+  const sector = states.some((state) => state.status === 'locked') ? await weeklySector() : null
 
   return (
-    <RankingsStage seed={content.label}>
-      {head}
-
-      <div className={styles.body}>
-        <div className={styles.main}>
-          {result.items.length > 0 ? (
-            <>
-              <ol className={styles.list} aria-label={`${content.label} ranking`}>
-                {result.items.map((item, index) => (
-                  <PickCard key={item.symbol} item={item} rank={index + 1} index={index} showCapital={reading === 'income'} />
-                ))}
-              </ol>
-              <p className={styles.caveat}>{PICK_SCORE_CAVEAT}</p>
-            </>
-          ) : null}
-
-          <PickGatedRows
-            reading={reading}
-            lockedCount={result.lockedCount}
-            totalRanked={result.totalRanked}
-            signedOut={result.tier === 'anonymous'}
-          />
-        </div>
-
-        <PickReadingRail reading={reading} filters={result.filters} />
-      </div>
-
-      <PickDisclosure asOfLabel={asOfLabel} />
-    </RankingsStage>
+    <RankingBoard
+      initial={reading}
+      data={{ readings, universe: summary?.ranked ?? {}, asOf: summary?.asOf ?? null }}
+      signedOut={results.some((result) => result.tier === 'anonymous')}
+      weeklySector={sector}
+      emptyAction={states.some((state) => state.status === 'empty')
+        ? <WeeklyRankingWayOut copy={stateCopy('picks.empty')} size="sm" analyticsId="picks_empty" />
+        : null}
+    />
   )
 }
