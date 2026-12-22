@@ -2,16 +2,19 @@ import type { DatedFrame, StreamPart, StreamPoint, TreemapGroup } from '../../in
 import type { CompareSeries, MemberChange, MemberColumn, MemberRow, SpanGrouping } from '../../instruments/charts-funds'
 import type { LaneEvent } from '../../instruments/charts-time'
 import type { IndexMembers, IndexOverview } from '../../instruments/fund'
-import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
-import type { Connection, InstrumentFact, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
+import { formatInstrumentValue } from '../../instruments/format'
+import type { StudyView } from '../../instruments/study'
+import type { Connection, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
-import { changeFact, changeOver, fallsOf, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeOver, trendOver } from './derive'
+import { countriesView, countryFigures } from './countries'
+import { dollarYears, OWN_MARKETS } from './country'
+import { beside as movesWith, changeOver, latest, PRICE_CHANGE, PRICE_ONLY, standing, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
-import { actsLike, afterInflation, begunTogether, byCurrency, daysBefore, inCurrency, inMoney, returnIn } from './fund-views'
-import { REGION_PRICES } from './markets'
-import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
+import { actsLike, begunTogether, byCurrency, daysBefore, happened, inCurrency, inMoney, paidThrough, returnIn } from './fund-views'
+import { besideMarket, MARKETS, marketIn, REGION_PRICES } from './markets'
+import { dailySeries, LAST_DAY, seeded, weeklySeries, withPayouts } from './seed'
 import { FUND } from './shell'
 import { allot, round, sum } from './sums'
 
@@ -30,22 +33,8 @@ const OTHERS = round(100 - LISTED)
 const othersIn = (sector: SectorKey) => (OTHERS * REST[sector]) / NOT_LISTED
 
 const { payouts: PAYOUTS, reinvested: WITH_DIVIDENDS } = withPayouts(US_PRICE, 1.3)
-const AFTER_TAX = withPayouts(US_PRICE, 1.3 * 0.7).reinvested
 
 /* ---------- Overview ---------- */
-
-/** The falls of a fifth or more, from the high to the low. */
-const FALLS: SeriesSpan[] = fallsOf(US_PRICE, { beyond: -20, most: Infinity }).falls.map((fall) => ({ from: fall.from, to: fall.low, label: 'Falls of a fifth or more' })).sort((a, b) => a.from.localeCompare(b.from))
-
-const lines = (dividends: readonly SeriesPoint[], currency: string): InstrumentSeries[] => {
-  const all = inCurrency(dividends, currency)
-  return [
-    { key: 'dividends', label: 'With dividends', points: all },
-    { key: 'price', label: 'Price only', points: inCurrency(US_PRICE, currency) },
-    { key: 'real', label: 'With dividends, after inflation', points: afterInflation(all, currency, LAST_DAY) },
-  ]
-}
-const HISTORY = byCurrency((currency) => Object.fromEntries(([['before', WITH_DIVIDENDS], ['after', AFTER_TAX]] as const).map(([key, points]) => [key, begunTogether(lines(points, currency), 100, ['1W', '1M', '1Y', '5Y', '10Y', 'All'], 2, 'with dividends')])))
 
 const at = (points: readonly SeriesPoint[], date: string) => points.find((point) => point.date === date)!.value
 const between = (points: readonly SeriesPoint[], from: string, to: string) => (at(points, to) / at(points, from) - 1) * 100
@@ -151,61 +140,13 @@ const EVENTS: LaneEvent[] = ([
   major: ['US jobs report', 'US inflation', 'Quarterly change of members'].includes(title), facts: facts.map(([label, value]) => ({ label, value })),
 })).sort((a, b) => a.date.localeCompare(b.date))
 
-const FORWARD = monthlySeries('2016-12', { seed: 2203, noise: 0.012, decimals: 1, through: [['2016-12', 17.1], ['2018-01', 18.6], ['2018-12', 14.4], ['2020-08', 23.4], ['2022-09', 15.3], ['2025-01', 22.1], [LAST_MONTH, 21.4]] })
-const TIMES: InstrumentUnit = { kind: 'index' }
 const topTen = round(sum(MEMBERS.slice(0, 10).map((member) => member.weight)), 1)
-const earnedAt = (place: 'us' | 'euro') => sum(MEMBERS.map((member) => (member.weight * (earnsOf(member.code, member.sector)[place] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (othersIn(sector) * (earnsOf('', sector)[place] ?? 0)) / 100))
-
 /** The index's own level is not licensed: what the fund that follows it did, by name and day. */
 const throughIn = (currency: string): InstrumentThrough => ({
   // The money is named once, with the fund, and holds for every change after it.
   name: `${FUND_NAMES.QA500}${inMoney(currency)}`, dateLabel: 'close', date: LAST_DAY,
   changes: (['1D', '1Y'] as const).map((key) => changeOver(inCurrency(US_PRICE, currency), key, PRICE_ONLY)!),
 })
-const factsIn = (currency: string): InstrumentFact[] => {
-  const price = inCurrency(US_PRICE, currency), high = price.reduce((most, point) => (point.value > most.value ? point : most))
-  return [
-    changeFact(price, '1M', PRICE_ONLY),
-    { key: 'high', label: 'Below high', value: { number: round((latest(price).value / high.value - 1) * 100), unit: PERCENT, signed: 'neutral' }, note: `price, ${formatInstrumentDate(high.date)}` },
-    { key: 'price', label: 'Price to next earnings', value: { number: FORWARD.at(-1)!.value, unit: TIMES }, note: '12 months ahead', range: rangeOver(FORWARD, 'All', TIMES) },
-    { key: 'ten', label: 'Largest 10', value: { number: topTen, unit: PERCENT }, note: 'of the index' },
-    { key: 'paid', label: 'Payouts, 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), price, '1Y'), unit: PERCENT }, note: 'of the price' },
-    { key: 'swing', label: 'Expected swing', value: { text: '±4.3%' }, note: 'next month' },
-  ]
-}
-const connectionsIn = (currency: string): Connection[] => [
-  { key: 'fund', kind: 'fund', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), basis: 'holds the same US companies', ...trendOver(inCurrency(FUND.series.find((line) => line.key === 'price')!.points, currency), '1Y', { ...PRICE_ONLY, basis: `price${inMoney(currency)}` }) },
-  { key: 'QAR', kind: 'company', name: 'Qa Rail', href: stockHref('QAR'), basis: `largest member, ${MEMBERS[0].weight.toFixed(1)}%` },
-  { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${earnedAt('us').toFixed(0)}% of its revenue is earned here` },
-  { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${earnedAt('euro').toFixed(0)}% of its revenue is earned in it` },
-  { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the yield its shares are priced against' },
-]
-
-export const SP500: IndexOverview = {
-  identity: {
-    kind: 'index', name: 'S&P 500', code: null, line: 'Index', lineEnd: '503 large US companies',
-    value: null, change: null, through: throughIn('USD'),
-    views: [{ for: { currency: 'EUR' }, value: null, change: null, through: throughIn('EUR') }],
-  },
-  facts: byCurrency(factsIn),
-  currencies: ['USD', 'EUR'],
-  through: { name: FUND_NAMES.QA500, code: 'QA500', href: stockHref('QA500') },
-  history: HISTORY,
-  falls: FALLS,
-  moves: byCurrency((currency) => ({ stops: STOPS.map((date) => ({ date, value: round(between(inCurrency(WITH_DIVIDENDS, currency), STOPS[0], date)) })), periods: SPANS, groupings: movesIn(currency) })),
-  map: byCurrency((currency) => ({
-    date: LAST_DAY, basis: `price${inMoney(currency)}`, groupings: [{ key: 'sector', label: 'Sector' }, { key: 'zone', label: 'Supply chain' }],
-    periods: MAP_PERIODS.map(({ key, label, strong }) => ({ key, label, strong })),
-    groups: Object.fromEntries((['sector', 'zone'] as const).flatMap((grouping) => MAP_PERIODS.map((period) => [`${grouping}:${period.key}`, mapOf(grouping, period.from, currency)]))),
-  })),
-  beside: { series: byCurrency(beside), ranges: BESIDE_RANGES.map(({ key, months }) => ({ key, from: daysBefore(months) })), shown: ['us', 'world', 'europe', 'japan', 'emerging'] },
-  due: {
-    lanes: [{ key: 'results', label: 'Results' }, { key: 'economy', label: 'Economy' }, { key: 'dividends', label: 'Dividends' }, { key: 'index', label: 'Members' }],
-    events: EVENTS, from: '2026-12-15', to: '2027-01-17', today: LAST_DAY,
-  },
-  connections: byCurrency(connectionsIn),
-}
-
 /* ---------- Members ---------- */
 
 const YEARS = [...Array.from({ length: 36 }, (_, index) => `${1990 + index}-12-31`), LAST_DAY]
@@ -356,3 +297,86 @@ const membersIn = (currency: string): IndexMembers => ({
 /** By the currency its members' returns are read in. */
 export const SP500_MEMBERS_IN = byCurrency(membersIn)
 export const SP500_MEMBERS = SP500_MEMBERS_IN.USD
+
+/* ---------- The first chapter ---------- */
+
+const DAYS = US_PRICE.filter((point) => point.date >= '1994-01-03')
+/** What the members are expected to earn in the next 12 months, for each share of the fund: US dollars, made to give today's price ratio. */
+const PRICED_NOW = 21.9
+const PROFITS = dailySeries('1993-01-29', { seed: 2203, noise: 0.012, memory: 0.996, decimals: 4, through: [['1993-01-29', 3], ['1996-01-02', 3.9], ['2000-09-01', 6.2], ['2002-02-01', 4.8], ['2004-06-01', 6.8], ['2007-10-01', 10.4], ['2009-04-01', 5.7], ['2011-06-01', 9.9], ['2014-10-01', 12.5], ['2016-03-01', 11.9], ['2018-10-01', 17.1], ['2019-12-31', 17.9], ['2020-06-01', 13.2], ['2021-12-31', 22.4], ['2023-02-01', 22.1], ['2024-12-31', 27], ['2025-12-18', 29.2], [LAST_DAY, 32.2]] })
+const LAST_PROFIT = latest(PROFITS).value, profitOf = new Map(PROFITS.map(({ date, value }) => [date, (value / LAST_PROFIT) * (latest(US_PRICE).value / PRICED_NOW)]))
+const PRICED = DAYS.map(({ date, value }) => ({ date, value: round(value / profitOf.get(date)!, 1) }))
+const PROFIT_GROWTH = DAYS.filter((point, index) => (DAYS.length - 1 - index) % 5 === 0 && point.date >= '1995').map(({ date }) => ({ date, value: round((profitOf.get(date)! / profitOf.get(US_PRICE.find((point) => point.date >= daysBefore(12, date))!.date)! - 1) * 100, 1) }))
+/** Members above their average price of 200 days, percent, by week: most of them when the index stands above its own. */
+const ABOVE = (() => {
+  const random = seeded(2207)
+  let away = 0
+  return US_PRICE.flatMap(({ date, value }, index) => {
+    if (index < 199 || (US_PRICE.length - 1 - index) % 5) return []
+    away = away * 0.85 + (random() - 0.5) * 0.5
+    const mean = sum(US_PRICE.slice(index - 199, index + 1).map((point) => point.value)) / 200
+    return [{ date, value: round(100 / (1 + Math.exp(-(value / mean - 1) * 17 - 0.2 - away)), 1) }]
+  })
+})()
+/** The size of a usual move over the next month, up or down, that options on the index are priced for. */
+const SWING = weeklySeries('1993-01-29', { seed: 2211, noise: 0.11, memory: 0.82, decimals: 1, through: [['1993-01-29', 3.6], ['1995-06-02', 3.4], ['1998-10-02', 11.6], ['1999-12-31', 6.4], ['2001-09-21', 11.8], ['2002-08-02', 11.4], ['2005-07-01', 3.3], ['2007-02-02', 3], ['2008-11-21', 20.6], ['2010-04-09', 4.7], ['2010-05-28', 9.6], ['2011-09-30', 11.9], ['2014-07-04', 3.1], ['2016-02-12', 7.8], ['2017-11-03', 2.7], ['2018-12-21', 8.4], ['2020-01-17', 3.5], ['2020-03-20', 20.1], ['2021-06-25', 4.6], ['2022-10-07', 9.2], ['2024-06-14', 3.6], ['2025-04-11', 11.5], ['2025-08-22', 4.1], [LAST_DAY, 4.3]] })
+  .map((point) => (point.date === LAST_DAY ? { ...point, value: 4.3 } : point))
+const membersHref = boardHref('index', 'sp-500', 'members')
+/** The index with its dividends, seen through the fund that follows it, and the readings it is studied by. */
+function studyIn(currency: string): StudyView {
+  const paid = paidThrough(inCurrency(PAYOUTS, currency), inCurrency(US_PRICE, currency)), ten = CONCENTRATION[0].points, next = EVENTS.find((event) => event.date > LAST_DAY && event.major)!
+  return {
+    ...begunTogether([{ key: 'dividends', label: 'S&P 500', points: inCurrency(WITH_DIVIDENDS, currency) }], 'with dividends'), unit: { kind: 'money', currency },
+    marks: happened('peak', 'crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: next.title, date: next.date }, usualLabel: 'Usual range',
+    measures: [
+      { key: 'priced', label: 'Valuation', name: 'Price to expected profit', unit: { kind: 'index', decimals: 1 }, points: PRICED, ...standing(PRICED) },
+      { key: 'growth', label: 'Profit growth', name: 'Expected profit over 12 months', unit: PERCENT, points: PROFIT_GROWTH, ...standing(PROFIT_GROWTH) },
+      { key: 'paid', label: 'Dividend yield', name: 'Dividends over 12 months, share of the price', unit: { kind: 'percent', decimals: 2 }, points: paid, ...standing(paid) },
+      { key: 'breadth', label: 'Breadth', name: 'Members above a 200-day average', unit: PERCENT, points: ABOVE, ...standing(ABOVE) },
+      { key: 'swing', label: 'Volatility', name: 'Expected move over the next month, up or down', unit: PERCENT, points: SWING, ...standing(SWING) },
+      { key: 'ten', label: 'Largest 10', name: 'Weight of the 10 largest members', href: membersHref, unit: PERCENT, points: ten, ...standing(ten) },
+    ],
+  }
+}
+
+/* ---------- Other indexes ---------- */
+
+/** The share indexes of other countries, by part of the world, and how closely each moved with this one in a year. */
+const INDEXES: readonly (readonly [slug: string, index: string, group: string, tie: number])[] = [
+  ['canada', 'Qa Toronto index', 'Americas', 0.8], ['mexico', 'Qa Mexico City index', 'Americas', 0.6], ['brazil', 'Qa São Paulo index', 'Americas', 0.4],
+  ['germany', 'Qa Frankfurt index', 'Europe', 0.7], ['france', 'Qa Paris index', 'Europe', 0.7], ['united-kingdom', 'Qa London index', 'Europe', 0.6], ['spain', 'Qa Madrid index', 'Europe', 0.5], ['portugal', MARKETS.portugal.index, 'Europe', 0.5],
+  ['taiwan', 'Qa Taipei index', 'Asia and Pacific', 0.6], ['south-korea', 'Qa Seoul index', 'Asia and Pacific', 0.5], ['australia', 'Qa Sydney index', 'Asia and Pacific', 0.5], ['japan', MARKETS.japan.index, 'Asia and Pacific', 0.4], ['india', 'Qa Mumbai index', 'Asia and Pacific', 0.3], ['china', 'Qa Shanghai index', 'Asia and Pacific', 0.2],
+]
+function connectionsIn(currency: string): Connection[] {
+  const style = { ...PRICE_ONLY, basis: `price${inMoney(currency)}` as const }, own = inCurrency(US_PRICE, currency)
+  // Each did in a year what the Countries page says; a market with a history of its own draws it.
+  const years = new Map(countriesView(currency, OWN_MARKETS, dollarYears(currency)).rows.map((row) => [row.key, row.values.year!]))
+  const held = (slug: string) => (slug === 'japan' || slug === 'portugal' ? marketIn(slug, currency) : slug === 'spain' || slug === 'china' ? besideMarket(slug, currency) : null)
+  return INDEXES.map(([slug, name, group, tie], order) => {
+    const { name: short, priced } = countryFigures(slug), points = held(slug)
+    return { key: slug, kind: 'index', name, short: slug === 'united-kingdom' ? 'UK' : short, group, href: boardHref('country', slug), basis: `priced at ${priced} times expected profit`, tie, ...(points ? trendOver(points, '1Y', style) : movesWith(own, tie, years.get(slug)!, 2301 + order, style)) }
+  })
+}
+
+export const SP500: IndexOverview = {
+  identity: {
+    kind: 'index', name: 'S&P 500', code: null, line: 'Index', lineEnd: '503 large US companies',
+    value: null, change: null, through: throughIn('USD'),
+    views: [{ for: { currency: 'EUR' }, value: null, change: null, through: throughIn('EUR') }],
+  },
+  study: byCurrency(studyIn),
+  through: FUND_NAMES.QA500,
+  moves: byCurrency((currency) => ({ stops: STOPS.map((date) => ({ date, value: round(between(inCurrency(WITH_DIVIDENDS, currency), STOPS[0], date)) })), periods: SPANS, groupings: movesIn(currency) })),
+  map: byCurrency((currency) => ({
+    date: LAST_DAY, basis: `price${inMoney(currency)}`, groupings: [{ key: 'sector', label: 'Sector' }, { key: 'zone', label: 'Supply chain' }],
+    periods: MAP_PERIODS.map(({ key, label, strong }) => ({ key, label, strong })),
+    groups: Object.fromEntries((['sector', 'zone'] as const).flatMap((grouping) => MAP_PERIODS.map((period) => [`${grouping}:${period.key}`, mapOf(grouping, period.from, currency)]))),
+  })),
+  beside: { series: byCurrency(beside), ranges: BESIDE_RANGES.map(({ key, months }) => ({ key, from: daysBefore(months) })), shown: ['us', 'world', 'europe', 'japan', 'emerging'] },
+  due: {
+    lanes: [{ key: 'results', label: 'Results' }, { key: 'economy', label: 'Economy' }, { key: 'dividends', label: 'Dividends' }, { key: 'index', label: 'Members' }],
+    events: EVENTS, from: '2026-12-15', to: '2027-01-17', today: LAST_DAY,
+  },
+  connections: byCurrency(connectionsIn),
+  lastYear: byCurrency((currency) => trendOver(inCurrency(US_PRICE, currency), '1Y', PRICE_ONLY).mini),
+}

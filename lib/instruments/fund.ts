@@ -2,7 +2,8 @@ import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from './charts'
 import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanPeriod, SpanStop, TraitStrip } from './charts-funds'
 import type { EventLane, LaneEvent, ScatterAxis } from './charts-time'
-import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange, SeriesSpan } from './view'
+import type { StudyView } from './study'
+import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
 /** The view models of a fund's page and of an index's: what the backend would send, by tab. */
 
@@ -12,27 +13,23 @@ export type ByCurrency<T> = Readonly<Record<string, T>>
 /** One view of a long history: the lines of every range, for one currency and one basis. */
 export type HistoryView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
 
-/** Views by currency, then by basis: `views.EUR.nominal`. */
-export type HistoryViews = ByCurrency<Readonly<Record<string, HistoryView>>>
-
 /** What moved a return over a period, by grouping: parts in points, their total in percent. */
 export type MoveGrouping = { key: string; label: string; byPeriod: Readonly<Record<string, { parts: readonly SplitPart[]; total: SplitTotal }>> }
 
 export type FundOverview = {
   identity: InstrumentIdentity
-  facts: ByCurrency<readonly InstrumentFact[]>
-  currencies: readonly string[]
-  /** What `growth` was worked out for: 10,000 of each currency. */
-  amount: number
-  growth: HistoryViews
+  /** The first chapter: its return beside its index's, and the readings it is studied by. */
+  study: ByCurrency<StudyView>
   moves: ByCurrency<readonly MoveGrouping[]>
-  /** The ranges of `growth` that `moves` explains, under the same names. */
+  /** The periods `moves` explains, under the names the ranges of `study` have. */
   periods: readonly { key: string; label: string }[]
   /** With `period`, every member and group carries its return over it. */
   inside: ByCurrency<{ date: InstrumentDate; groups: readonly TreemapGroup[]; period?: string; strong?: number }>
   similar: ByCurrency<{ measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }>
-  connections: ByCurrency<readonly Connection[]>
 }
+
+/** Other funds by how closely they move with this one, and its own last 12 months. */
+export type RelatedFunds = ByCurrency<{ connections: readonly Connection[]; lastYear: Connection['mini'] }>
 
 /** The largest holdings on past dates, by company, sector or country. */
 export type DatedGrouping = { key: string; label: string; frames: readonly DatedFrame[] }
@@ -98,18 +95,17 @@ export type FundIncome = {
 
 export type IndexOverview = {
   identity: InstrumentIdentity
-  facts: ByCurrency<readonly InstrumentFact[]>
-  currencies: readonly string[]
-  /** The fund it is seen through while the index's own level may not be shown. */
-  through: { name: string; code: string; href: string }
-  history: HistoryViews
-  falls: readonly SeriesSpan[]
+  /** The first chapter, drawn from the fund it is seen through while the index's own level may not be shown. */
+  study: ByCurrency<StudyView>
+  through: string
   moves: ByCurrency<{ stops: readonly SpanStop[]; periods: readonly SpanPeriod[]; groupings: readonly SpanGrouping[] }>
   /** The members by group, with their return over each period. */
   map: ByCurrency<{ date: InstrumentDate; /** What the returns count: "price, in euros". */ basis: string; groupings: readonly { key: string; label: string }[]; periods: readonly { key: string; label: string; strong: number }[]; /** By "grouping:period". */ groups: Readonly<Record<string, readonly TreemapGroup[]>> }>
   beside: { series: ByCurrency<readonly CompareSeries[]>; ranges: readonly { key: string; from: InstrumentDate }[]; shown: readonly string[] }
   due: { lanes: readonly EventLane[]; events: readonly LaneEvent[]; from: InstrumentDate; to: InstrumentDate; today: InstrumentDate }
+  /** Other countries' share indexes. */
   connections: ByCurrency<readonly Connection[]>
+  lastYear: ByCurrency<Connection['mini']>
 }
 
 export type IndexMembers = {

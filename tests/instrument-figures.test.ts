@@ -56,8 +56,8 @@ test('a large figure is a level with its date, or a return with its basis', () =
   assert.equal(older.date, null)
   assert.deepEqual(older.rows.map((row) => row.otherDate), ['2026-12-18', '2025-12-18'])
   assert.equal(headlineOf({ headline: 'none', series, range, unit: { kind: 'percent' } }), null)
-  for (const change of QAWLD.growth.USD.nominal.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, change.series === 'price' ? 'price' : 'with payouts')
-  for (const change of SP500.history.USD.before.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, change.series === 'price' ? 'price' : 'with dividends')
+  for (const change of QAWLD.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with payouts')
+  for (const change of SP500.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with dividends')
 })
 
 test('a published index keeps its level in every currency, and its return names the money', () => {

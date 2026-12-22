@@ -6,28 +6,28 @@ import SeriesChart from '@/components/charts/SeriesChart'
 import Columns from '@/components/charts/Columns'
 import Treemap from '@/components/charts/Treemap'
 import ChapterPair from '@/components/instruments/ChapterPair'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Related from '@/components/instruments/Related'
 import SwitchPanel from '@/components/instruments/SwitchPanel'
 import BondLadder from '@/components/instruments/fund/BondLadder'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
-import GrowthChart from '@/components/instruments/fund/GrowthChart'
 import MovedWith from '@/components/instruments/fund/MovedWith'
 import MoveSplit from '@/components/instruments/fund/MoveSplit'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
-import PeriodFollow from '@/components/instruments/fund/PeriodFollow'
+import PeriodFollow, { FollowedHero } from '@/components/instruments/fund/PeriodFollow'
 import SimilarFunds from '@/components/instruments/fund/SimilarFunds'
 import TraitsPanel from '@/components/instruments/fund/TraitsPanel'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentValue } from '@/lib/instruments/format'
-import type { FundExposure, FundHoldings, FundIncome, FundOverview } from '@/lib/instruments/fund'
+import type { FundExposure, FundHoldings, FundIncome, FundOverview, RelatedFunds } from '@/lib/instruments/fund'
 import { LIST_FIRST } from '@/lib/instruments/rows'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
 import { QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '@/lib/qa/instruments/fund'
 import { QABND, QABND_HOLDINGS_IN } from '@/lib/qa/instruments/fund-bond'
+import { AROUND_QABND, AROUND_QAWLD } from '@/lib/qa/instruments/related-funds'
 
 const PERCENT = { kind: 'percent' } as const
 const share = (value: number) => formatInstrumentValue(value, PERCENT)
@@ -35,32 +35,21 @@ const share = (value: number) => formatInstrumentValue(value, PERCENT)
 /** The reader's currency, when the tab offers it and the figures hold it. */
 const moneyOf = (view: BoardView, known: Readonly<Record<string, unknown>>) => (view.currency && Object.hasOwn(known, view.currency) ? view.currency : 'USD')
 
-function Overview({ fund, currency, itemName }: { fund: FundOverview; currency: string; itemName: string }) {
+function Overview({ fund, around, currency, itemName }: { fund: FundOverview; around: RelatedFunds; currency: string; itemName: string }) {
+  const code = fund.identity.code!, { connections, lastYear } = around[currency]
   return (
-    <PeriodFollow defaultRange="10Y" periods={fund.periods.map((period) => period.key)}>
-      <InstrumentPage
-        facts={fund.facts[currency]}
-        lead={(
-          <GrowthChart
-            views={fund.growth}
-            amount={fund.amount}
-            amounts={[1_000, 10_000, 100_000]}
-            bases={[{ key: 'nominal', label: 'Before inflation' }, { key: 'real', label: 'After inflation' }]}
-            basisLabel="Inflation"
-            area={{ label: 'Added by payouts', between: ['return', 'price'] }}
-          />
-        )}
-        rail={<ConnectedTo connections={fund.connections[currency]} miniPeriod={currency === 'EUR' ? '12 months, in euros' : '12 months, price'} />}
-      >
+    <PeriodFollow defaultPeriod="10Y" periods={fund.periods.map((period) => period.key)}>
+      <InstrumentPage lead={<FollowedHero label="Growth" view={fund.study[currency]} defaultRange="10Y" />}>
         <ResearchChapter id="moved" label="Return breakdown" measure={MEASURE.revenue}>
           <InstrumentPanel><MoveSplit moves={fund.moves} periods={fund.periods} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="inside" label="Holdings" measure={MEASURE.dividends}>
           <InstrumentPanel><Treemap {...fund.inside[currency]} ariaLabel={itemName === 'Company' ? 'Companies by sector' : 'Bonds by borrower'} memberName={itemName} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="similar" label="Similar funds" measure={MEASURE.revenue}>
+        <ResearchChapter id="similar" label="Cost and size" measure={MEASURE.revenue}>
           <InstrumentPanel><SimilarFunds {...fund.similar[currency]} /></InstrumentPanel>
         </ResearchChapter>
+        <Related label="Related funds" name={code} line={lastYear} connections={connections} />
       </InstrumentPage>
     </PeriodFollow>
   )
@@ -184,7 +173,7 @@ const boards: InstrumentBoards = {
   qawld: {
     identity: QAWLD.identity,
     tabs: {
-      overview: (view) => <Overview fund={QAWLD} currency={moneyOf(view, QAWLD.facts)} itemName="Company" />,
+      overview: (view) => <Overview fund={QAWLD} around={AROUND_QAWLD} currency={moneyOf(view, QAWLD.study)} itemName="Company" />,
       holdings: (view) => <Holdings holdings={QAWLD_HOLDINGS_IN[moneyOf(view, QAWLD_HOLDINGS_IN)]} itemName="Company" />,
       exposure: () => <Exposure exposure={QAWLD_EXPOSURE} />,
       income: (view) => <Income income={QAWLD_INCOME[moneyOf(view, QAWLD_INCOME)]} />,
@@ -193,7 +182,7 @@ const boards: InstrumentBoards = {
   qabnd: {
     identity: QABND.identity,
     tabs: {
-      overview: (view) => <Overview fund={QABND} currency={moneyOf(view, QABND.facts)} itemName="Borrower" />,
+      overview: (view) => <Overview fund={QABND} around={AROUND_QABND} currency={moneyOf(view, QABND.study)} itemName="Borrower" />,
       holdings: (view) => <Holdings holdings={QABND_HOLDINGS_IN[moneyOf(view, QABND_HOLDINGS_IN)]} itemName="Bond" />,
     },
   },

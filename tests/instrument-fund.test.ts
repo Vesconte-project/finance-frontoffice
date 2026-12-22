@@ -1,37 +1,76 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { returnOver, STOPS } from '../lib/qa/instruments/companies'
+import { returnOver, STOPS, US_PRICE } from '../lib/qa/instruments/companies'
 import { FUND_PAYOUTS, QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '../lib/qa/instruments/fund'
-import { QABND, QABND_HOLDINGS, QABND_HOLDINGS_IN } from '../lib/qa/instruments/fund-bond'
+import { BOND_FUND_PRICE, QABND, QABND_HOLDINGS, QABND_HOLDINGS_IN } from '../lib/qa/instruments/fund-bond'
+import { countriesView } from '../lib/qa/instruments/countries'
+import { dollarYears, OWN_MARKETS } from '../lib/qa/instruments/country'
 import { SP500, SP500_MEMBERS, SP500_MEMBERS_IN } from '../lib/qa/instruments/index-fund'
+import { AROUND_QABND, AROUND_QAWLD } from '../lib/qa/instruments/related-funds'
 import { EURO_PRICE } from '../lib/qa/instruments/prices'
 import { FUND } from '../lib/qa/instruments/shell'
+import { FUND_PRICE } from '../lib/qa/instruments/markets'
 import { valueOn } from '../lib/qa/instruments/sums'
-import type { FundOverview, HistoryViews } from '../lib/instruments/fund'
+import type { FundOverview } from '../lib/instruments/fund'
+import type { StudyView } from '../lib/instruments/study'
+import type { SeriesPoint } from '../lib/instruments/view'
 import { disagreements } from './instrument-agreement'
 
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
+/** The last value of a reading in the first chapter. */
+const reading = (view: StudyView, key: string) => view.measures.find((measure) => measure.key === key)!.points.at(-1)!.value
+/** What a daily price did in the last year, in the reader's money. */
+const yearOf = (points: readonly SeriesPoint[], currency: string) => {
+  const [then, now] = ['2025-12-18', '2026-12-18'].map((date) => valueOn(points, date) / (currency === 'EUR' ? valueOn(EURO_PRICE, date) : 1))
+  return (now / then - 1) * 100
+}
 const close = (actual: number, expected: number, room: number, words: string) => assert.ok(Math.abs(actual - expected) <= room, `${words}: ${actual}, not ${expected}`)
 
-test('the band, facts and connections of each page agree with their series', () => {
+test('the band and related items of each page agree with their series', () => {
   const series = FUND.series.filter((line) => line.key === 'price')
-  assert.deepEqual(disagreements({ identity: QAWLD.identity, facts: QAWLD.facts.USD, series, connections: QAWLD.connections.USD }), [])
-  assert.deepEqual(disagreements({ identity: QABND.identity, connections: QABND.connections.USD }), [])
-  for (const connections of [QAWLD.connections.EUR, SP500.connections.USD, SP500.connections.EUR]) assert.deepEqual(disagreements({ identity: SP500.identity, connections }), [])
+  assert.deepEqual(disagreements({ identity: QAWLD.identity, series, connections: AROUND_QAWLD.USD.connections }), [])
+  assert.deepEqual(disagreements({ identity: QABND.identity, series: [{ key: 'price', label: 'Price', points: BOND_FUND_PRICE }], connections: AROUND_QABND.USD.connections }), [])
+  for (const connections of [AROUND_QAWLD.EUR.connections, AROUND_QABND.EUR.connections, SP500.connections.USD, SP500.connections.EUR]) assert.deepEqual(disagreements({ identity: SP500.identity, connections }), [])
 })
 
 test('every line ends at the change written above it', () => {
-  const check = (views: HistoryViews, name: string) => {
-    for (const [currency, bases] of Object.entries(views)) for (const [basis, view] of Object.entries(bases)) for (const range of view.ranges) for (const line of range.series!) {
-      const change = range.changes.find((item) => item.series === line.key)!.value
-      const start = line.points[0].value, end = line.points.at(-1)!.value
-      // The points are rounded to the unit drawn, the change is not.
-      close((end / start - 1) * 100, change, start >= 1000 ? 0.03 : 0.06, `${name} ${currency} ${basis} ${range.key} ${line.key}`)
+  for (const [name, study] of [['QAWLD', QAWLD.study], ['QABND', QABND.study], ['S&P 500', SP500.study]] as const) for (const [currency, view] of Object.entries(study)) for (const range of view.ranges) for (const line of range.series!) {
+    const change = range.changes.find((item) => item.series === line.key)!.value
+    const start = line.points[0].value, end = line.points.at(-1)!.value
+    // The points are rounded to the unit drawn, the change is not.
+    close((end / start - 1) * 100, change, 0.03, `${name} ${currency} ${range.key} ${line.key}`)
+  }
+})
+
+test('the readings of the first chapter are the figures of the other tabs', () => {
+  for (const currency of ['USD', 'EUR']) {
+    const world = QAWLD.study[currency], bonds = QABND.study[currency], index = SP500.study[currency]
+    assert.equal(reading(world, 'priced'), QAWLD_HOLDINGS_IN[currency].price.measures[0].series.points.at(-1)!.value)
+    close(reading(world, 'ten'), QAWLD_HOLDINGS.concentration.lead.share, 0.06, 'the ten largest')
+    assert.equal(reading(world, 'us'), QAWLD_HOLDINGS.past!.find((grouping) => grouping.key === 'country')!.frames.at(-1)!.rows.find((row) => row.key === 'us')!.latest)
+    assert.equal(reading(bonds, 'yield'), QABND_HOLDINGS_IN[currency].price.measures[0].series.points.at(-1)!.value)
+    assert.equal(reading(bonds, 'treasury'), QABND_HOLDINGS.concentration.lead.share)
+    close(reading(index, 'ten'), SP500_MEMBERS.concentration.lead.share, 0.06, 'the ten largest members')
+    // The gap is the one compared with other funds, and what the two lines say over the five years drawn.
+    for (const [view, fund] of [[world, QAWLD], [bonds, QABND]] as const) {
+      assert.equal(reading(view, 'gap'), fund.similar[currency].own.values.at(-1))
+      const [own, other] = view.ranges.find((range) => range.key === '5Y')!.changes.map((change) => ((1 + change.value / 100) ** (1 / 5) - 1) * 100)
+      if (currency === 'USD') close(own - other, reading(view, 'gap'), 0.02, fund.identity.code!)
     }
   }
-  check(QAWLD.growth, 'QAWLD')
-  check(QABND.growth, 'QABND')
-  check(SP500.history, 'S&P 500')
+})
+
+test('a related fund did what its own page says', () => {
+  for (const currency of ['USD', 'EUR']) {
+    const did = (key: string) => AROUND_QAWLD[currency].connections.find((item) => item.key === key)!.change!.value
+    close(did('QABND'), yearOf(BOND_FUND_PRICE, currency), 0.006, `QABND in ${currency}`)
+    close(did('QA500'), yearOf(US_PRICE, currency), 0.006, `QA500 in ${currency}`)
+    close(did('QAGOV'), AROUND_QABND[currency].connections.find((item) => item.key === 'QAGOV')!.change!.value, 0.006, `QAGOV in ${currency}`)
+    for (const [key, sector] of [['QATEC', 'tech'], ['QAENR', 'energy']]) assert.equal(did(key), QAWLD.inside[currency].groups.find((group) => group.key === sector)!.change)
+    // Another country's index did what the Countries page says of its market.
+    const rows = countriesView(currency, OWN_MARKETS, dollarYears(currency)).rows
+    for (const item of SP500.connections[currency]) close(item.change!.value, rows.find((row) => row.key === item.key)!.values.year!, 0.051, `${item.name} in ${currency}`)
+  }
 })
 
 test('what moved a fund adds up to what it returned in the reader’s currency', () => {
@@ -40,7 +79,7 @@ test('what moved a fund adds up to what it returned in the reader’s currency',
       const { parts, total } = grouping.byPeriod[period.key]
       const words = `${fund.identity.code} ${currency} ${grouping.key} ${period.key}`
       close(sum(parts.map((part) => part.value)), total.value, 0.011, words)
-      const range = fund.growth[currency].nominal.ranges.find((item) => item.key === period.key)
+      const range = fund.study[currency].ranges.find((item) => item.key === period.key)
       if (range) close(range.changes.find((item) => item.series === 'return')!.value, total.value, 0.011, `${words}, the chart`)
     }
   }
@@ -100,7 +139,7 @@ test('payouts agree between the years, the quarters and the first figure', () =>
     }
     assert.equal(income.lead.share, share.columns.at(-1)!.total, 'the first figure is the last bar')
     assert.equal(String(income.lead.year), share.columns.at(-1)!.key)
-    assert.equal(income.lead.ofPrice, (QAWLD.facts[income.currency].find((fact) => fact.key === 'paid')!.value as { number: number }).number)
+    assert.equal(income.lead.ofPrice, reading(QAWLD.study[income.currency], 'paid'))
     assert.equal(share.columns.flatMap((column) => column.values).filter((value) => value !== null).length, FUND_PAYOUTS.length)
   }
 })
@@ -112,12 +151,11 @@ test('an index opened through a fund never shows a level', () => {
   for (const said of [{ currency: 'USD', ...SP500.identity }, ...SP500.identity.views!.map((view) => ({ currency: view.for.currency!, ...view }))]) {
     assert.equal(said.value, null)
     assert.equal(said.through!.name, said.currency === 'EUR' ? 'Qa 500 ETF, in euros' : 'Qa 500 ETF')
-    const year = SP500.history[said.currency].before.ranges.find((range) => range.key === '1Y')!
-    assert.equal(said.through!.changes.find((change) => change.period === 'in 1 year')!.value, year.changes.find((change) => change.series === 'price')!.value)
+    close(said.through!.changes.find((change) => change.period === 'in 1 year')!.value, yearOf(US_PRICE, said.currency), 0.006, said.currency)
     assert.ok(said.through!.changes.every((change) => change.basis === 'price' && change.unit === 'percent'))
   }
-  // Its lines are what 100 put in the fund became, in every view.
-  for (const bases of Object.values(SP500.history)) for (const view of Object.values(bases)) for (const range of view.ranges) for (const line of range.series!) assert.equal(line.points[0].value, 100)
+  // Its line is what 10,000 put in the fund became, in every currency.
+  for (const view of Object.values(SP500.study)) for (const range of view.ranges) for (const line of range.series!) assert.equal(line.points[0].value, 10_000)
 })
 
 test('a map names every member down to 0.3%, and the rest says how many, how large and what it did', () => {
@@ -149,9 +187,8 @@ test('what a table does not list is counted by the values its filters keep', () 
   }
 })
 
-test('a company has one return in the rail, the table, the map and what moved the fund', () => {
+test('a company has one return in the table, the map and what moved the fund', () => {
   const inTable = QAWLD_HOLDINGS.table.rows.find((row) => row.key === 'QAQ')!.cells.return as number
-  close(QAWLD.connections.USD.find((item) => item.key === 'QAQ')!.change!.value, inTable, 0.051, 'the rail')
   assert.equal(QAWLD.inside.USD.groups.flatMap((group) => group.members).find((member) => member.key === 'QAQ')!.change, inTable)
   for (const part of QAWLD.moves.USD[0].byPeriod['1Y'].parts) {
     // There, before currency.
@@ -161,19 +198,19 @@ test('a company has one return in the rail, the table, the map and what moved th
 })
 
 test('a reader in euros reads one page in euros', () => {
-  const change = (fund: FundOverview, currency: string, series: string) => fund.growth[currency].nominal.ranges.find((range) => range.key === '1Y')!.changes.find((item) => item.series === series)!.value
+  const returned = (currency: string) => QAWLD.study[currency].ranges.find((range) => range.key === '1Y')!.changes.find((item) => item.series === 'return')!.value
   const whole = (groups: FundOverview['inside'][string]['groups']) => sum(groups.map((group) => group.weight * group.change!)) / 100
   for (const currency of ['USD', 'EUR']) {
-    const unit = QAWLD.facts[currency].find((fact) => fact.key === 'size')!.value as { unit: { currency: string } }
-    assert.equal(unit.unit.currency, currency)
+    assert.deepEqual(QAWLD.study[currency].unit, { kind: 'money', currency })
+    assert.deepEqual(QAWLD.similar[currency].measures.find((measure) => measure.key === 'size')!.unit, { kind: 'money-compact', currency })
     assert.equal(QAWLD_INCOME[currency].currency, currency)
   }
   // Each company is converted from its own money, so the map comes to what the fund's own price did, in each currency.
   for (const currency of ['USD', 'EUR']) {
-    close(whole(QAWLD.inside[currency].groups), change(QAWLD, currency, 'price'), 0.06, `the world map in ${currency}`)
+    close(whole(QAWLD.inside[currency].groups), yearOf(FUND_PRICE, currency), 0.06, `the world map in ${currency}`)
     const { parts } = QAWLD.moves[currency][1].byPeriod['1Y'], part = (key: string) => parts.find((item) => item.key === key)!.value
     // What is left between the companies in their own money and the fund in the reader's is the currency.
-    close(sum(parts.filter((item) => !['payouts', 'currency'].includes(item.key)).map((item) => item.value)) + part('currency'), change(QAWLD, currency, 'return') - part('payouts'), 0.02, currency)
+    close(sum(parts.filter((item) => !['payouts', 'currency'].includes(item.key)).map((item) => item.value)) + part('currency'), returned(currency) - part('payouts'), 0.02, currency)
     assert.notEqual(part('currency'), 0)
   }
   const [dollars, euros] = ['USD', 'EUR'].map((currency) => QAWLD_HOLDINGS_IN[currency].table.rows.find((row) => row.key === 'QAQ')!.cells.return as number)
@@ -185,7 +222,7 @@ test('a reader in euros reads one page in euros', () => {
 })
 
 test('the bonds of a fund return what the fund did', () => {
-  const total = QABND.growth.USD.nominal.ranges.find((range) => range.key === '1Y')!.changes.find((item) => item.series === 'return')!.value
+  const total = QABND.study.USD.ranges.find((range) => range.key === '1Y')!.changes.find((item) => item.series === 'return')!.value
   const { groups } = QABND.inside.USD
   close(sum(groups.map((group) => group.weight * group.change!)) / 100, total, 0.06, 'the map')
   for (const group of groups) {
@@ -206,10 +243,10 @@ test('the share that heads a concentration is the one its line ends at', () => {
 })
 
 test('a bond fund falls where yields rose, by about what its rule says', () => {
-  const [{ series }] = QABND_HOLDINGS.price.measures, rule = (QABND.facts.USD.find((fact) => fact.key === 'duration')!.value as { number: number }).number
+  const [{ series }] = QABND_HOLDINGS.price.measures, rule = -reading(QABND.study.USD, 'duration')
   for (const [key, from] of [['1Y', '2025-12'], ['5Y', '2021-12'], ['10Y', '2016-12']] as const) {
     const rose = series.points.at(-1)!.value - series.points.find((point) => point.date === from)!.value
-    const price = QABND.growth.USD.nominal.ranges.find((range) => range.key === key)!.changes.find((item) => item.series === 'price')!.value
+    const price = (BOND_FUND_PRICE.at(-1)!.value / valueOn(BOND_FUND_PRICE, `${from}-18`) - 1) * 100
     assert.equal(Math.sign(price), -Math.sign(rose), `${key}: yields ${rose}, price ${price}`)
     // A month's end and the last day are not the same day, and a long fall bends.
     close(price, rose * rule, 1.6 + Math.abs(rose), `${key}: yields ${rose}`)
@@ -229,7 +266,7 @@ test('the band and what moved the fund say one change for the day', () => {
 test('the index’s buttons stand between two of its stops and give what its history says', () => {
   for (const [currency, { stops, periods, groupings }] of Object.entries(SP500.moves)) for (const { key, from, to } of periods) {
     assert.ok([from, to].every((date) => stops.some((stop) => stop.date === date)), key)
-    const range = SP500.history[currency].before.ranges.find((item) => item.key === key)
+    const range = SP500.study[currency].ranges.find((item) => item.key === key)
     for (const { results } of groupings) if (range) close(results[`${from}>${to}`].total, range.changes.find((change) => change.series === 'dividends')!.value, 0.05, `${currency} ${key}`)
   }
 })

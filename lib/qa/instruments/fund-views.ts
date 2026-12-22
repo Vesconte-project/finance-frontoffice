@@ -1,11 +1,11 @@
-import type { HistoryView, HistoryViews } from '../../instruments/fund'
-import type { ChangeBasis, InstrumentSeries, SeriesPoint, SeriesRange } from '../../instruments/view'
+import type { HistoryView } from '../../instruments/fund'
+import type { ChangeBasis, InstrumentSeries, SeriesMark, SeriesPoint, SeriesRange } from '../../instruments/view'
 import { PRICE_CHANGE } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { LAST_DAY } from './seed'
 import { EURO_PRICE } from './prices'
 import { MONEY_NAMES } from './reader-money'
-import { round } from './sums'
+import { lastDays, round, valueOn } from './sums'
 
 /** What the example fund, bond fund and index share: currencies, prices of consumers, ranges begun together. */
 
@@ -65,43 +65,71 @@ export const inMoney = (currency: string): '' | `, in ${string}` => (currency ==
 export const HISTORY_RANGES = { '1W': 0, '1M': 1, '1Y': 12, '5Y': 60, '10Y': 120, All: 0 } as const
 type RangeKey = keyof typeof HISTORY_RANGES
 const NAMES: Record<RangeKey, string> = { '1W': 'in 1 week', '1M': 'in 1 month', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years', All: '' }
+const CHAPTER_RANGES = ['1M', '1Y', '5Y', '10Y', 'All'] as const satisfies readonly RangeKey[]
+const PUT_IN = 10_000
 export const rangeStart = (key: RangeKey, first: string) => (key === 'All' ? first : key === '1W' ? '2026-12-11' : daysBefore(HISTORY_RANGES[key]))
 
 /**
- * The same lines for every range, each begun at `start` on its first date. The line called `price`
- * counts the price alone; the others count what was `paid` too. Long ranges carry
- * fewer dates: a line 900 px wide shows no more.
+ * The same lines for the ranges of a first chapter, each begun at 10,000 of the reader's money
+ * on its first date and counting what was `paid`. Long ranges carry fewer dates: a line 900 px
+ * wide shows no more.
  */
-export function begunTogether(lines: readonly InstrumentSeries[], start: number, keys: readonly RangeKey[], digits = 0, paid: ChangeBasis = 'with payouts'): HistoryView {
+export function begunTogether(lines: readonly InstrumentSeries[], paid: ChangeBasis): HistoryView {
   const first = lines.map((line) => line.points[0].date).sort().at(-1)!
-  const ranges: SeriesRange[] = keys.map((key) => {
+  const ranges: SeriesRange[] = CHAPTER_RANGES.map((key) => {
     const from = rangeStart(key, first)
     const series = lines.map((line) => {
       const shown = line.points.filter((point) => point.date >= from)
       const step = key === 'All' ? 42 : key === '10Y' ? 20 : key === '5Y' ? 10 : key === '1Y' ? 2 : 1
       const kept = shown.filter((_, index) => (shown.length - 1 - index) % step === 0 || index === 0)
-      return { ...line, points: kept.map(({ date, value }) => ({ date, value: round((value / shown[0].value) * start, digits) })) }
+      return { ...line, points: kept.map(({ date, value }) => ({ date, value: round((value / shown[0].value) * PUT_IN, 0) })) }
     })
     return {
-      key, from, series, log: key === 'All' || key === '10Y',
+      key, from, series,
       changes: series.map((line, index) => {
         const shown = lines[index].points.filter((point) => point.date >= from)
-        return { series: line.key, value: round((shown.at(-1)!.value / shown[0].value - 1) * 100), period: key === 'All' ? `since ${first.slice(0, 4)}` : NAMES[key], ...PRICE_CHANGE, basis: line.key === 'price' ? 'price' as const : paid }
+        return { series: line.key, value: round((shown.at(-1)!.value / shown[0].value - 1) * 100), period: key === 'All' ? `since ${first.slice(0, 4)}` : NAMES[key], ...PRICE_CHANGE, basis: paid }
       }),
     }
   })
   return { series: ranges.at(-1)!.series!, ranges }
 }
 
-/** Every currency, before and after inflation. */
-export function historyViews(lines: readonly InstrumentSeries[], start: number, keys: readonly RangeKey[]): HistoryViews {
-  return Object.fromEntries(['USD', 'EUR'].map((currency) => {
-    const own = lines.map((line) => ({ ...line, points: inCurrency(line.points, currency) }))
-    return [currency, {
-      nominal: begunTogether(own, start, keys),
-      real: begunTogether(own.map((line) => ({ ...line, points: afterInflation(line.points, currency, LAST_DAY) })), start, keys.filter((key) => key !== '1W' && key !== '1M')),
-    }]
-  }))
+/* ---------- Readings of a first chapter ---------- */
+
+/** What happened to the markets, read on the line of a fund or an index: `happened('crisis', 'tariffs')`. */
+const HAPPENED = {
+  peak: ['2000-03-24', 'Technology shares peak'], crisis: ['2008-09-15', 'Banking crisis'], fewer: ['2013-05-22', 'Fewer bond purchases signalled'], lockdowns: ['2020-03-11', 'Lockdowns'],
+  ukraine: ['2022-02-24', 'Russia invades Ukraine'], rise: ['2022-03-16', 'First rate rise'], cut: ['2024-09-18', 'First rate cut'], tariffs: ['2025-04-03', 'US tariffs'],
+} as const
+export const happened = (...keys: readonly (keyof typeof HAPPENED)[]): SeriesMark[] => keys.map((key) => ({ key, date: HAPPENED[key][0], label: HAPPENED[key][1] }))
+/** When the example funds pay again. */
+export const NEXT_PAYOUT = '2027-03-15'
+
+/** What its last four payouts come to, in percent of the price of each day. */
+export function paidThrough(payouts: readonly SeriesPoint[], price: readonly SeriesPoint[]): SeriesPoint[] {
+  let next = 0
+  return price.flatMap(({ date, value }) => {
+    while (next < payouts.length && payouts[next].date <= date) next += 1
+    return next < 4 ? [] : [{ date, value: round((payouts.slice(next - 4, next).reduce((sum, payout) => sum + payout.value, 0) / value) * 100) }]
+  })
+}
+
+/** The index a fund follows: what the fund returned and what it lost a year against it, by year, in percent. */
+export function indexOf(fund: readonly SeriesPoint[], lost: readonly (readonly [year: number, percent: number])[]): SeriesPoint[] {
+  let behind = 0, before = Date.parse(fund[0].date)
+  return fund.map(({ date, value }) => {
+    const time = Date.parse(date), year = Number(date.slice(0, 4)) + (Number(date.slice(5, 7)) - 1) / 12
+    const next = Math.max(1, lost.findIndex((stop) => stop[0] >= year)), [a, from] = lost[next - 1], [b, to] = lost[next]
+    behind += ((from + (to - from) * ((year - a) / (b - a))) / 100) * ((time - before) / (365.25 * 86_400_000))
+    before = time
+    return { date, value: value * Math.exp(behind) }
+  })
+}
+/** A fund's return a year less its index's, over the five years before each month's end and today. */
+export function gapThrough(fund: readonly SeriesPoint[], index: readonly SeriesPoint[]): SeriesPoint[] {
+  const yearly = (points: readonly SeriesPoint[], from: string, to: string) => ((valueOn(points, to) / valueOn(points, from)) ** (1 / 5) - 1) * 100
+  return lastDays(fund).flatMap(({ date }) => { const from = daysBefore(60, date); return from < fund[0].date ? [] : [{ date, value: round(yearly(fund, from, date) - yearly(index, from, date)) }] })
 }
 
 /** The return between two dates of a daily series, in percent. */
