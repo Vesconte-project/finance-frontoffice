@@ -61,7 +61,7 @@ type PlacedXLabel = { key: string; x: number; label: string }
  * Positions date labels inside the plot and drops any that would collide. The
  * first and last labels take priority, so the visible range is always named.
  */
-function placeXLabels(
+export function placeXLabels(
   ticks: XTick[],
   renderedPoints: Array<{ date: string; x: number }>,
   plotLeft: number,
@@ -95,7 +95,7 @@ function placeXLabels(
 }
 
 /** A year as `'16`, for compact charts (Spec PRD-78, "Gráficos largos e compactos"). */
-function shortYear(year: number): string {
+export function shortYear(year: number): string {
   return `'${String(year).slice(-2)}`
 }
 
@@ -103,7 +103,7 @@ function shortYear(year: number): string {
  * Two gridlines at round values inside the plotted range (Spec PRD-78: an area
  * chart with two gridlines, each with its value written on it).
  */
-function twoGridValues(floor: number, ceiling: number): number[] {
+export function twoGridValues(floor: number, ceiling: number): number[] {
   const range = ceiling - floor
   if (!(range > 0)) return [floor]
   const magnitude = 10 ** Math.floor(Math.log10(range))

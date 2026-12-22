@@ -1,0 +1,40 @@
+/*
+ * The shades that tell the parts of one whole apart: accent, ink and the dividends mix of the
+ * Fundamentals measures, ordered so that neighbours always differ. No new hue, and never the
+ * up and down colours. Every shade is read with its name beside it.
+ */
+.shade[data-shade='0'] { --shade: var(--accent); }
+.shade[data-shade='1'] { --shade: color-mix(in srgb, var(--text) 30%, var(--surface)); }
+.shade[data-shade='2'] { --shade: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.shade[data-shade='3'] { --shade: color-mix(in srgb, var(--text) 62%, var(--surface)); }
+.shade[data-shade='4'] { --shade: color-mix(in oklch, var(--accent) 55%, var(--up)); }
+.shade[data-shade='5'] { --shade: color-mix(in srgb, var(--text) 18%, var(--surface)); }
+.shade[data-shade='6'] { --shade: color-mix(in srgb, color-mix(in oklch, var(--accent) 55%, var(--up)) 48%, var(--surface)); }
+.shade[data-shade='7'] { --shade: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
+.shade[data-shade='8'] { --shade: color-mix(in srgb, var(--text) 36%, var(--surface)); }
+.shade[data-shade='9'] { --shade: color-mix(in srgb, var(--accent) 56%, var(--surface)); }
+.shade[data-shade='rest'] { --shade: color-mix(in srgb, var(--text) 10%, var(--surface)); }
+.shade[data-shade='unknown'] { --shade: var(--surface-soft); }
+
+/* The name's key: a square of the part's shade. */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--shade);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+}
+
+.swatch[data-shade='unknown'],
+.swatch[data-hatched='true'] {
+  background: repeating-linear-gradient(135deg, var(--shade) 0 3px, var(--line-strong) 3px 4px);
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    border: 1px solid CanvasText;
+    forced-color-adjust: none;
+  }
+}

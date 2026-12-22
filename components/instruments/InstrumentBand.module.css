@@ -1,0 +1,122 @@
+/* What an instrument's band adds to the company band's drawing. */
+
+.quoteLead {
+  min-width: 0;
+}
+
+.value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lead {
+  color: var(--text-body);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.change {
+  color: var(--text-body);
+}
+
+.change[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.change[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+.period {
+  color: var(--text-small);
+  font-weight: 400;
+}
+
+/* On the right of the band: what it is, and what day the value belongs to. */
+.meta {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.words {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: right;
+}
+
+.dates {
+  color: var(--text-small);
+}
+
+.control {
+  flex: none;
+}
+
+@media (max-width: 767.98px) {
+  /* Said again further down the page. */
+  .wide {
+    display: none;
+  }
+
+  .quoteLead {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .value {
+    gap: 6px;
+  }
+
+  .lead {
+    font-size: 12px;
+  }
+
+  .change,
+  .words > span {
+    background-color: var(--page-bg);
+  }
+
+  /* A third line under the quote; it folds away with the name. */
+  .meta {
+    display: flex;
+    grid-area: 3 / 1 / auto / span 2;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 12px;
+    max-height: 8rem;
+    overflow: hidden;
+    transition:
+      max-height var(--motion-base, 200ms) var(--motion-ease-standard, ease),
+      opacity var(--motion-fast, 120ms) ease;
+  }
+
+  /* The day joins the line when both fit in one. */
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px 10px;
+    text-align: left;
+  }
+
+  :global(html.chrome-scrolled) .meta {
+    max-height: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  .meta {
+    transition: none;
+  }
+}

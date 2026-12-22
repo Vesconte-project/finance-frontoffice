@@ -1,0 +1,333 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import ChartContainer from '@/components/charts/ChartContainer'
+import { placeXLabels, twoGridValues } from '@/components/charts/TemporalLineChart'
+import temporal from '@/components/charts/TemporalLineChart.module.css'
+import SegmentedControl from '@/components/ui/SegmentedControl'
+import { placeReading } from '@/lib/chart-measure'
+import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { gapAt, gapsOf, lastTime, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import type { InstrumentSeries, InstrumentUnit, SeriesGap, SeriesRange } from '@/lib/instruments/view'
+import styles from './SeriesChart.module.css'
+
+/** The first line carries the measure's colour; the others are ink, told apart by weight and dash. */
+const LINES = ['measure', 'ink', 'quiet'] as const
+
+const gapName = (gap: SeriesGap) =>
+  gap.from === gap.to ? formatInstrumentDate(gap.from) : `${formatInstrumentDate(gap.from)} to ${formatInstrumentDate(gap.to)}`
+
+/**
+ * A long history of one to three series on one scale, drawn to true time.
+ *
+ * It is not `TemporalLineChart`: that one spaces a single price series evenly by session and
+ * carries candles, measuring and a paused tail. Gaps, a second line and time positions would
+ * have changed every path the company charts draw, so this one stands beside it and shares its
+ * gridlines, date labels, reading placement and line style.
+ *
+ * Reading: hover, tap, or the arrow keys (Page Up and Down for longer steps, Home, End;
+ * Escape clears). Values sit at the hovered date. Two or three lines are named on their change
+ * rows, each with its swatch; the legend names only what has no row there.
+ *
+ * Lines that are compared can begin at one point: give each range its own `series` (0% on its
+ * first date) and the chart the unit those values are in.
+ *
+ * Usage: `<SeriesChart ariaLabel="US dollars for one euro" unit={{ kind: 'rate', currency: 'USD' }}
+ *   series={[{ key: 'eur', label: 'Rate', points }]} ranges={ranges} defaultRange="10Y" />`
+ */
+export default function SeriesChart({
+  series,
+  unit,
+  ariaLabel,
+  ranges = [],
+  defaultRange,
+  gaps = [],
+  reference,
+  fill,
+  height = 'clamp(15rem, 12rem + 12vw, 20rem)',
+}: {
+  /** One to three. The first is the subject. */
+  series: readonly InstrumentSeries[]
+  unit: InstrumentUnit
+  ariaLabel: string
+  /** Shortest first. With fewer than two there is no control. */
+  ranges?: readonly SeriesRange[]
+  /** A range's key; the longest by default. */
+  defaultRange?: string
+  /** Stretches with no value: the line stops, the stretch is marked and its reason written. One that names a series stops only that line. */
+  gaps?: readonly SeriesGap[]
+  /** One line across at an official level, named in the legend ("2% target"). */
+  reference?: { value: number; label: string }
+  /** `floor` shades under a single line, `zero` between it and zero (a difference). One line shades by default. */
+  fill?: 'floor' | 'zero' | 'none'
+  /** Least height of the plot; it grows with its panel. */
+  height?: string
+}) {
+  const [rangeKey, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
+  const range = ranges.find((item) => item.key === rangeKey) ?? ranges.at(-1)
+  const [stopIndex, setStopIndex] = useState<number | null>(null)
+  const [readingSize, setReadingSize] = useState({ width: 150, height: 64 })
+  const plotRef = useRef<HTMLDivElement>(null)
+  const shading = fill ?? (series.length === 1 ? 'floor' : 'none')
+
+  const { lines, stops, from, to, shownGaps } = useMemo(() => {
+    const shown = series.map((item) => range?.series?.find((own) => own.key === item.key) ?? item)
+    const end = lastTime(shown)
+    const first = Math.min(...shown.map((item) => timeOf(item.points[0]?.date ?? '')).filter(Number.isFinite))
+    const start = Math.max(first, range ? timeOf(range.from) : first)
+    const drawn = shown.map((item) => timed(item.points, start))
+    const visible = gaps.filter((gap) => timeOf(gap.to) >= start && timeOf(gap.from) <= end)
+    return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible }
+  }, [series, gaps, range])
+
+  const chooseRange = (key: string) => {
+    setRangeKey(key)
+    setStopIndex(null)
+  }
+
+  // The reading's own size decides where it fits, measured before paint.
+  const measureReading = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const { offsetWidth: width, offsetHeight: tall } = element
+    setReadingSize((current) => (current.width === width && current.height === tall ? current : { width, height: tall }))
+  }, [])
+
+  // A tap's reading stays until a press elsewhere.
+  const reading = stopIndex !== null
+  useEffect(() => {
+    if (!reading) return
+    const dismiss = (event: globalThis.PointerEvent) => {
+      if (!plotRef.current?.contains(event.target as Node)) setStopIndex(null)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [reading])
+
+  const last = stops.length - 1
+  const onKeyDown = (event: KeyboardEvent) => {
+    const at = stopIndex ?? last
+    const long = Math.max(1, Math.round(stops.length / 20))
+    const next = {
+      ArrowLeft: at - 1, ArrowDown: at - 1, ArrowRight: at + 1, ArrowUp: at + 1,
+      PageDown: at - long, PageUp: at + long, Home: 0, End: last,
+    }[event.key]
+    if (event.key === 'Escape') setStopIndex(null)
+    if (next === undefined) return
+    event.preventDefault()
+    // The first press shows the latest date; the next ones move from it.
+    setStopIndex(stopIndex === null && event.key.startsWith('Arrow') ? last : Math.max(0, Math.min(last, next)))
+  }
+
+  /** The gap of a stop where no line has a value: one that names no series, or a single line's own. */
+  const sharedGap = (index: number) => {
+    const gap = stops[index]?.gap
+    return gap && (gap.series === undefined || series.length === 1) ? gap : null
+  }
+  const gapLabel = (gap: SeriesGap) => {
+    const owner = gap.series === undefined ? undefined : series.find((item) => item.key === gap.series)
+    return owner && series.length > 1 ? `${owner.label}, ${gapName(gap)}` : gapName(gap)
+  }
+
+  /** What each line says at a stop: its value, or why it has none. A value from another date carries that date. */
+  const rowsAt = (index: number) => {
+    const stop = stops[index]
+    if (!stop || sharedGap(index)) return []
+    return series.flatMap((item, line) => {
+      const gap = gapAt(gapsOf(shownGaps, item.key), stop.time)
+      const point = gap ? null : valueAt(lines[line], stop.time)
+      if (!gap && !point) return []
+      return [{
+        key: item.key, label: item.label, line, point,
+        value: point ? formatInstrumentValue(point.value, unit) : gap!.reason,
+        otherDate: !point || point.date === stop.date ? null : formatInstrumentDate(point.date),
+      }]
+    })
+  }
+  const dateAt = (index: number) => {
+    const stop = stops[index]
+    const gap = sharedGap(index)
+    return !stop ? '' : gap ? gapName(gap) : formatInstrumentDate(stop.date)
+  }
+  const spoken = (index: number) => {
+    const gap = sharedGap(index)
+    const values = rowsAt(index).map((row) => (series.length > 1 ? `${row.label} ${row.value}` : row.value)).join(', ')
+    return `${dateAt(index)}: ${gap ? gap.reason : values}`
+  }
+
+  const changes = range?.changes ?? []
+  const onePeriod = changes.every((change) => change.period === changes[0].period)
+  // A line is named once: on its change row, or in the legend when it has none.
+  const unnamed = series.length === 1
+    ? (reference ? [0] : [])
+    : series.flatMap((item, index) => (changes.some((change) => change.series === item.key) ? [] : [index]))
+
+  return (
+    <div className={styles.root} data-series-chart="">
+      {changes.length > 0 || ranges.length > 1 ? (
+        <div className={styles.head}>
+          <p className={styles.changes} aria-live="polite">
+            {changes.map((change) => (
+              <span key={change.series} className={styles.change}>
+                {series.length > 1 ? (
+                  <span className={styles.changeName}>
+                    <i className={styles.swatch} data-line={LINES[series.findIndex((item) => item.key === change.series)]} aria-hidden="true" />
+                    {series.find((item) => item.key === change.series)?.label}{' '}
+                  </span>
+                ) : null}
+                <strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong>
+                {onePeriod ? null : <span className={styles.period}> {change.period}</span>}
+              </span>
+            ))}
+            {onePeriod && changes[0] ? <span className={styles.period}>{changes[0].period}</span> : null}
+          </p>
+          <SegmentedControl
+            options={ranges.map((item) => item.key)}
+            value={range?.key ?? ''}
+            onChange={chooseRange}
+            ariaLabel="Range"
+            analyticsId="instrument_chart_range"
+            className={styles.ranges}
+          />
+        </div>
+      ) : null}
+
+      {unnamed.length > 0 || reference ? (
+        <ul className={styles.legend} aria-label="Lines">
+          {unnamed.map((index) => (
+            <li key={series[index].key}><i className={styles.swatch} data-line={LINES[index]} aria-hidden="true" />{series[index].label}</li>
+          ))}
+          {reference ? <li><i className={styles.swatch} data-line="reference" aria-hidden="true" />{reference.label}</li> : null}
+        </ul>
+      ) : null}
+
+      <div
+        ref={plotRef}
+        className={styles.plot}
+        style={{ minHeight: height }}
+        role="slider"
+        tabIndex={0}
+        aria-label={ariaLabel}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, last)}
+        aria-valuenow={stopIndex ?? Math.max(0, last)}
+        aria-valuetext={spoken(stopIndex ?? last)}
+        onKeyDown={onKeyDown}
+        onBlur={() => setStopIndex(null)}
+        data-swipe-ignore=""
+      >
+        <ChartContainer className={styles.container} loadingText="">
+          {({ width, height: tall }) => {
+            const compact = width <= 519
+            const values = lines.flatMap((points) => points.map((point) => point.value))
+            if (values.length === 0) return null
+            if (reference) values.push(reference.value)
+            if (shading === 'zero') values.push(0)
+            // Not Math.min(...values): a daily history since the sixties is too many arguments.
+            const min = values.reduce((low, value) => Math.min(low, value), Infinity)
+            const max = values.reduce((high, value) => Math.max(high, value), -Infinity)
+            const spread = max - min || Math.max(1, Math.abs(min) * 0.03)
+            const floor = min - spread * 0.08
+            const ceiling = max + spread * 0.08
+            const crossesZero = floor < 0 && ceiling > 0
+            // Zero is written when the scale crosses it, in place of a gridline beside it.
+            const ticks = twoGridValues(floor, ceiling).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
+            if (crossesZero) ticks.push(0)
+            const labels = ticks.map((tick) => formatAxisValue(tick, unit))
+            const right = Math.max(...labels.map((label) => label.length)) * (compact ? 7.9 : 7.3) + 12
+            const box = { left: 4, top: 10, width: Math.max(1, width - 4 - right), height: Math.max(1, tall - 34) }
+            const xOf = (time: number) => box.left + (to > from ? (time - from) / (to - from) : 0.5) * box.width
+            const yOf = (value: number) => box.top + (1 - (value - floor) / (ceiling - floor)) * box.height
+            const baseline = shading === 'zero' || crossesZero ? yOf(0) : box.top + box.height
+            const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key)).map((run) => {
+              const kept = thin(run, (time) => Math.round(xOf(time)))
+              const drawing = kept.map((point, index) => `${index ? 'L' : 'M'}${xOf(point.time).toFixed(1)} ${yOf(point.value).toFixed(1)}`).join('')
+              return { line: drawing, area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z` }
+            }))
+            const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
+            const xLabels = placeXLabels(
+              xTicks.map((tick, index) => ({ index, label: tick.label })),
+              xTicks.map((tick) => ({ date: String(tick.time), x: xOf(tick.time) })),
+              box.left,
+              box.width,
+            )
+            const stop = stopIndex === null ? null : stops[stopIndex] ?? null
+            const rows = stopIndex === null ? [] : rowsAt(stopIndex)
+            const marked = rows.flatMap((row) => (row.point ? [{ ...row, y: yOf(row.point.value) }] : []))
+            const at = stop ? { x: xOf(stop.time), y: marked[0] ? marked[0].y : box.top + box.height / 2 } : null
+            const place = at ? placeReading(at, readingSize, { width, height: tall }, null) : null
+            const read = (event: PointerEvent<SVGRectElement>) => {
+              const rect = event.currentTarget.getBoundingClientRect()
+              const share = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
+              setStopIndex(nearestStop(stops, from + share * (to - from)))
+            }
+            const key = `${range?.key}:${stops.length}`
+            return (
+              <div className={styles.canvas} data-chart-variant={compact ? 'compact' : 'wide'}>
+                <svg width={width} height={tall} className={styles.svg} aria-hidden="true">
+                  {ticks.map((tick, index) => (
+                    <g key={tick}>
+                      <line x1={box.left} x2={box.left + box.width} y1={yOf(tick)} y2={yOf(tick)} className={tick === 0 ? styles.zero : temporal.gridLine} />
+                      <text x={width - 2} y={yOf(tick) + 4} textAnchor="end" className={temporal.axisValue}>{labels[index]}</text>
+                    </g>
+                  ))}
+                  {shownGaps.map((gap) => {
+                    // As wide as the stretch, and never too thin to see in a history of decades.
+                    const left = xOf(Math.max(from, timeOf(gap.from))), end = xOf(Math.min(to, timeOf(gap.to)))
+                    const wide = Math.max(6, end - left)
+                    return <rect key={`${gap.series}:${gap.from}`} x={(left + end - wide) / 2} y={box.top} width={wide} height={box.height} rx={2} className={styles.gap} data-series-gap={gap.from} />
+                  })}
+                  {shading === 'none' ? null : paths[0].map((run, index) => (
+                    <path key={`area-${key}-${index}`} d={run.area} className={styles.area} />
+                  ))}
+                  {reference ? <line x1={box.left} x2={box.left + box.width} y1={yOf(reference.value)} y2={yOf(reference.value)} className={styles.reference} /> : null}
+                  {/* The subject is drawn last, over the others. */}
+                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => runs.map((run, index) => (
+                    <path key={`${key}-${line}-${index}`} d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
+                  )))}
+                  {xLabels.map(({ key: id, x, label }) => (
+                    <text key={id} x={x} y={tall - 4} textAnchor="middle" className={temporal.axisLabel}>{label}</text>
+                  ))}
+                  {at ? <line x1={at.x} x2={at.x} y1={box.top} y2={box.top + box.height} className={styles.crosshair} /> : null}
+                  {at ? marked.map((row) => (
+                    <circle key={row.key} cx={at.x} cy={row.y} r="4.5" className={styles.dot} data-line={LINES[row.line]} />
+                  )) : null}
+                  <rect
+                    x={box.left}
+                    y={box.top}
+                    width={box.width}
+                    height={box.height}
+                    fill="transparent"
+                    onPointerDown={read}
+                    onPointerMove={read}
+                    onPointerLeave={(event) => { if (event.pointerType === 'mouse') setStopIndex(null) }}
+                  />
+                </svg>
+                {stop && place ? (
+                  <div ref={measureReading} className={styles.reading} style={place} aria-hidden="true" data-series-reading="">
+                    <p className={styles.readingDate}>{dateAt(stopIndex!)}</p>
+                    {sharedGap(stopIndex!) ? <p className={styles.readingGap}>{sharedGap(stopIndex!)!.reason}</p> : null}
+                    {rows.map((row) => (
+                      <p key={row.key} className={styles.readingRow}>
+                        {series.length > 1 ? <span><i className={styles.swatch} data-line={LINES[row.line]} />{row.label}</span> : null}
+                        <strong>{row.value}</strong>
+                        {row.otherDate ? <small>{row.otherDate}</small> : null}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            )
+          }}
+        </ChartContainer>
+      </div>
+
+      {shownGaps.length > 0 ? (
+        <ul className={styles.gaps} aria-label="Missing dates">
+          {shownGaps.map((gap) => (
+            <li key={`${gap.series}:${gap.from}`}><i className={styles.gapSwatch} aria-hidden="true" />{gapLabel(gap)}: {gap.reason.toLowerCase()}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  )
+}

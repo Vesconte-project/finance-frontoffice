@@ -1,0 +1,143 @@
+.root {
+  container: split-bar / inline-size;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: 60px;
+}
+
+.container {
+  position: absolute !important;
+  inset: 0;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.part {
+  fill: var(--shade);
+  stroke: color-mix(in srgb, var(--text) 22%, transparent);
+  stroke-width: 1;
+}
+
+.part[data-kind='unknown'] {
+  fill: url('#split-hatch');
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+
+.hatchBack {
+  fill: var(--surface-soft);
+}
+
+.hatchLine {
+  stroke: var(--line-strong);
+}
+
+.leader {
+  fill: none;
+  stroke: var(--line-strong);
+}
+
+.name {
+  fill: var(--text-body);
+  font-size: 13px;
+}
+
+.value {
+  fill: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.zero {
+  stroke: var(--text-small);
+  stroke-width: 1;
+}
+
+.sum {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.marker {
+  fill: var(--text);
+}
+
+.total {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.list {
+  display: grid;
+  margin: 0.5rem 0 0;
+}
+
+.list > div {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.list dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.list dd {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.list .listTotal {
+  border-top: 2px solid var(--text);
+  font-weight: 500;
+}
+
+/* Wide, the labels stand on the bar and the list stays for a screen reader. */
+@container split-bar (width >= 560px) {
+  .plot {
+    height: 142px;
+  }
+
+  .list {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .part {
+    stroke: CanvasText;
+  }
+
+  .sum,
+  .zero {
+    stroke: CanvasText;
+  }
+
+  .marker,
+  .name,
+  .value,
+  .total {
+    fill: CanvasText;
+  }
+}

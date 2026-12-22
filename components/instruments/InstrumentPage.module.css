@@ -1,0 +1,60 @@
+.page {
+  container: instrument-page / inline-size;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  gap: 1rem 1.5rem;
+  min-width: 0;
+}
+
+.lead,
+.rail,
+.chapters {
+  min-width: 0;
+}
+
+.lead {
+  --chapter-measure: var(--accent);
+  display: grid;
+}
+
+/* The connections stand beside the main chart, which grows to their height. */
+@container instrument-page (width >= 60rem) {
+  .grid[data-has-rail='true'] {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  .grid[data-has-rail='true'] > .lead {
+    grid-area: 1 / 1;
+  }
+
+  .grid[data-has-rail='true'] > .rail {
+    grid-area: 1 / 2;
+  }
+
+  .grid[data-has-rail='true'] > .chapters {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+}
+
+/* On a phone the chart comes straight after the band, and the facts after the chart.
+   The facts hold nothing to focus, so the reading order in the page stays theirs first. */
+@media (max-width: 767.98px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .grid {
+    display: contents;
+  }
+
+  .lead {
+    order: -1;
+    margin-top: -0.5rem;
+  }
+}

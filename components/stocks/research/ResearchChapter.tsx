@@ -109,13 +109,13 @@ export function LastReported({ date }: { date: string | null }) {
   return day ? <p className={styles.note} data-chapter-note data-last-reported>Last reported {day}</p> : null
 }
 
-/** A detail card for the chapter's side column. */
-export function ChapterCard({ title, meta, children }: { title?: string; meta?: ReactNode; children: ReactNode }) {
+/** A detail card for the chapter's side column. `heading` is `h2` for a card that stands outside a chapter. */
+export function ChapterCard({ title, meta, heading: Heading = 'h3', children }: { title?: string; meta?: ReactNode; heading?: 'h2' | 'h3'; children: ReactNode }) {
   return (
     <div className={styles.card} data-chapter-card>
       {title || meta ? (
         <div className={styles.cardHead}>
-          {title ? <h3 className={styles.cardTitle}>{title}</h3> : null}
+          {title ? <Heading className={styles.cardTitle}>{title}</Heading> : null}
           {meta ? <span className={styles.cardMeta}>{meta}</span> : null}
         </div>
       ) : null}

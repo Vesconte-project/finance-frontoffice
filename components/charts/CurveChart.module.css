@@ -1,0 +1,134 @@
+.root {
+  --line-measure: var(--chapter-measure, var(--accent));
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: clamp(17rem, 14rem + 8vw, 22rem);
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  /* Vertical swipes scroll the page; sideways ones read the chart. */
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.axis {
+  margin: -0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.zero,
+.tick {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1.25;
+}
+
+.reference {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.series {
+  --ink: var(--line-measure);
+}
+
+.series[data-line='ink'] {
+  --ink: var(--text);
+}
+
+.series[data-line='quiet'] {
+  --ink: var(--text-muted);
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* A chosen date bends the curve to its new place, where the browser can. */
+  transition: d var(--motion-normal, 180ms) var(--motion-ease-standard, ease);
+}
+
+.series[data-line='ink'] .line {
+  stroke-width: 1.4;
+}
+
+.series[data-line='quiet'] .line {
+  stroke-width: 1.75;
+  stroke-dasharray: 1.5 4;
+}
+
+.line[data-dashed='true'] {
+  stroke-dasharray: 4 4 !important;
+  stroke-width: 1.25 !important;
+}
+
+.point {
+  fill: var(--surface);
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  transition: cy var(--motion-normal, 180ms) var(--motion-ease-standard, ease);
+}
+
+.dot {
+  fill: var(--line-measure);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.dot[data-line='ink'] {
+  fill: var(--text);
+}
+
+.dot[data-line='quiet'] {
+  fill: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .point {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .line,
+  .point,
+  .crosshair,
+  .reference {
+    stroke: CanvasText;
+  }
+
+  .dot {
+    fill: Highlight;
+  }
+}
