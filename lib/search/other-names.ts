@@ -237,8 +237,10 @@ export const THING_NAMES: ReadonlyArray<readonly [phrase: string, names: readonl
   ['italy government bond yields', ['btp']],
   ['france government bond yields', ['oat']],
   // Commodities
-  ['crude oil', ['oil', 'petroleo', 'oil price']],
+  ['crude oil', ['oil', 'crude', 'petroleo', 'oil price']],
   ['natural gas', ['gas natural', 'nat gas']],
+  // The one people mean by the word alone; the Dutch price comes after gasoline.
+  ['henry hub', ['gas']],
   ['gasoline', ['gasolina', 'petrol']],
   ['iron ore', ['minerio de ferro']],
   ['nickel', ['niquel']],

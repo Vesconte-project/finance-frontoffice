@@ -144,6 +144,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
   const byTerm = new Map<string, Posting[]>()
   const fields: Field[] = []
   const money = new Map<string, Money>()
+  const moneyWords = new Set<string>()
   const nameTexts: string[] = []
 
   const post = (term: string, posting: Posting) => {
@@ -238,6 +239,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
       const spoken = displayNames('currency', row.code)
       for (const { name } of spoken) aliases.add(name)
       const short = [...names.map((name): SpokenName => ({ name, language: 'en' })), ...spoken].map(moneyWord)
+      for (const name of short) moneyWords.add(name)
       for (const name of [row.code.toLowerCase(), ...own, ...aliases, ...short]) {
         const known = money.get(name)
         if (known === undefined || (rows[known.row].rank ?? Infinity) > (row.rank ?? Infinity)) money.set(name, { row: r, code: row.code })
@@ -253,6 +255,9 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     if (row.exchange) addField(r, 'venue', fold(row.exchange))
     if (row.venue && row.venue !== row.exchange) addField(r, 'venue', fold(row.venue))
   }
+
+  // "dollar", "real", "peso": the word alone is the most wanted currency that goes by it.
+  for (const word of moneyWords) addField(money.get(word)!.row, 'alias', word)
 
   yield
   const terms = [...byTerm.keys()].sort()
@@ -496,10 +501,13 @@ function judgeField(
   if (slips > WEIGHTS.slipsInside * total && !clean && !start) return null
   const all = size >= field.size
   const code = isCode(field.type)
-  const part = !(all && whole) && (field.type === 'alias' || field.type === 'subject') ? WEIGHTS.partOfAlias : 1
+  const begun = all && start && finished && inOrder
+  // Half of another name says little. Not so for the everyday word of a thing: "petrole" is oil.
+  const everyday = begun && typed.length === 1 && field.type === 'alias' && index.rows[field.row].kind !== 'company'
+  const part = !(all && whole) && !everyday && (field.type === 'alias' || field.type === 'subject') ? WEIGHTS.partOfAlias : 1
   // To the letter, legal form and all, or without what people leave out.
   if (whole && inOrder && met === typed.length && met === field.length) quality = 1
-  const place = all && whole ? (met >= field.length ? 1 : shape.withoutForm) : code ? WEIGHTS.codeStart : all && start && finished && inOrder ? shape.begun : start ? shape.start : shape.inside
+  const place = all && whole ? (met >= field.length ? 1 : shape.withoutForm) : code ? WEIGHTS.codeStart : begun ? shape.begun : start ? shape.start : shape.inside
   return { sure: quality * place * (inOrder ? 1 : shape.otherOrder) * WEIGHTS.field[field.type].alone * part, slips, whole: all && whole }
 }
 
@@ -595,6 +603,11 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   return list
 }
 
+/** "euros", "dolares", "reais" too. */
+function moneyNamed(index: PreparedIndex, name: string): Money | undefined {
+  return index.money.get(name) ?? index.money.get(name.replace(/ais$/, 'al').replace(/(?<=r)es$|s$/, ''))
+}
+
 type Pair = { base: Money; against: Money }
 
 /** "eurusd", "eur/usd", "usd to eur", "euro dollar". The dollar is what the others are quoted in, so a pair with it is the other currency's page. */
@@ -604,8 +617,8 @@ function readPair(index: PreparedIndex, rawQuery: string): Pair | null {
   const spoken = words(text).filter((word) => !BETWEEN_PAIR.has(word))
   const splits = compact ? [[compact[1], compact[2]]] : spoken.slice(1).map((_, i) => [spoken.slice(0, i + 1).join(' '), spoken.slice(i + 1).join(' ')])
   for (const [first, second] of splits) {
-    const base = index.money.get(first)
-    const against = index.money.get(second)
+    const base = moneyNamed(index, first)
+    const against = moneyNamed(index, second)
     if (base && against && base.row !== against.row) return base.code === 'USD' ? { base: against, against: base } : { base, against }
   }
   return null
