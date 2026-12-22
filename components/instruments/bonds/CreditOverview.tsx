@@ -3,15 +3,13 @@
 import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
 import Histogram from '@/components/charts/Histogram'
-import SeriesChart from '@/components/charts/SeriesChart'
-import SharedPlot from '@/components/charts/SharedPlot'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import Related from '@/components/instruments/Related'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
-import FilterChip from '@/components/ui/FilterChip'
 import { useViewValue } from '@/hooks/useViewValue'
 import type { CreditOverview as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
@@ -27,36 +25,15 @@ const RISK = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
 /** The overview of corporate bonds: what lending to companies pays above the government, and whether that is much. */
 export default function CreditOverview({ data, gradeView }: { data: Data; gradeView: ViewChoice }) {
   const grade = useViewValue(gradeView)
-  const own = data.spreads[grade], other = Object.values(data.spreads).find((item) => item.key !== grade)!
-  const [both, setBoth] = useState(false)
-  const [shares, setShares] = useState(false)
-  const [range, setRange] = useState('All')
+  const study = data.studies[grade], [own] = study.series
   const [then, setThen] = useState(data.earned[1].key)
   const [first, setFirst] = useState('1973')
   const history = data.history[grade][first]
   const now = data.earned[0], past = data.earned.find((item) => item.key === then)!
-  const latest = own.series.points[own.series.points.length - 1].value
+  const latest = own.points[own.points.length - 1].value
 
   return (
-    <InstrumentPage
-      facts={data.facts[grade]}
-      lead={(
-        <InstrumentPanel title="Extra yield" meta={`${own.term} spread, points`}>
-          <SharedPlot>
-            <SeriesChart
-              key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" headline="level" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
-              range={range} onRangeChange={setRange} reference={{ value: own.middle, label: `${own.label}, middle since 1973` }} spans={data.recessions} fill="none"
-            />
-            {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" headline="return" named unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}
-          </SharedPlot>
-          <ChoiceRow>
-            <FilterChip label={other.label} active={both} onClick={() => setBoth((shown) => !shown)} analyticsId="credit_both" />
-            <FilterChip label="US shares" active={shares} onClick={() => setShares((shown) => !shown)} analyticsId="credit_shares" />
-          </ChoiceRow>
-        </InstrumentPanel>
-      )}
-      rail={<ConnectedTo connections={data.connections} miniPeriod="12 months" />}
-    >
+    <InstrumentPage lead={<InstrumentHero key={grade} label="Extra yield" view={study} context="over government bonds" defaultRange="10Y" />}>
       <ResearchChapter id="earned" label="Extra yield history" measure={EXTRA}>
         <PanelPair inside>
           <InstrumentPanel title="Yield breakdown" meta="Yield, percent a year">
@@ -75,6 +52,8 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>
+
+      <Related label="Related credit markets" name="US companies" said="US corporate bonds" line={data.lastYear[grade]} connections={data.connections[grade]} />
     </InstrumentPage>
   )
 }

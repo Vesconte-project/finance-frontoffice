@@ -1,6 +1,6 @@
 import type { SplitPart, SplitTotal, TreemapGroup } from './charts'
 import type { EventLane, LaneEvent } from './charts-time'
-import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange } from './view'
+import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange } from './view'
 
 /**
  * What a country's page and the Countries page are drawn from. As in `view.ts`, every figure
@@ -23,8 +23,6 @@ export type ReturnWindow = {
   /** What was put in, and what the first line ended at, both in `currency`. */
   put: number
   worth: number
-  /** The deepest fall of the first line inside the window; null when it never fell. */
-  fall: { depth: number; from: InstrumentDate; low: InstrumentDate; /** "20 months down, 71 back". */ words: string } | null
   /** Points a year, or for the whole of a window under a year; they add up to `total`. */
   parts: readonly SplitPart[]
   total: SplitTotal
@@ -42,24 +40,6 @@ export type SectorPair = {
   gap: number
 }
 
-/** A current value inside its own 20 years, with the country beside it as a second mark. */
-export type StateRow = {
-  key: string
-  name: string
-  href?: string
-  unit: InstrumentUnit
-  value: number | null
-  missing?: string
-  date: InstrumentDate
-  /** Whose value it is when it is shared: "euro area". */
-  shared?: string
-  low: number
-  high: number
-  /** The middle half of the 20 years. */
-  middle: readonly [number, number]
-  beside?: { name: string; value: number | null }
-}
-
 /** A dated event drawn on a daily line. */
 export type LineMark = {
   key: string
@@ -71,8 +51,6 @@ export type LineMark = {
   /** For a daily change: percent, coloured up and down. */
   change?: number
 }
-
-export type LinkPeriod = { key: string; label: string; rows: readonly RankedRow[] }
 
 /** The one block that differs by country: what drives this market, named by whoever answers. */
 export type CountryLead = {
@@ -89,17 +67,11 @@ export type CountryLead = {
 }
 
 export type CountryOverview = {
-  facts: readonly InstrumentFact[]
   lead: CountryLead
   sectors: { byValue: readonly SectorPair[]; byProfit: readonly SectorPair[]; year: string }
-  state: readonly StateRow[]
-  /** Link with others, -1 to 1. */
-  links: readonly LinkPeriod[]
   /** The market's last 90 days, and what changed in them. */
   recent: { points: readonly SeriesPoint[]; marks: readonly LineMark[]; unit: InstrumentUnit; name: string }
   connections: readonly Connection[]
-  /** The money the changes of their prices are read in: "in euros". */
-  pricesIn: string
   /** The market's own last 12 months as a small line, behind the ones of what it moves with. */
   lastYear: Connection['mini']
 }

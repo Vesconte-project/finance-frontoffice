@@ -1,12 +1,15 @@
 import type { BondFund, BondLine, BondRisk, ByChoice, CurveKind, EarningsView, PayingCompany, TermPay, TermRow, YieldEvent, YieldMonth, YieldsCurve, YieldsOverview, YieldsStocks } from '../../instruments/bonds'
 import type { CurveLine, CurveSnapshot, CurveTerm } from '../../instruments/charts-time'
 import type { DotRow } from '../../instruments/charts-rows'
-import type { InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import type { StudyMeasure, StudyView } from '../../instruments/study'
+import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
-import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, SPREADS, TERMS, US, worldYields, yieldOn, type TermKey } from './bonds'
+import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, TERMS, US, worldYields, yieldBeside, yieldOn, type Neighbour, type TermKey } from './bonds'
 import { COMPANIES, FUND_NAMES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
-import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, STATISTIC_CHANGE, trendOver } from './derive'
+import { countriesView, YEAR_ENDS } from './countries'
+import { dollarYears, OWN_MARKETS } from './country'
+import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
 import { INFLATION_12M } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
@@ -42,25 +45,67 @@ export const IDENTITY: InstrumentIdentity = {
 
 /* ---------- Overview ---------- */
 
-const SLOPES = { '10y-2y': minus(US['10y'], US['2y']), '10y-3m': minus(US['10y'], US['3m']) }
 const EXTRA = byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => extraOver(place, term)))
 /** When the state next sells bonds of each length. */
 const NEXT_AUCTION: Record<Maturity, string> = { '2y': '2026-12-22', '5y': '2026-12-23', '10y': '2027-01-12', '30y': '2027-01-14' }
-const TEN_YEARS_AGO = '2016-12-18'
-/** What stands beside the band for one maturity: how it compares with another term, prices, its own past and Germany. */
-const factsOf = (term: Maturity): InstrumentFact[] => {
-  const now = latest(US[term]).value, name = labelOf(term), beside: Maturity = term === '10y' ? '2y' : '10y'
-  const near: TermKey = term === '2y' ? '3m' : '2y', months = lastDays(US[term]).filter(({ date }) => date > TEN_YEARS_AGO)
+/** What moved US yields, on the day it became known. */
+const HAPPENED: readonly (readonly [date: string, label: string])[] = [
+  ['1994-02-04', 'Surprise rate rise'], ['1998-08-17', 'Russia defaults'], ['2008-09-15', 'Banking crisis'], ['2010-11-03', 'Fed buys more bonds'], ['2013-05-22', 'Fed to buy fewer bonds'], ['2020-03-16', 'Rate cut to zero'],
+  ['2022-03-16', 'First rate rise'], ['2023-03-10', 'Bank failures'], ['2024-09-18', 'First rate cut'], ['2025-04-03', 'US tariffs'],
+]
+/** Points, said in the reading's own name: its row has no room for the word. */
+const GAP: InstrumentUnit = { kind: 'index', decimals: 2 }
+/** What a long bond pays above short ones renewed one after the other: the 10-year's, and each term's part of it. */
+const PREMIUM = monthlySeries('1990-01', { seed: 2101, noise: 0.09, absolute: true, decimals: 3, through: [['1990-01', 2.1], ['1994-11', 2.3], ['1998-10', 0.9], ['2000-12', 0.6], ['2004-06', 1.6], ['2007-01', 0.1], ['2009-06', 1.9], ['2012-07', -0.4], ['2013-12', 0.9], ['2016-07', -0.6], ['2018-10', 0], ['2020-07', -1.1], ['2022-06', 0.1], ['2023-10', 0.5], ['2024-09', -0.1], ['2025-05', 0.7], ['2026-11', 0.6]] })
+const PREMIUM_PART: Record<Maturity, number> = { '2y': 0.25, '5y': 0.6, '10y': 1, '30y': 1.4 }
+const WORLD = countriesView('USD', OWN_MARKETS, dollarYears('USD'))
+/** By year, as the Countries page says it; the last is September's. */
+const INTEREST: SeriesPoint[] = WORLD.rows.find((row) => row.key === 'united-states')!.history.interest.map((value, index, all) => ({ date: index === all.length - 1 ? '2026-09' : YEAR_ENDS[index].slice(0, 7), value: value! }))
+const inflationIn = byDate(INFLATION_12M)
+
+/** The readings a yield of one length is studied by. */
+function measuresOf(term: Maturity): StudyMeasure[] {
+  const name = labelOf(term), years = `${term.replace('y', '')} years`, near = term === '2y' ? '3m' : '2y'
+  const read = (measure: Omit<StudyMeasure, 'place' | 'usual'>): StudyMeasure => ({ ...measure, ...standing(measure.points) })
+  // Bonds that follow prices are sold for five years and longer: a 2-year yield is set against prices so far.
+  const against = term === '2y'
+    ? [read({ key: 'real', label: 'After inflation', name: `${name} yield minus inflation`, unit: YIELD, points: monthEnds(US[term]).flatMap(({ date, value }) => (inflationIn.has(date) ? [{ date, value: round(value - inflationIn.get(date)!) }] : [])) })]
+    : [read({ key: 'real', label: 'After inflation', name: `${name} yield after inflation`, unit: YIELD, points: lighter(REAL[term]) })]
+  const priced = term === '2y' ? [] : [read({ key: 'expected', label: 'Future inflation', name: `Inflation priced in, ${years}`, href: boardHref('macro', 'us-inflation'), unit: YIELD, points: lighter(minus(US[term].filter(({ date }) => date >= REAL[term][0].date), REAL[term])) })]
   return [
-    { key: 'beside', label: labelOf(beside), value: { number: latest(US[beside]).value, unit: YIELD } },
-    { key: 'slope', label: `${name} minus ${near === '3m' ? '3-month' : '2-year'}`, value: { number: round(now - latest(US[near]).value), unit: { kind: 'points' }, signed: 'neutral' } },
-    // Bonds that follow prices are sold for five years and longer.
-    ...(term === '2y' ? [] : [{ key: 'real', label: `${name} after inflation`, value: { number: latest(REAL[term]).value, unit: YIELD } }]),
-    { key: 'place', label: 'Months with lower yields', value: { number: Math.round((months.filter(({ value }) => value < now).length / months.length) * 100), unit: { kind: 'percent', decimals: 0 } }, note: 'last 10 years' },
-    { key: 'extra', label: `${name}, US minus Germany`, value: { number: latest(EXTRA.germany[term]).value, unit: { kind: 'points' }, signed: 'neutral' } },
-    { key: 'auction', label: `Next ${name} auction`, value: { date: NEXT_AUCTION[term] } },
+    ...against,
+    read({ key: 'slope', label: 'Slope', name: `${name} minus ${near === '3m' ? '3-month' : '2-year'} yield, points`, unit: GAP, points: lighter(minus(US[term], US[near])) }),
+    ...priced,
+    read({ key: 'policy', label: 'Policy rate', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), unit: YIELD, draw: 'steps', points: lighter(POLICY) }),
+    read({ key: 'premium', label: 'Term premium', name: `Extra yield for lending ${years}, points`, unit: GAP, points: PREMIUM.map(({ date, value }) => ({ date, value: round(value * PREMIUM_PART[term]) })) }),
+    read({ key: 'interest', label: 'Interest cost', name: 'Interest, share of state income', unit: { kind: 'percent' }, draw: 'steps', points: INTEREST }),
   ]
 }
+const studyOf = (term: Maturity): StudyView => {
+  const { series, ranges } = line(term, labelOf(term), US[term])
+  return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }, measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
+}
+
+/** How closely two monthly lines moved over their last 12 months, −1 to 1. */
+function tieOver(one: readonly SeriesPoint[], other: readonly SeriesPoint[]): number {
+  const moves = (points: readonly SeriesPoint[]) => { const year = points.slice(-13), all = year.slice(1).map((point, index) => point.value - year[index].value), middle = all.reduce((sum, move) => sum + move, 0) / all.length; return all.map((move) => move - middle) }
+  const a = moves(one), b = moves(other), together = (x: readonly number[], y: readonly number[]) => x.reduce((sum, move, index) => sum + move * y[index], 0)
+  return round(together(a, b) / Math.sqrt(together(a, a) * together(b, b)), 1)
+}
+/** Other governments' bonds: why each is there, and how closely its yields moved with the US ones over a year. Null where the page holds the yields: it is then measured. */
+const AROUND: readonly (readonly [key: string, group: string, basis: string, tie: number | null])[] = [
+  ['canada', 'Americas', 'trades most with the US', 0.8], ['mexico', 'Americas', 'priced on top of US yields', 0.5], ['brazil', 'Americas', 'borrows at higher yields', 0.3],
+  ['united-kingdom', 'Europe', 'bought by the same investors', null], ['germany', 'Europe', 'the euro area’s safest bond', null], ['france', 'Europe', 'follows German yields', 0.5], ['italy', 'Europe', 'pays more than Germany', 0.4], ['spain', 'Europe', 'pays more than Germany', 0.4], ['switzerland', 'Europe', 'bought in times of stress', 0.3],
+  ['australia', 'Asia and Pacific', 'pays close to US yields', 0.7], ['new-zealand', 'Asia and Pacific', 'follows Australian yields', 0.6], ['south-korea', 'Asia and Pacific', 'sells much to the US', 0.6], ['japan', 'Asia and Pacific', 'the largest foreign lender', null], ['india', 'Asia and Pacific', 'held mostly at home', 0.2],
+]
+/** A short yield moves more than a long one. */
+const MOVES: Record<Maturity, number> = { '2y': 1.2, '5y': 1.1, '10y': 1, '30y': 0.85 }
+const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group, basis, typed], index) => {
+  const row = WORLD.rows.find((item) => item.key === key)!, [before, now] = row.history.tenYear.slice(-2), months = lastDays(US[term]), ours = byDate(months)
+  const own = (NEIGHBOURS as readonly string[]).includes(key) ? EXTRA[key as Neighbour][term].map(({ date, value }) => ({ date, value: round(ours.get(date)! - value) })) : null
+  const tie = own ? tieOver(months, own) : typed!, { mini, change } = own ? trendOver(own, '1Y', RATE_CHANGE) : yieldBeside(US[term], tie, round((now! - before!) * MOVES[term]), 2201 + index * 7)
+  return { key, kind: 'yields', name: row.name, ...(key === 'united-kingdom' && { short: 'UK' }), group, href: placeHref({ key, group }, term), basis, tie, mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
+})
 const WEEK_AGO = '2026-12-11'
 const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {
   const now = latest(US[key]).value
@@ -89,25 +134,15 @@ const month = (key: string, label: string): YieldMonth => {
 export const MONTHS = [month('2026-10', 'October'), month('2026-11', 'November'), month('2026-12', 'December')]
 
 export const OVERVIEW: YieldsOverview = {
-  facts: byKey(MATURITIES, factsOf),
+  studies: byKey(MATURITIES, studyOf),
   pay: PAY,
-  maturities: MATURITIES.map((key) => line(key, labelOf(key), US[key])),
-  policy: { key: 'policy', label: 'Fed rate', points: lighter(POLICY), draw: 'steps' },
-  inflation: { key: 'headline', label: 'Inflation', points: INFLATION_12M.filter(({ date }) => date >= '1990') },
-  slopes: [line('10y-2y', '10-year minus 2-year', SLOPES['10y-2y']), line('10y-3m', '10-year minus 3-month', SLOPES['10y-3m'])],
   places: byKey(MATURITIES, (term) => worldYields(term).map((place) => ({ ...place, href: placeHref(place, term) }))),
   groups: [{ key: 'all', label: 'All' }, { key: 'euro', label: 'Euro area' }, { key: 'europe', label: 'Other Europe' }, { key: 'other', label: 'Asia, Canada' }],
   homes: HOMES,
   extra: byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => line(`${place}-${term}`, `US minus ${nameOf(place)}`, EXTRA[place][term], ['5Y', '10Y', 'All']))),
   months: MONTHS,
-  connections: [
-    { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'sets the shortest rate' },
-    { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), basis: 'what a fixed yield loses to', ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
-    { key: 'credit', kind: 'credit', name: 'US corporate bonds', href: boardHref('credit', 'united-states'), basis: 'extra yield, safer companies', ...trendOver(SPREADS.investment, '1Y', RATE_CHANGE) },
-    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the borrower' },
-    { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'all of them pay in it' },
-    { key: 'qabnd', kind: 'fund', name: FUND_NAMES.QABND, href: boardHref('fund', 'qabnd'), basis: '45.6% of it is lent here' },
-  ],
+  connections: byKey(MATURITIES, connectionsOf),
+  lastYear: byKey(MATURITIES, (term) => trendOver(US[term], '1Y', RATE_CHANGE).mini),
 }
 
 /* ---------- Curve ---------- */

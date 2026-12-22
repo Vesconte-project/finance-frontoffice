@@ -1,6 +1,8 @@
 import type { InstrumentDate, SeriesPoint } from '../../instruments/view'
+import type { Connection } from '../../instruments/view'
 import { policyOn } from './banks'
 import { countryFigures } from './countries'
+import { beside, RATE_CHANGE } from './derive'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries } from './seed'
 import { byDate, lastDays, monthEnds, round, valueOn } from './sums'
 
@@ -142,6 +144,8 @@ export const NEIGHBOURS = ['germany', 'japan', 'united-kingdom'] as const
 export type Neighbour = (typeof NEIGHBOURS)[number]
 export const nameOf = (key: string) => PLACES.find((place) => place[0] === key)?.[1] ?? 'United States'
 const usMonths = Object.fromEntries((['2y', '5y', '10y', '30y'] as const).map((term) => [term, lastDays(US[term]).filter(({ date }) => date >= '2000')]))
+/** How much of the US yield's ups and downs of the last year each neighbour shared. */
+const SHARED: Record<Neighbour, number> = { germany: 0.35, japan: 0.23, 'united-kingdom': 0.4 }
 /** What the US pays above a neighbour for one term, at each month's end since 2000. */
 export function extraOver(key: Neighbour, term: '2y' | '5y' | '10y' | '30y'): SeriesPoint[] {
   const { seed, bill, ten } = PAST[key]
@@ -149,15 +153,15 @@ export function extraOver(key: Neighbour, term: '2y' | '5y' | '10y' | '30y'): Se
   const line = (through: [string, number][], now: number, noise: number, shift: number) => endingAt(monthlySeries('2000-01', { seed: seed + shift, noise, absolute: true, decimals: 4, through: [...through, ['2026-12', now]] }, { to: '2026-12' }), now, 6)
   const bills = line(bill, billNow, 0.03, 0), tensThen = line(ten, tenNow, 0.11, 1)
   const years = TERMS.find((item) => item[0] === term)![3]
-  return usMonths[term].map(({ date, value }, index) => ({ date, value: round(value - round(yieldAt(years, bills[index].value, tensThen[index].value, 0.02))) }))
+  const months = usMonths[term], first = months.length - 13, last = months.length - 1
+  // Away from the straight line between the year's two ends, so neither end moves.
+  const away = (index: number) => (index < first ? 0 : months[index].value - months[first].value - ((index - first) / 12) * (months[last].value - months[first].value))
+  return months.map(({ date, value }, index) => ({ date, value: round(value - round(yieldAt(years, bills[index].value, tensThen[index].value, 0.02) + SHARED[key] * away(index))) }))
 }
 
 /* ---------- What companies pay above the government ---------- */
 
 export type GradeKey = 'high-yield' | 'investment'
-/** Months of recession in the United States. */
-export const RECESSIONS = [['1973-11', '1975-03'], ['1980-01', '1980-07'], ['1981-07', '1982-11'], ['1990-07', '1991-03'], ['2001-03', '2001-11'], ['2007-12', '2009-06'], ['2020-02', '2020-04']]
-  .map(([from, to]) => ({ from, to, label: 'Recession' }))
 /** Month ends until 1996, Fridays until 2024, every weekday since. */
 function spread(seed: number, noise: number, end: number, through: [string, number][]): SeriesPoint[] {
   const shape = { seed, noise, decimals: 4, memory: 0.975, through: [...through, [LAST_DAY, end] as [string, number]] }
@@ -175,3 +179,10 @@ export const SPREADS: Record<GradeKey, SeriesPoint[]> = {
 export const MATCHED: Record<GradeKey, TermKey> = { 'high-yield': '5y', investment: '7y' }
 /** What a new bond of a grade pays today. */
 export const companyYield = (grade: GradeKey, date: InstrumentDate = LAST_DAY) => round(valueOn(US[MATCHED[grade]], date) + valueOn(SPREADS[grade], date))
+
+/** The made-up last year of a yield or a spread that moves with `own` as closely as `tie` says, and changed by `points`. */
+export function yieldBeside(own: readonly SeriesPoint[], tie: number, points: number, seed: number): Required<Pick<Connection, 'mini' | 'change'>> {
+  // `beside` draws the swings of a price: a yield moves in tenths of a point.
+  const { change, mini } = beside(own, tie, points * 20, seed, RATE_CHANGE)
+  return { change: { ...change, value: points }, mini: mini.map((value) => (value === null ? null : round(value / 20, 4))) }
+}

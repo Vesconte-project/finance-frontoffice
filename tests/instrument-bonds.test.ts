@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { REAL, US } from '../lib/qa/instruments/bonds'
+import { INFLATION_12M } from '../lib/qa/instruments/economy'
 import * as credit from '../lib/qa/instruments/credit'
 import * as yields from '../lib/qa/instruments/yields'
+import type { StudyView } from '../lib/instruments/study'
 import { identityView } from '../lib/instruments/identity-view'
 import type { InstrumentIdentity } from '../lib/instruments/view'
 import { disagreements } from './instrument-agreement'
@@ -10,36 +12,38 @@ import { disagreements } from './instrument-agreement'
 const near = (a: number, b: number, room = 0.0101) => assert.ok(Math.abs(a - b) <= room, `${a} is not ${b}`)
 const last = <T>(items: readonly T[]) => items[items.length - 1]
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
-const numberOf = (facts: readonly { key: string; value: object }[], key: string) => (facts.find((fact) => fact.key === key)!.value as { number: number }).number
+const readingOf = (view: StudyView, key: string) => last(view.measures.find((measure) => measure.key === key)!.points).value
 const seenAs = (identity: InstrumentIdentity, chosen: Record<string, string>) => ({ ...identity, ...identityView(identity, new URLSearchParams(chosen)) })
 
-test('government bonds say the same on the band, the facts and every tab', () => {
+test('government bonds say the same on the band, the readings and every tab', () => {
   const { OVERVIEW, CURVE, STOCKS, IDENTITY, MONTHS } = yields
-  for (const line of OVERVIEW.maturities) {
+  for (const line of Object.entries(OVERVIEW.studies).map(([key, view]) => ({ key, ...view }))) {
     const identity = seenAs(IDENTITY, { maturity: line.key })
-    assert.deepEqual(disagreements({ identity, series: [line.series], ranges: line.ranges, connections: OVERVIEW.connections }), [])
-    const now = last(line.series.points).value
+    assert.deepEqual(disagreements({ identity, series: line.series, ranges: line.ranges, connections: OVERVIEW.connections[line.key] }), [])
+    const now = last(line.series[0].points).value
     assert.equal(CURVE.terms.find((row) => row.key === line.key)!.yield, now)
     assert.equal(last(CURVE.kinds[0].history).values[line.key], now)
     assert.equal(OVERVIEW.places[line.key].find((place) => place.key === 'united-states')!.yield, now)
     assert.equal(STOCKS.paying.yields[line.key], now)
   }
-  // The facts follow the maturity chosen, agree with the charts and leave the band's own figure to the band.
-  for (const { key: term } of OVERVIEW.maturities) {
-    const facts = OVERVIEW.facts[term], now = STOCKS.paying.yields[term], curve = last(CURVE.kinds[0].history).values
-    near(numberOf(facts, 'slope'), now - curve[term === '2y' ? '3m' : '2y']!)
-    near(numberOf(facts, 'extra'), now - OVERVIEW.places[term].find((place) => place.key === 'germany')!.yield)
-    assert.equal(numberOf(facts, 'extra'), last(OVERVIEW.extra.germany[term].series.points).value)
-    if (term !== '2y') near(numberOf(facts, 'real'), last(CURVE.kinds[1].history).values[term]!)
-    assert.ok(facts.every((fact) => !('number' in fact.value) || fact.value.number !== now))
+  // The readings follow the maturity chosen, agree with the other tabs, and add up.
+  for (const [term, view] of Object.entries(OVERVIEW.studies)) {
+    const now = STOCKS.paying.yields[term], curve = last(CURVE.kinds[0].history).values
+    near(readingOf(view, 'slope'), now - curve[term === '2y' ? '3m' : '2y']!)
+    near(last(OVERVIEW.extra.germany[term].series.points).value, now - OVERVIEW.places[term].find((place) => place.key === 'germany')!.yield)
+    if (term !== '2y') {
+      near(readingOf(view, 'real'), last(CURVE.kinds[1].history).values[term]!)
+      near(readingOf(view, 'real') + readingOf(view, 'expected'), now)
+    }
   }
-  near(numberOf(OVERVIEW.facts['10y'], 'slope'), last(OVERVIEW.slopes[0].series.points).value)
+  const { points } = OVERVIEW.studies['2y'].measures.find((measure) => measure.key === 'real')!
+  for (const { date, value } of points) near(value + INFLATION_12M.find((point) => point.date === date)!.value, last(US['2y'].filter((point) => point.date.startsWith(date))).value)
   for (const item of OVERVIEW.pay) {
     const row = CURVE.terms.find((found) => found.key === item.key)!
     near(item.earns, row.yield * 10, 0.0051)
     assert.equal(item.month, row.month)
-    const line = OVERVIEW.maturities.find((found) => found.key === item.key)
-    if (line) near(item.week, row.yield - line.series.points.find((point) => point.date === '2026-12-11')!.value, 0.0051)
+    const line = OVERVIEW.studies[item.key]
+    if (line) near(item.week, row.yield - line.series[0].points.find((point) => point.date === '2026-12-11')!.value, 0.0051)
   }
   // The date a reader presses has its own curve, and so has the last close.
   assert.deepEqual(CURVE.field.curves.map((item) => item.date), CURVE.field.dates)
@@ -77,25 +81,27 @@ test('the curve’s arithmetic holds: rises cost price, the longest most, and co
   }
 })
 
-test('corporate bonds say the same on the band, the facts and every tab', () => {
+test('corporate bonds say the same on the band, the readings and every tab', () => {
   const { OVERVIEW, REFINANCING, IDENTITY } = credit
-  for (const line of Object.values(OVERVIEW.spreads)) {
+  for (const line of Object.entries(OVERVIEW.studies).map(([key, view]) => ({ key, ...view }))) {
     const identity = seenAs(IDENTITY, { grade: line.key })
-    assert.deepEqual(disagreements({ identity, series: [line.series], ranges: line.ranges, connections: OVERVIEW.connections }), [])
-    const part = OVERVIEW.earned[0].parts.find((item) => item.grade === line.label)!
-    assert.equal(part.spread, last(line.series.points).value)
+    assert.deepEqual(disagreements({ identity, series: line.series, ranges: line.ranges, connections: OVERVIEW.connections[line.key] }), [])
+    const part = OVERVIEW.earned[0].parts.find((item) => item.grade === line.series[0].label)!
+    assert.equal(part.spread, last(line.series[0].points).value)
     near(part.total, REFINANCING.yields[line.key])
     near(REFINANCING.renewing[line.key].all[0].now, REFINANCING.yields[line.key])
   }
   for (const date of OVERVIEW.earned) for (const part of date.parts) near(part.total, part.government + part.spread)
   const years = REFINANCING.due.all.bonds
-  for (const [at, [grade, other]] of [['investment', 'high-yield'], ['high-yield', 'investment']].entries()) {
-    const facts = OVERVIEW.facts[grade]
-    assert.equal(numberOf(facts, 'other'), last(OVERVIEW.spreads[other].series.points).value)
-    near(numberOf(facts, 'yield'), REFINANCING.yields[grade])
-    assert.equal(numberOf(facts, 'place'), OVERVIEW.history[grade]['1973'].lower)
-    near(numberOf(facts, 'due'), years[0].amounts[grade] + years[1].amounts[grade], 1e6)
-    near(numberOf(facts, 'new'), last(REFINANCING.issuance).grades[at], 1e6)
+  for (const [at, grade] of (['investment', 'high-yield'] as const).entries()) {
+    const view = OVERVIEW.studies[grade], sold = view.measures.find((measure) => measure.key === 'new')!.points
+    near(readingOf(view, 'yield'), REFINANCING.yields[grade])
+    near(readingOf(view, 'due'), ((years[0].amounts[grade] + years[1].amounts[grade]) / sum(years.map((year) => year.amounts[grade]))) * 100, 0.051)
+    // The month under way is not a whole one yet.
+    const whole = REFINANCING.issuance.filter((month) => !month.partial)
+    assert.equal(last(sold).date, last(whole).month)
+    near(last(sold).value, sum(whole.slice(-12).map((month) => month.grades[at])), 1e6)
+    assert.equal(readingOf(view, 'banks'), last(REFINANCING.banks.large).net)
   }
   for (const firsts of Object.values(OVERVIEW.history)) for (const { bins, months } of Object.values(firsts)) assert.equal(sum(bins.map((bin) => bin.count)), months)
 })
@@ -127,7 +133,7 @@ test('shares and bonds disagree only beyond the quality group’s own move', () 
   const { COMPANIES_TAB, OVERVIEW } = credit
   const from: Record<string, string> = { '1M': '2026-11-18', '3M': '2026-09-18', '1Y': '2025-12-18' }
   for (const [grade, moves] of Object.entries(COMPANIES_TAB.groups)) for (const [period, move] of Object.entries(moves)) {
-    const points = OVERVIEW.spreads[grade].series.points
+    const points = OVERVIEW.studies[grade].series[0].points
     near(move, last(points).value - points.find((point) => point.date === from[period])!.value)
   }
   for (const period of Object.keys(from)) {
@@ -152,10 +158,6 @@ test('the largest days of a yield say since when, and are larger than any lately
     const moves = days.slice(1).map((value, index) => (value - days[index]) * (side === 'up' ? 1 : -1)).sort((a, b) => b - a).slice(0, 25)
     assert.ok(Math.abs(size) > sum(moves) / moves.length, `${side} ${term}`)
   }
-})
-
-test('the facts about one group name it', () => {
-  for (const [grade, word] of [['investment', 'Safer'], ['high-yield', 'Riskier']]) for (const key of ['defaults', 'due', 'new']) assert.ok(credit.OVERVIEW.facts[grade].find((fact) => fact.key === key)!.label.startsWith(`${word}, `))
 })
 
 test('extra yield by company lists the two ends of its own group', () => {

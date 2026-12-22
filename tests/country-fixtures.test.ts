@@ -5,7 +5,7 @@ import { spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
 import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/qa/instruments/countries'
 import {
-  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryOverview, countryQuote, dollarYears, FREE_ROWS, marketFrame, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
+  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryMap, countryOverview, countryQuote, countryStudy, dollarYears, FREE_ROWS, marketFrame, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
   type CountryChoice, type CountrySlug,
 } from '../lib/qa/instruments/country'
 import { policyOn } from '../lib/qa/instruments/banks'
@@ -13,6 +13,7 @@ import { disagreements } from './instrument-agreement'
 
 const near = (one: number, two: number, slack: number, what: string) => assert.ok(Math.abs(one - two) <= slack, `${what}: ${one} and ${two}`)
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
+const readingOf = (slug: CountrySlug, choice: CountryChoice, key: string) => countryStudy(slug, choice).measures.find((measure) => measure.key === key)!
 const SLUGS: readonly CountrySlug[] = ['portugal', 'japan']
 
 const choicesOf = (slug: CountrySlug): CountryChoice[] =>
@@ -51,8 +52,7 @@ for (const slug of SLUGS) {
       assert.ok(group.members.every((member) => (member.kind ? member.count! > 0 : member.weight >= 0.3)), group.name)
     }
     for (const pair of view.sectors.byValue) near(pair.market, frame.groups.find((group) => group.name === pair.name)?.weight ?? 0, 0.11, pair.name)
-    const value = view.facts.find((fact) => fact.key === 'value')!.value as { number: number }
-    near(list.rows[0].value / value.number * 100, frame.groups.flatMap((group) => group.members).find((member) => member.key === list.rows[0].key)!.weight, 0.02, 'largest company')
+    near(list.rows[0].value / countryMap(slug, choice).value * 100, frame.groups.flatMap((group) => group.members).find((member) => member.key === list.rows[0].key)!.weight, 0.02, 'largest company')
     assert.equal(list.total, countryFigures(slug).companies)
     for (const row of list.rows) {
       const earned = companies.earned.find((item) => item.key === row.key)
@@ -60,18 +60,15 @@ for (const slug of SLUGS) {
       const results = countryCalendar(slug, choice).events.find((event) => event.key === `results-${row.key}`)
       if (results) assert.equal(results.date, row.nextResults, row.name)
     }
-    const state = Object.fromEntries(view.state.map((row) => [row.key, row.value]))
-    const facts = Object.fromEntries(view.facts.map((fact) => [fact.key, fact.value])) as Record<string, { number: number }>
-    assert.equal(state.policy, facts.policy.number)
-    assert.equal(state.inflation, facts.inflation.number)
-    assert.equal(state.inflation, countryFigures(slug).inflation)
-    for (const row of view.state) assert.ok(row.value! >= row.low && row.value! <= row.high, row.name)
+    const { measures } = countryStudy(slug, choice)
+    for (const key of ['policy', 'inflation'] as const) assert.equal(readingOf(slug, choice, key).points.at(-1)!.value, countryFigures(slug)[key], key)
+    for (const { key, points, place } of measures) assert.ok(points.at(-1)!.value >= place.low && points.at(-1)!.value <= place.high, key)
   })
 
   test(`${slug}: a past date shows nothing from after it`, () => {
     const choice: CountryChoice = { currency: COUNTRY_CHOICES[slug].own, beside: null, known: '2024-12-31' }
     const view = countryOverview(slug, choice)
-    for (const row of view.state) assert.ok(row.date <= '2024-12-31', row.name)
+    for (const { key, points } of countryStudy(slug, choice).measures) assert.ok(points.at(-1)!.date <= '2024-12-31', key)
     for (const mark of view.recent.marks) assert.ok(mark.date <= '2024-12-31' && mark.date >= view.recent.points[0].date, mark.title)
     for (const mark of [...biggestDays(slug, choice, 26).up, ...biggestDays(slug, choice, 26).down]) assert.ok(mark.date <= '2024-12-31')
     assert.equal(countryQuote(slug, choice.currency, choice.known).value.date, '2024-12-31')
@@ -95,10 +92,10 @@ for (const slug of SLUGS) {
     for (const item of history) assert.equal(item.items.length, 12, item.label)
   })
 
-  test(`${slug}: series, facts and connections agree`, () => {
+  test(`${slug}: series and connections agree`, () => {
     const choice: CountryChoice = { currency: COUNTRY_CHOICES[slug].own, beside: null, known: null }
     const view = countryOverview(slug, choice), companies = countryCompanies(slug, choice)
-    assert.deepEqual(disagreements({ identity: countryIdentity(slug), facts: view.facts, connections: view.connections, series: [{ key: 'market', label: 'Market', points: marketIn(slug, choice.currency) }, ...companies.concentration.series], ranges: companies.concentration.ranges }), [])
+    assert.deepEqual(disagreements({ identity: countryIdentity(slug), connections: view.connections, series: [{ key: 'market', label: 'Market', points: marketIn(slug, choice.currency) }, ...companies.concentration.series], ranges: companies.concentration.ranges }), [])
   })
 }
 
@@ -110,25 +107,19 @@ for (const slug of SLUGS) for (const known of [null, '2024-12-31']) {
     const marks = view.recent.marks.filter((mark) => mark.title.startsWith('Growth'))
     assert.ok(marks.length > 0)
     for (const mark of marks) assert.equal(mark.figure, `${record.find((item) => item.date === mark.date)!.published.toFixed(1)}%`, mark.date)
-    assert.equal(Number.parseFloat(marks.at(-1)!.figure!), view.state.find((row) => row.key === 'growth')!.value)
-    const first = calendar.events.find((event) => event.date > calendar.today && (event.lane === 'economy' || event.lane === 'bank'))!
-    const next = view.facts.find((fact) => fact.key === 'next')!
-    assert.deepEqual([next.value, next.note], [{ date: first.date }, first.title])
-  })
-
-  test(`${slug}, ${known ?? 'today'}: each period of a link has figures of its own`, () => {
-    const said = countryOverview(slug, choice).links.map(({ rows }) => JSON.stringify([...rows].sort((a, b) => a.key.localeCompare(b.key)).map((row) => row.value)))
-    assert.equal(new Set(said).size, 3)
+    assert.equal(Number.parseFloat(marks.at(-1)!.figure!), readingOf(slug, choice, 'growth').points.at(-1)!.value)
+    const { next } = countryStudy(slug, choice), first = calendar.events.find((event) => event.date > calendar.today && event.major && event.lane !== 'closed' && event.lane !== 'results')!
+    assert.deepEqual([next!.date, next!.label], [first.date, first.title])
   })
 }
 
 test('what stands beside a country follows the reader’s currency', () => {
-  const changeOf = (slug: 'japan' | 'portugal', key: string, currency: string) => countryOverview(slug, { currency, beside: null, known: null }).connections.find((item) => item.key === key)!.change!.value
-  for (const [slug, key, name] of [['japan', 'china', 'china'], ['portugal', 'spain', 'spain']] as const) for (const currency of ['USD', 'EUR']) {
-    const row = countriesView(currency, OWN_MARKETS, dollarYears(currency)).rows.find((item) => item.key === name)!
-    assert.ok(Math.abs(changeOf(slug, key, currency) - row.values.year!) < 0.06, `${name} ${currency}: ${changeOf(slug, key, currency)}, ${row.values.year}`)
+  for (const slug of SLUGS) for (const currency of COUNTRY_CHOICES[slug].codes) {
+    const { rows } = countriesView(currency, OWN_MARKETS, dollarYears(currency)), { connections } = countryOverview(slug, { currency, beside: null, known: null })
+    for (const { key, change } of connections) near(change!.value, rows.find((row) => row.key === key)!.values.year!, 0.06, `${key} beside ${slug} in ${currency}`)
   }
-  for (const [slug, key] of [['japan', 'fund'], ['japan', 'oil'], ['portugal', 'italy'], ['portugal', 'japan']] as const) assert.notEqual(changeOf(slug, key, 'EUR'), changeOf(slug, key, 'USD'), `${slug} ${key}`)
+  const changeOf = (slug: CountrySlug, key: string, currency: string) => countryOverview(slug, { currency, beside: null, known: null }).connections.find((item) => item.key === key)!.change!.value
+  for (const [slug, key] of [['japan', 'germany'], ['japan', 'china'], ['portugal', 'italy'], ['portugal', 'japan']] as const) assert.notEqual(changeOf(slug, key, 'EUR'), changeOf(slug, key, 'USD'), `${slug} ${key}`)
 })
 
 for (const slug of SLUGS) {
@@ -136,9 +127,8 @@ for (const slug of SLUGS) {
 
   test(`${slug}: a policy rate is written to the quarter point`, () => {
     for (const choice of [own, past]) {
-      const { facts, state, recent } = countryOverview(slug, choice)
-      const units = [facts.find((fact) => fact.key === 'policy')!.value, ...state.filter((row) => row.key === 'policy' || row.key === 'tenYear')].map((item) => ('unit' in item ? item.unit : null))
-      for (const unit of units) assert.deepEqual(unit, { kind: 'percent', decimals: 2 })
+      const { recent } = countryOverview(slug, choice)
+      for (const key of ['policy', 'tenYear']) assert.deepEqual(readingOf(slug, choice, key).unit, { kind: 'percent', decimals: 2 })
       const moves = recent.marks.filter((mark) => mark.title.startsWith('Policy rate'))
       assert.ok(moves.length > 0)
       for (const mark of moves) assert.equal(Number(/([\d.]+)%$/.exec(mark.figure!)![1]), policyOn(own.currency, mark.date), mark.title)
@@ -147,7 +137,7 @@ for (const slug of SLUGS) {
     }
   })
 
-  test(`${slug}: a window under a year gives its whole return, and names its worst fall`, () => {
+  test(`${slug}: a window under a year gives its whole return`, () => {
     const dates = returnDates(null), last = dates[dates.length - 1]
     for (const { key } of WINDOWS) {
       const from = windowStart(key, null), window = returnWindow(slug, own, from, last)
@@ -157,11 +147,6 @@ for (const slug of SLUGS) {
       if (short) near(window.total.value, whole, 0.06, key)
       // The headline is the change of the money written below it, to the second decimal a small change is read at.
       near(window.range.changes[0].value, whole, 0.006, `${key} headline`)
-      const { points } = window.series[0], at = (date: string) => points.find((point) => point.date === date)!.value
-      let high = 0
-      const deepest = Math.min(...points.map((point) => { high = Math.max(high, point.value); return (point.value / high - 1) * 100 }))
-      near(window.fall!.depth, deepest, 0.06, `${key} worst fall`)
-      near(window.fall!.depth, (at(window.fall!.low) / at(window.fall!.from) - 1) * 100, 0.06, `${key} fall by its own dates`)
     }
     // Every trading day of the last year can be chosen.
     assert.ok(dates.filter((date) => date >= '2025-12-18').length > 255)
@@ -202,8 +187,7 @@ test('one release has one forecast, on every country page', () => {
 test('sizes on the Countries page are in the reader’s money, as on the country’s own page', () => {
   for (const slug of SLUGS) for (const currency of COUNTRY_CHOICES[slug].codes.filter((code) => (COUNTRY_CURRENCIES as readonly string[]).includes(code))) {
     const view = countriesView(currency, OWN_MARKETS, dollarYears(currency)), value = view.rows.find((item) => item.key === slug)!.values.value!
-    const fact = countryOverview(slug, { currency, beside: null, known: null }).facts.find((item) => item.key === 'value')!.value as { number: number }
-    near(value / fact.number, 1, 0.001, `${slug} in ${currency}`)
+    near(value / countryMap(slug, { currency, beside: null, known: null }).value, 1, 0.001, `${slug} in ${currency}`)
     for (const measure of view.measures) if (measure.unit.kind === 'money-compact') assert.equal(measure.unit.currency, currency)
     for (const size of view.sizes) near(size.totals.at(-1)! / view.bubbles.reduce((all, bubble) => all + bubble.sizes[size.key].at(-1)!, 0), 1, 1e-9, size.key)
   }

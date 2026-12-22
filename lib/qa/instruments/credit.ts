@@ -1,10 +1,12 @@
 import type { AddedInterest, BondFund, ByChoice, CreditCompanies, CreditOverview, CreditRefinancing, DueYear, Grade, IssuerPoint } from '../../instruments/bonds'
-import type { InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
+import type { StudyMeasure, StudyView } from '../../instruments/study'
+import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import type { ViewChoice } from '../../view-params'
+import { nextDecision } from './banks'
 import { boardHref } from './board'
-import { companyYield, type GradeKey, MATCHED, RECESSIONS, SPREADS, US } from './bonds'
-import { COMPANIES, FUND_NAMES, returnBetween, seedOf, SECTORS, stockHref, US_PRICE, type SectorKey } from './companies'
-import { binsOf, changeOver, latest, PRICE_ONLY, rangesFor, RATE_CHANGE, trendOver } from './derive'
+import { companyYield, type GradeKey, MATCHED, SPREADS, US, yieldBeside } from './bonds'
+import { COMPANIES, FUND_NAMES, returnBetween, seedOf, SECTORS, stockHref, type SectorKey } from './companies'
+import { binsOf, changeOver, latest, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byKey, lastDays, round, sum, valueOn } from './sums'
 
@@ -156,7 +158,6 @@ export const REFINANCING: CreditRefinancing = {
 /* ---------- Overview ---------- */
 
 const MONTHS = byKey(GRADE_KEYS, (grade) => lastDays(SPREADS[grade]))
-const middleOf = (points: readonly SeriesPoint[]) => { const sorted = points.map((point) => point.value).sort((a, b) => a - b); return round(sorted[Math.floor(sorted.length / 2)]) }
 const FIRSTS = ['1973', '1990', '2010'] as const
 const historyOf = (grade: GradeKey, first: string) => {
   const step = grade === 'investment' ? 0.25 : 0.5, now = latest(SPREADS[grade]).value
@@ -166,35 +167,78 @@ const historyOf = (grade: GradeKey, first: string) => {
 const HISTORY = byKey(GRADE_KEYS, (grade) => byKey(FIRSTS, (first) => historyOf(grade, first)))
 /** Lighter where the eye cannot tell. */
 const lighter = (points: readonly SeriesPoint[]) => points.filter((point, index) => point.date >= '2025' || point.date < '1997' || index % 2 === 0)
-const SHARES: InstrumentSeries = { key: 'shares', label: 'Qa US Shares ETF', points: US_PRICE.filter((point) => point.date >= '2025' || new Date(point.date).getUTCDay() === 5) }
-const spreadLine = (grade: GradeKey): CreditOverview['spreads'][string] => {
-  const series: InstrumentSeries = { key: grade, label: gradeLabel(grade), points: lighter(SPREADS[grade]) }
-  return { key: grade, label: gradeLabel(grade), term: GRADES.find((item) => item.key === grade)!.short, series, ranges: rangesFor([series], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE), middle: middleOf(MONTHS[grade]), besideShares: rangesFor([{ ...series, points: series.points.filter((point) => point.date >= SHARES.points[0].date) }], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE).map((range) => range.key === 'All' ? { ...range, from: SHARES.points[0].date } : range) }
-}
 const EARNED = [['now', 'Today', LAST_DAY], ['1y', 'A year ago', '2025-12-18'], ['2021', 'End of 2021', '2021-12-31'], ['2008', 'End of 2008', '2008-12-26'], ['2007', 'June 2007', '2007-06-29']] as const
-const owes = [...ISSUERS].sort((a, b) => b.debt - a.debt)[0]
-const thisMonth = ISSUANCE[ISSUANCE.length - 1]
+/** What moved spreads, on the day it became known. */
+const HAPPENED: readonly (readonly [date: string, label: string])[] = [
+  ['1990-02-13', 'High-yield dealer fails'], ['1998-08-17', 'Russia defaults'], ['2001-12-03', 'Energy trader fails'], ['2008-09-15', 'Banking crisis'], ['2011-08-05', 'US rating cut'], ['2016-02-11', 'Oil price low'], ['2020-03-23', 'Fed to buy corporate bonds'],
+  ['2022-03-16', 'First rate rise'], ['2023-03-10', 'Bank failures'], ['2025-04-03', 'US tariffs'],
+]
+/** Firms that missed a payment in 12 months, percent. */
+const DEFAULTS: Record<GradeKey, SeriesPoint[]> = {
+  investment: monthlySeries('1990-01', { seed: 3401, noise: 0.012, absolute: true, decimals: 3, through: [['1990-01', 0.12], ['1991-06', 0.22], ['1995-01', 0.03], ['1998-01', 0.04], ['2002-07', 0.44], ['2005-06', 0.04], ['2007-06', 0.02], ['2009-05', 0.42], ['2011-06', 0.05], ['2014-06', 0.03], ['2016-06', 0.08], ['2018-06', 0.03], ['2020-11', 0.17], ['2021-12', 0.03], ['2023-12', 0.11], ['2025-04', 0.07], ['2026-11', 0.1]] }).map((point) => (point.date === '2026-11' ? { ...point, value: 0.1 } : point)),
+  'high-yield': monthlySeries('1990-01', { seed: 3403, noise: 0.13, absolute: true, decimals: 2, through: [['1990-01', 5.4], ['1991-06', 11.8], ['1994-12', 1.9], ['1997-06', 2], ['2001-12', 10.4], ['2004-12', 2.3], ['2007-06', 1.6], ['2009-11', 13.6], ['2011-04', 2.2], ['2014-06', 1.9], ['2016-08', 5.2], ['2018-12', 2.4], ['2020-10', 8.4], ['2021-12', 1.4], ['2023-12', 4.9], ['2025-03', 4.4], ['2026-11', 3.4]] }),
+}
+const AT: Record<GradeKey, 0 | 1> = { investment: 0, 'high-yield': 1 }
+/** What falls due within two years, of all that falls due in ten: today's is the sum of the page's own years. */
+const DUE_SOON = byKey(GRADE_KEYS, (grade) => {
+  const amounts = DUE.all.bonds.map((year) => year.amounts[grade]), now = round(((amounts[0] + amounts[1]) / sum(amounts)) * 100, 1), high = grade === 'high-yield'
+  const away: [string, number][] = [['2000-03', 1.5], ['2003-06', 4], ['2007-06', 1], ['2009-03', 5.5], ['2012-06', 0], ['2015-06', -2.5], ['2017-12', -2], ['2020-03', 1], ['2021-09', -3.5], ['2023-12', 2.5], ['2025-03', 1.5]]
+  return monthlySeries('2000-03', { seed: high ? 3409 : 3407, noise: 0.35, absolute: true, decimals: 1, through: [...away.map(([date, value]): [string, number] => [date, now + value * (high ? 1.2 : 0.8)]), ['2026-09', now]] }, { to: '2026-09' }).filter(({ date }) => Number(date.slice(5)) % 3 === 0).map((point) => (point.date === '2026-09' ? { ...point, value: now } : point))
+})
+/** New bonds over 12 months. Where every month is on the page they are added up; the years before lead to the first such sum. */
+const NEW_BONDS = byKey(GRADE_KEYS, (grade) => {
+  const whole = ISSUANCE.filter((month) => !month.partial), added = whole.slice(11).map(({ month }, index) => ({ date: month, value: sum(whole.slice(index, index + 12).map(({ grades }) => grades[AT[grade]])) })), first = added[0]
+  const path: [string, number][] = grade === 'investment'
+    ? [['2005-01', 0.5], ['2007-06', 0.68], ['2008-12', 0.52], ['2010-01', 0.7], ['2012-12', 0.8], ['2015-12', 0.96], ['2018-12', 0.88], ['2020-12', 1.42], ['2021-12', 1.12], ['2022-12', 0.92], ['2023-12', 0.93]]
+    : [['2005-01', 0.52], ['2007-06', 0.6], ['2008-12', 0.2], ['2010-06', 0.88], ['2012-12', 1.18], ['2015-12', 0.94], ['2018-12', 0.68], ['2020-12', 1.55], ['2021-11', 1.75], ['2022-12', 0.4], ['2023-12', 0.68]]
+  const before = monthlySeries('2005-01', { seed: grade === 'investment' ? 3411 : 3413, noise: 0.012, decimals: 4, through: [...path, [first.date, 1]] }, { to: '2024-11' }).map(({ date, value }) => ({ date, value: Math.round((value * first.value) / 1e8) * 1e8 }))
+  return [...before, ...added]
+})
+/** Downgrades, of all changes of rating in 12 months. */
+const DOWNGRADES: Record<GradeKey, SeriesPoint[]> = {
+  investment: monthlySeries('1995-01', { seed: 3417, noise: 0.9, absolute: true, decimals: 0, through: [['1995-01', 48], ['1997-12', 43], ['2002-09', 81], ['2006-06', 52], ['2009-06', 84], ['2011-01', 47], ['2014-06', 42], ['2016-03', 63], ['2018-03', 46], ['2020-08', 83], ['2022-03', 34], ['2024-01', 51], ['2026-11', 46]] }),
+  'high-yield': monthlySeries('1995-01', { seed: 3419, noise: 1, absolute: true, decimals: 0, through: [['1995-01', 51], ['1997-12', 47], ['2001-12', 80], ['2004-12', 46], ['2009-04', 90], ['2011-01', 41], ['2014-06', 45], ['2016-03', 72], ['2018-03', 48], ['2020-07', 91], ['2021-12', 29], ['2023-10', 64], ['2025-03', 61], ['2026-11', 57]] }),
+}
+const COUNT: InstrumentUnit = { kind: 'percent', decimals: 0 }
 
-/** Firms that missed a payment in the last 12 months, percent. */
-const FAILED: Record<GradeKey, number> = { investment: 0.1, 'high-yield': 3.4 }
-const factsOf = (grade: GradeKey): InstrumentFact[] => {
-  const at = GRADE_KEYS.indexOf(grade), other = GRADE_KEYS[1 - at], group = GRADES[at].label.split(' ')[0]
+/** The readings the spread of a grade is studied by. */
+function measuresOf(grade: GradeKey): StudyMeasure[] {
+  const read = (measure: Omit<StudyMeasure, 'place' | 'usual'>): StudyMeasure => ({ ...measure, ...standing(measure.points) })
   return [
-    { key: 'other', label: `Extra yield, ${gradeLabel(other).toLowerCase()}`, value: { number: latest(SPREADS[other]).value, unit: SPREAD } },
-    { key: 'yield', label: `Yield, ${gradeLabel(grade).toLowerCase()}`, value: { number: NOW[grade], unit: EXACT } },
-    { key: 'place', label: 'Months with lower extra yield', value: { number: HISTORY[grade]['1973'].lower, unit: { kind: 'percent', decimals: 0 } }, note: 'since 1973' },
-    { key: 'defaults', label: `${group}, defaults in 12 months`, value: { number: FAILED[grade], unit: PERCENT }, note: 'Nov 2026' },
-    { key: 'due', label: `${group}, due by end of 2028`, value: { number: DUE.all.bonds[0].amounts[grade] + DUE.all.bonds[1].amounts[grade], unit: DOLLARS } },
-    { key: 'new', label: `${group}, new bonds in December`, value: { number: thisMonth.grades[at], unit: DOLLARS }, note: 'so far' },
+    read({ key: 'yield', label: 'Yield', name: 'Yield of new bonds', unit: EXACT, points: lighter(SPREADS[grade]).filter(({ date }) => date >= US[MATCHED[grade]][0].date).map(({ date }) => ({ date, value: companyYield(grade, date) })) }),
+    read({ key: 'defaults', label: 'Default rate', name: 'Missed payments, 12 months', unit: grade === 'investment' ? EXACT : PERCENT, points: DEFAULTS[grade].map(({ date, value }) => ({ date, value: round(value, grade === 'investment' ? 2 : 1) })) }),
+    read({ key: 'downgrades', label: 'Downgrades', name: 'Share of rating changes, 12 months', unit: COUNT, points: DOWNGRADES[grade] }),
+    read({ key: 'due', label: 'Due soon', name: 'Debt due within 2 years', unit: PERCENT, draw: 'steps', points: DUE_SOON[grade] }),
+    read({ key: 'new', label: 'New borrowing', name: 'Bonds sold, 12 months', unit: DOLLARS, points: NEW_BONDS[grade] }),
+    read({ key: 'banks', label: 'Bank lending', name: 'Banks tightening, less easing', unit: COUNT, draw: 'steps', points: REFINANCING.banks.large.map(({ quarter, net }) => ({ date: quarter, value: net })) }),
   ]
 }
+const studyOf = (grade: GradeKey): StudyView => {
+  const series: InstrumentSeries[] = [{ key: grade, label: gradeLabel(grade), points: lighter(SPREADS[grade]) }]
+  return {
+    series, unit: SPREAD, ranges: rangesFor(series, ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE), marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })),
+    next: { label: 'Fed decision', date: nextDecision('USD', LAST_DAY), href: boardHref('central-bank', 'federal-reserve') }, measures: measuresOf(grade), usualLabel: 'Usual range, 20 years',
+  }
+}
+
+/** Other markets for corporate bonds: why each is there, and for each grade it sells, the tie with the US one and its change over a year. */
+type Around = readonly [tie: number, year: number] | null
+const AROUND: readonly (readonly [name: string, group: string, basis: string, investment: Around, high: Around])[] = [
+  ['Euro area', 'Europe', 'many US companies borrow there', [0.8, -0.07], [0.9, -0.24]], ['United Kingdom', 'Europe', 'bought by the same investors', [0.7, -0.03], [0.8, 0.12]], ['Sweden', 'Europe', 'mostly property companies', [0.5, -0.11], [0.6, -0.46]],
+  ['Switzerland', 'Europe', 'foreign companies borrow there', [0.4, 0.02], null], ['Poland', 'Europe', 'banks and energy, sold in euros', [0.5, -0.16], [0.6, -0.31]],
+  ['Canada', 'Americas', 'banks and pipelines', [0.8, -0.05], [0.8, -0.09]], ['Mexico', 'Americas', 'borrows in dollars', [0.6, 0.09], [0.7, 0.37]], ['Brazil', 'Americas', 'borrows in dollars', [0.5, 0.14], [0.6, 0.52]], ['Chile', 'Americas', 'mines and power companies', null, [0.4, 0.18]],
+  ['Australia', 'Asia and Pacific', 'mostly banks', [0.6, -0.04], null], ['Japan', 'Asia and Pacific', 'sold mostly at home', [0.3, 0.06], null], ['South Korea', 'Asia and Pacific', 'exporters borrow in dollars', [0.5, -0.09], null],
+  ['China', 'Asia and Pacific', 'mostly property companies', [0.2, -0.12], [0.3, -0.88]], ['India', 'Asia and Pacific', 'power and transport', [0.4, -0.1], [0.5, -0.41]], ['Indonesia', 'Asia and Pacific', 'coal and property', null, [0.5, 0.21]], ['South Africa', 'Africa', 'mines and telecoms', [0.4, 0.05], [0.5, -0.19]],
+]
+const connectionsOf = (grade: GradeKey): Connection[] => AROUND.flatMap(([name, group, basis, ...by], index): Connection[] => {
+  const found = by[AT[grade]]
+  if (!found) return []
+  const { mini, change } = yieldBeside(SPREADS[grade], found[0], found[1], 3501 + index * 7)
+  return [{ key: name.toLowerCase().replace(/ /g, '-'), kind: 'credit', name, ...(name === 'United Kingdom' && { short: 'UK' }), group, basis, tie: found[0], mini, change: { ...change, period: `${change.period}, ${GRADES[AT[grade]].short.toLowerCase()}` } }]
+})
 
 export const OVERVIEW: CreditOverview = {
-  facts: byKey(GRADE_KEYS, factsOf),
-  spreads: byKey(GRADE_KEYS, spreadLine),
-  shares: SHARES,
-  sharesRanges: rangesFor([SHARES], ['1Y', '5Y', '10Y', 'All'], PRICE_ONLY),
-  recessions: RECESSIONS,
+  studies: byKey(GRADE_KEYS, studyOf),
   earned: EARNED.map(([key, label, date]) => ({
     key, label, date,
     parts: GRADE_KEYS.map((grade) => {
@@ -203,13 +247,8 @@ export const OVERVIEW: CreditOverview = {
     }),
   })),
   history: HISTORY,
-  connections: [
-    { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'companies pay on top of these', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
-    { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'its rate moves loan costs' },
-    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'where they borrow' },
-    { key: 'qabnd', kind: 'fund', name: FUND_NAMES.QABND, href: boardHref('fund', 'qabnd'), basis: '24.1% of it lends to companies' },
-    { key: owes.key, kind: 'company', name: owes.name, href: owes.href!, basis: 'most bonds outstanding here' },
-  ],
+  connections: byKey(GRADE_KEYS, connectionsOf),
+  lastYear: byKey(GRADE_KEYS, (grade) => trendOver(SPREADS[grade], '1Y', RATE_CHANGE).mini),
 }
 
 /* ---------- Companies ---------- */

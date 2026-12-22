@@ -2,27 +2,25 @@ import type { SplitPart, TreemapGroup } from '../../instruments/charts'
 import type { EventLane, LaneEvent } from '../../instruments/charts-time'
 import type {
   BigDays, CompanyList, CompanySet, CompanySort, CountryCalendar, CountryCompanies, CountryOverview, CountryLead, LineMark, ListedCompany, MarketFrame,
-  OutsideCompany, OutsideEarners, PastRelease, ReleaseHistory, ReleaseMoves, ReturnWindow, SectorPair, SplitRow, StateRow,
+  OutsideCompany, OutsideEarners, PastRelease, ReleaseHistory, ReleaseMoves, ReturnWindow, SectorPair, SplitRow,
 } from '../../instruments/country'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '../../instruments/format'
-import { fallWords } from '../../instruments/falls'
 import type { MapIndustry } from '../../instruments/market-map'
 import type { StudyMeasure, StudyView } from '../../instruments/study'
 import { asKnownOn, released } from '../../instruments/known'
 import { timeOf } from '../../instruments/series'
-import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
+import type { Connection, InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
 import { bankOf, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
 import { boardHref } from './board'
-import { FUND_NAMES, weightIn } from './companies'
-import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type DollarYears, type OwnMarket } from './countries'
-import { beside as movesWith, changeOver, commonStart, fallsOf, latest, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
+import { countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
+import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
 import { inMoney as ofMoney } from './fund-views'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { inflationAsOf, RELEASES } from './macro'
-import { addDays, BESIDE, besideMarket, datesOf, DAY, FUND_PRICE, inMoney, localMarket, marketIn, MARKETS, rateOf, remember, RULES, upTo, weekdayAfter, weekdayOn, type CountrySlug, type ReleaseRule } from './markets'
-import { OIL_PRICE, rateBetween } from './prices'
+import { addDays, BESIDE, besideMarket, datesOf, DAY, inMoney, localMarket, marketIn, MARKETS, rateOf, remember, RULES, upTo, weekdayAfter, weekdayOn, type CountrySlug, type ReleaseRule } from './markets'
+import { rateBetween } from './prices'
 import { LAST_DAY, monthlySeries, seeded, withPayouts } from './seed'
 import { lastDays, monthsAfter, round, valueOn } from './sums'
 
@@ -152,9 +150,8 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
   // The largest part takes the rounding, so the parts add up as written.
   const largest = parts.reduce((most, part) => (Math.abs(part.value) > Math.abs(most.value) ? part : most))
   largest.value = round(largest.value + total - parts.reduce((sum, part) => sum + part.value, 0), 1)
-  const worst = fallsOf(mine, { most: 1 }).falls[0]
   return {
-    from, to, currency, series, put: START, worth: latest(mine).value, parts, fall: worst ? { depth: worst.depth, from: worst.from, low: worst.low, words: long ? fallWords(worst) : `${formatInstrumentDate(worst.from)} to ${formatInstrumentDate(worst.low)}, ${worst.recovered ? `back ${formatInstrumentDate(worst.recovered)}` : 'not back yet'}` } : null,
+    from, to, currency, series, put: START, worth: latest(mine).value, parts,
     total: { name: long ? 'Return a year' : 'Return', value: total },
     range: {
       key: 'window', from,
@@ -312,7 +309,6 @@ const shareThen = (key: string, share: number) => {
 }
 
 const worldThen = (known: string | null) => latest(upTo(besideMarket('world', 'USD'), known)).value / latest(besideMarket('world', 'USD')).value
-const worldValue = (known: string | null) => WORLD_VALUE * 1e12 * worldThen(known)
 
 /** What each listed company weighs in the market on the page's day, in percent. The ones not listed yet are left out. */
 function listedOn(slug: CountrySlug, known: string | null): Listed[] {
@@ -514,30 +510,6 @@ function asKnown(slug: CountrySlug, key: Statistic, known: string | null): Serie
   return asKnownOn(points, known ?? LAST_DAY, known && revised ? printings : undefined)
 }
 
-const STATE: readonly { key: Statistic; name: string; slug: string; kind: 'macro' | 'central-bank' | 'yields' }[] = [
-  { key: 'growth', name: 'Growth', slug: 'growth', kind: 'macro' }, { key: 'inflation', name: 'Inflation', slug: 'inflation', kind: 'macro' }, { key: 'unemployment', name: 'Unemployment', slug: 'unemployment', kind: 'macro' },
-  { key: 'policy', name: 'Policy rate', slug: '', kind: 'central-bank' }, { key: 'tenYear', name: '10-year yield', slug: '', kind: 'yields' }, { key: 'debt', name: 'Public debt', slug: 'public-debt', kind: 'macro' },
-]
-/** How far the country beside stood from its figure of today, at the end of 2024. */
-const BEFORE: Record<Statistic, number> = { growth: 0.6, inflation: 0.4, unemployment: 0.5, policy: 0.9, tenYear: 0.2, debt: 1.8 }
-
-function stateRows(slug: CountrySlug, { beside, known }: CountryChoice): StateRow[] {
-  const bank = slug === 'portugal' ? 'european-central-bank' : 'bank-of-japan'
-  return STATE.map(({ key, name, slug: page, kind }) => {
-    const points = asKnown(slug, key, known), now = latest(points)
-    const recent = points.filter((point) => point.date >= monthsAfter(now.date, -240)).map((point) => point.value)
-    const sorted = [...recent].sort((a, b) => a - b), at = (share: number) => sorted[Math.round((sorted.length - 1) * share)]
-    const other = beside ? countryFigures(beside)[key] : null
-    return {
-      key, name, value: now.value, date: key === 'policy' || key === 'tenYear' ? known ?? LAST_DAY : now.date, unit: key === 'policy' || key === 'tenYear' ? RATE : PERCENT,
-      href: boardHref(kind, kind === 'macro' ? `${slug}-${page}` : kind === 'yields' ? slug : bank),
-      ...(slug === 'portugal' && key === 'policy' ? { shared: 'euro area' } : {}),
-      low: sorted[0], high: sorted.at(-1)!, middle: [at(0.25), at(0.75)] as const,
-      ...(beside ? { beside: { name: BESIDE[beside].name, value: other === null ? null : round(other + (known ? BEFORE[key] : 0), key === 'policy' || key === 'tenYear' ? 2 : 1) } } : {}),
-    }
-  })
-}
-
 /* ---------- Overview: the rest ---------- */
 
 const OUTPUT: Record<CountrySlug, Record<string, number>> = {
@@ -555,27 +527,6 @@ function sectorPairs(slug: CountrySlug, choice: CountryChoice, by: 'value' | 'pr
   const largest = pairs.reduce((most, pair) => (pair.market > most.market ? pair : most))
   largest.market = round(largest.market + 100 - pairs.reduce((sum, pair) => sum + pair.market, 0), 1)
   return pairs.map((pair) => ({ ...pair, gap: round(pair.market - pair.output, 1) })).sort((a, b) => b.gap - a.gap)
-}
-
-type Tie = readonly [key: string, name: string, href: string | undefined, threeMonths: number, year: number, fiveYears: number, steady: number]
-const TIES: Record<CountrySlug, readonly Tie[]> = {
-  portugal: [
-    ['spain', 'Spain, largest customer', undefined, 0.8, 0.8, 0.8, 0.08], ['world', 'World stocks', boardHref('fund', 'qawld'), 0.5, 0.6, 0.6, 0.18], ['oil', 'Crude oil', boardHref('commodity', 'crude-oil'), 0.1, 0.3, 0.4, 0.34],
-    ['copper', 'Copper', boardHref('commodity', 'copper'), 0.2, 0.3, 0.3, 0.2], ['us10', 'US 10-year yield', boardHref('yields', 'united-states'), -0.3, -0.1, 0.1, 0.4], ['dollar', 'US dollar', boardHref('currency', 'us-dollar'), -0.1, -0.2, -0.3, 0.22],
-  ],
-  japan: [
-    ['dollar', 'US dollar against the yen', boardHref('currency', 'japanese-yen'), 0.4, 0.6, 0.5, 0.42], ['world', 'World stocks', boardHref('fund', 'qawld'), 0.6, 0.6, 0.6, 0.12], ['chips', 'Chip makers', undefined, 0.7, 0.5, 0.5, 0.26],
-    ['us10', 'US 10-year yield', boardHref('yields', 'united-states'), 0.1, 0.3, 0.3, 0.38], ['china', 'China, largest customer', undefined, 0.2, 0.3, 0.3, 0.2], ['oil', 'Crude oil', boardHref('commodity', 'crude-oil'), -0.2, -0.1, 0.1, 0.3],
-  ],
-}
-function links(slug: CountrySlug, known: string | null): CountryOverview['links'] {
-  const rows = (months: number, pick: (tie: Tie) => number) => TIES[slug].map((tie, index): RankedRow => {
-    const [key, name, href, , , five, steady] = tie
-    // On an earlier day each period had a figure of its own: the shorter it is, the further from today's.
-    const random = seeded(1500 + index * 9 + slug.length + months)
-    return { key, name, href, value: known ? round(Math.max(-0.9, Math.min(0.9, five + (random() - 0.5) * 2 * steady * (months < 12 ? 1.6 : months < 60 ? 1 : 0.3))), 1) : pick(tie) }
-  }).sort((a, b) => Math.abs(b.value!) - Math.abs(a.value!))
-  return [{ key: '3M', label: '3 months', rows: rows(3, (tie) => tie[3]) }, { key: '1Y', label: '1 year', rows: rows(12, (tie) => tie[4]) }, { key: '5Y', label: '5 years', rows: rows(60, (tie) => tie[5]) }]
 }
 
 const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; before: readonly Omit<LineMark, 'key'>[] }> = {
@@ -611,14 +562,19 @@ function changes(slug: CountrySlug, choice: CountryChoice, from: string): LineMa
   return [...CHANGED[slug][choice.known ? 'before' : 'now'], ...growth.map((item) => ({ date: item.date, title: 'Growth published', figure: formatInstrumentValue(item.published, PERCENT), href: boardHref('macro', `${slug}-growth`) }))]
     .map((mark) => ({ ...mark, key: mark.date })).sort((a, b) => a.date.localeCompare(b.date))
 }
-export const tieOf = (slug: CountrySlug, key: string, known: string | null = null): number => TIES[slug].find((tie) => tie[0] === key)![known ? 5 : 4]
-/** The countries around Portugal: what ties them, the link of the two markets over one year, and the market's last 12 months now and at the end of 2024, in euros. Null where the site holds the market itself. */
-const AROUND_PORTUGAL: readonly (readonly [slug: string, name: string, group: string, basis: string, tie: number, year: readonly [now: number, before: number] | null])[] = [
-  ['italy', 'Italy', 'Europe', 'buys 4% of its exports', 0.8, [18.1, 12.4]], ['france', 'France', 'Europe', 'buys 13% of its exports', 0.7, [9.7, -2.6]], ['germany', 'Germany', 'Europe', 'buys 11% of its exports', 0.6, [15.2, 17.9]],
-  ['united-kingdom', 'United Kingdom', 'Europe', 'buys 5% of its exports', 0.6, [11.4, 5.3]], ['greece', 'Greece', 'Europe', 'its yields move together', 0.5, [24.6, 12.8]], ['netherlands', 'Netherlands', 'Europe', 'sells it 5% of its imports', 0.5, [7.9, 10.6]],
-  ['united-states', 'United States', 'Americas', 'buys 7% of its exports', 0.5, null], ['brazil', 'Brazil', 'Americas', 'sells it crude oil', 0.4, [6.3, -9.8]], ['canada', 'Canada', 'Americas', 'trades little with it', 0.4, [10.8, 16.7]],
-  ['japan', 'Japan', 'Asia and Pacific', 'trades little with it', 0.3, null], ['china', 'China', 'Asia and Pacific', 'sells it 5% of its imports', 0.2, null], ['india', 'India', 'Asia and Pacific', 'trades little with it', 0.2, [8.8, 11.2]],
-]
+/** The countries around each market: why each is there, and how closely the two markets moved over a year. */
+const AROUND: Record<CountrySlug, readonly (readonly [key: string, basis: string, tie: number])[]> = {
+  portugal: [
+    ['spain', 'buys 26% of its exports', 0.8], ['italy', 'buys 4% of its exports', 0.8], ['france', 'buys 13% of its exports', 0.7], ['germany', 'buys 11% of its exports', 0.6], ['united-kingdom', 'buys 5% of its exports', 0.6],
+    ['greece', 'its yields move together', 0.5], ['netherlands', 'sells it 5% of its imports', 0.5], ['united-states', 'buys 7% of its exports', 0.5], ['brazil', 'sells it crude oil', 0.4], ['canada', 'trades little with it', 0.4],
+    ['japan', 'trades little with it', 0.3], ['china', 'sells it 5% of its imports', 0.2], ['india', 'trades little with it', 0.2],
+  ],
+  japan: [
+    ['united-states', 'buys most of its cars', 0.6], ['south-korea', 'buys its chip machines', 0.6], ['taiwan', 'sells it chips', 0.5], ['australia', 'sells it coal and gas', 0.5], ['germany', 'also exports cars', 0.5], ['hong-kong', 'buys its electronics', 0.4],
+    ['france', 'trades little with it', 0.4], ['united-kingdom', 'trades little with it', 0.4], ['china', 'its largest customer', 0.3], ['india', 'builds its cars', 0.3], ['canada', 'sells it coal and wheat', 0.3], ['brazil', 'sells it iron ore', 0.2],
+  ],
+}
+const PART_OF_WORLD: Record<string, string> = { 'Asia Pacific': 'Asia and Pacific' }
 
 /** Each company and industry of the market with its last 12 months, for the market's map. */
 export const countryMap = remember((slug: CountrySlug, { currency, known }: CountryChoice): { value: number; industries: MapIndustry[] } => {
@@ -636,38 +592,19 @@ export const countryMap = remember((slug: CountrySlug, { currency, known }: Coun
   }
 })
 
-const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 'crude-oil'), fund: boardHref('fund', 'qawld') }
-
-/** A past page leaves out the ones that rest on today's weights and shares. */
-const connections = (slug: CountrySlug, choice: CountryChoice) => connectionsOf(slug, choice).filter(({ basis }) => choice.known === null || !/\d/.test(basis))
-function connectionsOf(slug: CountrySlug, { currency, known }: CountryChoice): Connection[] {
-  const spec = MARKETS[slug], against = currency === spec.currency ? 'USD' : currency, itsMoney = `its currency, in ${MONEY_NAMES[against]}`, tenYear = statistic(slug, 'tenYear')
-  // Every price here is in the reader's currency, like the rest of the page.
-  const priceIn = { ...PRICE_CHANGE, basis: `price${ofMoney(currency)}` as const }
-  const trendOver = (points: readonly SeriesPoint[], range: '1Y', shown: Parameters<typeof trend>[2]) => trend(upTo(points, known), range, shown)
-  const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(inMoney(OIL_PRICE, 'USD', currency, 4), '1Y', priceIn) }
-  const fund = { key: 'fund', kind: 'fund' as const, name: FUND_NAMES.QAWLD, href: HREF.fund, ...trendOver(inMoney(FUND_PRICE, 'USD', currency, 4), '1Y', priceIn) }
-  const yields = { key: 'yields', kind: 'yields' as const, name: `${spec.short} yields`, href: boardHref('yields', slug), basis: 'what its state pays to borrow', ...trendOver(tenYear, '1Y', RATE_CHANGE) }
-  if (slug === 'portugal') {
-    // A neighbour's own market where the site holds it; the figures above, taken from euros, where it does not.
-    const held = (key: string) => (key in MARKETS ? marketIn(key as CountrySlug, currency) : besideMarket(key, currency)), day = known ?? LAST_DAY, before = `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`
-    const rate = rateBetween('EUR', currency), fromEuros = (change: number) => (currency === 'EUR' ? change : round(((1 + change / 100) * valueOn(rate, day) / valueOn(rate, before) - 1) * 100, 1))
-    return [
-      { key: 'spain', kind: 'country', name: 'Spain', group: 'Europe', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(held('spain'), '1Y', priceIn), tie: tieOf(slug, 'spain', known) },
-      ...AROUND_PORTUGAL.map(([key, name, group, basis, tie, year], index): Connection => ({
-        key, kind: 'country', name, group, href: boardHref('country', key), basis, tie,
-        ...(year ? movesWith(upTo(marketIn(slug, currency), known), tie, fromEuros(year[known ? 1 : 0]), 72 + index, priceIn) : trendOver(held(key), '1Y', priceIn)),
-      })),
-    ]
-  }
-  return [
-    { ...fund, basis: `${weightIn('japan')}% of its weight is here` },
-    { key: 'yen', kind: 'currency', name: 'Japanese yen', href: boardHref('currency', 'japanese-yen'), basis: itsMoney, ...trendOver(rateBetween('JPY', against), '1Y', PRICE_CHANGE) },
-    { key: 'boj', kind: 'central-bank', name: 'Bank of Japan', href: boardHref('central-bank', 'bank-of-japan'), basis: 'sets its rate' },
-    yields,
-    { key: 'china', kind: 'country', name: 'China', href: boardHref('country', 'china'), basis: 'buys 18% of its exports', ...trendOver(besideMarket('china', currency), '1Y', priceIn) },
-    { ...oil, basis: 'largest import, 10% of the total' },
-  ]
+/** The countries around it. A past page leaves out the reasons that rest on today's shares. */
+function connections(slug: CountrySlug, { currency, known }: CountryChoice): Connection[] {
+  // Every market here is in the reader's currency, like the rest of the page, and says what the Countries page says.
+  const priceIn = { ...PRICE_CHANGE, basis: `price${ofMoney(currency)}` as const }, year = known ? known.slice(0, 4) : null
+  const { rows, years } = countriesView(currency, OWN_MARKETS, dollarYears(currency)), at = year ? years.findIndex((date) => date.startsWith(year)) : years.length - 1
+  const held = (key: string) => (key in MARKETS ? marketIn(key as CountrySlug, currency) : key in OWN_MARKETS ? besideMarket(key, currency) : null)
+  return AROUND[slug].filter(([, basis]) => known === null || !/\d/.test(basis)).map(([key, basis, tie], index): Connection => {
+    const { name, region } = countryFigures(key), own = held(key)
+    return {
+      key, kind: 'country', name, group: PART_OF_WORLD[region] ?? region, href: boardHref('country', key), basis, tie,
+      ...(own ? trend(upTo(own, known), '1Y', priceIn) : movesWith(upTo(marketIn(slug, currency), known), tie, rows.find((row) => row.key === key)!.history.year[at]!, 72 + index, priceIn)),
+    }
+  })
 }
 
 /** What makes this country's market its own, in the one block that differs from country to country. */
@@ -700,35 +637,15 @@ function leadOf(slug: CountrySlug, known: string | null): CountryLead {
 }
 
 export const countryOverview = remember((slug: CountrySlug, choice: CountryChoice): CountryOverview => {
-  const { currency, known } = choice, spec = MARKETS[slug], figures = countryFigures(slug), day = lastDay(choice)
+  const { currency, known } = choice, spec = MARKETS[slug], day = lastDay(choice)
   // A published level stays as published, whatever the reader's currency (`reader-money.ts`).
   const market = upTo(localMarket(slug), known)
-  const priced = PRICE_TO_PROFIT(slug).filter((point) => point.date <= day.slice(0, 7)), now = latest(priced).value
-  const below = Math.round((priced.filter((point) => point.value < now).length / priced.length) * 100)
-  const value = marketValue(slug, currency, known)
-  // The reader's own money says nothing about itself: it is then read against the dollar.
-  const against = currency === spec.currency ? 'USD' : currency
-  const rate = upTo(Object.entries(rateOf(spec.currency, against)).map(([date, value]) => ({ date, value })), known)
-  // The first release of its calendar, large or not.
-  const next = eventsOf(slug, { ...choice, beside: null }).find((event) => event.date > day && (event.lane === 'economy' || event.lane === 'bank'))!
-  const inflation = latest(asKnown(slug, 'inflation', known)), policy = latest(asKnown(slug, 'policy', known))
-  const facts: InstrumentFact[] = [
-    { key: 'value', label: 'Market value', value: { number: Math.round(value), unit: { kind: 'money-compact', currency } }, note: `${round((marketValue(slug, 'USD', known) / worldValue(known)) * 100, figures.value < 1 ? 2 : 1)}% of the world` },
-    { key: 'priced', label: 'Price to expected profit', value: { number: now, unit: { kind: 'index' } }, note: `higher than ${below}% of months` },
-    { key: 'currency', label: `${spec.money.replace(/^./, (letter) => letter.toUpperCase())} in ${MONEY_NAMES[against]}`, value: { number: changeOver(rate, '1Y', PRICE_CHANGE)!.value, unit: PERCENT, signed: 'price' }, note: 'in 1 year' },
-    { key: 'policy', label: 'Policy rate', value: { number: policy.value, unit: RATE }, note: slug === 'portugal' ? 'euro area' : 'Bank of Japan' },
-    { key: 'inflation', label: 'Inflation', value: { number: inflation.value, unit: PERCENT }, note: formatInstrumentDate(inflation.date) },
-    { key: 'next', label: 'Next release', value: { date: next.date }, note: next.title },
-  ]
   const from = addDays(day, -90)
   return {
-    facts,
     lead: leadOf(slug, known),
     sectors: { byValue: sectorPairs(slug, choice, 'value'), byProfit: sectorPairs(slug, choice, 'profit'), year: known ? '2023' : '2025' },
-    state: stateRows(slug, choice),
-    links: links(slug, known),
     recent: { points: market.filter((point) => point.date >= from), marks: changes(slug, choice, from), unit: { kind: 'index' }, name: spec.index },
-    connections: connections(slug, choice), pricesIn: `in ${MONEY_NAMES[currency]}`,
+    connections: connections(slug, choice),
     lastYear: trend(upTo(marketIn(slug, currency), known), '1Y', PRICE_ONLY).mini,
   }
 })
@@ -752,22 +669,23 @@ const HAPPENED: Record<CountrySlug, readonly (readonly [string, string])[]> = {
   ],
 }
 
+const ONE_OF: Record<string, string> = { EUR: 'euro', USD: 'dollar' }
+
 /** The first chapter of a country: what its market returned in every window, what happened, its next event, and the readings it is studied by. */
 export const countryStudy = remember((slug: CountrySlug, choice: CountryChoice): StudyView => {
   const { currency, known } = choice, spec = MARKETS[slug], day = lastDay(choice), own = spec.currency
   const windows = WINDOWS.map(({ key }) => ({ key, view: returnWindow(slug, choice, windowStart(key, known), day) }))
-  // The reader's own money says nothing about itself: it is then read against the dollar.
-  const against = currency === own ? 'USD' : currency
-  const priced = upTo(pricedDaily(slug), known), rate = upTo(Object.entries(rateOf(own, against)).map(([date, value]) => ({ date, value })), known)
-  const state = stateRows(slug, choice), stands = (key: Statistic) => { const { low, high, middle } = state.find((row) => row.key === key)!; return { usual: { low: middle[0], high: middle[1] }, place: { low, high, usual: middle } } }
+  // The reader's own money says nothing about itself: it is then read against the dollar. Yen are counted for one of the other.
+  const against = currency === own ? 'USD' : currency, [one, other] = own === 'JPY' ? [against, own] : [own, against]
+  const priced = upTo(pricedDaily(slug), known), rate = upTo(Object.entries(rateOf(one, other)).map(([date, value]) => ({ date, value })), known)
   const figure = (key: Statistic) => asKnown(slug, key, known), page = (name: string) => boardHref('macro', `${slug}-${name}`)
   const measures: StudyMeasure[] = [
     { key: 'priced', label: 'Valuation', name: 'Price to expected profit', unit: { kind: 'index', decimals: 1 }, points: priced, ...standing(priced) },
-    { key: 'growth', label: 'Growth', name: 'Output over 12 months', href: page('growth'), unit: PERCENT, draw: 'steps', points: figure('growth'), ...stands('growth') },
-    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', href: page('inflation'), unit: PERCENT, draw: 'steps', points: figure('inflation'), ...stands('inflation') },
-    { key: 'policy', label: 'Policy rate', name: bankOf(own).name, href: boardHref('central-bank', bankOf(own).slug), unit: RATE, draw: 'steps', points: upTo(stepsOf(own).map(([date, value]) => ({ date, value })), day), ...stands('policy') },
-    { key: 'tenYear', label: '10-year yield', name: '10-year government bond yield', href: boardHref('yields', slug), unit: RATE, points: figure('tenYear'), ...stands('tenYear') },
-    { key: 'currency', label: spec.money.replace(/^./, (letter) => letter.toUpperCase()), name: `1 ${spec.money} in ${MONEY_NAMES[against]}`, href: boardHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro'), unit: { kind: 'rate' }, points: rate, ...standing(rate) },
+    { key: 'growth', label: 'Growth', name: 'Output over 12 months', href: page('growth'), unit: PERCENT, draw: 'steps', points: figure('growth'), ...standing(figure('growth')) },
+    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', href: page('inflation'), unit: PERCENT, draw: 'steps', points: figure('inflation'), ...standing(figure('inflation')) },
+    { key: 'policy', label: 'Policy rate', name: bankOf(own).name, href: boardHref('central-bank', bankOf(own).slug), unit: RATE, draw: 'steps', points: upTo(stepsOf(own).map(([date, value]) => ({ date, value })), day), ...standing(figure('policy')) },
+    { key: 'tenYear', label: '10-year yield', name: '10-year government bond yield', href: boardHref('yields', slug), unit: RATE, points: figure('tenYear'), ...standing(figure('tenYear')) },
+    { key: 'currency', label: ONE_OF[one].replace(/^./, (letter) => letter.toUpperCase()), name: `1 ${ONE_OF[one]} in ${MONEY_NAMES[other]}`, href: boardHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro'), unit: { kind: 'rate' }, points: rate, ...standing(rate) },
   ]
   const next = eventsOf(slug, choice).find((event) => event.date > day && event.lane !== 'closed' && event.lane !== 'results' && event.major)
   return {
