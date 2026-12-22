@@ -1,14 +1,14 @@
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { weightIn, weightOfCompany } from './companies'
+import { priceOf, weightIn, weightOfCompany } from './companies'
 import { companiesOf } from './country'
 import {
   changeFact, changeOver, commonStart, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangeOver, rangesFor, restOf, STATISTIC_CHANGE, trendOver, usualMove,
 } from './derive'
 import { CORE_12M, INFLATION_12M, releaseDay } from './economy'
 import { CURRENCIES, EURO_PRICE as euro, euroIn, FUND_PRICE as fundPrice, OIL_PRICE as oil } from './prices'
-import { dailySeries, LAST_DAY, LAST_MONTH, withPayouts } from './seed'
+import { LAST_DAY, LAST_MONTH, withPayouts } from './seed'
 
 /**
  * Five example instruments that prove the shared pieces. Every number is invented, and every
@@ -21,10 +21,6 @@ const published = (points: readonly SeriesPoint[]) => points.filter((point) => p
 const inflation = published(INFLATION_12M), core = published(CORE_12M)
 
 const fund = withPayouts(fundPrice, 1.6)
-const quartersPrice = dailySeries('2024-01-02', {
-  seed: 67, noise: 0.03,
-  through: [['2024-01-02', 88], ['2025-04-08', 71], [LAST_DAY, 104]],
-})
 
 const RANGES = ['1Y', '5Y', '10Y', 'All'] as const
 const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
@@ -41,7 +37,7 @@ const LINKS = {
   inflation: { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
   portugal: { key: 'pt', kind: 'country', name: 'Portugal', href: boardHref('country', 'portugal') },
   fund: { key: 'fund', kind: 'fund', name: 'Qa World Equity ETF', href: boardHref('fund', 'qawld'), ...trendOver(fundPrice, '1Y', PRICE_CHANGE) },
-  quarters: { key: 'qaq', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', ...trendOver(quartersPrice, '1Y', PRICE_CHANGE) },
+  quarters: { key: 'qaq', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', ...trendOver(priceOf('QAQ'), '1Y', PRICE_CHANGE) },
 } as const satisfies Record<string, Omit<Connection, 'basis'>>
 
 const HELD: RankedRow[] = [
