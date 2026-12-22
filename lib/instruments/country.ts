@@ -1,0 +1,227 @@
+import type { SplitPart, SplitTotal, TreemapGroup } from './charts'
+import type { EventLane, LaneEvent } from './charts-time'
+import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange } from './view'
+
+/**
+ * What a country's page and the Countries page are drawn from. As in `view.ts`, every figure
+ * arrives as a field: returns, shares, places in a range and counts are never worked out in a
+ * component. A reader's currency, the country beside and the date the page is known on are
+ * part of what is asked for, so one view holds one answer.
+ */
+
+/* ---------- Overview ---------- */
+
+/** What 10,000 became between two dates the reader chose, and why. */
+export type ReturnWindow = {
+  from: InstrumentDate
+  to: InstrumentDate
+  /** Lines from 10,000 on the first date, payouts reinvested. The reader's own money first. */
+  series: readonly InstrumentSeries[]
+  /** The whole change of each line over the window. */
+  range: SeriesRange
+  currency: string
+  /** What the first line ended at. */
+  worth: number
+  /** Points a year, adding up to `total`. */
+  parts: readonly SplitPart[]
+  total: SplitTotal
+}
+
+/** One sector on both sides: the stock market and what the country produces. */
+export type SectorPair = {
+  key: string
+  name: string
+  /** Share of the stock market, in percent. */
+  market: number
+  /** Share of the country's output, in percent. */
+  output: number
+  /** Market less output, in points, as sent. */
+  gap: number
+}
+
+/** A current value inside its own 20 years, with the country beside it as a second mark. */
+export type StateRow = {
+  key: string
+  name: string
+  href: string
+  unit: InstrumentUnit
+  value: number | null
+  missing?: string
+  date: InstrumentDate
+  /** Whose value it is when it is shared: "euro area". */
+  shared?: string
+  low: number
+  high: number
+  /** The middle half of the 20 years. */
+  middle: readonly [number, number]
+  beside?: { name: string; value: number | null }
+}
+
+/** A dated event drawn on a daily line. */
+export type LineMark = {
+  key: string
+  date: InstrumentDate
+  title: string
+  /** The figure it carries, already written: "2.00% to 1.75%". */
+  figure?: string
+  href?: string
+  /** For a daily change: percent, coloured up and down. */
+  change?: number
+}
+
+export type LinkPeriod = { key: string; label: string; rows: readonly RankedRow[] }
+
+export type CountryOverview = {
+  facts: readonly InstrumentFact[]
+  sectors: { byValue: readonly SectorPair[]; byProfit: readonly SectorPair[]; year: string }
+  state: readonly StateRow[]
+  /** Link with others, -1 to 1; each row's `mini` is the link over one year, through five years. */
+  links: readonly LinkPeriod[]
+  /** The market's last 90 days, and what changed in them. */
+  recent: { points: readonly SeriesPoint[]; marks: readonly LineMark[]; unit: InstrumentUnit; name: string }
+  connections: readonly Connection[]
+}
+
+/* ---------- Companies ---------- */
+
+/** Shares of one whole by part, in the order of the chart's parts; `money` is the whole in the reader's currency. */
+export type SplitRow = {
+  key: string
+  name: string
+  href?: string
+  basis?: string
+  /** Percent, adding to 100. */
+  shares: readonly number[]
+  money?: number
+  /** The whole market, set apart from the companies. */
+  whole?: boolean
+}
+
+export type ListedCompany = {
+  key: string
+  name: string
+  href: string
+  sector: string
+  /** Where it is based, when that is not this country. */
+  based?: string
+  value: number
+  /** Share of its sales made in this country, in percent. */
+  salesHere: number | null
+  /** Of the price, over 12 months, in percent; zero when it pays none. */
+  dividendYield: number | null
+  nextResults: InstrumentDate | null
+}
+
+export const COMPANY_SETS = ['based', 'listed', 'earns'] as const
+export type CompanySet = (typeof COMPANY_SETS)[number]
+export const COMPANY_SORTS = ['value', 'salesHere', 'dividendYield', 'nextResults'] as const
+export type CompanySort = (typeof COMPANY_SORTS)[number]
+
+/** One answer of the list: the rows this reader may see, and how many there are. */
+export type CompanyList = {
+  rows: readonly ListedCompany[]
+  total: number
+  sectors: readonly string[]
+  /** The largest value in the set, so that bars keep one scale. */
+  largest: number
+}
+
+export type OutsideEarners = { rows: readonly RankedRow[]; sectors: readonly string[] }
+
+export type MarketFrame = { date: InstrumentDate; groups: readonly TreemapGroup[] }
+
+export type CountryCompanies = {
+  /** Dates the market can be drawn on, oldest first. */
+  dates: readonly InstrumentDate[]
+  regions: readonly string[]
+  /** The whole market first, then its largest companies by value. */
+  earned: readonly SplitRow[]
+  salesYear: string
+  concentration: { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
+  owners: { parts: readonly string[]; rows: readonly SplitRow[]; date: InstrumentDate }
+}
+
+/* ---------- Calendar ---------- */
+
+export type ReleaseMeasure = { key: string; label: string; unit: InstrumentUnit }
+/** The typical daily change, close to close, on the day each release came out. */
+export type ReleaseMoves = { rows: readonly RankedRow[]; ordinary: number }
+
+export type PastRelease = {
+  /** The day it came out. */
+  date: InstrumentDate
+  /** The period it measures. */
+  period: InstrumentDate
+  published: number
+  /** The middle of published forecasts; null when there were none. */
+  expected: number | null
+  /** Change of the market at that day's close, in percent. */
+  move: number
+}
+export type ReleaseHistory = { key: string; label: string; href?: string; unit: InstrumentUnit; items: readonly PastRelease[] }
+
+export type BigDays = { from: InstrumentDate; points: readonly SeriesPoint[]; up: readonly LineMark[]; down: readonly LineMark[] }
+
+export type CountryCalendar = {
+  today: InstrumentDate
+  from: InstrumentDate
+  to: InstrumentDate
+  lanes: readonly EventLane[]
+  events: readonly LaneEvent[]
+  history: readonly ReleaseHistory[]
+  market: { name: string; unit: InstrumentUnit }
+}
+
+/* ---------- Countries ---------- */
+
+export const COUNTRY_SETS = ['Market', 'Economy', 'Rates', 'Debt'] as const
+export type CountrySet = (typeof COUNTRY_SETS)[number]
+
+export type CountryMeasure = {
+  key: string
+  label: string
+  /** Short, for a column's head. */
+  short: string
+  set: CountrySet
+  unit: InstrumentUnit
+  /** `price` takes the up and down colours. */
+  signed?: 'price' | 'neutral'
+  date: InstrumentDate
+}
+
+export type CountryRow = {
+  key: string
+  name: string
+  href?: string
+  region: string
+  /** Latest value by measure key; null with its reason in `missing`. */
+  values: Readonly<Record<string, number | null>>
+  missing?: string
+  /** One value a year, oldest first, by measure key. */
+  history: Readonly<Record<string, readonly (number | null)[]>>
+}
+
+export type CountryBubble = {
+  key: string
+  name: string
+  /** Three letters, for a small bubble. */
+  code: string
+  href?: string
+  region: string
+  longitude: number
+  latitude: number
+  /** By size key, then one a year. */
+  sizes: Readonly<Record<string, readonly number[]>>
+  /** By colour key, then one a year. */
+  shades: Readonly<Record<string, readonly (number | null)[]>>
+}
+
+export type CountriesView = {
+  regions: readonly string[]
+  years: readonly InstrumentDate[]
+  measures: readonly CountryMeasure[]
+  /** The middle of all countries, by measure key. */
+  middles: Readonly<Record<string, number>>
+  rows: readonly CountryRow[]
+  bubbles: readonly CountryBubble[]
+}

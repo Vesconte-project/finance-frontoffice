@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
+import MiniLine from '@/components/instruments/MiniLine'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit, RankedRow } from '@/lib/instruments/view'
@@ -15,6 +16,9 @@ import styles from './RankedBars.module.css'
  *
  * Bars share one scale from zero. `max` fixes it, for two lists read together.
  *
+ * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
+ * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
+ *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
  */
 export default function RankedBars({
@@ -23,20 +27,27 @@ export default function RankedBars({
   ariaLabel,
   signed,
   max,
+  reference,
+  miniDomain,
+  miniLabel,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
   ariaLabel: string
   signed?: 'price' | 'neutral'
   max?: number
+  reference?: { value: number; label: string }
+  miniDomain?: readonly [number, number]
+  miniLabel?: string
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
-  const high = Math.max(0, max ?? 0, ...values)
+  const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
   const low = Math.min(0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
-  return (
-    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
+  const minis = rows.some((row) => row.mini)
+  const list = (
+    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
       {rows.map((row) => {
         const bar = row.rest ? null : row.value
         const body = (
@@ -54,7 +65,9 @@ export default function RankedBars({
                   style={{ '--size': `${(Math.abs(bar) / span) * 100}%` } as CSSProperties}
                 />
               )}
+              {reference ? <i className={styles.reference} style={{ left: `${((reference.value - low) / span) * 100}%` }} /> : null}
             </span>
+            {row.mini ? <MiniLine values={row.mini} domain={miniDomain} className={styles.mini} /> : null}
             <span className={styles.value}>
               {row.value === null
                 ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} />
@@ -71,5 +84,15 @@ export default function RankedBars({
         )
       })}
     </ol>
+  )
+  if (!reference && !miniLabel) return list
+  return (
+    <div className={styles.keyed}>
+      <p className={styles.key}>
+        {reference ? <span><i className={styles.referenceKey} aria-hidden="true" />{reference.label} <strong>{formatInstrumentValue(reference.value, unit)}</strong></span> : null}
+        {miniLabel ? <span>{miniLabel}</span> : null}
+      </p>
+      {list}
+    </div>
   )
 }

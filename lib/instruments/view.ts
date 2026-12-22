@@ -1,3 +1,4 @@
+import type { ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -64,6 +65,14 @@ export type InstrumentIdentity = {
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null
+  /**
+   * The value and change for each page-wide choice that alters them (the reader's currency, a
+   * past date). `for` holds one answer per name in `params`, null for its default.
+   */
+  views?: {
+    params: readonly ViewParam[]
+    quotes: readonly { for: readonly (string | null)[]; value: InstrumentValue; change: InstrumentChange | null }[]
+  }
 }
 
 export type InstrumentRange = {
@@ -132,6 +141,8 @@ export type RankedRow = {
   basis?: string
   /** "Everything else": its value is written, with no bar, and does not set the scale. Never a link. */
   rest?: boolean
+  /** The value through time, oldest first, drawn beside the bar. */
+  mini?: readonly (number | null)[]
 }
 
 export type Connection = {

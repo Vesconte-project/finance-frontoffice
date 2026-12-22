@@ -5,11 +5,9 @@ import { BRAND_NAME } from '@/components/marketing/site-config'
 import chrome from '@/components/stocks/StockTickerChrome.module.css'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
+import { BandDate, BandQuote } from '@/components/instruments/BandValue'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
-import MissingValue from '@/components/ui/MissingValue'
-import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
-import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
 /**
@@ -32,8 +30,7 @@ export default function InstrumentBand({
   basePath: string
   control?: ReactNode
 }) {
-  const { name, code, line, lineEnd, value, change } = identity
-  const monthly = value ? /^\d{4}-\d{2}$/.test(value.date) : false
+  const { name, line, lineEnd } = identity
   return (
     <section className={chrome.chrome} data-ticker-hero="" data-instrument-band={identity.kind} aria-label={`${name} research`}>
       <div className={chrome.content}>
@@ -51,36 +48,11 @@ export default function InstrumentBand({
                 <div className={identityStyles.body} data-arrival-part="identity">
                   <h1 className={identityStyles.name} title={name} data-ticker-name="">{name}</h1>
                   <div className={identityStyles.line}>
-                    {code || value ? (
-                      <span className={identityStyles.quote} data-ticker-quote="">
-                        <span className={cn(identityStyles.quoteLead, styles.quoteLead)}>
-                          {code ? <span className={identityStyles.tickerBadge}>{code}</span> : null}
-                          {value ? (
-                            <span className={styles.value}>
-                              {value.lead ? <span className={styles.lead}>{value.lead}</span> : null}
-                              {value.value === null
-                                ? <MissingValue variant="label" subject={name} reason={value.missing ?? 'Not known'} />
-                                : <strong className={identityStyles.price} data-instrument-value="">{formatInstrumentValue(value.value, value.unit)}</strong>}
-                            </span>
-                          ) : null}
-                        </span>
-                        {change ? (
-                          <span className={cn(identityStyles.delta, styles.change)} data-tone={changeTone(change.value, change.tone)}>
-                            {formatInstrumentChange(change)} <span className={styles.period}>{change.period}</span>
-                          </span>
-                        ) : null}
-                      </span>
-                    ) : null}
+                    <BandQuote identity={identity} />
                     <div className={styles.meta} data-instrument-line="">
                       <p className={styles.words}>
                         <span>{line}{lineEnd ? <span className={styles.wide}> · {lineEnd}</span> : null}</span>
-                        {value ? (
-                          <span className={styles.dates}>
-                            {/* "Nov 2026" already reads as a month; "Close" and "Daily rate" say what the day is. */}
-                            <span className={monthly ? styles.wide : undefined}>{value.dateLabel} </span><time dateTime={value.date}>{formatInstrumentDate(value.date)}</time>
-                            {value.releasedOn ? <span className={styles.wide}>, released <time dateTime={value.releasedOn}>{formatInstrumentDate(value.releasedOn)}</time></span> : null}
-                          </span>
-                        ) : null}
+                        <BandDate identity={identity} />
                       </p>
                       {control ? <div className={styles.control}>{control}</div> : null}
                     </div>

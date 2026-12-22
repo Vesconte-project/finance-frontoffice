@@ -1,28 +1,23 @@
-import ConnectedTo from '@/components/instruments/ConnectedTo'
-import InstrumentPage from '@/components/instruments/InstrumentPage'
-import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import RankedBars from '@/components/instruments/RankedBars'
-import type { InstrumentBoards } from '@/lib/qa/instruments/board'
-import { PORTUGAL } from '@/lib/qa/instruments/shell'
+import ViewControls from '@/components/charts/ViewControls'
+import type { InstrumentBoard, InstrumentBoards } from '@/lib/qa/instruments/board'
+import { countryIdentity, type CountrySlug } from '@/lib/qa/instruments/country'
+import { countryViews } from './country-choices'
+import { CountryCalendarTab, CountryCompaniesTab, CountryOverviewTab } from './country-tabs'
 
-/** The frame around an example, until this kind's page replaces the file. */
-const boards: InstrumentBoards = {
-  portugal: {
-    identity: PORTUGAL.identity,
+function board(slug: CountrySlug): InstrumentBoard {
+  const { currency, beside, known } = countryViews(slug)
+  return {
+    identity: countryIdentity(slug),
+    control: <ViewControls views={[currency, beside, known]} />,
     tabs: {
-      overview: () => (
-        <InstrumentPage
-          facts={PORTUGAL.facts}
-          lead={(
-            <InstrumentPanel title="Largest companies" meta="Share of their market value">
-              <RankedBars ariaLabel="Largest companies" unit={{ kind: 'percent' }} rows={PORTUGAL.companies} />
-            </InstrumentPanel>
-          )}
-          rail={<ConnectedTo connections={PORTUGAL.connections} miniPeriod="12 months" />}
-        />
-      ),
+      overview: () => <CountryOverviewTab slug={slug} />,
+      companies: () => <CountryCompaniesTab slug={slug} />,
+      calendar: () => <CountryCalendarTab slug={slug} />,
     },
-  },
+  }
 }
+
+/** A small country inside the euro, and a large one with its own money and central bank. */
+const boards: InstrumentBoards = { portugal: board('portugal'), japan: board('japan') }
 
 export default boards

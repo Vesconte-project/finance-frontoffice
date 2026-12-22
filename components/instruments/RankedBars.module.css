@@ -132,7 +132,80 @@ a.row:focus-visible {
   }
 }
 
+.keyed {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.key strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+}
+
+.referenceKey {
+  display: inline-block;
+  width: 2px;
+  height: 0.875rem;
+  margin-right: 0.5rem;
+  background: var(--text);
+  vertical-align: -2px;
+}
+
+.reference {
+  position: absolute;
+  inset-block: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.mini {
+  grid-column: 2;
+  grid-row: 2;
+  width: 5rem;
+  height: 1.5rem;
+}
+
+.list[data-minis='true'] .track {
+  grid-column: 1;
+  align-self: center;
+}
+
+@container ranked-bars (width >= 32rem) {
+  .list[data-minis='true'] .row {
+    grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr) 6rem minmax(3rem, max-content);
+  }
+
+  .list[data-minis='true'] .track {
+    grid-column: 2;
+  }
+
+  .mini {
+    grid-column: 3;
+    grid-row: 1;
+    width: 6rem;
+  }
+}
+
 @media (forced-colors: active) {
+  .reference,
+  .referenceKey {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
   .bar {
     background: CanvasText !important;
     forced-color-adjust: none;
