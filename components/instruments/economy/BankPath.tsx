@@ -108,8 +108,8 @@ function Past({ data }: { data: Path }) {
 function Quarters({ data: { outcomes } }: { data: Path }) {
   return (
     <ResearchChapter id="outcomes" label="Rate probabilities" measure={FUNDAMENTALS_MEASURES.dividends}>
-      <InstrumentPanel title="By quarter" meta="Darker is likelier">
-        <HeatStrip ariaLabel="Rate probabilities by quarter" columns={outcomes.quarters} rows={outcomes.rows} scale={{ kind: 'amount', unit: CHANCE, min: 0, max: 45 }} valueLabel="Chance" endLabel="Today" />
+      <InstrumentPanel title="By quarter" meta="Stronger is likelier">
+        <HeatStrip numbers ariaLabel="Rate probabilities by quarter" columns={outcomes.quarters} rows={outcomes.rows} scale={{ kind: 'amount', unit: CHANCE, min: 0, max: 45 }} valueLabel="Chance" endLabel="Today" />
       </InstrumentPanel>
     </ResearchChapter>
   )
