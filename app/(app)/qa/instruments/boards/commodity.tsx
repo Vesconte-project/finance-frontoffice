@@ -235,7 +235,7 @@ function OilCompanies() {
       </ChapterPair>
       <ResearchChapter id="shares-moved" label="Share price reaction" measure={MEASURES.revenue}>
         <InstrumentPanel meta="Average month in 10 years, less world shares">
-          <DotRows ariaLabel="Shares in months oil moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `Oil fell ${OIL_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `Oil rose ${OIL_MOVED}% or more, ${page.moved.up} months` }]} />
+          <DotRows ariaLabel="Shares in months oil moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `WTI fell ${OIL_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `WTI rose ${OIL_MOVED}% or more, ${page.moved.up} months` }]} />
         </InstrumentPanel>
       </ResearchChapter>
       <ResearchChapter id="margins" label="Margins and oil price" measure={MEASURES.margin}>
@@ -278,7 +278,7 @@ function OilEconomy() {
         </ResearchChapter>
         <ResearchChapter id="currencies" label="Oil-linked currencies" measure={MEASURES.dividends}>
           <SwitchPanel
-            meta="1 is always together, −1 always opposite"
+            meta="With WTI: 1 always together, −1 always opposite"
             choices={[{ key: 'years', label: 'Period', defaultValue: '10Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) }]}
             views={views(Object.keys(page.currencies), (years) => (
               <DotRows ariaLabel="Correlation of currencies with oil" unit={{ kind: 'index', decimals: 2 }} signed zero rowName="Currency" endName="Correlation" domain={[-1, 1]} rows={page.currencies[years]} legend={[{ look: 'measureDot', label: 'Monthly changes' }, { look: 'band', label: 'Range, single years' }]} />

@@ -204,7 +204,7 @@ function Companies() {
         </ResearchChapter>
       </ChapterPair>
       <ResearchChapter id="shares-moved" label="Share price reaction" measure={MEASURES.revenue}>
-        <InstrumentPanel meta="Average month in 10 years, less world shares">
+        <InstrumentPanel meta="Average month in 10 years, less world shares; euro by trade basket">
           <DotRows ariaLabel="Shares in months the euro moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `Euro fell ${EURO_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `Euro rose ${EURO_MOVED}% or more, ${page.moved.up} months` }]} />
         </InstrumentPanel>
       </ResearchChapter>
