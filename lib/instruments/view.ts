@@ -201,4 +201,6 @@ export type Connection = {
   mini?: readonly (number | null)[]
   /** What `mini` draws, first value to last: percent for a price, points for a rate. */
   change?: InstrumentChange
+  /** How closely it moved with this instrument over one year, by weekly changes: 1 together, -1 opposite. `Related` draws only those that have it. */
+  tie?: number
 }

@@ -23,14 +23,14 @@ type Packing = {
 
 const GOLDEN_COS = -0.7373688780783197
 const GOLDEN_SIN = 0.6754902942615239
-const STEPS = 4200
+export const SPIRAL_STEPS = 4200
 
 /** Unit directions and square-root distances of the golden spiral, built once. */
-const SPIRAL = (() => {
-  const x = new Float64Array(STEPS), y = new Float64Array(STEPS)
+export const SPIRAL = (() => {
+  const x = new Float64Array(SPIRAL_STEPS), y = new Float64Array(SPIRAL_STEPS)
   let cos = 1, sin = 0
-  for (let i = 0; i < STEPS; i += 1) {
-    const distance = Math.sqrt(i / STEPS)
+  for (let i = 0; i < SPIRAL_STEPS; i += 1) {
+    const distance = Math.sqrt(i / SPIRAL_STEPS)
     x[i] = distance * cos
     y[i] = distance * sin
     const next = cos * GOLDEN_COS - sin * GOLDEN_SIN
@@ -51,7 +51,7 @@ function place(day: ReadonlyArray<{ event: BoardEvent; size: number }>, { width,
     if (r !== previous) { from = 0; previous = r }
     const roomX = Math.max(0.1, cx - r), roomY = Math.max(0.1, cy - r)
     let done = false
-    for (let i = from; i < STEPS; i += 1) {
+    for (let i = from; i < SPIRAL_STEPS; i += 1) {
       const dx = reach * SPIRAL.x[i] * spreadX, dy = reach * SPIRAL.y[i] * spreadY
       if (i > 0 && (dx / roomX) * (dx / roomX) + (dy / roomY) * (dy / roomY) > 1) continue
       const x = cx + dx, y = cy + dy

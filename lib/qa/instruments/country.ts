@@ -6,14 +6,15 @@ import type {
 } from '../../instruments/country'
 import { formatInstrumentDate, formatInstrumentRange, formatInstrumentValue, formatSignedInstrumentValue } from '../../instruments/format'
 import { fallWords } from '../../instruments/falls'
+import type { StudyMeasure, StudyRange, StudyView } from '../../instruments/study'
 import { asKnownOn, released } from '../../instruments/known'
 import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
-import { decisionDays, POLICY_RATE, policyMonths, policyOn } from './banks'
+import { bankOf, decisionDays, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
 import { boardHref } from './board'
 import { FUND_NAMES, weightIn, weightOfCompany } from './companies'
 import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type DollarYears, type OwnMarket } from './countries'
-import { changeOver, commonStart, fallsOf, latest, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, trendOver as trend, WITH_DIVIDENDS } from './derive'
+import { changeOver, commonStart, extremesOf, fallsOf, latest, middleHalf, PRICE_CHANGE, PRICE_ONLY, RATE_CHANGE, rangesFor, trendOver as trend, WITH_DIVIDENDS } from './derive'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { EXPECTED_INFLATION, INFLATION_12M, jobsDay, PRICES_DAY, releaseDay } from './economy'
 import { inflationAsOf, RELEASES } from './macro'
@@ -726,6 +727,20 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
   },
 }
 
+/** The link with Portugal's market over one year, for what `TIES` does not list. */
+const PORTUGAL_TIES = { QAB: 0.8, QAE: 0.7, QAG: 0.5, QAD: 0.6, yields: -0.4 } as const
+export const tieOf = (slug: CountrySlug, key: string, known: string | null = null): number => TIES[slug].find((tie) => tie[0] === key)![known ? 5 : 4]
+/** A small line that ends where a year's change says. */
+const yearTo = (change: number, seed: number) => dailySeries(windowStart('1Y', null), { seed, noise: 0.03, decimals: 4, memory: 0.96, through: [[windowStart('1Y', null), 100], [LAST_DAY, 100 + change]] })
+/** The market's largest companies, as the page's own map has them. */
+function largestOf(slug: CountrySlug, currency: string): Connection[] {
+  return marketFrame(slug, currency, LAST_DAY, '1Y').groups.flatMap((group) => group.members).filter((member) => member.key in PORTUGAL_TIES).map((member, index): Connection => {
+    const change = member.change!, line = yearTo(change, 2300 + index * 7), steps = 40
+    const mini = Array.from({ length: steps }, (_, step) => (step === 0 ? 100 : step === steps - 1 ? 100 + change : line[Math.round((step / (steps - 1)) * (line.length - 1))].value))
+    return { key: member.key, kind: 'company', name: member.name, href: member.href, basis: `${member.weight}% of the market`, mini, change: { value: change, period: 'in 1 year', ...PRICE_ONLY }, tie: PORTUGAL_TIES[member.key as keyof typeof PORTUGAL_TIES] }
+  })
+}
+
 const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 'crude-oil'), fund: boardHref('fund', 'qawld') }
 
 /** A past page leaves out the ones that rest on today's weights and shares. */
@@ -739,12 +754,13 @@ function connectionsOf(slug: CountrySlug, { currency, known }: CountryChoice): C
   if (slug === 'portugal') {
     const spain = besideMarket('spain', 'EUR')
     return [
-      { ...fund, basis: `${weightOfCompany('QAB')}% in Qa Banco do Atlântico` },
-      { key: 'euro', kind: 'currency', name: 'Euro', href: HREF.euro, basis: itsMoney, ...trendOver(against === 'USD' ? EURO_PRICE : rateBetween('EUR', against), '1Y', PRICE_CHANGE) },
+      { ...fund, basis: `${weightOfCompany('QAB')}% in Qa Banco do Atlântico`, tie: tieOf(slug, 'world', known) },
+      ...largestOf(slug, currency),
+      { key: 'euro', kind: 'currency', name: 'Euro', href: HREF.euro, basis: itsMoney, ...trendOver(against === 'USD' ? EURO_PRICE : rateBetween('EUR', against), '1Y', PRICE_CHANGE), /** The other side of the dollar's own link. */ tie: -tieOf(slug, 'dollar', known) },
       { key: 'ecb', kind: 'central-bank', name: 'European Central Bank', href: boardHref('central-bank', 'european-central-bank'), basis: 'sets its rate' },
-      yields,
-      { key: 'spain', kind: 'country', name: 'Spain', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(spain, '1Y', PRICE_CHANGE) },
-      { ...oil, basis: 'largest import, 7% of the total' },
+      { ...yields, tie: PORTUGAL_TIES.yields },
+      { key: 'spain', kind: 'country', name: 'Spain', href: boardHref('country', 'spain'), basis: 'buys 26% of its exports', ...trendOver(spain, '1Y', PRICE_CHANGE), tie: tieOf(slug, 'spain', known) },
+      { ...oil, basis: 'largest import, 7% of the total', tie: tieOf(slug, 'oil', known) },
     ]
   }
   return [
@@ -816,6 +832,33 @@ export const countryOverview = remember((slug: CountrySlug, choice: CountryChoic
     recent: { points: market.filter((point) => point.date >= from), marks: CHANGED[slug][known ? 'before' : 'now'].map((mark) => ({ ...mark, key: mark.date })), unit: { kind: 'index' }, name: spec.index },
     connections: connections(slug, choice),
   }
+})
+
+/* ---------- Overview: the main chart ---------- */
+
+/** What was paid for a year's profits on every day, from the same profits as the parts of a return. */
+const pricedDaily = remember((slug: CountrySlug): SeriesPoint[] => {
+  const profits = profitsOn(slug), days = localMarket(slug), now = latest(days)
+  return days.map(({ date, value }) => ({ date, value: date === now.date ? countryFigures(slug).priced : round(value / Math.exp(profits(date)), 1) }))
+})
+
+/** The main chart of a country: what an amount became in every window, its next event, and the measures that explain it. */
+export const countryStudy = remember((slug: CountrySlug, choice: CountryChoice): StudyView => {
+  const { currency, known } = choice, spec = MARKETS[slug], day = lastDay(choice), own = spec.currency
+  const windows = WINDOWS.map(({ key }) => ({ key, view: returnWindow(slug, choice, windowStart(key, known), day) }))
+  const ranges = windows.map(({ key, view }): StudyRange => ({ ...view.range, key, series: view.series, ...extremesOf(view.series[0].points) }))
+  // The reader's own money says nothing about itself: it is then read against the dollar.
+  const against = currency === own ? 'USD' : currency, HALF = 'Middle half of 20 years'
+  const priced = upTo(pricedDaily(slug), known), inflation = asKnown(slug, 'inflation', known), rate = upTo(Object.entries(rateOf(own, against)).map(([date, value]) => ({ date, value })), known)
+  const state = (key: Statistic) => { const [low, high] = stateRows(slug, choice).find((row) => row.key === key)!.middle; return { label: HALF, low, high } }
+  const measures: StudyMeasure[] = [
+    { key: 'priced', label: 'Valuation', name: 'Price to expected profit', unit: { kind: 'index', decimals: 1 }, points: priced, usual: { label: HALF, ...middleHalf(priced) } },
+    { key: 'policy', label: 'Policy rate', name: bankOf(own).name, href: boardHref('central-bank', bankOf(own).slug), unit: RATE, draw: 'steps', points: upTo(stepsOf(own).map(([date, value]) => ({ date, value })), day), usual: state('policy') },
+    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', unit: PERCENT, draw: 'steps', points: inflation, usual: state('inflation') },
+    { key: 'currency', label: spec.money.replace(/^./, (letter) => letter.toUpperCase()), name: `1 ${spec.money} in ${MONEY_NAMES[against]}`, href: boardHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro'), unit: { kind: 'rate' }, points: rate, usual: { label: HALF, ...middleHalf(rate) } },
+  ]
+  const next = eventsOf(slug, choice).filter((event) => event.date > day && event.lane !== 'closed' && event.lane !== 'results' && event.major).slice(0, 1).map((event) => ({ key: event.key, date: event.date, label: event.title, facts: event.facts }))
+  return { series: windows[windows.length - 1].view.series, unit: { kind: 'money', currency }, ranges, next, measures }
 })
 
 /* ---------- Calendar ---------- */
