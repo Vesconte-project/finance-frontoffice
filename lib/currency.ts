@@ -76,13 +76,11 @@ export function formatSignedMoney(value: number | null | undefined, currency: st
   return `${sign}${formatMoney(Math.abs(value), currency) ?? ''}`
 }
 
-/** Four digits that count and no more than two decimals, with a thousands mark: 1.23B, 123.5B, 1,208T. */
-function compactNumber(value: number): string {
-  const size = Math.abs(value)
-  // The largest word is a trillion: past it the number itself grows.
-  const shown = size < 1000 ? size : size / 1000 ** Math.min(4, Math.floor(Math.log10(size) / 3))
-  const decimals = size < 1000 || shown < 100 ? 2 : shown < 1000 ? 1 : 0
-  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: decimals, useGrouping: true }).format(value)
+/** A number already written, with the sign of its currency on the side where it goes: $1.2B, 1.2B kr. */
+export function withCurrency(text: string, code: string): string {
+  if (KR_SUFFIX_CURRENCIES.has(code)) return `${text} kr`
+  const symbol = PREFIX_SYMBOL[code]
+  return symbol ? `${symbol}${text}` : `${text} ${code}`
 }
 
 export function formatCompactMoney(value: number, currency: string | null | undefined): string
@@ -91,12 +89,11 @@ export function formatCompactMoney(value: number | null | undefined, currency: s
   if (value === null || value === undefined || !Number.isFinite(value)) return null
 
   const normalized = normalizeMoneyValue(value, currency)
-  const formatted = compactNumber(normalized.value)
-
-  if (KR_SUFFIX_CURRENCIES.has(normalized.currency)) return `${formatted} kr`
-
-  const symbol = PREFIX_SYMBOL[normalized.currency]
-  return symbol ? `${symbol}${formatted}` : `${formatted} ${normalized.currency}`
+  const formatted = new Intl.NumberFormat('en-US', {
+    notation: 'compact',
+    maximumFractionDigits: 2,
+  }).format(normalized.value)
+  return withCurrency(formatted, normalized.currency)
 }
 
 /**
@@ -111,10 +108,6 @@ export function formatChartMoney(value: number | null | undefined, currency: str
   const formatted = new Intl.NumberFormat('en-US', {
     notation: 'compact',
     maximumSignificantDigits: 3,
-    useGrouping: true,
   }).format(normalized.value)
-  const sign = value < 0 ? '−' : ''
-  if (KR_SUFFIX_CURRENCIES.has(normalized.currency)) return `${sign}${formatted} kr`
-  const symbol = PREFIX_SYMBOL[normalized.currency]
-  return symbol ? `${sign}${symbol}${formatted}` : `${sign}${formatted} ${normalized.currency}`
+  return `${value < 0 ? '−' : ''}${withCurrency(formatted, normalized.currency)}`
 }

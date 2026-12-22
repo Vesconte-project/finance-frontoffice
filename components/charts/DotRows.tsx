@@ -9,7 +9,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { DotLook, DotRow } from '@/lib/instruments/charts-rows'
 import { domainOf, niceTicks } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import { lateRows } from '@/lib/instruments/rows'
+import { afterGap, lateRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './DotRows.module.css'
 
@@ -29,7 +29,7 @@ import styles from './DotRows.module.css'
  * Usage: `<DotRows ariaLabel="Expected and published" unit={{ kind: 'percent' }} rows={rows}
  *   legend={[{ look: 'ring', label: 'Expected' }, { look: 'measureDot', label: 'First published' }]} />`
  */
-export default function DotRows({ rows, unit, ariaLabel, legend, signed = false, zero = false, reference, readBy = 'row', joined = false, dense = false, rowName = 'Name', endName, domain }: {
+export default function DotRows({ rows, unit, ariaLabel, legend, signed = false, zero = false, reference, readBy = 'row', joined = false, dense = false, rowName = 'Name', endName, domain, bothEnds = false }: {
   rows: readonly DotRow[]
   unit: InstrumentUnit
   ariaLabel: string
@@ -49,6 +49,8 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   endName?: string
   /** Fixes the scale, for rows that change under the reader. */
   domain?: readonly [number, number]
+  /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
+  bothEnds?: boolean
 }) {
   const values = rows.flatMap((row) => [...row.marks.map((mark) => mark.value), ...(row.span ? [row.span.low, row.span.high] : [])])
   const [low, high] = domain ?? domainOf([...values, ...(zero ? [0] : []), ...(reference ? [reference.value] : [])], 0.06)
@@ -60,7 +62,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   const exists = (r: number, c: number) => (byMark ? Boolean(drawn[r]?.marks[c]) : c === 0 && Boolean(drawn[r]?.marks.length))
   const first = Math.max(0, drawn.findIndex((row) => row.marks.length > 0))
   const { ref, place, stop, handlers, home } = useCells({ rows: rows.length, columns: byMark ? Math.max(1, ...drawn.map((row) => row.marks.length)) : 1, exists, rest: { r: first, c: 0 } })
-  const late = dense ? [] : lateRows(rows.length)
+  const late = dense ? [] : lateRows(rows.length, { bothEnds })
   const read = place ? drawn[place.r] : null
   const own = read && byMark ? read.marks[place!.c] : null
   const ends = rows.some((row) => row.end)
@@ -77,8 +79,9 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
         <ShowAll late={late} onFewer={home}>
           <ol className={styles.list} data-spreads="" style={{ '--rows': rows.length } as CSSProperties}>
             {drawn.map((row, r) => (
-              <li key={row.key} className={styles.item} data-late={late[r]}>
-                {row.group && row.group !== drawn[r - 1]?.group ? <p className={styles.group}>{row.group}</p> : null}
+              <li key={row.key} className={styles.item} data-late={late[r]} data-after-gap={bothEnds && afterGap(late, r) ? '' : undefined}>
+                {row.group && row.group !== drawn[r - 1]?.group ? <p className={styles.group}>{row.group}</p>
+                  : bothEnds && row.group && afterGap(late, r) ? <p className={styles.group} data-short-only="">{row.group}</p> : null}
                 <div className={styles.row}>
                   <span className={styles.name}>
                     {row.href ? <Link prefetch={false} href={row.href} className={styles.link}>{row.label}</Link> : <span>{row.label}</span>}

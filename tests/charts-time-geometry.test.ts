@@ -88,6 +88,16 @@ test('a major event takes the title of a lesser one, never the other way', () =>
   assert.deepEqual(named([{ key: 'long', x: 200, width: 400 }]), [], 'and a title without room waits')
 })
 
+test('a title stands wherever its row has room, and not across today', () => {
+  const line = { mark: 14, gap: 6, rows: 1, end: 400 }
+  const placed = stackLane([{ key: 'first', x: 200, width: 150, major: true }, { key: 'second', x: 260, width: 90 }], line)
+  assert.deepEqual(placed.map(({ labelled, before }) => [labelled, Boolean(before)]), [[true, true], [true, false]])
+  const [past, coming] = stackLane([{ key: 'past', x: 180, width: 80 }, { key: 'coming', x: 220, width: 80 }], { ...line, line: 200 })
+  assert.ok(past.labelled && past.before && coming.labelled && !coming.before)
+  // No room before it: it is still named, across the line.
+  assert.deepEqual(stackLane([{ key: 'past', x: 40, width: 80 }], { ...line, line: 60 }).map(({ labelled, before }) => [labelled, Boolean(before)]), [[true, false]])
+})
+
 test('arrow keys skip cells that do not exist and stop at the edge', () => {
   const exists = (r: number, c: number) => c >= r
   assert.deepEqual(stepInGrid({ r: 0, c: 1 }, 'ArrowDown', exists, 3, 3), { r: 1, c: 1 })

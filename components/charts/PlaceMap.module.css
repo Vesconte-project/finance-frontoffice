@@ -3,7 +3,7 @@
   width: 100%;
   min-width: 0;
   /* The shape of the part of the world it draws. */
-  aspect-ratio: 284 / 124;
+  aspect-ratio: 284 / 175;
   border-radius: 6px;
   outline-offset: 4px;
 }

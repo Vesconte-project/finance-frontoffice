@@ -348,6 +348,8 @@ const SECTORS = [
   ['energy', 'Energy', 0.55, 0.9, 1], ['banks', 'Banks', 0.31, 0.8, 1], ['health', 'Health care', -0.12, 0.5, 1], ['staples', 'Consumer staples', -0.16, 0.45, 1], ['industry', 'Industry', -0.28, 0.6, 1], ['utilities', 'Utilities', -0.62, 0.6, 1],
   ['technology', 'Technology', -0.74, 0.9, 1], ['property', 'Property', -0.95, 0.8, 0.14],
 ] as const
+/** Under this many releases on either side an average says nothing: for sectors and for companies alike. */
+export const LEAST_RELEASES = 12
 const HORIZONS = { '1': 1, '5': 1.25, '20': 1.1 } as const
 
 const COMPANY_SECTORS = [['energy', 'Energy', 0.6], ['banks', 'Banks', 0.3], ['technology', 'Technology', -0.8], ['utilities', 'Utilities', -0.6]] as const
@@ -364,7 +366,8 @@ const nameOf = (word: string) => (word === 'Northern Oil' ? 'Qa Northern Oil plc
 const COMPANIES = COMPANY_SECTORS.flatMap(([sector, sectorName, base], order) => COMPANY_WORDS[sector].map((word, index) => {
   const random = seeded(9000 + order * 20 + index)
   const move = base * 0.7 + (random() - 0.5) * 2.4
-  return { key: codeOf(word), name: nameOf(word), seen: 18 + ((65 + index) * 7) % 26, sector, sectorName, large: index < 4, move: { above: move, below: -0.7 * move + (random() - 0.5) * 0.9 } }
+  // Most were listed through all the releases; the others came later, and have only their own.
+  return { key: codeOf(word), name: nameOf(word), since: SURPRISES.length - [120, 120, 104, 120, 58, 120, 76, 22][(index + order * 3) % 8], sector, sectorName, large: index < 4, move: { above: move, below: -0.7 * move + (random() - 0.5) * 0.9 } }
 }))
 
 function marketsOn(knownOn: string | null): IndicatorMarkets {
@@ -390,19 +393,18 @@ function marketsOn(knownOn: string | null): IndicatorMarkets {
       }]
     })),
     sectors: Object.fromEntries(Object.entries(HORIZONS).map(([days, grows], horizon) => [days, SECTORS.map(([key, name, move, noise, covered], order) => {
-      const count = Math.round(out.length * covered)
-      const from = out.length - count
+      const from = out.length - Math.round(out.length * covered), since = (side: 'above' | 'below') => sided[side].filter((item) => out.indexOf(item) >= from)
       const averageOf = (side: readonly (typeof out)[number][]) => {
-        const moves = side.filter((item) => out.indexOf(item) >= from && over(releaseDay(item.period), Number(days) - 1)).map((item) => (item.exact / USUAL_SURPRISE) * move * grows + bell(seeded(20_000 + order * 1000 + horizon * 300 + out.indexOf(item))) * noise * Math.sqrt(Number(days)) * 0.7)
+        const moves = side.filter((item) => over(releaseDay(item.period), Number(days) - 1)).map((item) => (item.exact / USUAL_SURPRISE) * move * grows + bell(seeded(20_000 + order * 1000 + horizon * 300 + out.indexOf(item))) * noise * Math.sqrt(Number(days)) * 0.7)
         return moves.length ? round(average(moves)) : 0
       }
-      const enough = count >= 24
-      return { key, name, releases: count, above: enough ? averageOf(sided.above) : null, below: enough ? averageOf(sided.below) : null }
+      const releases = { above: since('above').length, below: since('below').length }, enough = Math.min(releases.above, releases.below) >= LEAST_RELEASES
+      return { key, name, releases, above: enough ? averageOf(since('above')) : null, below: enough ? averageOf(since('below')) : null }
     }).sort((a, b) => (b.above ?? -99) - (a.above ?? -99))])),
     companies: Object.fromEntries(['all', ...COMPANY_SECTORS.map(([key]) => key)].flatMap((sector) => (['any', 'large'] as const).map((size) => {
-      const most = (side: 'above' | 'below') => COMPANIES.filter((company) => (sector === 'all' || company.sector === sector) && (size === 'any' || company.large)).map((company): RankedRow => {
-        const count = Math.min(sided[side].length, company.seen)
-        return { key: company.key, name: company.name, href: `/stocks/${company.key}`, value: round(company.move[side] * (1 + (out.length % 7) / 40), 1), basis: `${company.sectorName} · ${count} releases` }
+      const most = (side: 'above' | 'below') => COMPANIES.filter((company) => (sector === 'all' || company.sector === sector) && (size === 'any' || company.large)).flatMap((company): RankedRow[] => {
+        const count = sided[side].filter((item) => SURPRISES.indexOf(item) >= company.since).length
+        return count < LEAST_RELEASES ? [] : [{ key: company.key, name: company.name, href: `/stocks/${company.key}`, value: round(company.move[side] * (1 + (out.length % 7) / 40), 1), basis: `${company.sectorName} · ${count} releases` }]
       }).sort((a, b) => Math.abs(b.value!) - Math.abs(a.value!)).slice(0, 5).sort((a, b) => b.value! - a.value!)
       return [`${sector}:${size}`, { higher: most('above'), lower: most('below') }]
     }))),
@@ -423,7 +425,7 @@ const WORDS: Record<string, readonly string[]> = {
 }
 
 const MENTIONS: IndicatorMentions = {
-  years: YEARS.map((year): HeatColumn => ({ key: String(year), label: String(year), short: `'${String(year).slice(2)}` })),
+  years: YEARS.map((year): HeatColumn => ({ key: String(year), label: String(year), short: `'${String(year).slice(2)}`, date: String(year) })),
   phrases: Object.fromEntries(PHRASES.map(([key, label, weight], phrase) => [key, {
     label,
     rows: NAMING.map(([sector, name, level], order): HeatRow => ({

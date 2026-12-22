@@ -1,12 +1,13 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import Columns from '@/components/charts/Columns'
 import DotRows from '@/components/charts/DotRows'
 import EntryExitGrid from '@/components/charts/EntryExitGrid'
 import PriceWithFalls from '@/components/charts/PriceWithFalls'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import ConnectedTo from '@/components/instruments/ConnectedTo'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -16,12 +17,13 @@ import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures
 import { useReaderCurrency } from '@/hooks/useViewValue'
 import type { CoinOverview as Overview, SliceData } from '@/lib/instruments/crypto'
 import { formatInstrumentValue } from '@/lib/instruments/format'
-import type { InstrumentUnit } from '@/lib/instruments/view'
+import type { Choices } from '@/lib/instruments/economy'
+import type { Connection, InstrumentUnit } from '@/lib/instruments/view'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 
 /** What a coin has done, what it cost to hold and what a slice of it did to a world fund. */
-export default function CoinOverview({ data, name, own, rail }: { data: Overview; name: string; /** The currency it is quoted in. */ own: string; rail: ReactNode }) {
+export default function CoinOverview({ data, name, own, connections }: { data: Overview; name: string; /** The currency it is quoted in. */ own: string; /** By the reader's currency. */ connections: Choices<readonly Connection[]> }) {
   const currency = useReaderCurrency(own, Object.keys(data.currencies))
   const view = data.currencies[currency]
   return (
@@ -32,7 +34,7 @@ export default function CoinOverview({ data, name, own, rail }: { data: Overview
           <PriceWithFalls ariaLabel={`${name} in ${currency} and falls`} headline="return" unit={{ kind: 'money', currency }} data={view.price} defaultRange="5Y" />
         </InstrumentPanel>
       )}
-      rail={rail}
+      rail={<ConnectedTo connections={connections[currency]} miniPeriod="12 months" />}
     >
       <Slice data={data.slice} name={name} />
       <ResearchChapter id="entry" label="Returns by holding period" measure={FUNDAMENTALS_MEASURES.revenue}>

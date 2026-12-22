@@ -126,7 +126,7 @@ function Sectors({ data }: { data: Markets }) {
         rowName="Sector"
         legend={[{ look: 'measureDot', label: 'Higher than expected' }, { look: 'ring', label: 'Lower than expected' }]}
         rows={data.sectors[days].map((sector) => ({
-          key: sector.key, label: sector.name, basis: `${sector.releases} releases`,
+          key: sector.key, label: sector.name, basis: `${sector.releases.above} higher, ${sector.releases.below} lower`,
           marks: sector.above === null || sector.below === null ? [] : [
             { key: 'below', label: 'Lower than expected', value: sector.below, look: 'ring' as const },
             { key: 'above', label: 'Higher than expected', value: sector.above, look: 'measureDot' as const },

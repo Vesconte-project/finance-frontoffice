@@ -10,10 +10,11 @@ import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { useViewValue } from '@/hooks/useViewValue'
 import type { YieldsStocks as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
-import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
+import { viewOptions, type ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
 import styles from './Bonds.module.css'
 
@@ -23,7 +24,7 @@ const PAID = 'color-mix(in oklch, var(--accent) 55%, var(--up))'
 
 /** Bonds beside shares: which pays more, whether they fall together, who feels a jump, and what to hold instead. */
 export default function YieldsStocks({ data, maturityView }: { data: Data; maturityView: ViewChoice }) {
-  const [term, setTerm] = useState(viewDefault(maturityView))
+  const [term, setTerm] = useState(useViewValue(maturityView))
   const [sector, setSector] = useState(data.sectors[0].key)
   const [basis, setBasis] = useState('expected')
   const [window, setWindow] = useState('1')
@@ -74,7 +75,7 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
           <ChoiceControl analyticsId="yields_jump_term" label="Yield" value={felt} onChange={setFelt} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: 'real', label: 'After inflation' }]} />
         </ChoiceRow>
       )}>
-        <InstrumentPanel title="Share prices by sector" meta={`${jump.days} largest days, usual move ${formatSignedInstrumentValue(jump.size, { kind: 'points' })}`}>
+        <InstrumentPanel title="Share prices by sector" meta={`${jump.days} largest days since ${jump.since}, usual move ${formatSignedInstrumentValue(jump.size, { kind: 'points' })}`}>
           <DotRows ariaLabel="Share price change by sector on the largest days of the yield" unit={{ kind: 'percent' }} signed zero joined rowName="Sector" legend={[{ look: 'measureDot', label: 'Same day' }, { look: 'ring', label: '20 days later' }]} rows={jump.rows} domain={[-2.7, 2.7]} />
         </InstrumentPanel>
       </ResearchChapter>

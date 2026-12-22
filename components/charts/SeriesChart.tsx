@@ -51,6 +51,7 @@ export default function SeriesChart({
   unit,
   ariaLabel,
   headline,
+  named = false,
   gap: gapToday,
   ranges = [],
   defaultRange,
@@ -75,6 +76,8 @@ export default function SeriesChart({
   ariaLabel: string
   /** The large figure: `level` for what the title names today, `return` for a price, `none` when the block writes it above. */
   headline: Headline
+  /** One line alone writes its name before the figure: for a second chart under another. Two or more always do. */
+  named?: boolean
   /** Today's difference between two lines, read before both: for a chart that is about it. */
   gap?: HeadlineGap
   /** Shortest first. With fewer than two there is no control. */
@@ -258,7 +261,7 @@ export default function SeriesChart({
     <div className={styles.root} data-series-chart="">
       {head || ranges.length > 1 ? (
         <div className={styles.head}>
-          <ChartHeadline view={head} named={series.length > 1} gap={gapToday} />
+          <ChartHeadline view={head} named={named || series.length > 1} gap={gapToday} />
           {ranges.length > 1 ? <SegmentedControl
             options={ranges.map((item) => item.key)}
             value={range?.key ?? ''}

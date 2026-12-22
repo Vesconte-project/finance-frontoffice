@@ -152,7 +152,7 @@ export type YieldsStocks = {
   link: ByChoice<ByChoice<BondLine>>
   highInflation: readonly { from: InstrumentDate; to: InstrumentDate; label: string }[]
   /** By direction of the yield, then by yield. */
-  jumps: ByChoice<ByChoice<{ days: number; size: number; rows: readonly DotRow[] }>>
+  jumps: ByChoice<ByChoice<{ days: number; /** The first year they were looked for in. */ since: number; size: number; rows: readonly DotRow[] }>>
   paying: {
     /** By measure: "dividend", "cash". */
     /** By measure and maturity: the bar at the yield says how many of it pay more. */
@@ -184,7 +184,6 @@ export type CreditOverview = {
   earned: readonly { key: string; label: string; date: InstrumentDate; parts: readonly { grade: string; government: number; spread: number; total: number }[] }[]
   /** Months at each spread, by grade and first year. */
   history: ByChoice<ByChoice<{ bins: readonly HistogramBin[]; months: number; /** Share of the months below today's, percent. */ lower: number }>>
-  mood: { total: InstrumentSeries; explained: InstrumentSeries; ranges: readonly SeriesRange[] }
   connections: readonly Connection[]
 }
 
@@ -201,7 +200,7 @@ export type DueYear = {
   /** All the companies we cover: how many owe something that year, how much, and that in percent of the total. */
   covered: { companies: number; amount: number; share: number }
 }
-export type AddedInterest = { key: string; name: string; href?: string; sector: string; grade: string; due: number; coupon: number; /** Extra interest a year, percent of operating profit. */ share: number }
+export type AddedInterest = { key: string; name: string; href?: string; sector: string; grade: string; due: number; coupon: number; /** What a new bond of the company pays today. */ asked: number; /** Extra interest a year, percent of operating profit. */ share: number }
 export type CreditRefinancing = {
   sectors: readonly { key: string; label: string }[]
   /** By sector, then "bonds" or "loans" (bonds and loans). */
@@ -226,7 +225,7 @@ export type IssuerPoint = {
   debt: number
   size: number
   /** By period: share price in percent, spread in points, and how much of that is not its quality group's own move. */
-  moves: ByChoice<{ price: number; spread: number; own: number; /** Shares and `own` say opposite things about the company, and both moved enough to say something. */ apart: boolean }>
+  moves: ByChoice<{ price: number; spread: number; own: number; /** Both moved at least the period's `least`. */ counts: boolean; /** It counts, and shares and `own` say opposite things about the company. */ apart: boolean }>
   spread: number
   rating: string
   /** Years of operating profit owed, and times it covers the interest, by year, oldest first. */
@@ -237,11 +236,12 @@ export type CreditCompanies = {
   issuers: readonly IssuerPoint[]
   /** What the spread of each quality group did, points, by grade and period. */
   groups: ByChoice<ByChoice<number>>
+  /** The smallest move that says something, by period: of the share price in percent, and of `own` in points. */
+  least: ByChoice<{ price: number; own: number }>
   /** The companies that pay most and least, by grade and sector, highest first; all of them when there are few. */
   paying: ByChoice<ByChoice<{ rows: readonly RankedRow[]; /** How many of `rows` are the lowest; none when all are there. */ lowest: number; of: number; middle: number }>>
   /** Middle of all of them. */
   middle: { owed: number; covers: number }
-  owners: readonly { key: string; name: string; href?: string; rows: readonly RankedRow[] }[]
   qualities: readonly string[]
   funds: readonly BondFund[]
 }

@@ -189,7 +189,7 @@ function Shares({ data }: { data: IndicatorShares }) {
             itemName="Inflation"
             height="15rem"
             fills
-            items={levels.map((item) => ({ key: item.level, label: names[item.level], name: `${names[item.level]}, ${item.periods} periods`, values: [item.periods ? item.value : null], missing: item.periods ? undefined : 'No periods' }))}
+            items={levels.map((item) => ({ key: item.level, label: names[item.level], under: `${item.periods} period${item.periods === 1 ? '' : 's'}`, values: [item.periods ? item.value : null], missing: item.periods ? undefined : 'No periods' }))}
           />
         </InstrumentPanel>
       </PanelPair>

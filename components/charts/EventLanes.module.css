@@ -104,7 +104,7 @@
   text-shadow: 0 0 2px var(--surface), 0 0 2px var(--surface), 0 0 3px var(--surface), 0 0 4px var(--surface);
 }
 
-/* No room after the mark: the title stands before it. */
+/* Where its row has room only before the mark. */
 .event[data-before='true'] {
   flex-direction: row-reverse;
 }

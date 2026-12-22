@@ -142,7 +142,7 @@ export type ScatterItem = {
   date?: InstrumentDate
   /** Named at rest: it stands far from the others. */
   standsOut?: boolean
-  /** Outside the group the reader chose: drawn faint, to keep the others' place in the whole. */
+  /** Drawn faint, by the rule written beside the chart: outside the reader's group, or moved too little to count. */
   faint?: boolean
   /** Meets the condition the legend names ("Inflation above 5%"). */
   filled?: boolean

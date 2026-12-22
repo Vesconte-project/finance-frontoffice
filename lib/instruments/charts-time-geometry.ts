@@ -145,15 +145,25 @@ export type LanePlace = { key: string; x: number; row: number; labelled: boolean
  * its title waits for the reading; a mark is never dropped. A `major` event is named first:
  * the title of a lesser one gives way to its own. Titles left over then take whatever room is
  * still free, after or before their mark, on their own row or another: the major ones first.
+ * With a `line` (today) a title runs across it only where there is no other room.
  */
 export function stackLane(
   events: readonly { key: string; x: number; width: number; major?: boolean }[],
-  { mark, gap, rows, end }: { mark: number; gap: number; rows: number; end: number },
+  { mark, gap, rows, end, line: across = Infinity }: { mark: number; gap: number; rows: number; end: number; line?: number },
 ): LanePlace[] {
   /** For each row: where it is free from, and where its last mark ends. */
   const lines: { free: number; mark: number; last: LanePlace; major: boolean }[] = []
   const places = events.map((event) => {
     const start = event.x - mark / 2
+    if (event.x < across && event.x + mark / 2 + event.width > across) {
+      const free = lines.findIndex((line) => line.free <= start - event.width)
+      const row = free === -1 && lines.length < rows && start >= event.width ? lines.length : free
+      if (row !== -1) {
+        const place: LanePlace = { key: event.key, x: event.x, row, labelled: true, before: true }
+        lines[row] = { free: event.x + mark / 2 + gap, mark: event.x + mark / 2 + gap, last: place, major: Boolean(event.major) }
+        return place
+      }
+    }
     const markEnd = event.x + mark / 2 + gap
     const labelled = event.x + mark / 2 + event.width <= end
     let row = lines.findIndex((line) => line.free <= start)
@@ -184,7 +194,8 @@ export function stackLane(
   const waiting = places.map((_, index) => index).filter((index) => !places[index].labelled).sort((a, b) => Number(Boolean(events[b].major)) - Number(Boolean(events[a].major)))
   for (const index of waiting) {
     const spots = [places[index].row, ...lines.keys()].flatMap((row) => [false, true].map((before) => ({ row, before })))
-    const spot = spots.find(({ row, before }) => clear(index, row, before))
+    const { x, width } = events[index], runsAcross = (before: boolean) => (before ? x > across && x - mark / 2 - width < across : x < across && x + mark / 2 + width > across)
+    const free = spots.filter(({ row, before }) => clear(index, row, before)), spot = free.find(({ before }) => !runsAcross(before)) ?? free[0]
     if (spot) places[index] = { key: places[index].key, x: places[index].x, row: spot.row, labelled: true, ...(spot.before ? { before: true } : {}) }
   }
   return places

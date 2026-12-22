@@ -7,7 +7,7 @@ import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, 
 import { boardHref } from './board'
 import { US } from './bonds'
 import { changeFact, datesOf, fallsOf, fewerDays, PRICE_CHANGE, rangesFor, RATE_CHANGE, trendOver, usualMove } from './derive'
-import { readerQuote } from './reader-money'
+import { MONEY_NAMES, readerQuote } from './reader-money'
 import { bell, LAST_DAY, quantile, seeded, WORLD_SHARES } from './economy'
 import { rateBetween } from './prices'
 import { weeklySeries } from './seed'
@@ -166,20 +166,27 @@ export const BITCOIN_OVERVIEW: CoinOverview = {
 /* ---------- Funds and companies ---------- */
 
 const FROM = '2024-01-12'
+/** The day bitcoin's own year starts: every year on the page starts on it, also for what has a value a week. */
+const YEAR_AGO = '2025-12-18'
 const ROUTE_WEEKS = WEEKS.filter((date) => date >= FROM)
 const weekly = (date: string) => CLOSE.get(date)!
 const years = (date: string) => (Date.parse(date) - Date.parse(FROM)) / (365.25 * DAY)
 type Line = { key: string; label: string; price: readonly number[]; reinvested: readonly number[] }
 const plain = (key: string, label: string, price: readonly number[]): Line => ({ key, label, price, reinvested: price })
 
+/** The week's close before a day, and how far into the week the day is. */
+const weekBefore = (date: string) => { const at = ROUTE_WEEKS.filter((week) => week < date).length - 1; return { at, part: (Date.parse(date) - Date.parse(ROUTE_WEEKS[at])) / (7 * DAY) } }
+const spotOn = (date: string) => (weekly(date) / weekly(FROM)) * 0.9975 ** years(date)
+const futuresOn = (date: string) => (weekly(date) / weekly(FROM)) * 0.932 ** years(date)
+/** Sells part of each week's rise for income, and pays it out every month. */
+const incomeStep = (from: string, to: string, part = 1) => { const move = weekly(to) / weekly(from) - 1; return 1 + (move > 0 ? Math.min(move * 0.86, 0.045) : move * 0.9) + 0.004 * part }
 const fundLines: Line[] = [
-  plain('spot', 'Spot fund', ROUTE_WEEKS.map((date) => (weekly(date) / weekly(FROM)) * 0.9975 ** years(date))),
-  plain('futures', 'Futures fund', ROUTE_WEEKS.map((date) => (weekly(date) / weekly(FROM)) * 0.932 ** years(date))),
+  plain('spot', 'Spot fund', ROUTE_WEEKS.map(spotOn)),
+  plain('futures', 'Futures fund', ROUTE_WEEKS.map(futuresOn)),
   (() => {
-    // Sells part of each week's rise for income, and pays it out every month.
     let level = 1
     const reinvested = ROUTE_WEEKS.map((date, index) => {
-      if (index > 0) { const move = weekly(date) / weekly(ROUTE_WEEKS[index - 1]) - 1; level *= 1 + (move > 0 ? Math.min(move * 0.86, 0.045) + 0.004 : move * 0.9 + 0.004) }
+      if (index > 0) level *= incomeStep(ROUTE_WEEKS[index - 1], date)
       return level
     })
     return { key: 'income', label: 'Option income fund', reinvested, price: reinvested.map((value, index) => value * 0.98 ** ((index * 12) / 52)) }
@@ -206,12 +213,13 @@ function heldOn(book: readonly Quarter[], date: string): Quarter {
 }
 const holders = HOLDERS.map((holder, index) => {
   const premium = weeklySeries(FROM, { seed: holder.seed, noise: 0.04, decimals: 3, memory: 0.8, through: holder.premium })
-  const weeks = premium.map(({ date, value }) => {
+  const closeOn = (date: string, value: number) => {
     const held = heldOn(books[index], date), worth = held.coins * weekly(date)
     const cap = value * worth - held.debt
     return { date, share: cap / held.shares, with: round(value), without: round(cap / worth) }
-  })
-  return { ...holder, weeks, book: books[index] }
+  }
+  const { at, part } = weekBefore(YEAR_AGO)
+  return { ...holder, weeks: premium.map(({ date, value }) => closeOn(date, value)), yearAgo: closeOn(YEAR_AGO, premium[at].value + (premium[at + 1].value - premium[at].value) * part), book: books[index] }
 })
 const exchange = (() => {
   const random = seeded(94)
@@ -249,14 +257,14 @@ function behind(book: readonly Quarter[], full: number): HoldingCompany['behind'
   }
 }
 
-const YEAR_AGO = '2025-12-19'
-const yearOf = (line: Line) => { const at = ROUTE_WEEKS.indexOf(YEAR_AGO); return (last(line.reinvested) / line.reinvested[at] - 1) * 100 }
+const yearOf = (line: Line, then: number) => (last(line.reinvested) / then - 1) * 100
+const incomeThen = (() => { const { at, part } = weekBefore(YEAR_AGO); return fundLines[2].reinvested[at] * incomeStep(ROUTE_WEEKS[at], YEAR_AGO, part) })()
 const coinYear = (weekly(LAST_DAY) / weekly(YEAR_AGO) - 1) * 100
 const FUNDS: readonly (readonly [string, string, number, number, readonly [number, number], readonly [number, number]])[] = [
-  ['QABT', 'Qa Bitcoin Trust', 25, yearOf(fundLines[0]) - coinYear, [-0.05, 0.08], [-0.14, 0.21]],
+  ['QABT', 'Qa Bitcoin Trust', 25, yearOf(fundLines[0], spotOn(YEAR_AGO)) - coinYear, [-0.05, 0.08], [-0.14, 0.21]],
   ['QACK', 'Qa Coin Fund', 150, -1.1, [-0.11, 0.06], [-0.32, 0.24]],
-  ['QABFU', 'Qa Bitcoin Futures ETF', 95, yearOf(fundLines[1]) - coinYear, [-0.06, 0.1], [-0.2, 0.26]],
-  ['QABI', 'Qa Bitcoin Income ETF', 99, yearOf(fundLines[2]) - coinYear, [-0.12, 0.19], [-0.35, 0.48]],
+  ['QABFU', 'Qa Bitcoin Futures ETF', 95, yearOf(fundLines[1], futuresOn(YEAR_AGO)) - coinYear, [-0.06, 0.1], [-0.2, 0.26]],
+  ['QABI', 'Qa Bitcoin Income ETF', 99, yearOf(fundLines[2], incomeThen) - coinYear, [-0.12, 0.19], [-0.35, 0.48]],
 ]
 const fundHref = (key: string) => boardHref('fund', key.toLowerCase())
 
@@ -285,14 +293,21 @@ export const BITCOIN_FUNDS: CoinFunds = {
   costs: { cash: costs('cash'), all: costs('all') },
 }
 
-const TRUST = ROUTE_WEEKS.map((date, index) => ({ date, value: round(fundLines[0].price[index] * 26.4) }))
-const shareOf = (index: number) => holders[index].weeks.map((week) => ({ date: week.date, value: round(week.share) }))
-export const BITCOIN_CONNECTIONS: Connection[] = [
-  { key: 'trust', kind: 'fund', name: 'Qa Bitcoin Trust', href: fundHref('QABT'), basis: 'holds 612,000 coins', ...trendOver(TRUST, '1Y', PRICE_CHANGE) },
-  { key: 'holder', kind: 'company', name: 'Qa Coin Holdings', href: '/stocks/QAHC', basis: 'owns 709,000 coins', ...trendOver(shareOf(0), '1Y', PRICE_CHANGE) },
-  { key: 'miner', kind: 'company', name: 'Qa Mining', href: '/stocks/QAMG', basis: 'mines it, owns 49,400', ...trendOver(shareOf(2), '1Y', PRICE_CHANGE) },
-  { key: 'exchange', kind: 'company', name: 'Qa Coin Exchange', href: '/stocks/QACX', basis: '61% of sales from trading', ...trendOver(ROUTE_WEEKS.map((date, index) => ({ date, value: round(exchange[index] * 148) })), '1Y', PRICE_CHANGE) },
-  { key: 'hotels', kind: 'company', name: 'Qa Harbour Treasury', href: '/stocks/QAHY', basis: 'owns 31,600 coins', ...trendOver(shareOf(1), '1Y', PRICE_CHANGE) },
+/** A price a week, with the day the year starts. */
+const withYearAgo = (weeks: readonly SeriesPoint[], then: number): SeriesPoint[] => [...weeks, { date: YEAR_AGO, value: round(then) }].sort((a, b) => a.date.localeCompare(b.date))
+const TRUST = withYearAgo(ROUTE_WEEKS.map((date, index) => ({ date, value: round(fundLines[0].price[index] * 26.4) })), spotOn(YEAR_AGO) * 26.4)
+const shareOf = (index: number) => withYearAgo(holders[index].weeks.map((week) => ({ date: week.date, value: round(week.share) })), holders[index].yearAgo.share)
+const EXCHANGE = (() => { const { at } = weekBefore(YEAR_AGO); return withYearAgo(ROUTE_WEEKS.map((date, index) => ({ date, value: round(exchange[index] * 148) })), exchange[at] * 148 * (weekly(YEAR_AGO) / weekly(ROUTE_WEEKS[at])) ** 1.05) })()
+/** A year of a price, in the reader's money: what stands beside bitcoin moves with the page's currency. */
+const yearIn = (points: readonly SeriesPoint[], currency: string) => (currency === 'USD' ? trendOver(points, '1Y', PRICE_CHANGE) : trendOver(convert(points, currency), '1Y', { ...PRICE_CHANGE, basis: `price, in ${MONEY_NAMES[currency]}` }))
+const connectionsIn = (currency: string): Connection[] => [
+  { key: 'trust', kind: 'fund', name: 'Qa Bitcoin Trust', href: fundHref('QABT'), basis: 'holds 612,000 coins', ...yearIn(TRUST, currency) },
+  { key: 'holder', kind: 'company', name: 'Qa Coin Holdings', href: '/stocks/QAHC', basis: 'owns 709,000 coins', ...yearIn(shareOf(0), currency) },
+  { key: 'miner', kind: 'company', name: 'Qa Mining', href: '/stocks/QAMG', basis: 'mines it, owns 49,400', ...yearIn(shareOf(2), currency) },
+  { key: 'exchange', kind: 'company', name: 'Qa Coin Exchange', href: '/stocks/QACX', basis: '61% of sales from trading', ...yearIn(EXCHANGE, currency) },
+  { key: 'hotels', kind: 'company', name: 'Qa Harbour Treasury', href: '/stocks/QAHY', basis: 'owns 31,600 coins', ...yearIn(shareOf(1), currency) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'quoted in it' },
   { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
 ]
+/** By the reader's currency. */
+export const BITCOIN_CONNECTIONS: Choices<readonly Connection[]> = Object.fromEntries(COIN_CURRENCIES.map((currency) => [currency, connectionsIn(currency)]))

@@ -1,4 +1,4 @@
-import { formatCompactMoney, formatMoney } from '../currency'
+import { formatMoney, normalizeMoneyValue, withCurrency } from '../currency'
 import { formatFullDay, formatMonth } from '../format-date'
 import type { InstrumentChange, InstrumentDate, InstrumentUnit } from './view'
 
@@ -11,13 +11,22 @@ function decimals(value: number, digits: number): string {
 /** $97123.45 as $97,123.45. The shared company formatter does not group. */
 const grouped = (text: string) => text.replace(/\d+/, (whole) => (whole.length > 3 ? Number(whole).toLocaleString('en-US') : whole))
 
+/** Four digits that count and no more than two decimals, with a thousands mark: 1.23B, 123.5B, 1,208T. */
+function compact(value: number, currency: string): string {
+  const normalized = normalizeMoneyValue(value, currency), size = normalized.value
+  // The largest word is a trillion: past it the number itself grows.
+  const shown = size < 1000 ? size : size / 1000 ** Math.min(4, Math.floor(Math.log10(size) / 3))
+  const digits = size < 1000 || shown < 100 ? 2 : shown < 1000 ? 1 : 0
+  return withCurrency(new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits, useGrouping: true }).format(size), normalized.currency)
+}
+
 /** The number without its sign. `short` is for an axis or the ends of a range. */
 function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
   switch (unit.kind) {
     case 'money':
-      return short && value >= 10_000 ? formatCompactMoney(value, unit.currency) : grouped(formatMoney(value, unit.currency))
+      return short && value >= 10_000 ? compact(value, unit.currency) : grouped(formatMoney(value, unit.currency))
     case 'money-compact':
-      return formatCompactMoney(value, unit.currency)
+      return compact(value, unit.currency)
     case 'rate': {
       // Four decimals; a rate in the hundreds has none to spare for them.
       const digits = value >= 100 ? 2 : 4

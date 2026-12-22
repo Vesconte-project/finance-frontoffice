@@ -21,6 +21,8 @@ const AHEAD = 5, BEHIND = 4
 const monday = (time: number) => time - ((new Date(time).getUTCDay() + 6) % 7) * DAY
 /** Earlier than today, or out already on the day itself. */
 const isPast = (event: LaneEvent, now: number) => timeOf(event.date) < now || event.out === true
+/** Major titles are bolder, so wider. */
+const widthOf = (event: LaneEvent) => event.title.length * (event.major ? 7 : 6.6)
 const day = (time: number) => new Date(time).toISOString().slice(0, 10)
 
 /**
@@ -99,8 +101,8 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
             {({ width }) => {
               const x = scaleOf(start, end, 8, width - 8)
               const placed = lanes.flatMap((lane, index) => stackLane(
-                shown.filter((event) => event.lane === lane.key).map((event) => ({ key: event.key, x: x(timeOf(event.date)), width: event.title.length * 6.6 + 8, major: event.major })),
-                { mark: 14, gap: 6, rows: rows[index], end: width },
+                shown.filter((event) => event.lane === lane.key).map((event) => ({ key: event.key, x: x(timeOf(event.date)), width: widthOf(event) + 8, major: event.major })),
+                { mark: 14, gap: 6, rows: rows[index], end: width, line: x(now) },
               ).map((place) => ({ ...place, y: tops[index] + place.row * ROW + ROW / 2 })))
               const byKey = new Map(placed.map((place) => [place.key, place]))
               const days = Math.round((end - start) / DAY)
@@ -134,12 +136,12 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
                     const body = <><i aria-hidden="true" />{place.labelled ? <span aria-hidden="true">{event.title}</span> : null}</>
                     const shared = {
                       className: styles.event,
-                      style: { ...(place.before ? { right: width - place.x - 7 } : { left: place.x - 7 }), top: place.y - ROW / 2 },
-                      'data-before': place.before ? 'true' : undefined,
+                      style: place.before ? { right: width - place.x - 7, top: place.y - ROW / 2 } : { left: place.x - 7, top: place.y - ROW / 2 },
                       'data-event': event.key,
+                      'data-before': place.before ? 'true' : undefined,
                       'data-past': isPast(event, now) ? 'true' : undefined,
                       'data-major': event.major ? 'true' : undefined,
-                      'data-crosses': (place.before ? place.x > x(now) && place.x - event.title.length * 6.6 - 14 < x(now) : place.x < x(now) && place.x + event.title.length * 6.6 + 14 > x(now)) ? 'true' : undefined,
+                      'data-crosses': (place.before ? place.x > x(now) && place.x - widthOf(event) - 14 < x(now) : place.x < x(now) && place.x + widthOf(event) + 14 > x(now)) ? 'true' : undefined,
                       'data-lit': event.key === active ? 'true' : undefined,
                       tabIndex: event.key === stopKey ? 0 : -1,
                       'aria-label': `${formatFullDay(event.date)}, ${laneName(event.lane)}: ${event.title}${event.facts?.length ? `. ${event.facts.map((fact) => `${fact.label} ${fact.value}`).join(', ')}` : ''}`,

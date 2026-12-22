@@ -51,6 +51,8 @@ export type ColumnItem = {
   key: string
   /** Under the column: "Mar", "2024", "3.25–3.50%". */
   label: string
+  /** A second line under it, for what the value rests on: "6 periods". Every column has one, or none. */
+  under?: string
   /** For the reading; `label` when absent. */
   name?: string
   /** One signed size per series, in their order; null when there is none. */

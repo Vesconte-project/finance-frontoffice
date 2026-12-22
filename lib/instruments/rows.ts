@@ -1,7 +1,7 @@
 /** How a long list shortens and how a table puts its rows in order. Pure, with no imports. */
 
-/** Rows a list opens with on a phone, and a table. */
-export const LIST_FIRST = 5, TABLE_FIRST = 8
+/** Rows a list opens with on a phone, and a table; and at each end of a list with two sides. */
+export const LIST_FIRST = 5, TABLE_FIRST = 8, EACH_END = 3
 /** A button for one or two rows costs more than the rows. */
 const SPARE = 2
 
@@ -9,15 +9,20 @@ export type Late = 'phone' | 'always' | undefined
 
 /**
  * Which rows wait for "Show all": `phone` on a phone only, `always` at every width. Rows that
- * `keep` says stay (the rest of a list, the chosen one) are never late.
+ * `keep` says stay (the rest of a list, the chosen one) are never late. A list that runs from
+ * one side to the other (sells to buys, helped to harmed) opens on `bothEnds`, not on one side.
  */
-export function lateRows(count: number, { first = LIST_FIRST, wide = Infinity, keep }: { first?: number; wide?: number; keep?: (index: number) => boolean } = {}): Late[] {
+export function lateRows(count: number, { bothEnds = false, first = bothEnds ? EACH_END * 2 : LIST_FIRST, wide = Infinity, keep }: { bothEnds?: boolean; first?: number; wide?: number; keep?: (index: number) => boolean } = {}): Late[] {
   return Array.from({ length: count }, (_, index) => {
     if (keep?.(index)) return undefined
     if (count > wide + SPARE && index >= wide) return 'always'
+    if (bothEnds) return count > first + SPARE && index >= EACH_END && index < count - EACH_END ? 'phone' : undefined
     return count > first + SPARE && index >= first ? 'phone' : undefined
   })
 }
+
+/** The first row after the ones left out of the middle: a line there says that some are missing. */
+export const afterGap = (late: readonly Late[], index: number) => index > 0 && late[index] === undefined && late[index - 1] === 'phone'
 
 export type SortValue = number | string | null
 

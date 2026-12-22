@@ -101,7 +101,7 @@ function Overview({ view }: { view: BoardView }) {
       </ResearchChapter>
       <ResearchChapter id="your-return" label="Fund return by currency" measure={MEASURES.cash}>
         <SwitchPanel
-          meta={own ? `${page.funds[0].name}, counted in euros` : `A euro fund, counted in ${PLURALS[reader]}`}
+          meta={own ? `${page.funds[0].name}, with payouts, counted in euros` : `A euro fund, with payouts, counted in ${PLURALS[reader]}`}
           choices={[
             { key: 'fund', label: 'Fund', listed: true, options: page.funds.map((fund) => ({ key: fund.key, label: fund.name })) },
             { key: 'period', label: 'Period', defaultValue: '5Y', options: options(['1Y', '1Y'], ['5Y', '5Y'], ['10Y', '10Y']) },
@@ -168,7 +168,7 @@ function Companies() {
     <InstrumentPage
       lead={(
         <InstrumentPanel title="Revenue, costs and debt" meta="Share in EUR, as filed">
-          <ExposureLedger ariaLabel="Share of revenue, costs and debt in euros" rows={page.exposures} sorts={['revenue', 'cost', 'debt']} withDebt />
+          <ExposureLedger ariaLabel="Share of revenue, costs and debt in euros" rows={page.exposures} withDebt />
         </InstrumentPanel>
       )}
       rail={(
@@ -204,7 +204,7 @@ function Companies() {
         </ResearchChapter>
       </ChapterPair>
       <ResearchChapter id="shares-moved" label="Share price reaction" measure={MEASURES.revenue}>
-        <InstrumentPanel meta="Average month in 10 years, less world shares">
+        <InstrumentPanel meta="Average month in 10 years, less world shares; euro by trade basket">
           <DotRows ariaLabel="Shares in months the euro moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `Euro fell ${EURO_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `Euro rose ${EURO_MOVED}% or more, ${page.moved.up} months` }]} />
         </InstrumentPanel>
       </ResearchChapter>

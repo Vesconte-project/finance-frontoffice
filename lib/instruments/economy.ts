@@ -136,7 +136,7 @@ export type AssetReaction = {
   middle: { above: readonly number[]; below: readonly number[] }
 }
 
-export type SectorReaction = { key: string; name: string; releases: number; /** Null under 24 releases. */ above: number | null; below: number | null }
+export type SectorReaction = { key: string; name: string; /** On each side of what was expected. */ releases: { above: number; below: number }; /** Null when either side has too few releases, the same limit as for companies. */ above: number | null; below: number | null }
 
 export type IndicatorMarkets = {
   assets: Choices<AssetReaction>

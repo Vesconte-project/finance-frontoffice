@@ -236,7 +236,7 @@ const jumpsOf = (side: 1 | -1, [key, , strength, size]: (typeof YIELDS)[number])
     return { key: sector, label: SECTORS[sector], day, after }
   }).sort((a, b) => b.day - a.day)
   return {
-    days: 25, size: round(size * side * (side < 0 ? 0.96 : 1)),
+    days: 25, since: Number((key === 'real' ? REAL['10y'] : US[key])[0].date.slice(0, 4)), size: round(size * side * (side < 0 ? 0.96 : 1)),
     rows: rows.map(({ key: sector, label, day, after }): DotRow => ({ key: sector, label, marks: [{ key: 'day', label: 'Same day', value: day, look: 'measureDot' }, { key: 'after', label: '20 days later', value: after, look: 'ring' }] })),
   }
 }

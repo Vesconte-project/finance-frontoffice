@@ -103,10 +103,39 @@ const LONG_PATH: readonly (readonly [string, number])[] = [...['2027-12', '2028-
 /** What came after, as far as it is known; past that, today's market path. */
 const future = new Map([...MIDDLE, ...monthlySeries('2027-01', { seed: 9, noise: 0, absolute: true, through: [['2027-01', PRICED[0]], ...LONG_PATH] }, { to: '2029-12' }).map((point) => [point.date, point.value] as const)])
 
+/** How far from its middle the rate at each meeting of the year ahead may land, points; the quarters after it go on from there. */
+const UNSURE = [0.13, 0.19, 0.25, 0.3, 0.36, 0.42, 0.48, 0.54], LATER = [0.64, 0.74, 0.83, 0.92]
+const QUARTERS: readonly (readonly [month: string, middle: number, unsure: number])[] = [...[1, 3, 5, 7].map((at) => [MEETINGS[at].slice(0, 7), PRICED[at], UNSURE[at]] as const), ...AFTER.map(({ date, value }, index) => [date.slice(0, 7), value, LATER[index]] as const)]
+const STEPS = [4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7]
+/** Whole percents that add up to 100, one for each step, the rounding left with the largest. */
+function chancesOf(middle: number, unsure: number): number[] {
+  const raw = STEPS.map((step) => Math.exp(-(((low(step) + 0.125 - middle) / unsure) ** 2) / 2))
+  const sum = raw.reduce((total, value) => total + value, 0)
+  const whole = raw.map((value) => Math.round((value / sum) * 100))
+  whole[whole.indexOf(Math.max(...whole))] += 100 - whole.reduce((total, value) => total + value, 0)
+  return whole
+}
+const chances = QUARTERS.map(([, middle, unsure]) => chancesOf(middle, unsure))
+/** The middle two thirds of a set of chances, each spread evenly over its own quarter point: the path's range is the table read again. */
+function middleOf(set: readonly number[]): { low: number; high: number } {
+  const at = (share: number) => {
+    let below = 0
+    for (let index = STEPS.length - 1; index >= 0; index -= 1) {
+      if (set[index] > 0 && below + set[index] >= share) return round(low(STEPS[index]) + ((share - below) / set[index]) * 0.25)
+      below += set[index]
+    }
+    return low(STEPS[0]) + 0.25
+  }
+  return { low: at(100 / 6), high: at(500 / 6) }
+}
+
 const market: ExpectedLine = {
   key: 'market', label: 'Market', asOf: LAST_DAY,
-  points: [...MEETINGS.map((date, index) => ({ date, value: PRICED[index], ranges: [{ low: round(PRICED[index] - 0.16 - index * 0.13), high: round(PRICED[index] + 0.14 + index * 0.13) }] })),
-    { date: '2028-06-15', value: expectedOn('USD', '2028-06-15'), ranges: [{ low: 1.45, high: 4.2 }] }, { date: '2028-12-15', value: expectedOn('USD', '2028-12-15'), ranges: [{ low: 1.25, high: 4.5 }] }],
+  points: [
+    // The next meeting has its own chances, printed on the overview.
+    ...MEETINGS.map((date, index) => ({ date, value: PRICED[index], ranges: [middleOf(index === 0 ? STEPS.map((step) => OUTCOMES.find((item) => item.key === String(step))?.now ?? 0) : chancesOf(PRICED[index], UNSURE[index]))] })),
+    ...['2028-06', '2028-12'].map((month) => ({ date: `${month}-15`, value: expectedOn('USD', `${month}-15`), ranges: [middleOf(chances[QUARTERS.findIndex(([key]) => key === month)])] })),
+  ],
 }
 const DOTS: readonly (readonly [string, number, readonly number[]])[] = [
   ['2027-12-31', 3.125, [1, 1, 3, 4, 5, 2, 2, 1]], ['2028-12-31', 3, [1, 2, 3, 5, 4, 2, 1, 1]], ['2029-12-31', 3, [2, 2, 3, 4, 4, 2, 1, 1]],
@@ -156,17 +185,6 @@ const missOf = (editions: readonly ExpectedLine[], months: number) => {
   const sizes = editions.flatMap((path) => { const month = monthsAfter(path.asOf.slice(0, 7), months); return month <= RATE_MONTH ? [Math.abs(ahead(path, months) - MIDDLE.get(month)!)] : [] })
   return { value: round(average(sizes)), count: sizes.length }
 }
-
-const QUARTERS: readonly (readonly [string, number, number])[] = [['2027-03', PRICED[1], 0.19], ['2027-06', PRICED[3], 0.3], ['2027-09', PRICED[5], 0.42], ['2027-12', PRICED[7], 0.54], ...AFTER.map(({ date, value }, index) => [date.slice(0, 7), value, [0.64, 0.74, 0.83, 0.92][index]] as const)]
-const STEPS = [4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7]
-/** Whole percents that add up to 100, the rounding left with the largest. */
-const chances: number[][] = QUARTERS.map(([, middle, spread]) => {
-  const raw = STEPS.map((step) => Math.exp(-(((low(step) + 0.125 - middle) / spread) ** 2) / 2))
-  const sum = raw.reduce((total, value) => total + value, 0)
-  const whole = raw.map((value) => Math.round((value / sum) * 100))
-  whole[whole.indexOf(Math.max(...whole))] += 100 - whole.reduce((total, value) => total + value, 0)
-  return whole
-})
 
 export const FED_OVERVIEW: BankOverview = {
   rate, real, inflation, others,

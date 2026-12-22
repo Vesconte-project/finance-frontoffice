@@ -1,4 +1,3 @@
-import ConnectedTo from '@/components/instruments/ConnectedTo'
 import CoinFunds from '@/components/instruments/economy/CoinFunds'
 import CoinOverview from '@/components/instruments/economy/CoinOverview'
 import type { InstrumentBoards } from '@/lib/qa/instruments/board'
@@ -8,7 +7,7 @@ const boards: InstrumentBoards = {
   bitcoin: {
     identity: BITCOIN_IDENTITY,
     tabs: {
-      overview: () => <CoinOverview data={BITCOIN_OVERVIEW} name="Bitcoin" own="USD" rail={<ConnectedTo connections={BITCOIN_CONNECTIONS} miniPeriod="12 months" />} />,
+      overview: () => <CoinOverview data={BITCOIN_OVERVIEW} name="Bitcoin" own="USD" connections={BITCOIN_CONNECTIONS} />,
       'funds-companies': () => <CoinFunds data={BITCOIN_FUNDS} name="Bitcoin" />,
     },
   },
