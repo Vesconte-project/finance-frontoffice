@@ -9,7 +9,6 @@ const TICKER_SURFACES = [
   // Shared components the ticker tabs render.
   'components/atlas/CompanyAtlasPlace.tsx',
   'components/atlas/RelationshipOrbit.tsx',
-  'components/calendar/EventCalendar.tsx',
   'components/charts/TemporalLineChart.tsx',
   'components/ui/BeingBuilt.tsx',
 ]
@@ -40,7 +39,6 @@ test('the scan covers every ticker tab and the shared research primitives', () =
     'app/(app)/stocks/[ticker]/relationships/page.tsx',
     'components/atlas/CompanyAtlasPlace.tsx',
     'components/atlas/RelationshipOrbit.tsx',
-    'components/calendar/EventCalendar.tsx',
   ]) assert.ok(TICKER_SURFACES.includes(file), `${file} is not scanned`)
   // The scanner itself must see the words it is meant to forbid.
   assert.ok(FORBIDDEN.test('Pending integration') && FORBIDDEN.test('the canonical summary'))

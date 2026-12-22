@@ -1,169 +1,138 @@
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react'
-import EventCalendar from '@/components/calendar/EventCalendar'
-import WeekBoard from '@/components/calendar/WeekBoard'
-import RankingsUniverse from '@/components/picks/RankingsUniverse'
-import { isViewerSignedIn } from '@/lib/auth'
-import { getPublicCalendarRange, type CalendarResult } from '@/lib/calendar-events'
-import { focusSymbols, resolveCalendarFocus } from '@/lib/calendar-focus'
+import { Suspense } from 'react'
+import CalendarFrame, { type CalendarFrameBase } from '@/components/calendar/CalendarFrame'
+import MonthBoard from '@/components/calendar/MonthBoard'
+import NextReports from '@/components/calendar/NextReports'
+import RetryButton from '@/components/ui/RetryButton'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { buttonClass } from '@/components/ui/Button'
+import { boardEvent } from '@/lib/calendar-board'
+import { getWholeCalendarRange, type CalendarResult } from '@/lib/calendar-events'
+import { focusSymbols, resolveCalendarFocus, type CalendarFocus } from '@/lib/calendar-focus'
+import { CALENDAR_CATEGORIES, calendarFocus, calendarHref, keepCompanies, keepSector, monthBounds, sectorKey, shiftDay } from '@/lib/calendar-model'
 import { getCalendarNames } from '@/lib/calendar-names'
-import { getCalendarSectors } from '@/lib/calendar-sectors'
-import SectorSelect from '@/components/calendar/SectorSelect'
-import { CALENDAR_CATEGORIES, calendarFocus, calendarHref, focusParams as focusParamsFor, keepCompanies, keepSector, sectorCounts, humanWeek, resolveCalendarWindow, shiftDay, shiftMonth, type CalendarCategory, type CalendarView } from '@/lib/calendar-model'
+import { marketLimitWait } from '@/lib/market-limit'
 import styles from './CalendarWeek.module.css'
-import { formatMonth } from '@/lib/format-date'
 
-export type CalendarQuery = { view?: string; week?: string; month?: string; day?: string; list?: string; around?: string }
+export type CalendarQuery = { view?: string; week?: string; month?: string; day?: string; list?: string; around?: string; sector?: string }
 
-const monthTitle = (month: string) => formatMonth(month) ?? month
+/** A week with fewer companies than this also says when the next large ones report. */
+const LIGHT_WEEK = 12
 
-export default async function CalendarLanding({ category, query }: { category: CalendarCategory; query: CalendarQuery }) {
-  const today = new Date().toISOString().slice(0, 10)
-  const signedIn = await isViewerSignedIn()
-  const shown = resolveCalendarWindow({ ...query, today })
+function FailedCalendar({ result, signedIn, here }: { result: CalendarResult; signedIn: boolean; here: string }) {
+  if (!result.limit) {
+    return (
+      <StatePrompt
+        id="calendar.failed"
+        headingLevel="h2"
+        actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="calendar_retry">{copy.primary}</RetryButton>}
+      />
+    )
+  }
+  const params = { wait: marketLimitWait(result.limit) }
+  if (signedIn) {
+    return <StatePrompt id="calendar.limit.plan" params={params} headingLevel="h2" actions={(copy) => <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}>{copy.primary}</Link>} />
+  }
+  const back = encodeURIComponent(here)
+  return (
+    <StatePrompt
+      id="calendar.limit.signed-out"
+      params={params}
+      headingLevel="h2"
+      actions={(copy) => (
+        <>
+          <Link prefetch={false} href={`/sign-up?redirect_url=${back}`} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="calendar_limit_sign_up" data-analytics-event="auth_start" data-analytics-intent="sign_up">{copy.primary}</Link>
+          <Link prefetch={false} href={`/sign-in?redirect_url=${back}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>{copy.secondary}</Link>
+        </>
+      )}
+    />
+  )
+}
+
+/** What a read is known to lack, in one sentence. */
+function missingText({ missingKinds, truncated }: CalendarResult, period: string): string | null {
+  const kinds = CALENDAR_CATEGORIES.flatMap((item) => missingKinds.includes(item.key) ? [item.label] : [])
+  if (kinds.length) return `Missing this ${period}: ${kinds.join(', ')}.`
+  return truncated ? `Some events of this ${period} are missing.` : null
+}
+
+/** One line on what the calendar is narrowed to, when that is not plain from the controls. */
+function FocusNote({ focus, names, everyone, signUp }: { focus: CalendarFocus; names: Record<string, string>; everyone: string; signUp: string }) {
+  if (focus.kind === 'all') return null
+  const all = <Link prefetch={false} href={everyone}>Show all companies</Link>
+  if (focus.kind === 'watchlist') {
+    // Signed in, the frame says it when the list is empty or did not load.
+    return focus.status === 'signed-out' ? <p className={styles.note}>Your watchlist opens with a free account. <Link prefetch={false} href={signUp}>Create free account</Link> {all}</p> : null
+  }
+  if (focus.status === 'signed-out') {
+    return <p className={styles.note}>Companies related to <strong>{focus.center}</strong> open with a free account. <Link prefetch={false} href={signUp} data-analytics-id="calendar_related_sign_up" data-analytics-event="auth_start" data-analytics-intent="sign_up">Create free account</Link> {all}</p>
+  }
+  const related = Object.keys(focus.relations).length
+  return (
+    <p className={styles.note}>
+      <strong>{names[focus.center] ?? focus.center}</strong>
+      {focus.status === 'ok' ? ` and the ${related} ${related === 1 ? 'company' : 'companies'} whose price moves most with it.` : ' only: its related companies didn’t load.'} {all}
+    </p>
+  )
+}
+
+export default async function CalendarLanding({ frame, query }: { frame: CalendarFrameBase; query: CalendarQuery }) {
+  const { view, week, month, thisWeek, category, signedIn } = frame
+  const isMonth = view === 'month'
   const focusQuery = calendarFocus(query)
-  const [fetched, focus, sectors] = await Promise.all([
-    getPublicCalendarRange(shown, category),
+  const range = isMonth ? monthBounds(month) : { start: week, end: shiftDay(week, 6) }
+  const [fetched, focus, watchlist] = await Promise.all([
+    // The week is read whole and filtered in the browser; a month is read one type at a time.
+    isMonth ? getWholeCalendarRange(range, category) : getWholeCalendarRange(range, 'all'),
     resolveCalendarFocus(focusQuery, signedIn),
-    getCalendarSectors(),
+    // Signed in, the week marks the reader's own companies whether or not it is narrowed to them.
+    signedIn && focusQuery.list !== 'watchlist' ? resolveCalendarFocus({ list: 'watchlist' }, true) : null,
   ])
-  // The narrowing happens here, on the server: a focused page carries only the companies it names.
-  const kept = focusSymbols(focus)
-  const companies = fetched ? keepCompanies(fetched.events, kept) : []
-  const sectorChoices = sectors ? sectorCounts(companies, sectors) : []
-  const sector = sectors ? focusQuery.sector ?? null : null
-  const result: CalendarResult = { ...fetched, events: keepSector(companies, sector, sectors) }
-  const narrowed = Boolean(kept || sector)
-  const sectorOnly = sector ? { sector } : {}
-  const names = result ? await getCalendarNames([...result.events.flatMap((event) => event.symbol ? [event.symbol] : []), ...(focus.kind === 'around' ? [focus.center] : [])]) : {}
-  const relations = focus.kind === 'around' ? focus.relations : {}
-  const center = focus.kind === 'around' && focus.status !== 'signed-out' ? focus.center : null
+  const own = focus.kind === 'watchlist' ? focus : watchlist?.kind === 'watchlist' ? watchlist : null
 
-  const href = (view: CalendarView, overrides: { week?: string; month?: string; day?: string } = {}, targetCategory = category, targetFocus = focusQuery) =>
-    calendarHref({ category: targetCategory, view, week: overrides.week ?? shown.week, month: overrides.month ?? shown.month, day: overrides.day, focus: targetFocus })
-  const isMonth = shown.view === 'month'
-  const thisMonth = shown.thisWeek.slice(0, 7)
-  const step = isMonth
-    ? { previous: href('month', { month: shiftMonth(shown.month, -1) }), current: href('month', { month: thisMonth }), next: href('month', { month: shiftMonth(shown.month, 1) }), unit: 'month', currentLabel: 'This month' }
-    : { previous: href('week', { week: shiftDay(shown.week, -7) }), current: href('week', { week: shown.thisWeek }), next: href('week', { week: shiftDay(shown.week, 7) }), unit: 'week', currentLabel: 'This week' }
-  const signUp = (view: CalendarView) => `/sign-up?redirect_url=${encodeURIComponent(href(view))}`
+  const ownState = own === null || own.status === 'signed-out' ? null : own.status === 'unavailable' ? 'unavailable' : own.symbols.length ? 'ok' : 'empty'
+
+  // A company and those around it are narrowed here, on the server. So is a month's watchlist;
+  // in the week the watchlist is a filter over the events already there.
+  const kept = focus.kind === 'watchlist' && (!isMonth || ownState !== 'ok') ? null : focusSymbols(focus)
+  const companies = keepCompanies(fetched.events, kept)
+  // Without a single known sector the colours name nothing, and a filter would only empty the page.
+  const sectors = companies.some((event) => sectorKey(event.sector) !== null)
+  const sector = sectors ? focusQuery.sector : undefined
+  // As in the week, the watchlist asks about companies, so releases step aside.
+  const listed = isMonth && focus.kind === 'watchlist' && kept ? companies.filter((event) => event.symbol) : companies
+  const events = isMonth ? keepSector(listed, sector) : listed
+  const names = await getCalendarNames([...events.flatMap((event) => event.symbol ? [event.symbol] : []), ...(focus.kind === 'around' ? [focus.center] : [])])
+
+  const here = calendarHref({ category, view, week, month, focus: focusQuery })
+  const note = (
+    <FocusNote
+      focus={focus}
+      names={names}
+      everyone={calendarHref({ category, view, week, month, focus: sector ? { sector } : {} })}
+      signUp={`/sign-up?redirect_url=${encodeURIComponent(here)}`}
+    />
+  )
+  const missing = fetched.available ? missingText(fetched, isMonth ? 'month' : 'week') : null
+  const board = fetched.available ? events.map((event) => boardEvent(event, names, new Set(own?.symbols))) : []
+  const reporting = events.filter((event) => event.symbol).length
 
   return (
-    <div className={styles.stage} data-calendar-stage="">
-      <RankingsUniverse seed="calendar" subject={false} />
-      <div className={styles.page}>
-        <div className={styles.band} data-rankings-band="">
-        <header className={styles.head}>
-          {/* Where the universe pivots, as the identity node does on a company page; nothing is drawn here. */}
-          <span className={styles.pivot} data-rankings-anchor="" aria-hidden="true" />
-          <nav className={styles.categories} aria-label="Event type">
-            {CALENDAR_CATEGORIES.map((item) => (
-              <Link prefetch={false} key={item.key} href={href(shown.view, {}, item.key)} aria-current={item.key === category ? 'page' : undefined}>{item.label}</Link>
-            ))}
-          </nav>
-          <div className={styles.controls}>
-            <h1 className={styles.range}>
-              {isMonth ? monthTitle(shown.month) : humanWeek(shown.week)}
-              {result ? <span> · {result.events.length} {result.events.length === 1 ? 'event' : 'events'}</span> : null}
-            </h1>
-            <div className={styles.viewSwitch} aria-label="Calendar view">
-              <Link prefetch={false} href={href('week', { week: isMonth ? (shown.month === thisMonth ? shown.thisWeek : `${shown.month}-01`) : shown.week })} aria-current={!isMonth ? 'page' : undefined}>Week</Link>
-              <Link prefetch={false} href={href('month', { month: isMonth ? shown.month : shown.week.slice(0, 7) })} aria-current={isMonth ? 'page' : undefined}>
-                Month
-              </Link>
-            </div>
-            <div className={styles.stepper} aria-label={`Change ${step.unit}`}>
-              <Link prefetch={false} href={step.previous} aria-label={`Previous ${step.unit}`}><ArrowLeft size={17} strokeWidth={1.5} /></Link>
-              <Link prefetch={false} href={step.current}>{step.currentLabel}</Link>
-              <Link prefetch={false} href={step.next} aria-label={`Next ${step.unit}`}><ArrowRight size={17} strokeWidth={1.5} /></Link>
-            </div>
-          </div>
-        </header>
-
-        <div className={styles.focusBar}>
-          <span className={styles.focusLabel}>Companies</span>
-          <div className={styles.viewSwitch} aria-label="Companies shown">
-            <Link prefetch={false} href={href(shown.view, {}, category, sectorOnly)} aria-current={focus.kind === 'all' ? 'page' : undefined}>All</Link>
-            <Link prefetch={false} href={signedIn ? href(shown.view, {}, category, { list: 'watchlist', ...sectorOnly }) : signUp(shown.view)} aria-current={focus.kind === 'watchlist' ? 'page' : undefined} data-analytics-id="calendar_focus_watchlist">
-              {signedIn ? null : <Lock size={13} strokeWidth={1.5} aria-label="Needs an account" />}My watchlist
-            </Link>
-          </div>
-          {signedIn ? (
-            <form className={styles.aroundForm} action={calendarHref({ category, view: shown.view })} method="get" role="search" aria-label="Companies related to a ticker">
-              {isMonth ? <><input type="hidden" name="view" value="month" /><input type="hidden" name="month" value={shown.month} /></> : <input type="hidden" name="week" value={shown.week} />}
-              {sector ? <input type="hidden" name="sector" value={sector} /> : null}
-              <label htmlFor="calendar-related">Related to</label>
-              <input id="calendar-related" name="around" defaultValue={center ?? ''} placeholder="Ticker, e.g. LLY" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={15} />
-              <button type="submit" data-analytics-id="calendar_focus_related">Show</button>
-            </form>
-          ) : (
-            <div className={styles.viewSwitch}>
-              <Link prefetch={false} href={signUp(shown.view)} data-analytics-id="calendar_focus_related_locked" data-analytics-event="auth_start" data-analytics-intent="sign_up">
-                <Lock size={13} strokeWidth={1.5} aria-label="Needs an account" />Related to a company
-              </Link>
-            </div>
-          )}
-          {sectors && result ? (
-            <SectorSelect
-              className={styles.sectorForm}
-              action={calendarHref({ category, view: shown.view })}
-              hidden={{ ...(isMonth ? { view: 'month', month: shown.month } : { week: shown.week }), ...focusParamsFor({ ...focusQuery, sector: undefined }) }}
-              sectors={sectorChoices}
-              value={sector}
-            />
-          ) : null}
-        </div>
-
-        </div>
-
-        {focus.kind === 'around' ? (
-          <p className={styles.focusNote}>
-            {focus.status === 'ok' ? (
-              <><strong>{focus.center}</strong>{names[focus.center] ? ` ${names[focus.center]}` : ''} and {Object.keys(relations).length} related {Object.keys(relations).length === 1 ? 'company' : 'companies'}: the companies whose share price moves most with it once the whole market is taken out. </>
-            ) : focus.status === 'signed-out' ? (
-              <>Companies related to <strong>{focus.center}</strong> open with a free account. <Link prefetch={false} href={signUp(shown.view)} data-analytics-id="calendar_related_sign_up" data-analytics-event="auth_start" data-analytics-intent="sign_up">Create free account</Link> </>
-            ) : (
-              <>Companies related to <strong>{focus.center}</strong> did not load, so only its own dates are shown. </>
-            )}
-            <Link prefetch={false} href={href(shown.view, {}, category, sectorOnly)}>Show all companies</Link>
-          </p>
-        ) : null}
-        {focus.kind === 'watchlist' && focus.status !== 'ok' ? (
-          <p className={styles.focusNote}>{focus.status === 'signed-out' ? 'Sign in to narrow the calendar to your watchlist.' : 'Your watchlist did not load. Nothing is wrong with your account.'} <Link prefetch={false} href={href(shown.view, {}, category, sectorOnly)}>Show all companies</Link></p>
-        ) : null}
-        {focus.kind === 'watchlist' && focus.status === 'ok' && focus.symbols.length === 0 ? (
-          <p className={styles.focusNote}>Your watchlist is empty. Add companies with the star on their page. <Link prefetch={false} href={href(shown.view, {}, category, sectorOnly)}>Show all companies</Link></p>
-        ) : null}
-
-        <section className={styles.calendar} aria-label="Event calendar">
-          {result && result.unavailableDomains.length > 0 && result.available ? (
-            <p className={styles.coverage}>Partial coverage: some event sources are unavailable for this {step.unit}.</p>
-          ) : null}
-          {result?.truncated ? <p className={styles.coverage}>{narrowed ? 'This window has more than 500 events and only the first 500 were read, so some dates for these companies may be missing. Narrow the event type to see them.' : 'Showing the first 500 events. Narrow the event type to see more.'}</p> : null}
-
-          {isMonth ? (
-            <EventCalendar
-              bare
-              month={shown.month}
-              selectedDay={query.day}
-              category={category}
-              events={result.events}
-              names={names}
-              scope="global"
-              basePath="/calendar"
-              extraParams={{ view: 'month', ...focusParamsFor(focusQuery) }}
-              available={result.available}
-              reason={result.reason}
-              unavailableDomains={result.unavailableDomains}
-              truncated={result.truncated}
-            />
-          ) : (
-            <WeekBoard week={shown.week} today={today} events={result.events} names={names} relations={relations} center={center} category={category} available={result.available} reason={result.reason} />
-          )}
-
-
-        </section>
-      </div>
-    </div>
+    <CalendarFrame
+      {...frame}
+      events={isMonth ? [] : board}
+      watchlist={ownState}
+      sectors={sectors}
+      emptyMonth={isMonth && events.length === 0 && (category !== 'all' || kept !== null || sector !== undefined)}
+      note={note}
+      missing={missing}
+      missingKinds={fetched.missingKinds}
+      failed={fetched.available ? null : <FailedCalendar result={fetched} signedIn={signedIn} here={here} />}
+      after={!isMonth && fetched.available && !kept && week >= thisWeek && reporting < LIGHT_WEEK ? <Suspense fallback={null}><NextReports week={week} /></Suspense> : null}
+    >
+      {isMonth && fetched.available ? (
+        <MonthBoard month={month} today={frame.today} category={category} focus={focusQuery} events={board} partial={missing !== null} />
+      ) : null}
+    </CalendarFrame>
   )
 }

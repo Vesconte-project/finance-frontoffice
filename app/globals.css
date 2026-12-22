@@ -4214,6 +4214,14 @@ html.chrome-scrolled .dock-search {
   --fam-quality: #894D97;
   --fam-calm: #036EAE;
   --fam-volume: #587502;
+  /* The calendar's sector hues (scoped exception, design-system.md): a company's circle and
+     its mark, always beside its name. Red and green stay with losses and gains. */
+  --sector-tech: #2F63DD;
+  --sector-health: #087F7B;
+  --sector-finance: #7A52C7;
+  --sector-consumer: #AD5B0C;
+  --sector-industry: #B0467C;
+  --sector-resources: #66790F;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -4242,6 +4250,12 @@ html.chrome-scrolled .dock-search {
     --fam-quality: #D398E0;
     --fam-calm: #6BB9F8;
     --fam-volume: #A0BE66;
+    --sector-tech: #7DA7F7;
+    --sector-health: #46C2B8;
+    --sector-finance: #B097F2;
+    --sector-consumer: #E0A552;
+    --sector-industry: #E88DB4;
+    --sector-resources: #A8BF5A;
     color-scheme: dark;
   }
 }
@@ -4271,6 +4285,12 @@ html.chrome-scrolled .dock-search {
   --fam-quality: #D398E0;
   --fam-calm: #6BB9F8;
   --fam-volume: #A0BE66;
+  --sector-tech: #7DA7F7;
+  --sector-health: #46C2B8;
+  --sector-finance: #B097F2;
+  --sector-consumer: #E0A552;
+  --sector-industry: #E88DB4;
+  --sector-resources: #A8BF5A;
   color-scheme: dark;
 }
 
