@@ -20,7 +20,7 @@ const PERCENT = { kind: 'percent' } as const, POINTS = { kind: 'points', decimal
 const SIZES = { value: { label: 'Market', unit: { kind: 'money-compact', currency: 'USD' } }, output: { label: 'Output', unit: { kind: 'money-compact', currency: 'USD' } }, people: { label: 'People', unit: { kind: 'count' } } } as const satisfies Record<string, { label: string; unit: InstrumentUnit }>
 /** Each colour's steps by their upper ends, and the words the key writes beside them. */
 const SHADES = {
-  year: { label: 'Return', unit: PERCENT, signed: true, steps: [[-15, '-2', 'Below −15%'], [0, '-1', '−15% to 0%'], [15, '1', '0% to 15%'], [Infinity, '2', 'Above 15%']] },
+  year: { label: 'Return', unit: PERCENT, signed: true, steps: [[-15, '-2', 'Below −15%'], [0, '-1', '−15% to 0%'], [15, '1', '0% to 15%'], [30, '2', '15% to 30%'], [Infinity, '3', 'Above 30%']] },
   inflation: { label: 'Inflation', unit: PERCENT, signed: false, steps: [[1, 'a1', 'Below 1%'], [3, 'a2', '1% to 3%'], [6, 'a3', '3% to 6%'], [Infinity, 'a4', 'Above 6%']] },
   real: { label: 'Real yield', unit: POINTS, signed: true, steps: [[0, 'a1', 'Below 0'], [1, 'a2', '0 to 1'], [3, 'a3', '1 to 3'], [Infinity, 'a4', 'Above 3 points']] },
 } as const

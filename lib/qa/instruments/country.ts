@@ -9,7 +9,7 @@ import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { countryFigures, countryHref, WORLD_VALUE, type OwnMarket } from './countries'
-import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver } from './derive'
+import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver as trend } from './derive'
 import { dailySeries, LAST_DAY, monthlySeries, seeded } from './seed'
 import { EURO, FUND, INFLATION, OIL } from './shell'
 
@@ -159,6 +159,7 @@ const BESIDE: Record<string, { name: string; currency: string; yields: number; t
   spain: { name: 'Spain', currency: 'EUR', yields: 3.9, seed: 461, through: [['2000-01-04', 11600], ['2002-10-09', 5500], ['2007-11-08', 15800], ['2009-03-09', 6900], ['2010-01-06', 12100], ['2012-07-24', 6000], ['2015-04-13', 11800], ['2018-01-23', 10500], ['2020-03-16', 6200], ['2024-12-31', 11600], [LAST_DAY, 17900]] },
   'united-states': { name: 'United States', currency: 'USD', yields: 1.8, seed: 463, through: [['2000-01-04', 1420], ['2002-10-09', 780], ['2007-10-09', 1560], ['2009-03-09', 690], ['2015-05-21', 2130], ['2020-02-19', 3380], ['2020-03-23', 2260], ['2021-12-31', 4760], ['2022-10-12', 3590], ['2024-12-31', 5880], [LAST_DAY, 7420]] },
   world: { name: 'World', currency: 'USD', yields: 2.2, seed: 467, through: [['2000-01-04', 1400], ['2002-10-09', 720], ['2007-10-31', 1680], ['2009-03-09', 690], ['2015-05-21', 1800], ['2020-02-12', 2430], ['2020-03-23', 1600], ['2021-12-31', 3230], ['2022-10-12', 2380], ['2024-12-31', 3710], [LAST_DAY, 4780]] },
+  china: { name: 'China', currency: 'USD', yields: 2.4, seed: 479, through: [['2000-01-04', 480], ['2003-04-25', 250], ['2007-10-29', 1330], ['2008-10-27', 380], ['2015-04-27', 980], ['2018-01-26', 1020], ['2021-02-17', 1270], ['2022-10-31', 470], ['2024-12-31', 690], ['2025-12-18', 860], [LAST_DAY, 1030]] },
 }
 const besideMarket = remember((key: string, currency: string) => {
   const spec = BESIDE[key]
@@ -629,8 +630,9 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
 
 const HREF = { euro: boardHref('currency', 'euro'), oil: boardHref('commodity', 'crude-oil'), fund: boardHref('fund', 'qawld') }
 
-function connections(slug: CountrySlug): Connection[] {
+function connections(slug: CountrySlug, known: string | null): Connection[] {
   const spec = MARKETS[slug], tenYear = statistic(slug, 'tenYear')
+  const trendOver = (points: readonly SeriesPoint[], range: '1Y', shown: Parameters<typeof trend>[2]) => trend(upTo(points, known), range, shown)
   const oil = { key: 'oil', kind: 'commodity' as const, name: 'Crude oil', href: HREF.oil, ...trendOver(OIL.series[0].points, '1Y', PRICE_CHANGE) }
   const fund = { key: 'fund', kind: 'fund' as const, name: FUND.identity.name, href: HREF.fund, ...trendOver(FUND.series[1].points, '1Y', PRICE_CHANGE) }
   const yields = { key: 'yields', kind: 'yields' as const, name: `${spec.short} yields`, href: boardHref('yields', slug), basis: 'what its state pays to borrow', ...trendOver(tenYear, '1Y', RATE_CHANGE) }
@@ -651,7 +653,7 @@ function connections(slug: CountrySlug): Connection[] {
     { key: 'yen', kind: 'currency', name: 'Japanese yen', href: boardHref('currency', 'japanese-yen'), basis: 'its currency, in US dollars', ...trendOver(yen, '1Y', PRICE_CHANGE) },
     { key: 'boj', kind: 'central-bank', name: 'Bank of Japan', href: boardHref('central-bank', 'bank-of-japan'), basis: 'sets its rate' },
     yields,
-    { key: 'china', kind: 'country', name: 'China', href: boardHref('country', 'china'), basis: 'buys 18% of its exports' },
+    { key: 'china', kind: 'country', name: 'China', href: boardHref('country', 'china'), basis: 'buys 18% of its exports', ...trendOver(besideMarket('china', 'USD'), '1Y', PRICE_CHANGE) },
     { ...oil, basis: 'largest import, 10% of the total' },
   ]
 }
@@ -682,7 +684,7 @@ export const countryOverview = remember((slug: CountrySlug, choice: CountryChoic
     state: stateRows(slug, choice),
     links: links(slug, known),
     recent: { points: market.filter((point) => point.date >= from), marks: CHANGED[slug][known ? 'before' : 'now'].map((mark) => ({ ...mark, key: mark.date })), unit: { kind: 'index' }, name: spec.index },
-    connections: connections(slug),
+    connections: connections(slug, known),
   }
 })
 
@@ -715,7 +717,7 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
     const { before, expected, source } = figures[rule.key]
     for (const date of datesOf(rule, from, to)) {
       events.push({
-        key: `${rule.key}-${date}`, lane: bank ? 'bank' : 'economy', date, title: rule.name.replace(/^(Portugal|Japan) (.)/, (_, __, letter: string) => letter.toUpperCase()).replace('European Central Bank', 'ECB').replace(' decision', ' rate'), href: rule.href,
+        key: `${rule.key}-${date}`, lane: beside === 'united-states' && rule.key.startsWith('us-') ? 'beside' : bank ? 'bank' : 'economy', date, title: rule.name.replace(/^(Portugal|Japan) (.)/, (_, __, letter: string) => letter.toUpperCase()).replace('European Central Bank', 'ECB').replace(' decision', ' rate'), href: rule.href,
         major: rule.jump >= 1.5 || rule.key === 'inflation', facts: [{ label: 'Before', value: before }, ...(expected && date > today ? [{ label: 'Expected', value: expected }] : [])], source,
       })
     }
@@ -730,7 +732,7 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
     const date = `${day.startsWith('12') ? year : year + 1}-${day}`
     if (date >= from && date <= to) events.push({ key: `closed-${date}`, lane: 'closed', date, title })
   }
-  if (beside && beside !== 'world') {
+  if (beside && beside !== 'world' && beside !== 'united-states') {
     const name = BESIDE[beside].name, figures = countryFigures(beside)
     for (const date of datesOf({ key: 'x', name, day: 22, jump: 0 }, from, to)) events.push({ key: `beside-${date}`, lane: 'beside', date, title: 'Inflation', facts: [{ label: 'Before', value: text(figures.inflation) }] })
     for (const date of datesOf({ key: 'x', name, months: [1, 4, 7, 10], day: 29, jump: 0 }, from, to)) events.push({ key: `beside-growth-${date}`, lane: 'beside', date, title: 'Growth', facts: [{ label: 'Before', value: text(figures.growth) }] })
@@ -805,17 +807,20 @@ export const countryCalendar = remember((slug: CountrySlug, choice: CountryChoic
 
 /* ---------- For the Countries page ---------- */
 
-/** The two countries with a daily series keep their own returns there. */
-export const OWN_MARKETS: Record<string, OwnMarket> = Object.fromEntries((['portugal', 'japan'] as const).map((slug) => [slug, {
-  yearReturns: (currency: string) => {
-    const points = marketIn(slug, currency), ends = frameYears.map((year) => points.filter((point) => point.date <= yearEnd(year)).at(-1)!.value)
-    return ends.map((end, index) => (index === ends.length - 1 ? round(changeOver(points, '1Y', PRICE_CHANGE)!.value) : round((end / (index === 0 ? points[0].value : ends[index - 1]) - 1) * 100)))
-  },
-  fiveYears: (currency: string) => {
-    const change = changeOver(marketIn(slug, currency), '5Y', PRICE_CHANGE)!.value
-    return round((Math.pow(1 + change / 100, 1 / 5) - 1) * 100)
-  },
-}]))
+/** The countries with a daily series keep their own returns there. */
+function ownMarket(series: (currency: string) => readonly SeriesPoint[]): OwnMarket {
+  return {
+    yearReturns: (currency) => {
+      const points = series(currency), ends = frameYears.map((year) => points.filter((point) => point.date <= yearEnd(year)).at(-1)!.value)
+      return ends.map((end, index) => (index === ends.length - 1 ? round(changeOver(points, '1Y', PRICE_CHANGE)!.value) : round((end / (index === 0 ? points[0].value : ends[index - 1]) - 1) * 100)))
+    },
+    fiveYears: (currency) => round((Math.pow(1 + changeOver(series(currency), '5Y', PRICE_CHANGE)!.value / 100, 1 / 5) - 1) * 100),
+  }
+}
+export const OWN_MARKETS: Record<string, OwnMarket> = Object.fromEntries([
+  ...(['portugal', 'japan'] as const).map((slug) => [slug, ownMarket((currency) => marketIn(slug, currency))]),
+  ...['spain', 'united-states', 'china'].map((key) => [key, ownMarket((currency) => besideMarket(key, currency))]),
+])
 /** What one US$ gained against a currency in each year, percent: the same rates as the country pages. */
 export function dollarYears(currency: string): number[] {
   if (currency === 'USD') return frameYears.map(() => 0)

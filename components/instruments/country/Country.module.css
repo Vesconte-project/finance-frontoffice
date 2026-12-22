@@ -24,10 +24,6 @@
 }
 
 /* Two chapters that share a row, on a page wide enough for both. */
-.chip {
-  height: 2.75rem;
-}
-
 .pair {
   display: grid;
   gap: 0 1.5rem;
@@ -60,10 +56,6 @@
   .pair > section > div > header {
     min-height: 3rem;
   }
-}
-
-.apart {
-  border-top: 1px solid var(--line-soft);
 }
 
 /* ---------- The return ---------- */
@@ -365,7 +357,7 @@ a.changeItem:focus-visible {
 
 .releases {
   position: relative;
-  height: 21rem;
+  height: 24rem;
 }
 
 .releases svg {
@@ -448,6 +440,7 @@ a.changeItem:focus-visible {
   color: var(--text-body);
   font-weight: 400;
   text-align: left;
+  vertical-align: middle;
 }
 
 .table th:first-child,
@@ -540,18 +533,8 @@ a.rowName:focus-visible,
   height: 1.375rem;
 }
 
-.scrollless {
-  min-width: 0;
-}
-
 .label {
   display: none;
-}
-
-.count {
-  margin: 0;
-  color: var(--text-small);
-  font-size: 0.8125rem;
 }
 
 .more {
@@ -738,8 +721,9 @@ a.rowName:focus-visible,
 .bubble[data-step='-2'] { --tint: color-mix(in srgb, var(--down) 58%, var(--surface)); }
 .bubble[data-step='-1'] { --tint: color-mix(in srgb, var(--down) 26%, var(--surface)); }
 .bubble[data-step='0'] { --tint: var(--surface-soft); }
-.bubble[data-step='1'] { --tint: color-mix(in srgb, var(--up) 24%, var(--surface)); }
-.bubble[data-step='2'] { --tint: color-mix(in srgb, var(--up) 54%, var(--surface)); }
+.bubble[data-step='1'] { --tint: color-mix(in srgb, var(--up) 16%, var(--surface)); }
+.bubble[data-step='2'] { --tint: color-mix(in srgb, var(--up) 38%, var(--surface)); }
+.bubble[data-step='3'] { --tint: color-mix(in srgb, var(--up) 62%, var(--surface)); }
 .bubble[data-step='a1'] { --tint: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .bubble[data-step='a2'] { --tint: color-mix(in srgb, var(--accent) 26%, var(--surface)); }
 .bubble[data-step='a3'] { --tint: color-mix(in srgb, var(--accent) 44%, var(--surface)); }
@@ -774,11 +758,6 @@ a.rowName:focus-visible,
 .regionName {
   fill: var(--text-small);
   font-size: 0.8125rem;
-}
-
-.latitude {
-  stroke: var(--line-soft);
-  stroke-dasharray: 2 5;
 }
 
 .play {
@@ -876,4 +855,21 @@ a.rowName:focus-visible,
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+.when {
+  display: grid;
+  gap: 0.75rem 2rem;
+  align-items: end;
+  justify-items: start;
+}
+
+.when > :first-child {
+  width: 100%;
+}
+
+@container instrument-panel (width >= 40rem) {
+  .when {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }

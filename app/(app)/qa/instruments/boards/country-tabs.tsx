@@ -21,7 +21,6 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
-import FilterChip from '@/components/ui/FilterChip'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import Select from '@/components/ui/Select'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
@@ -153,13 +152,12 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel
-          title="The market by company"
-          meta="Share of market value"
-          actions={<Segments label="Return over" value={years} onChange={setYears} options={RETURN_PERIODS.map((item) => ({ key: item.key as string, label: item.key }))} />}
-        >
+        <InstrumentPanel title="Market by company" note="Area: share of market value. Colour: return.">
           <Treemap ariaLabel="Market by sector and company" groups={frame.groups} date={date} period={period.period} strong={period.years === 1 ? 20 : 100} />
-          <DateSlider dates={view.dates} date={date} onChange={setAsked} label="Market on" />
+          <div className={styles.when}>
+            <DateSlider dates={view.dates} date={date} onChange={setAsked} label="Market on" />
+            <Segments label="Return over" value={years} onChange={setYears} options={RETURN_PERIODS.map((item) => ({ key: item.key as string, label: item.key }))} />
+          </div>
         </InstrumentPanel>
       )}
     >
@@ -231,7 +229,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
 export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
   const choice = useChoice(slug)
   const view = countryCalendar(slug, choice)
-  const [off, setOff] = useState<readonly string[]>([])
+  const [kind, setKind] = useState('All')
   const [measure, setMeasure] = useState<ReleaseMeasureKey>('stocks')
   const [years, setYears] = useState<'3' | '10'>('10')
   const [release, setRelease] = useState(view.history[0].key)
@@ -241,18 +239,13 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
   const days = biggestDays(slug, choice, span === '3' ? 3 : span === '10' ? 10 : 26)
   const unit = RELEASE_MEASURES.find((item) => item.key === measure)!.unit
   const week = new Date(Date.parse(view.today) + 13 * 86_400_000).toISOString().slice(0, 10)
-  const lanes = view.lanes.filter((lane) => !off.includes(lane.key))
+  const lane = view.lanes.find((item) => item.label === kind)
   const top = moves.rows[0]
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Next 90 days">
-          <div className={styles.controls} role="group" aria-label="Kinds of event">
-            {view.lanes.map((lane) => (
-              <FilterChip key={lane.key} label={lane.label} active={!off.includes(lane.key)} className={styles.chip} onClick={() => setOff(off.includes(lane.key) ? off.filter((key) => key !== lane.key) : off.length === view.lanes.length - 1 ? [] : [...off, lane.key])} />
-            ))}
-          </div>
-          <EventLanes ariaLabel="Dated events" lanes={lanes} events={view.events.filter((event) => !off.includes(event.lane))} from={view.from} to={view.to} today={view.today} spans={[{ key: '90 days', from: view.from, to: view.to }, { key: '2 weeks', from: view.today, to: week }]} />
+        <InstrumentPanel title="Next 90 days" actions={<Pick label="Show" value={lane?.label ?? 'All'} options={view.lanes.map((item) => item.label)} onChange={setKind} />}>
+          <EventLanes ariaLabel="Dated events" lanes={lane ? [lane] : view.lanes} events={lane ? view.events.filter((event) => event.lane === lane.key) : view.events} from={view.from} to={view.to} today={view.today} spans={[{ key: '90 days', from: view.from, to: view.to }, { key: '2 weeks', from: view.today, to: week }]} />
         </InstrumentPanel>
       )}
     >
