@@ -12,9 +12,9 @@ import { FUND_NAMES, weightIn } from './companies'
 import { US, yieldToday } from './bonds'
 import { changeFact, changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
-import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded } from './seed'
+import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { BASKET, CURRENCIES, euroIn, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
-import { EURO } from './shell'
+import { EURO, FUND } from './shell'
 import { monthEnds, round } from './sums'
 
 /**
@@ -152,9 +152,10 @@ const realGap = round((latest(real).value / mean(lastTwenty) - 1) * 100, 1)
 
 /* ---------- Funds held from abroad ---------- */
 
+/** Priced at home, with what each pays in a year reinvested: a bond fund's interest is much of what it gives. */
 const EURO_FUNDS = [
-  { key: 'qaeus', name: 'Qa Euro Stocks ETF', points: dailySeries('2014-12-31', { seed: 941, noise: 0.018, through: [['2014-12-31', 31], ['2016-02-11', 28], ['2018-01-22', 40], ['2020-02-19', 43], ['2020-03-18', 27], ['2021-11-17', 52], ['2022-09-29', 39], ['2024-12-30', 61], ['2025-12-18', 73], [LAST_DAY, 82]] }) },
-  { key: 'qaeub', name: 'Qa Euro Government Bond ETF', points: dailySeries('2014-12-31', { seed: 947, noise: 0.006, through: [['2014-12-31', 104], ['2016-09-01', 111], ['2018-10-01', 107], ['2020-12-15', 119], ['2022-10-21', 92], ['2023-10-19', 90], ['2025-12-18', 99], [LAST_DAY, 101]] }) },
+  { key: 'qaeus', name: 'Qa Euro Stocks ETF', points: withPayouts(dailySeries('2014-12-31', { seed: 941, noise: 0.018, through: [['2014-12-31', 31], ['2016-02-11', 28], ['2018-01-22', 40], ['2020-02-19', 43], ['2020-03-18', 27], ['2021-11-17', 52], ['2022-09-29', 39], ['2024-12-30', 61], ['2025-12-18', 73], [LAST_DAY, 82]] }), 2.6).reinvested },
+  { key: 'qaeub', name: 'Qa Euro Government Bond ETF', points: withPayouts(dailySeries('2014-12-31', { seed: 947, noise: 0.006, through: [['2014-12-31', 104], ['2016-09-01', 111], ['2018-10-01', 107], ['2020-12-15', 119], ['2022-10-21', 92], ['2023-10-19', 90], ['2025-12-18', 99], [LAST_DAY, 101]] }), 2.1).reinvested },
 ]
 /** Ten thousand put in: what the fund made of it at home, then what the exchange rate made of that. */
 const PUT_IN = 10_000
@@ -167,7 +168,8 @@ function yourReturn(fund: readonly SeriesPoint[], rate: readonly SeriesPoint[], 
   const percent = (ratio: number) => round((ratio - 1) * 100, 1)
   return { putIn: PUT_IN, atHome: { amount: Math.round(PUT_IN * home), change: percent(home) }, yours: { amount: Math.round(PUT_IN * home * currency), change: percent(home * currency) }, currency: percent(currency), from, to }
 }
-const SINCE = { '1Y': '2025-12-18', '5Y': '2021-12-17', '10Y': '2016-12-16' } as const
+/** The day the chart of the rate starts a range on: one start for a period, wherever it is printed. */
+const startsOf = (rate: readonly SeriesPoint[]) => rateView(rate, 'Rate').ranges.filter(({ key }) => ['1Y', '5Y', '10Y'].includes(key)).map(({ key, from }) => [key, rate.find((point) => point.date >= from)!.date] as const)
 
 /* ---------- Against the others ---------- */
 
@@ -243,10 +245,10 @@ export function euroOverview(reader: Reader): CurrencyOverview {
   const pairYear = changeFact(rate, '1Y', PRICE_CHANGE)
   // A reader in euros holds something priced abroad: the same rate, read from the other side.
   const abroad = own ? rateBetween(other, 'EUR') : rate
-  const held = own ? [{ key: 'qawld', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), points: FUND_PRICE }] : EURO_FUNDS.map((fund) => ({ ...fund, href: `${INSTRUMENT_KINDS.fund.basePath}/${fund.key.toUpperCase()}` }))
+  const held = own ? [{ key: 'qawld', name: FUND_NAMES.QAWLD, href: boardHref('fund', 'qawld'), points: FUND.series.find((series) => series.key === 'return')!.points }] : EURO_FUNDS.map((fund) => ({ ...fund, href: `${INSTRUMENT_KINDS.fund.basePath}/${fund.key.toUpperCase()}` }))
   const funds: ForeignFund[] = held.map(({ key, name, href, points }) => ({
     key, name, href, currency: own ? other : 'EUR',
-    periods: Object.fromEntries(Object.entries(SINCE).map(([period, from]) => [period, yourReturn(points, abroad, from, LAST_DAY)])),
+    periods: Object.fromEntries(startsOf(abroad).map(([period, from]) => [period, yourReturn(points, abroad, from, LAST_DAY)])),
     years: YEARS.map((year) => {
       const { atHome, currency, yours } = yourReturn(points, abroad, `${year - 1}-12-31`, year === 2026 ? LAST_DAY : `${year}-12-31`)
       return { ...yearItem(year), values: [atHome.change, currency], total: yours.change }

@@ -25,8 +25,6 @@ export type CommodityOverview = {
   falls: { asTraded: FallsData; afterInflation: FallsData }
   /** The change over 1 week, 1, 3, 6 and 12 months; `basis` says the usual size of one. */
   returns: readonly RankedRow[]
-  /** One dot a weekly storage report: the week's change against the usual one, and the price so many trading days after it came out. */
-  reports: Readonly<Record<'1' | '5', readonly ScatterItem[]>>
   /** One dot a quarter; the ones with high inflation are `filled`. */
   withOthers: Readonly<Record<'shares' | 'bonds', readonly ScatterItem[]>>
   connections: readonly Connection[]
@@ -76,10 +74,10 @@ export type MetalSupply = {
   buyers: readonly string[]
   demand: Readonly<Record<string, readonly ColumnItem[]>>
   producers: Producers
-  /** All the gold ever mined by who holds it, with a year's mining last, in tonnes; `share` is that year's part of the whole, in percent. */
+  /** All the gold ever mined by who holds it, in tonnes; `share` is that year's part of the whole, in percent. */
   aboveGround: { total: number; mined: number; share: number; rows: readonly RankedRow[] }
   editions: ForecastEditions
-  mines: { byYear: readonly ColumnItem[]; largest: readonly RankedRow[] }
+  mines: { byYear: readonly ColumnItem[] }
 }
 
 export type CropSupply = {

@@ -83,41 +83,23 @@ function Overview({ view }: { view: BoardView }) {
           views={views(kinds, (kind) => <FallsChart ariaLabel="Below the last high" data={page.falls[kind as typeof kinds[number]]} />)}
         />
       </ResearchChapter>
-      <ChapterPair>
-        <ResearchChapter id="after-reports" label="Storage report reaction" measure={MEASURES.dividends}>
-          <SwitchPanel
-            meta="One dot a weekly report, 2 years"
-            choices={[{ key: 'days', label: 'Period', options: options(['1', '1 day'], ['5', '1 week']) }]}
-            views={views(['1', '5'], (days) => (
-              <ScatterPath
-                ariaLabel="Oil in storage and the price after each report"
-                itemName="Report"
-                items={page.reports[days as '1' | '5']}
-                x={{ label: 'US crude against usual, million barrels', unit: AMOUNT, signed: true }}
-                y={{ label: `${grade} after ${days === '1' ? '1 day' : '1 week'}`, unit: PERCENT, signed: true }}
-                corners={{ topLeft: 'Less oil, price up', bottomRight: 'More oil, price down' }}
-              />
-            ))}
-          />
-        </ResearchChapter>
-        <ResearchChapter id="when-others-fall" label="Oil and other assets" measure={MEASURES.revenue}>
-          <SwitchPanel
-            meta="One dot a quarter"
-            choices={[{ key: 'other', label: 'Compare', options: options(['shares', 'Shares'], ['bonds', 'Bonds']) }]}
-            views={views(['shares', 'bonds'], (other) => (
-              <ScatterPath
-                ariaLabel={`Oil and ${other}, by quarter`}
-                itemName="Quarter"
-                items={page.withOthers[other as 'shares' | 'bonds']}
-                x={{ label: other === 'shares' ? FUND_NAMES.QAWLD : 'Qa Global Bond ETF', unit: PERCENT, signed: true }}
-                y={{ label: grade, unit: PERCENT, signed: true }}
-                filledLabel={`Inflation above ${HIGH_INFLATION}%`}
-                plainLabel="Other quarters"
-              />
-            ))}
-          />
-        </ResearchChapter>
-      </ChapterPair>
+      <ResearchChapter id="when-others-fall" label="Oil and other assets" measure={MEASURES.revenue}>
+        <SwitchPanel
+          meta="One dot a quarter"
+          choices={[{ key: 'other', label: 'Compare', options: options(['shares', 'Shares'], ['bonds', 'Bonds']) }]}
+          views={views(['shares', 'bonds'], (other) => (
+            <ScatterPath
+              ariaLabel={`Oil and ${other}, by quarter`}
+              itemName="Quarter"
+              items={page.withOthers[other as 'shares' | 'bonds']}
+              x={{ label: other === 'shares' ? FUND_NAMES.QAWLD : 'Qa Global Bond ETF', unit: PERCENT, signed: true }}
+              y={{ label: grade, unit: PERCENT, signed: true }}
+              filledLabel={`Inflation above ${HIGH_INFLATION}%`}
+              plainLabel="Other quarters"
+            />
+          ))}
+        />
+      </ResearchChapter>
     </InstrumentPage>
   )
 }
@@ -185,7 +167,7 @@ function OilSupply() {
     >
       <ResearchChapter id="producers" label="Producing countries" measure={MEASURES.revenue}>
         <SwitchPanel
-          meta="Share of the world, 14 countries, 2025"
+          metas={Object.fromEntries(Object.entries(page.producers).map(([measure, regions]) => [measure, `14 countries, ${formatInstrumentValue(regions.reduce((sum, region) => sum + region.value, 0), WHOLE)} of the world, 2025`]))}
           choices={[{ key: 'measure', label: 'Measure', options: options(['output', 'Output'], ['exports', 'Exports'], ['reserves', 'Reserves']) }]}
           views={views(Object.keys(page.producers), (measure) => <RegionBars key={measure} ariaLabel="Share of the world by region" unit={PERCENT} regions={page.producers[measure]} />)}
         />
@@ -220,7 +202,7 @@ function OilCompanies() {
     <InstrumentPage
       lead={(
         <InstrumentPanel title="Revenue and costs" meta="Oil and fuel, as filed">
-          <ExposureLedger ariaLabel="Oil's share of revenue and costs" rows={page.exposures} sorts={['revenue']} bySide homeLabel="Country" />
+          <ExposureLedger ariaLabel="Oil's share of revenue and costs" rows={page.exposures} bySide homeLabel="Country" />
         </InstrumentPanel>
       )}
     >
@@ -239,7 +221,7 @@ function OilCompanies() {
             meta="On yearly profit, own filings"
             choices={[{ key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) }]}
             views={views(['2025', '2024'], (year) => (
-              <DotRows ariaLabel="Stated effect on profit" unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-20, 25]} rows={page.stated[year]} legend={[{ look: 'measureDot', label: 'Effect on profit' }]} />
+              <DotRows ariaLabel="Stated effect on profit" unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-20, 25]} bothEnds rows={page.stated[year]} legend={[{ look: 'measureDot', label: 'Effect on profit' }]} />
             ))}
           />
         </ResearchChapter>
@@ -291,7 +273,7 @@ function OilEconomy() {
               { key: 'region', label: 'Region', listed: true, options: TRADE_REGIONS.map((key) => ({ key, label: key })) },
               { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2015', '2015']) },
             ]}
-            views={views(Object.keys(page.netExports), (key) => <RankedBars ariaLabel="Net oil exports by country" unit={PERCENT} signed="neutral" rows={page.netExports[key]} />)}
+            views={views(Object.keys(page.netExports), (key) => <RankedBars ariaLabel="Net oil exports by country" unit={PERCENT} signed="neutral" bothEnds rows={page.netExports[key]} />)}
           />
         </ResearchChapter>
         <ResearchChapter id="currencies" label="Oil-linked currencies" measure={MEASURES.dividends}>
@@ -365,21 +347,16 @@ function GoldSupply() {
           <InstrumentPanel meta="All ever mined, tonnes, end of 2025">
             <div className={styles.parts} data-spread-path="">
               <p className={market.said}><strong>{formatInstrumentValue(page.aboveGround.total, TONNES)}</strong> <span>a year of mining adds {formatInstrumentValue(page.aboveGround.share, PERCENT)}</span></p>
-              <RankedBars ariaLabel="Gold above ground by holder, and a year of mining" unit={TONNES} rows={page.aboveGround.rows} />
+              <RankedBars ariaLabel="Gold above ground by holder" unit={TONNES} rows={page.aboveGround.rows} />
             </div>
           </InstrumentPanel>
         </ResearchChapter>
         <EditionsChapter label="Output forecasts" meta="Forecast less final figure, tonnes" editions={page.editions} places={{ world: 'World' }} unit={TONNES} startLabel="first forecast" />
       </ChapterPair>
       <ResearchChapter id="coming" label="New mines" measure={MEASURES.revenue}>
-        <PanelPair inside>
-          <InstrumentPanel title="By start year" meta="Tonnes a year">
-            <Columns ariaLabel="New mines by start year" itemName="Start" unit={AMOUNT} series={['Being built', 'Planned']} items={page.mines.byYear} height="15rem" fills history />
-          </InstrumentPanel>
-          <InstrumentPanel title="Largest new mines" meta="Tonnes a year">
-            <RankedBars ariaLabel="Largest new mines" unit={AMOUNT} rows={page.mines.largest} />
-          </InstrumentPanel>
-        </PanelPair>
+        <InstrumentPanel meta="Tonnes a year, by start year">
+          <Columns ariaLabel="New mines by start year" itemName="Start" unit={AMOUNT} series={['Being built', 'Planned']} items={page.mines.byYear} height="15rem" fills history />
+        </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>
   )

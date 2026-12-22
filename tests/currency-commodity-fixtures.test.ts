@@ -6,6 +6,8 @@ import { INFLATION } from '../lib/qa/instruments/shell'
 import { stepsOf } from '../lib/qa/instruments/banks'
 import { euroIn, rateBetween } from '../lib/qa/instruments/prices'
 import { LAST_DAY } from '../lib/qa/instruments/seed'
+import { QAWLD_EXPOSURE } from '../lib/qa/instruments/fund'
+import { PRICE_CHANGE, rangesFor } from '../lib/qa/instruments/derive'
 import { identityView } from '../lib/instruments/identity-view'
 import { disagreements } from './instrument-agreement'
 
@@ -107,19 +109,12 @@ test('the oil page agrees with itself in both grades and both kinds of money', (
   }
 })
 
-test('returns by period are the changes of the price, and a report is read with the price after it', () => {
+test('returns by period are the changes of the price', () => {
   for (const grade of GRADES) {
-    const { returns, price, facts, reports } = oilOverview(grade)
+    const { returns, price, facts } = oilOverview(grade)
     const year = facts.find((fact) => fact.key === 'change-1Y')!.value as { number: number }
     assert.equal(returns.at(-1)!.value, year.number)
     for (const [key, range] of [['1M', '1M'], ['3M', '3M']]) assert.equal(returns.find((row) => row.key === key)!.value, price.asTraded.ranges.find((item) => item.key === range)!.changes[0].value)
-    const points = price.asTraded.series[0].points
-    for (const dot of reports['1']) {
-      const out = US_CRUDE.find((week) => week.date === dot.key)!.releasedOn!
-      assert.ok(out <= LAST_DAY)
-      const at = points.findIndex((point) => point.date >= out)
-      near(dot.y!, (points[at].value / points[at - 1].value - 1) * 100, 0.051, dot.name)
-    }
   }
 })
 
@@ -165,7 +160,7 @@ test('a forecast is held against what the balance shows, and only a finished yea
 test('gold bought by each buyer adds up to all that is used', () => {
   for (const quarter of GOLD_SUPPLY.demand.tonnes) assert.equal(sum(known(quarter.values)), quarter.total)
   const { total, mined, share, rows } = GOLD_SUPPLY.aboveGround
-  assert.equal(sum(rows.slice(0, -1).map((row) => row.value!)), total)
+  assert.equal(sum(rows.map((row) => row.value!)), total)
   assert.equal(mined, GOLD_SUPPLY.editions.world.past.at(-1)!.final)
   near(share, (mined / total) * 100, 0.051, 'a year of mining')
 })
@@ -181,4 +176,46 @@ test('every lane of a journey starts at 100 on the same day', () => {
     assert.deepEqual(lane.points[0], { date: lanes[0].points[0].date, value: 100 })
     assert.equal(lane.points.find((point) => point.date === lane.peak.date)!.value, lane.peak.value)
   }
+})
+
+test('the lanes of one start all say how low they went, or all how high', () => {
+  for (const { key, lanes } of OIL_ECONOMY.travel) {
+    const way = lanes[0].peak.after.split(',')[0]
+    assert.equal(way, key === '2020' ? 'lowest' : 'highest')
+    for (const lane of lanes) {
+      assert.ok(lane.peak.after.startsWith(`${way}, after `), `${lane.name}: ${lane.peak.after}`)
+      assert.equal(lane.peak.value, Math[way === 'lowest' ? 'min' : 'max'](...lane.points.map((point) => point.value)))
+      assert.ok(way === 'lowest' ? lane.peak.value < 100 : lane.peak.value > 100, `${lane.name} since ${key}`)
+    }
+  }
+})
+
+test('one period, one change of the euro: the chart, the ranking and the fund’s return start on one day', () => {
+  for (const reader of READERS) {
+    const page = euroOverview(reader)
+    const shown = page.rate.pair ?? { ranges: rangesFor([{ key: 'rate', label: 'Rate', points: rateBetween('USD', 'EUR') }], ['1Y', '5Y', '10Y'], PRICE_CHANGE) }
+    for (const period of ['1Y', '5Y', '10Y']) {
+      const change = shown.ranges.find((range) => range.key === period)!.changes[0].value
+      for (const fund of page.funds) near(fund.periods[period].currency, change, 0.051, `${fund.name} in ${reader}, ${period}`)
+      if (page.rate.pair && page.others[period]) near(page.others[period].rows.find((row) => row.key === reader)!.value!, change, 0.011, `ranking in ${reader}, ${period}`)
+      if (page.others[period]) near(page.others[period].basket, page.rate.basket.ranges.find((range) => range.key === period)!.changes[0].value, 0.011, `basket, ${period}`)
+    }
+  }
+})
+
+test('a fund returns the same with payouts here and on its own page', () => {
+  const years = euroOverview('EUR').funds[0].years
+  const totals = (currency: string, of: (year: (typeof years)[number]) => number) => {
+    const columns = QAWLD_EXPOSURE.currency[currency].find((view) => view.key === 'plain')!.columns
+    assert.equal(columns.length, 10)
+    for (const column of columns) near(of(years.find((year) => year.key === column.key)!), column.total!, 0.11, `QAWLD in ${currency}, ${column.label}`)
+  }
+  totals('USD', (year) => year.values[0]!)
+  totals('EUR', (year) => year.total!)
+  // Interest is counted: a bond fund gives more than its price says.
+  assert.ok(euroOverview('USD').funds[1].periods['10Y'].atHome.change > 5)
+})
+
+test('who sells oil or fuel says so in its revenue', () => {
+  for (const row of OIL_COMPANIES.exposures) assert.equal(Boolean(row.revenue), /Producer|Refiner|Pipelines/.test(row.sector), row.name)
 })

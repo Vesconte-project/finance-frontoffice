@@ -44,7 +44,7 @@ export type PriceLane = {
   basis: string
   /** 100 on the chart's first date. */
   points: readonly SeriesPoint[]
-  /** The farthest from 100 and how long after the start. */
+  /** The lowest or the highest point, the same way in every lane of a chart; `after` says which, and how long after the start. */
   peak: { date: InstrumentDate; value: number; after: string }
 }
 

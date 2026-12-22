@@ -145,17 +145,6 @@ function returnsOf(points: readonly SeriesPoint[]): RankedRow[] {
   })
 }
 
-/** Reports of two years: how the week's change of oil in storage stood against the usual one, and the price after it. */
-const REPORTS = 104
-function reportsOf(points: readonly SeriesPoint[], days: 1 | 5): ScatterItem[] {
-  return US_CRUDE.slice(-REPORTS).flatMap((report) => {
-    const at = US_CRUDE.indexOf(report), before = points.findIndex((point) => point.date >= report.releasedOn!) - 1
-    if (before < 0 || before + days >= points.length) return []
-    const usual = sameWeek(US_CRUDE, report.date).filter((item) => item.index > 0).map((item) => US_CRUDE[item.index].value - US_CRUDE[item.index - 1].value)
-    return [{ key: report.date, name: `Report of ${formatInstrumentDate(report.releasedOn!)}`, x: round(report.value - US_CRUDE[at - 1].value - average(usual), 1), y: round((points[before + days].value / points[before].value - 1) * 100, 1) }]
-  })
-}
-
 const bonds = dailySeries('2007-03-01', { seed: 1051, noise: 0.007, through: [['2007-03-01', 71], ['2008-11-03', 69], ['2012-08-01', 92], ['2016-07-08', 101], ['2018-11-08', 97], ['2020-08-05', 113], ['2022-10-20', 86], ['2024-09-16', 96], [LAST_DAY, 99]] })
 const quarterEnds = (points: readonly SeriesPoint[]) => monthEnds(points).filter((point) => Number(point.date.slice(5)) % 3 === 0 && point.date < '2026-12')
 const quarterName = (month: string) => `Q${Number(month.slice(5)) / 3} ${month.slice(0, 4)}`
@@ -215,7 +204,6 @@ export function oilOverview(grade: Grade): CommodityOverview {
     },
     falls: { asTraded: deepest(price), afterInflation: deepest(real) },
     returns: returnsOf(price),
-    reports: { '1': reportsOf(price, 1), '5': reportsOf(price, 5) },
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,
   }
@@ -322,9 +310,9 @@ const buyerItems = (values: readonly (readonly number[])[]): ColumnItem[] => QUA
 const MINED = 3690
 /** All the gold ever mined, by who holds it now, in tonnes. */
 const HELD_AS: readonly (readonly [key: string, name: string, tonnes: number])[] = [['jewellery', 'Jewellery', 97_400], ['bars', 'Bars, coins and funds', 50_200], ['banks', 'Central banks', 37_900], ['other', 'Industry and other', 34_100]]
-const MINES: readonly (readonly [name: string, place: string, start: number, tonnes: number, built: boolean, code: string])[] = [
-  ['Qa Cedar', 'Ghana', 2027, 12.4, true, 'QAGM'], ['Qa Falcon Ridge', 'Canada', 2028, 15.8, true, 'QACU'], ['Qa Lantern', 'Australia', 2027, 8.1, true, 'QAGM'], ['Qa Juniper', 'Peru', 2029, 14.2, false, 'QAAM'],
-  ['Qa Granite Pass', 'United States', 2030, 17.6, false, 'QAAM'], ['Qa Willow', 'Brazil', 2028, 6.3, false, 'QAGM'], ['Qa Delta', 'Tanzania', 2029, 9.4, false, 'QACU'], ['Qa Beacon', 'Canada', 2031, 11.7, false, 'QAAM'], ['Qa Orchard', 'Australia', 2030, 5.2, false, 'QAGM'],
+/** New mines by the year they start and whether they are being built, in tonnes a year. */
+const MINES: readonly (readonly [start: number, tonnes: number, built: boolean])[] = [
+  [2027, 12.4, true], [2028, 15.8, true], [2027, 8.1, true], [2029, 14.2, false], [2030, 17.6, false], [2028, 6.3, false], [2029, 9.4, false], [2031, 11.7, false], [2030, 5.2, false],
 ]
 export const GOLD_SUPPLY: MetalSupply = {
   buyers: BUYERS,
@@ -335,14 +323,13 @@ export const GOLD_SUPPLY: MetalSupply = {
   ]),
   aboveGround: {
     total: total(HELD_AS.map((held) => held[2])), mined: MINED, share: round((MINED / total(HELD_AS.map((held) => held[2]))) * 100, 1),
-    rows: [...HELD_AS.map(([key, name, value]) => ({ key, name, value })), { key: 'mined', name: 'Mined in 2025', value: MINED }],
+    rows: HELD_AS.map(([key, name, value]) => ({ key, name, value })),
   },
   editions: {
     world: errorsOf(1213, { 2020: 3480, 2021: 3570, 2022: 3625, 2023: 3645, 2024: 3660, 2025: MINED, 2026: 3715, 2027: 3760 }, { steps: 24, miss: 130, decimals: 0, name: String, open: { 2026: 23, 2027: 11 } }),
   },
   mines: {
-    byYear: [2027, 2028, 2029, 2030, 2031].map((year) => ({ key: String(year), label: String(year), values: [true, false].map((built) => round(MINES.reduce((sum, mine) => (mine[2] === year && mine[4] === built ? sum + mine[3] : sum), 0), 1)) })),
-    largest: bySum(MINES, (mine) => mine[3]).slice(0, 6).map(([name, place, start, tonnes, built, code]) => ({ key: name, name, href: `/stocks/${code}`, value: tonnes, basis: `${place} · ${built ? 'being built' : 'planned'}, ${start}` })),
+    byYear: [2027, 2028, 2029, 2030, 2031].map((year) => ({ key: String(year), label: String(year), values: [true, false].map((built) => round(MINES.reduce((sum, mine) => (mine[0] === year && mine[2] === built ? sum + mine[1] : sum), 0), 1)) })),
   },
 }
 
@@ -416,7 +403,7 @@ type Line = readonly [code: string, name: string, country: string, sector: strin
 const FILED: readonly Line[] = [
   ['QASD', 'Qa Sands Petroleum', 'Canada', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Norway', 'Producer', 84, 4, 'annual report, 2025'], ['QAHP', 'Qa Shale Partners', 'United States', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'United Kingdom', 'Producer', 78, 21, 'annual report, 2025'],
   ['QAG', 'Qa Gás e Petróleo', 'Portugal', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Canada', 'Pipelines', 14, null, '40-F, Dec 2025'],
-  ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 0, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
+  ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 91, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
   ['QAAF', 'Qa Air Freight', 'United States', 'Freight', 0, 27, '10-K, May 2026'], ['QAHL', 'Qa Shipping Lines', 'Denmark', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'United States', 'Freight', 0, 11, '10-K, Dec 2025'],
 ]
 const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? { QADW: 'Qa Deepwater', QAPQ: 'Qa Prairie Oil', QACJ: 'Qa Coastal Fields', QABZ: 'Qa Basin Operators' }[code] ?? code
@@ -456,7 +443,7 @@ const exposure = ([code, name, country, sector, revenue, cost, filing]: Line): E
 /** Months in which oil moved this much, up or down. */
 export const OIL_MOVED = 5
 export const OIL_COMPANIES: CommodityCompanies = {
-  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, , sector, revenue, cost]) => ({ code, name, follows: 0.0034 * ((revenue ?? 0) - 1.8 * (sector === 'Refiner' ? 12 : cost ?? 10)) }))),
+  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, , sector, revenue, cost]) => ({ code, name, follows: 0.0034 * (sector === 'Refiner' ? -1.8 * 12 : (revenue ?? 0) - 1.8 * (cost ?? 10)) }))),
   exposures: FILED.map(exposure),
   stated: { '2025': oilStated(2025), '2024': oilStated(2024) },
   costs: { cash: blocks(2), allIn: blocks(3) },
@@ -487,13 +474,14 @@ const STEPS: readonly (Omit<PriceLane, 'points' | 'peak'> & { points: readonly S
   { key: 'fuel', name: 'Airline fuel bill', href: '/stocks/QAWJ', basis: 'Qa West Airlines, per mile', points: follows(0.66, 2, 3, 1511, 0.02) },
   { key: 'fares', name: 'Air fares', basis: 'US consumer prices', points: follows(0.24, 5, 4, 1523, 0.02) },
 ]
-function travelFrom(start: string, end: string): PriceLane[] {
+/** Each lane says the same thing: how low it went, or how high. */
+function travelFrom(start: string, end: string, way: 'lowest' | 'highest'): PriceLane[] {
   return STEPS.map((step) => {
     const shown = step.points.filter((point) => point.date >= start && point.date <= end)
     const points = shown.map((point) => ({ date: point.date, value: round((point.value / shown[0].value) * 100, 1) }))
-    const far = points.reduce((most, point) => (Math.abs(point.value - 100) > Math.abs(most.value - 100) ? point : most))
+    const far = points.reduce((most, point) => ((way === 'highest' ? point.value > most.value : point.value < most.value) ? point : most))
     const months = points.indexOf(far)
-    return { ...step, points, peak: { ...far, after: `after ${months} month${months === 1 ? '' : 's'}` } }
+    return { ...step, points, peak: { ...far, after: `${way}, after ${months} month${months === 1 ? '' : 's'}` } }
   })
 }
 
@@ -523,14 +511,14 @@ function inflationParts(rate: readonly SeriesPoint[], weight: number): ColumnIte
 const RULES: readonly (readonly [date: string, lane: string, title: string, major: boolean, source: string, ...fact: string[]])[] = [
   ['2024-06-02', 'group', 'Producer group extends its cuts', true, 'OPEC+', 'Cut', '3.7 million barrels a day'], ['2024-08-01', 'reserve', 'US buys oil for its reserve', false, 'US Department of Energy', 'Bought', '4.5 million barrels'], ['2024-12-05', 'group', 'Return of output delayed', false, 'OPEC+'],
   ['2025-01-10', 'export', 'Limits on Russian tankers', true, 'US Treasury', 'Reach', '183 ships'], ['2025-03-04', 'tariff', 'US tariff on Canadian oil', true, 'White House', 'Rate', '10%'], ['2025-04-03', 'group', 'Output rises faster', true, 'OPEC+', 'Added', '411,000 barrels a day'], ['2025-07-18', 'export', 'EU lowers its price cap', false, 'Council of the EU', 'New cap', '47.60 USD a barrel'], ['2025-10-05', 'group', 'Small rise in output', false, 'OPEC+', 'Added', '137,000 barrels a day'],
-  ['2026-02-01', 'group', 'Output held', false, 'OPEC+'], ['2026-03-17', 'reserve', 'US releases reserve oil', true, 'US Department of Energy', 'Released', '15 million barrels'], ['2026-06-07', 'group', 'Producer group sets 2027 output', true, 'OPEC+'], ['2026-08-20', 'tariff', 'India raises its import tax', false, 'Government of India', 'New rate', '5%'], ['2026-10-02', 'export', 'Russia bans petrol exports', true, 'Government of Russia', 'Until', 'Jan 31, 2027'], ['2026-11-29', 'group', 'Cuts kept to March', false, 'OPEC+'],
+  ['2026-02-01', 'group', 'Output held', false, 'OPEC+'], ['2026-03-17', 'reserve', 'US releases reserve oil', true, 'US Department of Energy', 'Released', '15 million barrels'], ['2026-06-07', 'group', 'Group sets 2027 output', true, 'OPEC+'], ['2026-08-20', 'tariff', 'India raises its import tax', false, 'Government of India', 'New rate', '5%'], ['2026-10-02', 'export', 'Russia bans petrol exports', true, 'Government of Russia', 'Until', 'Jan 31, 2027'], ['2026-11-29', 'group', 'Cuts kept to March', false, 'OPEC+'],
   ['2027-03-01', 'group', 'Group meets', true, 'OPEC+'],
 ]
 export const OIL_ECONOMY: CommodityEconomy = {
   travel: [
-    { key: '2021', label: 'Jan 2021', lanes: travelFrom('2021-01', '2023-06') },
-    { key: '2020', label: 'Jan 2020', lanes: travelFrom('2020-01', '2021-12') },
-    { key: '2007', label: 'Jan 2007', lanes: travelFrom('2007-01', '2008-10') },
+    { key: '2021', label: 'Jan 2021', lanes: travelFrom('2021-01', '2023-06', 'highest') },
+    { key: '2020', label: 'Jan 2020', lanes: travelFrom('2020-01', '2021-12', 'lowest') },
+    { key: '2007', label: 'Jan 2007', lanes: travelFrom('2007-01', '2008-10', 'highest') },
   ],
   netExports: Object.fromEntries(REGION_KEYS.flatMap((region) => (['2025', '2015'] as const).map((year) => [`${region}/${year}`, bySum(TRADE.filter((row) => region === 'All' || row[2] === region), (row) => row[year === '2025' ? 3 : 4])
     .map((row) => ({ key: row[1], name: row[0], href: boardHref('country', row[1]), value: row[year === '2025' ? 3 : 4] }))]))),

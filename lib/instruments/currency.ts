@@ -14,7 +14,8 @@ import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, In
 export type RateView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[]; /** Today's difference, where two lines are drawn for it. */ gap?: HeadlineGap }
 
 /**
- * What a fund priced in another currency made of the reader's money, step by step. The changes
+ * What a fund priced in another currency made of the reader's money, step by step, with its
+ * payouts reinvested. `from` is the day the chart of the rate starts the same period on. The changes
  * multiply, they do not add: `currency` is the exchange rate's own change over the dates, and
  * `yours` is both, one after the other.
  */
