@@ -63,8 +63,10 @@ test('ticker pages stay public', () => {
 test('paid ranking lists establish auth context without protecting marketing or weekly routes', () => {
   const source = readProxySource()
   assert.ok(matcherRoutes(source).includes('/picks(.*)'))
+  // Unmatched, auth() throws and the page cannot tell that the free weekly ranking is open.
+  assert.ok(matcherRoutes(source).includes('/screener'))
   assert.ok(matcherRoutes(source).includes('/sitemap.xml'))
-  assert.ok(!protectedRoutes(source).some(route => route.startsWith('/picks')))
+  assert.ok(!protectedRoutes(source).some(route => route.startsWith('/picks') || route.startsWith('/screener')))
 })
 
 test('the existing protected routes remain protected', () => {

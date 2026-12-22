@@ -39,7 +39,7 @@ function trackErrors(page: Page, expected: RegExp[] = []) {
 /** The summary failure `next dev` replays from the server for one ticker. */
 const summaryFailed = (ticker: string) => new RegExp(`\\[stock-page\\] required summary unavailable[\\s\\S]*\\bticker: ${ticker}\\b`)
 
-/** Whether this fixture run publishes the free weekly ranking, which decides the way out. */
+/** Whether this fixture run serves the free weekly ranking, which decides the way out. */
 async function weeklyPublished(page: Page) {
   await page.goto('/picks/weekly')
   return (await page.locator('[data-weekly-cut]').getAttribute('data-weekly-cut')) === 'ok'
@@ -188,7 +188,7 @@ const SHOTS: Shot[] = [
   // The real boundaries: a route that throws, and a research tab whose own read fails.
   { slug: 'route-failed', path: '/qa/route-error' },
   { slug: 'research-failed', path: '/stocks/QAS/business?currency=KRW' },
-  { slug: 'picks-weekly-unpublished', path: '/picks/weekly' },
+  { slug: 'picks-weekly', path: '/picks/weekly' },
   // Without E2E_STUB_PICKS the summary is missing, so this is the failed ranking.
   { slug: 'picks-failed', path: '/picks/long-term' },
   { slug: 'picks-locked-rows', path: '/picks/long-term', mode: 'ranked' },
@@ -209,7 +209,7 @@ const SHOTS: Shot[] = [
     'company.prices.empty',
     'picks.failed',
     'picks.empty',
-    'picks.weekly.unpublished',
+    'picks.weekly.empty',
     'chart.events.failed',
   ].map((id) => ({ slug: `gallery-${id.replaceAll('.', '-')}`, path: `/qa/states?id=${id}` })),
   // Every catalog entry on one sheet.

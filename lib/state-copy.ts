@@ -51,8 +51,8 @@ export type StateCopy = {
   /** At most one secondary action, 1–3 words. Never "Close" in a dialog: its ✕ closes it. */
   secondary?: string
   /**
-   * The primary's words when its destination has nothing yet (the weekly ranking
-   * before its first week): the button then opens the company search.
+   * The primary's words when its destination has nothing to show (a weekly ranking
+   * that cannot be read): the button then opens the company search.
    */
   fallback?: string
   /** Small print under the actions, 5 words or fewer: invite and locked only. */
@@ -549,13 +549,13 @@ export const STATE_COPY = {
     fallback: 'Find a company',
     where: 'Picks: a ranking where no company qualified',
   },
-  'picks.weekly.unpublished': {
+  'picks.weekly.empty': {
     status: 'empty',
     surface: 'inline',
-    statusLabel: 'Being built',
-    title: 'Weekly ranking isn’t published yet',
+    statusLabel: 'Empty',
+    title: 'No companies qualified',
     primary: 'Find a company',
-    where: '/picks/weekly before the first sector week',
+    where: '/picks/weekly, a week whose sector has no company that qualifies',
   },
   'chart.events.failed': {
     status: 'error',

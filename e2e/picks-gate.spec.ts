@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { CANARY_NAMES, CANARY_SYMBOLS } from './fixtures/picks-canary.mjs'
+import { WEEKLY_SECTOR, WEEKLY_SYMBOLS } from './fixtures/picks-weekly.mjs'
 import { PREVIEW_ROW_COUNT, PREVIEW_SYMBOL_PATTERN } from '../lib/ranking-preview'
 
 /**
@@ -14,7 +15,7 @@ import { PREVIEW_ROW_COUNT, PREVIEW_SYMBOL_PATTERN } from '../lib/ranking-previe
 
 const READINGS = ['long-term', 'income', 'short-term'] as const
 
-/** Whether this fixture run publishes the free weekly ranking (it decides the way out of an empty page). */
+/** Whether this fixture run serves the free weekly ranking (it decides the way out of an empty page). */
 async function weeklyPublished(page: Page) {
   await page.goto('/picks/weekly')
   return (await page.locator('[data-weekly-cut]').getAttribute('data-weekly-cut')) === 'ok'
@@ -216,20 +217,58 @@ test.describe('a locked ranking sends no ranked row', () => {
   })
 })
 
-test('the weekly ranking is public and never mislabels the market as a sector', async ({ page }) => {
+const WEEKLY = process.env.E2E_STUB_WEEKLY === 'down' ? 'unavailable' : process.env.E2E_STUB_WEEKLY === 'empty' ? 'empty' : 'ok'
+
+test(`the free weekly ranking opens signed out, under the sector and week the backend names (${WEEKLY} fixture)`, async ({ page }) => {
   const response = await page.goto('/picks/weekly')
   expect(response?.status()).toBe(200)
-  const state = await page.locator('[data-weekly-cut]').getAttribute('data-weekly-cut')
-  expect(['ok', 'unpublished', 'unavailable']).toContain(state)
-  if (state === 'ok') {
-    expect(await page.locator('main a[href^="/stocks/"]').count()).toBeLessThanOrEqual(10)
-    await expect(page.locator('[data-pick-disclosure]')).toBeVisible()
+  await expect(page.locator('[data-weekly-cut]')).toHaveAttribute('data-weekly-cut', WEEKLY)
+  await expect(page.getByRole('navigation', { name: 'Rankings' }).getByRole('link', { name: /This week/ })).toHaveAttribute('aria-current', 'page')
+
+  if (WEEKLY === 'unavailable') {
+    // The page does not know which list it is, so it names no sector.
+    await expect(page.getByRole('heading', { level: 1, name: 'Weekly ranking' })).toBeVisible()
+    const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="error"]')
+    await expect(panel.getByRole('heading', { level: 2, name: 'Weekly ranking didn’t load' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
+    return
   }
-  if (state === 'unpublished') {
+
+  await expect(page.getByRole('heading', { level: 1, name: WEEKLY_SECTOR })).toBeVisible()
+  await expect(page.locator('main')).toContainText('Week of Dec 21, 2026')
+  // The disclosure rests on the criteria described on this page, so they are on it.
+  const method = page.getByRole('complementary', { name: /How it.s read/ })
+  await expect(method).toContainText('Yield')
+  await expect(page.locator('[data-pick-disclosure]')).toContainText('the criteria described on this page')
+  if (WEEKLY === 'empty') {
     const panel = page.locator('[data-prompt-panel][data-surface="inline"][data-status="empty"]')
-    await expect(panel.getByRole('heading', { name: 'Weekly ranking isn’t published yet' })).toBeVisible()
+    await expect(panel.getByRole('heading', { level: 2, name: 'No companies qualified' })).toBeVisible()
     await expectWayOut(panel, false)
+    return
   }
+
+  await expect(page.locator('[data-prompt-panel]')).toHaveCount(0)
+  const list = page.getByRole('list', { name: `${WEEKLY_SECTOR} on income` })
+  await expect(list.locator('[data-pick-card]')).toHaveCount(WEEKLY_SYMBOLS.length)
+  // In the backend's order, with the income capital line.
+  const hrefs = await list.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
+  expect(hrefs).toEqual(WEEKLY_SYMBOLS.map((symbol) => `/stocks/${symbol}`))
+  await expect(list.locator('[data-pick-card]').first()).toContainText('$14,200 paid $1,000 in dividends last year')
+  await expect(page.locator('[data-pick-disclosure]')).toContainText('Dec 18, 2026')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
+test('the lock copy that calls the weekly ranking free, and the tab, lead to a served list', async ({ page }) => {
+  test.skip(WEEKLY !== 'ok', 'needs a served week')
+  for (const id of ['picks.pro-only', 'picks.pro-only.signed-out']) {
+    await page.goto(`/qa/states?id=${id}`)
+    await expect(page.locator('[data-prompt-panel]')).toContainText('The weekly ranking stays free.')
+  }
+  await page.goto('/picks/long-term')
+  await page.getByRole('navigation', { name: 'Rankings' }).getByRole('link', { name: /This week/ }).click()
+  await expect(page).toHaveURL(/\/picks\/weekly$/)
+  await expect(page.locator('[data-weekly-cut="ok"] [data-pick-card]')).toHaveCount(WEEKLY_SYMBOLS.length)
 })
 
 // QAS has an explicit active lifecycle; unmodelled summaries remain unavailable.

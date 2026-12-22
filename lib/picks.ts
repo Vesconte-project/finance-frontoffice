@@ -4,7 +4,7 @@ import { cache } from 'react'
 import { fetchBackendJson } from './backend'
 import { PICK_FULL_LIST } from './picks-access-rules'
 import type { PickReadingKey } from './picks-content'
-import { WEEKLY_CUT_SIZE, isSectorCutValid, weeklyCutFor } from './picks-weekly'
+import { WEEKLY_CUT_SIZE, readWeeklyCut, type WeeklyCut } from './picks-weekly'
 import { parseEligibilityRule, type EligibilityRule } from './reading-eligibility'
 
 /**
@@ -53,7 +53,7 @@ export type PickFilters = {
   eligibility: EligibilityRule | null
   includeNonCompanies: boolean
   nonCompanyRule: string | null
-  /** The sector the backend says it filtered to. Null for the whole market, or before the filter ships. */
+  /** The sector the backend says it filtered to. Null for the whole market. */
   sector: string | null
 }
 
@@ -190,46 +190,30 @@ export const getPickRankingSummary = cache(async (): Promise<PickRankingSummary 
 /** Request-local memoization; upstream admission remains per viewer. */
 export const getPickRanking = cache(async (reading: PickReadingKey): Promise<PickRanking | null> => loadPickRanking(reading))
 
+/** The weekly free cut and its rows. */
+export type WeeklyRanking = WeeklyCut & { ranking: PickRanking }
+
 /**
- * The weekly free cut: the top ten of one reading inside one sector.
- *
- * Expects `GET /screener/rankings?reading=…&sector=…&limit=10` to filter to the
- * sector and echo it in `filters.sector`. Until the backend ships that filter it
- * ignores the parameter and returns the whole market, which `isSectorCutValid`
- * rejects — so the page says the cut is not published rather than mislabelling the
- * market's top ten as one sector's.
+ * The weekly free cut: the top ten of one reading inside one sector, both picked by the
+ * backend from the date. Throws when the backend cannot serve it or the answer does not
+ * say which list it is.
  */
-export type SectorCut =
-  | { status: 'ok'; ranking: PickRanking }
-  | { status: 'unsupported' }
-
-async function loadSectorCut(reading: PickReadingKey, sector: string): Promise<SectorCut> {
-  const payload = await fetchBackendJson<unknown>(
-    `/v1/screener/rankings?reading=${encodeURIComponent(reading)}&sector=${encodeURIComponent(sector)}&limit=${WEEKLY_CUT_SIZE}`,
-    { context: 'backend.screener.rankings.sector' }
-  )
-  const ranking = normalizePickRanking(payload, reading)
-  if (!ranking) return { status: 'unsupported' }
-  const items = ranking.items.slice(0, WEEKLY_CUT_SIZE)
-  if (!isSectorCutValid(sector, ranking.filters.sector, items.map((item) => item.sector))) {
-    return { status: 'unsupported' }
-  }
-  return { status: 'ok', ranking: { ...ranking, items } }
-}
-
-/** Free to every reader by design, so the cached value is safe to share as is. */
-export const getSectorCut = cache(async (reading: PickReadingKey, sector: string): Promise<SectorCut> => loadSectorCut(reading, sector))
+export const getWeeklyRanking = cache(async (): Promise<WeeklyRanking> => {
+  const payload = await fetchBackendJson<unknown>('/v1/screener/rankings/weekly', { context: 'backend.screener.rankings.weekly' })
+  const cut = readWeeklyCut(payload)
+  const ranking = cut ? normalizePickRanking(payload, cut.reading) : null
+  if (!cut || !ranking) throw new Error('backend.screener.rankings.weekly answered without a usable list')
+  return { ...cut, ranking: { ...ranking, items: ranking.items.slice(0, WEEKLY_CUT_SIZE) } }
+})
 
 /**
  * Whether this week's free ranking has rows, so a page with nothing to show can send
- * a reader there. A failed read counts as not published: the reader then gets the
- * company search, never a second empty page.
+ * a reader there. A failed read counts as no: the reader then gets the company search,
+ * never a second empty page.
  */
-export async function weeklyRankingPublished(now: Date = new Date()): Promise<boolean> {
-  const week = weeklyCutFor(now)
+export async function weeklyRankingPublished(): Promise<boolean> {
   try {
-    const cut = await getSectorCut(week.reading, week.sector)
-    return cut.status === 'ok' && cut.ranking.items.length > 0
+    return (await getWeeklyRanking()).ranking.items.length > 0
   } catch {
     return false
   }
