@@ -1,6 +1,6 @@
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { gapsOf, timeOf } from '../lib/instruments/series'
-import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from '../lib/instruments/view'
+import type { InstrumentChange, Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from '../lib/instruments/view'
 
 /**
  * What an example page says, checked against its own series. The sums are done again here
@@ -22,7 +22,7 @@ export type ExamplePage = {
 
 const near = (a: number, b: number, room = 0.0051) => Math.abs(a - b) <= room
 
-function moved(points: readonly { value: number }[], unit: 'percent' | 'points'): number {
+function moved(points: readonly { value: number }[], unit: InstrumentChange['unit']): number {
   const start = points[0].value, end = points[points.length - 1].value
   return unit === 'percent' ? (end / start - 1) * 100 : end - start
 }

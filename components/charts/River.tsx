@@ -17,7 +17,8 @@ const SHORT = 5
  *
  * Choosing a node lights every path through it, end to end, and each other node then writes
  * how much of it is on those paths. Hover shows the same before choosing; Escape or a second
- * press clears it. The chosen node's own page is linked above the chart. Nothing is lit on load.
+ * press clears it. The chosen node's own page is linked above the chart. `start` is lit on load,
+ * so the drawing opens with one path to read. On a phone that line stays in reach while the lists scroll.
  *
  * Phone: the stages one under the other, each a list with bars. A choice keeps only the rows
  * on its paths, so the whole answer fits near one screen; bands between columns 80 px apart
@@ -25,7 +26,7 @@ const SHORT = 5
  *
  * Usage: `<River ariaLabel="Where each $100 goes" unit={{ kind: 'money', currency: 'USD' }} stages={stages} nodes={nodes} flows={flows} />`
  */
-export default function River({ stages, nodes, flows, unit, ariaLabel, height = 'clamp(30rem, 26rem + 8vw, 36rem)' }: {
+export default function River({ stages, nodes, flows, unit, ariaLabel, start, height = 'clamp(30rem, 26rem + 8vw, 36rem)' }: {
   /** Three to five, in order. */
   stages: readonly RiverStage[]
   /** At most about 14 in one stage. In drawing order within it: neighbours that flow to the same place cross less. */
@@ -34,9 +35,11 @@ export default function River({ stages, nodes, flows, unit, ariaLabel, height = 
   flows: readonly RiverFlow[]
   unit: InstrumentUnit
   ariaLabel: string
+  /** The node lit when it opens. */
+  start?: string
   height?: string
 }) {
-  const [chosen, setChosen] = useState<string | null>(null)
+  const [chosen, setChosen] = useState<string | null>(start ?? null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [full, setFull] = useState<readonly string[]>([])
   const labels = useRef(new Map<string, HTMLButtonElement | null>())

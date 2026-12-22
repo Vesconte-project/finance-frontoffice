@@ -57,6 +57,13 @@
   margin-left: 0;
 }
 
+/* Under a unit alone, on a phone, they start with it. */
+@media (max-width: 767.98px) {
+  .meta:first-child + .actions {
+    margin-left: 0;
+  }
+}
+
 .waiting,
 .failed {
   display: grid;

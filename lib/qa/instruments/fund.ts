@@ -3,12 +3,13 @@ import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, TreemapGr
 import type { DotItem, DotMeasure, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, PayoutSource, TraitStrip } from '../../instruments/charts-funds'
 import type { ScatterAxis } from '../../instruments/charts-time'
 import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, FundOverview, MoveGrouping, PriceMeasure } from '../../instruments/fund'
-import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import { formatInstrumentValue } from '../../instruments/format'
+import type { Connection, InstrumentFact, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { COMPANIES, earnsOf, NOT_LISTED, PLACE_SLUGS, PLACES, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
-import { changeOver, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE, trendOver, WITH_PAYOUTS } from './derive'
+import { COMPANIES, earnsOf, NOT_LISTED, PLACE_SLUGS, PLACES, priceOf, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
+import { latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE, RATIO_CHANGE, trendOver, WITH_PAYOUTS } from './derive'
 import { readerQuote } from './reader-money'
-import { actsLike, afterInflation, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
+import { actsLike, afterInflation, amountIn, byCurrency, changeSince, historyViews, inCurrency, inMoney, rangeStart, returnIn } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { EURO, FUND, OIL } from './shell'
 import { allot, round, sum } from './sums'
@@ -21,7 +22,6 @@ import { allot, round, sum } from './sums'
 
 export const FUND_COUNT = 1249
 const PERCENT: InstrumentUnit = { kind: 'percent' }
-const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
 const PRICE = FUND.series.find((line) => line.key === 'price')!.points
 const REINVESTED = FUND.series.find((line) => line.key === 'return')!.points
 const PAYOUTS = withPayouts(PRICE, 1.6).payouts
@@ -41,15 +41,16 @@ const GROWTH: InstrumentSeries[] = [
   { key: 'index', label: 'Its index', points: INDEX },
 ]
 
-export const PERIODS = [{ key: '1D', label: '1 day' }, { key: '1W', label: '1 week' }, { key: '1M', label: '1 month' }, { key: '1Y', label: '1 year' }, { key: '5Y', label: '5 years' }] as const
+/** One name for a period, over the chart and over what moved it. */
+export const PERIODS = (['1D', '1W', '1M', '1Y', '5Y', '10Y'] as const).map((key) => ({ key, label: key }))
 type Period = (typeof PERIODS)[number]['key']
 const from = (period: Period) => (period === '1D' ? '2026-12-17' : rangeStart(period, PRICE[0].date))
 
 /** Its foreign companies gain in dollars when the dollar falls; by about two fifths of the euro's move. */
 const FOREIGN = 0.38
 function movesIn(currency: string): MoveGrouping[] {
-  const byPeriod = (rows: (period: Period) => SplitPart[]) => Object.fromEntries(PERIODS.map(({ key, label }) => [key, {
-    parts: rows(key), total: { name: `Fund in ${label}`, value: totals(key).total },
+  const byPeriod = (rows: (period: Period) => SplitPart[]) => Object.fromEntries(PERIODS.map(({ key }) => [key, {
+    parts: rows(key), total: { name: 'With payouts', value: totals(key).total },
   }]))
   const totals = (period: Period) => {
     const total = round(changeSince(inCurrency(REINVESTED, currency), from(period)))
@@ -77,10 +78,10 @@ function movesIn(currency: string): MoveGrouping[] {
   const restByPlace = Object.fromEntries([...bases, 'other'].map((key) => [key, REST_HOMES[key as PlaceKey] ?? 0]))
   return [
     { key: 'company', label: 'Company', byPeriod: byPeriod((period) => {
-      const largest = each(period).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 8).sort((a, b) => b.value - a.value)
+      const largest = each(period).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 5).sort((a, b) => b.value - a.value)
       return [
         ...largest.map(({ code, name, value }) => ({ key: code, name, value, href: stockHref(code) })),
-        { key: 'rest', name: companiesLeft(8), value: round(totals(period).companies - sum(largest.map((part) => part.value))), kind: 'rest' as const },
+        { key: 'rest', name: companiesLeft(largest.length), value: round(totals(period).companies - sum(largest.map((part) => part.value))), kind: 'rest' as const },
         ...ends(period),
       ]
     }) },
@@ -105,19 +106,20 @@ const OTHERS: (MemberOthers & { sector: SectorKey })[] = (() => {
     return homes.map(([place, share], order) => ({ sector, cells: { sector: SECTORS[sector], country: PLACES[place] }, count: each[order], weight: REST[sector] * share }))
   })
 })()
-const inYear = COMPANIES.map((company) => ({ ...company, change: round(returnOver(company.code, '1Y'), 1) }))
+const inYear = COMPANIES.map((company) => ({ ...company, change: returnOver(company.code, '1Y') }))
 /** What the companies not listed did together: the fund's year less what the listed ones and payouts gave. */
 const OTHERS_YEAR = ((round(changeSince(PRICE, from('1Y')) - changeSince(EURO.series[0].points, from('1Y')) * FOREIGN) - sum(inYear.map((company) => (company.weight * company.change) / 100))) / NOT_LISTED) * 100
 /** From this weight on a company has its own tile. */
 const NAMED_FROM = 0.3
 const sectorWeight = (key: SectorKey) => round(REST[key] + sum(COMPANIES.filter((company) => company.sector === key).map((company) => company.weight)))
-const INSIDE: TreemapGroup[] = sectorKeys.map((key) => {
-  const own = inYear.filter((company) => company.sector === key), named = own.filter((company) => company.weight >= NAMED_FROM), small = own.filter((company) => company.weight < NAMED_FROM)
+const insideIn = (currency: string): TreemapGroup[] => sectorKeys.map((key) => {
+  const reader = (change: number) => returnIn(change, from('1Y'), currency)
+  const own = inYear.map((company) => ({ ...company, change: round(reader(company.change), 1) })).filter((company) => company.sector === key), named = own.filter((company) => company.weight >= NAMED_FROM), small = own.filter((company) => company.weight < NAMED_FROM)
   const rest = round(sectorWeight(key) - sum(named.map((company) => company.weight)))
   const gain = (companies: readonly { weight: number; change: number }[]) => sum(companies.map((company) => company.weight * company.change))
   const members = [
     ...named.map(({ code, name, weight, change }) => ({ key: code, code, name, weight, href: stockHref(code), change })),
-    { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(OTHERS.filter((group) => group.sector === key).map((group) => group.count)), change: round((gain(small) + REST[key] * OTHERS_YEAR) / rest, 1) },
+    { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(OTHERS.filter((group) => group.sector === key).map((group) => group.count)), change: round((gain(small) + REST[key] * reader(OTHERS_YEAR)) / rest, 1) },
   ]
   return {
     key, name: SECTORS[key], weight: sectorWeight(key), href: boardHref('fund', 'qawld', 'holdings'),
@@ -130,7 +132,7 @@ const SIZE = 42_300_000_000
 const MEASURES: DotMeasure[] = [
   { key: 'cost', label: 'Yearly cost', unit: COST, from: 0, to: 0.6 },
   { key: 'size', label: 'Size', unit: { kind: 'money-compact', currency: 'USD' }, from: 0, to: 100_000_000_000 },
-  { key: 'gap', label: 'Gap to index a year', unit: COST, signed: true, from: -0.6, to: 0.1 },
+  { key: 'gap', label: 'Gap to index a year', unit: { kind: 'points' }, signed: true, from: -0.6, to: 0.1 },
 ]
 const peer = (code: string, name: string, cost: number, size: number, gap: number | null): DotItem => ({ key: code, code, name, href: stockHref(code), values: [cost, size, gap], ...(gap === null ? { missing: 'Under 5 years' } : {}) })
 const SIMILAR = {
@@ -142,8 +144,20 @@ const SIMILAR = {
     peer('QAWEQ', 'Qa World Equal Weight ETF', 0.25, 3_800_000_000, null), peer('QAWSM', 'Qa World Small Companies ETF', 0.35, 5_200_000_000, -0.28),
     peer('QAWXU', 'Qa World Without US ETF', 0.08, 17_300_000_000, 0.02),
   ],
-  shown: 4,
+  shown: 3,
 }
+
+/** Sizes in the reader's currency; each dot keeps its place. */
+export const similarIn = (similar: FundOverview['similar'][string], currency: string): FundOverview['similar'][string] => {
+  const at = similar.measures.findIndex((measure) => measure.key === 'size')
+  const sized = (item: DotItem): DotItem => ({ ...item, values: item.values.map((value, index) => (index === at && value !== null ? amountIn(value, currency) : value)) })
+  return {
+    ...similar, own: sized(similar.own), others: similar.others.map(sized),
+    measures: similar.measures.map((measure, index) => (index === at ? { ...measure, unit: { kind: 'money-compact', currency }, to: amountIn(measure.to, currency) } : measure)),
+  }
+}
+/** What a yearly cost takes from an amount: "$14 on $10,000". */
+export const costNote = (cost: number, currency: string) => [cost * 100, 10_000].map((value) => formatInstrumentValue(value, { kind: 'money', currency }).replace(/\.00$/, '')).join(' on ')
 
 const converted = (points: readonly SeriesPoint[], currency: string) => {
   return readerQuote({ counts: 'price', points, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader, 2), period: '1D', style: PRICE_ONLY })
@@ -152,38 +166,48 @@ const converted = (points: readonly SeriesPoint[], currency: string) => {
 const weightIn = (key: PlaceKey) => sum(COMPANIES.map(({ code, sector, weight }) => (weight * (earnsOf(code, sector)[key] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (REST[sector] * (earnsOf('', sector)[key] ?? 0)) / 100))
 const holding = (code: string) => COMPANIES.find((company) => company.code === code)!.weight.toFixed(1)
 
+/** The largest companies on each date, and today's ten. */
+const LARGEST_TEN = round(sum(COMPANIES.slice(0, 10).map((company) => company.weight)))
+
+const factsIn = (currency: string): InstrumentFact[] => [
+  { key: 'cost', label: 'Yearly cost', value: { number: 0.14, unit: COST }, note: costNote(0.14, currency) },
+  { key: 'size', label: 'Fund size', value: { number: amountIn(SIZE, currency), unit: { kind: 'money-compact', currency } } },
+  { key: 'inside', label: 'Companies inside', value: { number: FUND_COUNT, unit: { kind: 'count' } }, note: `${LARGEST_TEN.toFixed(0)}% in 10 of them` },
+  { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
+  { key: 'gap', label: 'Gap to index a year', value: { number: YEARLY_GAP, unit: { kind: 'points' }, signed: 'neutral' }, note: '5 years' },
+  rangeFact(inCurrency(PRICE, currency, 2), '1Y', { kind: 'money', currency }),
+]
+
+const connectionsIn = (currency: string): Connection[] => {
+  const trend = (points: readonly SeriesPoint[], style: typeof PRICE_CHANGE | typeof PRICE_ONLY = PRICE_CHANGE) => trendOver(inCurrency(points, currency), '1Y', currency === 'USD' ? style : { ...style, basis: `price${inMoney(currency)}` })
+  const euro = EURO.series[0].points
+  return [
+    { key: 'QAQ', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), basis: `${holding('QAQ')}% of the fund`, ...trend(priceOf('QAQ'), PRICE_ONLY) },
+    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${weightIn('us').toFixed(0)}% of its revenue is earned here` },
+    // The other money, for each reader: a euro has no price in euros.
+    currency === 'EUR'
+      ? { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: `${weightIn('us').toFixed(0)}% of its revenue is earned in it`, ...trend(euro.map(({ date }) => ({ date, value: 1 }))) }
+      : { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${weightIn('euro').toFixed(0)}% of its revenue is earned in it`, ...trend(euro) },
+    { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: `${holding('QANO')}% in Qa Northern Oil plc`, ...trend(OIL.series[0].points) },
+    { key: 'sp', kind: 'index', name: 'S&P 500', href: boardHref('index', 'sp-500'), basis: 'its US companies are members' },
+  ]
+}
+
 export const QAWLD: FundOverview = {
   identity: {
     kind: 'fund', name: FUND.identity.name, code: 'QAWLD', line: 'ETF', lineEnd: 'follows the Qa World Index',
     ...converted(PRICE, 'USD'),
     views: [{ for: { currency: 'EUR' }, ...converted(PRICE, 'EUR') }],
   },
-  facts: [
-    { key: 'cost', label: 'Yearly cost', value: { number: 0.14, unit: COST }, note: '$14 on $10,000' },
-    { key: 'size', label: 'Fund size', value: { number: SIZE, unit: { kind: 'money-compact', currency: 'USD' } } },
-    { key: 'inside', label: 'Companies inside', value: { number: FUND_COUNT, unit: { kind: 'count' } }, note: `acts like ${actsLike(COMPANIES.map((company) => company.weight))}` },
-    { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(PAYOUTS, PRICE, '1Y'), unit: PERCENT }, note: 'of the price' },
-    { key: 'gap', label: 'Gap to index a year', value: { number: YEARLY_GAP, unit: { kind: 'points' }, signed: 'neutral' }, note: '5 years' },
-    rangeFact(PRICE, '1Y', USD),
-  ],
+  facts: byCurrency(factsIn),
   currencies: ['USD', 'EUR'],
   amount: 10_000,
   growth: historyViews(GROWTH, 10_000, ['1W', '1M', '1Y', '5Y', '10Y', 'All']),
-  moves: { USD: movesIn('USD'), EUR: movesIn('EUR') },
+  moves: byCurrency(movesIn),
   periods: PERIODS,
-  inside: { date: LAST_DAY, groups: INSIDE, period: 'in 1 year', strong: 30 },
-  similar: SIMILAR,
-  connections: [
-    { key: 'QAQ', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), basis: `${holding('QAQ')}% of the fund`, ...trend('qaq') },
-    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${weightIn('us').toFixed(0)}% of its revenue is earned here` },
-    { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${weightIn('euro').toFixed(0)}% of its revenue is earned in it`, ...trendOver(EURO.series[0].points, '1Y', PRICE_CHANGE) },
-    { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: `${holding('QANO')}% in Qa Northern Oil plc`, ...trendOver(OIL.series[0].points, '1Y', PRICE_CHANGE) },
-    { key: 'sp', kind: 'index', name: 'S&P 500', href: boardHref('index', 'sp-500'), basis: 'its US companies are members' },
-  ],
-}
-function trend(key: string) {
-  const { mini, change } = FUND.connections.find((item) => item.key === key)! as { mini?: readonly (number | null)[]; change?: ReturnType<typeof changeOver> }
-  return { mini, change: change ?? undefined }
+  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, price${inMoney(currency)}`, strong: 30 })),
+  similar: byCurrency((currency) => similarIn(SIMILAR, currency)),
+  connections: byCurrency(connectionsIn),
 }
 
 /* ---------- Holdings ---------- */
@@ -254,7 +278,7 @@ const CONCENTRATION: InstrumentSeries[] = [
 
 export const COMPANY_COLUMNS: MemberColumn[] = [
   { key: 'before', label: 'A year ago', unit: { kind: 'percent', decimals: 2 } },
-  { key: 'return', label: 'Return, 1 year', unit: PERCENT, signed: 'price' },
+  { key: 'return', label: 'Price, 1 year', unit: PERCENT, signed: 'price' },
   { key: 'sector', label: 'Sector', filter: true },
   { key: 'country', label: 'Country', filter: true },
 ]
@@ -307,22 +331,22 @@ const OVERLAP: OverlapData = {
   pairs: PAIRS,
 }
 
-const priced = (key: string, label: string, seed: number, through: readonly (readonly [string, number])[], noise: number): PriceMeasure => {
+const priced = (key: string, label: string, counts: string, seed: number, through: readonly (readonly [string, number])[], noise: number): PriceMeasure => {
   const series: InstrumentSeries = { key, label, points: monthlySeries('2010-01', { seed, noise, decimals: 1, through }) }
-  return { key, label, series, ranges: rangesFor([series], ['5Y', 'All'], { ...RATE_CHANGE, decimals: 1 }) }
+  return { key, label, counts, series, ranges: rangesFor([series], ['5Y', 'All'], RATIO_CHANGE) }
 }
 const LOSING: InstrumentSeries = { key: 'losing', label: 'At a loss', points: monthlySeries('2010-01', { seed: 509, noise: 0.05, decimals: 1, through: [['2010-01', 7.8], ['2012-01', 4.1], ['2016-02', 6.9], ['2018-06', 4.4], ['2020-09', 11.6], ['2022-06', 6.2], [LAST_MONTH, 5.1]] }) }
 
 export const QAWLD_HOLDINGS: FundHoldings = {
   past: PAST,
-  concentration: { series: CONCENTRATION, actsLike: actsLike(COMPANIES.map((company) => company.weight)), count: FUND_COUNT },
+  concentration: { series: CONCENTRATION, lead: { share: LARGEST_TEN, unit: { kind: 'percent', decimals: 0 }, words: 'of the fund in its largest 10' }, actsLike: actsLike(COMPANIES.map((company) => company.weight)), count: FUND_COUNT },
   table: { columns: COMPANY_COLUMNS, rows: ROWS, count: FUND_COUNT, rest: NOT_LISTED, others: OTHERS.map(({ cells, count, weight }) => ({ cells, count, weight })) },
   overlap: OVERLAP,
   price: {
     measures: [
-      priced('earnings', 'Earnings', 501, [['2010-01', 17.8], ['2011-10', 12.6], ['2015-04', 18.4], ['2018-12', 15.1], ['2021-02', 28.9], ['2022-10', 15.8], ['2025-01', 22.6], [LAST_MONTH, 20.8]], 0.018),
-      priced('sales', 'Sales', 503, [['2010-01', 1.2], ['2011-10', 1], ['2018-01', 1.8], ['2021-11', 2.7], ['2022-10', 1.9], [LAST_MONTH, 2.5]], 0.012),
-      priced('cash', 'Free cash flow', 507, [['2010-01', 16.2], ['2011-10', 13.4], ['2016-02', 19.8], ['2021-02', 27.4], ['2022-10', 20.2], [LAST_MONTH, 26.3]], 0.02),
+      priced('earnings', 'Earnings', 'Years of earnings', 501, [['2010-01', 17.8], ['2011-10', 12.6], ['2015-04', 18.4], ['2018-12', 15.1], ['2021-02', 28.9], ['2022-10', 15.8], ['2025-01', 22.6], [LAST_MONTH, 20.8]], 0.018),
+      priced('sales', 'Sales', 'Years of sales', 503, [['2010-01', 1.2], ['2011-10', 1], ['2018-01', 1.8], ['2021-11', 2.7], ['2022-10', 1.9], [LAST_MONTH, 2.5]], 0.012),
+      priced('cash', 'Free cash flow', 'Years of free cash flow', 507, [['2010-01', 16.2], ['2011-10', 13.4], ['2016-02', 19.8], ['2021-02', 27.4], ['2022-10', 20.2], [LAST_MONTH, 26.3]], 0.02),
     ],
     covered: 93.4, losing: LOSING, losingRanges: rangesFor([LOSING], ['5Y', 'All'], { ...RATE_CHANGE, decimals: 1 }),
   },
@@ -330,14 +354,14 @@ export const QAWLD_HOLDINGS: FundHoldings = {
 
 /* ---------- Exposure ---------- */
 
-const MONEY: Record<string, readonly [key: string, name: string, slug?: string]> = {
-  us: ['usd', 'US dollar', 'us-dollar'], euro: ['eur', 'Euro', 'euro'], uk: ['gbp', 'British pound', 'british-pound'], japan: ['jpy', 'Japanese yen', 'japanese-yen'], switzerland: ['chf', 'Swiss franc', 'swiss-franc'],
-  denmark: ['dkk', 'Danish krone', 'danish-krone'], taiwan: ['twd', 'Taiwan dollar', 'taiwan-dollar'], canada: ['cad', 'Canadian dollar', 'canadian-dollar'], china: ['cny', 'Chinese yuan', 'chinese-yuan'], other: ['other-money', 'Other currencies'], unknown: ['unknown-money', 'Not disclosed'],
+/** The currency of each place. One stage holds both while every place has a currency of its own. */
+const MONEY: Partial<Record<PlaceKey, string>> = {
+  us: 'US dollar', euro: 'euro', uk: 'pound', japan: 'yen', switzerland: 'franc', denmark: 'krone', taiwan: 'Taiwan dollar', canada: 'Canadian dollar', china: 'yuan',
 }
 function river(placesOf: (company: { code: string; sector: SectorKey; base?: PlaceKey }) => Partial<Record<PlaceKey, number>>, stage: string, note?: string) {
   const top = COMPANIES.slice(0, 6), flows: RiverFlow[] = []
   const add = (node: string, sector: SectorKey, weight: number, places: Partial<Record<PlaceKey, number>>) => {
-    for (const [place, share] of Object.entries(places)) if (share) flows.push({ path: ['fund', node, `s-${sector}`, place, MONEY[place][0]], value: (weight * share) / 100 })
+    for (const [place, share] of Object.entries(places)) if (share) flows.push({ path: ['fund', node, `s-${sector}`, place], value: (weight * share) / 100 })
   }
   for (const company of COMPANIES) add(top.includes(company) ? company.code : `${company.sector}-rest`, company.sector, company.weight, placesOf(company))
   for (const sector of sectorKeys) add(`${sector}-rest`, sector, REST[sector], placesOf({ code: '', sector }))
@@ -358,10 +382,9 @@ function river(placesOf: (company: { code: string; sector: SectorKey; base?: Pla
       node('company', `${sector}-rest`, `Other ${SECTORS[sector].toLowerCase()}`, { kind: 'rest' }),
     ]),
     ...sectorKeys.map((sector) => node('sector', `s-${sector}`, SECTORS[sector])),
-    ...places.map((place) => node('country', place, PLACES[place], place === 'unknown' ? { kind: 'unknown' } : place === 'other' ? { kind: 'rest' } : { href: placeHref(place) })),
-    ...places.map((place) => node('currency', MONEY[place][0], MONEY[place][1], place === 'unknown' ? { kind: 'unknown' } : place === 'other' ? { kind: 'rest' } : { href: boardHref('currency', MONEY[place][2]!) })),
+    ...places.map((place) => node('country', place, MONEY[place] ? `${PLACES[place]}, ${MONEY[place]}` : PLACES[place], place === 'unknown' ? { kind: 'unknown' } : place === 'other' ? { kind: 'rest' } : { href: placeHref(place) })),
   ]
-  const stages: RiverStage[] = [{ key: 'fund', name: 'Fund' }, { key: 'company', name: 'Companies' }, { key: 'sector', name: 'Sectors' }, { key: 'country', name: stage }, { key: 'currency', name: 'Currencies', note }]
+  const stages: RiverStage[] = [{ key: 'fund', name: 'Fund' }, { key: 'company', name: 'Companies' }, { key: 'sector', name: 'Sectors' }, { key: 'country', name: stage, note }]
   return { stages, nodes, flows: merged }
 }
 const restHomes = Object.fromEntries(Object.entries(REST_HOMES).map(([key, share]) => [key, share * 100]))
@@ -387,13 +410,14 @@ function together(first: readonly number[], second: readonly number[]): number {
   const ma = sum(a) / a.length, mb = sum(b) / b.length
   return sum(a.map((value, index) => (value - ma) * (b[index] - mb))) / a.length / (deviation(a) * deviation(b))
 }
-const own = deviation(OWN_MOVES)
+/** The size of a usual week: a crash would else make every other week look still. */
+const own = [...OWN_MOVES].map(Math.abs).sort((a, b) => a - b)[Math.floor(OWN_MOVES.length / 2)] * 1.48
 function factor(key: string, name: string, href: string | undefined, axis: ScatterAxis, size: number, seed: number, strength: (share: number) => number): Factor {
   const random = seeded(seed)
   const bell = () => (random() + random() + random() + random() - 2) * Math.sqrt(3)
   const moves = OWN_MOVES.map((move, index) => {
     const link = strength(index / (OWN_MOVES.length - 1))
-    return round((link * (key === 'market' ? move / own : Math.max(-3, Math.min(3, move / own))) + Math.sqrt(1 - link * link) * bell()) * size)
+    return round((link * Math.max(-3, Math.min(3, move / own)) + Math.sqrt(1 - link * link) * bell()) * size)
   })
   const over = (weeks: number) => round(together(moves.slice(-weeks), OWN_MOVES.slice(-weeks)))
   const dates = WEEK_DATES.map((date, index) => ({ date, index })).filter(({ index }) => index >= 51 && (WEEK_DATES.length - 1 - index) % 4 === 0)
@@ -441,78 +465,38 @@ const TRAITS: TraitStrip[] = [
 ]
 
 export const QAWLD_EXPOSURE: FundExposure = {
+  start: 'QAQ',
   paths: [
-    { key: 'earns', label: 'Earns in', ...river(({ code, sector }) => earnsOf(code, sector), 'Earned in', 'estimate') },
-    { key: 'based', label: 'Based in', ...river(({ base }) => (base ? { [base]: 100 } : restHomes), 'Based in') },
+    { key: 'earns', label: 'Earns in', ...river(({ code, sector }) => earnsOf(code, sector), 'Earned in, by currency', 'estimate') },
+    { key: 'based', label: 'Based in', ...river(({ base }) => (base ? { [base]: 100 } : restHomes), 'Based in, by currency') },
   ],
   link: {
     weeks: WEEK_DATES, own: OWN_MOVES, ownAxis: weekly('Fund in the week'),
     windows: [{ key: '1Y', label: '1 year', weeks: 52 }, { key: '3Y', label: '3 years', weeks: 156 }, { key: '10Y', label: '10 years', weeks: 520 }],
     factors: [
-      factor('market', 'US shares', boardHref('index', 'sp-500'), weekly('US shares in the week'), 2.1, 801, () => 0.93),
-      factor('dollar', 'US dollar', boardHref('currency', 'us-dollar'), weekly('Dollar in the week'), 0.9, 803, (share) => -0.28 - 0.42 * Math.sin(share * 5.2)),
-      factor('yield', '10-year yield', boardHref('yields', 'united-states'), weekly('Yield in the week, points', { kind: 'points' }), 0.11, 805, (share) => (share < 0.52 ? 0.42 : 0.42 - (share - 0.52) * 1.9)),
-      factor('oil', 'Crude oil', boardHref('commodity', 'crude-oil'), weekly('Oil in the week'), 4.2, 807, (share) => 0.52 - 0.3 * share),
+      factor('small', 'Smaller companies', undefined, weekly('Smaller companies in the week'), 2.6, 801, (share) => 0.86 - 0.22 * share),
+      factor('europe', 'European shares', undefined, weekly('European shares in the week'), 2.3, 803, (share) => 0.78 + 0.1 * Math.sin(share * 5.2)),
+      factor('emerging', 'Emerging markets', undefined, weekly('Emerging markets in the week'), 2.4, 805, (share) => (share < 0.5 ? 0.72 : 0.72 - (share - 0.5) * 0.4)),
+      factor('japan', 'Japanese shares', boardHref('country', 'japan'), weekly('Japanese shares in the week'), 2.2, 807, (share) => 0.34 + 0.3 * share),
       factor('gold', 'Gold', boardHref('commodity', 'gold'), weekly('Gold in the week'), 2, 809, (share) => -0.12 + 0.45 * share),
+      factor('dollar', 'US dollar', boardHref('currency', 'us-dollar'), weekly('Dollar in the week'), 0.9, 811, (share) => -0.28 - 0.3 * Math.sin(share * 3)),
     ],
   },
-  currency: { USD: byYear('USD'), EUR: byYear('EUR') },
+  currency: byCurrency(byYear),
   traits: { strips: TRAITS, own: { key: 'QAWLD', name: 'QAWLD' }, others: [{ key: 'QA500', name: 'Qa 500 ETF' }, { key: 'QADIV', name: 'Qa Dividend ETF' }, { key: 'QAWSM', name: 'Qa World Small Companies ETF' }] },
 }
 
 /* ---------- Income ---------- */
 
 const PAY_YEARS = Array.from({ length: 20 }, (_, index) => 2007 + index)
-const paidIn = (year: number) => PAYOUTS.filter((payout) => payout.date.startsWith(String(year)))
-const averageIn = (year: number) => {
-  const prices = PRICE.filter((point) => point.date.startsWith(String(year)))
-  return sum(prices.map((point) => point.value)) / prices.length
-}
 const PAY_SERIES: ColumnSeries[] = [['mar', 'March'], ['jun', 'June'], ['sep', 'September'], ['dec', 'December']].map(([key, name]) => ({ key, name }))
-const realPaid = new Map(afterInflation(PAYOUTS, 'USD', '2007-12-15').map((payout) => [payout.date, payout.value]))
-const slots = (year: number, value: (payout: SeriesPoint) => number) => ['03', '06', '09', '12'].map((month) => {
-  const payout = paidIn(year).find((item) => item.date.slice(5, 7) === month)
-  return payout ? value(payout) : null
-})
-const yearColumns = (scale: (year: number) => number, digits: number, withLine: boolean): ColumnItem[] => PAY_YEARS.map((year) => ({
-  key: String(year), label: String(year),
-  missing: 'Not paid',
-  values: slots(year, (payout) => round(payout.value * scale(year), digits + 1)),
-  // From the cents of one share, so that 100 shares are paid a hundred times what one is.
-  total: round(round(sum(paidIn(year).map((payout) => payout.value)), 2) * scale(year), digits),
-  ...(withLine ? { line: round(sum(paidIn(year).map((payout) => realPaid.get(payout.date)!)) * scale(year), digits) } : {}),
-  ...(year === 2007 ? { open: 'from March' } : {}),
-}))
-
-const ORIGINS: ColumnSeries[] = [{ key: 'dividends', name: 'Dividends' }, { key: 'gains', name: 'Gains' }, { key: 'capital', name: 'Own capital returned' }]
-const originsOf = (estimate: boolean): ColumnItem[] => {
-  const random = seeded(estimate ? 903 : 901)
-  return PAY_YEARS.map((year) => {
-    const rough = [2008, 2009, 2020].includes(year)
-    const gains = round(rough ? 0.5 + random() : random() * 5, 1), capital = round((rough ? 6 : 0.4) + random() * (estimate ? 5 : 2), 1)
-    return { key: String(year), label: String(year), values: [round(100 - gains - capital, 1), gains, capital], total: 100, ...(year === 2026 && !estimate ? { open: 'estimate' } : {}) }
-  })
-}
-
 const STARTS_FROM = [2007, 2012, 2017, 2022]
-const CAPITAL_LINES = STARTS_FROM.map((year) => {
-  const first = PRICE.find((point) => point.date >= `${year}-01-01`)!.date
-  let collected = 0, next = PAYOUTS.findIndex((payout) => payout.date > first)
-  const shown = PRICE.filter((point) => point.date >= first)
-  const both = shown.map(({ date, value }) => {
-    while (next < PAYOUTS.length && PAYOUTS[next].date <= date) { collected += PAYOUTS[next].value; next += 1 }
-    return { date, value: round(value + collected) }
-  })
-  const step = year < 2012 ? 10 : 5
-  const kept = <T,>(points: readonly T[]) => points.filter((_, index) => index === 0 || (points.length - 1 - index) % step === 0)
-  return { year, first, series: [{ key: 'both', label: 'With its payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
-})
 
 /** The dividends its companies pay in a quarter, day by day. The small ones of a week stand together. */
-function quarterOf(fromDate: string, toDate: string, label: string, seed: number, paid: SeriesPoint | null, until: string): PayoutQuarter {
+function quarterOf(fromDate: string, toDate: string, label: string, seed: number, paid: SeriesPoint | null, until: string, currency: string): PayoutQuarter {
   const random = seeded(seed)
   const start = Date.parse(fromDate), days = (Date.parse(toDate) - start) / 86_400_000
-  const target = paid ? paid.value * 100 : 53
+  const target = paid ? paid.value * 100 : amountIn(53, currency)
   const dayAt = (share: number) => {
     const time = start + Math.round(share * days) * 86_400_000, weekday = new Date(time).getUTCDay()
     return new Date(time + (weekday === 0 ? 1 : weekday === 6 ? 2 : 0) * 86_400_000).toISOString().slice(0, 10)
@@ -534,44 +518,80 @@ function quarterOf(fromDate: string, toDate: string, label: string, seed: number
   })
   return { key: toDate, label, from: fromDate, to: toDate, sources, running, gathered: running.at(-1)!.value, paid: paid ? { cents: round(paid.value * 100), date: paid.date } : null, ...(paid ? {} : { due: toDate }) }
 }
-const paidOn = (month: string) => PAYOUTS.find((payout) => payout.date.startsWith(month))!
-
-const LOW = (index: number) => index >= 4 && PAYOUTS[index].value < PAYOUTS[index - 4].value * 0.995
 export const PAYMENT_STATES = [{ key: 'full', label: 'Paid', mark: 'full' as const }, { key: 'low', label: 'Lower than a year before', mark: 'low' as const }, { key: 'missed', label: 'Missed', mark: 'missed' as const }]
 
-export const QAWLD_INCOME: FundIncome = {
-  currency: 'USD',
-  yearly: [
-    { key: 'share', label: '1 share', unit: USD, series: PAY_SERIES, columns: yearColumns(() => 1, 2, true), lineLabel: 'After inflation, in 2007 money' },
-    { key: 'hundred', label: '100 shares', unit: USD, series: PAY_SERIES, columns: yearColumns(() => 100, 0, true), lineLabel: 'After inflation, in 2007 money' },
-    { key: 'price', label: 'Of the price', unit: { kind: 'percent', decimals: 2 }, series: PAY_SERIES, columns: yearColumns((year) => 100 / averageIn(year), 2, false), lineLabel: '' },
-  ],
-  madeOf: [{ key: 'final', label: 'Final', series: ORIGINS, columns: originsOf(false) }, { key: 'estimate', label: 'As estimated', series: ORIGINS, columns: originsOf(true) }],
-  capital: {
-    series: CAPITAL_LINES[0].series,
-    ranges: CAPITAL_LINES.map(({ year, first, series }) => ({
-      key: String(year), from: first, series, log: false,
-      changes: series.map((line) => ({ series: line.key, value: round((line.points.at(-1)!.value / line.points[0].value - 1) * 100), period: `since ${year}`, ...(line.key === 'price' ? PRICE_ONLY : WITH_PAYOUTS) })),
-    })),
-  },
-  next: {
-    today: LAST_DAY,
-    quarters: [
-      quarterOf('2026-03-17', '2026-06-15', 'Jun 2026', 1001, paidOn('2026-06'), '2026-06-14'),
-      quarterOf('2026-06-16', '2026-09-15', 'Sep 2026', 1003, paidOn('2026-09'), '2026-09-14'),
-      quarterOf('2026-09-16', '2026-12-15', 'Dec 2026', 1005, paidOn('2026-12'), '2026-12-14'),
-      quarterOf('2026-12-16', '2027-03-15', 'Mar 2027', 1007, null, '2027-02-12'),
+/** Every amount of the tab in the reader's currency, each payment at the rate of its own day. */
+function incomeIn(currency: string): FundIncome {
+  const money: InstrumentUnit = { kind: 'money', currency }
+  const payouts = inCurrency(PAYOUTS, currency), price = inCurrency(PRICE, currency)
+  const paidIn = (year: number) => payouts.filter((payout) => payout.date.startsWith(String(year)))
+  const averageIn = (year: number) => {
+    const prices = price.filter((point) => point.date.startsWith(String(year)))
+    return sum(prices.map((point) => point.value)) / prices.length
+  }
+  const realPaid = new Map(afterInflation(payouts, currency, '2007-12-15').map((payout) => [payout.date, payout.value]))
+  const slots = (year: number, value: (payout: SeriesPoint) => number) => ['03', '06', '09', '12'].map((month) => {
+    const payout = paidIn(year).find((item) => item.date.slice(5, 7) === month)
+    return payout ? value(payout) : null
+  })
+  const yearColumns = (scale: (year: number) => number, digits: number, withLine: boolean): ColumnItem[] => PAY_YEARS.map((year) => ({
+    key: String(year), label: String(year),
+    missing: 'Not paid',
+    values: slots(year, (payout) => round(payout.value * scale(year), digits + 1)),
+    // From the cents of one share, so that 100 shares are paid a hundred times what one is.
+    total: round(round(sum(paidIn(year).map((payout) => payout.value)), 2) * scale(year), digits),
+    ...(withLine ? { line: round(sum(paidIn(year).map((payout) => realPaid.get(payout.date)!)) * scale(year), digits) } : {}),
+  }))
+
+  const capital = STARTS_FROM.map((year) => {
+    const first = price.find((point) => point.date >= `${year}-01-01`)!.date
+    let collected = 0, next = payouts.findIndex((payout) => payout.date > first)
+    const shown = price.filter((point) => point.date >= first)
+    const both = shown.map(({ date, value }) => {
+      while (next < payouts.length && payouts[next].date <= date) { collected += payouts[next].value; next += 1 }
+      return { date, value: round(value + collected) }
+    })
+    const step = year < 2012 ? 10 : 5
+    const kept = <T,>(points: readonly T[]) => points.filter((_, index) => index === 0 || (points.length - 1 - index) % step === 0)
+    return { year, first, series: [{ key: 'both', label: 'With its payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
+  })
+  const paidOn = (month: string) => payouts.find((payout) => payout.date.startsWith(month))!
+  const low = (index: number) => index >= 4 && payouts[index].value < payouts[index - 4].value * 0.995
+  return {
+    currency,
+    dividends: { share: 97, year: 2025 },
+    yearly: [
+      { key: 'share', label: '1 share', unit: money, series: PAY_SERIES, columns: yearColumns(() => 1, 2, true), lineLabel: 'After inflation, in 2007 money' },
+      { key: 'hundred', label: '100 shares', unit: money, series: PAY_SERIES, columns: yearColumns(() => 100, 0, true), lineLabel: 'After inflation, in 2007 money' },
+      { key: 'price', label: 'Of the price', unit: { kind: 'percent', decimals: 2 }, series: PAY_SERIES, columns: yearColumns((year) => 100 / averageIn(year), 2, false), lineLabel: '' },
     ],
-  },
-  record: {
-    columns: PAY_YEARS.map((year) => ({ key: String(year), label: String(year), short: `’${String(year).slice(2)}` })),
-    rows: ['03', '06', '09', '12'].map((month, quarter) => ({
-      key: month, label: ['Mar', 'Jun', 'Sep', 'Dec'][quarter],
-      cells: PAY_YEARS.map((year) => {
-        const index = PAYOUTS.findIndex((payout) => payout.date.startsWith(`${year}-${month}`))
-        return index < 0 ? null : { date: PAYOUTS[index].date, state: LOW(index) ? 'low' : 'full', note: `$${PAYOUTS[index].value.toFixed(3)} a share` }
-      }),
-    })),
-  },
+    capital: {
+      series: capital[0].series,
+      ranges: capital.map(({ year, first, series }) => ({
+        key: String(year), from: first, series, log: false,
+        changes: series.map((line) => ({ series: line.key, value: round((line.points.at(-1)!.value / line.points[0].value - 1) * 100), period: `since ${year}`, ...(line.key === 'price' ? PRICE_ONLY : WITH_PAYOUTS) })),
+      })),
+    },
+    next: {
+      today: LAST_DAY,
+      quarters: [
+        quarterOf('2026-03-17', '2026-06-15', 'Jun 2026', 1001, paidOn('2026-06'), '2026-06-14', currency),
+        quarterOf('2026-06-16', '2026-09-15', 'Sep 2026', 1003, paidOn('2026-09'), '2026-09-14', currency),
+        quarterOf('2026-09-16', '2026-12-15', 'Dec 2026', 1005, paidOn('2026-12'), '2026-12-14', currency),
+        quarterOf('2026-12-16', '2027-03-15', 'Mar 2027', 1007, null, '2027-02-12', currency),
+      ],
+    },
+    record: {
+      columns: PAY_YEARS.map((year) => ({ key: String(year), label: String(year), short: `’${String(year).slice(2)}` })),
+      rows: ['03', '06', '09', '12'].map((month, quarter) => ({
+        key: month, label: ['Mar', 'Jun', 'Sep', 'Dec'][quarter],
+        cells: PAY_YEARS.map((year) => {
+          const index = payouts.findIndex((payout) => payout.date.startsWith(`${year}-${month}`))
+          return index < 0 ? null : { date: payouts[index].date, state: low(index) ? 'low' : 'full', note: `${formatInstrumentValue(payouts[index].value, money).replace(/[\d.,]+/, payouts[index].value.toFixed(3))} a share` }
+        }),
+      })),
+    },
+  }
 }
+export const QAWLD_INCOME = byCurrency(incomeIn)
 export const FUND_PAYOUTS = PAYOUTS

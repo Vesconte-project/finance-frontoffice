@@ -27,6 +27,8 @@ export const WITH_DIVIDENDS = { ...PRICE_CHANGE, basis: 'with dividends' } as co
 export const WITH_PAYOUTS = { ...PRICE_CHANGE, basis: 'with payouts' } as const satisfies ChangeStyle
 /** A yield or a policy rate: percentage points, no colour. */
 export const RATE_CHANGE = { unit: 'points', tone: 'neutral' } as const satisfies ChangeStyle
+/** A ratio such as price to earnings: the difference, with no unit. */
+export const RATIO_CHANGE = { unit: 'number', tone: 'neutral', decimals: 1 } as const satisfies ChangeStyle
 /** A statistic published to one decimal (inflation, unemployment). */
 export const STATISTIC_CHANGE = { unit: 'points', tone: 'neutral', decimals: 1 } as const satisfies ChangeStyle
 

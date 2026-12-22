@@ -48,14 +48,17 @@ function Growth({ views, amount, amounts = [amount], bases, basisLabel, of, area
   const { range, setRange } = usePeriodFollow()
   const [basis, setBasis] = useState(bases[0].key)
   const [put, setPut] = useState(amount)
-  const view = views[currency][basis]
+  const plain = views[currency][bases[0].key], own = views[currency][basis]
+  // Prices of consumers come once a month: a week has no figure after inflation. The range stays, the choice waits.
+  const without = bases.filter((item) => !views[currency][item.key].ranges.some((one) => one.key === range))
+  const based = without.some((item) => item.key === basis) ? bases[0].key : basis
+  const view = useMemo(() => ({ series: own.series, ranges: plain.ranges.map((item) => own.ranges.find((one) => one.key === item.key) ?? item) }), [plain, own])
   const shown = useMemo(() => forAmount(view, put / amount), [view, put, amount])
-  const known = shown.ranges.some((item) => item.key === range) ? range : '1Y'
   return (
-    <InstrumentPanel title="Growth" meta={<>{written(put, currency)}{of ? <> in <Link prefetch={false} href={of.href} className={styles.of}>{of.name}</Link></> : ' put in'}{basis === 'real' ? ', in today’s money' : ''}</>}>
-      <SeriesChart ariaLabel="Growth" headline="return" unit={{ kind: 'money', currency }} series={shown.series} ranges={shown.ranges} range={known} onRangeChange={setRange} area={area} spans={spans} />
+    <InstrumentPanel title="Growth" meta={<>{written(put, currency)}{of ? <> in <Link prefetch={false} href={of.href} className={styles.of}>{of.name}</Link></> : ' put in'}{based === 'real' ? ', today’s money' : ''}</>}>
+      <SeriesChart ariaLabel="Growth" headline="return" unit={{ kind: 'money', currency }} series={shown.series} ranges={shown.ranges} range={range} onRangeChange={setRange} area={area} spans={spans} />
       <ChoiceRow>
-        <ChoiceControl options={bases} value={basis} onChange={setBasis} label={basisLabel} analyticsId="instrument_growth_basis" />
+        <ChoiceControl options={bases} value={based} onChange={setBasis} disabled={Object.fromEntries(without.map((item) => [item.key, 'From 1 year on']))} label={basisLabel} analyticsId="instrument_growth_basis" />
         <ChoiceControl options={amounts.map((value) => ({ key: String(value), label: written(value, currency) }))} value={String(put)} onChange={(key) => setPut(Number(key))} label="Amount" analyticsId="instrument_growth_amount" />
       </ChoiceRow>
     </InstrumentPanel>

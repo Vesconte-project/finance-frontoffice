@@ -20,7 +20,7 @@ const total = (items: readonly { weight: number }[]) => items.reduce((sum, item)
  *
  * Usage: `<MembersTable ariaLabel="All holdings" columns={columns} rows={rows} others={others} itemName="Company" />`
  */
-export default function MembersTable({ columns, rows, others, itemName, ariaLabel }: {
+export default function MembersTable({ columns, rows, others, itemName, ariaLabel, phone }: {
   columns: readonly MemberColumn[]
   /** Largest first. */
   rows: readonly MemberRow[]
@@ -29,6 +29,8 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
   /** "Company", "Bond". */
   itemName: string
   ariaLabel: string
+  /** Rows a phone opens with. */
+  phone?: number
 }) {
   const [term, setTerm] = useState('')
   const [kept, setKept] = useState<Readonly<Record<string, string>>>({})
@@ -74,7 +76,7 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
       </div>
       {found.length === 0 ? <p className={styles.none}>{smaller > 0 ? `All ${smaller.toLocaleString('en-US')} are too small to list.` : `No ${itemName.toLowerCase()} matches.`}</p> : (
         <SortTable
-          ariaLabel={ariaLabel} first="weight" rows={found} rowKey={(row) => row.key} columns={shown}
+          ariaLabel={ariaLabel} first="weight" phone={phone} rows={found} rowKey={(row) => row.key} columns={shown}
           last={smaller > 0 ? { name: `${smaller.toLocaleString('en-US')} smaller`, weight: formatInstrumentValue(total(small), WEIGHT) } : undefined}
         />
       )}

@@ -157,11 +157,13 @@ export function returnBetween(code: string, from: Stop, to: Stop): number {
   return (Math.exp(path[STOPS.indexOf(to)] - path[STOPS.indexOf(from)]) - 1) * 100
 }
 export const FROM: Record<'1D' | '1W' | '1M' | '1Y', Stop> = { '1D': '2026-12-17', '1W': '2026-12-11', '1M': '2026-11-18', '1Y': '2025-12-18' }
-/** Its return over a period; five years is a path of its own. */
-export function returnOver(code: string, period: '1D' | '1W' | '1M' | '1Y' | '5Y'): number {
-  if (period !== '5Y') return returnBetween(code, FROM[period], LAST_DAY)
-  const random = seeded(seedOf(code) + 5)
-  return (Math.exp(Math.log(1.45) + normal(random) * 0.42) - 1) * 100
+/** Its return over a period; five and ten years are paths of their own. */
+export function returnOver(code: string, period: '1D' | '1W' | '1M' | '1Y' | '5Y' | '10Y'): number {
+  if (period !== '5Y' && period !== '10Y') return returnBetween(code, FROM[period], LAST_DAY)
+  const long = period === '10Y', random = seeded(seedOf(code) + (long ? 10 : 5))
+  return (Math.exp(Math.log(long ? 2.2 : 1.45) + normal(random) * (long ? 0.55 : 0.42)) - 1) * 100
 }
+/** Its price through the year, begun at 100: every small line and change of a company is read from it. */
+export const priceOf = (code: string): SeriesPoint[] => PATHS.get(code)!.map((value, index) => ({ date: STOPS[index], value: round(100 * Math.exp(value), 4) }))
 
 export const stockHref = (code: string) => `/stocks/${code}`

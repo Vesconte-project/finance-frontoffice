@@ -1,0 +1,29 @@
+/* Two rows of fifty, filled column by column, so that it reads as one bar. */
+.cells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, 0.875rem);
+  grid-template-columns: repeat(50, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+
+.cells i {
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 12%, var(--surface));
+}
+
+.cells i[data-filled] {
+  background: var(--chapter-measure, var(--accent));
+}
+
+@media (forced-colors: active) {
+  .cells i {
+    border: 1px solid GrayText;
+  }
+
+  .cells i[data-filled] {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

@@ -30,7 +30,7 @@ export const INFLATION_KNOWN_ON = knownOnChoice(KNOWN_DATES)
 const EURO_READERS: CurrencyView = { ...dollars(READERS, 'Daily rate'), exact: true }
 
 const CHOICES: Readonly<Record<string, TabChoices>> = {
-  'fund/qawld': { overview: [dollars(['EUR'])] },
+  'fund/qawld': { overview: [dollars(['EUR'])], income: [dollars(['EUR'])] },
   'fund/qabnd': { overview: [dollars(['EUR'])] },
   'index/sp-500': { overview: [dollars(['EUR'])] },
   'country/portugal': country('portugal'),

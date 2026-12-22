@@ -14,12 +14,14 @@ import styles from './Choice.module.css'
  *
  * Usage: `<ChoiceControl label="Measure" options={options} value={key} onChange={setKey} />`
  */
-export function ChoiceControl<T extends string>({ label, options, value, onChange, listed = options.length > 5 && options.reduce((sum, option) => sum + option.label.length, 0) > 24, analyticsId = 'instrument_choice' }: {
+export function ChoiceControl<T extends string>({ label, options, value, onChange, disabled, listed = options.length > 5 && options.reduce((sum, option) => sum + option.label.length, 0) > 24, analyticsId = 'instrument_choice' }: {
   /** What is chosen, in one or two words. Written before a list, spoken for the open form. */
   label: string
   options: readonly ChoiceOption<T>[]
   value: T
   onChange: (key: T) => void
+  /** Why an option cannot be chosen now, by its key. It keeps its place. */
+  disabled?: Readonly<Partial<Record<T, string>>>
   listed?: boolean
   analyticsId?: string
 }) {
@@ -30,7 +32,7 @@ export function ChoiceControl<T extends string>({ label, options, value, onChang
       <label className={styles.list} htmlFor={id}>
         <span>{label}</span>
         <Select id={id} value={value} onChange={(event) => onChange(event.target.value as T)} className={styles.select} data-analytics-id={analyticsId}>
-          {options.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+          {options.map((option) => <option key={option.key} value={option.key} disabled={Boolean(disabled?.[option.key])}>{option.label}</option>)}
         </Select>
       </label>
     )
@@ -38,7 +40,7 @@ export function ChoiceControl<T extends string>({ label, options, value, onChang
   return (
     <SegmentedControl
       options={options.map((option) => option.key)}
-      optionDetails={Object.fromEntries(options.map((option) => [option.key, { label: option.label }])) as Partial<Record<T, { label: string }>>}
+      optionDetails={Object.fromEntries(options.map((option) => [option.key, { label: option.label, ...(disabled?.[option.key] ? { disabled: true, title: disabled[option.key] } : {}) }])) as Partial<Record<T, { label: string; title?: string; disabled?: boolean }>>}
       value={value}
       onChange={onChange}
       ariaLabel={label}
