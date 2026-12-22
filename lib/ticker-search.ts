@@ -1,7 +1,7 @@
 import type { ScreenerSignal } from './signals'
 import type { Scorecard } from './scorecard-types'
 import { INSTRUMENT_KINDS, type InstrumentKind } from './instruments/kinds'
-import { prepare, rankRows, explainRanking, type PreparedIndex, type RankOptions } from './search/rank'
+import { prepareSteps, rankRows, explainRanking, type PreparedIndex, type RankOptions } from './search/rank'
 import { tickerMark } from './ticker-mark'
 import { tickerReadinessBadge, type TickerReadinessBadge } from './ticker-readiness'
 
@@ -75,19 +75,20 @@ export type TickerSearchResult = TickerEntityFields & {
   readiness: TickerReadinessBadge | null
 }
 
-const OTHER_KINDS: ReadonlySet<unknown> = new Set(Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company' && kind !== 'fund'))
+/* Only a missing kind means a listing: every row was one before the others came. A kind this code does not know is never taken for a stock. */
+const isListingKind = (kind: unknown) => kind === undefined || kind === null || kind === 'company' || kind === 'fund'
+const isOtherKind = (kind: unknown): kind is OtherKind => typeof kind === 'string' && !isListingKind(kind) && Object.hasOwn(INSTRUMENT_KINDS, kind)
 
 /** A company or a fund: it has a symbol. */
-export const isListing = (item: SearchIndexItem): item is TickerIndexItem => !OTHER_KINDS.has(item.kind)
+export const isListing = (item: SearchIndexItem): item is TickerIndexItem => isListingKind(item.kind)
 
 /**
  * Only the companies and funds of the index. The one way to read it for whoever
- * works with symbols (Model Lab, calendar, watchlist, sitemap). A row without a
- * kind is a listing, as every row was before the others came.
+ * works with symbols (Model Lab, calendar, watchlist, sitemap).
  */
 export function listingsOnly<Row>(rows: readonly Row[]): Array<Exclude<Row, OtherIndexItem>> {
   return rows.filter((row): row is Exclude<Row, OtherIndexItem> =>
-    !OTHER_KINDS.has((row as { kind?: unknown } | null)?.kind))
+    isListingKind((row as { kind?: unknown } | null)?.kind))
 }
 
 export function normalizeTickerSearchQuery(raw: string): string {
@@ -251,7 +252,7 @@ function readRowFields(row: Record<string, unknown>): Pick<IndexRowFields, 'line
 }
 
 /* `kind:slug`; the slug is the last segment of the page's address. */
-const OTHER_ID_PATTERN = /^([a-z]+):[a-z0-9][a-z0-9-]{0,79}$/
+const OTHER_ID_PATTERN = /^([a-z-]+):[a-z0-9][a-z0-9-]{0,79}$/
 
 function normalizeOtherItem(row: Record<string, unknown>): OtherIndexItem | null {
   const id = readString(row, ['id'])
@@ -263,7 +264,8 @@ function normalizeOtherItem(row: Record<string, unknown>): OtherIndexItem | null
 export function normalizeTickerIndexItem(value: unknown): SearchIndexItem | null {
   if (!value || typeof value !== 'object') return null
   const row = value as Record<string, unknown>
-  if (OTHER_KINDS.has(row.kind)) return normalizeOtherItem(row)
+  if (isOtherKind(row.kind)) return normalizeOtherItem(row)
+  if (!isListingKind(row.kind)) return null
   const symbol =
     typeof row.symbol === 'string' && TICKER_SYMBOL_PATTERN.test(row.symbol.trim().toUpperCase())
       ? row.symbol.trim().toUpperCase()
@@ -396,20 +398,43 @@ type RankedItem = {
   item: SearchIndexItem
 }
 
-const preparedIndexes = new WeakMap<readonly SearchIndexItem[], PreparedIndex<RankedItem>>()
+/* Each loaded list being made ready, or ready. */
+type Preparation = { steps: ReturnType<typeof prepareSteps<RankedItem>>; ready: PreparedIndex<RankedItem> | null }
+const preparations = new WeakMap<readonly SearchIndexItem[], Preparation>()
 
-/**
- * The index made ready to rank, once per loaded list. The first call does the
- * work, so the search makes it when the field opens rather than on the first key.
- */
+/* Well under a frame, so the panel opens and the reader types while the list is made ready. */
+const SLICE_MS = 6
+
+/** Works on a list until it is ready or the time is up; carries on from where the last call stopped. */
+function advance(items: readonly SearchIndexItem[], until: number): PreparedIndex<RankedItem> | null {
+  let preparation = preparations.get(items)
+  if (!preparation) {
+    const rows = items.map((item): RankedItem => isListing(item)
+      ? { ...item, code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
+      : { ...item, item })
+    preparations.set(items, (preparation = { steps: prepareSteps(rows), ready: null }))
+  }
+  while (!preparation.ready) {
+    const step = preparation.steps.next()
+    if (step.done) preparation.ready = step.value
+    else if (performance.now() >= until) return null
+  }
+  return preparation.ready
+}
+
+/** The index made ready to rank, once per loaded list. Finishes at once whatever `prepareSearchSoon` has left. */
 export function prepareSearch(items: readonly SearchIndexItem[]): PreparedIndex<RankedItem> {
-  const known = preparedIndexes.get(items)
-  if (known) return known
-  const prepared = prepare(items.map((item): RankedItem => isListing(item)
-    ? { ...item, code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
-    : { ...item, item }))
-  preparedIndexes.set(items, prepared)
-  return prepared
+  return advance(items, Infinity)!
+}
+
+/** The same work in short slices, for when the field opens. Returns how to stop. */
+export function prepareSearchSoon(items: readonly SearchIndexItem[]): () => void {
+  let timer: ReturnType<typeof setTimeout>
+  const slice = () => {
+    if (!advance(items, performance.now() + SLICE_MS)) timer = setTimeout(slice, 0)
+  }
+  timer = setTimeout(slice, 0)
+  return () => clearTimeout(timer)
 }
 
 export type SearchMatch = {

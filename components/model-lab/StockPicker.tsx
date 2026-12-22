@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useState, type Ref } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import PromptPanel from '@/components/ui/PromptPanel'
-import { filterTickerIndexItems, type TickerIndexItem } from '@/lib/ticker-search'
+import { filterTickerIndexItems, prepareSearchSoon, type TickerIndexItem } from '@/lib/ticker-search'
 import { loadListings } from '@/lib/model-lab/ticker-index-client'
 import { stateCopy, type StateId } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
@@ -57,6 +57,9 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
       live = false
     }
   }, [attempt])
+
+  // Made ready in short slices, so the first key does not pay for it.
+  useEffect(() => (index ? prepareSearchSoon(index) : undefined), [index])
 
   const retry = useCallback(() => {
     setState('loading')

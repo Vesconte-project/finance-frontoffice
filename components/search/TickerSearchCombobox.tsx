@@ -14,7 +14,7 @@ import {
   listingsOnly,
   normalizeTickerIndexPayload,
   normalizeTickerSearchQuery,
-  prepareSearch,
+  prepareSearchSoon,
   searchIndexItems,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
@@ -65,7 +65,7 @@ type DisplaySection = {
 
 /* Ids of the rows opened lately: a listing's symbol, as always, or `kind:slug`. */
 const RECENT_TICKERS_STORAGE_KEY = 'spy_recent_tickers_v1'
-const RECENT_ID_PATTERN = /^(?:[A-Z0-9][A-Z0-9.\-]{0,9}|[a-z]+:[a-z0-9][a-z0-9-]{0,79})$/
+const RECENT_ID_PATTERN = /^(?:[A-Z0-9][A-Z0-9.\-]{0,9}|[a-z-]+:[a-z0-9][a-z0-9-]{0,79})$/
 const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
@@ -435,7 +435,7 @@ export default function TickerSearchCombobox({
         if (!isCurrent) return
         if (!cached) setTickerIndex(null)
         setHasLoadedIndexOnce(Boolean(cached?.items.length))
-        setLoadError('The ticker index is unavailable right now.')
+        setLoadError('Search isn’t working right now.')
         console.warn('[TickerSearchCombobox] ticker index unavailable; autocomplete suggestions may be limited.', {
           message: error instanceof Error ? error.message : 'Unknown ticker index error',
         })
@@ -485,11 +485,10 @@ export default function TickerSearchCombobox({
     }
   }, [isOpen])
 
-  // Made ready once the field has opened, so the first key does not wait for it.
+  // Made ready in short slices once the field has opened; a key typed before that finishes the rest.
   useEffect(() => {
     if (!isOpen || !tickerIndex) return
-    const timer = setTimeout(() => prepareSearch(tickerIndex.items), 0)
-    return () => clearTimeout(timer)
+    return prepareSearchSoon(tickerIndex.items)
   }, [isOpen, tickerIndex])
 
   const featuredBase = useMemo(() => {
@@ -934,23 +933,21 @@ export default function TickerSearchCombobox({
             {isLoading && normalizedSearch.length > 0 ? (
               <div role="status" className="flex items-center gap-2 border-t border-border/70 px-4 py-4 text-body-sm text-content-secondary">
                 <Loader2 className="h-4 w-4 animate-spin text-brand-spark" aria-hidden="true" />
-                Loading indexed tickers…
+                Loading…
               </div>
             ) : null}
 
             {!isLoading && loadError && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
               <div className="border-t border-border/70 px-4 py-4">
-                <div className="text-body-sm text-content-primary">Ticker search is unavailable.</div>
-                <div className="mt-1 text-caption text-content-muted">{loadError} Try again in a moment.</div>
+                <div className="text-body-sm text-content-primary">{loadError}</div>
+                <div className="mt-1 text-caption text-content-muted">Try again in a moment.</div>
               </div>
             ) : null}
 
             {!isLoading && !loadError && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
               <div className="border-t border-border/70 px-4 py-4">
-                <div className="text-body-sm text-content-primary">No exact match found.</div>
-                <div className="mt-1 text-caption text-content-muted">
-                  Try a symbol, company name, or exchange from the indexed universe.
-                </div>
+                <div className="text-body-sm text-content-primary">No match found.</div>
+                <div className="mt-1 text-caption text-content-muted">Try another name or code.</div>
               </div>
             ) : null}
           </div>
