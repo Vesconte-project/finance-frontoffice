@@ -106,6 +106,24 @@
   font-style: normal;
 }
 
+/* A loss is seen without its colour too. */
+.cell[data-sign='down']::before,
+.scale i[data-sign='down']::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+  height: 7px;
+  border-bottom-right-radius: inherit;
+  background: var(--down);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+
+.grid[data-dense='true'] .cell[data-sign='down']::before {
+  content: none;
+}
+
 /* Too many years for numbers: a loss is a smaller square, so the sign never rests on colour. */
 .grid[data-dense='true'] {
   border-spacing: 1px;
@@ -209,6 +227,7 @@
 }
 
 .scale i {
+  position: relative;
   width: 18px;
   height: 12px;
   border-radius: 2px;
