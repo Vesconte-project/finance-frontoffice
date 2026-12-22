@@ -3,7 +3,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHorizon, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, monthBounds, shiftDay, weekStart } from '../lib/calendar-model'
-import { WEEKLY_SECTORS } from '../lib/picks-weekly'
+
+/** The sector names of the market data, as the backend lists them (`app/weekly_ranking.py`). */
+const MARKET_SECTORS = ['Technology', 'Healthcare', 'Financial Services', 'Consumer Defensive', 'Industrials', 'Energy', 'Consumer Cyclical', 'Communication Services', 'Utilities', 'Basic Materials', 'Real Estate']
 
 const TODAY = '2026-10-08' // a Thursday
 
@@ -108,8 +110,8 @@ test('a stored sector is one of six colours, and an unknown one has none', () =>
   assert.equal(sectorKey('Consumer Defensive'), 'consumer')
   assert.equal(sectorKey(' basic materials '), 'resources')
   for (const sector of [null, undefined, '', 'Something new']) assert.equal(sectorKey(sector), null)
-  // Every sector the rankings name has a colour, and no sector has two.
-  for (const sector of WEEKLY_SECTORS) assert.equal(CALENDAR_SECTORS.filter((item) => item.includes.includes(sector.toLowerCase())).length, 1, sector)
+  // Every market sector has a colour, and no sector has two.
+  for (const sector of MARKET_SECTORS) assert.equal(CALENDAR_SECTORS.filter((item) => item.includes.includes(sector.toLowerCase())).length, 1, sector)
   const events = [{ id: 1, sector: 'Technology' }, { id: 2, sector: 'Energy' }, { id: 3, sector: null }]
   assert.deepEqual(keepSector(events, 'tech').map((event) => event.id), [1])
   assert.equal(keepSector(events, undefined).length, 3)
