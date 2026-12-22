@@ -8,8 +8,8 @@ import SegmentedControl from '@/components/ui/SegmentedControl'
 import { placeReading } from '@/lib/chart-measure'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { pathOf } from '@/lib/instruments/charts-time-geometry'
-import { gapAt, gapsOf, lastTime, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
-import type { InstrumentSeries, InstrumentUnit, SeriesGap, SeriesRange } from '@/lib/instruments/view'
+import { gapAt, gapsOf, lastTime, logTicks, nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import type { InstrumentSeries, InstrumentUnit, SeriesArea, SeriesGap, SeriesRange, SeriesSpan } from '@/lib/instruments/view'
 import styles from './SeriesChart.module.css'
 
 /** The first line carries the measure's colour; the others are ink, told apart by weight and dash. */
@@ -33,6 +33,11 @@ const gapName = (gap: SeriesGap) =>
  * Lines that are compared can begin at one point: give each range its own `series` (0% on its
  * first date) and the chart the unit those values are in.
  *
+ * `area` shades and names what stands between two lines (payouts, between a price and the same
+ * with payouts) or a range of its own (uncertainty). `spans` shades named dates behind the
+ * lines. A range with `log` draws equal changes as equal distances. `range` and `onRangeChange`
+ * let another block follow the same dates.
+ *
  * Usage: `<SeriesChart ariaLabel="US dollars for one euro" unit={{ kind: 'rate', currency: 'USD' }}
  *   series={[{ key: 'eur', label: 'Rate', points }]} ranges={ranges} defaultRange="10Y" />`
  */
@@ -42,6 +47,10 @@ export default function SeriesChart({
   ariaLabel,
   ranges = [],
   defaultRange,
+  range: givenRange,
+  onRangeChange,
+  area,
+  spans = [],
   gaps = [],
   reference,
   band,
@@ -57,6 +66,11 @@ export default function SeriesChart({
   ranges?: readonly SeriesRange[]
   /** A range's key; the longest by default. */
   defaultRange?: string
+  /** The range shown, when the page holds it; with `onRangeChange`. */
+  range?: string
+  onRangeChange?: (key: string) => void
+  area?: SeriesArea
+  spans?: readonly SeriesSpan[]
   /** Stretches with no value: the line stops, the stretch is marked and its reason written. One that names a series stops only that line. */
   gaps?: readonly SeriesGap[]
   /** One line across at an official level, named in the legend ("2% target"). */
@@ -70,25 +84,29 @@ export default function SeriesChart({
   /** Least height of the plot; it grows with its panel. */
   height?: string
 }) {
-  const [rangeKey, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
+  const [ownRange, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
+  const rangeKey = givenRange ?? ownRange
   const range = ranges.find((item) => item.key === rangeKey) ?? ranges.at(-1)
   const [stopIndex, setStopIndex] = useState<number | null>(null)
   const [readingSize, setReadingSize] = useState({ width: 150, height: 64 })
   const plotRef = useRef<HTMLDivElement>(null)
-  const shading = fill ?? (series.length === 1 ? 'floor' : 'none')
+  const shading = fill ?? (series.length === 1 && !area ? 'floor' : 'none')
 
-  const { lines, stops, from, to, shownGaps } = useMemo(() => {
+  const { lines, stops, from, to, shownGaps, shownSpans, areaBand } = useMemo(() => {
     const shown = series.map((item) => range?.series?.find((own) => own.key === item.key) ?? item)
     const end = lastTime(shown)
     const first = Math.min(...shown.map((item) => timeOf(item.points[0]?.date ?? '')).filter(Number.isFinite))
     const start = Math.max(first, range ? timeOf(range.from) : first)
     const drawn = shown.map((item) => timed(item.points, start))
     const visible = gaps.filter((gap) => timeOf(gap.to) >= start && timeOf(gap.from) <= end)
-    return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible }
-  }, [series, gaps, range])
+    return { lines: drawn, stops: stopsOf(drawn, visible, start), from: start, to: end, shownGaps: visible,
+      shownSpans: spans.filter((span) => timeOf(span.to) >= start && timeOf(span.from) <= end),
+      areaBand: area && 'points' in area ? area.points.filter((point) => timeOf(point.date) >= start) : null }
+  }, [series, gaps, range, spans, area])
 
   const chooseRange = (key: string) => {
     setRangeKey(key)
+    onRangeChange?.(key)
     setStopIndex(null)
   }
 
@@ -165,7 +183,7 @@ export default function SeriesChart({
   const onePeriod = changes.every((change) => change.period === changes[0].period)
   // A line is named once: on its change row, or in the legend when it has none.
   const unnamed = series.length === 1
-    ? (reference || band ? [0] : [])
+    ? (reference || band || area || shownSpans.length > 0 ? [0] : [])
     : series.flatMap((item, index) => (changes.some((change) => change.series === item.key) ? [] : [index]))
 
   return (
@@ -198,8 +216,10 @@ export default function SeriesChart({
         </div>
       ) : null}
 
-      {unnamed.length > 0 || reference || band ? (
+      {unnamed.length > 0 || reference || band || area || shownSpans.length > 0 ? (
         <ul className={styles.legend} aria-label="Lines">
+          {area ? <li><i className={styles.swatch} data-line="area" aria-hidden="true" />{area.label}</li> : null}
+          {[...new Set(shownSpans.map((span) => span.label))].map((label) => <li key={label}><i className={styles.swatch} data-line="span" aria-hidden="true" />{label}</li>)}
           {unnamed.map((index) => (
             <li key={series[index].key}><i className={styles.swatch} data-line={LINES[index]} data-draw={series[index].draw} aria-hidden="true" />{series[index].label}</li>
           ))}
@@ -231,28 +251,39 @@ export default function SeriesChart({
             if (reference) values.push(reference.value)
             if (band) values.push(band.low, band.high)
             if (domain) values.push(...domain)
+            if (areaBand) values.push(...areaBand.flatMap((point) => [point.low, point.high]))
             if (shading === 'zero') values.push(0)
             // Not Math.min(...values): a daily history since the sixties is too many arguments.
             const min = values.reduce((low, value) => Math.min(low, value), Infinity)
             const max = values.reduce((high, value) => Math.max(high, value), -Infinity)
+            const log = range?.log === true && min > 0
             const spread = max - min || Math.max(1, Math.abs(min) * 0.03)
-            const floor = min - spread * 0.08
-            const ceiling = max + spread * 0.08
+            const floor = log ? min / (max / min) ** 0.08 : min - spread * 0.08
+            const ceiling = log ? max * (max / min) ** 0.08 : max + spread * 0.08
             const crossesZero = floor < 0 && ceiling > 0
             // Zero is written when the scale crosses it, in place of a gridline beside it.
-            const ticks = twoGridValues(floor, ceiling).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
+            const ticks = (log ? logTicks(floor, ceiling) : twoGridValues(floor, ceiling)).filter((tick) => !crossesZero || Math.abs(tick) > (ceiling - floor) * 0.12)
             if (crossesZero) ticks.push(0)
             const labels = ticks.map((tick) => formatAxisValue(tick, unit))
             const right = Math.max(...labels.map((label) => label.length)) * (compact ? 7.9 : 7.3) + 12
             const box = { left: 4, top: 10, width: Math.max(1, width - 4 - right), height: Math.max(1, tall - 34) }
             const xOf = (time: number) => box.left + (to > from ? (time - from) / (to - from) : 0.5) * box.width
-            const yOf = (value: number) => box.top + (1 - (value - floor) / (ceiling - floor)) * box.height
+            const yOf = (value: number) => box.top + (1 - (log ? Math.log(value / floor) / Math.log(ceiling / floor) : (value - floor) / (ceiling - floor))) * box.height
             const baseline = shading === 'zero' || crossesZero ? yOf(0) : box.top + box.height
             const paths = lines.map((points, line) => runsOf(points, gapsOf(shownGaps, series[line].key)).map((run) => {
               const kept = thin(run, (time) => Math.round(xOf(time)))
               const drawing = pathOf(kept.map((point) => ({ x: xOf(point.time), y: yOf(point.value) })), series[line].draw === 'steps')
               return { line: drawing, area: `${drawing}L${xOf(kept.at(-1)!.time).toFixed(1)} ${baseline.toFixed(1)}L${xOf(kept[0].time).toFixed(1)} ${baseline.toFixed(1)}Z` }
             }))
+            // The outline of what stands between two lines, out along one and back along the other.
+            const outline = (() => {
+              if (!area) return null
+              const place = (points: readonly { time: number; value: number }[]) => points.map((point) => `${xOf(point.time).toFixed(1)} ${yOf(point.value).toFixed(1)}`)
+              const edge = (key: string) => thin(lines[series.findIndex((item) => item.key === key)] ?? [], (time) => Math.round(xOf(time)))
+              const upper = areaBand ? areaBand.map((point) => ({ time: timeOf(point.date), value: point.high })) : 'between' in area ? edge(area.between[0]) : []
+              const lower = areaBand ? areaBand.map((point) => ({ time: timeOf(point.date), value: point.low })) : 'between' in area ? edge(area.between[1]) : []
+              return upper.length > 1 && lower.length > 1 ? `M${place(upper).join('L')}L${place([...lower].reverse()).join('L')}Z` : null
+            })()
             const xTicks = timeTicks(from, to, compact ? Math.max(2, Math.min(4, Math.floor(box.width / 72))) : Math.max(2, Math.min(8, Math.floor(box.width / 96))))
             const xLabels = placeXLabels(
               xTicks.map((tick, index) => ({ index, label: tick.label })),
@@ -287,6 +318,11 @@ export default function SeriesChart({
                     const wide = Math.max(6, end - left)
                     return <rect key={`${gap.series}:${gap.from}`} x={(left + end - wide) / 2} y={box.top} width={wide} height={box.height} rx={2} className={styles.gap} data-series-gap={gap.from} />
                   })}
+                  {shownSpans.map((span) => {
+                    const left = xOf(Math.max(from, timeOf(span.from))), end = xOf(Math.min(to, timeOf(span.to)))
+                    return <rect key={span.from} x={left} y={box.top} width={Math.max(2, end - left)} height={box.height} className={styles.span} />
+                  })}
+                  {outline ? <path d={outline} className={styles.between} /> : null}
                   {shading === 'none' ? null : paths[0].map((run, index) => (
                     <path key={`area-${key}-${index}`} d={run.area} className={styles.area} />
                   ))}

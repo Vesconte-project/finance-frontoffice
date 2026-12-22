@@ -142,6 +142,18 @@
   border-top: 1.5px dashed var(--text-small);
 }
 
+.swatch[data-line='area'],
+.swatch[data-line='span'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--line-measure) 22%, var(--surface));
+}
+
+.swatch[data-line='span'] {
+  background: color-mix(in srgb, var(--text) 12%, var(--surface));
+}
+
 .gapSwatch {
   flex: none;
   width: 10px;
@@ -243,6 +255,14 @@
 
 .area {
   fill: color-mix(in srgb, var(--line-measure) 9%, transparent);
+}
+
+.between {
+  fill: color-mix(in srgb, var(--line-measure) 18%, transparent);
+}
+
+.span {
+  fill: color-mix(in srgb, var(--text) 7%, transparent);
 }
 
 .line {
@@ -391,8 +411,15 @@
     stroke: CanvasText;
   }
 
-  .area {
+  .area,
+  .between {
     fill: none;
+  }
+
+  .span {
+    fill: none;
+    stroke: GrayText;
+    stroke-dasharray: 2 3;
   }
 
   .dot {

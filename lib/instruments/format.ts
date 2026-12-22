@@ -24,11 +24,11 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
-      return `${decimals(value, 1)}%`
+      return `${decimals(value, unit.decimals ?? 1)}%`
     case 'points':
       return `${decimals(value, unit.decimals ?? 2)}${short ? '' : ' pts'}`
     case 'index':
-      return decimals(value, 1)
+      return decimals(value, unit.decimals ?? 1)
     case 'count':
       return short && value >= 10_000
         ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
