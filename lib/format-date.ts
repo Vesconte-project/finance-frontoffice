@@ -119,6 +119,14 @@ export function formatDayRange(start: DateInput, end: DateInput): string | null 
   return `${head} – ${tail}, ${to.getUTCFullYear()}`
 }
 
+/** `Nov 24 – 30` or `Nov 24 – Dec 1`, without the year: only for a range inside the current one. */
+export function formatDayMonthRange(start: DateInput, end: DateInput): string | null {
+  const from = parseDate(start)
+  const to = parseDate(end)
+  if (!from || !to) return null
+  return `${monthDay(from)} – ${from.getUTCMonth() === to.getUTCMonth() ? to.getUTCDate() : monthDay(to)}`
+}
+
 /** A compact month tick for a chart axis: `Nov`. */
 export function formatMonthTick(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)

@@ -1,161 +1,210 @@
-import Link from 'next/link'
-import type { CSSProperties, ReactNode } from 'react'
-import { CALENDAR_CATEGORIES, humanDate, readableTitle, weekDays, type CalendarCategory, type CalendarEvent } from '@/lib/calendar-model'
-import styles from './CalendarWeek.module.css'
+'use client'
+
+import { useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import DayView from '@/components/calendar/DayView'
+import { CompanyRow, ReleaseMark, Releases } from '@/components/calendar/EventParts'
+import { Miniature, SkeletonSky } from '@/components/calendar/Sky'
+import { openingDay, type BoardDay, type BoardEvent } from '@/lib/calendar-board'
+import { humanDate, weekDays } from '@/lib/calendar-model'
+import { miniatures } from '@/lib/calendar-sky'
 import { formatWeekday } from '@/lib/format-date'
+import styles from './CalendarWeek.module.css'
 
-type EventKind = CalendarEvent['category']
+const WIDE = '(min-width: 1024px)'
 
-const GROUP_ORDER: EventKind[] = ['earnings', 'dividends', 'macro']
-const TILES_SHOWN = 14
-const ROWS_SHOWN = 5
-
-const groupLabel = (kind: EventKind) => CALENDAR_CATEGORIES.find((item) => item.key === kind)?.label ?? kind
-
-function bySymbol(a: CalendarEvent, b: CalendarEvent) {
-  return (a.symbol ?? a.title).localeCompare(b.symbol ?? b.title)
+function subscribe(change: () => void) {
+  const query = window.matchMedia(WIDE)
+  query.addEventListener('change', change)
+  return () => query.removeEventListener('change', change)
 }
 
-type Context = { names: Record<string, string>; relations: Record<string, string[]>; center: string | null }
+/** Whether the five days fit side by side. The server answers no; the layout itself is CSS. */
+function useWide(): boolean {
+  return useSyncExternalStore(subscribe, () => window.matchMedia(WIDE).matches, () => false)
+}
 
-function EarningsTile({ event, context, index }: { event: CalendarEvent; context: Context; index: number }) {
-  const symbol = event.symbol ?? ''
-  const name = context.names[symbol.toUpperCase()]
-  const relation = context.relations[symbol.toUpperCase()]?.join(' · ')
-  const isCenter = symbol.toUpperCase() === context.center
-  const label = `${symbol}${name ? `, ${name}` : ''}: ${readableTitle(event.title)}${relation ? `. ${relation}` : ''}`
+const COLUMN_ROWS = 9
+/** Rows past this one give way on a short screen, so the week stays in one view. */
+const SHORT_ROWS = 7
+
+const isWeekend = (index: number) => index > 4
+
+function Column({ day, today, filtered, partial, onOpen }: { day: BoardDay; today: string; filtered: boolean; partial: boolean; onOpen: () => void }) {
+  const { companies, releases } = day
+  const rows = companies.slice(0, Math.max(3, COLUMN_ROWS - Math.ceil(releases.length * 0.9)))
+  const own = rows.filter((event) => event.own)
+  const rest = rows.filter((event) => !event.own)
+  const list = (events: BoardEvent[], from: number) => events.length ? (
+    <ul>{events.map((event, index) => <li key={event.id} data-late={from + index >= SHORT_ROWS || undefined}><CompanyRow event={event} /></li>)}</ul>
+  ) : null
   return (
-    <li style={{ '--i': index } as CSSProperties}>
-      <Link prefetch={false} className={styles.entry} href={`/stocks/${encodeURIComponent(symbol)}/events`} title={label} aria-label={label} data-center={isCenter || undefined}>
-        <span className={styles.entryNode} aria-hidden="true" />
-        <span className={styles.entrySymbol}>{symbol}</span>
-        {name ? <span className={styles.entryName}>{name}</span> : null}
-        {relation ? <span className={styles.entryRelation}>{relation}</span> : null}
-      </Link>
-    </li>
+    <div className={styles.body} data-today={day.date === today || undefined}>
+      {list(own, 0)}
+      {own.length && rest.length ? <hr /> : null}
+      {list(rest, own.length)}
+      {companies.length + releases.length === 0 ? <p className={styles.none}>{partial ? 'Events missing' : filtered ? 'No match' : 'Nothing scheduled'}</p> : null}
+      <div className={styles.foot}>
+        <Releases events={releases} />
+        {companies.length > rows.length || rows.length > SHORT_ROWS ? (
+          <button type="button" className={styles.textButton} data-only-short={companies.length === rows.length || undefined} onClick={onOpen} data-analytics-id="calendar_show_all">
+            Show all {companies.length}
+          </button>
+        ) : null}
+      </div>
+    </div>
   )
 }
 
-function EventRow({ event, context }: { event: CalendarEvent; context: Context }) {
-  const title = readableTitle(event.title)
-  const name = event.symbol ? context.names[event.symbol.toUpperCase()] : undefined
-  const body = (
+function DayHead({ date, today }: { date: string; today: string }) {
+  return (
+    <span className={styles.when}>
+      <span className={styles.weekday}>{date === today ? <><span className={styles.wideOnly}>Today</span><span className={styles.narrowOnly}>{formatWeekday(date)}</span></> : formatWeekday(date)}</span>
+      <time dateTime={date}>{Number(date.slice(8))}</time>
+    </span>
+  )
+}
+
+/**
+ * The week. On a wide screen five days stand side by side and one of them opens in place; on a
+ * narrow one the days are a strip that chooses the day under it. The days are the same buttons
+ * in both, each with its miniature, all on one scale.
+ */
+export default function WeekBoard({ days, today, filtered, partial, day, onDay, keys }: {
+  days: BoardDay[]
+  today: string
+  filtered: boolean
+  /** Part of the week did not load, so an empty day may only look empty. */
+  partial: boolean
+  /** The day in the address: open on a wide screen, chosen on a narrow one. */
+  day: string | null
+  /** `step` when the reader opened a day over the week, so that the browser's back returns to it. */
+  onDay: (day: string | null, step?: boolean) => void
+  /** What the colours mean: under the open day's constellation, else under the week. */
+  keys: ReactNode
+}) {
+  const wide = useWide()
+  const strip = useMemo(() => days.filter((item, index) => !isWeekend(index) || item.companies.length + item.releases.length > 0 || item.date === day), [days, day])
+  const small = useMemo(() => miniatures(strip, 'small'), [strip])
+  const large = useMemo(() => miniatures(strip, 'large'), [strip])
+
+  const has = (item: BoardDay | undefined) => Boolean(item && item.companies.length + item.releases.length)
+  const asked = day ?? openingDay(strip, today)
+  // A filter that empties the chosen day moves to the first day it does not.
+  const chosen = filtered && !has(strip.find((item) => item.date === asked)) ? strip.find(has)?.date ?? asked : asked
+  const open = wide ? strip.find((item) => item.date === day) ?? null : strip.find((item) => item.date === chosen) ?? strip[0]
+  const weekend = strip.filter((item) => isWeekend((new Date(`${item.date}T12:00:00Z`).getUTCDay() + 6) % 7) && has(item))
+
+  // The button that opened or closed a day goes with it, so the keyboard is handed on.
+  const board = useRef<HTMLDivElement>(null)
+  const title = useRef(false)
+  const before = useRef(day)
+  useEffect(() => {
+    const closed = before.current
+    before.current = day
+    if (title.current) board.current?.querySelector<HTMLElement>('[data-day-title]')?.focus({ preventScroll: true })
+    // Closed by its button, by Escape or by the browser's back: the day's own button, wherever it now stands.
+    else if (wide && closed && !day && document.activeElement === document.body) {
+      const heads = board.current?.parentElement?.querySelectorAll<HTMLElement>(`[data-date="${closed}"]`) ?? []
+      for (const head of heads) if (head.offsetParent) head.focus({ preventScroll: true })
+    }
+    title.current = false
+  }, [day, wide])
+  const openDay = (date: string) => {
+    title.current = wide
+    onDay(date, wide)
+  }
+  const close = () => onDay(null)
+  // A circle takes no focus, so Escape is heard on the page while a day is open. It is heard
+  // first, while a dialog or a header menu it also closes still shows that it is open.
+  useEffect(() => {
+    if (!wide || !day) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || document.querySelector('[role="dialog"], dialog[open], header [aria-expanded="true"]')) return
+      if (event.target instanceof HTMLInputElement) return
+      onDay(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  })
+
+  const step = (by: 1 | -1) => {
+    const beside = strip[strip.findIndex((item) => item.date === chosen) + by]
+    if (beside) onDay(beside.date)
+  }
+
+  return (
     <>
-      {event.symbol ? <span className={styles.rowSymbol}>{event.symbol}</span> : null}
-      <span className={styles.rowTitle}>{title}{name ? <span className={styles.rowName}> · {name}</span> : null}</span>
-      {event.detail ? <span className={styles.rowDetail}>{event.detail}</span> : null}
+      <div ref={board} className={styles.week} data-open={day ? '' : undefined}>
+        <div className={styles.heads} role="group" aria-label="Days of the week" style={{ '--days': strip.length } as CSSProperties}>
+          {strip.map((item, index) => {
+            const count = item.companies.length + item.releases.length
+            const current = wide ? item.date === day : item.date === chosen
+            return (
+              <button
+                key={item.date}
+                type="button"
+                className={styles.dayHead}
+                data-date={item.date}
+                data-weekend={weekend.includes(item) || undefined}
+                data-today={item.date === today || undefined}
+                aria-pressed={current}
+                aria-label={`${humanDate(item.date, true)}${count || !partial ? `, ${count} ${count === 1 ? 'event' : 'events'}` : ''}`}
+                onClick={() => onDay(wide && current ? null : item.date, wide && !day)}
+                data-analytics-id="calendar_day"
+              >
+                <DayHead date={item.date} today={today} />
+                {item.releases.length ? <ReleaseMark /> : null}
+                <Miniature size="small" paths={small[index]} />
+                <Miniature size="large" paths={large[index]} />
+              </button>
+            )
+          })}
+        </div>
+        {day && wide ? null : (
+          <div className={styles.bodies}>
+            {strip.filter((item) => !weekend.includes(item)).map((item) => <Column key={item.date} day={item} today={today} filtered={filtered} partial={partial} onOpen={() => openDay(item.date)} />)}
+          </div>
+        )}
+        {open ? <DayView key={open.date} day={open} wide={wide} filtered={filtered} partial={partial} onClose={close} onStep={step} keys={keys} /> : null}
+      </div>
+      {weekend.length ? (
+        <div className={styles.weekend} data-open={day ? '' : undefined}>
+          {weekend.map((item) => (
+            <section key={item.date} aria-label={humanDate(item.date, true)}>
+              <h2><button type="button" data-date={item.date} onClick={() => openDay(item.date)}>{formatWeekday(item.date)} {Number(item.date.slice(8))}</button></h2>
+              <ul>{item.companies.slice(0, 6).map((event) => <li key={event.id}><CompanyRow event={event} /></li>)}</ul>
+              <Releases events={item.releases} />
+              {item.companies.length > 6 ? <button type="button" className={styles.textButton} onClick={() => openDay(item.date)}>Show all {item.companies.length}</button> : null}
+            </section>
+          ))}
+        </div>
+      ) : null}
+      {day ? null : <div className={styles.weekKeys}>{keys}</div>}
     </>
   )
-  return (
-    <li>
-      {event.symbol
-        ? <Link prefetch={false} className={styles.row} href={`/stocks/${encodeURIComponent(event.symbol)}/events`}>{body}</Link>
-        : <span className={styles.row}>{body}</span>}
-    </li>
-  )
 }
 
-function Group({ kind, events, context }: { kind: EventKind; events: CalendarEvent[]; context: Context }) {
-  const tiles = kind === 'earnings' && events.every((event) => event.symbol)
-  const shown = tiles ? TILES_SHOWN : ROWS_SHOWN
-  const render = (event: CalendarEvent, index: number) => tiles
-    ? <EarningsTile key={event.id} event={event} index={index} context={context} />
-    : <EventRow key={event.id} event={event} context={context} />
-  const listClass = tiles ? styles.entries : styles.rows
-  return (
-    <section className={styles.group} data-kind={kind}>
-      <h4 className={styles.groupLabel}>{groupLabel(kind)} <span>{events.length}</span></h4>
-      <ul className={listClass}>{events.slice(0, shown).map(render)}</ul>
-      {events.length > shown ? (
-        <details className={styles.moreDetails}>
-          <summary>Show all {events.length} {groupLabel(kind).toLowerCase()}</summary>
-          <ul className={listClass}>{events.slice(shown).map(render)}</ul>
-        </details>
-      ) : null}
-    </section>
-  )
-}
+const WIDTHS = [70, 88, 62, 80, 54, 74]
 
-/** Silhouette of a week the viewer cannot read yet: built from nothing, no events behind it. */
-export function WeekSilhouette({ children }: { children: ReactNode }) {
+/** The week's shape while its events are on their way: the real days, and nothing counted. */
+export function WeekSkeleton({ week, today }: { week: string; today: string }) {
+  const days = weekDays(week).slice(0, 5)
+  const rows = <ul>{WIDTHS.map((width) => <li key={width} className={styles.ghostRow}><span style={{ width: `${width}%` }} /></li>)}</ul>
   return (
-    <div className={styles.locked}>
-      <div className={styles.board} style={{ '--days': 5 } as CSSProperties} aria-hidden="true">
-        {Array.from({ length: 5 }, (_, day) => (
-          <div key={day} className={styles.column}>
-            <div className={styles.columnHead}><span className={styles.ghostBar} style={{ width: '2rem' }} /><span className={styles.ghostBar} style={{ width: '1.5rem', height: '1.25rem' }} /></div>
-            <ul className={styles.entries}>
-              {Array.from({ length: 4 + ((day * 3) % 7) }, (_, entry) => (
-                <li key={entry} className={styles.ghostEntry}><span className={styles.entryNode} /><span className={styles.ghostBar} style={{ width: `${2 + ((entry + day) % 3) * 0.6}rem` }} /></li>
-              ))}
-            </ul>
+    <div className={styles.week} data-loading="">
+      <div className={styles.heads} style={{ '--days': 5 } as CSSProperties}>
+        {days.map((date) => (
+          <div key={date} className={styles.dayHead} data-today={date === today || undefined}>
+            <DayHead date={date} today={today} />
+            <SkeletonSky />
           </div>
         ))}
       </div>
-      {children}
+      <div className={styles.bodies} aria-hidden="true">{days.map((date) => <div key={date} className={styles.body}>{rows}</div>)}</div>
+      <div className={styles.dayView} aria-hidden="true">
+        <div className={styles.skySide}><SkeletonSky band /></div>
+        <div className={styles.list}>{rows}</div>
+      </div>
     </div>
-  )
-}
-
-export default function WeekBoard({ week, today, events, names, relations = {}, center = null, category, available, reason }: {
-  week: string
-  today: string
-  events: CalendarEvent[]
-  names: Record<string, string>
-  /** How each company relates to `center` when the calendar is narrowed around one. */
-  relations?: Record<string, string[]>
-  center?: string | null
-  category: CalendarCategory
-  available: boolean
-  reason?: string | null
-}) {
-  const byDay = new Map<string, CalendarEvent[]>()
-  for (const event of events) byDay.set(event.date, [...(byDay.get(event.date) ?? []), event])
-  // Weekdays always; a weekend day only when something falls on it.
-  const days = weekDays(week).filter((date, index) => index < 5 || byDay.has(date))
-
-  if (!available) return <p className={styles.unavailable}>{reason ?? 'This calendar source is unavailable.'}</p>
-
-  const weekday = (date: string) => formatWeekday(date) ?? date
-
-  return (
-    <>
-    {/* On a narrow screen the days stack; this strip shows the whole week at a glance and jumps to a day. */}
-    <nav className={styles.dayStrip} aria-label="Days of the week" style={{ '--days': days.length } as CSSProperties}>
-      {days.map((date) => {
-        const count = byDay.get(date)?.length ?? 0
-        return (
-          <a key={date} href={`#day-${date}`} data-today={date === today || undefined} data-empty={count === 0 || undefined} aria-label={`${humanDate(date, true)}: ${count} ${count === 1 ? 'event' : 'events'}`}>
-            <span className={styles.stripDay}>{weekday(date)}</span>
-            <span className={styles.stripDate}>{Number(date.slice(8))}</span>
-            <span className={styles.stripCount}>{count}</span>
-          </a>
-        )
-      })}
-    </nav>
-    <div className={styles.board} style={{ '--days': days.length } as CSSProperties}>
-      {days.map((date) => {
-        const dayEvents = byDay.get(date) ?? []
-        const groups = GROUP_ORDER.flatMap((kind) => {
-          // The company the calendar is narrowed around comes first on its day.
-          const items = dayEvents.filter((event) => event.category === kind).sort((a, b) => Number(b.symbol === center) - Number(a.symbol === center) || bySymbol(a, b))
-          return items.length ? [{ kind, items }] : []
-        })
-        const isToday = date === today
-        return (
-          <section key={date} id={`day-${date}`} className={styles.column} data-today={isToday || undefined} data-empty={groups.length === 0 || undefined} aria-label={`${humanDate(date, true)}; ${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}`}>
-            <h3 className={styles.columnHead}>
-              <span className={styles.weekday}>{weekday(date)}</span>
-              <time dateTime={date} className={styles.date}>{Number(date.slice(8))}</time>
-              {isToday ? <span className={styles.todayMark}><span className={styles.stampDot} aria-hidden="true" />Today</span> : null}
-            </h3>
-            {groups.length
-              ? groups.map(({ kind, items }) => <Group key={kind} kind={kind} events={items} context={{ names, relations, center }} />)
-              : <p className={styles.none}>{category === 'all' ? 'No events' : `No ${groupLabel(category as EventKind).toLowerCase()}`}</p>}
-          </section>
-        )
-      })}
-    </div>
-    </>
   )
 }

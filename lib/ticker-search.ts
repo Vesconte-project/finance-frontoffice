@@ -180,7 +180,7 @@ function readinessFromRecord(record: Record<string, unknown>): TickerReadinessBa
   return readiness.label === 'Tracked' ? null : readiness
 }
 
-const TICKER_SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/
+const TICKER_SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9.\-]{0,14}$/
 
 function normalizeSiblingSymbols(value: unknown): string[] {
   const seen = new Set<string>()

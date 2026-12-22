@@ -9,7 +9,7 @@ export function readRecentTickers(): string[] {
     return parsed
       .filter((value): value is string => typeof value === 'string')
       .map((value) => value.trim().toUpperCase())
-      .filter((value) => /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(value))
+      .filter((value) => /^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(value))
       .slice(0, RECENT_TICKERS_KEPT)
   } catch {
     return []

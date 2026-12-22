@@ -1,25 +1,34 @@
-import { formatDayRange, formatFullDay, formatWeekday } from './format-date'
-export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'macro' | 'holidays'
+import { formatDayMonthRange, formatDayRange, formatFullDay, formatWeekday } from './format-date'
+export type CalendarCategory = 'all' | 'earnings' | 'dividends' | 'macro'
 
 /** What an event is: a calendar category, or a company event (a split) that only the company's own page shows. */
-export type EventKind = Exclude<CalendarCategory, 'all' | 'holidays'> | 'company'
+export type EventKind = Exclude<CalendarCategory, 'all'> | 'company'
 
 export type CalendarEvent = {
   id: string
   date: string
   title: string
-  category: Exclude<CalendarCategory, 'all' | 'holidays'>
+  category: Exclude<CalendarCategory, 'all'>
   symbol: string | null
   source: string | null
   detail: string | null
+  /** The company's market value in USD, rounded; null when it is not known. */
+  marketCapUsd?: number | null
+  /** Earnings per share, as published: the source names no currency for it. */
+  epsEstimate?: number | null
+  epsActual?: number | null
+  /** The company's sector as stored, null when it has none. */
+  sector?: string | null
+  /** A dividend's cash per share and the currency it is paid in. */
+  cashAmount?: number | null
+  currency?: string | null
 }
 
 export const CALENDAR_CATEGORIES: Array<{ key: CalendarCategory; label: string }> = [
   { key: 'all', label: 'All events' },
   { key: 'earnings', label: 'Earnings' },
   { key: 'dividends', label: 'Dividends' },
-  { key: 'macro', label: 'Economic releases' },
-  { key: 'holidays', label: 'Holidays' },
+  { key: 'macro', label: 'Economy' },
 ]
 
 export function calendarMonth(raw: string | null | undefined, fallback = new Date()): string {
@@ -98,7 +107,25 @@ export type CalendarWindow = {
 
 }
 
-/** Public week/month windows; the backend enforces the shared configured horizon. */
+export type CalendarHorizon = { first: string; last: string; firstWeek: string; lastWeek: string; firstMonth: string; lastMonth: string }
+
+/**
+ * How far the calendar goes: a year either way, a day inside the API's own limit. Only weeks and
+ * months wholly inside it are shown, because a day that was never read would look like an empty one.
+ */
+export function calendarHorizon(today: string): CalendarHorizon {
+  const first = shiftDay(today, -364), last = shiftDay(today, 364)
+  const firstWeek = weekStart(shiftDay(first, 6)), lastWeek = shiftDay(weekStart(shiftDay(last, 1)), -7)
+  // A month's days open in their weeks, so its first and last weeks count too.
+  let firstMonth = first.slice(0, 7), lastMonth = last.slice(0, 7)
+  while (weekStart(monthBounds(firstMonth).start) < firstWeek) firstMonth = shiftMonth(firstMonth, 1)
+  while (weekStart(monthBounds(lastMonth).end) > lastWeek) lastMonth = shiftMonth(lastMonth, -1)
+  return { first, last, firstWeek, lastWeek, firstMonth, lastMonth }
+}
+
+const between = (value: string, low: string, high: string) => value < low ? low : value > high ? high : value
+
+/** Public week/month windows. An address outside the horizon opens on its edge. */
 export function resolveCalendarWindow({ view, week, month, day, today }: {
   view?: string | null
   week?: string | null
@@ -109,9 +136,10 @@ export function resolveCalendarWindow({ view, week, month, day, today }: {
   const thisWeek = weekStart(today)
   const resolvedView: CalendarView = view === 'month' ? 'month' : 'week'
   const anchor = validDay(week) ?? validDay(day)
-  const shownWeek = anchor ? weekStart(anchor) : thisWeek
+  const { firstWeek, lastWeek, firstMonth, lastMonth } = calendarHorizon(today)
+  const shownWeek = anchor ? between(weekStart(anchor), firstWeek, lastWeek) : thisWeek
   if (resolvedView === 'month') {
-    const shownMonth = calendarMonth(month, new Date(`${today}T12:00:00Z`))
+    const shownMonth = between(calendarMonth(month, new Date(`${today}T12:00:00Z`)), firstMonth, lastMonth)
     const bounds = monthBounds(shownMonth)
     return { view: 'month', week: shownWeek, month: shownMonth, ...bounds, thisWeek }
   }
@@ -125,8 +153,11 @@ export function resolveCalendarWindow({ view, week, month, day, today }: {
   }
 }
 
-export function humanWeek(monday: string): string {
-  return formatDayRange(monday, shiftDay(monday, 6)) ?? monday
+/** `Nov 2 – 8` this year, `Nov 2 – 8, 2025` outside it. */
+export function humanWeek(monday: string, today?: string): string {
+  const sunday = shiftDay(monday, 6)
+  const year = today?.slice(0, 4)
+  return (year === monday.slice(0, 4) && year === sunday.slice(0, 4) ? formatDayMonthRange(monday, sunday) : formatDayRange(monday, sunday)) ?? monday
 }
 
 /** Event wording from the source, readable: `cash_dividend ex-date` → `Cash dividend ex-date`. */
@@ -149,18 +180,19 @@ export function calendarHref({ category, view, week, month, day, focus = {} }: {
     params.set('view', 'month')
     if (month) params.set('month', month)
     if (day) params.set('day', day)
-  } else if (week) {
-    params.set('week', week)
+  } else {
+    if (week) params.set('week', week)
+    if (day) params.set('day', day)
   }
   const query = params.toString()
   return query ? `${path}?${query}` : path
 }
 
 /** Narrowing the calendar to some companies: the reader's watchlist, or a company and what surrounds it in the atlas. */
-export type CalendarFocusQuery = { list?: 'watchlist'; around?: string; sector?: string }
+export type CalendarFocusQuery = { list?: 'watchlist'; around?: string; sector?: SectorKey }
 
 export function calendarFocus(raw: { list?: string | null; around?: string | null; sector?: string | null }): CalendarFocusQuery {
-  const sector = calendarSector(raw.sector)
+  const sector = CALENDAR_SECTORS.find((item) => item.key === raw.sector)?.key
   const withSector = sector ? { sector } : {}
   if (raw.list === 'watchlist') return { list: 'watchlist', ...withSector }
   const around = typeof raw.around === 'string' ? raw.around.trim().toUpperCase() : ''
@@ -184,23 +216,25 @@ export function keepCompanies<T extends { symbol: string | null }>(events: T[], 
   return events.filter((event) => !event.symbol || symbols.has(event.symbol.toUpperCase()))
 }
 
-export function calendarSector(raw: string | null | undefined): string | null {
-  const sector = typeof raw === 'string' ? raw.trim() : ''
-  return sector && sector.length <= 60 && /^[\p{L}\p{N} &,.'/-]+$/u.test(sector) ? sector : null
+/** The colour families of the calendar: a company's sector, gathered into six so each colour stays easy to tell apart. */
+export type SectorKey = 'tech' | 'health' | 'finance' | 'consumer' | 'industry' | 'resources'
+
+export const CALENDAR_SECTORS: Array<{ key: SectorKey; label: string; includes: readonly string[] }> = [
+  { key: 'tech', label: 'Tech', includes: ['technology', 'communication services'] },
+  { key: 'health', label: 'Health', includes: ['healthcare'] },
+  { key: 'finance', label: 'Finance', includes: ['financial services', 'real estate'] },
+  { key: 'consumer', label: 'Consumer', includes: ['consumer cyclical', 'consumer defensive'] },
+  { key: 'industry', label: 'Industry', includes: ['industrials'] },
+  { key: 'resources', label: 'Resources', includes: ['energy', 'basic materials', 'utilities'] },
+]
+
+/** The family of a stored sector; null when the company has none, which is drawn neutral. */
+export function sectorKey(sector: string | null | undefined): SectorKey | null {
+  const name = sector?.trim().toLowerCase()
+  return name ? CALENDAR_SECTORS.find((item) => item.includes.includes(name))?.key ?? null : null
 }
 
-/** Sectors present among the window's company events, busiest first. */
-export function sectorCounts(events: Array<{ symbol: string | null }>, sectors: Map<string, string>): Array<{ sector: string; count: number }> {
-  const counts = new Map<string, number>()
-  for (const event of events) {
-    const sector = event.symbol ? sectors.get(event.symbol.toUpperCase()) : undefined
-    if (sector) counts.set(sector, (counts.get(sector) ?? 0) + 1)
-  }
-  return [...counts].map(([sector, count]) => ({ sector, count })).sort((a, b) => b.count - a.count || a.sector.localeCompare(b.sector))
-}
-
-/** Keep company events in one sector; economic releases stay. */
-export function keepSector<T extends { symbol: string | null }>(events: T[], sector: string | null, sectors: Map<string, string> | null): T[] {
-  if (!sector || !sectors) return events
-  return events.filter((event) => !event.symbol || sectors.get(event.symbol.toUpperCase()) === sector)
+/** Keep the companies of one family. Releases have no sector and step aside. */
+export function keepSector<T extends { sector?: string | null }>(events: T[], key: SectorKey | null | undefined): T[] {
+  return key ? events.filter((event) => sectorKey(event.sector) === key) : events
 }
