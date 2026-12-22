@@ -255,6 +255,13 @@ button.row:focus-visible {
 @container instrument-page (width >= 60rem) {
   .list[data-spreads] .row {
     height: 100%;
+    align-content: center;
+  }
+}
+
+@container ranked-bars (width >= 32rem) {
+  .list[data-spreads] .row {
+    align-content: stretch;
   }
 
   .list[data-spreads] .track {
