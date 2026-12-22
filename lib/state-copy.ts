@@ -568,6 +568,14 @@ export const STATE_COPY = {
     primary: 'Show all',
     where: '/calendar, week: a search or a sector that finds no company',
   },
+  'calendar.no-event': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'Nothing matches these filters',
+    primary: 'Show all',
+    where: '/calendar: a type together with other filters in the week, or any filters in the month, that leave nothing',
+  },
   'calendar.watchlist.none': {
     status: 'empty',
     surface: 'inline',

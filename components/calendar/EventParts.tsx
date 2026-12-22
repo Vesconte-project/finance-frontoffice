@@ -28,6 +28,11 @@ export function EventMark({ event }: { event: BoardEvent }) {
   )
 }
 
+/** On a narrow screen, by the date of a day with a release: a release has no circle. The day's name counts it. */
+export function ReleaseMark() {
+  return <span className={styles.releaseMark}><KindMark kind="macro" /></span>
+}
+
 export function Releases({ events }: { events: readonly BoardEvent[] }) {
   return events.length ? (
     <ul className={styles.releases}>

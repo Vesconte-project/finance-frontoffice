@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHorizon, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
+import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHorizon, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, monthBounds, shiftDay, weekStart } from '../lib/calendar-model'
 import { WEEKLY_SECTORS } from '../lib/picks-weekly'
 
 const TODAY = '2026-10-08' // a Thursday
@@ -38,10 +38,20 @@ test('an address past what the calendar serves opens on its edge', () => {
   const { first, last } = calendarHorizon(TODAY)
   for (const week of ['1990-01-01', '2099-01-01', '9999-12-31']) {
     const shown = resolveCalendarWindow({ week, today: TODAY })
-    assert.ok(shown.end >= first && shown.start <= last, `${week} opened ${shown.start}`)
+    // Whole inside it: a day that was never read would be drawn as an empty one.
+    assert.ok(shown.start >= first && shown.end <= last, `${week} opened ${shown.start}`)
   }
-  assert.equal(resolveCalendarWindow({ view: 'month', month: '2099-01', today: TODAY }).month, last.slice(0, 7))
-  assert.equal(resolveCalendarWindow({ view: 'month', month: '1999-01', today: TODAY }).month, first.slice(0, 7))
+  assert.equal(resolveCalendarWindow({ view: 'month', month: '2099-01', today: TODAY }).month, '2027-09')
+  assert.equal(resolveCalendarWindow({ view: 'month', month: '1999-01', today: TODAY }).month, '2025-11')
+  // Whatever the day, the edges are whole weeks and months, and one more step would leave the horizon.
+  for (let ahead = 0; ahead < 400; ahead += 1) {
+    const edge = calendarHorizon(shiftDay(TODAY, ahead))
+    assert.ok(edge.firstWeek >= edge.first && shiftDay(edge.firstWeek, -7) < edge.first)
+    assert.ok(shiftDay(edge.lastWeek, 6) <= edge.last && shiftDay(edge.lastWeek, 13) > edge.last)
+    assert.equal(weekStart(edge.firstWeek), edge.firstWeek)
+    assert.ok(weekStart(monthBounds(edge.firstMonth).start) >= edge.firstWeek && weekStart(monthBounds(edge.lastMonth).end) <= edge.lastWeek)
+    assert.ok(edge.firstMonth < shiftDay(edge.first, 45).slice(0, 7) + '-' && edge.lastMonth >= shiftDay(edge.last, -45).slice(0, 7))
+  }
 })
 
 test('malformed input falls back to the current week', () => {

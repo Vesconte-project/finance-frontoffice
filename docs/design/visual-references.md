@@ -215,7 +215,7 @@ The public calendar (`/calendar`, `/calendar/[category]`) opens on one week. `Ca
 - **A light week** (fewer than twelve companies) also lists the next large reports.
 - **A failed read is a `StatePrompt`,** never a week without events. A read of 500 events is cut, whether or not the API says so, and is repeated in weeks and halves until each part fits (`getWholeCalendarRange`). What is known to be missing is named, never counted as nothing. A watchlist that did not load filters nothing and says so.
 - **Behind the band** turns the Rankings universe with `subject={false}`, placed the way a company page places it. There is no large title and no introductory copy.
-- **The month** (`MonthBoard`) is the same days in small: each its constellation, all on one scale, and from 1024px its first three companies in the week's order. A phone shows the whole month at once, with no sideways scroll. A day opens in its week.
+- **The month** (`MonthBoard`) is the same days in small: each its constellation, all on one scale, and from 1024px its first three companies in the week's order. A phone shows the whole month at once, with no sideways scroll. A day opens in its week. Below 1024px a day with an economic release carries its diamond by the date, because a release has no circle. The calendar shows only weeks and months wholly inside the year either way the API serves, so a day that was never read is never drawn as an empty one.
 - **Related companies** need an account. The search offers "Related to" for the company it names, and the server narrows the week (`?around=`).
 
 Known gaps, not filled in the frontend: supplier and customer links, earnings timing (before open or after close), market holidays and company logos have no source.

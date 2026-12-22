@@ -99,7 +99,9 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
   // Without a single known sector the colours name nothing, and a filter would only empty the page.
   const sectors = companies.some((event) => sectorKey(event.sector) !== null)
   const sector = sectors ? focusQuery.sector : undefined
-  const events = isMonth ? keepSector(companies, sector) : companies
+  // As in the week, the watchlist asks about companies, so releases step aside.
+  const listed = isMonth && focus.kind === 'watchlist' && kept ? companies.filter((event) => event.symbol) : companies
+  const events = isMonth ? keepSector(listed, sector) : listed
   const names = await getCalendarNames([...events.flatMap((event) => event.symbol ? [event.symbol] : []), ...(focus.kind === 'around' ? [focus.center] : [])])
 
   const here = calendarHref({ category, view, week, month, focus: focusQuery })
@@ -121,6 +123,7 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
       events={isMonth ? [] : board}
       watchlist={ownState}
       sectors={sectors}
+      emptyMonth={isMonth && events.length === 0 && (category !== 'all' || kept !== null || sector !== undefined)}
       note={note}
       missing={missing}
       missingKinds={fetched.missingKinds}

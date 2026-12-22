@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import DayView from '@/components/calendar/DayView'
-import { CompanyRow, Releases } from '@/components/calendar/EventParts'
+import { CompanyRow, ReleaseMark, Releases } from '@/components/calendar/EventParts'
 import { Miniature, SkeletonSky } from '@/components/calendar/Sky'
 import { openingDay, type BoardDay, type BoardEvent } from '@/lib/calendar-board'
 import { humanDate, weekDays } from '@/lib/calendar-model'
@@ -42,7 +42,7 @@ function Column({ day, today, filtered, partial, onOpen }: { day: BoardDay; toda
       {list(own, 0)}
       {own.length && rest.length ? <hr /> : null}
       {list(rest, own.length)}
-      {companies.length + releases.length === 0 ? <p className={styles.none}>{filtered ? 'No match' : partial ? 'Events missing' : 'Nothing scheduled'}</p> : null}
+      {companies.length + releases.length === 0 ? <p className={styles.none}>{partial ? 'Events missing' : filtered ? 'No match' : 'Nothing scheduled'}</p> : null}
       <div className={styles.foot}>
         <Releases events={releases} />
         {companies.length > rows.length || rows.length > SHORT_ROWS ? (
@@ -96,20 +96,35 @@ export default function WeekBoard({ days, today, filtered, partial, day, onDay, 
 
   // The button that opened or closed a day goes with it, so the keyboard is handed on.
   const board = useRef<HTMLDivElement>(null)
-  const next = useRef<string | null>(null)
+  const title = useRef(false)
+  const before = useRef(day)
   useEffect(() => {
-    if (!next.current) return
-    board.current?.querySelector<HTMLElement>(next.current)?.focus({ preventScroll: true })
-    next.current = null
-  }, [day])
+    const closed = before.current
+    before.current = day
+    if (title.current) board.current?.querySelector<HTMLElement>('[data-day-title]')?.focus({ preventScroll: true })
+    // Closed by its button, by Escape or by the browser's back: the day's own button, wherever it now stands.
+    else if (wide && closed && !day && document.activeElement === document.body) {
+      const heads = board.current?.parentElement?.querySelectorAll<HTMLElement>(`[data-date="${closed}"]`) ?? []
+      for (const head of heads) if (head.offsetParent) head.focus({ preventScroll: true })
+    }
+    title.current = false
+  }, [day, wide])
   const openDay = (date: string) => {
-    if (wide) next.current = '[data-day-title]'
+    title.current = wide
     onDay(date, wide)
   }
-  const close = () => {
-    next.current = `[data-date="${day}"]`
-    onDay(null)
-  }
+  const close = () => onDay(null)
+  // A circle takes no focus, so Escape is heard on the page while a day is open.
+  useEffect(() => {
+    if (!wide || !day) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"], dialog[open]')) return
+      if (event.target instanceof HTMLInputElement) return
+      onDay(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
 
   const step = (by: 1 | -1) => {
     const beside = strip[strip.findIndex((item) => item.date === chosen) + by]
@@ -118,7 +133,7 @@ export default function WeekBoard({ days, today, filtered, partial, day, onDay, 
 
   return (
     <>
-      <div ref={board} className={styles.week} data-open={day ? '' : undefined} onKeyDown={(event) => { if (event.key === 'Escape' && wide && day) close() }}>
+      <div ref={board} className={styles.week} data-open={day ? '' : undefined}>
         <div className={styles.heads} role="group" aria-label="Days of the week" style={{ '--days': strip.length } as CSSProperties}>
           {strip.map((item, index) => {
             const count = item.companies.length + item.releases.length
@@ -137,6 +152,7 @@ export default function WeekBoard({ days, today, filtered, partial, day, onDay, 
                 data-analytics-id="calendar_day"
               >
                 <DayHead date={item.date} today={today} />
+                {item.releases.length ? <ReleaseMark /> : null}
                 <Miniature size="small" paths={small[index]} />
                 <Miniature size="large" paths={large[index]} />
               </button>
@@ -154,7 +170,7 @@ export default function WeekBoard({ days, today, filtered, partial, day, onDay, 
         <div className={styles.weekend} data-open={day ? '' : undefined}>
           {weekend.map((item) => (
             <section key={item.date} aria-label={humanDate(item.date, true)}>
-              <h2><button type="button" onClick={() => openDay(item.date)}>{formatWeekday(item.date)} {Number(item.date.slice(8))}</button></h2>
+              <h2><button type="button" data-date={item.date} onClick={() => openDay(item.date)}>{formatWeekday(item.date)} {Number(item.date.slice(8))}</button></h2>
               <ul>{item.companies.slice(0, 6).map((event) => <li key={event.id}><CompanyRow event={event} /></li>)}</ul>
               <Releases events={item.releases} />
               {item.companies.length > 6 ? <button type="button" className={styles.textButton} onClick={() => openDay(item.date)}>Show all {item.companies.length}</button> : null}

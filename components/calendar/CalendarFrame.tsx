@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useMemo, useState, useTransition, type ReactNode } from 'react'
+import { useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
 import CalendarHead from '@/components/calendar/CalendarHead'
 import SectorKeys from '@/components/calendar/SectorKeys'
 import WeekBoard, { WeekSkeleton } from '@/components/calendar/WeekBoard'
@@ -30,6 +30,8 @@ type CalendarFrameProps = CalendarFrameBase & {
   watchlist?: 'ok' | 'empty' | 'unavailable' | null
   /** Whether any company here has a sector: without one the colours name nothing. */
   sectors?: boolean
+  /** The month's filters leave nothing in it. */
+  emptyMonth?: boolean
   note?: ReactNode
   /** One sentence when the read is known to be incomplete. */
   missing?: string | null
@@ -51,13 +53,15 @@ const KINDS = new Set<string>(['earnings', 'dividends', 'macro'])
  * open day only filter what is already here, and live in the address so that a link or the
  * back button returns to the same view.
  */
-export default function CalendarFrame({ view, week, month, thisWeek, today, signedIn, events, watchlist = null, sectors = true, note, missing, missingKinds = [], failed, after, children }: CalendarFrameProps) {
+export default function CalendarFrame({ view, week, month, thisWeek, today, signedIn, events, watchlist = null, sectors = true, emptyMonth = false, note, missing, missingKinds = [], failed, after, children }: CalendarFrameProps) {
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams()
   const [moving, startMoving] = useTransition()
   const [target, setTarget] = useState<Target | null>(null)
   const [find, setFind] = useState('')
+  /** The week's address before a day was opened over it: the entry the browser's back returns to. */
+  const openedFrom = useRef<string | null>(null)
 
   const segment = pathname.split('/')[2] ?? ''
   const kind: BoardKind = KINDS.has(segment) ? segment as BoardKind : 'all'
@@ -91,35 +95,47 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     focus: overrides.focus ?? focus,
   })
   const move = (to: Target, href = hrefTo(to)) => {
+    openedFrom.current = null
     setTarget(to)
     startMoving(() => router.push(href, { scroll: false }))
   }
   /** The view of the week already here, written in the address without a request. */
   const show = (next: { kind?: BoardKind; own?: boolean; sector?: SectorKey | null; day?: string | null }, step = false) => {
     const within = next.sector === undefined ? inSector : next.sector ? { sector: next.sector } : {}
-    const href = calendarHref({
+    const address: Parameters<typeof calendarHref>[0] = {
       category: next.kind ?? kind,
       view: 'week',
       week: week !== thisWeek ? week : null,
       day: next.day === undefined ? openDay : next.day,
       focus: (next.own ?? own) ? { ...within, list: 'watchlist' } : { ...within, ...(focus.around ? { around: focus.around } : {}) },
-    })
-    if (step) window.history.pushState(null, '', href)
+    }
+    const href = calendarHref(address)
+    if (step) {
+      openedFrom.current = calendarHref({ ...address, day: null })
+      window.history.pushState(null, '', href)
+      return
+    }
+    // Closing the day undoes the step that opened it, unless the filters moved on in between.
+    const undo = next.day === null && openedFrom.current === href
+    if (next.day === null) openedFrom.current = null
+    if (undo) window.history.back()
     else window.history.replaceState(null, '', href)
   }
 
   const here: Target = { view, week, month }
-  const { first, last } = calendarHorizon(today)
-  /** A step the calendar has: a window with at least a day inside its horizon. */
+  const { firstWeek, lastWeek, firstMonth, lastMonth } = calendarHorizon(today)
+  /** A step the calendar has. */
   const within = (to: Target) => to.view === 'month'
-    ? to.month >= first.slice(0, 7) && to.month <= last.slice(0, 7) ? to : null
-    : shiftDay(to.week, 6) >= first && to.week <= last ? to : null
+    ? to.month >= firstMonth && to.month <= lastMonth ? to : null
+    : to.week >= firstWeek && to.week <= lastWeek ? to : null
   const steps: { unit: string; previous: Target | null; next: Target | null; current: Target | null } = isMonth
     ? { unit: 'month', previous: within({ ...shown, month: shiftMonth(shown.month, -1) }), next: within({ ...shown, month: shiftMonth(shown.month, 1) }), current: shown.month === today.slice(0, 7) ? null : { ...shown, month: today.slice(0, 7) } }
     : { unit: 'week', previous: within({ ...shown, week: shiftDay(shown.week, -7) }), next: within({ ...shown, week: shiftDay(shown.week, 7) }), current: shown.week === thisWeek ? null : { ...shown, week: thisWeek } }
 
   const link = (to: Target | null) => to ? { href: hrefTo(to), go: () => move(to) } : null
   const related = signedIn && days ? namedCompany(days, find) : null
+  // Whether what the filters ask for may be incomplete: a type that did not load, or a read cut short.
+  const partial = Boolean(missing) && (missingKinds.length === 0 || (kind === 'all' ? true : missingKinds.includes(kind)))
   const nothing = visible !== null && !visible.some((day) => day.companies.length + day.releases.length > 0)
 
   return (
@@ -170,22 +186,28 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
         ) : failed ?? (
           <>
             {missing ? <p className={styles.note}>{missing}</p> : null}
-            {children}
-            {visible && nothing && !missing && (find || ownOnly || sector) ? (
+            {emptyMonth && !missing ? (
               <StatePrompt
-                id={find || sector ? 'calendar.no-match' : 'calendar.watchlist.none'}
+                id="calendar.no-event"
                 headingLevel="h2"
-                actions={(copy) => <Button variant="primary" size="sm" onClick={() => { setFind(''); show({ own: find || sector ? own : false, sector: null }) }}>{copy.primary}</Button>}
+                actions={(copy) => <Button variant="primary" size="sm" onClick={() => move(shown, hrefTo(shown, { kind: 'all', focus: {} }))}>{copy.primary}</Button>}
+              />
+            ) : children}
+            {visible && nothing && !partial && (find || ownOnly || sector) ? (
+              <StatePrompt
+                id={kind !== 'all' ? 'calendar.no-event' : find || sector ? 'calendar.no-match' : 'calendar.watchlist.none'}
+                headingLevel="h2"
+                actions={(copy) => <Button variant="primary" size="sm" onClick={() => { setFind(''); show({ kind: 'all', own: (find || sector) && kind === 'all' ? own : false, sector: null }) }}>{copy.primary}</Button>}
               />
             ) : visible ? (
               <WeekBoard
                 days={visible}
                 today={today}
                 filtered={kind !== 'all' || ownOnly || sector !== null || find.trim() !== ''}
-                partial={Boolean(missing)}
+                partial={partial}
                 day={visible.some((item) => item.date === openDay) ? openDay : null}
                 onDay={(day, step) => show({ day }, step)}
-                keys={sectors ? <SectorKeys sector={sector} onSector={(next) => show({ sector: next })} /> : null}
+                keys={sectors && kind !== 'macro' ? <SectorKeys sector={sector} onSector={(next) => show({ sector: next })} /> : null}
               />
             ) : null}
             {/* The next large reports answer for everyone, not for what the reader narrowed to. */}

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { EventMark, KindMark } from '@/components/calendar/EventParts'
+import { EventMark, KindMark, ReleaseMark } from '@/components/calendar/EventParts'
 import { Miniature } from '@/components/calendar/Sky'
 import { daysOf, type BoardEvent } from '@/lib/calendar-board'
 import { calendarHref, humanDate, monthBounds, shiftDay, weekStart, type CalendarCategory, type CalendarFocusQuery } from '@/lib/calendar-model'
@@ -57,6 +57,7 @@ export default function MonthBoard({ month, today, category, focus, events, part
             data-analytics-id="calendar_month_day"
           >
             <time dateTime={day.date}>{Number(day.date.slice(8))}</time>
+            {day.releases.length ? <ReleaseMark /> : null}
             <Miniature size="large" paths={skies[index]} />
             <span className={styles.monthNames}>
               {first.map((event) => <span key={event.id}>{event.symbol ? <EventMark event={event} /> : <KindMark kind="macro" />}<span className={styles.name}>{event.name}</span></span>)}

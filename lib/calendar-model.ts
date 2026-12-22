@@ -107,9 +107,20 @@ export type CalendarWindow = {
 
 }
 
-/** How far the calendar goes: a year either way, a day inside the API's own limit. */
-export function calendarHorizon(today: string): { first: string; last: string } {
-  return { first: shiftDay(today, -364), last: shiftDay(today, 364) }
+export type CalendarHorizon = { first: string; last: string; firstWeek: string; lastWeek: string; firstMonth: string; lastMonth: string }
+
+/**
+ * How far the calendar goes: a year either way, a day inside the API's own limit. Only weeks and
+ * months wholly inside it are shown, because a day that was never read would look like an empty one.
+ */
+export function calendarHorizon(today: string): CalendarHorizon {
+  const first = shiftDay(today, -364), last = shiftDay(today, 364)
+  const firstWeek = weekStart(shiftDay(first, 6)), lastWeek = shiftDay(weekStart(shiftDay(last, 1)), -7)
+  // A month's days open in their weeks, so its first and last weeks count too.
+  let firstMonth = first.slice(0, 7), lastMonth = last.slice(0, 7)
+  while (weekStart(monthBounds(firstMonth).start) < firstWeek) firstMonth = shiftMonth(firstMonth, 1)
+  while (weekStart(monthBounds(lastMonth).end) > lastWeek) lastMonth = shiftMonth(lastMonth, -1)
+  return { first, last, firstWeek, lastWeek, firstMonth, lastMonth }
 }
 
 const between = (value: string, low: string, high: string) => value < low ? low : value > high ? high : value
@@ -125,10 +136,10 @@ export function resolveCalendarWindow({ view, week, month, day, today }: {
   const thisWeek = weekStart(today)
   const resolvedView: CalendarView = view === 'month' ? 'month' : 'week'
   const anchor = validDay(week) ?? validDay(day)
-  const { first, last } = calendarHorizon(today)
-  const shownWeek = anchor ? weekStart(between(anchor, first, last)) : thisWeek
+  const { firstWeek, lastWeek, firstMonth, lastMonth } = calendarHorizon(today)
+  const shownWeek = anchor ? between(weekStart(anchor), firstWeek, lastWeek) : thisWeek
   if (resolvedView === 'month') {
-    const shownMonth = between(calendarMonth(month, new Date(`${today}T12:00:00Z`)), first.slice(0, 7), last.slice(0, 7))
+    const shownMonth = between(calendarMonth(month, new Date(`${today}T12:00:00Z`)), firstMonth, lastMonth)
     const bounds = monthBounds(shownMonth)
     return { view: 'month', week: shownWeek, month: shownMonth, ...bounds, thisWeek }
   }

@@ -60,9 +60,9 @@ const figure = (value: number) => value !== 0 && Math.abs(value) < 0.005 ? Strin
 function perShare(value: number | null | undefined, currency: string): string | null {
   const text = formatMoney(value ?? null, currency)
   if (!text || !value) return text
-  const amount = normalizeMoneyValue(value, currency).value
-  const exact = Math.abs(amount) < 0.1
-    ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(amount) < 0.01 ? 6 : 4 })
+  const amount = Math.abs(normalizeMoneyValue(value, currency).value)
+  const exact = amount < 0.1
+    ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: amount < 0.01 ? 6 : 4 })
     : /[.]/.test(text) || Number.isInteger(amount) ? null : amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
   return exact ? text.replace(/[\d.,]+/, exact) : text
 }

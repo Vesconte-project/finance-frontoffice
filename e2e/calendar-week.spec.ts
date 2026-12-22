@@ -181,7 +181,22 @@ test('the keyboard and the browser’s back keep their place', async ({ page }) 
   await expect(page).toHaveURL(/[?&]day=/)
   await page.goBack()
   await expect(page).toHaveURL(week)
+  await expect(calendar.getByRole('button', { name: /^Tuesday, / })).toBeFocused()
   await expect(calendar.getByRole('button', { name: 'Back to week' })).toHaveCount(0)
+})
+
+test('filters that leave nothing say so, never that companies have no dates', async ({ page }) => {
+  for (const [from, to] of [
+    [`/calendar/macro?sector=health&week=${monday(1)}`, `/calendar?week=${monday(1)}`],
+    [`/calendar/earnings?sector=finance&view=month&month=${monday(1).slice(0, 7)}`, `/calendar?view=month&month=${monday(1).slice(0, 7)}`],
+  ]) {
+    await page.goto(from)
+    const calendar = page.getByRole('region', { name: 'Event calendar' })
+    await expect(calendar.getByRole('heading', { name: 'Nothing matches these filters' })).toBeVisible()
+    await calendar.getByRole('button', { name: 'Show all', exact: true }).click()
+    await expect(page).toHaveURL(to)
+    await expect(calendar.locator('a').first()).toBeVisible()
+  }
 })
 
 test('related companies and the watchlist need an account', async ({ page }) => {

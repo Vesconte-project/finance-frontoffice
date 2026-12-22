@@ -148,7 +148,7 @@ export default function DayView({ day, wide, filtered, partial, onClose, onStep,
       <div ref={list} className={styles.list} data-alone={(total === 0 && !filtered) || undefined}>
         <div className={styles.narrowOnly}><Releases events={day.releases} /></div>
         {total ? (wide ? <WideList groups={groups} lit={lit} /> : <NarrowList groups={groups} total={total} lit={lit} onPick={pick} />)
-          : day.releases.length ? null : <p className={styles.none}>{filtered ? 'No match' : partial ? 'Events missing' : 'Nothing scheduled'}</p>}
+          : day.releases.length ? null : <p className={styles.none}>{partial ? 'Events missing' : filtered ? 'No match' : 'Nothing scheduled'}</p>}
       </div>
     </div>
   )

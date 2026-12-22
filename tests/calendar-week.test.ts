@@ -107,6 +107,7 @@ test('the figures shown are the ones published: missing is left out, pence becom
   const small = board([[0.0035, 'USD'], [0.4, 'GBp'], [22.5, 'JPY'], [35, 'JPY'], [0.2575, 'USD'], [0, 'USD']].map(([cashAmount, currency]) => event('S', { category: 'dividends', cashAmount: cashAmount as number, currency: currency as string })))
   assert.deepEqual(small.map((item) => item.amount), ['$0.0035', '£0.004', '¥22.5', '¥35', '$0.26', '$0.00'])
   assert.equal(board([event('S', { epsActual: -0.004 })])[0].eps, 'EPS -0.004')
+  assert.equal(board([event('S', { category: 'dividends', cashAmount: -0.05, currency: 'USD' })])[0].amount, '$-0.05')
 })
 
 test('a constellation holds every company inside its field, and the largest is the largest circle', () => {
