@@ -327,10 +327,11 @@ p.key {
   .root[data-names='above'] .end {
     grid-row: 1;
     grid-column: 1 / -1;
+    display: grid;
     justify-self: end;
-    align-self: end;
+    align-items: center;
     width: auto;
-    padding-bottom: 0.25rem;
+    padding: 0.5rem 0 0.25rem;
     font-size: 0.75rem;
   }
 
