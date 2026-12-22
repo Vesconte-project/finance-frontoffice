@@ -99,11 +99,6 @@ export function inflationPath(key: string): SeriesPoint[] | null {
   return monthlySeries('2000-01', { seed: key === 'portugal' ? 464 : 496, absolute: true, decimals: 1, noise: 0.14, through: INFLATION_THEN[key] })
     .map((point) => (point.date === LAST_MONTH ? { ...point, value: now } : point))
 }
-/** All countries' stock markets, in US$ trillions. */
-export const WORLD_VALUE = LINES.reduce((sum, line) => sum + line[7], 0)
-
-/** A country's part of them, in percent. */
-export const shareOfWorld = (key: string) => round((countryFigures(key).value / WORLD_VALUE) * 100)
 
 export const countryHref = (key: string) => boardHref('country', key)
 

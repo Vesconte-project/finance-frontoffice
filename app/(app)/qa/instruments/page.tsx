@@ -4,13 +4,15 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { BOARDS } from '@/app/(app)/qa/instruments/boards'
 import SeriesChart from '@/components/charts/SeriesChart'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
-import FactStrip, { RangeMark } from '@/components/instruments/FactStrip'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
+import RangeMark from '@/components/instruments/RangeMark'
 import RankedBars from '@/components/instruments/RankedBars'
+import Related from '@/components/instruments/Related'
 import { boardHref } from '@/lib/qa/instruments/board'
-import { CONNECTIONS, EURO, FUND, HOLDINGS, INFLATION, MINI_WITH_GAP, NOT_PUBLISHED_GAP, OIL, ONE_LINE_GAP, PAIRS, PORTUGAL, RANGE_MARKS } from '@/lib/qa/instruments/shell'
+import { euroOverview } from '@/lib/qa/instruments/currency'
+import { FUND, HOLDINGS, INFLATION, MINI_WITH_GAP, NOT_PUBLISHED_GAP, OIL, ONE_LINE_GAP, PAIRS, RANGE_MARKS } from '@/lib/qa/instruments/shell'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 import styles from './Boards.module.css'
 
@@ -35,7 +37,7 @@ export default function InstrumentGallery() {
   if (!stateGalleryEnabled()) notFound()
   const boards = (Object.keys(BOARDS) as (keyof typeof BOARDS)[]).flatMap((kind) =>
     Object.entries(BOARDS[kind]).map(([slug, board]) => ({ href: boardHref(kind, slug)!, name: board.identity.name })))
-  const oneYear = INFLATION.ranges.slice(0, 1)
+  const oneYear = INFLATION.ranges.slice(0, 1), euro = euroOverview('USD')
   return (
     <div className={styles.gallery}>
       <header>
@@ -45,10 +47,8 @@ export default function InstrumentGallery() {
         </ul>
       </header>
 
-      <Piece title="Facts: six, five, four with one missing">
-        <FactStrip facts={FUND.facts} />
-        <FactStrip facts={EURO.facts} />
-        <FactStrip facts={PORTUGAL.facts} />
+      <Piece title="First chapter">
+        <InstrumentHero label="Exchange rate" view={euro.study} context="US dollars for 1 euro" defaultRange="5Y" />
       </Piece>
 
       <Piece title="Chart: one line, below zero for a day">
@@ -105,14 +105,9 @@ export default function InstrumentGallery() {
         </Piece>
       </div>
 
-      <div className={styles.pair}>
-        <Piece title="Related: full">
-          <ConnectedTo connections={CONNECTIONS} miniPeriod="12 months" />
-        </Piece>
-        <Piece title="Related: one">
-          <ConnectedTo connections={CONNECTIONS.slice(0, 1)} />
-        </Piece>
-      </div>
+      <Piece title="Related">
+        <Related label="Related currencies" name="Euro" said="the euro" line={euro.lastYear} connections={euro.connections} />
+      </Piece>
 
       <div className={styles.pair}>
         <Piece title="Loading">

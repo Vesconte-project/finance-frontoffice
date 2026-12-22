@@ -1,6 +1,6 @@
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { gapsOf, timeOf } from '../lib/instruments/series'
-import type { InstrumentChange, Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from '../lib/instruments/view'
+import type { Connection, InstrumentChange, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from '../lib/instruments/view'
 
 /**
  * What an example page says, checked against its own series. The sums are done again here
@@ -8,7 +8,6 @@ import type { InstrumentChange, Connection, InstrumentFact, InstrumentIdentity, 
  */
 export type ExamplePage = {
   identity: InstrumentIdentity
-  facts?: readonly InstrumentFact[]
   /** The first series is the band's value. */
   series?: readonly InstrumentSeries[]
   ranges?: readonly SeriesRange[]
@@ -36,9 +35,9 @@ function startOf(words: string, last: string): string | null {
   return date.toISOString().slice(0, last.length)
 }
 
-/** Every place where a page's band, facts, range marks, chart and connections disagree. */
+/** Every place where a page's band, chart and connections disagree. */
 export function disagreements(page: ExamplePage): string[] {
-  const { identity, facts = [], series = [], ranges = [], gaps = [], connections = [], shares = [] } = page
+  const { identity, series = [], ranges = [], gaps = [], connections = [], shares = [] } = page
   const found: string[] = []
   const expect = (agrees: boolean, words: string) => { if (!agrees) found.push(`${identity.name}: ${words}`) }
   const main: readonly SeriesPoint[] | undefined = (series.find((item) => item.key === page.main) ?? series[0])?.points
@@ -67,29 +66,6 @@ export function disagreements(page: ExamplePage): string[] {
       if (own) expect(near(own.points[own.points.length - 1].value - own.points[0].value, change.value), `${range.key} draws ${change.series} to another end than ${formatInstrumentChange(change)}`)
     }
     if (range.series) expect(new Set(range.series.map((item) => item.points[0].value)).size === 1, `the lines of ${range.key} do not start together`)
-  }
-
-  for (const fact of facts) {
-    if (!('number' in fact.value)) continue
-    const { number, unit, signed } = fact.value
-    if (fact.range && main && end) {
-      const { low, high, position } = fact.range
-      const from = startOf(fact.label, end.date)
-      const values = (from ? since(from) : main).map((point) => point.value)
-      const least = values.reduce((a, b) => Math.min(a, b)), most = values.reduce((a, b) => Math.max(a, b))
-      expect(number === end.value, `"${fact.label}" says ${formatInstrumentValue(number, unit)}, the chart ends at ${formatInstrumentValue(end.value, unit)}`)
-      expect(low === least && high === most, `"${fact.label}" runs ${low} to ${high}, the chart ${least} to ${most}`)
-      expect(near(position, (number - low) / (high - low), 0.001), `the mark of "${fact.label}" sits at ${position}, not ${((number - low) / (high - low)).toFixed(3)}`)
-    }
-    if (signed && /^In /.test(fact.label) && main && end) {
-      const from = startOf(fact.label, end.date)
-      const says = moved(from ? since(from) : main.slice(-2), unit.kind === 'points' ? 'points' : 'percent')
-      expect(near(number, says), `"${fact.label}" says ${number}, the chart ${says.toFixed(2)}`)
-    }
-  }
-  const before = facts.find((fact) => fact.key === 'previous')?.value
-  if (before && 'number' in before && identity.value?.value != null && identity.change?.unit === 'points') {
-    expect(near(before.number + identity.change.value, identity.value.value), `the value before is ${before.number}, which the band's change does not lead from`)
   }
 
   for (const item of series) for (const gap of gapsOf(gaps, item.key)) {

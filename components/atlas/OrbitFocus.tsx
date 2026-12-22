@@ -15,6 +15,8 @@ export type OrbitCompany = {
   opposite?: boolean
   /** Its page, when it is not a company's relationships; null when it has none. */
   href?: string | null
+  /** What its link says, when `symbol` is a word cut short: "Open Producer prices". */
+  said?: string
   /** Why the two are tied, in place of the region: "78% of its revenue". */
   basis?: string
   /** What it did meanwhile, under the value. */
@@ -123,7 +125,7 @@ export function OrbitReading({ variant }: { variant: 'aside' | 'overlay' }) {
         <span className={styles.readingEnds} aria-hidden="true"><span>0</span><span>1</span></span>
       </div>
       {reading.detail}
-      {href ? <Link prefetch={false} className={styles.readingLink} href={href}>Open {reading.symbol} →</Link> : null}
+      {href ? <Link prefetch={false} className={styles.readingLink} href={href}>Open {reading.said ?? reading.symbol} →</Link> : null}
     </div>
   )
 }

@@ -5,14 +5,15 @@ import River from '@/components/charts/River'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
 import ChapterPair from '@/components/instruments/ChapterPair'
-import ConnectedTo from '@/components/instruments/ConnectedTo'
 import ExposureLedger from '@/components/instruments/ExposureLedger'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import BankPaths from '@/components/instruments/market/BankPaths'
 import ReturnInMoney from '@/components/instruments/market/ReturnInMoney'
 import market from '@/components/instruments/market/Market.module.css'
 import RankedBars from '@/components/instruments/RankedBars'
+import Related from '@/components/instruments/Related'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -32,39 +33,10 @@ const views = <T,>(keys: readonly string[], draw: (key: string) => T) => Object.
 function Overview({ view }: { view: BoardView }) {
   const reader = readerOf(view.currency)
   const page = euroOverview(reader)
-  const against: PanelChoice = { key: 'against', label: 'Against', options: page.rate.pair ? options(['pair', reader], ['basket', 'Trade basket']) : options(['basket', 'Trade basket']) }
-  const shading: PanelChoice = { key: 'shading', label: 'ECB moves', options: options(['moves', 'ECB moves'], ['none', 'Rate only']) }
   const periods: PanelChoice = { key: 'period', label: 'Period', defaultValue: '1Y', options: options(['1W', '1W'], ['1M', '1M'], ['3M', '3M'], ['1Y', '1Y'], ['5Y', '5Y']) }
-  const rate = (key: string) => {
-    const [side, moves] = key.split('/') as ['pair' | 'basket', string]
-    return (
-      <SeriesChart
-        ariaLabel={side === 'pair' ? `Euro in ${PLURALS[reader]}` : 'Euro against trade basket'}
-        headline="return"
-        unit={side === 'pair' ? { kind: 'rate', currency: reader } : { kind: 'index' }}
-        series={page.rate[side]!.series}
-        ranges={page.rate[side]!.ranges}
-        defaultRange="10Y"
-        spans={moves === 'moves' ? page.policy : []}
-      />
-    )
-  }
   const own = reader === 'EUR'
-  const pair = `${PLURALS[reader]} for 1 euro, daily rate`, basket = '20 currencies by trade, Jan 1999 = 100'
   return (
-    <InstrumentPage
-      facts={page.facts}
-      lead={(
-        <SwitchPanel
-          title="Exchange rate"
-          lead
-          choices={[against, shading]}
-          metas={{ 'pair/moves': pair, 'pair/none': pair, 'basket/moves': basket, 'basket/none': basket }}
-          views={views(own ? ['basket/moves', 'basket/none'] : ['pair/moves', 'pair/none', 'basket/moves', 'basket/none'], rate)}
-        />
-      )}
-      rail={<ConnectedTo connections={page.connections} miniPeriod="12 months" />}
-    >
+    <InstrumentPage lead={<InstrumentHero label="Exchange rate" view={page.study} context={own ? 'against 20 currencies by trade' : `${PLURALS[reader]} for 1 euro`} defaultRange="5Y" />}>
       <ResearchChapter id="against-others" label="Currency comparison" measure={MEASURES.revenue}>
         <div className={styles.sides}>
           <SwitchPanel
@@ -115,6 +87,7 @@ function Overview({ view }: { view: BoardView }) {
           )])))}
         />
       </ResearchChapter>
+      <Related label="Related currencies" name="Euro" said="the euro" line={page.lastYear} connections={page.connections} />
     </InstrumentPage>
   )
 }

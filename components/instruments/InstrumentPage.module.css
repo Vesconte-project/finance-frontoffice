@@ -22,7 +22,7 @@
   display: grid;
 }
 
-/* The connections stand beside the main chart, which grows to their height. */
+/* A block beside the main chart, which grows to its height. */
 @container instrument-page (width >= 60rem) {
   .grid[data-has-rail='true'] {
     grid-template-columns: minmax(0, 1fr) 20rem;
@@ -41,8 +41,7 @@
   }
 }
 
-/* On a phone the chart comes straight after the band, and the facts after the chart.
-   The facts hold nothing to focus, so the reading order in the page stays theirs first. */
+/* On a phone the chart comes straight after the band. */
 @media (max-width: 767.98px) {
   .page {
     --series-gap: 0.5rem;

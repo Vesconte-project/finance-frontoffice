@@ -7,8 +7,12 @@ import type { StudyView } from '../lib/instruments/study'
 import type { Connection } from '../lib/instruments/view'
 import { GRADES, oilOverview, oilStudy } from '../lib/qa/instruments/commodity'
 import { COUNTRY_CHOICES, countryMap, countryOverview, countryRanking, countryStudy, marketFrame, type CountryChoice } from '../lib/qa/instruments/country'
+import { FED_CONNECTIONS, FED_OVERVIEW } from '../lib/qa/instruments/central-bank'
 import { countryFigures } from '../lib/qa/instruments/countries'
 import { OVERVIEW as CREDIT } from '../lib/qa/instruments/credit'
+import { BITCOIN_CONNECTIONS, BITCOIN_OVERVIEW, COIN_CURRENCIES } from '../lib/qa/instruments/crypto'
+import { euroOverview, READERS } from '../lib/qa/instruments/currency'
+import { INFLATION_CONNECTIONS, INFLATION_KNOWN, KNOWN_DATES } from '../lib/qa/instruments/macro'
 import { PRICE_ONLY } from '../lib/qa/instruments/derive'
 import { QAWLD } from '../lib/qa/instruments/fund'
 import { QABND } from '../lib/qa/instruments/fund-bond'
@@ -48,6 +52,13 @@ test('US government and corporate bonds: the readings of the first chapter hold 
   assert.deepEqual([Object.keys(YIELDS.studies).length, Object.keys(CREDIT.studies).length], [4, 2])
 })
 
+test('the euro, bitcoin, the Fed and US inflation: the readings hold in every currency and on every past day', () => {
+  for (const reader of READERS) check(`euro in ${reader}`, euroOverview(reader).study, LAST_DAY)
+  for (const code of COIN_CURRENCIES) check(`bitcoin in ${code}`, BITCOIN_OVERVIEW.currencies[code].study, LAST_DAY)
+  check('Federal Reserve', FED_OVERVIEW.study, LAST_DAY)
+  for (const day of ['today', ...KNOWN_DATES]) check(`US inflation ${day}`, INFLATION_KNOWN[day].study, day === 'today' ? LAST_DAY : day)
+})
+
 test('oil: the readings of the first chapter hold for both grades', () => {
   for (const grade of GRADES) check(grade, oilStudy(grade), LAST_DAY)
 })
@@ -61,6 +72,8 @@ const PAGES: [string, readonly Connection[]][] = [
   ...choicesOf('japan').map((choice): [string, readonly Connection[]] => [`Japan ${choice.currency} ${choice.known ?? 'today'}`, countryOverview('japan', choice).connections]),
   ...Object.entries(YIELDS.connections).map(([term, connections]): [string, readonly Connection[]] => [`yields ${term}`, connections]), ...Object.entries(CREDIT.connections).map(([grade, connections]): [string, readonly Connection[]] => [`credit ${grade}`, connections]),
   ...['USD', 'EUR'].flatMap((currency): [string, readonly Connection[]][] => [[`QAWLD ${currency}`, AROUND_QAWLD[currency].connections], [`QABND ${currency}`, AROUND_QABND[currency].connections], [`S&P 500 ${currency}`, SP500.connections[currency]]]),
+  ...READERS.map((reader): [string, readonly Connection[]] => [`euro in ${reader}`, euroOverview(reader).connections]), ...COIN_CURRENCIES.map((code): [string, readonly Connection[]] => [`bitcoin in ${code}`, BITCOIN_CONNECTIONS[code]]),
+  ['Federal Reserve', FED_CONNECTIONS], ...['today', ...KNOWN_DATES].map((day): [string, readonly Connection[]] => [`US inflation ${day}`, INFLATION_CONNECTIONS[day]]),
 ]
 for (const [name, connections] of PAGES) {
   test(`${name}: the wheel holds one kind of thing, each once and in one sector`, () => {

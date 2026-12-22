@@ -1,6 +1,7 @@
 import type { ColumnItem } from './charts-rows'
 import type { EventLane, ExpectedLine, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterFit } from './charts-time'
-import type { InstrumentChange, InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, SeriesPoint } from './view'
+import type { StudyView } from './study'
+import type { Connection, InstrumentChange, InstrumentDate, RankedRow, SeriesPoint } from './view'
 
 /**
  * The view models of an economic indicator's and a central bank's page: the proposal their
@@ -11,9 +12,6 @@ import type { InstrumentChange, InstrumentDate, InstrumentFact, InstrumentSeries
 /** One result for each option of a control, by the option's key. */
 export type Choices<T> = Readonly<Record<string, T>>
 
-/** A range's first date and each line's change over it, by line key. */
-export type LineRange = { key: string; from: InstrumentDate; changes: Choices<InstrumentChange> }
-
 /* ---------- Indicator, Overview ---------- */
 
 /** What a page says "as known on" one date. `today` is the plain page. */
@@ -22,13 +20,10 @@ export type IndicatorKnown = {
   knownOn: InstrumentDate | null
   /** The last month published by then. */
   until: InstrumentDate
-  facts: readonly InstrumentFact[]
-  /** The last ten years as they were published by then. Older months come from the page's long series. */
-  recent: readonly SeriesPoint[]
-  /** By form (`change`, `index`), shortest range first. */
-  ranges: Choices<readonly LineRange[]>
-  /** Where the middle half of all months since the first record lie. */
-  usual: { low: number; high: number }
+  /** The rate as it was published by then, and the readings it is studied by. */
+  study: StudyView
+  /** Its own last 12 months, behind those of the figures around it. */
+  lastYear: Connection['mini']
   next: NextRelease
 }
 
@@ -43,16 +38,10 @@ export type NextRelease = {
   estimate: { value: number; date: InstrumentDate }
 }
 
-/** Yearly pace over the last 1, 3, 6 and 12 months, as of one month. */
-export type PaceOfMonth = { month: InstrumentDate; pace: readonly { months: 1 | 3 | 6 | 12; value: number }[] }
-
 /** What an amount of a year costs in each later year, and what the same hours of work pay. */
 export type CostSince = { from: number; years: readonly { year: number; cost: number; pay: number }[] }
 
 export type CountryReading = { key: string; name: string; href?: string; group: string; points: readonly SeriesPoint[] }
-
-/** Another measure read next to this one, and when it usually turns. */
-export type Companion = { key: string; name: string; href?: string; timing: string; points: readonly SeriesPoint[]; /** Null until there is a year to measure. */ change: InstrumentChange | null }
 
 /** What the indicator has meant for one fund of shares, from the same releases and periods as Markets. */
 export type IndicatorShares = {
@@ -69,20 +58,11 @@ export type IndicatorShares = {
 }
 
 export type IndicatorOverview = {
-  /** Change over 12 months and the index itself, since the first record. */
-  lines: Record<'change' | 'index', { headline: InstrumentSeries; core: InstrumentSeries }>
-  /** When the index stood at 100: "1982 to 1984 is 100". */
-  indexBase: string
-  target: { value: number; label: string }
-  /** Lines the reader can add, in the same unit. */
-  beside: Choices<InstrumentSeries>
-  pace: readonly PaceOfMonth[]
   /** By start year. */
   cost: Choices<CostSince>
   countries: readonly CountryReading[]
   /** Months the comparison can be read on, newest first. */
   countryDates: readonly InstrumentDate[]
-  companions: readonly Companion[]
 }
 
 /* ---------- Indicator, Releases ---------- */
@@ -168,14 +148,10 @@ export type MeetingOutcome = { key: string; label: string; move: string; now: nu
 export type RateCycle = { rate: readonly OverlayLine[]; shares: readonly OverlayLine[] }
 
 export type BankOverview = {
-  /** `value` to `to` is the target range where the bank sets one. */
-  rate: InstrumentSeries
-  real: InstrumentSeries
-  inflation: InstrumentSeries
-  target: { value: number; label: string }
-  others: Choices<InstrumentSeries>
-  /** By form (`rate`, `real`). */
-  ranges: Choices<readonly LineRange[]>
+  /** The rate, as the middle of the target range where the bank sets one. */
+  study: StudyView
+  /** Its own last 12 months, behind those of the banks around it. */
+  lastYear: Connection['mini']
   meeting: { date: InstrumentDate; asOf: InstrumentDate; before: InstrumentDate; outcomes: readonly MeetingOutcome[] }
   months: readonly HeatColumn[]
   banks: readonly (HeatRow & { region: string })[]

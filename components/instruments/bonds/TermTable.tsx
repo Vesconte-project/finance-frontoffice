@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { RangeMark } from '@/components/instruments/FactStrip'
+import RangeMark from '@/components/instruments/RangeMark'
 import SortHead from '@/components/instruments/SortHead'
 import type { TermRow } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'

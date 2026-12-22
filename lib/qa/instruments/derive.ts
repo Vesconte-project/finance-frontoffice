@@ -1,5 +1,5 @@
 import type {
-  Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentRange, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange,
+  Connection, InstrumentChange, InstrumentDate, InstrumentRange, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange,
 } from '../../instruments/view'
 import type { Fall } from '../../instruments/charts-time'
 import type { HistogramBin } from '../../instruments/charts-rows'
@@ -9,7 +9,7 @@ import { round } from './sums'
 
 /**
  * Every figure of a board that follows from a series: its changes, its place in a range,
- * its small line. A board never types one by hand, so the band, the facts, the chart and
+ * its small line. A board never types one by hand, so the band, the readings, the chart and
  * "Related" cannot disagree. Only boards import this; on the site these arrive as fields.
  *
  * All of them measure a period the same way: from the first date the chart shows for that
@@ -77,18 +77,6 @@ export function changeOver(points: readonly SeriesPoint[], key: PeriodKey, style
   return value === null ? null : { value, period, ...style }
 }
 
-/** The same change as a fact, "In 1 year": `changeFact(euro, '1Y', PRICE_CHANGE)`. */
-export function changeFact(points: readonly SeriesPoint[], key: PeriodKey, style: ChangeStyle): InstrumentFact {
-  const change = changeOver(points, key, style)
-  if (!change) return { key: `change-${key}`, label: key, value: { missing: 'Not known' } }
-  return {
-    key: `change-${key}`,
-    label: change.period.replace(/^./, (letter) => letter.toUpperCase()),
-    value: { number: change.value, unit: change.unit === 'points' ? { kind: 'points', decimals: change.decimals } : { kind: 'percent' }, signed: change.tone },
-    ...(change.basis ? { note: change.basis } : {}),
-  }
-}
-
 /** Where the latest value sits between the lowest and the highest of a period: `rangeOver(euro, '1Y', { kind: 'rate' })`. */
 export function rangeOver(points: readonly SeriesPoint[], key: PeriodKey, unit: InstrumentUnit): InstrumentRange {
   const shown = within(points, key)
@@ -98,21 +86,26 @@ export function rangeOver(points: readonly SeriesPoint[], key: PeriodKey, unit: 
   return { low, high, position: high > low ? round((lastOf(shown).value - low) / (high - low), 4) : 0.5, unit }
 }
 
-/** The latest value with its place in a range, "10-year range": `rangeFact(oil, '10Y', { kind: 'money', currency: 'USD' })`. */
-export function rangeFact(points: readonly SeriesPoint[], key: SpanKey, unit: InstrumentUnit): InstrumentFact {
-  return {
-    key: `range-${key}`,
-    label: `${periodName(key).replace(/s$/, '').replace(' ', '-')} range`,
-    value: { number: lastOf(points).value, unit },
-    range: rangeOver(points, key, unit),
-  }
-}
-
 /** The size of a middling day over a period, in percent, up or down: `usualMove(euro, '1Y')`. */
 export function usualMove(points: readonly SeriesPoint[], key: PeriodKey): number {
   const shown = within(points, key)
   const moves = shown.slice(1).map((point, index) => Math.abs(point.value / shown[index].value - 1) * 100).sort((a, b) => a - b)
   return round(moves[Math.floor(moves.length / 2)] ?? 0)
+}
+
+/** The usual move of the period that ended on each week, up to today's `usualMove`: `usualMoves(euro, '3M')`. */
+export function usualMoves(points: readonly SeriesPoint[], key: SpanKey): SeriesPoint[] {
+  const moves = points.map((point, index) => (index ? Math.abs(point.value / points[index - 1].value - 1) * 100 : 0)), found: SeriesPoint[] = []
+  const days = (Date.parse(lastOf(points).date) - Date.parse(points[0].date)) / 86_400_000, week = Math.round((7 * (points.length - 1)) / days)
+  let first = 0
+  for (let index = (points.length - 1) % week; index < points.length; index += week) {
+    const from = monthsBefore(points[index].date, MONTHS[key])
+    if (points[0].date > from) continue
+    while (points[first].date < from) first += 1
+    const shown = moves.slice(first + 1, index + 1).sort((a, b) => a - b)
+    found.push({ date: points[index].date, value: round(shown[Math.floor(shown.length / 2)]) })
+  }
+  return found
 }
 
 /** What a holder was paid over a period, in percent of the latest price: `paidOver(fund.payouts, fund.price, '1Y')`. */

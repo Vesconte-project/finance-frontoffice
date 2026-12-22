@@ -103,19 +103,6 @@ export type InstrumentRange = {
   unit: InstrumentUnit
 }
 
-export type InstrumentFact = {
-  key: string
-  label: string
-  value:
-    | { number: number; unit: InstrumentUnit; /** Written with its sign; `price` also colours it. */ signed?: 'price' | 'neutral' }
-    | { text: string }
-    | { date: InstrumentDate }
-    | { missing: string }
-  /** The figure's own date or basis, in a few words: "Nov 2026", "of the price". */
-  note?: string
-  range?: InstrumentRange
-}
-
 export type SeriesPoint = {
   date: InstrumentDate
   value: number

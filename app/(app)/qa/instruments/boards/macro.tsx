@@ -7,7 +7,7 @@ import {
   INFLATION_CALENDARS, INFLATION_CLIMATES, INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_MENTIONS, INFLATION_OVERVIEWS, INFLATION_RELEASES, INFLATION_SHARES, MOVED_ASSETS,
 } from '@/lib/qa/instruments/macro'
 
-const HEADLINES = Object.fromEntries(Object.entries(INFLATION_OVERVIEWS).map(([key, view]) => [key, view.lines.change.headline]))
+const HEADLINES = Object.fromEntries(Object.entries(INFLATION_KNOWN).map(([key, view]) => [key, view.study.series[0]]))
 
 const boards: InstrumentBoards = {
   'us-inflation': {

@@ -1,6 +1,6 @@
 /**
  * The kinds of thing a reader can look up, and the tabs each one's page has.
- * One list for the page navigation, the page titles and the groups of "Related".
+ * One list for the page navigation, the page titles and the search.
  *
  * Funds keep their ticker address (/stocks/SPY) and get their own tabs there, so
  * links, the watchlist and the sitemap stay as they are. Every other kind has a
@@ -15,8 +15,6 @@ export type InstrumentTab = { key: string; label: string }
 export type InstrumentKindInfo = {
   /** One of them, as the search row and the page's identity line name it. */
   label: string
-  /** Its heading in "Related". Kinds with the same heading share a group. */
-  group: string
   /** The first path segment of the page. */
   basePath: string
   /**
@@ -31,51 +29,48 @@ const tabs = (...items: [key: string, label: string][]): readonly InstrumentTab[
   [['overview', 'Overview'], ...items].map(([key, label]) => ({ key, label }))
 
 export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
-  company: { label: 'Company', group: 'Companies', basePath: '/stocks', tabs: [] },
+  company: { label: 'Company', basePath: '/stocks', tabs: [] },
   fund: {
-    label: 'Fund', group: 'Funds', basePath: '/stocks',
+    label: 'Fund', basePath: '/stocks',
     tabs: tabs(['holdings', 'Holdings'], ['exposure', 'Exposure'], ['returns', 'Returns'], ['income', 'Income'], ['cost', 'Cost & trading']),
   },
   index: {
-    label: 'Index', group: 'Indices', basePath: '/indices',
+    label: 'Index', basePath: '/indices',
     tabs: tabs(['members', 'Members'], ['value', 'Earnings & value'], ['breadth', 'Breadth & mood'], ['history', 'History'], ['funds', 'Funds']),
   },
   country: {
-    label: 'Country', group: 'Countries', basePath: '/countries',
+    label: 'Country', basePath: '/countries',
     tabs: tabs(['market', 'Market'], ['companies', 'Companies'], ['economy', 'Economy'], ['rates-currency', 'Rates & currency'], ['debt-trade', 'Debt & trade'], ['calendar', 'Calendar']),
   },
   currency: {
-    label: 'Currency', group: 'Currencies', basePath: '/currencies',
+    label: 'Currency', basePath: '/currencies',
     tabs: tabs(['rates', 'Rates'], ['value', 'Value'], ['companies', 'Companies'], ['market', 'Market']),
   },
   commodity: {
-    label: 'Commodity', group: 'Commodities', basePath: '/commodities',
+    label: 'Commodity', basePath: '/commodities',
     tabs: tabs(['supply-demand', 'Supply & demand'], ['futures', 'Futures'], ['companies', 'Companies'], ['economy', 'Economy']),
   },
   crypto: {
-    label: 'Crypto', group: 'Crypto', basePath: '/crypto',
+    label: 'Crypto', basePath: '/crypto',
     tabs: tabs(['supply-use', 'Supply & use'], ['owners', 'Owners'], ['funds-companies', 'Funds & companies'], ['market', 'Market']),
   },
   macro: {
-    label: 'Indicator', group: 'Economy', basePath: '/economy',
+    label: 'Indicator', basePath: '/economy',
     tabs: tabs(['inside', 'Components'], ['expected', 'Forecasts'], ['releases', 'Releases'], ['markets', 'Markets']),
   },
   'central-bank': {
-    label: 'Central bank', group: 'Economy', basePath: '/central-banks',
+    label: 'Central bank', basePath: '/central-banks',
     tabs: tabs(['path', 'Rate path'], ['decisions', 'Decisions'], ['reach', 'Reach']),
   },
   yields: {
-    label: 'Government bonds', group: 'Bonds', basePath: '/yields',
+    label: 'Government bonds', basePath: '/yields',
     tabs: tabs(['curve', 'Curve'], ['inside', 'Components'], ['supply', 'Supply'], ['stocks', 'Stocks']),
   },
   credit: {
-    label: 'Corporate bonds', group: 'Bonds', basePath: '/credit',
+    label: 'Corporate bonds', basePath: '/credit',
     tabs: tabs(['quality', 'Quality'], ['defaults', 'Defaults'], ['refinancing', 'Refinancing'], ['companies', 'Companies']),
   },
 }
-
-/** The headings of "Related", in the order they are listed. */
-export const INSTRUMENT_GROUPS = [...new Set(Object.values(INSTRUMENT_KINDS).map((kind) => kind.group))]
 
 const kept = new Map<string, readonly InstrumentTab[]>()
 

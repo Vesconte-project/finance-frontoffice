@@ -8,7 +8,7 @@ import * as centralBank from '../lib/qa/instruments/central-bank'
 import * as commodity from '../lib/qa/instruments/commodity'
 import { COMPANIES, PLACES, SECTORS } from '../lib/qa/instruments/companies'
 import * as country from '../lib/qa/instruments/country'
-import { countriesView, countryFigures, WORLD_VALUE } from '../lib/qa/instruments/countries'
+import { countriesView, countryFigures } from '../lib/qa/instruments/countries'
 import * as credit from '../lib/qa/instruments/credit'
 import * as crypto from '../lib/qa/instruments/crypto'
 import * as currency from '../lib/qa/instruments/currency'
@@ -209,22 +209,22 @@ const agree = (what: string, said: readonly Said[]) => {
 }
 const last = (page: string, points: readonly { date: string; value: number }[]): Said => [page, points[points.length - 1].date, points[points.length - 1].value]
 const every = (page: string, points: readonly { date: string; value: number }[]): Said[] => points.map((point) => [page, point.date, point.value])
-const factOf = (page: { facts?: readonly { key: string; value: unknown }[] }, key: string) => (page.facts?.find((fact) => fact.key === key)?.value as { number?: number } | undefined)?.number
 const readingOf = (view: { measures: readonly { key: string; points: readonly Point[] }[] }, key: string) => view.measures.find((measure) => measure.key === key)!.points
 const linesIn = (page: string, label: string) => NODES.filter((entry) => entry.page === page && entry.node.label === label && Array.isArray(entry.node.points)).map((entry) => entry.node.points as { date: string; value: number }[])
+const fedReading = (key: string) => centralBank.FED_OVERVIEW.study.measures.find((measure) => measure.key === key)!.points
 
 test('inflation, policy rates and yields agree', () => {
   agree('US inflation', [
     ['inflation', macro.INFLATION_IDENTITY.value!.date, macro.INFLATION_IDENTITY.value!.value], ['gallery', gallery.INFLATION.identity.value.date, gallery.INFLATION.identity.value.value],
-    ...every('central bank', centralBank.FED_OVERVIEW.inflation.points), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
+    ...every('central bank', fedReading('inflation')), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
   ])
   const day = '2026-12-18', pathOf = (key: string) => rates.banks.find((bank) => bank.key === key)!.path.actual.points
-  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', readingOf(yields.OVERVIEW.studies['10y'], 'policy')), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
+  agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', readingOf(yields.OVERVIEW.studies['10y'], 'policy')), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], last('first chapter', centralBank.FED_OVERVIEW.study.series[0].points), ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2], ['countries', day, countryFigures('united-states').policy]])
   agree('what US interest costs', [last('yields', readingOf(yields.OVERVIEW.studies['10y'], 'interest')), ['countries', '2026-09', countriesView('USD', country.OWN_MARKETS, country.dollarYears('USD')).rows.find((row) => row.key === 'united-states')!.values.interest]])
-  agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, centralBank.FED_OVERVIEW.others.ecb.points.at(-1)!.value], ['portugal', day, readingOf(country.countryStudy('portugal', inMoney('EUR')), 'policy').at(-1)!.value], ['countries', day, countryFigures('portugal').policy]])
+  agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, Number.parseFloat(centralBank.FED_OVERVIEW.banks.find((bank) => bank.key === 'european-central-bank')!.end!)], ['portugal', day, readingOf(country.countryStudy('portugal', inMoney('EUR')), 'policy').at(-1)!.value], ['countries', day, countryFigures('portugal').policy]])
   agree('the US 10-year yield', [
     last('yields', yields.OVERVIEW.studies['10y'].series[0].points), ['countries', day, countryFigures('united-states').tenYear], ['Yields by country', day, yields.OVERVIEW.places['10y'].find((place) => place.key === 'united-states')!.yield],
-    ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
+    last('central bank', fedReading('tenYear')), ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
   ])
 })
 
@@ -235,7 +235,7 @@ test('every page prices the same path of a policy rate', () => {
   agree('the expected US policy rate', [...every('euro', pathOf('USD') as Point[]), ...every('central bank', priced as Point[])])
   assert.equal(market.filter(({ date }) => pathOf('USD').some((point) => point.date === date)).length, market.length)
   assert.equal(centralBank.PRICED_MEETING, market[0].value, 'the chances of the next meeting come to the first point of the path')
-  assert.equal(factOf({ facts: centralBank.FED_FACTS }, 'priced'), pathOf('USD').find(({ date }) => date === '2027-12-15')!.value)
+  assert.equal(fedReading('expected').at(-1)!.value, pathOf('USD').find(({ date }) => date === '2027-12-15')!.value)
   for (const { key, path } of READERS.flatMap((reader) => currency.euroRates(reader).banks)) assert.deepEqual(path.expected[0].points, expectedPath(key))
 })
 
@@ -261,15 +261,6 @@ test('Europe’s stocks did what its countries did', () => {
   const line = indexFund.SP500.beside.series.USD.find((item) => item.key === 'europe')!.byRange
   assert.ok(Math.abs(line['1Y'].at(-1)!.value - together('year')) < 3, `${line['1Y'].at(-1)!.value}, ${together('year')}`)
   assert.ok(Math.abs(((1 + line['5Y'].at(-1)!.value / 100) ** 0.2 - 1) * 100 - together('fiveYears')) < 4, `${line['5Y'].at(-1)!.value}, ${together('fiveYears')}`)
-})
-
-test('a fund holds of a country what it is of the world', () => {
-  let named = 0
-  for (const page of ['portugal', 'gallery']) for (const { node } of NODES.filter((entry) => entry.page === page && typeof entry.node.basis === 'string' && /of its weight is (t?here)$/.test(entry.node.basis as string))) {
-    assert.equal(Number.parseFloat(node.basis as string), Math.round((countryFigures('portugal').value / WORLD_VALUE) * 10_000) / 100)
-    named += 1
-  }
-  assert.ok(named > 1)
 })
 
 test('prices agree', () => {

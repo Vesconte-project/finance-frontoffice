@@ -1,7 +1,8 @@
-import type { ColumnItem, DotRow, PriceFallsData } from './charts-rows'
+import type { ColumnItem, DotRow } from './charts-rows'
 import type { EntryExitData } from './charts-time'
 import type { Choices } from './economy'
-import type { InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, SeriesPoint } from './view'
+import type { StudyView } from './study'
+import type { Connection, InstrumentDate, InstrumentSeries, RankedRow, SeriesPoint } from './view'
 
 /**
  * The view models of a crypto asset's page: the proposal its backend starts from. Every
@@ -9,7 +10,7 @@ import type { InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, Serie
  */
 
 /** What changes with the reader's currency. */
-export type CoinInCurrency = { price: PriceFallsData; entry: EntryExitData; facts: readonly InstrumentFact[] }
+export type CoinInCurrency = { study: StudyView; entry: EntryExitData; /** Its own last 12 months, behind those of the coins around it. */ lastYear: Connection['mini'] }
 
 /** One holding over the same months: its yearly return, its worst fall, its longest wait for a new high. */
 export type HoldingRecord = { yearly: number; worst: number; wait: number }

@@ -2,7 +2,7 @@ import type { CostBlock, MapPlace, MarginPanel, PriceLane } from './charts-marke
 import type { ColumnItem, DotRow } from './charts-rows'
 import type { EventLane, FallsData, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterItem } from './charts-time'
 import type { Exposure, SharesWhenMoved } from './currency'
-import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, SeriesArea, SeriesMark, SeriesRange } from './view'
+import type { Connection, InstrumentDate, InstrumentSeries, RankedRow, SeriesArea, SeriesMark, SeriesRange } from './view'
 
 /**
  * What a commodity's page is drawn from: the proposal for the backend. Every price says what
@@ -14,7 +14,6 @@ import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, Rank
 export type LinesView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
 
 export type CommodityOverview = {
-  facts: readonly InstrumentFact[]
   /** As traded, and in the last month's money. */
   price: { asTraded: LinesView; afterInflation: LinesView }
   /** Named supply shocks. */

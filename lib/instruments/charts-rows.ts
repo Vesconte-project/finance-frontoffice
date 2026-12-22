@@ -1,9 +1,6 @@
-import type { Fall } from './charts-time'
-import type { SeriesPoint, SeriesRange } from './view'
-
 /**
- * What the charts of rows and columns are drawn from: `DotRows`, `DotSwarm`, `Columns` and
- * `PriceWithFalls`. As in `view.ts`, every figure arrives; the charts only place it.
+ * What the charts of rows and columns are drawn from: `DotRows`, `DotSwarm` and `Columns`.
+ * As in `view.ts`, every figure arrives; the charts only place it.
  */
 
 /* ---------- DotRows ---------- */
@@ -81,18 +78,4 @@ export type HistogramBin = {
   count: number
   /** How many of them stand past the chart's marker, on the coloured side: only for the bar the marker cuts. */
   past?: number
-}
-
-/* ---------- PriceWithFalls ---------- */
-
-/** A fall as `FallsChart` draws it, without its path. */
-export type DeepFall = Omit<Fall, 'path'>
-
-export type PriceFallsData = {
-  price: readonly SeriesPoint[]
-  /** Percent below the last high on the same dates, zero or less. */
-  below: readonly SeriesPoint[]
-  /** The deepest first, at most five. */
-  falls: readonly DeepFall[]
-  ranges: readonly SeriesRange[]
 }

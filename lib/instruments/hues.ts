@@ -9,6 +9,8 @@ const HUES: Readonly<Record<string, number>> = {
   'Producers': 8, 'Oil services': 34, 'Refiners': 58, 'Pipelines': 285, 'Airlines': 212, 'Freight': 172, 'Chemicals': 110,
   'World': 212, 'Regions': 145, 'Sectors': 8, 'Bonds': 285, 'Gold': 58,
   'US government': 212, 'Companies': 34, 'Mixed': 145, 'Inflation protected': 320,
+  'Apps': 34, 'Payments': 212, 'Trading and lending': 145, 'Data and storage': 285, 'Memes': 340,
+  'Prices': 340, 'Homes': 285, 'Households': 34, 'Jobs': 145, 'Money and credit': 212,
   'Europe': 212, 'Americas': 34, 'Asia and Pacific': 145, 'Africa': 320,
 }
 
