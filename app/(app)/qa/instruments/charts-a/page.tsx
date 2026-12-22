@@ -2,12 +2,16 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import styles from '@/app/(app)/qa/instruments/Boards.module.css'
+import AgesExample from '@/app/(app)/qa/instruments/charts-a/AgesExample'
 import DatedBars from '@/components/charts/DatedBars'
+import MirrorBars from '@/components/charts/MirrorBars'
+import River from '@/components/charts/River'
+import ShareStream from '@/components/charts/ShareStream'
 import SplitBar from '@/components/charts/SplitBar'
 import Treemap from '@/components/charts/Treemap'
 import Waterfall from '@/components/charts/Waterfall'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { CONTRIBUTIONS, FUND_DATE, FUND_GROUPS, HOLDING_FRAMES, INFLATION_STEPS, RETURN_SPLIT, YIELD_SPLIT } from '@/lib/qa/instruments/charts-a'
+import { CONTRIBUTIONS, FUND_DATE, FUND_GROUPS, HOLDING_FRAMES, INFLATION_STEPS, LEDGER, RETURN_SPLIT, RIVER, STREAM_PARTS, STREAM_POINTS, TRADE, YIELD_SPLIT } from '@/lib/qa/instruments/charts-a'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
 
 export const dynamic = 'force-dynamic'
@@ -67,6 +71,33 @@ export default function PartsGallery() {
         <Piece title="Waterfall: from one level to another">
           <InstrumentPanel title="What changed" meta="Inflation over 12 months">
             <Waterfall ariaLabel="Change in inflation by part" unit={{ kind: 'percent' }} stepUnit={{ kind: 'points' }} {...INFLATION_STEPS} />
+          </InstrumentPanel>
+        </Piece>
+      </div>
+      <Piece title="River: five stages">
+        <InstrumentPanel title="Where each $100 goes" meta="By where the companies earn, 2025">
+          <River ariaLabel="Where each $100 in the fund goes" unit={{ kind: 'money', currency: 'USD' }} {...RIVER} />
+        </InstrumentPanel>
+      </Piece>
+      <Piece title="Shares over time">
+        <InstrumentPanel title="What the market was" meta="Share of its value, by sector">
+          <ShareStream ariaLabel="Sector shares of the market" parts={STREAM_PARTS} points={STREAM_POINTS} dateLabel="Shares on" defaultDate="2000-12-31" />
+        </InstrumentPanel>
+      </Piece>
+      <Piece title="Mirror: company names, two measures on one side">
+        <InstrumentPanel title="Who depends on it" meta="Share in euros, percent">
+          <MirrorBars ariaLabel="Share of costs, debt and revenue in euros" unit={{ kind: 'percent' }} {...LEDGER} />
+        </InstrumentPanel>
+      </Piece>
+      <div className={styles.pair}>
+        <Piece title="Mirror: ages, moved by a date">
+          <InstrumentPanel title="Who lives here" meta="Share of the population">
+            <AgesExample />
+          </InstrumentPanel>
+        </Piece>
+        <Piece title="Mirror: trade">
+          <InstrumentPanel title="Bought and sold" meta="Share of output, 2025">
+            <MirrorBars ariaLabel="Goods bought and sold abroad" unit={{ kind: 'percent' }} {...TRADE} />
           </InstrumentPanel>
         </Piece>
       </div>

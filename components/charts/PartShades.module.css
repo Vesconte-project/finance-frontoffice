@@ -11,6 +11,8 @@
 .shade[data-shade='5'] { --shade: color-mix(in srgb, var(--text) 18%, var(--surface)); }
 .shade[data-shade='6'] { --shade: color-mix(in srgb, color-mix(in oklch, var(--accent) 55%, var(--up)) 48%, var(--surface)); }
 .shade[data-shade='7'] { --shade: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
+.shade[data-shade='8'] { --shade: color-mix(in srgb, var(--text) 45%, var(--surface)); }
+.shade[data-shade='9'] { --shade: color-mix(in srgb, var(--accent) 68%, var(--surface)); }
 .shade[data-shade='rest'] { --shade: color-mix(in srgb, var(--text) 10%, var(--surface)); }
 .shade[data-shade='unknown'] { --shade: var(--surface-soft); }
 

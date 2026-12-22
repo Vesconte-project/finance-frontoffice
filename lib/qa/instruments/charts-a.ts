@@ -1,4 +1,4 @@
-import type { DatedFrame, SplitPart, SplitTotal, TreemapGroup } from '@/lib/instruments/charts'
+import type { DatedFrame, MirrorRow, MirrorSeries, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from '@/lib/instruments/charts'
 import { LAST_DAY, seeded } from '@/lib/qa/instruments/seed'
 
 /** Invented examples for the charts of parts and wholes. Every number is made up and the same on every load. */
@@ -123,4 +123,111 @@ export const INFLATION_STEPS: { start: SplitTotal; parts: SplitPart[]; total: Sp
     { key: 'services', name: 'Other services', value: 0.09 },
   ],
   total: { name: 'November', value: 2.8 },
+}
+
+/** Where $100 in the fund goes. Each company earns in several places: whole paths, then the sums. */
+type Earner = readonly [key: string, name: string, sector: string, value: number, places: Readonly<Record<string, number>>]
+const EARNERS: readonly Earner[] = [
+  ['QASW', 'Qa Semiconductor Works', 'tech', 9.2, { us: 30, china: 38, taiwan: 20, unknown: 12 }],
+  ['QAQ', 'Qa Fifteen Years', 'tech', 8.1, { us: 52, europe: 28, china: 12, other: 8 }],
+  ['QACS', 'Qa Cloud Systems', 'tech', 6.4, { us: 61, europe: 25, other: 14 }],
+  ['tech-rest', 'Other technology', 'tech', 9.3, { us: 45, europe: 15, japan: 10, china: 10, unknown: 20 }],
+  ['QAM', 'Qa Medical', 'health', 5.8, { us: 48, europe: 42, other: 10 }],
+  ['health-rest', 'Other health care', 'health', 8.2, { us: 50, europe: 25, japan: 8, unknown: 17 }],
+  ['QABA', 'Qa Banco do Atlântico', 'finance', 5.1, { europe: 74, other: 26 }],
+  ['finance-rest', 'Other finance', 'finance', 10.4, { us: 44, europe: 21, japan: 9, uk: 14, unknown: 12 }],
+  ['QANO', 'Qa Northern Oil plc', 'energy', 4.3, { uk: 34, europe: 26, us: 18, other: 22 }],
+  ['energy-rest', 'Other energy', 'energy', 3.9, { us: 55, other: 30, unknown: 15 }],
+  ['goods-rest', 'Goods and shops', 'goods', 17.1, { us: 41, europe: 19, china: 11, japan: 10, uk: 6, unknown: 13 }],
+  ['industry-rest', 'Industry', 'industry', 12.2, { us: 36, europe: 24, japan: 12, china: 9, uk: 5, unknown: 14 }],
+]
+const PLACES: Record<string, readonly [name: string, currency: string]> = {
+  us: ['United States', 'usd'], europe: ['Euro area', 'eur'], japan: ['Japan', 'jpy'], uk: ['United Kingdom', 'gbp'],
+  china: ['China', 'cny'], taiwan: ['Taiwan', 'twd'], other: ['Other countries', 'other-money'], unknown: ['Not disclosed', 'unknown-money'],
+}
+const FLOWS: RiverFlow[] = EARNERS.flatMap(([key, , sector, value, places]) => Object.entries(places).map(([place, share]) => ({
+  path: ['fund', key, `s-${sector}`, place, PLACES[place][1]], value: (value * share) / 100,
+})))
+const through = (key: string) => round(FLOWS.reduce((sum, flow) => sum + (flow.path.includes(key) ? flow.value : 0), 0), 2)
+const riverNode = (stage: string, key: string, name: string, extra: Partial<RiverNode> = {}): RiverNode => ({ key, stage, name, value: through(key), ...extra })
+export const RIVER: { stages: RiverStage[]; nodes: RiverNode[]; flows: RiverFlow[] } = {
+  stages: [
+    { key: 'fund', name: 'Fund' }, { key: 'company', name: 'Companies' }, { key: 'sector', name: 'Sectors' },
+    { key: 'country', name: 'Earned in' }, { key: 'currency', name: 'Currencies', note: 'estimate' },
+  ],
+  nodes: [
+    riverNode('fund', 'fund', 'Qa World'),
+    ...EARNERS.map(([key, name]) => riverNode('company', key, name, key.endsWith('rest') ? { kind: 'rest' } : { href: `/stocks/${key}` })),
+    ...([['tech', 'Technology'], ['health', 'Health care'], ['finance', 'Finance'], ['energy', 'Energy'], ['goods', 'Goods'], ['industry', 'Industry']] as const).map(([key, name]) => riverNode('sector', `s-${key}`, name)),
+    ...Object.entries(PLACES).map(([key, [name]]) => riverNode('country', key, name, key === 'unknown' ? { kind: 'unknown' } : key === 'other' ? { kind: 'rest' } : { href: `/qa/instruments/country/${key}` })),
+    ...([['usd', 'US dollar'], ['eur', 'Euro'], ['jpy', 'Japanese yen'], ['gbp', 'British pound'], ['cny', 'Chinese yuan'], ['twd', 'Taiwan dollar'], ['other-money', 'Other currencies'], ['unknown-money', 'Not disclosed']] as const)
+      .map(([key, name]) => riverNode('currency', key, name, key === 'unknown-money' ? { kind: 'unknown' } : key === 'other-money' ? { kind: 'rest' } : {})),
+  ],
+  flows: FLOWS,
+}
+
+/** Sector shares of a market at each year end since 1990. They sum to 100. */
+const drift = seeded(103)
+const STREAM: readonly (readonly [key: string, name: string, from: number, peak: number, to: number])[] = [
+  ['tech', 'Technology', 7, 27, 31], ['health', 'Health care', 9, 13, 11], ['finance', 'Banks and insurance', 9, 19, 13], ['media', 'Media and telecom', 10, 7, 10],
+  ['shops', 'Shops and leisure', 13, 10, 10], ['industry', 'Industry', 15, 10, 8], ['staples', 'Food and household', 13, 9, 6], ['energy', 'Energy', 13, 8, 4], ['utilities', 'Utilities', 6, 3, 3],
+]
+export const STREAM_PARTS: StreamPart[] = [...STREAM.map(([key, name]) => ({ key, name })), { key: 'unknown', name: 'Not classified', kind: 'unknown' }]
+export const STREAM_POINTS: StreamPoint[] = Array.from({ length: 37 }, (_, index) => {
+  const year = 1990 + index
+  const raw = STREAM.map(([key, , from, peak, to]) => {
+    const share = index <= 10 ? from + (peak - from) * (index / 10) : peak + (to - peak) * ((index - 10) / 26)
+    const bubble = key === 'tech' && year > 2000 && year < 2014 ? -11 * Math.sin(((year - 2000) / 14) * Math.PI) : 0
+    return Math.max(1, share + bubble + (drift() - 0.5) * 1.4)
+  })
+  const unknown = Math.max(0, 9 - index * 0.5)
+  const sum = raw.reduce((all, value) => all + value, 0)
+  const shares = raw.map((value) => round((value / sum) * (100 - unknown)))
+  shares[0] = round(100 - unknown - shares.slice(1).reduce((all, value) => all + value, 0))
+  return { date: year === 2026 ? LAST_DAY : `${year}-12-31`, shares: [...shares, round(unknown)] }
+})
+
+/** Two companies' disclosures and what they leave out, as a currency's or a commodity's ledger reads. */
+export const LEDGER: { series: MirrorSeries[]; rows: MirrorRow[] } = {
+  series: [
+    { key: 'costs', name: 'Costs', side: 'left' }, { key: 'debt', name: 'Debt', side: 'left' },
+    { key: 'revenue', name: 'Revenue', side: 'right' },
+  ],
+  rows: [
+    { key: 'QABA', name: 'Qa Banco do Atlântico', href: '/stocks/QABA', basis: 'annual report, 2025', values: [61, 34, 74] },
+    { key: 'QAFD', name: 'Qa Foods', href: '/stocks/QAFD', basis: 'annual report, 2025', values: [38, 21, 46] },
+    { key: 'QAM', name: 'Qa Medical', href: '/stocks/QAM', basis: 'annual report, 2025', values: [22, 40, 42] },
+    { key: 'QAQ', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', basis: '10-K, 2025', values: [null, 8, 28], missing: 'Not reported' },
+    { key: 'QANO', name: 'Qa Northern Oil plc', href: '/stocks/QANO', basis: 'annual report, 2025', values: [17, 0, 26] },
+  ],
+}
+
+const TRADE_ROWS = [['Crude oil', 3.1, 0], ['Natural gas', 1.4, 0], ['Chips', 0.9, 0.4], ['Wheat', 0.3, 0.1], ['Copper', 0.2, 0], ['Cars', 0.8, 3.6], ['Machines', 0.7, 2.9], ['Medicines', 0.6, 0.5]] as const
+export const TRADE: { series: MirrorSeries[]; rows: MirrorRow[] } = {
+  series: [{ key: 'bought', name: 'Bought', side: 'left' }, { key: 'sold', name: 'Sold', side: 'right' }],
+  rows: TRADE_ROWS.map(([name, bought, sold]) => ({ key: name, name, values: [bought, sold] })),
+}
+
+/** Population by age and sex every five years, 1950 to 2100: a triangle that turns into a column. */
+const BANDS = Array.from({ length: 21 }, (_, index) => 100 - index * 5)
+const AGE_FRAMES = Array.from({ length: 31 }, (_, index) => {
+  const year = 1950 + index * 5, turn = index / 30
+  const raw = BANDS.map((age) => {
+    const young = Math.max(0, 1 - age / 92) ** 1.35
+    const old = 1 / (1 + Math.exp((age - 84) / 6)) * (0.72 + 0.28 * (1 - Math.abs(age - (26 + index * 2.2)) / 90))
+    return young * (1 - turn) ** 1.2 + old * Math.min(1, turn * 1.5)
+  })
+  const sum = raw.reduce((all, value) => all + value, 0) * 2
+  return {
+    date: `${year}-07`,
+    rows: BANDS.map((age, row) => {
+      const half = (raw[row] / sum) * 100, tilt = age > 60 ? (age - 60) * 0.006 : -0.02
+      return { key: String(age), name: age === 100 ? '100+' : `${age}–${age + 4}`, values: [round(half * (1 - tilt)), round(half * (1 + tilt))] }
+    }),
+  }
+})
+export const AGES: { series: MirrorSeries[]; frames: { date: string; rows: MirrorRow[] }[]; max: number } = {
+  series: [{ key: 'men', name: 'Men', side: 'left' }, { key: 'women', name: 'Women', side: 'right' }],
+  frames: AGE_FRAMES,
+  max: Math.max(...AGE_FRAMES.flatMap((frame) => frame.rows.flatMap((row) => row.values))),
 }

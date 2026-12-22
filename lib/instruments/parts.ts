@@ -284,5 +284,5 @@ export function checkedParts<T extends { value: number }>(parts: readonly T[], t
 /** Which shade of `PartShades.module.css` a part takes, by its place among the named parts. */
 export function partShades(parts: readonly { kind?: 'rest' | 'unknown' }[]): string[] {
   let named = 0
-  return parts.map((part) => part.kind ?? String(named++ % 8))
+  return parts.map((part) => part.kind ?? String(named++ % 10))
 }

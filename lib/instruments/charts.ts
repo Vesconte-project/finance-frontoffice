@@ -89,13 +89,18 @@ export type StreamPoint = {
   shares: readonly (number | null)[]
 }
 
+/** One measure of a mirrored chart, on one side of the centre. */
+export type MirrorSeries = { key: string; name: string; side: 'left' | 'right'; kind?: PartKind }
+
 export type MirrorRow = {
   key: string
   name: string
   href?: string
-  /** Sizes, both zero or more; null with the reason in `missing`. */
-  left: number | null
-  right: number | null
+  /** What the row rests on: "annual report, 2025". */
+  basis?: string
+  /** One size per series, in the series' order, zero or more; null when it is not known. */
+  values: readonly (number | null)[]
+  /** Why a value is null, in 1 to 3 words. */
   missing?: string
 }
 

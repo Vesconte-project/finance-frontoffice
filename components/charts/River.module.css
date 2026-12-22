@@ -1,0 +1,291 @@
+.root {
+  --river: var(--chapter-measure, var(--accent));
+  container: river / inline-size;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Always as tall as a chosen node's line, so choosing moves nothing. */
+.chosen {
+  display: flex;
+  min-height: 44px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.875rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.chosen strong {
+  font-weight: 500;
+}
+
+.chosen > span:not(.hint) {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.chosen a,
+.chosen button,
+.more {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+
+.root :is(a, button):focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.wide {
+  display: none;
+}
+
+.head {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.head span,
+.stage span {
+  margin-left: 0.375rem;
+  padding: 0 0.375rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.plot {
+  position: relative;
+}
+
+.container {
+  position: absolute !important;
+  inset: 0;
+}
+
+.svg {
+  display: block;
+}
+
+.band {
+  fill: color-mix(in srgb, var(--river) 13%, var(--surface));
+  transition: fill 160ms ease;
+}
+
+.band[data-dim] {
+  fill: color-mix(in srgb, var(--text) 5%, var(--surface));
+}
+
+.lit {
+  fill: color-mix(in srgb, var(--river) 38%, var(--surface));
+}
+
+.node {
+  fill: var(--river);
+}
+
+.node[data-kind='rest'] {
+  fill: color-mix(in srgb, var(--text) 45%, var(--surface));
+}
+
+.node[data-kind='unknown'] {
+  fill: url('#river-hatch');
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 2;
+}
+
+.node[data-off] {
+  opacity: 0.35;
+}
+
+.hatchBack {
+  fill: var(--surface-soft);
+}
+
+.hatchLine {
+  stroke: var(--text-small);
+}
+
+.label {
+  position: absolute;
+  display: flex;
+  height: 20px;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.label strong {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.label[data-off] {
+  color: var(--text-muted);
+}
+
+.label:hover span,
+.label[aria-pressed='true'] span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.label[aria-pressed='true'] span {
+  font-weight: 500;
+}
+
+.phone,
+.phone ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone {
+  gap: 1rem;
+}
+
+.stage {
+  margin: 0;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.row {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.rowName {
+  font-size: 0.875rem;
+}
+
+.row[aria-pressed='true'] .rowName {
+  font-weight: 500;
+}
+
+.rowValue {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 8px;
+}
+
+.bar,
+.barLit {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+  background: var(--river);
+}
+
+.bar[data-kind='rest'] {
+  background: color-mix(in srgb, var(--text) 45%, var(--surface));
+}
+
+.bar[data-kind='unknown'] {
+  border: 1px dashed var(--line-strong);
+  background: repeating-linear-gradient(135deg, var(--surface-soft) 0 5px, var(--line) 5px 6px);
+}
+
+.bar[data-dim]:not([data-kind='unknown']) {
+  background: color-mix(in srgb, var(--text) 16%, var(--surface));
+}
+
+.more {
+  font-size: 0.8125rem;
+}
+
+@container river (width >= 52rem) {
+  .wide {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .phone {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .band {
+    fill: Canvas;
+    stroke: GrayText;
+  }
+
+  .lit,
+  .bar,
+  .barLit {
+    fill: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .node {
+    fill: CanvasText;
+  }
+}
