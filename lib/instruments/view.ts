@@ -24,12 +24,16 @@ export type InstrumentUnit =
 /** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */
 export type InstrumentDate = string
 
-/** What a change of a price counts. A holder's return is never shown beside a price's without both being named. */
-export type ChangeBasis = 'price' | 'with dividends' | 'with payouts' | 'with interest'
+/**
+ * What a change of a price counts. A holder's return is never shown beside a price's without both being named;
+ * a price turned into the reader's money says which: `price, in euros`.
+ */
+export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'with payouts' | 'with interest'
 
 export type InstrumentChange = {
   value: number
-  unit: 'percent' | 'points'
+  /** `number` for a ratio with no unit of its own: a price of 20.8 years of earnings, 2.3 more than before. */
+  unit: 'percent' | 'points' | 'number'
   /** The period it covers, as it reads after the number: "in 1 day", "in 5 years". */
   period: string
   /** `price` takes the up and down colours. Inflation, unemployment and yields are `neutral`. */
@@ -59,8 +63,14 @@ export type InstrumentValue = {
   releasedOn?: InstrumentDate
 }
 
+/**
+ * What another instrument that follows this one did, for an instrument whose own level may not be
+ * shown: changes only, with the name and the day they belong to.
+ */
+export type InstrumentThrough = { name: string; changes: readonly InstrumentChange[]; dateLabel: string; date: InstrumentDate }
+
 /** A main value under some choices: `{ for: { currency: 'EUR', known: '2024-12-31' }, value, change }`. */
-export type InstrumentView = { for: Partial<Record<ViewParam, string>> } & Pick<InstrumentIdentity, 'value' | 'change'>
+export type InstrumentView = { for: Partial<Record<ViewParam, string>> } & Pick<InstrumentIdentity, 'value' | 'change' | 'through'>
 
 export type InstrumentIdentity = {
   kind: InstrumentKind
@@ -76,6 +86,8 @@ export type InstrumentIdentity = {
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null
+  /** In place of a value: the changes of one that follows it. */
+  through?: InstrumentThrough
   /**
    * What the band says under the page-wide choices that alter it: the same figure in another
    * currency, on a past date, or both at once. The first one is `identity` itself.

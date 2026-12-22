@@ -68,14 +68,14 @@ export function formatSignedInstrumentValue(value: number, unit: InstrumentUnit,
   return value > 0 && /[1-9]/.test(text) ? `+${text}` : text
 }
 
-/** "+4.2%" for a price, "+0.40 pts" for a rate or a yield. */
+/** "+4.2%" for a price, "+0.40 pts" for a rate or a yield, "+2.3" for a ratio. */
 export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 'unit' | 'decimals'>): string {
   // A day's move is often under 1%, where one decimal says too little.
   if (change.unit === 'percent' && Math.abs(change.value) < 1) {
     const text = `${decimals(Math.abs(change.value), 2)}%`
     return /[1-9]/.test(text) ? `${change.value < 0 ? MINUS : '+'}${text}` : text
   }
-  return formatSignedInstrumentValue(change.value, change.unit === 'points' ? { kind: 'points', decimals: change.decimals } : { kind: 'percent' })
+  return formatSignedInstrumentValue(change.value, change.unit === 'percent' ? { kind: 'percent' } : { kind: change.unit === 'points' ? 'points' : 'index', decimals: change.decimals })
 }
 
 /** `Dec 18, 2026`, or `Nov 2026` for a monthly figure. */

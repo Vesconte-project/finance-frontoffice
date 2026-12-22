@@ -18,6 +18,8 @@ import styles from './InstrumentBand.module.css'
  * the page below does not say (`lineEnd` and `releasedOn` are left out). It carries no watchlist,
  * export or display currency, which take tickers.
  *
+ * An instrument whose level may not be shown says what one that follows it did (`identity.through`).
+ *
  * Usage: through `InstrumentFrame`. The page-wide choices are the ones the tab offers
  * (`OfferedChoices`). What the band says under them is `identity.views`.
  */
@@ -28,7 +30,7 @@ export default function InstrumentBand({
   identity: InstrumentIdentity
   basePath: string
 }) {
-  const { name, code, line, lineEnd, value } = identity
+  const { name, code, line, lineEnd, value, through } = identity
   return (
     <section className={chrome.chrome} data-ticker-hero="" data-instrument-band={identity.kind} aria-label={`${name} research`}>
       <div className={chrome.content}>
@@ -46,7 +48,7 @@ export default function InstrumentBand({
                 <div className={identityStyles.body} data-arrival-part="identity">
                   <h1 className={identityStyles.name} title={name} data-ticker-name="">{name}</h1>
                   <div className={identityStyles.line}>
-                    {code || value ? (
+                    {code || value || through ? (
                       <span className={identityStyles.quote} data-ticker-quote="">
                         <BandQuote identity={identity} />
                       </span>
