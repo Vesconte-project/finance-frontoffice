@@ -11,6 +11,7 @@ import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
 import ChapterPair from '@/components/instruments/ChapterPair'
 import ExposureLedger from '@/components/instruments/ExposureLedger'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ForecastMisses from '@/components/instruments/market/ForecastMisses'
@@ -19,7 +20,6 @@ import RegionBars from '@/components/instruments/market/RegionBars'
 import PanelPair from '@/components/instruments/PanelPair'
 import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
-import StudyChart from '@/components/instruments/StudyChart'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -54,21 +54,14 @@ function Overview({ view }: { view: BoardView }) {
   const kinds = ['asTraded', 'afterInflation'] as const
   return (
     <InstrumentPage
-      lead={(
-        <StudyChart
-          title="Price"
-          choice="Money"
-          views={[{ key: 'asTraded', label: 'Price', meta: `${grade} spot, US$ a barrel`, view: study.asTraded }, { key: 'afterInflation', label: 'After inflation', meta: `${grade} spot, in Nov 2026 US$`, view: study.afterInflation }]}
-          defaultRange="5Y"
-        />
-      )}
+      lead={<InstrumentHero label="Price" view={study} context={`${grade}, US$ a barrel`} defaultRange="5Y" />}
     >
-      <ResearchChapter id="returns" label="Change by period" measure={MEASURES.revenue}>
+      <ResearchChapter id="returns" label="Change by period">
         <InstrumentPanel meta={`${grade} spot, to ${formatInstrumentDate(LAST_DAY)}`}>
           <RankedBars ariaLabel="Change of the price by period" unit={PERCENT} signed="price" rows={page.returns} />
         </InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="falls" label="Deepest falls" measure="var(--down)">
+      <ResearchChapter id="falls" label="Deepest falls">
         <SwitchPanel
           metas={{ asTraded: `${grade} spot, daily closes`, afterInflation: `${grade} spot, in Nov 2026 US$` }}
           choices={[money]}
@@ -76,7 +69,7 @@ function Overview({ view }: { view: BoardView }) {
         />
       </ResearchChapter>
       <ChapterPair>
-        <ResearchChapter id="after-reports" label="Storage report reaction" measure={MEASURES.dividends}>
+        <ResearchChapter id="after-reports" label="Storage report reaction">
           <SwitchPanel
             meta="One dot a weekly report, 2 years"
             choices={[{ key: 'days', label: 'Period', options: options(['1', '1 day'], ['5', '1 week']) }]}
@@ -92,7 +85,7 @@ function Overview({ view }: { view: BoardView }) {
             ))}
           />
         </ResearchChapter>
-        <ResearchChapter id="when-others-fall" label="Oil and other assets" measure={MEASURES.revenue}>
+        <ResearchChapter id="when-others-fall" label="Oil and other assets">
           <SwitchPanel
             meta="One dot a quarter"
             choices={[{ key: 'other', label: 'Compare', options: options(['shares', 'Shares'], ['bonds', 'Bonds']) }]}
@@ -110,9 +103,7 @@ function Overview({ view }: { view: BoardView }) {
           />
         </ResearchChapter>
       </ChapterPair>
-      <ResearchChapter id="related" label="Related" measure={MEASURES.dividends}>
-        <Related name="oil" connections={page.connections} />
-      </ResearchChapter>
+      <Related name="Oil" line={page.lastYear} connections={page.connections} />
     </InstrumentPage>
   )
 }

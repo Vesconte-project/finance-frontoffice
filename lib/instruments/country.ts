@@ -98,6 +98,8 @@ export type CountryOverview = {
   /** The market's last 90 days, and what changed in them. */
   recent: { points: readonly SeriesPoint[]; marks: readonly LineMark[]; unit: InstrumentUnit; name: string }
   connections: readonly Connection[]
+  /** The market's own last 12 months as a small line, behind the ones of what it moves with. */
+  lastYear: Connection['mini']
 }
 
 /* ---------- Companies ---------- */

@@ -194,6 +194,8 @@ export type Connection = {
   key: string
   kind: InstrumentKind
   name: string
+  /** The name where there is little room, on the orbit: "QAE", "Krone". */
+  short?: string
   href?: string
   /** Why it is here: "reports in EUR". A connection without one is not shown. */
   basis: string

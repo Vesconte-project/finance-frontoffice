@@ -1,0 +1,40 @@
+/* The Rankings page's rows in the width a chapter leaves beside its card. */
+.board {
+  --row-columns: 32px 168px minmax(0, 1fr) 44px;
+  --row-gap: 18px;
+  --row-inset: 4px;
+  container: top-ranked / inline-size;
+  min-width: 0;
+}
+
+/* On a phone too: here the card stands under the rows, not in one of them. */
+.card.card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.all {
+  margin: 0.875rem 0 0;
+  font-size: 0.875rem;
+}
+
+.all a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.all a:hover {
+  text-decoration: underline;
+}
+
+/* The same queries as the Rankings page: the three scores become narrow columns. */
+@media (max-width: 599px), (max-width: 699px) and (min-height: 481px) {
+  .board {
+    --row-columns: 22px minmax(0, 1fr) auto 30px;
+    --row-gap: 10px;
+    --row-inset: 10px;
+    --part: 42px;
+  }
+}

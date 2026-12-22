@@ -20,6 +20,11 @@ export type OrbitInput = {
   hidden: number
   /** Regions by the share of the company's ties, largest first; orders the other sectors. */
   zoneOrder?: readonly string[]
+  /**
+   * How distance follows a tie. `root`, a company's: most ties are weak once the market is taken
+   * out, and get more room. `even`: raw ties, spread over the whole of 0 to 1, get equal room.
+   */
+  scale?: 'root' | 'even'
 }
 
 export type OrbitGeometry = {
@@ -131,6 +136,8 @@ export function orbitStrength(correlation: number): number {
 
 /** The guide rings, the same on every page. */
 export const ORBIT_RINGS = [0.5, 0.25, 0.1] as const
+/** The same for raw ties. */
+export const EVEN_RINGS = [0.75, 0.5, 0.25] as const
 
 type Group = { zoneId: string | null; ties: OrbitTie[]; units: number; weight: number }
 
@@ -209,7 +216,8 @@ export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
   // One fixed scale: the same distance always means the same correlation, on every page.
   const near = inner + 6
   const far = outer - 8
-  const radiusOf = (value: number) => near + orbitReach(value) * (far - near)
+  const even = input.scale === 'even'
+  const radiusOf = (value: number) => near + (even ? 1 - Math.max(0, Math.min(1, value)) : orbitReach(value)) * (far - near)
   // Hidden ties are weaker than every visible one, so they sit outside the weakest visible tie.
   const weakest = input.ties.length ? Math.max(...input.ties.map((tie) => radiusOf(tie.correlation))) : near
   const ghostFrom = Math.min(weakest + 12, outer - 22)
@@ -268,7 +276,8 @@ export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
     })
   })
   // On a phone the rings sit close together: the middle one keeps its circle but not its number.
-  const rings = ORBIT_RINGS.map((value) => ({ radius: round(radiusOf(value)), value, labelled: !compact || value !== 0.25 }))
+  // Raw ties sit in every direction, so their rings are read from the card, not from numbers among them.
+  const rings = (even ? EVEN_RINGS : ORBIT_RINGS).map((value) => ({ radius: round(radiusOf(value)), value, labelled: !even && (!compact || value !== 0.25) }))
   const ringAngle = (sectors[0]?.start ?? TOP) - GAP / 2
   return { box, centre, core, inner, outer, sectors, nodes, ghosts, rings, ringAngle }
 }

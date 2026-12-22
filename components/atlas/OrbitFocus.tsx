@@ -6,7 +6,23 @@ import { X } from 'lucide-react'
 import styles from './RelationshipOrbit.module.css'
 
 export type OrbitZone = { label: string; hue: number }
-export type OrbitCompany = { symbol: string; name: string | null; zoneId: string | null; correlation: number }
+export type OrbitCompany = {
+  symbol: string
+  name: string | null
+  zoneId: string | null
+  /** How strongly it moves with the centre, 0–1. With `opposite`, how strongly it moves against it. */
+  correlation: number
+  opposite?: boolean
+  /** Its page, when it is not a company's relationships. */
+  href?: string
+  /** Why the two are tied, in place of the region: "78% of its revenue". */
+  basis?: string
+  /** What it did meanwhile, under the value. */
+  detail?: ReactNode
+}
+
+export const orbitHref = (tie: OrbitCompany | undefined, symbol: string) => tie?.href ?? `/stocks/${encodeURIComponent(symbol)}/relationships`
+export const orbitValue = (tie: OrbitCompany) => `${tie.opposite ? '\u2212' : ''}${tie.correlation.toFixed(2)}`
 
 type Focus = {
   symbol: string
@@ -17,6 +33,8 @@ type Focus = {
   active: string | null
   /** The company the reading shows: the active one, else the last one read. */
   reading: OrbitCompany | null
+  /** The company read beside the orbit before any is pointed at; without one, the card says what to do. */
+  rest?: string
   setActive: (symbol: string | null) => void
   clear: () => void
 }
@@ -30,7 +48,7 @@ export const hueStyle = (zones: Record<string, OrbitZone>, zoneId: string | null
   ({ '--h': zoneId ? zones[zoneId]?.hue ?? 210 : 210 }) as CSSProperties
 
 /** Shares which company is in focus between the orbit and its reading, wherever the reading sits. */
-export function OrbitFocusProvider({ symbol, zoneId, zones, ties, children }: Omit<Focus, 'active' | 'reading' | 'setActive' | 'clear'> & { children: ReactNode }) {
+export function OrbitFocusProvider({ symbol, zoneId, zones, ties, rest, children }: Omit<Focus, 'active' | 'reading' | 'setActive' | 'clear'> & { children: ReactNode }) {
   const [active, setActiveState] = useState<string | null>(null)
   const [last, setLast] = useState<string | null>(null)
   const value = useMemo<Focus>(() => {
@@ -40,6 +58,7 @@ export function OrbitFocusProvider({ symbol, zoneId, zones, ties, children }: Om
       zoneId,
       zones,
       ties,
+      rest,
       active,
       reading: find(active) ?? find(last),
       setActive: (next) => {
@@ -51,7 +70,7 @@ export function OrbitFocusProvider({ symbol, zoneId, zones, ties, children }: Om
         setLast(null)
       },
     }
-  }, [symbol, zoneId, zones, ties, active, last])
+  }, [symbol, zoneId, zones, ties, rest, active, last])
   return <OrbitFocusContext.Provider value={value}>{children}</OrbitFocusContext.Provider>
 }
 
@@ -68,7 +87,8 @@ export function useOrbitFocus(): Focus {
  * over the bottom of the orbit, opened by a tap.
  */
 export function OrbitReading({ variant }: { variant: 'aside' | 'overlay' }) {
-  const { symbol, zoneId, zones, reading, clear } = useOrbitFocus()
+  const { symbol, zoneId, zones, ties, rest, reading: read, clear } = useOrbitFocus()
+  const reading = read ?? (variant === 'aside' && rest ? ties.find((tie) => tie.symbol === rest) ?? null : null)
   if (!reading) {
     if (variant === 'overlay') return null
     return (
@@ -93,16 +113,17 @@ export function OrbitReading({ variant }: { variant: 'aside' | 'overlay' }) {
       {reading.name ? <p className={styles.readingName}>{reading.name}</p> : null}
       <p className={styles.readingRegion} style={hueStyle(zones, reading.zoneId)}>
         {zoneName(zones, reading.zoneId)}
-        <span>{sameRegion ? `· same region as ${symbol}` : `· not ${symbol}'s region`}</span>
+        <span>{reading.basis ? `· ${reading.basis}` : sameRegion ? `· same region as ${symbol}` : `· not ${symbol}'s region`}</span>
       </p>
       <div className={styles.readingValue}>
-        <strong>{reading.correlation.toFixed(2)}</strong>
+        <strong>{orbitValue(reading)}</strong>
         <span className={styles.readingScale} aria-hidden="true">
           <span style={{ width: `${value * 100}%` }} />
         </span>
         <span className={styles.readingEnds} aria-hidden="true"><span>0</span><span>1</span></span>
       </div>
-      <Link prefetch={false} className={styles.readingLink} href={`/stocks/${encodeURIComponent(reading.symbol)}/relationships`}>
+      {reading.detail}
+      <Link prefetch={false} className={styles.readingLink} href={orbitHref(reading, reading.symbol)}>
         Open {reading.symbol} →
       </Link>
     </div>

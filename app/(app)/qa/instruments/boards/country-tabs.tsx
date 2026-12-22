@@ -20,11 +20,12 @@ import ReturnStory from '@/components/instruments/country/ReturnStory'
 import StateRows from '@/components/instruments/country/StateRows'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import ChapterPair from '@/components/instruments/ChapterPair'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
-import StudyChart from '@/components/instruments/StudyChart'
+import TopRanked from '@/components/instruments/TopRanked'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { useViewParams } from '@/hooks/useViewValue'
@@ -32,10 +33,11 @@ import { everyOption } from '@/lib/choice'
 import type { CompanySet, CompanySort } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import {
-  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, countryStudy, marketFrame, outsideEarners, RELEASE_MEASURES,
+  biggestDays, companyList, countryCalendar, countryCompanies, countryOverview, countryRanking, countryStudy, marketFrame, outsideEarners, RELEASE_MEASURES,
   releaseMoves, RETURN_PERIODS, returnDates, returnWindow, WINDOWS, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
 } from '@/lib/qa/instruments/country'
 import { countryFigures } from '@/lib/qa/instruments/countries'
+import { MONEY_NAMES } from '@/lib/qa/instruments/reader-money'
 import { countryViews } from '@/lib/qa/instruments/choices'
 import { viewOptions } from '@/lib/view-params'
 import { readCountryChoice } from './country-choices'
@@ -67,26 +69,28 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
   const strongest = links.rows[0]
   const highest = pairs[0]
   const story = returnWindow(slug, choice, from, to), onDates = (bought: string, sold: string) => setChosen({ from: bought, to: sold })
-  // Three tops are being compared on Portugal; Japan keeps the one before.
-  const study = slug === 'portugal' ? countryStudy(slug, choice) : null
+  // The new first chapter is being tried on Portugal; Japan keeps the one before.
+  const study = slug === 'portugal' ? countryStudy(slug, choice) : null, ranking = countryRanking(slug, choice.currency)
   return (
     <InstrumentPage
       facts={study ? undefined : view.facts}
       lead={study
-        ? <StudyChart title={`${formatInstrumentValue(story.put, { kind: 'money', currency: choice.currency }).replace(/\.00$/, '')} invested`} views={[{ key: 'value', label: 'Value', meta: null, view: study }]} defaultRange="10Y" onRange={(key) => setChosen({ from: start(key as WindowKey), to: '' })} />
+        ? <InstrumentHero label="Stock market" view={study} context={`with dividends, in ${MONEY_NAMES[choice.currency]}`} defaultRange="10Y" onRange={(key) => setChosen({ from: start(key as WindowKey), to: '' })} />
         : <ReturnStory view={story} dates={dates} windows={windows} onChange={onDates} />}
       rail={study ? undefined : <ConnectedTo connections={view.connections} miniPeriod="12 months" />}
     >
       {study ? (
-        <ResearchChapter id="sources" label="Return by source" measure={COLOURS.revenue}>
-          <ReturnParts view={story} dates={dates} onChange={onDates} />
-        </ResearchChapter>
+        <>
+          <ResearchChapter id="sources" label="Return by source">
+            <ReturnParts view={story} dates={dates} onChange={onDates} />
+          </ResearchChapter>
+          <TopRanked label="Company rankings" rows={ranking.rows} first={ranking.first} read={(symbol) => ({ status: 'ok', company: ranking.companies[symbol] })} />
+        </>
       ) : null}
       <LeadBlock lead={view.lead} />
       <ResearchChapter
         id="market-economy"
         label="Market and economy"
-        measure={COLOURS.revenue}
         actions={<ChoiceControl label="Market measure" value={by} onChange={setBy} options={[{ key: 'value', label: 'Value' }, { key: 'profit', label: 'Profit' }]} />}
         lead={<LeadStat label={highest.name} value={percent(highest.market)} context={`of the market’s ${by}, ${percent(highest.output)} of output`} />}
       >
@@ -94,34 +98,31 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
           <MatchedColumns ariaLabel="Sectors in the market and the economy" left="Stock market" right="Economy" parts={pairs.map((pair) => ({ key: pair.key, name: pair.name, left: pair.market, right: pair.output, gap: pair.gap }))} />
         </InstrumentPanel>
       </ResearchChapter>
-      <ChapterPair>
-        <ResearchChapter id="state" label="Economic indicators" measure={COLOURS.dividends}>
-          <InstrumentPanel>
-            <StateRows name={countryFigures(slug).name} rows={view.state} />
-          </InstrumentPanel>
-        </ResearchChapter>
-        <ResearchChapter
-          id="moves-with"
-          label="Correlation"
-          measure={COLOURS.revenue}
-          actions={<ChoiceControl label="Period" value={period} onChange={setPeriod} options={view.links.map((item) => ({ key: item.key, label: item.key }))} />}
-        >
-          <InstrumentPanel note="Weekly changes; 1 moves together, −1 opposite">
-            <LeadStat label={strongest.name} value={formatInstrumentValue(strongest.value ?? 0, LINK)} context={`over ${links.label}`} />
-            <RankedBars ariaLabel="Correlation with others" unit={LINK} signed="neutral" max={1} rows={links.rows} miniDomain={[-1, 1]} miniLabel="1-year link, through 5 years" />
-          </InstrumentPanel>
-        </ResearchChapter>
-      </ChapterPair>
-      <ResearchChapter id="changed" label="Changes, last 90 days" measure={COLOURS.revenue}>
+      {study ? null : (
+        <ChapterPair>
+          <ResearchChapter id="state" label="Economic indicators">
+            <InstrumentPanel>
+              <StateRows name={countryFigures(slug).name} rows={view.state} />
+            </InstrumentPanel>
+          </ResearchChapter>
+          <ResearchChapter
+            id="moves-with"
+            label="Correlation"
+            actions={<ChoiceControl label="Period" value={period} onChange={setPeriod} options={view.links.map((item) => ({ key: item.key, label: item.key }))} />}
+          >
+            <InstrumentPanel note="Weekly changes; 1 moves together, −1 opposite">
+              <LeadStat label={strongest.name} value={formatInstrumentValue(strongest.value ?? 0, LINK)} context={`over ${links.label}`} />
+              <RankedBars ariaLabel="Correlation with others" unit={LINK} signed="neutral" max={1} rows={links.rows} miniDomain={[-1, 1]} miniLabel="1-year link, through 5 years" />
+            </InstrumentPanel>
+          </ResearchChapter>
+        </ChapterPair>
+      )}
+      <ResearchChapter id="changed" label="Changes, last 90 days">
         <InstrumentPanel title={view.recent.name} meta="Close">
           <RecentChanges recent={view.recent} />
         </InstrumentPanel>
       </ResearchChapter>
-      {study ? (
-        <ResearchChapter id="related" label="Related" measure={COLOURS.dividends}>
-          <Related name={countryFigures(slug).name} connections={view.connections} />
-        </ResearchChapter>
-      ) : null}
+      {study ? <Related name={countryFigures(slug).name} line={view.lastYear} connections={view.connections} /> : null}
     </InstrumentPage>
   )
 }

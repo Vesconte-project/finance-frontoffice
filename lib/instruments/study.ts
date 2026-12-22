@@ -1,28 +1,17 @@
 import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesMark, SeriesPoint, SeriesRange } from './view'
 
 /**
- * What the main chart of an instrument page is drawn from (`StudyChart`): the subject over
- * time with its own facts on it, and one measure that explains it on the same dates. Every
- * high, low, fall and usual range arrives as a field.
+ * What the first chapter of an instrument page is drawn from (`InstrumentHero`): the subject
+ * over time, and the few readings it is studied by, each with its own history and its usual
+ * range. Every usual range, place and change arrives as a field.
  */
 
-export type StudyRange = SeriesRange & {
-  /** The highest and lowest day of the first line in the range. */
-  high: SeriesPoint
-  low: SeriesPoint
-  /** Its deepest fall in the range, from the high before it to its lowest day; percent. */
-  fall?: { from: InstrumentDate; low: InstrumentDate; depth: number } | null
-}
-
-/** Something still to come, drawn on its date to the right of the last day. */
-export type StudyEvent = { key: string; date: InstrumentDate; label: string; /** "Expected 2.8%". */ facts?: readonly { label: string; value: string }[] }
-
-/** One measure for the lower pane, on the same dates as the subject. */
+/** One reading: a row beside the chart, and the lower pane when it is the chosen one. */
 export type StudyMeasure = {
   key: string
-  /** One or two words, on the control: "Valuation". */
+  /** One or two words, on the row: "Valuation". */
   label: string
-  /** What is counted: "Price to expected profit". */
+  /** What is counted, over the lower pane: "Price to expected profit". */
   name: string
   href?: string
   unit: InstrumentUnit
@@ -30,7 +19,9 @@ export type StudyMeasure = {
   /** `steps` for a figure in force until the next one. */
   draw?: 'line' | 'steps'
   /** The usual range: one for all dates, or one for each. */
-  usual?: { label: string } & ({ low: number; high: number } | { points: readonly { date: InstrumentDate; low: number; high: number }[] })
+  usual?: { low: number; high: number } | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+  /** Where today's value stands: its lowest and highest, and the usual range of today. */
+  place: { low: number; high: number; usual: readonly [low: number, high: number] }
 }
 
 export type StudyView = {
@@ -38,11 +29,13 @@ export type StudyView = {
   series: readonly InstrumentSeries[]
   unit: InstrumentUnit
   /** Shortest first. */
-  ranges: readonly StudyRange[]
-  /** What happened, as dots on the line that are read one at a time. `label` names them all. */
-  marks?: { label: string; items: readonly SeriesMark[] }
-  /** Soonest first. */
-  next: readonly StudyEvent[]
+  ranges: readonly SeriesRange[]
+  /** What happened, read with its day. */
+  marks?: readonly SeriesMark[]
+  /** What comes next for it: "Storage report". */
+  next?: { label: string; date: InstrumentDate; href?: string }
   /** The first is shown first. */
   measures: readonly StudyMeasure[]
+  /** What the shaded range of every reading is: "Usual range, 20 years". */
+  usualLabel: string
 }

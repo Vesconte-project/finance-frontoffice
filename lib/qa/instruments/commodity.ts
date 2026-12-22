@@ -6,12 +6,12 @@ import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import { asKnownOn } from '../../instruments/known'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
-import type { StudyMeasure, StudyRange, StudyView } from '../../instruments/study'
+import type { StudyMeasure, StudyView } from '../../instruments/study'
 import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { priceOf } from './companies'
-import { tieOf } from './country'
-import { changeFact, changeOver, datesOf, extremesOf, fallsOf, fewerDays, latest, middleHalf, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
+import { marketIn, tieOf } from './country'
+import { beside, changeFact, changeOver, datesOf, fallsOf, fewerDays, latest, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, standing, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
 import { sharesWhenMoved } from './moved'
 import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
@@ -174,20 +174,23 @@ function quarterDots(points: readonly SeriesPoint[], other: readonly SeriesPoint
 }
 
 /** The link with oil's price over one year, by weekly changes. Portugal's is on its own page. */
-const OIL_TIES: Readonly<Record<string, number>> = { qano: 0.8, qado: 0.7, qawj: -0.5, qaaf: -0.3, fund: 0.3, no: 0.5, pt: tieOf('portugal', 'oil'), nok: 0.6, gold: 0.2, cpi: 0.4 }
-const tied = (links: readonly Connection[]): Connection[] => links.map((link) => ({ ...link, tie: OIL_TIES[link.key] }))
-const OIL_LINKS: readonly Connection[] = tied([
-  { key: 'qano', kind: 'company', name: 'Qa Northern Oil plc', href: '/stocks/QANO', basis: 'oil is 78% of its revenue', ...trendOver(priceOf('QANO'), '1Y', PRICE_CHANGE) },
-  { key: 'qaaf', kind: 'company', name: 'Qa Air Freight', href: '/stocks/QAAF', basis: 'fuel is 27% of its costs', ...trendOver(priceOf('QAAF'), '1Y', PRICE_CHANGE) },
-  { ...OIL.connections[0] },
-  { key: 'no', kind: 'country', name: 'Norway', href: boardHref('country', 'norway'), basis: 'net oil exports are 13.4% of GDP' },
-  { ...OIL.connections[1] },
-  { key: 'nok', kind: 'currency', name: 'Norwegian krone', href: boardHref('currency', 'norwegian-krone'), basis: 'has moved closest with oil' },
-  { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold', 'supply-demand'), basis: 'also priced in US dollars', ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
-  { key: 'qado', kind: 'company', name: 'Qa Delta Offshore', href: '/stocks/QADO', basis: 'oil is 84% of its revenue' },
-  { key: 'qawj', kind: 'company', name: 'Qa West Airlines', href: '/stocks/QAWJ', basis: 'fuel is 31% of its costs' },
-  { ...OIL.connections[2] },
-])
+const OIL_LINKS: readonly Connection[] = [
+  { key: 'qano', kind: 'company', name: 'Qa Northern Oil plc', short: 'QANO', href: '/stocks/QANO', basis: 'oil is 78% of its revenue', tie: 0.8, ...beside(wti, 0.8, changeOver(priceOf('QANO'), '1Y', PRICE_CHANGE)!.value, 41) },
+  { key: 'qado', kind: 'company', name: 'Qa Delta Offshore', short: 'QADO', href: '/stocks/QADO', basis: 'oil is 84% of its revenue', tie: 0.7, ...beside(wti, 0.7, 14.2, 42) },
+  { key: 'qarf', kind: 'company', name: 'Qa Gulf Refining', short: 'QARF', href: '/stocks/QARF', basis: 'turns oil into fuel', tie: 0.4, ...beside(wti, 0.4, 5.1, 43) },
+  { key: 'qaof', kind: 'fund', name: 'Qa Oil Producers ETF', short: 'QAOF', href: '/stocks/QAOF', basis: 'holds 41 oil producers', tie: 0.7, ...beside(wti, 0.7, 9.6, 44) },
+  { ...OIL.connections[0], short: 'QAWLD', tie: 0.3 },
+  { key: 'nok', kind: 'currency', name: 'Norwegian krone', short: 'Krone', href: boardHref('currency', 'norwegian-krone'), basis: 'oil is half of its exports', tie: 0.6, ...beside(wti, 0.6, 3.4, 45) },
+  { key: 'cad', kind: 'currency', name: 'Canadian dollar', short: 'Canada $', href: boardHref('currency', 'canadian-dollar'), basis: 'oil is its largest export', tie: 0.4, ...beside(wti, 0.4, 1.7, 46) },
+  { key: 'no', kind: 'country', name: 'Norway', href: boardHref('country', 'norway'), basis: 'net oil exports are 13.4% of GDP', tie: 0.5, ...beside(wti, 0.5, 11.8, 47) },
+  { ...OIL.connections[1], tie: tieOf('portugal', 'oil'), ...trendOver(marketIn('portugal', 'EUR'), '1Y', PRICE_ONLY) },
+  { key: 'gas', kind: 'commodity', name: 'Natural gas', short: 'Gas', href: boardHref('commodity', 'natural-gas'), basis: 'often comes from the same wells', tie: 0.3, ...beside(wti, 0.3, -8.3, 48) },
+  { key: 'gold', kind: 'commodity', name: 'Gold', href: boardHref('commodity', 'gold', 'supply-demand'), basis: 'also priced in US dollars', tie: 0.2, ...trendOver(GOLD_PRICE, '1Y', PRICE_CHANGE) },
+  { ...OIL.connections[2], short: 'US inflation', tie: 0.4 },
+  { key: 'qawj', kind: 'company', name: 'Qa West Airlines', short: 'QAWJ', href: '/stocks/QAWJ', basis: 'fuel is 31% of its costs', tie: -0.5, ...beside(wti, -0.5, -7.9, 49) },
+  { key: 'qaaf', kind: 'company', name: 'Qa Air Freight', short: 'QAAF', href: '/stocks/QAAF', basis: 'fuel is 27% of its costs', tie: -0.3, ...beside(wti, -0.3, changeOver(priceOf('QAAF'), '1Y', PRICE_CHANGE)!.value, 50) },
+  { key: 'usd', kind: 'currency', name: 'US dollar', short: 'Dollar', href: boardHref('currency', 'us-dollar'), basis: 'oil is priced in it', tie: -0.3, ...trendOver(DOLLAR_PRICE, '1Y', PRICE_CHANGE) },
+]
 
 const overviews = new Map<Grade, CommodityOverview>()
 export function oilOverview(grade: Grade): CommodityOverview {
@@ -213,6 +216,11 @@ export function oilOverview(grade: Grade): CommodityOverview {
       { key: 'covid', date: '2020-03-11', label: 'Lockdowns' },
       { key: 'ukraine', date: '2022-02-24', label: 'Russia invades Ukraine' },
       { key: 'cuts', date: '2023-04-03', label: 'OPEC+ cuts' },
+      { key: 'extended', date: '2024-06-03', label: 'OPEC+ extends cuts' },
+      { key: 'tariffs', date: '2025-04-03', label: 'US tariffs' },
+      { key: 'more', date: '2025-09-08', label: 'OPEC+ raises output' },
+      { key: 'pause', date: '2026-06-01', label: 'OPEC+ pauses increases' },
+      { key: 'held', date: '2026-11-30', label: 'OPEC+ holds output' },
     ],
     drivers: {
       price: lines(recent(price), grade, SHORT),
@@ -226,6 +234,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
     reports: { '1': reportsOf(price, 1), '5': reportsOf(price, 5) },
     withOthers: { shares: quarterDots(price, FUND.series.find((series) => series.key === 'price')!.points), bonds: quarterDots(price, bonds) },
     connections: OIL_LINKS,
+    lastYear: trendOver(price, '1Y', PRICE_CHANGE).mini,
   }
   overviews.set(grade, view)
   return view
@@ -235,19 +244,25 @@ export function oilOverview(grade: Grade): CommodityOverview {
 
 /** Of each week, the lowest and highest of the same week in the five years before, once there are five. */
 const usualWeeks = US_CRUDE.filter((point) => point.date >= '2020').map((point) => { const same = sameWeek(US_CRUDE, point.date).map((item) => item.value); return { date: point.date, low: Math.min(...same), high: Math.max(...same) } })
+const SPARE_OUTPUT = monthlySeries('2010-01', { seed: 1129, noise: 0.18, absolute: true, decimals: 2, through: [['2010-01', 4.4], ['2011-09', 2.4], ['2016-06', 1.3], ['2018-10', 1.6], ['2020-06', 8.8], ['2022-08', 2.1], ['2024-02', 4.6], ['2025-12', 3.4], [LAST_MONTH, 2.9]] })
+const STOCKS_YEARS = US_CRUDE.filter((point) => point.date >= '2021-12-18').map((point) => point.value)
+/** The spare output of the producers' group, and what the first year of futures says against today: above zero, oil now costs more than oil later. */
+const FUTURES_GAP = weeklySeries('2006-01-06', { seed: 1181, noise: 0.9, absolute: true, memory: 0.93, decimals: 1, through: [['2006-01-06', -6.2], ['2009-01-16', -21], ['2011-03-04', 3.1], ['2013-08-30', 9.8], ['2015-02-06', -13.4], ['2018-05-25', 5.2], ['2020-04-24', -28], ['2022-03-11', 19.6], ['2024-04-12', 7.4], ['2025-10-17', 2.1], [LAST_DAY, 3.2]] })
+const OIL_REAL = afterInflation(monthEnds(wti).map((point) => ({ date: point.date.slice(0, 7), value: point.value })))
 const OIL_MEASURES: readonly StudyMeasure[] = [
-  { key: 'stocks', label: 'Storage', name: 'US crude in storage, million barrels', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1 }, points: US_CRUDE, usual: { label: 'Same week, 5 years before', points: usualWeeks } },
-  { key: 'dollar', label: 'Dollar', name: 'US dollar by trade, index', unit: { kind: 'index', decimals: 1 }, points: DOLLAR_PRICE, usual: { label: 'Middle half of 20 years', ...middleHalf(DOLLAR_PRICE) } },
+  {
+    key: 'stocks', label: 'Storage', name: 'US crude in storage, million barrels', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1 }, points: US_CRUDE, usual: { points: usualWeeks },
+    place: { low: Math.min(...STOCKS_YEARS), high: Math.max(...STOCKS_YEARS), usual: [usualWeeks.at(-1)!.low, usualWeeks.at(-1)!.high] },
+  },
+  { key: 'spare', label: 'Spare output', name: 'Output held back, million barrels a day', href: boardHref('commodity', 'crude-oil', 'supply-demand'), unit: { kind: 'index', decimals: 1 }, points: SPARE_OUTPUT, ...standing(SPARE_OUTPUT) },
+  { key: 'futures', label: 'Futures', name: 'Oil now against oil in 12 months', href: boardHref('commodity', 'crude-oil', 'futures'), unit: PERCENT, points: FUTURES_GAP, ...standing(FUTURES_GAP) },
+  { key: 'dollar', label: 'US dollar', name: 'US dollar by trade, index', href: boardHref('currency', 'us-dollar'), unit: { kind: 'index', decimals: 1 }, points: DOLLAR_PRICE, ...standing(DOLLAR_PRICE) },
+  { key: 'real', label: 'After inflation', name: 'Price in Nov 2026 US$', unit: USD, points: OIL_REAL, ...standing(OIL_REAL) },
 ]
-/** The main chart of oil, as traded and in today's money: what happened to it, its next report, and what explains it. */
-export function oilStudy(grade: Grade): Record<'asTraded' | 'afterInflation', StudyView> {
+/** The first chapter of oil: its price, what happened to it, its next report, and the readings it is studied by. */
+export function oilStudy(grade: Grade): StudyView {
   const { price, shocks } = oilOverview(grade)
-  const study = ({ series, ranges }: LinesView): StudyView => ({
-    series, unit: USD, measures: OIL_MEASURES, marks: { label: 'Events', items: shocks },
-    ranges: ranges.map((range): StudyRange => ({ ...range, ...extremesOf(series[0].points.filter((point) => point.date >= range.from)), fall: null })),
-    next: [{ key: 'report', date: stocksOut(LAST_DAY), label: 'Storage report' }],
-  })
-  return { asTraded: study(price.asTraded), afterInflation: study(price.afterInflation) }
+  return { ...price.asTraded, unit: USD, measures: OIL_MEASURES, usualLabel: 'Usual range', marks: shocks, next: { label: 'Storage report', date: stocksOut(LAST_DAY) } }
 }
 
 /* ---------- Producers ---------- */
@@ -325,7 +340,7 @@ export const OIL_SUPPLY: EnergySupply = {
     world: errorsOf(1117, Object.fromEntries(TARGETS.map((year) => [year, yearMean(eiaUse, year)])), { steps: 24, miss: 2.4, name: String, open: { 2026: 23, 2027: 11 } }),
     us: errorsOf(1123, { 2020: 18.2, 2021: 19.9, 2022: 20, 2023: 20.3, 2024: 20.4, 2025: 20.5, 2026: 20.6, 2027: 20.5 }, { steps: 24, miss: 0.7, name: String, open: { 2026: 23, 2027: 11 } }),
   },
-  spare: lines(monthlySeries('2010-01', { seed: 1129, noise: 0.18, absolute: true, decimals: 2, through: [['2010-01', 4.4], ['2011-09', 2.4], ['2016-06', 1.3], ['2018-10', 1.6], ['2020-06', 8.8], ['2022-08', 2.1], ['2024-02', 4.6], ['2025-12', 3.4], [LAST_MONTH, 2.9]] }), 'Output held back', ['5Y', '10Y', 'All'], { unit: 'percent', tone: 'neutral' }),
+  spare: lines(SPARE_OUTPUT, 'Output held back', ['5Y', '10Y', 'All'], { unit: 'percent', tone: 'neutral' }),
   rigs: lines(weeklySeries('2010-01-01', { seed: 1151, noise: 0.02, decimals: 0, memory: 0.92, through: [['2010-01-01', 420], ['2014-10-10', 1590], ['2016-05-27', 318], ['2018-11-16', 885], ['2020-08-14', 175], ['2022-12-02', 625], ['2024-06-07', 492], [LAST_DAY, 418]] }), 'US oil rigs', ['5Y', '10Y', 'All'], { unit: 'percent', tone: 'neutral' }),
 }
 export const STOCK_CHOICES = { products: PRODUCTS, regions: REGIONS }
