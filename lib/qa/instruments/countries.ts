@@ -99,6 +99,9 @@ export function inflationPath(key: string): SeriesPoint[] | null {
 /** All countries' stock markets, in US$ trillions. */
 export const WORLD_VALUE = LINES.reduce((sum, line) => sum + line[7], 0)
 
+/** A country's part of them, in percent. */
+export const shareOfWorld = (key: string) => round((countryFigures(key).value / WORLD_VALUE) * 100)
+
 export const countryHref = (key: string) => boardHref('country', key)
 
 const FIRST_YEAR = 2000

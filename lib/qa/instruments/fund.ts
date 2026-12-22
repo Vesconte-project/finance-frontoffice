@@ -8,7 +8,8 @@ import type { Connection, InstrumentFact, InstrumentSeries, InstrumentUnit, Seri
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, PLACE_SLUGS, PLACES, priceOf, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
 import { latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE, RATIO_CHANGE, trendOver, WITH_PAYOUTS } from './derive'
-import { readerQuote } from './reader-money'
+import { DOLLAR_PRICE, rateBetween } from './prices'
+import { MONEY_NAMES, readerQuote } from './reader-money'
 import { actsLike, afterInflation, amountIn, byCurrency, changeSince, historyViews, inCurrency, inMoney, rangeStart, returnIn } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { EURO, FUND, OIL } from './shell'
@@ -46,8 +47,28 @@ export const PERIODS = (['1D', '1W', '1M', '1Y', '5Y', '10Y'] as const).map((key
 type Period = (typeof PERIODS)[number]['key']
 const from = (period: Period) => (period === '1D' ? '2026-12-17' : rangeStart(period, PRICE[0].date))
 
-/** Its foreign companies gain in dollars when the dollar falls; by about two fifths of the euro's move. */
-const FOREIGN = 0.38
+/* ---------- Each company in its own money ---------- */
+
+/** The money a company's price is in, by where it is based. */
+const MONEY_CODES: Partial<Record<PlaceKey, string>> = { us: 'USD', euro: 'EUR', uk: 'GBP', japan: 'JPY', switzerland: 'CHF', denmark: 'DKK', canada: 'CAD', china: 'CNY' }
+/** US dollars for one unit; a place whose rate the example world does not hold moves as the dollar's partners do together. */
+const DOLLARS = Object.fromEntries((Object.keys(PLACES) as PlaceKey[]).map((place) => {
+  const code = MONEY_CODES[place]
+  return [place, code === 'USD' ? null : code ? rateBetween(code, 'USD') : DOLLAR_PRICE.map(({ date, value }) => ({ date, value: 100 / value }))]
+})) as Record<PlaceKey, SeriesPoint[] | null>
+/** What 1 of its money became in dollars since a date. */
+const moneyMove = (place: PlaceKey, since: string) => (DOLLARS[place] ? 1 + changeSince(DOLLARS[place], since) / 100 : 1)
+/** Where the companies not listed are, and what their moneys became together. */
+const restMove = (since: string) => sum((Object.entries(REST_HOMES) as [PlaceKey, number][]).map(([place, share]) => share * moneyMove(place, since)))
+/** What the companies did over a period, percent: each in its own money, and in dollars; those not listed did what is left of the fund's price. */
+const DID = Object.fromEntries(PERIODS.map(({ key }) => {
+  const since = from(key)
+  const listed = COMPANIES.map((company) => ({ ...company, own: returnOver(company.code, key), dollars: ((1 + returnOver(company.code, key) / 100) * moneyMove(company.base, since) - 1) * 100 }))
+  const rest = changeSince(PRICE, since) - sum(listed.map((company) => (company.weight * company.dollars) / 100))
+  const dollars = (rest / NOT_LISTED) * 100, own = ((1 + dollars / 100) / restMove(since) - 1) * 100
+  return [key, { listed, rest: { own, dollars }, together: (sum(listed.map((company) => company.weight * company.own)) + NOT_LISTED * own) / 100 }]
+})) as Record<Period, { listed: ((typeof COMPANIES)[number] & { own: number; dollars: number })[]; rest: { own: number; dollars: number }; together: number }>
+
 function movesIn(currency: string): MoveGrouping[] {
   const byPeriod = (rows: (period: Period) => SplitPart[]) => Object.fromEntries(PERIODS.map(({ key }) => [key, {
     parts: rows(key), total: { name: 'With payouts', value: totals(key).total },
@@ -56,16 +77,15 @@ function movesIn(currency: string): MoveGrouping[] {
     const total = round(changeSince(inCurrency(REINVESTED, currency), from(period)))
     const inDollars = changeSince(REINVESTED, from(period))
     const payouts = round(inDollars - changeSince(PRICE, from(period)))
-    const foreign = round(changeSince(EURO.series[0].points, from(period)) * FOREIGN)
     // What the companies did in their own money is the same for every reader.
-    const companies = round(round(inDollars) - payouts - foreign)
+    const companies = round(DID[period].together)
     return { total, payouts, companies, currency: round(total - payouts - companies) }
   }
   const ends = (period: Period): SplitPart[] => {
     const { payouts, currency: rate } = totals(period)
     return [...(payouts > 0 ? [{ key: 'payouts', name: 'Payouts', value: payouts }] : []), { key: 'currency', name: 'Currency', value: rate }]
   }
-  const each = (period: Period) => COMPANIES.map((company) => ({ ...company, value: round((company.weight * returnOver(company.code, period)) / 100) }))
+  const each = (period: Period) => DID[period].listed.map((company) => ({ ...company, value: round((company.weight * company.own) / 100) }))
   const grouped = (period: Period, name: (key: string) => { name: string; href?: string }, keyOf: (company: (typeof COMPANIES)[number]) => string, restOf: Record<string, number>, count: number): SplitPart[] => {
     const own = each(period), left = totals(period).companies - sum(own.map((company) => company.value))
     const all = Object.entries(restOf).map(([key, share]) => ({ key, ...name(key), value: round(sum(own.filter((company) => keyOf(company) === key).map((company) => company.value)) + left * share) }))
@@ -106,20 +126,18 @@ const OTHERS: (MemberOthers & { sector: SectorKey })[] = (() => {
     return homes.map(([place, share], order) => ({ sector, cells: { sector: SECTORS[sector], country: PLACES[place] }, count: each[order], weight: REST[sector] * share }))
   })
 })()
-const inYear = COMPANIES.map((company) => ({ ...company, change: returnOver(company.code, '1Y') }))
-/** What the companies not listed did together: the fund's year less what the listed ones and payouts gave. */
-const OTHERS_YEAR = ((round(changeSince(PRICE, from('1Y')) - changeSince(EURO.series[0].points, from('1Y')) * FOREIGN) - sum(inYear.map((company) => (company.weight * company.change) / 100))) / NOT_LISTED) * 100
+/** A company's year in the reader's money, from its own. */
+const yearIn = (dollars: number, currency: string) => returnIn(dollars, from('1Y'), currency)
 /** From this weight on a company has its own tile. */
 const NAMED_FROM = 0.3
 const sectorWeight = (key: SectorKey) => round(REST[key] + sum(COMPANIES.filter((company) => company.sector === key).map((company) => company.weight)))
 const insideIn = (currency: string): TreemapGroup[] => sectorKeys.map((key) => {
-  const reader = (change: number) => returnIn(change, from('1Y'), currency)
-  const own = inYear.map((company) => ({ ...company, change: round(reader(company.change), 1) })).filter((company) => company.sector === key), named = own.filter((company) => company.weight >= NAMED_FROM), small = own.filter((company) => company.weight < NAMED_FROM)
+  const own = DID['1Y'].listed.map((company) => ({ ...company, change: round(yearIn(company.dollars, currency), 1) })).filter((company) => company.sector === key), named = own.filter((company) => company.weight >= NAMED_FROM), small = own.filter((company) => company.weight < NAMED_FROM)
   const rest = round(sectorWeight(key) - sum(named.map((company) => company.weight)))
   const gain = (companies: readonly { weight: number; change: number }[]) => sum(companies.map((company) => company.weight * company.change))
   const members = [
     ...named.map(({ code, name, weight, change }) => ({ key: code, code, name, weight, href: stockHref(code), change })),
-    { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(OTHERS.filter((group) => group.sector === key).map((group) => group.count)), change: round((gain(small) + REST[key] * reader(OTHERS_YEAR)) / rest, 1) },
+    { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(OTHERS.filter((group) => group.sector === key).map((group) => group.count)), change: round((gain(small) + REST[key] * yearIn(DID['1Y'].rest.dollars, currency)) / rest, 1) },
   ]
   return {
     key, name: SECTORS[key], weight: sectorWeight(key), href: boardHref('fund', 'qawld', 'holdings'),
@@ -160,7 +178,7 @@ export const similarIn = (similar: FundOverview['similar'][string], currency: st
 export const costNote = (cost: number, currency: string) => [cost * 100, 10_000].map((value) => formatInstrumentValue(value, { kind: 'money', currency }).replace(/\.00$/, '')).join(' on ')
 
 const converted = (points: readonly SeriesPoint[], currency: string) => {
-  return readerQuote({ counts: 'price', points, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader, 2), period: '1D', style: PRICE_ONLY })
+  return readerQuote({ counts: 'price', points, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader), period: '1D', style: PRICE_ONLY })
 }
 
 const weightIn = (key: PlaceKey) => sum(COMPANIES.map(({ code, sector, weight }) => (weight * (earnsOf(code, sector)[key] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (REST[sector] * (earnsOf('', sector)[key] ?? 0)) / 100))
@@ -178,11 +196,17 @@ const factsIn = (currency: string): InstrumentFact[] => [
   rangeFact(inCurrency(PRICE, currency, 2), '1Y', { kind: 'money', currency }),
 ]
 
+/** A company's price from its own money into the reader's. */
+const inReader = (points: readonly SeriesPoint[], own: string, reader: string) => {
+  const rate = new Map(rateBetween(own, reader).map((point) => [point.date, point.value]))
+  return points.map(({ date, value }) => ({ date, value: value * rate.get(date)! }))
+}
+
 const connectionsIn = (currency: string): Connection[] => {
   const trend = (points: readonly SeriesPoint[], style: typeof PRICE_CHANGE | typeof PRICE_ONLY = PRICE_CHANGE) => trendOver(inCurrency(points, currency), '1Y', currency === 'USD' ? style : { ...style, basis: `price${inMoney(currency)}` })
   const euro = EURO.series[0].points
   return [
-    { key: 'QAQ', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), basis: `${holding('QAQ')}% of the fund`, ...trend(priceOf('QAQ'), PRICE_ONLY) },
+    { key: 'QAQ', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), basis: `${holding('QAQ')}% of the fund`, ...trendOver(inReader(priceOf('QAQ'), 'EUR', currency), '1Y', { ...PRICE_ONLY, basis: `price, in ${MONEY_NAMES[currency]}` }) },
     { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${weightIn('us').toFixed(0)}% of its revenue is earned here` },
     // The other money, for each reader: a euro has no price in euros.
     currency === 'EUR'
@@ -219,7 +243,7 @@ const GONE = [
   { code: 'QATV', name: 'Qa Television', start: 2.7, end: 10, fate: 'failed 2022' },
   { code: 'QAPC', name: 'Qa Personal Computers', start: 3.9, end: 19, fate: 'dropped 2024' },
 ]
-const STARTS: Record<string, number> = { QASW: 0.6, QACS: 0.9, QAOM: 1.2, QANO: 5.1, QAB: 4.6, QAQ: 3.2, QADV: 2.4, QAMO: 1.9, QAFD: 1.8 }
+const STARTS: Record<string, number> = { QASW: 0.6, QACS: 0.9, QAOM: 1.2, QANO: 5.1, QAZB: 4.6, QAQ: 3.2, QADV: 2.4, QAMO: 1.9, QAFD: 1.8 }
 const PATHS = (() => {
   const random = seeded(89)
   const last = QUARTERS.length - 1
@@ -283,11 +307,11 @@ export const COMPANY_COLUMNS: MemberColumn[] = [
   { key: 'country', label: 'Country', filter: true },
 ]
 const YEAR_AGO = QUARTERS.length - 5
-const ROWS: MemberRow[] = COMPANIES.map(({ code, name, weight, sector, base }) => {
+const rowsIn = (currency: string): MemberRow[] => DID['1Y'].listed.map(({ code, name, weight, sector, base, dollars }) => {
   const random = seeded(seedOf(code) + 9)
   const before = PATHS.find((path) => path.code === code)?.values[YEAR_AGO] ?? round(weight * (0.8 + random() * 0.4))
   const isNew = random() < 0.03
-  return { key: code, name, code, href: stockHref(code), weight, cells: { before: isNew ? null : before, return: round(returnOver(code, '1Y'), 1), sector: SECTORS[sector], country: PLACES[base] }, ...(isNew ? { missing: 'Not held then' } : {}) }
+  return { key: code, name, code, href: stockHref(code), weight, cells: { before: isNew ? null : before, return: round(yearIn(dollars, currency), 1), sector: SECTORS[sector], country: PLACES[base] }, ...(isNew ? { missing: 'Not held then' } : {}) }
 })
 
 /* What two funds share: the smaller weight of each company in both. */
@@ -337,10 +361,11 @@ const priced = (key: string, label: string, counts: string, seed: number, throug
 }
 const LOSING: InstrumentSeries = { key: 'losing', label: 'At a loss', points: monthlySeries('2010-01', { seed: 509, noise: 0.05, decimals: 1, through: [['2010-01', 7.8], ['2012-01', 4.1], ['2016-02', 6.9], ['2018-06', 4.4], ['2020-09', 11.6], ['2022-06', 6.2], [LAST_MONTH, 5.1]] }) }
 
-export const QAWLD_HOLDINGS: FundHoldings = {
+/** The table's returns are in the reader's money, as the map's are. */
+export const QAWLD_HOLDINGS_IN: Readonly<Record<string, FundHoldings>> = byCurrency((currency) => ({
   past: PAST,
   concentration: { series: CONCENTRATION, lead: { share: LARGEST_TEN, unit: { kind: 'percent', decimals: 0 }, words: 'of the fund in its largest 10' }, actsLike: actsLike(COMPANIES.map((company) => company.weight)), count: FUND_COUNT },
-  table: { columns: COMPANY_COLUMNS, rows: ROWS, count: FUND_COUNT, rest: NOT_LISTED, others: OTHERS.map(({ cells, count, weight }) => ({ cells, count, weight })) },
+  table: { columns: COMPANY_COLUMNS, rows: rowsIn(currency), count: FUND_COUNT, rest: NOT_LISTED, others: OTHERS.map(({ cells, count, weight }) => ({ cells, count, weight })) },
   overlap: OVERLAP,
   price: {
     measures: [
@@ -350,7 +375,8 @@ export const QAWLD_HOLDINGS: FundHoldings = {
     ],
     covered: 93.4, losing: LOSING, losingRanges: rangesFor([LOSING], ['5Y', 'All'], { ...RATE_CHANGE, decimals: 1 }),
   },
-}
+}))
+export const QAWLD_HOLDINGS = QAWLD_HOLDINGS_IN.USD
 
 /* ---------- Exposure ---------- */
 
@@ -440,7 +466,8 @@ const endOf = (points: readonly SeriesPoint[], year: number) => points.filter((p
 const yearly = (points: readonly SeriesPoint[], year: number) => (endOf(points, year) / endOf(points, year - 1) - 1) * 100
 const LOCAL: ColumnSeries = { key: 'local', name: 'In company currencies' }
 function byYear(currency: string): { key: string; label: string; series: ColumnSeries[]; columns: ColumnItem[] }[] {
-  const local = (year: number) => round(yearly(REINVESTED, year) - yearly(EURO.series[0].points, year) * FOREIGN, 1)
+  const moneys = (year: number) => sum(countries.map(({ key, weight }) => (DOLLARS[key] ? (weight * yearly(DOLLARS[key], year)) / 100 : 0)))
+  const local = (year: number) => round(yearly(REINVESTED, year) - moneys(year), 1)
   const columns = (effect: (year: number) => number) => YEARS.map((year) => ({
     key: String(year), label: String(year), values: [local(year), effect(year)], total: round(local(year) + effect(year), 1),
     ...(year === 2026 ? { open: 'to Dec 18' } : {}),

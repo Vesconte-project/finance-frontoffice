@@ -32,7 +32,7 @@ export const PLACE_SLUGS: Partial<Record<PlaceKey, string>> = { us: 'united-stat
 const NAMED: readonly (readonly [code: string, name: string, sector: SectorKey, base: PlaceKey, weight: number, zone: string])[] = [
   ['QANO', 'Qa Northern Oil plc', 'energy', 'uk', 7.2, 'Oil and gas'],
   ['QAQ', 'Qa Fifteen Years of Quarters Inc.', 'tech', 'euro', 5.9, 'Software'],
-  ['QAB', 'Qa Banco do Atlântico', 'finance', 'euro', 4.1, 'Lending'],
+  ['QAZB', 'Qa Zenith Bank', 'finance', 'us', 4.1, 'Lending'],
   ['QAM', 'Qa Medical', 'health', 'denmark', 3.1, 'Medicines'],
   ['QAR', 'Qa Rail', 'industry', 'us', 2.4, 'Freight'],
   ['QASW', 'Qa Semiconductor Works', 'tech', 'us', 2.2, 'Chips'],
@@ -113,7 +113,7 @@ export const weightOfCompany = (code: string) => COMPANIES.find((company) => com
 
 /** Where a company earns, in percent of its revenue. */
 const EARNS: Record<string, Partial<Record<PlaceKey, number>>> = {
-  QANO: { uk: 26, euro: 24, us: 30, other: 20 }, QAQ: { us: 64, euro: 22, china: 8, other: 6 }, QAB: { euro: 72, us: 6, other: 22 },
+  QANO: { uk: 26, euro: 24, us: 30, other: 20 }, QAQ: { us: 64, euro: 22, china: 8, other: 6 },
   QAM: { us: 55, euro: 24, china: 8, other: 13 }, QASW: { us: 34, china: 30, taiwan: 24, unknown: 12 }, QAR: { us: 92, canada: 8 },
 }
 const SECTOR_EARNS: Record<SectorKey, Partial<Record<PlaceKey, number>>> = {
@@ -151,19 +151,19 @@ const PATHS = new Map(COMPANIES.map(({ code }) => {
   })] as const
 }))
 
-/** A company's return between two stops, in percent. */
+/** A company's return between two stops, in percent of its price in its own money. */
 export function returnBetween(code: string, from: Stop, to: Stop): number {
   const path = PATHS.get(code)!
   return (Math.exp(path[STOPS.indexOf(to)] - path[STOPS.indexOf(from)]) - 1) * 100
 }
 export const FROM: Record<'1D' | '1W' | '1M' | '1Y', Stop> = { '1D': '2026-12-17', '1W': '2026-12-11', '1M': '2026-11-18', '1Y': '2025-12-18' }
-/** Its return over a period; five and ten years are paths of their own. */
+/** Its return over a period, in its own money; five and ten years are paths of their own. */
 export function returnOver(code: string, period: '1D' | '1W' | '1M' | '1Y' | '5Y' | '10Y'): number {
   if (period !== '5Y' && period !== '10Y') return returnBetween(code, FROM[period], LAST_DAY)
   const long = period === '10Y', random = seeded(seedOf(code) + (long ? 10 : 5))
   return (Math.exp(Math.log(long ? 2.2 : 1.45) + normal(random) * (long ? 0.55 : 0.42)) - 1) * 100
 }
-/** Its price through the year, begun at 100: every small line and change of a company is read from it. */
+/** Its price through the year in its own money, begun at 100: every small line and change of a company is read from it. */
 export const priceOf = (code: string): SeriesPoint[] => PATHS.get(code)!.map((value, index) => ({ date: STOPS[index], value: round(100 * Math.exp(value), 4) }))
 
 /** The funds that more than one page, or the search, names. */

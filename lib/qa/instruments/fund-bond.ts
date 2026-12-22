@@ -2,28 +2,24 @@ import type { ColumnItem } from '../../instruments/charts-rows'
 import type { SplitPart, TreemapGroup } from '../../instruments/charts'
 import type { DotItem, MemberColumn, MemberOthers, MemberRow } from '../../instruments/charts-funds'
 import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments/fund'
-import type { InstrumentFact, InstrumentSeries, InstrumentUnit } from '../../instruments/view'
+import type { InstrumentFact, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { FUND_NAMES, stockHref } from './companies'
 import { latest, paidOver, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE } from './derive'
+import { SPREADS, US, yieldOn } from './bonds'
 import { costNote, PERIODS, similarIn } from './fund'
+import { EURO_PRICE } from './prices'
 import { readerQuote } from './reader-money'
 import { actsLike, amountIn, byCurrency, changeSince, historyViews, inCurrency, inMoney, rangeStart, returnIn } from './fund-views'
-import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
-import { allot, round, sum } from './sums'
+import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
+import { allot, monthEnds, round, sum, valueOn } from './sums'
 
-/** One invented bond fund, Qa US Bond ETF: the same page, led by when its bonds fall due. */
+/** One invented bond fund, Qa US Bond ETF: the same page, led by when its bonds fall due. Its yield and its
+ * price both come from the US curve of bonds.ts: where yields rose, its price fell. */
 
-const PRICE = dailySeries('2008-01-02', {
-  seed: 1101, noise: 0.006,
-  through: [['2008-01-02', 76], ['2008-10-31', 71], ['2012-07-25', 86], ['2013-09-05', 80], ['2016-07-08', 87], ['2018-10-05', 79], ['2020-08-04', 91], ['2022-10-24', 68], ['2023-10-19', 66], ['2024-09-16', 74], ['2025-01-14', 70], [LAST_DAY, 73.4]],
-})
-const { payouts: PAYOUTS, reinvested: REINVESTED } = withPayouts(PRICE, 3.7)
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const EXACT: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const COUNT = 10_842
-const DURATION = 6.1
-
 /* ---------- The bonds ---------- */
 
 const GRADES = ['AAA', 'AA', 'A', 'BBB'].map((key) => ({ key, name: key }))
@@ -40,33 +36,73 @@ const ISSUERS: readonly Issuer[] = [
 ]
 const kinds = Object.keys(KINDS) as Kind[]
 const restOf = (kind: Kind) => round(KINDS[kind][1] - sum(ISSUERS.filter((issuer) => issuer[2] === kind).map((issuer) => issuer[4])))
-/** What the price of each kind's bonds gave in "What moved it", of the whole. */
-const PRICE_SHARE: Record<Kind, number> = { government: 0.55, mortgages: 0.23, companies: 0.18, others: 0.04 }
+/* ---------- Yields, and the prices that follow them ---------- */
+
+/** The curve on a day, or on the last one before it that it is known on. */
+const CURVE_DAYS = new Set(US['10y'].map((point) => point.date))
+const curveOn = (date: string, years: number) => yieldOn(CURVE_DAYS.has(date) ? date : [...CURVE_DAYS].filter((day) => day <= date).at(-1)!, years)
+/** The Treasury's bonds by when they fall due: their weight, the years they stand at on the curve, and what a point more takes from their price, percent. */
+const DUE_PARTS = [['1 to 3 years', 13.1, 2, 1.9], ['3 to 5 years', 10.2, 4, 3.7], ['5 to 10 years', 11.9, 7, 6], ['10 to 20 years', 4.3, 15, 10.5], ['Over 20 years', 6.1, 26, 16]] as const
+/** The same for the other kinds, with what they pay above the Treasury, in points. */
+const OTHER_PARTS: Record<Exclude<Kind, 'government'>, { years: number; falls: number; extra: (date: string) => number }> = {
+  mortgages: { years: 6, falls: 5.8, extra: () => 0.75 }, companies: { years: 7, falls: 6.7, extra: (date) => valueOn(SPREADS.investment, date) }, others: { years: 5, falls: 5, extra: () => 0.35 },
+}
+type Part = { kind: Kind; weight: number; falls: number; yieldOn: (date: string) => number }
+const PARTS: readonly Part[] = [
+  ...DUE_PARTS.map(([, weight, years, falls]): Part => ({ kind: 'government', weight, falls, yieldOn: (date) => curveOn(date, years) })),
+  ...(Object.keys(OTHER_PARTS) as (keyof typeof OTHER_PARTS)[]).map((kind): Part => ({ kind, weight: KINDS[kind][1], falls: OTHER_PARTS[kind].falls, yieldOn: (date) => curveOn(date, OTHER_PARTS[kind].years) + OTHER_PARTS[kind].extra(date) })),
+]
+/** What a point more on every yield takes from its price, percent. */
+const DURATION = round(sum(PARTS.map((part) => part.weight * part.falls)) / 100, 1)
+/** Its close on the last day, US dollars. */
+const CLOSE = 73.4
+/** The days the curve is known on, with the yield of all its bonds and how far their price stands from today's. */
+const KNOWN = US['10y'].filter((point) => point.date >= '2007-12-28').map(({ date }) => ({
+  time: Date.parse(date), date, yield: sum(PARTS.map((part) => part.weight * part.yieldOn(date))) / 100, off: -sum(PARTS.map((part) => part.weight * part.falls * (part.yieldOn(date) - part.yieldOn(LAST_DAY)))) / 10_000,
+}))
+/** Every weekday since 2008; between two days the curve is known on, along a straight line. */
+const PRICE: SeriesPoint[] = (() => {
+  let at = 0
+  return EURO_PRICE.filter((point) => point.date >= '2008-01-02').map(({ date }) => {
+    const time = Date.parse(date)
+    while (at < KNOWN.length - 2 && KNOWN[at + 1].time < time) at += 1
+    const [a, b] = [KNOWN[at], KNOWN[at + 1]], share = (time - a.time) / (b.time - a.time)
+    return { date, value: round(CLOSE * Math.exp(a.off + (b.off - a.off) * share)) }
+  })
+})()
+const { payouts: PAYOUTS, reinvested: REINVESTED } = withPayouts(PRICE, 3.7)
+/** How a part's price moved with its yield since a date, percent. */
+const moved = (part: Pick<Part, 'falls' | 'yieldOn'>, from: string) => (Math.exp((-part.falls * (part.yieldOn(LAST_DAY) - part.yieldOn(from))) / 100) - 1) * 100
+/** What each kind's bonds gave of the fund's price, percent of the fund. */
+const gaveOf = (kind: Kind, from: string) => sum(PARTS.filter((part) => part.kind === kind).map((part) => (part.weight * moved(part, from)) / 100))
+
 const YEAR_AGO = rangeStart('1Y', PRICE[0].date)
-const YEAR = { total: changeSince(REINVESTED, YEAR_AGO), price: changeSince(PRICE, YEAR_AGO) }
-/**
- * A kind's year with interest: the fund's interest and its own part of the price. Every bond's
- * return on the page is made around it, so that together they return what the fund did.
- */
-const KIND_YEAR = Object.fromEntries(kinds.map((kind) => [kind, YEAR.total - YEAR.price + (YEAR.price * PRICE_SHARE[kind] * 100) / KINDS[kind][1]])) as Record<Kind, number>
+const YEAR = { total: changeSince(REINVESTED, YEAR_AGO) }
 /** Returns moved up or down together until, by weight, they give `whole`. */
 const around = (items: readonly { weight: number }[], whole: number, own: readonly number[]): number[] => {
   const off = whole - sum(items.map((item, index) => item.weight * own[index])) / sum(items.map((item) => item.weight))
   return own.map((value) => value + off)
 }
-/** What a year more until it falls due added, through the rise in price. */
-const PER_YEAR = 0.32
+/** A part's year with interest: what it yielded a year ago and what its yield has done to its price since. */
+const yearOf = (part: Pick<Part, 'falls' | 'yieldOn'>) => part.yieldOn(YEAR_AGO) + moved(part, YEAR_AGO)
+/** Every bond's return on the page is made around its kind's, so that together they return what the fund did. */
+const KIND_YEAR = Object.fromEntries(around(PARTS, YEAR.total, PARTS.map(yearOf)).reduce((all, back, index) => {
+  const { kind, weight } = PARTS[index]
+  return all.set(kind, (all.get(kind) ?? 0) + (back * weight) / KINDS[kind][1])
+}, new Map<Kind, number>())) as Record<Kind, number>
+/** A bond that falls due in so many years, off the Treasury's curve. */
+const dueIn = (years: number) => ({ falls: Math.min(18, years * 0.72), yieldOn: (date: string) => curveOn(date, years) })
 /** Every borrower in it, and those not listed by kind. */
 const BORROWERS = 962
 const UNLISTED: Partial<Record<Kind, number>> = { companies: 881, others: BORROWERS - ISSUERS.length - 881 }
 const insideIn = (currency: string): TreemapGroup[] => kinds.map((kind) => {
   const random = seeded(1190 + kinds.indexOf(kind))
-  // Each with the years its bonds count for in the price. The Treasury is one borrower: its bonds are told apart by when they fall due.
-  const parts: readonly (readonly [years: number, member: TreemapGroup['members'][number]])[] = kind === 'government'
-    ? ([['1 to 3 years', 13.1, 1.9], ['3 to 5 years', 10.2, 3.7], ['5 to 10 years', 11.9, 6.4], ['10 to 20 years', 4.3, 11], ['Over 20 years', 6.1, 17]] as const).map(([name, weight, years]) => [years, { key: name, name, weight, href: boardHref('yields', 'united-states') }])
-    : ISSUERS.filter((issuer) => issuer[2] === kind).map(([key, name, , , weight, href]) => [5 + random() * 3, { key, name, weight, href, ...(key.startsWith('QA') ? { code: key } : {}) }])
-  const all = [...parts, ...(restOf(kind) > 0 ? [[6.5, { key: `${kind}-rest`, name: 'Others', weight: restOf(kind), kind: 'rest', count: UNLISTED[kind] }] as const] : [])]
-  const members = all.map(([, member]) => member), backs = around(members, KIND_YEAR[kind], all.map(([years]) => years * PER_YEAR))
+  // Each with its own year. The Treasury is one borrower: its bonds are told apart by when they fall due.
+  const parts: readonly (readonly [back: number, member: TreemapGroup['members'][number]])[] = kind === 'government'
+    ? DUE_PARTS.map(([name, weight], index) => [yearOf(PARTS[index]), { key: name, name, weight, href: boardHref('yields', 'united-states') }])
+    : ISSUERS.filter((issuer) => issuer[2] === kind).map(([key, name, , , weight, href]) => [yearOf(dueIn(5 + random() * 4)), { key, name, weight, href, ...(key.startsWith('QA') ? { code: key } : {}) }])
+  const all = [...parts, ...(restOf(kind) > 0 ? [[yearOf(dueIn(7)), { key: `${kind}-rest`, name: 'Others', weight: restOf(kind), kind: 'rest', count: UNLISTED[kind] }] as const] : [])]
+  const members = all.map(([, member]) => member), backs = around(members, KIND_YEAR[kind], all.map(([back]) => back))
   const reader = (change: number) => round(returnIn(change, YEAR_AGO, currency), 1)
   return { key: kind, name: KINDS[kind][0], weight: KINDS[kind][1], change: reader(KIND_YEAR[kind]), members: members.map((member, index) => ({ ...member, change: reader(backs[index]) })) }
 })
@@ -98,20 +134,25 @@ const LADDER = REPORTS.map((date, frame) => {
 
 /* ---------- Overview ---------- */
 
-const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', points: monthlySeries('2008-01', { seed: 1401, absolute: true, noise: 0.1, decimals: 2, through: [['2008-01', 4.7], ['2008-11', 5.4], ['2012-08', 1.7], ['2013-12', 2.5], ['2016-07', 1.9], ['2018-11', 3.6], ['2020-08', 1.1], ['2023-10', 5.6], ['2024-09', 4.2], [LAST_MONTH, 4.5]] }) }
+const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', points: monthEnds(KNOWN.map(({ date, yield: value }) => ({ date, value: round(value) }))).filter((point) => point.date >= '2008-01' && point.date <= LAST_MONTH) }
 
 const START = Date.parse(PRICE[0].date)
 const INDEX = REINVESTED.map(({ date, value }) => ({ date, value: value * Math.exp(0.0005 * ((Date.parse(date) - START) / (365.25 * 86_400_000))) }))
 const GROWTH: InstrumentSeries[] = [{ key: 'return', label: 'Payouts reinvested', points: REINVESTED }, { key: 'price', label: 'Price only', points: PRICE }, { key: 'index', label: 'Index', points: INDEX }]
 
+/** Percent of the whole fund in each stretch of years, its other borrowers' bonds with the Treasury's. */
+const ALL_DUE = [19, 17, 43, 9.5, 11.5]
+
 /** Interest, then what each part's price did: a bond's price follows how far off it falls due. */
 function movesIn(currency: string): MoveGrouping[] {
-  const group = (key: string, label: string, parts: readonly (readonly [key: string, name: string, share: number, href?: string])[]): MoveGrouping => ({
+  const group = (key: string, label: string, parts: readonly (readonly [key: string, name: string, gave: (from: string) => number, href?: string])[]): MoveGrouping => ({
     key, label, byPeriod: Object.fromEntries(PERIODS.map((period) => {
       const from = period.key === '1D' ? '2026-12-17' : rangeStart(period.key, PRICE[0].date)
       const total = round(changeSince(inCurrency(REINVESTED, currency), from)), inDollars = round(changeSince(REINVESTED, from)), price = round(changeSince(PRICE, from))
-      const rows: SplitPart[] = parts.map(([id, name, share, href]) => ({ key: id, name, value: round(price * share), href }))
-      rows[0] = { ...rows[0], value: round(price - sum(rows.slice(1).map((row) => row.value))) }
+      const rows: SplitPart[] = parts.map(([id, name, gave, href]) => ({ key: id, name, value: round(gave(from)), href }))
+      // What rounding and time leave stays with the largest.
+      const most = rows.reduce((best, row, index) => (Math.abs(row.value) > Math.abs(rows[best].value) ? index : best), 0)
+      rows[most] = { ...rows[most], value: round(price - sum(rows.filter((_, index) => index !== most).map((row) => row.value))) }
       const interest = round(inDollars - price), rate = round(total - inDollars)
       return [period.key, {
         parts: [...(interest > 0 ? [{ key: 'interest', name: 'Interest paid', value: interest }] : []), ...rows, ...(currency === 'USD' ? [] : [{ key: 'currency', name: 'Currency', value: rate }])],
@@ -120,8 +161,8 @@ function movesIn(currency: string): MoveGrouping[] {
     })),
   })
   return [
-    group('kind', 'Borrower', [['government', 'US government bonds', PRICE_SHARE.government, boardHref('yields', 'united-states')], ['mortgages', 'Mortgages', PRICE_SHARE.mortgages], ['companies', 'Company bonds', PRICE_SHARE.companies, boardHref('credit', 'united-states')], ['others', 'Other governments', PRICE_SHARE.others]]),
-    group('due', 'Years to go', [['1', '1 to 3 years', 0.05], ['3', '3 to 5 years', 0.11], ['5', '5 to 10 years', 0.31], ['10', '10 to 20 years', 0.19], ['20', 'Over 20 years', 0.34]]),
+    group('kind', 'Borrower', [['government', 'US government bonds', (from) => gaveOf('government', from), boardHref('yields', 'united-states')], ['mortgages', 'Mortgages', (from) => gaveOf('mortgages', from)], ['companies', 'Company bonds', (from) => gaveOf('companies', from), boardHref('credit', 'united-states')], ['others', 'Other governments', (from) => gaveOf('others', from)]]),
+    group('due', 'Years to go', DUE_PARTS.map(([name], index) => [String(index), name, (from: string) => (ALL_DUE[index] * moved(PARTS[index], from)) / 100] as const)),
   ]
 }
 
@@ -133,7 +174,7 @@ const MEASURES: FundOverview['similar'][string]['measures'] = [
 ]
 const peer = (code: string, name: string, cost: number, size: number, gap: number): DotItem => ({ key: code, code, name, href: stockHref(code), values: [cost, size, gap] })
 const converted = (currency: string) =>
-  readerQuote({ counts: 'price', points: PRICE, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader, 2), period: '1D', style: PRICE_ONLY })
+  readerQuote({ counts: 'price', points: PRICE, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader), period: '1D', style: PRICE_ONLY })
 
 const SIMILAR: FundOverview['similar'][string] = {
   measures: MEASURES, own: { key: 'QABND', code: 'QABND', name: FUND_NAMES.QABND, values: [0.03, SIZE, -0.05] },
@@ -160,7 +201,8 @@ export const QABND: FundOverview = {
   growth: historyViews(GROWTH, 10_000, ['1W', '1M', '1Y', '5Y', '10Y', 'All']),
   moves: byCurrency(movesIn),
   periods: PERIODS,
-  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, with interest${inMoney(currency)}`, strong: 10 })),
+  // Bonds return little in their own money, and nearly the same: the full shade begins where the largest of them stand.
+  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, with interest${inMoney(currency)}`, strong: currency === 'USD' ? 5 : 15 })),
   similar: byCurrency((currency) => similarIn(SIMILAR, currency)),
   // None of these is a price, so every reader has the same.
   connections: byCurrency(() => [
@@ -194,7 +236,7 @@ const ROWS: MemberRow[] = (() => {
     // The date is what tells two bonds of one borrower apart: no two share a name.
     const month = Math.floor(random() * 4), named = (turn: number) => `${name} ${coupon}%, due ${['Feb', 'May', 'Aug', 'Nov'][(month + turn) % 4]} ${due}`
     const title = [0, 1, 2, 3].map(named).find((item) => !made.some((bond) => bond.row.name === item))!
-    made.push({ kind, own: away * 0.62 * PER_YEAR + coupon * 0.15 + (random() - 0.5) * 0.2, row: {
+    made.push({ kind, own: yearOf(dueIn(away)) + (coupon - 3) * 0.05 + (random() - 0.5) * 0.2, row: {
       key: `${key}-${index}`, name: title, href, weight,
       cells: { coupon, before: isNew ? null : round(weight * (0.85 + random() * 0.3)), grade, kind: KINDS[kind][0] },
       ...(isNew ? { missing: 'Issued since' } : {}),

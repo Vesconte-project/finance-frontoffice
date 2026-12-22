@@ -2,12 +2,14 @@ import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/f
 import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { FUND_NAMES, priceOf, weightIn, weightOfCompany } from './companies'
+import { shareOfWorld } from './countries'
 import { companiesOf } from './country'
 import {
   changeFact, changeOver, commonStart, latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangeOver, rangesFor, restOf, STATISTIC_CHANGE, trendOver, usualMove,
 } from './derive'
 import { CORE_12M, INFLATION_12M, releaseDay } from './economy'
-import { CURRENCIES, EURO_PRICE as euro, euroIn, FUND_PRICE as fundPrice, OIL_PRICE as oil } from './prices'
+import { FUND_PRICE as fundPrice } from './markets'
+import { CURRENCIES, EURO_PRICE as euro, euroIn, OIL_PRICE as oil } from './prices'
 import { LAST_DAY, LAST_MONTH, withPayouts } from './seed'
 
 /**
@@ -40,10 +42,13 @@ const LINKS = {
   quarters: { key: 'qaq', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', ...trendOver(priceOf('QAQ'), '1Y', PRICE_CHANGE) },
 } as const satisfies Record<string, Omit<Connection, 'basis'>>
 
+/** A country as large in the fund as it is in the world. */
+const IN_PORTUGAL = `${formatInstrumentValue(shareOfWorld('portugal'), { kind: 'percent', decimals: 2 })} of its weight is there`
+
 const HELD: RankedRow[] = [
   { key: 'qano', name: 'Qa Northern Oil plc', value: weightOfCompany('QANO'), basis: 'Energy · United Kingdom' },
   { key: 'qaq', name: 'Qa Fifteen Years of Quarters Inc.', href: '/stocks/QAQ', value: weightOfCompany('QAQ'), basis: 'Technology · Ireland' },
-  { key: 'qab', name: 'Qa Banco do Atlântico, Sociedade Gestora de Participações Sociais, S.A.', value: weightOfCompany('QAB'), basis: 'Banks · Portugal' },
+  { key: 'qazb', name: 'Qa Zenith Bank and Trust Company of the Northern and Western Territories, N.A.', value: weightOfCompany('QAZB'), basis: 'Banks · United States' },
   { key: 'qam', name: 'Qa Medical', value: weightOfCompany('QAM'), basis: 'Health care · Denmark' },
   { key: 'qar', name: 'Qa Rail', value: weightOfCompany('QAR') },
 ]
@@ -151,7 +156,7 @@ export const PORTUGAL = {
   companies: [...largestListed, restOf(largestListed)],
   connections: [
     { ...LINKS.euro, basis: 'its currency' },
-    { ...LINKS.fund, basis: `${weightOf('qab')} in Qa Banco do Atlântico` },
+    { ...LINKS.fund, basis: IN_PORTUGAL },
     { ...LINKS.oil, basis: 'it imports all it uses' },
   ] satisfies Connection[],
 }
@@ -177,7 +182,7 @@ export const FUND = {
   ranges: commonStart(FUND_LINES, rangesFor(FUND_LINES, RANGES, PRICE_CHANGE).map((range) => ({ ...range, changes: range.changes.map((change) => ({ ...change, basis: change.series === 'price' ? 'price' as const : 'with payouts' as const })) }))),
   connections: [
     { ...LINKS.quarters, basis: `${weightOf('qaq')} of the fund` },
-    { ...LINKS.portugal, basis: `${weightOf('qab')} in Qa Banco do Atlântico` },
+    { ...LINKS.portugal, basis: IN_PORTUGAL },
     { ...LINKS.euro, basis: IN_EURO },
     { ...LINKS.oil, basis: `${weightOf('qano')} in Qa Northern Oil plc` },
   ] satisfies Connection[],

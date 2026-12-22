@@ -33,5 +33,5 @@ test('sectors drawn as one have their weight and return together', () => {
 
 test('the shades of a map tell a small return from a large one', () => {
   assert.notEqual(signedStep(4, 10), signedStep(10, 10))
-  for (const [words, groups] of MAPS.filter(([words]) => words === 'QABND USD')) assert.ok(new Set(groups.flatMap((group) => group.members.map((member) => signedStep(member.change ?? 0, 10)))).size > 1, words)
+  for (const [money, { groups, strong }] of Object.entries(QABND.inside)) assert.ok(new Set(groups.flatMap((group) => group.members.map((member) => signedStep(member.change ?? 0, strong!)))).size > 2, money)
 })

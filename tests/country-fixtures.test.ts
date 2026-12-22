@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { marketIn } from '../lib/qa/instruments/markets'
 import { test } from 'node:test'
 import { spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
 import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/qa/instruments/countries'
 import {
-  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryOverview, countryQuote, dollarYears, FREE_ROWS, marketFrame, marketIn, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
+  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryOverview, countryQuote, dollarYears, FREE_ROWS, marketFrame, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
   type CountryChoice, type CountrySlug,
 } from '../lib/qa/instruments/country'
 import { policyOn } from '../lib/qa/instruments/banks'

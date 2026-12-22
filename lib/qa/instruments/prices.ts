@@ -3,8 +3,8 @@ import { dailySeries, LAST_DAY } from './seed'
 import { round } from './sums'
 
 /**
- * The prices that more than one page names: the euro in every currency, oil, gold and the
- * world fund. Their one home: a page reads them from here and never makes its own.
+ * The prices that more than one page names: the euro in every currency, oil and gold; the
+ * stock markets are in markets.ts. Their one home: a page reads them from here and never makes its own.
  * tests/instrument-world.test.ts fails when two pages state a different value.
  */
 
@@ -23,11 +23,6 @@ export const OIL_PRICE = dailySeries('1986-01-02', {
 export const GOLD_PRICE = dailySeries('2000-01-03', {
   seed: 1013, noise: 0.014,
   through: [['2000-01-03', 284], ['2008-03-14', 1005], ['2008-11-12', 720], ['2011-09-05', 1860], ['2015-12-17', 1055], ['2020-08-06', 2035], ['2022-10-20', 1640], ['2024-10-30', 2760], ['2026-02-10', 4390], [LAST_DAY, 4120]],
-})
-/** US dollars a share of the Qa World Equity ETF. */
-export const FUND_PRICE = dailySeries('2007-03-01', {
-  seed: 53, noise: 0.018,
-  through: [['2007-03-01', 40], ['2009-03-09', 19], ['2015-05-20', 62], ['2016-02-11', 51], ['2020-02-19', 81], ['2020-03-23', 54], ['2021-12-30', 107], ['2022-10-12', 78], [LAST_DAY, 131]],
 })
 
 /* ---------- Currencies ---------- */

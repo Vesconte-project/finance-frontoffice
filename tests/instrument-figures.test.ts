@@ -25,7 +25,8 @@ import { QAWLD } from '../lib/qa/instruments/fund'
 import { QABND } from '../lib/qa/instruments/fund-bond'
 import { SP500 } from '../lib/qa/instruments/index-fund'
 import * as macro from '../lib/qa/instruments/macro'
-import { FUND_PRICE, OIL_PRICE } from '../lib/qa/instruments/prices'
+import { FUND_PRICE, marketIn } from '../lib/qa/instruments/markets'
+import { OIL_PRICE } from '../lib/qa/instruments/prices'
 import { LAST_DAY } from '../lib/qa/instruments/seed'
 import { IDENTITY as YIELDS } from '../lib/qa/instruments/yields'
 
@@ -200,7 +201,7 @@ test('a weekly figure appears once it has been published', () => {
 })
 
 test('a fall ends the day its own high is seen again, on every page', () => {
-  const euro = country.marketIn('portugal', 'EUR'), yen = country.marketIn('japan', 'JPY')
+  const euro = marketIn('portugal', 'EUR'), yen = marketIn('japan', 'JPY')
   const daily: Record<string, readonly SeriesPoint[]> = { oil: OIL_PRICE, fund: FUND_PRICE, portugal: euro, japan: yen }
   const check = (name: string, points: readonly SeriesPoint[], falls: readonly Omit<Fall, 'path'>[]) => {
     assert.ok(falls.length > 0, name)

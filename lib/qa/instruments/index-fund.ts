@@ -10,6 +10,7 @@ import { changeFact, changeOver, fallsOf, latest, paidOver, PRICE_CHANGE, PRICE_
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
 import { actsLike, afterInflation, begunTogether, byCurrency, daysBefore, inCurrency, inMoney, returnIn } from './fund-views'
+import { REGION_PRICES } from './markets'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { FUND } from './shell'
 import { allot, round, sum } from './sums'
@@ -113,14 +114,13 @@ function mapOf(grouping: 'sector' | 'zone', from: Stop, currency: string): Treem
   }).sort((a, b) => b.weight - a.weight)
 }
 
-const region = (seed: number, through: readonly (readonly [string, number])[], noise = 0.018) => dailySeries('2016-12-16', { seed, noise, through: [['2016-12-16', 100], ...through] })
 const REGIONS: { key: string; label: string; href?: string; points: readonly SeriesPoint[] }[] = [
   { key: 'us', label: 'S&P 500', points: US_PRICE },
   { key: 'world', label: 'World', href: boardHref('fund', 'qawld'), points: FUND.series.find((line) => line.key === 'price')!.points },
-  { key: 'europe', label: 'Europe', points: region(2101, [['2020-02-19', 124], ['2020-03-18', 80], ['2021-12-31', 146], ['2022-09-29', 104], ['2025-12-18', 171], [LAST_DAY, 187]]) },
-  { key: 'japan', label: 'Japan', points: region(2103, [['2020-02-19', 119], ['2020-03-16', 88], ['2021-09-14', 142], ['2022-10-13', 104], ['2025-12-18', 178], [LAST_DAY, 196]]) },
-  { key: 'emerging', label: 'Emerging markets', points: region(2105, [['2018-01-26', 146], ['2020-03-23', 84], ['2021-02-17', 162], ['2022-10-24', 96], ['2025-12-18', 149], [LAST_DAY, 163]], 0.022) },
-  { key: 'small', label: 'Smaller US companies', points: region(2107, [['2018-08-31', 128], ['2020-03-18', 73], ['2021-11-08', 180], ['2022-09-30', 122], ['2025-12-18', 184], [LAST_DAY, 191]], 0.022) },
+  { key: 'europe', label: 'Europe', points: REGION_PRICES.europe },
+  { key: 'japan', label: 'Japan', href: boardHref('country', 'japan'), points: REGION_PRICES.japan },
+  { key: 'emerging', label: 'Emerging markets', points: REGION_PRICES.emerging },
+  { key: 'small', label: 'Smaller US companies', points: dailySeries('2016-12-16', { seed: 2107, noise: 0.022, through: [['2016-12-16', 100], ['2018-08-31', 128], ['2020-03-18', 73], ['2021-11-08', 180], ['2022-09-30', 122], ['2025-12-18', 184], [LAST_DAY, 191]] }) },
 ]
 const BESIDE_RANGES = [{ key: '1Y', months: 12, step: 3 }, { key: '5Y', months: 60, step: 14 }, { key: '10Y', months: 120, step: 28 }]
 const beside = (currency: string): CompareSeries[] => REGIONS.map(({ key, label, href, points }) => ({

@@ -98,7 +98,7 @@ export function withPayouts(price: readonly SeriesPoint[], yearly: number): { pa
       payouts.push({ date, value: paid })
       shares *= 1 + paid / value
     }
-    return { date, value: Number((value * shares).toFixed(2)) }
+    return { date, value: Number((value * shares).toFixed(4)) }
   })
   return { payouts, reinvested }
 }

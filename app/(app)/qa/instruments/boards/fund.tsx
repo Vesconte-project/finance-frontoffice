@@ -26,7 +26,7 @@ import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { FundExposure, FundHoldings, FundIncome, FundOverview } from '@/lib/instruments/fund'
 import { LIST_FIRST } from '@/lib/instruments/rows'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
-import { PAYMENT_STATES, QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS, QAWLD_INCOME } from '@/lib/qa/instruments/fund'
+import { PAYMENT_STATES, QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '@/lib/qa/instruments/fund'
 import { QABND, QABND_HOLDINGS } from '@/lib/qa/instruments/fund-bond'
 
 const PERCENT = { kind: 'percent' } as const
@@ -185,7 +185,7 @@ const boards: InstrumentBoards = {
     identity: QAWLD.identity,
     tabs: {
       overview: (view) => <Overview fund={QAWLD} currency={moneyOf(view, QAWLD.facts)} itemName="Company" />,
-      holdings: () => <Holdings holdings={QAWLD_HOLDINGS} itemName="Company" />,
+      holdings: (view) => <Holdings holdings={QAWLD_HOLDINGS_IN[moneyOf(view, QAWLD_HOLDINGS_IN)]} itemName="Company" />,
       exposure: () => <Exposure exposure={QAWLD_EXPOSURE} />,
       income: (view) => <Income income={QAWLD_INCOME[moneyOf(view, QAWLD_INCOME)]} />,
     },

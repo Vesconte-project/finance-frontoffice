@@ -8,13 +8,14 @@ import * as centralBank from '../lib/qa/instruments/central-bank'
 import * as commodity from '../lib/qa/instruments/commodity'
 import { COMPANIES, PLACES, SECTORS } from '../lib/qa/instruments/companies'
 import * as country from '../lib/qa/instruments/country'
-import { countriesView, countryFigures } from '../lib/qa/instruments/countries'
+import { countriesView, countryFigures, WORLD_VALUE } from '../lib/qa/instruments/countries'
 import * as credit from '../lib/qa/instruments/credit'
 import * as crypto from '../lib/qa/instruments/crypto'
 import * as currency from '../lib/qa/instruments/currency'
 import * as fund from '../lib/qa/instruments/fund'
 import * as bondFund from '../lib/qa/instruments/fund-bond'
 import * as indexFund from '../lib/qa/instruments/index-fund'
+import { besideMarket, FUND_PRICE, marketIn } from '../lib/qa/instruments/markets'
 import * as macro from '../lib/qa/instruments/macro'
 import { OPEN_BOARDS } from '../lib/qa/instruments/board'
 import * as gallery from '../lib/qa/instruments/shell'
@@ -234,6 +235,39 @@ test('every page prices the same path of a policy rate', () => {
   assert.equal(centralBank.PRICED_MEETING, market[0].value, 'the chances of the next meeting come to the first point of the path')
   assert.equal(factOf({ facts: centralBank.FED_FACTS }, 'priced'), pathOf('USD').find(({ date }) => date === '2027-12-15')!.value)
   for (const { key, path } of READERS.flatMap((reader) => currency.euroRates(reader).banks)) assert.deepEqual(path.expected[0].points, expectedPath(key))
+})
+
+test('a market has one return on every page, and the world lies between its parts', () => {
+  const since = (points: readonly Point[], from: string) => (points.at(-1)!.value / points.find((point) => point.date >= from)!.value - 1) * 100
+  const lineOf = (money: string, key: string) => indexFund.SP500.beside.series[money].find((line) => line.key === key)!.byRange
+  for (const money of ['USD', 'EUR']) for (const { key: range, from } of indexFund.SP500.beside.ranges) {
+    const end = (key: string) => lineOf(money, key)[range].at(-1)!.value, parts = ['us', 'europe', 'japan', 'emerging'].map(end), world = end('world')
+    assert.ok(world > Math.min(...parts) && world < Math.max(...parts), `${money} ${range}: the world ${world}, its parts ${parts.join(', ')}`)
+    // The index page, and the country and fund pages.
+    for (const [key, own] of [['japan', marketIn('japan', money)], ['us', besideMarket('united-states', money)], ['world', besideMarket('world', money)]] as const) assert.ok(Math.abs(end(key) - since(own, from)) < 0.02, `${key} ${money} ${range}: ${end(key)}, ${since(own, from)}`)
+  }
+  for (const from of ['2007-03-01', '2016-12-19', '2021-12-20', '2025-12-18']) assert.ok(Math.abs(since(FUND_PRICE, from) - since(besideMarket('world', 'USD'), from)) < 0.001)
+  // Beside a country, with dividends, the world is what the fund returned.
+  const from = '2025-12-18', window = country.returnWindow('japan', { currency: 'USD', beside: 'world', known: null }, from, '2026-12-18')
+  const fundYear = fund.QAWLD.growth.USD.nominal.ranges.find((range) => range.key === '1Y')!.changes.find((change) => change.series === 'return')!.value
+  assert.ok(Math.abs(window.range.changes.find((change) => change.series === 'beside')!.value - fundYear) < 0.03)
+})
+
+test('Europe’s stocks did what its countries did', () => {
+  const { rows } = countriesView('USD', country.OWN_MARKETS, country.dollarYears('USD')), europe = rows.filter((row) => row.region === 'Europe')
+  const whole = europe.reduce((sum, row) => sum + row.values.value!, 0), together = (key: string) => europe.reduce((sum, row) => sum + row.values[key]! * row.values.value!, 0) / whole
+  const line = indexFund.SP500.beside.series.USD.find((item) => item.key === 'europe')!.byRange
+  assert.ok(Math.abs(line['1Y'].at(-1)!.value - together('year')) < 3, `${line['1Y'].at(-1)!.value}, ${together('year')}`)
+  assert.ok(Math.abs(((1 + line['5Y'].at(-1)!.value / 100) ** 0.2 - 1) * 100 - together('fiveYears')) < 4, `${line['5Y'].at(-1)!.value}, ${together('fiveYears')}`)
+})
+
+test('a fund holds of a country what it is of the world', () => {
+  let named = 0
+  for (const page of ['portugal', 'gallery']) for (const { node } of NODES.filter((entry) => entry.page === page && typeof entry.node.basis === 'string' && /of its weight is (t?here)$/.test(entry.node.basis as string))) {
+    assert.equal(Number.parseFloat(node.basis as string), Math.round((countryFigures('portugal').value / WORLD_VALUE) * 10_000) / 100)
+    named += 1
+  }
+  assert.ok(named > 1)
 })
 
 test('prices agree', () => {
