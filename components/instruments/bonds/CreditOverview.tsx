@@ -53,7 +53,7 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
         </PanelPair>
       </ResearchChapter>
 
-      <Related label="Related credit markets" name="US companies" line={data.lastYear[grade]} connections={data.connections[grade]} />
+      <Related label="Related credit markets" name="US companies" said="US corporate bonds" line={data.lastYear[grade]} connections={data.connections[grade]} />
     </InstrumentPage>
   )
 }

@@ -205,7 +205,7 @@ const COUNT: InstrumentUnit = { kind: 'percent', decimals: 0 }
 function measuresOf(grade: GradeKey): StudyMeasure[] {
   const read = (measure: Omit<StudyMeasure, 'place' | 'usual'>): StudyMeasure => ({ ...measure, ...standing(measure.points) })
   return [
-    read({ key: 'yield', label: 'Yield', name: 'New bonds, a year', unit: EXACT, points: lighter(SPREADS[grade]).filter(({ date }) => date >= US[MATCHED[grade]][0].date).map(({ date }) => ({ date, value: companyYield(grade, date) })) }),
+    read({ key: 'yield', label: 'Yield', name: 'Yield of new bonds', unit: EXACT, points: lighter(SPREADS[grade]).filter(({ date }) => date >= US[MATCHED[grade]][0].date).map(({ date }) => ({ date, value: companyYield(grade, date) })) }),
     read({ key: 'defaults', label: 'Default rate', name: 'Missed payments, 12 months', unit: grade === 'investment' ? EXACT : PERCENT, points: DEFAULTS[grade].map(({ date, value }) => ({ date, value: round(value, grade === 'investment' ? 2 : 1) })) }),
     read({ key: 'downgrades', label: 'Downgrades', name: 'Share of rating changes, 12 months', unit: COUNT, points: DOWNGRADES[grade] }),
     read({ key: 'due', label: 'Due soon', name: 'Debt due within 2 years', unit: PERCENT, draw: 'steps', points: DUE_SOON[grade] }),
@@ -224,15 +224,17 @@ const studyOf = (grade: GradeKey): StudyView => {
 /** Other markets for corporate bonds: why each is there, and for each grade it sells, the tie with the US one and its change over a year. */
 type Around = readonly [tie: number, year: number] | null
 const AROUND: readonly (readonly [name: string, group: string, basis: string, investment: Around, high: Around])[] = [
-  ['Euro area', 'Europe', 'many US companies borrow there', [0.8, -0.07], [0.9, -0.24]], ['United Kingdom', 'Europe', 'bought by the same investors', [0.7, -0.03], [0.8, 0.12]], ['Nordic countries', 'Europe', 'mostly property and shipping', [0.5, -0.11], [0.6, -0.46]],
-  ['Switzerland', 'Europe', 'foreign companies borrow there', [0.4, 0.02], null], ['Eastern Europe', 'Europe', 'sold mostly in euros', [0.5, -0.16], [0.6, -0.31]],
+  ['Euro area', 'Europe', 'many US companies borrow there', [0.8, -0.07], [0.9, -0.24]], ['United Kingdom', 'Europe', 'bought by the same investors', [0.7, -0.03], [0.8, 0.12]], ['Sweden', 'Europe', 'mostly property companies', [0.5, -0.11], [0.6, -0.46]],
+  ['Switzerland', 'Europe', 'foreign companies borrow there', [0.4, 0.02], null], ['Poland', 'Europe', 'banks and energy, sold in euros', [0.5, -0.16], [0.6, -0.31]],
   ['Canada', 'Americas', 'banks and pipelines', [0.8, -0.05], [0.8, -0.09]], ['Mexico', 'Americas', 'borrows in dollars', [0.6, 0.09], [0.7, 0.37]], ['Brazil', 'Americas', 'borrows in dollars', [0.5, 0.14], [0.6, 0.52]], ['Chile', 'Americas', 'mines and power companies', null, [0.4, 0.18]],
   ['Australia', 'Asia and Pacific', 'mostly banks', [0.6, -0.04], null], ['Japan', 'Asia and Pacific', 'sold mostly at home', [0.3, 0.06], null], ['South Korea', 'Asia and Pacific', 'exporters borrow in dollars', [0.5, -0.09], null],
   ['China', 'Asia and Pacific', 'mostly property companies', [0.2, -0.12], [0.3, -0.88]], ['India', 'Asia and Pacific', 'power and transport', [0.4, -0.1], [0.5, -0.41]], ['Indonesia', 'Asia and Pacific', 'coal and property', null, [0.5, 0.21]], ['South Africa', 'Africa', 'mines and telecoms', [0.4, 0.05], [0.5, -0.19]],
 ]
 const connectionsOf = (grade: GradeKey): Connection[] => AROUND.flatMap(([name, group, basis, ...by], index): Connection[] => {
   const found = by[AT[grade]]
-  return found ? [{ key: name.toLowerCase().replace(/ /g, '-'), kind: 'credit', name: `${name}, ${GRADES[AT[grade]].short.toLowerCase()}`, short: name, group, basis, tie: found[0], ...yieldBeside(SPREADS[grade], found[0], found[1], 3501 + index * 7) }] : []
+  if (!found) return []
+  const { mini, change } = yieldBeside(SPREADS[grade], found[0], found[1], 3501 + index * 7)
+  return [{ key: name.toLowerCase().replace(/ /g, '-'), kind: 'credit', name, ...(name === 'United Kingdom' && { short: 'UK' }), group, basis, tie: found[0], mini, change: { ...change, period: `${change.period}, ${GRADES[AT[grade]].short.toLowerCase()}` } }]
 })
 
 export const OVERVIEW: CreditOverview = {

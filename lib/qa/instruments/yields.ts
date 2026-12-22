@@ -53,7 +53,8 @@ const HAPPENED: readonly (readonly [date: string, label: string])[] = [
   ['1994-02-04', 'Surprise rate rise'], ['1998-08-17', 'Russia defaults'], ['2008-09-15', 'Banking crisis'], ['2010-11-03', 'Fed buys more bonds'], ['2013-05-22', 'Fed to buy fewer bonds'], ['2020-03-16', 'Rate cut to zero'],
   ['2022-03-16', 'First rate rise'], ['2023-03-10', 'Bank failures'], ['2024-09-18', 'First rate cut'], ['2025-04-03', 'US tariffs'],
 ]
-const POINTS: InstrumentUnit = { kind: 'points' }
+/** Points, said in the reading's own name: its row has no room for the word. */
+const GAP: InstrumentUnit = { kind: 'index', decimals: 2 }
 /** What a long bond pays above short ones renewed one after the other: the 10-year's, and each term's part of it. */
 const PREMIUM = monthlySeries('1990-01', { seed: 2101, noise: 0.09, absolute: true, decimals: 3, through: [['1990-01', 2.1], ['1994-11', 2.3], ['1998-10', 0.9], ['2000-12', 0.6], ['2004-06', 1.6], ['2007-01', 0.1], ['2009-06', 1.9], ['2012-07', -0.4], ['2013-12', 0.9], ['2016-07', -0.6], ['2018-10', 0], ['2020-07', -1.1], ['2022-06', 0.1], ['2023-10', 0.5], ['2024-09', -0.1], ['2025-05', 0.7], ['2026-11', 0.6]] })
 const PREMIUM_PART: Record<Maturity, number> = { '2y': 0.25, '5y': 0.6, '10y': 1, '30y': 1.4 }
@@ -70,13 +71,13 @@ function measuresOf(term: Maturity): StudyMeasure[] {
   const against = term === '2y'
     ? [read({ key: 'real', label: 'After inflation', name: `${name} yield minus inflation`, unit: YIELD, points: monthEnds(US[term]).flatMap(({ date, value }) => (inflationIn.has(date) ? [{ date, value: round(value - inflationIn.get(date)!) }] : [])) })]
     : [read({ key: 'real', label: 'After inflation', name: `${name} yield after inflation`, unit: YIELD, points: lighter(REAL[term]) })]
-  const priced = term === '2y' ? [] : [read({ key: 'expected', label: 'Expected inflation', name: `Inflation priced in, ${years}`, href: boardHref('macro', 'us-inflation'), unit: YIELD, points: lighter(minus(US[term].filter(({ date }) => date >= REAL[term][0].date), REAL[term])) })]
+  const priced = term === '2y' ? [] : [read({ key: 'expected', label: 'Future inflation', name: `Inflation priced in, ${years}`, href: boardHref('macro', 'us-inflation'), unit: YIELD, points: lighter(minus(US[term].filter(({ date }) => date >= REAL[term][0].date), REAL[term])) })]
   return [
     ...against,
-    read({ key: 'slope', label: 'Slope', name: `${name} minus ${near === '3m' ? '3-month' : '2-year'} yield`, unit: POINTS, points: lighter(minus(US[term], US[near])) }),
+    read({ key: 'slope', label: 'Slope', name: `${name} minus ${near === '3m' ? '3-month' : '2-year'} yield, points`, unit: GAP, points: lighter(minus(US[term], US[near])) }),
     ...priced,
     read({ key: 'policy', label: 'Policy rate', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), unit: YIELD, draw: 'steps', points: lighter(POLICY) }),
-    read({ key: 'premium', label: 'Term premium', name: `Extra yield for lending ${years}`, unit: POINTS, points: PREMIUM.map(({ date, value }) => ({ date, value: round(value * PREMIUM_PART[term]) })) }),
+    read({ key: 'premium', label: 'Term premium', name: `Extra yield for lending ${years}, points`, unit: GAP, points: PREMIUM.map(({ date, value }) => ({ date, value: round(value * PREMIUM_PART[term]) })) }),
     read({ key: 'interest', label: 'Interest cost', name: 'Interest, share of state income', unit: { kind: 'percent' }, draw: 'steps', points: INTEREST }),
   ]
 }
@@ -85,18 +86,25 @@ const studyOf = (term: Maturity): StudyView => {
   return { series: [series], unit: YIELD, ranges, marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: `${labelOf(term)} auction`, date: NEXT_AUCTION[term] }, measures: measuresOf(term), usualLabel: 'Usual range, 20 years' }
 }
 
-/** Other governments' bonds: why each is there, and how closely its yields moved with the US ones over a year. */
-const AROUND: readonly (readonly [key: string, group: string, basis: string, tie: number])[] = [
+/** How closely two monthly lines moved over their last 12 months, −1 to 1. */
+function tieOver(one: readonly SeriesPoint[], other: readonly SeriesPoint[]): number {
+  const moves = (points: readonly SeriesPoint[]) => { const year = points.slice(-13), all = year.slice(1).map((point, index) => point.value - year[index].value), middle = all.reduce((sum, move) => sum + move, 0) / all.length; return all.map((move) => move - middle) }
+  const a = moves(one), b = moves(other), together = (x: readonly number[], y: readonly number[]) => x.reduce((sum, move, index) => sum + move * y[index], 0)
+  return round(together(a, b) / Math.sqrt(together(a, a) * together(b, b)), 1)
+}
+/** Other governments' bonds: why each is there, and how closely its yields moved with the US ones over a year. Null where the page holds the yields: it is then measured. */
+const AROUND: readonly (readonly [key: string, group: string, basis: string, tie: number | null])[] = [
   ['canada', 'Americas', 'trades most with the US', 0.8], ['mexico', 'Americas', 'priced on top of US yields', 0.5], ['brazil', 'Americas', 'borrows at higher yields', 0.3],
-  ['united-kingdom', 'Europe', 'bought by the same investors', 0.8], ['germany', 'Europe', 'the euro area’s safest bond', 0.7], ['france', 'Europe', 'follows German yields', 0.6], ['italy', 'Europe', 'pays more than Germany', 0.5], ['spain', 'Europe', 'pays more than Germany', 0.5], ['switzerland', 'Europe', 'bought in times of stress', 0.4],
-  ['australia', 'Asia and Pacific', 'pays close to US yields', 0.7], ['new-zealand', 'Asia and Pacific', 'follows Australian yields', 0.6], ['south-korea', 'Asia and Pacific', 'sells much to the US', 0.6], ['japan', 'Asia and Pacific', 'the largest foreign lender', 0.4], ['india', 'Asia and Pacific', 'held mostly at home', 0.2],
+  ['united-kingdom', 'Europe', 'bought by the same investors', null], ['germany', 'Europe', 'the euro area’s safest bond', null], ['france', 'Europe', 'follows German yields', 0.5], ['italy', 'Europe', 'pays more than Germany', 0.4], ['spain', 'Europe', 'pays more than Germany', 0.4], ['switzerland', 'Europe', 'bought in times of stress', 0.3],
+  ['australia', 'Asia and Pacific', 'pays close to US yields', 0.7], ['new-zealand', 'Asia and Pacific', 'follows Australian yields', 0.6], ['south-korea', 'Asia and Pacific', 'sells much to the US', 0.6], ['japan', 'Asia and Pacific', 'the largest foreign lender', null], ['india', 'Asia and Pacific', 'held mostly at home', 0.2],
 ]
 /** A short yield moves more than a long one. */
 const MOVES: Record<Maturity, number> = { '2y': 1.2, '5y': 1.1, '10y': 1, '30y': 0.85 }
-const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group, basis, tie], index) => {
-  const row = WORLD.rows.find((item) => item.key === key)!, [before, now] = row.history.tenYear.slice(-2), ours = byDate(lastDays(US[term]).filter(({ date }) => date >= '2000'))
+const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group, basis, typed], index) => {
+  const row = WORLD.rows.find((item) => item.key === key)!, [before, now] = row.history.tenYear.slice(-2), months = lastDays(US[term]), ours = byDate(months)
   const own = (NEIGHBOURS as readonly string[]).includes(key) ? EXTRA[key as Neighbour][term].map(({ date, value }) => ({ date, value: round(ours.get(date)! - value) })) : null
-  return { key, kind: 'yields', name: `${row.name} ${labelOf(term)}`, short: row.name, group, href: placeHref({ key, group }, term), basis, tie, ...(own ? trendOver(own, '1Y', RATE_CHANGE) : yieldBeside(US[term], tie, round((now! - before!) * MOVES[term]), 2201 + index * 7)) }
+  const tie = own ? tieOver(months, own) : typed!, { mini, change } = own ? trendOver(own, '1Y', RATE_CHANGE) : yieldBeside(US[term], tie, round((now! - before!) * MOVES[term]), 2201 + index * 7)
+  return { key, kind: 'yields', name: row.name, ...(key === 'united-kingdom' && { short: 'UK' }), group, href: placeHref({ key, group }, term), basis, tie, mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
 })
 const WEEK_AGO = '2026-12-11'
 const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {
