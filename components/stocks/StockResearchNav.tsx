@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import {
   stockResearchHref,
   stockResearchKeyFromPath,
@@ -11,9 +11,9 @@ import {
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
-import { carryViewParams } from '@/lib/view-params'
 import styles from './StockResearchNav.module.css'
 
 type ActiveRail = {
@@ -63,8 +63,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   'aria-label': string
 }) {
   const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const hrefOf = hrefOfTab ?? ((item: T) => carryViewParams(tabHref(items, basePath, item.key), searchParams))
+  const withView = useViewHref()
+  const hrefOf = hrefOfTab ?? ((item: T) => withView(tabHref(items, basePath, item.key)))
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
   const restingRail = useRef({ left: 0, width: 0 })

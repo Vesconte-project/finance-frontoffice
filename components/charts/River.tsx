@@ -71,7 +71,7 @@ export default function River({ stages, nodes, flows, unit, ariaLabel, height = 
           <>
             <strong>{node.name}</strong>
             <span>{text(node.value)}</span>
-            {node.href ? <Link prefetch={false} href={node.href}>Open page</Link> : null}
+            {node.href ? <Link prefetch={false} href={node.href} aria-label={`Open ${node.name}`}>Open</Link> : null}
             <button type="button" onClick={() => setChosen(null)}>Clear</button>
           </>
         ) : <span className={styles.hint}>Choose a name to follow it</span>}

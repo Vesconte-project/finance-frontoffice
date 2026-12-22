@@ -113,7 +113,7 @@ export default function ShareStream({ parts: given, points: known, ariaLabel, da
                 })}
                 {compact ? null : parts.map((item, index) => {
                   const spot = bandLabelSpot(xs, stacks[index].map((span) => ({ top: yOf(span.to), bottom: yOf(span.from) })), item.name.length * 7.2 + 20, 20)
-                  return spot ? <text key={item.key} x={spot.x} y={spot.y + 4.5} textAnchor="middle" className={`${shades.shade} ${styles.name}`} data-shade={shade[index]}>{item.name}</text> : null
+                  return spot ? <text key={item.key} x={spot.x} y={spot.y + 4.5} textAnchor="middle" className={`${shades.shade} ${styles.name}`} data-shade={shade[index]} data-off={part && part !== item.key ? 'true' : undefined}>{item.name}</text> : null
                 })}
                 {compact ? null : [0, 50, 100].map((value) => <text key={value} x={width - 2} y={Math.max(10, yOf(value) + (value === 0 ? 0 : 4))} textAnchor="end" className={temporal.axisValue}>{value}%</text>)}
                 {timeTicks(from, to, compact ? 4 : 8).map((tick) => {

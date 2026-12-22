@@ -7,7 +7,7 @@
 }
 
 .root [data-step='plain'] {
-  --fill: color-mix(in srgb, var(--tile) 20%, var(--surface));
+  --fill: color-mix(in srgb, var(--tile) 28%, var(--surface));
 }
 
 .root [data-step='0'] {
@@ -179,8 +179,13 @@ button.row {
   font-weight: 500;
 }
 
+.opens {
+  display: inline-flex;
+  align-items: center;
+}
+
 .opens::after {
-  display: inline-block;
+  flex: none;
   width: 6px;
   height: 6px;
   margin-left: 0.5rem;

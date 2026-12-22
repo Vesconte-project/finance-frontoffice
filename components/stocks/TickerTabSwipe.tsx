@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import {
   stockResearchHref,
@@ -11,9 +11,9 @@ import {
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
 import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
-import { carryViewParams } from '@/lib/view-params'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import loadingStyles from './TickerResearchLoading.module.css'
 import styles from './TickerTabSwipe.module.css'
@@ -84,9 +84,9 @@ export function ResearchTabSwipe<T extends ResearchTab>({
   keyOf?: (pathname: string) => string
 }) {
   const pathname = usePathname()
-  const searchParams = useSearchParams()
+  const withView = useViewHref()
   const router = useRouter()
-  const hrefOfTab = hrefOf ?? ((item: T) => carryViewParams(tabHref(tabs, basePath, item.key), searchParams))
+  const hrefOfTab = hrefOf ?? ((item: T) => withView(tabHref(tabs, basePath, item.key)))
   const { reducedMotion } = useScrollRuntime()
   const hintRef = useRef<HTMLDivElement>(null)
   const nextPeekRef = useRef<HTMLDivElement>(null)

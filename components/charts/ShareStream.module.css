@@ -69,6 +69,10 @@
   fill: var(--surface);
 }
 
+.name[data-off] {
+  opacity: 0;
+}
+
 .name[data-shade='unknown'] {
   paint-order: stroke;
   stroke: var(--surface-soft);
