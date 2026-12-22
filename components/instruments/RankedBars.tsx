@@ -1,0 +1,71 @@
+import type { CSSProperties } from 'react'
+import Link from 'next/link'
+import MissingValue from '@/components/ui/MissingValue'
+import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import type { InstrumentUnit, RankedRow } from '@/lib/instruments/view'
+import styles from './RankedBars.module.css'
+
+/**
+ * Rows ranked by a value, in the order given: a name that opens its page, what the row
+ * rests on, a bar and the value. With `signed` the bars leave a shared zero line, losses to
+ * the left; `price` colours them up and down, `neutral` keeps the measure's colour.
+ *
+ * Bars share one scale from zero. `max` fixes it, for two lists read together.
+ *
+ * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
+ */
+export default function RankedBars({
+  rows,
+  unit,
+  ariaLabel,
+  signed,
+  max,
+}: {
+  rows: readonly RankedRow[]
+  unit: InstrumentUnit
+  ariaLabel: string
+  signed?: 'price' | 'neutral'
+  max?: number
+}) {
+  const values = rows.flatMap((row) => (row.value === null ? [] : [row.value]))
+  const high = Math.max(0, max ?? 0, ...values)
+  const low = Math.min(0, ...values)
+  const span = high - low || 1
+  const zero = (-low / span) * 100
+  return (
+    <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'}>
+      {rows.map((row) => {
+        const body = (
+          <>
+            <span className={styles.name}>
+              <span className={styles.nameText}>{row.name}</span>
+              {row.basis ? <span className={styles.basis}>{row.basis}</span> : null}
+            </span>
+            <span className={styles.track} aria-hidden="true">
+              {low < 0 ? <i className={styles.zero} /> : null}
+              {row.value === null ? null : (
+                <i
+                  className={styles.bar}
+                  data-side={row.value < 0 ? 'below' : 'above'}
+                  style={{ '--size': `${(Math.abs(row.value) / span) * 100}%` } as CSSProperties}
+                />
+              )}
+            </span>
+            <span className={styles.value}>
+              {row.value === null
+                ? <MissingValue variant="label" reason={row.missing ?? 'Not known'} />
+                : signed ? formatSignedInstrumentValue(row.value, unit) : formatInstrumentValue(row.value, unit)}
+            </span>
+          </>
+        )
+        return (
+          <li key={row.key} className={styles.item} data-rest={row.rest ? 'true' : undefined}>
+            {row.href && !row.rest
+              ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link>
+              : <div className={styles.row}>{body}</div>}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}

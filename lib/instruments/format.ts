@@ -1,0 +1,80 @@
+import { formatCompactMoney, formatMoney } from '@/lib/currency'
+import { formatFullDay, formatMonth } from '@/lib/format-date'
+import type { InstrumentChange, InstrumentDate, InstrumentUnit } from '@/lib/instruments/view'
+
+const MINUS = '\u2212'
+
+function decimals(value: number, digits: number): string {
+  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+/** The number without its sign. `short` is for an axis or the ends of a range. */
+function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
+  switch (unit.kind) {
+    case 'money':
+      return short && value >= 10_000 ? formatCompactMoney(value, unit.currency) : formatMoney(value, unit.currency)
+    case 'money-compact':
+      return formatCompactMoney(value, unit.currency)
+    case 'rate': {
+      // Four decimals; a rate in the hundreds has none to spare for them.
+      const digits = value >= 100 ? 2 : short ? 2 : 4
+      return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
+    }
+    case 'percent':
+      return `${decimals(value, 1)}%`
+    case 'points':
+      return `${decimals(value, 2)}${short ? '' : ' pts'}`
+    case 'index':
+      return decimals(value, 1)
+    case 'count':
+      return short && value >= 10_000
+        ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+        : value.toLocaleString('en-US', { maximumFractionDigits: 0 })
+  }
+}
+
+/** A value in its unit, with a real minus sign ahead of any currency symbol. */
+export function formatInstrumentValue(value: number, unit: InstrumentUnit, short = false): string {
+  const text = magnitude(Math.abs(value), unit, short)
+  return value < 0 && /[1-9]/.test(text) ? `${MINUS}${text}` : text
+}
+
+/** A gridline's value: as many decimals as it needs to be true, no unit words. */
+export function formatAxisValue(value: number, unit: InstrumentUnit): string {
+  const sign = value < 0 ? MINUS : ''
+  const size = Math.abs(value)
+  const upTo = (min: number, max: number) => size.toLocaleString('en-US', { minimumFractionDigits: min, maximumFractionDigits: max })
+  switch (unit.kind) {
+    case 'rate': return `${sign}${size >= 100 ? upTo(0, 1) : upTo(2, 4)}`
+    case 'percent': return `${sign}${upTo(0, 2)}%`
+    case 'points':
+    case 'index': return `${sign}${upTo(0, 2)}`
+    default: return formatInstrumentValue(value, unit, true)
+  }
+}
+
+/** A value with its sign always written. */
+export function formatSignedInstrumentValue(value: number, unit: InstrumentUnit, short = false): string {
+  const text = formatInstrumentValue(value, unit, short)
+  return value > 0 && /[1-9]/.test(text) ? `+${text}` : text
+}
+
+/** "+4.2%" for a price, "+0.40 pts" for a rate or a yield. */
+export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 'unit'>): string {
+  // A day's move is often under 1%, where one decimal says too little.
+  if (change.unit === 'percent' && Math.abs(change.value) < 1) {
+    const text = `${decimals(Math.abs(change.value), 2)}%`
+    return /[1-9]/.test(text) ? `${change.value < 0 ? MINUS : '+'}${text}` : text
+  }
+  return formatSignedInstrumentValue(change.value, { kind: change.unit })
+}
+
+/** `Dec 18, 2026`, or `Nov 2026` for a monthly figure. */
+export function formatInstrumentDate(date: InstrumentDate): string {
+  return (/^\d{4}-\d{2}$/.test(date) ? formatMonth(date) : formatFullDay(date)) ?? date
+}
+
+/** The direction a signed value is coloured by; nothing for a neutral one or zero. */
+export function changeTone(value: number, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {
+  return tone === 'price' && value !== 0 ? (value > 0 ? 'up' : 'down') : undefined
+}

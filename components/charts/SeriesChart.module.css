@@ -1,0 +1,291 @@
+/* The chart takes its height from its panel, and never less than the plot's own. */
+.root {
+  --line-measure: var(--chapter-measure, var(--accent));
+  --line-ink: var(--text);
+  --line-quiet: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  height: 100%;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.changes strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.changes strong[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.changes strong[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+/* Two changes beside each other step down a size. */
+.change:not(:only-of-type) strong {
+  font-size: 1.125rem;
+}
+
+.period {
+  color: var(--text-small);
+}
+
+.ranges {
+  --segmented-option-height: 36px;
+  --segmented-option-padding: 12px;
+  margin-left: auto;
+}
+
+.legend,
+.gaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.legend li,
+.gaps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gaps {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  border-top: 2.25px solid var(--line-measure);
+}
+
+.swatch[data-line='ink'] {
+  border-top: 1.5px solid var(--line-ink);
+}
+
+.swatch[data-line='quiet'] {
+  border-top: 2px dotted var(--line-quiet);
+}
+
+.swatch[data-line='reference'] {
+  border-top: 1.5px dashed var(--text-small);
+}
+
+.gapSwatch {
+  flex: none;
+  width: 10px;
+  height: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface-soft);
+}
+
+.plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* Out of the flow: the plot sets the size, and the drawing never holds it open. */
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  /* Vertical swipes scroll the page; sideways ones read the chart. */
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.reference {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.gap {
+  fill: var(--surface-soft);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--line-measure) 9%, transparent);
+}
+
+.line {
+  fill: none;
+  stroke: var(--line-measure);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line[data-line='measure'] {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: series-draw 780ms cubic-bezier(0.4, 0, 0.2, 1) 120ms forwards;
+}
+
+.line[data-line='ink'] {
+  stroke: var(--line-ink);
+  stroke-width: 1.4;
+}
+
+.line[data-line='quiet'] {
+  stroke: var(--line-quiet);
+  stroke-width: 1.75;
+  stroke-dasharray: 1.5 4;
+}
+
+@keyframes series-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.crosshair {
+  stroke: var(--text);
+  stroke-width: 1.25;
+}
+
+.dot {
+  fill: var(--line-measure);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.dot[data-line='ink'] {
+  fill: var(--line-ink);
+}
+
+.dot[data-line='quiet'] {
+  fill: var(--line-quiet);
+}
+
+.reading {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 15rem;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.reading p {
+  margin: 0;
+}
+
+.readingDate,
+.readingRow small {
+  color: var(--text-small);
+}
+
+.readingGap {
+  font-weight: 500;
+}
+
+.readingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.readingRow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-body);
+}
+
+.readingRow strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line[data-line='measure'] {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .line,
+  .line[data-line='ink'],
+  .line[data-line='quiet'],
+  .crosshair,
+  .reference,
+  .gap {
+    stroke: CanvasText;
+  }
+
+  .area {
+    fill: none;
+  }
+
+  .dot {
+    fill: Highlight;
+  }
+}

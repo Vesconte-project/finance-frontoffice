@@ -12,6 +12,7 @@ import {
 } from '@/components/stocks/stock-nav-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { withDisplayCurrency } from '@/lib/display-currency'
+import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
 import styles from './StockResearchNav.module.css'
 
 type ActiveRail = {
@@ -23,34 +24,59 @@ type ActiveRail = {
 // A tab chosen while its route is still on its way stays selected this long at most.
 const CHOSEN_TIMEOUT_MS = 10000
 
-const order = (key: string) => stockResearchPrimaryItems.findIndex((item) => item.key === key)
+const orderIn = (items: readonly ResearchTab[], key: string) => items.findIndex((item) => item.key === key)
 
 /**
  * Whether a chosen tab is still on its way: the address is on the tab it was
  * chosen from, or on a tab between the two (swiped past in a chain). Arrived, or
  * moved anywhere else (browser back), the address decides again.
  */
-function chosenStillOnItsWay(chosen: { key: string; from: string } | null, activeKey: string) {
+function chosenStillOnItsWay(items: readonly ResearchTab[], chosen: { key: string; from: string } | null, activeKey: string) {
   if (!chosen || chosen.key === activeKey) return false
-  const at = order(activeKey), from = order(chosen.from), to = order(chosen.key)
+  const at = orderIn(items, activeKey), from = orderIn(items, chosen.from), to = orderIn(items, chosen.key)
   return at >= Math.min(from, to) && at <= Math.max(from, to)
 }
 
-export default function StockResearchNav({ ticker }: { ticker: string }) {
+/**
+ * The tab bar of a research page: the row of tabs, the rail under the current one and
+ * the rail's answer to a sideways swipe (TICKER_TAB_SWIPE_EVENT, sent by ResearchTabSwipe
+ * for the same `items`). The active tab is read from the address, by `keyOf`.
+ *
+ * Usage: `<ResearchTabBar items={tabs} basePath="/currencies/euro" aria-label="Euro pages" />`.
+ * `hrefOf` and `keyOf` are only for addresses that are not `basePath/key`.
+ */
+export function ResearchTabBar<T extends ResearchTab>({
+  items,
+  basePath,
+  hrefOf = (item) => tabHref(items, basePath, item.key),
+  keyOf = (pathname) => tabKeyFromPath(items, basePath, pathname),
+  analyticsSurface,
+  'aria-label': ariaLabel,
+}: {
+  items: readonly T[]
+  basePath: string
+  hrefOf?: (item: T) => string
+  keyOf?: (pathname: string) => string
+  analyticsSurface: string
+  'aria-label': string
+}) {
   const pathname = usePathname()
   const scrollerRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLSpanElement>(null)
   const restingRail = useRef({ left: 0, width: 0 })
   const [activeRail, setActiveRail] = useState<ActiveRail>({ left: 0, width: 0, ready: false })
-  const activeKey = stockResearchKeyFromPath(pathname)
-  // The display currency travels with the reader from tab to tab.
-  const displayCurrency = useDisplayCurrencyParam()
+  const activeKey = keyOf(pathname)
   // The tab the reader has just chosen (a click or a swipe), selected at once
   // rather than when its route arrives. The page itself (aria-current) is still
   // the one on screen until then.
   const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
-  const shownKey = chosenStillOnItsWay(chosen, activeKey) ? chosen!.key : activeKey
+  const shownKey = chosenStillOnItsWay(items, chosen, activeKey) ? chosen!.key : activeKey
   const placedOnce = useRef(false)
+  // The swipe listener outlives renders: it reads the current tabs from here.
+  const tabsRef = useRef({ items, keyOf })
+  useEffect(() => {
+    tabsRef.current = { items, keyOf }
+  })
 
   useEffect(() => {
     if (!chosen) return
@@ -93,11 +119,12 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
       if (!rail || !scroller) return
       const { progress, from: start, committed } = (event as CustomEvent<TickerTabSwipeDetail>).detail
       // A committed swipe selects its tab now, not when the tab arrives.
-      const committedKey = committed === undefined ? undefined : stockResearchPrimaryItems[committed]?.key
+      const { items: tabs, keyOf: keyAt } = tabsRef.current
+      const committedKey = committed === undefined ? undefined : tabs[committed]?.key
       if (committedKey) {
-        const here = stockResearchKeyFromPath(window.location.pathname)
+        const here = keyAt(window.location.pathname)
         // A chain keeps the tab it started from, so tabs swiped past stay in between.
-        setChosen((previous) => committedKey === here ? null : { key: committedKey, from: chosenStillOnItsWay(previous, here) ? previous!.from : here })
+        setChosen((previous) => committedKey === here ? null : { key: committedKey, from: chosenStillOnItsWay(tabs, previous, here) ? previous!.from : here })
       }
       if (progress === null) {
         // Back to where React placed it, easing.
@@ -106,10 +133,10 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
         rail.style.setProperty('--active-rail-width', `${restingRail.current.width}px`)
         return
       }
-      const items = Array.from(scroller.querySelectorAll<HTMLElement>('[data-active]'))
-      const current = start ?? items.findIndex((item) => item.dataset.active === 'true')
-      const from = items[current]
-      const to = items[current + Math.sign(progress)] ?? from
+      const drawn = Array.from(scroller.querySelectorAll<HTMLElement>('[data-active]'))
+      const current = start ?? drawn.findIndex((item) => item.dataset.active === 'true')
+      const from = drawn[current]
+      const to = drawn[current + Math.sign(progress)] ?? from
       if (!from || !to) return
       const share = Math.min(1, Math.abs(progress))
       const left = from.offsetLeft + (to.offsetLeft - from.offsetLeft) * share
@@ -134,15 +161,15 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
 
   return (
     <div className={styles.root} data-stock-research-nav="">
-      <nav data-analytics-surface="ticker_research_nav" aria-label="Ticker research" className={styles.nav}>
+      <nav data-analytics-surface={analyticsSurface} aria-label={ariaLabel} className={styles.nav}>
         <div ref={scrollerRef} className={styles.scroller}>
-          {stockResearchPrimaryItems.map((item) => {
+          {items.map((item) => {
             const selected = shownKey === item.key
             return (
               <div key={item.key} className={styles.item} data-active={selected}>
                 <Link
                   prefetch={false}
-                  href={withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
+                  href={hrefOf(item)}
                   aria-current={activeKey === item.key ? 'page' : undefined}
                   onClick={(event) => choose(event, item.key)}
                   className={styles.link}
@@ -162,5 +189,20 @@ export default function StockResearchNav({ ticker }: { ticker: string }) {
         </div>
       </nav>
     </div>
+  )
+}
+
+/** A company's tabs. The display currency travels with the reader from tab to tab. */
+export default function StockResearchNav({ ticker }: { ticker: string }) {
+  const displayCurrency = useDisplayCurrencyParam()
+  return (
+    <ResearchTabBar
+      items={stockResearchPrimaryItems}
+      basePath={`/stocks/${ticker}`}
+      hrefOf={(item) => withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
+      keyOf={stockResearchKeyFromPath}
+      analyticsSurface="ticker_research_nav"
+      aria-label="Ticker research"
+    />
   )
 }

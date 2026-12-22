@@ -1,0 +1,78 @@
+.root {
+  container: connected-to / inline-size;
+  min-width: 0;
+}
+
+.groups {
+  display: grid;
+  gap: 1rem 2rem;
+}
+
+.group {
+  margin: 0 0 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-small);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: 48px;
+  padding-block: 0.375rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.words {
+  display: grid;
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.basis {
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-small);
+}
+
+.mini {
+  width: 4.5rem;
+  margin-right: 3px;
+}
+
+.row:hover .name {
+  color: var(--accent);
+}
+
+.row:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Between a phone and the rail the groups stand side by side. */
+@container connected-to (width >= 38rem) {
+  .groups {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+}

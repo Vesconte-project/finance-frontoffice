@@ -1,0 +1,42 @@
+.page {
+  container: instrument-page / inline-size;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  gap: 1rem 1.5rem;
+  min-width: 0;
+}
+
+.lead,
+.rail,
+.chapters {
+  min-width: 0;
+}
+
+.lead {
+  --chapter-measure: var(--accent);
+  display: grid;
+}
+
+/* The connections stand beside the main chart, which grows to their height. */
+@container instrument-page (width >= 60rem) {
+  .grid[data-has-rail='true'] {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  .grid[data-has-rail='true'] > .lead {
+    grid-area: 1 / 1;
+  }
+
+  .grid[data-has-rail='true'] > .rail {
+    grid-area: 1 / 2;
+  }
+
+  .grid[data-has-rail='true'] > .chapters {
+    grid-area: 2 / 1 / auto / span 2;
+  }
+}

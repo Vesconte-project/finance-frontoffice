@@ -54,10 +54,14 @@ function useOneMark() {
   return ref
 }
 
-export default function TickerResearchLoading() {
+/**
+ * What a tab shows while its route loads. `announce` is the tab's name, read aloud;
+ * `title` draws a page heading and is left out by a page whose band already names it.
+ *
+ * Usage, in a `loading.tsx`: `<ResearchLoading announce="Overview" />`.
+ */
+export function ResearchLoading({ title = '', announce }: { title?: string; announce: string }) {
   const mark = useOneMark()
-  const pathname = usePathname()
-  const { title, announce } = destination(pathname)
 
   const indicator = (
     <section ref={mark} className={styles.root} data-ticker-research-loading="">
@@ -72,4 +76,9 @@ export default function TickerResearchLoading() {
       {indicator}
     </ResearchViewShell>
   )
+}
+
+/** A company tab on its way, named from its address. */
+export default function TickerResearchLoading() {
+  return <ResearchLoading {...destination(usePathname())} />
 }

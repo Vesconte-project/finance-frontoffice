@@ -1,0 +1,50 @@
+.panel {
+  container: instrument-panel / inline-size;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A chart that fills its panel takes the height the row gives it. */
+.panel:has(> [data-series-chart]) {
+  align-content: stretch;
+  grid-auto-rows: auto;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.meta {
+  font-size: 0.8125rem;
+  color: var(--text-small);
+}
+
+.actions {
+  margin-left: auto;
+}
+
+.waiting {
+  display: grid;
+  min-height: var(--panel-min-height, 18rem);
+  place-items: center;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-small);
+}

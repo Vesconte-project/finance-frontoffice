@@ -1,0 +1,74 @@
+/* Outside the design: the board's own mark, and the gallery's rows. */
+.example {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 20px 16px;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.gallery {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 1.5rem 20px 3rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.links a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--accent);
+}
+
+.piece {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.pieceTitle {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.marks {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 13rem;
+}
+
+
+@media (min-width: 768px) {
+  .example,
+  .gallery {
+    padding-inline: 24px;
+  }
+}
+
+@media (max-width: 339.98px) {
+  .example,
+  .gallery {
+    padding-inline: 14px;
+  }
+}
