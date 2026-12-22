@@ -259,7 +259,8 @@ export function placeOrb(
 
 // Where the identity node was last seen, so the flight can aim for it before
 // the ticker page exists. Measured by the ticker page at rest, per width.
-const REST_KEY = 'vesconte.ticker-identity-node'
+// The name changes with the band's geometry, so an old saved position is not reused.
+const REST_KEY = 'vesconte.ticker-identity-node-2'
 
 export function rememberRest(rest: RestNode) {
   try {
@@ -279,9 +280,9 @@ function predictedRest(palette: Palette): RestNode {
   }
   // The identity band's geometry (StockTickerLayout, StockTickerChrome,
   // StockTickerIdentity): a 1400px column with 24px gutters (20px on phones).
-  const gutter = width < 768 ? 20 : 24
+  if (width < 768) return { x: 34, y: 37, bandBottom: 114, outer: 14, ring: 2, tone: palette.accent }
   const column = Math.max(0, (width - Math.min(width, 1400)) / 2)
-  return { x: column + gutter + 15.5, y: 117, bandBottom: 210, outer: 8.5, ring: 2, tone: palette.accent }
+  return { x: column + 24 + 15.5, y: 108, bandBottom: 182, outer: 8.5, ring: 2, tone: palette.accent }
 }
 
 export type Flight = {

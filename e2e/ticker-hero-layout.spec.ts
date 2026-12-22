@@ -52,10 +52,12 @@ async function measure(page: Page): Promise<Measurement> {
 
     // A shortened name is only acceptable when nothing else shares its line and
     // it already reaches the end of the space it is given.
-    const nameTruncated = nameElement.scrollWidth > nameElement.clientWidth + 1
+    const nameTruncated = nameElement.scrollWidth > nameElement.clientWidth + 1 || nameElement.scrollHeight > nameElement.clientHeight + 1
     const lineNeighbours = [quote, metadata, actions].filter((other): other is Box => other !== null && sameLine(name, other))
     const quoteOnNameLine = sameLine(name, quote)
-    const lineEnd = Math.min(identityBox.right, ...lineNeighbours.filter((other) => other.left > name.left).map((other) => other.left))
+    // The phone band keeps its controls in their own column, beside every line of text.
+    const columnEnd = viewport < 768 && actions ? actions.left : identityBox.right
+    const lineEnd = Math.min(columnEnd, ...lineNeighbours.filter((other) => other.left > name.left).map((other) => other.left))
     const nameHasRoom = !quoteOnNameLine && name.right >= lineEnd - 32
 
     const pieces: Array<[string, Box | null]> = [['name', name], ['quote', quote], ['metadata', metadata], ['actions', actions]]
@@ -83,7 +85,10 @@ async function measure(page: Page): Promise<Measurement> {
       || axisLabels.slice(index + 1).some((other) => Math.min(label.right, other.right) - Math.max(label.left, other.left) > -4))
 
     // The actions share a line with the name or the quote: the hero never needs a third line for them.
-    const actionsOnOwnLine = actions !== null && !sameLine(actions, name) && !sameLine(actions, quote)
+    // On the phone band they sit beside the text block, centred on it, so only a place below it counts.
+    const actionsOnOwnLine = actions !== null && (viewport < 768
+      ? actions.top >= quote.bottom - 1
+      : !sameLine(actions, name) && !sameLine(actions, quote))
 
     return {
       pageOverflow: document.documentElement.scrollWidth > viewport,

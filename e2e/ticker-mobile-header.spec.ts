@@ -42,6 +42,50 @@ test.describe('phone', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 
+  test('the band keeps its margins and one centre line at every phone width', async ({ page }) => {
+    await page.goto('/stocks/QAS')
+    await expect(page.locator(`${band} [data-ticker-price]`)).toBeVisible()
+    const measure = () => page.evaluate((root) => {
+      const box = (selector: string) => {
+        const rect = document.querySelector(`${root} ${selector}`)!.getBoundingClientRect()
+        return { left: rect.left, right: rect.right, top: rect.top, centre: rect.top + rect.height / 2, width: rect.width }
+      }
+      const star = box('[data-ticker-actions] > div > button')
+      const search = box('[data-ticker-search-opener]')
+      const menu = box('[data-ticker-mobile-menu-trigger]')
+      const symbol = box('[data-selected-ticker-anchor]')
+      return {
+        centres: [symbol, star, search, menu].map((item) => item.centre),
+        widths: [star, search, menu].map((item) => item.width),
+        quote: box('[data-ticker-quote]').centre,
+        top: box('[data-ticker-name]').top,
+        left: symbol.left,
+        right: innerWidth - box('[data-ticker-mobile-menu-trigger] svg').right,
+        tabs: box('[data-ticker-navigation]').left,
+      }
+    }, band)
+    const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
+
+    for (const width of [320, 360, 390, 430, 560, 767]) {
+      await page.setViewportSize({ width, height: 844 })
+      const at = await measure()
+      const margin = width < 340 ? 14 : 20
+      expect(spread(at.centres), `${width}px centre line`).toBeLessThanOrEqual(1)
+      expect(spread(at.widths), `${width}px control widths`).toBeLessThanOrEqual(0.5)
+      expect(at.top, `${width}px top`).toBeGreaterThanOrEqual(12)
+      for (const edge of [at.left, at.right, at.tabs]) expect(Math.abs(edge - margin), `${width}px margin`).toBeLessThanOrEqual(1)
+    }
+
+    // Scrolled, with the name folded away, the line still holds.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.mouse.wheel(0, 900)
+    await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
+    await expect.poll(async () => {
+      const at = await measure()
+      return spread([...at.centres, at.quote])
+    }).toBeLessThanOrEqual(1.5)
+  })
+
   test('the menu opens with the ticker actions, then the site and joining', async ({ page }) => {
     await page.goto('/stocks/QAS')
     const trigger = page.locator(band).getByRole('button', { name: 'Menu' })

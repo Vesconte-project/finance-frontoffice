@@ -10,7 +10,7 @@
 .stage { --calendar-header-offset: 72px; position: relative; isolation: isolate; overflow-x: clip; margin-top: calc(var(--calendar-header-offset) * -1); }
 :global(.app-shell:has([data-calendar-stage]) .app-header__inner) { border-bottom-color: transparent; background: transparent; }
 .page { display: grid; gap: 1.25rem; width: 100%; max-width: 1400px; margin-inline: auto; padding: var(--calendar-header-offset) 1.25rem 4rem; }
-@media (min-width: 768px) { .page { gap: 1.5rem; padding: var(--calendar-header-offset) 2.5rem 5rem; } }
+@media (min-width: 768px) { .page { gap: 1.5rem; padding: var(--calendar-header-offset) 1.5rem 5rem; } }
 /* The universe's pivot: a point at the start of the header line. */
 .pivot { position: absolute; left: 0; top: 50%; width: 0; height: 0; }
 /* The type list scrolls inside its own track; it must never widen the page. */

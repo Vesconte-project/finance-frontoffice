@@ -23,7 +23,8 @@
   --selected-node-size: 17px;
   display: grid;
   grid-template-columns: var(--selected-node-column) minmax(0, 1fr);
-  column-gap: 13px;
+  /* The company name starts under the first letter of the site's wordmark. */
+  column-gap: 11px;
   align-items: start;
   min-width: 0;
 }
@@ -35,7 +36,8 @@
   grid-column: 1;
   justify-content: center;
   align-self: start;
-  padding-top: 5px;
+  /* Centred on the name's 36px line. */
+  padding-top: 9.5px;
 }
 
 .node {
@@ -88,9 +90,12 @@
   margin: 0;
   overflow: hidden;
   color: var(--color-text-primary);
-  font-size: 19px;
+  /* The company leads its page: larger than the site's wordmark above it. The
+     line is as tall as the actions, so the node stays centred on the name
+     whether or not they share it. */
+  font-size: 24px;
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 36px;
   letter-spacing: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -132,8 +137,8 @@
 .price {
   font-family: var(--font-mono), monospace;
   color: var(--color-text-primary);
-  /* Fluid with the block's width: 20px with room to spare, 17px when narrow. */
-  font-size: clamp(17px, 5.2cqi, 20px);
+  /* Fluid with the block's width: 22px with room to spare, 17px when narrow. */
+  font-size: clamp(17px, 5.2cqi, 22px);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
@@ -269,11 +274,15 @@
  * Narrow block: a smaller node, and the metadata condensed to two right-aligned
  * lines — the exchange above, the asset type and currency below.
  */
-@container (width < 45rem) {
+@container (width < 44rem) {
   .identity {
     --selected-node-column: 22px;
     --selected-node-size: 15px;
     column-gap: 6px;
+  }
+
+  .nodeRail {
+    padding-top: 5px;
   }
 
   .node {
@@ -322,6 +331,8 @@
   /* The name owns the first line; the quote and rail share the second. */
   .name {
     flex-basis: 100%;
+    font-size: 21px;
+    line-height: 1.2;
   }
 
   /* Spare width goes mostly to the rail, so the metadata wraps as little as possible. */
@@ -338,22 +349,62 @@
 }
 
 /* On the phone bar the home link is the graph node (FV-85). The canvas
-   follows the anchor's centre, independent of the larger touch target. */
+   follows the anchor's centre, independent of the larger touch target.
+   The symbol, the two text lines and the controls share one centre line, at
+   rest and with the name folded away. */
 @media (max-width: 767.98px) {
   .identity {
-    --selected-node-column: 26px;
-    --selected-node-size: 26px;
-    column-gap: 8px;
+    --selected-node-column: 28px;
+    --selected-node-size: 28px;
+    column-gap: 10px;
+    align-items: center;
   }
 
-  /* Give the quote its own row so the name can cover exactly its text.
-     Keep the moving network visible between and beyond the labels. */
-  .name {
-    flex-basis: auto;
+  /* The name and the quote stack beside the star. */
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 4px;
   }
 
   .line {
-    flex-basis: 100%;
+    display: contents;
+  }
+
+  /* Each label covers exactly its text, so the moving network stays visible
+     between and beyond them. */
+  /* The controls keep their own column, so a longer name takes a second line
+     before it is shortened. */
+  .name {
+    display: -webkit-box;
+    grid-area: 1 / 1;
+    justify-self: start;
+    font-size: 19px;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .quote {
+    grid-area: 2 / 1;
+    column-gap: 8px;
+  }
+
+  .quoteLead {
+    gap: 8px;
+  }
+
+  /* The name stays the larger of the two lines. */
+  .price {
+    font-size: clamp(17px, 5.2cqi, 18px);
+  }
+
+  .rail {
+    grid-area: 1 / 2 / span 2;
+    /* The 44px star must not stretch the text rows: folded, the quote stays centred. */
+    margin-block: -11px;
   }
 
   .name,
@@ -364,11 +415,8 @@
   }
 
   .nodeRail {
+    align-self: center;
     padding-top: 0;
-  }
-
-  :global(html.chrome-scrolled) .nodeRail {
-    padding-top: 9px;
   }
 
   .node {
@@ -377,16 +425,36 @@
 
   .brand {
     position: absolute;
-    /* The bar has 6px above the node. Keep the 40px target inside it. */
-    inset: -6px -7px -8px;
+    /* A 40px target around the 28px symbol. */
+    inset: -6px;
     display: block;
-    padding: 6px 7px 8px;
+    padding: 6px;
     container: vesconte / inline-size;
     border-radius: 50%;
   }
 
   .brand:focus-visible {
     outline-offset: -2px;
+  }
+}
+
+/* Narrow phones: the ticker, price and daily change fit beside the controls. */
+@media (max-width: 389.98px) {
+  .identity {
+    column-gap: 8px;
+  }
+
+  .quote {
+    column-gap: 6px;
+  }
+
+  .quoteLead {
+    gap: 5px;
+  }
+
+  .tickerBadge {
+    padding-inline: 5px;
+    letter-spacing: 0;
   }
 }
 

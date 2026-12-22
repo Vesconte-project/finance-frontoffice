@@ -30,7 +30,7 @@
 
 .auth-page__brand {
   container: vesconte / inline-size;
-  width: 168px;
+  width: 155px;
   min-width: 32px;
 }
 
@@ -1700,15 +1700,15 @@ html.chrome-collision .site-header:focus-within {
    artwork changes, including while the account controls are loading. */
 [data-vesconte-mark] {
   display: block;
-  width: 168px;
+  width: 155px;
   max-width: 100%;
-  aspect-ratio: 2477 / 528;
+  aspect-ratio: 2561 / 528;
   background: var(--vesconte-logo) left center / contain no-repeat;
 }
 
 .site-header__brand {
   container: vesconte / inline-size;
-  width: 172px;
+  width: 155px;
   min-width: 32px;
   flex-shrink: 1;
   min-height: 40px;
@@ -1718,12 +1718,13 @@ html.chrome-collision .site-header:focus-within {
 @media (min-width: 768px) {
   html.chrome-scrolled .site-header__row:not([data-menu-open]) .site-header__brand {
     width: 34px;
+    padding-left: 4px;
     min-height: 32px;
   }
 }
 
-/* Below 114px the full mark would be less than 24px high. */
-@container vesconte (width < 114px) {
+/* Below 117px the full mark would be less than 24px high. */
+@container vesconte (width < 117px) {
   [data-vesconte-mark] {
     width: 30px;
     aspect-ratio: 1;
@@ -1882,7 +1883,7 @@ html[data-scroll-profile='operational'] .site-header[data-internal] .site-header
 }
 .site-header__row[data-menu-open] .site-header__bar {
   gap: 16px;
-  padding: 10px 14px;
+  padding: 10px 12px;
 }
 
 /* Search field height: comfortable at top, thin once condensed. */

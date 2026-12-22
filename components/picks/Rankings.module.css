@@ -30,7 +30,8 @@
   display: grid;
   gap: 2rem;
   width: 100%;
-  max-width: 1280px;
+  /* The site's column: the header's mark and account control sit on its edges. */
+  max-width: 1400px;
   margin-inline: auto;
   padding: 0.5rem 1.25rem 4rem;
 }
@@ -38,7 +39,7 @@
 @media (min-width: 768px) {
   .page {
     gap: 2.5rem;
-    padding: 1rem 2.5rem 5rem;
+    padding: 1rem 1.5rem 5rem;
   }
 }
 

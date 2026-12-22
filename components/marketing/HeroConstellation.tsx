@@ -50,8 +50,8 @@ const CSS = `
 .hc-root .hc-card{display:flex;align-items:center;gap:16px;width:fit-content;margin-top:26px;padding:14px 18px;border-radius:6px;background:var(--surface);border:1px solid var(--line)}
 .hc-root .hc-card .v{font-family:var(--font-mono);font-weight:500;font-size:20px}
 .hc-root .hc-fieldcaption,.hc-root .hc-fieldreadings{position:fixed;bottom:16px;z-index:40;font-family:var(--font-mono);font-size:11px;color:var(--text-2);pointer-events:none}
-.hc-root .hc-fieldcaption{left:24px}
-.hc-root .hc-fieldreadings{right:24px;text-align:right}
+.hc-root .hc-fieldcaption{left:max(24px,calc(50% - 676px))}
+.hc-root .hc-fieldreadings{right:max(24px,calc(50% - 676px));text-align:right}
 .hc-root #hc-focusLayer{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:transparent;color:inherit;opacity:0}
 .hc-root #hc-focusLayer::backdrop{background:transparent}
 html:has(#hc-focusLayer[open]){overflow:hidden;scrollbar-gutter:stable}

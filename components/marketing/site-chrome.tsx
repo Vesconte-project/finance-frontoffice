@@ -8,7 +8,9 @@ import { BRAND_DESCRIPTION, BRAND_NAME } from '@/components/marketing/site-confi
 
 export const sharedHeaderShellClass = 'fixed inset-x-0 top-0 z-[90]'
 
-export const sharedHeaderInnerClass = 'mx-auto max-w-[1500px] px-6 py-3 sm:px-10 lg:px-14'
+// The row's own 12px padding completes the page's 24px margin, so the mark and
+// the account control start and end where the content below does (1400px column).
+export const sharedHeaderInnerClass = 'mx-auto max-w-[1400px] px-3 py-3'
 
 export const sharedHeaderMenuShellClass =
   'border border-[var(--line)] bg-[var(--surface)]'
