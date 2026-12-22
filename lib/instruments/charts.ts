@@ -21,8 +21,10 @@ export type TreemapMember = Part & {
   code?: string
   /** Share of the whole, in percent. Above zero. */
   weight: number
-  /** Return over the chart's period, in percent; null when there is none. */
+  /** Return over the chart's period, in percent; null when there is none. The rest has its own: all of it together. */
   change?: number | null
+  /** How many the rest gathers. */
+  count?: number
 }
 
 export type TreemapGroup = {
@@ -31,8 +33,9 @@ export type TreemapGroup = {
   href?: string
   /** Share of the whole, in percent: the members' weights together. */
   weight: number
+  /** All its members together, the rest included. */
   change?: number | null
-  /** Largest first. */
+  /** Largest first. The chart draws the rest last. */
   members: readonly TreemapMember[]
 }
 

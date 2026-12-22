@@ -124,6 +124,8 @@ export type MemberRow = {
   cells: Readonly<Record<string, number | string | null>>
   missing?: string
 }
+/** Members a table does not list, counted by the values its filters keep. */
+export type MemberOthers = { cells: Readonly<Record<string, string>>; count: number; weight: number }
 export type MemberColumn = {
   key: string
   label: string

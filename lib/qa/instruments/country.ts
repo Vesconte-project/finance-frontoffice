@@ -16,7 +16,7 @@ import { EXPECTED_INFLATION, INFLATION_12M, jobsDay, releaseDay } from './econom
 import { RELEASES } from './macro'
 import { EURO_PRICE, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
 import { dailySeries, LAST_DAY, monthlySeries, seeded } from './seed'
-import { monthsAfter, round } from './sums'
+import { monthsAfter, round, valueOn } from './sums'
 
 /**
  * Portugal and Japan as one invented world each: one market index, one set of companies, one
@@ -260,7 +260,7 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
 type Listed = readonly [code: string, name: string, sector: string, weight: number, home: number, paid: number]
 const BANKS = 'Banks and insurance', FOOD = 'Food and household', MEDIA = 'Media and telecom', TECH = 'Technology', HEALTH = 'Health care'
 
-const LISTED: Record<CountrySlug, { companies: readonly Listed[]; others: Record<string, [weight: number, count: number]>; since: Record<string, number>; gone: readonly (readonly [code: string, name: string, sector: string, weight: number, until: number])[] }> = {
+const LISTED: Record<CountrySlug, { companies: readonly Listed[]; others: Record<string, [weight: number, count: number]>; /** The largest of the others by sector, for a map that names companies down to 0.3%: part of `others`, never beside them. */ smaller?: Record<string, readonly (readonly [code: string, name: string, weight: number])[]>; since: Record<string, number>; gone: readonly (readonly [code: string, name: string, sector: string, weight: number, until: number])[] }> = {
   portugal: {
     companies: [
       ['QAE', 'Qa Energia do Tejo', 'Utilities', 19.5, 41, 4.8], ['QAD', 'Qa Mercados do Douro', FOOD, 14.6, 24, 3], ['QAG', 'Qa Gás e Petróleo', 'Energy', 14.2, 38, 3.4],
@@ -293,6 +293,16 @@ const LISTED: Record<CountrySlug, { companies: readonly Listed[]; others: Record
       Industry: [7.9, 341], [TECH]: [4.4, 214], 'Cars and leisure': [4, 178], [BANKS]: [3.5, 122], [HEALTH]: [3.2, 71], [FOOD]: [3.3, 98],
       Materials: [2.6, 104], [MEDIA]: [1.2, 19], Property: [1.7, 19], Utilities: [0.7, 9], Energy: [0.3, 3],
     },
+    smaller: {
+      Industry: [['QAEL', 'Qa Elevators', 0.5], ['QACT', 'Qa Construction Shinjuku', 0.5], ['QAME', 'Qa Marine Lines', 0.4], ['QALO', 'Qa Logistics Nagoya', 0.4], ['QABR', 'Qa Bearings', 0.3], ['QASI', 'Qa Shipyards', 0.3]],
+      [TECH]: [['QAOI', 'Qa Optics', 0.5], ['QACR', 'Qa Ceramics Kyoto', 0.4], ['QAPT', 'Qa Printed Boards', 0.3]],
+      'Cars and leisure': [['QAHO', 'Qa Home Centres', 0.4], ['QAST', 'Qa Seats and Brakes', 0.4], ['QATH', 'Qa Theme Parks', 0.3]],
+      [BANKS]: [['QABF', 'Qa Bank Fukuoka', 0.4], ['QALE', 'Qa Leasing', 0.3]],
+      [HEALTH]: [['QAHR', 'Qa Hearing and Lenses', 0.4], ['QADI', 'Qa Diagnostics Tokyo', 0.3]],
+      [FOOD]: [['QABD', 'Qa Breweries', 0.4], ['QAND', 'Qa Noodles', 0.3]],
+      Materials: [['QAPA', 'Qa Paper Hokkaido', 0.3], ['QANI', 'Qa Nickel Mining', 0.3]],
+      Property: [['QAPE', 'Qa Property Nihonbashi', 0.4], ['QAPY', 'Qa Property Shibuya', 0.3]],
+    },
     since: { QAPH: 2005, QAOR: 2010, QACV: 2005, QANT: 2018 },
     gone: [['QATW', 'Qa Televisions', TECH, 3.4, 2016], ['QACQ', 'Qa Chips and Reactors', 'Industry', 2.6, 2022], ['QABL', 'Qa Bank of Long Credit', BANKS, 1.9, 2004], ['QACF', 'Qa Consumer Finance', BANKS, 1.4, 2009]],
   },
@@ -303,13 +313,17 @@ const yearEnd = (year: number) => (year === 2026 ? LAST_DAY : weekdayBefore(`${y
 
 type Valued = { code: string; name: string; sector: string; kind?: 'rest'; count?: number; now: number; /** Size by year from 1990, against 100 for the whole market today. */ path: Map<number, number>; until?: number }
 
-/** Every company's size by year. The market's own path is shared; the rest is each one's. */
-const sizes = remember((slug: CountrySlug): Valued[] => {
-  const { companies, others, since, gone } = LISTED[slug]
+/** The market at each year's end, against 1 today. */
+const levelsOf = remember((slug: CountrySlug) => {
   const market = localMarket(slug), now = latest(market).value
   const levels = new Map<number, number>()
   for (const point of market) levels.set(Number(point.date.slice(0, 4)), point.value)
-  const level = (year: number) => (levels.get(year) ?? levels.get(2000)! * Math.pow(0.95, 2000 - year)) / now
+  return (year: number) => (levels.get(year) ?? levels.get(2000)! * Math.pow(0.95, 2000 - year)) / now
+})
+/** Every company's size by year. The market's own path is shared; the rest is each one's. */
+const sizes = remember((slug: CountrySlug): Valued[] => {
+  const { companies, others, smaller = {}, since, gone } = LISTED[slug]
+  const level = levelsOf(slug)
   const path = (seed: number, weight: number, from: number, until: number, swing: number) => {
     const random = seeded(seed), values = new Map<number, number>()
     let away = 0
@@ -321,7 +335,11 @@ const sizes = remember((slug: CountrySlug): Valued[] => {
   }
   return [
     ...companies.map(([code, name, sector, weight], index) => ({ code, name, sector, now: weight, path: path(700 + index * 13 + slug.length, weight, since[code] ?? 1990, 2026, 0.62) })),
-    ...Object.entries(others).map(([sector, [weight, count]], index) => ({ code: `rest-${sector}`, name: `${count} others`, sector, kind: 'rest' as const, count, now: weight, path: path(900 + index * 11, weight, 1990, 2026, 0.2) })),
+    ...Object.entries(smaller).flatMap(([sector, items], group) => items.map(([code, name, weight], index) => ({ code, name, sector, now: weight, path: path(1200 + group * 41 + index * 13, weight, 1990, 2026, 0.62) }))),
+    ...Object.entries(others).map(([sector, [all, number]], index) => {
+      const named = smaller[sector] ?? [], count = number - named.length, weight = round(all - named.reduce((sum, item) => sum + item[2], 0))
+      return { code: `rest-${sector}`, name: 'Others', sector, kind: 'rest' as const, count, now: weight, path: path(900 + index * 11, weight, 1990, 2026, 0.2) }
+    }),
     ...gone.map(([code, name, sector, weight, until], index) => ({ code, name, sector, now: 0, until, path: path(960 + index * 7, weight * level(until), 1990, until, 0.4) })),
   ]
 })
@@ -335,19 +353,27 @@ export const marketFrame = remember((slug: CountrySlug, currency: string, date: 
   const year = Number(date.slice(0, 4)), { years } = RETURN_PERIODS.find((item) => item.key === periodKey) ?? RETURN_PERIODS[0]
   const rate = rateOf(MARKETS[slug].currency, currency)
   const rateAt = (at: number) => rate[yearEnd(Math.max(1999, at) === 1999 ? 2000 : at)] ?? 1
-  const alive = sizes(slug).filter((item) => item.path.has(year) && year >= (LISTED[slug].since[item.code] ?? 0))
-  const whole = alive.reduce((sum, item) => sum + item.path.get(year)!, 0)
+  const listedIn = (at: number) => sizes(slug).filter((item) => item.path.has(at) && at >= (LISTED[slug].since[item.code] ?? 0))
+  const alive = listedIn(year), then = new Set(listedIn(year - years).map((item) => item.code))
+  const wholeIn = (at: number) => listedIn(at).reduce((sum, item) => sum + item.path.get(at)!, 0)
+  const whole = wholeIn(year), wholeThen = wholeIn(year - years)
   const share = (item: Valued) => (year === 2026 ? item.now : (item.path.get(year)! / whole) * 100)
-  const gain = (item: Valued) => {
-    const before = item.path.get(year - years)
-    return before === undefined || item.kind ? null : round((((item.path.get(year)! / before) * rateAt(year)) / rateAt(year - years) - 1) * 100, 1)
+  // A company's size is its share of the market's own path, so the map's returns come to the market's.
+  const market = marketIn(slug, currency), before = `${year - years}${date.slice(4)}`, level = levelsOf(slug)
+  const grown = before >= market[0].date ? valueOn(market, date) / valueOn(market, before) : ((level(year) / level(year - years)) * rateAt(year)) / rateAt(year - years)
+  const gain = (items: readonly Valued[]) => {
+    const both = items.filter((item) => then.has(item.code))
+    if (both.length === 0) return null
+    const now = both.reduce((sum, item) => sum + item.path.get(year)! / whole, 0), earlier = both.reduce((sum, item) => sum + item.path.get(year - years)! / wholeThen, 0)
+    return round(((now / earlier) * grown - 1) * 100, 1)
   }
   const groups = [...new Set(alive.map((item) => item.sector))].map((sector): TreemapGroup => {
     const members = alive.filter((item) => item.sector === sector).map((item) => ({
       key: item.code, name: item.name, weight: round(share(item), 2),
-      ...(item.kind ? { kind: item.kind } : { code: item.code, change: gain(item), href: item.until ? undefined : companyHref(item.code) }),
+      change: gain([item]),
+      ...(item.kind ? { kind: item.kind, count: item.count } : { code: item.code, href: item.until ? undefined : companyHref(item.code) }),
     })).sort((a, b) => b.weight - a.weight)
-    return { key: sector, name: sector, weight: round(members.reduce((sum, member) => sum + member.weight, 0), 2), members }
+    return { key: sector, name: sector, weight: round(members.reduce((sum, member) => sum + member.weight, 0), 2), change: gain(alive.filter((item) => item.sector === sector)), members }
   }).sort((a, b) => b.weight - a.weight)
   return { date, groups }
 })

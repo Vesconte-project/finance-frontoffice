@@ -63,7 +63,8 @@ export default function EntryExitGrid({ data, ariaLabel, ownYear, onOwnYearChang
   const titleOf = (cell: EntryExitCell) => `Start of ${cell.bought} to ${soldAt(cell.sold)}`
   const spoken = (cell: EntryExitCell) =>
     `${titleOf(cell)}: ${cell.value === null ? cell.missing : `${formatSignedInstrumentValue(cell.value, PERCENT)}${cell.sold > cell.bought ? ' a year' : ''}`}`
-  const tint = (value: number) => ({ '--tint': `${(10 + strengthOf(value, full) * 46).toFixed(1)}%` }) as CSSProperties
+  // Its number is read on it: 4.5:1 in both themes.
+  const tint = (value: number) => ({ '--tint': `${(10 + strengthOf(value, full) * 38).toFixed(1)}%` }) as CSSProperties
 
   const read = place ? cellAt(place.r, place.c) : null
   // Newest sale first: the row's most asked-for number opens the list.

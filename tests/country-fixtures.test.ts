@@ -41,6 +41,13 @@ for (const slug of SLUGS) {
     const view = countryOverview(slug, choice), companies = countryCompanies(slug, choice), list = companyList(slug, choice, 'based', 'All', 'value')
     const frame = marketFrame(slug, choice.currency, companies.dates[companies.dates.length - 1], '1Y')
     near(sum(frame.groups.map((group) => group.weight)), 100, 0.1, 'treemap')
+    const known = countryQuote(slug, choice.currency, null)
+    const moved = frame.groups.flatMap((group) => group.members).map((member) => ({ weight: member.weight, before: member.weight / (1 + member.change! / 100) }))
+    near((sum(moved.map((item) => item.weight)) / sum(moved.map((item) => item.before)) - 1) * 100, known.change!.value, 0.3, 'the map returns what the market did')
+    for (const group of frame.groups) {
+      assert.equal(typeof group.change, 'number', group.name)
+      assert.ok(group.members.every((member) => (member.kind ? member.count! > 0 : member.weight >= 0.3)), group.name)
+    }
     for (const pair of view.sectors.byValue) near(pair.market, frame.groups.find((group) => group.name === pair.name)?.weight ?? 0, 0.11, pair.name)
     const value = view.facts.find((fact) => fact.key === 'value')!.value as { number: number }
     near(list.rows[0].value / value.number * 100, frame.groups.flatMap((group) => group.members).find((member) => member.key === list.rows[0].key)!.weight, 0.02, 'largest company')

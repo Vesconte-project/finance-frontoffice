@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bandKey, bandLabelSpot, checkedParts, indexAt, litThrough, openShares, partShades, riverLayout, signedStep, splitSpans, spreadLabels, squarify, stackShares, tileLabel, unexplained, waterfallSpans } from '../lib/instruments/parts'
+import { bandKey, bandLabelSpot, checkedParts, fallOf, indexAt, litThrough, openShares, orderedShades, partShades, restLast, riverLayout, signedStep, splitSpans, spreadLabels, squarify, stackShares, tileLabel, unexplained, waterfallSpans } from '../lib/instruments/parts'
 
 const near = (a: number, b: number, message?: string) => assert.ok(Math.abs(a - b) < 1e-6, message ?? `${a} is not ${b}`)
 
@@ -99,4 +99,21 @@ test('the date in force is the last one not after the date asked for', () => {
 test('ten named parts take ten shades; the rest and the unknown keep their own', () => {
   assert.equal(new Set(partShades(Array.from({ length: 10 }, () => ({})))).size, 10)
   assert.deepEqual(partShades([{}, { kind: 'rest' }, {}, { kind: 'unknown' }]), ['0', 'rest', '1', 'unknown'])
+})
+
+test('a full fall undoes a full gain, so no key asks for a fall of everything', () => {
+  assert.equal(fallOf(8), 8)
+  assert.equal(fallOf(30), 30)
+  assert.equal(fallOf(100), 50)
+  for (const strong of [50, 100, 200, 1000]) assert.ok(fallOf(strong) < 100)
+  assert.equal(signedStep(-49, 100), -1)
+  assert.equal(signedStep(-50, 100), -2)
+  assert.equal(signedStep(99, 100), 1)
+})
+
+test('the rest is read last, and ordered parts run from light to strong', () => {
+  assert.deepEqual(restLast<{ key: string; kind?: 'rest' }>([{ key: 'rest', kind: 'rest' }, { key: 'a' }, { key: 'b' }]).map((item) => item.key), ['a', 'b', 'rest'])
+  assert.deepEqual(orderedShades(4), ['s0', 's2', 's4', 's6'])
+  assert.deepEqual(orderedShades(2), ['s0', 's6'])
+  for (const count of [3, 5, 6, 7]) assert.equal(new Set(orderedShades(count)).size, count)
 })

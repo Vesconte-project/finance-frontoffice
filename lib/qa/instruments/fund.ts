@@ -1,6 +1,6 @@
 import type { ColumnItem, ColumnSeries } from '../../instruments/charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, TreemapGroup } from '../../instruments/charts'
-import type { DotItem, DotMeasure, MemberColumn, MemberRow, OverlapData, PayoutQuarter, PayoutSource, TraitStrip } from '../../instruments/charts-funds'
+import type { DotItem, DotMeasure, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, PayoutSource, TraitStrip } from '../../instruments/charts-funds'
 import type { ScatterAxis } from '../../instruments/charts-time'
 import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, FundOverview, MoveGrouping, PriceMeasure } from '../../instruments/fund'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
@@ -10,7 +10,7 @@ import { changeOver, latest, paidOver, PRICE_CHANGE, rangeFact, rangesFor, RATE_
 import { actsLike, afterInflation, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { EURO, FUND, OIL } from './shell'
-import { round, sum } from './sums'
+import { allot, round, sum } from './sums'
 
 /**
  * One invented world fund, Qa World Equity ETF, and everything its page says. One price and one
@@ -95,16 +95,32 @@ function movesIn(currency: string): MoveGrouping[] {
   ]
 }
 
+/** The companies not listed, by sector and home. */
+const OTHERS: (MemberOthers & { sector: SectorKey })[] = (() => {
+  const homes = Object.entries(REST_HOMES) as [PlaceKey, number][]
+  const counts = allot(FUND_COUNT - COMPANIES.length, sectorKeys.map((key) => REST[key]))
+  return sectorKeys.flatMap((sector, index) => {
+    const each = allot(counts[index], homes.map(([, share]) => share))
+    return homes.map(([place, share], order) => ({ sector, cells: { sector: SECTORS[sector], country: PLACES[place] }, count: each[order], weight: REST[sector] * share }))
+  })
+})()
+const inYear = COMPANIES.map((company) => ({ ...company, change: round(returnOver(company.code, '1Y'), 1) }))
+/** What the companies not listed did together: the fund's year less what the listed ones and payouts gave. */
+const OTHERS_YEAR = ((round(changeSince(PRICE, from('1Y')) - changeSince(EURO.series[0].points, from('1Y')) * FOREIGN) - sum(inYear.map((company) => (company.weight * company.change) / 100))) / NOT_LISTED) * 100
+/** From this weight on a company has its own tile. */
+const NAMED_FROM = 0.3
 const sectorWeight = (key: SectorKey) => round(REST[key] + sum(COMPANIES.filter((company) => company.sector === key).map((company) => company.weight)))
 const INSIDE: TreemapGroup[] = sectorKeys.map((key) => {
-  const own = COMPANIES.filter((company) => company.sector === key), named = own.filter((company) => company.weight >= 0.5)
+  const own = inYear.filter((company) => company.sector === key), named = own.filter((company) => company.weight >= NAMED_FROM), small = own.filter((company) => company.weight < NAMED_FROM)
   const rest = round(sectorWeight(key) - sum(named.map((company) => company.weight)))
+  const gain = (companies: readonly { weight: number; change: number }[]) => sum(companies.map((company) => company.weight * company.change))
+  const members = [
+    ...named.map(({ code, name, weight, change }) => ({ key: code, code, name, weight, href: stockHref(code), change })),
+    { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(OTHERS.filter((group) => group.sector === key).map((group) => group.count)), change: round((gain(small) + REST[key] * OTHERS_YEAR) / rest, 1) },
+  ]
   return {
     key, name: SECTORS[key], weight: sectorWeight(key), href: boardHref('fund', 'qawld', 'holdings'),
-    members: [
-      ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code) })),
-      { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const },
-    ],
+    change: round(gain(members) / sectorWeight(key), 1), members,
   }
 }).sort((a, b) => b.weight - a.weight)
 
@@ -155,7 +171,7 @@ export const QAWLD: FundOverview = {
   growth: historyViews(GROWTH, 10_000, ['1W', '1M', '1Y', '5Y', '10Y', 'All']),
   moves: { USD: movesIn('USD'), EUR: movesIn('EUR') },
   periods: PERIODS,
-  inside: { date: LAST_DAY, groups: INSIDE },
+  inside: { date: LAST_DAY, groups: INSIDE, period: 'in 1 year', strong: 30 },
   similar: SIMILAR,
   connections: [
     { key: 'QAQ', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), basis: `${holding('QAQ')}% of the fund`, ...trend('qaq') },
@@ -300,7 +316,7 @@ const LOSING: InstrumentSeries = { key: 'losing', label: 'At a loss', points: mo
 export const QAWLD_HOLDINGS: FundHoldings = {
   past: PAST,
   concentration: { series: CONCENTRATION, actsLike: actsLike(COMPANIES.map((company) => company.weight)), count: FUND_COUNT },
-  table: { columns: COMPANY_COLUMNS, rows: ROWS, count: FUND_COUNT, rest: NOT_LISTED },
+  table: { columns: COMPANY_COLUMNS, rows: ROWS, count: FUND_COUNT, rest: NOT_LISTED, others: OTHERS.map(({ cells, count, weight }) => ({ cells, count, weight })) },
   overlap: OVERLAP,
   price: {
     measures: [

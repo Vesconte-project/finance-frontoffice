@@ -63,6 +63,7 @@
 
 .column rect[data-shade] {
   fill: var(--shade);
+  stroke: var(--edge);
 }
 
 .column[data-open='true'] rect {

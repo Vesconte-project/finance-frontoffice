@@ -12,7 +12,7 @@ import { usWeight } from './fund'
 import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { FUND } from './shell'
-import { round, sum } from './sums'
+import { allot, round, sum } from './sums'
 
 /**
  * The S&P 500 as the page may show it before the index's own level is licensed: through a
@@ -91,23 +91,29 @@ const MOVES: SpanGrouping[] = [
 
 const MAP_PERIODS = [{ key: '1D', label: '1 day', strong: 1.5, from: '2026-12-17' }, { key: '1M', label: '1 month', strong: 8, from: '2026-11-18' }, { key: '1Y', label: '1 year', strong: 30, from: '2025-12-18' }] as const
 const ZONES = [...new Set(MEMBERS.map((member) => member.zone))]
-/** The members not listed, by zone: each sector's, shared out as its listed ones are. */
-const othersInZone = (zone: string) => sum(sectorKeys.map((sector) => {
-  const own = MEMBERS.filter((member) => member.sector === sector)
-  return (othersIn(sector) * sum(own.filter((member) => member.zone === zone).map((member) => member.weight))) / sum(own.map((member) => member.weight))
-}))
+/** The members not listed, by sector and zone: each sector's, shared out as its listed ones are. */
+const UNLISTED = (() => {
+  const counts = allot(COUNT - MEMBERS.length, sectorKeys.map(othersIn))
+  return sectorKeys.flatMap((sector, index) => {
+    const shares = ZONES.map((zone) => sum(MEMBERS.filter((member) => member.sector === sector && member.zone === zone).map((member) => member.weight)))
+    const each = allot(counts[index], shares)
+    return ZONES.flatMap((zone, order) => (shares[order] > 0 ? [{ sector: sector as string, zone, count: each[order], weight: (othersIn(sector) * shares[order]) / sum(shares) }] : []))
+  })
+})()
+/** From this weight on a member has its own tile. */
+const NAMED_FROM = 0.3
 function mapOf(grouping: 'sector' | 'zone', from: Stop): TreemapGroup[] {
   const price = between(US_PRICE, from, LAST_DAY)
   const othersMove = ((price - sum(MEMBERS.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))) / OTHERS) * 100
   const keys = grouping === 'sector' ? sectorKeys : ZONES
   return keys.map((key) => {
-    const own = MEMBERS.filter((member) => member[grouping] === key), others = grouping === 'sector' ? othersIn(key as SectorKey) : othersInZone(key)
-    const named = own.filter((member) => member.weight >= 0.75), small = own.filter((member) => member.weight < 0.75)
+    const own = MEMBERS.filter((member) => member[grouping] === key), unlisted = UNLISTED.filter((group) => group[grouping] === key), others = sum(unlisted.map((group) => group.weight))
+    const named = own.filter((member) => member.weight >= NAMED_FROM), small = own.filter((member) => member.weight < NAMED_FROM)
     const rest = round(others + sum(small.map((member) => member.weight)))
     const restGain = (others * othersMove) / 100 + sum(small.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))
     const members = [
       ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code), change: round(returnBetween(code, from, LAST_DAY)) })),
-      ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, change: round((restGain / rest) * 100) }] : []),
+      ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(unlisted.map((group) => group.count)), change: round((restGain / rest) * 100) }] : []),
     ]
     const weight = round(sum(members.map((member) => member.weight)))
     return { key, name: grouping === 'sector' ? SECTORS[key as SectorKey] : key, weight, change: round(sum(members.map((member) => member.weight * member.change)) / weight), members }
@@ -336,7 +342,7 @@ export const SP500_MEMBERS: IndexMembers = {
     series: CONCENTRATION, actsLike: actsLike(MEMBERS.map((member) => member.weight)), count: COUNT,
     beside: { key: 'world', label: 'World', series: [CONCENTRATION[0], { key: 'world', label: 'Largest 10 of the world', points: YEARS.map((date, index) => ({ date, value: index === YEARS.length - 1 ? round(sum(COMPANIES.slice(0, 10).map((company) => company.weight))) : round(CONCENTRATION[0].points[index].value * 0.62 + 4 + Math.sin(index / 5) * 1.6 + index * 0.3) })) }] },
   },
-  table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: OTHERS },
+  table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: OTHERS, others: UNLISTED.map(({ sector, zone, count, weight }) => ({ cells: { sector: SECTORS[sector as SectorKey], zone }, count, weight })) },
   changes: { events: CHANGES, from: '2010-01-01', to: LAST_DAY },
   unchanged: { series: UNCHANGED[0].series, ranges: UNCHANGED },
 }

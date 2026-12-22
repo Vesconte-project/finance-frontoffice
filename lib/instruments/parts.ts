@@ -60,7 +60,8 @@ export function tileLabel(name: string, code: string | undefined, width: number,
   return { text: null, lines: 0, figure: false }
 }
 
-function wrappedLines(text: string, room: number): number {
+/** Lines a text takes when it breaks between words, in a width of `room` characters. */
+export function wrappedLines(text: string, room: number): number {
   let lines = 1, used = 0
   for (const word of text.split(' ')) {
     if (used > 0 && used + 1 + word.length > room) { lines += 1; used = word.length } else used += (used > 0 ? 1 : 0) + word.length
@@ -68,10 +69,17 @@ function wrappedLines(text: string, room: number): number {
   return lines
 }
 
-/** Which of five steps a signed value falls in, −2 to 2: `strong` or more is a full step, a value written as zero is 0. */
+/**
+ * The fall that weighs as much as a gain of `strong` percent: what undoes it. A gain of 100%
+ * is undone by a fall of 50%, so no key ever asks for a fall of everything. Small moves are
+ * as good as equal, and keep the same figure.
+ */
+export const fallOf = (strong: number): number => (strong < 50 ? strong : Math.round(100 - 100 / (1 + strong / 100)))
+
+/** Which of five steps a signed value falls in, −2 to 2: `strong` or more up, `fallOf(strong)` or more down, is a full step; a value written as zero is 0. */
 export function signedStep(value: number, strong: number): -2 | -1 | 0 | 1 | 2 {
   if (Math.abs(value) < 0.05) return 0
-  const full = Math.abs(value) >= strong
+  const full = value > 0 ? value >= strong : -value >= fallOf(strong)
   return value > 0 ? (full ? 2 : 1) : full ? -2 : -1
 }
 
@@ -287,6 +295,17 @@ export function checkedParts<T extends { value: number }>(parts: readonly T[], t
   const gap = unexplained(parts.map((part) => part.value), total, unitDecimals(unitKind))
   return gap === 0 ? [...parts] : [...parts, { key: 'unexplained', name: 'Not explained', value: gap, kind: 'unknown' }]
 }
+
+/**
+ * The shades of parts that have an order of their own, a grade or an age: one colour from
+ * light to strong, spread over the seven steps `s0` to `s6` of `PartShades.module.css`.
+ */
+export const orderedShades = (count: number): string[] =>
+  Array.from({ length: count }, (_, index) => `s${count < 2 ? 6 : Math.round((index * 6) / (count - 1))}`)
+
+/** The members with the rest at the end, whatever its size: it is read after the names. */
+export const restLast = <T extends { kind?: 'rest' | 'unknown' }>(members: readonly T[]): readonly T[] =>
+  [...members.filter((member) => member.kind !== 'rest'), ...members.filter((member) => member.kind === 'rest')]
 
 /** Which shade of `PartShades.module.css` a part takes, by its place among the named parts. */
 export function partShades(parts: readonly { kind?: 'rest' | 'unknown' }[], first = 0): string[] {

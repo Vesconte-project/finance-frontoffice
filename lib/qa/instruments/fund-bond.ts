@@ -1,6 +1,6 @@
 import type { ColumnItem } from '../../instruments/charts-rows'
 import type { SplitPart, TreemapGroup } from '../../instruments/charts'
-import type { DotItem, DotMeasure, MemberColumn, MemberRow } from '../../instruments/charts-funds'
+import type { DotItem, DotMeasure, MemberColumn, MemberOthers, MemberRow } from '../../instruments/charts-funds'
 import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments/fund'
 import type { InstrumentSeries, InstrumentUnit } from '../../instruments/view'
 import { boardHref } from './board'
@@ -9,7 +9,7 @@ import { changeOver, latest, paidOver, PRICE_CHANGE, rangeFact, rangesFor, RATE_
 import { PERIODS } from './fund'
 import { actsLike, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
-import { round, sum } from './sums'
+import { allot, round, sum } from './sums'
 
 /** One invented bond fund, Qa US Bond ETF: the same page, led by when its bonds fall due. */
 
@@ -39,6 +39,9 @@ const ISSUERS: readonly Issuer[] = [
 ]
 const kinds = Object.keys(KINDS) as Kind[]
 const restOf = (kind: Kind) => round(KINDS[kind][1] - sum(ISSUERS.filter((issuer) => issuer[2] === kind).map((issuer) => issuer[4])))
+/** Every borrower in it, and those not listed by kind. */
+const BORROWERS = 962
+const UNLISTED: Partial<Record<Kind, number>> = { companies: 881, others: BORROWERS - ISSUERS.length - 881 }
 const INSIDE: TreemapGroup[] = kinds.map((kind) => ({
   key: kind, name: KINDS[kind][0], weight: KINDS[kind][1],
   members: [
@@ -46,7 +49,7 @@ const INSIDE: TreemapGroup[] = kinds.map((kind) => ({
     ...(kind === 'government'
       ? ([['1 to 3 years', 13.1], ['3 to 5 years', 10.2], ['5 to 10 years', 11.9], ['10 to 20 years', 4.3], ['Over 20 years', 6.1]] as const).map(([name, weight]) => ({ key: name, name, weight, href: boardHref('yields', 'united-states') }))
       : ISSUERS.filter((issuer) => issuer[2] === kind).map(([key, name, , , weight, href]) => ({ key, name, weight, href, ...(key.startsWith('QA') ? { code: key } : {}) }))),
-    ...(restOf(kind) > 0 ? [{ key: `${kind}-rest`, name: 'Others', weight: restOf(kind), kind: 'rest' as const }] : []),
+    ...(restOf(kind) > 0 ? [{ key: `${kind}-rest`, name: 'Others', weight: restOf(kind), kind: 'rest' as const, count: UNLISTED[kind] }] : []),
   ],
 }))
 
@@ -181,13 +184,28 @@ const line = (key: string, label: string, seed: number, start: number, middle: n
 const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', points: monthlySeries('2008-01', { seed: 1401, absolute: true, noise: 0.1, decimals: 2, through: [['2008-01', 4.7], ['2008-11', 5.4], ['2012-08', 1.7], ['2013-12', 2.5], ['2016-07', 1.9], ['2018-11', 3.6], ['2020-08', 1.1], ['2023-10', 5.6], ['2024-09', 4.2], [LAST_MONTH, 4.5]] }) }
 const COUPON: InstrumentSeries = { key: 'coupon', label: 'Average coupon', points: monthlySeries('2008-01', { seed: 1403, absolute: true, noise: 0.02, decimals: 2, through: [['2008-01', 5.2], ['2013-01', 3.6], ['2021-06', 2.6], [LAST_MONTH, 3.7]] }) }
 
+/** Every bond by borrower and grade, percent of the fund; the grades add up to `GRADE_MIX`. */
+const BY_GRADE: Record<Kind, Record<string, number>> = {
+  government: { AA: 45.6 }, mortgages: { AA: 24.8 }, companies: { AAA: 1.8, AA: 2.4, A: 10.8, BBB: 9.1 }, others: { AAA: 3.4, AA: 0.6, A: 0.7, BBB: 0.8 },
+}
+/** How many bonds each kind of borrower has in it, in parts of a hundred. */
+const BONDS_OF: Record<Kind, number> = { government: 3, mortgages: 41, companies: 49, others: 7 }
+const OTHERS: MemberOthers[] = (() => {
+  const cells = kinds.flatMap((kind) => Object.entries(BY_GRADE[kind]).map(([grade, weight]) => {
+    const listed = ROWS.filter((row) => row.cells.kind === KINDS[kind][0] && row.cells.grade === grade)
+    return { cells: { kind: KINDS[kind][0], grade }, listed: listed.length, weight: round(weight - sum(listed.map((row) => row.weight))), bonds: (BONDS_OF[kind] * weight) / KINDS[kind][1] }
+  }))
+  const counts = allot(COUNT, cells.map((cell) => cell.bonds))
+  return cells.map(({ cells, listed, weight }, index) => ({ cells, count: counts[index] - listed, weight }))
+})()
+
 export const QABND_HOLDINGS: FundHoldings = {
   ladder: { grades: GRADES, frames: LADDER, max: Math.ceil(Math.max(...LADDER.flatMap((frame) => frame.columns.map((column) => column.total ?? 0)))) },
   concentration: {
     series: [line('ten', 'Largest 10 borrowers', 1501, 73.2, 74.6, 76.7), line('fifty', 'Largest 50', 1503, 82.6, 83.8, 85.4), line('one', 'US Treasury', 1505, 36.4, 38.7, 45.6)],
-    actsLike: actsLike(ISSUERS.map((issuer) => issuer[4])), count: 962,
+    actsLike: actsLike(ISSUERS.map((issuer) => issuer[4])), count: BORROWERS,
   },
-  table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: round(100 - sum(ROWS.map((row) => row.weight))) },
+  table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: round(100 - sum(ROWS.map((row) => row.weight))), others: OTHERS },
   overlap: {
     own: { key: 'QABND', code: 'QABND', name: 'Qa US Bond ETF' },
     peers: ([['QATOT', 'Qa Total Bond ETF', 81.3, 8204], ['QAGOV', 'Qa Government Bond ETF', 43.9, 311], ['QACRP', 'Qa Company Bond ETF', 17.6, 2471]] as const).map(([code, name, shared, names], order) => ({

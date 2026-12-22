@@ -10,9 +10,17 @@
   --fill: color-mix(in srgb, var(--tile) 28%, var(--surface));
 }
 
+.root [data-step='plain'][data-kind='rest'] {
+  --fill: color-mix(in srgb, var(--tile) 14%, var(--surface));
+}
+
 /* A shade for each group; the names are read on it, so it stays light. */
 .root [data-step='plain'][data-shade] {
   --fill: color-mix(in srgb, var(--shade) 42%, var(--surface));
+}
+
+.root [data-step='plain'][data-shade][data-kind='rest'] {
+  --fill: color-mix(in srgb, var(--shade) 21%, var(--surface));
 }
 
 .root [data-step='0'] {
@@ -24,7 +32,7 @@
 }
 
 .root [data-step='2'] {
-  --fill: color-mix(in srgb, var(--up) 52%, var(--surface));
+  --fill: color-mix(in srgb, var(--up) 48%, var(--surface));
 }
 
 .root [data-step='-1'] {
@@ -32,16 +40,12 @@
 }
 
 .root [data-step='-2'] {
-  --fill: color-mix(in srgb, var(--down) 50%, var(--surface));
+  --fill: color-mix(in srgb, var(--down) 48%, var(--surface));
 }
 
 .root [data-step='missing'],
 .root [data-kind='unknown'] {
   --fill: repeating-linear-gradient(135deg, var(--surface-soft) 0 5px, var(--line) 5px 6px);
-}
-
-.root [data-kind='rest'] {
-  --fill: color-mix(in srgb, var(--text) 7%, var(--surface));
 }
 
 .key {
@@ -86,7 +90,6 @@
 .head {
   position: absolute;
   display: flex;
-  height: 24px;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -98,10 +101,25 @@
   white-space: nowrap;
 }
 
-.head strong {
+.head[data-tall='true'] {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0;
+  line-height: 16px;
+  white-space: normal;
+}
+
+.head > span:last-child {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+.head :is(strong, em) {
   color: var(--text-small);
   font-family: var(--font-mono), monospace;
   font-size: 0.75rem;
+  font-style: normal;
   font-weight: 400;
 }
 
@@ -118,6 +136,11 @@
   font-size: 0.8125rem;
   line-height: 17px;
   text-decoration: none;
+}
+
+/* Padding would make a thin tile wider than its weight. */
+.tile[data-bare='true'] {
+  padding: 0;
 }
 
 .tile[data-kind='unknown'] {

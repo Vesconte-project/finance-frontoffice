@@ -101,3 +101,32 @@ test('an index opened through a fund never shows a level', () => {
   // Its lines are what 100 put in the fund became, in every view.
   for (const bases of Object.values(SP500.history)) for (const view of Object.values(bases)) for (const range of view.ranges) for (const line of range.series!) assert.equal(line.points[0].value, 100)
 })
+
+test('a map names every member down to 0.3%, and the rest says how many, how large and what it did', () => {
+  for (const [name, groups, count] of [['QAWLD', QAWLD.inside.groups, QAWLD_HOLDINGS.table.count], ...Object.entries(SP500.map.groups).map(([key, value]) => [key, value, SP500_MEMBERS.table.count] as const)] as const) {
+    const members = groups.flatMap((group) => group.members)
+    for (const member of members) if (!member.kind) assert.ok(member.weight >= 0.3, `${name} ${member.name}`)
+    assert.equal(sum(members.map((member) => member.count ?? 1)), count, `${name}: every member is on the map once`)
+    for (const group of groups) {
+      const last = group.members.at(-1)!
+      assert.ok(last.kind === 'rest' && last.count! > 0 && typeof last.change === 'number', `${name} ${group.name}`)
+      close(sum(group.members.map((member) => member.weight * member.change!)) / group.weight, group.change!, 0.06, `${name} ${group.name}: its return is its members'`)
+    }
+  }
+  // One return for a company, on the map as in the table.
+  const returns = new Map(QAWLD_HOLDINGS.table.rows.map((row) => [row.key, row.cells.return]))
+  for (const member of QAWLD.inside.groups.flatMap((group) => group.members)) if (!member.kind) assert.equal(member.change, returns.get(member.key), member.name)
+})
+
+test('what a table does not list is counted by the values its filters keep', () => {
+  for (const { rows, count, rest, others } of [QAWLD_HOLDINGS.table, SP500_MEMBERS.table, QABND_HOLDINGS.table]) {
+    assert.equal(sum(others.map((group) => group.count)) + rows.length, count)
+    close(sum(others.map((group) => group.weight)), rest, 0.011, 'rest')
+    assert.ok(others.every((group) => group.count >= 0 && group.weight >= 0))
+  }
+  // A sector's total in the table is the sector's on the map.
+  for (const group of QAWLD.inside.groups) {
+    const { rows, others } = QAWLD_HOLDINGS.table
+    close(sum([...rows, ...others].filter((row) => row.cells.sector === group.name).map((row) => row.weight)), group.weight, 0.011, group.name)
+  }
+})

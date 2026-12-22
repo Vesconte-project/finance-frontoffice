@@ -20,7 +20,7 @@
 
 .part {
   fill: var(--shade);
-  stroke: color-mix(in srgb, var(--text) 22%, transparent);
+  stroke: var(--edge);
   stroke-width: 1;
 }
 

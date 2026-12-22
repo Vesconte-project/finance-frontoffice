@@ -8,29 +8,50 @@ import { Reading } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { TreemapGroup, TreemapMember } from '@/lib/instruments/charts'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { signedStep, squarify, tileLabel, type Rect } from '@/lib/instruments/parts'
+import { fallOf, restLast, signedStep, squarify, tileLabel, wrappedLines, type Rect } from '@/lib/instruments/parts'
 import type { InstrumentDate } from '@/lib/instruments/view'
 import shades from '@/components/charts/PartShades.module.css'
 import { cn } from '@/lib/utils'
 import styles from './Treemap.module.css'
 
 const PERCENT = { kind: 'percent' } as const
-const HEAD = 24
+const HEAD = 24, LINE = 16
 const weightText = (weight: number) => formatInstrumentValue(weight, PERCENT)
 const changeText = (value: number) => formatInstrumentChange({ value, unit: 'percent' })
 
+/** "1,043 others", so that the tile says how much it gathers. */
+const nameOf = (member: TreemapMember) => (member.kind === 'rest' && member.count ? `${member.count.toLocaleString('en-US')} others` : member.name)
+/** Characters of 12 px Plex Mono, with the space between two figures. */
+const figures = (texts: readonly string[]) => texts.reduce((sum, text) => sum + text.length * 7.3 + 8, 0)
+
 type Placed = { member: TreemapMember; group: TreemapGroup; box: Rect }
 
-function layout(groups: readonly TreemapGroup[], width: number, height: number) {
+/**
+ * A group's heading: its name, weight and return on one line, without the weight where that
+ * is too long, and on lines of their own where the group is narrow. Null when it has no room.
+ */
+function headOf(group: TreemapGroup, period: string | undefined, box: Rect): { figures: string[]; change: string | null; high: number } | null {
+  if (group.members[0]?.kind === 'unknown') return null
+  const weight = weightText(group.weight), change = period && typeof group.change === 'number' ? changeText(group.change) : null
+  const both = change ? [weight, change] : [weight], room = box.width - group.name.length * 7 - 12
+  const short = [both, ...(change ? [[change]] : [])].find((texts) => figures(texts) < room)
+  if (short) return box.height > HEAD * 2 ? { figures: short, change, high: HEAD } : null
+  const under = [both, ...(change ? [[change]] : [])].find((texts) => figures(texts) < box.width)
+  const longest = Math.max(...group.name.split(' ').map((word) => word.length))
+  const high = (wrappedLines(group.name, box.width / 7.2) + 1) * LINE + 6
+  return under && longest * 7.2 < box.width && box.height > high * 2 ? { figures: under, change, high } : null
+}
+
+function layout(groups: readonly TreemapGroup[], period: string | undefined, width: number, height: number) {
   const boxes = squarify(groups.map((group) => group.weight), { x: 0, y: 0, width: width + 6, height: height + 6 })
-  const heads: { group: TreemapGroup; box: Rect; named: boolean }[] = []
+  const heads: { group: TreemapGroup; box: Rect; head: ReturnType<typeof headOf> }[] = []
   const tiles: Placed[] = []
   groups.forEach((group, index) => {
     // The gap between groups is wider than the one between tiles: it is what parts them.
     const box = { ...boxes[index], width: Math.max(0, boxes[index].width - 6), height: Math.max(0, boxes[index].height - 6) }
-    const named = group.members[0]?.kind !== 'unknown' && box.height > HEAD * 2 && box.width > group.name.length * 7 + 4
-    heads.push({ group, box, named })
-    const inner = named ? { ...box, y: box.y + HEAD, height: box.height - HEAD } : box
+    const head = headOf(group, period, box)
+    heads.push({ group, box, head })
+    const inner = head ? { ...box, y: box.y + head.high, height: box.height - head.high } : box
     squarify(group.members.map((member) => member.weight), inner).forEach((tile, order) => tiles.push({ member: group.members[order], group, box: tile }))
   })
   return { heads, tiles }
@@ -38,7 +59,11 @@ function layout(groups: readonly TreemapGroup[], width: number, height: number) 
 
 /**
  * Groups, then their members, area by weight. With `period` each tile is shaded by its
- * return in five steps and writes the figure, so the colour never speaks alone.
+ * return in five steps and writes the figure, so the colour never speaks alone; a group's
+ * heading writes the return of all of it. A full fall is the one that undoes a full gain.
+ *
+ * The members too small to name are one tile, last in the group: its true area, the shade of
+ * their return together, and how many they are.
  *
  * Hover reads a tile; the arrow keys walk them from the largest group on, Enter opens the
  * page. On a touch screen the first tap reads and the second opens. A tile that cannot hold
@@ -49,7 +74,7 @@ function layout(groups: readonly TreemapGroup[], width: number, height: number) 
  *
  * Usage: `<Treemap ariaLabel="Fund by sector" groups={groups} date="2026-12-18" period="in 1 year" />`
  */
-export default function Treemap({ groups, ariaLabel, date, period, tint = 'one', strong = 10, memberName = 'Company', height = 'clamp(22rem, 14rem + 18vw, 32rem)' }: {
+export default function Treemap({ groups: given, ariaLabel, date, period, tint = 'one', strong = 10, memberName = 'Company', height = 'clamp(22rem, 14rem + 18vw, 32rem)' }: {
   /** Largest first; the part not disclosed is a group of its own, with one member of `kind: 'unknown'`. */
   groups: readonly TreemapGroup[]
   ariaLabel: string
@@ -70,15 +95,16 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
   const [open, setOpen] = useState<string | null>(null)
   const tiles = useRef<(HTMLElement | null)[]>([])
   const touched = useRef<number | null>(null)
+  const groups = useMemo(() => given.map((group): TreemapGroup => ({ ...group, members: restLast(group.members) })), [given])
   const members = useMemo(() => groups.flatMap((group) => group.members.map((member) => ({ member, group }))), [groups])
   if (members.length === 0) return <MissingValue variant="label" subject={ariaLabel} reason="Not known" />
 
   const largest = Math.max(...groups.map((group) => group.weight))
   const step = (member: TreemapMember) =>
-    !period || member.kind ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
+    !period || member.kind === 'unknown' ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
   const shadeOf = (group: TreemapGroup) => (tint === 'group' && !period ? String(groups.indexOf(group) % 10) : undefined)
   const spoken = ({ member, group }: { member: TreemapMember; group: TreemapGroup }) =>
-    [member.name, group.name, weightText(member.weight), !period || member.kind ? null : typeof member.change === 'number' ? `${changeText(member.change)} ${period}` : 'return not known'].filter(Boolean).join(', ')
+    [nameOf(member), group.name, weightText(member.weight), !period || member.kind === 'unknown' ? null : typeof member.change === 'number' ? `${changeText(member.change)} ${period}` : 'return not known'].filter(Boolean).join(', ')
 
   const onKeyDown = (event: KeyboardEvent) => {
     const last = members.length - 1
@@ -102,7 +128,7 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
     <div className={styles.root} data-treemap={period ? 'return' : 'weight'}>
       {period ? (
         <ul className={styles.key} aria-label={`Return ${period}`}>
-          <li><i data-step="-2" aria-hidden="true" />{formatAxisValue(-strong, PERCENT)} or lower</li>
+          <li><i data-step="-2" aria-hidden="true" />{formatAxisValue(-fallOf(strong), PERCENT)} or lower</li>
           <li><i data-step="-1" aria-hidden="true" />Down</li>
           <li><i data-step="1" aria-hidden="true" />Up</li>
           <li><i data-step="2" aria-hidden="true" />+{formatAxisValue(strong, PERCENT)} or higher</li>
@@ -113,26 +139,33 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
       <div className={styles.wide} style={{ height }} role="group" aria-label={ariaLabel} onKeyDown={onKeyDown} onPointerLeave={() => setActive(null)} onBlur={() => setActive(null)}>
         <ChartContainer className={styles.container} loadingText="">
           {({ width, height: tall }) => {
-            const map = layout(groups, width, tall)
+            const map = layout(groups, period, width, tall)
             const read = active === null ? null : map.tiles[active]
             return (
               <>
-                {map.heads.map(({ group, box, named }) => (named ? (
-                  <p key={group.key} className={styles.head} style={{ left: box.x, top: box.y, width: box.width }}>
+                {map.heads.map(({ group, box, head }) => (head ? (
+                  <p key={group.key} className={styles.head} data-tall={head.high > HEAD ? 'true' : undefined} style={{ left: box.x, top: box.y, width: box.width, height: head.high }}>
                     <span>{group.name}</span>
-                    {box.width > group.name.length * 7 + 60 ? <strong>{weightText(group.weight)}</strong> : null}
+                    <span>{head.figures.map((text) => (text === head.change ? <em key="change" data-tone={changeTone(group.change!, 'price')}>{text}</em> : <strong key="weight">{text}</strong>))}</span>
                   </p>
                 ) : null))}
                 {map.tiles.map(({ member, group, box }, index) => {
                   // With returns on the map, a tile that has none stays without a figure: a bare weight would read as one.
-                  const figure = !period || member.kind === 'unknown' ? weightText(member.weight) : typeof member.change === 'number' && !member.kind ? changeText(member.change) : null
-                  const label = tileLabel(member.name, member.code, box.width, box.height, figure?.length)
+                  const name = nameOf(member), change = period && typeof member.change === 'number' ? changeText(member.change) : null
+                  // The rest writes its weight too: on one line, on two, or its return alone.
+                  const both = member.kind === 'rest' && change ? [weightText(member.weight), change] : null
+                  const oneLine = both && box.width - 16 > both.join(' · ').length * 7.3
+                  const code = member.kind === 'rest' && member.count ? `+${member.count.toLocaleString('en-US')}` : member.code
+                  const label = tileLabel(name, code, box.width, box.height, (oneLine ? both.join(' · ') : change ?? weightText(member.weight)).length)
+                  const twoLines = both && !oneLine && box.height - 10 >= (label.lines + 2) * 17
+                  const figure = !period || member.kind === 'unknown' ? weightText(member.weight) : oneLine ? both.join(' · ') : change
                   const shared = {
                     ref: (element: HTMLElement | null) => { tiles.current[index] = element },
                     className: cn(styles.tile, shades.shade),
                     'data-step': step(member),
                     'data-shade': shadeOf(group),
                     'data-kind': member.kind,
+                    'data-bare': label.text ? undefined : 'true',
                     'data-active': active === index ? 'true' : undefined,
                     style: { left: box.x, top: box.y, width: Math.max(1, box.width - 2), height: Math.max(1, box.height - 2) },
                     tabIndex: index === stop ? 0 : -1,
@@ -144,7 +177,8 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
                   }
                   const body = label.text ? (
                     <>
-                      <span className={styles.name}>{label.text === 'name' ? member.name : member.code}</span>
+                      <span className={styles.name}>{label.text === 'name' ? name : code}</span>
+                      {label.figure && twoLines ? <span className={styles.figure}>{both[0]}</span> : null}
                       {label.figure && figure ? <span className={styles.figure}>{figure}</span> : null}
                     </>
                   ) : null
@@ -156,10 +190,10 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
                   <Reading
                     at={{ x: read.box.x + read.box.width / 2, y: read.box.y + read.box.height / 2 }}
                     bounds={{ width, height: tall }}
-                    title={read.member.name}
+                    title={nameOf(read.member)}
                     rows={[
                       { key: 'weight', label: read.group.name, value: weightText(read.member.weight) },
-                      ...(period && !read.member.kind ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : 'Not known' }] : []),
+                      ...(period && read.member.kind !== 'unknown' ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : 'Not known' }] : []),
                       { key: 'date', label: 'Weights', value: formatInstrumentDate(date) },
                     ]}
                   />
@@ -183,7 +217,7 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
               </span>
               <span className={styles.stack} style={{ width: `${(group.weight / largest) * 100}%` }} aria-hidden="true">
                 {group.members.map((member) => (
-                  <i key={member.key} className={shades.shade} data-shade={shadeOf(group)} data-step={step(member)} data-kind={member.kind} style={{ flexGrow: member.weight }}><b>{member.code ?? (member.kind ? '' : member.name)}</b></i>
+                  <i key={member.key} className={shades.shade} data-shade={shadeOf(group)} data-step={step(member)} data-kind={member.kind} style={{ flexGrow: member.weight }}><b>{member.code ?? (member.kind === 'rest' ? (member.count ? `+${member.count.toLocaleString('en-US')}` : '') : member.kind ? '' : member.name)}</b></i>
                 ))}
               </span>
             </>
@@ -198,8 +232,8 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
                   {group.members.map((member) => {
                     const words = (
                       <>
-                        <span>{member.name}</span>
-                        {period && !member.kind ? (typeof member.change === 'number'
+                        <span>{nameOf(member)}</span>
+                        {period && member.kind !== 'unknown' ? (typeof member.change === 'number'
                           ? <em data-tone={changeTone(member.change, 'price')}>{changeText(member.change)}</em>
                           : <MissingValue variant="label" reason="Not known" />) : null}
                         <strong>{weightText(member.weight)}</strong>
@@ -221,7 +255,7 @@ export default function Treemap({ groups, ariaLabel, date, period, tint = 'one',
           rows={() => members.map(({ member, group }) => ({
             key: member.key,
             cells: [
-              member.href ? <Link key="name" prefetch={false} href={member.href}>{member.name}</Link> : member.name,
+              member.href ? <Link key="name" prefetch={false} href={member.href}>{member.name}</Link> : nameOf(member),
               group.name,
               weightText(member.weight),
               ...(period ? [typeof member.change === 'number' ? changeText(member.change) : <MissingValue key="change" subject="Return" reason="Not known" />] : []),

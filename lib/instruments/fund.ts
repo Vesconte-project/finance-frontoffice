@@ -1,6 +1,6 @@
 import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from './charts'
-import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanStop, TraitStrip } from './charts-funds'
+import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanStop, TraitStrip } from './charts-funds'
 import type { EventLane, HeatColumn, HeatRow, LaneEvent, ScatterAxis } from './charts-time'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange, SeriesSpan } from './view'
 
@@ -25,7 +25,8 @@ export type FundOverview = {
   /** By currency. */
   moves: Readonly<Record<string, readonly MoveGrouping[]>>
   periods: readonly { key: string; label: string }[]
-  inside: { date: InstrumentDate; groups: readonly TreemapGroup[] }
+  /** With `period`, every member and group carries its return over it. */
+  inside: { date: InstrumentDate; groups: readonly TreemapGroup[]; period?: string; strong?: number }
   similar: { measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }
   connections: readonly Connection[]
 }
@@ -47,7 +48,7 @@ export type FundHoldings = {
   past?: readonly DatedGrouping[]
   ladder?: { grades: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
   concentration: Concentration
-  table: { columns: readonly MemberColumn[]; rows: readonly MemberRow[]; /** All of them, listed here or not. */ count: number; /** Weight of those not listed. */ rest: number }
+  table: { columns: readonly MemberColumn[]; rows: readonly MemberRow[]; /** All of them, listed here or not. */ count: number; /** Weight of those not listed. */ rest: number; /** Those not listed by sector, country or grade, so that a filter's total is the group's. */ others: readonly MemberOthers[] }
   overlap: OverlapData
   price: { measures: readonly PriceMeasure[]; covered: number; losing?: InstrumentSeries; losingRanges?: readonly SeriesRange[] }
 }

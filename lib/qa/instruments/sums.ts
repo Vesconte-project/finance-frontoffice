@@ -8,6 +8,14 @@ export const round = (value: number, digits = 2): number => {
   return rounded === 0 ? 0 : rounded
 }
 export const sum = (values: readonly number[]): number => values.reduce((all, value) => all + value, 0)
+/** A whole number of things shared out by weight, so that the parts add up to it. */
+export function allot(total: number, weights: readonly number[]): number[] {
+  const whole = sum(weights), exact = weights.map((weight) => (whole > 0 ? (total * weight) / whole : 0))
+  const parts = exact.map(Math.floor)
+  const order = exact.map((_, index) => index).sort((a, b) => exact[b] - parts[b] - (exact[a] - parts[a]))
+  for (let left = total - sum(parts), next = 0; whole > 0 && left > 0; left -= 1, next += 1) parts[order[next % order.length]] += 1
+  return parts
+}
 export const average = (values: readonly number[]): number => sum(values) / values.length
 export const byKey = <K extends string, T>(keys: readonly K[], make: (key: K) => T) => Object.fromEntries(keys.map((key) => [key, make(key)])) as Record<K, T>
 

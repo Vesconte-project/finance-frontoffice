@@ -10,7 +10,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { ColumnItem, ColumnSeries } from '@/lib/instruments/charts-rows'
 import { domainOf, everyNth, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import { partShades, splitSpans } from '@/lib/instruments/parts'
+import { orderedShades, partShades, splitSpans } from '@/lib/instruments/parts'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './Columns.module.css'
 
@@ -30,6 +30,7 @@ const complete = (column: ColumnItem) => column.tick === undefined && column.nam
  * of zero and long lists.
  *
  * One or two parts take the chapter's colour; three or more take the shades of `PartShades`.
+ * Parts with an order of their own, such as grades, are `ordered`: one colour, light to strong.
  * The mark of a total is drawn only where the stack's own top does not show it. A period still
  * running, or an estimate, is hollow. Values are written over the columns while each has room
  * for its own; past that they wait for hover, tap or the arrow keys. `written="totals"` writes
@@ -41,7 +42,7 @@ const complete = (column: ColumnItem) => column.tick === undefined && column.nam
  * Usage: `<Columns ariaLabel="Pace of prices" unit={{ kind: 'percent' }} series={['Yearly pace']} items={items} />`,
  * `<Columns ariaLabel="Demand by buyer" unit={unit} series={buyers} items={quarters} totalLabel="All buyers" history />`
  */
-export default function Columns({ items: all, series, unit, ariaLabel, layout = 'stacked', signed = false, tickLabel, totalLabel, lineLabel, height = '14rem', fills = false, history = false, written = 'fit', domain, itemName = 'Period', reference, tone, eventLabel, shadeFrom, selected, onSelect }: {
+export default function Columns({ items: all, series, unit, ariaLabel, layout = 'stacked', signed = false, tickLabel, totalLabel, lineLabel, height = '14rem', fills = false, history = false, written = 'fit', domain, itemName = 'Period', reference, tone, eventLabel, shadeFrom, ordered = false, selected, onSelect }: {
   items: readonly ColumnItem[]
   /** Names of the parts, in the order of `values`. */
   series: readonly ColumnSeries[]
@@ -73,6 +74,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   eventLabel?: string
   /** The shade of the first part, so that one part shown alone keeps its own. */
   shadeFrom?: number
+  /** The parts stand in an order, first the lightest: safest to weakest, youngest to oldest. */
+  ordered?: boolean
   selected?: string
   onSelect?: (key: string) => void
 }) {
@@ -96,7 +99,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
   if (all.length === 0) return <MissingValue variant="label" subject={ariaLabel} reason="Not known" />
 
   const names = series.map((item) => (typeof item === 'string' ? item : item.name))
-  const coloured = series.length > 2 || shadeFrom !== undefined ? partShades(series.map((item) => (typeof item === 'string' ? {} : item)), shadeFrom) : null
+  const coloured = ordered ? orderedShades(series.length) : series.length > 2 || shadeFrom !== undefined ? partShades(series.map((item) => (typeof item === 'string' ? {} : item)), shadeFrom) : null
   const markOf = (part: number): { look?: MarkLook; shade?: string } => (coloured ? { shade: coloured[part] } : series.length > 1 ? { look: LOOKS[part] } : {})
   // Over a stack that only rises, its top is the total.
   const totalled = Boolean(totalLabel) && (grouped || stacks.some((stack) => stack.low < 0))

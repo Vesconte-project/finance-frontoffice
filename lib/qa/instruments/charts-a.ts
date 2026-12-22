@@ -31,15 +31,14 @@ export const FUND_GROUPS: TreemapGroup[] = [
     key,
     name,
     weight: round(rest + companies.reduce((sum, company) => sum + company[2], 0)),
-    change: round((random() - 0.38) * 40),
     members: [
       ...companies.map(([company, code, weight]) => ({
         key: code, name: company, code, weight, href: `/stocks/${code}`,
         change: code === 'QASV' ? null : round((random() - 0.4) * 62),
       })),
-      { key: `${key}-rest`, name: `Other ${name.toLowerCase()}`, weight: rest, kind: 'rest' as const },
+      { key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: Math.round(rest * 38), change: round((random() - 0.4) * 24) },
     ].sort((a, b) => b.weight - a.weight),
-  })).sort((a, b) => b.weight - a.weight),
+  })).map((group) => ({ ...group, change: round(group.members.reduce((sum, member) => sum + member.weight * (member.change ?? 0), 0) / group.weight) })).sort((a, b) => b.weight - a.weight),
   { key: 'unknown', name: 'Not disclosed', weight: round(100 - LISTED), members: [{ key: 'unknown', name: 'Not disclosed', weight: round(100 - LISTED), kind: 'unknown' }] },
 ]
 export const FUND_DATE = LAST_DAY

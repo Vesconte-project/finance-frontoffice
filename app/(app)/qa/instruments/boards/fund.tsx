@@ -55,7 +55,7 @@ function Overview({ fund, inside }: { fund: FundOverview; inside: string }) {
           <InstrumentPanel><MoveSplit moves={fund.moves} periods={fund.periods} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="inside" label="What’s inside" measure={MEASURE.dividends}>
-          <InstrumentPanel><Treemap ariaLabel={inside} date={fund.inside.date} groups={fund.inside.groups} tint="group" memberName={inside === 'Bonds by borrower' ? 'Borrower' : 'Company'} /></InstrumentPanel>
+          <InstrumentPanel><Treemap ariaLabel={inside} date={fund.inside.date} groups={fund.inside.groups} period={fund.inside.period} strong={fund.inside.strong} tint="group" memberName={inside === 'Bonds by borrower' ? 'Borrower' : 'Company'} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="similar" label="Similar funds" measure={MEASURE.revenue}>
           <InstrumentPanel><SimilarFunds {...fund.similar} /></InstrumentPanel>
