@@ -144,13 +144,16 @@ export type SeriesRange = {
 }
 
 /** A shaded stretch between two of the chart's own lines, or between a low and a high of its own. */
-export type SeriesArea = { label: string } & (
+export type SeriesArea = { label: string; /** Between two lines that cross: what the stretch means where the second is above the first. */ crossed?: string } & (
   | { between: readonly [upper: string, lower: string] }
   | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
 )
 
 /** A named stretch of dates shaded behind the lines: a long fall. */
-export type SeriesSpan = { from: InstrumentDate; to: InstrumentDate; label: string }
+export type SeriesSpan = { from: InstrumentDate; to: InstrumentDate; label: string; /** `measure` for the second of two kinds. */ look?: 'ink' | 'measure' }
+
+/** Something that happened on a date, named on the chart and read with that date. */
+export type SeriesMark = { key: string; date: InstrumentDate; label: string; /** One line more. */ text?: string }
 
 export type RankedRow = {
   key: string

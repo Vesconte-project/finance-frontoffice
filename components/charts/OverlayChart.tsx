@@ -21,7 +21,7 @@ import styles from './FallsChart.module.css'
  *
  * Usage: `<OverlayChart ariaLabel="Falls from their peak" unit={{ kind: 'percent' }} stepName="month" lines={falls} />`
  */
-export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false }: {
+export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false, fromZero = true }: {
   lines: readonly OverlayLine[]
   unit: InstrumentUnit
   ariaLabel: string
@@ -36,12 +36,14 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
   groups?: readonly [string, string]
   /** Tells the groups apart by colour as well as by dash, for many crossing lines. */
   toned?: boolean
+  /** Off for levels far from zero (a yearly output), whose differences would vanish. */
+  fromZero?: boolean
 }) {
   const [place, setPlace] = useState<{ line: number; point: number } | null>(null)
   const clear = useCallback(() => setPlace(null), [])
   const ref = useDismiss<HTMLDivElement>(place !== null, clear)
   const longest = useMemo(() => Math.max(1, ...lines.map((line) => line.path.at(-1)?.step ?? 0)), [lines])
-  const [floor, ceiling] = useMemo(() => domainOf([0, ...lines.flatMap((line) => line.path.map((point) => point.value))], 0.06), [lines])
+  const [floor, ceiling] = useMemo(() => domainOf([...(fromZero ? [0] : []), ...lines.flatMap((line) => line.path.map((point) => point.value))], 0.06), [lines, fromZero])
   const lit = place ? lines[place.line]?.key : chosen ?? lines.find((line) => line.current)?.key
   const steps = (count: number) => {
     const whole = Math.round(count)

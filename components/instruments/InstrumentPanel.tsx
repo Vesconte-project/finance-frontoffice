@@ -44,7 +44,7 @@ export default function InstrumentPanel({
   } as CSSProperties
   return (
     <section className={cn(fundamentals.chartPanel, styles.panel)} style={style} aria-label={title} aria-busy={state === 'loading' || undefined} data-instrument-panel={state}>
-      {title || actions ? (
+      {title || meta || actions ? (
         <header className={styles.head}>
           {title ? <h2 className={styles.title}>{title}</h2> : null}
           {meta ? <span className={styles.meta}>{meta}</span> : null}

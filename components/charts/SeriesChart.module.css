@@ -166,6 +166,39 @@
   background: color-mix(in srgb, var(--text) 12%, var(--surface));
 }
 
+.swatch[data-line='area'][data-own='true'] {
+  background: color-mix(in srgb, var(--text) 15%, var(--surface));
+}
+
+.swatch[data-line='crossed'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 24%, var(--surface));
+}
+
+.swatch[data-line='span'][data-look='measure'] {
+  background: color-mix(in srgb, var(--line-measure) 26%, var(--surface));
+}
+
+.swatch[data-line='expected'] {
+  border-top: 2px dashed var(--text-small);
+}
+
+/* The marks are named on the plot; where it is too narrow, by number under it. */
+.marks {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  clip-path: inset(50%);
+  color: var(--text-body);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
 .gapSwatch {
   flex: none;
   width: 10px;
@@ -212,7 +245,7 @@
 
   /* The drawing keeps its own space above the highest value. */
   .plot {
-    margin-top: -0.5rem;
+    margin-top: -0.75rem;
   }
 
   .changes > .period {
@@ -231,6 +264,25 @@
 
   .gaps {
     order: 1;
+  }
+
+  .marks {
+    position: static;
+    order: 2;
+    display: grid;
+    gap: 0.25rem;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+    overflow: visible;
+    padding-left: 1.25rem;
+    list-style: decimal;
+    white-space: normal;
+  }
+
+  .marks time {
+    color: var(--text-small);
   }
 }
 
@@ -294,6 +346,62 @@
 
 .span {
   fill: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.span[data-look='measure'] {
+  fill: color-mix(in srgb, var(--line-measure) 13%, transparent);
+}
+
+/* A range of its own stays quieter than the line it is read against. */
+.between[data-own='true'] {
+  fill: color-mix(in srgb, var(--text) 11%, transparent);
+}
+
+.crossed {
+  fill: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.ahead {
+  fill: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.expected {
+  fill: none;
+  stroke: var(--line-measure);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.expected[data-line='ink'] {
+  stroke: var(--line-ink);
+  stroke-width: 1.4;
+}
+
+.expected[data-line='quiet'] {
+  stroke: var(--line-quiet);
+}
+
+.markStem {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.mark {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.75;
+}
+
+.markName,
+.markNumber {
+  fill: var(--text-body);
+  font-size: 11px;
+}
+
+.markNumber {
+  fill: var(--text);
+  font-size: 10px;
+  font-weight: 500;
 }
 
 .line {
@@ -399,6 +507,17 @@
   color: var(--text-small);
 }
 
+.readingMark {
+  display: grid;
+  margin-top: 4px !important;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.readingMark strong {
+  font-weight: 500;
+}
+
 .readingGap {
   font-weight: 500;
 }
@@ -434,6 +553,9 @@
 
 @media (forced-colors: active) {
   .line,
+  .expected,
+  .markStem,
+  .mark,
   .line[data-line='ink'],
   .line[data-line='quiet'],
   .crosshair,

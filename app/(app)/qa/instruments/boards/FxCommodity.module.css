@@ -1,0 +1,54 @@
+/* Two panels of one chapter, side by side when the chapter has the width. */
+.pair,
+.sides,
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.sides {
+  align-items: start;
+}
+
+/* One panel that says the same thing twice: whole, then by year. */
+.parts {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.part {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+@container research-chapter (width >= 56rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sides {
+    align-items: stretch;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stack {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+/* The map says where, the list how much. */
+.places {
+  display: grid;
+  gap: 1.25rem 2rem;
+  align-items: center;
+  min-width: 0;
+}
+
+@container research-chapter (width >= 56rem) {
+  .places {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+}

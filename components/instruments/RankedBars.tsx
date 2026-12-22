@@ -29,6 +29,7 @@ export default function RankedBars({
   min,
   selected,
   onSelect,
+  mark,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -39,13 +40,16 @@ export default function RankedBars({
   min?: number
   selected?: string
   onSelect?: (key: string) => void
+  /** One value to hold every row against, a line down through them ("Trade basket"), named above. */
+  mark?: { value: number; label: string }
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
-  const high = Math.max(0, max ?? 0, ...values)
-  const low = Math.min(0, min ?? 0, ...values)
+  const high = Math.max(0, max ?? 0, mark?.value ?? 0, ...values)
+  const low = Math.min(0, min ?? 0, mark?.value ?? 0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
-  return (
+  const at = mark ? `${((mark.value - low) / span) * 100}%` : null
+  const list = (
     <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
       {rows.map((row) => {
         const bar = row.rest ? null : row.value
@@ -57,6 +61,7 @@ export default function RankedBars({
             </span>
             <span className={styles.track} aria-hidden="true" data-empty={bar === null ? 'true' : undefined}>
               {low < 0 ? <i className={styles.zero} /> : null}
+              {at ? <i className={styles.mark} style={{ left: at }} /> : null}
               {bar === null ? null : (
                 <i
                   className={styles.bar}
@@ -83,5 +88,12 @@ export default function RankedBars({
         )
       })}
     </ol>
+  )
+  if (!mark) return list
+  return (
+    <div className={styles.marked}>
+      <p className={styles.markName}><i aria-hidden="true" />{mark.label} <strong>{signed ? formatSignedInstrumentValue(mark.value, unit) : formatInstrumentValue(mark.value, unit)}</strong></p>
+      {list}
+    </div>
   )
 }
