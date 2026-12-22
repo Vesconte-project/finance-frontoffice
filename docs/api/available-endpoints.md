@@ -10,6 +10,7 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Moeda de apresentação e cotações que acompanhamos | `/v1/currencies`, `?currency=` nas leituras de ticker, `listings` no summary | SSR/BFF (`/api/currencies`, `/api/stocks/{ticker}/quote`, `/api/stocks/{ticker}/history?currency=`); ver `display-currency.md` |
 | Calendário | `/v1/calendar` | SSR, público, mesmos tetos nos três níveis |
 | Rankings reduzidos | `/v1/screener/rankings` | SSR, top 10: posição/ticker/score |
+| Ranking semanal gratuito | `/v1/screener/rankings/weekly` | SSR, público e sem parâmetros: a data escolhe leitura e setor, e a resposta diz quais (`weekStart`, `reading`, `sector`, `asOf`) |
 | Ranking completo | `/v1/rankings` | BFF, sessão + `rankings.read` |
 | Atlas semanal | `/v1/atlas`, `/v1/atlas/zones/{id}`, `/v1/atlas/companies/{ticker}` (`/weeks` e `/movement` só Pro) | SSR e BFF `/api/atlas*`, sessão opcional: sem sessão a projeção da regra 7 do backend; com sessão o mapa real da semana mais recente |
 | Conta/research/artefactos/billing | `/v1/me`, `/v1/accounts/*`, `/v1/research/*`, `/v1/artifacts/*`, `/v1/billing/*` | `/api/platform/*` ou SSR, sessão obrigatória |
