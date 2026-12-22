@@ -51,6 +51,8 @@ export const config = {
     '/calendar(.*)',
     // These account-aware paid lists call auth() but keep their locked view public.
     '/picks(.*)',
+    // Its way out asks whether the free weekly ranking has rows, a market read like the others.
+    '/screener',
     '/sitemap.xml',
     '/api/watchlist(.*)',
     '/api/ai-analyst(.*)',

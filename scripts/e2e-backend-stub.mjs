@@ -4,7 +4,8 @@
  * The market atlas page fetches its atlas server-side, so a Playwright
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
- * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), synthetic ticker pages,
+ * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
+ * (E2E_STUB_WEEKLY=empty or down for its other states), synthetic ticker pages,
  * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
  * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
@@ -36,6 +37,7 @@ import {
 import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
+import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -258,6 +260,13 @@ const server = createServer((request, response) => {
     return
   }
 
+  // The free weekly ranking. Like the backend, it takes no parameters.
+  if (path === '/v1/screener/rankings/weekly') {
+    if (url.search) return send(response, 422, { detail: 'weekly_ranking_has_no_filters' })
+    if (process.env.E2E_STUB_WEEKLY === 'down') return send(response, 503, { detail: 'weekly_ranking_unavailable' })
+    return send(response, 200, weeklyRankingFixture(process.env.E2E_STUB_WEEKLY === 'empty' ? { rows: 0 } : {}))
+  }
+
   // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,
   // through the summary that names no company (e2e/picks-gate.spec.ts). Long term has
   // ranked companies behind the gate, income has none (no company qualified), and short
@@ -284,10 +293,9 @@ const server = createServer((request, response) => {
   }
 
   // E2E_STUB_PICKS=ranked: the full long-term ranking, as a Pro reader's request receives it,
-  // with canary rows that a locked reader must never receive (e2e/picks-gate.spec.ts). The
-  // weekly cut asks with a sector and keeps the empty answer below.
+  // with canary rows that a locked reader must never receive (e2e/picks-gate.spec.ts).
   if (process.env.E2E_STUB_PICKS === 'ranked' && path === '/v1/screener/rankings'
-    && url.searchParams.get('reading') === 'longTerm' && !url.searchParams.get('sector')) {
+    && url.searchParams.get('reading') === 'longTerm') {
     send(response, 200, canaryRankingFixture())
     return
   }
