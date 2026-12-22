@@ -83,10 +83,12 @@ test('positive control: a Pro reader gets the canary rows, so their absence abov
 
 test('with the platform on, a refused account returns locked before any ranking request', () => {
   const source = readRepoFile('lib/picks-access.ts')
-  const refused = source.indexOf("access.features['rankings.read']?.allowed !== true) return { status: 'locked'")
+  const refused = source.indexOf("access.features['rankings.read']?.allowed !== true) return readings.map((reading) => ({ status: 'locked'")
   const request = source.indexOf('request(`/rankings?')
   assert.ok(refused > 0, 'the platform refusal is where it was')
   assert.ok(request > refused, 'the ranking request must come after the refusal')
+  // One refusal answers for all three rankings: the page never asks for one of them to find out.
+  assert.equal(source.match(/platformAccess\(/g)?.length, 1)
 })
 
 test('the made-up rows: fixed count, impossible symbols, the same picture for the same seed', () => {
@@ -94,7 +96,7 @@ test('the made-up rows: fixed count, impossible symbols, the same picture for th
   assert.equal(rows.length, PREVIEW_ROW_COUNT)
   assert.deepEqual(previewRows('longTerm'), rows, 'deterministic for a seed')
   assert.notDeepEqual(previewRows('income'), rows, 'each ranking has its own picture')
-  assert.deepEqual(rows.map((row) => row.rank), [1, 2, 3, 4, 5, 6])
+  assert.deepEqual(rows.map((row) => row.rank), Array.from({ length: PREVIEW_ROW_COUNT }, (_, index) => index + 1))
   for (const row of rows) {
     assert.match(row.symbol, PREVIEW_SYMBOL_PATTERN)
     // No exchange's ticker format has a middle dot; a symbol with one is never a real listing.
@@ -117,17 +119,13 @@ test('the picture is built in the browser from its seed alone, never from rankin
   const component = readRepoFile('components/picks/RankingPreview.tsx')
   assert.match(component, /^'use client'/)
   const imports = [...component.matchAll(/^import .* from '([^']+)'/gm)].map((match) => match[1])
-  assert.deepEqual(imports.sort(), ['./Rankings.module.css', '@/lib/ranking-preview', 'react'])
+  assert.deepEqual(imports.sort(), ['./ranking/RankingBoard.module.css', '@/lib/ranking-preview', 'react'])
   assert.doesNotMatch(component, /fetch\(|useEffect|\/api\//)
   // Nothing in the server's HTML: the rows exist only once the browser has hydrated.
   assert.match(component, /useSyncExternalStore\(subscribe, \(\) => true, \(\) => false\)/)
   assert.match(component, /if \(!inBrowser\) return null/)
 
-  // The two locked states hand it the ranking's key, never anything read for the reader.
-  for (const file of ['components/picks/PicksReadingPage.tsx', 'components/picks/PickGatedRows.tsx']) {
-    const source = readRepoFile(file)
-    const previews = [...source.matchAll(/preview=\{(.*)\}/g)].map((match) => match[1])
-    assert.ok(previews.length > 0, `${file} draws the overlay's picture`)
-    for (const preview of previews) assert.equal(preview, '<RankingPreview seed={reading} />', file)
-  }
+  // The locked board hands it the ranking's key, never anything read for the reader.
+  const previews = [...readRepoFile('components/picks/ranking/RankingBoard.tsx').matchAll(/preview=\{(.*)\}/g)].map((match) => match[1])
+  assert.deepEqual(previews, ['<RankingPreview seed={reading} />'])
 })

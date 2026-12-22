@@ -23,7 +23,7 @@ export type PreviewRow = {
 }
 
 /** Always this many rows, whatever the ranking behind the gate holds. */
-export const PREVIEW_ROW_COUNT = 6
+export const PREVIEW_ROW_COUNT = 12
 
 /** The middle dot that makes every symbol impossible as a real ticker. */
 export const PREVIEW_SYMBOL_MARK = '·'

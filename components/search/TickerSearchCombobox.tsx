@@ -28,6 +28,7 @@ import { trackEvent } from '@/lib/analytics'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { searchHref } from '@/lib/search/href'
 import { flyToTicker } from '@/lib/universe-flight'
+import { RECENT_TICKERS_KEPT, RECENT_TICKERS_STORAGE_KEY, readRecentTickers } from '@/lib/recent-tickers'
 import { tickerMark } from '@/lib/ticker-mark'
 import { cn } from '@/lib/utils'
 
@@ -63,9 +64,6 @@ type DisplaySection = {
   label: string
 }
 
-/* Ids of the rows opened lately: a listing's symbol, as always, or `kind:slug`. */
-const RECENT_TICKERS_STORAGE_KEY = 'spy_recent_tickers_v1'
-const RECENT_ID_PATTERN = /^(?:[A-Z0-9][A-Z0-9.\-]{0,9}|[a-z-]+:[a-z0-9][a-z0-9-]{0,79})$/
 const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
@@ -388,20 +386,7 @@ export default function TickerSearchCombobox({
   }, [])
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(RECENT_TICKERS_STORAGE_KEY)
-      if (!raw) return
-      const parsed = JSON.parse(raw) as unknown
-      if (!Array.isArray(parsed)) return
-      const next = parsed
-        .filter((value): value is string => typeof value === 'string')
-        .map((value) => (value.includes(':') ? value.trim() : value.trim().toUpperCase()))
-        .filter((value) => RECENT_ID_PATTERN.test(value))
-        .slice(0, 6)
-      setRecentTickers(next)
-    } catch {
-      setRecentTickers([])
-    }
+    setRecentTickers(readRecentTickers())
   }, [])
 
   useEffect(() => {
@@ -628,7 +613,7 @@ export default function TickerSearchCombobox({
 
   function pushRecent(id: string) {
     setRecentTickers((prev) => {
-      const next = [id, ...prev.filter((value) => value !== id)].slice(0, 6)
+      const next = [id, ...prev.filter((value) => value !== id)].slice(0, RECENT_TICKERS_KEPT)
       try {
         window.localStorage.setItem(RECENT_TICKERS_STORAGE_KEY, JSON.stringify(next))
       } catch {

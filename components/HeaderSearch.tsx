@@ -7,6 +7,7 @@ import HeaderContext from '@/components/header-menu/HeaderContext'
 import { useSearchShortcut, useSearchShortcutLabel } from '@/components/header-menu/useSearchShortcut'
 import { useSearchBackdrop } from '@/components/header-menu/useSearchBackdrop'
 import { ATLAS_ROUTE, announceAtlasPick } from '@/lib/atlas-ticker-pick'
+import { announceRankingPick, onRankingAnswersChange, rankingAnswersPicks } from '@/lib/ranking-pick'
 
 /* The internal header's search column narrows below this width (see
    `--site-header-search-max` in globals.css) and the long placeholder no longer fits. */
@@ -41,6 +42,8 @@ export default function HeaderSearch({
 }) {
   // On the atlas a ticker is selected on the map rather than opened.
   const onAtlas = usePathname() === ATLAS_ROUTE
+  // On a ranking this reader can see, it is found in the list.
+  const onRanking = useSyncExternalStore(onRankingAnswersChange, rankingAnswersPicks, () => false)
   // The server renders the long placeholder; the client swaps it after hydration.
   const narrow = useSyncExternalStore(
     subscribeNarrow,
@@ -59,7 +62,7 @@ export default function HeaderSearch({
       placeholder={compactPlaceholder && narrow ? compactPlaceholder : placeholder}
       typingHints={typingHints}
       routeForTicker={(symbol) => `/stocks/${encodeURIComponent(symbol)}`}
-      onPickTicker={onAtlas ? announceAtlasPick : undefined}
+      onPickTicker={onAtlas ? announceAtlasPick : onRanking ? announceRankingPick : undefined}
       variant="header"
       onOpenChange={compactHeader ? setPanelOpen : undefined}
       logos={compactHeader}

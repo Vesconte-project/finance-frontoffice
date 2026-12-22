@@ -40,7 +40,7 @@ export function currencyForTicker(ticker: string | null | undefined): string {
   return 'USD'
 }
 
-function normalizeMoneyValue(
+export function normalizeMoneyValue(
   value: number,
   currency: string | null | undefined
 ): { value: number; currency: string } {

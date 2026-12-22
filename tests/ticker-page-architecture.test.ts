@@ -537,8 +537,6 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   assert.match(events, /describeFiling/)
   assert.doesNotMatch(events, /<EventCalendar\b|components\/calendar\/EventCalendar/)
   assert.doesNotMatch(events, /title="Scheduled"|title="Past"|reported twice/)
-  const calendarStyles = readRepoFile('components/calendar/EventCalendar.module.css')
-  assert.doesNotMatch(calendarStyles, /@media \(max-width/)
 
   const relationships = readRepoFile('components/atlas/CompanyAtlasPlace.tsx')
   inOrder(relationships, ['id="atlas-region"', 'id="related-companies"'], 'Relationships')

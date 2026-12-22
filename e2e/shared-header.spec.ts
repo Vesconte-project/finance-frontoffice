@@ -57,7 +57,7 @@ test('the header sits on the edges of the page content at every width', async ({
     '/': ['#hc-caption', '#hc-readings'],
     '/stocks/QAS': ['[data-ticker-chrome="ready"] [data-ticker-navigation]', '[data-ticker-chrome="ready"] [data-ticker-actions]'],
     '/picks/weekly': ['main h1', null],
-    '/calendar': ['[data-calendar-stage] nav', null],
+    '/calendar': ['[data-calendar-stage] h1', null],
   } as const
   const problems: string[] = []
   for (const [route, [start, end]] of Object.entries(pages)) {

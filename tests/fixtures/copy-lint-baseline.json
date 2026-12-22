@@ -23,7 +23,6 @@
     "components/marketing/HomeStoryPlots.tsx": 1
   },
   "sentence-over-20-words": {
-    "components/calendar/CalendarLanding.tsx": 1,
     "components/marketing/AboutPage.tsx": 2,
     "components/marketing/HomeStoryPlots.tsx": 1,
     "components/marketing/ProductPage.tsx": 2,
@@ -41,9 +40,8 @@
     "components/atlas/AtlasNotebook.tsx": 1,
     "components/atlas/AtlasThemeMenu.tsx": 1,
     "components/atlas/AtlasWorkbench.tsx": 1,
-    "components/calendar/CalendarLanding.tsx": 3,
-    "components/calendar/EventCalendar.tsx": 2,
-    "components/calendar/WeekBoard.tsx": 1,
+    "components/calendar/CalendarFrame.tsx": 1,
+    "components/calendar/CalendarLanding.tsx": 1,
     "components/charts/TemporalLineChart.tsx": 1,
     "components/marketing/HomeBoard.tsx": 1,
     "components/marketing/HomeMarketChanges.tsx": 2,

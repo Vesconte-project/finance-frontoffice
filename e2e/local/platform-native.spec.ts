@@ -116,7 +116,7 @@ test('real Clerk identities receive internal accounts; Free and cross-account re
   expect((await request(page, `/rankings?account_id=${account.id}&reading=growth`)).status).toBe(403)
   expect((await page.request.get('/api/export-signals?ticker=ACME')).status()).toBe(404)
   await page.goto('/picks/long-term')
-  await expect(page.getByRole('heading', { name: 'This ranking requires Pro access' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Long term ranking, in full' })).toBeVisible()
   expect((await request(page, '/research/jobs', { account_id: account.id, comparison: {
     experiment_name: 'native_local_proof', fixture: 'synthetic-market-v1', variants: [
       { name: 'baseline', model: 'logistic_regression', probability_threshold: 0.5 },
