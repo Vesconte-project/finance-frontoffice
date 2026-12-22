@@ -38,6 +38,8 @@ export type SearchableRow = {
 const TYPO_LETTERS = { finger: 4, one: 5, long: 6, two: 8 } as const
 const INSIDE_LETTERS = { typed: 4, before: 3 } as const
 const MAX_WORDS = 8
+/* A code typed in full is never lower than this place. */
+const CODE_WITHIN = 3
 const KEPT_LOOKUPS = 60
 /* Rows prepared between two pauses. */
 const ROWS_A_STEP = 16
@@ -368,7 +370,7 @@ function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boo
       if (changed && word.length < TYPO_LETTERS.one) continue
       found.push({
         term,
-        quality: (complete ? weights.whole : last ? weights.halfTyped : weights.cutShort) * (1 - weights.slip * near.cost) * (right ? 1 : weights.wrongFirstLetter),
+        quality: (complete ? weights.whole : last ? weights.halfTyped : weights.cutShort) * (1 - weights.slip * near.cost),
         how: 'mistyped',
         slips: near.cost,
         changed,
@@ -751,6 +753,11 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
   const byCode = ({ field }: Candidate) => field >= 0 && isCode(index.fields[field].type) ? 0 : 1
   scored.sort(({ candidate: a, score: high }, { candidate: b, score: low }) =>
     Math.abs(low - high) > 1e-9 ? low - high : byCode(a) - byCode(b) || (codeOf(a) < codeOf(b) ? -1 : 1))
+
+  // A code typed in full is always among the first three.
+  const compact = query.replace(/ /g, '')
+  const exact = scored.findIndex(({ candidate: { row } }) => fold(index.rows[row].code ?? '').replace(/ /g, '') === compact)
+  if (exact >= CODE_WITHIN) scored.splice(CODE_WITHIN - 1, 0, ...scored.splice(exact, 1))
 
   const floor = scored.length > 0 ? Math.min(1, scored[0].score) * (cleanest > 0 ? WEIGHTS.noise : WEIGHTS.noiseAmongSlips) : 0
   return scored.filter(({ score }) => score >= floor).slice(0, limit).map(({ candidate, sure, wanted, habit, score }) => ({

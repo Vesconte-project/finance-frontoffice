@@ -12,8 +12,6 @@ export const WEIGHTS = {
     inside: 0.5,
     /** Taken off for each typing slip. */
     slip: 0.2,
-    /** Kept when the first letter is wrong; people rarely miss it. */
-    wrongFirstLetter: 0.8,
     /** Kept when the index word is a translation or an everyday word for the row's own. */
     sameMeaning: 0.85,
     /** A joining word or a legal form: under a half-typed word, so "banco sa" is Santander before "Bradesco Sa". */
@@ -22,7 +20,7 @@ export const WEIGHTS = {
   /** Where in the name the words sit, when they are not the whole of it. */
   shape: {
     /** All of it but its legal form or joining words: "apple" for Apple Inc. */
-    withoutForm: 0.98,
+    withoutForm: 0.93,
     /** Every word of it is there but the end of the last. */
     begun: 0.84,
     start: 0.8,
@@ -33,7 +31,7 @@ export const WEIGHTS = {
   /** Fields: alone, and when they only complete what another field matched. */
   field: {
     code: { alone: 1, beside: 0.9 },
-    otherCode: { alone: 0.96, beside: 0.9 },
+    otherCode: { alone: 0.88, beside: 0.9 },
     name: { alone: 1, beside: 0.95 },
     alias: { alone: 0.97, beside: 0.95 },
     /** What a fund is about, or the index it follows: its subject, not its name. */

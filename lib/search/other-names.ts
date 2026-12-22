@@ -160,7 +160,7 @@ export const COMPANY_NAMES: Readonly<Record<string, readonly string[]>> = {
   'fedex': ['federal express'],
   'edp': ['energias de portugal'],
   'galp energia': ['petrogal'],
-  'sport lisboa e benfica futebol sad': ['benfica', 'slb'],
+  'sport lisboa e benfica futebol sad': ['benfica'],
   'futebol clube do porto futebol sad': ['fc porto', 'porto'],
   'sporting clube de portugal futebol sad': ['sporting'],
   'banco santander': ['santander totta', 'totta'],
@@ -207,7 +207,7 @@ export const THING_NAMES: ReadonlyArray<readonly [phrase: string, names: readonl
   ['recession', ['recessao']],
   // Money, rates and debt
   ['federal funds', ['fed', 'fed rate', 'fed funds rate', 'fomc', 'interest rates', 'us interest rate', 'juros', 'taxa de juro', 'juros da fed']],
-  ['deposit facility', ['ecb rate', 'ecb interest rate', 'bce', 'juros bce', 'taxa de juro', 'interest rate']],
+  ['deposit facility', ['ecb', 'ecb rate', 'ecb interest rate', 'bce', 'juros bce', 'taxa de juro', 'interest rate']],
   ['policy rate', ['interest rate', 'taxa de juro', 'juros']],
   ['england bank rate', ['boe', 'interest rate', 'base rate', 'taxa de juro']],
   ['japan policy rate', ['boj']],
