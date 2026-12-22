@@ -54,9 +54,25 @@ export type CountryReading = { key: string; name: string; href?: string; group: 
 /** Another measure read next to this one, and when it usually turns. */
 export type Companion = { key: string; name: string; href?: string; timing: string; points: readonly SeriesPoint[]; /** Null until there is a year to measure. */ change: InstrumentChange | null }
 
+/** What the indicator has meant for one fund of shares, from the same releases and periods as Markets. */
+export type IndicatorShares = {
+  name: string
+  href?: string
+  /** The size of a middling move on a release day, up or down. */
+  usualMove: number
+  /** The typical move since the close before, by trading days after the release, for each side. */
+  after: readonly { days: number; higher: number; lower: number }[]
+  /** Typical return after inflation over the next 12 months, by the level it started from. */
+  nextYear: { limits: { low: number; high: number }; levels: readonly { level: 'low' | 'middle' | 'high'; value: number; periods: number }[] }
+  /** The last releases, newest first, with the fund's move that day. */
+  recent: readonly { period: InstrumentDate; expected: number; first: number; move: number }[]
+}
+
 export type IndicatorOverview = {
   /** Change over 12 months and the index itself, since the first record. */
   lines: Record<'change' | 'index', { headline: InstrumentSeries; core: InstrumentSeries }>
+  /** When the index stood at 100: "1982 to 1984 is 100". */
+  indexBase: string
   target: { value: number; label: string }
   /** Lines the reader can add, in the same unit. */
   beside: Choices<InstrumentSeries>
@@ -92,8 +108,8 @@ export type IndicatorReleases = {
   counts: Choices<ReleaseCounts>
   /** The line as it stood after each release: its last two years. */
   editions: readonly { date: InstrumentDate; points: readonly SeriesPoint[] }[]
-  /** The change from the first figure after 1, 2, 3 and 12 months. */
-  revisions: readonly { months: number; average: number; low: number; high: number; count: number }[]
+  /** Average size of the change from the first figure, up or down, after 1, 2, 3 and 12 months. */
+  revisions: readonly { months: number; average: number; count: number }[]
 }
 
 export type ReleaseCalendar = { lanes: readonly EventLane[]; events: readonly LaneEvent[]; from: InstrumentDate; today: InstrumentDate; to: InstrumentDate }
@@ -126,8 +142,8 @@ export type IndicatorMarkets = {
   assets: Choices<AssetReaction>
   /** By trading days after the release: 1, 5, 20. */
   sectors: Choices<readonly SectorReaction[]>
-  /** By sector, then the names that rose and fell most on releases above what was expected. */
-  companies: Choices<{ rose: readonly RankedRow[]; fell: readonly RankedRow[] }>
+  /** By sector and size: the names that moved most on each side of what was expected, from the largest rise to the largest fall. */
+  companies: Choices<{ higher: readonly RankedRow[]; lower: readonly RankedRow[] }>
 }
 
 export type Mention = { key: string; company: string; href: string; filing: string; date: InstrumentDate; words: string }
@@ -148,6 +164,7 @@ export type ClimateRow = { asset: string; level: 'low' | 'middle' | 'high'; epis
 
 export type MeetingOutcome = { key: string; label: string; move: string; now: number; before: number }
 
+/** Counted from the month of the first move: the rate against the month before it, shares against that month. */
 export type RateCycle = { rate: readonly OverlayLine[]; shares: readonly OverlayLine[] }
 
 export type BankOverview = {
@@ -178,8 +195,8 @@ export type BankPath = {
   /** Rate priced for each coming meeting at every close of the last year. */
   meetings: readonly { key: string; date: InstrumentDate; points: readonly SeriesPoint[]; change: InstrumentChange }[]
   past: readonly PathSource[]
-  /** Usual distance between a path and what followed, by time ahead. */
+  /** Average distance between a path and what followed, by time ahead: the market's, then the officials'. */
   misses: readonly ColumnItem[]
   /** Chance of each rate at the end of each quarter, in percent: rows from high to low. */
-  outcomes: { quarters: readonly HeatColumn[]; rows: readonly HeatRow[]; byQuarter: Choices<readonly ColumnItem[]> }
+  outcomes: { quarters: readonly HeatColumn[]; rows: readonly HeatRow[] }
 }

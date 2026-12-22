@@ -9,23 +9,20 @@ import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
-import { useViewValue } from '@/hooks/useViewValue'
 import type { BankOverview as Overview } from '@/lib/instruments/economy'
-import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { InstrumentFact, InstrumentUnit } from '@/lib/instruments/view'
-import type { ViewChoice } from '@/lib/view-params'
 
 const RATE: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const CHANCE: InstrumentUnit = { kind: 'percent', decimals: 0 }
 const MOVES = { kind: 'states', states: [{ key: 'raise', label: 'Raised', mark: 'up' }, { key: 'hold', label: 'Held', mark: 'flat' }, { key: 'cut', label: 'Cut', mark: 'down' }] } as const
 
 /** Where the rate is, what the next meeting may do, who moves with it and how past turns went. */
-export default function BankOverview({ data, facts, besideChoice, rail }: { data: Overview; facts: readonly InstrumentFact[]; besideChoice: ViewChoice; rail: ReactNode }) {
+export default function BankOverview({ data, facts, rail }: { data: Overview; facts: readonly InstrumentFact[]; rail: ReactNode }) {
   return (
-    <InstrumentPage facts={facts} lead={<Rate data={data} beside={useViewValue(besideChoice)} />} rail={rail}>
+    <InstrumentPage facts={facts} lead={<Rate data={data} />} rail={rail}>
       <PanelPair wide="last">
         <Meeting data={data} />
         <Banks data={data} />
@@ -35,7 +32,8 @@ export default function BankOverview({ data, facts, besideChoice, rail }: { data
   )
 }
 
-function Rate({ data, beside }: { data: Overview; beside: string }) {
+function Rate({ data }: { data: Overview }) {
+  const [beside, setBeside] = useState('none')
   const [form, setForm] = useState<'rate' | 'real'>('rate')
   const other = data.others[beside]
   const series = form === 'real' ? [data.real] : [data.rate, data.inflation, ...(other ? [other] : [])]
@@ -53,6 +51,7 @@ function Rate({ data, beside }: { data: Overview; beside: string }) {
       />
       <ChoiceRow>
         <ChoiceControl label="Form" options={[{ key: 'rate', label: 'As set' }, { key: 'real', label: 'After inflation' }]} value={form} onChange={setForm} />
+        {form === 'rate' ? <ChoiceControl listed label="Beside" options={[{ key: 'none', label: 'Nothing' }, ...Object.entries(data.others).map(([key, line]) => ({ key, label: line.label }))]} value={beside} onChange={setBeside} /> : null}
       </ChoiceRow>
     </InstrumentPanel>
   )
@@ -62,9 +61,6 @@ function Meeting({ data: { meeting } }: { data: Overview }) {
   const likely = meeting.outcomes.reduce((best, item) => (item.now > best.now ? item : best))
   return (
     <InstrumentPanel title="Next meeting" meta={formatInstrumentDate(meeting.date)}>
-      <dl className={styles.figures}>
-        {meeting.outcomes.map((item) => <div key={item.key}><dt>{item.move}</dt><dd>{formatInstrumentValue(item.now, CHANCE)}</dd></div>)}
-      </dl>
       <Columns
         ariaLabel={`Chance of each rate on ${formatInstrumentDate(meeting.date)}`}
         unit={CHANCE}
@@ -72,8 +68,8 @@ function Meeting({ data: { meeting } }: { data: Overview }) {
         tickLabel={formatInstrumentDate(meeting.before)}
         itemName="Rate"
         height="clamp(15rem, 40vw, 25rem)"
-        written="never"
-        items={meeting.outcomes.map((item) => ({ key: item.key, label: item.label, values: [item.now], tick: item.before, quiet: item !== likely }))}
+        fills
+        items={meeting.outcomes.map((item) => ({ key: item.key, label: `${item.move} ${item.label}`, values: [item.now], tick: item.before, quiet: item !== likely }))}
       />
     </InstrumentPanel>
   )
@@ -114,10 +110,10 @@ function Turns({ data }: { data: Overview }) {
       )}
     >
       <PanelPair inside>
-        <InstrumentPanel title="Policy rate" meta="Change in points">
+        <InstrumentPanel title="Policy rate" meta="Points since the month before">
           <OverlayChart ariaLabel={`Policy rate after the first ${what}`} unit={{ kind: 'points' }} stepName="month" startLabel={`first ${what}`} lines={rate} chosen={lit} onChoose={setChosen} />
         </InstrumentPanel>
-        <InstrumentPanel title="World shares" meta="Change in percent">
+        <InstrumentPanel title="World shares" meta={`Change since the month of the ${what}`}>
           <OverlayChart ariaLabel={`World shares after the first ${what}`} unit={{ kind: 'percent' }} stepName="month" startLabel={`first ${what}`} lines={shares} chosen={lit} onChoose={setChosen} />
         </InstrumentPanel>
       </PanelPair>
