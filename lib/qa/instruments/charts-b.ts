@@ -132,7 +132,7 @@ export const CURVE_HISTORY: CurveSnapshot[] = Array.from({ length: 60 }, (_, ind
 })
 
 export const YIELDS_NOW: CurveLine = { key: 'now', label: 'Last close', ...CURVE_HISTORY.at(-1)! }
-export const YIELDS_YEAR_AGO: CurveLine = { key: 'year', label: 'A year ago', ...CURVE_HISTORY[47] }
+export const YIELDS_YEAR_AGO: CurveLine = { key: 'year', label: 'End of last year', ...CURVE_HISTORY[47] }
 export const YIELDS_GERMANY: CurveLine = { key: 'de', label: 'Germany', date: LAST_DAY, values: curve(1.9, 0.05, 2.9, ['1M', '3Y', '20Y']) }
 
 /** Oil by delivery month: near months above far ones, then the other way a year ago. */
@@ -191,7 +191,7 @@ export const WEEK_DOTS: ScatterItem[] = Array.from({ length: 520 }, (_, index) =
   const wide = () => (random() + random() + random() + random() - 2) * 2.6
   const x = wide() * 0.6
   const date = new Date(Date.parse(LAST_DAY) - (519 - index) * 7 * 86_400_000).toISOString().slice(0, 10)
-  return { key: date, name: 'Week to', date, x: round(x, 2), y: round(-0.8 * x + wide(), 2) }
+  return { key: date, name: 'Week', date, x: round(x, 2), y: round(-0.8 * x + wide(), 2) }
 })
 
 /** One dot a release: surprise against the day's move in the yield. */

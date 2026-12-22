@@ -157,7 +157,7 @@ export default function SpreadColumns({ days, bands, ariaLabel, aboveLabel, leve
                     rows={[
                       ...(beside && level ? [{ key: 'level', label: level.label, value: formatInstrumentValue(beside.value, level.unit) }] : []),
                       { key: 'above', label: aboveLabel, value: formatInstrumentValue(day.above, PERCENT) },
-                      ...bands.map((band, order) => ({ key: band.key, label: band.label, value: formatInstrumentValue(day.shares[order], PERCENT) })),
+                      ...bands.map((band, order) => ({ key: `band-${band.key}`, label: band.label, value: formatInstrumentValue(day.shares[order], PERCENT) })),
                     ]}
                   />
                 ) : null}

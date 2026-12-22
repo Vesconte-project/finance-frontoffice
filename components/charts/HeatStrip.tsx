@@ -66,7 +66,7 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
     return { sign: `${scale.tone}-${side}`, strength: strengthOf(value, scale.full) }
   }
   // A cell that carries a number stays light enough to read it on.
-  const tint = (strength: number) => ({ '--tint': `${Math.round(8 + strength * (written ? 48 : 82))}%` }) as CSSProperties
+  const tint = (strength: number) => ({ '--tint': `${Math.round(8 + strength * (written ? 42 : 82))}%` }) as CSSProperties
   const titleOf = (row: HeatRow, c: number) => {
     const date = row.cells[c]?.date ?? columns[c].date
     return date ? formatInstrumentDate(date) : `${columns[c].label} ${row.label}`

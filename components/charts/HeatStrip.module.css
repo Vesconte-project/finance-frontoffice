@@ -136,22 +136,22 @@ p.key {
 .rampStep[data-sign='amount'],
 .cell[data-sign='neutral-above'],
 .rampStep[data-sign='neutral-above'] {
-  background: color-mix(in srgb, var(--measure) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--measure) var(--shade, var(--tint)), var(--surface));
 }
 
 .cell[data-sign='neutral-below'],
 .rampStep[data-sign='neutral-below'] {
-  background: color-mix(in srgb, var(--text-muted) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--text-muted) var(--shade, var(--tint)), var(--surface));
 }
 
 .cell[data-sign='price-above'],
 .rampStep[data-sign='price-above'] {
-  background: color-mix(in srgb, var(--up) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--up) var(--shade, var(--tint)), var(--surface));
 }
 
 .cell[data-sign='price-below'],
 .rampStep[data-sign='price-below'] {
-  background: color-mix(in srgb, var(--down) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--down) var(--shade, var(--tint)), var(--surface));
 }
 
 .cell[data-sign='price-zero'],
@@ -178,12 +178,12 @@ p.key {
 }
 
 .mark[data-mark='full'] {
-  background: color-mix(in srgb, var(--measure) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--measure) var(--shade, var(--tint)), var(--surface));
 }
 
 .mark[data-mark='low'] {
   top: 55%;
-  background: color-mix(in srgb, var(--measure) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--measure) var(--shade, var(--tint)), var(--surface));
 }
 
 .mark[data-mark='missed'] {
@@ -202,13 +202,13 @@ p.key {
 
 .mark[data-mark='up'] {
   border-radius: 0;
-  background: color-mix(in srgb, var(--measure) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--measure) var(--shade, var(--tint)), var(--surface));
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .mark[data-mark='down'] {
   border-radius: 0;
-  background: color-mix(in srgb, var(--text) var(--tint), var(--surface));
+  background: color-mix(in srgb, var(--text) var(--shade, var(--tint)), var(--surface));
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
@@ -257,6 +257,15 @@ p.key {
   .grid[data-tight='true'] .cell[data-sign$='-below'] {
     background-clip: content-box;
     padding-block: 0.4375rem;
+  }
+
+  .grid[data-tight='true'] .cell {
+    --shade: calc(var(--tint) * 1.6);
+  }
+
+  .mark[data-mark='up'],
+  .mark[data-mark='down'] {
+    aspect-ratio: 1 / 1.7;
   }
 
   .long:not(:only-child) {
@@ -322,6 +331,12 @@ p.key {
   }
 
   .root[data-names='above'] .endHead {
+    display: none;
+  }
+}
+
+@container heat-strip (max-width: 18rem) {
+  .columnName[data-last='true'] {
     display: none;
   }
 }

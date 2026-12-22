@@ -172,8 +172,13 @@ export function useCells({ rows, columns, exists, rest }: { rows: number; column
     setPlace({ r, c, x: box.left - frame.left + box.width / 2, y: box.top - frame.top + box.height / 2, bounds: { width: frame.width, height: frame.height } })
     setStop({ r, c })
   }
-  const read = (event: { clientX: number; clientY: number }) =>
-    show(document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-r]') ?? null)
+  // A press in the gap between two cells reads the one beside it.
+  const read = (event: { clientX: number; clientY: number }) => {
+    for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [2, 2]]) {
+      const cell = document.elementFromPoint(event.clientX + dx, event.clientY + dy)?.closest<HTMLElement>('[data-r]')
+      if (cell) return show(cell)
+    }
+  }
   const handlers = {
     onPointerMove: read,
     onPointerDown: read,
