@@ -10,6 +10,8 @@ import type { TreemapGroup, TreemapMember } from '@/lib/instruments/charts'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { signedStep, squarify, tileLabel, type Rect } from '@/lib/instruments/parts'
 import type { InstrumentDate } from '@/lib/instruments/view'
+import shades from '@/components/charts/PartShades.module.css'
+import { cn } from '@/lib/utils'
 import styles from './Treemap.module.css'
 
 const PERCENT = { kind: 'percent' } as const
@@ -47,7 +49,7 @@ function layout(groups: readonly TreemapGroup[], width: number, height: number) 
  *
  * Usage: `<Treemap ariaLabel="Fund by sector" groups={groups} date="2026-12-18" period="in 1 year" />`
  */
-export default function Treemap({ groups, ariaLabel, date, period, strong = 10, memberName = 'Company', height = 'clamp(22rem, 14rem + 18vw, 32rem)' }: {
+export default function Treemap({ groups, ariaLabel, date, period, tint = 'one', strong = 10, memberName = 'Company', height = 'clamp(22rem, 14rem + 18vw, 32rem)' }: {
   /** Largest first; the part not disclosed is a group of its own, with one member of `kind: 'unknown'`. */
   groups: readonly TreemapGroup[]
   ariaLabel: string
@@ -55,6 +57,8 @@ export default function Treemap({ groups, ariaLabel, date, period, strong = 10, 
   date: InstrumentDate
   /** What the returns cover, "in 1 year". Without it tiles carry no return. */
   period?: string
+  /** Without `period`: one colour for every tile, or a shade for each group. */
+  tint?: 'one' | 'group'
   /** From this return on, up or down, a tile takes the full shade. In percent. */
   strong?: number
   /** Column name of a member in the table. */
@@ -72,6 +76,7 @@ export default function Treemap({ groups, ariaLabel, date, period, strong = 10, 
   const largest = Math.max(...groups.map((group) => group.weight))
   const step = (member: TreemapMember) =>
     !period || member.kind ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
+  const shadeOf = (group: TreemapGroup) => (tint === 'group' && !period ? String(groups.indexOf(group) % 10) : undefined)
   const spoken = ({ member, group }: { member: TreemapMember; group: TreemapGroup }) =>
     [member.name, group.name, weightText(member.weight), !period || member.kind ? null : typeof member.change === 'number' ? `${changeText(member.change)} ${period}` : 'return not known'].filter(Boolean).join(', ')
 
@@ -124,8 +129,9 @@ export default function Treemap({ groups, ariaLabel, date, period, strong = 10, 
                   const label = tileLabel(member.name, member.code, box.width, box.height, figure?.length)
                   const shared = {
                     ref: (element: HTMLElement | null) => { tiles.current[index] = element },
-                    className: styles.tile,
+                    className: cn(styles.tile, shades.shade),
                     'data-step': step(member),
+                    'data-shade': shadeOf(group),
                     'data-kind': member.kind,
                     'data-active': active === index ? 'true' : undefined,
                     style: { left: box.x, top: box.y, width: Math.max(1, box.width - 2), height: Math.max(1, box.height - 2) },
@@ -177,7 +183,7 @@ export default function Treemap({ groups, ariaLabel, date, period, strong = 10, 
               </span>
               <span className={styles.stack} style={{ width: `${(group.weight / largest) * 100}%` }} aria-hidden="true">
                 {group.members.map((member) => (
-                  <i key={member.key} data-step={step(member)} data-kind={member.kind} style={{ flexGrow: member.weight }}><b>{member.code ?? (member.kind ? '' : member.name)}</b></i>
+                  <i key={member.key} className={shades.shade} data-shade={shadeOf(group)} data-step={step(member)} data-kind={member.kind} style={{ flexGrow: member.weight }}><b>{member.code ?? (member.kind ? '' : member.name)}</b></i>
                 ))}
               </span>
             </>

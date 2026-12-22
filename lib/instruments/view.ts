@@ -13,10 +13,11 @@ export type InstrumentUnit =
   | { kind: 'money-compact'; currency: string }
   /** An exchange rate, four decimals, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
-  | { kind: 'percent' }
+  /** One decimal, or `decimals` where that says too little (a fund's yearly cost). */
+  | { kind: 'percent'; decimals?: number }
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number }
-  | { kind: 'index' }
+  | { kind: 'index'; decimals?: number }
   | { kind: 'count' }
 
 /** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */
@@ -64,6 +65,8 @@ export type InstrumentIdentity = {
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null
+  /** The value and its change in each other currency the page's `currency` choice offers, by code. */
+  converted?: Readonly<Record<string, { value: InstrumentValue; change: InstrumentChange | null }>>
 }
 
 export type InstrumentRange = {
@@ -120,7 +123,18 @@ export type SeriesRange = {
    * in the chart's `unit`. Left out, the chart draws `series` from `from`.
    */
   series?: readonly InstrumentSeries[]
+  /** Equal distances are equal changes: for a stretch in which the values multiply. Every value is above zero. */
+  log?: boolean
 }
+
+/** A shaded stretch between two of the chart's own lines, or between a low and a high of its own. */
+export type SeriesArea = { label: string } & (
+  | { between: readonly [upper: string, lower: string] }
+  | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+)
+
+/** A named stretch of dates shaded behind the lines: a long fall. */
+export type SeriesSpan = { from: InstrumentDate; to: InstrumentDate; label: string }
 
 export type RankedRow = {
   key: string
