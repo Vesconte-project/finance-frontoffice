@@ -26,6 +26,9 @@ import styles from './RankedBars.module.css'
  * `reference` stands one named level across every bar ("Ordinary day"). Rows with a `mini`
  * draw it beside the bar, all on `miniDomain`; `miniLabel` names what it shows, once.
  *
+ * `flows` runs a list across two columns where the panel has the width, down the first and then
+ * the second: a list whose length varies then never leaves a tall empty card.
+ *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
  */
 export default function RankedBars({
@@ -40,6 +43,7 @@ export default function RankedBars({
   reference,
   miniDomain,
   miniLabel,
+  flows = false,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -54,6 +58,8 @@ export default function RankedBars({
   reference?: { value: number; label: string }
   miniDomain?: readonly [number, number]
   miniLabel?: string
+  /** Two columns on a wide panel. */
+  flows?: boolean
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
@@ -65,7 +71,7 @@ export default function RankedBars({
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
-      <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
+      <ol className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%` } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
         {rows.map((row) => {
           const bar = row.rest ? null : row.value
           const body = (
