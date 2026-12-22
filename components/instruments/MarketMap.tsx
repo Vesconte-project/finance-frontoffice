@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useCallback, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import atlas from '@/components/atlas/RelationshipOrbit.module.css'
+import ChartContainer from '@/components/charts/ChartContainer'
 import { useDismiss } from '@/components/charts/chartKit'
 import ChartFrame, { ChartPlot } from '@/components/stocks/research/ChartFrame'
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
@@ -14,7 +15,10 @@ import type { Connection } from '@/lib/instruments/view'
 import LastYear from './LastYear'
 import styles from './MarketMap.module.css'
 
-const WIDE: PlotBox = { width: 900, height: 590 }, COMPACT: PlotBox = { width: 350, height: 350 }
+/** The map is drawn for the width it has, in steps of this many pixels, so that every name is measured at its own size. */
+const STEP = 16
+/** From here up the industries' names stand around the land; under it, on their largest plot. */
+const NAMED = 520
 const hue = (industry: string) => ({ '--h': hueOf(industry) }) as CSSProperties
 const share = (weight: number) => formatInstrumentValue(weight, { kind: 'percent', decimals: 1 })
 const worth = (value: number, currency: string) => formatInstrumentValue(value, { kind: 'money-compact', currency })
@@ -48,13 +52,11 @@ export default function MarketMap({ label, name, value, currency, industries, li
   const [place, setPlace] = useState<Place | null>(null), [last, setLast] = useState<Place | null>(null)
   const clear = useCallback(() => setPlace(null), [])
   const root = useDismiss<HTMLDivElement>(place !== null, clear)
-  const wide = useMemo(() => marketMap(industries, WIDE, true), [industries]), compact = useMemo(() => marketMap(industries, COMPACT), [industries])
   if (!industries.length) return null
   const read = (next: Place | null) => { setPlace(next); if (next) setLast(next) }
   const shown: Place = place ?? last ?? { industry: industries[0].key, plot: industries[0].companies[0]?.key }
   const industry = industries.find((item) => item.key === shown.industry) ?? industries[0]
   const companies = industries.reduce((sum, item) => sum + item.companies.length + (item.others?.count ?? 0), 0)
-  const plot = (geometry: MarketMapGeometry, variant: 'wide' | 'compact') => <Land geometry={geometry} variant={variant} industries={industries} place={place} onRead={read} />
   return (
     <ResearchChapter
       id="market-map"
@@ -85,16 +87,18 @@ export default function MarketMap({ label, name, value, currency, industries, li
     >
       <div ref={root} className={styles.map} data-market-map="" onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}>
         <ChartFrame ariaLabel={`The stock market of ${name} by industry and company. The larger the area of a company, the more the company is worth.`}>
-          {plot(wide, 'wide')}
-          {plot(compact, 'compact')}
+          <ChartContainer className={styles.canvas} loadingText="">
+            {({ width, height }) => <Land across={Math.round(width / STEP) * STEP} tall={height / width} industries={industries} place={place} onRead={read} />}
+          </ChartContainer>
         </ChartFrame>
       </div>
     </ResearchChapter>
   )
 }
 
-function Land({ geometry, variant, industries, place, onRead }: { geometry: MarketMapGeometry; variant: 'wide' | 'compact'; industries: readonly MapIndustry[]; place: Place | null; onRead: (place: Place | null) => void }) {
-  const { box, centre, radius, territories } = geometry, id = `${useId().replace(/[^a-zA-Z0-9_-]/g, '')}-${variant}`, touch = useRef(false)
+function Land({ across, tall, industries, place, onRead }: { across: number; /** Its height for each pixel of width. */ tall: number; industries: readonly MapIndustry[]; place: Place | null; onRead: (place: Place | null) => void }) {
+  const height = Math.round(across * tall), geometry = useMemo(() => marketMap(industries, { width: across, height }, across >= NAMED), [industries, across, height])
+  const { box, centre, radius, territories } = geometry, id = useId().replace(/[^a-zA-Z0-9_-]/g, ''), touch = useRef(false)
   const parts = territories.map((territory) => ({ territory, industry: industries.find((item) => item.key === territory.key)! }))
   const lit = (industry: string) => (place ? (place.industry === industry ? 'on' : 'off') : undefined)
   const current = parts.flatMap(({ territory }, at) => territory.plots.filter((plot) => place?.industry === territory.key && place.plot === plot.key).map((plot) => ({ plot, at })))[0]
@@ -113,7 +117,6 @@ function Land({ geometry, variant, industries, place, onRead }: { geometry: Mark
   return (
     <ChartPlot
       box={box}
-      variant={variant}
       labels={parts.map(({ territory, industry }) => (
         <div key={industry.key} style={hue(industry.name)} data-state={lit(industry.key)} className={styles.names}>
           {territory.name ? <span className={styles.industry} style={{ ...labelPosition(box, territory.name.x, territory.name.y), transform: `translate(${(territory.name.across - 1) * 50}%, ${(territory.name.down - 1) * 50}%)` }}>{industry.name}</span> : null}
@@ -147,7 +150,7 @@ function Land({ geometry, variant, industries, place, onRead }: { geometry: Mark
           <path d={territory.path} className={styles.ground} />
           <g clipPath={`url(#${id}-${at})`}>
             {territory.plots.map((plot, index) => (
-              <path key={plot.key} d={pathOf(plot.points)} className={styles.parcel} data-others={plot.others ? '' : undefined} style={{ '--tint': `${Math.max(26, 46 - index * 5)}%` } as CSSProperties} />
+              <path key={plot.key} d={pathOf(plot.points)} className={styles.parcel} data-others={plot.others ? '' : undefined} style={{ '--tint': `${Math.max(26, 46 - index * 5)}%`, '--tint-dark': `${Math.max(22, 36 - index * 4)}%` } as CSSProperties} />
             ))}
           </g>
           <path d={territory.path} fill={`url(#${id}-light)`} />

@@ -20,6 +20,9 @@ For critics: compare a new screen with these before judging it. The captures are
 | Accepted | Company Financials and Fundamentals tabs, homepage | The target style, "em cores e organizacao" (FV-08) | The live site |
 | Accepted | The integrated wave: watchlist A, locked ranking overlay, Today menu with backdrop, alerts, account | "está bastante bom", "honestamente está muito fixe" (FV-17, FV-18) | `artifacts/finance-frontoffice-redesign-integration-r1b-99a63af5/redesign-final/` |
 | Accepted | Ranking pages, seventh round: switch, dots, company card, weights in the pop-up | "para ecrãs de pc está otimo", "o resto parece me bem" (FV-96, FV-99) | `/qa/rankings` |
+| Accepted | Instrument overview: chart with key readings, one kind of thing on the wheel | "gosto imenso da ideia de ter este key readings", "o resto parece estar bem" (FV-108, FV-110) | `/qa/instruments/country/portugal`, `/qa/instruments/commodity/crude-oil` |
+| Rejected | A row of facts over the page, and a mixed list of links beside the chart | "ninguem lê e ocupam muito espaço", "está muito feio assim" (FV-102) | Not preserved |
+| Rejected | A country's market map with a ball for each company | "aqui eu não quero bolas... eu quero subdivisoes nas divisões" (FV-110) | Not preserved |
 | Rejected | Rankings with a large title and a "How it's read" text | "tem muito texto inutil", "temos um mega titulo porque?" (FV-89) | Not preserved |
 | Rejected | Wave 1: `/screener`, `/markets`, `/signals`, the personal area | Long text, "slop website", invented states (FV-10) | `artifacts/finance-frontoffice-redesign-states-c43deac0/`, `…-redesign-nav-bdbfd997/`, `…-redesign-personal-ba7278f4/` |
 | Rejected | Watchlist round 2 | "está tao boring": sort and chart lost (FV-14) | `artifacts/finance-frontoffice-redesign-personal-r2-polish-233a3562/` |

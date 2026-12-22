@@ -156,6 +156,15 @@ Founder decision, 2026-12-01 (FV-20): month first everywhere, English month name
 
 Weekdays (`Mon`, `Monday`) and ranges (`Nov 24 – 30, 2026`) come from the same module. Calendar days (`2026-11-28`) are read as UTC days, so they never move with the reader's time zone; instants are shown in UTC, so the server and the browser render the same text. A month and day with a two-digit year (`Nov 26`) is never a tick: it reads as a day. `tests/format-guard.test.ts` fails on `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat` or a `toLocaleString` with date fields anywhere else. Reading dates in each reader's locale and language is not built and needs a founder decision; it would change this module, not its callers.
 
+## Instrument pages
+
+The Overview of a fund, index, currency, commodity, coin, bond market, indicator, central bank or country opens with `InstrumentHero`: the instrument's own chart and, beside it, at most six key readings, each with today's place in its usual range. Pressing a reading draws its history under the chart, on the same dates.
+
+- No row of facts over the page and no block of links beside the chart (FV-102). A figure worth reading is a key reading; the rest belongs to the chapter that draws it.
+- `Related` holds one kind of thing: countries, or companies, or currencies, never a mix (FV-108). The nearer a ball, the more closely it moved with the instrument over a year. What has no measured tie is not drawn.
+- `MarketMap` is a country's stock market as one round land: a territory for each industry, divided in a plot for each company, with its area the company's value. What is left of an industry is one more plot, Others, so no territory has an empty part (FV-110). No balls on this map.
+- `tests/instrument-study.test.ts` checks the readings, the wheel and the map of the pages it lists. A new instrument page joins that list.
+
 ## Copy
 
 Budgets, approved by the founder on 2026-11-30 as starting values to tune after review:
