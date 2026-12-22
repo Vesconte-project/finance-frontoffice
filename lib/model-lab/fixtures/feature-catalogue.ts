@@ -322,7 +322,7 @@ export const BE40_CATALOGUE = [
   "lookback_days": null,
   "minimum_lag_days": 0,
   "source": "entity_attribute",
-  "table": "feature_store.entity_attributes_static"
+  "table": "feature_store.instrument"
  },
  {
   "asof_timing": "macro_asof_t",
@@ -435,7 +435,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of daily_return across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of daily_return across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_daily_return",
   "in_runs": false,
@@ -450,7 +450,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of dist_sma_200 across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of dist_sma_200 across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_dist_sma_200",
   "in_runs": false,
@@ -465,7 +465,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of kaufman_efficiency across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of kaufman_efficiency across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_kaufman_efficiency",
   "in_runs": false,
@@ -480,7 +480,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of price_dist_z200 across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of price_dist_z200 across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_price_dist_z200",
   "in_runs": false,
@@ -495,7 +495,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of ret_20d across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of ret_20d across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_ret_20d",
   "in_runs": false,
@@ -510,7 +510,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of ret_5d across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of ret_5d across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_ret_5d",
   "in_runs": false,
@@ -525,7 +525,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of rolling_vol_20 across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of rolling_vol_20 across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_rolling_vol_20",
   "in_runs": false,
@@ -540,7 +540,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of rsi_14 across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of rsi_14 across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_rsi_14",
   "in_runs": false,
@@ -555,7 +555,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of vol_macro_stress_max across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of vol_macro_stress_max across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_vol_macro_stress_max",
   "in_runs": false,
@@ -570,7 +570,7 @@ export const BE40_CATALOGUE = [
    "reason": "No family a run can choose takes this measure yet.",
    "state": "not_yet"
   },
-  "description": "Date-level cross-sectional percentile rank of vol_macro_stress_mean across the requested universe.",
+  "description": "Date-level cross-sectional percentile rank of vol_macro_stress_mean across the research population of that day.",
   "group": "outside",
   "id": "cs_rank_vol_macro_stress_mean",
   "in_runs": false,
@@ -1627,7 +1627,7 @@ export const BE40_CATALOGUE = [
   "lookback_days": null,
   "minimum_lag_days": 0,
   "source": "entity_attribute",
-  "table": "feature_store.entity_attributes_static"
+  "table": "feature_store.instrument"
  },
  {
   "asof_timing": "close_t",
@@ -1672,7 +1672,7 @@ export const BE40_CATALOGUE = [
   "lookback_days": null,
   "minimum_lag_days": 0,
   "source": "entity_attribute",
-  "table": "feature_store.entity_attributes_static"
+  "table": "feature_store.instrument"
  },
  {
   "asof_timing": "close_t",

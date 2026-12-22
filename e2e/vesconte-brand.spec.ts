@@ -49,7 +49,7 @@ test('the phone homepage gives the idle search space to the name', async ({ page
   await page.mouse.wheel(0, 500)
   await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
   await expectMark(brand, 'simbolo', 'light')
-  await expect(page.getByRole('button', { name: 'Search tickers or companies' })).toHaveCSS('opacity', '1')
+  await expect(page.getByRole('button', { name: 'Search by name or code' })).toHaveCSS('opacity', '1')
 })
 
 test('account pages show the name and the mobile company bar uses the symbol as its graph node', async ({ page }) => {

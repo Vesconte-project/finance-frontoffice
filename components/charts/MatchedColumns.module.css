@@ -1,0 +1,104 @@
+.root {
+  container: matched-columns / inline-size;
+  min-width: 0;
+}
+
+.wide,
+.legend {
+  display: none;
+}
+
+.container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.svg {
+  display: block;
+}
+
+.head {
+  fill: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.name {
+  fill: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.value {
+  fill: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+}
+
+.gap {
+  fill: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.75rem;
+}
+
+.part {
+  --band: color-mix(in srgb, var(--text) 13%, var(--surface));
+  --node: color-mix(in srgb, var(--text) 45%, var(--surface));
+}
+
+.part[data-side='left'] {
+  --band: color-mix(in srgb, var(--chapter-measure, var(--accent)) 24%, var(--surface));
+  --node: var(--chapter-measure, var(--accent));
+}
+
+.part[data-side='same'] {
+  --band: var(--surface);
+  --node: color-mix(in srgb, var(--text) 24%, var(--surface));
+}
+
+.part[data-side='same'] .band {
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+
+.band {
+  fill: var(--band);
+  transition: opacity var(--motion-fast, 120ms) ease;
+}
+
+.node {
+  fill: var(--node);
+}
+
+.svg[data-lit] .part:not([data-on]) .band {
+  opacity: 0.4;
+}
+
+@container matched-columns (width >= 42rem) {
+  .wide {
+    display: block;
+  }
+
+  .legend {
+    display: block;
+    padding-top: 0.75rem;
+  }
+
+  .narrow {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .band {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .node,
+  .name,
+  .value,
+  .head {
+    fill: CanvasText;
+  }
+}

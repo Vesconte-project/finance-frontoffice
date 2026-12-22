@@ -1,0 +1,184 @@
+.root {
+  container: member-changes / inline-size;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 2rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  min-width: 0;
+  min-height: 22rem;
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.svg {
+  display: block;
+}
+
+.axis {
+  stroke: var(--line-strong);
+}
+
+.side {
+  fill: var(--text-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.mark {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1.5px solid var(--chapter-measure, var(--accent));
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--chapter-measure, var(--accent)) 60%, var(--surface));
+  cursor: pointer;
+  outline-offset: 3px;
+  transform: translate(-50%, -50%);
+}
+
+.mark[data-side='out'] {
+  border-color: var(--text-muted);
+  background: color-mix(in srgb, var(--text) 18%, var(--surface));
+}
+
+.mark::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.mark:hover,
+.mark[aria-pressed='true'] {
+  z-index: 2;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+}
+
+.mark:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.around {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding-left: 2rem;
+  border-left: 1px solid var(--line-soft);
+}
+
+.around h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.around a {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.fact {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0;
+}
+
+.figures dt {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.figures dd {
+  margin: 0.125rem 0 0;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.small {
+  position: relative;
+  height: 10.5rem;
+}
+
+.line {
+  fill: none;
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+
+.day {
+  stroke: var(--text-small);
+  stroke-dasharray: 3 3;
+}
+
+.stop {
+  fill: var(--surface);
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2;
+}
+
+@container member-changes (width < 56rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .plot {
+    min-height: 17rem;
+  }
+
+  .around {
+    padding: 1rem 0 0;
+    border-top: 1px solid var(--line-soft);
+    border-left: 0;
+  }
+}
+
+/* A name is as easy to press as a button. */
+@media (pointer: coarse) {
+  .root h3 a {
+    position: relative;
+  }
+
+  .root h3 a::after {
+    position: absolute;
+    inset: -0.875rem -0.25rem;
+    content: '';
+  }
+}
+
+@media (forced-colors: active) {
+  .mark {
+    border-color: CanvasText;
+  }
+
+  .mark[aria-pressed='true'] {
+    background: Highlight;
+  }
+}

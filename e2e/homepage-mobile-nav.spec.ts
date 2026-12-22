@@ -45,7 +45,7 @@ test('mobile search is reachable from the header bar after scrolling the homepag
   await page.waitForTimeout(1200)
 
   // At the top the hero's own search is the search; the bar's icon stands down.
-  const trigger = page.getByRole('button', { name: 'Search tickers or companies' })
+  const trigger = page.getByRole('button', { name: 'Search by name or code' })
   await expect(trigger).toHaveCSS('opacity', '0')
 
   await page.mouse.wheel(0, 400)
@@ -71,7 +71,7 @@ test('mobile header is one bar with search folded into it', async ({ page }) => 
   expect(row?.x ?? -1).toBe(0)
   expect(row?.width ?? 0).toBe(390)
 
-  const trigger = page.getByRole('button', { name: 'Search tickers or companies' })
+  const trigger = page.getByRole('button', { name: 'Search by name or code' })
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   const input = page.locator('#site-header-search input')
@@ -95,7 +95,7 @@ test('Escape closes the mobile search and returns focus to its icon', async ({ p
   await page.goto('/faq', { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
 
-  const trigger = page.getByRole('button', { name: 'Search tickers or companies' })
+  const trigger = page.getByRole('button', { name: 'Search by name or code' })
   await trigger.focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('#site-header-search input')).toBeFocused()
@@ -257,7 +257,7 @@ test('suggestion panel shrinks to fit the visible viewport instead of overflowin
   await page.goto('/faq', { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
 
-  await page.getByRole('button', { name: 'Search tickers or companies' }).click()
+  await page.getByRole('button', { name: 'Search by name or code' }).click()
   const input = page.locator('#site-header-search input')
   await input.fill('a')
   await expect.poll(() => page.locator('#site-header-search .ticker-search__scroll').isVisible()).toBe(true)

@@ -1,0 +1,104 @@
+.root {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: calc(clamp(17rem, 13rem + 10vw, 21rem) * var(--plot-scale, 1));
+  min-width: 0;
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 10%, transparent);
+}
+
+.run,
+.later {
+  fill: none;
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2;
+}
+
+.later {
+  stroke-dasharray: 4 3;
+}
+
+.paid {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.today {
+  stroke: var(--text);
+}
+
+.label {
+  fill: var(--text-body);
+  font-size: 12px;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+}
+
+.payer {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  border: 1.5px solid var(--surface);
+  border-radius: 50%;
+  background: var(--chapter-measure, var(--accent));
+  outline-offset: 2px;
+  transform: translate(-50%, -50%);
+}
+
+.payer::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.payer[data-rest='true'] {
+  background: color-mix(in srgb, var(--text) 45%, var(--surface));
+}
+
+.payer[data-coming='true'] {
+  border-color: var(--chapter-measure, var(--accent));
+  background: var(--surface);
+}
+
+.payer[data-coming='true'][data-rest='true'] {
+  border-color: var(--text-muted);
+}
+
+.payer:is(:hover, :focus-visible) {
+  z-index: 2;
+  outline: 2px solid var(--text);
+}
+
+@media (forced-colors: active) {
+  .payer {
+    border-color: CanvasText;
+    background: Highlight;
+  }
+
+  .run {
+    stroke: Highlight;
+  }
+}

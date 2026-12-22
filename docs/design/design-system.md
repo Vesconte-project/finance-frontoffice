@@ -156,11 +156,24 @@ Founder decision, 2026-12-01 (FV-20): month first everywhere, English month name
 
 Weekdays (`Mon`, `Monday`) and ranges (`Nov 24 – 30, 2026`) come from the same module. Calendar days (`2026-11-28`) are read as UTC days, so they never move with the reader's time zone; instants are shown in UTC, so the server and the browser render the same text. A month and day with a two-digit year (`Nov 26`) is never a tick: it reads as a day. `tests/format-guard.test.ts` fails on `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat` or a `toLocaleString` with date fields anywhere else. Reading dates in each reader's locale and language is not built and needs a founder decision; it would change this module, not its callers.
 
+## Instrument pages
+
+The Overview of a fund, index, currency, commodity, coin, bond market, indicator, central bank or country opens with `InstrumentHero`: the instrument's own chart and, beside it, at most six key readings, each with today's place in its usual range. Pressing a reading draws its history under the chart, on the same dates.
+
+- No row of facts over the page and no block of links beside the chart (FV-102). A figure worth reading is a key reading; the rest belongs to the chapter that draws it.
+- Every block stands under a chapter heading, in ink. The colour of a measure is for its lines and bars, never for a title here.
+- An event on the chart is read on its own day. A price that rose ten times over or more is written then and now, on a scale of equal changes.
+- A fall ends at the old high. For a commodity, which may never see an old high again, a fall ends once half of the loss is regained (`fallsOf`, `back: 'half'`).
+- `Related` holds one kind of thing: countries, or companies, or currencies, never a mix (FV-108). The nearer a ball, the more closely it moved with the instrument over a year. What has no measured tie is not drawn.
+- `MarketMap` is a country's stock market as one round land: a territory for each industry, divided in a plot for each company, with its area the company's value. Every industry reaches the coast, where its name stands. What is left of an industry is one more plot, Others, so no territory has an empty part (FV-110). No balls on this map.
+- `tests/instrument-study.test.ts` checks the readings, the wheel and the map of the pages it lists. A new instrument page joins that list.
+
 ## Copy
 
 Budgets, approved by the founder on 2026-11-30 as starting values to tune after review:
 
 - Page title: 4 words or fewer. No lede or intro paragraph under it by default. The budget is for titles we write: a heading that shows the reader's own words, such as a saved question, keeps them as written.
+- Titles, tabs and labels are the plain name of the thing drawn, as in an index ("Yield curve", "Holdings"), never a question, a teaser or a story (FV-102). `tests/instrument-titles.test.ts` holds it on the instrument pages.
 - Sentences: 20 words or fewer. Running prose: 40 words or fewer per screen.
 - Buttons: 1–3 words, a verb that says what happens.
 - PromptPanel: status label 1–2 words; title 2–6 words, no final punctuation; at most one sentence of 14 words or fewer; one verb button plus at most one secondary; note 5 words or fewer.

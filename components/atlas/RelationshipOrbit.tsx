@@ -8,8 +8,8 @@ import { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { labelPosition } from '@/lib/chart-labels'
-import { COMPACT_BOX, WIDE_BOX, orbitGeometry, type OrbitGeometry, type OrbitNode } from '@/lib/relationship-orbit'
-import { OrbitReading, hueStyle, useOrbitFocus, zoneName, type OrbitCompany, type OrbitZone } from './OrbitFocus'
+import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry, type OrbitGeometry, type OrbitInput, type OrbitNode } from '@/lib/relationship-orbit'
+import { OrbitReading, hueStyle, orbitHref, orbitValue, useOrbitFocus, zoneName, type OrbitCompany, type OrbitZone } from './OrbitFocus'
 import styles from './RelationshipOrbit.module.css'
 
 type Props = {
@@ -19,6 +19,12 @@ type Props = {
   hidden: number
   signUpHref: string
   signInHref: string
+  /** The drawing in words, when what is around the centre is not companies by region. */
+  description?: string
+  /** `even` for raw ties; a company's are drawn with the market taken out. */
+  scale?: OrbitInput['scale']
+  /** On a narrow screen, name the sectors in a row under the orbit: for sides whose names would leave it. */
+  keyed?: boolean
 }
 
 /** What the drawing parts read: the orbit's props and the shared focus. */
@@ -56,10 +62,12 @@ export default function RelationshipOrbit(props: Props) {
     ties: ties.map((tie) => ({ symbol: tie.symbol, zoneId: tie.zoneId, correlation: tie.correlation })),
     hidden,
     zoneOrder: props.zoneOrder,
-  }), [focus.zoneId, props.zoneOrder, ties, hidden])
+    scale: props.scale,
+    name: symbol,
+  }), [focus.zoneId, props.zoneOrder, props.scale, ties, hidden, symbol])
   const wide = useMemo(() => orbitGeometry(input, WIDE_BOX), [input])
   const compact = useMemo(() => orbitGeometry(input, COMPACT_BOX), [input])
-  const description = `${symbol} at the centre, the ${ties.length} companies it moves most with around it, grouped by region; the closer a company sits, the more it moves with ${symbol}, on a fixed scale from 0 to 1.${hidden ? ` ${hidden} more need a free account.` : ''}`
+  const description = props.description ?? `${symbol} at the centre, the ${ties.length} companies it moves most with around it, grouped by region; the closer a company sits, the more it moves with ${symbol}, on a fixed scale from 0 to 1.${hidden ? ` ${hidden} more need a free account.` : ''}`
 
   const shared: Shared = {
     ...props,
@@ -83,7 +91,7 @@ export default function RelationshipOrbit(props: Props) {
   }
 
   /** A tap on a company first reads it; a second tap, or a click, opens it. */
-  const open = (target: string, event: MouseEvent<HTMLAnchorElement>, touch: boolean) => {
+  const open = (target: string, event: MouseEvent<HTMLElement>, touch: boolean) => {
     if (touch && active !== target) {
       event.preventDefault()
       setActive(target)
@@ -101,11 +109,16 @@ export default function RelationshipOrbit(props: Props) {
   )
 
   return (
-    <div className={styles.orbit} data-relationship-orbit="" data-active={active ? 'true' : undefined}>
+    <div className={styles.orbit} data-relationship-orbit="" data-keyed={props.keyed ? '' : undefined} data-active={active ? 'true' : undefined}>
       <ChartFrame ariaLabel={description}>
         {plot(wide, 'wide')}
         {plot(compact, 'compact')}
       </ChartFrame>
+      {props.keyed ? (
+        <ul className={styles.keys} aria-label="Sectors">
+          {props.zoneOrder.map((zoneId) => <li key={zoneId}><i className={styles.swatch} style={hueStyle(zones, zoneId)} aria-hidden="true" />{zoneName(zones, zoneId)}</li>)}
+        </ul>
+      ) : null}
       <div className={styles.overlay}>
         <OrbitReading variant="overlay" />
       </div>
@@ -194,12 +207,14 @@ function Drawing({ geometry, shared, patternId }: PartProps & { patternId: strin
 }
 
 function Tie({ node, index, origin, shared }: { node: OrbitNode; index: number; origin: CSSProperties; shared: Shared }) {
+  const opposite = shared.ties.some((tie) => tie.symbol === node.symbol && tie.opposite)
   const state = shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off'
   return (
     <g
       className={`${styles.tie} ${styles.zoned}`}
       style={{ ...origin, ...hueStyle(shared.zones, node.zoneId), '--i': index } as CSSProperties}
       data-state={state}
+      data-opposite={opposite || undefined}
       onPointerEnter={(event) => shared.enter(node.symbol, event)}
       onPointerLeave={shared.leave}
     >
@@ -213,7 +228,7 @@ function Tie({ node, index, origin, shared }: { node: OrbitNode; index: number; 
       />
       <circle cx={node.x} cy={node.y + node.radius * 0.35} r={node.radius} className={styles.shadow} />
       <circle cx={node.x} cy={node.y} r={node.radius} className={styles.ball} />
-      <circle cx={node.x - node.radius * 0.32} cy={node.y - node.radius * 0.36} r={node.radius * 0.36} className={styles.shine} />
+      {opposite ? null : <circle cx={node.x - node.radius * 0.32} cy={node.y - node.radius * 0.36} r={node.radius * 0.36} className={styles.shine} />}
     </g>
   )
 }
@@ -227,7 +242,7 @@ function awayFrom(dy: number, radius: number): 'start' | 'middle' | 'end' {
 
 function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
   onLocked: (target: HTMLButtonElement) => void
-  onOpen: (symbol: string, event: MouseEvent<HTMLAnchorElement>, touch: boolean) => void
+  onOpen: (symbol: string, event: MouseEvent<HTMLElement>, touch: boolean) => void
 }) {
   const { box, centre } = geometry
   const touch = useRef(false)
@@ -271,37 +286,36 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
       ))}
       {geometry.nodes.map((node) => {
         const tie = shared.ties.find((item) => item.symbol === node.symbol)
-        const dx = Math.cos(node.angle)
-        const dy = Math.sin(node.angle)
-        const side = dx > 0.25 ? 'start' : dx < -0.25 ? 'end' : 'middle'
-        return (
-          <Link
-            key={node.symbol}
-            prefetch={false}
-            href={`/stocks/${encodeURIComponent(node.symbol)}/relationships`}
-            className={styles.node}
-            style={labelPosition(box, node.x, node.y, 'middle', 'middle')}
-            data-state={shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off'}
-            onPointerDown={(event) => { touch.current = event.pointerType !== 'mouse' }}
-            onKeyDown={() => { touch.current = false }}
-            onPointerEnter={(event) => shared.enter(node.symbol, event)}
-            onPointerLeave={shared.leave}
-            onClick={(event) => onOpen(node.symbol, event, touch.current)}
-            onFocus={() => { if (!touch.current) shared.select(node.symbol) }}
-            onBlur={() => { if (!touch.current) shared.select(null) }}
-            aria-label={`${node.symbol}${tie?.name ? `, ${tie.name}` : ''}: ${node.correlation.toFixed(2)}, ${zoneName(shared.zones, node.zoneId)}`}
+        const href = orbitHref(tie, node.symbol)
+        const { side, dx, dy } = nameFrom(node, shared.scale === 'even')
+        const props = {
+          className: styles.node,
+          style: labelPosition(box, node.x, node.y, 'middle', 'middle'),
+          'data-state': shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off',
+          onPointerDown: (event: PointerEvent) => { touch.current = event.pointerType !== 'mouse' },
+          onKeyDown: () => { touch.current = false },
+          onPointerEnter: (event: PointerEvent) => shared.enter(node.symbol, event),
+          onPointerLeave: shared.leave,
+          onClick: (event: MouseEvent<HTMLElement>) => onOpen(node.symbol, event, touch.current),
+          onFocus: () => { if (!touch.current) shared.select(node.symbol) },
+          onBlur: () => { if (!touch.current) shared.select(null) },
+          'aria-label': `${node.symbol}${tie?.name ? `, ${tie.name}` : ''}: ${tie ? orbitValue(tie) : node.correlation.toFixed(2)}, ${zoneName(shared.zones, node.zoneId)}`,
+        }
+        const name = (
+          <span
+            className={styles.ticker}
+            data-side={side}
+            style={{ '--dx': `${dx.toFixed(1)}px`, '--dy': `${dy.toFixed(1)}px` } as CSSProperties}
           >
-            <span
-              className={styles.ticker}
-              data-side={side}
-              style={{ '--dx': `${(dx * 17).toFixed(1)}px`, '--dy': `${(dy * 15).toFixed(1)}px` } as CSSProperties}
-            >
-              {node.symbol}
-            </span>
-          </Link>
+            {node.symbol}
+          </span>
         )
+        // Without a page of its own it is only read.
+        return href
+          ? <Link key={node.symbol} prefetch={false} href={href} {...props}>{name}</Link>
+          : <button key={node.symbol} type="button" {...props}>{name}</button>
       })}
-      <span className={styles.centreLabel} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
+      <span className={styles.centreLabel} data-scale={shared.scale} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
         {shared.symbol}
       </span>
     </>

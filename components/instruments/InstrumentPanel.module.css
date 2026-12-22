@@ -1,0 +1,123 @@
+.panel {
+  container: instrument-panel / inline-size;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A chart that fills its panel takes the height the row gives it. */
+.panel:has(> :is([data-series-chart], [data-fills])) {
+  align-content: stretch;
+  grid-auto-rows: auto;
+}
+
+/* The heading keeps its own height: only the chart grows. */
+.panel:has(> :is([data-series-chart], [data-fills])):has(> .head) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+/* So do the choices between the heading and the chart. */
+.panel:has(> .head + * + :is([data-series-chart], [data-fills])) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+/* A list beside a taller card shares its height between its rows, up to 5.5rem each. The
+   list says it can (`data-spreads`) and what stands around it lets it (`data-spread-path`). */
+@container instrument-page (width >= 60rem) {
+  .panel:has(> [data-spread-path] [data-spreads]),
+  .panel [data-spread-path]:has([data-spreads]) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel:has(> [data-spread-path] [data-spreads]) > *,
+  .panel [data-spread-path]:has([data-spreads]) > * {
+    align-self: stretch;
+  }
+
+  .panel [data-spread-path]:has([data-spreads]) > button {
+    align-self: flex-start;
+  }
+
+  .panel [data-spread-path]:has([data-spreads]) {
+    flex: 1 1 auto;
+  }
+
+  .panel [data-spreads] {
+    display: grid;
+    flex: 1 1 auto;
+    max-height: calc(var(--rows) * 5.5rem);
+  }
+
+  .panel table[data-spreads] {
+    display: table;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .panel {
+    gap: 0.375rem;
+    padding: 0.875rem;
+  }
+
+  /* The touch area of a table's name is taller than its words: its own room ends the card. */
+  .panel:not(:has(> .note)) > :last-child :global([data-chart-table]:last-child),
+  .panel > :global([data-chart-table]:last-child) {
+    margin-bottom: -0.625rem;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.meta {
+  font-size: 0.8125rem;
+  color: var(--text-small);
+}
+
+.actions {
+  margin-left: auto;
+}
+
+/* With no heading to stand across from, controls start where the chart does. */
+.actions:only-child {
+  margin-left: 0;
+}
+
+/* Under a unit alone, on a phone, they start with it. */
+@media (max-width: 767.98px) {
+  .meta:first-child + .actions {
+    margin-left: 0;
+  }
+}
+
+.waiting,
+.failed {
+  display: grid;
+  min-height: var(--panel-min-height, 18rem);
+  align-items: center;
+}
+
+.waiting {
+  justify-items: center;
+}
+
+.note {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-small);
+}

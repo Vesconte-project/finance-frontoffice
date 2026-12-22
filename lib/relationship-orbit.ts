@@ -20,6 +20,13 @@ export type OrbitInput = {
   hidden: number
   /** Regions by the share of the company's ties, largest first; orders the other sectors. */
   zoneOrder?: readonly string[]
+  /**
+   * How distance follows a tie. `root`, a company's: most ties are weak once the market is taken
+   * out, and get more room. `even`: raw ties, spread over the whole of 0 to 1, get equal room.
+   */
+  scale?: 'root' | 'even'
+  /** What is written under the centre: names around it keep clear. */
+  name?: string
 }
 
 export type OrbitGeometry = {
@@ -131,6 +138,8 @@ export function orbitStrength(correlation: number): number {
 
 /** The guide rings, the same on every page. */
 export const ORBIT_RINGS = [0.5, 0.25, 0.1] as const
+/** The same for raw ties. */
+export const EVEN_RINGS = [0.75, 0.5, 0.25] as const
 
 type Group = { zoneId: string | null; ties: OrbitTie[]; units: number; weight: number }
 
@@ -200,6 +209,48 @@ function ghostSpot(index: number, count: number, start: number, end: number, fro
   return { angle: start + (end - start) * (0.12 + 0.76 * t), radius: from + (to - from) * row }
 }
 
+/** Where a tie's name stands from the middle of its ball, in pixels on screen. */
+export function nameFrom({ angle, radius }: Pick<OrbitNode, 'angle' | 'radius'>, even: boolean): { side: 'start' | 'middle' | 'end'; dx: number; dy: number } {
+  const side = anchorFor(angle), dy = Math.sin(angle)
+  // Over or under its ball, a name of the even orbit clears it whatever its size.
+  return { side, dx: Math.cos(angle) * 17, dy: even && side === 'middle' ? Math.sign(dy) * (radius + 11) : dy * 15 }
+}
+
+type Rect = { left: number; right: number; top: number; bottom: number }
+const shared = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+const around = (x: number, y: number, width: number, height: number): Rect => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 })
+
+/**
+ * Trades places within each sector until no name covers another, a ball, the centre's name or the
+ * edge, or no trade helps. Strength is the distance from the centre, so a trade changes nothing it says.
+ */
+function settle(nodes: OrbitNode[], seats: readonly (readonly [number, number])[], seat: (tie: OrbitTie, angle: number) => OrbitNode, { width, height }: PlotBox, centre: { x: number; y: number; below: number; name: string }, size: number): void {
+  const letter = 7 / size, tall = 17 / size, middle = around(centre.x, centre.y + centre.below, centre.name.length * letter * 1.15 + 10 / size, 20 / size)
+  const nameAt = (node: OrbitNode): Rect => {
+    const { side, dx, dy } = nameFrom(node, true), wide = node.symbol.length * letter + 9 / size, x = node.x + dx / size
+    return around(side === 'start' ? x + wide / 2 : side === 'end' ? x - wide / 2 : x, node.y + dy / size, wide, tall)
+  }
+  const cost = () => {
+    const names = nodes.map(nameAt), balls = nodes.map((node) => around(node.x, node.y, node.radius * 2, node.radius * 2))
+    return names.reduce((sum, name, index) => {
+      const outside = (Math.max(0, -name.left) + Math.max(0, name.right - width) + Math.max(0, -name.top) + Math.max(0, name.bottom - height)) * tall
+      return sum + outside * 4 + shared(name, middle) * 2 + shared(balls[index], middle) * 2 + balls.reduce((all, ball, at) => all + (at === index ? 0 : shared(name, ball) * 2 + (at > index ? shared(name, names[at]) * 2 + shared(balls[index], ball) : 0)), 0)
+    }, 0)
+  }
+  let now = cost()
+  for (let pass = 0; pass < 4 && now > 0; pass += 1) {
+    const before = now
+    for (const [first, end] of seats) for (let a = first; a < end; a += 1) for (let b = a + 1; b < end; b += 1) {
+      const was = [nodes[a], nodes[b]]
+      nodes[a] = seat(was[0], was[1].angle); nodes[b] = seat(was[1], was[0].angle)
+      const then = cost()
+      if (then < now - 1) now = then
+      else [nodes[a], nodes[b]] = was
+    }
+    if (now === before) return
+  }
+}
+
 export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
   const centre = { x: box.width / 2, y: box.height / 2 }
   const compact = box.width < 800
@@ -209,7 +260,8 @@ export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
   // One fixed scale: the same distance always means the same correlation, on every page.
   const near = inner + 6
   const far = outer - 8
-  const radiusOf = (value: number) => near + orbitReach(value) * (far - near)
+  const even = input.scale === 'even'
+  const radiusOf = (value: number) => near + (even ? 1 - Math.max(0, Math.min(1, value)) : orbitReach(value)) * (far - near)
   // Hidden ties are weaker than every visible one, so they sit outside the weakest visible tie.
   const weakest = input.ties.length ? Math.max(...input.ties.map((tie) => radiusOf(tie.correlation))) : near
   const ghostFrom = Math.min(weakest + 12, outer - 22)
@@ -220,6 +272,12 @@ export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
   const sectors: OrbitSector[] = []
   const nodes: OrbitNode[] = []
   const ghosts: OrbitGhost[] = []
+  /** The first and the one after the last tie of each sector. */
+  const seats: [number, number][] = []
+  const seat = ({ symbol, zoneId, correlation }: OrbitTie, angle: number): OrbitNode => {
+    const at = point(centre.x, centre.y, radiusOf(correlation), angle), from = point(centre.x, centre.y, core + 4, angle), strength = orbitStrength(correlation)
+    return { symbol, zoneId, correlation, x: round(at.x), y: round(at.y), angle, strength, radius: round((compact ? 6 : 7) + strength * (compact ? 4 : 5)), from: { x: round(from.x), y: round(from.y) } }
+  }
   ordered.forEach((group, index) => {
     const start = cursor
     const end = cursor + (widths[index] ?? 0)
@@ -248,27 +306,13 @@ export function orbitGeometry(input: OrbitInput, box: PlotBox): OrbitGeometry {
     }
     const count = group.ties.length
     const slots = centreOut(count)
-    group.ties.forEach((tie, rank) => {
-      const slot = slots[rank] ?? rank
-      const angle = start + (end - start) * ((slot + 0.5) / count)
-      const radius = radiusOf(tie.correlation)
-      const at = point(centre.x, centre.y, radius, angle)
-      const strength = orbitStrength(tie.correlation)
-      const ball = (compact ? 6 : 7) + strength * (compact ? 4 : 5)
-      const from = point(centre.x, centre.y, core + 4, angle)
-      nodes.push({
-        ...tie,
-        x: round(at.x),
-        y: round(at.y),
-        angle,
-        strength,
-        radius: round(ball),
-        from: { x: round(from.x), y: round(from.y) },
-      })
-    })
+    seats.push([nodes.length, nodes.length + count])
+    group.ties.forEach((tie, rank) => nodes.push(seat(tie, start + (end - start) * (((slots[rank] ?? rank) + 0.5) / count))))
   })
+  if (even) settle(nodes, seats, seat, box, { ...centre, below: core + 14 + 10 / (compact ? 0.56 : 0.9), name: input.name ?? '' }, compact ? 0.56 : 0.9)
   // On a phone the rings sit close together: the middle one keeps its circle but not its number.
-  const rings = ORBIT_RINGS.map((value) => ({ radius: round(radiusOf(value)), value, labelled: !compact || value !== 0.25 }))
+  // Raw ties sit in every direction, so their rings are read from the card, not from numbers among them.
+  const rings = (even ? EVEN_RINGS : ORBIT_RINGS).map((value) => ({ radius: round(radiusOf(value)), value, labelled: !even && (!compact || value !== 0.25) }))
   const ringAngle = (sectors[0]?.start ?? TOP) - GAP / 2
   return { box, centre, core, inner, outer, sectors, nodes, ghosts, rings, ringAngle }
 }

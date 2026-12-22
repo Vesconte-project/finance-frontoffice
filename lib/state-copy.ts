@@ -369,6 +369,15 @@ export const STATE_COPY = {
     offer: { label: 'Free this week', title: 'Top {count} in {sector}' },
     where: 'Picks: a ranking without Pro, signed out, in the list’s place beside its dots',
   },
+  'country.companies.more': {
+    status: 'locked',
+    surface: 'inline',
+    statusLabel: 'Pro feature',
+    title: '{count} more companies',
+    description: 'The whole list opens with Pro.',
+    primary: 'See plans',
+    where: 'Country page, Companies: under the first 20 rows, without a paid plan',
+  },
 
   // Fundamentals in Quarters (quarterly-view-spec.md, section 3). The years come from the one
   // plan-window definition (HISTORY_YEARS), never a copy of it.: the window moved past the

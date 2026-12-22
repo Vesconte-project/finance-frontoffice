@@ -132,8 +132,8 @@ test('unknown future entries degrade, never fail the page', () => {
   assert.equal(read.universes.some((u) => (u.kind as string) === 'index'), false)
   const shape = read.sections[0].settings.find((s) => s.id === 'shape')!
   assert.deepEqual([shape.kind, shape.servedKind, shape.availability.state, shape.availability.reason], ['other', 'slider2d', 'not_yet', UNKNOWN_KIND_REASON])
-  // The six served constraints (finance-backend e09562f added margin on ridge); the unknown effect is dropped.
-  assert.equal(read.constraints.length, 6)
+  // The seven served constraints; the unknown effect is dropped.
+  assert.equal(read.constraints.length, 7)
   assert.equal(read.resultBlocks.find((b) => b.id === 'outcome.new')?.surface, null)
 })
 

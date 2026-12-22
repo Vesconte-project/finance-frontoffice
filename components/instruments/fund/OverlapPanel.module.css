@@ -1,0 +1,47 @@
+.root {
+  display: grid;
+  gap: 1.75rem 3rem;
+  min-width: 0;
+}
+
+.root > * {
+  min-width: 0;
+}
+
+.main,
+.side,
+.grid {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.figure {
+  margin: 0;
+  color: var(--text-body);
+}
+
+.figure strong {
+  margin-right: 0.25rem;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 500;
+}
+
+.title {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+@container instrument-panel (width >= 56rem) {
+  .root {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .side {
+    grid-area: 1 / 2 / span 2;
+  }
+}

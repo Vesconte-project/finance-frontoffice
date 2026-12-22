@@ -1,0 +1,56 @@
+.root {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.name[data-side='other'] {
+  text-align: right;
+}
+
+.track {
+  position: relative;
+  height: 34px;
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--chapter-measure, var(--accent)) 26%, var(--surface));
+  transition: left 280ms ease-out, width 280ms ease-out;
+}
+
+.bar[data-side='other'] {
+  background: color-mix(in srgb, var(--text) 16%, var(--surface));
+}
+
+.shared {
+  position: absolute;
+  top: calc(1.5em + 4px);
+  height: 72px;
+  border-radius: 3px;
+  background: var(--chapter-measure, var(--accent));
+  transition: left 280ms ease-out, width 280ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .shared {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .bar {
+    border: 1px solid CanvasText;
+  }
+
+  .shared {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

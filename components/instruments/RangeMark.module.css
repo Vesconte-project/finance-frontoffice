@@ -1,0 +1,47 @@
+.range {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 13rem;
+}
+
+.track {
+  position: relative;
+  height: 4px;
+  margin-block: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 18%, transparent);
+}
+
+.mark {
+  position: absolute;
+  top: 50%;
+  left: clamp(5px, var(--place), calc(100% - 5px));
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--page-bg);
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translate(-50%, -50%);
+  box-sizing: content-box;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+@media (forced-colors: active) {
+  .track {
+    background: CanvasText;
+  }
+
+  .mark {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}

@@ -1,0 +1,64 @@
+.plot {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  /* The shape of the part of the world it draws. */
+  aspect-ratio: 284 / 175;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.land {
+  fill: color-mix(in srgb, var(--text) 15%, var(--surface));
+}
+
+.place {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 38%, transparent);
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 1.5;
+}
+
+.place[data-lit='true'] {
+  fill: color-mix(in srgb, var(--chapter-measure, var(--accent)) 62%, transparent);
+  stroke-width: 2.5;
+}
+
+.name {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+@media (forced-colors: active) {
+  .land {
+    fill: GrayText;
+  }
+
+  .place {
+    fill: none;
+    stroke: CanvasText;
+  }
+}

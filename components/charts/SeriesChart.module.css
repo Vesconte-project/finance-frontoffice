@@ -1,0 +1,608 @@
+/* The chart takes its height from its panel, and never less than the plot's own. */
+.root {
+  --line-measure: var(--chapter-measure, var(--accent));
+  --line-ink: var(--text);
+  --line-quiet: var(--text-muted);
+  --series-band: color-mix(in srgb, var(--text-muted) 16%, var(--surface));
+  container: series-chart / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--series-gap, 0.75rem);
+  min-width: 0;
+  height: 100%;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.changes strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.changes strong[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.changes strong[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+/* Two changes beside each other step down a size. */
+.change:not(:only-of-type) strong {
+  font-size: 1.125rem;
+}
+
+/* Read first, on a line of its own; the two lines it stands between follow. */
+.gapToday {
+  flex-basis: 100%;
+}
+
+.gapToday ~ .change strong {
+  font-size: 1.125rem;
+}
+
+.changeName .swatch {
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+.period {
+  color: var(--text-small);
+}
+
+/* A level comes first; its change is read second. */
+.second {
+  color: var(--text-small);
+}
+
+.second b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.second b[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.second b[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+.ranges {
+  --segmented-option-height: 36px;
+  --segmented-option-padding: 12px;
+  margin-left: auto;
+}
+
+@media (max-width: 767.98px) {
+  .ranges {
+    --segmented-option-height: 44px;
+    margin-left: 0;
+    padding: 1px;
+  }
+
+  .ranges button {
+    min-width: 44px;
+  }
+}
+
+.legend,
+.gaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.legend li,
+.gaps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.gaps {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  border-top: 2.25px solid var(--line-measure);
+}
+
+.swatch[data-line='ink'] {
+  border-top: 1.5px solid var(--line-ink);
+}
+
+.swatch[data-line='quiet'] {
+  border-top: 2px dotted var(--line-quiet);
+}
+
+.swatch[data-line='dashed'] {
+  border-top: 1.75px dashed var(--line-ink);
+}
+
+.swatch[data-draw='dots'] {
+  width: 9px;
+  height: 9px;
+  border-width: 2px;
+  border: 2px solid var(--line-ink);
+  border-radius: 50%;
+}
+
+.swatch[data-draw='dots'][data-line='quiet'] {
+  border: 0;
+  background: var(--line-quiet);
+}
+
+.swatch[data-draw='dots'][data-line='dashed'] {
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.bandSwatch {
+  flex: none;
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--series-band);
+}
+
+.swatch[data-line='reference'] {
+  border-top: 1.5px dashed var(--text-small);
+}
+
+.swatch[data-line='area'],
+.swatch[data-line='span'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--line-measure) 22%, var(--surface));
+}
+
+.swatch[data-line='span'] {
+  background: color-mix(in srgb, var(--text) 12%, var(--surface));
+}
+
+.swatch[data-line='area'][data-own='true'] {
+  background: color-mix(in srgb, var(--text) 15%, var(--surface));
+}
+
+.swatch[data-line='crossed'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 24%, var(--surface));
+}
+
+.swatch[data-line='span'][data-look='measure'] {
+  background: color-mix(in srgb, var(--line-measure) 26%, var(--surface));
+}
+
+.swatch[data-line='expected'] {
+  border-top: 2px dashed var(--text-small);
+}
+
+/* The marks are named on the plot; where it is too narrow, by number under it. */
+.marks {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  clip-path: inset(50%);
+  color: var(--text-body);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.gapSwatch {
+  flex: none;
+  width: 10px;
+  height: 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 2px;
+  background: var(--surface-soft);
+}
+
+/* Narrow: the plot comes as high as it can. The period closes the first change row, each
+   other line takes its own, and what the drawing needs named goes under it. */
+@container series-chart (width < 32.5rem) {
+  /* The ranges go under the plot, near the thumb. */
+  .head {
+    display: contents;
+  }
+
+  .ranges {
+    order: 1;
+    align-self: start;
+  }
+
+  .changes {
+    gap: 0 0.5rem;
+    line-height: 1.25;
+  }
+
+  .change:not(:only-of-type) strong {
+    font-size: 1rem;
+  }
+
+  /* The drawing keeps its own space above the highest value. */
+  .plot {
+    margin-top: -0.75rem;
+  }
+
+  .changes > .period {
+    order: 1;
+  }
+
+  /* The date and the period of several levels close them all. */
+  .changes[data-chart-headline='level'] > .period {
+    order: 3;
+  }
+
+  .change + .change {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .legend {
+    order: 1;
+    font-size: 0.75rem;
+  }
+
+  .gaps {
+    order: 1;
+  }
+
+  .marks {
+    position: static;
+    order: 2;
+    display: grid;
+    gap: 0.25rem;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip-path: none;
+    overflow: visible;
+    padding-left: 1.25rem;
+    list-style: decimal;
+    white-space: normal;
+  }
+
+  .marks time {
+    color: var(--text-small);
+  }
+}
+
+.plot {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+/* Out of the flow: the plot sets the size, and the drawing never holds it open. */
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  /* Vertical swipes scroll the page; sideways ones read the chart. */
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.band {
+  fill: var(--series-band);
+}
+
+.reference {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.gap {
+  fill: var(--surface-soft);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--line-measure) 9%, transparent);
+}
+
+.between {
+  fill: color-mix(in srgb, var(--line-measure) 18%, transparent);
+}
+
+.span {
+  fill: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.span[data-look='measure'] {
+  fill: color-mix(in srgb, var(--line-measure) 13%, transparent);
+}
+
+/* A range of its own stays quieter than the line it is read against. */
+.between[data-own='true'] {
+  fill: color-mix(in srgb, var(--text) 11%, transparent);
+}
+
+.crossed {
+  fill: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+.ahead {
+  fill: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.expected {
+  fill: none;
+  stroke: var(--line-measure);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.expected[data-line='ink'] {
+  stroke: var(--line-ink);
+  stroke-width: 1.4;
+}
+
+.expected[data-line='quiet'] {
+  stroke: var(--line-quiet);
+}
+
+.markStem {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.mark {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.75;
+}
+
+.markName,
+.markNumber {
+  fill: var(--text-body);
+  font-size: 11px;
+}
+
+.markNumber {
+  fill: var(--text);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.line {
+  fill: none;
+  stroke: var(--line-measure);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line[data-line='measure'] {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: series-draw 780ms cubic-bezier(0.4, 0, 0.2, 1) 120ms forwards;
+}
+
+.line[data-line='ink'] {
+  stroke: var(--line-ink);
+  stroke-width: 1.4;
+}
+
+.line[data-line='quiet'] {
+  stroke: var(--line-quiet);
+  stroke-width: 1.75;
+  stroke-dasharray: 1.5 4;
+}
+
+.line[data-line='dashed'] {
+  stroke: var(--line-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+/* A figure on its own date, filled for the first line and open for the others. */
+.spot {
+  fill: var(--surface);
+  stroke: var(--line-ink);
+  stroke-width: 1.75;
+}
+
+.spot[data-line='measure'] {
+  fill: var(--line-measure);
+  stroke: var(--surface);
+}
+
+.spot[data-line='quiet'] {
+  fill: var(--line-quiet);
+  stroke: var(--surface);
+}
+
+@keyframes series-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.crosshair {
+  stroke: var(--text);
+  stroke-width: 1.25;
+}
+
+.dot {
+  fill: var(--line-measure);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.dot[data-line='ink'] {
+  fill: var(--line-ink);
+}
+
+.dot[data-line='dashed'] {
+  fill: var(--line-ink);
+}
+
+.dot[data-line='quiet'] {
+  fill: var(--line-quiet);
+}
+
+.reading {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 15rem;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.reading p {
+  margin: 0;
+}
+
+.readingDate,
+.readingRow small {
+  color: var(--text-small);
+}
+
+.readingMark {
+  display: grid;
+  margin-top: 4px !important;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.readingMark strong {
+  font-weight: 500;
+}
+
+.readingGap {
+  font-weight: 500;
+}
+
+.readingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.readingRow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-body);
+}
+
+.readingRow strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line[data-line='measure'] {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .line,
+  .expected,
+  .markStem,
+  .mark,
+  .line[data-line='ink'],
+  .line[data-line='quiet'],
+  .crosshair,
+  .reference,
+  .gap {
+    stroke: CanvasText;
+  }
+
+  .area,
+  .between {
+    fill: none;
+  }
+
+  .span {
+    fill: none;
+    stroke: GrayText;
+    stroke-dasharray: 2 3;
+  }
+
+  .dot {
+    fill: Highlight;
+  }
+}
+
+/* Six ranges in a card at 320: a hair under 44 px wide, still 44 tall. */
+@media (max-width: 359.98px) {
+  .ranges > button {
+    min-width: 39px;
+    padding: 0 6px;
+  }
+}

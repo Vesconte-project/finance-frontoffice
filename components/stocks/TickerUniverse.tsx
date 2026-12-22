@@ -36,10 +36,13 @@ const RISING = '[data-arrival-part], [data-ticker-navigation]'
  * lands on the identity node while the page rises over it. Otherwise it
  * builds a universe around the ticker and rests there. It stays faint so it
  * never competes with the band's text.
+ *
+ * `node` names what the universe turns around on a page that has no ticker in its
+ * address (a currency, a country); a company page reads its ticker from the route.
  */
-export default function TickerUniverse() {
-  const params = useParams<{ ticker: string }>()
-  const ticker = decodeURIComponent(params.ticker ?? '').toUpperCase()
+export default function TickerUniverse({ node }: { node?: string }) {
+  const params = useParams<{ ticker?: string }>()
+  const ticker = (node ?? decodeURIComponent(params.ticker ?? '')).toUpperCase()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { reducedMotion } = useScrollRuntime()
 

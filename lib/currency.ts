@@ -76,6 +76,13 @@ export function formatSignedMoney(value: number | null | undefined, currency: st
   return `${sign}${formatMoney(Math.abs(value), currency) ?? ''}`
 }
 
+/** A number already written, with the sign of its currency on the side where it goes: $1.2B, 1.2B kr. */
+export function withCurrency(text: string, code: string): string {
+  if (KR_SUFFIX_CURRENCIES.has(code)) return `${text} kr`
+  const symbol = PREFIX_SYMBOL[code]
+  return symbol ? `${symbol}${text}` : `${text} ${code}`
+}
+
 export function formatCompactMoney(value: number, currency: string | null | undefined): string
 export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string | null
 export function formatCompactMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
@@ -86,11 +93,7 @@ export function formatCompactMoney(value: number | null | undefined, currency: s
     notation: 'compact',
     maximumFractionDigits: 2,
   }).format(normalized.value)
-
-  if (KR_SUFFIX_CURRENCIES.has(normalized.currency)) return `${formatted} kr`
-
-  const symbol = PREFIX_SYMBOL[normalized.currency]
-  return symbol ? `${symbol}${formatted}` : `${formatted} ${normalized.currency}`
+  return withCurrency(formatted, normalized.currency)
 }
 
 /**
@@ -106,8 +109,5 @@ export function formatChartMoney(value: number | null | undefined, currency: str
     notation: 'compact',
     maximumSignificantDigits: 3,
   }).format(normalized.value)
-  const sign = value < 0 ? '−' : ''
-  if (KR_SUFFIX_CURRENCIES.has(normalized.currency)) return `${sign}${formatted} kr`
-  const symbol = PREFIX_SYMBOL[normalized.currency]
-  return symbol ? `${sign}${symbol}${formatted}` : `${sign}${formatted} ${normalized.currency}`
+  return `${value < 0 ? '−' : ''}${withCurrency(formatted, normalized.currency)}`
 }

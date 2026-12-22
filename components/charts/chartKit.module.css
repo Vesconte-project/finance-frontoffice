@@ -1,0 +1,207 @@
+.reading {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: min(17rem, calc(100% - 12px));
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.reading[data-open='true'] {
+  pointer-events: auto;
+}
+
+.readingTitle,
+.readingRow,
+.readingNote {
+  margin: 0;
+}
+
+.readingTitle {
+  color: var(--text-small);
+}
+
+.readingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.readingRow span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-body);
+}
+
+.readingRow strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.readingRow small,
+.readingNote {
+  color: var(--text-small);
+}
+
+.readingLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 18px;
+  border-top: 2.25px solid var(--chapter-measure, var(--accent));
+}
+
+.swatch[data-look='ink'] {
+  border-top: 1.5px solid var(--text);
+}
+
+.swatch[data-look='quiet'] {
+  border-top: 2px dotted var(--text-muted);
+}
+
+.swatch[data-look='faint'] {
+  border-top: 1px solid var(--text-muted);
+}
+
+.swatch[data-look='reference'] {
+  border-top: 1.5px dashed var(--text-small);
+}
+
+.swatch[data-look='expected'] {
+  border-top-style: dashed;
+}
+
+.swatch[data-look='down'] {
+  border-top-color: var(--down);
+}
+
+.swatch[data-look='band'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--chapter-measure, var(--accent)) 24%, var(--surface));
+}
+
+.swatch[data-look='inkBand'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 22%, var(--surface));
+}
+
+.swatch[data-look='outer'] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--chapter-measure, var(--accent)) 12%, var(--surface));
+}
+
+.swatch[data-look='outline'] {
+  height: 10px;
+  border: 1px dashed var(--text-small);
+  border-radius: 2px;
+}
+
+.swatch[data-look='dot'],
+.swatch[data-look='ring'],
+.swatch[data-look='inkRing'] {
+  width: 10px;
+  height: 10px;
+  border: 1.75px solid var(--text-muted);
+  border-radius: 50%;
+}
+
+/* The measure's own mark, filled. */
+.swatch[data-look='measureDot'] {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.swatch[data-look='box'],
+.swatch[data-look='quietBox'] {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.swatch[data-look='quietBox'] {
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+}
+
+.swatch[data-look='diamond'] {
+  width: 8px;
+  height: 8px;
+  border: 1.75px solid var(--text);
+  transform: rotate(45deg);
+}
+
+.swatch[data-look='smallDot'] {
+  width: 5px;
+  height: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.swatch[data-look='tick'] {
+  width: 2px;
+  height: 14px;
+  border: 0;
+  background: var(--text);
+}
+
+.swatch[data-look='dot'] {
+  background: var(--text-muted);
+}
+
+.swatch[data-look='inkRing'] {
+  border-color: var(--text);
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    border-color: CanvasText;
+  }
+}

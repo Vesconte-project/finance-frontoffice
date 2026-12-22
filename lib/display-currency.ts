@@ -1,4 +1,5 @@
 import { orderedPriceRows } from './full-history'
+import { withViewParam } from './view-params'
 
 /**
  * Display currency for the ticker pages. The page always reads in the
@@ -174,13 +175,7 @@ export function isListedCurrency(payload: CurrenciesPayload | null, code: string
 
 /** `href` with the display currency carried over (or removed when null). */
 export function withDisplayCurrency(href: string, currency: string | null): string {
-  const [pathAndQuery, hash] = href.split('#', 2)
-  const [path, query = ''] = pathAndQuery.split('?', 2)
-  const params = new URLSearchParams(query)
-  if (currency) params.set(DISPLAY_CURRENCY_PARAM, currency)
-  else params.delete(DISPLAY_CURRENCY_PARAM)
-  const search = params.toString()
-  return `${path}${search ? `?${search}` : ''}${hash ? `#${hash}` : ''}`
+  return withViewParam(href, DISPLAY_CURRENCY_PARAM, currency)
 }
 
 /** A path with `currency` added to its query, for a backend read. */

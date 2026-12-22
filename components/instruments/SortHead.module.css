@@ -1,0 +1,24 @@
+.button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-small);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.button:hover,
+[aria-sort] > .button {
+  color: var(--text);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

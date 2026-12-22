@@ -1,0 +1,203 @@
+/* What the pages of government and corporate bonds lay out around the shared charts. */
+
+
+
+/* A dated list beside a chart. */
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.events li:last-child {
+  border-bottom: 0;
+}
+
+.events time {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.events strong {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  text-decoration-color: currentColor;
+}
+
+/* One large number over a chart, with what it is. */
+.stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.stat strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.scrolls {
+  max-height: 26rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.under {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+/* What a press on the chart above gives, in the chart's own card. */
+.answer {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.answerTitle {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+/* A part of a whole, as one bar. */
+.share {
+  display: block;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 16%, var(--surface));
+}
+
+.share i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Companies with two figures each: two columns where there is room, so that a short list stays low. */
+.apart {
+  margin: 0;
+  padding: 0;
+  columns: 24rem 2;
+  column-gap: 2.5rem;
+  list-style: none;
+}
+
+.apart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.75rem 12.5rem;
+  align-items: center;
+  min-height: 44px;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.apart li > span {
+  text-align: right;
+}
+
+.apart small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.apart b {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.apart [data-tone='up'] {
+  color: var(--up);
+}
+
+.apart [data-tone='down'] {
+  color: var(--down);
+}
+
+/* A field of dates and the curve of the one pressed: side by side, or the curve right under the field. */
+.field {
+  display: grid;
+  gap: 1rem 2rem;
+  align-items: start;
+  min-width: 0;
+}
+
+@container instrument-panel (width >= 56rem) {
+  .field {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+
+/* Narrow: a name keeps its line, with both figures under it. */
+@container instrument-panel (width < 28rem) {
+  .apart li {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1.25rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .apart li > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .apart li > span:last-child {
+    text-align: left;
+  }
+}
+
+@media (forced-colors: active) {
+  .share i {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}

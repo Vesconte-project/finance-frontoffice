@@ -1,0 +1,319 @@
+.root {
+  container: falls-chart / inline-size;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.overlay {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.views {
+  --segmented-option-height: 36px;
+  --segmented-option-padding: 12px;
+}
+
+@media (max-width: 767.98px) {
+  .views {
+    --segmented-option-height: 44px;
+  }
+}
+
+.plot {
+  position: relative;
+  height: calc(clamp(15rem, 12rem + 9vw, 20rem) * var(--plot-scale, 1));
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  /* Vertical swipes scroll the page; sideways ones read the chart. */
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.axis {
+  margin: -0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--down) 13%, transparent);
+}
+
+.litArea {
+  fill: color-mix(in srgb, var(--down) 30%, transparent);
+}
+
+.line {
+  fill: none;
+  stroke: var(--down);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.compare {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+/* A halo in the panel's colour keeps a name readable over a line. */
+.name {
+  fill: var(--text-body);
+  stroke: var(--surface);
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-size: 12px;
+  white-space: pre;
+}
+
+.name[data-lit='true'] {
+  fill: var(--text);
+  font-weight: 500;
+}
+
+.case {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text-muted) 78%, var(--surface));
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  transition: stroke var(--motion-fast, 120ms) linear;
+}
+
+.case[data-look='reference'] {
+  stroke-dasharray: 5 4;
+}
+
+.case[data-lit='true'] {
+  stroke: var(--chapter-measure, var(--accent));
+  stroke-width: 2.25;
+}
+
+/* Two groups told apart by colour too, and the middle of each over its cases. */
+.case[data-group='0'] {
+  stroke: color-mix(in srgb, var(--chapter-measure, var(--accent)) 42%, var(--surface));
+}
+
+.case[data-group='1'] {
+  stroke: color-mix(in srgb, var(--text-muted) 60%, var(--surface));
+}
+
+.case[data-middle='true'] {
+  stroke: var(--text);
+  stroke-width: 2.75;
+}
+
+.case[data-middle='true'][data-group='0'],
+.case[data-group='0'][data-lit='true'] {
+  stroke: var(--chapter-measure, var(--accent));
+}
+
+.crosshair {
+  stroke: var(--text);
+  stroke-width: 1.25;
+}
+
+.dot {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.falls {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.key i {
+  width: 18px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.key i[data-part='back'] {
+  margin-left: 0.75rem;
+}
+
+.key i[data-part='down'],
+.lengthTrack i[data-part='down'] {
+  background: color-mix(in srgb, var(--down) 80%, var(--surface));
+}
+
+.key i[data-part='back'],
+.lengthTrack i[data-part='back'] {
+  background: color-mix(in srgb, var(--text-muted) 45%, var(--surface));
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.fall {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 15rem) 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fall[data-lit='true'] {
+  background: var(--surface-soft);
+}
+
+.fall:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rank {
+  color: var(--text-small);
+}
+
+.fallName {
+  display: grid;
+}
+
+.fallName small,
+.lengthText {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.depth {
+  color: var(--color-negative);
+  font-weight: 500;
+  text-align: right;
+}
+
+.length {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lengthTrack {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+}
+
+.lengthTrack i {
+  border-radius: 2px;
+}
+
+.lengthTrack i[data-part='down'] {
+  width: var(--months-down);
+}
+
+.lengthTrack i[data-part='back'] {
+  width: var(--months-back);
+}
+
+@container falls-chart (max-width: 40rem) {
+  .key {
+    justify-content: flex-start;
+  }
+
+  .fall {
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+    padding: 0.625rem 0;
+  }
+
+  .length {
+    grid-column: 2 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .case {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .line,
+  .compare,
+  .case,
+  .crosshair {
+    stroke: CanvasText;
+  }
+
+  .case[data-lit='true'] {
+    stroke: Highlight;
+  }
+
+  .lengthTrack i {
+    border: 1px solid CanvasText;
+  }
+
+  .name {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+}

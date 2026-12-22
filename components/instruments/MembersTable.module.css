@@ -1,0 +1,47 @@
+.root {
+  container: members-table / inline-size;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.controls .search {
+  width: 16rem;
+}
+
+.controls .select {
+  width: 12.5rem;
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.count {
+  margin: 0 0 0 auto;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.none {
+  margin: 0;
+  color: var(--text-body);
+}
+
+@container members-table (width < 52rem) {
+  .controls .search,
+  .controls .select,
+  .count {
+    width: 100%;
+  }
+
+  .count {
+    margin: 0;
+  }
+}

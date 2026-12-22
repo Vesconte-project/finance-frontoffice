@@ -113,6 +113,13 @@
   pointer-events: none;
 }
 
+/* What moves against the centre: a hollow ball. */
+.tie[data-opposite] .ball {
+  fill: var(--bg);
+  stroke: var(--zone);
+  stroke-width: 3;
+}
+
 .tie[data-state='off'] {
   opacity: 0.32;
 }
@@ -124,6 +131,11 @@
 
 .tie[data-state='on'] .ball {
   fill: var(--accent);
+}
+
+.tie[data-opposite][data-state='on'] .ball {
+  fill: var(--bg);
+  stroke: var(--accent);
 }
 
 .tie,
@@ -310,6 +322,13 @@
   white-space: nowrap;
 }
 
+/* Raw ties leave the centre on every side, so its name stands on its own ground. */
+.centreLabel[data-scale='even'] {
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
 .lockButton {
   position: absolute;
   display: inline-flex;
@@ -379,6 +398,37 @@
 }
 
 /* After the base rules above, so the wide layout wins over them. */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem 1rem;
+  margin: 0;
+  padding: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  list-style: none;
+}
+
+.keys li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* The width at which ChartFrame changes from its compact plot to the wide one. */
+@container research-chapter (width < 32.5rem) {
+  .orbit[data-keyed] .zoneLabel {
+    display: none;
+  }
+}
+
+@container research-chapter (width >= 32.5rem) {
+  .keys {
+    display: none;
+  }
+}
+
 @container research-chapter (width >= 56rem) {
   .readingCard[data-variant='aside'] {
     display: grid;

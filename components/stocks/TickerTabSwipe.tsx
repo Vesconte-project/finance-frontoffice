@@ -11,7 +11,9 @@ import {
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
+import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
+import { tabHref, tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import loadingStyles from './TickerResearchLoading.module.css'
 import styles from './TickerTabSwipe.module.css'
@@ -64,10 +66,27 @@ const ARRIVAL_TIMEOUT_MS = 10000
  * would otherwise read the same gesture as history back. The system's edge
  * gestures are untouched: a touch that starts at the screen's edge is left alone.
  * The destination is fetched when a swipe commits, never on mount.
+ *
+ * Usage: `<ResearchTabSwipe items={tabs} basePath="/currencies/euro" />`, once in the
+ * page's layout, with the same `items` as its ResearchTabBar. The layout marks its root
+ * `data-stock-ticker-layout` and its content `data-arrival-part="content"`.
  */
-export default function TickerTabSwipe() {
+export function ResearchTabSwipe<T extends ResearchTab>({
+  items: tabs,
+  basePath,
+  hrefOf,
+  keyOf = (pathname) => tabKeyFromPath(tabs, basePath, pathname),
+}: {
+  items: readonly T[]
+  /** The page's own address; empty while there is none, and nothing listens. */
+  basePath: string
+  hrefOf?: (item: T) => string
+  keyOf?: (pathname: string) => string
+}) {
   const pathname = usePathname()
+  const withView = useViewHref()
   const router = useRouter()
+  const hrefOfTab = hrefOf ?? ((item: T) => withView(tabHref(tabs, basePath, item.key)))
   const { reducedMotion } = useScrollRuntime()
   const hintRef = useRef<HTMLDivElement>(null)
   const nextPeekRef = useRef<HTMLDivElement>(null)
@@ -75,30 +94,30 @@ export default function TickerTabSwipe() {
   // The panel covering the content while the tab it stands for loads, and that tab.
   const pendingRef = useRef<{ cover: HTMLElement; index: number; timer: number } | null>(null)
 
-  const ticker = decodeURIComponent(pathname.split('/').filter(Boolean)[1] ?? '').toUpperCase()
-  const activeKey = stockResearchKeyFromPath(pathname)
-  const displayCurrency = useDisplayCurrencyParam()
-  const index = stockResearchPrimaryItems.findIndex((item) => item.key === activeKey)
+  const activeKey = keyOf(pathname)
+  const index = tabs.findIndex((item) => item.key === activeKey)
   // The gesture outlives tab changes: it reads the current tab from here, and the
   // arrival of a tab is handed to it rather than tearing it down mid-swipe.
-  const tabRef = useRef({ index, displayCurrency })
+  const tabRef = useRef({ index, hrefOfTab })
   const arriveRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
-    tabRef.current = { index, displayCurrency }
-    arriveRef.current?.()
-  }, [index, displayCurrency])
+    tabRef.current = { index, hrefOfTab }
+  })
 
   useEffect(() => {
-    if (!ticker) return
+    arriveRef.current?.()
+  }, [index])
+
+  useEffect(() => {
+    if (!basePath) return
     const content = document.querySelector<HTMLElement>('[data-stock-ticker-layout] [data-arrival-part="content"]')
     const hint = hintRef.current
     const nextPeek = nextPeekRef.current
     const previousPeek = previousPeekRef.current
     if (!content || !hint || !nextPeek || !previousPeek) return
     const peeks = [previousPeek, nextPeek]
-    const tabs = stockResearchPrimaryItems
-    const hrefOf = (at: number) => withDisplayCurrency(stockResearchHref(ticker, tabs[at]!), tabRef.current.displayCurrency)
+    const hrefOf = (at: number) => tabRef.current.hrefOfTab(tabs[at]!)
     const currentIndex = () => tabRef.current.index
 
     const html = document.documentElement
@@ -451,7 +470,7 @@ export default function TickerTabSwipe() {
       content.style.transform = ''
       for (const peek of peeks) hidePeek(peek)
     }
-  }, [ticker, reducedMotion, router])
+  }, [tabs, basePath, reducedMotion, router])
 
   // Clear the cover if the whole ticker layout goes away mid-swipe.
   useEffect(() => () => {
@@ -469,6 +488,21 @@ export default function TickerTabSwipe() {
       </div>
       <div ref={hintRef} className={styles.hint} aria-hidden="true" data-ticker-tab-swipe-hint="" />
     </>
+  )
+}
+
+/** The company's tabs, in the order of its tab bar. */
+export default function TickerTabSwipe() {
+  const pathname = usePathname()
+  const ticker = decodeURIComponent(pathname.split('/').filter(Boolean)[1] ?? '').toUpperCase()
+  const displayCurrency = useDisplayCurrencyParam()
+  return (
+    <ResearchTabSwipe
+      items={stockResearchPrimaryItems}
+      basePath={ticker ? `/stocks/${ticker}` : ''}
+      hrefOf={(item) => withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
+      keyOf={stockResearchKeyFromPath}
+    />
   )
 }
 

@@ -1,0 +1,100 @@
+.root {
+  container: compare-lines / inline-size;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.basis {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.plot {
+  position: relative;
+  height: calc(clamp(16rem, 12rem + 12vw, 22rem) * var(--plot-scale, 1));
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.zero {
+  stroke: var(--line-strong);
+}
+
+.leader {
+  fill: none;
+  stroke: var(--line-strong);
+}
+
+.name {
+  fill: var(--text-body);
+  font-size: 13px;
+}
+
+.name[data-own='true'] {
+  fill: var(--text);
+  font-weight: 500;
+}
+
+.end {
+  fill: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+.crosshair {
+  stroke: var(--text);
+}
+
+.list {
+  display: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.list li,
+.list span {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.list li {
+  justify-content: space-between;
+  padding-block: 0.4rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.list strong {
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+}
+
+@container compare-lines (width < 40rem) {
+  .list {
+    display: block;
+  }
+}

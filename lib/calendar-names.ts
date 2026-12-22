@@ -2,14 +2,14 @@ import 'server-only'
 import { cache } from 'react'
 
 import { fetchBackendJson } from '@/lib/backend'
-import { normalizeTickerIndexPayload, tickerEntityDisplayName, type TickerIndexPayload } from '@/lib/ticker-search'
+import { listingsOnly, normalizeTickerIndexPayload, tickerEntityDisplayName, type TickerIndexPayload } from '@/lib/ticker-search'
 
 const loadNames = cache(async (): Promise<Map<string, string>> => {
   return fetchBackendJson<TickerIndexPayload>('/v1/tickers/index', {
     context: 'site.calendar.names',
     timeoutMs: 4000,
     init: { cache: 'no-store' },
-  }).then((payload) => new Map((normalizeTickerIndexPayload(payload, null)?.items ?? []).flatMap((item) => {
+  }).then((payload) => new Map(listingsOnly(normalizeTickerIndexPayload(payload, null)?.items ?? []).flatMap((item) => {
     // The index keeps one row per company; its other listings carry the same name.
     const name = tickerEntityDisplayName(item)
     return [...(item.siblingSymbols ?? []), item.symbol].map((symbol) => [symbol.toUpperCase(), name] as const)

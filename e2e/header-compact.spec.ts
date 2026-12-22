@@ -153,11 +153,11 @@ test.describe('compact header', () => {
     await page.goto('/stocks/QAM', { waitUntil: 'networkidle' })
     await scrollIntoCompact(page)
     await page.keyboard.press('ControlOrMeta+k')
-    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeVisible()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible()
     await expect(page.locator('html')).toHaveClass(/has-header-menu/)
     const url = page.url()
     await page.mouse.click(720, 700)
-    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeHidden()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeHidden()
     await expect(page.locator('html')).not.toHaveClass(/has-header-menu/)
     expect(page.url()).toBe(url)
   })
@@ -187,10 +187,10 @@ test.describe('compact header', () => {
     await expect(field).toBeFocused()
     await expect(page.locator('.site-header')).toBeInViewport()
     await expect(page.locator('.site-header__context')).toBeHidden()
-    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeVisible()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeVisible()
 
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('listbox', { name: 'Ticker suggestions' })).toBeHidden()
+    await expect(page.getByRole('listbox', { name: 'Suggestions' })).toBeHidden()
   })
 
   test('results lead with the listing name, its ticker right after it, the venue below', async ({ page }) => {

@@ -4,6 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import {
   filterTickerIndexItems,
+  listingsOnly,
   normalizeTickerIndexPayload,
   tickerIndexItemToSearchResult,
 } from '../lib/ticker-search'
@@ -80,7 +81,7 @@ test('local index suggestions are available without enrichment', () => {
 
   assert.ok(index)
   assert.deepEqual(
-    filterTickerIndexItems(index.items, 'gamestop', 8).map((item) => ({
+    filterTickerIndexItems(listingsOnly(index.items), 'gamestop', 8).map((item) => ({
       name: item.name,
       scorecard: item.scorecard,
       symbol: item.symbol,
@@ -88,7 +89,7 @@ test('local index suggestions are available without enrichment', () => {
     [{ name: 'GameStop Corp.', scorecard: null, symbol: 'GME' }]
   )
   assert.deepEqual(
-    filterTickerIndexItems(index.items, 'bcp', 8).map((item) => item.symbol),
+    filterTickerIndexItems(listingsOnly(index.items), 'bcp', 8).map((item) => item.symbol),
     ['BCP']
   )
 })
@@ -110,7 +111,7 @@ test('index rows carry autocomplete status without enrichment', () => {
   )
 
   assert.ok(index)
-  const result = tickerIndexItemToSearchResult(index.items[0])
+  const result = tickerIndexItemToSearchResult(listingsOnly(index.items)[0])
   assert.equal(result.symbol, 'IBER')
   assert.equal(result.name, 'Iberdrola, S.A.')
   assert.equal(result.exchange, 'BME')
@@ -130,7 +131,7 @@ test('recent symbols can be hydrated by joining against the ticker index', () =>
   )
 
   assert.ok(index)
-  const bySymbol = new Map(index.items.map((item) => [item.symbol, tickerIndexItemToSearchResult(item)]))
+  const bySymbol = new Map(listingsOnly(index.items).map((item) => [item.symbol, tickerIndexItemToSearchResult(item)]))
   const recentSymbols = ['ABNB', 'GME', 'MISSING']
   assert.deepEqual(
     recentSymbols.flatMap((symbol) => bySymbol.get(symbol) ?? []),

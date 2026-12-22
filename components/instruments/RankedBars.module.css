@@ -1,0 +1,289 @@
+.list {
+  container: ranked-bars / inline-size;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each row lays itself out: room for the reason in all of them keeps one zero line. */
+.list[data-some-missing='true'] {
+  --value-width: 7rem;
+}
+
+.item + .item {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* As many columns as fit, two at most; no row is cut between them. */
+.list[data-flows='true'] {
+  display: block;
+  columns: 26rem 2;
+  column-gap: 2.5rem;
+}
+
+.list[data-flows='true'] .item {
+  break-inside: avoid;
+  border-top: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* Narrow: the name and the value on one line, the bar under them. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.875rem;
+  align-items: baseline;
+  min-height: 44px;
+  padding-block: 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.name {
+  display: grid;
+  min-width: 0;
+}
+
+.nameText {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.basis {
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-small);
+}
+
+.value {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.track {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  height: 8px;
+}
+
+/* No bar, no line for it. Side by side, the column stays so the values line up. */
+.track[data-empty='true'] {
+  display: none;
+}
+
+.zero {
+  position: absolute;
+  inset-block: -4px;
+  left: var(--zero);
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.reference {
+  position: absolute;
+  z-index: 1;
+  inset-block: -4px;
+  width: 0;
+  border-left: 2px dashed var(--text);
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0;
+  left: var(--zero);
+  width: max(2px, var(--size));
+  border-radius: 0 3px 3px 0;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.bar[data-side='below'] {
+  right: calc(100% - var(--zero));
+  left: auto;
+  border-radius: 3px 0 0 3px;
+}
+
+.list[data-ranked-bars='price'] .bar {
+  background: var(--up);
+}
+
+.list[data-ranked-bars='price'] .bar[data-side='below'] {
+  background: var(--down);
+}
+
+.item[data-rest='true'] .nameText {
+  font-weight: 400;
+  color: var(--text-body);
+}
+
+a.row:hover .nameText {
+  color: var(--accent);
+}
+
+a.row:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.row {
+  width: 100%;
+  padding-inline: 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.row:hover .nameText {
+  color: var(--accent);
+}
+
+button.row[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+button.row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@container ranked-bars (width >= 32rem) {
+  .row {
+    grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) minmax(var(--value-width, 4.5rem), max-content);
+    align-items: center;
+  }
+
+  .track {
+    grid-column: 2;
+    grid-row: 1;
+    height: 14px;
+  }
+
+  .track[data-empty='true'] {
+    display: block;
+  }
+
+  .zero,
+  .reference {
+    inset-block: -15px;
+  }
+}
+
+.keyed {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.referenceName {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.referenceName i {
+  height: 14px;
+  border-left: 2px dashed var(--text);
+}
+
+.referenceName strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-weight: 500;
+}
+
+.mini {
+  grid-column: 2;
+  grid-row: 2;
+  width: 5rem;
+  height: 1.5rem;
+}
+
+.list[data-minis='true'] .track {
+  grid-column: 1;
+  align-self: center;
+}
+
+@container ranked-bars (width >= 32rem) {
+  .list[data-minis='true'] .row {
+    grid-template-columns: minmax(7rem, 13rem) minmax(0, 1fr) 6rem minmax(3rem, max-content);
+  }
+
+  .list[data-minis='true'] .track {
+    grid-column: 2;
+  }
+
+  .mini {
+    grid-column: 3;
+    grid-row: 1;
+    width: 6rem;
+  }
+}
+
+/* A taller neighbour: the rows share the card's height, and the bars thicken a little. */
+@container instrument-page (width >= 60rem) {
+  .list[data-spreads] .row {
+    height: 100%;
+    align-content: center;
+  }
+}
+
+@container ranked-bars (width >= 32rem) {
+  .list[data-spreads] .row {
+    align-content: stretch;
+  }
+
+  .list[data-spreads] .track {
+    height: auto;
+    align-self: stretch;
+  }
+
+  .list[data-spreads] .bar {
+    inset-block: auto;
+    top: 50%;
+    height: clamp(14px, 38%, 24px);
+    translate: 0 -50%;
+  }
+
+  .list[data-spreads] :is(.zero, .reference) {
+    inset-block: -0.5rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .bar {
+    background: CanvasText !important;
+    forced-color-adjust: none;
+  }
+}

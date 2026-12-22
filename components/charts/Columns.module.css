@@ -1,0 +1,158 @@
+.root {
+  --measure: var(--chapter-measure, var(--accent));
+  container: columns / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.root[data-fills] {
+  height: 100%;
+}
+
+.root[data-fills] .plot {
+  flex: 1 1 auto;
+}
+
+.plot {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.reference {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.column rect {
+  fill: var(--measure);
+}
+
+.column[data-quiet='true'] rect,
+.column rect[data-part='1'] {
+  fill: color-mix(in oklab, var(--measure) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+}
+
+.column rect[data-shade] {
+  fill: var(--shade);
+  stroke: var(--edge);
+}
+
+.column[data-open='true'] rect {
+  fill: color-mix(in srgb, var(--shade, var(--measure)) 35%, var(--surface));
+  stroke: var(--shade, var(--measure));
+  stroke-dasharray: 3 2;
+}
+
+.lit {
+  fill: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.column[data-chosen='true'] rect {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.column[data-tone='up'] rect {
+  fill: var(--up);
+}
+
+.column[data-tone='down'] rect {
+  fill: var(--down);
+}
+
+.event {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.tick {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.total {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.halo {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 5;
+}
+
+.over {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.value {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+}
+
+/* Narrow: the plot comes first, a long list of names under it. */
+@container columns (width < 32.5rem) {
+  .keys[data-long='true'] {
+    order: 1;
+  }
+
+  .plot ~ * {
+    order: 2;
+  }
+}
+
+@media (forced-colors: active) {
+  .column rect {
+    fill: CanvasText;
+  }
+
+  .column rect[data-shade] {
+    fill: var(--shade);
+    stroke: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .tick,
+  .total,
+  .over {
+    stroke: Highlight;
+  }
+}

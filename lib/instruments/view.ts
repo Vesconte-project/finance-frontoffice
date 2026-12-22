@@ -1,0 +1,198 @@
+import type { ViewParam } from '../view-params'
+import type { InstrumentKind } from './kinds'
+
+/**
+ * What the shared frame of an instrument page is drawn from. These shapes are the
+ * proposal the backend work starts from: every derived figure (a change, a place in a
+ * range) is a field that arrives, never a calculation in a component.
+ */
+
+/** How a number is written. Changes of yields and rates of inflation are `points`, never `percent`. */
+export type InstrumentUnit =
+  | { kind: 'money'; currency: string }
+  /** A large amount: $1.2T. */
+  | { kind: 'money-compact'; currency: string }
+  /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
+  | { kind: 'rate'; currency?: string }
+  /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
+  | { kind: 'percent'; decimals?: number }
+  /** Percentage points. Two decimals, or as many as the source publishes. */
+  | { kind: 'points'; decimals?: number }
+  /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
+  | { kind: 'index'; decimals?: number; after?: string }
+  | { kind: 'count' }
+
+/** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */
+export type InstrumentDate = string
+
+/**
+ * What a change of a price counts. A holder's return is never shown beside a price's without both being named;
+ * a price turned into the reader's money says which: `price, in euros`.
+ */
+export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'with payouts' | 'with interest'
+
+export type InstrumentChange = {
+  value: number
+  /** `number` for a ratio with no unit of its own: a price of 20.8 years of earnings, 2.3 more than before. */
+  unit: 'percent' | 'points' | 'number'
+  /** The period it covers, as it reads after the number: "in 1 day", "in 5 years". */
+  period: string
+  /** `price` takes the up and down colours. Inflation, unemployment and yields are `neutral`. */
+  tone: 'price' | 'neutral'
+  /** For points: the decimals the source publishes, when not two (inflation has one). */
+  decimals?: number
+  /** Left out where nothing is ever paid (oil, a currency) and for a rate. */
+  basis?: ChangeBasis
+}
+
+export type InstrumentValue = {
+  /** Null when the source has none; `missing` then says why in 1–3 words. */
+  value: number | null
+  missing?: string
+  /** The upper end, for a value that is a range as published: a policy rate of 3.25–3.50%. `value` is then the lower one. */
+  to?: number
+  unit: InstrumentUnit
+  /** Read before the number: "1 EUR =", "10-year", "WTI". It names the choice the value follows. */
+  lead?: string
+  /** What the date is: "Close", "Daily rate", "Month". */
+  dateLabel: string
+  date: InstrumentDate
+  /**
+   * When the figure came out, for a statistic published later than the month it measures.
+   * A phone's band leaves it out: give the overview a "Released" fact too.
+   */
+  releasedOn?: InstrumentDate
+}
+
+/**
+ * What another instrument that follows this one did, for an instrument whose own level may not be
+ * shown: changes only, with the name and the day they belong to.
+ */
+export type InstrumentThrough = { name: string; changes: readonly InstrumentChange[]; dateLabel: string; date: InstrumentDate }
+
+/** A main value under some choices: `{ for: { currency: 'EUR', known: '2024-12-31' }, value, change }`. */
+export type InstrumentView = { for: Partial<Record<ViewParam, string>> } & Pick<InstrumentIdentity, 'value' | 'change' | 'through'>
+
+export type InstrumentIdentity = {
+  kind: InstrumentKind
+  name: string
+  /** ISO code, benchmark or ticker; null when the name is enough (a country, an indicator). */
+  code: string | null
+  /** One line: "Currency · euro area", "US$ per barrel · spot". */
+  line: string
+  /** The end of that line, left out on a phone because the main panel's title says it: "change over 12 months". */
+  lineEnd?: string
+  /** Tab keys this one leaves out, because they would have nothing to say. */
+  without?: readonly string[]
+  /** Null for an instrument with no main value (a country). */
+  value: InstrumentValue | null
+  change: InstrumentChange | null
+  /** In place of a value: the changes of one that follows it. */
+  through?: InstrumentThrough
+  /**
+   * What the band says under the page-wide choices that alter it: the same figure in another
+   * currency, on a past date, or both at once. The first one is `identity` itself.
+   */
+  views?: readonly InstrumentView[]
+}
+
+export type InstrumentRange = {
+  low: number
+  high: number
+  /** Where the value sits between them, 0 to 1, as sent. */
+  position: number
+  unit: InstrumentUnit
+}
+
+export type SeriesPoint = {
+  date: InstrumentDate
+  value: number
+  /** The upper end, when the source publishes a range for the date. */
+  to?: number
+  /** The day the figure came out, for one published after the period it measures. A page read as known on a date leaves out what came later. */
+  releasedOn?: InstrumentDate
+}
+
+/** A stretch with no values at the source. `from` and `to` are the missing dates, both included. */
+export type SeriesGap = {
+  from: InstrumentDate
+  to: InstrumentDate
+  /** "Not published" */
+  reason: string
+  /** The key of the one series it belongs to; without it, every line stops there. */
+  series?: string
+}
+
+export type InstrumentSeries = {
+  key: string
+  /** The series' name in the legend and the reading. */
+  label: string
+  /** Oldest first. A date with no value is left out and named in the chart's `gaps`. */
+  points: readonly SeriesPoint[]
+  /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
+  draw?: 'line' | 'steps' | 'dots'
+  /** How its own figures are written, when the source publishes fewer decimals than the line beside it. */
+  unit?: InstrumentUnit
+}
+
+export type SeriesRange = {
+  /** "1Y", "5Y", "All". */
+  key: string
+  /** First date shown. */
+  from: InstrumentDate
+  /** The change over the range, one per series that has one. */
+  changes: readonly (InstrumentChange & { series: string })[]
+  /**
+   * The lines as this range draws them, when they are compared from a common start: every one
+   * begins at the same value (0%) on the range's first date. Same keys as the chart's `series`,
+   * in the chart's `unit`. Left out, the chart draws `series` from `from`.
+   */
+  series?: readonly InstrumentSeries[]
+  /** Equal distances are equal changes: for a stretch in which the values multiply. Every value is above zero. */
+  log?: boolean
+}
+
+/** A shaded stretch between two of the chart's own lines, or between a low and a high of its own. */
+export type SeriesArea = { label: string; /** Between two lines that cross: what the stretch means where the second is above the first. */ crossed?: string } & (
+  | { between: readonly [upper: string, lower: string] }
+  | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+)
+
+/** A named stretch of dates shaded behind the lines: a long fall. */
+export type SeriesSpan = { from: InstrumentDate; to: InstrumentDate; label: string; /** `measure` for the second of two kinds. */ look?: 'ink' | 'measure' }
+
+/** Something that happened on a date, named on the chart and read with that date. */
+export type SeriesMark = { key: string; date: InstrumentDate; label: string; /** One line more. */ text?: string }
+
+export type RankedRow = {
+  key: string
+  name: string
+  href?: string
+  value: number | null
+  missing?: string
+  /** What the row rests on: "held by QAOIL, 8.2%". */
+  basis?: string
+  /** "Everything else": its value is written, with no bar, and does not set the scale. Never a link. */
+  rest?: boolean
+  /** The value through time, oldest first, drawn beside the bar. */
+  mini?: readonly (number | null)[]
+}
+
+export type Connection = {
+  key: string
+  kind: InstrumentKind
+  name: string
+  /** The name where there is little room, on the orbit: "QAE", "Krone". */
+  short?: string
+  href?: string
+  /** Why it is here: "reports in EUR". A connection without one is not shown. */
+  basis: string
+  /** A short recent history, oldest first; null where the source has no value. */
+  mini?: readonly (number | null)[]
+  /** What `mini` draws, first value to last: percent for a price, points for a rate. */
+  change?: InstrumentChange
+  /** How closely it moved with this instrument over one year, by weekly changes: 1 together, -1 opposite. `Related` draws only those that have it. */
+  tie?: number
+  /** Its sector on the orbit: a part of the world for a country, an industry for a company. */
+  group?: string
+}

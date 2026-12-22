@@ -47,7 +47,6 @@
     "components/marketing/HomeMarketChanges.tsx": 2,
     "components/research/NativeComparison.tsx": 2,
     "components/research/RunAuditEvidence.tsx": 1,
-    "components/search/TickerSearchCombobox.tsx": 2,
     "components/stocks/CurrencyCompare.tsx": 1,
     "components/stocks/CurrencyStory.tsx": 1,
     "components/stocks/DisplayCurrencySelect.tsx": 1,

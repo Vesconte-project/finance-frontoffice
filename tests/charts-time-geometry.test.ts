@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { curveStretches, domainOf, everyNth, keepClear, namesBeside, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, strengthOf } from '../lib/instruments/charts-time-geometry'
+
+const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
+
+test('a name covers no other mark and no other name, the first in the list wins', () => {
+  const within = { left: 0, right: 200, top: 0, bottom: 200 }
+  const mark = (key: string, x: number, y: number) => ({ key, label: key, x, y, reach: 5, wide: 40, r: 5 })
+  const alone = namesBeside([mark('a', 100, 100)], [mark('a', 100, 100)], [], within)
+  assert.equal(alone[0].left, 110)
+  const blocked = [mark('a', 100, 100), mark('b', 125, 100)]
+  assert.ok(namesBeside(blocked, blocked, [], within)[0].right <= 90, 'a dot on the right sends the name to the left')
+  const crowd = Array.from({ length: 49 }, (_, at) => mark(`${at}`, 70 + (at % 7) * 10, 70 + Math.floor(at / 7) * 10))
+  assert.ok(!namesBeside([crowd[24]], crowd, [], within).length, 'no room, no name')
+})
+
+test('a scale is straight, and an empty domain sits in the middle', () => {
+  assert.equal(scaleOf(0, 10, 100, 200)(2.5), 125)
+  assert.equal(scaleOf(0, 10, 200, 100)(10), 100)
+  assert.equal(scaleOf(3, 3, 0, 80)(3), 40)
+})
+
+test('a domain ignores what is not a number and never collapses', () => {
+  assert.deepEqual(domainOf([0, 10, Number.NaN], 0.1), [-1, 11])
+  assert.deepEqual(domainOf([]), [0, 1])
+  const [low, high] = domainOf([5, 5])
+  assert.ok(low < 5 && high > 5)
+})
+
+test('ticks are round, inside the domain and never over the limit', () => {
+  assert.deepEqual(niceTicks(0, 10, 5), [0, 2.5, 5, 7.5, 10])
+  assert.deepEqual(niceTicks(-0.31, 0.31, 3), [-0.2, 0, 0.2])
+  for (const [from, to] of [[0.001, 0.0042], [-7, 93], [12_345, 98_765]]) {
+    const ticks = niceTicks(from, to, 5)
+    assert.ok(ticks.length > 1 && ticks.length <= 5)
+    assert.ok(ticks.every((tick) => tick >= from && tick <= to))
+  }
+  assert.deepEqual(niceTicks(4, 4, 5), [])
+})
+
+test('strength stops at the end of the scale', () => {
+  assert.equal(strengthOf(-4, 8), 0.5)
+  assert.equal(strengthOf(27, 8), 1)
+  assert.equal(strengthOf(3, 0), 0)
+})
+
+test('the first label wins its place and none leaves the frame', () => {
+  const kept = keepClear([box(0, 0, 'a'), box(5, 5, 'b'), box(20, 0, 'c'), box(95, 0, 'd')], [box(20, 5)], { left: 0, top: 0, right: 100, bottom: 100 })
+  assert.deepEqual(kept.map((item) => item.key), ['a'])
+})
+
+test('a term without a value is crossed by a dashed stretch, never at the ends', () => {
+  const [a, b, c] = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 3, y: 3 }]
+  assert.deepEqual(curveStretches([null, a, b, null, c, null]).map((stretch) => [stretch.dashed, stretch.points.length]), [[false, 2], [true, 2], [false, 1]])
+})
+
+test('a stepped path holds its value until the next date', () => {
+  assert.equal(pathOf([{ x: 0, y: 5 }, { x: 10, y: 8 }], true), 'M0.0 5.0H10.0V8.0')
+  assert.equal(pathOf([{ x: 0, y: 5 }, { x: 10, y: 8 }]), 'M0.0 5.0L10.0 8.0')
+})
+
+test('the nearest place answers only within reach', () => {
+  const places = [{ x: 0, y: 0 }, { x: 30, y: 40 }]
+  assert.equal(nearestPlace(places, 28, 38), 1)
+  assert.equal(nearestPlace(places, 200, 200, 44), -1)
+  assert.equal(nearestOf([1, 5, 30], 16), 1)
+})
+
+test('fewer columns keep the last day and an even step', () => {
+  assert.deepEqual(everyNth([1, 2, 3, 4, 5, 6, 7], 3), [1, 4, 7])
+  assert.deepEqual(everyNth([1, 2], 3), [1, 2])
+})
+
+test('events of a lane share rows, titles give way and no mark is lost', () => {
+  const places = stackLane([{ key: 'a', x: 10, width: 80 }, { key: 'b', x: 20, width: 80 }, { key: 'c', x: 40, width: 80 }, { key: 'd', x: 290, width: 80 }], { mark: 14, gap: 6, rows: 2, end: 300 })
+  assert.deepEqual(places.map((place) => place.key), ['a', 'b', 'c', 'd'])
+  assert.equal(places[0].row !== places[1].row, true)
+  assert.deepEqual([places[3].labelled, places[3].before], [true, true], 'a title that would pass the edge stands before its mark')
+  assert.ok(places.every((place) => place.row >= 0 && place.row < 2))
+})
+
+test('a major event takes the title of a lesser one, never the other way', () => {
+  const line = { mark: 14, gap: 6, rows: 1, end: 400 }
+  const named = (events: Parameters<typeof stackLane>[0]) => stackLane(events, line).filter((place) => place.labelled).map((place) => place.key)
+  assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'rates', x: 40, width: 80, major: true }]), ['rates'])
+  assert.deepEqual(named([{ key: 'small', x: 10, width: 80 }, { key: 'other', x: 40, width: 80 }]), ['other'], 'room that is free is used')
+  assert.deepEqual(named([{ key: 'long', x: 200, width: 400 }]), [], 'and a title without room waits')
+})
+
+test('a title stands wherever its row has room, and not across today', () => {
+  const line = { mark: 14, gap: 6, rows: 1, end: 400 }
+  const placed = stackLane([{ key: 'first', x: 200, width: 150, major: true }, { key: 'second', x: 260, width: 90 }], line)
+  assert.deepEqual(placed.map(({ labelled, before }) => [labelled, Boolean(before)]), [[true, true], [true, false]])
+  const [past, coming] = stackLane([{ key: 'past', x: 180, width: 80 }, { key: 'coming', x: 220, width: 80 }], { ...line, line: 200 })
+  assert.ok(past.labelled && past.before && coming.labelled && !coming.before)
+  // No room before it: it is still named, across the line.
+  assert.deepEqual(stackLane([{ key: 'past', x: 40, width: 80 }], { ...line, line: 60 }).map(({ labelled, before }) => [labelled, Boolean(before)]), [[true, false]])
+})
+
+test('arrow keys skip cells that do not exist and stop at the edge', () => {
+  const exists = (r: number, c: number) => c >= r
+  assert.deepEqual(stepInGrid({ r: 0, c: 1 }, 'ArrowDown', exists, 3, 3), { r: 1, c: 1 })
+  assert.deepEqual(stepInGrid({ r: 1, c: 1 }, 'ArrowLeft', exists, 3, 3), { r: 1, c: 1 })
+  assert.deepEqual(stepInGrid({ r: 2, c: 2 }, 'Home', exists, 3, 3), { r: 2, c: 2 })
+  assert.equal(stepInGrid({ r: 0, c: 0 }, 'a', exists, 3, 3), null)
+})

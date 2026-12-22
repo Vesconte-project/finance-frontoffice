@@ -1,0 +1,231 @@
+.root {
+  container: share-stream / inline-size;
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: 9rem;
+  border-radius: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.container {
+  position: absolute !important;
+  inset: 0;
+}
+
+.svg {
+  display: block;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.open {
+  fill: var(--surface-soft);
+}
+
+.band {
+  fill: var(--shade);
+  stroke: var(--surface);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  transition: opacity 160ms ease;
+}
+
+.band[data-off] {
+  opacity: 0.28;
+}
+
+.hatch {
+  stroke: color-mix(in srgb, var(--text) 45%, transparent);
+  stroke-width: 1.5;
+}
+
+/* Written on the darker shades in the surface's colour, on the paler ones in ink. */
+.name {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+.name[data-shade='0'],
+.name[data-shade='3'],
+.name[data-shade='4'] {
+  fill: var(--surface);
+}
+
+.name[data-off] {
+  opacity: 0;
+}
+
+.name[data-shade='unknown'] {
+  paint-order: stroke;
+  stroke: var(--surface-soft);
+  stroke-width: 5px;
+}
+
+.cursor {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.halo {
+  stroke: var(--surface);
+  stroke-width: 4;
+  pointer-events: none;
+}
+
+.date {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.date time {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  min-height: 48px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.partName {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.partName small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.track {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 8px;
+}
+
+.bar {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+  background: var(--shade);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.bar[data-shade='unknown'] {
+  background: repeating-linear-gradient(135deg, var(--surface-soft) 0 5px, var(--line-strong) 5px 6px);
+}
+
+.value {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+a.row:hover .partName {
+  color: var(--accent);
+}
+
+a.row:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@container share-stream (width >= 48rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr) minmax(17rem, 22rem);
+    gap: 1.75rem;
+  }
+
+  .plot {
+    height: auto;
+    min-height: 24rem;
+  }
+
+  .slider {
+    display: none;
+  }
+
+  .row {
+    min-height: 30px;
+    grid-template-columns: minmax(0, 1fr) 4.5rem 3.5rem;
+    align-items: center;
+  }
+
+  .track {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .band {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .band {
+    stroke: CanvasText;
+  }
+
+  .bar {
+    border: 1px solid CanvasText;
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .cursor {
+    stroke: Highlight;
+  }
+}

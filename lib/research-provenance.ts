@@ -2,7 +2,7 @@
 export function descriptionSourceLabel(source: string | null | undefined): string | null {
   switch (source) {
     case 'yahoo_finance': return 'Yahoo Finance'
-    case 'feature_store.entity_attributes_static': return 'Vesconte company profile'
+    case 'feature_store.instrument': return 'Vesconte company profile'
     default: return null
   }
 }

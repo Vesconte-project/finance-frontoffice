@@ -8,19 +8,19 @@ import RankingPreview from '@/components/picks/RankingPreview'
 import RankingsUniverse from '@/components/picks/RankingsUniverse'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { buttonClass } from '@/components/ui/Button'
-import MissingValue from '@/components/ui/MissingValue'
 import RetryButton from '@/components/ui/RetryButton'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { brandedTitle } from '@/lib/page-title'
 import { PICK_READING_CONTENT, PICK_READING_KEYS, PICK_READING_TO_SLUG, formatSnapshotDate, picksSignInHref, type PickReadingKey } from '@/lib/picks-content'
-import { readingFromPath, type BoardRow, type DotLayoutName, type RankingBoardData } from '@/lib/ranking-board'
+import { readingFromPath, type DotLayoutName, type RankingBoardData } from '@/lib/ranking-board'
 import { answerRankingPicks } from '@/lib/ranking-pick'
 import { readRecentTickers } from '@/lib/recent-tickers'
 import CompanyCard, { type CompanyRead } from './CompanyCard'
 import RankingDots from './RankingDots'
-import { measureIcon, promptMeasures } from './measure-icons'
+import { HeadParts, RowParts } from './RankingParts'
+import { promptMeasures } from './measure-icons'
 import { useCompanies } from './useCompanies'
 import styles from './RankingBoard.module.css'
 
@@ -48,30 +48,6 @@ function onShapeChange(onChange: () => void) {
 
 const DOTS: Record<Shape, DotLayoutName> = { rail: 'rail', side: 'rail', phone: 'band', 'phone-wide': 'wideBand' }
 const LABELS = Object.fromEntries(PICK_READING_KEYS.map((key) => [key, { label: PICK_READING_CONTENT[key].label }])) as Record<PickReadingKey, { label: string }>
-
-/** A measure's share of the row: its weight, or an equal part when the ranking fixes none. */
-function shares(reading: PickReadingKey): number[] {
-  return PICK_READING_CONTENT[reading].measures.map((measure) => (measure.weight ? Number.parseFloat(measure.weight) : 100 / 3))
-}
-
-function RowParts({ row, reading }: { row: BoardRow; reading: PickReadingKey }) {
-  const grow = shares(reading)
-  return (
-    <span className={styles.parts}>
-      {PICK_READING_CONTENT[reading].measures.map((measure, index) => {
-        const score = row.parts[index] ?? null
-        return (
-          // Keyed by place, not by name: a new ranking moves the same bar.
-          <span key={index} className={styles.part} data-measure={index + 1} style={{ flexGrow: grow[index] }}>
-            <span className={styles.track} aria-hidden="true"><span className={styles.fill} style={{ width: `${score ?? 0}%` }} /></span>
-            <span className="sr-only">{measure.label}: </span>
-            <span className={styles.value}>{score ?? <MissingValue reason={MISSING_REASON.notScored} subject={measure.label} />}</span>
-          </span>
-        )
-      })}
-    </span>
-  )
-}
 
 /** Where a company outside the named places stands: only its place is known, so no part is drawn. */
 function RowPlace({ read, reading }: { read: CompanyRead | undefined; reading: PickReadingKey }) {
@@ -159,7 +135,7 @@ export default function RankingBoard({
   useEffect(() => {
     if (!answers || !rail || rested.current) return
     rested.current = true
-    const last = readRecentTickers()[0]
+    const last = readRecentTickers().find((id) => !id.includes(':'))
     if (!last) return
     void read(last).then((result) => {
       if (result?.status === 'ok') setSelected((current) => current ?? last)
@@ -300,19 +276,7 @@ export default function RankingBoard({
     body = (
       <>
         <div className={styles.head}>
-          <span className={styles.headParts}>
-            {content.measures.map((measure, index) => {
-              const Icon = measureIcon(measure.key)
-              return (
-                <span key={index} className={styles.headPart} data-measure={index + 1} style={{ flexGrow: shares(reading)[index] }}>
-                  <Icon className={styles.headIcon} strokeWidth={1.7} aria-hidden="true" />
-                  <span className={styles.headName}>{measure.short}</span>
-                  <span className={styles.headBrief} aria-hidden="true">{measure.brief ?? measure.short}</span>
-                  {measure.weight ? <span className={styles.headWeight}>{measure.weight}</span> : null}
-                </span>
-              )
-            })}
-          </span>
+          <HeadParts reading={reading} />
           <span className={styles.headScore}>Score</span>
         </div>
         <ol ref={listRef} className={styles.list} aria-label={`${content.label} ranking`} data-ranking-list="" onPointerLeave={() => setPointed(null)}>
