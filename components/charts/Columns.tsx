@@ -187,7 +187,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             const over = items.flatMap((item, order) => (typeof item.line === 'number' ? [{ x: middle(order), y: y(item.line) }] : []))
             const each = bar / series.length
             const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
-            const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each))
+            const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each - 2))
             return (
               <div className={styles.canvas}>
                 <svg width={width} height={tall} className={styles.svg} aria-hidden="true">
