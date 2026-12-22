@@ -2,15 +2,16 @@ import type { ColumnItem } from '../../instruments/charts-rows'
 import type { SplitPart, TreemapGroup } from '../../instruments/charts'
 import type { DotItem, MemberColumn, MemberOthers, MemberRow } from '../../instruments/charts-funds'
 import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments/fund'
-import type { InstrumentFact, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import type { StudyView } from '../../instruments/study'
+import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { FUND_NAMES, stockHref } from './companies'
-import { latest, paidOver, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE } from './derive'
+import { fallsOf, latest, PRICE_ONLY, rangesFor, RATE_CHANGE, standing } from './derive'
 import { SPREADS, US, yieldOn } from './bonds'
-import { costNote, PERIODS, similarIn } from './fund'
+import { PERIODS, similarIn } from './fund'
 import { EURO_PRICE } from './prices'
 import { readerQuote } from './reader-money'
-import { actsLike, amountIn, byCurrency, changeSince, historyViews, inCurrency, inMoney, rangeStart, returnIn } from './fund-views'
+import { actsLike, begunTogether, byCurrency, changeSince, gapThrough, happened, inCurrency, indexOf, inMoney, NEXT_PAYOUT, rangeStart, returnIn } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { allot, monthEnds, round, sum, valueOn } from './sums'
 
@@ -47,10 +48,10 @@ const DUE_PARTS = [['1 to 3 years', 13.1, 2, 1.9], ['3 to 5 years', 10.2, 4, 3.7
 const OTHER_PARTS: Record<Exclude<Kind, 'government'>, { years: number; falls: number; extra: (date: string) => number }> = {
   mortgages: { years: 6, falls: 5.8, extra: () => 0.75 }, companies: { years: 7, falls: 6.7, extra: (date) => valueOn(SPREADS.investment, date) }, others: { years: 5, falls: 5, extra: () => 0.35 },
 }
-type Part = { kind: Kind; weight: number; falls: number; yieldOn: (date: string) => number }
+type Part = { kind: Kind; weight: number; falls: number; yieldOn: (date: string) => number; /** What it pays above the Treasury. */ extraOn?: (date: string) => number }
 const PARTS: readonly Part[] = [
   ...DUE_PARTS.map(([, weight, years, falls]): Part => ({ kind: 'government', weight, falls, yieldOn: (date) => curveOn(date, years) })),
-  ...(Object.keys(OTHER_PARTS) as (keyof typeof OTHER_PARTS)[]).map((kind): Part => ({ kind, weight: KINDS[kind][1], falls: OTHER_PARTS[kind].falls, yieldOn: (date) => curveOn(date, OTHER_PARTS[kind].years) + OTHER_PARTS[kind].extra(date) })),
+  ...(Object.keys(OTHER_PARTS) as (keyof typeof OTHER_PARTS)[]).map((kind): Part => ({ kind, weight: KINDS[kind][1], falls: OTHER_PARTS[kind].falls, extraOn: OTHER_PARTS[kind].extra, yieldOn: (date) => curveOn(date, OTHER_PARTS[kind].years) + OTHER_PARTS[kind].extra(date) })),
 ]
 /** What a point more on every yield takes from its price, percent. */
 const DURATION = round(sum(PARTS.map((part) => part.weight * part.falls)) / 100, 1)
@@ -58,10 +59,10 @@ const DURATION = round(sum(PARTS.map((part) => part.weight * part.falls)) / 100,
 const CLOSE = 73.4
 /** The days the curve is known on, with the yield of all its bonds and how far their price stands from today's. */
 const KNOWN = US['10y'].filter((point) => point.date >= '2007-12-28').map(({ date }) => ({
-  time: Date.parse(date), date, yield: sum(PARTS.map((part) => part.weight * part.yieldOn(date))) / 100, off: -sum(PARTS.map((part) => part.weight * part.falls * (part.yieldOn(date) - part.yieldOn(LAST_DAY)))) / 10_000,
+  time: Date.parse(date), date, yield: sum(PARTS.map((part) => part.weight * part.yieldOn(date))) / 100, extra: sum(PARTS.map((part) => part.weight * (part.extraOn?.(date) ?? 0))) / 100, off: -sum(PARTS.map((part) => part.weight * part.falls * (part.yieldOn(date) - part.yieldOn(LAST_DAY)))) / 10_000,
 }))
 /** Every weekday since 2008; between two days the curve is known on, along a straight line. */
-const PRICE: SeriesPoint[] = (() => {
+export const BOND_FUND_PRICE: SeriesPoint[] = (() => {
   let at = 0
   return EURO_PRICE.filter((point) => point.date >= '2008-01-02').map(({ date }) => {
     const time = Date.parse(date)
@@ -70,7 +71,11 @@ const PRICE: SeriesPoint[] = (() => {
     return { date, value: round(CLOSE * Math.exp(a.off + (b.off - a.off) * share)) }
   })
 })()
-const { payouts: PAYOUTS, reinvested: REINVESTED } = withPayouts(PRICE, 3.7)
+const PRICE = BOND_FUND_PRICE
+const { reinvested: REINVESTED } = withPayouts(PRICE, 3.7)
+/** The year's prices of a fund of other bonds, each with its yield and what a point more takes from its price: US dollars, 100 on the last day. */
+export const pricedBy = (falls: number, yieldOf: (date: string) => number): SeriesPoint[] =>
+  KNOWN.filter(({ date }) => date >= YEAR_AGO).map(({ date }) => ({ date, value: round(100 * Math.exp((-falls * (yieldOf(date) - yieldOf(LAST_DAY))) / 100), 4) }))
 /** How a part's price moved with its yield since a date, percent. */
 const moved = (part: Pick<Part, 'falls' | 'yieldOn'>, from: string) => (Math.exp((-part.falls * (part.yieldOn(LAST_DAY) - part.yieldOn(from))) / 100) - 1) * 100
 /** What each kind's bonds gave of the fund's price, percent of the fund. */
@@ -134,11 +139,13 @@ const LADDER = REPORTS.map((date, frame) => {
 
 /* ---------- Overview ---------- */
 
-const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', points: monthEnds(KNOWN.map(({ date, yield: value }) => ({ date, value: round(value) }))).filter((point) => point.date >= '2008-01' && point.date <= LAST_MONTH) }
+const monthly = (of: (day: (typeof KNOWN)[number]) => number) => monthEnds(KNOWN.map((day) => ({ date: day.date, value: round(of(day)) }))).filter((point) => point.date >= '2008-01' && point.date <= LAST_MONTH)
+const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', points: monthly((day) => day.yield) }
 
-const START = Date.parse(PRICE[0].date)
-const INDEX = REINVESTED.map(({ date, value }) => ({ date, value: value * Math.exp(0.0005 * ((Date.parse(date) - START) / (365.25 * 86_400_000))) }))
-const GROWTH: InstrumentSeries[] = [{ key: 'return', label: 'Payouts reinvested', points: REINVESTED }, { key: 'price', label: 'Price only', points: PRICE }, { key: 'index', label: 'Index', points: INDEX }]
+/** Its index, and what the fund returned a year less than it. */
+const INDEX = indexOf(REINVESTED, [[2008, 0.16], [2011, 0.12], [2014, 0.13], [2017, 0.07], [2020, 0.08], [2022, 0.04], [2024, 0.05], [2027, 0.04]])
+const GAP = gapThrough(REINVESTED, INDEX)
+const LINES: InstrumentSeries[] = [{ key: 'return', label: 'QABND', points: REINVESTED }, { key: 'index', label: 'Qa US Bond Index', points: INDEX }]
 
 /** Percent of the whole fund in each stretch of years, its other borrowers' bonds with the Treasury's. */
 const ALL_DUE = [19, 17, 43, 9.5, 11.5]
@@ -177,43 +184,13 @@ const converted = (currency: string) =>
   readerQuote({ counts: 'price', points: PRICE, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader), period: '1D', style: PRICE_ONLY })
 
 const SIMILAR: FundOverview['similar'][string] = {
-  measures: MEASURES, own: { key: 'QABND', code: 'QABND', name: FUND_NAMES.QABND, values: [0.03, SIZE, -0.05] },
+  measures: MEASURES, own: { key: 'QABND', code: 'QABND', name: FUND_NAMES.QABND, values: [0.03, SIZE, latest(GAP).value] },
   others: [
     peer('QATOT', 'Qa Total Bond ETF', 0.03, 121_000_000_000, -0.04), peer('QAGOV', FUND_NAMES.QAGOV, 0.05, 31_200_000_000, -0.07), peer('QACRP', 'Qa Company Bond ETF', 0.14, 28_400_000_000, -0.19),
     peer('QACOR', 'Qa Core Income ETF', 0.36, 9_700_000_000, 0.04), peer('QASHT', 'Qa Short Bond ETF', 0.04, 22_600_000_000, -0.05), peer('QALNG', 'Qa Long Bond ETF', 0.15, 41_300_000_000, -0.16),
   ],
   shown: 3,
 }
-const factsIn = (currency: string): InstrumentFact[] => [
-  { key: 'yield', label: 'Yield', value: { number: latest(YIELD.points).value, unit: EXACT }, note: 'a year, held to the end' },
-  { key: 'cost', label: 'Yearly cost', value: { number: 0.03, unit: EXACT }, note: costNote(0.03, currency) },
-  { key: 'size', label: 'Fund size', value: { number: amountIn(SIZE, currency), unit: { kind: 'money-compact', currency } } },
-  { key: 'duration', label: 'Yields up 1 point', value: { number: -DURATION, unit: PERCENT, signed: 'neutral' }, note: 'of the price, about' },
-  { key: 'paid', label: 'Payouts, 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
-  rangeFact(inCurrency(PRICE, currency, 2), '1Y', { kind: 'money', currency }),
-]
-
-export const QABND: FundOverview = {
-  identity: { kind: 'fund', name: FUND_NAMES.QABND, code: 'QABND', line: 'ETF', lineEnd: 'follows the Qa US Bond Index', ...converted('USD'), views: [{ for: { currency: 'EUR' }, ...converted('EUR') }] },
-  facts: byCurrency(factsIn),
-  currencies: ['USD', 'EUR'],
-  amount: 10_000,
-  growth: historyViews(GROWTH, 10_000, ['1W', '1M', '1Y', '5Y', '10Y', 'All']),
-  moves: byCurrency(movesIn),
-  periods: PERIODS,
-  // Bonds return little in their own money, and nearly the same: the full shade begins where the largest of them stand.
-  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, with interest${inMoney(currency)}`, strong: currency === 'USD' ? 5 : 15 })),
-  similar: byCurrency((currency) => similarIn(SIMILAR, currency)),
-  // None of these is a price, so every reader has the same.
-  connections: byCurrency(() => [
-    { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: `${KINDS.government[1]}% of the fund` },
-    { key: 'credit', kind: 'credit', name: 'US company bonds', href: boardHref('credit', 'united-states'), basis: `${KINDS.companies[1]}% of the fund` },
-    { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'sets the rate its yields start from' },
-    { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'all its bonds pay in it' },
-    { key: 'QAMI', kind: 'company', name: 'Qa Mutual Insurance', href: stockHref('QAMI'), basis: '1.4% lent to it' },
-  ]),
-}
-
 /* ---------- Holdings ---------- */
 
 const COLUMNS: MemberColumn[] = [
@@ -292,3 +269,37 @@ export const QABND_HOLDINGS_IN = byCurrency((currency): FundHoldings => ({
   ...QABND_HOLDINGS,
   table: { ...QABND_HOLDINGS.table, rows: ROWS.map((row) => ({ ...row, cells: { ...row.cells, return: round(returnIn(row.cells.return as number, YEAR_AGO, currency), 1) } })) },
 }))
+
+/* ---------- The first chapter ---------- */
+
+const EXTRA = monthly((day) => day.extra), TREASURY = QABND_HOLDINGS.concentration.series.find((line) => line.key === 'one')!.points
+/** What a point more on every yield took from its price, by the bonds its index held then. */
+const FALLS_BY = monthlySeries('2008-01', { seed: 1409, absolute: true, noise: 0.07, decimals: 1, through: [['2008-01', 4.5], ['2009-06', 4], ['2013-06', 5.4], ['2016-08', 5.6], ['2018-11', 5.8], ['2021-08', 6.7], ['2023-10', 6.1], [LAST_MONTH, DURATION]] })
+  .map((point) => (point.date === LAST_MONTH ? { ...point, value: DURATION } : point))
+const holdingsHref = boardHref('fund', 'qabnd', 'holdings')
+/** Its return beside its index's, and the readings a bond fund is studied by. */
+function studyIn(currency: string): StudyView {
+  const below = fallsOf(inCurrency(PRICE, currency)).points
+  return {
+    ...begunTogether(LINES.map((line) => ({ ...line, points: inCurrency(line.points, currency) })), 'with payouts'), unit: { kind: 'money', currency },
+    marks: happened('crisis', 'fewer', 'lockdowns', 'rise', 'cut', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range',
+    measures: [
+      { key: 'yield', label: 'Yield', name: 'Yield a year, held to the end', href: holdingsHref, unit: EXACT, points: YIELD.points, draw: 'steps', ...standing(YIELD.points) },
+      { key: 'duration', label: 'Duration', name: 'Fall in price if yields rise 1 point', unit: PERCENT, points: FALLS_BY, draw: 'steps', ...standing(FALLS_BY) },
+      { key: 'extra', label: 'Extra yield', name: 'Yield above US government bonds as long', href: boardHref('credit', 'united-states'), unit: EXACT, points: EXTRA, draw: 'steps', ...standing(EXTRA) },
+      { key: 'treasury', label: 'US Treasury', name: 'Weight lent to the US Treasury', href: holdingsHref, unit: PERCENT, points: TREASURY, draw: 'steps', ...standing(TREASURY) },
+      { key: 'below', label: 'Below high', name: 'Price below the last high', unit: PERCENT, points: below, ...standing(below) },
+      { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: EXACT, points: GAP, ...standing(GAP) },
+    ],
+  }
+}
+
+export const QABND: FundOverview = {
+  identity: { kind: 'fund', name: FUND_NAMES.QABND, code: 'QABND', line: 'ETF', lineEnd: 'follows the Qa US Bond Index', ...converted('USD'), views: [{ for: { currency: 'EUR' }, ...converted('EUR') }] },
+  study: byCurrency(studyIn),
+  moves: byCurrency(movesIn),
+  periods: PERIODS,
+  // Bonds return little in their own money, and nearly the same: the full shade begins where the largest of them stand.
+  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, with interest${inMoney(currency)}`, strong: currency === 'USD' ? 5 : 15 })),
+  similar: byCurrency((currency) => similarIn(SIMILAR, currency)),
+}

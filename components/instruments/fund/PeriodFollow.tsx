@@ -1,24 +1,19 @@
 'use client'
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
+import styles from './PeriodFollow.module.css'
 
-type Followed = { range: string; setRange: (key: string) => void; period: string; setPeriod: (key: string) => void }
+type Followed = { period: string; setPeriod: (key: string) => void; follow: (range: string) => void }
 const Context = createContext<Followed | null>(null)
 
 /**
- * The range of an overview's main chart, and the period "What moved it" explains. Choosing a
- * range moves both; the block's own control moves only the block, which starts at one day.
+ * The period "Return breakdown" explains. Choosing a range in the first chapter moves it too;
+ * the block's own control moves only the block.
  */
-export default function PeriodFollow({ defaultRange, periods, children }: { defaultRange: string; periods: readonly string[]; children: ReactNode }) {
-  const [range, setOwn] = useState(defaultRange)
-  const [period, setPeriod] = useState(periods.includes(defaultRange) ? defaultRange : '1Y')
-  const value = useMemo(() => ({
-    range, period, setPeriod,
-    setRange: (key: string) => {
-      setOwn(key)
-      if (periods.includes(key)) setPeriod(key)
-    },
-  }), [range, period, periods])
+export default function PeriodFollow({ defaultPeriod, periods, children }: { defaultPeriod: string; periods: readonly string[]; children: ReactNode }) {
+  const [period, setPeriod] = useState(defaultPeriod)
+  const value = useMemo(() => ({ period, setPeriod, follow: (range: string) => { if (periods.includes(range)) setPeriod(range) } }), [period, periods])
   return <Context value={value}>{children}</Context>
 }
 
@@ -26,4 +21,9 @@ export function usePeriodFollow(): Followed {
   const value = useContext(Context)
   if (!value) throw new Error('PeriodFollow is missing above this block')
   return value
+}
+
+/** The first chapter whose range the block below follows. */
+export function FollowedHero(props: Omit<ComponentProps<typeof InstrumentHero>, 'onRange'>) {
+  return <div className={styles.lines}><InstrumentHero {...props} onRange={usePeriodFollow().follow} /></div>
 }

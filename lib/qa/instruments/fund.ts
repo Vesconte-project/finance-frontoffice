@@ -3,16 +3,16 @@ import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, TreemapGr
 import type { DotItem, DotMeasure, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, PayoutSource, TraitStrip } from '../../instruments/charts-funds'
 import type { ScatterAxis } from '../../instruments/charts-time'
 import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, FundOverview, MoveGrouping, PriceMeasure } from '../../instruments/fund'
-import { formatInstrumentValue } from '../../instruments/format'
-import type { Connection, InstrumentFact, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import type { StudyView } from '../../instruments/study'
+import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, PLACE_SLUGS, PLACES, priceOf, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
-import { latest, paidOver, PRICE_CHANGE, PRICE_ONLY, rangeFact, rangesFor, RATE_CHANGE, RATIO_CHANGE, trendOver, WITH_PAYOUTS } from './derive'
+import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, PLACE_SLUGS, PLACES, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
+import { fallsOf, latest, paidOver, PRICE_ONLY, rangesFor, RATE_CHANGE, RATIO_CHANGE, standing, WITH_PAYOUTS } from './derive'
 import { DOLLAR_PRICE, rateBetween } from './prices'
-import { MONEY_NAMES, readerQuote } from './reader-money'
-import { actsLike, afterInflation, amountIn, byCurrency, changeSince, historyViews, inCurrency, inMoney, rangeStart, returnIn } from './fund-views'
+import { readerQuote } from './reader-money'
+import { actsLike, afterInflation, amountIn, begunTogether, byCurrency, changeSince, gapThrough, happened, inCurrency, indexOf, inMoney, NEXT_PAYOUT, paidThrough, rangeStart, returnIn } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
-import { EURO, FUND, OIL } from './shell'
+import { FUND } from './shell'
 import { allot, round, sum } from './sums'
 
 /**
@@ -32,15 +32,10 @@ const companiesLeft = (listed: number) => `${(FUND_COUNT - listed).toLocaleStrin
 
 /* ---------- Overview ---------- */
 
-const YEARLY_GAP = -0.12
-const START = Date.parse(PRICE[0].date)
-/** Its index, all in: what the fund returned and the little it fell short of. */
-const INDEX = REINVESTED.map(({ date, value }) => ({ date, value: value * Math.exp((-YEARLY_GAP / 100) * ((Date.parse(date) - START) / (365.25 * 86_400_000))) }))
-const GROWTH: InstrumentSeries[] = [
-  { key: 'return', label: 'Payouts reinvested', points: REINVESTED },
-  { key: 'price', label: 'Price only', points: PRICE },
-  { key: 'index', label: 'Index', points: INDEX },
-]
+/** Its index, and what the fund returned a year less than it: less than it cost at first. */
+const INDEX = indexOf(REINVESTED, [[2007, 0.34], [2010, 0.29], [2013, 0.31], [2016, 0.2], [2019, 0.22], [2021, 0.1], [2024, 0.12], [2027, 0.1]])
+const GAP = gapThrough(REINVESTED, INDEX)
+const LINES: InstrumentSeries[] = [{ key: 'return', label: 'QAWLD', points: REINVESTED }, { key: 'index', label: 'Qa World Index', points: INDEX }]
 
 /** One name for a period, over the chart and over what moved it. */
 export const PERIODS = (['1D', '1W', '1M', '1Y', '5Y', '10Y'] as const).map((key) => ({ key, label: key }))
@@ -130,7 +125,7 @@ const OTHERS: (MemberOthers & { sector: SectorKey })[] = (() => {
 const yearIn = (dollars: number, currency: string) => returnIn(dollars, from('1Y'), currency)
 /** From this weight on a company has its own tile. */
 const NAMED_FROM = 0.3
-const sectorWeight = (key: SectorKey) => round(REST[key] + sum(COMPANIES.filter((company) => company.sector === key).map((company) => company.weight)))
+export const sectorWeight = (key: SectorKey) => round(REST[key] + sum(COMPANIES.filter((company) => company.sector === key).map((company) => company.weight)))
 const insideIn = (currency: string): TreemapGroup[] => sectorKeys.map((key) => {
   const own = DID['1Y'].listed.map((company) => ({ ...company, change: round(yearIn(company.dollars, currency), 1) })).filter((company) => company.sector === key), named = own.filter((company) => company.weight >= NAMED_FROM), small = own.filter((company) => company.weight < NAMED_FROM)
   const rest = round(sectorWeight(key) - sum(named.map((company) => company.weight)))
@@ -155,7 +150,7 @@ const MEASURES: DotMeasure[] = [
 const peer = (code: string, name: string, cost: number, size: number, gap: number | null): DotItem => ({ key: code, code, name, href: stockHref(code), values: [cost, size, gap], ...(gap === null ? { missing: 'Under 5 years' } : {}) })
 const SIMILAR = {
   measures: MEASURES,
-  own: { key: 'QAWLD', code: 'QAWLD', name: FUND.identity.name, values: [0.14, SIZE, YEARLY_GAP] } satisfies DotItem,
+  own: { key: 'QAWLD', code: 'QAWLD', name: FUND.identity.name, values: [0.14, SIZE, latest(GAP).value] } satisfies DotItem,
   others: [
     peer('QAGLB', 'Qa Global Shares ETF', 0.2, 91_400_000_000, -0.09), peer('QAWLA', 'Qa World Accumulating ETF', 0.12, 28_600_000_000, -0.06),
     peer('QAWES', 'Qa World Leaders ETF', 0.35, 11_900_000_000, -0.41), peer('QAWHD', 'Qa World Hedged ETF', 0.3, 6_100_000_000, -0.52),
@@ -174,65 +169,12 @@ export const similarIn = (similar: FundOverview['similar'][string], currency: st
     measures: similar.measures.map((measure, index) => (index === at ? { ...measure, unit: { kind: 'money-compact', currency }, to: amountIn(measure.to, currency) } : measure)),
   }
 }
-/** What a yearly cost takes from an amount: "$14 on $10,000". */
-export const costNote = (cost: number, currency: string) => [cost * 100, 10_000].map((value) => formatInstrumentValue(value, { kind: 'money', currency }).replace(/\.00$/, '')).join(' on ')
-
 const converted = (points: readonly SeriesPoint[], currency: string) => {
   return readerQuote({ counts: 'price', points, own: 'USD', reader: currency, convert: (own, reader) => inCurrency(own, reader), period: '1D', style: PRICE_ONLY })
 }
 
-const weightIn = (key: PlaceKey) => sum(COMPANIES.map(({ code, sector, weight }) => (weight * (earnsOf(code, sector)[key] ?? 0)) / 100)) + sum(sectorKeys.map((sector) => (REST[sector] * (earnsOf('', sector)[key] ?? 0)) / 100))
-const holding = (code: string) => COMPANIES.find((company) => company.code === code)!.weight.toFixed(1)
-
 /** The largest companies on each date, and today's ten. */
 const LARGEST_TEN = round(sum(COMPANIES.slice(0, 10).map((company) => company.weight)))
-
-const factsIn = (currency: string): InstrumentFact[] => [
-  { key: 'cost', label: 'Yearly cost', value: { number: 0.14, unit: COST }, note: costNote(0.14, currency) },
-  { key: 'size', label: 'Fund size', value: { number: amountIn(SIZE, currency), unit: { kind: 'money-compact', currency } } },
-  { key: 'inside', label: 'Companies', value: { number: FUND_COUNT, unit: { kind: 'count' } }, note: `${LARGEST_TEN.toFixed(0)}% in 10 of them` },
-  { key: 'paid', label: 'Payouts, 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
-  { key: 'gap', label: 'Gap to index a year', value: { number: YEARLY_GAP, unit: { kind: 'points' }, signed: 'neutral' }, note: '5 years' },
-  rangeFact(inCurrency(PRICE, currency, 2), '1Y', { kind: 'money', currency }),
-]
-
-/** A company's price from its own money into the reader's. */
-const inReader = (points: readonly SeriesPoint[], own: string, reader: string) => {
-  const rate = new Map(rateBetween(own, reader).map((point) => [point.date, point.value]))
-  return points.map(({ date, value }) => ({ date, value: value * rate.get(date)! }))
-}
-
-const connectionsIn = (currency: string): Connection[] => {
-  const trend = (points: readonly SeriesPoint[], style: typeof PRICE_CHANGE | typeof PRICE_ONLY = PRICE_CHANGE) => trendOver(inCurrency(points, currency), '1Y', currency === 'USD' ? style : { ...style, basis: `price${inMoney(currency)}` })
-  const euro = EURO.series[0].points
-  return [
-    { key: 'QAQ', kind: 'company', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), basis: `${holding('QAQ')}% of the fund`, ...trendOver(inReader(priceOf('QAQ'), 'EUR', currency), '1Y', { ...PRICE_ONLY, basis: `price, in ${MONEY_NAMES[currency]}` }) },
-    { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: `${weightIn('us').toFixed(0)}% of its revenue is earned here` },
-    // The other money, for each reader: a euro has no price in euros.
-    currency === 'EUR'
-      ? { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: `${weightIn('us').toFixed(0)}% of its revenue is earned in it`, ...trend(euro.map(({ date }) => ({ date, value: 1 }))) }
-      : { key: 'euro', kind: 'currency', name: 'Euro', href: boardHref('currency', 'euro'), basis: `${weightIn('euro').toFixed(0)}% of its revenue is earned in it`, ...trend(euro) },
-    { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: `${holding('QANO')}% in Qa Northern Oil plc`, ...trend(OIL.series[0].points) },
-    { key: 'sp', kind: 'index', name: 'S&P 500', href: boardHref('index', 'sp-500'), basis: 'its US companies are members' },
-  ]
-}
-
-export const QAWLD: FundOverview = {
-  identity: {
-    kind: 'fund', name: FUND.identity.name, code: 'QAWLD', line: 'ETF', lineEnd: 'follows the Qa World Index',
-    ...converted(PRICE, 'USD'),
-    views: [{ for: { currency: 'EUR' }, ...converted(PRICE, 'EUR') }],
-  },
-  facts: byCurrency(factsIn),
-  currencies: ['USD', 'EUR'],
-  amount: 10_000,
-  growth: historyViews(GROWTH, 10_000, ['1W', '1M', '1Y', '5Y', '10Y', 'All']),
-  moves: byCurrency(movesIn),
-  periods: PERIODS,
-  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, price${inMoney(currency)}`, strong: 30 })),
-  similar: byCurrency((currency) => similarIn(SIMILAR, currency)),
-  connections: byCurrency(connectionsIn),
-}
 
 /* ---------- Holdings ---------- */
 
@@ -279,7 +221,7 @@ export function sharesThrough(now: readonly { key: string; name: string; weight:
     return { date, rows: now.map((part, order) => ({ key: part.key, name: part.name, href: part.href, value: values[order], latest: part.weight })).sort((a, b) => b.value - a.value) }
   })
 }
-const countries = [...new Set(COMPANIES.map((company) => company.base)), 'other' as const].map((key) => ({
+export const countries = [...new Set(COMPANIES.map((company) => company.base)), 'other' as const].map((key) => ({
   key, name: PLACES[key], href: placeHref(key),
   weight: round(sum(COMPANIES.filter((company) => company.base === key).map((company) => company.weight)) + NOT_LISTED * (REST_HOMES[key] ?? 0)),
 })).sort((a, b) => b.weight - a.weight)
@@ -324,10 +266,15 @@ const OTHER_WEIGHTS: Record<string, (company: (typeof COMPANIES)[number]) => num
   QADIV: (company) => (['finance', 'energy', 'utilities', 'health'].includes(company.sector) ? round(company.weight * 1.6 * (0.5 + (seedOf(company.code) % 100) / 100)) : 0),
   QAEUR: (company) => (['euro', 'uk', 'switzerland', 'denmark'].includes(company.base) ? round(company.weight * 2.6) : 0),
 }
+/** What the companies a fund shares with QAWLD did in a year, by its own weights. */
+export const sharedYear = (code: string, currency: string) => {
+  const held = DID['1Y'].listed.map((company) => ({ weight: OTHER_WEIGHTS[code](company), change: yearIn(company.dollars, currency) }))
+  return round(sum(held.map(({ weight, change }) => weight * change)) / sum(held.map(({ weight }) => weight)), 1)
+}
 const PEER_NAMES: Record<string, string> = { QA500: FUND_NAMES.QA500, QATEC: FUND_NAMES.QATEC, QADIV: FUND_NAMES.QADIV, QAEUR: FUND_NAMES.QAEUR }
 /** What the unlisted small companies add to the shared part, and how many names. */
 const SMALL: Record<string, [weight: number, names: number]> = { QA500: [round(NOT_LISTED * REST_HOMES.us!), 383], QATEC: [REST.tech, 96], QADIV: [4.1, 88], QAEUR: [5.4, 214] }
-const sharedWith = (code: string) => {
+export const sharedWith = (code: string) => {
   const both = COMPANIES.map((company) => ({ company, own: company.weight, other: OTHER_WEIGHTS[code](company) })).filter((row) => row.other > 0)
   return {
     shared: round(sum(both.map((row) => Math.min(row.own, row.other))) + SMALL[code][0], 1), names: both.length + SMALL[code][1],
@@ -377,6 +324,40 @@ export const QAWLD_HOLDINGS_IN: Readonly<Record<string, FundHoldings>> = byCurre
   },
 }))
 export const QAWLD_HOLDINGS = QAWLD_HOLDINGS_IN.USD
+
+/* ---------- The first chapter ---------- */
+
+const PRICED = QAWLD_HOLDINGS.price.measures[0], IN_US = PAST.find((grouping) => grouping.key === 'country')!.frames.map(({ date, rows }) => ({ date, value: rows.find((row) => row.key === 'us')!.value }))
+const holdingsHref = boardHref('fund', 'qawld', 'holdings')
+/** Its return beside its index's, and the readings a world fund is studied by. */
+function studyIn(currency: string): StudyView {
+  const price = inCurrency(PRICE, currency), paid = paidThrough(inCurrency(PAYOUTS, currency), price), below = fallsOf(price).points, ten = CONCENTRATION[0].points
+  return {
+    ...begunTogether(LINES.map((line) => ({ ...line, points: inCurrency(line.points, currency) })), 'with payouts'), unit: { kind: 'money', currency },
+    marks: happened('crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range',
+    measures: [
+      { key: 'priced', label: 'Valuation', name: 'Price to earnings of the holdings', href: holdingsHref, unit: { kind: 'index' }, points: PRICED.series.points, draw: 'steps', ...standing(PRICED.series.points) },
+      { key: 'paid', label: 'Payout yield', name: 'Payouts over 12 months, share of the price', href: boardHref('fund', 'qawld', 'income'), unit: { kind: 'percent', decimals: 2 }, points: paid, ...standing(paid) },
+      { key: 'below', label: 'Below high', name: 'Price below the last high', unit: PERCENT, points: below, ...standing(below) },
+      { key: 'ten', label: 'Largest 10', name: 'Weight of the 10 largest holdings', href: holdingsHref, unit: PERCENT, points: ten, ...standing(ten) },
+      { key: 'us', label: 'US weight', name: 'Weight of US companies', href: holdingsHref, unit: PERCENT, points: IN_US, ...standing(IN_US) },
+      { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: { kind: 'percent', decimals: 2 }, points: GAP, ...standing(GAP) },
+    ],
+  }
+}
+
+export const QAWLD: FundOverview = {
+  identity: {
+    kind: 'fund', name: FUND.identity.name, code: 'QAWLD', line: 'ETF', lineEnd: 'follows the Qa World Index',
+    ...converted(PRICE, 'USD'),
+    views: [{ for: { currency: 'EUR' }, ...converted(PRICE, 'EUR') }],
+  },
+  study: byCurrency(studyIn),
+  moves: byCurrency(movesIn),
+  periods: PERIODS,
+  inside: byCurrency((currency) => ({ date: LAST_DAY, groups: insideIn(currency), period: `in 1 year, price${inMoney(currency)}`, strong: 30 })),
+  similar: byCurrency((currency) => similarIn(SIMILAR, currency)),
+}
 
 /* ---------- Exposure ---------- */
 
@@ -603,7 +584,7 @@ function incomeIn(currency: string): FundIncome {
         quarterOf('2026-03-17', '2026-06-15', 'Jun 2026', 1001, paidOn('2026-06'), '2026-06-14', currency),
         quarterOf('2026-06-16', '2026-09-15', 'Sep 2026', 1003, paidOn('2026-09'), '2026-09-14', currency),
         quarterOf('2026-09-16', '2026-12-15', 'Dec 2026', 1005, paidOn('2026-12'), '2026-12-14', currency),
-        quarterOf('2026-12-16', '2027-03-15', 'Mar 2027', 1007, null, '2027-02-12', currency),
+        quarterOf('2026-12-16', NEXT_PAYOUT, 'Mar 2027', 1007, null, '2027-02-12', currency),
       ],
     },
   }

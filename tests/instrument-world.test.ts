@@ -249,7 +249,7 @@ test('a market has one return on every page, and the world lies between its part
   for (const from of ['2007-03-01', '2016-12-19', '2021-12-20', '2025-12-18']) assert.ok(Math.abs(since(FUND_PRICE, from) - since(besideMarket('world', 'USD'), from)) < 0.001)
   // Beside a country, with dividends, the world is what the fund returned.
   const from = '2025-12-18', window = country.returnWindow('japan', { currency: 'USD', beside: 'world', known: null }, from, '2026-12-18')
-  const fundYear = fund.QAWLD.growth.USD.nominal.ranges.find((range) => range.key === '1Y')!.changes.find((change) => change.series === 'return')!.value
+  const fundYear = fund.QAWLD.study.USD.ranges.find((range) => range.key === '1Y')!.changes.find((change) => change.series === 'return')!.value
   assert.ok(Math.abs(window.range.changes.find((change) => change.series === 'beside')!.value - fundYear) < 0.03)
 })
 

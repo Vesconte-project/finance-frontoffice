@@ -7,6 +7,10 @@ import type { Connection } from '../lib/instruments/view'
 import { GRADES, oilOverview, oilStudy } from '../lib/qa/instruments/commodity'
 import { COUNTRY_CHOICES, countryMap, countryOverview, countryRanking, countryStudy, marketFrame, type CountryChoice } from '../lib/qa/instruments/country'
 import { PRICE_ONLY } from '../lib/qa/instruments/derive'
+import { QAWLD } from '../lib/qa/instruments/fund'
+import { QABND } from '../lib/qa/instruments/fund-bond'
+import { SP500 } from '../lib/qa/instruments/index-fund'
+import { AROUND_QABND, AROUND_QAWLD } from '../lib/qa/instruments/related-funds'
 import { LAST_DAY } from '../lib/qa/instruments/seed'
 
 const CHOICES: CountryChoice[] = COUNTRY_CHOICES.portugal.codes.flatMap((currency) => [null, ...COUNTRY_CHOICES.portugal.known].map((known) => ({ currency, beside: null, known })))
@@ -41,7 +45,12 @@ test('oil: the readings of the first chapter hold for both grades', () => {
   for (const grade of GRADES) check(grade, oilStudy(grade), LAST_DAY)
 })
 
-const PAGES: [string, readonly Connection[]][] = [['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections]]
+test('funds and the index: the readings of the first chapter hold in every currency', () => {
+  for (const [name, study] of [['QAWLD', QAWLD.study], ['QABND', QABND.study], ['S&P 500', SP500.study]] as const) for (const [currency, view] of Object.entries(study)) check(`${name} ${currency}`, view, LAST_DAY)
+})
+
+const PAGES: [string, readonly Connection[]][] = [['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections],
+  ...['USD', 'EUR'].flatMap((currency): [string, readonly Connection[]][] => [[`QAWLD ${currency}`, AROUND_QAWLD[currency].connections], [`QABND ${currency}`, AROUND_QABND[currency].connections], [`S&P 500 ${currency}`, SP500.connections[currency]]])]
 for (const [name, connections] of PAGES) {
   test(`${name}: the wheel holds one kind of thing, each once and in one sector`, () => {
     const groups = relatedGroups(connections), drawn = groups.flatMap(({ items }) => items)
