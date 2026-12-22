@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { FAILED_WEEK, FULL_WEEK } from './fixtures/calendar.mjs'
+import { CUT_WEEK, FAILED_WEEK, FULL_WEEK } from './fixtures/calendar.mjs'
 
 /**
  * The public calendar: week and month views for everyone. Runs anonymously against the
@@ -137,6 +137,18 @@ test('a week that failed to load says so, and never that it is empty', async ({ 
   await expect(page.getByRole('group', { name: 'Days of the week' })).toBeVisible()
 })
 
+test('a week read in part never says that nothing matches', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/calendar/earnings?week=${CUT_WEEK}`)
+  const calendar = page.getByRole('region', { name: 'Event calendar' })
+  await expect(calendar.getByText('Missing this week: Economy and some other events.')).toBeVisible()
+  await expect(calendar.getByText('Events missing', { exact: true }).first()).toBeVisible()
+  await page.getByRole('group', { name: 'Sector' }).getByRole('button', { name: 'Finance' }).click()
+  await expect(page).toHaveURL(/[?&]sector=finance/)
+  await expect(calendar.getByText('Events missing', { exact: true })).toHaveCount(5)
+  await expect(calendar.getByText(/No match|Nothing matches/)).toHaveCount(0)
+})
+
 test('another week and month are public without an account', async ({ page, request }) => {
   const body = await (await request.get(`/calendar?week=${monday(1)}`)).text()
   expect(body.match(STOCK_EVENT_LINK)?.length ?? 0).toBeGreaterThan(0)
@@ -183,11 +195,42 @@ test('the keyboard and the browser’s back keep their place', async ({ page }) 
   await expect(page).toHaveURL(week)
   await expect(calendar.getByRole('button', { name: /^Tuesday, / })).toBeFocused()
   await expect(calendar.getByRole('button', { name: 'Back to week' })).toHaveCount(0)
+
+  // A header menu open over the day takes the first Escape.
+  await calendar.getByRole('button', { name: /^Tuesday, / }).click()
+  const menu = page.locator('header button[aria-expanded]:visible').first()
+  await menu.click()
+  await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(page).toHaveURL(/[?&]day=/)
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(week)
+})
+
+test('a day opened from the month closes to its week, whatever was opened before', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(`/calendar?view=month&month=${FULL_WEEK.slice(0, 7)}`)
+  const calendar = page.getByRole('region', { name: 'Event calendar' })
+  const back = calendar.getByRole('button', { name: 'Back to week' })
+  await calendar.getByRole('link', { name: /^Friday, .*, 160 events$/ }).click()
+  await back.click()
+  await expect(page).toHaveURL(`/calendar?week=${FULL_WEEK}`)
+  await calendar.getByRole('button', { name: /^Thursday, / }).click()
+  await expect(back).toBeVisible()
+  // Back over the opened day, then over the week, to the month.
+  await page.goBack()
+  await expect(back).toHaveCount(0)
+  await page.goBack()
+  await calendar.getByRole('link', { name: /^Tuesday, .*, 160 events$/ }).click()
+  await back.click()
+  await expect(page).toHaveURL(`/calendar?week=${FULL_WEEK}`)
 })
 
 test('filters that leave nothing say so, never that companies have no dates', async ({ page }) => {
   for (const [from, to] of [
     [`/calendar/macro?sector=health&week=${monday(1)}`, `/calendar?week=${monday(1)}`],
+    [`/calendar/macro?sector=health&view=month&month=${monday(1).slice(0, 7)}`, `/calendar?view=month&month=${monday(1).slice(0, 7)}`],
     [`/calendar/earnings?sector=finance&view=month&month=${monday(1).slice(0, 7)}`, `/calendar?view=month&month=${monday(1).slice(0, 7)}`],
   ]) {
     await page.goto(from)

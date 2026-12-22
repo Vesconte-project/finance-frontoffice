@@ -52,7 +52,7 @@ function FailedCalendar({ result, signedIn, here }: { result: CalendarResult; si
 /** What a read is known to lack, in one sentence. */
 function missingText({ missingKinds, truncated }: CalendarResult, period: string): string | null {
   const kinds = CALENDAR_CATEGORIES.flatMap((item) => missingKinds.includes(item.key) ? [item.label] : [])
-  if (kinds.length) return `Missing this ${period}: ${kinds.join(', ')}.`
+  if (kinds.length) return `Missing this ${period}: ${kinds.join(', ')}${truncated ? ' and some other events' : ''}.`
   return truncated ? `Some events of this ${period} are missing.` : null
 }
 
@@ -98,7 +98,8 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
   const companies = keepCompanies(fetched.events, kept)
   // Without a single known sector the colours name nothing, and a filter would only empty the page.
   const sectors = companies.some((event) => sectorKey(event.sector) !== null)
-  const sector = sectors ? focusQuery.sector : undefined
+  // A month of releases alone has no company to know it by: a sector asks for none of them.
+  const sector = sectors || (isMonth && category === 'macro') ? focusQuery.sector : undefined
   // As in the week, the watchlist asks about companies, so releases step aside.
   const listed = isMonth && focus.kind === 'watchlist' && kept ? companies.filter((event) => event.symbol) : companies
   const events = isMonth ? keepSector(listed, sector) : listed
@@ -127,6 +128,7 @@ export default async function CalendarLanding({ frame, query }: { frame: Calenda
       note={note}
       missing={missing}
       missingKinds={fetched.missingKinds}
+      truncated={fetched.truncated}
       failed={fetched.available ? null : <FailedCalendar result={fetched} signedIn={signedIn} here={here} />}
       after={!isMonth && fetched.available && !kept && week >= thisWeek && reporting < LIGHT_WEEK ? <Suspense fallback={null}><NextReports week={week} /></Suspense> : null}
     >

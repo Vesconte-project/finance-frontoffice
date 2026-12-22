@@ -114,16 +114,17 @@ export default function WeekBoard({ days, today, filtered, partial, day, onDay, 
     onDay(date, wide)
   }
   const close = () => onDay(null)
-  // A circle takes no focus, so Escape is heard on the page while a day is open.
+  // A circle takes no focus, so Escape is heard on the page while a day is open. It is heard
+  // first, while a dialog or a header menu it also closes still shows that it is open.
   useEffect(() => {
     if (!wide || !day) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[role="dialog"], dialog[open]')) return
+      if (event.key !== 'Escape' || document.querySelector('[role="dialog"], dialog[open], header [aria-expanded="true"]')) return
       if (event.target instanceof HTMLInputElement) return
       onDay(null)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   })
 
   const step = (by: 1 | -1) => {

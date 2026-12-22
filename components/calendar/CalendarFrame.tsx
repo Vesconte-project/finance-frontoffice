@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { useMemo, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useMemo, useState, useTransition, type ReactNode } from 'react'
 import CalendarHead from '@/components/calendar/CalendarHead'
 import SectorKeys from '@/components/calendar/SectorKeys'
 import WeekBoard, { WeekSkeleton } from '@/components/calendar/WeekBoard'
@@ -37,6 +37,8 @@ type CalendarFrameProps = CalendarFrameBase & {
   missing?: string | null
   /** The types that did not load, so that none of them is counted as nothing. */
   missingKinds?: CalendarCategory[]
+  /** The read was cut short, so any type may lack events. */
+  truncated?: boolean
   failed?: ReactNode
   after?: ReactNode
   /** The month's grid. */
@@ -44,6 +46,13 @@ type CalendarFrameProps = CalendarFrameBase & {
 }
 
 type Target = { view: CalendarView; week: string; month: string }
+
+/**
+ * A day opened over its week is its own entry in the browser's history, and that entry carries
+ * the address under it. Kept there and not in the page, it is gone or back with the entry itself.
+ */
+type DayEntry = { openedFrom?: string }
+const openedFrom = () => (window.history.state as DayEntry | null)?.openedFrom
 
 const KINDS = new Set<string>(['earnings', 'dividends', 'macro'])
 
@@ -53,15 +62,13 @@ const KINDS = new Set<string>(['earnings', 'dividends', 'macro'])
  * open day only filter what is already here, and live in the address so that a link or the
  * back button returns to the same view.
  */
-export default function CalendarFrame({ view, week, month, thisWeek, today, signedIn, events, watchlist = null, sectors = true, emptyMonth = false, note, missing, missingKinds = [], failed, after, children }: CalendarFrameProps) {
+export default function CalendarFrame({ view, week, month, thisWeek, today, signedIn, events, watchlist = null, sectors = true, emptyMonth = false, note, missing, missingKinds = [], truncated = false, failed, after, children }: CalendarFrameProps) {
   const router = useRouter()
   const pathname = usePathname()
   const search = useSearchParams()
   const [moving, startMoving] = useTransition()
   const [target, setTarget] = useState<Target | null>(null)
   const [find, setFind] = useState('')
-  /** The week's address before a day was opened over it: the entry the browser's back returns to. */
-  const openedFrom = useRef<string | null>(null)
 
   const segment = pathname.split('/')[2] ?? ''
   const kind: BoardKind = KINDS.has(segment) ? segment as BoardKind : 'all'
@@ -95,7 +102,6 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     focus: overrides.focus ?? focus,
   })
   const move = (to: Target, href = hrefTo(to)) => {
-    openedFrom.current = null
     setTarget(to)
     startMoving(() => router.push(href, { scroll: false }))
   }
@@ -111,15 +117,13 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
     }
     const href = calendarHref(address)
     if (step) {
-      openedFrom.current = calendarHref({ ...address, day: null })
-      window.history.pushState(null, '', href)
+      window.history.pushState({ openedFrom: calendarHref({ ...address, day: null }) } satisfies DayEntry, '', href)
       return
     }
     // Closing the day undoes the step that opened it, unless the filters moved on in between.
-    const undo = next.day === null && openedFrom.current === href
-    if (next.day === null) openedFrom.current = null
-    if (undo) window.history.back()
-    else window.history.replaceState(null, '', href)
+    const under = openedFrom()
+    if (next.day === null && under === href) window.history.back()
+    else window.history.replaceState(address.day && under ? { openedFrom: under } satisfies DayEntry : null, '', href)
   }
 
   const here: Target = { view, week, month }
@@ -135,7 +139,7 @@ export default function CalendarFrame({ view, week, month, thisWeek, today, sign
   const link = (to: Target | null) => to ? { href: hrefTo(to), go: () => move(to) } : null
   const related = signedIn && days ? namedCompany(days, find) : null
   // Whether what the filters ask for may be incomplete: a type that did not load, or a read cut short.
-  const partial = Boolean(missing) && (missingKinds.length === 0 || (kind === 'all' ? true : missingKinds.includes(kind)))
+  const partial = truncated || (kind === 'all' ? missingKinds.length > 0 : missingKinds.includes(kind))
   const nothing = visible !== null && !visible.some((day) => day.companies.length + day.releases.length > 0)
 
   return (

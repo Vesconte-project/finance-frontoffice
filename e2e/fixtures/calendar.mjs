@@ -20,9 +20,10 @@ function midMonth(ahead) {
   return shift(day.toISOString().slice(0, 10), -((day.getUTCDay() + 6) % 7))
 }
 
-/** Weeks with a fixed behaviour: one whose read fails, and one with more events than a read returns. */
+/** Weeks with a fixed behaviour: one whose read fails, one with more events than a read returns, and one read without its releases and cut short. */
 export const FULL_WEEK = midMonth(2)
 export const FAILED_WEEK = midMonth(3)
+export const CUT_WEEK = midMonth(4)
 // As the API does: a read holds this many events, keeps the latest, and may not say it was cut (ENG-1372).
 const READ_LIMIT = 500
 
@@ -53,6 +54,7 @@ export function calendarFixture(startDate, endDate, category = 'all') {
     if (weekday === 4) rows.push({ ...EMPTY, domain: 'economicReleases', eventId: `fx-m-${date}`, symbol: null, eventType: 'release', title: 'Synthetic labour release', occursAt: `${date}T12:30:00Z`, occursAtRole: 'scheduled_release_timestamp_utc', source: 'fixture' })
   }
   const kind = (row) => row.domain === 'economicReleases' ? 'macro' : row.domain === 'earningsEvents' ? 'earnings' : 'dividends'
-  const filtered = category === 'all' ? rows : rows.filter((row) => kind(row) === category)
-  return { available: true, reason: null, unavailableDomains: [], truncated: false, snapshotMode: 'latest', isPointInTime: false, count: Math.min(filtered.length, READ_LIMIT), rows: filtered.slice(-READ_LIMIT) }
+  const cut = startDate >= CUT_WEEK && endDate < shift(CUT_WEEK, 7)
+  const filtered = rows.filter((row) => (category === 'all' || kind(row) === category) && !(cut && kind(row) === 'macro'))
+  return { available: true, reason: null, unavailableDomains: cut ? ['economicReleases'] : [], truncated: cut, snapshotMode: 'latest', isPointInTime: false, count: Math.min(filtered.length, READ_LIMIT), rows: filtered.slice(-READ_LIMIT) }
 }
