@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
@@ -52,6 +52,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   sizeUnit?: InstrumentUnit
 }) {
   const [active, setActive] = useState<string | null>(null)
+  // Whether the touch in progress only reads: it landed on a dot that was not being read.
+  const reads = useRef(false)
   const clear = useCallback(() => setActive(null), [])
   const ref = useDismiss<HTMLDivElement>(active !== null, clear)
   const placed = useMemo(() => items.flatMap((item) => (item.x === null || item.y === null ? [] : [{ ...item, x: item.x, y: item.y }])).sort((a, b) => a.x - b.x || a.y - b.y), [items])
@@ -157,7 +159,16 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                   width={width}
                   height={height}
                   className={styles.svg}
-                  onPointerDown={read}
+                  onPointerDown={(event) => {
+                    const frame = event.currentTarget.getBoundingClientRect()
+                    const nearest = nearestPlace(places, event.clientX - frame.left, event.clientY - frame.top, 44)
+                    reads.current = event.pointerType === 'touch' && (nearest === -1 || placed[nearest].key !== active)
+                    read(event)
+                  }}
+                  onClickCapture={(event) => {
+                    if (reads.current) event.preventDefault()
+                    reads.current = false
+                  }}
                   onPointerMove={read}
                   onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}
                 >
