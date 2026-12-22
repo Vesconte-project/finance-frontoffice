@@ -14,10 +14,11 @@ export type InstrumentUnit =
   | { kind: 'money-compact'; currency: string }
   /** An exchange rate, four decimals, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
-  | { kind: 'percent' }
+  /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
+  | { kind: 'percent'; decimals?: number }
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number }
-  | { kind: 'index' }
+  | { kind: 'index'; decimals?: number }
   | { kind: 'count' }
 
 /** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */

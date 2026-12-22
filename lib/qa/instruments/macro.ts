@@ -196,7 +196,7 @@ const QA_OIL = dailySeries('2024-12-18', { seed: 63, noise: 0.03, through: [['20
 
 export const INFLATION_CONNECTIONS: Connection[] = [
   { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the prices are paid there' },
-  { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'aims for 2% a year', ...trendOver(POLICY_MONTHS, '1Y', RATE_CHANGE) },
+  { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'aims for 2% a year', ...trendOver(POLICY_MIDDLE, '1Y', RATE_CHANGE) },
   { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(TEN_YEAR, '1Y', RATE_CHANGE) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'the prices are in it', ...trendOver(DOLLAR, '1Y', PRICE_CHANGE) },
   { key: 'oil', kind: 'commodity', name: 'Crude oil', href: boardHref('commodity', 'crude-oil'), basis: 'energy is 6.9% of the index', ...trendOver(QA_OIL, '1Y', PRICE_CHANGE) },

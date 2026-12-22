@@ -1,4 +1,4 @@
-import ViewControls from '@/components/charts/ViewControls'
+import TabViews from '@/components/instruments/economy/TabViews'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
 import IndicatorMarkets from '@/components/instruments/economy/IndicatorMarkets'
 import IndicatorOverview from '@/components/instruments/economy/IndicatorOverview'
@@ -15,7 +15,7 @@ const known = knownOnChoice(KNOWN_DATES)
 const boards: InstrumentBoards = {
   'us-inflation': {
     identity: INFLATION_IDENTITY,
-    control: <ViewControls views={[beside, known]} />,
+    control: <TabViews first={[beside, known]} tabs={{ releases: [known], markets: [known] }} />,
     tabs: {
       overview: () => (
         <IndicatorOverview

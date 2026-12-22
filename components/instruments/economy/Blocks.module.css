@@ -292,3 +292,19 @@
 .dotOfPart[data-part='1'] {
   background: var(--line-strong);
 }
+
+/* Three small charts of the same two things. */
+.thirds {
+  display: grid;
+  gap: 1.25rem 2rem;
+}
+
+.thirds > section {
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .thirds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
