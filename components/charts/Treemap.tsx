@@ -74,7 +74,7 @@ function layout(groups: readonly TreemapGroup[], period: string | undefined, wid
  *
  * Usage: `<Treemap ariaLabel="Fund by sector" groups={groups} date="2026-12-18" period="in 1 year" />`
  */
-export default function Treemap({ groups: given, ariaLabel, date, period, tint = 'one', strong = 10, memberName = 'Company', height = 'clamp(22rem, 14rem + 18vw, 32rem)' }: {
+export default function Treemap({ groups: given, ariaLabel, date, period, periodInTitle = false, tint = 'one', strong = 10, memberName = 'Company', height = 'clamp(22rem, 14rem + 18vw, 32rem)' }: {
   /** Largest first; the part not disclosed is a group of its own, with one member of `kind: 'unknown'`. */
   groups: readonly TreemapGroup[]
   ariaLabel: string
@@ -82,6 +82,8 @@ export default function Treemap({ groups: given, ariaLabel, date, period, tint =
   date: InstrumentDate
   /** What the returns cover, "in 1 year". Without it tiles carry no return. */
   period?: string
+  /** The panel's heading says the period, so the key leaves it out and keeps to one line on a phone. */
+  periodInTitle?: boolean
   /** Without `period`: one colour for every tile, or a shade for each group. */
   tint?: 'one' | 'group'
   /** From this return on, up or down, a tile takes the full shade. In percent. */
@@ -127,12 +129,12 @@ export default function Treemap({ groups: given, ariaLabel, date, period, tint =
   return (
     <div className={styles.root} data-treemap={period ? 'return' : 'weight'}>
       {period ? (
-        <ul className={styles.key} aria-label={`Return ${period}`}>
-          <li><i data-step="-2" aria-hidden="true" />{formatAxisValue(-fallOf(strong), PERCENT)} or lower</li>
+        <ul className={styles.key} data-short={periodInTitle ? '' : undefined} aria-label={`Return ${period}`}>
+          <li><i data-step="-2" aria-hidden="true" />{formatAxisValue(-fallOf(strong), PERCENT)}<span> or lower</span></li>
           <li><i data-step="-1" aria-hidden="true" />Down</li>
           <li><i data-step="1" aria-hidden="true" />Up</li>
-          <li><i data-step="2" aria-hidden="true" />+{formatAxisValue(strong, PERCENT)} or higher</li>
-          <li className={styles.period}>{period}</li>
+          <li><i data-step="2" aria-hidden="true" />+{formatAxisValue(strong, PERCENT)}<span> or higher</span></li>
+          {periodInTitle ? null : <li className={styles.period}>{period}</li>}
         </ul>
       ) : null}
 

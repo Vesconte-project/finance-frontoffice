@@ -73,6 +73,18 @@
   background: var(--fill);
 }
 
+/* A phone writes the two ends of the scale alone; they are still read out whole. */
+@container treemap (width < 36rem) {
+  .key[data-short] li > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .period {
   color: var(--text-small);
 }
