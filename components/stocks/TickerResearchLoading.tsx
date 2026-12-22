@@ -1,5 +1,6 @@
 'use client'
 
+import { useLayoutEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 import ResearchViewShell from '@/components/stocks/ResearchViewShell'
 import {
@@ -24,12 +25,42 @@ function destination(pathname: string) {
   }
 }
 
+const endless = (animation: Animation) => animation.effect?.getTiming().iterations === Infinity
+
+// When the last mark left the page, and where its beat was.
+let left: { at: number; beat: Animation['startTime'] } | null = null
+const HANDOVER_MS = 100
+
+/**
+ * The layout waits for the company, then the page for its data: two boundaries, one mark to the reader.
+ * The second takes over where the first was instead of fading in again.
+ */
+function useOneMark() {
+  const ref = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const mark = ref.current
+    if (!mark) return
+    const from = left && performance.now() - left.at < HANDOVER_MS ? left : null
+    if (from) {
+      for (const animation of mark.getAnimations({ subtree: true })) {
+        if (!endless(animation)) animation.finish()
+        else if (from.beat !== null) animation.startTime = from.beat
+      }
+    }
+    return () => {
+      left = { at: performance.now(), beat: mark.getAnimations({ subtree: true }).find(endless)?.startTime ?? null }
+    }
+  }, [])
+  return ref
+}
+
 export default function TickerResearchLoading() {
+  const mark = useOneMark()
   const pathname = usePathname()
   const { title, announce } = destination(pathname)
 
   const indicator = (
-    <section className={styles.root} data-ticker-research-loading="">
+    <section ref={mark} className={styles.root} data-ticker-research-loading="">
       <LoadingPulse label={`Loading ${announce}`} />
     </section>
   )

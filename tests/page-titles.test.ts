@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { brandedTitle, companyTabTemplate, companyTitle, HOME_TITLE, PAGE_TITLE_TEMPLATE, tickerFromParam } from '../lib/page-title'
+import { brandedTitle, companyTabTemplate, companyTitle, HOME_TITLE, PAGE_TITLE_TEMPLATE, tickerFromParam, waitingTitle } from '../lib/page-title'
 
 const HOMEPAGE = join('app', '(marketing)', 'page.tsx')
 const pages = readdirSync('app', { recursive: true, encoding: 'utf8' })
@@ -88,4 +88,11 @@ test('the ticker in the address is read as written, and a broken address does no
   assert.equal(tickerFromParam('amzn'), 'AMZN')
   assert.equal(tickerFromParam('%5Egspc'), '^GSPC')
   assert.equal(tickerFromParam('%E0%A4%A'), '%E0%A4%A')
+})
+
+test('while a page loads, a company\'s tab says its ticker and any other tab the brand', () => {
+  assert.equal(waitingTitle('/stocks/kbh'), 'KBH · Vesconte')
+  assert.equal(waitingTitle('/stocks/QANV-B.CO/financials'), 'QANV-B.CO · Vesconte')
+  assert.equal(waitingTitle('/stocks'), 'Vesconte')
+  assert.equal(waitingTitle('/lab/runs/1'), 'Vesconte')
 })

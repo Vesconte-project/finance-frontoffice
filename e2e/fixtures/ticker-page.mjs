@@ -27,6 +27,8 @@ const FIXTURE_TICKERS = {
   QA30: {name:'Qa Thirty Five Years Inc.',price:40,change:0,changePercent:0,marketCapText:'$1B'},
   // ENG-272: the complete history streams after the page. QASLOW's arrives late, QAFAIL's never.
   QASLOW: {name:'Qa Slow History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
+  // Its summary arrives late, and the overview's title waits for it (e2e/page-titles.spec.ts).
+  QAWAIT: {name:'Qa Late Summary Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QARECOVER: {name:'Qa Recovered History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   QAFAIL: {name:'Qa Failed History Inc.',price:42,change:0,changePercent:0,marketCapText:'$1B'},
   // Fundamentals by year and by quarter: a foreign private issuer (20-F) that reports years only.

@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import TickerResearchLoading from '@/components/stocks/TickerResearchLoading'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { getTickerPageSummary } from '@/lib/ticker-data'
@@ -40,5 +41,5 @@ async function ResolvedLifecycleContent({ params, children }: StockTickerLayoutP
 }
 
 export default function StockLifecycleContent(props: StockTickerLayoutProps) {
-  return <Suspense fallback={<p role="status">Loading ticker data…</p>}><ResolvedLifecycleContent {...props} /></Suspense>
+  return <Suspense fallback={<TickerResearchLoading />}><ResolvedLifecycleContent {...props} /></Suspense>
 }

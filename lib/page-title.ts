@@ -26,6 +26,12 @@ export function tickerFromParam(param: string): string {
   }
 }
 
+/** What the tab says until a page's own title arrives: the ticker on a company's pages, the brand elsewhere. */
+export function waitingTitle(pathname: string): string {
+  const ticker = /^\/stocks\/([^/]+)/.exec(pathname)?.[1]
+  return ticker ? brandedTitle(tickerFromParam(ticker)) : HOME_TITLE
+}
+
 /** A company's tabs: "AMZN Financials · Vesconte". The page's title is only the tab's name. */
 export function companyTabTemplate(ticker: string): string {
   return `${ticker} ${PAGE_TITLE_TEMPLATE}`
