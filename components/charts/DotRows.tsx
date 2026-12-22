@@ -66,7 +66,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   return (
     <div className={styles.root} data-dot-rows={dense ? 'dense' : ''} data-ends={ends ? 'true' : undefined}>
       <ChartLegend label="Marks" items={[
-        ...legend.map((item) => ({ key: item.label, label: item.label, look: item.look })),
+        ...legend.map((item) => ({ key: item.label, label: item.label, look: item.look === 'ring' ? 'inkRing' as const : item.look })),
         ...(reference ? [{ key: 'reference', label: reference.label, look: 'reference' as const }] : []),
       ]} />
       <div ref={ref} className={styles.frame} role="group" aria-label={ariaLabel} data-swipe-ignore="" {...handlers}>
@@ -123,7 +123,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
             rows={own
               ? [{ key: own.key, label: own.label, value: written(own.value) }]
               : [
-                ...read.marks.map((mark) => ({ key: mark.key, label: mark.label, look: mark.look, value: written(mark.value), note: mark.note })),
+                ...read.marks.map((mark) => ({ key: mark.key, label: mark.label, look: mark.look === 'ring' ? 'inkRing' as const : mark.look, value: written(mark.value), note: mark.note })),
                 ...(read.span ? [{ key: 'span', label: read.span.label, look: 'band' as const, value: `${written(read.span.low)} to ${written(read.span.high)}` }] : []),
               ]}
             note={own?.note}

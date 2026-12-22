@@ -29,7 +29,7 @@ const LOOKS: readonly MarkLook[] = ['measure', 'ink', 'quiet']
  * Usage: `<CurveChart ariaLabel="US government yields by maturity" unit={{ kind: 'percent' }}
  *   terms={terms} lines={[now, yearAgo]} history={snapshots} />`
  */
-export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, history = [], historyLabel = 'Curve on', stepped = false, reference, minorKeys, missing = 'Not issued' }: {
+export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, history = [], historyLabel = 'Curve on', stepped = false, reference, minorKeys, missing = 'Not issued', date, onDateChange, close = false }: {
   /** Nearest first. */
   terms: readonly CurveTerm[]
   /** One to three. The first is the subject. */
@@ -48,8 +48,14 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
   minorKeys?: readonly string[]
   /** Why a term can have no value, 1–3 words. */
   missing?: string
+  /** The date the slider stands on, when another block can choose it; with `onDateChange`. */
+  date?: string
+  onDateChange?: (date: string) => void
+  /** At the last date, a scale that fits the lines drawn; the one of all dates once the slider moves. */
+  close?: boolean
 }) {
-  const [at, setAt] = useState(history.length - 1)
+  const [ownAt, setAt] = useState(history.length - 1)
+  const at = date === undefined ? Math.min(ownAt, history.length - 1) : Math.max(0, history.findIndex((item) => item.date === date))
   const [index, setIndex] = useState<number | null>(null)
   const clear = useCallback(() => setIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
@@ -57,10 +63,11 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
   const snapshot = history[at]
   const drawn = snapshot ? lines.map((line, order) => (order === 0 ? { ...line, ...snapshot, label: at === history.length - 1 ? line.label : 'Chosen date' } : line)) : lines
   // One scale for every date the slider can reach: the curve moves, the ruler does not.
+  const near = close && at === history.length - 1
   const [floor, ceiling] = useMemo(() => {
-    const all = [...lines, ...history].flatMap((line) => Object.values(line.values)).filter((value): value is number => value !== null)
+    const all = [...lines, ...(near ? [] : history)].flatMap((line) => Object.values(line.values)).filter((value): value is number => value !== null)
     return domainOf(reference ? [...all, reference.value] : all)
-  }, [lines, history, reference])
+  }, [lines, history, reference, near])
 
   const rowsAt = (term: CurveTerm) => drawn.map((line, order) => {
     const value = line.values[term.key] ?? null
@@ -185,7 +192,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
         label={historyLabel}
         dates={history.map((item) => item.date)}
         date={history[at]?.date ?? ''}
-        onChange={(date) => setAt(history.findIndex((item) => item.date === date))}
+        onChange={(next) => { setAt(history.findIndex((item) => item.date === next)); onDateChange?.(next) }}
       />
       <ChartTable
         caption={ariaLabel}

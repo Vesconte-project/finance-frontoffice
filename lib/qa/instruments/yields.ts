@@ -4,7 +4,7 @@ import type { DotRow } from '../../instruments/charts-rows'
 import type { InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
-import { extraOver, HOMES, monthEnds, nameOf, NEIGHBOURS, POLICY, REAL, REAL_TERMS, round, SPREADS, TERMS, US, valueOn, worldYields, yieldOn, type TermKey } from './bonds'
+import { extraOver, HOMES, monthEnds, nameOf, NEIGHBOURS, POLICY, REAL, round, SPREADS, TERMS, US, valueOn, worldYields, yieldOn, type TermKey } from './bonds'
 import { COMPANIES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
 import { changeOver, latest, RATE_CHANGE, rangeFact, rangeOver, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
@@ -18,8 +18,10 @@ export const MATURITIES = ['2y', '5y', '10y', '30y'] as const
 type Maturity = (typeof MATURITIES)[number]
 const labelOf = (key: Maturity) => `${key.replace('y', '')}-year`
 const RANGES = ['1Y', '5Y', '10Y', 'All'] as const
+/** Half of a long line's points where the eye cannot tell; a monthly line keeps all. */
+const lighter = (points: readonly SeriesPoint[]) => (points.length < 1000 ? points : points.filter((point, index) => point.date >= '2025' || index % 2 === 0))
 const line = (key: string, label: string, points: readonly SeriesPoint[], ranges: readonly (typeof RANGES)[number][] = RANGES): BondLine => {
-  const series = { key, label, points }
+  const series = { key, label, points: lighter(points) }
   return { key, label, series, ranges: rangesFor([series], ranges, RATE_CHANGE) }
 }
 const byKey = <K extends string, T>(keys: readonly K[], make: (key: K) => T) => Object.fromEntries(keys.map((key) => [key, make(key)])) as Record<K, T>
@@ -43,13 +45,11 @@ export const IDENTITY: InstrumentIdentity = {
 const SLOPES = { '10y-2y': minus(US['10y'], US['2y']), '10y-3m': minus(US['10y'], US['3m']) }
 const EXTRA = byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => extraOver(place, term)))
 const NEXT_AUCTION = { date: '2026-12-22', name: '2-year' }
-/** Half of a long line's points where the eye cannot tell. */
-const lighter = (points: readonly SeriesPoint[]) => points.filter((point, index) => point.date >= '2025' || index % 2 === 0)
 
 const EVENTS: readonly Omit<YieldEvent, 'key'>[] = [
-  { date: '2026-10-02', kind: 'release', name: 'Jobs' }, { date: '2026-10-13', kind: 'auction', name: '10-year auction' }, { date: '2026-10-14', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-10-27', kind: 'auction', name: '5-year auction' }, { date: '2026-10-28', kind: 'decision', name: 'Fed decision', href: boardHref('central-bank', 'federal-reserve') },
-  { date: '2026-11-06', kind: 'release', name: 'Jobs' }, { date: '2026-11-10', kind: 'auction', name: '10-year auction' }, { date: '2026-11-12', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-11-24', kind: 'auction', name: '5-year auction' },
-  { date: '2026-12-04', kind: 'release', name: 'Jobs' }, { date: '2026-12-08', kind: 'auction', name: '10-year auction' }, { date: '2026-12-09', kind: 'decision', name: 'Fed decision', href: boardHref('central-bank', 'federal-reserve') }, { date: '2026-12-10', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') },
+  { date: '2026-10-01', kind: 'release', name: 'Factory survey' }, { date: '2026-10-02', kind: 'release', name: 'Jobs' }, { date: '2026-10-13', kind: 'auction', name: '10-year auction' }, { date: '2026-10-14', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-10-15', kind: 'auction', name: '30-year auction' }, { date: '2026-10-16', kind: 'release', name: 'Retail sales' }, { date: '2026-10-27', kind: 'auction', name: '5-year auction' }, { date: '2026-10-28', kind: 'decision', name: 'Fed decision', href: boardHref('central-bank', 'federal-reserve') },
+  { date: '2026-11-02', kind: 'release', name: 'Factory survey' }, { date: '2026-11-06', kind: 'release', name: 'Jobs' }, { date: '2026-11-10', kind: 'auction', name: '10-year auction' }, { date: '2026-11-12', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-11-13', kind: 'auction', name: '30-year auction' }, { date: '2026-11-17', kind: 'release', name: 'Retail sales' }, { date: '2026-11-24', kind: 'auction', name: '5-year auction' },
+  { date: '2026-12-01', kind: 'release', name: 'Factory survey' }, { date: '2026-12-04', kind: 'release', name: 'Jobs' }, { date: '2026-12-08', kind: 'auction', name: '10-year auction' }, { date: '2026-12-09', kind: 'decision', name: 'Fed decision', href: boardHref('central-bank', 'federal-reserve') }, { date: '2026-12-10', kind: 'release', name: 'Inflation', href: boardHref('macro', 'us-inflation') }, { date: '2026-12-11', kind: 'auction', name: '30-year auction' }, { date: '2026-12-15', kind: 'release', name: 'Retail sales' },
 ]
 const month = (key: string, label: string): YieldMonth => {
   const days = US['10y'].filter((point) => point.date.startsWith(key)).map((point) => point.date)
@@ -72,9 +72,9 @@ export const OVERVIEW: YieldsOverview = {
     { key: 'auction', label: 'Next auction', value: { date: NEXT_AUCTION.date }, note: NEXT_AUCTION.name },
   ],
   maturities: MATURITIES.map((key) => line(key, labelOf(key), US[key])),
-  policy: { key: 'policy', label: 'Fed rate', points: POLICY, draw: 'steps' },
+  policy: { key: 'policy', label: 'Fed rate', points: lighter(POLICY), draw: 'steps' },
   inflation: { ...INFLATION.series[0], label: 'Inflation', points: INFLATION.series[0].points.filter(({ date }) => date >= '1990') },
-  slopes: [line('10y-2y', '10-year minus 2-year', lighter(SLOPES['10y-2y'])), line('10y-3m', '10-year minus 3-month', lighter(SLOPES['10y-3m']))],
+  slopes: [line('10y-2y', '10-year minus 2-year', SLOPES['10y-2y']), line('10y-3m', '10-year minus 3-month', SLOPES['10y-3m'])],
   places: byKey(MATURITIES, (term) => worldYields(term).map((place) => ({ ...place, href: place.group === 'us' ? undefined : withViewParam(boardHref('yields', place.key), 'maturity', term === '10y' ? null : term) }))),
   groups: [{ key: 'all', label: 'All' }, { key: 'euro', label: 'Euro area' }, { key: 'europe', label: 'Other Europe' }, { key: 'other', label: 'Asia, Canada' }],
   homes: HOMES,
@@ -98,6 +98,7 @@ const snapshots = (curve: Partial<Record<TermKey, readonly SeriesPoint[]>>, date
   const by = Object.entries(curve).map(([key, points]) => [key, new Map(points.map((point) => [point.date, point.value]))] as const)
   return dates.map((date) => ({ date, values: Object.fromEntries(by.map(([key, values]) => [key, values.get(date) ?? null])) }))
 }
+const QUARTERS = ENDS.filter((date) => date === LAST_DAY || ['03', '06', '09', '12'].includes(date.slice(5, 7)))
 const PAST = [['1M', 'A month ago', '2026-11-18'], ['1Y', 'A year ago', '2025-12-18'], ['5Y', '5 years ago', '2021-12-17'], ['2007', 'Before 2008', '2007-06-29']] as const
 const kind = (key: string, label: string, curve: Partial<Record<TermKey, readonly SeriesPoint[]>>, first: string): CurveKind => ({
   key, label,
@@ -138,10 +139,10 @@ export const CURVE: YieldsCurve = {
   kinds: [nominal, kind('real', 'After inflation', REAL, '1999-02')],
   field: {
     terms: ROWS.map(termOf),
-    dates: ENDS,
+    dates: QUARTERS,
     measures: [
-      { key: 'yield', label: 'Yield', unit: YIELD, signed: false, rows: ROWS.map(([key]) => nominal.history.map((item) => item.values[key]!)) },
-      { key: 'gap', label: 'Above the 10-year', unit: { kind: 'points' }, signed: true, rows: ROWS.map(([key]) => nominal.history.map((item) => round(item.values[key]! - item.values['10y']!))) },
+      { key: 'yield', label: 'Yield', unit: YIELD, signed: false, rows: ROWS.map(([key]) => QUARTERS.map((date) => valueOn(US[key], date))) },
+      { key: 'gap', label: 'Above the 10-year', unit: { kind: 'points' }, signed: true, rows: ROWS.map(([key]) => QUARTERS.map((date) => round(valueOn(US[key], date) - valueOn(US['10y'], date)))) },
     ],
   },
   cushion: { '1': risks(1, (term, years) => cushion(term, years, 1)), '3': risks(3, (term, years) => cushion(term, years, 3)) },
@@ -178,7 +179,7 @@ const earningsOf = (key: string, expected: boolean): EarningsView => {
   const points = monthlySeries('1990-01', { seed, noise: 0.05, memory: 0.85, through }).map((point) => ({ date: point.date, value: round(point.value + (expected ? ahead : 0)) }))
   const earnings: InstrumentSeries = { key: 'earnings', label: 'Earnings yield', points }
   const gaps = points.map((point) => round(point.value - tenByMonth.get(point.date)!)), gap = gaps[gaps.length - 1]
-  return { earnings, ranges: rangesFor([earnings, NOMINAL, REAL_TEN], ['5Y', '10Y', '20Y', 'All'], RATE_CHANGE), gap, gapPlace: `wider in ${Math.round((gaps.filter((value) => value > gap).length / gaps.length) * 100)}% of months since 1990` }
+  return { earnings, ranges: rangesFor([earnings], ['5Y', '10Y', '20Y', 'All'], RATE_CHANGE), gap, gapPlace: `wider in ${Math.round((gaps.filter((value) => value > gap).length / gaps.length) * 100)}% of months since 1990` }
 }
 
 const LINKED: [string, number][] = [['1991-01', 0.42], ['1995-06', 0.55], ['1997-10', 0.3], ['1998-12', -0.25], ['2000-06', 0.1], ['2003-03', -0.55], ['2006-06', 0], ['2009-01', -0.45], ['2012-06', -0.68], ['2015-01', -0.4], ['2018-02', -0.2], ['2020-04', -0.55], ['2021-06', -0.1], ['2022-12', 0.45], ['2024-01', 0.62], ['2025-06', 0.2], ['2026-11', 0.12]]

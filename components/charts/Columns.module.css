@@ -56,6 +56,25 @@
   stroke-width: 1.25;
 }
 
+.column[data-chosen='true'] rect {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.column[data-tone='up'] rect {
+  fill: var(--up);
+}
+
+.column[data-tone='down'] rect {
+  fill: var(--down);
+}
+
+.event {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
 .tick {
   stroke: var(--text);
   stroke-width: 2;

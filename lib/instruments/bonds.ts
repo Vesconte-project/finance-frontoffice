@@ -1,5 +1,5 @@
 import type { CurveLine, CurveSnapshot, CurveTerm } from './charts-time'
-import type { DotRow } from './charts-rows'
+import type { DotRow, HistogramBin } from './charts-rows'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, InstrumentUnit, RankedRow, SeriesRange } from './view'
 
 /**
@@ -8,6 +8,8 @@ import type { Connection, InstrumentDate, InstrumentFact, InstrumentSeries, Inst
  * difference, average, count and place in a range arrives; no component works one out.
  */
 
+/** Heat of one measure over dates and maturities: `CurveField`. */
+export type CurveFieldMeasure = { key: string; label: string; unit: InstrumentUnit; /** Around zero. */ signed: boolean; /** One row per term, one value per date. */ rows: readonly (readonly number[])[] }
 /** A line with its ranges, for one choice the reader can make. */
 export type BondLine = { key: string; label: string; series: InstrumentSeries; ranges: readonly SeriesRange[] }
 /** One of a set of choices, by its key. */
@@ -71,7 +73,7 @@ export type CurveFieldData = {
   /** Longest first, as the rows are drawn. */
   terms: readonly CurveTerm[]
   dates: readonly InstrumentDate[]
-  measures: readonly { key: string; label: string; unit: InstrumentUnit; /** Around zero. */ signed: boolean; /** One row per term, one value per date. */ rows: readonly (readonly number[])[] }[]
+  measures: readonly CurveFieldMeasure[]
 }
 /** What a bond's owner can take, by maturity. `value` is null for one repaid within the time held. */
 export type BondRisk = { term: string; name: string; value: number }
@@ -102,7 +104,6 @@ export type YieldsCurve = {
 /* ---------- Government bonds: Stocks ---------- */
 
 export type EarningsView = { earnings: InstrumentSeries; ranges: readonly SeriesRange[]; gap: number; gapPlace: string }
-export type Bin = { from: number; to: number; count: number }
 export type PayingCompany = { key: string; name: string; href?: string; /** Market value, US$. */ size: number; sector: string; values: ByChoice<number> }
 /** A fund that holds bonds of a market. */
 export type BondFund = {
@@ -136,7 +137,7 @@ export type YieldsStocks = {
   jumps: ByChoice<ByChoice<{ days: number; size: number; rows: readonly DotRow[] }>>
   paying: {
     /** By measure: "dividend", "cash". */
-    bins: ByChoice<readonly Bin[]>
+    bins: ByChoice<readonly HistogramBin[]>
     /** Today's yields by maturity, for the line. */
     yields: ByChoice<number>
     /** How many pay more than the government, by measure and maturity. */
@@ -160,7 +161,7 @@ export type CreditOverview = {
   /** What a new bond pays, in two parts that add up, by date. */
   earned: readonly { key: string; label: string; date: InstrumentDate; parts: readonly { grade: string; government: number; spread: number; total: number }[] }[]
   /** Months at each spread, by grade and first year. */
-  history: ByChoice<ByChoice<{ bins: readonly Bin[]; months: number; /** Share of the months below today's, percent. */ lower: number }>>
+  history: ByChoice<ByChoice<{ bins: readonly HistogramBin[]; months: number; /** Share of the months below today's, percent. */ lower: number }>>
   mood: { total: InstrumentSeries; explained: InstrumentSeries; ranges: readonly SeriesRange[] }
   strain: { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
   connections: readonly Connection[]

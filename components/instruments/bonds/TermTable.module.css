@@ -1,0 +1,132 @@
+.root {
+  container: term-table / inline-size;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+}
+
+.table tr > :first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.table tr > :last-child {
+  width: 30%;
+  padding-right: 0;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table thead th {
+  padding-block: 0;
+  border-bottom-color: var(--line);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.sort:hover,
+[aria-sort='ascending'] .sort,
+[aria-sort='descending'] .sort {
+  color: var(--text);
+}
+
+.sort:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
+}
+
+.table tbody th {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.table td {
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table .yield {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.table td > span {
+  margin-left: auto;
+}
+
+.short {
+  display: none;
+}
+
+/* Narrow: the range goes under its row, which keeps every figure. */
+@container term-table (max-width: 40rem) {
+  .table,
+  .table thead,
+  .table tbody {
+    display: block;
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
+    align-items: center;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .table th,
+  .table td {
+    padding: 0.5rem 0 0.125rem;
+    border: 0;
+  }
+
+  .table tr > :last-child {
+    grid-column: 1 / -1;
+    width: auto;
+    padding: 0 0 0.5rem;
+  }
+
+  .table td > span {
+    max-width: none;
+  }
+
+  .table thead tr > :last-child {
+    display: none;
+  }
+
+  .sort {
+    min-height: 44px;
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
