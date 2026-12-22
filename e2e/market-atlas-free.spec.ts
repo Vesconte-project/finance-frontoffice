@@ -23,7 +23,7 @@ function watchConsole(page: Page): string[] {
 
 /** The site search: on the atlas it selects the company on the map instead of opening its page. */
 async function findOnAtlas(page: Page, symbol: string) {
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill(symbol)
   await expect(page.getByRole('option', { name: new RegExp(symbol, 'i') }).first()).toBeVisible({ timeout: 30_000 })
   await search.press('Enter')
@@ -369,7 +369,7 @@ test('the strip and the strongest links open regions, and the panels read every 
 
 /** The site search: on the atlas it selects the company on the map instead of opening its page. */
 async function pageSearch(page: Page, symbol: string) {
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill(symbol)
   await expect(page.getByRole('option', { name: new RegExp(symbol, 'i') }).first()).toBeVisible({ timeout: 30_000 })
   await search.press('Enter')

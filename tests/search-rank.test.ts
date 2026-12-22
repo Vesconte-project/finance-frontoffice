@@ -1,0 +1,369 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
+import { SEARCH_BOARD_ROWS, withSearchBoard } from '../lib/qa/instruments/search'
+import { searchBoardEnabled } from '../lib/qa/state-gallery'
+import { searchHref } from '../lib/search/href'
+import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
+import { KIND_WORDS, TOPICS } from '../lib/search/vocabulary'
+import {
+  explainSearch,
+  filterTickerIndexItems,
+  getFeaturedIndexItems,
+  listingsOnly,
+  normalizeTickerIndexPayload,
+  prepareSearchSoon,
+  searchIndexItems,
+} from '../lib/ticker-search'
+import { allStockResearchItems } from '../components/stocks/stock-nav-config'
+
+/* Real names, because the ranking is about how real things are named. No values. */
+const REAL: Array<[string, string, string, number, string?]> = [
+  ['NVDA', 'NVIDIA CORP', 'NMS', 1], ['AAPL', 'Apple Inc.', 'NMS', 2], ['MSFT', 'Microsoft Corporation', 'NMS', 3], ['GOOGL', 'Alphabet Inc.', 'NMS', 4],
+  ['META', 'Meta Platforms, Inc.', 'NMS', 8], ['BRK.B', 'Berkshire Hathaway Inc. Class B', 'NYQ', 25], ['BRK.A', 'Berkshire Hathaway Inc. Class A', 'NYQ', 260],
+  ['T', 'AT&T Inc.', 'NYQ', 90], ['TSLA', 'Tesla, Inc.', 'NMS', 5], ['TGT', 'Target Corporation', 'NYQ', 160], ['DE', 'Deere & Company', 'NYQ', 150],
+  ['APP', 'AppLovin Corporation', 'NMS', 110], ['JNJ', 'Johnson & Johnson', 'NYQ', 85], ['JPM', 'JPMorgan Chase & Co.', 'NYQ', 30],
+  ['MC.PA', 'LVMH Moet Hennessy Louis Vuitton SE', 'PAR', 120], ['EDP.LS', 'EDP, S.A.', 'LIS', 200], ['NOVO-B.CO', 'Novo Nordisk A/S', 'CPH', 60],
+  ['GOLD', 'Gold.com, Inc.', 'NYQ', 1400], ['ZAP', 'Zapata Appliances Inc.', 'NYQ', 1500], ['SPY', 'State Street SPDR S&P 500 ETF Trust', 'PCX', 7, 'fund'], ['GLD', 'SPDR Gold Shares', 'PCX', 40, 'fund'],
+]
+
+const index = normalizeTickerIndexPayload({
+  items: [
+    ...REAL.map(([symbol, name, exchange, rank, kind = 'company']) => ({ symbol, name, exchange, rank, kind, hasSignals: false })),
+    ...SEARCH_BOARD_ROWS.filter((row) => row.kind !== 'company' && row.kind !== 'fund'),
+  ],
+}, null)!
+
+const ids = (query: string, recent: string[] = []) => searchIndexItems(index.items, query, { recent }).map(({ item }) => item.id)
+const first = (query: string) => ids(query)[0]
+
+test('1. half a word finds the row, wherever the word stands', () => {
+  assert.equal(first('microso'), 'MSFT')
+  assert.equal(first('hathaw'), 'BRK.B')
+  assert.equal(first('german'), 'country:germany')
+})
+
+test('2. how well a row matches counts together with how wanted it is', () => {
+  // "APP" is a code in full and "app" begins the most wanted name: both lead.
+  assert.deepEqual(new Set(ids('app').slice(0, 2)), new Set(['APP', 'AAPL']))
+  assert.ok(ids('app').indexOf('ZAP') !== 0)
+  assert.deepEqual(new Set(ids('t').slice(0, 2)), new Set(['T', 'TSLA']))
+  assert.equal(first('brk-a'), 'BRK.A')
+  assert.equal(first('berkshire'), 'BRK.B')
+})
+
+test('3. a slip of the finger still finds the row, and never beats a clean match', () => {
+  for (const [typed, id] of [['mircosoft', 'MSFT'], ['microsft', 'MSFT'], ['appple', 'AAPL'], ['nvidua', 'NVDA'], ['berkshrie hathway', 'BRK.B']]) {
+    assert.equal(first(typed), id, typed)
+  }
+  assert.equal(first('target'), 'TGT')
+  assert.equal(first('meta'), 'META')
+})
+
+test('4. rows are found by the names people use', () => {
+  for (const [typed, id] of [['google', 'GOOGL'], ['gogle', 'GOOGL'], ['facebook', 'META'], ['jp morgan', 'JPM'], ['johnson and johnson', 'JNJ'], ['louis vuitton', 'MC.PA'],
+    ['moët', 'MC.PA'], ['nordisk novo', 'NOVO-B.CO'], ['at&t', 'T'], ['apple inc', 'AAPL']]) {
+    assert.equal(first(typed), id, typed)
+  }
+})
+
+test('5. names in other languages work', () => {
+  for (const [typed, id] of [['alemanha', 'country:germany'], ['estados unidos', 'country:united-states'], ['ouro', 'commodity:gold'], ['petróleo', 'commodity:crude-oil'],
+    ['deutschland', 'country:germany'], ['desemprego', 'macro:us-unemployment'], ['libra', 'currency:pound-sterling']]) {
+    assert.equal(first(typed), id, typed)
+  }
+})
+
+test('6. things that are not companies, and pairs of currencies', () => {
+  assert.equal(first('cpi'), 'macro:us-inflation')
+  assert.equal(first('us 10y'), 'yields:united-states')
+  assert.equal(first('s&p'), 'SPY')
+  for (const pair of ['eurusd', 'eur/usd', 'eur usd', 'usd to eur']) {
+    const [top] = searchIndexItems(index.items, pair)
+    assert.equal(top.item.id, 'currency:euro', pair)
+    assert.equal(top.against, 'USD', pair)
+    assert.equal(searchHref(top), '/currencies/euro?against=USD', pair)
+  }
+})
+
+test('7. an ambiguous word shows its meanings first', () => {
+  const gold = searchIndexItems(index.items, 'gold').slice(0, 4).map(({ item }) => item.kind)
+  assert.equal(gold[0], 'commodity')
+  assert.ok(gold.includes('fund') && gold.includes('company'))
+  const de = ids('de').slice(0, 3)
+  assert.ok(de.includes('DE') && de.includes('country:germany'))
+})
+
+test('8. a second word opens the tab that answers it', () => {
+  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'],
+    ['germany inflation', '/countries/germany/economy'], ['euro companies', '/currencies/euro/companies'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
+    assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
+  }
+})
+
+test('every tab a second word can open is a tab of that kind of page', () => {
+  for (const [topic, { tabs }] of Object.entries(TOPICS)) {
+    for (const [kind, tab] of Object.entries(tabs)) {
+      const known = kind === 'company' ? allStockResearchItems : INSTRUMENT_KINDS[kind as InstrumentKind].tabs
+      assert.ok(known.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
+    }
+  }
+})
+
+test('9. rows opened lately rise, but not above a clearly better match', () => {
+  const before = ids('app')
+  const after = ids('app', [before[1]])
+  assert.equal(after[0], before[1])
+  assert.equal(ids('apple', ['ZAP'])[0], 'AAPL')
+  assert.equal(ids('microsoft', ['country:germany'])[0], 'MSFT')
+})
+
+test('10. something close is shown when it exists, and nothing when it does not', () => {
+  assert.ok(ids('nvidia microsoft').length > 0)
+  assert.deepEqual(ids('zzqxv'), [])
+  assert.deepEqual(ids('   '), [])
+})
+
+test('the score of a row can be read in parts', () => {
+  const why = explainSearch(index.items, 'apple dividend')
+  assert.match(why, /^1\. Apple Inc\. \[AAPL\] → fundamentals · score [\d.]+ = sure [\d.]+\^[\d.]+ × wanted [\d.]+/)
+})
+
+test('one index holds every kind; whoever needs symbols asks for the listings', () => {
+  const mixed = normalizeTickerIndexPayload({
+    items: [
+      { symbol: 'QAA', name: 'Qa A' },
+      { symbol: 'QAF', name: 'Qa Fund', kind: 'fund', line: 'ETF', rank: 9 },
+      { id: 'currency:euro', kind: 'currency', code: 'EUR', name: 'Euro', line: 'Currency', aliases: ['single currency'], rank: 2 },
+      { id: 'country:', kind: 'country', name: 'Nowhere' },
+      { id: 'currency:euro', kind: 'country', name: 'Wrong kind' },
+      { id: 'planet:mars', kind: 'planet', name: 'Mars' },
+    ],
+  }, null)!
+  assert.deepEqual(mixed.items.map(({ id, kind }) => [id, kind]), [['QAA', 'company'], ['QAF', 'fund'], ['currency:euro', 'currency']])
+  assert.deepEqual(listingsOnly(mixed.items).map(({ symbol }) => symbol), ['QAA', 'QAF'])
+  assert.deepEqual(filterTickerIndexItems(listingsOnly(mixed.items), 'euro'), [])
+  // The copy kept for the session reads back the same.
+  assert.deepEqual(normalizeTickerIndexPayload(JSON.parse(JSON.stringify(mixed)), null)!.items, mixed.items)
+  // Raw rows too, as the sitemap reads them.
+  assert.deepEqual(listingsOnly([{ symbol: 'QAA' }, { kind: 'country', symbol: 'QAB' }]), [{ symbol: 'QAA' }])
+  assert.deepEqual(getFeaturedIndexItems(mixed.items).map(({ id }) => id), ['currency:euro', 'QAF'])
+})
+
+test('the board adds its rows to the index the backend sent, and only on the board', async () => {
+  const body = await (await withSearchBoard(Response.json({ version: 'v', items: [{ symbol: 'QAA', name: 'Qa A' }] }))).json()
+  assert.equal(body.version, 'v')
+  assert.equal(normalizeTickerIndexPayload(body, null)!.items.length, SEARCH_BOARD_ROWS.length + 1)
+  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true' }), true)
+  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true', SEARCH_BOARD: 'off' }), false)
+  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'production' }), false)
+})
+
+test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () => {
+  const parts = 'ba ce di fo gu ha je ki lo mu na pe qui ro sa te vi wo xa ye zu tran lex cor bio tech gen star'.split(' ')
+  let seed = 7
+  const next = (n: number) => (seed = (seed * 16807) % 2147483647) % n
+  const word = () => Array.from({ length: 2 + next(3) }, () => parts[next(parts.length)]).join('')
+  const rows: SearchableRow[] = Array.from({ length: 5000 }, (_, i) => ({
+    id: `X${i}`, kind: 'company', code: word().slice(0, 4).toUpperCase(), name: `${word()} ${word()} ${['Inc.', 'Group', 'Holdings plc'][i % 3]}`, exchange: 'NYSE', rank: i + 1,
+  }))
+  const prepared = prepare(rows)
+  const typed = rows.filter((_, i) => i % 250 === 0).flatMap(({ name }) => Array.from({ length: Math.min(14, name.length) }, (_, n) => name.slice(0, n + 1)))
+  // The best of ten passes for each key, so a busy machine does not fail the test;
+  // nothing is kept between passes but the prepared index.
+  const best = typed.map(() => Infinity)
+  for (let pass = 0; pass < 10; pass += 1) {
+    prepared.lookups.clear()
+    typed.forEach((query, i) => {
+      const from = performance.now()
+      rankRows(prepared, query)
+      best[i] = Math.min(best[i], performance.now() - from)
+    })
+  }
+  const times = best.sort((a, b) => a - b)
+  const p95 = times[Math.floor(times.length * 0.95)]
+  assert.ok(p95 < 8, `p95 ${p95.toFixed(2)} ms over ${times.length} keys`)
+})
+
+/* The practice list: [kind, id, code, name, exchange, rank] of 1,629 real things. */
+const NAMES = JSON.parse(readFileSync('tests/fixtures/search-names.json', 'utf8')) as Array<[string, string, string | null, string, string | null, number]>
+const LISTED = NAMES.filter(([kind]) => kind === 'company' || kind === 'fund')
+/* What the backend sends today: companies and funds by code, with no kind, rank or other names. */
+const today = normalizeTickerIndexPayload({
+  items: LISTED.map(([, symbol, , name, exchange]) => ({ symbol, name, exchange, hasSignals: false })).sort((a, b) => (a.symbol < b.symbol ? -1 : 1)),
+}, null)!.items
+/* Every kind, with ranks. */
+const every = normalizeTickerIndexPayload({
+  items: NAMES.map(([kind, id, code, name, exchange, rank]) =>
+    (kind === 'company' || kind === 'fund' ? { kind, symbol: id, name, exchange, rank } : { kind, id, code, name, exchange, rank })),
+}, null)!.items
+const SHAPES = [['today', today], ['every kind', every]] as const
+const opens = (items: typeof today, query: string) => {
+  const [top] = searchIndexItems(items, query)
+  return top ? searchHref(top) : null
+}
+
+const idsIn = (items: typeof today, query: string) => searchIndexItems(items, query).map(({ item }) => item.id)
+
+test('the full name of every company and fund opens its own first page', () => {
+  // Two listings of Toyota share one name to the letter, so either may lead.
+  const twins = new Set(['TM', '7203.T'])
+  for (const [shape, items] of SHAPES) {
+    const listed = new Set(items.map(({ id }) => id))
+    const wrong = LISTED.flatMap(([, symbol, , name]) => {
+      if (!listed.has(symbol)) return []
+      const page = opens(items, name)
+      const right = twins.has(symbol) ? [...twins] : [symbol]
+      return right.some((code) => page === `/stocks/${encodeURIComponent(code)}`) ? [] : [`${shape}: "${name}" opens ${page}, not ${symbol}`]
+    })
+    assert.deepEqual(wrong, [])
+  }
+  // The index drops a symbol longer than ten characters; nothing else is missing.
+  const kept = new Set(today.map(({ id }) => id))
+  assert.ok(LISTED.every(([, symbol]) => kept.has(symbol) || symbol.length > 10))
+})
+
+test('searches that went wrong once open the right page on both shapes', () => {
+  const both: Array<[string, string | null]> = [
+    ['Apple Inc.', '/stocks/AAPL'], ['Apple Inc. (AAPL)', '/stocks/AAPL'], ['AAPL.US', '/stocks/AAPL'], ['NASDAQ:AAPL', '/stocks/AAPL'],
+    ['Capital One', '/stocks/COF'], ['Realty Income', '/stocks/O'],
+    ['eon', '/stocks/EOAN.DE'], ['e.on', '/stocks/EOAN.DE'], ['E.ON SE', '/stocks/EOAN.DE'],
+    ['State Street SPDR S&P Bank ETF', '/stocks/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
+    ['micro', '/stocks/MSFT'], ['tsmc', '/stocks/TSM'], ['sales force', '/stocks/CRM'], ['energy t', '/stocks/ET'], ['space ex', '/stocks/SPCX'],
+    ['aplle', '/stocks/AAPL'], ['tsela', '/stocks/TSLA'], ['nividia', '/stocks/NVDA'], ['mircosoft', '/stocks/MSFT'], ['addidas', '/stocks/ADS.DE'],
+    ['luis vuitton', '/stocks/MC.PA'], ['microsoft earnings date', '/stocks/MSFT/events'], ['tesla stock today', '/stocks/TSLA'],
+    ['openai', null], ['twitter', null], ['bosch', null], ['stripe', null], ['cars', null], ['maersk', null],
+  ]
+  for (const [shape, items] of SHAPES) for (const [query, page] of both) assert.equal(opens(items, query), page, `${shape}: ${query}`)
+
+  for (const [query, page] of [['ON', '/stocks/ON'], ['msci world', '/stocks/URTH'], ['world', '/stocks/URTH'], ['bund', null]] as const) assert.equal(opens(today, query), page, query)
+  assert.deepEqual(new Set(searchIndexItems(today, 's&p 500 ucits').map(({ item }) => item.id)), new Set(['CSPX.L', 'VUAA.DE', 'VUSA.AS']))
+
+  for (const [query, page] of [
+    ['dollar tr', '/stocks/DLTR'], ['saudi ar', '/stocks/2222.SR'], ['novo-b', '/stocks/NVO'], ['solar', '/stocks/SEDG'], ['bund', '/yields/de'],
+    ['gold price today', '/commodities/gold'], ['how much is gold today', '/commodities/gold'], ['price of gold', '/commodities/gold'],
+    ['ouro hoje', '/commodities/gold'], ['preço do ouro hoje', '/commodities/gold'], ['eurusd', '/currencies/eur?against=USD'],
+  ] as const) assert.equal(opens(every, query), page, query)
+  const [dividend] = searchIndexItems(every, 'best dividend etf')
+  assert.equal(dividend.item.kind, 'fund')
+  // The local code of a listing in the list opens that listing.
+  assert.equal(first('novo-b'), 'NOVO-B.CO')
+})
+
+/** Each search and the page it opens (null: nothing found), on the shapes named. */
+const checkPages = (shapes: ReadonlyArray<readonly [string, typeof today]>, pages: ReadonlyArray<readonly [string, string | null]>) => {
+  for (const [shape, items] of shapes) for (const [query, page] of pages) assert.equal(opens(items, query), page, `${shape}: ${query}`)
+}
+const EVERY = SHAPES.slice(1)
+
+test('a half-typed everyday word finds the thing before a company of that name', () => {
+  checkPages(EVERY, [
+    ['petrol', '/commodities/wti'], ['petroleu', '/commodities/wti'], ['gas', '/commodities/natgas'], ['our', '/commodities/gold'], ['platin', '/commodities/platinum'],
+    ['dola', '/currencies/usd'], ['peso', '/currencies/mxn'], ['franc', '/currencies/chf'], ['krona', '/currencies/sek'], ['sterl', '/currencies/gbp'],
+  ])
+  for (const query of ['petrol', 'gas']) assert.equal(searchIndexItems(every, query)[1].item.id, 'commodity:gasoline', query)
+  // Half of a brand does not beat the company whose own name begins so.
+  assert.equal(opens(today, 'cad'), '/stocks/CDNS')
+})
+
+test('a question with several extra words finds its subject and the tab that answers it', () => {
+  checkPages(SHAPES, [
+    ['pfizer free cash flow', '/stocks/PFE/financials'], ['costco net income', '/stocks/COST/financials'], ['who owns ford', '/stocks/F/ownership'],
+    ['quem controla a galp', '/stocks/GALP.LS/ownership'], ['visa market cap', '/stocks/V/valuation'], ['when does boeing report results', '/stocks/BA/events'],
+    ['nestle dividendo 2027', '/stocks/NESN.SW/fundamentals'], ['nvidea earnings date', '/stocks/NVDA/events'], ['netflix password sharing', '/stocks/NFLX'],
+  ])
+  checkPages(EVERY, [
+    ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'],
+    ['ienes para euros', '/currencies/jpy?against=EUR'], ['libras em reais', '/currencies/gbp?against=BRL'],
+  ])
+  const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)
+  assert.deepEqual(new Set(both), new Set(['V', 'MA']))
+})
+
+test('a question whose subject is not in the index finds nothing', () => {
+  checkPages(SHAPES, [['new york times', null], ['new jersey devils', null], ['best buy earnings date', null], ['who owns', null], ['real estate agent', null], ['red bull net income', null]])
+  // Without its number it would be another thing.
+  assert.equal(opens(today, 's&p 500 pe ratio'), null)
+})
+
+test('a slip or a piece of a word never makes another word', () => {
+  checkPages(SHAPES, [
+    // Another first letter, a changed letter, a translation or another name a letter away.
+    ['roof', null], ['coat', null], ['garden', null], ['spice', null], ['crime', null], ['livro', null], ['carne', null], ['porta', null], ['horse', null],
+    // Letters inside a word, where no part of a name begins or ends; two words are never looked for inside others.
+    ['road', null], ['rice', null], ['tempo', null], ['luxo', null], ['pao', null],
+    // The slips people make still work, short words too.
+    ['intil', '/stocks/INTC'], ['nkie', '/stocks/NKE'], ['bvidia', '/stocks/NVDA'], ['wells fergo', '/stocks/WFC'],
+    // The last part of a compound name.
+    ['flix', '/stocks/NFLX'], ['zeneca', '/stocks/AZN'], ['stone', '/stocks/BX'],
+    // The article of a French name is a word of its own.
+    ['air liquide', '/stocks/AI.PA'], ["l'oreal", '/stocks/OR.PA'], ['oreal', '/stocks/OR.PA'], ['loreal', '/stocks/OR.PA'],
+  ])
+  assert.equal(opens(today, 'house loans'), null)
+  for (const [, items] of SHAPES) assert.match(opens(items, 'gogle')!, /^\/stocks\/GOOGL?$/)
+})
+
+test('a word that names the kind counts when the words around it add nothing', () => {
+  for (const query of ['best uranium etf', 'top semiconductor etfs', 'melhor etf ouro', 'best bond etf', 'best currency etf']) {
+    assert.equal(searchIndexItems(every, query)[0].item.kind, 'fund', query)
+  }
+  checkPages(EVERY, [['swiss currency', '/currencies/chf'], ['top crypto', '/crypto/btc']])
+  checkPages(SHAPES, [['best etf', null], ['best stock', null]])
+})
+
+test('a code typed in full beats a weaker name and is always among the first three', () => {
+  // Names equal to the code only without "Holding", "Limited" or "Class A", and local codes of other markets.
+  for (const code of ['ON', 'FOX', 'TSCO', 'SU', 'DTE', 'COR', 'SLB']) assert.equal(idsIn(every, code)[0], code)
+  // A whole name or a country far more wanted may come first.
+  assert.equal(opens(every, 'GOLD'), '/commodities/gold')
+  for (const [shape, items] of SHAPES) {
+    const low = LISTED.flatMap(([, symbol]) => {
+      const place = idsIn(items, symbol).indexOf(symbol)
+      return items.some(({ id }) => id === symbol) && (place < 0 || place > 2) ? [`${shape}: ${symbol} is ${place + 1}`] : []
+    })
+    assert.deepEqual(low, [])
+  }
+})
+
+test('rows that score the same are listed by code', () => {
+  const { items } = normalizeTickerIndexPayload({ items: [{ symbol: 'QAB', name: 'Qa Beta' }, { symbol: 'QAC', name: 'Qa Gamma Longer' }, { symbol: 'QAA', name: 'Qa Alpha Group' }] }, null)!
+  assert.deepEqual(searchIndexItems(items, 'qa').map(({ item }) => item.id), ['QAA', 'QAB', 'QAC'])
+})
+
+test('a malformed code leaves the search working', () => {
+  const { items } = normalizeTickerIndexPayload({ items: [
+    { symbol: 'AAPL', name: 'Apple Inc.' },
+    { id: 'currency:usdc', kind: 'currency', code: 'USDC', name: 'Not a currency code' },
+    { id: 'country:euro', kind: 'country', code: 'EURO', name: 'Not a country code' },
+  ] }, null)!
+  assert.equal(opens(items, 'apple'), '/stocks/AAPL')
+  assert.equal(opens(items, 'not a currency'), '/currencies/usdc')
+})
+
+test('a kind this code does not know is dropped everywhere, and one with a hyphen is known', () => {
+  const rows = [{ symbol: 'QAA', name: 'Qa A' }, { symbol: 'QAN', name: 'Qa Null', kind: null }, { symbol: 'QAX', name: 'Qa X', kind: 'planet' }, { symbol: 'QAT', name: 'Qa T', kind: 'toString' }]
+  assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA', 'QAN'])
+  const { items } = normalizeTickerIndexPayload({ items: [...rows, { id: 'central-bank:ecb', kind: 'central-bank', code: 'ECB', name: 'European Central Bank' }] }, null)!
+  assert.deepEqual(items.map(({ id }) => id), ['QAA', 'QAN', 'central-bank:ecb'])
+  assert.deepEqual(listingsOnly(items).map(({ id }) => id), ['QAA', 'QAN'])
+})
+
+test('a word names a kind or a topic, never both', () => {
+  const topics = Object.values(TOPICS).flatMap(({ words }) => [...words])
+  assert.deepEqual(topics.filter((word) => Object.hasOwn(KIND_WORDS, word)), [])
+})
+
+test('the list is made ready in slices, and a key typed early gets the same answer', async () => {
+  const rows = every.map((item) => ({ ...item }))
+  const steps = prepareSteps(rows)
+  let pauses = 0
+  while (!steps.next().done) pauses += 1
+  assert.ok(pauses > 50, `${pauses} pauses`)
+
+  const early = every.slice()
+  const stop = prepareSearchSoon(early)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(searchIndexItems(early, 'apple').map(({ item }) => item.id), searchIndexItems(every, 'apple').map(({ item }) => item.id))
+  stop()
+})

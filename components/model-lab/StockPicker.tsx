@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useId, useMemo, useState, type Ref } from 'react'
 import { buttonClass } from '@/components/ui/Button'
 import PromptPanel from '@/components/ui/PromptPanel'
-import { filterTickerIndexItems, type CachedTickerIndex } from '@/lib/ticker-search'
-import { loadTickerIndex } from '@/lib/model-lab/ticker-index-client'
+import { filterTickerIndexItems, prepareSearchSoon, type TickerIndexItem } from '@/lib/ticker-search'
+import { loadListings } from '@/lib/model-lab/ticker-index-client'
 import { stateCopy, type StateId } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 
@@ -33,7 +33,7 @@ type StockPickerProps = {
  * loaded once and filtered here; nothing is looked up per keystroke.
  */
 export default function StockPicker({ value, onChange, inputRef, onAddRequest, max = MAX_STOCKS, phoneOpenChips = PHONE_OPEN_CHIPS, label, emptyCopy }: StockPickerProps) {
-  const [index, setIndex] = useState<CachedTickerIndex | null>(null)
+  const [index, setIndex] = useState<TickerIndexItem[] | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [query, setQuery] = useState('')
   const [pasted, setPasted] = useState('')
@@ -48,7 +48,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
 
   useEffect(() => {
     let live = true
-    void loadTickerIndex().then((loaded) => {
+    void loadListings().then((loaded) => {
       if (!live) return
       setIndex(loaded)
       setState(loaded ? 'ready' : 'failed')
@@ -58,13 +58,16 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
     }
   }, [attempt])
 
+  // Made ready in short slices, so the first key does not pay for it.
+  useEffect(() => (index ? prepareSearchSoon(index) : undefined), [index])
+
   const retry = useCallback(() => {
     setState('loading')
     setAttempt((n) => n + 1)
   }, [])
 
   const results = useMemo(
-    () => (index ? filterTickerIndexItems(index.items, query, 6).filter((r) => !value.includes(r.symbol)) : []),
+    () => (index ? filterTickerIndexItems(index, query, 6).filter((r) => !value.includes(r.symbol)) : []),
     [index, query, value]
   )
 
@@ -79,7 +82,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
   /** Paste tickers: matched against the local index only (no lookup per symbol); unknown ones stay listed, not added. */
   function addPasted() {
     if (!index) return
-    const known = new Set(index.items.map((i) => i.symbol))
+    const known = new Set(index.map((i) => i.symbol))
     const words = [...new Set(pasted.toUpperCase().split(/[\s,;]+/).filter(Boolean))]
     const room = Math.max(0, max - value.length)
     const fresh = words.filter((w) => known.has(w) && !value.includes(w)).slice(0, room)
@@ -132,7 +135,7 @@ export default function StockPicker({ value, onChange, inputRef, onAddRequest, m
         aria-busy={state === 'loading'}
         aria-describedby={countId}
         autoComplete="off"
-        placeholder={index ? `Search ${index.items.length} symbols` : 'Ticker or company'}
+        placeholder={index ? `Search ${index.length} symbols` : 'Ticker or company'}
         aria-label={label ? `Search ${label.toLowerCase()}` : 'Add a stock'}
         aria-controls={listId}
         className="h-11 w-full rounded-md border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-body-sm text-content-primary focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"

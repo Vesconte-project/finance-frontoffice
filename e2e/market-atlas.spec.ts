@@ -126,7 +126,7 @@ test('the list path opens a region and a company by keyboard, with the signed-ou
   await expect(panel.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', `/sign-up?redirect_url=${encodeURIComponent('/markets/network?z=fx-zone-alpha')}`)
   // its largest companies link to their pages; the site search selects one on the map
   await expect(panel.getByRole('link', { name: /FXA1/ }).first()).toBeVisible()
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill('fxa1')
   await page.getByRole('option', { name: /FXA1/ }).first().click()
   await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 1/ })).toBeVisible({ timeout: 30_000 })
@@ -175,7 +175,7 @@ test('the map controls read, filter and find, and keep to what a signed-out read
   await expect(page.getByRole('button', { name: 'Layers' })).toBeFocused()
 
   // The site search works as on every page, but here a pick selects the company on the map instead of opening it.
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill('fxb1')
   await page.getByRole('option', { name: /FXB1/ }).first().click()
   const panel = page.getByRole('complementary', { name: 'Details' })
@@ -285,7 +285,7 @@ test('a searched company off the signed-out map answers with its region, its spl
   await page.goto('/markets/network')
   await expect(page.getByRole('application', { name: /Relationship atlas/ })).toBeVisible({ timeout: 30_000 })
   // FXA3 is a level-2 company: not on the signed-out map
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill('fxa3')
   await page.getByRole('option', { name: /FXA3/ }).first().click()
   const panel = page.getByRole('complementary', { name: 'Details' })
@@ -314,9 +314,9 @@ test('a pick made while the search list is still opening selects the company on 
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Animation.enable')
   await cdp.send('Animation.setPlaybackRate', { playbackRate: 0 })
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill('fxa3')
-  const listbox = page.getByRole('listbox', { name: 'Ticker suggestions' }).first()
+  const listbox = page.getByRole('listbox', { name: 'Suggestions' }).first()
   await expect(listbox).toHaveAttribute('data-open', 'true')
   // The shut list must not scroll to show a row: that put the press on its edge, outside the row (CI, 2db7259).
   expect(await listbox.evaluate((element) => {

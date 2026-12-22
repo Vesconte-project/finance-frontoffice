@@ -33,7 +33,7 @@ async function openAtlas(page: Page, width: number) {
 
 async function pick(page: Page, symbol: string) {
   // the site search selects the company on the map instead of opening its page
-  const search = page.getByRole('combobox', { name: 'Search tickers or companies' }).first()
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
   await search.fill(symbol)
   await expect(page.getByRole('option', { name: new RegExp(symbol, 'i') }).first()).toBeVisible({ timeout: 30_000 })
   await search.press('Enter')

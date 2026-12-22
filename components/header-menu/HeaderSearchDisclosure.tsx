@@ -27,7 +27,7 @@ export function HeaderSearchTrigger({
     <HeaderMenuTrigger
       expanded={expanded}
       controls={controls}
-      label="Search tickers or companies"
+      label="Search by name or code"
       onToggle={onToggle}
       className="site-header__search-trigger"
     >

@@ -9,19 +9,24 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import Input from '@/components/ui/Input'
 import { buttonClass } from '@/components/ui/Button'
 import {
-  filterTickerIndexItems,
-  getFeaturedTickerIndexResults,
+  getFeaturedIndexItems,
+  isListing,
+  listingsOnly,
   normalizeTickerIndexPayload,
   normalizeTickerSearchQuery,
+  prepareSearchSoon,
+  searchIndexItems,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
-  tickerIndexItemToSearchResult,
   type CachedTickerIndex,
+  type SearchIndexItem,
+  type SearchMatch,
   type TickerIndexItem,
   type TickerIndexPayload,
-  type TickerSearchResult,
 } from '@/lib/ticker-search'
 import { trackEvent } from '@/lib/analytics'
+import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import { searchHref } from '@/lib/search/href'
 import { flyToTicker } from '@/lib/universe-flight'
 import { tickerMark } from '@/lib/ticker-mark'
 import { cn } from '@/lib/utils'
@@ -37,7 +42,7 @@ type TickerSearchComboboxProps = {
      `placeholder` so a screen reader is never read a moving target. */
   typingHints?: readonly string[]
   routeForTicker: (symbol: string) => string
-  /* Replaces opening the ticker's page, for a page that shows the ticker itself (the atlas). */
+  /* Replaces opening a company's or fund's page, for a page that shows the ticker itself (the atlas). */
   onPickTicker?: (symbol: string) => void
   submitLabel?: string | null
   variant: 'header' | 'panel'
@@ -49,7 +54,7 @@ type TickerSearchComboboxProps = {
 
 type DisplaySource = 'recent' | 'featured' | 'result'
 
-type DisplayItem = TickerSearchResult & {
+type DisplayItem = SearchMatch & {
   displaySource: DisplaySource
 }
 
@@ -58,7 +63,9 @@ type DisplaySection = {
   label: string
 }
 
+/* Ids of the rows opened lately: a listing's symbol, as always, or `kind:slug`. */
 const RECENT_TICKERS_STORAGE_KEY = 'spy_recent_tickers_v1'
+const RECENT_ID_PATTERN = /^(?:[A-Z0-9][A-Z0-9.\-]{0,9}|[a-z-]+:[a-z0-9][a-z0-9-]{0,79})$/
 const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
@@ -99,9 +106,10 @@ export function useIndexedTicker(symbol: string | null): TickerIndexItem | null 
   const index = useSyncExternalStore(subscribeTickerIndex, () => memoryTickerIndex, () => null)
   return useMemo(() => {
     if (!symbol || !index) return null
+    const listings = listingsOnly(index.items)
     return (
-      index.items.find((item) => item.symbol === symbol) ??
-      index.items.find((item) => item.siblingSymbols?.includes(symbol)) ??
+      listings.find((item) => item.symbol === symbol) ??
+      listings.find((item) => item.siblingSymbols?.includes(symbol)) ??
       null
     )
   }, [index, symbol])
@@ -185,39 +193,48 @@ async function loadTickerIndex(): Promise<CachedTickerIndex | null> {
   return memoryTickerIndexPromise
 }
 
-function sourceChipClass(item: DisplayItem): string {
-  if (item.readiness?.label === 'Rejected') {
+function statusChipClass({ readiness, hasSignals }: TickerIndexItem): string {
+  if (readiness?.label === 'Rejected') {
     return 'border-danger/30 bg-danger/10 text-danger'
   }
-  if (item.readiness?.tone === 'missing') {
+  if (readiness?.tone === 'missing') {
     return 'border-[var(--line)] bg-[var(--text-muted)] text-[var(--text-muted)]'
   }
-  if (item.readiness?.tone === 'partial') {
-    return 'border-primary/28 bg-primary/10 text-accent-text'
-  }
-  if (item.tone === 'bullish') {
-    return 'signal-bg-bullish signal-bullish border-[var(--bull-200)]'
-  }
-  if (item.tone === 'bearish') {
-    return 'signal-bg-bearish signal-bearish border-[var(--bear-200)]'
-  }
-  if (item.tone === 'neutral') {
-    return 'signal-bg-neutral signal-neutral border-[var(--neutral-200)]'
-  }
-  if (item.hasSignals) {
+  if (readiness?.tone === 'partial' || hasSignals) {
     return 'border-primary/28 bg-primary/10 text-accent-text'
   }
   return 'border-border bg-surface-elevated text-content-muted'
 }
 
-function sourceLabel(item: DisplayItem): string | null {
-  // No "Tracked" cue: every company the index lists is tracked, so the word told
-  // the reader nothing, and the index's `hasSignals` (which drew it) has been
-  // false for every row since 2026-10-17 (finance-backend d0f2ccf)
-  // (round 4 follow-up, founder 2026-12-02).
-  if (item.readiness && item.readiness.label !== 'Tracked') return item.readiness.label
-  if (item.convictionPct !== null) return `${item.convictionPct}%`
-  return null
+/**
+ * What a row shows: the name, the code people use for it if there is one, and
+ * one quiet line (a company's venue; what anything else is).
+ */
+function rowParts(item: SearchIndexItem) {
+  if (isListing(item)) {
+    const { venue, ...mark } = tickerMark(item.symbol, item.exchange)
+    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue].filter(Boolean).join(' · ') : venue
+    return {
+      name: tickerEntityDisplayName(item),
+      code: item.symbol,
+      mark,
+      line,
+      otherListings: tickerEntitySiblingListings(item)?.filter((symbol) => symbol !== item.symbol) ?? [],
+      logo: item.logo,
+      // No "Tracked" cue: every company the index lists is tracked, so the word told
+      // the reader nothing (round 4 follow-up, founder 2026-12-02).
+      status: item.readiness && item.readiness.label !== 'Tracked' ? { label: item.readiness.label, className: statusChipClass(item) } : null,
+    }
+  }
+  return {
+    name: item.name,
+    code: item.code,
+    mark: item.code ? { code: item.code, suffix: null } : null,
+    line: item.line ?? INSTRUMENT_KINDS[item.kind].label,
+    otherListings: [],
+    logo: undefined,
+    status: null,
+  }
 }
 
 /* The company's logo, ours (stored and served from our origin), decorative:
@@ -234,13 +251,6 @@ function TickerLogo({ src }: { src?: string }) {
     </span>
   )
 }
-
-function rightSubLabel(item: DisplayItem): string | null {
-  if (item.convictionPct !== null && item.tone) return item.tone.toUpperCase()
-  return null
-}
-
-
 
 export default function TickerSearchCombobox({
   className,
@@ -385,8 +395,8 @@ export default function TickerSearchCombobox({
       if (!Array.isArray(parsed)) return
       const next = parsed
         .filter((value): value is string => typeof value === 'string')
-        .map((value) => value.trim().toUpperCase())
-        .filter((value) => /^[A-Z0-9][A-Z0-9.\-]{0,9}$/.test(value))
+        .map((value) => (value.includes(':') ? value.trim() : value.trim().toUpperCase()))
+        .filter((value) => RECENT_ID_PATTERN.test(value))
         .slice(0, 6)
       setRecentTickers(next)
     } catch {
@@ -425,7 +435,7 @@ export default function TickerSearchCombobox({
         if (!isCurrent) return
         if (!cached) setTickerIndex(null)
         setHasLoadedIndexOnce(Boolean(cached?.items.length))
-        setLoadError('The ticker index is unavailable right now.')
+        setLoadError('Search isn’t working right now.')
         console.warn('[TickerSearchCombobox] ticker index unavailable; autocomplete suggestions may be limited.', {
           message: error instanceof Error ? error.message : 'Unknown ticker index error',
         })
@@ -475,26 +485,27 @@ export default function TickerSearchCombobox({
     }
   }, [isOpen])
 
+  // Made ready in short slices once the field has opened; a key typed before that finishes the rest.
+  useEffect(() => {
+    if (!isOpen || !tickerIndex) return
+    return prepareSearchSoon(tickerIndex.items)
+  }, [isOpen, tickerIndex])
+
   const featuredBase = useMemo(() => {
-    if (tickerIndex) return getFeaturedTickerIndexResults(tickerIndex.items, 8)
+    if (tickerIndex) return getFeaturedIndexItems(tickerIndex.items, 8)
     return []
   }, [tickerIndex])
 
-  const tickerIndexBySymbol = useMemo(() => {
-    const items = new Map<string, TickerSearchResult>()
-    for (const item of tickerIndex?.items ?? []) {
-      items.set(item.symbol, tickerIndexItemToSearchResult(item))
-    }
-    return items
-  }, [tickerIndex])
+  const indexById = useMemo(
+    () => new Map((tickerIndex?.items ?? []).map((item) => [item.id, item])),
+    [tickerIndex],
+  )
 
   const resultSuggestions = useMemo<DisplayItem[]>(() => {
     if (!tickerIndex || !normalizedSearch) return []
-    return filterTickerIndexItems(tickerIndex.items, normalizedSearch, 8).map((item) => ({
-      ...item,
-      displaySource: 'result' as const,
-    }))
-  }, [normalizedSearch, tickerIndex])
+    return searchIndexItems(tickerIndex.items, search, { limit: 8, recent: recentTickers })
+      .map((match) => ({ ...match, displaySource: 'result' as const }))
+  }, [normalizedSearch, recentTickers, search, tickerIndex])
 
   // A settled query, not a keystroke. The index is already in memory, so this
   // is the only network call the autocomplete makes while suggesting, and it
@@ -517,25 +528,18 @@ export default function TickerSearchCombobox({
   }, [normalizedSearch, resultSuggestions.length, variant])
 
   const recentSuggestions = useMemo<DisplayItem[]>(() => {
-    return recentTickers.flatMap((symbol) => {
-      const match = tickerIndexBySymbol.get(symbol)
-      if (!match) return []
-      return [{
-        ...match,
-        displaySource: 'recent',
-      }]
+    return recentTickers.flatMap((id) => {
+      const item = indexById.get(id)
+      return item ? [{ item, displaySource: 'recent' }] : []
     })
-  }, [recentTickers, tickerIndexBySymbol])
+  }, [indexById, recentTickers])
 
   const featuredSuggestions = useMemo<DisplayItem[]>(() => {
     const recentSet = new Set(recentTickers)
     return featuredBase
-      .filter((item) => !recentSet.has(item.symbol))
+      .filter((item) => !recentSet.has(item.id))
       .slice(0, 8)
-      .map((item) => ({
-        ...item,
-        displaySource: 'featured' as const,
-      }))
+      .map((item) => ({ item, displaySource: 'featured' as const }))
   }, [featuredBase, recentTickers])
 
   const sections = useMemo<DisplaySection[]>(() => {
@@ -587,7 +591,7 @@ export default function TickerSearchCombobox({
   // index, not the rows on show, so the column and the panel's width do not come
   // and go while the reader types.
   const withLogos = useMemo(
-    () => logos && Boolean(tickerIndex?.items.some((item) => item.logo)),
+    () => logos && listingsOnly(tickerIndex?.items ?? []).some((item) => item.logo),
     [logos, tickerIndex],
   )
   const shouldShowDropdown = isOpen && (sections.length > 0 || normalizedSearch.length > 0)
@@ -600,7 +604,7 @@ export default function TickerSearchCombobox({
   }, [shouldShowDropdown])
   const highlightedItem = highlightedIndex >= 0 ? selectableItems[highlightedIndex] : undefined
   const activeDescendantId = highlightedItem
-    ? `${listboxId}-option-${highlightedItem.displaySource}-${highlightedItem.symbol}`
+    ? `${listboxId}-option-${highlightedItem.displaySource}-${highlightedItem.item.id}`
     : undefined
 
   function queueTickerIndexLoad() {
@@ -622,12 +626,9 @@ export default function TickerSearchCombobox({
     setLoadAttemptToken((value) => value + 1)
   }
 
-  function pushRecentTicker(ticker: string) {
-    const symbol = ticker.trim().toUpperCase()
-    if (!symbol) return
-
+  function pushRecent(id: string) {
     setRecentTickers((prev) => {
-      const next = [symbol, ...prev.filter((value) => value !== symbol)].slice(0, 6)
+      const next = [id, ...prev.filter((value) => value !== id)].slice(0, 6)
       try {
         window.localStorage.setItem(RECENT_TICKERS_STORAGE_KEY, JSON.stringify(next))
       } catch {
@@ -646,28 +647,29 @@ export default function TickerSearchCombobox({
     }
   }
 
-  function navigateToTicker(tickerRaw: string, source = 'suggestion') {
-    const symbol = tickerRaw.trim().toUpperCase()
-    if (!symbol) return
+  function openRow(match: SearchMatch, source = 'suggestion') {
+    const { item, tab } = match
+    const symbol = isListing(item) ? item.symbol : null
     trackEvent('search_result_select', {
-      ticker: symbol,
+      ticker: item.id,
+      kind: item.kind,
       source,
       variant,
       query_length: search.trim().length,
       result_count: resultSuggestions.length,
     })
-    pushRecentTicker(symbol)
-    setSearch(symbol)
+    pushRecent(item.id)
+    setSearch(symbol ?? item.name)
     setIsOpen(false)
     setHighlightedIndex(-1)
-    if (onPickTicker) {
+    if (onPickTicker && symbol) {
       onPickTicker(symbol)
       return
     }
     // From the homepage, the flight into the ticker page starts now, while
     // the page loads (lib/universe-flight).
-    flyToTicker(symbol)
-    const route = routeForTicker(symbol)
+    if (symbol) flyToTicker(symbol)
+    const route = symbol && !tab ? routeForTicker(symbol) : searchHref(match)
     const target = readablePath(route)
     if (target === readablePath(pathname)) runtime.scrollTo(0, { smooth: false })
     else openAtTopRef.current = target
@@ -676,10 +678,7 @@ export default function TickerSearchCombobox({
 
   function submitSearch() {
     const firstResult = resultSuggestions[0]
-    if (firstResult) {
-      navigateToTicker(firstResult.symbol, 'submit')
-      return
-    }
+    if (firstResult) openRow(firstResult, 'submit')
   }
 
   function cancelBlurClose() {
@@ -715,7 +714,7 @@ export default function TickerSearchCombobox({
       event.preventDefault()
       if (isOpen && highlightedIndex >= 0 && highlightedIndex < selectableItems.length) {
         const selected = selectableItems[highlightedIndex]
-        if (selected) navigateToTicker(selected.symbol)
+        if (selected) openRow(selected)
         return
       }
 
@@ -723,30 +722,24 @@ export default function TickerSearchCombobox({
     }
   }
 
-  function renderSuggestion(item: DisplayItem, index: number) {
-    const labelText = sourceLabel(item)
-    const subLabelText = rightSubLabel(item)
-    const siblingListings = tickerEntitySiblingListings(item)
-    const otherListings = siblingListings?.filter((symbol) => symbol !== item.symbol) ?? []
-    const displayName = tickerEntityDisplayName(item)
-    const mark = tickerMark(item.symbol, item.exchange)
-    const optionId = `${listboxId}-option-${item.displaySource}-${item.symbol}`
-    const recent = item.displaySource === 'recent'
+  function renderSuggestion(row: DisplayItem, index: number) {
+    const { name, code, mark, line, otherListings, logo, status } = rowParts(row.item)
+    const optionId = `${listboxId}-option-${row.displaySource}-${row.item.id}`
+    const recent = row.displaySource === 'recent'
     // Read as "Name, TICKER, Venue": the symbol whole ("NOVO-B.CO"), though the
     // chip splits it for the eye, then whatever else the row shows.
     const accessibleName = [
-      displayName,
-      item.symbol,
-      mark.venue,
+      name,
+      code,
+      line,
       otherListings.length ? `Also ${otherListings.join(', ')}` : null,
       recent ? 'Recent' : null,
-      labelText,
-      subLabelText,
+      status?.label,
     ]
       .filter(Boolean)
       .join(', ')
     return (
-      <li key={`${item.displaySource}-${item.symbol}`} role="presentation">
+      <li key={`${row.displaySource}-${row.item.id}`} role="presentation">
         <button
           id={optionId}
           type="button"
@@ -756,32 +749,34 @@ export default function TickerSearchCombobox({
           aria-label={accessibleName}
           data-highlighted={index === highlightedIndex ? 'true' : undefined}
           onMouseDown={(event) => event.preventDefault()}
-          onClick={() => navigateToTicker(item.symbol)}
+          onClick={() => openRow(row)}
           className={cn(
             'ticker-search__option state-interactive grid w-full cursor-pointer items-center rounded-md border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 focus-visible:ring-inset',
             index === highlightedIndex ? 'bg-surface-hover' : 'hover:bg-surface-elevated'
           )}
         >
-          {withLogos ? <TickerLogo key={item.logo ?? 'none'} src={item.logo} /> : null}
+          {withLogos ? <TickerLogo key={logo ?? 'none'} src={logo} /> : null}
           <span className="ticker-search__option-content min-w-0">
             {/* The name leads (it is what readers know); the ticker as listed sits
                 right after it, its local code with the venue suffix dimmed, and
                 never truncates or wraps: a long name gives way first. */}
             <span className="ticker-search__line">
-              <span className="ticker-search__name min-w-0 truncate" title={displayName}>
-                {displayName}
+              <span className="ticker-search__name min-w-0 truncate" title={name}>
+                {name}
               </span>
-              <span
-                className="ticker-search__mark numeric-tabular"
-                data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}
-              >
-                <span className="ticker-search__mark-code">{mark.code}</span>
-                {mark.suffix ? <span className="ticker-search__mark-suffix">{mark.suffix}</span> : null}
-              </span>
+              {mark ? (
+                <span
+                  className="ticker-search__mark numeric-tabular"
+                  data-numeric-code={/^\d/.test(mark.code) ? '' : undefined}
+                >
+                  <span className="ticker-search__mark-code">{mark.code}</span>
+                  {mark.suffix ? <span className="ticker-search__mark-suffix">{mark.suffix}</span> : null}
+                </span>
+              ) : null}
             </span>
-            {mark.venue || recent || otherListings.length ? (
+            {line || recent || otherListings.length ? (
               <span className="ticker-search__meta">
-                {mark.venue ? <span className="ticker-search__venue">{mark.venue}</span> : null}
+                {line ? <span className="ticker-search__venue">{line}</span> : null}
                 {otherListings.length ? (
                   <span className="ticker-search__also">Also {otherListings.join(', ')}</span>
                 ) : null}
@@ -794,14 +789,11 @@ export default function TickerSearchCombobox({
               </span>
             ) : null}
           </span>
-          {labelText || subLabelText ? (
+          {status ? (
             <span className="ticker-search__trail flex shrink-0 items-center gap-2 text-right">
-              {labelText ? (
-                <span className={cn('ticker-search__status-chip rounded-md border px-1.5 py-0.5 text-micro', sourceChipClass(item))}>
-                  {labelText}
-                </span>
-              ) : null}
-              {subLabelText ? <span className="ticker-search__exchange text-micro text-content-muted">{subLabelText}</span> : null}
+              <span className={cn('ticker-search__status-chip rounded-md border px-1.5 py-0.5 text-micro', status.className)}>
+                {status.label}
+              </span>
             </span>
           ) : null}
         </button>
@@ -898,7 +890,7 @@ export default function TickerSearchCombobox({
         id={listboxId}
         className={cn('absolute left-0 right-0 top-full z-50 overflow-clip', panelClassName)}
         role="listbox"
-        aria-label="Ticker suggestions"
+        aria-label="Suggestions"
         aria-busy={isLoading}
         data-open={shouldShowDropdown ? 'true' : 'false'}
         data-query={normalizedSearch.length > 0 ? 'true' : 'false'}
@@ -941,23 +933,21 @@ export default function TickerSearchCombobox({
             {isLoading && normalizedSearch.length > 0 ? (
               <div role="status" className="flex items-center gap-2 border-t border-border/70 px-4 py-4 text-body-sm text-content-secondary">
                 <Loader2 className="h-4 w-4 animate-spin text-brand-spark" aria-hidden="true" />
-                Loading indexed tickers…
+                Loading…
               </div>
             ) : null}
 
             {!isLoading && loadError && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
               <div className="border-t border-border/70 px-4 py-4">
-                <div className="text-body-sm text-content-primary">Ticker search is unavailable.</div>
-                <div className="mt-1 text-caption text-content-muted">{loadError} Try again in a moment.</div>
+                <div className="text-body-sm text-content-primary">{loadError}</div>
+                <div className="mt-1 text-caption text-content-muted">Try again in a moment.</div>
               </div>
             ) : null}
 
             {!isLoading && !loadError && normalizedSearch.length > 0 && resultSuggestions.length === 0 ? (
               <div className="border-t border-border/70 px-4 py-4">
-                <div className="text-body-sm text-content-primary">No exact match found.</div>
-                <div className="mt-1 text-caption text-content-muted">
-                  Try a symbol, company name, or exchange from the indexed universe.
-                </div>
+                <div className="text-body-sm text-content-primary">No match found.</div>
+                <div className="mt-1 text-caption text-content-muted">Try another name or code.</div>
               </div>
             ) : null}
           </div>
