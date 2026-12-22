@@ -162,10 +162,12 @@ function written(outline: readonly Point[], choices: readonly Written[]): PlotLa
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys), step = Math.max(3, Math.min(right - left, bottom - top) / 14)
   const places: Point[] = [{ x: middle.x, y: middle.y }]
   for (let x = left; x <= right; x += step) for (let y = top; y <= bottom; y += step) places.push({ x, y })
-  places.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y))
+  // Only a place with room above and below it can hold a line: the rest are not tried.
+  const open = places.map((place) => ({ ...place, room: inward(outline, place.x, place.y).room })).filter(({ room }) => room >= 5)
+    .sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y))
   for (const { width, height, clear, ...said } of choices) {
     if (width > right - left || height > bottom - top) continue
-    const place = places.find(({ x, y }) => [-1, 0, 1].every((across) => [-1, 1].every((down) => inward(outline, x + (across * width) / 2, y + (down * height) / 2).room >= clear)))
+    const place = open.find(({ x, y, room }) => room >= height / 2 + clear && [-1, 0, 1].every((across) => [-1, 1].every((down) => inward(outline, x + (across * width) / 2, y + (down * height) / 2).room >= clear)))
     if (place) return { ...said, x: place.x, y: place.y }
   }
   return null
