@@ -47,7 +47,7 @@ export const SAME_WORD: readonly (readonly string[])[] = [
   ['prices', 'price', 'precos', 'preco'],
   ['year', 'years', 'yr', 'y', 'anos', 'ano'],
   ['month', 'months', 'meses', 'mes'],
-  ['bank', 'banks', 'banco', 'bancos'],
+  ['bank', 'banks', 'banco'],
   ['energy', 'energia'],
   ['water', 'agua'],
   ['technology', 'tecnologia', 'tech'],

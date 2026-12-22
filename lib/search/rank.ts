@@ -418,8 +418,8 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
         if (posting.past > 0 && how !== 'whole word' && typed[j].length <= posting.past) continue
         const value = quality * posting.quality
         const known = hits.get(posting.field)
-        // The word itself comes before the start of another: the "b" of "class b" is not that of "berkshire".
-        const itself = Number(how === 'whole word') - Number(known?.how === 'whole word')
+        // A lone letter is itself before it is the start of a word: the "b" of "class b" is not that of "berkshire".
+        const itself = letter ? Number(how === 'whole word') - Number(known?.how === 'whole word') : 0
         if (!known || itself > 0 || (itself === 0 && (value > known.quality || (value === known.quality && posting.span > known.span)))) {
           hits.set(posting.field, { quality: value, places: 1 << posting.at, span: posting.span, how, slips })
         } else if (itself === 0 && value === known.quality && posting.span === known.span) known.places |= 1 << posting.at
