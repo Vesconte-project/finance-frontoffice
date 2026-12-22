@@ -15,6 +15,7 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import type { Choices, ClimateRow, IndicatorMarkets as Markets, IndicatorMentions, MovedAsset } from '@/lib/instruments/economy'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import type { OverlayLine } from '@/lib/instruments/charts-time'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
 
@@ -75,6 +76,7 @@ function SameDay({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick
 function Weeks({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick: ReactNode }) {
   const [side, setSide] = useState<'both' | 'above' | 'below'>('both')
   const { after, middle } = data.assets[asset.key]
+  const middles = (['above', 'below'] as const).filter((name) => side === 'both' || side === name).map((name): OverlayLine => ({ key: name, label: `Middle, ${name} expected`, group: name === 'above' ? 0 : 1, middle: true, path: middle[name].map((value, step) => ({ step, value })) }))
   const shown = after.filter((item) => side === 'both' || item.side === side)
   return (
     <InstrumentPanel title="The weeks after" meta={`${asset.name}, last ${after.length} releases`}>
@@ -89,7 +91,8 @@ function Weeks({ data, asset, pick }: { data: Markets; asset: MovedAsset; pick: 
         stepName="trading day"
         startLabel="release"
         groups={['Above expected', 'Below expected']}
-        lines={shown.map((item) => ({ key: item.period, label: formatInstrumentDate(item.period), group: item.side === 'above' ? 0 : 1, path: item.days.map((value, step) => ({ step, value })) }))}
+        toned
+        lines={[...shown.map((item): OverlayLine => ({ key: item.period, label: formatInstrumentDate(item.period), group: item.side === 'above' ? 0 : 1, path: item.days.map((value, step) => ({ step, value })) })), ...middles]}
       />
       <div className={styles.foot}>
         {pick}
@@ -139,7 +142,6 @@ function Companies({ data }: { data: Markets }) {
       id="companies"
       label="Companies that moved most"
       measure={FUNDAMENTALS_MEASURES.revenue}
-      aside="Average same-day move, above expected"
       actions={(
         <>
           <BlockChoice list label="Sector" options={SECTORS} value={sector} onChange={setSector} />
@@ -148,8 +150,8 @@ function Companies({ data }: { data: Markets }) {
       )}
     >
       <BlockRow inside>
-        {lists.rose.length ? <InstrumentPanel title="Rose"><RankedBars ariaLabel="Companies that rose" unit={PERCENT} signed="price" max={most} rows={lists.rose} /></InstrumentPanel> : null}
-        {lists.fell.length ? <InstrumentPanel title="Fell"><RankedBars ariaLabel="Companies that fell" unit={PERCENT} signed="price" max={most} rows={lists.fell} /></InstrumentPanel> : null}
+        {lists.rose.length ? <InstrumentPanel title="Rose" meta="Average on releases above expected"><RankedBars ariaLabel="Companies that rose" unit={PERCENT} signed="price" max={most} rows={lists.rose} /></InstrumentPanel> : null}
+        {lists.fell.length ? <InstrumentPanel title="Fell" meta="Average on releases above expected"><RankedBars ariaLabel="Companies that fell" unit={PERCENT} signed="price" min={-most} rows={lists.fell} /></InstrumentPanel> : null}
       </BlockRow>
     </ResearchChapter>
   )
@@ -166,11 +168,10 @@ function Mentions({ data, until }: { data: IndicatorMentions; until: string | nu
       id="mentions"
       label="Who names it"
       measure={FUNDAMENTALS_MEASURES.dividends}
-      aside="Share of companies, in their reports"
       actions={<BlockChoice label="Phrase" options={Object.entries(data.phrases).map(([value, item]) => ({ value, label: item.label }))} value={phrase} onChange={setPhrase} />}
     >
       <BlockRow split={passages.length ? 'wide-left' : 'even'} inside>
-        <InstrumentPanel>
+        <InstrumentPanel title="Share of companies" meta="In their reports, each year">
           <HeatStrip
             ariaLabel="Share of companies naming it"
             columns={shown.map((index) => data.years[index])}
@@ -205,10 +206,9 @@ function Climates({ rows, limits }: { rows: Choices<readonly ClimateRow[]>; limi
       id="climates"
       label="After low and high"
       measure={FUNDAMENTALS_MEASURES.cash}
-      aside="Return after inflation, next 12 months"
       actions={<BlockChoice label="Direction" options={[{ value: 'all', label: 'All' }, { value: 'rising', label: 'Rising' }, { value: 'falling', label: 'Falling' }]} value={way} onChange={setWay} />}
     >
-      <InstrumentPanel>
+      <InstrumentPanel title="Return after inflation" meta="Over the next 12 months">
         <DotRows
           ariaLabel="Return after inflation over the next 12 months"
           unit={PERCENT}

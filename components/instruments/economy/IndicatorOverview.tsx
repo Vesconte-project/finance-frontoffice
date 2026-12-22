@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import Columns from '@/components/charts/Columns'
 import DateSlider from '@/components/charts/DateSlider'
-import DotRows from '@/components/charts/DotRows'
 import DotSwarm from '@/components/charts/DotSwarm'
 import SeriesChart from '@/components/charts/SeriesChart'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
@@ -106,8 +105,6 @@ function Pace({ data, view }: { data: Overview; view: IndicatorKnown }) {
   const months = data.pace.filter((item) => item.month <= view.until)
   const [month, setMonth] = useState<string | null>(null)
   const chosen = months.find((item) => item.month === month) ?? months[months.length - 1]
-  const all = months.flatMap((item) => item.pace.map((pace) => pace.value))
-  const domain = [Math.min(0, ...all) * 1.05, Math.max(...all) * 1.05] as const
   if (!chosen) return null
   return (
     <InstrumentPanel title="Yearly pace" meta="Over the last months">
@@ -116,7 +113,6 @@ function Pace({ data, view }: { data: Overview; view: IndicatorKnown }) {
         unit={PERCENT}
         series={['Yearly pace']}
         items={chosen.pace.map((item) => ({ key: String(item.months), label: item.months === 1 ? '1 month' : `${item.months} months`, values: [item.value], quiet: item.months === 12 }))}
-        domain={domain}
         reference={data.target}
         height="13rem"
         itemName="Over"
@@ -129,27 +125,19 @@ function Pace({ data, view }: { data: Overview; view: IndicatorKnown }) {
 /** The release to come: the last figure, what others expect and how far they disagree. */
 function Next({ view: { next } }: { view: IndicatorKnown }) {
   return (
-    <InstrumentPanel title="Next release" meta={`${formatInstrumentDate(next.period)} prices`}>
+    <InstrumentPanel title="Next release" meta={`${formatInstrumentDate(next.period)}, ${next.forecasts.count} forecasts`}>
       <dl className={styles.figures}>
         <div><dt>Date</dt><dd>{formatInstrumentDate(next.date)}</dd></div>
         <div><dt>Expected</dt><dd>{formatInstrumentValue(next.expected, PERCENT)}</dd></div>
         <div><dt>Daily estimate</dt><dd>{formatInstrumentValue(next.estimate.value, PERCENT)} <small>{formatInstrumentDate(next.estimate.date)}</small></dd></div>
       </dl>
-      <DotRows
-        ariaLabel="The next release"
-        unit={PERCENT}
-        rowName="Release"
-        legend={[{ look: 'band', label: `Range of ${next.forecasts.count} forecasts` }, { look: 'ring', label: 'Expected' }, { look: 'own', label: 'Daily estimate' }, { look: 'tick', label: 'Last published' }]}
-        rows={[{
-          key: 'next', label: formatInstrumentDate(next.period),
-          span: { low: next.forecasts.low, high: next.forecasts.high, label: 'Forecasts' },
-          marks: [
-            { key: 'expected', label: 'Expected', value: next.expected, look: 'ring' },
-            { key: 'estimate', label: 'Daily estimate', value: next.estimate.value, look: 'own' },
-            { key: 'last', label: 'Last published', value: next.last, look: 'tick' },
-          ],
-        }]}
-        domain={[Math.min(next.last, next.forecasts.low) - 0.3, Math.max(next.last, next.forecasts.high) + 0.3]}
+      <Columns
+        ariaLabel="Forecasts at each value"
+        unit={{ kind: 'count' }}
+        series={['Forecasts']}
+        itemName="Value"
+        height="13rem"
+        items={next.forecasts.spread.map((item) => ({ key: String(item.value), label: formatInstrumentValue(item.value, PERCENT), values: [item.count], quiet: item.value !== next.expected }))}
       />
     </InstrumentPanel>
   )

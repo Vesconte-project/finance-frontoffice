@@ -86,6 +86,8 @@ export type OverlayLine = {
   current?: boolean
   /** Which of two named groups it belongs to: 0 or 1. */
   group?: 0 | 1
+  /** The middle of its group, as sent: drawn strong over the cases. */
+  middle?: boolean
 }
 
 export type Fall = {

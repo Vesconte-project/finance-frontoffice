@@ -38,7 +38,7 @@ export type NextRelease = {
   last: number
   /** The middle of the forecasts, and how many there are. */
   expected: number
-  forecasts: { count: number; low: number; high: number }
+  forecasts: { count: number; low: number; high: number; /** How many stand at each value. */ spread: readonly { value: number; count: number }[] }
   /** A daily estimate from data already out, with its date. */
   estimate: { value: number; date: InstrumentDate }
 }
@@ -96,7 +96,7 @@ export type IndicatorReleases = {
   revisions: readonly { months: number; average: number; low: number; high: number; count: number }[]
 }
 
-export type ReleaseCalendar = { lanes: readonly EventLane[]; events: readonly LaneEvent[]; today: InstrumentDate; to: InstrumentDate }
+export type ReleaseCalendar = { lanes: readonly EventLane[]; events: readonly LaneEvent[]; from: InstrumentDate; today: InstrumentDate; to: InstrumentDate }
 
 /* ---------- Indicator, Markets ---------- */
 

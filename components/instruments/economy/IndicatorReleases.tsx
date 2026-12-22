@@ -13,7 +13,7 @@ import styles from '@/components/instruments/economy/Blocks.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import type { Choices, IndicatorReleases as Releases, ReleaseCalendar } from '@/lib/instruments/economy'
-import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
 import type { ViewChoice } from '@/lib/view-params'
 
@@ -48,10 +48,10 @@ export default function IndicatorReleases({ releases, line, calendar, knownChoic
             ariaLabel="Release dates"
             lanes={calendar.lanes}
             events={calendar.events}
-            from={calendar.today}
+            from={calendar.from}
             to={calendar.to}
             today={calendar.today}
-            spans={[{ key: '3 months', from: calendar.today, to: '2027-03-18' }, { key: '12 months', from: calendar.today, to: calendar.to }]}
+            spans={[{ key: '3 months', from: calendar.from, to: '2027-03-18' }, { key: '12 months', from: calendar.from, to: calendar.to }]}
           />
         </InstrumentPanel>
       </ResearchChapter>
@@ -81,17 +81,17 @@ function ReleaseList({ data, known }: { data: Releases; known: string }) {
         ariaLabel="Release by release"
         unit={PERCENT}
         rowName="Month"
-        endName="Released"
+        endName="Difference"
         dense
         legend={[{ look: 'ring', label: 'Expected' }, { look: 'own', label: 'First published' }, { look: 'tick', label: known === 'today' ? 'Today' : 'As known then' }]}
         rows={rows.map((record) => ({
           key: record.period,
           label: formatInstrumentDate(record.period),
-          end: formatInstrumentDate(record.releasedOn),
+          end: formatSignedInstrumentValue(record.surprise, POINTS),
           marks: [
             { key: 'now', label: known === 'today' ? 'Today' : 'As known then', value: record.now, look: 'tick' },
             { key: 'expected', label: 'Expected', value: record.expected, look: 'ring' },
-            { key: 'first', label: 'First published', value: record.first, look: 'own' },
+            { key: 'first', label: 'First published', value: record.first, look: 'own', note: formatInstrumentDate(record.releasedOn) },
           ],
         }))}
       />
@@ -140,11 +140,11 @@ function Revisions({ data }: { data: Releases }) {
         zero
         rowName="After"
         endName="Months counted"
-        legend={[{ look: 'band', label: 'Eight in ten' }, { look: 'own', label: 'Average size' }]}
+        legend={[{ look: 'band', label: 'Two in three' }, { look: 'own', label: 'Average size' }]}
         rows={data.revisions.filter((row) => row.count > 0).map((row) => ({
           key: String(row.months),
           label: row.months === 1 ? '1 month' : `${row.months} months`,
-          span: { low: row.low, high: row.high, label: 'Eight in ten' },
+          span: { low: row.low, high: row.high, label: 'Two in three' },
           marks: [{ key: 'average', label: 'Average size', value: row.average, look: 'own' }],
           end: String(row.count),
         }))}

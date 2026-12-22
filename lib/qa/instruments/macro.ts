@@ -171,7 +171,7 @@ function known(knownOn: string | null): IndicatorKnown {
     usual: { low: round(quantile(values, 0.25), 1), high: round(quantile(values, 0.75), 1) },
     next: {
       date: releaseDay(following), period: following, last: last(points).value, expected,
-      forecasts: { count: 46, low: round(expected - 0.3, 1), high: round(expected + 0.2, 1) },
+      forecasts: { count: 46, low: round(expected - 0.3, 1), high: round(expected + 0.2, 1), spread: [2, 7, 12, 15, 8, 2].map((count, index) => ({ value: round(expected - 0.3 + index * 0.1, 1), count })) },
       estimate: { value: estimate, date: knownOn ?? LAST_DAY },
     },
   }
@@ -223,27 +223,29 @@ function releasesOn(knownOn: string | null): IndicatorReleases {
         const later = releaseDay(monthsAfter(record.period, months))
         return later <= day ? [round(valueOn(record.period, later) - record.first, 1)] : []
       })
-      return { months, average: round(average(moves.map(Math.abs)), 2), low: round(quantile(moves, 0.1), 2), high: round(quantile(moves, 0.9), 2), count: moves.length }
+      const spread = Math.sqrt(average(moves.map((move) => (move - average(moves)) ** 2)))
+      return { months, average: round(average(moves.map(Math.abs)), 2), low: round(average(moves) - spread, 2), high: round(average(moves) + spread, 2), count: moves.length }
     }),
   }
 }
 export const INFLATION_RELEASES: Choices<IndicatorReleases> = Object.fromEntries([['today', releasesOn(null)], ...KNOWN_DATES.map((date) => [date, releasesOn(date)] as const)])
 
 export const INFLATION_CALENDAR: ReleaseCalendar = {
+  from: '2026-12-01',
   today: TODAY,
   to: '2027-12-18',
   lanes: [{ key: 'own', label: 'US inflation' }, { key: 'jobs', label: 'Jobs' }, { key: 'fed', label: 'Federal Reserve' }, { key: 'growth', label: 'Growth' }],
   events: (() => {
     const events: LaneEvent[] = []
-    for (let index = 0; index < 12; index += 1) {
-      const month = monthsAfter('2027-01', index)
+    for (let index = 0; index < 13; index += 1) {
+      const month = monthsAfter('2026-12', index)
       const own = releaseDay(monthsAfter(month, -1))
-      events.push({ key: `own-${month}`, lane: 'own', date: own, title: `${formatInstrumentDate(monthsAfter(month, -1)).slice(0, 3)} prices`, major: true, facts: index === 0 ? [{ label: 'Expected', value: percent(INFLATION_KNOWN.today.next.expected) }, { label: 'Before', value: percent(INFLATION_KNOWN.today.next.last) }] : undefined })
+      events.push({ key: `own-${month}`, lane: 'own', date: own, title: `${formatInstrumentDate(monthsAfter(month, -1)).slice(0, 3)} prices`, major: true, facts: index === 1 ? [{ label: 'Expected', value: percent(INFLATION_KNOWN.today.next.expected) }, { label: 'Before', value: percent(INFLATION_KNOWN.today.next.last) }] : undefined })
       let friday = 1
       while (new Date(`${month}-0${friday}T00:00:00Z`).getUTCDay() !== 5) friday += 1
       events.push({ key: `jobs-${month}`, lane: 'jobs', date: `${month}-0${friday}`, title: 'Jobs' })
     }
-    for (const date of ['2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16', '2027-07-28', '2027-09-22', '2027-10-27', '2027-12-15']) events.push({ key: `fed-${date}`, lane: 'fed', date, title: 'Rate decision', href: boardHref('central-bank', 'federal-reserve'), major: true })
+    for (const date of ['2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16', '2027-07-28', '2027-09-22', '2027-10-27', '2027-12-15']) events.push({ key: `fed-${date}`, lane: 'fed', date, title: 'Rate decision', href: boardHref('central-bank', 'federal-reserve'), major: true })
     for (const date of ['2027-01-28', '2027-04-29', '2027-07-29', '2027-10-28']) events.push({ key: `growth-${date}`, lane: 'growth', date, title: 'Output' })
     return events.filter((event) => event.date <= '2027-12-18').sort((a, b) => a.date.localeCompare(b.date))
   })(),
@@ -347,7 +349,7 @@ export const INFLATION_MARKETS: Choices<IndicatorMarkets> = Object.fromEntries([
 
 const YEARS = Array.from({ length: 11 }, (_, index) => 2016 + index)
 const PHRASES = [['inflation', 'Inflation', 1], ['prices', 'Price increases', 0.8], ['wages', 'Wage costs', 0.62]] as const
-const NAMING = [['staples', 'Consumer staples', 48, 'Pantry Brands'], ['industry', 'Industry', 39, 'Machine Tools'], ['energy', 'Energy', 30, 'Northern Oil'], ['utilities', 'Utilities', 33, 'Water Works'], ['health', 'Health care', 21, 'Medical'], ['banks', 'Banks', 36, 'Harbour Bank'], ['technology', 'Technology', 16, 'Chip Foundry']] as const
+const NAMING = [['staples', 'Consumer staples', 48, 'Pantry Brands'], ['industry', 'Industry', 39, 'Machine Tools'], ['energy', 'Energy', 30, 'Northern Oil'], ['utilities', 'Utilities', 33, 'Water Works'], ['health', 'Health care', 21, 'Medical'], ['property', 'Property', 27, 'Office Towers'], ['materials', 'Materials', 35, 'Steel Mill'], ['retail', 'Retail', 44, 'Corner Shops'], ['banks', 'Banks', 36, 'Harbour Bank'], ['technology', 'Technology', 16, 'Chip Foundry']] as const
 const SHAPE = [0.32, 0.34, 0.4, 0.38, 0.36, 0.82, 1.55, 1.3, 1, 0.86, 0.9]
 const WORDS: Record<string, readonly string[]> = {
   inflation: ['Inflation raised our input costs by 4% in the year.', 'Margins held as inflation in freight and packaging eased.', 'We expect inflation in our markets to stay near 3%.'],

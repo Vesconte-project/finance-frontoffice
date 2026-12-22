@@ -101,7 +101,7 @@ export default function Columns({ items, series, unit, ariaLabel, signed = false
             const box = { left: 4, right: width - right, top: writes ? 22 : 8, bottom: tall - 24 - (writes && floor < 0 ? 16 : 0) }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
             const slot = (box.right - box.left) / items.length
-            const bar = Math.min(56, slot * (items.length > 30 ? 0.76 : 0.6))
+            const bar = Math.max(0.5, Math.min(56, slot * (items.length > 30 ? 0.76 : 0.6)))
             const labelWide = Math.max(...items.map((item) => item.label.length)) * 6.6 + 12
             const labels = everyNth(items.map((item, order) => ({ item, order })), Math.max(2, Math.floor((box.right - box.left) / labelWide)))
             const middle = (order: number) => box.left + slot * (order + 0.5)
@@ -124,13 +124,11 @@ export default function Columns({ items, series, unit, ariaLabel, signed = false
                         <rect key={part} x={middle(order) - bar / 2} width={bar} y={y(span.to)} height={Math.max(0.75, y(span.from) - y(span.to))} rx={Math.min(2, bar / 4)} data-part={series.length > 1 ? part : undefined} />
                       ))}
                       {item.tick === undefined ? null : <line x1={middle(order) - bar / 2 - Math.min(4, slot * 0.12)} x2={middle(order) + bar / 2 + Math.min(4, slot * 0.12)} y1={y(item.tick)} y2={y(item.tick)} className={styles.tick} />}
-                      {writes ? (
-                        <text x={middle(order)} y={stacks[order].low < 0 ? y(stacks[order].low) + 15 : Math.min(y(stacks[order].high), item.tick === undefined ? Infinity : y(item.tick)) - 7} textAnchor="middle" className={styles.value}>{write(stacks[order].high + stacks[order].low)}</text>
-                      ) : null}
                     </g>
                   ))}
                   <line x1={box.left} x2={box.right} y1={y(0)} y2={y(0)} className={styles.zero} />
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
+                  {writes ? items.map((item, order) => <text key={item.key} x={middle(order)} y={stacks[order].low < 0 ? y(stacks[order].low) + 15 : Math.min(y(stacks[order].high), item.tick === undefined ? Infinity : y(item.tick)) - 7} textAnchor="middle" className={styles.value}>{write(stacks[order].high + stacks[order].low)}</text>) : null}
                   {labels.map(({ item, order }) => {
                     const half = (item.label.length * 6.6) / 2
                     return <text key={item.key} x={Math.max(half, Math.min(width - half, middle(order)))} y={tall - 5} textAnchor="middle" className={temporal.axisLabel}>{item.label}</text>

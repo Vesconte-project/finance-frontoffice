@@ -21,7 +21,7 @@ import styles from './FallsChart.module.css'
  *
  * Usage: `<OverlayChart ariaLabel="Falls from their peak" unit={{ kind: 'percent' }} stepName="month" lines={falls} />`
  */
-export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups }: {
+export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false }: {
   lines: readonly OverlayLine[]
   unit: InstrumentUnit
   ariaLabel: string
@@ -34,6 +34,8 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
   onChoose?: (key: string | null) => void
   /** Names of groups 0 and 1. */
   groups?: readonly [string, string]
+  /** Tells the groups apart by colour as well as by dash, for many crossing lines. */
+  toned?: boolean
 }) {
   const [place, setPlace] = useState<{ line: number; point: number } | null>(null)
   const clear = useCallback(() => setPlace(null), [])
@@ -66,7 +68,7 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
   const look = (line: OverlayLine): MarkLook => (line.group === 1 ? 'reference' : 'faint')
   return (
     <div className={styles.overlay}>
-      {groups ? <ChartLegend items={[{ key: '0', label: groups[0], look: 'faint' }, { key: '1', label: groups[1], look: 'reference' }]} /> : null}
+      {groups ? <ChartLegend items={[{ key: '0', label: groups[0], look: toned ? 'measure' : 'faint' }, { key: '1', label: groups[1], look: 'reference' }]} /> : null}
       <div
         ref={ref}
         className={styles.plot}
@@ -119,8 +121,8 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
                       <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{formatAxisValue(tick, unit)}</text>
                     </g>
                   ))}
-                  {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit)).map(({ line, index }) => (
-                    <path key={line.key} d={pathOf(drawn[index])} className={styles.case} data-look={look(line)} data-lit={line.key === lit ? 'true' : undefined} />
+                  {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit) || Number(a.line.middle ?? false) - Number(b.line.middle ?? false)).map(({ line, index }) => (
+                    <path key={line.key} d={pathOf(drawn[index])} className={styles.case} data-look={look(line)} data-middle={line.middle ? 'true' : undefined} data-group={toned ? line.group : undefined} data-lit={line.key === lit ? 'true' : undefined} />
                   ))}
                   {names.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor="middle" className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
                   {stepTicks.map((tick) => (

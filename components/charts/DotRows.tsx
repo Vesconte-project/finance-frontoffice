@@ -66,7 +66,7 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
   return (
     <div className={styles.root} data-dot-rows={dense ? 'dense' : ''} data-ends={ends ? 'true' : undefined}>
       <ChartLegend label="Marks" items={[
-        ...legend.map((item) => ({ key: item.label, label: item.label, look: item.look })),
+        ...legend.map((item) => ({ key: item.label, label: item.label, look: item.look === 'ring' ? 'inkRing' as const : item.look })),
         ...(reference ? [{ key: 'reference', label: reference.label, look: 'reference' as const }] : []),
       ]} />
       <div ref={ref} className={styles.frame} role="group" aria-label={ariaLabel} data-swipe-ignore="" {...handlers}>

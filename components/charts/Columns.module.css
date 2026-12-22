@@ -63,6 +63,9 @@
 
 .value {
   fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
   font-family: var(--font-mono), monospace;
   font-size: 12px;
 }
