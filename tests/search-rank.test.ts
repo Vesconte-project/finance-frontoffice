@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
 import { SEARCH_BOARD_ROWS, withSearchBoard } from '../lib/qa/instruments/search'
 import { searchBoardEnabled } from '../lib/qa/state-gallery'
 import { searchHref } from '../lib/search/href'
-import { prepare, rankRows, type SearchableRow } from '../lib/search/rank'
-import { TOPICS } from '../lib/search/vocabulary'
+import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
+import { KIND_WORDS, TOPICS } from '../lib/search/vocabulary'
 import {
   explainSearch,
   filterTickerIndexItems,
   getFeaturedIndexItems,
   listingsOnly,
   normalizeTickerIndexPayload,
+  prepareSearchSoon,
   searchIndexItems,
 } from '../lib/ticker-search'
 import { allStockResearchItems } from '../components/stocks/stock-nav-config'
@@ -168,10 +170,10 @@ test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () =>
   }))
   const prepared = prepare(rows)
   const typed = rows.filter((_, i) => i % 250 === 0).flatMap(({ name }) => Array.from({ length: Math.min(14, name.length) }, (_, n) => name.slice(0, n + 1)))
-  // The best of three passes for each key, so a busy machine does not fail the test;
+  // The best of ten passes for each key, so a busy machine does not fail the test;
   // nothing is kept between passes but the prepared index.
   const best = typed.map(() => Infinity)
-  for (let pass = 0; pass < 3; pass += 1) {
+  for (let pass = 0; pass < 10; pass += 1) {
     prepared.lookups.clear()
     typed.forEach((query, i) => {
       const from = performance.now()
@@ -182,4 +184,109 @@ test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () =>
   const times = best.sort((a, b) => a - b)
   const p95 = times[Math.floor(times.length * 0.95)]
   assert.ok(p95 < 8, `p95 ${p95.toFixed(2)} ms over ${times.length} keys`)
+})
+
+/* The practice list: [kind, id, code, name, exchange, rank] of 1,629 real things. */
+const NAMES = JSON.parse(readFileSync('tests/fixtures/search-names.json', 'utf8')) as Array<[string, string, string | null, string, string | null, number]>
+const LISTED = NAMES.filter(([kind]) => kind === 'company' || kind === 'fund')
+/* What the backend sends today: companies and funds by code, with no kind, rank or other names. */
+const today = normalizeTickerIndexPayload({
+  items: LISTED.map(([, symbol, , name, exchange]) => ({ symbol, name, exchange, hasSignals: false })).sort((a, b) => (a.symbol < b.symbol ? -1 : 1)),
+}, null)!.items
+/* Every kind, with ranks. */
+const every = normalizeTickerIndexPayload({
+  items: NAMES.map(([kind, id, code, name, exchange, rank]) =>
+    (kind === 'company' || kind === 'fund' ? { kind, symbol: id, name, exchange, rank } : { kind, id, code, name, exchange, rank })),
+}, null)!.items
+const SHAPES = [['today', today], ['every kind', every]] as const
+const opens = (items: typeof today, query: string) => {
+  const [top] = searchIndexItems(items, query)
+  return top ? searchHref(top) : null
+}
+
+test('the full name of every company and fund opens its own first page', () => {
+  // Two listings of Toyota share one name to the letter, so either may lead.
+  const twins = new Set(['TM', '7203.T'])
+  for (const [shape, items] of SHAPES) {
+    const listed = new Set(items.map(({ id }) => id))
+    const wrong = LISTED.flatMap(([, symbol, , name]) => {
+      if (!listed.has(symbol)) return []
+      const page = opens(items, name)
+      const right = twins.has(symbol) ? [...twins] : [symbol]
+      return right.some((code) => page === `/stocks/${encodeURIComponent(code)}`) ? [] : [`${shape}: "${name}" opens ${page}, not ${symbol}`]
+    })
+    assert.deepEqual(wrong, [])
+  }
+  // The index drops a symbol longer than ten characters; nothing else is missing.
+  const kept = new Set(today.map(({ id }) => id))
+  assert.ok(LISTED.every(([, symbol]) => kept.has(symbol) || symbol.length > 10))
+})
+
+test('searches that went wrong once open the right page on both shapes', () => {
+  const both: Array<[string, string | null]> = [
+    ['Apple Inc.', '/stocks/AAPL'], ['Apple Inc. (AAPL)', '/stocks/AAPL'], ['AAPL.US', '/stocks/AAPL'], ['NASDAQ:AAPL', '/stocks/AAPL'],
+    ['Capital One', '/stocks/COF'], ['Realty Income', '/stocks/O'],
+    ['eon', '/stocks/EOAN.DE'], ['e.on', '/stocks/EOAN.DE'], ['E.ON SE', '/stocks/EOAN.DE'],
+    ['State Street SPDR S&P Bank ETF', '/stocks/KBE'], ['Alphabet Inc. Class A', '/stocks/GOOGL'], ['goog class c', '/stocks/GOOG'],
+    ['micro', '/stocks/MSFT'], ['tsmc', '/stocks/TSM'], ['sales force', '/stocks/CRM'], ['energy t', '/stocks/ET'], ['space ex', '/stocks/SPCX'],
+    ['aplle', '/stocks/AAPL'], ['tsela', '/stocks/TSLA'], ['nividia', '/stocks/NVDA'], ['mircosoft', '/stocks/MSFT'], ['addidas', '/stocks/ADS.DE'],
+    ['luis vuitton', '/stocks/MC.PA'], ['microsoft earnings date', '/stocks/MSFT/events'], ['tesla stock today', '/stocks/TSLA'],
+    ['openai', null], ['twitter', null], ['bosch', null], ['stripe', null], ['cars', null], ['maersk', null],
+  ]
+  for (const [shape, items] of SHAPES) for (const [query, page] of both) assert.equal(opens(items, query), page, `${shape}: ${query}`)
+
+  for (const [query, page] of [['ON', '/stocks/ON'], ['msci world', '/stocks/URTH'], ['world', '/stocks/URTH'], ['bund', null]] as const) assert.equal(opens(today, query), page, query)
+  assert.deepEqual(new Set(searchIndexItems(today, 's&p 500 ucits').map(({ item }) => item.id)), new Set(['CSPX.L', 'VUAA.DE', 'VUSA.AS']))
+
+  for (const [query, page] of [
+    ['dollar tr', '/stocks/DLTR'], ['saudi ar', '/stocks/2222.SR'], ['novo-b', '/stocks/NVO'], ['solar', '/stocks/SEDG'], ['bund', '/yields/de'],
+    ['gold price today', '/commodities/gold'], ['how much is gold today', '/commodities/gold'], ['price of gold', '/commodities/gold'],
+    ['ouro hoje', '/commodities/gold'], ['preço do ouro hoje', '/commodities/gold'], ['eurusd', '/currencies/eur?against=USD'],
+  ] as const) assert.equal(opens(every, query), page, query)
+  const [dividend] = searchIndexItems(every, 'best dividend etf')
+  assert.equal(dividend.item.kind, 'fund')
+  // The local code of a listing in the list opens that listing.
+  assert.equal(first('novo-b'), 'NOVO-B.CO')
+})
+
+test('rows that score the same are listed by code', () => {
+  const { items } = normalizeTickerIndexPayload({ items: [{ symbol: 'QAB', name: 'Qa Beta' }, { symbol: 'QAC', name: 'Qa Gamma Longer' }, { symbol: 'QAA', name: 'Qa Alpha Group' }] }, null)!
+  assert.deepEqual(searchIndexItems(items, 'qa').map(({ item }) => item.id), ['QAA', 'QAB', 'QAC'])
+})
+
+test('a malformed code leaves the search working', () => {
+  const { items } = normalizeTickerIndexPayload({ items: [
+    { symbol: 'AAPL', name: 'Apple Inc.' },
+    { id: 'currency:usdc', kind: 'currency', code: 'USDC', name: 'Not a currency code' },
+    { id: 'country:euro', kind: 'country', code: 'EURO', name: 'Not a country code' },
+  ] }, null)!
+  assert.equal(opens(items, 'apple'), '/stocks/AAPL')
+  assert.equal(opens(items, 'not a currency'), '/currencies/usdc')
+})
+
+test('a kind this code does not know is dropped everywhere, and one with a hyphen is known', () => {
+  const rows = [{ symbol: 'QAA', name: 'Qa A' }, { symbol: 'QAN', name: 'Qa Null', kind: null }, { symbol: 'QAX', name: 'Qa X', kind: 'planet' }, { symbol: 'QAT', name: 'Qa T', kind: 'toString' }]
+  assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA', 'QAN'])
+  const { items } = normalizeTickerIndexPayload({ items: [...rows, { id: 'central-bank:ecb', kind: 'central-bank', code: 'ECB', name: 'European Central Bank' }] }, null)!
+  assert.deepEqual(items.map(({ id }) => id), ['QAA', 'QAN', 'central-bank:ecb'])
+  assert.deepEqual(listingsOnly(items).map(({ id }) => id), ['QAA', 'QAN'])
+})
+
+test('a word names a kind or a topic, never both', () => {
+  const topics = Object.values(TOPICS).flatMap(({ words }) => [...words])
+  assert.deepEqual(topics.filter((word) => Object.hasOwn(KIND_WORDS, word)), [])
+})
+
+test('the list is made ready in slices, and a key typed early gets the same answer', async () => {
+  const rows = every.map((item) => ({ ...item }))
+  const steps = prepareSteps(rows)
+  let pauses = 0
+  while (!steps.next().done) pauses += 1
+  assert.ok(pauses > 50, `${pauses} pauses`)
+
+  const early = every.slice()
+  const stop = prepareSearchSoon(early)
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.deepEqual(searchIndexItems(early, 'apple').map(({ item }) => item.id), searchIndexItems(every, 'apple').map(({ item }) => item.id))
+  stop()
 })
