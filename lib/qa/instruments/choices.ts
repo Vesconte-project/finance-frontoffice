@@ -9,9 +9,10 @@ import { KNOWN_DATES } from './macro'
 import { MATURITY_VIEW } from './yields'
 
 /**
- * The page-wide choices of every board, by tab. A tab lists the ones its main chart follows; the
- * band draws those and nothing on the tab follows another. What changes a single block of a tab
- * is not here: that choice stands in the block (`viewOptions` gives its options).
+ * On which tabs the band draws the control of each page-wide choice: where the main chart follows
+ * it. The list says nothing else. A choice held in the address is followed by the band and by the
+ * blocks of every tab, and the band names it (`heldIn`); a block that cannot follow says what it
+ * stays in. A control inside a block (`viewOptions` gives its options) starts from the held one.
  */
 
 const dollars = (codes: readonly string[], note = 'Traded price'): CurrencyView => ({ param: 'currency', own: 'USD', note, codes })

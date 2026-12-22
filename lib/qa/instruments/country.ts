@@ -938,7 +938,7 @@ export const biggestDays = remember((slug: CountrySlug, choice: CountryChoice, y
 export const countryCalendar = remember((slug: CountrySlug, choice: CountryChoice): CountryCalendar => {
   const today = lastDay(choice), events = eventsOf(slug, choice)
   const lanes = choice.beside && choice.beside !== 'world' ? [...LANES.slice(0, 2), { key: 'beside', label: BESIDE[choice.beside].name }, ...LANES.slice(2)] : LANES
-  return { today, from: addDays(today, -10), to: addDays(today, 90), lanes, events, history: releaseHistory(slug, choice), market: { name: MARKETS[slug].index, unit: { kind: 'index' } } }
+  return { today, from: addDays(today, -10), to: addDays(today, 90), lanes, events, history: releaseHistory(slug, choice), market: { name: MARKETS[slug].index, unit: { kind: 'index' }, returnsIn: choice.currency === MARKETS[slug].currency ? null : `in ${MONEY_NAMES[choice.currency]}` } }
 })
 
 /* ---------- For the Countries page ---------- */

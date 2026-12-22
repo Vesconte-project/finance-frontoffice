@@ -205,7 +205,7 @@ export type CountryCalendar = {
   lanes: readonly EventLane[]
   events: readonly LaneEvent[]
   history: readonly ReleaseHistory[]
-  market: { name: string; unit: InstrumentUnit }
+  market: { name: string; unit: InstrumentUnit; /** "in dollars", when the changes are the reader's and not the level's own. */ returnsIn: string | null }
 }
 
 /* ---------- Countries ---------- */

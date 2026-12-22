@@ -27,7 +27,7 @@ export default function InstrumentFrame({
   identity: InstrumentIdentity
   /** The page's own address, without a tab. */
   basePath: string
-  /** The page-wide choices of each tab: the ones its main chart follows. */
+  /** On which tabs each page-wide choice has its control. */
   choices?: TabChoices
   children: ReactNode
 }) {

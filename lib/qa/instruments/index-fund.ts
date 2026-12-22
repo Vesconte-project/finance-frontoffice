@@ -156,7 +156,8 @@ const earnedAt = (place: 'us' | 'euro') => sum(MEMBERS.map((member) => (member.w
 
 /** The index's own level is not licensed: what the fund that follows it did, by name and day. */
 const throughIn = (currency: string): InstrumentThrough => ({
-  name: FUND_NAMES.QA500, dateLabel: 'close', date: LAST_DAY,
+  // The money is named once, with the fund, and holds for every change after it.
+  name: `${FUND_NAMES.QA500}${inMoney(currency)}`, dateLabel: 'close', date: LAST_DAY,
   changes: (['1D', '1Y'] as const).map((key) => changeOver(inCurrency(US_PRICE, currency), key, PRICE_ONLY)!),
 })
 const factsIn = (currency: string): InstrumentFact[] => {

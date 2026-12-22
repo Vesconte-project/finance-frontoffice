@@ -111,7 +111,8 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
 type EarnedSort = 'value' | 'home'
 
 export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
-  const choice = useChoice(slug)
+  // Nothing but the two blocks below is read beside another market.
+  const { beside, ...held } = useChoice(slug), choice = { ...held, beside: null }
   const view = countryCompanies(slug, choice)
   const country = countryFigures(slug).name
   const money = { kind: 'money-compact', currency: choice.currency } as const
@@ -132,7 +133,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
   const list = companyList(slug, choice, set, sector, order)
   // Each of these two is set beside another market by itself: the tab's main chart is not.
   const others = viewOptions(countryViews(slug).beside)
-  const [weighed, setWeighed] = useState('none'), [owned, setOwned] = useState('none')
+  const [weighed, setWeighed] = useState(beside ?? 'none'), [owned, setOwned] = useState(beside ?? 'none')
   const besideOf = (key: string) => (key === 'none' ? view : countryCompanies(slug, { ...choice, beside: key }))
   const { concentration } = besideOf(weighed), { owners } = besideOf(owned)
   return (
@@ -208,8 +209,9 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
 }
 
 export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
-  const choice = useChoice(slug)
+  const choice = { ...useChoice(slug), beside: null }
   const view = countryCalendar(slug, choice)
+  const inMoney = view.market.returnsIn ? `, ${view.market.returnsIn}` : ''
   const [kind, setKind] = useState('All')
   const [measure, setMeasure] = useState<ReleaseMeasureKey>('stocks')
   const [years, setYears] = useState<'3' | '10'>('10')
@@ -238,7 +240,7 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
     >
       <ChapterPair>
         <ResearchChapter id="moves" label="Release-day moves" measure={COLOURS.revenue}>
-          <InstrumentPanel note="Middle change at the close, up or down">
+          <InstrumentPanel note={`Middle change at the close, up or down${measure === 'stocks' ? inMoney : ''}`}>
             <ChoiceRow>
               <ChoiceControl label="Measure" value={measure} onChange={setMeasure} options={RELEASE_MEASURES} />
               <ChoiceControl label="Period" value={years} onChange={setYears} options={[{ key: '3', label: '3Y' }, { key: '10', label: '10Y' }]} />
@@ -248,7 +250,7 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
           </InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="past" label="Expected and published" measure={COLOURS.dividends}>
-          <InstrumentPanel note={`${view.market.name}, close to close`}>
+          <InstrumentPanel note={`${view.market.name}, close to close${inMoney}`}>
             <ChoiceRow>
               <ChoiceControl listed label="Release" options={view.history} value={history.key} onChange={setRelease} />
             </ChoiceRow>
@@ -262,7 +264,7 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
         measure={COLOURS.revenue}
         actions={<ChoiceControl label="Period" value={span} onChange={setSpan} options={[{ key: '3', label: '3Y' }, { key: '10', label: '10Y' }, { key: '26', label: 'All' }]} />}
       >
-        <InstrumentPanel title={view.market.name} meta="Published that day">
+        <InstrumentPanel title={view.market.name} meta="Published that day" note={view.market.returnsIn ? `Changes ${view.market.returnsIn}` : undefined}>
           <BiggestDaysChart days={days} unit={view.market.unit} />
         </InstrumentPanel>
       </ResearchChapter>

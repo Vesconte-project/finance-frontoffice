@@ -106,7 +106,7 @@ test('an index opened through a fund never shows a level', () => {
   // The band says what the fund did, by name and day: the changes of its price, in the reader's money.
   for (const said of [{ currency: 'USD', ...SP500.identity }, ...SP500.identity.views!.map((view) => ({ currency: view.for.currency!, ...view }))]) {
     assert.equal(said.value, null)
-    assert.equal(said.through!.name, 'Qa 500 ETF')
+    assert.equal(said.through!.name, said.currency === 'EUR' ? 'Qa 500 ETF, in euros' : 'Qa 500 ETF')
     const year = SP500.history[said.currency].before.ranges.find((range) => range.key === '1Y')!
     assert.equal(said.through!.changes.find((change) => change.period === 'in 1 year')!.value, year.changes.find((change) => change.series === 'price')!.value)
     assert.ok(said.through!.changes.every((change) => change.basis === 'price' && change.unit === 'percent'))

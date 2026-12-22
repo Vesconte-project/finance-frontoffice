@@ -33,17 +33,20 @@ export type PageView = CurrencyView | ViewChoice
 export type PageViews = readonly PageView[]
 
 /**
- * The page-wide choices of each tab, by tab key: the ones its main chart follows, and no other.
- * The band draws them and every block of the tab reads them. A tab left out has none: a choice
- * that changes one of its blocks stands in that block.
+ * On which tabs the control of each page-wide choice is drawn, by tab key: where the main chart
+ * follows it. What was chosen holds on every tab of the page (`heldIn`), for the band and for the
+ * blocks alike. A choice that changes one block stands in that block and starts from the held one.
  */
 export type TabChoices = Readonly<Record<string, PageViews>>
 
 type Address = { get(name: string): string | null } | null | undefined
 
-/** An address as a tab reads it: a choice carried from another tab and not offered here says nothing. */
-export const offeredIn = (views: PageViews, from: Address): { get(name: string): string | null } => ({
-  get: (name) => (views.some((view) => view.param === name) ? from?.get(name) ?? null : null),
+/**
+ * An address as every tab of a page reads it, the band included: a choice made on one tab holds on
+ * all of them, whether or not the tab draws its control. One the page never offers says nothing.
+ */
+export const heldIn = (choices: TabChoices, from: Address): { get(name: string): string | null } => ({
+  get: (name) => (Object.values(choices).some((views) => views.some((view) => view.param === name)) ? from?.get(name) ?? null : null),
 })
 
 export function withViewParam(href: string, param: ViewParam, value: string | null): string {

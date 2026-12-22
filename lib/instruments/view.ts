@@ -51,7 +51,7 @@ export type InstrumentValue = {
   /** The upper end, for a value that is a range as published: a policy rate of 3.25–3.50%. `value` is then the lower one. */
   to?: number
   unit: InstrumentUnit
-  /** Read before the number: "1 EUR =", "10-year". */
+  /** Read before the number: "1 EUR =", "10-year", "WTI". It names the choice the value follows. */
   lead?: string
   /** What the date is: "Close", "Daily rate", "Month". */
   dateLabel: string

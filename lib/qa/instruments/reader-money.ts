@@ -8,8 +8,8 @@ import { changeOver, latest, type ChangeStyle, type PeriodKey } from './derive'
  * - `level`: a published index. No such level exists in another currency, so it stays as published;
  *   its return is the reader's and says in what: "in 1 year, in euros".
  *
- * Whether a tab offers the choice at all is `lib/qa/instruments/choices.ts`: only where the main
- * chart follows it. A block of that tab that cannot follow names its own currency.
+ * The choice holds on every tab of the page. `lib/qa/instruments/choices.ts` says where its control
+ * is drawn. A block that cannot follow names its own currency.
  */
 export type CountsAs = 'price' | 'level'
 

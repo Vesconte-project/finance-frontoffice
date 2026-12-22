@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import type { Fall } from '../lib/instruments/charts-time'
 import type { HistogramBin } from '../lib/instruments/charts-rows'
+import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
 import { headlineOf } from '../lib/instruments/headline'
 import { identityView } from '../lib/instruments/identity-view'
 import { asKnownOn, released } from '../lib/instruments/known'
 import { INSTRUMENT_KINDS, instrumentTabs } from '../lib/instruments/kinds'
 import { logTicks } from '../lib/instruments/series'
 import type { InstrumentIdentity, SeriesPoint } from '../lib/instruments/view'
-import { offeredIn } from '../lib/view-params'
+import { heldIn, viewDefault, type ViewChoice, type ViewParam } from '../lib/view-params'
 import { OPEN_BOARDS } from '../lib/qa/instruments/board'
 import { FED_IDENTITY } from '../lib/qa/instruments/central-bank'
 import { choicesOf } from '../lib/qa/instruments/choices'
@@ -73,23 +76,60 @@ test('a published index keeps its level in every currency, and its return names 
   }
 })
 
-test('a tab offers the choices its main chart follows, and the band follows no other', () => {
+/** What a band prints for its value and its changes, and the small words round them. */
+const bandWords = ({ value, change, through }: ReturnType<typeof identityView>) => [
+  through?.name, value?.lead, value && value.value !== null ? formatInstrumentValue(value.value, value.unit) : null, value?.dateLabel, value ? formatInstrumentDate(value.date) : null,
+  ...[change, ...(through?.changes ?? [])].map((item) => (item ? `${formatInstrumentChange(item)} ${item.period}, ${item.basis ?? ''}` : null)),
+].filter(Boolean).join(' ')
+/** How a band names what the reader chose. */
+const NAMED: Record<string, (value: string) => RegExp> = {
+  currency: (code) => ({ EUR: /€|in euros|Trade basket/, USD: /\$|USD|in dollars/, GBP: /£|GBP|in pounds/, JPY: /¥|JPY|in yen/, CHF: /CHF|in francs/ } as Record<string, RegExp>)[code] ?? new RegExp(code),
+  grade: (grade) => ({ investment: /Safer companies/, 'high-yield': /Riskier companies/ } as Record<string, RegExp>)[grade] ?? new RegExp(grade),
+  maturity: (term) => new RegExp(`${parseInt(term, 10)}-${term.endsWith('m') ? 'month' : 'year'}`),
+  // The band's own date is the last one known on that day: in January, a month of the year before.
+  known: (day) => new RegExp(`${day.slice(0, 4)}|${Number(day.slice(0, 4)) - 1}`),
+}
+
+test('a choice held in the address is followed and named by the band on every tab of the page', () => {
+  let walked = 0
   for (const [kind, slugs] of Object.entries(OPEN_BOARDS)) for (const slug of slugs) {
-    const choices = choicesOf(kind, slug), identity = IDENTITIES[`${kind}/${slug}`]
+    const page = `${kind}/${slug}`, choices = choicesOf(kind, slug), identity = IDENTITIES[page], plain = identityView(identity, null)
     const tabs = instrumentTabs(kind as keyof typeof INSTRUMENT_KINDS, identity.without).map((tab) => tab.key)
     for (const [tab, views] of Object.entries(choices)) {
-      assert.ok(tabs.includes(tab), `${kind}/${slug} has no tab ${tab}`)
+      assert.ok(tabs.includes(tab), `${page} has no tab ${tab}`)
       assert.ok(views.length <= 3 && new Set(views.map((view) => view.param)).size === views.length)
     }
-    // Every choice made at once: what a tab does not offer leaves its band as it was.
-    for (const view of identity.views ?? []) for (const tab of tabs) {
-      const offered = choices[tab] ?? [], asked = new URLSearchParams(view.for as Record<string, string>)
-      if (offered.some((choice) => choice.param in view.for)) continue
-      const { value, change } = identityView(identity, offeredIn(offered, asked)), plain = identityView(identity, null)
-      assert.deepEqual({ value, change }, { value: plain.value, change: plain.change }, `${kind}/${slug}/${tab}`)
+    const drawn = new Map(Object.values(choices).flat().map((view) => [view.param, view]))
+    for (const param of new Set((identity.views ?? []).flatMap((view) => Object.keys(view.for)))) assert.ok(drawn.has(param as ViewParam), `${page} never offers ${param}`)
+    // A comparison is no part of the band; a control on each other choice is.
+    for (const [param, view] of drawn) if (param !== 'beside') {
+      const main = view.param === 'currency' ? view.own : viewDefault(view), options = view.param === 'currency' ? view.codes! : view.options.map((option) => option.value)
+      for (const option of options) for (const tab of tabs) {
+        // The tab only decides where the control stands: the address is read the same on each.
+        const words = bandWords(identityView(identity, heldIn(choices, new URLSearchParams({ [param]: option })))), where = `${page}/${tab}?${param}=${option}`
+        if (option === main) assert.equal(words, bandWords(plain), where)
+        else {
+          assert.notEqual(words, bandWords(plain), where)
+          assert.match(words, NAMED[param](option), where)
+        }
+        walked += 1
+      }
     }
-    for (const param of new Set((identity.views ?? []).flatMap((view) => Object.keys(view.for)))) assert.ok(Object.values(choices).some((views) => views.some((view) => view.param === param)), `${kind}/${slug} never offers ${param}`)
+    // The page's own state is named too, so that a reader sees which one it is.
+    for (const [param, view] of drawn) if (param === 'grade' || param === 'maturity') assert.match(bandWords(plain), NAMED[param](viewDefault(view as ViewChoice)), page)
   }
+  assert.ok(walked > 60)
+  // What a page never offers says nothing on it.
+  assert.equal(heldIn(choicesOf('commodity', 'gold'), new URLSearchParams({ grade: 'Brent' })).get('grade'), null)
+})
+
+test('band and blocks read the address in one place', () => {
+  const root = process.cwd(), read = (path: string) => readFileSync(join(root, path), 'utf8')
+  assert.match(read('hooks/useViewValue.ts'), /heldIn\(choices, searchParams\)/)
+  assert.match(read('components/instruments/BandReading.tsx'), /identityView\(identity, useViewParams\(\)\)/)
+  assert.match(read('app/(app)/qa/instruments/[kind]/[slug]/[[...tab]]/page.tsx'), /heldIn\(found\.choices/)
+  // A tab's own list reaches the band's controls and nothing else.
+  assert.doesNotMatch(read('hooks/useViewValue.ts') + read('components/instruments/BandReading.tsx'), /DrawnViews|usePathname/)
 })
 
 test('as known on a day, a series holds neither later periods nor later corrections', () => {

@@ -56,7 +56,7 @@ const monthlyMeans = (points: readonly SeriesPoint[]) => {
 const oilMonths = monthlyMeans(wti)
 
 const said = (grade: Grade): Pick<InstrumentIdentity, 'value' | 'change'> => ({
-  value: { value: latest(PRICE[grade]).value, unit: USD, dateLabel: 'Spot, daily close', date: LAST_DAY },
+  value: { value: latest(PRICE[grade]).value, unit: USD, lead: grade, dateLabel: 'Spot, daily close', date: LAST_DAY },
   change: changeOver(PRICE[grade], '1D', PRICE_CHANGE),
 })
 export const OIL_IDENTITY: InstrumentIdentity = {
