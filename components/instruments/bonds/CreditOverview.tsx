@@ -41,7 +41,7 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
       lead={(
         <InstrumentPanel title="Spread" meta="Points above government">
           <SeriesChart
-            key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={own.ranges}
+            key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
             range={range} onRangeChange={setRange} reference={{ value: own.middle, label: `${own.label}, middle since 1973` }} spans={data.recessions} fill="none"
           />
           {shares ? <SeriesChart key={range} ariaLabel="Price of a fund of large US shares" unit={{ kind: 'money', currency: 'USD' }} series={[data.shares]} ranges={data.sharesRanges.filter((item) => item.key === range)} spans={data.recessions} height="11rem" /> : null}

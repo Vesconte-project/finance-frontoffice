@@ -40,7 +40,7 @@ export default function CreditCompanies({ data, gradeView }: { data: Data; grade
   const within = (issuers: readonly IssuerPoint[], key: string) => issuers.filter((issuer) => key === 'all' || issuer.sector === key)
   const shown = within(data.issuers, sector)
   const apart = shown.filter(({ moves }) => moves[period].apart).sort((a, b) => Math.abs(b.moves[period].spread) - Math.abs(a.moves[period].spread))
-  const named = new Set(apart.slice(0, 5).map((issuer) => issuer.key))
+  const named = new Set(apart.slice(0, 3).map((issuer) => issuer.key))
   const paying = within(graded, paySector).sort((a, b) => b.spread - a.spread)
   const half = Math.min(LISTED, Math.floor(paying.length / 2))
   const row = (issuer: IssuerPoint) => ({ key: issuer.key, name: issuer.name, href: issuer.href, value: issuer.spread, basis: `${issuer.rating}, ${issuer.sector.toLowerCase()}` })

@@ -1,4 +1,4 @@
-import type { AddedInterest, BondFund, BondLine, ByChoice, CreditCompanies, CreditOverview, CreditRefinancing, DueYear, Grade, IssuerPoint } from '../../instruments/bonds'
+import type { AddedInterest, BondFund, ByChoice, CreditCompanies, CreditOverview, CreditRefinancing, DueYear, Grade, IssuerPoint } from '../../instruments/bonds'
 import type { InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
@@ -159,11 +159,11 @@ const historyOf = (grade: GradeKey, first: string) => {
 const HISTORY = byKey(GRADE_KEYS, (grade) => byKey(FIRSTS, (first) => historyOf(grade, first)))
 /** Lighter where the eye cannot tell. */
 const lighter = (points: readonly SeriesPoint[]) => points.filter((point, index) => point.date >= '2025' || point.date < '1997' || index % 2 === 0)
-const spreadLine = (grade: GradeKey): BondLine & { middle: number } => {
-  const series: InstrumentSeries = { key: grade, label: gradeLabel(grade), points: lighter(SPREADS[grade]) }
-  return { key: grade, label: gradeLabel(grade), series, ranges: rangesFor([series], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE), middle: middleOf(MONTHS[grade]) }
-}
 const SHARES: InstrumentSeries = { key: 'shares', label: 'Qa US Shares ETF', points: US_PRICE.filter((point) => point.date >= '2025' || new Date(point.date).getUTCDay() === 5) }
+const spreadLine = (grade: GradeKey): CreditOverview['spreads'][string] => {
+  const series: InstrumentSeries = { key: grade, label: gradeLabel(grade), points: lighter(SPREADS[grade]) }
+  return { key: grade, label: gradeLabel(grade), series, ranges: rangesFor([series], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE), middle: middleOf(MONTHS[grade]), besideShares: rangesFor([{ ...series, points: series.points.filter((point) => point.date >= SHARES.points[0].date) }], ['1Y', '5Y', '10Y', 'All'], RATE_CHANGE).map((range) => range.key === 'All' ? { ...range, from: SHARES.points[0].date } : range) }
+}
 const EARNED = [['now', 'Today', LAST_DAY], ['1y', 'A year ago', '2025-12-18'], ['2021', 'End of 2021', '2021-12-31'], ['2008', 'End of 2008', '2008-12-26'], ['2007', 'June 2007', '2007-06-29']] as const
 const monthly = (points: readonly SeriesPoint[]) => points.map((point) => ({ date: point.date.slice(0, 7), value: point.value })).filter((point) => point.date <= '2026-11')
 /** One broad line: what every borrower pays, and the part a model of defaults explains. */

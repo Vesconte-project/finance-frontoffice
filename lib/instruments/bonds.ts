@@ -154,7 +154,7 @@ export type Grade = { key: string; label: string; short: string }
 export type CreditOverview = {
   facts: readonly InstrumentFact[]
   /** Spread over government bonds by grade, with the middle of its whole history. */
-  spreads: ByChoice<BondLine & { middle: number }>
+  spreads: ByChoice<BondLine & { middle: number; /** The same ranges, from the first date the shares have. */ besideShares: readonly SeriesRange[] }>
   shares: InstrumentSeries
   sharesRanges: readonly SeriesRange[]
   recessions: readonly { from: InstrumentDate; to: InstrumentDate; label: string }[]
