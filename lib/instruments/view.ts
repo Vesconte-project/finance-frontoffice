@@ -131,6 +131,8 @@ export type InstrumentSeries = {
   points: readonly SeriesPoint[]
   /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
   draw?: 'line' | 'steps' | 'dots'
+  /** How its own figures are written, when the source publishes fewer decimals than the line beside it. */
+  unit?: InstrumentUnit
 }
 
 export type SeriesRange = {
