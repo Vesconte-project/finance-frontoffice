@@ -6,7 +6,7 @@ import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
 import RankedBars from '@/components/instruments/RankedBars'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
-import { formatInstrumentDate } from '@/lib/instruments/format'
+import { formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { Factor, FundExposure } from '@/lib/instruments/fund'
 import styles from './MovedWith.module.css'
 
@@ -22,6 +22,7 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
   const [span, setSpan] = useState(windows[1].key)
   const [key, setKey] = useState<string | null>(null)
   const [view, setView] = useState<View>('time')
+  const window = windows.find((item) => item.key === span)!
   const chosen = factors.find((item) => item.key === key)
   return (
     <div className={styles.root} data-spread-path="">
@@ -34,12 +35,16 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
             <h3>{chosen.href ? <Link prefetch={false} href={chosen.href}>{chosen.name}</Link> : chosen.name}</h3>
             <ChoiceControl options={VIEWS} value={view} onChange={setView} label="View" analyticsId="fund_link_view" />
           </div>
+          <p className={styles.figure}>
+            <strong>{formatSignedInstrumentValue(chosen.link[span], LINK)}</strong> over {window.label}
+            {window.weeks > 52 ? <span>{formatSignedInstrumentValue(chosen.through.series.points.at(-1)!.value, LINK)} over the last 12 months</span> : null}
+          </p>
           {view === 'time' ? <p className={styles.scale}>Each date counts the year before it</p> : null}
           {view === 'time' ? (
             <SeriesChart
               key={chosen.key}
               ariaLabel={`Correlation with ${chosen.name} over the year before each date`}
-              headline="level"
+              headline="none"
               unit={LINK}
               series={[chosen.through.series]}
               ranges={[]}
@@ -47,7 +52,7 @@ export default function MovedWith({ weeks, own, ownAxis, windows, factors }: Fun
               reference={{ value: 0, label: 'No link' }}
               height="15rem"
             />
-          ) : <Weeks factor={chosen} weeks={weeks} own={own} ownAxis={ownAxis} count={windows.find((item) => item.key === span)!.weeks} />}
+          ) : <Weeks factor={chosen} weeks={weeks} own={own} ownAxis={ownAxis} count={window.weeks} />}
         </section>
       ) : null}
     </div>

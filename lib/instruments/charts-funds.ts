@@ -78,6 +78,8 @@ export type MemberChange = {
 /* ---------- SpanWaterfall ---------- */
 
 export type SpanStop = { date: InstrumentDate; value: number }
+/** A period with a button of its own, between two of the stops. */
+export type SpanPeriod = { key: string; label: string; from: InstrumentDate; to: InstrumentDate }
 export type SpanGrouping = {
   key: string
   label: string

@@ -1,7 +1,7 @@
 import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from './charts'
-import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanStop, TraitStrip } from './charts-funds'
-import type { EventLane, HeatColumn, HeatRow, LaneEvent, ScatterAxis } from './charts-time'
+import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanPeriod, SpanStop, TraitStrip } from './charts-funds'
+import type { EventLane, LaneEvent, ScatterAxis } from './charts-time'
 import type { Connection, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange, SeriesSpan } from './view'
 
 /** The view models of a fund's page and of an index's: what the backend would send, by tab. */
@@ -82,6 +82,8 @@ export type FundExposure = {
 }
 
 export type FundIncome = {
+  /** What it paid in the last year, and that beside its price today. */
+  lead: { share: number; year: number; ofPrice: number }
   currency: string
   /** Where the money came from in the last full year. A fund whose mix varies needs a chart in its place. */
   dividends: { share: number; year: number }
@@ -90,7 +92,6 @@ export type FundIncome = {
   /** One range for each first year. */
   capital: HistoryView
   next: { quarters: readonly PayoutQuarter[]; today: InstrumentDate }
-  record: { columns: readonly HeatColumn[]; rows: readonly HeatRow[] }
 }
 
 /* ---------- An index ---------- */
@@ -103,7 +104,7 @@ export type IndexOverview = {
   through: { name: string; code: string; href: string }
   history: HistoryViews
   falls: readonly SeriesSpan[]
-  moves: ByCurrency<{ stops: readonly SpanStop[]; groupings: readonly SpanGrouping[] }>
+  moves: ByCurrency<{ stops: readonly SpanStop[]; periods: readonly SpanPeriod[]; groupings: readonly SpanGrouping[] }>
   /** The members by group, with their return over each period. */
   map: ByCurrency<{ date: InstrumentDate; /** What the returns count: "price, in euros". */ basis: string; groupings: readonly { key: string; label: string }[]; periods: readonly { key: string; label: string; strong: number }[]; /** By "grouping:period". */ groups: Readonly<Record<string, readonly TreemapGroup[]>> }>
   beside: { series: ByCurrency<readonly CompareSeries[]>; ranges: readonly { key: string; from: InstrumentDate }[]; shown: readonly string[] }

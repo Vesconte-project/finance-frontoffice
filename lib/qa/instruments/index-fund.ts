@@ -59,6 +59,8 @@ const resultsOf = (currency: string, rows: (from: Stop, to: Stop, price: number)
   return [`${from}>${to}`, { total, parts: [...parts, ...(paid > 0 ? [['paid', paid] as const] : []), ...(currency === 'USD' ? [] : [['currency', round(total - inDollars)] as const])] }]
 }))
 }
+/** The fund's periods, each between two stops. */
+const SPANS = ([['1D', '2026-12-17'], ['1W', '2026-12-11'], ['1M', '2026-11-18'], ['1Y', '2025-12-18']] as const satisfies readonly (readonly [string, Stop])[]).map(([key, from]) => ({ key, label: key, from, to: LAST_DAY }))
 const PAID = { paid: { name: 'Dividends' }, currency: { name: 'Currency' } }
 const movesIn = (currency: string): SpanGrouping[] => [
   {
@@ -190,7 +192,7 @@ export const SP500: IndexOverview = {
   through: { name: FUND_NAMES.QA500, code: 'QA500', href: stockHref('QA500') },
   history: HISTORY,
   falls: FALLS,
-  moves: byCurrency((currency) => ({ stops: STOPS.map((date) => ({ date, value: round(between(inCurrency(WITH_DIVIDENDS, currency), STOPS[0], date)) })), groupings: movesIn(currency) })),
+  moves: byCurrency((currency) => ({ stops: STOPS.map((date) => ({ date, value: round(between(inCurrency(WITH_DIVIDENDS, currency), STOPS[0], date)) })), periods: SPANS, groupings: movesIn(currency) })),
   map: byCurrency((currency) => ({
     date: LAST_DAY, basis: `price${inMoney(currency)}`, groupings: [{ key: 'sector', label: 'Sector' }, { key: 'zone', label: 'Supply chain' }],
     periods: MAP_PERIODS.map(({ key, label, strong }) => ({ key, label, strong })),
@@ -282,9 +284,9 @@ const COLUMNS: MemberColumn[] = [
   { key: 'zone', label: 'Supply chain', filter: true },
 ]
 const JOINED = new Map(MEMBERS.map((member, order) => [member.code, order < 16 ? 1996 + ((order * 7) % 19) : 1984 + (seedOf(member.code) % 41)]))
-const ROWS: MemberRow[] = MEMBERS.map((member) => ({
+const rowsIn = (currency: string): MemberRow[] => MEMBERS.map((member) => ({
   key: member.code, code: member.code, name: member.name, href: stockHref(member.code), weight: member.weight,
-  cells: { joined: String(JOINED.get(member.code)), return: round(returnBetween(member.code, '2025-12-18', LAST_DAY), 1), home: earnsOf(member.code, member.sector).us ?? 0, sector: SECTORS[member.sector], zone: member.zone },
+  cells: { joined: String(JOINED.get(member.code)), return: round(returnIn(returnBetween(member.code, '2025-12-18', LAST_DAY), '2025-12-18', currency), 1), home: earnsOf(member.code, member.sector).us ?? 0, sector: SECTORS[member.sector], zone: member.zone },
 }))
 
 const CHANGES: MemberChange[] = (() => {
@@ -335,7 +337,7 @@ const UNCHANGED = UNCHANGED_FROM.map((year) => {
   return { key: String(year), from: kept[0].date, series, log: year < 2016, changes: series.map((line) => ({ series: line.key, value: round(line.points.at(-1)!.value - 100), period: `since ${year}`, ...PRICE_CHANGE, basis: 'with dividends' as const })) }
 })
 
-export const SP500_MEMBERS: IndexMembers = {
+const membersIn = (currency: string): IndexMembers => ({
   then: {
     groupings: [
       { key: 'sector', label: 'Sector', parts: SECTOR_PARTS, points: streamOf(SECTOR_PARTS, { tech: [[1990, 8], [1999, 29], [2002, 14], [2012, 19]], finance: [[1990, 8], [2006, 22], [2009, 14]], health: [[1990, 11], [1998, 12], [2012, 13]], energy: [[1990, 13], [2000, 6], [2008, 13], [2020, 3]], shops: [[1990, 21], [2005, 20], [2015, 21]], industry: [[1990, 21], [2005, 15]], media: [[1990, 9], [2000, 7], [2010, 5]], utilities: [[1990, 9], [2005, 5]] }, nowSectors, 2601) },
@@ -347,7 +349,10 @@ export const SP500_MEMBERS: IndexMembers = {
     series: CONCENTRATION, lead: { share: topTen, unit: { kind: 'percent', decimals: 0 }, words: 'of the index in its largest 10' }, actsLike: actsLike(MEMBERS.map((member) => member.weight)), count: COUNT,
     beside: { key: 'world', label: 'World', series: [CONCENTRATION[0], { key: 'world', label: 'Largest 10 of the world', points: YEARS.map((date, index) => ({ date, value: index === YEARS.length - 1 ? round(sum(COMPANIES.slice(0, 10).map((company) => company.weight))) : round(CONCENTRATION[0].points[index].value * 0.62 + 4 + Math.sin(index / 5) * 1.6 + index * 0.3) })) }] },
   },
-  table: { columns: COLUMNS, rows: ROWS, count: COUNT, rest: OTHERS, others: UNLISTED.map(({ sector, zone, count, weight }) => ({ cells: { sector: SECTORS[sector as SectorKey], zone }, count, weight })) },
+  table: { columns: COLUMNS, rows: rowsIn(currency), count: COUNT, rest: OTHERS, others: UNLISTED.map(({ sector, zone, count, weight }) => ({ cells: { sector: SECTORS[sector as SectorKey], zone }, count, weight })) },
   changes: { events: CHANGES, from: '2010-01-01', to: LAST_DAY },
   unchanged: { series: UNCHANGED[0].series, ranges: UNCHANGED },
-}
+})
+/** By the currency its members' returns are read in. */
+export const SP500_MEMBERS_IN = byCurrency(membersIn)
+export const SP500_MEMBERS = SP500_MEMBERS_IN.USD

@@ -545,8 +545,6 @@ function quarterOf(fromDate: string, toDate: string, label: string, seed: number
   })
   return { key: toDate, label, from: fromDate, to: toDate, sources, running, gathered: running.at(-1)!.value, paid: paid ? { cents: round(paid.value * 100), date: paid.date } : null, ...(paid ? {} : { due: toDate }) }
 }
-export const PAYMENT_STATES = [{ key: 'full', label: 'Paid', mark: 'full' as const }, { key: 'low', label: 'Lower than a year before', mark: 'low' as const }, { key: 'missed', label: 'Missed', mark: 'missed' as const }]
-
 /** Every amount of the tab in the reader's currency, each payment at the rate of its own day. */
 function incomeIn(currency: string): FundIncome {
   const money: InstrumentUnit = { kind: 'money', currency }
@@ -583,9 +581,9 @@ function incomeIn(currency: string): FundIncome {
     return { year, first, series: [{ key: 'both', label: 'With payouts', points: kept(both) }, { key: 'price', label: 'One share', points: kept(shown) }] }
   })
   const paidOn = (month: string) => payouts.find((payout) => payout.date.startsWith(month))!
-  const low = (index: number) => index >= 4 && payouts[index].value < payouts[index - 4].value * 0.995
   return {
     currency,
+    lead: { year: PAY_YEARS.at(-1)!, share: round(sum(paidIn(PAY_YEARS.at(-1)!).map((payout) => payout.value))), ofPrice: paidOver(payouts, price, '1Y') },
     dividends: { share: 97, year: 2025 },
     yearly: [
       { key: 'share', label: '1 share', unit: money, series: PAY_SERIES, columns: yearColumns(() => 1, 2, true), lineLabel: 'After inflation, in 2007 money' },
@@ -607,16 +605,6 @@ function incomeIn(currency: string): FundIncome {
         quarterOf('2026-09-16', '2026-12-15', 'Dec 2026', 1005, paidOn('2026-12'), '2026-12-14', currency),
         quarterOf('2026-12-16', '2027-03-15', 'Mar 2027', 1007, null, '2027-02-12', currency),
       ],
-    },
-    record: {
-      columns: PAY_YEARS.map((year) => ({ key: String(year), label: String(year), short: `’${String(year).slice(2)}` })),
-      rows: ['03', '06', '09', '12'].map((month, quarter) => ({
-        key: month, label: ['Mar', 'Jun', 'Sep', 'Dec'][quarter],
-        cells: PAY_YEARS.map((year) => {
-          const index = payouts.findIndex((payout) => payout.date.startsWith(`${year}-${month}`))
-          return index < 0 ? null : { date: payouts[index].date, state: low(index) ? 'low' : 'full', note: `${formatInstrumentValue(payouts[index].value, money).replace(/[\d.,]+/, payouts[index].value.toFixed(3))} a share` }
-        }),
-      })),
     },
   }
 }

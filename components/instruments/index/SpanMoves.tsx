@@ -6,22 +6,25 @@ import DateSlider from '@/components/charts/DateSlider'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import Waterfall from '@/components/charts/Waterfall'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
-import type { SpanGrouping, SpanStop } from '@/lib/instruments/charts-funds'
+import type { SpanGrouping, SpanPeriod, SpanStop } from '@/lib/instruments/charts-funds'
 import { domainOf, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate } from '@/lib/instruments/format'
 import { timeOf } from '@/lib/instruments/series'
 import styles from './SpanMoves.module.css'
 
+const OTHER = { key: 'other', label: 'Other dates' }
 const PERCENT = { kind: 'percent', decimals: 2 } as const
 
 /**
- * What moved an index between two dates the reader sets: a small line of the year with the
- * stretch shaded, a slider for each end, and the largest parts of the change between them.
+ * What moved an index over a period, or between two dates the reader sets: a small line of
+ * the year with the stretch shaded, and the largest parts of the change between its ends.
+ * "Other dates" opens a slider for each end, where the last period left them.
  */
-export default function SpanMoves({ stops, groupings }: { stops: readonly SpanStop[]; groupings: readonly SpanGrouping[] }) {
+export default function SpanMoves({ stops, periods, groupings }: { stops: readonly SpanStop[]; periods: readonly SpanPeriod[]; groupings: readonly SpanGrouping[] }) {
   const dates = stops.map((stop) => stop.date)
-  const [from, setFrom] = useState(dates[0])
-  const [to, setTo] = useState(dates.at(-1)!)
+  const [period, setPeriod] = useState(periods.at(-1)!.key)
+  const [own, setOwn] = useState({ from: dates[0], to: dates.at(-1)! })
+  const { from, to } = periods.find((item) => item.key === period) ?? own
   const [by, setBy] = useState(groupings[0].key)
   const grouping = groupings.find((item) => item.key === by)!
   const result = grouping.results[`${from}>${to}`]
@@ -29,6 +32,20 @@ export default function SpanMoves({ stops, groupings }: { stops: readonly SpanSt
   return (
     <div className={styles.root}>
       <div className={styles.span}>
+        <ChoiceRow>
+          <ChoiceControl
+            options={[...periods, OTHER]}
+            value={period}
+            onChange={(key) => {
+              if (key === OTHER.key) setOwn({ from, to })
+              setPeriod(key)
+            }}
+            label="Period"
+            listed={false}
+            analyticsId="index_moves_period"
+          />
+          <ChoiceControl options={groupings} value={by} onChange={setBy} label="Group" analyticsId="index_moves_by" />
+        </ChoiceRow>
         <div className={styles.line} role="img" aria-label={`From ${formatInstrumentDate(from)} to ${formatInstrumentDate(to)}`}>
           <ChartContainer className={styles.container} loadingText="">
             {({ width, height }) => {
@@ -48,9 +65,12 @@ export default function SpanMoves({ stops, groupings }: { stops: readonly SpanSt
             }}
           </ChartContainer>
         </div>
-        <DateSlider dates={dates} date={from} notAfter={dates[dates.indexOf(to) - 1]} onChange={setFrom} label="Start" />
-        <DateSlider dates={dates} date={to} notBefore={dates[dates.indexOf(from) + 1]} onChange={setTo} label="End" />
-        <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="Group" analyticsId="index_moves_by" /></ChoiceRow>
+        {period === OTHER.key ? (
+          <>
+            <DateSlider dates={dates} date={from} notAfter={dates[dates.indexOf(to) - 1]} onChange={(date) => setOwn({ from: date, to })} label="Start" />
+            <DateSlider dates={dates} date={to} notBefore={dates[dates.indexOf(from) + 1]} onChange={(date) => setOwn({ from, to: date })} label="End" />
+          </>
+        ) : null}
       </div>
       <Waterfall
         ariaLabel="Return breakdown"

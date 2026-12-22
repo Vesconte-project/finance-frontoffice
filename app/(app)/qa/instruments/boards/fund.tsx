@@ -1,5 +1,5 @@
+import { Fragment } from 'react'
 import MembersTable from '@/components/instruments/MembersTable'
-import HeatStrip from '@/components/charts/HeatStrip'
 import PayoutRun from '@/components/charts/PayoutRun'
 import River from '@/components/charts/River'
 import SeriesChart from '@/components/charts/SeriesChart'
@@ -26,8 +26,8 @@ import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { FundExposure, FundHoldings, FundIncome, FundOverview } from '@/lib/instruments/fund'
 import { LIST_FIRST } from '@/lib/instruments/rows'
 import type { BoardView, InstrumentBoards } from '@/lib/qa/instruments/board'
-import { PAYMENT_STATES, QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '@/lib/qa/instruments/fund'
-import { QABND, QABND_HOLDINGS } from '@/lib/qa/instruments/fund-bond'
+import { QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '@/lib/qa/instruments/fund'
+import { QABND, QABND_HOLDINGS_IN } from '@/lib/qa/instruments/fund-bond'
 
 const PERCENT = { kind: 'percent' } as const
 const share = (value: number) => formatInstrumentValue(value, PERCENT)
@@ -137,7 +137,7 @@ function Exposure({ exposure }: { exposure: FundExposure }) {
           ]}
           views={Object.fromEntries(Object.entries(exposure.currency).flatMap(([code, classes]) => classes.map((item) => [
             `${code}/${item.key}`,
-            <Columns key={item.key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} totalLabel={`Return in ${code}`} height="clamp(15rem, 12rem + 8vw, 20rem)" history />,
+            <Columns key={item.key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} totalLabel={`Return in ${code}, with payouts`} height="clamp(15rem, 12rem + 8vw, 20rem)" history />,
           ])))}
         />
       </ResearchChapter>
@@ -156,20 +156,20 @@ function Income({ income }: { income: FundIncome }) {
           measure={MEASURE.dividends}
           lead
           choices={[{ key: 'for', label: 'Basis', options: income.yearly }]}
-          views={Object.fromEntries(income.yearly.map((basis) => [basis.key, <Columns key={basis.key} ariaLabel="Payouts by year" itemName="Year" unit={basis.unit} series={basis.series} items={basis.columns} totalLabel="Total" lineLabel={basis.lineLabel || undefined} height="clamp(15rem, 12rem + 8vw, 20rem)" history />]))}
+          views={Object.fromEntries(income.yearly.map((basis) => [basis.key, (
+            <Fragment key={basis.key}>
+              <LeadStat value={formatInstrumentValue(income.lead.share, { kind: 'money', currency: income.currency })} context={`a share in ${income.lead.year} · ${formatInstrumentValue(income.lead.ofPrice, PERCENT)} of the price`} />
+              <Columns ariaLabel="Payouts by year" itemName="Year" unit={basis.unit} series={basis.series} items={basis.columns} totalLabel="Total" lineLabel={basis.lineLabel || undefined} height="clamp(15rem, 12rem + 8vw, 20rem)" history />
+            </Fragment>
+          )]))}
         />
       )}
     >
-      <ChapterPair>
-        <ResearchChapter id="capital" label="Value and payouts" measure={MEASURE.revenue}>
-          <InstrumentPanel>
-            <SeriesChart ariaLabel="Value of one share, with and without payouts" headline="return" unit={{ kind: 'money', currency: income.currency }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
-          </InstrumentPanel>
-        </ResearchChapter>
-        <ResearchChapter id="record" label="Payout history" measure={MEASURE.dividends}>
-          <InstrumentPanel><HeatStrip ariaLabel="Payouts since 2007" columns={income.record.columns} rows={income.record.rows} scale={{ kind: 'states', states: PAYMENT_STATES }} /></InstrumentPanel>
-        </ResearchChapter>
-      </ChapterPair>
+      <ResearchChapter id="capital" label="Value and payouts" measure={MEASURE.revenue}>
+        <InstrumentPanel>
+          <SeriesChart ariaLabel="Value of one share, with and without payouts" headline="return" unit={{ kind: 'money', currency: income.currency }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
+        </InstrumentPanel>
+      </ResearchChapter>
       <ResearchChapter id="next" label="Next payout" measure={MEASURE.dividends}>
         <SwitchPanel
           choices={[{ key: 'quarter', label: 'Quarter', defaultValue: income.next.quarters.at(-1)!.key, options: income.next.quarters }]}
@@ -194,7 +194,7 @@ const boards: InstrumentBoards = {
     identity: QABND.identity,
     tabs: {
       overview: (view) => <Overview fund={QABND} currency={moneyOf(view, QABND.facts)} itemName="Borrower" />,
-      holdings: () => <Holdings holdings={QABND_HOLDINGS} itemName="Bond" />,
+      holdings: (view) => <Holdings holdings={QABND_HOLDINGS_IN[moneyOf(view, QABND_HOLDINGS_IN)]} itemName="Bond" />,
     },
   },
 }

@@ -18,7 +18,7 @@ import { formatInstrumentValue } from '@/lib/instruments/format'
 import { LIST_FIRST } from '@/lib/instruments/rows'
 import type { IndexMembers, IndexOverview } from '@/lib/instruments/fund'
 import type { InstrumentBoards } from '@/lib/qa/instruments/board'
-import { SP500, SP500_MEMBERS } from '@/lib/qa/instruments/index-fund'
+import { SP500, SP500_MEMBERS_IN } from '@/lib/qa/instruments/index-fund'
 
 function Overview({ index, currency }: { index: IndexOverview; currency: string }) {
   return (
@@ -81,7 +81,7 @@ const boards: InstrumentBoards = {
     identity: SP500.identity,
     tabs: {
       overview: (view) => <Overview index={SP500} currency={view.currency && Object.hasOwn(SP500.facts, view.currency) ? view.currency : 'USD'} />,
-      members: () => <Members members={SP500_MEMBERS} />,
+      members: (view) => <Members members={SP500_MEMBERS_IN[view.currency && Object.hasOwn(SP500_MEMBERS_IN, view.currency) ? view.currency : 'USD']} />,
     },
   },
 }

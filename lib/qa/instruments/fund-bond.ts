@@ -287,3 +287,8 @@ export const QABND_HOLDINGS: FundHoldings = {
   },
   price: { measures: [{ key: 'yield', label: 'Yield', counts: 'A year, if held to the end', series: YIELD, ranges: rangesFor([YIELD, COUPON], ['5Y', 'All'], RATE_CHANGE) }], covered: 100, losing: COUPON },
 }
+/** By the currency its bonds' returns are read in. */
+export const QABND_HOLDINGS_IN = byCurrency((currency): FundHoldings => ({
+  ...QABND_HOLDINGS,
+  table: { ...QABND_HOLDINGS.table, rows: ROWS.map((row) => ({ ...row, cells: { ...row.cells, return: round(returnIn(row.cells.return as number, YEAR_AGO, currency), 1) } })) },
+}))

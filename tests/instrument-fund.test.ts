@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { returnOver, STOPS } from '../lib/qa/instruments/companies'
 import { FUND_PAYOUTS, QAWLD, QAWLD_EXPOSURE, QAWLD_HOLDINGS, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '../lib/qa/instruments/fund'
-import { QABND, QABND_HOLDINGS } from '../lib/qa/instruments/fund-bond'
-import { SP500, SP500_MEMBERS } from '../lib/qa/instruments/index-fund'
+import { QABND, QABND_HOLDINGS, QABND_HOLDINGS_IN } from '../lib/qa/instruments/fund-bond'
+import { SP500, SP500_MEMBERS, SP500_MEMBERS_IN } from '../lib/qa/instruments/index-fund'
 import { EURO_PRICE } from '../lib/qa/instruments/prices'
 import { FUND } from '../lib/qa/instruments/shell'
 import { valueOn } from '../lib/qa/instruments/sums'
@@ -87,7 +87,7 @@ test('every stage of the river carries the whole hundred dollars', () => {
   }
 })
 
-test('payouts agree between the years, the quarters and the record', () => {
+test('payouts agree between the years, the quarters and the first figure', () => {
   for (const income of Object.values(QAWLD_INCOME)) {
     const [share, hundred] = income.yearly
     for (const [index, column] of share.columns.entries()) {
@@ -98,7 +98,10 @@ test('payouts agree between the years, the quarters and the record', () => {
       close(sum(quarter.sources.map((source) => source.cents)), quarter.gathered, 0.011, quarter.label)
       if (quarter.paid && income.currency === 'USD') close(FUND_PAYOUTS.find((payout) => payout.date === quarter.paid!.date)!.value * 100, quarter.paid.cents, 0.06, quarter.label)
     }
-    assert.equal(income.record.rows.flatMap((row) => row.cells).filter(Boolean).length, FUND_PAYOUTS.length)
+    assert.equal(income.lead.share, share.columns.at(-1)!.total, 'the first figure is the last bar')
+    assert.equal(String(income.lead.year), share.columns.at(-1)!.key)
+    assert.equal(income.lead.ofPrice, (QAWLD.facts[income.currency].find((fact) => fact.key === 'paid')!.value as { number: number }).number)
+    assert.equal(share.columns.flatMap((column) => column.values).filter((value) => value !== null).length, FUND_PAYOUTS.length)
   }
 })
 
@@ -221,4 +224,20 @@ test('the band and what moved the fund say one change for the day', () => {
     const said = currency === 'USD' ? fund.identity.change : fund.identity.views!.find((view) => view.for.currency === currency)!.change
     assert.equal(fund.moves[currency][0].byPeriod['1D'].total.value, said!.value, `${fund.identity.code} ${currency}`)
   }
+})
+
+test('the index’s buttons stand between two of its stops and give what its history says', () => {
+  for (const [currency, { stops, periods, groupings }] of Object.entries(SP500.moves)) for (const { key, from, to } of periods) {
+    assert.ok([from, to].every((date) => stops.some((stop) => stop.date === date)), key)
+    const range = SP500.history[currency].before.ranges.find((item) => item.key === key)
+    for (const { results } of groupings) if (range) close(results[`${from}>${to}`].total, range.changes.find((change) => change.series === 'dividends')!.value, 0.05, `${currency} ${key}`)
+  }
+})
+
+test('a member’s return is one figure on the map and in the list, in each currency', () => {
+  for (const currency of ['USD', 'EUR']) {
+    const onMap = new Map(SP500.map[currency].groups['sector:1Y'].flatMap((group) => group.members.map((member) => [member.key, member.change!])))
+    for (const row of SP500_MEMBERS_IN[currency].table.rows) if (onMap.has(row.key)) close(onMap.get(row.key)!, row.cells.return as number, 0.051, `${row.name} ${currency}`)
+  }
+  assert.notEqual(QABND_HOLDINGS_IN.EUR.table.rows[0].cells.return, QABND_HOLDINGS_IN.USD.table.rows[0].cells.return)
 })
