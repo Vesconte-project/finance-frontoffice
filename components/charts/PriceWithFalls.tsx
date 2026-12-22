@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
@@ -59,9 +59,9 @@ export default function PriceWithFalls({ data, unit, ariaLabel, defaultRange }: 
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
   const range = data.ranges.find((item) => item.key === rangeKey) ?? data.ranges.at(-1)
   const from = timeOf(range?.from ?? data.price[0].date)
-  const price = useMemo(() => timed(data.price, from), [data.price, from])
-  const below = useMemo(() => timed(data.below, from), [data.below, from])
-  const stops = useMemo(() => stopsOf([price], [], from), [price, from])
+  const price = timed(data.price, from)
+  const below = timed(data.below, from)
+  const stops = stopsOf([price], [], from)
   const start = price[0]?.time ?? from, to = price.at(-1)?.time ?? from
   const falls = data.falls.filter((fall) => timeOf(fall.low) >= from)
   const last = stops.length - 1

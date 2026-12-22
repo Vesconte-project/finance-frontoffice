@@ -1,0 +1,294 @@
+/* What the pages of an indicator, a central bank and a coin share between their blocks. */
+
+/* Panels that share a row; one under the other when the page is narrow. */
+.row {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding-block: 0.5rem 1.5rem;
+}
+
+.row > * {
+  align-content: start;
+  min-width: 0;
+}
+
+.inside {
+  padding-block: 0;
+}
+
+@media (min-width: 1000px) {
+  .row[data-split='even'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row[data-split='wide-left'] {
+    grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  }
+
+  .row[data-split='wide-right'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  }
+}
+
+/* Controls under a chart, so that on a phone the chart comes first. */
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: end;
+  gap: 0.5rem 0.75rem;
+}
+
+.choice {
+  --segmented-option-height: 36px;
+  --segmented-option-padding: 12px;
+}
+
+@media (max-width: 767.98px) {
+  .choice {
+    --segmented-option-height: 44px;
+    --segmented-option-padding: 10px;
+  }
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.select {
+  width: auto;
+  max-width: 100%;
+  height: 40px;
+  padding-inline: 0.75rem;
+  background: var(--surface);
+  border-color: var(--line-strong);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 767.98px) {
+  .select {
+    height: 44px;
+  }
+}
+
+/* Figures side by side, each under what it is. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.25rem;
+  margin: 0;
+}
+
+.figures > div {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.figures dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.figures dd {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.figures dd[data-tone='up'] {
+  color: var(--up-ink);
+}
+
+.figures dd[data-tone='down'] {
+  color: var(--color-negative);
+}
+
+.figures dd small {
+  color: var(--text-small);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Small lines on one time axis. */
+.small {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1000px) {
+  .small {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.smallItem {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.smallItem h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.smallItem p {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.smallItem strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.smallLine {
+  height: 4.5rem;
+  margin-block: 0.5rem 0.25rem;
+}
+
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--text-small);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.6875rem;
+}
+
+.link {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 767.98px) {
+  .link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+.subhead {
+  margin: 0 0 0.25rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+/* Passages from filings: who, when, and their words. */
+.passages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passages li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.passages li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.passages p {
+  margin: 0;
+  color: var(--text-body);
+  line-height: 1.45;
+}
+
+.passages small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.passageName {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.passageName:hover {
+  text-decoration: underline;
+}
+
+/* How a count splits: one bar in three, its numbers under it. */
+.split {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.splitBar {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+}
+
+.splitBar i {
+  flex: var(--share) 0 0;
+  min-width: 2px;
+  border-radius: 2px;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.splitBar i[data-part='1'] {
+  background: var(--line-strong);
+}
+
+.splitBar i[data-part='2'],
+.dotOfPart[data-part='2'] {
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 38%, color-mix(in srgb, var(--text) 24%, var(--surface)));
+}
+
+.dotOfPart {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.dotOfPart[data-part='1'] {
+  background: var(--line-strong);
+}

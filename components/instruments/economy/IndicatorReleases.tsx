@@ -1,0 +1,182 @@
+'use client'
+
+import { useState, type CSSProperties } from 'react'
+import Columns from '@/components/charts/Columns'
+import DateSlider from '@/components/charts/DateSlider'
+import DotRows from '@/components/charts/DotRows'
+import EventLanes from '@/components/charts/EventLanes'
+import SeriesChart from '@/components/charts/SeriesChart'
+import InstrumentPage from '@/components/instruments/InstrumentPage'
+import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import { BlockChoice, BlockRow, useViewChoice } from '@/components/instruments/economy/Blocks'
+import styles from '@/components/instruments/economy/Blocks.module.css'
+import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
+import type { Choices, IndicatorReleases as Releases, ReleaseCalendar } from '@/lib/instruments/economy'
+import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
+import type { InstrumentSeries, InstrumentUnit } from '@/lib/instruments/view'
+import type { ViewChoice } from '@/lib/view-params'
+
+const PERCENT: InstrumentUnit = { kind: 'percent' }
+const POINTS: InstrumentUnit = { kind: 'points', decimals: 1 }
+const FINE_POINTS: InstrumentUnit = { kind: 'points', decimals: 2 }
+
+/** The number's own history: what was expected, what came out and what became of it. */
+export default function IndicatorReleases({ releases, line, calendar, knownChoice }: {
+  releases: Choices<Releases>
+  line: InstrumentSeries
+  calendar: ReleaseCalendar
+  knownChoice: ViewChoice
+}) {
+  const known = useViewChoice(knownChoice)
+  const data = releases[known]
+  return (
+    <InstrumentPage lead={<ReleaseList data={data} known={known} />}>
+      <BlockRow split="wide-left">
+        <Surprises data={data} />
+        <Revisions data={data} />
+      </BlockRow>
+      <Known key={known} data={data} line={line} />
+      <ResearchChapter
+        id="calendar"
+        label="The year ahead"
+        measure={FUNDAMENTALS_MEASURES.revenue}
+        actions={<a className={styles.link} href={calendarFile(calendar)} download="us-inflation.ics">Save dates</a>}
+      >
+        <InstrumentPanel>
+          <EventLanes
+            ariaLabel="Release dates"
+            lanes={calendar.lanes}
+            events={calendar.events}
+            from={calendar.today}
+            to={calendar.to}
+            today={calendar.today}
+            spans={[{ key: '3 months', from: calendar.today, to: '2027-03-18' }, { key: '12 months', from: calendar.today, to: calendar.to }]}
+          />
+        </InstrumentPanel>
+      </ResearchChapter>
+    </InstrumentPage>
+  )
+}
+
+/** The page's own dates as whole days in a calendar file. */
+function calendarFile({ lanes, events }: ReleaseCalendar): string {
+  const lane = lanes[0]
+  const lines = events.filter((event) => event.lane === lane.key).flatMap((event) => [
+    'BEGIN:VEVENT', `UID:${event.key}@vesconte`, `DTSTAMP:${event.date.replaceAll('-', '')}T000000Z`, `DTSTART;VALUE=DATE:${event.date.replaceAll('-', '')}`, `SUMMARY:${lane.label}: ${event.title}`, 'END:VEVENT',
+  ])
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vesconte//Releases//EN', ...lines, 'END:VCALENDAR'].join('\r\n'))}`
+}
+
+function ReleaseList({ data, known }: { data: Releases; known: string }) {
+  const [count, setCount] = useState<'12' | '24' | '120'>('12')
+  const rows = data.releases.slice(0, Number(count))
+  return (
+    <InstrumentPanel
+      title="Release by release"
+      meta={known === 'today' ? 'Change over 12 months' : `As known on ${formatInstrumentDate(known)}`}
+      actions={<BlockChoice label="Releases" options={[{ value: '12', label: '12' }, { value: '24', label: '24' }, { value: '120', label: 'All' }]} value={count} onChange={setCount} />}
+    >
+      <DotRows
+        ariaLabel="Release by release"
+        unit={PERCENT}
+        rowName="Month"
+        endName="Released"
+        dense
+        legend={[{ look: 'ring', label: 'Expected' }, { look: 'own', label: 'First published' }, { look: 'tick', label: known === 'today' ? 'Today' : 'As known then' }]}
+        rows={rows.map((record) => ({
+          key: record.period,
+          label: formatInstrumentDate(record.period),
+          end: formatInstrumentDate(record.releasedOn),
+          marks: [
+            { key: 'now', label: known === 'today' ? 'Today' : 'As known then', value: record.now, look: 'tick' },
+            { key: 'expected', label: 'Expected', value: record.expected, look: 'ring' },
+            { key: 'first', label: 'First published', value: record.first, look: 'own' },
+          ],
+        }))}
+      />
+    </InstrumentPanel>
+  )
+}
+
+function Surprises({ data }: { data: Releases }) {
+  const [count, setCount] = useState<'24' | '60' | '120'>('24')
+  const shown = data.releases.slice(0, Number(count)).reverse()
+  const counts = data.counts[count]
+  const parts = [['Above', counts.above], ['As expected', counts.asExpected], ['Below', counts.below]] as const
+  return (
+    <InstrumentPanel
+      title="Above or below"
+      meta="First published less expected"
+      measure={FUNDAMENTALS_MEASURES.dividends}
+      actions={<BlockChoice label="Range" options={[{ value: '24', label: '2Y' }, { value: '60', label: '5Y' }, { value: '120', label: '10Y' }]} value={count} onChange={setCount} />}
+    >
+      <div className={styles.split}>
+        <span className={styles.splitBar} aria-hidden="true">{parts.map(([name, value], index) => <i key={name} data-part={index} style={{ '--share': value } as CSSProperties} />)}</span>
+        <dl className={styles.figures}>
+          {parts.map(([name, value], index) => <div key={name}><dt><i className={styles.dotOfPart} data-part={index} aria-hidden="true" />{name}</dt><dd>{value}</dd></div>)}
+        </dl>
+      </div>
+      <Columns
+        ariaLabel="First published less expected"
+        unit={POINTS}
+        signed
+        series={['Less expected']}
+        written="never"
+        height="13rem"
+        items={shown.map((record) => ({ key: record.period, label: formatInstrumentDate(record.period), values: [record.surprise], quiet: record.surprise < 0 }))}
+      />
+    </InstrumentPanel>
+  )
+}
+
+function Revisions({ data }: { data: Releases }) {
+  return (
+    <InstrumentPanel title="How far it moves" meta="Since first published" measure={FUNDAMENTALS_MEASURES.dividends}>
+      <DotRows
+        ariaLabel="Revisions since first published"
+        unit={FINE_POINTS}
+        signed
+        zero
+        rowName="After"
+        endName="Months counted"
+        legend={[{ look: 'band', label: 'Eight in ten' }, { look: 'own', label: 'Average size' }]}
+        rows={data.revisions.filter((row) => row.count > 0).map((row) => ({
+          key: String(row.months),
+          label: row.months === 1 ? '1 month' : `${row.months} months`,
+          span: { low: row.low, high: row.high, label: 'Eight in ten' },
+          marks: [{ key: 'average', label: 'Average size', value: row.average, look: 'own' }],
+          end: String(row.count),
+        }))}
+      />
+    </InstrumentPanel>
+  )
+}
+
+/** The line redrawn as it stood after one release, over what it became. */
+function Known({ data, line }: { data: Releases; line: InstrumentSeries }) {
+  const [date, setDate] = useState(data.editions[Math.max(0, data.editions.length - 24)].date)
+  const edition = data.editions.find((item) => item.date === date) ?? data.editions[data.editions.length - 1]
+  const from = edition.points[0].date
+  const last = edition.points[edition.points.length - 1]
+  const until = `${Number(last.date.slice(0, 4)) + 1}${last.date.slice(4)}`
+  const newest = data.releases[0].period
+  const now = line.points.filter((point) => point.date >= from && point.date <= until && point.date <= newest)
+  return (
+    <ResearchChapter id="known" label="What was known then" measure={FUNDAMENTALS_MEASURES.revenue}>
+      <InstrumentPanel>
+        <SeriesChart
+          ariaLabel={`As published on ${formatInstrumentDate(edition.date)}`}
+          unit={PERCENT}
+          fill="none"
+          series={[{ key: 'then', label: `As published ${formatInstrumentDate(edition.date)}`, points: edition.points }, { key: 'now', label: 'Today', points: now }]}
+        />
+        <DateSlider label="As published on" dates={data.editions.map((item) => item.date)} date={edition.date} onChange={setDate} />
+        <dl className={styles.figures}>
+          <div><dt>{formatInstrumentDate(last.date)}, published then</dt><dd>{formatInstrumentValue(last.value, PERCENT)}</dd></div>
+          <div><dt>The same month today</dt><dd>{formatInstrumentValue(now.find((point) => point.date === last.date)?.value ?? last.value, PERCENT)}</dd></div>
+        </dl>
+      </InstrumentPanel>
+    </ResearchChapter>
+  )
+}
