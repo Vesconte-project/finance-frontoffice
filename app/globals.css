@@ -4217,9 +4217,9 @@ html.chrome-scrolled .dock-search {
   /* The calendar's sector hues (scoped exception, design-system.md): a company's circle and
      its mark, always beside its name. Red and green stay with losses and gains. */
   --sector-tech: #2F63DD;
-  --sector-health: #0A8A86;
+  --sector-health: #087F7B;
   --sector-finance: #7A52C7;
-  --sector-consumer: #C26A12;
+  --sector-consumer: #AD5B0C;
   --sector-industry: #B0467C;
   --sector-resources: #66790F;
 }

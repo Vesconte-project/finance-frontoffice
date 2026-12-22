@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { KindMark, StarMark } from '@/components/calendar/EventParts'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import type { BoardKind } from '@/lib/calendar-board'
@@ -10,6 +10,10 @@ import { CALENDAR_CATEGORIES, type CalendarView } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
 
 type Step = { href: string; go: () => void }
+
+/** The step just pressed. A new week may arrive in a new head, and the keyboard keeps its place in it. */
+let pressed: { name: string; at: number } | null = null
+const PLACE_KEPT = 15_000
 
 const VIEWS = ['week', 'month'] as const
 const VIEW_DETAILS = { week: { label: 'Week' }, month: { label: 'Month' } }
@@ -19,13 +23,14 @@ type CalendarHeadProps = {
   view: CalendarView
   onView: (view: CalendarView) => void
   unit: string
-  previous: Step
-  next: Step
+  /** Null past the last day the calendar serves. */
+  previous: Step | null
+  next: Step | null
   /** Back to the present; null when it is already shown. */
   current: Step | null
   kind: BoardKind
-  /** How many events each type has in the window; null while they load. */
-  counts: Record<BoardKind, number> | null
+  /** How many events each type shows; null while they load, and a type left out did not load. */
+  counts: Partial<Record<BoardKind, number>> | null
   onKind: (kind: BoardKind) => void
   /** Whether the reader's watchlist is the filter; null without an account. */
   own: boolean | null
@@ -42,13 +47,18 @@ export default function CalendarHead({ label, view, onView, unit, previous, next
   // On a narrow screen the search opens over the filters, from its icon.
   const [searching, setSearching] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const stepLink = (step: Step, name: string, content: ReactNode, className?: string) => (
-    <Link prefetch={false} href={step.href} className={className} aria-label={name} onNavigate={(event) => { event.preventDefault(); step.go() }}>{content}</Link>
-  )
+  const head = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!pressed || Date.now() - pressed.at > PLACE_KEPT || document.activeElement !== document.body) return
+    head.current?.querySelector<HTMLElement>(`[aria-label="${pressed.name}"]`)?.focus({ preventScroll: true })
+  }, [])
+  const stepLink = (step: Step | null, name: string, content: ReactNode, className?: string) => step ? (
+    <Link prefetch={false} href={step.href} className={className} aria-label={name} onNavigate={(event) => { event.preventDefault(); pressed = { name, at: Date.now() }; step.go() }}>{content}</Link>
+  ) : <span aria-hidden="true">{content}</span>
 
   return (
     <>
-      <header className={styles.head}>
+      <header ref={head} className={styles.head}>
         {/* Where the universe pivots, as the identity node does on a company page; nothing is drawn here. */}
         <span className={styles.pivot} data-rankings-anchor="" aria-hidden="true" />
         <h1 className={styles.range} aria-live="polite">{label}</h1>
@@ -75,11 +85,11 @@ export default function CalendarHead({ label, view, onView, unit, previous, next
             <button key={item.key} type="button" className={styles.chip} aria-pressed={item.key === kind} onClick={() => onKind(item.key)} data-analytics-id="calendar_type" data-analytics-value={item.key}>
               {item.key === 'all' ? null : <KindMark kind={item.key} />}
               {item.key === 'all' ? 'All' : item.label}
-              {counts ? <span className={styles.count}>{counts[item.key]}</span> : null}
+              {counts?.[item.key] !== undefined ? <span className={styles.count}>{counts[item.key]}</span> : null}
             </button>
           ))}
         </div>
-        {current ? stepLink(current, `This ${unit}`, `This ${unit}`, `${styles.chip} ${styles.narrowOnly}`) : null}
+        {current ? stepLink(current, `This ${unit}`, `This ${unit}`, `${styles.chip} ${styles.present} ${styles.narrowOnly}`) : null}
         {find !== null ? (
           <div className={styles.find}>
             <input

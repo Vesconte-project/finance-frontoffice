@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { KIND_LABEL, tickerIsNumber, type BoardEvent } from '@/lib/calendar-board'
+import { CALENDAR_SECTORS } from '@/lib/calendar-model'
 import styles from './CalendarWeek.module.css'
 
 /** An event's type by shape: a full dot for results, a ring for a dividend, a square on its corner for a release. */
@@ -7,20 +8,22 @@ export function KindMark({ kind, sector }: { kind: BoardEvent['kind']; sector?: 
   return <i className={styles.dot} data-kind={kind} data-sector={sector ?? undefined} aria-hidden="true" />
 }
 
-export function StarMark() {
+/** A company the reader watches; outlined, like the ring, when the date is its dividend. */
+export function StarMark({ hollow = false }: { hollow?: boolean }) {
   return (
-    <svg className={styles.star} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={styles.star} data-hollow={hollow || undefined} viewBox="0 0 24 24" aria-hidden="true">
       <path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z" />
     </svg>
   )
 }
 
-/** The mark before a company: its sector's colour, as a star when the reader watches it. */
+/** The mark before a company: its sector's colour, as a star when the reader watches it. The same is said in words. */
 export function EventMark({ event }: { event: BoardEvent }) {
+  const said = [KIND_LABEL[event.kind], CALENDAR_SECTORS.find((item) => item.key === event.sector)?.label, event.own ? 'on your watchlist' : null].filter(Boolean).join(', ')
   return (
     <span className={styles.mark} data-sector={event.sector ?? undefined}>
-      {event.own ? <StarMark /> : <KindMark kind={event.kind} sector={event.sector} />}
-      <span className="sr-only">{KIND_LABEL[event.kind]}: </span>
+      {event.own ? <StarMark hollow={event.kind === 'dividends'} /> : <KindMark kind={event.kind} sector={event.sector} />}
+      <span className="sr-only">{said}: </span>
     </span>
   )
 }
@@ -42,6 +45,7 @@ export function CompanyRow({ event, lit = false }: { event: BoardEvent; lit?: bo
       <EventMark event={event} />
       <span className={styles.name}>{event.name}</span>
       {event.amount ? <span className={styles.amount}>{event.amount}</span> : null}
+      {event.eps ? <span className="sr-only">, {event.eps}</span> : null}
       {named && !tickerIsNumber(symbol) ? <span className={styles.ticker}>{symbol}</span> : null}
     </Link>
   )

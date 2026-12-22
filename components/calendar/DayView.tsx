@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
+import DayConstellation from '@/components/calendar/DayConstellation'
 import { CompanyRow, EventMark, KindMark, Releases, StarMark } from '@/components/calendar/EventParts'
-import { DayConstellation } from '@/components/calendar/Sky'
 import { dayGroups, firstOfGroups, KIND_LABEL, tickerIsNumber, type BoardDay, type BoardEvent, type BoardGroup } from '@/lib/calendar-board'
 import { daySky } from '@/lib/calendar-sky'
 import { formatDayMonth, formatWeekday, formatWeekdayDay } from '@/lib/format-date'
@@ -88,10 +88,12 @@ function NarrowList({ groups, total, lit, onPick }: { groups: BoardGroup[]; tota
  * One day: its companies as a constellation, and the same companies as a list in the same
  * order. Mounted per day, so the company chosen on one day is not carried to the next.
  */
-export default function DayView({ day, wide, filtered, onClose, onStep, keys }: {
+export default function DayView({ day, wide, filtered, partial, onClose, onStep, keys }: {
   day: BoardDay
   wide: boolean
   filtered: boolean
+  /** Part of the week did not load, so an empty day may only look empty. */
+  partial: boolean
   onClose: () => void
   onStep: (by: 1 | -1) => void
   keys: ReactNode
@@ -103,6 +105,14 @@ export default function DayView({ day, wide, filtered, onClose, onStep, keys }: 
   const chosen = day.companies.find((event) => event.id === lit) ?? null
   const pick = (event: BoardEvent) => setLit(event.id === lit ? null : event.id)
   const total = day.companies.length
+
+  // On a narrow screen the line a circle opens can lie below the fold: it comes into view.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!lit || wide) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    list.current?.querySelector('li[data-open]')?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+  }, [lit, wide])
 
   const start = useRef<{ x: number; y: number } | null>(null)
   const onTouchStart = (event: TouchEvent) => {
@@ -119,26 +129,26 @@ export default function DayView({ day, wide, filtered, onClose, onStep, keys }: 
   return (
     <div className={styles.dayView} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} data-day={day.date}>
       <header className={styles.dayTitle}>
-        <h2>{formatWeekday(day.date, 'long')}, {formatDayMonth(day.date)}</h2>
+        <h2 tabIndex={-1} data-day-title="">{formatWeekday(day.date, 'long')}, {formatDayMonth(day.date)}</h2>
         <Releases events={day.releases} />
         <button type="button" className={styles.textButton} onClick={onClose}>Back to week</button>
       </header>
       {total || filtered ? (
         <div className={styles.skySide}>
           {total ? skies.map(({ shape, sky }) => <DayConstellation key={shape} sky={sky} shape={shape} lit={lit} onPick={pick} />) : null}
-          {keys}
           {wide && chosen ? (
             <div className={styles.chosen} aria-live="polite">
               <p className={styles.row}><EventMark event={chosen} /><span className={styles.name}>{chosen.name}</span></p>
               <Detail event={chosen} />
             </div>
           ) : null}
+          {keys}
         </div>
       ) : null}
-      <div className={styles.list} data-alone={(total === 0 && !filtered) || undefined}>
+      <div ref={list} className={styles.list} data-alone={(total === 0 && !filtered) || undefined}>
         <div className={styles.narrowOnly}><Releases events={day.releases} /></div>
         {total ? (wide ? <WideList groups={groups} lit={lit} /> : <NarrowList groups={groups} total={total} lit={lit} onPick={pick} />)
-          : day.releases.length ? null : <p className={styles.none}>{filtered ? 'No match' : 'Nothing scheduled'}</p>}
+          : day.releases.length ? null : <p className={styles.none}>{filtered ? 'No match' : partial ? 'Events missing' : 'Nothing scheduled'}</p>}
       </div>
     </div>
   )

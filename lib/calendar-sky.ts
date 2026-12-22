@@ -40,77 +40,81 @@ const SPIRAL = (() => {
   return { x, y }
 })()
 
-/**
- * Size speaks for results: beside them a dividend is a small dot, so the largest circle is
- * always the first name reporting. A field of dividends alone takes their own sizes.
- */
-function sizeOf(event: BoardEvent, dividendsOnly: boolean): number {
-  return event.kind === 'earnings' || dividendsOnly ? event.size ?? 0 : 0
+/** One day's circles, largest first; `whole` is false when the last of them found no place. */
+function place(day: ReadonlyArray<{ event: BoardEvent; size: number }>, { width, height, reach, spreadX, spreadY }: { width: number; height: number; reach: number; spreadX: number; spreadY: number }, scale: number, dot: number, gap: number): { put: Placed[]; whole: boolean } {
+  const cx = width / 2, cy = height / 2
+  const put: Placed[] = []
+  let from = 0, previous = -1
+  for (const { event, size } of day) {
+    const r = Math.max(dot, scale * Math.sqrt(size))
+    // Places already refused to a circle of this radius stay refused.
+    if (r !== previous) { from = 0; previous = r }
+    const roomX = Math.max(0.1, cx - r), roomY = Math.max(0.1, cy - r)
+    let done = false
+    for (let i = from; i < STEPS; i += 1) {
+      const dx = reach * SPIRAL.x[i] * spreadX, dy = reach * SPIRAL.y[i] * spreadY
+      if (i > 0 && (dx / roomX) * (dx / roomX) + (dy / roomY) * (dy / roomY) > 1) continue
+      const x = cx + dx, y = cy + dy
+      let free = true
+      for (const other of put) {
+        const apart = other.r + r + gap
+        if ((other.x - x) * (other.x - x) + (other.y - y) * (other.y - y) < apart * apart) { free = false; break }
+      }
+      if (!free) continue
+      put.push({ x, y, r, event })
+      from = i + 1
+      done = true
+      break
+    }
+    if (!done) return { put, whole: false }
+  }
+  return { put, whole: true }
 }
 
 /** Packs every day given on one scale, so circles compare across the week. */
 function pack(days: readonly BoardDay[], width: number, height: number, { min, gap, spreadX, spreadY, top = 1 }: Packing): Placed[][] {
-  const dividendsOnly = !days.some((day) => day.companies.some((event) => event.kind === 'earnings'))
   const ordered = days.map((day) => day.companies
-    .map((event) => ({ event, size: sizeOf(event, dividendsOnly) }))
+    .map((event) => ({ event, size: event.size ?? 0 }))
     .sort((a, b) => b.size - a.size))
   const largest = Math.max(1, ...ordered.flatMap((day) => day.map((item) => item.size)))
-  const cx = width / 2, cy = height / 2
-  const reach = Math.max(cx / spreadX, cy / spreadY) * 1.02
+  const field = { width, height, spreadX, spreadY, reach: Math.max(width / 2 / spreadX, height / 2 / spreadY) * 1.02 }
+  // The fullest day decides the scale: it is tried first, and the rest only once it fits.
+  const fullest = [...ordered].sort((a, b) => b.length - a.length)
   let scale = top * (Math.min(width, height) / 2 - 2) / Math.sqrt(largest)
-  let dot = min
-  let placed: Placed[][] = []
-  // Shrink until every company has a place. The last pass keeps whatever fits.
-  for (let pass = 0; pass < 90; pass += 1) {
-    let complete = true
-    placed = ordered.map((day) => {
-      const put: Placed[] = []
-      if (!complete) return put
-      let from = 0, previous = -1
-      for (const { event, size } of day) {
-        const r = Math.max(dot, scale * Math.sqrt(size))
-        // Places already refused to a circle of this radius stay refused.
-        if (r !== previous) { from = 0; previous = r }
-        const roomX = Math.max(0.1, cx - r), roomY = Math.max(0.1, cy - r)
-        let done = false
-        for (let i = from; i < STEPS; i += 1) {
-          const dx = reach * SPIRAL.x[i] * spreadX, dy = reach * SPIRAL.y[i] * spreadY
-          if (i > 0 && (dx / roomX) * (dx / roomX) + (dy / roomY) * (dy / roomY) > 1) continue
-          const x = cx + dx, y = cy + dy
-          let free = true
-          for (const other of put) {
-            const apart = other.r + r + gap
-            if ((other.x - x) * (other.x - x) + (other.y - y) * (other.y - y) < apart * apart) { free = false; break }
-          }
-          if (!free) continue
-          put.push({ x, y, r, event })
-          from = i + 1
-          done = true
-          break
-        }
-        if (!done) { complete = false; break }
-      }
-      return put
-    })
-    if (complete) break
+  let dot = min, room = gap
+  // Shrink until every company has a place.
+  for (let pass = 0; pass < 90 && !fullest.every((day) => place(day, field, scale, dot, room).whole); pass += 1) {
     scale *= 0.95
-    dot = Math.max(min * 0.75, dot * 0.975)
+    dot = Math.max(min * 0.4, dot * 0.975)
+    room = Math.max(gap * 0.4, room * 0.985)
   }
-  return placed
+  // Past what the field can hold, each day keeps what fits it: a full day is never drawn empty.
+  return ordered.map((day) => place(day, field, scale, dot, room).put)
 }
 
 const n = (value: number) => value.toFixed(1)
-const circlePath = ({ x, y, r }: Placed) => `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0`
+/** Two half turns across the rounded radius itself: a chord rounded apart from it would draw an oval. */
+const circlePath = ({ x, y, r }: Placed) => {
+  const radius = n(r), across = n(2 * Number(radius))
+  return `M${n(x - r)} ${n(y)}a${radius} ${radius} 0 1 0 ${across} 0a${radius} ${radius} 0 1 0 -${across} 0`
+}
 
 /** Circles that carry no name are one path per colour and weight, not one element each. */
-export type SkyPath = { sector: BoardEvent['sector']; tone: 'own' | 'ring' | 'dot'; d: string }
+export type SkyPath = {
+  sector: BoardEvent['sector']
+  tone: 'own' | 'ring' | 'dot'
+  /** A dividend: the outline alone, as its mark in the list. */
+  hollow: boolean
+  d: string
+}
 
 function joinPaths(circles: readonly Placed[], ringFrom: number): SkyPath[] {
   const paths = new Map<string, SkyPath>()
   for (const circle of circles) {
     const tone = circle.event.own ? 'own' : circle.r >= ringFrom ? 'ring' : 'dot'
-    const key = `${circle.event.sector} ${tone}`
-    const path = paths.get(key) ?? { sector: circle.event.sector, tone, d: '' }
+    const hollow = circle.event.kind === 'dividends'
+    const key = `${circle.event.sector} ${tone} ${hollow}`
+    const path = paths.get(key) ?? { sector: circle.event.sector, tone, hollow, d: '' }
     path.d += circlePath(circle)
     paths.set(key, path)
   }

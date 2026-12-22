@@ -566,7 +566,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No company matches this week',
     primary: 'Show all',
-    where: '/calendar, week: a search that finds no company',
+    where: '/calendar, week: a search or a sector that finds no company',
   },
   'calendar.watchlist.none': {
     status: 'empty',

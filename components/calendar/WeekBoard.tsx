@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import DayView from '@/components/calendar/DayView'
 import { CompanyRow, Releases } from '@/components/calendar/EventParts'
 import { Miniature, SkeletonSky } from '@/components/calendar/Sky'
@@ -29,7 +29,7 @@ const SHORT_ROWS = 7
 
 const isWeekend = (index: number) => index > 4
 
-function Column({ day, today, filtered, onOpen }: { day: BoardDay; today: string; filtered: boolean; onOpen: () => void }) {
+function Column({ day, today, filtered, partial, onOpen }: { day: BoardDay; today: string; filtered: boolean; partial: boolean; onOpen: () => void }) {
   const { companies, releases } = day
   const rows = companies.slice(0, Math.max(3, COLUMN_ROWS - Math.ceil(releases.length * 0.9)))
   const own = rows.filter((event) => event.own)
@@ -42,7 +42,7 @@ function Column({ day, today, filtered, onOpen }: { day: BoardDay; today: string
       {list(own, 0)}
       {own.length && rest.length ? <hr /> : null}
       {list(rest, own.length)}
-      {companies.length + releases.length === 0 ? <p className={styles.none}>{filtered ? 'No match' : 'Nothing scheduled'}</p> : null}
+      {companies.length + releases.length === 0 ? <p className={styles.none}>{filtered ? 'No match' : partial ? 'Events missing' : 'Nothing scheduled'}</p> : null}
       <div className={styles.foot}>
         <Releases events={releases} />
         {companies.length > rows.length || rows.length > SHORT_ROWS ? (
@@ -69,13 +69,16 @@ function DayHead({ date, today }: { date: string; today: string }) {
  * narrow one the days are a strip that chooses the day under it. The days are the same buttons
  * in both, each with its miniature, all on one scale.
  */
-export default function WeekBoard({ days, today, filtered, day, onDay, keys }: {
+export default function WeekBoard({ days, today, filtered, partial, day, onDay, keys }: {
   days: BoardDay[]
   today: string
   filtered: boolean
+  /** Part of the week did not load, so an empty day may only look empty. */
+  partial: boolean
   /** The day in the address: open on a wide screen, chosen on a narrow one. */
   day: string | null
-  onDay: (day: string | null) => void
+  /** `step` when the reader opened a day over the week, so that the browser's back returns to it. */
+  onDay: (day: string | null, step?: boolean) => void
   /** What the colours mean: under the open day's constellation, else under the week. */
   keys: ReactNode
 }) {
@@ -91,14 +94,31 @@ export default function WeekBoard({ days, today, filtered, day, onDay, keys }: {
   const open = wide ? strip.find((item) => item.date === day) ?? null : strip.find((item) => item.date === chosen) ?? strip[0]
   const weekend = strip.filter((item) => isWeekend((new Date(`${item.date}T12:00:00Z`).getUTCDay() + 6) % 7) && has(item))
 
+  // The button that opened or closed a day goes with it, so the keyboard is handed on.
+  const board = useRef<HTMLDivElement>(null)
+  const next = useRef<string | null>(null)
+  useEffect(() => {
+    if (!next.current) return
+    board.current?.querySelector<HTMLElement>(next.current)?.focus({ preventScroll: true })
+    next.current = null
+  }, [day])
+  const openDay = (date: string) => {
+    if (wide) next.current = '[data-day-title]'
+    onDay(date, wide)
+  }
+  const close = () => {
+    next.current = `[data-date="${day}"]`
+    onDay(null)
+  }
+
   const step = (by: 1 | -1) => {
-    const next = strip[strip.findIndex((item) => item.date === chosen) + by]
-    if (next) onDay(next.date)
+    const beside = strip[strip.findIndex((item) => item.date === chosen) + by]
+    if (beside) onDay(beside.date)
   }
 
   return (
     <>
-      <div className={styles.week} data-open={day ? '' : undefined}>
+      <div ref={board} className={styles.week} data-open={day ? '' : undefined} onKeyDown={(event) => { if (event.key === 'Escape' && wide && day) close() }}>
         <div className={styles.heads} role="group" aria-label="Days of the week" style={{ '--days': strip.length } as CSSProperties}>
           {strip.map((item, index) => {
             const count = item.companies.length + item.releases.length
@@ -108,11 +128,12 @@ export default function WeekBoard({ days, today, filtered, day, onDay, keys }: {
                 key={item.date}
                 type="button"
                 className={styles.dayHead}
+                data-date={item.date}
                 data-weekend={weekend.includes(item) || undefined}
                 data-today={item.date === today || undefined}
                 aria-pressed={current}
-                aria-label={`${humanDate(item.date, true)}, ${count} ${count === 1 ? 'event' : 'events'}`}
-                onClick={() => onDay(wide && current ? null : item.date)}
+                aria-label={`${humanDate(item.date, true)}${count || !partial ? `, ${count} ${count === 1 ? 'event' : 'events'}` : ''}`}
+                onClick={() => onDay(wide && current ? null : item.date, wide && !day)}
                 data-analytics-id="calendar_day"
               >
                 <DayHead date={item.date} today={today} />
@@ -124,19 +145,19 @@ export default function WeekBoard({ days, today, filtered, day, onDay, keys }: {
         </div>
         {day && wide ? null : (
           <div className={styles.bodies}>
-            {strip.filter((item) => !weekend.includes(item)).map((item) => <Column key={item.date} day={item} today={today} filtered={filtered} onOpen={() => onDay(item.date)} />)}
+            {strip.filter((item) => !weekend.includes(item)).map((item) => <Column key={item.date} day={item} today={today} filtered={filtered} partial={partial} onOpen={() => openDay(item.date)} />)}
           </div>
         )}
-        {open ? <DayView key={open.date} day={open} wide={wide} filtered={filtered} onClose={() => onDay(null)} onStep={step} keys={keys} /> : null}
+        {open ? <DayView key={open.date} day={open} wide={wide} filtered={filtered} partial={partial} onClose={close} onStep={step} keys={keys} /> : null}
       </div>
       {weekend.length ? (
         <div className={styles.weekend} data-open={day ? '' : undefined}>
           {weekend.map((item) => (
             <section key={item.date} aria-label={humanDate(item.date, true)}>
-              <h2><button type="button" onClick={() => onDay(item.date)}>{formatWeekday(item.date)} {Number(item.date.slice(8))}</button></h2>
+              <h2><button type="button" onClick={() => openDay(item.date)}>{formatWeekday(item.date)} {Number(item.date.slice(8))}</button></h2>
               <ul>{item.companies.slice(0, 6).map((event) => <li key={event.id}><CompanyRow event={event} /></li>)}</ul>
               <Releases events={item.releases} />
-              {item.companies.length > 6 ? <button type="button" className={styles.textButton} onClick={() => onDay(item.date)}>Show all {item.companies.length}</button> : null}
+              {item.companies.length > 6 ? <button type="button" className={styles.textButton} onClick={() => openDay(item.date)}>Show all {item.companies.length}</button> : null}
             </section>
           ))}
         </div>

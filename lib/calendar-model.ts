@@ -107,7 +107,14 @@ export type CalendarWindow = {
 
 }
 
-/** Public week/month windows; the backend enforces the shared configured horizon. */
+/** How far the calendar goes: a year either way, a day inside the API's own limit. */
+export function calendarHorizon(today: string): { first: string; last: string } {
+  return { first: shiftDay(today, -364), last: shiftDay(today, 364) }
+}
+
+const between = (value: string, low: string, high: string) => value < low ? low : value > high ? high : value
+
+/** Public week/month windows. An address outside the horizon opens on its edge. */
 export function resolveCalendarWindow({ view, week, month, day, today }: {
   view?: string | null
   week?: string | null
@@ -118,9 +125,10 @@ export function resolveCalendarWindow({ view, week, month, day, today }: {
   const thisWeek = weekStart(today)
   const resolvedView: CalendarView = view === 'month' ? 'month' : 'week'
   const anchor = validDay(week) ?? validDay(day)
-  const shownWeek = anchor ? weekStart(anchor) : thisWeek
+  const { first, last } = calendarHorizon(today)
+  const shownWeek = anchor ? weekStart(between(anchor, first, last)) : thisWeek
   if (resolvedView === 'month') {
-    const shownMonth = calendarMonth(month, new Date(`${today}T12:00:00Z`))
+    const shownMonth = between(calendarMonth(month, new Date(`${today}T12:00:00Z`)), first.slice(0, 7), last.slice(0, 7))
     const bounds = monthBounds(shownMonth)
     return { view: 'month', week: shownWeek, month: shownMonth, ...bounds, thisWeek }
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
+import { CALENDAR_CATEGORIES, CALENDAR_SECTORS, calendarFocus, calendarHorizon, calendarHref, eventCategory, humanWeek, keepCompanies, keepSector, readableTitle, sectorKey, resolveCalendarWindow, weekStart } from '../lib/calendar-model'
 import { WEEKLY_SECTORS } from '../lib/picks-weekly'
 
 const TODAY = '2026-10-08' // a Thursday
@@ -34,6 +34,16 @@ test('public readers can open week and month without a session input', () => {
   assert.equal('locked' in month,false)
 })
 
+test('an address past what the calendar serves opens on its edge', () => {
+  const { first, last } = calendarHorizon(TODAY)
+  for (const week of ['1990-01-01', '2099-01-01', '9999-12-31']) {
+    const shown = resolveCalendarWindow({ week, today: TODAY })
+    assert.ok(shown.end >= first && shown.start <= last, `${week} opened ${shown.start}`)
+  }
+  assert.equal(resolveCalendarWindow({ view: 'month', month: '2099-01', today: TODAY }).month, last.slice(0, 7))
+  assert.equal(resolveCalendarWindow({ view: 'month', month: '1999-01', today: TODAY }).month, first.slice(0, 7))
+})
+
 test('malformed input falls back to the current week', () => {
   for (const week of ['2026-13-01', '2026-02-30', 'next', '']) {
     const shown = resolveCalendarWindow({ week, today: TODAY })
@@ -55,8 +65,6 @@ test('public calendar windows are fetched and the full index stays on the server
   assert.match(landing, /getWholeCalendarRange\(range, 'all'\)/)
   assert.doesNotMatch(landing, /shown\.locked|calendar_locked_sign_up/)
   assert.match(readRepoFile('lib/calendar-names.ts'), /^import 'server-only'/)
-  // The month grid no longer shows a bare count without saying what it counts.
-  assert.doesNotMatch(readRepoFile('components/calendar/EventCalendar.tsx'), /styles\.count/)
 })
 
 test('the companies filter reads only a watchlist or a well-formed ticker', () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { FAILED_WEEK, FULL_WEEK } from './fixtures/calendar.mjs'
 
 /**
  * The public calendar: week and month views for everyone. Runs anonymously against the
@@ -117,7 +118,7 @@ for (const width of [320, 375]) {
 
 test('a full week keeps its first days', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/calendar?week=2026-01-12')
+  await page.goto(`/calendar?week=${FULL_WEEK}`)
   const days = page.getByRole('group', { name: 'Days of the week' }).getByRole('button')
   // Five days of 160: more than one read returns, so a single read would leave Monday empty.
   await expect(days).toHaveCount(5)
@@ -126,20 +127,20 @@ test('a full week keeps its first days', async ({ page }) => {
 })
 
 test('a week that failed to load says so, and never that it is empty', async ({ page }) => {
-  await page.goto('/calendar?week=2026-01-05')
+  await page.goto(`/calendar?week=${FAILED_WEEK}`)
   await expect(page.getByRole('heading', { name: 'The calendar didn’t load' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
   await expect(page.getByText(/^0$|Nothing scheduled|0 events/)).toHaveCount(0)
   // The next week is still one press away.
   await page.getByRole('link', { name: 'Next week' }).click()
-  await expect(page).toHaveURL(/week=2026-01-12/)
+  await expect(page).not.toHaveURL(new RegExp(`week=${FAILED_WEEK}`))
   await expect(page.getByRole('group', { name: 'Days of the week' })).toBeVisible()
 })
 
 test('another week and month are public without an account', async ({ page, request }) => {
   const body = await (await request.get(`/calendar?week=${monday(1)}`)).text()
   expect(body.match(STOCK_EVENT_LINK)?.length ?? 0).toBeGreaterThan(0)
-  expect(await (await request.get('/calendar?view=month')).text()).toMatch(/aria-label="[^"]+; [1-9][0-9]* events"/)
+  expect(await (await request.get('/calendar?view=month')).text()).toMatch(/aria-label="[^"]+, [1-9][0-9]* events"/)
   for (const path of [`/calendar?week=${monday(1)}`, '/calendar?view=month']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -148,6 +149,39 @@ test('another week and month are public without an account', async ({ page, requ
   // Holidays never had a source; the old address opens the calendar.
   await page.goto('/calendar/holidays')
   await expect(page).toHaveURL(/\/calendar$/)
+})
+
+for (const width of [320, 1440]) {
+  test(`a month fits at ${width}px and a day opens in its week`, async ({ page }) => {
+    const errors = watchConsole(page)
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/calendar?view=month&month=${FULL_WEEK.slice(0, 7)}`)
+    const calendar = page.getByRole('region', { name: 'Event calendar' })
+    // Weeks of 800 events in it: more than one read returns, so its first days would be lost.
+    await expect(calendar.getByRole('link', { name: /^Monday, .*, 160 events$/ })).toBeVisible()
+    await fits(page, width)
+    await capture(page, `month-${width}`)
+    await calendar.getByRole('link', { name: /^Friday, .*, 160 events$/ }).click()
+    await expect(page).toHaveURL(new RegExp(`week=${FULL_WEEK}&day=`))
+    await expect(calendar.getByRole('button', { name: /^Friday, / })).toHaveAttribute('aria-pressed', 'true')
+    expect(errors).toEqual([])
+  })
+}
+
+test('the keyboard and the browser’s back keep their place', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const week = `/calendar?week=${monday(1)}`
+  await page.goto(week)
+  const calendar = page.getByRole('region', { name: 'Event calendar' })
+  await calendar.getByRole('button', { name: /^Show all \d+$/ }).first().press('Enter')
+  await expect(calendar.getByRole('heading', { level: 2, name: /^Wednesday, / })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(calendar.getByRole('button', { name: /^Wednesday, / })).toBeFocused()
+  await calendar.getByRole('button', { name: /^Tuesday, / }).click()
+  await expect(page).toHaveURL(/[?&]day=/)
+  await page.goBack()
+  await expect(page).toHaveURL(week)
+  await expect(calendar.getByRole('button', { name: 'Back to week' })).toHaveCount(0)
 })
 
 test('related companies and the watchlist need an account', async ({ page }) => {

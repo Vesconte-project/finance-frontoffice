@@ -31,6 +31,7 @@
 .dot[data-kind='dividends'] { border: 2px solid var(--hue); background: none; }
 .dot[data-kind='macro'] { border-radius: 1px; transform: rotate(45deg) scale(.9); }
 .star { flex: none; width: 14px; height: 14px; fill: var(--hue); }
+.star[data-hollow] { fill: none; stroke: var(--hue); stroke-width: 2.4; }
 .mark { flex: none; display: grid; width: 14px; place-items: center; }
 
 /* ---- Controls: the window's name, its steps, and week or month; then the filters ---- */
@@ -42,7 +43,8 @@
 .range { margin: 0; font-family: var(--font-display); font-size: 1.3125rem; font-weight: 500; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .views { --segmented-option-padding: 11px; --segmented-option-font-size: 13px; margin-left: auto; }
 .stepper { display: flex; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-.stepper a { display: inline-flex; min-width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 5px; color: var(--text); font-size: .8125rem; text-decoration: none; }
+.stepper > * { position: relative; display: inline-flex; min-width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 5px; color: var(--text); font-size: .8125rem; text-decoration: none; }
+.stepper > span { opacity: .35; }
 .stepper a:hover { background: var(--surface-soft); }
 .stepper .current { display: none; }
 .filters { display: flex; align-items: center; gap: .4375rem; margin-inline: calc(var(--margin) * -1); padding: 4px var(--margin); overflow-x: auto; scrollbar-width: none; }
@@ -55,8 +57,16 @@
 .chip.narrowOnly { display: inline-flex; }
 .chip.icon, .watchlist { width: 38px; justify-content: center; padding: 0; }
 .count { color: var(--text-muted); font-family: var(--font-mono); font-size: .75rem; font-weight: 400; font-variant-numeric: tabular-nums; }
-/* 44px to the finger without a taller chip. */
-@media (pointer: coarse) { .chip::after { content: ''; position: absolute; inset: -5px -2px; } }
+/* On a narrow screen the way back to the present comes first, where it is seen. */
+.chip.present { order: -1; }
+/* 44px to the finger without taller controls. */
+@media (pointer: coarse) {
+  .chip::after { content: ''; position: absolute; inset: -5px -2px; }
+  .stepper a::after { content: ''; position: absolute; inset: -4px 0; }
+  .stepper a:first-child::after { left: -6px; }
+  .stepper a:last-child::after { right: -4px; }
+  .views button::after { content: ''; position: absolute; inset: -6px 0; }
+}
 .sectors { display: flex; flex-wrap: wrap; gap: .125rem 1.125rem; }
 .skySide .sectors { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; margin-top: .625rem; }
 .weekKeys { display: none; }
@@ -77,18 +87,19 @@
 .textButton.narrowOnly { display: inline-block; flex: none; }
 .note { max-width: 60rem; margin: 0; color: var(--text-body); font-size: .875rem; line-height: 1.5; }
 .note strong { color: var(--text); font-weight: 500; }
+.note a + a { margin-left: .875rem; }
 .note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .stepper a:focus-visible, .chip:focus-visible, .sectors button:focus-visible, .find input:focus-visible, .textButton:focus-visible, .row:focus-visible, .dayHead:focus-visible, .tickers a:focus-visible, .detail a:focus-visible, .note a:focus-visible, .weekend button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (min-width: 720px) { .count { display: inline; } }
 @media (max-width: 719.98px) { .chip .count { display: none; } }
-@media (max-width: 719.98px) { .head { gap: .5rem .375rem; } .range { font-size: 1.25rem; } .views { --segmented-option-padding: 9px; } .stepper a { min-width: 38px; } }
+@media (max-width: 719.98px) { .head { gap: .5rem .375rem; } .range { font-size: 1.25rem; } .views { --segmented-option-padding: 9px; } .stepper > * { min-width: 38px; } }
 @media (max-width: 380px) { .range { flex-basis: 100%; } .filters, .kinds { gap: .3125rem; } .chip { padding: 0 .5rem; font-size: .8125rem; } }
 @media (min-width: 1024px) {
   .band { gap: 1.125rem; }
   .head { gap: .625rem .875rem; }
   .range { margin-right: .375rem; font-size: 1.875rem; }
   .views { --segmented-option-padding: 14px; }
-  .stepper a { min-width: 38px; height: 36px; }
+  .stepper > * { min-width: 38px; height: 36px; }
   .stepper .current { display: inline-flex; padding: 0 .75rem; border-inline: 1px solid var(--line); border-radius: 0; white-space: nowrap; }
   .filters { flex-wrap: wrap; gap: .625rem .875rem; margin-inline: 0; padding: 0; overflow: visible; }
   .kinds { flex: 1; gap: .875rem; }
@@ -113,9 +124,12 @@
 
 /* ---- Constellations ---- */
 .sky { display: block; overflow: visible; }
-.sky path { fill: color-mix(in srgb, var(--hue) 62%, var(--surface)); }
+.sky path { fill: color-mix(in srgb, var(--hue) 55%, var(--surface)); }
 .sky path[data-tone='ring'] { fill: color-mix(in srgb, var(--hue) 22%, var(--surface)); stroke: var(--hue); stroke-width: 1.2; }
 .sky path[data-tone='own'] { fill: var(--hue); }
+/* A dividend is its outline alone, as the ring before its name. */
+.sky path[data-hollow] { fill: var(--surface); stroke: var(--hue); stroke-width: 1; }
+.sky path[data-hollow][data-tone='own'] { stroke-width: 2; }
 .miniature[data-size='large'] { display: none; }
 .miniature[data-size='small'] { width: 46px; max-width: 100%; height: auto; }
 .daySky { display: none; width: 100%; height: auto; }
@@ -126,6 +140,12 @@
 @media (hover: hover) { .node:hover circle:not(.reach) { fill: color-mix(in srgb, var(--hue) 32%, var(--surface)); } }
 .node[data-own] circle:not(.reach) { fill: var(--hue); }
 .node[data-own] text { fill: var(--surface); }
+.node[data-hollow] circle:not(.reach) { fill: var(--surface); }
+.node[data-hollow][data-own] circle:not(.reach) { stroke-width: 3; }
+.node[data-hollow] text { fill: var(--text); }
+.tip { pointer-events: none; }
+.tip rect { fill: var(--text); }
+.tip text { fill: var(--surface); font-family: var(--font-body), sans-serif; font-weight: 500; text-anchor: middle; }
 .node[data-lit] circle:not(.reach) { stroke: var(--text); stroke-width: 3; }
 .node[data-lit]:not([data-own]) circle:not(.reach) { fill: color-mix(in srgb, var(--hue) 32%, var(--surface)); }
 
@@ -156,6 +176,7 @@
 .lines li + li { border-top: 1px solid var(--line-soft); }
 .lines .row { cursor: pointer; }
 .lines li[data-open] .name { font-weight: 500; }
+.lines li { scroll-margin-block: 7rem 1rem; }
 .detail { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin-left: 1.4375rem; padding-bottom: .375rem; color: var(--text-muted); font-size: .875rem; }
 .detail a { display: inline-flex; min-height: 44px; align-items: center; margin-left: auto; color: var(--accent); font-weight: 500; text-decoration: none; }
 .detail a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -178,6 +199,9 @@
   :global(html.chrome-past-fold) .heads { border-bottom: 0; }
   .dayHead { grid-template-columns: auto minmax(0, 1fr); min-height: 98px; align-items: center; justify-items: start; padding: .75rem .875rem .625rem 1rem; border-left: 1px solid var(--line); border-radius: 0; text-align: left; }
   .dayHead[data-weekend] { display: none; }
+  /* A day open: every day of the strip is a way to it, the weekend's too. */
+  .week[data-open] .heads { grid-template-columns: repeat(var(--days, 5), minmax(0, 1fr)); }
+  .week[data-open] .dayHead[data-weekend] { display: grid; }
   .dayHead:first-child, .body:first-child { border-left: 0; }
   button.dayHead:hover { background: var(--surface-soft); }
   .dayHead:focus-visible { outline-offset: -3px; }
@@ -213,6 +237,7 @@
   .dayView { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); align-items: start; gap: .5rem 1.75rem; padding: .875rem 1.125rem 1.125rem; touch-action: auto; }
   .dayTitle { display: flex; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; gap: .25rem 1.375rem; }
   .dayTitle h2 { font-size: 1.125rem; letter-spacing: -.01em; }
+  .dayTitle h2:focus { outline: none; }
   .dayTitle .releases { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
   .dayTitle .releases .dot { margin-inline: 0; }
   .dayTitle .textButton { margin-left: auto; }
@@ -243,14 +268,42 @@
 }
 @media (min-width: 1024px) and (max-width: 1279.98px) {
   .body .ticker { display: none; }
+  .body .row { min-height: 34px; padding-block: 3px; line-height: 1.25; }
+  .body .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
   .columns { columns: 2; }
   .dayView { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
   .miniature[data-size='large'] { width: 92px; }
 }
+/* Three columns beside the sky leave a name no room for its ticker as well. */
+@media (min-width: 1280px) and (max-width: 1439.98px) { .columns .ticker { display: none; } }
 /* A short screen drops the last rows of each day, and says how many there are. */
 @media (min-width: 1024px) and (max-height: 760px) {
   .body li[data-late] { display: none; }
   .textButton[data-only-short] { display: inline-block; }
+}
+
+/* ---- The month: the same days, a constellation each ---- */
+.month { display: grid; grid-template-columns: repeat(var(--days, 5), minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--line); gap: 1px; }
+.monthWeekday { padding: .375rem 0; background: var(--surface); color: var(--text-muted); font-size: .78125rem; text-align: center; }
+.monthDay { display: grid; min-width: 0; min-height: 72px; align-content: start; justify-items: center; gap: 4px; padding: 6px 3px; background: var(--surface); color: var(--text); text-decoration: none; }
+.monthDay[data-outside] { background: var(--surface-soft); }
+.monthDay time { font-size: .9375rem; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.monthDay[data-today] { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.monthDay[data-today] time { color: var(--accent); }
+.monthDay:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.month .miniature { display: block; width: 100%; max-width: 116px; }
+.monthNames { display: none; }
+@media (hover: hover) { a.monthDay:hover { background: var(--surface-soft); } }
+@media (min-width: 1024px) {
+  .monthWeekday { padding: .5rem .875rem; font-size: .875rem; text-align: left; }
+  .monthDay { grid-template-columns: auto minmax(0, 1fr); min-height: 158px; justify-items: start; gap: .25rem .5rem; padding: .625rem .875rem; }
+  .monthDay time { font-size: 1.125rem; }
+  .month .miniature { width: 84px; justify-self: end; }
+  .monthNames { display: grid; grid-column: 1 / -1; width: 100%; gap: 2px; color: var(--text-body); font-size: .84375rem; line-height: 1.4; }
+  .monthNames > span { display: flex; min-width: 0; align-items: center; gap: .375rem; }
+  .monthNames .mark { width: 12px; }
+  .monthNames .star { width: 12px; height: 12px; }
+  .monthNames .more { color: var(--text-muted); font-size: .8125rem; }
 }
 
 /* ---- After a light week ---- */
@@ -275,8 +328,8 @@
 .ghostSky[data-band] { width: 100%; height: 130px; gap: 8px; }
 .ghostSky[data-band] i { width: 44px; height: 44px; }
 .ghostSky[data-band] i:nth-child(2) { width: 104px; height: 104px; }
-.monthSkeleton { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
-.monthSkeleton span { height: clamp(3rem, 9vw, 6.5rem); border-radius: 3px; }
+.monthSkeleton { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; }
+.monthSkeleton span { height: clamp(4.5rem, 12vw, 9.875rem); border-radius: 3px; }
 @media (min-width: 1024px) {
   .ghostRow { min-height: 34px; }
   .week[data-loading] .dayHead { cursor: default; }

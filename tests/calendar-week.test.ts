@@ -103,6 +103,10 @@ test('the figures shown are the ones published: missing is left out, pence becom
   assert.equal(silent.eps, null)
   assert.equal(pence.amount, '£0.13')
   assert.equal(noCurrency.amount, null)
+  // A fraction of a cent, a penny or a yen is an amount, not nothing.
+  const small = board([[0.0035, 'USD'], [0.4, 'GBp'], [22.5, 'JPY'], [35, 'JPY'], [0.2575, 'USD'], [0, 'USD']].map(([cashAmount, currency]) => event('S', { category: 'dividends', cashAmount: cashAmount as number, currency: currency as string })))
+  assert.deepEqual(small.map((item) => item.amount), ['$0.0035', '£0.004', '¥22.5', '¥35', '$0.26', '$0.00'])
+  assert.equal(board([event('S', { epsActual: -0.004 })])[0].eps, 'EPS -0.004')
 })
 
 test('a constellation holds every company inside its field, and the largest is the largest circle', () => {
@@ -125,39 +129,78 @@ test('a constellation holds every company inside its field, and the largest is t
   assert.deepEqual(drawn[1], [])
 })
 
-test('a week cut by the read limit is read in halves, and a failed read is never an empty week', async () => {
+test('a week too full for its miniatures draws every day, not only the first', () => {
+  for (const size of ['small', 'large'] as const) {
+    for (const count of [160, 500]) {
+      const events = [2, 3, 4, 5, 6].flatMap((day) => Array.from({ length: count }, (_, index) => event(`S${index}`, { date: `2026-11-0${day}`, marketCapUsd: 3e12 / (index + 1) ** 2 })))
+      const drawn = miniatures(boardDays(WEEK, board(events)), size).slice(0, 5).map((paths) => paths.reduce((dots, path) => dots + path.d.split('M').length - 1, 0))
+      assert.equal(new Set(drawn).size, 1, `${size} ${count}: ${drawn}`)
+      assert.ok(drawn[0] >= Math.min(count, 160), `${size} ${count}: ${drawn}`)
+    }
+  }
+})
+
+test('a dividend is drawn at its company’s size, as an outline', () => {
+  const [monday] = boardDays(WEEK, board([event('PAYS', { category: 'dividends', marketCapUsd: 3e11 }), event('REPORTS', { marketCapUsd: 1e11 })]))
+  const { nodes } = daySky(monday, 'field')
+  assert.deepEqual(nodes.map((node) => node.event.symbol), ['PAYS', 'REPORTS'])
+  assert.ok(nodes[0].r > nodes[1].r)
+  assert.deepEqual(miniatures([monday], 'large')[0].map((path) => path.hollow).sort(), [false, true])
+})
+
+test('a cut read is read in parts, even when the API does not say it was cut, and a failed read is never an empty week', async () => {
   const original = { fetch: globalThis.fetch, base: process.env.BACKEND_BASE_URL, clerk: process.env.CLERK_SECRET_KEY, key: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, error: console.error }
   process.env.BACKEND_BASE_URL = 'https://backend.example.test'
   delete process.env.CLERK_SECRET_KEY
   delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
   console.error = () => {}
   const reads: string[] = []
-  let failFrom = Infinity
+  let failFrom = Infinity, silent = false
+  let down: string[] = []
   globalThis.fetch = async (input) => {
     const params = new URL(String(input)).searchParams
     const start = params.get('startDate')!, end = params.get('endDate')!
     reads.push(`${start}..${end}`)
     if (reads.length >= failFrom) return new Response('{}', { status: 400 })
-    // As the API does: at most three days fit, and a cut read keeps the latest.
+    if (silent) {
+      const dates = Array.from({ length: 14 }, (_, index) => `2026-11-${String(index + 2).padStart(2, '0')}`).filter((day) => day >= start && day <= end)
+      const rows = dates.flatMap((day) => Array.from({ length: 80 }, (_, index) => ({ domain: 'earningsEvents', eventId: `${day}-${index}`, symbol: `S${index}`, eventType: 'earnings', title: 'Earnings', occursAt: day, occursAtRole: 'report_date', source: null })))
+      return new Response(JSON.stringify({ available: true, reason: null, unavailableDomains: [], truncated: false, rows: rows.slice(-500) }), { headers: { 'Content-Type': 'application/json' } })
+    }
+    // At most three days fit, and a cut read keeps the latest.
     const days = Array.from({ length: 7 }, (_, index) => `2026-11-0${index + 2}`).filter((day) => day >= start && day <= end)
     const rows = days.slice(-3).map((day) => ({ domain: 'earningsEvents', eventId: day, symbol: 'ACME', eventType: 'earnings', title: 'Earnings', occursAt: day, occursAtRole: 'report_date', source: null, marketCapUsd: 5e9 }))
-    return new Response(JSON.stringify({ available: true, reason: null, unavailableDomains: [], truncated: days.length > 3, rows }), { headers: { 'Content-Type': 'application/json' } })
+    return new Response(JSON.stringify({ available: true, reason: null, unavailableDomains: down, truncated: days.length > 3, rows }), { headers: { 'Content-Type': 'application/json' } })
   }
   try {
-    const whole = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-08' }, 'all')
+    const whole = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-08' }, 'all', WEEK)
     assert.equal(whole.truncated, false)
     assert.deepEqual(whole.events.map((item) => item.date), ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08'])
     assert.equal(whole.events[0].marketCapUsd, 5e9)
 
+    // The API can cut a read at 500 rows and still answer `truncated: false` (ENG-1372).
+    reads.length = 0
+    silent = true
+    const quiet = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-15' }, 'earnings', WEEK)
+    assert.deepEqual([quiet.truncated, quiet.events.length], [false, 14 * 80])
+    assert.deepEqual(reads.slice(0, 3), ['2026-11-02..2026-11-15', '2026-11-02..2026-11-08', '2026-11-09..2026-11-15'])
+    silent = false
+
+    // A source that did not answer is named as missing.
+    reads.length = 0
+    down = ['earningsEvents', 'somethingElse']
+    assert.deepEqual((await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-03' }, 'all', WEEK)).missingKinds, ['earnings'])
+    down = []
+
     // A half that fails leaves the first read, still marked as cut.
     reads.length = 0
     failFrom = 2
-    const partial = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-08' }, 'all')
+    const partial = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-08' }, 'all', WEEK)
     assert.deepEqual([partial.available, partial.truncated, partial.events.length], [true, true, 3])
 
     reads.length = 0
     failFrom = 1
-    const failed = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-08' }, 'all')
+    const failed = await getWholeCalendarRange({ start: '2026-11-02', end: '2026-11-08' }, 'all', WEEK)
     assert.deepEqual([failed.available, failed.events.length], [false, 0])
   } finally {
     globalThis.fetch = original.fetch

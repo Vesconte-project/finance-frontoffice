@@ -7,7 +7,7 @@ const source = (file: string) => readFileSync(file, 'utf8')
 
 test('calendar and research tab links fetch only on navigation', () => {
   for (const file of [
-    'components/calendar/EventCalendar.tsx',
+    'components/calendar/MonthBoard.tsx',
     'components/calendar/CalendarHead.tsx',
     'components/calendar/DayView.tsx',
     'components/calendar/EventParts.tsx',

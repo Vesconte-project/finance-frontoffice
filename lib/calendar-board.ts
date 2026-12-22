@@ -1,4 +1,4 @@
-import { formatMoney } from './currency'
+import { formatMoney, normalizeMoneyValue } from './currency'
 import { sectorKey, weekDays, type CalendarCategory, type CalendarEvent, type SectorKey } from './calendar-model'
 
 /**
@@ -53,7 +53,19 @@ export function shortCompanyName(name: string): string {
   return short
 }
 
-const figure = (value: number) => value.toFixed(2)
+/** Two decimals, and more when two would read as nothing. */
+const figure = (value: number) => value !== 0 && Math.abs(value) < 0.005 ? String(Number(value.toPrecision(2))) : value.toFixed(2)
+
+/** A dividend per share is often a fraction of a cent or of a yen: it is never rounded to nothing. */
+function perShare(value: number | null | undefined, currency: string): string | null {
+  const text = formatMoney(value ?? null, currency)
+  if (!text || !value) return text
+  const amount = normalizeMoneyValue(value, currency).value
+  const exact = Math.abs(amount) < 0.1
+    ? amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(amount) < 0.01 ? 6 : 4 })
+    : /[.]/.test(text) || Number.isInteger(amount) ? null : amount.toLocaleString('en-US', { maximumFractionDigits: 2 })
+  return exact ? text.replace(/[\d.,]+/, exact) : text
+}
 
 function epsText(event: CalendarEvent): string | null {
   const actual = event.epsActual ?? null
@@ -76,7 +88,7 @@ export function boardEvent(event: CalendarEvent, names: Record<string, string>, 
     sector: symbol ? sectorKey(event.sector) : null,
     size: size !== null && size > 0 ? size : null,
     own: symbol !== null && watchlist.has(symbol),
-    amount: event.category === 'dividends' && event.currency ? formatMoney(event.cashAmount ?? null, event.currency) : null,
+    amount: event.category === 'dividends' && event.currency ? perShare(event.cashAmount, event.currency) : null,
     eps: event.category === 'earnings' ? epsText(event) : null,
   }
 }
@@ -86,9 +98,9 @@ function byWeight(a: BoardEvent, b: BoardEvent): number {
   return Number(b.own) - Number(a.own) || Number(b.kind === 'earnings') - Number(a.kind === 'earnings') || (b.size ?? 0) - (a.size ?? 0) || a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id, 'en')
 }
 
-/** Monday to Sunday, each day ordered. The same company, day and type is one event, however many rows name it. */
-export function boardDays(week: string, events: readonly BoardEvent[]): BoardDay[] {
-  const days = new Map<string, BoardDay>(weekDays(week).map((date) => [date, { date, companies: [], releases: [] }]))
+/** The dates given, each day ordered. The same company, day and type is one event, however many rows name it. */
+export function daysOf(dates: readonly string[], events: readonly BoardEvent[]): BoardDay[] {
+  const days = new Map<string, BoardDay>(dates.map((date) => [date, { date, companies: [], releases: [] }]))
   const seen = new Set<string>()
   for (const event of events) {
     const day = days.get(event.date)
@@ -104,6 +116,9 @@ export function boardDays(week: string, events: readonly BoardEvent[]): BoardDay
   }
   return [...days.values()]
 }
+
+/** Monday to Sunday. */
+export const boardDays = (week: string, events: readonly BoardEvent[]): BoardDay[] => daysOf(weekDays(week), events)
 
 export type BoardFilter = { kind: BoardKind; own: boolean; find: string; sector?: SectorKey | null }
 

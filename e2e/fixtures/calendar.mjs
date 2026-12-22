@@ -13,9 +13,17 @@ function shift(date, days) {
   return parsed.toISOString().slice(0, 10)
 }
 
+/** The Monday of the week holding the 12th, some months ahead: whole inside its month, and never past what the calendar serves. */
+function midMonth(ahead) {
+  const now = new Date()
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + ahead, 12, 12))
+  return shift(day.toISOString().slice(0, 10), -((day.getUTCDay() + 6) % 7))
+}
+
 /** Weeks with a fixed behaviour: one whose read fails, and one with more events than a read returns. */
-export const FAILED_WEEK = '2026-01-05'
-export const FULL_WEEK = '2026-01-12'
+export const FULL_WEEK = midMonth(2)
+export const FAILED_WEEK = midMonth(3)
+// As the API does: a read holds this many events, keeps the latest, and may not say it was cut (ENG-1372).
 const READ_LIMIT = 500
 
 export function calendarFails(startDate) {
@@ -46,5 +54,5 @@ export function calendarFixture(startDate, endDate, category = 'all') {
   }
   const kind = (row) => row.domain === 'economicReleases' ? 'macro' : row.domain === 'earningsEvents' ? 'earnings' : 'dividends'
   const filtered = category === 'all' ? rows : rows.filter((row) => kind(row) === category)
-  return { available: true, reason: null, unavailableDomains: [], truncated: filtered.length > READ_LIMIT, snapshotMode: 'latest', isPointInTime: false, count: Math.min(filtered.length, READ_LIMIT), rows: filtered.slice(-READ_LIMIT) }
+  return { available: true, reason: null, unavailableDomains: [], truncated: false, snapshotMode: 'latest', isPointInTime: false, count: Math.min(filtered.length, READ_LIMIT), rows: filtered.slice(-READ_LIMIT) }
 }
