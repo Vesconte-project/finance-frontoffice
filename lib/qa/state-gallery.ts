@@ -9,3 +9,12 @@ type Env = Readonly<Record<string, string | undefined>>
 export function stateGalleryEnabled(env: Env = process.env): boolean {
   return env.STATE_GALLERY === 'true' && env.VERCEL_ENV !== 'production'
 }
+
+/**
+ * The search board: the ticker index as it will be once the backend lists every
+ * kind, with fixture rows. On wherever the gallery is, unless `SEARCH_BOARD=off`
+ * (browser QA, which tests the index the backend sends).
+ */
+export function searchBoardEnabled(env: Env = process.env): boolean {
+  return stateGalleryEnabled(env) && env.SEARCH_BOARD !== 'off'
+}

@@ -21,7 +21,7 @@ test.describe('phone', () => {
     const chrome = page.locator(band)
     await expect(chrome.locator('[data-ticker-brand]')).toBeVisible()
     await expect(chrome.getByRole('button', { name: 'Add to watchlist' })).toBeVisible()
-    await expect(chrome.getByRole('button', { name: 'Search tickers or companies' })).toBeVisible()
+    await expect(chrome.getByRole('button', { name: 'Search by name or code' })).toBeVisible()
     await expect(chrome.getByRole('button', { name: 'Menu' })).toBeVisible()
     // Currency and export are not in the band on a phone.
     await expect(chrome.getByRole('button', { name: /^Listings and currency/ })).toBeHidden()
@@ -117,7 +117,7 @@ test.describe('phone', () => {
 
   test('search opens over the page with the field ready', async ({ page }) => {
     await page.goto('/stocks/QAS')
-    await page.locator(band).getByRole('button', { name: 'Search tickers or companies' }).click()
+    await page.locator(band).getByRole('button', { name: 'Search by name or code' }).click()
     const search = page.getByRole('dialog', { name: 'Search' })
     await expect(search).toBeVisible()
     await expect(search.locator('input')).toBeFocused()

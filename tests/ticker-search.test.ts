@@ -4,6 +4,7 @@ import {
   filterTickerIndexItems,
   isAllCapitals,
   readOwnLogoPath,
+  listingsOnly,
   normalizeTickerIndexPayload,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
@@ -23,7 +24,7 @@ const payload = {
 function symbolsFor(query: string): string[] {
   const index = normalizeTickerIndexPayload(payload, null)
   assert.ok(index)
-  return filterTickerIndexItems(index.items, query, 8).map((item) => item.symbol)
+  return filterTickerIndexItems(listingsOnly(index.items), query, 8).map((item) => item.symbol)
 }
 
 test('ticker index payload uses items with symbol fields', () => {
@@ -31,7 +32,7 @@ test('ticker index payload uses items with symbol fields', () => {
 
   assert.ok(index)
   assert.deepEqual(
-    index.items.map((item) => item.symbol),
+    listingsOnly(index.items).map((item) => item.symbol),
     ['GME', 'ABNB', 'AF.PA', 'BCP.LS']
   )
 })
@@ -94,7 +95,7 @@ const entityPayload = {
 function entityItems() {
   const index = normalizeTickerIndexPayload(entityPayload, null)
   assert.ok(index)
-  return index.items
+  return listingsOnly(index.items)
 }
 
 test('collapsed entity rows expose optional entity fields', () => {
@@ -198,16 +199,16 @@ test('duplicate rows sharing an entity collapse into one selectable row', () => 
   )
 
   assert.ok(index)
-  assert.equal(index.items.length, 1)
-  const [sap] = index.items
+  assert.equal(listingsOnly(index.items).length, 1)
+  const [sap] = listingsOnly(index.items)
   assert.equal(sap.symbol, 'SAP')
   assert.equal(sap.legalName, 'SAP SE')
   assert.equal(sap.lei, '529900D6BF99LW9R2E68')
   assert.equal(sap.hasSignals, true)
   assert.deepEqual(sap.siblingSymbols, ['SAP', 'SAP.DE'])
 
-  assert.deepEqual(filterTickerIndexItems(index.items, 'sap', 8).map((item) => item.symbol), ['SAP'])
-  assert.deepEqual(filterTickerIndexItems(index.items, 'sap.de', 8).map((item) => item.symbol), ['SAP'])
+  assert.deepEqual(filterTickerIndexItems(listingsOnly(index.items), 'sap', 8).map((item) => item.symbol), ['SAP'])
+  assert.deepEqual(filterTickerIndexItems(listingsOnly(index.items), 'sap.de', 8).map((item) => item.symbol), ['SAP'])
 })
 
 test('duplicate entity rows without sibling lists still collapse and merge listings', () => {
@@ -222,9 +223,9 @@ test('duplicate entity rows without sibling lists still collapse and merge listi
   )
 
   assert.ok(index)
-  assert.equal(index.items.length, 1)
-  assert.equal(index.items[0].symbol, 'GOOG')
-  assert.deepEqual(index.items[0].siblingSymbols, ['GOOG', 'GOOGL'])
+  assert.equal(listingsOnly(index.items).length, 1)
+  assert.equal(listingsOnly(index.items)[0].symbol, 'GOOG')
+  assert.deepEqual(listingsOnly(index.items)[0].siblingSymbols, ['GOOG', 'GOOGL'])
 })
 
 test('plain rows already listed as a sibling of a resolved row are dropped', () => {
@@ -246,7 +247,7 @@ test('plain rows already listed as a sibling of a resolved row are dropped', () 
   )
 
   assert.ok(index)
-  assert.deepEqual(index.items.map((item) => item.symbol), ['NOVO-B.CO'])
+  assert.deepEqual(listingsOnly(index.items).map((item) => item.symbol), ['NOVO-B.CO'])
 })
 
 test('rows without entity fields never collapse (flag off keeps old behavior)', () => {
@@ -261,7 +262,7 @@ test('rows without entity fields never collapse (flag off keeps old behavior)', 
   )
 
   assert.ok(index)
-  assert.deepEqual(index.items.map((item) => item.symbol), ['SAP', 'SAP.DE'])
+  assert.deepEqual(listingsOnly(index.items).map((item) => item.symbol), ['SAP', 'SAP.DE'])
 })
 
 test('distinct entities never merge', () => {
@@ -276,7 +277,7 @@ test('distinct entities never merge', () => {
   )
 
   assert.ok(index)
-  assert.deepEqual(index.items.map((item) => item.symbol), ['ASML', '0005.HK'])
+  assert.deepEqual(listingsOnly(index.items).map((item) => item.symbol), ['ASML', '0005.HK'])
 })
 
 test('malformed sibling entries are dropped during normalization', () => {
@@ -296,7 +297,7 @@ test('malformed sibling entries are dropped during normalization', () => {
   )
 
   assert.ok(index)
-  assert.deepEqual(index.items[0].siblingSymbols, ['HUT', 'HUT.TO'])
+  assert.deepEqual(listingsOnly(index.items)[0].siblingSymbols, ['HUT', 'HUT.TO'])
 })
 
 test('a ticker plate splits only a known venue suffix and never guesses a venue', () => {
@@ -342,7 +343,7 @@ test('the index keeps only logos served from our own origin', () => {
     null,
   )
   assert.ok(index)
-  const bySymbol = Object.fromEntries(index.items.map((item) => [item.symbol, item]))
+  const bySymbol = Object.fromEntries(listingsOnly(index.items).map((item) => [item.symbol, item]))
   assert.equal(bySymbol.QAA.logo, '/logos/qa-a.svg')
   for (const symbol of ['QAB', 'QAC', 'QAD', 'QAE']) assert.equal('logo' in bySymbol[symbol], false, symbol)
   assert.equal(readOwnLogoPath(42), null)

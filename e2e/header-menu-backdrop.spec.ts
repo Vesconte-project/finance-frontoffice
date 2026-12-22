@@ -163,7 +163,7 @@ test.describe('signed out', () => {
           await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
           await page.setViewportSize({ width: viewport.width, height: viewport.height })
           await visit(page, '/picks/weekly')
-          const trigger = page.locator('.site-header').getByRole('button', { name: 'Search tickers or companies' })
+          const trigger = page.locator('.site-header').getByRole('button', { name: 'Search by name or code' })
           await trigger.click()
           await expect(trigger).toHaveAttribute('aria-expanded', 'true')
           await page.waitForTimeout(500)

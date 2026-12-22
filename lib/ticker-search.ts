@@ -1,5 +1,8 @@
 import type { ScreenerSignal } from './signals'
 import type { Scorecard } from './scorecard-types'
+import { INSTRUMENT_KINDS, type InstrumentKind } from './instruments/kinds'
+import { prepare, rankRows, explainRanking, type PreparedIndex, type RankOptions } from './search/rank'
+import { tickerMark } from './ticker-mark'
 import { tickerReadinessBadge, type TickerReadinessBadge } from './ticker-readiness'
 
 export type SearchSignalTone = 'bullish' | 'neutral' | 'bearish'
@@ -17,18 +20,43 @@ export type TickerEntityFields = {
   logo?: string
 }
 
-export type TickerIndexItem = TickerEntityFields & {
-  symbol: string
+/** A listing has a symbol and a page under /stocks; every other kind has a slug under its own path. */
+export type ListingKind = Extract<InstrumentKind, 'company' | 'fund'>
+export type OtherKind = Exclude<InstrumentKind, ListingKind>
+
+/** What every row of the index has, whatever its kind. */
+type IndexRowFields = {
+  /** A listing's symbol, or `kind:slug` ("currency:euro"). Also what the reader's recents keep. */
+  id: string
   name: string
+  /** What it is, in one to three words ("Currency", "ETF"). A company has none: its line is its venue. */
+  line?: string
+  aliases?: string[]
+  /** How wanted the row is, 1 the most, over every kind. Absent until the backend sends it. */
+  rank?: number
+}
+
+export type TickerIndexItem = IndexRowFields & TickerEntityFields & {
+  kind: ListingKind
+  symbol: string
   exchange: string | null
   hasSignals: boolean
   readiness: TickerReadinessBadge | null
 }
 
+export type OtherIndexItem = IndexRowFields & {
+  kind: OtherKind
+  /** The code people use for it ("EUR"); null when there is none (inflation). */
+  code: string | null
+}
+
+/** One row of the one index the search reads. */
+export type SearchIndexItem = TickerIndexItem | OtherIndexItem
+
 export type TickerIndexPayload = {
   version: string | null
   generatedAt: string | null
-  items: TickerIndexItem[]
+  items: SearchIndexItem[]
 }
 
 export type CachedTickerIndex = TickerIndexPayload & {
@@ -47,10 +75,19 @@ export type TickerSearchResult = TickerEntityFields & {
   readiness: TickerReadinessBadge | null
 }
 
-type NormalizedSearchText = {
-  compact: string
-  spaced: string
-  tokens: string[]
+const OTHER_KINDS: ReadonlySet<unknown> = new Set(Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company' && kind !== 'fund'))
+
+/** A company or a fund: it has a symbol. */
+export const isListing = (item: SearchIndexItem): item is TickerIndexItem => !OTHER_KINDS.has(item.kind)
+
+/**
+ * Only the companies and funds of the index. The one way to read it for whoever
+ * works with symbols (Model Lab, calendar, watchlist, sitemap). A row without a
+ * kind is a listing, as every row was before the others came.
+ */
+export function listingsOnly<Row>(rows: readonly Row[]): Array<Exclude<Row, OtherIndexItem>> {
+  return rows.filter((row): row is Exclude<Row, OtherIndexItem> =>
+    !OTHER_KINDS.has((row as { kind?: unknown } | null)?.kind))
 }
 
 export function normalizeTickerSearchQuery(raw: string): string {
@@ -202,9 +239,31 @@ export function readOwnLogoPath(value: unknown): string | null {
   return OWN_LOGO_PATH.test(path) && !path.includes('..') ? path : null
 }
 
-export function normalizeTickerIndexItem(value: unknown): TickerIndexItem | null {
+function readRowFields(row: Record<string, unknown>): Pick<IndexRowFields, 'line' | 'aliases' | 'rank'> {
+  const line = readString(row, ['line'])
+  const aliases = readStringList(row.aliases)
+  const rank = typeof row.rank === 'number' && Number.isFinite(row.rank) && row.rank >= 1 ? row.rank : null
+  return {
+    ...(line !== null ? { line } : {}),
+    ...(aliases.length > 0 ? { aliases } : {}),
+    ...(rank !== null ? { rank } : {}),
+  }
+}
+
+/* `kind:slug`; the slug is the last segment of the page's address. */
+const OTHER_ID_PATTERN = /^([a-z]+):[a-z0-9][a-z0-9-]{0,79}$/
+
+function normalizeOtherItem(row: Record<string, unknown>): OtherIndexItem | null {
+  const id = readString(row, ['id'])
+  const name = readString(row, ['name'])
+  if (!id || !name || OTHER_ID_PATTERN.exec(id)?.[1] !== row.kind) return null
+  return { id, kind: row.kind as OtherKind, code: readString(row, ['code']), name, ...readRowFields(row) }
+}
+
+export function normalizeTickerIndexItem(value: unknown): SearchIndexItem | null {
   if (!value || typeof value !== 'object') return null
   const row = value as Record<string, unknown>
+  if (OTHER_KINDS.has(row.kind)) return normalizeOtherItem(row)
   const symbol =
     typeof row.symbol === 'string' && TICKER_SYMBOL_PATTERN.test(row.symbol.trim().toUpperCase())
       ? row.symbol.trim().toUpperCase()
@@ -229,8 +288,11 @@ export function normalizeTickerIndexItem(value: unknown): TickerIndexItem | null
   const siblingSymbols = normalizeSiblingSymbols(row.siblingSymbols ?? row.sibling_symbols)
 
   return {
+    id: symbol,
+    kind: row.kind === 'fund' ? 'fund' : 'company',
     symbol,
     name,
+    ...readRowFields(row),
     exchange,
     hasSignals: row.hasSignals === true,
     readiness: readinessFromRecord(row),
@@ -243,12 +305,12 @@ export function normalizeTickerIndexItem(value: unknown): TickerIndexItem | null
   }
 }
 
-export function dedupeCollapsedEntityRows(items: TickerIndexItem[]): TickerIndexItem[] {
+export function dedupeCollapsedEntityRows(items: SearchIndexItem[]): SearchIndexItem[] {
   const keptByEntity = new Map<string, TickerIndexItem>()
-  const merged: TickerIndexItem[] = []
+  const merged: SearchIndexItem[] = []
 
   for (const item of items) {
-    if (!item.entityId) {
+    if (!isListing(item) || !item.entityId) {
       merged.push(item)
       continue
     }
@@ -264,6 +326,8 @@ export function dedupeCollapsedEntityRows(items: TickerIndexItem[]): TickerIndex
     if (!existing.lei && item.lei) existing.lei = item.lei
     if (!existing.legalName && item.legalName) existing.legalName = item.legalName
     if (item.hasSignals) existing.hasSignals = true
+    if (item.rank !== undefined) existing.rank = Math.min(item.rank, existing.rank ?? item.rank)
+    if (item.aliases) existing.aliases = [...new Set([...(existing.aliases ?? []), ...item.aliases])]
 
     const siblings = new Set([
       ...(existing.siblingSymbols ?? [existing.symbol]),
@@ -276,12 +340,12 @@ export function dedupeCollapsedEntityRows(items: TickerIndexItem[]): TickerIndex
 
   const siblingOwners = new Map<string, string>()
   for (const item of merged) {
-    if (!item.entityId || !item.siblingSymbols) continue
+    if (!isListing(item) || !item.entityId || !item.siblingSymbols) continue
     for (const sibling of item.siblingSymbols) siblingOwners.set(sibling, item.symbol)
   }
 
   return merged.filter((item) => {
-    if (item.entityId) return true
+    if (!isListing(item) || item.entityId) return true
     const owner = siblingOwners.get(item.symbol)
     return owner === undefined || owner === item.symbol
   })
@@ -294,7 +358,7 @@ export function normalizeTickerIndexPayload(payload: unknown, etag: string | nul
     ? dedupeCollapsedEntityRows(
         record.items
           .map((item) => normalizeTickerIndexItem(item))
-          .filter((item): item is TickerIndexItem => item !== null)
+          .filter((item): item is SearchIndexItem => item !== null)
       )
     : []
 
@@ -323,87 +387,68 @@ export function mapScreenerRowsToTickerSearchResults(rows: ScreenerSignal[]): Ti
   )
 }
 
-function normalizeSearchText(raw: string): NormalizedSearchText {
-  const spaced = raw
-    .trim()
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .replace(/\s+/g, ' ')
-  return {
-    compact: spaced.replace(/\s/g, ''),
-    spaced,
-    tokens: spaced ? spaced.split(' ') : [],
-  }
+/* The ranking's own view of a row: a listing's symbol is its code, and its venue can be typed. */
+type RankedItem = {
+  id: string
+  kind: InstrumentKind
+  name: string
+  code: string | null
+  item: SearchIndexItem
 }
 
-function tokensMatchQuery(name: NormalizedSearchText, query: NormalizedSearchText): boolean {
-  if (query.tokens.length === 0) return false
-  return query.tokens.every((queryToken) =>
-    name.tokens.some((nameToken) => nameToken.startsWith(queryToken) || nameToken.includes(queryToken))
-  )
+const preparedIndexes = new WeakMap<readonly SearchIndexItem[], PreparedIndex<RankedItem>>()
+
+/**
+ * The index made ready to rank, once per loaded list. The first call does the
+ * work, so the search makes it when the field opens rather than on the first key.
+ */
+export function prepareSearch(items: readonly SearchIndexItem[]): PreparedIndex<RankedItem> {
+  const known = preparedIndexes.get(items)
+  if (known) return known
+  const prepared = prepare(items.map((item): RankedItem => isListing(item)
+    ? { ...item, code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
+    : { ...item, item }))
+  preparedIndexes.set(items, prepared)
+  return prepared
 }
 
-function searchTier(item: TickerIndexItem, normalizedQuery: string): number {
-  const query = normalizeSearchText(normalizedQuery)
-  if (!query.compact) return 0
-
-  const symbols = [item.symbol, ...(item.siblingSymbols ?? [])].map(normalizeSearchText)
-  const names = [item.name, ...(item.legalName ? [item.legalName] : [])].map(normalizeSearchText)
-  const exchange = normalizeSearchText(item.exchange ?? '')
-
-  if (symbols.some((symbol) => symbol.compact === query.compact)) return 6
-  if (symbols.some((symbol) => symbol.compact.startsWith(query.compact))) return 5
-  if (symbols.some((symbol) => symbol.compact.includes(query.compact))) return 4
-  if (names.some((name) => name.compact === query.compact)) return 3.5
-  if (names.some((name) => name.spaced.startsWith(query.spaced) || name.compact.startsWith(query.compact))) return 3
-  if (names.some((name) => name.spaced.includes(query.spaced) || name.compact.includes(query.compact))) return 2
-  if (names.some((name) => tokensMatchQuery(name, query))) return 1
-  if (exchange.compact && (exchange.compact.startsWith(query.compact) || exchange.compact.includes(query.compact))) return 0.75
-  return 0
+export type SearchMatch = {
+  item: SearchIndexItem
+  /** The tab a second word asked for ("apple dividend"). */
+  tab?: string
+  /** For a pair of currencies: the one the page is set against. */
+  against?: string
 }
 
-function scoreIndexItem(item: TickerIndexItem, normalizedQuery: string): number {
-  const tier = searchTier(item, normalizedQuery)
-  if (tier === 0) return 0
-
-  let score = tier * 1000
-  if (item.hasSignals) score += 80
-  if (item.symbol.length <= normalizedQuery.length + 2) score += 20
-  if (item.name.length <= normalizedQuery.length + 12) score += 10
-  return score
+/** The rows for what the reader typed, best first, whatever their kind (`lib/search/rank.ts`). */
+export function searchIndexItems(items: readonly SearchIndexItem[], rawQuery: string, options: RankOptions = {}): SearchMatch[] {
+  if (!normalizeTickerSearchQuery(rawQuery)) return []
+  return rankRows(prepareSearch(items), rawQuery, options).map(({ row, tab, against }) => ({
+    item: row.item,
+    ...(tab ? { tab } : {}),
+    ...(against ? { against: against.code } : {}),
+  }))
 }
 
+/** Why those rows, in that order: the parts of each score. */
+export function explainSearch(items: readonly SearchIndexItem[], rawQuery: string, options: RankOptions = {}): string {
+  return explainRanking(prepareSearch(items), rawQuery, options)
+}
+
+/** The same ranking over listings alone, for whoever picks a symbol. */
 export function filterTickerIndexItems(
-  items: TickerIndexItem[],
+  items: readonly TickerIndexItem[],
   rawQuery: string,
   limit = 8
 ): TickerSearchResult[] {
-  const normalizedQuery = normalizeTickerSearchQuery(rawQuery)
-  if (!normalizedQuery) return []
-
-  return items
-    .map((item) => ({
-      item,
-      score: scoreIndexItem(item, normalizedQuery),
-    }))
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => {
-      if (a.score !== b.score) return b.score - a.score
-      if (a.item.hasSignals !== b.item.hasSignals) return a.item.hasSignals ? -1 : 1
-      return a.item.symbol.localeCompare(b.item.symbol)
-    })
-    .slice(0, limit)
-    .map((entry) => tickerIndexItemToSearchResult(entry.item))
+  return searchIndexItems(items, rawQuery, { limit })
+    .flatMap(({ item }) => (isListing(item) ? [tickerIndexItemToSearchResult(item)] : []))
 }
 
-export function getFeaturedTickerIndexResults(
-  items: TickerIndexItem[],
-  limit = 8
-): TickerSearchResult[] {
-  const preferred = items.filter((item) => item.hasSignals)
-  const source = preferred.length > 0 ? preferred : items
-  return source.slice(0, limit).map(tickerIndexItemToSearchResult)
+/** What the empty box offers: the most wanted rows, or today's first rows while the index has no ranks. */
+export function getFeaturedIndexItems(items: readonly SearchIndexItem[], limit = 8): SearchIndexItem[] {
+  const ranked = items.filter((item) => item.rank !== undefined)
+  if (ranked.length > 0) return ranked.sort((a, b) => a.rank! - b.rank!).slice(0, limit)
+  const preferred = items.filter((item) => isListing(item) && item.hasSignals)
+  return (preferred.length > 0 ? preferred : items).slice(0, limit)
 }

@@ -1,4 +1,4 @@
-import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
+import { SIGNALS_PUBLISHED } from '../../lib/signals-publication'
 
 export type StockTabKey = 'overview' | 'relationships' | 'research'
 export type StockResearchNavKey =

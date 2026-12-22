@@ -21,7 +21,7 @@ function subscribeNarrow(onChange: () => void) {
 export default function HeaderSearch({
   className,
   maxSuggestions,
-  placeholder = 'Search tickers or companies',
+  placeholder = 'Search by name or code',
   compactPlaceholder,
   typingHints,
   compactHeader = false,

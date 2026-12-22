@@ -56,7 +56,7 @@ export default function TickerMobileControls({
         ref={searchButton}
         type="button"
         className={styles.button}
-        aria-label="Search tickers or companies"
+        aria-label="Search by name or code"
         aria-haspopup="dialog"
         aria-expanded={searchOpen}
         onClick={() => setSearchOpen(true)}
