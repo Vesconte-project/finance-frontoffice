@@ -141,7 +141,7 @@ export const PICK_DISCLOSURE = {
   basis:
     'Built from reported financial statements, dividend records and market prices, scored on the criteria described on this page.',
   conflicts:
-    'None. Vesconte receives no payment from the companies ranked, and no one at Vesconte holds a position in them.',
+    'We own shares in at least one company ranked on this site. Vesconte receives no payment from the companies ranked.',
   risk: 'Shares can lose value, including all of it. A high rank today says nothing certain about future returns.',
 } as const
 

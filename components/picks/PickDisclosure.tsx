@@ -51,7 +51,7 @@ export default function PickDisclosure({
     <section className={styles.disclosure} aria-label="About this ranking" data-pick-disclosure="">
       <p className={styles.disclosureLine}>
         <strong>General ranking, not personal advice.</strong> Prepared automatically by Vesconte
-        {asOfLabel ? ` from data as of ${asOfLabel}` : ''}. No conflicts of interest. Shares can lose value.
+        {asOfLabel ? ` from data as of ${asOfLabel}` : ''}. We own shares in at least one company ranked on this site. Shares can lose value.
       </p>
       <details className={styles.fold}>
         <summary>Full disclosure</summary>
