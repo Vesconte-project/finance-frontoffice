@@ -119,6 +119,11 @@
   stroke: var(--text-muted);
 }
 
+.dot[data-faded='true'] {
+  fill: color-mix(in srgb, var(--own) 10%, var(--surface));
+  stroke: color-mix(in srgb, var(--own) 40%, var(--surface));
+}
+
 .dot[data-own='true'] {
   fill: var(--own);
 }

@@ -199,7 +199,7 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                       <>
                         {/* The nearest dot takes the pointer around it, so a click lands on what is read. */}
                         <circle cx={cx} cy={cy} r={isActive ? 30 : radiusOf(item)} fill="transparent" pointerEvents={isActive ? 'all' : 'none'} />
-                        <circle cx={cx} cy={cy} r={radiusOf(item) + (item.key === lit ? 1.5 : 0)} data-sized={item.size === undefined ? undefined : 'true'} className={styles.dot} data-open={kinds && !item.filled ? 'true' : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} />
+                        <circle cx={cx} cy={cy} r={radiusOf(item) + (item.key === lit ? 1.5 : 0)} data-sized={item.size === undefined ? undefined : 'true'} className={styles.dot} data-open={kinds && !item.filled ? 'true' : undefined} data-lit={item.key === lit ? 'true' : undefined} data-own={item.key === chosen ? 'true' : undefined} data-quiet={placed.length > 120 ? 'true' : undefined} data-faded={item.quiet && item.key !== lit ? 'true' : undefined} />
                       </>
                     )
                     const shared = { 'data-dot': item.key, tabIndex: item.key === stopKey ? 0 : -1, 'aria-label': spoken(item), className: styles.mark, onFocus: () => setActive(item.key) }

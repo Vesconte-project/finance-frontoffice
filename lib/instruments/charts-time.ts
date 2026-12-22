@@ -142,6 +142,8 @@ export type ScatterItem = {
   date?: InstrumentDate
   /** Named at rest: it stands far from the others. */
   standsOut?: boolean
+  /** Faded: it moved too little to count, by the rule written beside the chart. */
+  quiet?: boolean
   /** Meets the condition the legend names ("Inflation above 5%"). */
   filled?: boolean
   /** How large its dot is, 0 to 1, for a third measure (`sizeLabel` names it). */
