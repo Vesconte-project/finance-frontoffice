@@ -1,8 +1,10 @@
 'use client'
 
+import { lateRows } from '@/lib/instruments/rows'
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
 import { Reading, useCells } from '@/components/charts/chartKit'
+import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import type { HeatCell, HeatColumn, HeatRow, HeatScale } from '@/lib/instruments/charts-time'
 import { strengthOf } from '@/lib/instruments/charts-time-geometry'
@@ -37,7 +39,7 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   /** Names the facts at the end of the rows: "Year". */
   endLabel?: string
 }) {
-  const { ref, place, stop, handlers } = useCells({
+  const { ref, place, stop, handlers, home } = useCells({
     rows: rows.length,
     columns: columns.length,
     exists: (r, c) => Boolean(rows[r]?.cells[c]),
@@ -45,6 +47,8 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   })
   const written = scale.kind !== 'states' && columns.length <= WRITTEN
   const short = rows.every((row) => row.label.length <= 5)
+  // Rows with pages of their own are a list, and a phone opens it on five; a scale is read whole.
+  const late = !short && rows.some((row) => row.href) ? lateRows(rows.length) : []
   const ends = rows.some((row) => row.end)
   const step = Math.ceil(columns.length / 13)
   const stateOf = (cell: HeatCell) => (scale.kind === 'states' ? scale.states.find((state) => state.key === cell.state) : undefined)
@@ -78,51 +82,53 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
     <div className={styles.root} data-names={short ? 'beside' : 'above'} data-long-names={short && rows.some((row) => row.label.length === 5) ? 'true' : undefined}>
       <Key scale={scale} tint={tint} />
       <div ref={ref} className={styles.frame} {...handlers}>
-        <table role="grid" aria-label={ariaLabel} className={styles.grid} data-written={written ? 'true' : undefined} data-tight={columns.length > 7 ? 'true' : undefined} style={{ '--columns': columns.length } as CSSProperties}>
-          <thead>
-            <tr>
-              <td className={styles.nameCell} />
-              {columns.map((column, c) => (
-                <th key={column.key} scope="col" className={styles.column}>
-                  {c % step === 0 ? <span className={styles.columnName} data-second={(c / step) % 2 === 1 && !written ? 'true' : undefined} data-last={c > 0 && c === columns.length - 1 && !written ? 'true' : undefined}><span className={column.short ? styles.long : undefined}>{column.label}</span>{column.short ? <span className={styles.short} aria-hidden="true">{column.short}</span> : null}</span> : <span className="sr-only">{column.label}</span>}
-                </th>
-              ))}
-              {ends ? <th scope="col" className={styles.endHead}>{endLabel}</th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, r) => (
-              <tr key={row.key}>
-                <th scope="row" className={styles.nameCell}>{row.href ? <Link prefetch={false} href={row.href}>{row.label}</Link> : <span>{row.label}</span>}</th>
-                {columns.map((column, c) => {
-                  const cell = row.cells[c]
-                  if (!cell) return <td key={column.key} className={styles.void} />
-                  const words = wordsOf(cell)
-                  const look = lookOf(cell)
-                  return (
-                    <td
-                      key={column.key}
-                      role="gridcell"
-                      className={styles.cell}
-                      data-r={r}
-                      data-c={c}
-                      data-sign={words === null ? 'missing' : look.sign}
-                      data-lit={place?.r === r && place.c === c ? 'true' : undefined}
-                      tabIndex={stop.r === r && stop.c === c ? 0 : -1}
-                      aria-label={`${named(row, c)}: ${words ?? cell.missing ?? 'Not known'}`}
-                      style={words === null ? undefined : tint(look.strength)}
-                    >
-                      {words === null ? null : scale.kind === 'states'
-                        ? <i className={styles.mark} data-mark={stateOf(cell)!.mark} aria-hidden="true" />
-                        : written && cell.value !== undefined ? <span aria-hidden="true">{brief(cell.value)}</span> : null}
-                    </td>
-                  )
-                })}
-                {ends ? <td className={styles.end}>{row.end}</td> : null}
+        <ShowAll late={late} onFewer={home}>
+          <table role="grid" aria-label={ariaLabel} className={styles.grid} data-written={written ? 'true' : undefined} data-tight={columns.length > 7 ? 'true' : undefined} style={{ '--columns': columns.length } as CSSProperties}>
+            <thead>
+              <tr>
+                <td className={styles.nameCell} />
+                {columns.map((column, c) => (
+                  <th key={column.key} scope="col" className={styles.column}>
+                    {c % step === 0 ? <span className={styles.columnName} data-second={(c / step) % 2 === 1 && !written ? 'true' : undefined} data-last={c > 0 && c === columns.length - 1 && !written ? 'true' : undefined}><span className={column.short ? styles.long : undefined}>{column.label}</span>{column.short ? <span className={styles.short} aria-hidden="true">{column.short}</span> : null}</span> : <span className="sr-only">{column.label}</span>}
+                  </th>
+                ))}
+                {ends ? <th scope="col" className={styles.endHead}>{endLabel}</th> : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((row, r) => (
+                <tr key={row.key} data-late={late[r]}>
+                  <th scope="row" className={styles.nameCell}>{row.href ? <Link prefetch={false} href={row.href}>{row.label}</Link> : <span>{row.label}</span>}</th>
+                  {columns.map((column, c) => {
+                    const cell = row.cells[c]
+                    if (!cell) return <td key={column.key} className={styles.void} />
+                    const words = wordsOf(cell)
+                    const look = lookOf(cell)
+                    return (
+                      <td
+                        key={column.key}
+                        role="gridcell"
+                        className={styles.cell}
+                        data-r={r}
+                        data-c={c}
+                        data-sign={words === null ? 'missing' : look.sign}
+                        data-lit={place?.r === r && place.c === c ? 'true' : undefined}
+                        tabIndex={stop.r === r && stop.c === c ? 0 : -1}
+                        aria-label={`${named(row, c)}: ${words ?? cell.missing ?? 'Not known'}`}
+                        style={words === null ? undefined : tint(look.strength)}
+                      >
+                        {words === null ? null : scale.kind === 'states'
+                          ? <i className={styles.mark} data-mark={stateOf(cell)!.mark} aria-hidden="true" />
+                          : written && cell.value !== undefined ? <span aria-hidden="true">{brief(cell.value)}</span> : null}
+                      </td>
+                    )
+                  })}
+                  {ends ? <td className={styles.end}>{row.end}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ShowAll>
         {place && read?.cell ? (
           <Reading
             at={place}
