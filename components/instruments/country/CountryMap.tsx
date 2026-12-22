@@ -14,18 +14,15 @@ import { optionsOf } from '@/lib/choice'
 import { spreadBubbles, type Bubble } from '@/lib/instruments/bubbles'
 import type { CountriesView, CountryBubble } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './Country.module.css'
 
 const PERCENT = { kind: 'percent' } as const, POINTS = { kind: 'points', decimals: 1 } as const
-const SIZES = { value: { label: 'Market', unit: { kind: 'money-compact', currency: 'USD' } }, output: { label: 'Output', unit: { kind: 'money-compact', currency: 'USD' } }, people: { label: 'People', unit: { kind: 'count' } } } as const satisfies Record<string, { label: string; unit: InstrumentUnit }>
 /** Each colour's steps by their upper ends, and the words the key writes beside them. */
 const SHADES = {
   year: { label: 'Return', unit: PERCENT, signed: true, steps: [[-15, '-2', 'Below −15%'], [0, '-1', '−15% to 0%'], [15, '1', '0% to 15%'], [30, '2', '15% to 30%'], [Infinity, '3', 'Above 30%']] },
   inflation: { label: 'Inflation', unit: PERCENT, signed: false, steps: [[1, 'a1', 'Below 1%'], [3, 'a2', '1% to 3%'], [6, 'a3', '3% to 6%'], [Infinity, 'a4', 'Above 6%']] },
   real: { label: 'Real yield', unit: POINTS, signed: true, steps: [[0, 'a1', 'Below 0'], [1, 'a2', '0 to 1'], [3, 'a3', '1 to 3'], [Infinity, 'a4', 'Above 3 points']] },
 } as const
-type SizeKey = keyof typeof SIZES
 type ShadeKey = keyof typeof SHADES
 const NOTES: Record<ShadeKey, string> = { year: 'Return in the year', inflation: 'Prices over 12 months', real: '10-year yield less inflation' }
 
@@ -38,7 +35,7 @@ const NOTES: Record<ShadeKey, string> = { year: 'Return in the year', inflation:
  */
 export default function CountryMap({ view, currency }: { view: CountriesView; currency: string }) {
   const router = useRouter()
-  const [size, setSize] = useState<SizeKey>('value')
+  const [size, setSize] = useState(view.sizes[0].key)
   const [shade, setShade] = useState<ShadeKey>('year')
   const [year, setYear] = useState(view.years.length - 1)
   const [playing, setPlaying] = useState(false)
@@ -56,10 +53,10 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
     return () => clearTimeout(timer)
   }, [playing, year, last])
 
-  const colour = SHADES[shade]
+  const colour = SHADES[shade], measure = view.sizes.find((item) => item.key === size)!
   const shadeText = (value: number) => (colour.signed ? formatSignedInstrumentValue(value, colour.unit) : formatInstrumentValue(value, colour.unit))
   const stepOf = (value: number | null) => (value === null ? 'missing' : colour.steps.find(([to]) => value < to)![1])
-  const spoken = (bubble: CountryBubble) => `${bubble.name}: ${SIZES[size].label} ${formatInstrumentValue(bubble.sizes[size][year], SIZES[size].unit)}, ${colour.label} ${bubble.shades[shade][year] === null ? 'not traded' : shadeText(bubble.shades[shade][year]!)}`
+  const spoken = (bubble: CountryBubble) => `${bubble.name}: ${measure.label} ${formatInstrumentValue(bubble.sizes[size][year], measure.unit)}, ${colour.label} ${bubble.shades[shade][year] === null ? 'not traded' : shadeText(bubble.shades[shade][year]!)}`
   const onKeyDown = (event: KeyboardEvent) => {
     const at = view.bubbles.findIndex((bubble) => bubble.key === (active ?? stop))
     if (event.key === 'Escape') return clear()
@@ -69,17 +66,14 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
     const key = view.bubbles[Math.max(0, Math.min(view.bubbles.length - 1, next))].key
     ref.current?.querySelector<SVGElement>(`[data-country="${key}"]`)?.focus()
   }
-  const total = view.bubbles.reduce((sum, bubble) => sum + bubble.sizes[size][year], 0)
-  // One scale for every year, so a market that grew is seen to grow.
-  const most = Math.max(...view.years.map((_, index) => view.bubbles.reduce((sum, bubble) => sum + bubble.sizes[size][index], 0)))
   return (
     <InstrumentPanel
-      title={`Countries by ${SIZES[size].label.toLowerCase()}`}
-      meta={`${formatInstrumentValue(total, SIZES[size].unit)} in all`}
-      note={`${NOTES[shade]}${shade === 'year' ? `, ${currency}` : ''}. Sizes in ${size === 'people' ? 'people' : 'US$'}.`}
+      title={`Countries by ${measure.label.toLowerCase()}`}
+      meta={`${formatInstrumentValue(measure.totals[year], measure.unit)} in all`}
+      note={`${NOTES[shade]}${shade === 'year' ? `, ${currency}` : ''}. Sizes in ${size === 'people' ? 'people' : currency}.`}
     >
       <ChoiceRow>
-        <ChoiceControl label="Size" options={optionsOf(SIZES)} value={size} onChange={setSize} />
+        <ChoiceControl label="Size" options={view.sizes} value={size} onChange={setSize} />
         <ChoiceControl label="Colour" options={optionsOf(SHADES)} value={shade} onChange={setShade} />
       </ChoiceRow>
       <div ref={ref} className={styles.map} role="group" aria-label="Countries" onKeyDown={onKeyDown} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }} data-swipe-ignore="">
@@ -87,7 +81,8 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
           {({ width, height }) => {
             const narrow = width < 640
             const box = narrow ? regionBoxes(view, size, year, width, height) : null
-            const scale = Math.sqrt(((narrow ? 0.4 : 0.3) * width * height) / Math.PI / most)
+            // One scale for every year, so a market that grew is seen to grow.
+            const scale = Math.sqrt(((narrow ? 0.4 : 0.3) * width * height) / Math.PI / measure.most)
             const radius = (bubble: CountryBubble) => Math.max(narrow ? 5 : 6, Math.sqrt(bubble.sizes[size][year]) * scale)
             const placed: Bubble[] = box
               ? box.flatMap((region) => {
@@ -132,7 +127,7 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
                     at={{ x: lit.x, y: lit.y - lit.r }}
                     bounds={{ width, height }}
                     title={read.name}
-                    rows={[{ key: 's', label: SIZES[size].label, value: formatInstrumentValue(read.sizes[size][year], SIZES[size].unit) }, { key: 'c', label: colour.label, value: read.shades[shade][year] === null ? 'Not traded' : shadeText(read.shades[shade][year]!) }]}
+                    rows={[{ key: 's', label: measure.label, value: formatInstrumentValue(read.sizes[size][year], measure.unit) }, { key: 'c', label: colour.label, value: read.shades[shade][year] === null ? 'Not traded' : shadeText(read.shades[shade][year]!) }]}
                   />
                 ) : null}
               </>
@@ -149,13 +144,13 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
         </button>
         <DateSlider dates={view.years} date={view.years[year]} onChange={(date) => { setPlaying(false); setYear(view.years.indexOf(date)) }} label="Year to" />
       </div>
-      <ChartTable caption={`Countries, ${formatInstrumentDate(view.years[year])}`} head={['Country', SIZES[size].label, colour.label]} rows={() => [...view.bubbles].sort((a, b) => b.sizes[size][year] - a.sizes[size][year]).map((bubble) => ({ key: bubble.key, cells: [bubble.name, formatInstrumentValue(bubble.sizes[size][year], SIZES[size].unit), bubble.shades[shade][year] === null ? <MissingValue key="m" reason="Not traded" /> : shadeText(bubble.shades[shade][year]!)] }))} />
+      <ChartTable caption={`Countries, ${formatInstrumentDate(view.years[year])}`} head={['Country', measure.label, colour.label]} rows={() => [...view.bubbles].sort((a, b) => b.sizes[size][year] - a.sizes[size][year]).map((bubble) => ({ key: bubble.key, cells: [bubble.name, formatInstrumentValue(bubble.sizes[size][year], measure.unit), bubble.shades[shade][year] === null ? <MissingValue key="m" reason="Not traded" /> : shadeText(bubble.shades[shade][year]!)] }))} />
     </InstrumentPanel>
   )
 }
 
 /** A phone's four regions one under the other, each as tall as what it holds needs. */
-function regionBoxes(view: CountriesView, size: SizeKey, year: number, width: number, height: number) {
+function regionBoxes(view: CountriesView, size: string, year: number, width: number, height: number) {
   const head = 24, free = height - head * view.regions.length
   const need = view.regions.map((region) => {
     const inside = view.bubbles.filter((bubble) => bubble.region === region)

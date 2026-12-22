@@ -12,6 +12,8 @@ import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow,
 import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import styles from './Country.module.css'
 
+/** As many as stay readable side by side; past it no other box can be ticked. */
+const MOST = 4
 const written = (value: number, measure: CountryMeasure) => (measure.signed ? formatSignedInstrumentValue(value, measure.unit) : formatInstrumentValue(value, measure.unit))
 
 /**
@@ -23,17 +25,17 @@ const written = (value: number, measure: CountryMeasure) => (measure.signed ? fo
 export default function CountryTable({ view }: { view: CountriesView }) {
   const [set, setSet] = useState<CountrySet>('Market')
   const [region, setRegion] = useState('All')
-  const [ticked, setTicked] = useState<readonly string[]>(['portugal', 'japan'])
+  const [ticked, setTicked] = useState<readonly string[]>([])
   const measures = view.measures.filter((measure) => measure.set === set)
   const rows = view.rows.filter((row) => region === 'All' || row.region === region)
   const chosen = ticked.flatMap((key) => view.rows.filter((row) => row.key === key))
-  const tick = (key: string) => setTicked(ticked.includes(key) ? ticked.filter((item) => item !== key) : [...ticked, key].slice(-4))
+  const tick = (key: string) => setTicked(ticked.includes(key) ? ticked.filter((item) => item !== key) : ticked.length < MOST ? [...ticked, key] : ticked)
   const columns: SortColumn<CountryRow>[] = [
     {
       key: 'name', label: 'Country', value: (row) => row.name,
       cell: (row) => (
         <span className={styles.nameCell}>
-          <label className={styles.tickBox}><input type="checkbox" className={styles.tick2} checked={ticked.includes(row.key)} onChange={() => tick(row.key)} aria-label={`Compare ${row.name}`} /></label>
+          <label className={styles.tickBox}><input type="checkbox" className={styles.tick2} checked={ticked.includes(row.key)} disabled={ticked.length >= MOST && !ticked.includes(row.key)} onChange={() => tick(row.key)} aria-label={`Compare ${row.name}`} /></label>
           {row.href ? <Link prefetch={false} href={row.href}>{row.name}</Link> : row.name}
         </span>
       ),
@@ -47,8 +49,8 @@ export default function CountryTable({ view }: { view: CountriesView }) {
           const value = row.values[measure.key]
           return value === null ? <MissingValue reason={row.missing ?? 'Not known'} /> : <span data-tone={measure.signed === 'price' ? changeTone(value, 'price') : undefined}>{written(value, measure)}</span>
         },
-        // Ten years beside the figure, every country on one scale.
-        drawing: (row) => <MiniLine values={row.history[measure.key].slice(-10)} domain={domain} />,
+        // Ten years beside the figure, every country on one scale. An amount is a bar: one country's line would flatten all the others.
+        drawing: (row) => measure.unit.kind === 'money-compact' ? <span data-bar="" aria-hidden="true"><i style={{ width: `${((row.values[measure.key] ?? 0) / domain[1]) * 100}%` }} /></span> : <MiniLine values={row.history[measure.key].slice(-10)} domain={domain} />,
       }
     }),
   ]

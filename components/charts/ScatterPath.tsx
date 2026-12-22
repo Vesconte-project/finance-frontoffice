@@ -10,6 +10,7 @@ import MissingValue from '@/components/ui/MissingValue'
 import type { ScatterAxis, ScatterFit, ScatterItem } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './ScatterPath.module.css'
 
 const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSignedInstrumentValue(value, axis.unit) : formatInstrumentValue(value, axis.unit))
@@ -28,7 +29,7 @@ const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSigne
  *
  * Usage: `<ScatterPath ariaLabel="Growth and inflation by country" x={growth} y={inflation} items={countries} chosen="pt" />`
  */
-export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, fit, corners, sizeLabel }: {
+export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, fit, corners, sizeLabel, sizeUnit }: {
   items: readonly ScatterItem[]
   x: ScatterAxis
   y: ScatterAxis
@@ -46,6 +47,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   corners?: { topLeft?: string; topRight?: string; bottomLeft?: string; bottomRight?: string }
   /** What a larger dot means: "Bonds outstanding". */
   sizeLabel?: string
+  /** With it, a dot that is read writes its `sizeValue` too. */
+  sizeUnit?: InstrumentUnit
 }) {
   const [active, setActive] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [])
@@ -64,14 +67,16 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
 
   const lit = active ?? chosen
   const current = placed.find((item) => item.key === lit) ?? null
+  const sizeOf = (item: ScatterItem) => (sizeUnit && item.sizeValue !== undefined ? formatInstrumentValue(item.sizeValue, sizeUnit) : null)
   const rowsOf = (item: (typeof placed)[number]): ReadingRow[] => [
     { key: 'x', label: xAxis.label, value: written(item.x, xAxis) },
     { key: 'y', label: yAxis.label, value: written(item.y, yAxis) },
+    ...(sizeOf(item) ? [{ key: 'size', label: sizeLabel, value: sizeOf(item) }] : []),
   ]
   const spoken = (item: (typeof placed)[number]) =>
-    `${item.name}${item.date ? `, ${formatInstrumentDate(item.date)}` : ''}: ${xAxis.label} ${written(item.x, xAxis)}, ${yAxis.label} ${written(item.y, yAxis)}${kinds ? `, ${item.filled ? filledLabel : plainLabel}` : ''}`
+    `${item.name}${item.date ? `, ${formatInstrumentDate(item.date)}` : ''}: ${xAxis.label} ${written(item.x, xAxis)}, ${yAxis.label} ${written(item.y, yAxis)}${sizeOf(item) ? `, ${sizeLabel} ${sizeOf(item)}` : ''}${kinds ? `, ${item.filled ? filledLabel : plainLabel}` : ''}`
   const titleOf = (item: (typeof placed)[number]) => (item.date ? `${item.name}, ${formatInstrumentDate(item.date)}` : item.name)
-  const noteOf = (item: (typeof placed)[number]) => (item.trail?.length ? `Path since ${formatInstrumentDate(item.trail[0].date)}` : undefined)
+  const noteOf = (item: (typeof placed)[number]) => (item.trail?.length ? `Path since ${formatInstrumentDate(item.trail[0].date)}` : item.basis)
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') return clear()
@@ -219,8 +224,8 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
       ) : null}
       <ChartTable
         caption={ariaLabel}
-        head={[itemName, xAxis.label, yAxis.label]}
-        rows={() => placed.map((item) => ({ key: item.key, cells: [item.href ? <Link key="name" prefetch={false} href={item.href}>{titleOf(item)}</Link> : titleOf(item), written(item.x, xAxis), written(item.y, yAxis)] }))}
+        head={[itemName, xAxis.label, yAxis.label, ...(sizeUnit && sizeLabel ? [sizeLabel] : [])]}
+        rows={() => placed.map((item) => ({ key: item.key, cells: [item.href ? <Link key="name" prefetch={false} href={item.href}>{titleOf(item)}</Link> : titleOf(item), written(item.x, xAxis), written(item.y, yAxis), ...(sizeUnit && sizeLabel ? [sizeOf(item) ?? <MissingValue key="size" subject={sizeLabel} reason="Not known" />] : [])] }))}
       />
     </div>
   )

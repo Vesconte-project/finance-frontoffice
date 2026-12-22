@@ -7,6 +7,11 @@
   min-width: 0;
 }
 
+.root[data-leads='left'] {
+  --left: var(--chapter-measure, var(--accent));
+  --right: color-mix(in srgb, var(--text) 62%, var(--surface));
+}
+
 .root [data-tone='right-0'] { --tone: var(--right); }
 .root [data-tone='right-1'] { --tone: color-mix(in srgb, var(--right) 45%, var(--surface)); }
 .root [data-tone='left-0'] { --tone: var(--left); }

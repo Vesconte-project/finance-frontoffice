@@ -19,6 +19,8 @@ const ROW = 26
 /** What an agenda opens with: the days ahead, and events behind. */
 const AHEAD = 14, BEHIND = 4
 const monday = (time: number) => time - ((new Date(time).getUTCDay() + 6) % 7) * DAY
+/** Earlier than today, or out already on the day itself. */
+const isPast = (event: LaneEvent, now: number) => timeOf(event.date) < now || event.out === true
 const day = (time: number) => new Date(time).toISOString().slice(0, 10)
 
 /**
@@ -35,7 +37,7 @@ const day = (time: number) => new Date(time).toISOString().slice(0, 10)
  *
  * Usage: `<EventLanes ariaLabel="Dated events" lanes={lanes} events={events} from="2026-11-18" to="2027-02-16" today="2026-12-18" />`
  */
-export default function EventLanes({ lanes, events, from, to, today, ariaLabel, spans = [] }: {
+export default function EventLanes({ lanes, events, from, to, today, ariaLabel, spans = [], span: givenSpan }: {
   lanes: readonly EventLane[]
   /** By date, oldest first. */
   events: readonly LaneEvent[]
@@ -46,16 +48,18 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
   ariaLabel: string
   /** Shorter windows inside the same days: "4 weeks". The first is shown first. */
   spans?: readonly { key: string; from: string; to: string }[]
+  /** The window shown, when the page holds that choice and draws its control. A phone's agenda has none. */
+  span?: string
 }) {
   const [spanKey, setSpanKey] = useState(spans[0]?.key ?? '')
   const [active, setActive] = useState<string | null>(null)
   const clear = useCallback(() => setActive(null), [setActive])
   const ref = useDismiss<HTMLDivElement>(active !== null, clear)
-  const span = spans.find((item) => item.key === spanKey) ?? { from, to }
+  const span = spans.find((item) => item.key === (givenSpan ?? spanKey)) ?? { from, to }
   const start = timeOf(span.from), end = timeOf(span.to), now = timeOf(today)
   const shown = events.filter((event) => timeOf(event.date) >= start && timeOf(event.date) <= end)
   const laneName = (key: string) => lanes.find((lane) => lane.key === key)?.label ?? key
-  const nextUp = shown.find((event) => timeOf(event.date) >= now) ?? shown.at(-1)
+  const nextUp = shown.find((event) => !isPast(event, now)) ?? shown.at(-1)
   const stopKey = active ?? nextUp?.key
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -82,7 +86,7 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
 
   return (
     <div className={styles.root}>
-      {spans.length > 1 ? (
+      {givenSpan === undefined && spans.length > 1 ? (
         <SegmentedControl options={spans.map((item) => item.key)} value={spanKey} onChange={(key) => { setSpanKey(key); clear() }} ariaLabel="Days shown" analyticsId="event_lanes_span" className={styles.spans} />
       ) : null}
 
@@ -132,7 +136,7 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
                       className: styles.event,
                       style: { left: place.x - 7, top: place.y - ROW / 2 },
                       'data-event': event.key,
-                      'data-past': timeOf(event.date) < now ? 'true' : undefined,
+                      'data-past': isPast(event, now) ? 'true' : undefined,
                       'data-major': event.major ? 'true' : undefined,
                       'data-crosses': place.x < x(now) && place.x + event.title.length * 6.6 + 14 > x(now) ? 'true' : undefined,
                       'data-lit': event.key === active ? 'true' : undefined,
@@ -170,7 +174,7 @@ export default function EventLanes({ lanes, events, from, to, today, ariaLabel, 
 function Agenda({ events, from, to, today, laneName }: { events: readonly LaneEvent[]; from: string; to: string; today: string; laneName: (key: string) => string }) {
   const now = timeOf(today)
   const all = events.filter((event) => timeOf(event.date) >= timeOf(from) && timeOf(event.date) <= timeOf(to))
-  const coming = all.filter((event) => timeOf(event.date) >= now), past = all.filter((event) => timeOf(event.date) < now).reverse()
+  const coming = all.filter((event) => !isPast(event, now)), past = all.filter((event) => isPast(event, now)).reverse()
   const later: Late[] = coming.map((event) => (event.date === coming[0].date || timeOf(event.date) <= now + AHEAD * DAY ? undefined : 'always'))
   const older: Late[] = past.map((_, index) => (index < BEHIND ? undefined : 'always'))
   const weeks = [...new Set(coming.map((event) => monday(timeOf(event.date))))]
