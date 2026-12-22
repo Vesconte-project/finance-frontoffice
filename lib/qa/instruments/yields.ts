@@ -7,7 +7,7 @@ import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, TERMS, US, worldYields, yieldBeside, yieldOn, type Neighbour, type TermKey } from './bonds'
 import { COMPANIES, FUND_NAMES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
-import { countriesView, YEAR_ENDS } from './countries'
+import { SHORT_NAMES, countriesView, YEAR_ENDS } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
 import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
 import { INFLATION_12M } from './economy'
@@ -53,8 +53,7 @@ const HAPPENED: readonly (readonly [date: string, label: string])[] = [
   ['1994-02-04', 'Surprise rate rise'], ['1998-08-17', 'Russia defaults'], ['2008-09-15', 'Banking crisis'], ['2010-11-03', 'Fed buys more bonds'], ['2013-05-22', 'Fed to buy fewer bonds'], ['2020-03-16', 'Rate cut to zero'],
   ['2022-03-16', 'First rate rise'], ['2023-03-10', 'Bank failures'], ['2024-09-18', 'First rate cut'], ['2025-04-03', 'US tariffs'],
 ]
-/** Points, said in the reading's own name: its row has no room for the word. */
-const GAP: InstrumentUnit = { kind: 'index', decimals: 2 }
+const GAP: InstrumentUnit = { kind: 'points' }
 /** What a long bond pays above short ones renewed one after the other: the 10-year's, and each term's part of it. */
 const PREMIUM = monthlySeries('1990-01', { seed: 2101, noise: 0.09, absolute: true, decimals: 3, through: [['1990-01', 2.1], ['1994-11', 2.3], ['1998-10', 0.9], ['2000-12', 0.6], ['2004-06', 1.6], ['2007-01', 0.1], ['2009-06', 1.9], ['2012-07', -0.4], ['2013-12', 0.9], ['2016-07', -0.6], ['2018-10', 0], ['2020-07', -1.1], ['2022-06', 0.1], ['2023-10', 0.5], ['2024-09', -0.1], ['2025-05', 0.7], ['2026-11', 0.6]] })
 const PREMIUM_PART: Record<Maturity, number> = { '2y': 0.25, '5y': 0.6, '10y': 1, '30y': 1.4 }
@@ -74,10 +73,10 @@ function measuresOf(term: Maturity): StudyMeasure[] {
   const priced = term === '2y' ? [] : [read({ key: 'expected', label: 'Future inflation', name: `Inflation priced in, ${years}`, href: boardHref('macro', 'us-inflation'), unit: YIELD, points: lighter(minus(US[term].filter(({ date }) => date >= REAL[term][0].date), REAL[term])) })]
   return [
     ...against,
-    read({ key: 'slope', label: 'Slope', name: `${name} minus ${near === '3m' ? '3-month' : '2-year'} yield, points`, unit: GAP, points: lighter(minus(US[term], US[near])) }),
+    read({ key: 'slope', label: 'Slope', name: `${name} minus ${near === '3m' ? '3-month' : '2-year'} yield`, unit: GAP, points: lighter(minus(US[term], US[near])) }),
     ...priced,
     read({ key: 'policy', label: 'Policy rate', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), unit: YIELD, draw: 'steps', points: lighter(POLICY) }),
-    read({ key: 'premium', label: 'Term premium', name: `Extra yield for lending ${years}, points`, unit: GAP, points: PREMIUM.map(({ date, value }) => ({ date, value: round(value * PREMIUM_PART[term]) })) }),
+    read({ key: 'premium', label: 'Term premium', name: `Extra yield for lending ${years}`, unit: GAP, points: PREMIUM.map(({ date, value }) => ({ date, value: round(value * PREMIUM_PART[term]) })) }),
     read({ key: 'interest', label: 'Interest cost', name: 'Interest, share of state income', unit: { kind: 'percent' }, draw: 'steps', points: INTEREST }),
   ]
 }
@@ -104,7 +103,7 @@ const connectionsOf = (term: Maturity): Connection[] => AROUND.map(([key, group,
   const row = WORLD.rows.find((item) => item.key === key)!, [before, now] = row.history.tenYear.slice(-2), months = lastDays(US[term]), ours = byDate(months)
   const own = (NEIGHBOURS as readonly string[]).includes(key) ? EXTRA[key as Neighbour][term].map(({ date, value }) => ({ date, value: round(ours.get(date)! - value) })) : null
   const tie = own ? tieOver(months, own) : typed!, { mini, change } = own ? trendOver(own, '1Y', RATE_CHANGE) : yieldBeside(US[term], tie, round((now! - before!) * MOVES[term]), 2201 + index * 7)
-  return { key, kind: 'yields', name: row.name, ...(key === 'united-kingdom' && { short: 'UK' }), group, href: placeHref({ key, group }, term), basis, tie, mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
+  return { key, kind: 'yields', name: row.name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group, href: placeHref({ key, group }, term), basis, tie, mini, change: { ...change, period: `${change.period}, ${labelOf(term)}` } }
 })
 const WEEK_AGO = '2026-12-11'
 const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {

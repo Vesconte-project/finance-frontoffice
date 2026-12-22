@@ -322,7 +322,7 @@
 
 .place i {
   position: absolute;
-  inset: 0 calc(100% - var(--to) - 6px) 0 calc(var(--from) - 6px);
+  inset: 0 max(-4px, 100% - var(--to) - 6px) 0 max(-4px, var(--from) - 6px);
   border-radius: 6px;
   background: color-mix(in srgb, var(--accent) 26%, var(--surface));
 }

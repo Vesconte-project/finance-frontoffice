@@ -286,10 +286,10 @@ function studyIn(currency: string): StudyView {
     measures: [
       { key: 'yield', label: 'Yield', name: 'Yield a year, held to the end', href: holdingsHref, unit: EXACT, points: YIELD.points, draw: 'steps', ...standing(YIELD.points) },
       { key: 'duration', label: 'Duration', name: 'Fall in price if yields rise 1 point', unit: PERCENT, points: FALLS_BY, draw: 'steps', ...standing(FALLS_BY) },
-      { key: 'extra', label: 'Extra yield', name: 'Yield above US government bonds as long', href: boardHref('credit', 'united-states'), unit: EXACT, points: EXTRA, draw: 'steps', ...standing(EXTRA) },
+      { key: 'extra', label: 'Extra yield', name: 'Yield above US government bonds as long', href: boardHref('credit', 'united-states'), unit: { kind: 'points' }, points: EXTRA, draw: 'steps', ...standing(EXTRA) },
       { key: 'treasury', label: 'US Treasury', name: 'Weight lent to the US Treasury', href: holdingsHref, unit: PERCENT, points: TREASURY, draw: 'steps', ...standing(TREASURY) },
       { key: 'below', label: 'Below high', name: 'Below the last high, with payouts', unit: PERCENT, points: below, ...standing(below) },
-      { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: EXACT, points: GAP, ...standing(GAP) },
+      { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: { kind: 'points' }, points: GAP, ...standing(GAP) },
     ],
   }
 }

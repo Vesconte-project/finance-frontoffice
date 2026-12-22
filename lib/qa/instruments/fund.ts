@@ -341,7 +341,7 @@ function studyIn(currency: string): StudyView {
       { key: 'below', label: 'Below high', name: 'Below the last high, with payouts', unit: PERCENT, points: below, ...standing(below) },
       { key: 'ten', label: 'Largest 10', name: 'Weight of the 10 largest holdings', href: holdingsHref, unit: PERCENT, points: ten, ...standing(ten) },
       { key: 'us', label: 'US weight', name: 'Weight of US companies', href: holdingsHref, unit: PERCENT, points: IN_US, ...standing(IN_US) },
-      { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: { kind: 'percent', decimals: 2 }, points: GAP, ...standing(GAP) },
+      { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: { kind: 'points' }, points: GAP, ...standing(GAP) },
     ],
   }
 }

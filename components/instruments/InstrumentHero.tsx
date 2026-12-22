@@ -13,7 +13,7 @@ import { placeReading } from '@/lib/chart-measure'
 import { niceTicks, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
-import { nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { evened, nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import type { InstrumentUnit, SeriesMark } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
@@ -93,7 +93,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => timed(item.points, from)), to = lines[0][lines[0].length - 1].time
+    const from = timeOf(range.from), lines = series.map((item) => evened(timed(item.points, from))), to = lines[0][lines[0].length - 1].time
     return { from, to, lines, stops: lines[0].map(({ time, date }): SeriesStop => ({ time, date, gap: null })) }
   }, [view, range])
   const { from, to, lines, stops } = drawn, last = stops.length - 1
@@ -240,7 +240,7 @@ function LowerPane(props: Pane & { measure: StudyMeasure }) {
   const all = useMemo(() => timed(measure.points, -Infinity), [measure]), last = all[all.length - 1]
   // The value in force when the range opens is drawn too, from outside the plot.
   const first = all.findIndex((point) => point.time > from), known = all.slice(first < 0 ? all.length - 1 : Math.max(0, first - 1))
-  const points = steps && last.time < to ? [...known, { ...last, time: to }] : known
+  const points = !steps ? evened(known) : last.time < to ? [...known, { ...last, time: to }] : known
   const usual = !measure.usual ? null : 'low' in measure.usual
     ? [from, to].map((time) => ({ time, ...(measure.usual as { low: number; high: number }) }))
     : measure.usual.points.map((point) => ({ time: timeOf(point.date), low: point.low, high: point.high })).filter((point) => point.time >= from - 8 * 86_400_000)
@@ -250,7 +250,7 @@ function LowerPane(props: Pane & { measure: StudyMeasure }) {
   const band = usual && usual.length > 1 ? `M${usual.map((point) => place(point.time, point.high)).join('L')}L${[...usual].reverse().map((point) => place(point.time, point.low)).join('L')}Z` : null
   const ticks = timeTicks(from, to, compact ? 4 : 8)
   const labels = placeXLabels(ticks.map((tick, index) => ({ index, label: tick.label })), ticks.map((tick) => ({ date: String(tick.time), x: x(tick.time) })), 0, end)
-  const read = reading ? inForce(all, reading.time, steps) : null
+  const read = reading ? inForce(steps ? all : points, reading.time, steps) : null
   return (
     <svg width={width} height={height} role="img" aria-label={`${measure.name}: ${formatInstrumentValue(last.value, measure.unit)}`} className={styles.svg} {...listens(props, scale)}>
       <clipPath id={clip}><rect x={0} y={0} width={end + 1} height={floor} /></clipPath>

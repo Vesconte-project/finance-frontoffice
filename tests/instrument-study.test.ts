@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { marketMap } from '../lib/instruments/market-map'
 import { relatedGroups } from '../lib/instruments/related'
+import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry } from '../lib/relationship-orbit'
 import type { StudyView } from '../lib/instruments/study'
 import type { Connection } from '../lib/instruments/view'
 import { GRADES, oilOverview, oilStudy } from '../lib/qa/instruments/commodity'
@@ -70,6 +71,26 @@ for (const [name, connections] of PAGES) {
     for (const item of drawn) assert.ok(item.basis && item.mini && item.change, `${item.name} says why it is here and what it did`)
   })
 }
+
+test('no name on a wheel covers another name or a ball, on a wide page or a phone', () => {
+  for (const [name, connections] of PAGES) for (const [box, size] of [[WIDE_BOX, 0.9], [COMPACT_BOX, 0.56]] as const) {
+    const groups = relatedGroups(connections), ties = groups.flatMap(({ key, items }) => items.map((item) => ({ symbol: item.short ?? item.name, zoneId: key, correlation: Math.abs(item.tie!) })))
+    const { nodes } = orbitGeometry({ zoneId: '', ties, hidden: 0, zoneOrder: groups.map(({ key }) => key), scale: 'even' }, box)
+    assert.equal(nodes.length, ties.length)
+    for (const node of nodes) assert.equal(node.correlation, ties.find((tie) => tie.symbol === node.symbol)!.correlation, 'a trade of places changes no strength')
+    // The letters alone, without the room around them.
+    const names = nodes.map((node) => {
+      const { side, dx, dy } = nameFrom(node, true), wide = (node.symbol.length * 6.9) / size, from = node.x + dx / size, left = side === 'start' ? from + 4 / size : side === 'end' ? from - wide - 4 / size : from - wide / 2
+      return { left, right: left + wide, top: node.y + (dy - 5) / size, bottom: node.y + (dy + 5) / size }
+    })
+    names.forEach((one, index) => nodes.forEach((node, other) => {
+      if (other === index) return
+      const second = names[other], away = Math.hypot(node.x - Math.max(one.left, Math.min(one.right, node.x)), node.y - Math.max(one.top, Math.min(one.bottom, node.y)))
+      assert.ok(away >= node.radius * 0.7, `${name}, ${box.width}: ${nodes[index].symbol} covers the ball of ${node.symbol}`)
+      assert.ok(one.right <= second.left || second.right <= one.left || one.bottom <= second.top || second.bottom <= one.top, `${name}, ${box.width}: ${nodes[index].symbol} covers ${node.symbol}`)
+    }))
+  }
+})
 
 test('what moves against the centre has its own side, after what moves with it', () => {
   const signs = relatedGroups(PAGES[1][1]).map(({ items }) => items.map((item) => Math.sign(item.tie!)))

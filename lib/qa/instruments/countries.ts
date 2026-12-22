@@ -21,6 +21,9 @@ type Line = readonly [
   priced: number, paid: number, year: number, fiveYears: number, companies: number,
 ]
 
+/** What a wheel writes beside a ball, where the whole name is long. */
+export const SHORT_NAMES: Readonly<Record<string, string>> = { 'united-states': 'US', 'united-kingdom': 'UK' }
+
 const EUROPE = 'Europe', AMERICAS = 'Americas', ASIA = 'Asia Pacific', SOUTH = 'Middle East, Africa'
 const TYPED: readonly Line[] = [
   ['united-states', 'United States', 'USA', AMERICAS, -98, 39, 'USD', 63.4, 31.2, 342, 2.2, 2.8, 4.4, 3.6, 4.2, 122, 21.8, 1.3, 11.8, 12.9, 2841],

@@ -8,7 +8,7 @@ import { buttonClass } from '@/components/ui/Button'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { labelPosition } from '@/lib/chart-labels'
-import { COMPACT_BOX, WIDE_BOX, orbitGeometry, type OrbitGeometry, type OrbitInput, type OrbitNode } from '@/lib/relationship-orbit'
+import { COMPACT_BOX, WIDE_BOX, nameFrom, orbitGeometry, type OrbitGeometry, type OrbitInput, type OrbitNode } from '@/lib/relationship-orbit'
 import { OrbitReading, hueStyle, orbitHref, orbitValue, useOrbitFocus, zoneName, type OrbitCompany, type OrbitZone } from './OrbitFocus'
 import styles from './RelationshipOrbit.module.css'
 
@@ -63,7 +63,8 @@ export default function RelationshipOrbit(props: Props) {
     hidden,
     zoneOrder: props.zoneOrder,
     scale: props.scale,
-  }), [focus.zoneId, props.zoneOrder, props.scale, ties, hidden])
+    name: symbol,
+  }), [focus.zoneId, props.zoneOrder, props.scale, ties, hidden, symbol])
   const wide = useMemo(() => orbitGeometry(input, WIDE_BOX), [input])
   const compact = useMemo(() => orbitGeometry(input, COMPACT_BOX), [input])
   const description = props.description ?? `${symbol} at the centre, the ${ties.length} companies it moves most with around it, grouped by region; the closer a company sits, the more it moves with ${symbol}, on a fixed scale from 0 to 1.${hidden ? ` ${hidden} more need a free account.` : ''}`
@@ -285,12 +286,8 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
       ))}
       {geometry.nodes.map((node) => {
         const tie = shared.ties.find((item) => item.symbol === node.symbol)
-        const dx = Math.cos(node.angle)
-        const dy = Math.sin(node.angle)
-        const side = dx > 0.25 ? 'start' : dx < -0.25 ? 'end' : 'middle'
         const href = orbitHref(tie, node.symbol)
-        // Over or under its ball, a name of the even orbit clears it whatever its size.
-        const lift = shared.scale === 'even' && side === 'middle' ? Math.sign(dy) * (node.radius + 11) : dy * 15
+        const { side, dx, dy } = nameFrom(node, shared.scale === 'even')
         const props = {
           className: styles.node,
           style: labelPosition(box, node.x, node.y, 'middle', 'middle'),
@@ -308,7 +305,7 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
           <span
             className={styles.ticker}
             data-side={side}
-            style={{ '--dx': `${(dx * 17).toFixed(1)}px`, '--dy': `${lift.toFixed(1)}px` } as CSSProperties}
+            style={{ '--dx': `${dx.toFixed(1)}px`, '--dy': `${dy.toFixed(1)}px` } as CSSProperties}
           >
             {node.symbol}
           </span>

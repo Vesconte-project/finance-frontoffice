@@ -22,7 +22,7 @@ const NAMED = 520
 const hue = (industry: string) => ({ '--h': hueOf(industry) }) as CSSProperties
 const share = (weight: number) => formatInstrumentValue(weight, { kind: 'percent', decimals: 1 })
 const worth = (value: number, currency: string) => formatInstrumentValue(value, { kind: 'money-compact', currency })
-const counted = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+const counted = (count: number, one: string, many: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`
 
 type Place = { industry: string; /** A company's code, or the others of the industry. */ plot?: string; /** Those others, as this drawing has them: a small one has more. */ rest?: MapOthers | null }
 

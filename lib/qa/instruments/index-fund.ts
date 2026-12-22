@@ -7,7 +7,7 @@ import type { StudyView } from '../../instruments/study'
 import type { Connection, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
 import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
-import { countriesView, countryFigures } from './countries'
+import { SHORT_NAMES, countriesView, countryFigures } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
 import { beside as movesWith, changeOver, latest, PRICE_CHANGE, PRICE_ONLY, standing, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
@@ -354,7 +354,7 @@ function connectionsIn(currency: string): Connection[] {
   const held = (slug: string) => (slug === 'japan' || slug === 'portugal' ? marketIn(slug, currency) : slug === 'spain' || slug === 'china' ? besideMarket(slug, currency) : null)
   return INDEXES.map(([slug, name, group, tie], order) => {
     const { name: short, priced } = countryFigures(slug), points = held(slug)
-    return { key: slug, kind: 'index', name, short: slug === 'united-kingdom' ? 'UK' : short, group, href: boardHref('country', slug), basis: `priced at ${priced} times expected profit`, tie, ...(points ? trendOver(points, '1Y', style) : movesWith(own, tie, years.get(slug)!, 2301 + order, style)) }
+    return { key: slug, kind: 'index', name, short: SHORT_NAMES[slug] ?? short, group, href: boardHref('country', slug), basis: `priced at ${priced} times expected profit`, tie, ...(points ? trendOver(points, '1Y', style) : movesWith(own, tie, years.get(slug)!, 2301 + order, style)) }
   })
 }
 

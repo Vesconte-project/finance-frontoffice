@@ -1,3 +1,4 @@
+import { SHORT_NAMES } from './countries'
 import type { AddedInterest, BondFund, ByChoice, CreditCompanies, CreditOverview, CreditRefinancing, DueYear, Grade, IssuerPoint } from '../../instruments/bonds'
 import type { StudyMeasure, StudyView } from '../../instruments/study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
@@ -234,7 +235,7 @@ const connectionsOf = (grade: GradeKey): Connection[] => AROUND.flatMap(([name, 
   const found = by[AT[grade]]
   if (!found) return []
   const { mini, change } = yieldBeside(SPREADS[grade], found[0], found[1], 3501 + index * 7)
-  return [{ key: name.toLowerCase().replace(/ /g, '-'), kind: 'credit', name, ...(name === 'United Kingdom' && { short: 'UK' }), group, basis, tie: found[0], mini, change: { ...change, period: `${change.period}, ${GRADES[AT[grade]].short.toLowerCase()}` } }]
+  return [{ key: name.toLowerCase().replace(/ /g, '-'), kind: 'credit', name, ...(name === 'United Kingdom' && { short: SHORT_NAMES['united-kingdom'] }), group, basis, tie: found[0], mini, change: { ...change, period: `${change.period}, ${GRADES[AT[grade]].short.toLowerCase()}` } }]
 })
 
 export const OVERVIEW: CreditOverview = {

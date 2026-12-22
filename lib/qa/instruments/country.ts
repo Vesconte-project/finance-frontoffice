@@ -12,7 +12,7 @@ import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
 import { bankOf, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
 import { boardHref } from './board'
-import { countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
+import { SHORT_NAMES, countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
 import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
 import { inMoney as ofMoney } from './fund-views'
 import { rankedCompanies, type RankedCompanies } from './ranking'
@@ -601,7 +601,7 @@ function connections(slug: CountrySlug, { currency, known }: CountryChoice): Con
   return AROUND[slug].filter(([, basis]) => known === null || !/\d/.test(basis)).map(([key, basis, tie], index): Connection => {
     const { name, region } = countryFigures(key), own = held(key)
     return {
-      key, kind: 'country', name, group: PART_OF_WORLD[region] ?? region, href: boardHref('country', key), basis, tie,
+      key, kind: 'country', name, ...(SHORT_NAMES[key] && { short: SHORT_NAMES[key] }), group: PART_OF_WORLD[region] ?? region, href: boardHref('country', key), basis, tie,
       ...(own ? trend(upTo(own, known), '1Y', priceIn) : movesWith(upTo(marketIn(slug, currency), known), tie, rows.find((row) => row.key === key)!.history.year[at]!, 72 + index, priceIn)),
     }
   })

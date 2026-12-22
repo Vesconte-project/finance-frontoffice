@@ -48,6 +48,27 @@ export function runsOf(points: readonly TimedPoint[], gaps: readonly SeriesGap[]
 }
 
 /**
+ * One spacing for the whole line. Old days are often held by the week and late ones by the day:
+ * drawn together, the end looks restless when nothing changed but the spacing. The spacing most
+ * of the time is held at sets the line's; its last day and its two extremes always stay.
+ */
+export function evened(points: readonly TimedPoint[]): readonly TimedPoint[] {
+  if (points.length < 3) return points
+  const gaps = points.slice(1).map((point, index) => point.time - points[index].time).sort((a, b) => a - b), whole = points[points.length - 1].time - points[0].time
+  let held = 0
+  const usual = gaps.find((gap) => (held += gap) >= whole / 2) ?? gaps[gaps.length - 1]
+  if (gaps[0] > usual * 0.5) return points
+  let low = 0, high = 0
+  points.forEach((point, index) => { if (point.value < points[low].value) low = index; if (point.value > points[high].value) high = index })
+  const kept: TimedPoint[] = []
+  points.forEach((point, index) => {
+    const since = kept.length ? point.time - kept[kept.length - 1].time : Infinity
+    if (since >= usual * 0.9 || index === low || index === high || index === points.length - 1) kept.push(point)
+  })
+  return kept
+}
+
+/**
  * Four points at most for each column of pixels: the first, the lowest, the highest and
  * the last. A single day far from the rest (oil below zero) is never thinned away.
  */
