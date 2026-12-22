@@ -1,4 +1,4 @@
-import type { ColumnItem, DotRow, SwarmItem } from './charts-rows'
+import type { ColumnItem } from './charts-rows'
 import type { EventLane, ExpectedLine, HeatColumn, HeatRow, LaneEvent, OverlayLine, ScatterFit } from './charts-time'
 import type { InstrumentChange, InstrumentDate, InstrumentFact, InstrumentSeries, RankedRow, SeriesPoint } from './view'
 
@@ -179,9 +179,7 @@ export type BankPath = {
   meetings: readonly { key: string; date: InstrumentDate; points: readonly SeriesPoint[]; change: InstrumentChange }[]
   past: readonly PathSource[]
   /** Usual distance between a path and what followed, by time ahead. */
-  misses: readonly DotRow[]
+  misses: readonly ColumnItem[]
   /** Chance of each rate at the end of each quarter, in percent: rows from high to low. */
   outcomes: { quarters: readonly HeatColumn[]; rows: readonly HeatRow[]; byQuarter: Choices<readonly ColumnItem[]> }
 }
-
-export type { SwarmItem }

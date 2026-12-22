@@ -124,11 +124,11 @@ export default function PriceWithFalls({ data, unit, ariaLabel, defaultRange }: 
             const fall = thin(below, column).map((point) => ({ x: x(point.time), y: under(point.value) }))
             const xTicks = timeTicks(start, to, compact ? 4 : 8)
             const names = keepClear(falls.map((item) => {
-              const label = compact ? formatInstrumentValue(Math.round(item.depth), PERCENT).replace('.0', '') : `${item.label}  ${formatInstrumentValue(item.depth, PERCENT)}`
+              const label = formatInstrumentValue(Math.round(item.depth), PERCENT).replace('.0', '')
               const wide = label.length * 6.6 + 6
               const at = x(timeOf(item.low))
               const left = Math.max(box.left, Math.min(box.right - wide, at - wide / 2))
-              const top = under(0) + 6
+              const top = under(item.depth * 0.5) - 7
               return { key: item.key, label, x: left + wide / 2, y: top + 9, left, right: left + wide, top, bottom: top + 14 }
             }))
             const stop = index === null ? null : stops[index] ?? null

@@ -91,7 +91,22 @@ function Paid({ data, name }: { data: Funds; name: string }) {
           <SeriesChart ariaLabel={`Paid for one dollar of ${name}`} unit={DOLLARS} fill="none" reference={{ value: 1, label: '$1' }} series={members.map((company) => ({ key: company.key, label: company.name, points: company.paid[debt] }))} />
         </InstrumentPanel>
         <InstrumentPanel title="Now" meta={debt === 'with' ? 'Shares and debt' : 'Shares only'}>
-          <RankedBars ariaLabel="Paid now" unit={DOLLARS} rows={data.companies.map((company) => ({ key: company.key, name: company.name, href: company.href, value: company.paid[debt][company.paid[debt].length - 1].value, basis: company.business })).sort((a, b) => b.value - a.value)} />
+          <DotRows
+            ariaLabel="Paid now and a year ago"
+            unit={DOLLARS}
+            joined
+            zero
+            rowName="Company"
+            reference={{ value: 1, label: '$1' }}
+            legend={[{ look: 'own', label: 'Now' }, { look: 'ring', label: 'A year ago' }]}
+            rows={data.companies.map((company) => {
+              const points = company.paid[debt], now = points[points.length - 1], before = points[points.length - 53]
+              return {
+                key: company.key, label: company.name, href: company.href, basis: company.business, end: formatInstrumentValue(now.value, DOLLARS),
+                marks: [{ key: 'before', label: 'A year ago', value: before.value, look: 'ring' }, { key: 'now', label: 'Now', value: now.value, look: 'own' }],
+              }
+            })}
+          />
         </InstrumentPanel>
       </BlockRow>
     </ResearchChapter>
@@ -138,7 +153,7 @@ function FundRows({ data, name }: { data: Funds; name: string }) {
       <InstrumentPanel title="Gap over a year" meta={`Fund less ${name.toLowerCase()}, dividends in`}>
         <RankedBars ariaLabel={`Fund return less ${name}`} unit={{ kind: 'points' }} signed="neutral" rows={data.gaps} />
       </InstrumentPanel>
-      <InstrumentPanel title="Price against holdings" meta="At the close, usual range">
+      <InstrumentPanel title="Price against holdings" meta="At the close" actions={<BlockChoice label="Period" options={[{ value: '1M', label: '1 month' }, { value: '1Y', label: '1 year' }]} value={period} onChange={setPeriod} />}>
         <DotRows
           ariaLabel="Gap between a fund's close and its holdings"
           unit={{ kind: 'percent', decimals: 2 }}
@@ -148,9 +163,6 @@ function FundRows({ data, name }: { data: Funds; name: string }) {
           legend={[{ look: 'band', label: 'Usual range' }, { look: 'own', label: 'Last close' }]}
           rows={data.premiums[period]}
         />
-        <div className={styles.foot}>
-          <BlockChoice label="Period" options={[{ value: '1M', label: '1 month' }, { value: '1Y', label: '1 year' }]} value={period} onChange={setPeriod} />
-        </div>
       </InstrumentPanel>
     </BlockRow>
   )

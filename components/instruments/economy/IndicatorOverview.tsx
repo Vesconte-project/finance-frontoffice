@@ -81,7 +81,7 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
   return (
     <InstrumentPanel
       title={form === 'change' ? 'Change over 12 months' : 'Price index'}
-      meta={view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : 'Monthly, seasonally adjusted'}
+      meta={view.knownOn ? `As known on ${formatInstrumentDate(view.knownOn)}` : 'Seasonally adjusted'}
     >
       <SeriesChart
         ariaLabel={form === 'change' ? 'Change over 12 months' : 'Price index'}
@@ -89,6 +89,7 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
         series={series}
         ranges={ranges}
         defaultRange="All"
+        rangesBelow
         reference={form === 'change' ? data.target : undefined}
         band={form === 'change' && shown !== 'core' ? { ...view.usual, label: `Middle half since ${headline.points[0].date.slice(0, 4)}` } : undefined}
       />

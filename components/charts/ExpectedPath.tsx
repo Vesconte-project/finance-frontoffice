@@ -38,7 +38,7 @@ function pointAt(points: readonly Placed[], time: number): Placed | null {
  *
  * Usage: `<ExpectedPath ariaLabel="Policy rate, past and expected" unit={{ kind: 'percent' }} data={rate} stepped />`
  */
-export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition }: {
+export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition, legendBelow = false }: {
   data: ExpectedData
   unit: InstrumentUnit
   ariaLabel: string
@@ -48,6 +48,8 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   editionLabel?: string
   /** Key of the earlier edition lit at first; the oldest by default. */
   defaultEdition?: string
+  /** On a phone the legend goes under the plot, for a main chart with many sources. */
+  legendBelow?: boolean
 }) {
   const earlier = useMemo(() => data.earlier ?? [], [data.earlier])
   const [edition, setEdition] = useState(() => Math.max(0, earlier.findIndex((line) => line.key === defaultEdition)))
@@ -97,7 +99,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
   const ranges = expected[0]?.points.some((point) => point.ranges?.length) ? data.rangeLabels ?? [] : []
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-legend={legendBelow ? 'below' : undefined}>
       <ChartLegend items={[
         { key: 'actual', label: data.actual.label, look: 'measure' },
         ...(hasPath ? expected.map(({ line }, order) => ({ key: line.key, label: `${line.label}, ${formatInstrumentDate(line.asOf)}`, look: looks[order] })) : []),

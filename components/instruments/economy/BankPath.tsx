@@ -31,6 +31,8 @@ export default function BankPath({ data }: { data: Path }) {
             unit={RATE}
             data={{ actual: { ...actual, points: actual.points.filter((point) => point.date >= '2021-01') }, expected: [data.market, data.officials, data.survey], rangeLabels: [data.rangeLabel], earlier: data.lastYear }}
             editionLabel="Market on"
+            stepped
+            legendBelow
             defaultEdition={data.lastYear[0].key}
           />
         </InstrumentPanel>
@@ -107,15 +109,7 @@ function Past({ data }: { data: Path }) {
           />
         </InstrumentPanel>
         <InstrumentPanel title="Usual miss" meta="In points, either way">
-          <DotRows
-            ariaLabel="Usual miss by time ahead"
-            unit={{ kind: 'points' }}
-            zero
-            joined
-            rowName="Time ahead"
-            legend={[{ look: 'own', label: 'Market' }, { look: 'ring', label: 'Officials' }]}
-            rows={data.misses}
-          />
+          <Columns ariaLabel="Usual miss by time ahead" unit={{ kind: 'points' }} series={['Market']} tickLabel="Officials" itemName="Time ahead" height="clamp(14rem, 40vw, 21rem)" items={data.misses} />
         </InstrumentPanel>
       </BlockRow>
     </ResearchChapter>
@@ -132,8 +126,8 @@ function Quarters({ data: { outcomes } }: { data: Path }) {
       actions={<BlockChoice list label="Quarter to" options={outcomes.quarters.map((item) => ({ value: item.key, label: formatInstrumentDate(item.key) }))} value={quarter} onChange={setQuarter} />}
     >
       <BlockRow inside>
-        <InstrumentPanel title={formatInstrumentDate(quarter)} meta="Chance of each rate, lower end of the range">
-          <Columns ariaLabel={`Chance of each rate, ${formatInstrumentDate(quarter)}`} unit={CHANCE} series={['Chance']} itemName="Rate" height="20rem" items={outcomes.byQuarter[quarter]} />
+        <InstrumentPanel title={formatInstrumentDate(quarter)} meta="Lower end of each rate, today's strong">
+          <Columns ariaLabel={`Chance of each rate, ${formatInstrumentDate(quarter)}`} unit={CHANCE} series={['Chance']} itemName="Rate" height="clamp(15rem, 40vw, 24rem)" items={outcomes.byQuarter[quarter]} />
         </InstrumentPanel>
         <InstrumentPanel title="Quarter by quarter" meta="Chance of each rate">
           <HeatStrip ariaLabel="Chance of each rate by quarter" columns={outcomes.quarters} rows={outcomes.rows} scale={{ kind: 'amount', unit: CHANCE, min: 0, max: 45 }} valueLabel="Chance" />

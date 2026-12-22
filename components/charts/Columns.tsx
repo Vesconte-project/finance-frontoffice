@@ -105,6 +105,9 @@ export default function Columns({ items, series, unit, ariaLabel, signed = false
             const labelWide = Math.max(...items.map((item) => item.label.length)) * 6.6 + 12
             const labels = everyNth(items.map((item, order) => ({ item, order })), Math.max(2, Math.floor((box.right - box.left) / labelWide)))
             const middle = (order: number) => box.left + slot * (order + 0.5)
+            // A value that the reference line would strike through stands above it.
+            const line = reference ? y(reference.value) : null
+            const clearOf = (at: number) => (line !== null && at > line - 4 && at < line + 14 ? line - 5 : at)
             const read = (event: PointerEvent<SVGRectElement>) => {
               const frame = event.currentTarget.getBoundingClientRect()
               setIndex(Math.max(0, Math.min(items.length - 1, Math.floor(((event.clientX - frame.left) / frame.width) * items.length))))
@@ -128,7 +131,7 @@ export default function Columns({ items, series, unit, ariaLabel, signed = false
                   ))}
                   <line x1={box.left} x2={box.right} y1={y(0)} y2={y(0)} className={styles.zero} />
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
-                  {writes ? items.map((item, order) => <text key={item.key} x={middle(order)} y={stacks[order].low < 0 ? y(stacks[order].low) + 15 : Math.min(y(stacks[order].high), item.tick === undefined ? Infinity : y(item.tick)) - 7} textAnchor="middle" className={styles.value}>{write(stacks[order].high + stacks[order].low)}</text>) : null}
+                  {writes ? items.map((item, order) => <text key={item.key} x={middle(order)} y={clearOf(stacks[order].low < 0 ? y(stacks[order].low) + 15 : Math.min(y(stacks[order].high), item.tick === undefined ? Infinity : y(item.tick)) - 7)} textAnchor="middle" className={styles.value}>{write(stacks[order].high + stacks[order].low)}</text>) : null}
                   {labels.map(({ item, order }) => {
                     const half = (item.label.length * 6.6) / 2
                     return <text key={item.key} x={Math.max(half, Math.min(width - half, middle(order)))} y={tall - 5} textAnchor="middle" className={temporal.axisLabel}>{item.label}</text>

@@ -86,7 +86,7 @@ function Slice({ data, name }: { data: SliceData; name: string }) {
                 ariaLabel={pair.title}
                 unit={pair.unit}
                 series={[pair.title]}
-                height="13rem"
+                height="clamp(10rem, 20vw, 13rem)"
                 itemName="Holding"
                 domain={pair.key === 'worst' ? [Math.min(...pair.range) * 1.04, 0] : [0, Math.max(...pair.range) * 1.04]}
                 items={[{ key: 'alone', label: 'Fund alone', values: [pair.values[0]], quiet: true }, { key: 'mixed', label: `With ${slice}%`, values: [pair.values[1]] }]}

@@ -137,3 +137,10 @@
     fill: Highlight;
   }
 }
+
+/* The legend is the first child; on a phone the plot goes before it. */
+@media (max-width: 767.98px) {
+  .root[data-legend='below'] > .plot {
+    order: -1;
+  }
+}

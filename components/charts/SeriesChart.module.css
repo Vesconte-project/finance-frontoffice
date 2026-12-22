@@ -126,8 +126,20 @@
   width: 9px;
   height: 9px;
   border-width: 2px;
-  border-style: solid;
+  border: 2px solid var(--line-ink);
   border-radius: 50%;
+}
+
+.swatch[data-draw='dots'][data-line='quiet'] {
+  border: 0;
+  background: var(--line-quiet);
+}
+
+.swatch[data-draw='dots'][data-line='dashed'] {
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  transform: rotate(45deg);
 }
 
 .bandSwatch {
@@ -156,6 +168,15 @@
 @container series-chart (width < 32.5rem) {
   .head {
     row-gap: 0.125rem;
+  }
+
+  .head[data-ranges='below'] {
+    display: contents;
+  }
+
+  .head[data-ranges='below'] .ranges {
+    order: 1;
+    align-self: start;
   }
 
   .changes {

@@ -176,7 +176,7 @@ function Mentions({ data, until }: { data: IndicatorMentions; until: string | nu
             ariaLabel="Share of companies naming it"
             columns={shown.map((index) => data.years[index])}
             rows={rows.map((row) => ({ ...row, cells: shown.map((index) => row.cells[index]) }))}
-            scale={{ kind: 'amount', unit: PERCENT, min: 0, max: 80 }}
+            scale={{ kind: 'amount', unit: { kind: 'percent', decimals: 0 }, min: 0, max: 80 }}
             valueLabel="Companies naming it"
           />
         </InstrumentPanel>

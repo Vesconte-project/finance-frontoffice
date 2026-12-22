@@ -42,7 +42,7 @@ const BANKS: readonly (readonly [string, string, string, string, Through])[] = [
   ['rbi', 'Bank of India', 'Asia and Pacific', 'bank-of-india', [['2022-12', 6.25], ['2023-02', 6.5], ['2025-01', 6.5], ['2025-12', 5.25], [RATE_MONTH, 5.25]]],
   ['bok', 'Bank of Korea', 'Asia and Pacific', 'bank-of-korea', [['2022-12', 3.25], ['2023-01', 3.5], ['2024-09', 3.5], ['2025-05', 2.5], [RATE_MONTH, 2.5]]],
 ]
-const HEAT_MONTHS = Array.from({ length: 48 }, (_, index) => monthsAfter(RATE_MONTH, index - 47))
+const HEAT_MONTHS = Array.from({ length: 36 }, (_, index) => monthsAfter(RATE_MONTH, index - 35))
 
 function moves(rate: readonly SeriesPoint[]): HeatCell[] {
   const at = byDate(rate)
@@ -202,10 +202,10 @@ export const FED_PATH: BankPath = {
   past,
   misses: [[6, '6 months'], [12, '1 year'], [24, '2 years']].map(([months, label]) => {
     const [ours, theirs] = past.map((source) => missOf(source.editions, months as number))
-    return { key: String(months), label: `${label} ahead`, basis: `${ours.count} paths`, marks: [{ key: 'market', label: 'Market', value: ours.value, look: 'own' as const }, { key: 'officials', label: 'Officials', value: theirs.value, look: 'ring' as const }] }
+    return { key: String(months), label: label as string, name: `${label} ahead, ${ours.count} paths`, values: [ours.value], tick: theirs.value }
   }),
   outcomes: {
-    quarters: QUARTERS.map(([month]): HeatColumn => ({ key: month, label: formatInstrumentDate(month), short: `${formatInstrumentDate(month).slice(0, 3)} '${month.slice(2, 4)}`, date: month })),
+    quarters: QUARTERS.map(([month]): HeatColumn => ({ key: month, label: formatInstrumentDate(month), short: `Q${Number(month.slice(5)) / 3} ${month.slice(2, 4)}`, date: month })),
     rows: STEPS.map((step, row): HeatRow => ({ key: String(step), label: formatInstrumentRange(low(step), low(step) + 0.25, PERCENT), cells: chances.map((column) => ({ value: column[row] })) })),
     byQuarter: Object.fromEntries(QUARTERS.map(([month], index) => [month, STEPS.map((step, row) => ({ key: String(step), label: percent(low(step)), name: formatInstrumentRange(low(step), low(step) + 0.25, PERCENT), values: [chances[index][row]], quiet: step !== 0 })).reverse()])),
   },

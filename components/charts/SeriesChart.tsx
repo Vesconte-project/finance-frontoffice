@@ -48,6 +48,7 @@ export default function SeriesChart({
   domain,
   fill,
   height = 'clamp(15rem, 12rem + 12vw, 20rem)',
+  rangesBelow = false,
 }: {
   /** One to four. The first is the subject. */
   series: readonly InstrumentSeries[]
@@ -69,6 +70,8 @@ export default function SeriesChart({
   fill?: 'floor' | 'zero' | 'none'
   /** Least height of the plot; it grows with its panel. */
   height?: string
+  /** On a phone the range control goes under the plot, so that a main chart with several lines opens in the first screen. */
+  rangesBelow?: boolean
 }) {
   const [rangeKey, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
   const range = ranges.find((item) => item.key === rangeKey) ?? ranges.at(-1)
@@ -171,7 +174,7 @@ export default function SeriesChart({
   return (
     <div className={styles.root} data-series-chart="">
       {changes.length > 0 || ranges.length > 1 ? (
-        <div className={styles.head}>
+        <div className={styles.head} data-ranges={rangesBelow ? 'below' : undefined}>
           <p className={styles.changes} aria-live="polite">
             {changes.map((change) => (
               <span key={change.series} className={styles.change}>
@@ -292,7 +295,9 @@ export default function SeriesChart({
                   ))}
                   {reference ? <line x1={box.left} x2={box.left + box.width} y1={yOf(reference.value)} y2={yOf(reference.value)} className={styles.reference} /> : null}
                   {/* The subject is drawn last, over the others. */}
-                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => series[line].draw === 'dots' ? lines[line].map((point) => (
+                  {paths.map((runs, line) => ({ runs, line })).reverse().map(({ runs, line }) => series[line].draw === 'dots' ? lines[line].map((point) => LINES[line] === 'dashed' ? (
+                    <rect key={`${key}-${line}-${point.date}`} x={xOf(point.time) - 3.5} y={yOf(point.value) - 3.5} width={7} height={7} transform={`rotate(45 ${xOf(point.time)} ${yOf(point.value)})`} className={styles.spot} data-line="dashed" />
+                  ) : (
                     <circle key={`${key}-${line}-${point.date}`} cx={xOf(point.time)} cy={yOf(point.value)} r={compact ? 3 : 4} className={styles.spot} data-line={LINES[line]} />
                   )) : runs.map((run, index) => (
                     <path key={`${key}-${line}-${index}`} d={run.line} className={styles.line} data-line={LINES[line]} pathLength={line === 0 ? 1 : undefined} />
@@ -321,7 +326,7 @@ export default function SeriesChart({
                     {sharedGap(stopIndex!) ? <p className={styles.readingGap}>{sharedGap(stopIndex!)!.reason}</p> : null}
                     {rows.map((row) => (
                       <p key={row.key} className={styles.readingRow}>
-                        {series.length > 1 ? <span><i className={styles.swatch} data-line={LINES[row.line]} />{row.label}</span> : null}
+                        {series.length > 1 ? <span><i className={styles.swatch} data-line={LINES[row.line]} data-draw={series[row.line].draw} />{row.label}</span> : null}
                         <strong>{row.value}</strong>
                         {row.otherDate ? <small>{row.otherDate}</small> : null}
                       </p>
