@@ -3,7 +3,7 @@
 import { useCallback, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
-import { Reading, useDismiss } from '@/components/charts/timeKit'
+import { Reading, useDismiss } from '@/components/charts/chartKit'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import MissingValue from '@/components/ui/MissingValue'
 import { formatDayMonth, formatDayRange, formatFullDay, formatWeekdayDay } from '@/lib/format-date'

@@ -3,8 +3,8 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
-import ChartReading from '@/components/charts/ChartReading'
 import ChartTable from '@/components/charts/ChartTable'
+import { Reading } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { TreemapGroup, TreemapMember } from '@/lib/instruments/charts'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
@@ -147,14 +147,14 @@ export default function Treemap({ groups, ariaLabel, date, period, strong = 10, 
                     : <div key={member.key} role="img" {...shared}>{body}</div>
                 })}
                 {read ? (
-                  <ChartReading
+                  <Reading
                     at={{ x: read.box.x + read.box.width / 2, y: read.box.y + read.box.height / 2 }}
                     bounds={{ width, height: tall }}
                     title={read.member.name}
                     rows={[
-                      { label: read.group.name, value: weightText(read.member.weight) },
-                      ...(period && !read.member.kind ? [{ label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : 'Not known' }] : []),
-                      { label: 'Weights', value: formatInstrumentDate(date) },
+                      { key: 'weight', label: read.group.name, value: weightText(read.member.weight) },
+                      ...(period && !read.member.kind ? [{ key: 'return', label: `Return ${period}`, value: typeof read.member.change === 'number' ? changeText(read.member.change) : 'Not known' }] : []),
+                      { key: 'date', label: 'Weights', value: formatInstrumentDate(date) },
                     ]}
                   />
                 ) : null}
@@ -212,7 +212,7 @@ export default function Treemap({ groups, ariaLabel, date, period, strong = 10, 
         <ChartTable
           caption={`${ariaLabel}, ${formatInstrumentDate(date)}`}
           head={[memberName, 'Group', 'Weight', ...(period ? [`Return ${period}`] : [])]}
-          rows={members.map(({ member, group }) => ({
+          rows={() => members.map(({ member, group }) => ({
             key: member.key,
             cells: [
               member.href ? <Link key="name" prefetch={false} href={member.href}>{member.name}</Link> : member.name,

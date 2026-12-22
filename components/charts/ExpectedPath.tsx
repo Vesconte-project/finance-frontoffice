@@ -4,7 +4,9 @@ import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent }
 import ChartContainer from '@/components/charts/ChartContainer'
 import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
-import { ChartLegend, ChartTable, DateSlider, Reading, stepKey, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/timeKit'
+import ChartTable from '@/components/charts/ChartTable'
+import DateSlider from '@/components/charts/DateSlider'
+import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ExpectedData, ExpectedLine, ExpectedPoint } from '@/lib/instruments/charts-time'
 import { domainOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
@@ -232,7 +234,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
         </ChartContainer>
       </div>
       {data.expected.length === 0 ? <MissingValue variant="label" reason="No expectations" /> : null}
-      <DateSlider label={editionLabel} dates={earlier.map((line) => formatInstrumentDate(line.asOf))} index={edition} onChange={setEdition} />
+      <DateSlider label={editionLabel} dates={earlier.map((line) => line.asOf)} date={past?.asOf ?? ''} onChange={(date) => setEdition(earlier.findIndex((line) => line.asOf === date))} />
       <ChartTable
         caption={ariaLabel}
         head={['Date', 'Source', 'Published', 'Value', ...(ranges.length ? ranges : [])]}

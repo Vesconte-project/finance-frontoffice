@@ -3,7 +3,9 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
-import { ChartLegend, ChartTable, DateSlider, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/timeKit'
+import ChartTable from '@/components/charts/ChartTable'
+import DateSlider from '@/components/charts/DateSlider'
+import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CurveLine, CurveSnapshot, CurveTerm } from '@/lib/instruments/charts-time'
 import { curveStretches, domainOf, keepClear, nearestOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
@@ -181,9 +183,9 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
       <p className={styles.axis}>{axisLabel}</p>
       <DateSlider
         label={historyLabel}
-        dates={history.map((item) => formatInstrumentDate(item.date))}
-        index={at}
-        onChange={setAt}
+        dates={history.map((item) => item.date)}
+        date={history[at]?.date ?? ''}
+        onChange={(date) => setAt(history.findIndex((item) => item.date === date))}
       />
       <ChartTable
         caption={ariaLabel}

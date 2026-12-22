@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useMemo, useState, type CSSProperties } from 'react'
-import { Reading, useCells } from '@/components/charts/timeKit'
+import { Reading, useCells } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import Select from '@/components/ui/Select'
 import { formatDayMonth } from '@/lib/format-date'

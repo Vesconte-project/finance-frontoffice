@@ -1,22 +1,24 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { placeReading } from '@/lib/chart-measure'
-import { offersChoice } from '@/lib/choice'
 import { stepInGrid } from '@/lib/instruments/charts-time-geometry'
-import styles from './timeKit.module.css'
+import styles from './chartKit.module.css'
 
 /**
- * The parts the charts of time, ranges and distributions share: the reading at a mark, the
- * legend, the date slider, the table for a screen reader, and moving by keyboard.
+ * The parts the instrument charts share: the reading at a mark, the legend and moving by
+ * keyboard. The date slider and the table have files of their own.
  */
 
 export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing'
 
 export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; note?: string }
 
-/** What a mark says, beside it. `href` adds a way on, for a tap that cannot hover first. */
+/**
+ * What a mark says, beside it. `href` adds a way on, for a tap that cannot hover first.
+ * Without one it is for the eye only: the same words are in the mark's accessible name.
+ */
 export function Reading({ at, bounds, title, rows, note, href }: {
   at: { x: number; y: number }
   bounds: { width: number; height: number }
@@ -33,7 +35,7 @@ export function Reading({ at, bounds, title, rows, note, href }: {
     setSize((current) => (current.width === width && current.height === height ? current : { width, height }))
   }, [])
   return (
-    <div ref={measure} className={styles.reading} style={placeReading(at, size, bounds, null)} data-open={href ? 'true' : undefined} data-chart-reading="">
+    <div ref={measure} className={styles.reading} style={placeReading(at, size, bounds, null)} aria-hidden={href ? undefined : 'true'} data-open={href ? 'true' : undefined} data-chart-reading="">
       <ReadingBody title={title} rows={rows} note={note} href={href} />
     </div>
   )
@@ -63,60 +65,6 @@ export function ChartLegend({ items, label = 'Lines' }: { items: readonly { key:
     <ul className={styles.legend} aria-label={label}>
       {items.map((item) => <li key={item.key}><i className={styles.swatch} data-look={item.look} aria-hidden="true" />{item.label}</li>)}
     </ul>
-  )
-}
-
-/** One step per date, oldest first. With one date there is nothing to choose, so nothing is drawn. */
-export function DateSlider({ label, dates, index, onChange }: {
-  /** What moves: "Curve on". */
-  label: string
-  /** Written dates. */
-  dates: readonly string[]
-  index: number
-  onChange: (index: number) => void
-}) {
-  if (!offersChoice(dates)) return null
-  const last = dates.length - 1
-  return (
-    <label className={styles.slider}>
-      <span className={styles.sliderHead}><span>{label}</span> <strong>{dates[index]}</strong></span>
-      <input
-        type="range"
-        min={0}
-        max={last}
-        step={1}
-        value={index}
-        aria-label={label}
-        aria-valuetext={dates[index]}
-        style={{ '--progress': `${(index / last) * 100}%` } as CSSProperties}
-        onChange={(event) => onChange(Number(event.target.value))}
-        data-swipe-ignore=""
-      />
-      <span className={styles.sliderEnds} aria-hidden="true"><span>{dates[0]}</span><span>{dates[last]}</span></span>
-    </label>
-  )
-}
-
-/** Every value as a table, built when it is first opened. */
-export function ChartTable({ caption, head, rows }: { caption: string; head: readonly string[]; rows: () => readonly { key: string; cells: readonly ReactNode[] }[] }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <details className={styles.table} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>As a table</summary>
-      {open ? (
-        <div className={styles.tableScroll} tabIndex={0} role="region" aria-label={caption} data-lenis-prevent="">
-          <table>
-            <caption className="sr-only">{caption}</caption>
-            <thead><tr>{head.map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
-            <tbody>
-              {rows().map((row) => (
-                <tr key={row.key}>{row.cells.map((cell, index) => (index === 0 ? <th key={index} scope="row">{cell}</th> : <td key={index}>{cell}</td>))}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
-    </details>
   )
 }
 

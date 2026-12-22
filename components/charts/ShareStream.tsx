@@ -160,7 +160,7 @@ export default function ShareStream({ parts: given, points: known, ariaLabel, da
       <ChartTable
         caption={`${ariaLabel}, last date of each year`}
         head={['Date', ...parts.map((item) => item.name)]}
-        rows={yearly.map((item) => ({ key: item.date, cells: [formatInstrumentDate(item.date), ...item.shares.map((value, index) => (value === null ? <MissingValue key={parts[index].key} subject={parts[index].name} reason="Not known" /> : share(value)))] }))}
+        rows={() => yearly.map((item) => ({ key: item.date, cells: [formatInstrumentDate(item.date), ...item.shares.map((value, index) => (value === null ? <MissingValue key={parts[index].key} subject={parts[index].name} reason="Not known" /> : share(value)))] }))}
       />
     </div>
   )

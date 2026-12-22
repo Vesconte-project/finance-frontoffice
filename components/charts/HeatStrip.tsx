@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from 'react'
 import Link from 'next/link'
-import { Reading, useCells } from '@/components/charts/timeKit'
+import { Reading, useCells } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { HeatCell, HeatColumn, HeatRow, HeatScale } from '@/lib/instruments/charts-time'
 import { strengthOf } from '@/lib/instruments/charts-time-geometry'

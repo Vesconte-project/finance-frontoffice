@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, type CSSProperties, type KeyboardEvent,
 import ChartContainer from '@/components/charts/ChartContainer'
 import OverlayChart from '@/components/charts/OverlayChart'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
-import { ChartLegend, Reading, stepKey, useDismiss } from '@/components/charts/timeKit'
+import { ChartLegend, Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import MissingValue from '@/components/ui/MissingValue'
 import type { Fall, FallsData } from '@/lib/instruments/charts-time'
