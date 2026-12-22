@@ -47,7 +47,6 @@ const everyDay = (code: string): ((date: string) => number) => {
 }
 const EUR = everyDay('EUR'), GBP = everyDay('GBP')
 
-const money = (currency: string) => ({ kind: 'money', currency }) as const
 function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency {
   const { points: below, falls: found } = fallsOf(points)
   const falls = found.map(({ path: _, ...fall }): DeepFall => fall)

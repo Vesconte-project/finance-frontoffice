@@ -59,7 +59,7 @@ test('a large figure is a level with its date, or a return with its basis', () =
 test('a published index keeps its level in every currency, and its return names the money', () => {
   for (const [name, identity] of Object.entries(IDENTITIES)) for (const view of identity.views ?? []) {
     if (!view.for.currency || !identity.value) continue
-    const { currency: _, ...rest } = view.for, plain = identityView(identity, new URLSearchParams(rest))
+    const rest = Object.entries(view.for).filter(([param]) => param !== 'currency'), plain = identityView(identity, new URLSearchParams(rest))
     if (identity.value.unit.kind === 'index') {
       assert.deepEqual(view.value, plain.value, name)
       assert.match(view.change!.period, /, in (euros|dollars|yen|pounds|francs)$/, name)

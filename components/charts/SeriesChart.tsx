@@ -67,7 +67,6 @@ export default function SeriesChart({
   domain,
   fill,
   height = 'clamp(15rem, 12rem + 12vw, 20rem)',
-  rangesBelow = false,
 }: {
   /** One to four. The first is the subject. */
   series: readonly InstrumentSeries[]
@@ -103,8 +102,6 @@ export default function SeriesChart({
   fill?: 'floor' | 'zero' | 'none'
   /** Least height of the plot; it grows with its panel. */
   height?: string
-  /** On a phone the range control goes under the plot, so that a main chart with several lines opens in the first screen. */
-  rangesBelow?: boolean
 }) {
   const [ownRange, setRangeKey] = useState(defaultRange ?? ranges.at(-1)?.key ?? '')
   const rangeKey = givenRange ?? ownRange
@@ -257,7 +254,7 @@ export default function SeriesChart({
   return (
     <div className={styles.root} data-series-chart="">
       {head || ranges.length > 1 ? (
-        <div className={styles.head} data-ranges={rangesBelow ? 'below' : undefined}>
+        <div className={styles.head}>
           <ChartHeadline view={head} named={series.length > 1} />
           {ranges.length > 1 ? <SegmentedControl
             options={ranges.map((item) => item.key)}

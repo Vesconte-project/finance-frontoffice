@@ -49,7 +49,6 @@ function Rate({ data, beside }: { data: Overview; beside: string }) {
         fill={form === 'real' ? 'zero' : 'none'}
         ranges={data.ranges[form].map((range) => ({ key: range.key, from: range.from, changes: series.flatMap((line) => (range.changes[line.key] ? [{ ...range.changes[line.key], series: line.key }] : [])) }))}
         defaultRange="All"
-        rangesBelow
         reference={form === 'rate' ? data.target : undefined}
       />
       <ChoiceRow>

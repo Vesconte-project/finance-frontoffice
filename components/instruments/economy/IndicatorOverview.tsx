@@ -92,7 +92,6 @@ function Level({ data, view, beside }: { data: Overview; view: IndicatorKnown; b
         series={series}
         ranges={ranges}
         defaultRange="All"
-        rangesBelow
         reference={form === 'change' ? data.target : undefined}
         band={form === 'change' && shown !== 'core' ? { ...view.usual, label: `Middle half since ${headline.points[0].date.slice(0, 4)}` } : undefined}
       />
