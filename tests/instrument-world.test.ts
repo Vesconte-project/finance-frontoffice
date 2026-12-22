@@ -193,7 +193,7 @@ test('inflation, policy rates and yields agree', () => {
   agree('the US policy rate', [last('euro', pathOf('USD')), last('yields', yields.OVERVIEW.policy.points), ['central bank', day, centralBank.FED_PATH.actual.points.at(-1)!.value], ['band', day, (centralBank.FED_IDENTITY.value!.value! + centralBank.FED_IDENTITY.value!.to!) / 2]])
   agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, centralBank.FED_OVERVIEW.others.ecb.points.at(-1)!.value], ['portugal', day, factOf(country.countryOverview('portugal', inMoney('EUR')), 'policy')], ['countries', day, countryFigures('portugal').policy]])
   agree('the US 10-year yield', [
-    last('yields', yields.OVERVIEW.maturities.find((item) => item.key === '10y')!.series.points), ['countries', day, countryFigures('united-states').tenYear], ['yields fact', day, factOf(yields.OVERVIEW, 'range-10Y')],
+    last('yields', yields.OVERVIEW.maturities.find((item) => item.key === '10y')!.series.points), ['countries', day, countryFigures('united-states').tenYear], ['yields fact', day, factOf({ facts: yields.OVERVIEW.facts['2y'] }, 'beside')],
     ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
   ])
 })

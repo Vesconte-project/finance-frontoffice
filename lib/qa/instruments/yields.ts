@@ -1,12 +1,12 @@
-import type { BondFund, BondLine, BondRisk, ByChoice, CurveKind, EarningsView, PayingCompany, TermRow, YieldEvent, YieldMonth, YieldsCurve, YieldsOverview, YieldsStocks } from '../../instruments/bonds'
+import type { BondFund, BondLine, BondRisk, ByChoice, CurveKind, EarningsView, PayingCompany, TermPay, TermRow, YieldEvent, YieldMonth, YieldsCurve, YieldsOverview, YieldsStocks } from '../../instruments/bonds'
 import type { CurveLine, CurveSnapshot, CurveTerm } from '../../instruments/charts-time'
 import type { DotRow } from '../../instruments/charts-rows'
-import type { InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
+import type { InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
 import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, SPREADS, TERMS, US, worldYields, yieldOn, type TermKey } from './bonds'
 import { COMPANIES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
-import { binsOf, changeOver, latest, rangeFact, rangeOver, rangesFor, RATE_CHANGE, STATISTIC_CHANGE, trendOver } from './derive'
+import { binsOf, changeOver, latest, rangeOver, rangesFor, RATE_CHANGE, STATISTIC_CHANGE, trendOver } from './derive'
 import { INFLATION_12M } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
 import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
@@ -44,7 +44,28 @@ export const IDENTITY: InstrumentIdentity = {
 
 const SLOPES = { '10y-2y': minus(US['10y'], US['2y']), '10y-3m': minus(US['10y'], US['3m']) }
 const EXTRA = byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => extraOver(place, term)))
-const NEXT_AUCTION = { date: '2026-12-22', name: '2-year' }
+/** When the state next sells bonds of each length. */
+const NEXT_AUCTION: Record<Maturity, string> = { '2y': '2026-12-22', '5y': '2026-12-23', '10y': '2027-01-12', '30y': '2027-01-14' }
+const TEN_YEARS_AGO = '2016-12-18'
+/** What stands beside the band for one maturity: how it compares with another term, prices, its own past and Germany. */
+const factsOf = (term: Maturity): InstrumentFact[] => {
+  const now = latest(US[term]).value, name = labelOf(term), beside: Maturity = term === '10y' ? '2y' : '10y'
+  const near: TermKey = term === '2y' ? '3m' : '2y', months = lastDays(US[term]).filter(({ date }) => date > TEN_YEARS_AGO)
+  return [
+    { key: 'beside', label: labelOf(beside), value: { number: latest(US[beside]).value, unit: YIELD } },
+    { key: 'slope', label: `${name} minus ${near === '3m' ? '3-month' : '2-year'}`, value: { number: round(now - latest(US[near]).value), unit: { kind: 'points' }, signed: 'neutral' } },
+    // Bonds that follow prices are sold for five years and longer.
+    ...(term === '2y' ? [] : [{ key: 'real', label: `${name} after inflation`, value: { number: latest(REAL[term]).value, unit: YIELD } }]),
+    { key: 'place', label: 'Months that paid less', value: { number: Math.round((months.filter(({ value }) => value < now).length / months.length) * 100), unit: { kind: 'percent', decimals: 0 } }, note: 'last 10 years' },
+    { key: 'extra', label: `${name}, US minus Germany`, value: { number: latest(EXTRA.germany[term]).value, unit: { kind: 'points' }, signed: 'neutral' } },
+    { key: 'auction', label: `Next ${name} auction`, value: { date: NEXT_AUCTION[term] } },
+  ]
+}
+const WEEK_AGO = '2026-12-11'
+const PAY: TermPay[] = TERMS.filter(([key]) => ['3m', '1y', '2y', '5y', '10y', '30y'].includes(key)).map(([key, label, name]) => {
+  const now = latest(US[key]).value
+  return { key, label, name, earns: round(now * 10), week: round(now - valueOn(US[key], WEEK_AGO)), month: changeOver(US[key], '1M', RATE_CHANGE)!.value }
+})
 
 /** Another country's yields, opened on the length of time chosen here. */
 const placeHref = ({ key, group }: { key: string; group: string }, term: string) => {
@@ -68,14 +89,8 @@ const month = (key: string, label: string): YieldMonth => {
 export const MONTHS = [month('2026-10', 'October'), month('2026-11', 'November'), month('2026-12', 'December')]
 
 export const OVERVIEW: YieldsOverview = {
-  facts: [
-    { key: '2y', label: '2-year', value: { number: latest(US['2y']).value, unit: YIELD } },
-    { key: 'slope', label: '10-year minus 2-year', value: { number: latest(SLOPES['10y-2y']).value, unit: { kind: 'points' }, signed: 'neutral' } },
-    { key: 'real', label: '10-year after inflation', value: { number: latest(REAL['10y']).value, unit: YIELD } },
-    { ...rangeFact(US['10y'], '10Y', YIELD), label: '10-year, last 10 years' },
-    { key: 'extra', label: '10-year over Germany', value: { number: latest(EXTRA.germany['10y']).value, unit: { kind: 'points' }, signed: 'neutral' } },
-    { key: 'auction', label: 'Next auction', value: { date: NEXT_AUCTION.date }, note: NEXT_AUCTION.name },
-  ],
+  facts: byKey(MATURITIES, factsOf),
+  pay: PAY,
   maturities: MATURITIES.map((key) => line(key, labelOf(key), US[key])),
   policy: { key: 'policy', label: 'Fed rate', points: lighter(POLICY), draw: 'steps' },
   inflation: { key: 'headline', label: 'Inflation', points: INFLATION_12M.filter(({ date }) => date >= '1990') },
@@ -83,12 +98,12 @@ export const OVERVIEW: YieldsOverview = {
   places: byKey(MATURITIES, (term) => worldYields(term).map((place) => ({ ...place, href: placeHref(place, term) }))),
   groups: [{ key: 'all', label: 'All' }, { key: 'euro', label: 'Euro area' }, { key: 'europe', label: 'Other Europe' }, { key: 'other', label: 'Asia, Canada' }],
   homes: HOMES,
-  extra: byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => line(`${place}-${term}`, `Over ${nameOf(place)}`, EXTRA[place][term], ['5Y', '10Y', 'All']))),
+  extra: byKey(NEIGHBOURS, (place) => byKey(MATURITIES, (term) => line(`${place}-${term}`, `US minus ${nameOf(place)}`, EXTRA[place][term], ['5Y', '10Y', 'All']))),
   months: MONTHS,
   connections: [
     { key: 'fed', kind: 'central-bank', name: 'Federal Reserve', href: boardHref('central-bank', 'federal-reserve'), basis: 'sets the shortest rate' },
     { key: 'cpi', kind: 'macro', name: 'US inflation', href: boardHref('macro', 'us-inflation'), basis: 'what a fixed yield loses to', ...trendOver(INFLATION_12M, '1Y', STATISTIC_CHANGE) },
-    { key: 'credit', kind: 'credit', name: 'US corporate bonds', href: boardHref('credit', 'united-states'), basis: 'priced from these yields', ...trendOver(SPREADS['high-yield'], '1Y', RATE_CHANGE) },
+    { key: 'credit', kind: 'credit', name: 'US corporate bonds', href: boardHref('credit', 'united-states'), basis: 'extra yield, safer companies', ...trendOver(SPREADS.investment, '1Y', RATE_CHANGE) },
     { key: 'us', kind: 'country', name: 'United States', href: boardHref('country', 'united-states'), basis: 'the borrower' },
     { key: 'dollar', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'all of them pay in it' },
     { key: 'qabnd', kind: 'fund', name: 'Qa US Bond ETF', href: boardHref('fund', 'qabnd'), basis: '45.6% of it is lent here' },
@@ -111,7 +126,7 @@ const kind = (key: string, label: string, curve: Partial<Record<TermKey, readonl
   history: snapshots(curve, ENDS.filter((date) => date >= first)),
   past: PAST.map(([past, words, date]): CurveLine => ({ key: past, label: words, ...snapshots(curve, [date])[0] })),
 })
-const nominal = kind('nominal', 'As paid', US, '1990')
+const nominal = kind('nominal', 'Before inflation', US, '1990')
 const ROWS = [...TERMS].reverse()
 
 /** Price of 100 that pays `coupon` a year, `years` from its end, when the market asks for `asked`. */
@@ -145,9 +160,11 @@ export const CURVE: YieldsCurve = {
   field: {
     terms: ROWS.map(termOf),
     dates: QUARTERS,
+    curves: snapshots(US, QUARTERS),
+    opens: '2007-06-29',
     measures: [
       { key: 'yield', label: 'Yield', unit: YIELD, signed: false, rows: ROWS.map(([key]) => QUARTERS.map((date) => valueOn(US[key], date))) },
-      { key: 'gap', label: 'Above the 10-year', unit: { kind: 'points' }, signed: true, rows: ROWS.map(([key]) => QUARTERS.map((date) => round(valueOn(US[key], date) - valueOn(US['10y'], date)))) },
+      { key: 'gap', label: 'Gap to the 10-year', unit: { kind: 'points' }, signed: true, rows: ROWS.map(([key]) => QUARTERS.map((date) => round(valueOn(US[key], date) - valueOn(US['10y'], date)))) },
     ],
   },
   cushion: { '1': risks(1, (term, years) => cushion(term, years, 1)), '3': risks(3, (term, years) => cushion(term, years, 3)) },
@@ -182,9 +199,9 @@ const REAL_TEN: InstrumentSeries = { key: 'real', label: '10-year after inflatio
 const earningsOf = (key: string, expected: boolean): EarningsView => {
   const { seed, through, ahead } = EARNED[key]
   const points = monthlySeries('1990-01', { seed, noise: 0.05, memory: 0.85, through }).map((point) => ({ date: point.date, value: round(point.value + (expected ? ahead : 0)) }))
-  const earnings: InstrumentSeries = { key: 'earnings', label: 'Earnings yield', points }
+  const earnings: InstrumentSeries = { key: 'earnings', label: 'Profit from shares', points }
   const gaps = points.map((point) => round(point.value - tenByMonth.get(point.date)!)), gap = gaps[gaps.length - 1]
-  return { earnings, ranges: rangesFor([earnings], ['5Y', '10Y', '20Y', 'All'], RATE_CHANGE), gap, gapPlace: `wider in ${Math.round((gaps.filter((value) => value > gap).length / gaps.length) * 100)}% of months since 1990` }
+  return { earnings, ranges: rangesFor([earnings], ['5Y', '10Y', '20Y', 'All'], RATE_CHANGE), gap, gapDate: points[points.length - 1].date, against: tenByMonth.get(points[points.length - 1].date)!, gapPlace: `higher in ${Math.round((gaps.filter((value) => value > gap).length / gaps.length) * 100)}% of months since 1990` }
 }
 
 const LINKED: [string, number][] = [['1991-01', 0.42], ['1995-06', 0.55], ['1997-10', 0.3], ['1998-12', -0.25], ['2000-06', 0.1], ['2003-03', -0.55], ['2006-06', 0], ['2009-01', -0.45], ['2012-06', -0.68], ['2015-01', -0.4], ['2018-02', -0.2], ['2020-04', -0.55], ['2021-06', -0.1], ['2022-12', 0.45], ['2024-01', 0.62], ['2025-06', 0.2], ['2026-11', 0.12]]

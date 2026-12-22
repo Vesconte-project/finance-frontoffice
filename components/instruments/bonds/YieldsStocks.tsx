@@ -11,7 +11,7 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { YieldsStocks as Data } from '@/lib/instruments/bonds'
-import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { viewDefault, viewOptions, type ViewChoice } from '@/lib/view-params'
 import FundRows from './FundRows'
@@ -44,26 +44,26 @@ export default function YieldsStocks({ data, maturityView }: { data: Data; matur
   return (
     <InstrumentPage
       lead={(
-        <InstrumentPanel title="Shares against bonds" meta="Percent a year">
+        <InstrumentPanel title="Profit against bond yield" meta="Percent of price, a year">
           <SeriesChart
-            key={`${sector}-${basis}`} ariaLabel={`Earnings yield of ${data.sectors.find((item) => item.key === sector)!.label.toLowerCase()} and the 10-year yield`} headline="level" unit={YIELD}
+            key={`${sector}-${basis}`} ariaLabel={`Profit per $100 of shares of ${data.sectors.find((item) => item.key === sector)!.label.toLowerCase()} and the 10-year yield`} headline="level" unit={YIELD}
             series={[earnings.earnings, data.nominal, data.real]} ranges={earnings.ranges} defaultRange="All" area={{ label: 'Difference', between: ['earnings', 'nominal'] }}
           />
-          <p className={styles.stat}><strong>{formatSignedInstrumentValue(earnings.gap, { kind: 'points' })}</strong> shares over the 10-year, {earnings.gapPlace}</p>
+          <p className={styles.stat}><strong>{formatInstrumentValue(Math.abs(earnings.gap), { kind: 'points' })}</strong> {earnings.gap < 0 ? 'below' : 'above'} the 10-year, {formatInstrumentValue(earnings.against, YIELD)} in {formatInstrumentDate(earnings.gapDate)}; {earnings.gapPlace}</p>
           <ChoiceRow>
             <ChoiceControl analyticsId="yields_sector" label="Companies" listed value={sector} onChange={setSector} options={data.sectors} />
-            <ChoiceControl analyticsId="yields_earnings" label="Earnings" value={basis} onChange={setBasis} options={[{ key: 'expected', label: 'Expected profit' }, { key: 'past', label: 'Past profit' }]} />
+            <ChoiceControl analyticsId="yields_earnings" label="Profit" value={basis} onChange={setBasis} options={[{ key: 'expected', label: 'Expected profit' }, { key: 'past', label: 'Past profit' }]} />
           </ChoiceRow>
         </InstrumentPanel>
       )}
     >
-      <ResearchChapter id="link" label="Falling together" measure={PAID} actions={(
+      <ResearchChapter id="link" label="Do they move together" measure={PAID} actions={(
         <ChoiceRow>
           <ChoiceControl analyticsId="yields_link_term" label="Bonds" value={linkTerm} onChange={setLinkTerm} options={[{ key: '2y', label: '2-year' }, { key: '10y', label: '10-year' }, { key: '30y', label: '30-year' }]} />
           <ChoiceControl analyticsId="yields_link_window" label="Window" value={window} onChange={setWindow} options={[{ key: '1', label: '1 year' }, { key: '3', label: '3 years' }]} />
         </ChoiceRow>
       )}>
-        <InstrumentPanel title="Shares and bond prices" meta="1 always together, −1 always apart">
+        <InstrumentPanel title="Link between daily moves" meta="Shares and bond prices: 1 together, −1 opposite">
           <SeriesChart ariaLabel="Link between the daily returns of shares and of bonds" headline="level" unit={{ kind: 'index', decimals: 2 }} series={[link.series]} fill="zero" domain={[-1, 1]} spans={data.highInflation} height="16rem" />
         </InstrumentPanel>
       </ResearchChapter>
