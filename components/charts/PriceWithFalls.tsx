@@ -149,7 +149,7 @@ export default function PriceWithFalls({ data, unit, ariaLabel, headline, defaul
                 {stop && value && depth ? (
                   <Reading at={{ x: x(stop.time), y: y(value.value) }} bounds={{ width, height }} title={formatInstrumentDate(stop.date)} rows={[
                     { key: 'price', label: 'Close', value: formatInstrumentValue(value.value, unit) },
-                    { key: 'fall', label: 'From its last high', value: formatInstrumentValue(depth.value, PERCENT) },
+                    { key: 'fall', label: 'From last high', value: formatInstrumentValue(depth.value, PERCENT) },
                   ]} />
                 ) : null}
               </div>

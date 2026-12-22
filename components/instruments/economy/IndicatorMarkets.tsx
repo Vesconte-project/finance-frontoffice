@@ -64,7 +64,7 @@ function SameDay({ data, assets }: { data: Markets; assets: readonly MovedAsset[
   const { dots, fit } = data.assets[asset.key].sameDay[years]
   const last = dots[dots.length - 1]
   return (
-    <InstrumentPanel title="Market move that day" meta="Across: 1 is a typical miss">
+    <InstrumentPanel title="Release-day moves" meta="Across: 1 is a typical miss">
       <ScatterPath
         ariaLabel={`${asset.name} on release days`}
         itemName="Release"
@@ -116,7 +116,7 @@ function Weeks({ data, assets }: { data: Markets; assets: readonly MovedAsset[] 
 function Sectors({ data }: { data: Markets }) {
   const [days, setDays] = useState<'1' | '5' | '20'>('1')
   return (
-    <InstrumentPanel title="Sector by sector" meta="Average move" measure={FUNDAMENTALS_MEASURES.dividends}>
+    <InstrumentPanel title="Moves by sector" meta="Average move" measure={FUNDAMENTALS_MEASURES.dividends}>
       <DotRows
         ariaLabel="Average move by sector"
         unit={PERCENT}
@@ -151,18 +151,18 @@ function Companies({ data }: { data: Markets }) {
   return (
     <ResearchChapter
       id="companies"
-      label="Companies that moved most"
+      label="Largest company moves"
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={(
         <>
           <ChoiceControl listed label="Sector" options={SECTORS} value={sector} onChange={setSector} />
-          <ChoiceControl label="Size" options={[{ key: 'any', label: 'Any size' }, { key: 'large', label: 'Large' }]} value={size} onChange={setSize} />
+          <ChoiceControl label="Size" options={[{ key: 'any', label: 'All sizes' }, { key: 'large', label: 'Large' }]} value={size} onChange={setSize} />
         </>
       )}
     >
       <PanelPair inside>
         {([['higher', 'Higher than expected'], ['lower', 'Lower than expected']] as const).map(([side, title]) => (
-          <InstrumentPanel key={side} title={title} meta="Average move that day"><RankedBars ariaLabel={`Companies that moved most, ${title.toLowerCase()}`} unit={PERCENT} signed="price" max={most} min={-most} rows={lists[side]} /></InstrumentPanel>
+          <InstrumentPanel key={side} title={title} meta="Average move that day"><RankedBars ariaLabel={`Largest company moves, ${title.toLowerCase()}`} unit={PERCENT} signed="price" max={most} min={-most} rows={lists[side]} /></InstrumentPanel>
         ))}
       </PanelPair>
     </ResearchChapter>
@@ -177,25 +177,25 @@ function Mentions({ data }: { data: IndicatorMentions }) {
   const share = (
     <InstrumentPanel title="Share of companies" meta="In their reports, each year">
       <HeatStrip
-        ariaLabel="Share of companies that mention it"
+        ariaLabel="Share of companies by sector"
         columns={data.years}
         rows={rows}
         scale={{ kind: 'amount', unit: { kind: 'percent', decimals: 0 }, min: 0, max: 80 }}
-        valueLabel="Companies that mention it"
+        valueLabel="Companies with mentions"
       />
     </InstrumentPanel>
   )
   return (
     <ResearchChapter
       id="mentions"
-      label="Companies that mention it"
+      label="Company mentions"
       measure={FUNDAMENTALS_MEASURES.dividends}
       actions={<ChoiceControl label="Phrase" options={Object.entries(data.phrases).map(([value, item]) => ({ key: value, label: item.label }))} value={phrase} onChange={setPhrase} />}
     >
       {passages.length ? (
         <PanelPair wide="first" inside>
           {share}
-          <InstrumentPanel title="In their words" actions={<ChoiceControl listed label="Sector" options={rows.map((row) => ({ key: row.key, label: row.label }))} value={sector} onChange={setSector} />}>
+          <InstrumentPanel title="Report quotes" actions={<ChoiceControl listed label="Sector" options={rows.map((row) => ({ key: row.key, label: row.label }))} value={sector} onChange={setSector} />}>
             <ul className={styles.passages}>
               {passages.map((passage) => (
                 <li key={passage.key}>
@@ -218,7 +218,7 @@ function Climates({ rows, limits }: { rows: Choices<readonly ClimateRow[]>; limi
   return (
     <ResearchChapter
       id="climates"
-      label="After low and high inflation"
+      label="Returns by inflation level"
       measure={FUNDAMENTALS_MEASURES.revenue}
       actions={<ChoiceControl label="Direction" options={[{ key: 'all', label: 'All' }, { key: 'rising', label: 'Rising' }, { key: 'falling', label: 'Falling' }]} value={way} onChange={setWay} />}
     >

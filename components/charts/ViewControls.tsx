@@ -14,7 +14,7 @@ import { viewDefault, viewValue, withViewParam, type CurrencyView, type PageView
 import styles from './ViewControls.module.css'
 
 const isCurrency = (view: View): view is CurrencyView => view.param === 'currency'
-const nameOf = (view: View) => (isCurrency(view) ? 'In' : view.label)
+const nameOf = (view: View) => (isCurrency(view) ? 'Currency' : view.label)
 const drawn = (view: View) => (isCurrency(view) ? !view.codes || view.codes.some((code) => code !== view.own) : offersChoice(view.options))
 
 /**

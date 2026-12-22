@@ -37,17 +37,17 @@ function Overview({ index, currency }: { index: IndexOverview; currency: string 
         )}
         rail={<ConnectedTo connections={index.connections[currency]} miniPeriod={currency === 'EUR' ? '12 months, in euros' : '12 months, price'} />}
       >
-        <ResearchChapter id="moved" label="What moved it" measure={MEASURE.revenue}>
+        <ResearchChapter id="moved" label="Return breakdown" measure={MEASURE.revenue}>
           <InstrumentPanel><SpanMoves {...index.moves[currency]} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="map" label="Every member" measure={MEASURE.dividends}>
+        <ResearchChapter id="map" label="Members by size" measure={MEASURE.dividends}>
           <InstrumentPanel><MarketMap {...index.map[currency]} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="beside" label="Beside other markets" measure={MEASURE.revenue}>
+        <ResearchChapter id="beside" label="World markets" measure={MEASURE.revenue}>
           <InstrumentPanel><BesideLines {...index.beside} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="due" label="Next four weeks" measure={MEASURE.dividends}>
-          <InstrumentPanel><EventLanes ariaLabel="Next four weeks" {...index.due} /></InstrumentPanel>
+        <ResearchChapter id="due" label="Events, next four weeks" measure={MEASURE.dividends}>
+          <InstrumentPanel><EventLanes ariaLabel="Events in the next four weeks" {...index.due} /></InstrumentPanel>
         </ResearchChapter>
       </InstrumentPage>
     </PeriodFollow>
@@ -57,19 +57,19 @@ function Overview({ index, currency }: { index: IndexOverview; currency: string 
 function Members({ members }: { members: IndexMembers }) {
   const { concentration, table, changes, unchanged } = members
   return (
-    <InstrumentPage lead={<InstrumentPanel title="Members, then and now"><ThenMembers {...members.then} /></InstrumentPanel>}>
-      <ResearchChapter id="concentration" label="How concentrated" measure={MEASURE.revenue} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
+    <InstrumentPage lead={<InstrumentPanel title="Members over time"><ThenMembers {...members.then} /></InstrumentPanel>}>
+      <ResearchChapter id="concentration" label="Concentration" measure={MEASURE.revenue} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
         <InstrumentPanel note={`As spread as ${concentration.actsLike} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} beside={concentration.beside} /></InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="all" label="Every member" measure={MEASURE.dividends}>
+      <ResearchChapter id="all" label="All members" measure={MEASURE.dividends}>
         <InstrumentPanel><MembersTable ariaLabel="All members" itemName="Company" columns={table.columns} rows={table.rows} others={table.others} phone={LIST_FIRST} /></InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="changes" label="Who came and went" measure={MEASURE.revenue}>
+      <ResearchChapter id="changes" label="Member changes" measure={MEASURE.revenue}>
         <InstrumentPanel><MemberChanges ariaLabel="Members in and out since 2010" {...changes} /></InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="unchanged" label="If nobody had changed" measure={MEASURE.dividends}>
+      <ResearchChapter id="unchanged" label="Index without changes" measure={MEASURE.dividends}>
         <InstrumentPanel note="The old list keeps its members; cash from a sale is spread over the rest.">
-          <SeriesChart ariaLabel="The index beside its old list" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={unchanged.series} ranges={unchanged.ranges} defaultRange={unchanged.ranges[1].key} />
+          <SeriesChart ariaLabel="The index and the unchanged list" headline="return" unit={{ kind: 'money', currency: 'USD' }} series={unchanged.series} ranges={unchanged.ranges} defaultRange={unchanged.ranges[1].key} />
         </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>

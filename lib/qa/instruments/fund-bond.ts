@@ -102,7 +102,7 @@ const YIELD: InstrumentSeries = { key: 'yield', label: 'Yield to the end', point
 
 const START = Date.parse(PRICE[0].date)
 const INDEX = REINVESTED.map(({ date, value }) => ({ date, value: value * Math.exp(0.0005 * ((Date.parse(date) - START) / (365.25 * 86_400_000))) }))
-const GROWTH: InstrumentSeries[] = [{ key: 'return', label: 'Payouts reinvested', points: REINVESTED }, { key: 'price', label: 'Price only', points: PRICE }, { key: 'index', label: 'Its index', points: INDEX }]
+const GROWTH: InstrumentSeries[] = [{ key: 'return', label: 'Payouts reinvested', points: REINVESTED }, { key: 'price', label: 'Price only', points: PRICE }, { key: 'index', label: 'Index', points: INDEX }]
 
 /** Interest, then what each part's price did: a bond's price follows how far off it falls due. */
 function movesIn(currency: string): MoveGrouping[] {
@@ -147,8 +147,8 @@ const factsIn = (currency: string): InstrumentFact[] => [
   { key: 'yield', label: 'Yield', value: { number: latest(YIELD.points).value, unit: EXACT }, note: 'a year, held to the end' },
   { key: 'cost', label: 'Yearly cost', value: { number: 0.03, unit: EXACT }, note: costNote(0.03, currency) },
   { key: 'size', label: 'Fund size', value: { number: amountIn(SIZE, currency), unit: { kind: 'money-compact', currency } } },
-  { key: 'duration', label: 'If yields rise 1 point', value: { number: -DURATION, unit: PERCENT, signed: 'neutral' }, note: 'of the price, about' },
-  { key: 'paid', label: 'Paid in 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
+  { key: 'duration', label: 'Yields up 1 point', value: { number: -DURATION, unit: PERCENT, signed: 'neutral' }, note: 'of the price, about' },
+  { key: 'paid', label: 'Payouts, 12 months', value: { number: paidOver(inCurrency(PAYOUTS, currency), inCurrency(PRICE, currency), '1Y'), unit: PERCENT }, note: 'of the price' },
   rangeFact(inCurrency(PRICE, currency, 2), '1Y', { kind: 'money', currency }),
 ]
 

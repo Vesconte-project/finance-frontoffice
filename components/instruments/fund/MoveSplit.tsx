@@ -10,7 +10,7 @@ import { usePeriodFollow } from './PeriodFollow'
 
 type Props = { moves: Readonly<Record<string, readonly MoveGrouping[]>>; periods: readonly ChoiceOption[] }
 
-/** What moved the fund over a period: its largest parts, then what else it holds, currency and payouts. */
+/** The fund's return breakdown over a period: its largest parts, then what else it holds, currency and payouts. */
 export default function MoveSplit(props: Props) {
   return <Suspense fallback={null}><Moves {...props} /></Suspense>
 }
@@ -24,9 +24,9 @@ function Moves({ moves, periods }: Props) {
     <>
       <ChoiceRow>
         <ChoiceControl options={periods} value={period} onChange={setPeriod} label="Period" analyticsId="fund_moves_period" />
-        <ChoiceControl options={groupings} value={by} onChange={setBy} label="By" analyticsId="fund_moves_by" />
+        <ChoiceControl options={groupings} value={by} onChange={setBy} label="Group" analyticsId="fund_moves_by" />
       </ChoiceRow>
-      <Waterfall ariaLabel="What moved the fund" unit={{ kind: 'percent', decimals: 2 }} stepUnit={{ kind: 'points' }} tone="price" parts={parts} total={total} />
+      <Waterfall ariaLabel="Return breakdown" unit={{ kind: 'percent', decimals: 2 }} stepUnit={{ kind: 'points' }} tone="price" parts={parts} total={total} />
     </>
   )
 }

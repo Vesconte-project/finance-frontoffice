@@ -8,7 +8,7 @@ import { round } from './sums'
 /**
  * Every figure of a board that follows from a series: its changes, its place in a range,
  * its small line. A board never types one by hand, so the band, the facts, the chart and
- * "Connected to" cannot disagree. Only boards import this; on the site these arrive as fields.
+ * "Related" cannot disagree. Only boards import this; on the site these arrive as fields.
  *
  * All of them measure a period the same way: from the first date the chart shows for that
  * range to the last date of the series.

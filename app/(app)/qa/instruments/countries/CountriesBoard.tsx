@@ -49,12 +49,12 @@ export default function CountriesBoard() {
       <InstrumentPage lead={<CountryMap view={view} currency={currency} />}>
         <ResearchChapter
           id="two-measures"
-          label="Any two measures"
+          label="Measure comparison"
           measure={COLOURS.revenue}
           actions={(
             <ChoiceRow>
-              <ChoiceControl listed label="Across" options={measuresBut(y)} value={x} onChange={setX} />
-              <ChoiceControl listed label="Up" options={measuresBut(x)} value={y} onChange={setY} />
+              <ChoiceControl listed label="Horizontal" options={measuresBut(y)} value={x} onChange={setX} />
+              <ChoiceControl listed label="Vertical" options={measuresBut(x)} value={y} onChange={setY} />
               <ChoiceControl listed label="Region" options={everyOption(view.regions)} value={region} onChange={setRegion} />
             </ChoiceRow>
           )}
@@ -63,7 +63,7 @@ export default function CountriesBoard() {
             <ScatterPath ariaLabel={`${up.label} and ${across.label} by country`} itemName="Country" x={axis(across)} y={axis(up)} items={items} />
           </InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="table" label="Every country" measure={COLOURS.revenue}>
+        <ResearchChapter id="table" label="All countries" measure={COLOURS.revenue}>
           <CountryTable view={view} />
         </ResearchChapter>
       </InstrumentPage>

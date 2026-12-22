@@ -33,7 +33,7 @@ export default function AlignedCharts({ meta, unit, price, drivers }: {
   return (
     <InstrumentPanel
       meta={meta}
-      actions={<ChoiceControl label="Beside the price" options={drivers} value={key} onChange={setKey} analyticsId="instrument_driver" />}
+      actions={<ChoiceControl label="Compare" options={drivers} value={key} onChange={setKey} analyticsId="instrument_driver" />}
     >
       <ChoiceRow>
         <ChoiceControl label="Range" options={price.ranges.map((item) => ({ key: item.key, label: item.key }))} value={range} onChange={(next) => { setRange(next); setCursor(null) }} analyticsId="instrument_chart_range" />

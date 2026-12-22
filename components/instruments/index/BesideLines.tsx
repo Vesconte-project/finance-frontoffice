@@ -10,7 +10,7 @@ import type { IndexOverview } from '@/lib/instruments/fund'
 
 const MOST = 5
 
-/** The index beside others, all in the reader's currency and begun together. */
+/** The index and world markets, all in the reader's currency and begun together. */
 export default function BesideLines(props: IndexOverview['beside']) {
   return <Suspense fallback={null}><Lines {...props} /></Suspense>
 }
@@ -28,7 +28,7 @@ function Lines({ series, ranges, shown }: IndexOverview['beside']) {
   return (
     <div className={styles.root}>
       <ChoiceRow><ChoiceControl options={ranges.map((item) => ({ key: item.key, label: item.key }))} value={range} onChange={setRange} label="Range" analyticsId="index_beside_range" /></ChoiceRow>
-      <CompareLines ariaLabel="The index beside others" series={all.filter((item) => keys.includes(item.key))} order={all.map((item) => item.key)} range={range} basis="price" />
+      <CompareLines ariaLabel="The index and world markets" series={all.filter((item) => keys.includes(item.key))} order={all.map((item) => item.key)} range={range} basis="price" />
       <ChoiceRow>{others.map((item) => <FilterChip key={item.key} label={item.label} active={keys.includes(item.key)} onClick={() => toggle(item.key)} analyticsId="index_beside" />)}</ChoiceRow>
     </div>
   )

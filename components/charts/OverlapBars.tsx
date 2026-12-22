@@ -15,7 +15,7 @@ export default function OverlapBars({ own, peer }: { own: { name: string }; peer
   const whole = 200 - peer.shared
   const at = (value: number) => `${(value / whole) * 100}%`
   return (
-    <div className={styles.root} role="img" aria-label={`${own.name} and ${peer.name} share ${formatInstrumentValue(peer.shared, PERCENT)} of their weight, in ${peer.names.toLocaleString('en-US')} companies`}>
+    <div className={styles.root} role="img" aria-label={`${own.name} and ${peer.name} share ${formatInstrumentValue(peer.shared, PERCENT)} of weight, in ${peer.names.toLocaleString('en-US')} companies`}>
       <span className={styles.name}>{own.name}</span>
       <span className={styles.track}><i className={styles.bar} data-side="own" style={{ left: 0, width: at(100) }} /></span>
       <span className={styles.track}><i className={styles.bar} data-side="other" style={{ left: at(100 - peer.shared), width: at(100) }} /></span>

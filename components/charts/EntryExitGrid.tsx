@@ -76,7 +76,7 @@ export default function EntryExitGrid({ data, ariaLabel, ownYear, onOwnYearChang
   const span = high - low || 1
   const picker = (name: string) => (
     <label className={styles.own} htmlFor={`${id}-${name}`}>
-      <span>Your year</span>
+      <span>Purchase year</span>
       <Select id={`${id}-${name}`} value={own} onChange={(event) => choose(Number(event.target.value))} className={styles.select}>
         {years.map((year) => <option key={year} value={year}>{year}</option>)}
       </Select>
@@ -158,7 +158,7 @@ export default function EntryExitGrid({ data, ariaLabel, ownYear, onOwnYearChang
 
       <div className={styles.narrow}>
         {picker('narrow')}
-        <p className={styles.listHead}><span>Sold at the end of</span><span>Return a year</span></p>
+        <p className={styles.listHead}><span>Year sold</span><span>Return a year</span></p>
         <ol className={styles.list} aria-label={`${ariaLabel}. Bought at the start of ${own}`} style={{ '--zero': `${(-low / span) * 100}%` } as CSSProperties}>
           {listed.map((cell) => (
             <li key={cell.sold}>

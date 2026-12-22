@@ -38,7 +38,7 @@ function pointAt(points: readonly Placed[], time: number): Placed | null {
  *
  * Usage: `<ExpectedPath ariaLabel="Policy rate, past and expected" unit={{ kind: 'percent' }} data={rate} stepped />`
  */
-export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'As expected on', defaultEdition, edition: givenEdition, onEdition, legendBelow = false, eachNamed = true }: {
+export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'Date', defaultEdition, edition: givenEdition, onEdition, legendBelow = false, eachNamed = true }: {
   data: ExpectedData
   unit: InstrumentUnit
   ariaLabel: string

@@ -65,11 +65,11 @@ function inCurrency(points: readonly SeriesPoint[]): CoinInCurrency {
     price: { price: fewerDays(points, keep), below: fewerDays(below, keep), falls, ranges: rangesFor([{ key: 'price', label: 'Close', points }], ['1Y', '3Y', '5Y', '10Y', 'All'], PRICE_CHANGE) },
     entry,
     facts: [
-      { key: 'fall', label: 'From its peak', value: { number: last(below).value, unit: { kind: 'percent' }, signed: 'price' }, note: formatInstrumentDate(falls.find((fall) => fall.recovered === null)?.from ?? last(points).date) },
+      { key: 'fall', label: 'From peak', value: { number: last(below).value, unit: { kind: 'percent' }, signed: 'price' }, note: formatInstrumentDate(falls.find((fall) => fall.recovered === null)?.from ?? last(points).date) },
       changeFact(points, '1Y', PRICE_CHANGE),
       { key: 'swing', label: 'Usual daily move', value: { number: usualMove(points, '1Y'), unit: { kind: 'percent' } }, note: 'tech shares 0.9%' },
       { key: 'issued', label: 'Issued', value: { number: round((20.05 / 21) * 100, 1), unit: { kind: 'percent' } }, note: 'of 21 million' },
-      { key: 'held', label: 'In funds and companies', value: { number: round((2.63 / 20.05) * 100, 1), unit: { kind: 'percent' } }, note: 'of those issued' },
+      { key: 'held', label: 'Funds and companies', value: { number: round((2.63 / 20.05) * 100, 1), unit: { kind: 'percent' } }, note: 'of those issued' },
       { key: 'flow', label: 'Funds, 30 days', value: { number: -18_400, unit: { kind: 'count' }, signed: 'neutral' }, note: 'coins' },
     ] satisfies InstrumentFact[],
   }

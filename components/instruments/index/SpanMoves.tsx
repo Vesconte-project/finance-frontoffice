@@ -48,12 +48,12 @@ export default function SpanMoves({ stops, groupings }: { stops: readonly SpanSt
             }}
           </ChartContainer>
         </div>
-        <DateSlider dates={dates} date={from} notAfter={dates[dates.indexOf(to) - 1]} onChange={setFrom} label="From" />
-        <DateSlider dates={dates} date={to} notBefore={dates[dates.indexOf(from) + 1]} onChange={setTo} label="To" />
-        <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="By" analyticsId="index_moves_by" /></ChoiceRow>
+        <DateSlider dates={dates} date={from} notAfter={dates[dates.indexOf(to) - 1]} onChange={setFrom} label="Start" />
+        <DateSlider dates={dates} date={to} notBefore={dates[dates.indexOf(from) + 1]} onChange={setTo} label="End" />
+        <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="Group" analyticsId="index_moves_by" /></ChoiceRow>
       </div>
       <Waterfall
-        ariaLabel="What moved it"
+        ariaLabel="Return breakdown"
         unit={PERCENT}
         stepUnit={{ kind: 'points' }}
         tone="price"

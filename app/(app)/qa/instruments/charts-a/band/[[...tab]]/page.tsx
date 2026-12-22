@@ -23,7 +23,7 @@ export default async function ViewControlsBoard({ searchParams }: { searchParams
   return (
     <>
       <InstrumentFrame identity={VIEW_IDENTITY} basePath="/qa/instruments/charts-a/band" choices={Object.fromEntries(instrumentTabs(VIEW_IDENTITY.kind, VIEW_IDENTITY.without).map(({ key }) => [key, COUNTRY_VIEWS]))}>
-        <InstrumentPanel title="What the page reads">
+        <InstrumentPanel title="Page choices">
           <p data-read="">{[asked.currency ?? 'JPY', viewValue(beside, asked.beside), viewValue(known, asked.known)].join(', ')}</p>
         </InstrumentPanel>
       </InstrumentFrame>

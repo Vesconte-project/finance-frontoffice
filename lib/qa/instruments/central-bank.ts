@@ -184,7 +184,7 @@ export const FED_OVERVIEW: BankOverview = {
 
 export const FED_PATH: BankPath = {
   actual: { label: 'Policy rate', points: POLICY_MIDDLE },
-  market, officials, survey, rangeLabel: 'Market, where 2 of 3 would fall', lastYear,
+  market, officials, survey, rangeLabel: 'Market, middle two thirds', lastYear,
   meetings: MEETINGS.map((date, index) => ({ key: date, date, points: meetingLines[index], change: changeOver(meetingLines[index], 'All', RATE_CHANGE)! })),
   past,
   misses: [[6, '6 months'], [12, '1 year'], [24, '2 years']].map(([months, label]) => {
@@ -199,8 +199,8 @@ export const FED_PATH: BankPath = {
 
 export const FED_FACTS: InstrumentFact[] = [
   { key: 'real', label: 'After inflation', value: { number: real.points[real.points.length - 1].value, unit: RATE }, note: formatInstrumentDate(real.points[real.points.length - 1].date) },
-  { key: 'priced', label: 'Market expects', value: { number: PRICED[7], unit: RATE }, note: 'in 1 year' },
-  { key: 'officials', label: 'Fed officials expect', value: { number: officials.points[0].value!, unit: RATE }, note: 'end 2027, middle' },
+  { key: 'priced', label: 'Market forecast', value: { number: PRICED[7], unit: RATE }, note: 'in 1 year' },
+  { key: 'officials', label: 'Fed officials’ forecast', value: { number: officials.points[0].value!, unit: RATE }, note: 'end 2027, middle' },
   { key: 'vote', label: 'Last vote', value: { text: '10 to 2' }, note: 'Dec 9, 2026' },
   { key: 'assets', label: 'Assets held', value: { number: 6.48e12, unit: { kind: 'money-compact', currency: 'USD' } }, note: 'Dec 16, 2026' },
   { key: 'minutes', label: 'Next minutes', value: { date: '2026-12-30' } },

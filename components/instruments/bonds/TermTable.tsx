@@ -11,7 +11,7 @@ import styles from './TermTable.module.css'
 const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const COLUMNS = [
   { key: 'term', label: 'Maturity' }, { key: 'yield', label: 'Yield' }, { key: 'day', label: '1 day', short: '1D' }, { key: 'month', label: '1 month', short: '1M' },
-  { key: 'year', label: '1 year', short: '1Y' }, { key: 'position', label: 'In its 10-year range' },
+  { key: 'year', label: '1 year', short: '1Y' }, { key: 'position', label: '10-year range' },
 ] as const
 type Key = (typeof COLUMNS)[number]['key']
 

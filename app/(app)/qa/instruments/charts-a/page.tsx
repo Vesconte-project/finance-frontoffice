@@ -39,12 +39,12 @@ export default function PartsGallery() {
       <h1 className="text-section-title">Parts of a whole</h1>
 
       <Piece title="Treemap: shaded by return">
-        <InstrumentPanel title="What moved" meta="Size: share of the fund">
+        <InstrumentPanel title="Return by holding" meta="Size: share of the fund">
           <Treemap ariaLabel="Fund by sector and company" groups={FUND_GROUPS} date={FUND_DATE} period="in 1 year" />
         </InstrumentPanel>
       </Piece>
       <Piece title="Treemap: weights only">
-        <InstrumentPanel title="What it holds" meta="Share of the fund">
+        <InstrumentPanel title="Holdings" meta="Share of the fund">
           <Treemap ariaLabel="Fund weights by sector and company" groups={FUND_GROUPS} date={FUND_DATE} />
         </InstrumentPanel>
       </Piece>
@@ -54,50 +54,50 @@ export default function PartsGallery() {
         </InstrumentPanel>
       </Piece>
       <Piece title="Split: signed parts">
-        <InstrumentPanel title="Where it came from" meta="Points a year, Dec 2016 to Dec 2026">
+        <InstrumentPanel title="Return breakdown" meta="Points a year, Dec 2016 to Dec 2026">
           <SplitBar ariaLabel="Yearly return by source" unit={{ kind: 'percent' }} {...RETURN_SPLIT} />
         </InstrumentPanel>
       </Piece>
       <Piece title="Split: parts that fall short of the total">
-        <InstrumentPanel title="What it holds" meta="Percent, Dec 18, 2026">
+        <InstrumentPanel title="Holdings" meta="Percent, Dec 18, 2026">
           <SplitBar ariaLabel="10-year yield by part" unit={{ kind: 'percent' }} signed={false} {...YIELD_SPLIT} />
         </InstrumentPanel>
       </Piece>
       <div className={styles.pair}>
         <Piece title="Waterfall: contributors to a return">
-          <InstrumentPanel title="What moved it" meta="Points, Sep 18 to Dec 18, 2026">
+          <InstrumentPanel title="Return breakdown" meta="Points, Sep 18 to Dec 18, 2026">
             <Waterfall ariaLabel="Contribution to the fund's return" unit={{ kind: 'percent' }} stepUnit={{ kind: 'points' }} tone="price" {...CONTRIBUTIONS} />
           </InstrumentPanel>
         </Piece>
         <Piece title="Waterfall: from one level to another">
-          <InstrumentPanel title="What changed" meta="Inflation over 12 months">
+          <InstrumentPanel title="Change by part" meta="Inflation over 12 months">
             <Waterfall ariaLabel="Change in inflation by part" unit={{ kind: 'percent' }} stepUnit={{ kind: 'points' }} {...INFLATION_STEPS} />
           </InstrumentPanel>
         </Piece>
       </div>
       <Piece title="River: five stages">
-        <InstrumentPanel title="Where each $100 goes" meta="By where the companies earn, 2025">
-          <River ariaLabel="Where each $100 in the fund goes" unit={{ kind: 'money', currency: 'USD' }} {...RIVER} />
+        <InstrumentPanel title="Exposure per $100" meta="By where the companies earn, 2025">
+          <River ariaLabel="Exposure per $100 in the fund" unit={{ kind: 'money', currency: 'USD' }} {...RIVER} />
         </InstrumentPanel>
       </Piece>
       <Piece title="Shares over time">
-        <InstrumentPanel title="What the market was" meta="Share of its value, by sector">
+        <InstrumentPanel title="Market by sector" meta="Share of its value, by sector">
           <ShareStream ariaLabel="Sector shares of the market" parts={STREAM_PARTS} points={STREAM_POINTS} dateLabel="Shares on" defaultDate="2000-12-31" />
         </InstrumentPanel>
       </Piece>
       <Piece title="Mirror: company names, two measures on one side">
-        <InstrumentPanel title="Who depends on it" meta="Share in euros, percent">
+        <InstrumentPanel title="Revenue, costs and debt" meta="Share in euros, percent">
           <MirrorBars ariaLabel="Share of costs, debt and revenue in euros" unit={{ kind: 'percent' }} {...LEDGER} />
         </InstrumentPanel>
       </Piece>
       <div className={styles.pair}>
         <Piece title="Mirror: ages, moved by a date">
-          <InstrumentPanel title="Who lives here" meta="Share of the population">
+          <InstrumentPanel title="Population by age" meta="Share of the population">
             <AgesExample />
           </InstrumentPanel>
         </Piece>
         <Piece title="Mirror: trade">
-          <InstrumentPanel title="Bought and sold" meta="Share of output, 2025">
+          <InstrumentPanel title="Imports and exports" meta="Share of output, 2025">
             <MirrorBars ariaLabel="Goods bought and sold abroad" unit={{ kind: 'percent' }} {...TRADE} />
           </InstrumentPanel>
         </Piece>

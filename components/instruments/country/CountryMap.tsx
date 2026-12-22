@@ -142,7 +142,7 @@ export default function CountryMap({ view, currency }: { view: CountriesView; cu
         <button type="button" className={styles.playButton} aria-label={playing ? 'Pause' : 'Play the years'} onClick={() => { if (!playing && year === last) setYear(0); setPlaying(!playing) }}>
           {playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
         </button>
-        <DateSlider dates={view.years} date={view.years[year]} onChange={(date) => { setPlaying(false); setYear(view.years.indexOf(date)) }} label="Year to" />
+        <DateSlider dates={view.years} date={view.years[year]} onChange={(date) => { setPlaying(false); setYear(view.years.indexOf(date)) }} label="Year" />
       </div>
       <ChartTable caption={`Countries, ${formatInstrumentDate(view.years[year])}`} head={['Country', measure.label, colour.label]} rows={() => [...view.bubbles].sort((a, b) => b.sizes[size][year] - a.sizes[size][year]).map((bubble) => ({ key: bubble.key, cells: [bubble.name, formatInstrumentValue(bubble.sizes[size][year], measure.unit), bubble.shades[shade][year] === null ? <MissingValue key="m" reason="Not traded" /> : shadeText(bubble.shades[shade][year]!)] }))} />
     </InstrumentPanel>

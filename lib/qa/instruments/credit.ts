@@ -189,8 +189,8 @@ const factsOf = (grade: GradeKey): InstrumentFact[] => {
   return [
     { key: 'other', label: `Extra yield, ${gradeLabel(other).toLowerCase()}`, value: { number: latest(SPREADS[other]).value, unit: SPREAD } },
     { key: 'yield', label: `Yield, ${gradeLabel(grade).toLowerCase()}`, value: { number: NOW[grade], unit: EXACT } },
-    { key: 'place', label: 'Months that paid less', value: { number: HISTORY[grade]['1973'].lower, unit: { kind: 'percent', decimals: 0 } }, note: 'since 1973' },
-    { key: 'defaults', label: 'Failed to pay, 12 months', value: { number: FAILED[grade], unit: PERCENT }, note: 'Nov 2026' },
+    { key: 'place', label: 'Months with lower yields', value: { number: HISTORY[grade]['1973'].lower, unit: { kind: 'percent', decimals: 0 } }, note: 'since 1973' },
+    { key: 'defaults', label: 'Defaults, 12 months', value: { number: FAILED[grade], unit: PERCENT }, note: 'Nov 2026' },
     { key: 'due', label: 'Due by end of 2028', value: { number: DUE.all.bonds[0].amounts[grade] + DUE.all.bonds[1].amounts[grade], unit: DOLLARS } },
     { key: 'new', label: 'New bonds, December', value: { number: thisMonth.grades[at], unit: DOLLARS }, note: 'so far' },
   ]

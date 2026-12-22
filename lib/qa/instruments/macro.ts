@@ -129,7 +129,7 @@ const COMPANIONS = ([
     ['producer', 'Producer prices', 'Usually moves 3 months earlier', [[PERIODS[60], 6.8], ['2022-05', 11.1], ['2023-07', 0.6], ['2025-02', 3.3], [LAST_MONTH, 2.4]]],
     ['wages', 'Hourly wages', 'Usually moves at the same time', [[PERIODS[60], 5.2], ['2022-04', 6], ['2024-01', 4.4], [LAST_MONTH, 3.7]]],
     ['rent', 'Rents', 'Usually moves 12 months later', [[PERIODS[60], 3.3], ['2023-04', 8.3], ['2025-01', 4.6], [LAST_MONTH, 3.4]]],
-    ['households', 'What households expect', 'Usually moves at the same time', [[PERIODS[60], 5.4], ['2022-07', 6.7], ['2024-06', 3.1], ['2025-05', 3.7], [LAST_MONTH, 3.2]]],
+    ['households', 'Household expectations', 'Usually moves at the same time', [[PERIODS[60], 5.4], ['2022-07', 6.7], ['2024-06', 3.1], ['2025-05', 3.7], [LAST_MONTH, 3.2]]],
   ] as const).map(([key, name, timing, through], index) => ({
   key, name, timing, from: PERIODS[60],
   points: released(monthlySeries(PERIODS[60], { seed: 700 + index, noise: 0.13, absolute: true, decimals: 1, through }), (month) => (key === 'wages' ? jobsDay(monthsAfter(month, 1)) : releaseDay(month))),
@@ -206,10 +206,10 @@ function known(knownOn: string | null): IndicatorKnown {
     knownOn,
     until,
     facts: [
-      { key: 'previous', label: 'Month before', value: { number: before.value, unit: PERCENT }, note: `first ${percent(firstOf(before.date))}` },
+      { key: 'previous', label: 'Previous month', value: { number: before.value, unit: PERCENT }, note: `first ${percent(firstOf(before.date))}` },
       { key: 'core', label: 'Core', value: { number: core, unit: PERCENT }, note: 'no food or energy' },
       { key: 'expected', label: `Expected for ${formatInstrumentDate(following).slice(0, 3)}`, value: { number: expected, unit: PERCENT } },
-      { key: 'target', label: 'From the 2% target', value: { number: round(last(points).value - 2, 1), unit: { kind: 'points', decimals: 1 }, signed: 'neutral' } },
+      { key: 'target', label: 'Gap to 2% target', value: { number: round(last(points).value - 2, 1), unit: { kind: 'points', decimals: 1 }, signed: 'neutral' } },
       rangeFact(points, '10Y', PERCENT),
       { key: 'released', label: 'Released', value: { date: releaseDay(until) } },
     ] satisfies InstrumentFact[],
@@ -340,7 +340,7 @@ function fitOf(dots: readonly ReleaseReaction[]) {
   const slope = dots.reduce((sum, dot) => sum + (dot.surprise - mx) * (dot.move - my), 0) / dots.reduce((sum, dot) => sum + (dot.surprise - mx) ** 2, 0)
   const spread = Math.sqrt(average(dots.map((dot) => (dot.move - my - slope * (dot.surprise - mx)) ** 2)))
   const ends = [Math.min(...dots.map((dot) => dot.surprise)), Math.max(...dots.map((dot) => dot.surprise))]
-  return { label: 'Where 2 of 3 fell', points: ends.map((x) => { const y = my + slope * (x - mx); return { x, y: round(y, 4), low: round(y - spread, 4), high: round(y + spread, 4) } }) }
+  return { label: 'Middle two thirds', points: ends.map((x) => { const y = my + slope * (x - mx); return { x, y: round(y, 4), low: round(y - spread, 4), high: round(y + spread, 4) } }) }
 }
 
 const SECTORS = [

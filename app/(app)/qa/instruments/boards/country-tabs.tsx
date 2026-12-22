@@ -74,7 +74,7 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
         id="market-economy"
         label="Market and economy"
         measure={COLOURS.revenue}
-        actions={<ChoiceControl label="Market measured by" value={by} onChange={setBy} options={[{ key: 'value', label: 'Value' }, { key: 'profit', label: 'Profit' }]} />}
+        actions={<ChoiceControl label="Market measure" value={by} onChange={setBy} options={[{ key: 'value', label: 'Value' }, { key: 'profit', label: 'Profit' }]} />}
         lead={<LeadStat label={highest.name} value={percent(highest.market)} context={`of the market’s ${by}, ${percent(highest.output)} of output`} />}
       >
         <InstrumentPanel note={`Market ${formatInstrumentDate(choice.known ?? '2026-12-18')}, output ${view.sectors.year}`}>
@@ -82,24 +82,24 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
         </InstrumentPanel>
       </ResearchChapter>
       <ChapterPair>
-        <ResearchChapter id="state" label="State of the country" measure={COLOURS.dividends}>
+        <ResearchChapter id="state" label="Economic indicators" measure={COLOURS.dividends}>
           <InstrumentPanel>
             <StateRows name={countryFigures(slug).name} rows={view.state} />
           </InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter
           id="moves-with"
-          label="Moves with"
+          label="Correlation"
           measure={COLOURS.revenue}
           actions={<ChoiceControl label="Period" value={period} onChange={setPeriod} options={view.links.map((item) => ({ key: item.key, label: item.key }))} />}
         >
           <InstrumentPanel note="Weekly changes; 1 moves together, −1 opposite">
             <LeadStat label={strongest.name} value={formatInstrumentValue(strongest.value ?? 0, LINK)} context={`over ${links.label}`} />
-            <RankedBars ariaLabel="Link with others" unit={LINK} signed="neutral" max={1} rows={links.rows} miniDomain={[-1, 1]} miniLabel="1-year link, through 5 years" />
+            <RankedBars ariaLabel="Correlation with others" unit={LINK} signed="neutral" max={1} rows={links.rows} miniDomain={[-1, 1]} miniLabel="1-year link, through 5 years" />
           </InstrumentPanel>
         </ResearchChapter>
       </ChapterPair>
-      <ResearchChapter id="changed" label="Changed in 90 days" measure={COLOURS.revenue}>
+      <ResearchChapter id="changed" label="Changes, last 90 days" measure={COLOURS.revenue}>
         <InstrumentPanel title={view.recent.name} meta="Close">
           <RecentChanges recent={view.recent} />
         </InstrumentPanel>
@@ -141,19 +141,19 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
         <InstrumentPanel title="Market by company" meta={`Return ${period.period}`} note="Area: share of market value. Colour: return.">
           <Treemap ariaLabel="Market by sector and company" groups={frame.groups} date={date} period={period.period} strong={period.strong} periodInTitle />
           <div className={styles.when}>
-            <DateSlider dates={view.dates} date={date} onChange={setAsked} label="Market on" />
-            <ChoiceControl label="Return over" value={years} onChange={setYears} options={RETURN_PERIODS.map((item) => ({ key: item.key as string, label: item.key }))} />
+            <DateSlider dates={view.dates} date={date} onChange={setAsked} label="Date" />
+            <ChoiceControl label="Period" value={years} onChange={setYears} options={RETURN_PERIODS.map((item) => ({ key: item.key as string, label: item.key }))} />
           </div>
         </InstrumentPanel>
       )}
     >
       <ResearchChapter
         id="earned"
-        label="Where they earn"
+        label="Sales by region"
         measure={COLOURS.revenue}
         actions={(
           <ChoiceRow>
-            <ChoiceControl label="Order" value={sort} onChange={setSort} options={[{ key: 'value', label: 'Largest' }, { key: 'home', label: 'Most at home' }]} />
+            <ChoiceControl label="Order" value={sort} onChange={setSort} options={[{ key: 'value', label: 'Largest' }, { key: 'home', label: 'Domestic share' }]} />
             <ChoiceControl label="Measure" value={measure} onChange={setMeasure} options={[{ key: 'share', label: 'Share' }, { key: 'money', label: 'Money' }]} />
           </ChoiceRow>
         )}
@@ -165,7 +165,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
       </ResearchChapter>
       <ResearchChapter
         id="outside"
-        label="Foreign companies here"
+        label="Foreign companies"
         measure={COLOURS.dividends}
         actions={<ChoiceControl listed label="Sector" value={outside.sectors.includes(outSector) ? outSector : 'All'} options={everyOption(outside.sectors)} onChange={setOutSector} />}
       >
@@ -174,15 +174,15 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
         </InstrumentPanel>
       </ResearchChapter>
       <ChapterPair>
-        <ResearchChapter id="concentration" label="Weight of the largest" measure={COLOURS.revenue}>
+        <ResearchChapter id="concentration" label="Concentration" measure={COLOURS.revenue}>
           <InstrumentPanel meta="Of the market’s value">
-            <ChoiceRow><ChoiceControl label="Beside" value={weighed} onChange={setWeighed} options={others} /></ChoiceRow>
+            <ChoiceRow><ChoiceControl label="Compare" value={weighed} onChange={setWeighed} options={others} /></ChoiceRow>
             <SeriesChart ariaLabel="Share of the largest companies" headline="level" unit={PERCENT} key={weighed} series={concentration.series} ranges={concentration.ranges} defaultRange="All" fill="none" height="16rem" />
           </InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="owners" label="Who owns them" measure={COLOURS.dividends}>
+        <ResearchChapter id="owners" label="Ownership" measure={COLOURS.dividends}>
           <InstrumentPanel note={`Reported holdings, ${formatInstrumentDate(owners.date)}`}>
-            <ChoiceRow><ChoiceControl label="Beside" value={owned} onChange={setOwned} options={others} /></ChoiceRow>
+            <ChoiceRow><ChoiceControl label="Compare" value={owned} onChange={setOwned} options={others} /></ChoiceRow>
             <LeadStat label={owners.parts[3]} value={percent(owners.rows[0].shares[3])} context="of the whole market" />
             <SplitRows ariaLabel="Owners by kind" itemName="Company" parts={owners.parts} rows={owners.rows} written={3} />
           </InstrumentPanel>
@@ -195,7 +195,7 @@ export function CountryCompaniesTab({ slug }: { slug: CountrySlug }) {
         actions={(
           <ChoiceRow>
             <ChoiceControl listed label="Sector" value={list.sectors.includes(sector) ? sector : 'All'} options={everyOption(list.sectors)} onChange={setSector} />
-            <ChoiceControl label="Companies" value={set} onChange={(next) => { setSet(next); setSector('All') }} options={[{ key: 'based', label: 'Based here' }, { key: 'listed', label: 'Listed here' }, { key: 'earns', label: 'Earns here' }]} />
+            <ChoiceControl label="Companies" value={set} onChange={(next) => { setSet(next); setSector('All') }} options={[{ key: 'based', label: 'Based' }, { key: 'listed', label: 'Listed' }, { key: 'earns', label: 'With sales' }]} />
           </ChoiceRow>
         )}
       >
@@ -229,7 +229,7 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
         <InstrumentPanel title="Events" actions={(
           <ChoiceRow>
             <div className={styles.wideOnly}><ChoiceControl label="Days shown" value={shown} onChange={setShown} options={[{ key: '90 days', label: '90 days' }, { key: '2 weeks', label: '2 weeks' }]} /></div>
-            <ChoiceControl listed label="Show" value={lane?.label ?? 'All'} options={everyOption(view.lanes.map((item) => item.label))} onChange={setKind} />
+            <ChoiceControl listed label="Type" value={lane?.label ?? 'All'} options={everyOption(view.lanes.map((item) => item.label))} onChange={setKind} />
           </ChoiceRow>
         )}>
           <EventLanes ariaLabel="Dated events" lanes={lane ? [lane] : view.lanes} events={lane ? view.events.filter((event) => event.lane === lane.key) : view.events} from={view.from} to={view.to} today={view.today} span={shown} spans={[{ key: '90 days', from: view.from, to: view.to }, { key: '2 weeks', from: view.today, to: week }]} />
@@ -237,7 +237,7 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
       )}
     >
       <ChapterPair>
-        <ResearchChapter id="moves" label="What moves this market" measure={COLOURS.revenue}>
+        <ResearchChapter id="moves" label="Release-day moves" measure={COLOURS.revenue}>
           <InstrumentPanel note="Middle change at the close, up or down">
             <ChoiceRow>
               <ChoiceControl label="Measure" value={measure} onChange={setMeasure} options={RELEASE_MEASURES} />
@@ -258,7 +258,7 @@ export function CountryCalendarTab({ slug }: { slug: CountrySlug }) {
       </ChapterPair>
       <ResearchChapter
         id="days"
-        label="Largest days"
+        label="Largest daily moves"
         measure={COLOURS.revenue}
         actions={<ChoiceControl label="Period" value={span} onChange={setSpan} options={[{ key: '3', label: '3Y' }, { key: '10', label: '10Y' }, { key: '26', label: 'All' }]} />}
       >

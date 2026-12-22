@@ -87,12 +87,12 @@ export const HOLDING_FRAMES: DatedFrame[] = QUARTERS.map((date, index) => {
 
 export const RETURN_SPLIT: { parts: SplitPart[]; total: SplitTotal } = {
   parts: [
-    { key: 'profits', name: 'Profits grew', value: 7.4 },
-    { key: 'price', name: 'Price paid for them', value: -2.1 },
+    { key: 'profits', name: 'Profit growth', value: 7.4 },
+    { key: 'price', name: 'Valuation', value: -2.1 },
     { key: 'payouts', name: 'Payouts', value: 2.3 },
     { key: 'currency', name: 'Currency', value: -1.3 },
   ],
-  total: { name: 'My return', value: 6.3 },
+  total: { name: 'Return', value: 6.3 },
 }
 /** The parts fall 0.9 short of the total: the difference is drawn. */
 export const YIELD_SPLIT: { parts: SplitPart[]; total: SplitTotal } = {
@@ -155,7 +155,7 @@ const riverNode = (stage: string, key: string, name: string, extra: Partial<Rive
 export const RIVER: { stages: RiverStage[]; nodes: RiverNode[]; flows: RiverFlow[] } = {
   stages: [
     { key: 'fund', name: 'Fund' }, { key: 'company', name: 'Companies' }, { key: 'sector', name: 'Sectors' },
-    { key: 'country', name: 'Earned in' }, { key: 'currency', name: 'Currencies', note: 'estimate' },
+    { key: 'country', name: 'Sales' }, { key: 'currency', name: 'Currencies', note: 'estimate' },
   ],
   nodes: [
     riverNode('fund', 'fund', 'Qa World'),

@@ -34,7 +34,7 @@ export default function ReturnStory({ view, dates, windows, onChange }: {
   const period = view.to === last ? windows.find((item) => item.from === view.from)?.key ?? '' : ''
   const periods = <ChoiceControl label="Period" value={period} options={windows.map(({ key }) => ({ key, label: key }))} onChange={(key) => onChange(windows.find((item) => item.key === key)!.from, last)} analyticsId="country_return_period" />
   return (
-    <InstrumentPanel title={`${money(view.put)} invested`} meta="Payouts reinvested">
+    <InstrumentPanel title={`Growth of ${money(view.put)}`} meta="Payouts reinvested">
       <ChoiceRow place="head">{periods}</ChoiceRow>
       <SeriesChart ariaLabel={`Value of ${money(view.put)} invested`} headline="return" unit={{ kind: 'money', currency }} series={view.series} ranges={[view.range]} spans={fall ? [{ from: fall.from, to: fall.low, label: 'Worst fall' }] : []} fill="none" height="clamp(14rem, 11rem + 9vw, 18rem)" />
       <ChoiceRow place="foot">{periods}</ChoiceRow>
@@ -51,7 +51,7 @@ export default function ReturnStory({ view, dates, windows, onChange }: {
       </div>
       <div className={styles.why}>
         <p className={styles.whyHead}>
-          <strong>Where it came from</strong>
+          <strong>Return breakdown</strong>
           <span>{money(view.put)} became {money(view.worth)} by {formatInstrumentDate(view.to)}</span>
         </p>
         <SplitBar ariaLabel={`${view.total.name} by source`} unit={PERCENT} parts={view.parts} total={view.total} />

@@ -47,15 +47,15 @@ function Overview({ fund, currency, itemName }: { fund: FundOverview; currency: 
             amounts={[1_000, 10_000, 100_000]}
             bases={[{ key: 'nominal', label: 'Before inflation' }, { key: 'real', label: 'After inflation' }]}
             basisLabel="Inflation"
-            area={{ label: 'What payouts added', between: ['return', 'price'] }}
+            area={{ label: 'Added by payouts', between: ['return', 'price'] }}
           />
         )}
         rail={<ConnectedTo connections={fund.connections[currency]} miniPeriod={currency === 'EUR' ? '12 months, in euros' : '12 months, price'} />}
       >
-        <ResearchChapter id="moved" label="What moved it" measure={MEASURE.revenue}>
+        <ResearchChapter id="moved" label="Return breakdown" measure={MEASURE.revenue}>
           <InstrumentPanel><MoveSplit moves={fund.moves} periods={fund.periods} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="inside" label="What’s inside" measure={MEASURE.dividends}>
+        <ResearchChapter id="inside" label="Holdings" measure={MEASURE.dividends}>
           <InstrumentPanel><Treemap {...fund.inside[currency]} ariaLabel={itemName === 'Company' ? 'Companies by sector' : 'Bonds by borrower'} memberName={itemName} /></InstrumentPanel>
         </ResearchChapter>
         <ResearchChapter id="similar" label="Similar funds" measure={MEASURE.revenue}>
@@ -72,16 +72,16 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
   return (
     <InstrumentPage
       lead={holdings.ladder ? (
-        <InstrumentPanel title="When bonds fall due" meta="Weight by year and grade"><BondLadder {...holdings.ladder} /></InstrumentPanel>
+        <InstrumentPanel title="Bond maturities" meta="Weight by year and grade"><BondLadder {...holdings.ladder} /></InstrumentPanel>
       ) : (
-        <InstrumentPanel title="Largest, then and now"><PastHoldings groupings={holdings.past!} /></InstrumentPanel>
+        <InstrumentPanel title="Largest holdings"><PastHoldings groupings={holdings.past!} /></InstrumentPanel>
       )}
     >
       <ChapterPair>
-        <ResearchChapter id="concentration" label="How concentrated" measure={MEASURE.revenue} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
+        <ResearchChapter id="concentration" label="Concentration" measure={MEASURE.revenue} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
           <InstrumentPanel note={bonds ? undefined : `As spread as ${concentration.actsLike} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="price" label={bonds ? 'Yield' : 'Price paid'} measure={MEASURE.dividends}>
+        <ResearchChapter id="price" label={bonds ? 'Yield' : 'Valuation'} measure={MEASURE.dividends}>
           {bonds ? (
             <InstrumentPanel meta={price.measures[0].counts}>
               <SeriesChart ariaLabel="Yield and coupon" headline="level" unit={{ kind: 'percent', decimals: 2 }} series={[price.measures[0].series, price.losing!]} ranges={price.measures[0].ranges} height="15rem" />
@@ -90,7 +90,7 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
             <SwitchPanel
               metas={{ ...Object.fromEntries(price.measures.map((measure) => [measure.key, measure.counts])), losing: 'Of the weight' }}
               note={`Known for ${share(price.covered)} of the weight`}
-              choices={[{ key: 'to', label: 'Price to', options: [...price.measures, { key: 'losing', label: 'At a loss' }] }]}
+              choices={[{ key: 'to', label: 'Price ratio', options: [...price.measures, { key: 'losing', label: 'At a loss' }] }]}
               views={Object.fromEntries([
                   ...price.measures.map((measure) => [measure.key, <SeriesChart key={measure.key} ariaLabel={`Price to ${measure.label.toLowerCase()}`} headline="level" unit={{ kind: 'index' }} series={[measure.series]} ranges={measure.ranges} height="13rem" />] as const),
                   ['losing', <SeriesChart key="losing" ariaLabel="Weight in companies losing money" headline="level" unit={PERCENT} series={[price.losing!]} ranges={price.losingRanges} height="13rem" />] as const,
@@ -99,10 +99,10 @@ function Holdings({ holdings, itemName }: { holdings: FundHoldings; itemName: st
           )}
         </ResearchChapter>
       </ChapterPair>
-      <ResearchChapter id="all" label={`Every ${itemName.toLowerCase()}`} measure={MEASURE.revenue}>
+      <ResearchChapter id="all" label="All holdings" measure={MEASURE.revenue}>
         <InstrumentPanel><MembersTable ariaLabel="All holdings" itemName={itemName} columns={table.columns} rows={table.rows} others={table.others} phone={LIST_FIRST} /></InstrumentPanel>
       </ResearchChapter>
-      <ResearchChapter id="overlap" label="Shared with others" measure={MEASURE.dividends}>
+      <ResearchChapter id="overlap" label="Fund overlap" measure={MEASURE.dividends}>
         <InstrumentPanel><OverlapPanel data={holdings.overlap} itemName={bonds ? 'bonds' : 'companies'} /></InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>
@@ -114,25 +114,25 @@ function Exposure({ exposure }: { exposure: FundExposure }) {
     <InstrumentPage
       lead={(
         <SwitchPanel
-          title="Where $100 goes"
+          title="Exposure per $100"
           lead
           choices={[{ key: 'by', label: 'Country', options: exposure.paths }]}
-          views={Object.fromEntries(exposure.paths.map((path) => [path.key, <River key={path.key} ariaLabel="Where each $100 goes" unit={{ kind: 'money', currency: 'USD' }} stages={path.stages} nodes={path.nodes} flows={path.flows} start={exposure.start} />]))}
+          views={Object.fromEntries(exposure.paths.map((path) => [path.key, <River key={path.key} ariaLabel="Exposure per $100 invested" unit={{ kind: 'money', currency: 'USD' }} stages={path.stages} nodes={path.nodes} flows={path.flows} start={exposure.start} />]))}
         />
       )}
     >
       <ChapterPair>
-        <ResearchChapter id="moved-with" label="What it moved with" measure={MEASURE.revenue}>
+        <ResearchChapter id="moved-with" label="Correlation" measure={MEASURE.revenue}>
           <InstrumentPanel><MovedWith {...exposure.link} /></InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="traits" label="What it leans to" measure={MEASURE.cash}>
+        <ResearchChapter id="traits" label="Fund profile" measure={MEASURE.cash}>
           <InstrumentPanel><TraitsPanel {...exposure.traits} /></InstrumentPanel>
         </ResearchChapter>
       </ChapterPair>
-      <ResearchChapter id="currency" label="What currency did" measure={MEASURE.dividends}>
+      <ResearchChapter id="currency" label="Currency effect" measure={MEASURE.dividends}>
         <SwitchPanel
           choices={[
-            { key: 'in', label: 'Return in', options: Object.keys(exposure.currency).map((code) => ({ key: code, label: `In ${code}` })) },
+            { key: 'in', label: 'Currency', options: Object.keys(exposure.currency).map((code) => ({ key: code, label: `In ${code}` })) },
             { key: 'class', label: 'Share class', options: Object.values(exposure.currency)[0] },
           ]}
           views={Object.fromEntries(Object.entries(exposure.currency).flatMap(([code, classes]) => classes.map((item) => [
@@ -151,11 +151,11 @@ function Income({ income }: { income: FundIncome }) {
     <InstrumentPage
       lead={(
         <SwitchPanel
-          title="Paid each year"
+          title="Payouts by year"
           note={`${income.dividends.share}% came from dividends in ${income.dividends.year}`}
           measure={MEASURE.dividends}
           lead
-          choices={[{ key: 'for', label: 'For', options: income.yearly }]}
+          choices={[{ key: 'for', label: 'Basis', options: income.yearly }]}
           views={Object.fromEntries(income.yearly.map((basis) => [basis.key, <Columns key={basis.key} ariaLabel="Payouts by year" itemName="Year" unit={basis.unit} series={basis.series} items={basis.columns} totalLabel="Total" lineLabel={basis.lineLabel || undefined} height="clamp(15rem, 12rem + 8vw, 20rem)" history />]))}
         />
       )}
@@ -163,14 +163,14 @@ function Income({ income }: { income: FundIncome }) {
       <ChapterPair>
         <ResearchChapter id="capital" label="Value and payouts" measure={MEASURE.revenue}>
           <InstrumentPanel>
-            <SeriesChart ariaLabel="One share, with and without what it paid" headline="return" unit={{ kind: 'money', currency: income.currency }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
+            <SeriesChart ariaLabel="Value of one share, with and without payouts" headline="return" unit={{ kind: 'money', currency: income.currency }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
           </InstrumentPanel>
         </ResearchChapter>
-        <ResearchChapter id="record" label="Every payment" measure={MEASURE.dividends}>
-          <InstrumentPanel><HeatStrip ariaLabel="Each payment since 2007" columns={income.record.columns} rows={income.record.rows} scale={{ kind: 'states', states: PAYMENT_STATES }} /></InstrumentPanel>
+        <ResearchChapter id="record" label="Payout history" measure={MEASURE.dividends}>
+          <InstrumentPanel><HeatStrip ariaLabel="Payouts since 2007" columns={income.record.columns} rows={income.record.rows} scale={{ kind: 'states', states: PAYMENT_STATES }} /></InstrumentPanel>
         </ResearchChapter>
       </ChapterPair>
-      <ResearchChapter id="next" label="Who pays the next one" measure={MEASURE.dividends}>
+      <ResearchChapter id="next" label="Next payout" measure={MEASURE.dividends}>
         <SwitchPanel
           choices={[{ key: 'quarter', label: 'Quarter', defaultValue: income.next.quarters.at(-1)!.key, options: income.next.quarters }]}
           views={Object.fromEntries(income.next.quarters.map((quarter) => [quarter.key, <PayoutRun key={quarter.key} ariaLabel={`Payers from ${quarter.label}`} quarter={quarter} today={income.next.today} max={most} mark={income.currency === 'EUR' ? 'c' : undefined} />]))}
