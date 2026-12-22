@@ -7,7 +7,7 @@ import styles from './InstrumentPage.module.css'
 /**
  * One tab's content: the facts (on an overview), the main chart, the chapters under it and
  * the connections. On a wide screen `rail` sits beside the main chart; on a phone it ends
- * the page. `children` are `ResearchChapter`s, each with its `measure` colour, parted by
+ * the page, and the facts follow the chart so it opens in the first screen. `children` are `ResearchChapter`s, each with its `measure` colour, parted by
  * hairlines as in Fundamentals.
  *
  * Usage: `<InstrumentPage facts={facts} lead={<InstrumentPanel …/>} rail={<ConnectedTo …/>}>chapters</InstrumentPage>`

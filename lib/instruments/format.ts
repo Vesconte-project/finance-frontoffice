@@ -49,7 +49,7 @@ export function formatAxisValue(value: number, unit: InstrumentUnit): string {
     case 'percent': return `${sign}${upTo(0, 2)}%`
     case 'points':
     case 'index': return `${sign}${upTo(0, 2)}`
-    default: return formatInstrumentValue(value, unit, true)
+    default: return formatInstrumentValue(value, unit, true).replace(/\.00$/, '')
   }
 }
 

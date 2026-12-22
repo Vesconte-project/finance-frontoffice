@@ -40,3 +40,20 @@
     grid-area: 2 / 1 / auto / span 2;
   }
 }
+
+/* On a phone the chart comes straight after the band, and the facts after the chart.
+   The facts hold nothing to focus, so the reading order in the page stays theirs first. */
+@media (max-width: 767.98px) {
+  .page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .grid {
+    display: contents;
+  }
+
+  .lead {
+    order: -1;
+  }
+}

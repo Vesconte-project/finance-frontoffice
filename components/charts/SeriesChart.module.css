@@ -60,6 +60,17 @@
   margin-left: auto;
 }
 
+@media (max-width: 767.98px) {
+  .ranges {
+    --segmented-option-height: 44px;
+    margin-left: 0;
+  }
+
+  .ranges button {
+    min-width: 44px;
+  }
+}
+
 .legend,
 .gaps {
   display: flex;
