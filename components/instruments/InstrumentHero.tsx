@@ -120,7 +120,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
       id="study"
       label={label}
       lead={view.series.length > 1
-        ? <ChartHeadline view={headlineOf({ headline: 'return', series: view.series, range, unit: view.unit })} named />
+        ? <div className={styles.lines}><ChartHeadline view={headlineOf({ headline: 'return', series: view.series, range, unit: view.unit })} named /></div>
         : change ? <LeadStat value={formatInstrumentChange(change)} context={[change.period, context].filter(Boolean).join(', ')} /> : null}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings">

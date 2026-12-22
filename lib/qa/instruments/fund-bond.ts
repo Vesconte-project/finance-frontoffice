@@ -279,7 +279,7 @@ const FALLS_BY = monthlySeries('2008-01', { seed: 1409, absolute: true, noise: 0
 const holdingsHref = boardHref('fund', 'qabnd', 'holdings')
 /** Its return beside its index's, and the readings a bond fund is studied by. */
 function studyIn(currency: string): StudyView {
-  const below = fallsOf(inCurrency(PRICE, currency)).points
+  const below = fallsOf(inCurrency(REINVESTED, currency)).points
   return {
     ...begunTogether(LINES.map((line) => ({ ...line, points: inCurrency(line.points, currency) })), 'with payouts'), unit: { kind: 'money', currency },
     marks: happened('crisis', 'fewer', 'lockdowns', 'rise', 'cut', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range',
@@ -288,7 +288,7 @@ function studyIn(currency: string): StudyView {
       { key: 'duration', label: 'Duration', name: 'Fall in price if yields rise 1 point', unit: PERCENT, points: FALLS_BY, draw: 'steps', ...standing(FALLS_BY) },
       { key: 'extra', label: 'Extra yield', name: 'Yield above US government bonds as long', href: boardHref('credit', 'united-states'), unit: EXACT, points: EXTRA, draw: 'steps', ...standing(EXTRA) },
       { key: 'treasury', label: 'US Treasury', name: 'Weight lent to the US Treasury', href: holdingsHref, unit: PERCENT, points: TREASURY, draw: 'steps', ...standing(TREASURY) },
-      { key: 'below', label: 'Below high', name: 'Price below the last high', unit: PERCENT, points: below, ...standing(below) },
+      { key: 'below', label: 'Below high', name: 'Below the last high, with payouts', unit: PERCENT, points: below, ...standing(below) },
       { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: EXACT, points: GAP, ...standing(GAP) },
     ],
   }

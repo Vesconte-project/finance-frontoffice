@@ -1,6 +1,0 @@
-/* The colours of the lines, for the names above the chart: `ChartHeadline` reads them from the chart around it. */
-.lines {
-  display: contents;
-  --line-measure: var(--chapter-measure, var(--accent));
-  --line-ink: var(--text);
-}

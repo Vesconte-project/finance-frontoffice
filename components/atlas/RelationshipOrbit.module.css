@@ -322,6 +322,13 @@
   white-space: nowrap;
 }
 
+/* Raw ties leave the centre on every side, so its name stands on its own ground. */
+.centreLabel[data-scale='even'] {
+  padding: 0 0.3rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
 .lockButton {
   position: absolute;
   display: inline-flex;

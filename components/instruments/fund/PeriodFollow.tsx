@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactNode } from 'react'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
-import styles from './PeriodFollow.module.css'
 
 type Followed = { period: string; setPeriod: (key: string) => void; follow: (range: string) => void }
 const Context = createContext<Followed | null>(null)
@@ -25,5 +24,5 @@ export function usePeriodFollow(): Followed {
 
 /** The first chapter whose range the block below follows. */
 export function FollowedHero(props: Omit<ComponentProps<typeof InstrumentHero>, 'onRange'>) {
-  return <div className={styles.lines}><InstrumentHero {...props} onRange={usePeriodFollow().follow} /></div>
+  return <InstrumentHero {...props} onRange={usePeriodFollow().follow} />
 }

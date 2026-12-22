@@ -331,14 +331,14 @@ const PRICED = QAWLD_HOLDINGS.price.measures[0], IN_US = PAST.find((grouping) =>
 const holdingsHref = boardHref('fund', 'qawld', 'holdings')
 /** Its return beside its index's, and the readings a world fund is studied by. */
 function studyIn(currency: string): StudyView {
-  const price = inCurrency(PRICE, currency), paid = paidThrough(inCurrency(PAYOUTS, currency), price), below = fallsOf(price).points, ten = CONCENTRATION[0].points
+  const price = inCurrency(PRICE, currency), paid = paidThrough(inCurrency(PAYOUTS, currency), price), below = fallsOf(inCurrency(REINVESTED, currency)).points, ten = CONCENTRATION[0].points
   return {
     ...begunTogether(LINES.map((line) => ({ ...line, points: inCurrency(line.points, currency) })), 'with payouts'), unit: { kind: 'money', currency },
     marks: happened('crisis', 'lockdowns', 'ukraine', 'tariffs'), next: { label: 'Payout', date: NEXT_PAYOUT }, usualLabel: 'Usual range',
     measures: [
       { key: 'priced', label: 'Valuation', name: 'Price to earnings of the holdings', href: holdingsHref, unit: { kind: 'index' }, points: PRICED.series.points, draw: 'steps', ...standing(PRICED.series.points) },
       { key: 'paid', label: 'Payout yield', name: 'Payouts over 12 months, share of the price', href: boardHref('fund', 'qawld', 'income'), unit: { kind: 'percent', decimals: 2 }, points: paid, ...standing(paid) },
-      { key: 'below', label: 'Below high', name: 'Price below the last high', unit: PERCENT, points: below, ...standing(below) },
+      { key: 'below', label: 'Below high', name: 'Below the last high, with payouts', unit: PERCENT, points: below, ...standing(below) },
       { key: 'ten', label: 'Largest 10', name: 'Weight of the 10 largest holdings', href: holdingsHref, unit: PERCENT, points: ten, ...standing(ten) },
       { key: 'us', label: 'US weight', name: 'Weight of US companies', href: holdingsHref, unit: PERCENT, points: IN_US, ...standing(IN_US) },
       { key: 'gap', label: 'Gap to index', name: 'Return less the index, a year over 5 years', unit: { kind: 'percent', decimals: 2 }, points: GAP, ...standing(GAP) },

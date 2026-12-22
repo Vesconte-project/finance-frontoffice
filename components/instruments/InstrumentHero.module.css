@@ -1,3 +1,9 @@
+/* The names over the chart carry the colours of its lines. */
+.lines {
+  --line-measure: var(--accent);
+  --line-ink: var(--text);
+}
+
 .root {
   display: grid;
   gap: 0.5rem;
@@ -237,18 +243,25 @@
 
 /* ---- The readings: the places of the ranking card, one line each ---- */
 
+/* Every row shares the widths of the longest name and the longest value. */
 .readings {
   display: grid;
+  grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr) minmax(3.5rem, max-content);
+  column-gap: 1rem;
   margin: -0.25rem -0.625rem;
   padding: 0;
   list-style: none;
 }
 
+.readings li,
 .reading {
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) 3.5rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.reading {
   align-items: center;
-  gap: 1rem;
   width: 100%;
   min-height: 46px;
   padding: 0 0.625rem;

@@ -90,7 +90,7 @@ export default function RelationshipOrbit(props: Props) {
   }
 
   /** A tap on a company first reads it; a second tap, or a click, opens it. */
-  const open = (target: string, event: MouseEvent<HTMLAnchorElement>, touch: boolean) => {
+  const open = (target: string, event: MouseEvent<HTMLElement>, touch: boolean) => {
     if (touch && active !== target) {
       event.preventDefault()
       setActive(target)
@@ -241,7 +241,7 @@ function awayFrom(dy: number, radius: number): 'start' | 'middle' | 'end' {
 
 function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
   onLocked: (target: HTMLButtonElement) => void
-  onOpen: (symbol: string, event: MouseEvent<HTMLAnchorElement>, touch: boolean) => void
+  onOpen: (symbol: string, event: MouseEvent<HTMLElement>, touch: boolean) => void
 }) {
   const { box, centre } = geometry
   const touch = useRef(false)
@@ -288,34 +288,37 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
         const dx = Math.cos(node.angle)
         const dy = Math.sin(node.angle)
         const side = dx > 0.25 ? 'start' : dx < -0.25 ? 'end' : 'middle'
-        return (
-          <Link
-            key={node.symbol}
-            prefetch={false}
-            href={orbitHref(tie, node.symbol)}
-            className={styles.node}
-            style={labelPosition(box, node.x, node.y, 'middle', 'middle')}
-            data-state={shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off'}
-            onPointerDown={(event) => { touch.current = event.pointerType !== 'mouse' }}
-            onKeyDown={() => { touch.current = false }}
-            onPointerEnter={(event) => shared.enter(node.symbol, event)}
-            onPointerLeave={shared.leave}
-            onClick={(event) => onOpen(node.symbol, event, touch.current)}
-            onFocus={() => { if (!touch.current) shared.select(node.symbol) }}
-            onBlur={() => { if (!touch.current) shared.select(null) }}
-            aria-label={`${node.symbol}${tie?.name ? `, ${tie.name}` : ''}: ${tie ? orbitValue(tie) : node.correlation.toFixed(2)}, ${zoneName(shared.zones, node.zoneId)}`}
+        const href = orbitHref(tie, node.symbol)
+        // Over or under its ball, a name of the even orbit clears it whatever its size.
+        const lift = shared.scale === 'even' && side === 'middle' ? Math.sign(dy) * (node.radius + 11) : dy * 15
+        const props = {
+          className: styles.node,
+          style: labelPosition(box, node.x, node.y, 'middle', 'middle'),
+          'data-state': shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off',
+          onPointerDown: (event: PointerEvent) => { touch.current = event.pointerType !== 'mouse' },
+          onKeyDown: () => { touch.current = false },
+          onPointerEnter: (event: PointerEvent) => shared.enter(node.symbol, event),
+          onPointerLeave: shared.leave,
+          onClick: (event: MouseEvent<HTMLElement>) => onOpen(node.symbol, event, touch.current),
+          onFocus: () => { if (!touch.current) shared.select(node.symbol) },
+          onBlur: () => { if (!touch.current) shared.select(null) },
+          'aria-label': `${node.symbol}${tie?.name ? `, ${tie.name}` : ''}: ${tie ? orbitValue(tie) : node.correlation.toFixed(2)}, ${zoneName(shared.zones, node.zoneId)}`,
+        }
+        const name = (
+          <span
+            className={styles.ticker}
+            data-side={side}
+            style={{ '--dx': `${(dx * 17).toFixed(1)}px`, '--dy': `${lift.toFixed(1)}px` } as CSSProperties}
           >
-            <span
-              className={styles.ticker}
-              data-side={side}
-              style={{ '--dx': `${(dx * 17).toFixed(1)}px`, '--dy': `${(dy * 15).toFixed(1)}px` } as CSSProperties}
-            >
-              {node.symbol}
-            </span>
-          </Link>
+            {node.symbol}
+          </span>
         )
+        // Without a page of its own it is only read.
+        return href
+          ? <Link key={node.symbol} prefetch={false} href={href} {...props}>{name}</Link>
+          : <button key={node.symbol} type="button" {...props}>{name}</button>
       })}
-      <span className={styles.centreLabel} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
+      <span className={styles.centreLabel} data-scale={shared.scale} style={labelPosition(box, centre.x, centre.y + geometry.core + 14, 'middle', 'start')}>
         {shared.symbol}
       </span>
     </>

@@ -39,7 +39,7 @@ export default function Related({ label, name, said = name, line, connections }:
   if (!groups.length) return null
   const zones: Record<string, OrbitZone> = Object.fromEntries(groups.map(({ key }) => [key, { label: key, hue: hueOf(key) }]))
   const ties = groups.flatMap(({ key, items }) => items.map((item): OrbitCompany & { item: Connection } => ({
-    item, symbol: item.short ?? item.name, name: item.short && item.short !== item.name ? item.name : null, zoneId: key, correlation: Math.abs(item.tie!), opposite: item.tie! < 0, href: item.href, basis: item.basis,
+    item, symbol: item.short ?? item.name, name: item.short && item.short !== item.name ? item.name : null, zoneId: key, correlation: Math.abs(item.tie!), opposite: item.tie! < 0, href: item.href ?? null, basis: item.basis,
     detail: <LastYear name={item.name} mini={item.mini} change={item.change} behind={line ? { name, mini: line } : undefined} />,
   }))).sort((a, b) => b.correlation - a.correlation), against = ties.some((tie) => tie.opposite)
   return (

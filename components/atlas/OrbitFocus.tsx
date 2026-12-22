@@ -13,15 +13,15 @@ export type OrbitCompany = {
   /** How strongly it moves with the centre, 0–1. With `opposite`, how strongly it moves against it. */
   correlation: number
   opposite?: boolean
-  /** Its page, when it is not a company's relationships. */
-  href?: string
+  /** Its page, when it is not a company's relationships; null when it has none. */
+  href?: string | null
   /** Why the two are tied, in place of the region: "78% of its revenue". */
   basis?: string
   /** What it did meanwhile, under the value. */
   detail?: ReactNode
 }
 
-export const orbitHref = (tie: OrbitCompany | undefined, symbol: string) => tie?.href ?? `/stocks/${encodeURIComponent(symbol)}/relationships`
+export const orbitHref = (tie: OrbitCompany | undefined, symbol: string) => (tie?.href === undefined ? `/stocks/${encodeURIComponent(symbol)}/relationships` : tie.href)
 export const orbitValue = (tie: OrbitCompany) => `${tie.opposite ? '\u2212' : ''}${tie.correlation.toFixed(2)}`
 
 type Focus = {
@@ -98,7 +98,7 @@ export function OrbitReading({ variant }: { variant: 'aside' | 'overlay' }) {
     )
   }
   const sameRegion = reading.zoneId !== null && reading.zoneId === zoneId
-  const value = Math.max(0, Math.min(1, reading.correlation))
+  const value = Math.max(0, Math.min(1, reading.correlation)), href = orbitHref(reading, reading.symbol)
   return (
     <div className={styles.readingCard} data-variant={variant} data-orbit-reading="" aria-live="polite">
       <div className={styles.readingHead}>
@@ -123,9 +123,7 @@ export function OrbitReading({ variant }: { variant: 'aside' | 'overlay' }) {
         <span className={styles.readingEnds} aria-hidden="true"><span>0</span><span>1</span></span>
       </div>
       {reading.detail}
-      <Link prefetch={false} className={styles.readingLink} href={orbitHref(reading, reading.symbol)}>
-        Open {reading.symbol} →
-      </Link>
+      {href ? <Link prefetch={false} className={styles.readingLink} href={href}>Open {reading.symbol} →</Link> : null}
     </div>
   )
 }
