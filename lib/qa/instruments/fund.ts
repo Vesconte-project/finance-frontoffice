@@ -5,11 +5,12 @@ import type { ScatterAxis } from '../../instruments/charts-time'
 import type { DatedGrouping, Factor, FundExposure, FundHoldings, FundIncome, FundOverview, MoveGrouping, PriceMeasure } from '../../instruments/fund'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { COMPANIES, earnsOf, NOT_LISTED, PLACE_SLUGS, PLACES, REST, REST_HOMES, returnOver, round, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
+import { COMPANIES, earnsOf, NOT_LISTED, PLACE_SLUGS, PLACES, REST, REST_HOMES, returnOver, SECTORS, seedOf, stockHref, type PlaceKey, type SectorKey } from './companies'
 import { changeOver, latest, paidOver, PRICE_CHANGE, rangeFact, rangesFor, RATE_CHANGE, trendOver } from './derive'
 import { actsLike, afterInflation, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { EURO, FUND, OIL } from './shell'
+import { round, sum } from './sums'
 
 /**
  * One invented world fund, Qa World Equity ETF, and everything its page says. One price and one
@@ -23,7 +24,6 @@ const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
 const PRICE = FUND.series.find((line) => line.key === 'price')!.points
 const REINVESTED = FUND.series.find((line) => line.key === 'return')!.points
 const PAYOUTS = withPayouts(PRICE, 1.6).payouts
-const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const sectorKeys = Object.keys(SECTORS) as SectorKey[]
 const placeHref = (key: string) => (key === 'us' || PLACE_SLUGS[key as PlaceKey] ? boardHref('country', PLACE_SLUGS[key as PlaceKey]!) : undefined)
 const companiesLeft = (listed: number) => `${(FUND_COUNT - listed).toLocaleString('en-US')} other companies`

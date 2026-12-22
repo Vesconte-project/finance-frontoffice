@@ -2,10 +2,11 @@ import type { AddedInterest, BondFund, ByChoice, CreditCompanies, CreditOverview
 import type { InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import type { ViewChoice } from '../../view-params'
 import { boardHref } from './board'
-import { companyYield, type GradeKey, MATCHED, monthEnds, RECESSIONS, round, SPREADS, US, valueOn } from './bonds'
+import { companyYield, type GradeKey, MATCHED, RECESSIONS, SPREADS, US } from './bonds'
 import { COMPANIES, returnBetween, seedOf, SECTORS, stockHref, US_PRICE, type SectorKey } from './companies'
 import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver } from './derive'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
+import { byKey, lastDays, round, sum, valueOn } from './sums'
 
 /** US corporate bonds: every number is invented and follows from `bonds.ts` and the list of borrowers below. */
 
@@ -13,8 +14,6 @@ export const SPREAD: InstrumentUnit = { kind: 'points' }
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const EXACT: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const DOLLARS: InstrumentUnit = { kind: 'money-compact', currency: 'USD' }
-const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
-const byKey = <K extends string, T>(keys: readonly K[], make: (key: K) => T) => Object.fromEntries(keys.map((key) => [key, make(key)])) as Record<K, T>
 
 export const GRADES: readonly (Grade & { key: GradeKey })[] = [{ key: 'investment', label: 'Investment grade', short: 'IG' }, { key: 'high-yield', label: 'High yield', short: 'HY' }]
 const GRADE_KEYS = ['investment', 'high-yield'] as const
@@ -146,7 +145,7 @@ export const REFINANCING: CreditRefinancing = {
 
 /* ---------- Overview ---------- */
 
-const MONTHS = byKey(GRADE_KEYS, (grade) => monthEnds(SPREADS[grade]))
+const MONTHS = byKey(GRADE_KEYS, (grade) => lastDays(SPREADS[grade]))
 const middleOf = (points: readonly SeriesPoint[]) => { const sorted = points.map((point) => point.value).sort((a, b) => a - b); return round(sorted[Math.floor(sorted.length / 2)]) }
 const FIRSTS = ['1973', '1990', '2010'] as const
 const historyOf = (grade: GradeKey, first: string) => {

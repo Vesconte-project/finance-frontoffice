@@ -6,9 +6,10 @@ import { BANKS, decisionDays, policyMonths } from './banks'
 import { boardHref } from './board'
 import { US } from './bonds'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
-import { average, bell, byDate, INFLATION_12M, LAST_DAY, monthlySeries, monthsAfter, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, round, seeded, WORLD_SHARES } from './economy'
+import { bell, INFLATION_12M, LAST_DAY, monthlySeries, POLICY_MIDDLE, POLICY_RATE, quantile, RATE_CHANGED, RATE_MONTH, seeded, WORLD_SHARES } from './economy'
 import { DOLLAR_PRICE, GOLD_PRICE } from './prices'
 import { dailySeries } from './seed'
+import { average, byDate, monthsAfter, round } from './sums'
 
 /** Example data for the Federal Reserve. Every number is invented; what follows from another number is worked out from it. */
 

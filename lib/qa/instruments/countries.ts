@@ -4,14 +4,13 @@ import { policyOn } from './banks'
 import { boardHref } from './board'
 import { INFLATION_12M } from './economy'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded } from './seed'
+import { round } from './sums'
 
 /**
  * The invented world behind the country boards: one line for each country, with real names,
  * made-up figures of the right size, and one path a year for each measure that ends on the
  * figure in the table. The country pages read their own line from here.
  */
-
-const round = (value: number, digits = 1) => Number(value.toFixed(digits))
 
 type Line = readonly [
   key: string, name: string, code: string, region: string, longitude: number, latitude: number, currency: string,
@@ -70,7 +69,7 @@ const TYPED: readonly Line[] = [
 const LINES: readonly Line[] = TYPED.map((line) => {
   const own = [...line] as unknown as { -readonly [Key in keyof Line]: Line[Key] }
   const policy = policyOn(line[6], LAST_DAY)
-  if (policy !== null) own[13] = round(policy)
+  if (policy !== null) own[13] = round(policy, 1)
   if (line[0] === 'united-states') own[11] = INFLATION_12M.at(-1)!.value
   return own
 })
@@ -160,9 +159,9 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>, 
     // In US$ first, then what the reader's currency adds.
     const inDollars = own[key]
       ? own[key].yearReturns('USD')
-      : SHARED.map((shared, index) => (index === YEARS.length - 1 ? year : round(shared * (0.75 + random() * 0.5) + (random() - 0.48) * 26)))
-    const made = own[key] ? own[key].yearReturns(currency) : inDollars.map((change, index) => round(((1 + change / 100) * (1 + dollar[index] / 100) - 1) * 100))
-    const five = own[key] ? own[key].fiveYears(currency) : round(((1 + fiveYears / 100) * (1 + (dollar.slice(-5).reduce((sum, change) => sum + change, 0) / 500)) - 1) * 100)
+      : SHARED.map((shared, index) => (index === YEARS.length - 1 ? year : round(shared * (0.75 + random() * 0.5) + (random() - 0.48) * 26, 1)))
+    const made = own[key] ? own[key].yearReturns(currency) : inDollars.map((change, index) => round(((1 + change / 100) * (1 + dollar[index] / 100) - 1) * 100, 1))
+    const five = own[key] ? own[key].fiveYears(currency) : round(((1 + fiveYears / 100) * (1 + (dollar.slice(-5).reduce((sum, change) => sum + change, 0) / 500)) - 1) * 100, 1)
     // The size of a market a year back is what it is now less that year's return and some new listings.
     const values: number[] = [value]
     for (let index = YEARS.length - 1; index > 0; index -= 1) values.unshift(Math.max(0.004, values[0] / (1 + inDollars[index] / 100) / (1.005 + random() * 0.02)))
@@ -171,7 +170,7 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>, 
     const tenYearPath = tenYear === null ? YEARS.map(() => null) : yearly(seed + 4, tenYear, 0.7, 0.86, { 2019: -1.3, 2020: -1.7, 2021: -1.2, 2008: 0.9 })
     const history: Record<string, Path> = {
       year: [...made],
-      fiveYears: made.map((_, index) => (index < 4 ? null : index === made.length - 1 ? five : round((Math.pow(made.slice(index - 4, index + 1).reduce((all, change) => all * (1 + change / 100), 1), 1 / 5) - 1) * 100))),
+      fiveYears: made.map((_, index) => (index < 4 ? null : index === made.length - 1 ? five : round((Math.pow(made.slice(index - 4, index + 1).reduce((all, change) => all * (1 + change / 100), 1), 1 / 5) - 1) * 100, 1))),
       value: values.map((item) => round(item * 1e12, 0)),
       priced: yearly(seed + 5, priced, 4.4, 0.72, { 2008: -4, 2020: 4 }),
       paid: yearly(seed + 6, paid, 0.7, 0.8, { 2008: 1.6 }).map((item) => Math.max(0.4, item!)),
@@ -181,10 +180,10 @@ export function countriesView(currency: string, own: Record<string, OwnMarket>, 
       output: YEARS.map((_, index) => round(output * 1e12 * Math.pow(1.043, index - YEARS.length + 1), 0)),
       policy: yearly(seed + 3, policy, 0.9, 0.85, { 2020: -1.8, 2021: -1.8 }).map((item) => Math.max(-0.8, item!)),
       tenYear: tenYearPath,
-      real: tenYearPath.map((item, index) => (item === null ? null : round(item - inflationPath[index]!))),
-      debt: YEARS.map((_, index) => round(debt * (0.62 + 0.38 * (index / (YEARS.length - 1))) + (random() - 0.5) * (index === YEARS.length - 1 ? 0 : 5))),
-      gap: yearly(seed + 8, round(-3.2 + (random() - 0.4) * 5), 1.6, 0.6, { 2009: -3, 2020: -5.5 }),
-      interest: yearly(seed + 9, round(debt * 0.055 + policy * 0.4), 1, 0.85).map((item) => Math.max(0.6, item!)),
+      real: tenYearPath.map((item, index) => (item === null ? null : round(item - inflationPath[index]!, 1))),
+      debt: YEARS.map((_, index) => round(debt * (0.62 + 0.38 * (index / (YEARS.length - 1))) + (random() - 0.5) * (index === YEARS.length - 1 ? 0 : 5), 1)),
+      gap: yearly(seed + 8, round(-3.2 + (random() - 0.4) * 5, 1), 1.6, 0.6, { 2009: -3, 2020: -5.5 }),
+      interest: yearly(seed + 9, round(debt * 0.055 + policy * 0.4, 1), 1, 0.85).map((item) => Math.max(0.6, item!)),
     }
     const now = Object.fromEntries(Object.entries(history).map(([measure, path]) => [measure, path.at(-1)!]))
     rows.push({ key, name, href: countryHref(key), region, values: now, history, ...(tenYear === null ? { missing: 'Not traded' } : {}) })

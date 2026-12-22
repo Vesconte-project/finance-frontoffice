@@ -1,10 +1,10 @@
 import type { HistoryView, HistoryViews } from '../../instruments/fund'
 import type { InstrumentSeries, SeriesPoint, SeriesRange } from '../../instruments/view'
-import { round } from './companies'
 import { PRICE_CHANGE } from './derive'
 import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { LAST_DAY } from './seed'
 import { EURO_PRICE } from './prices'
+import { round } from './sums'
 
 /** What the example fund, bond fund and index share: currencies, prices of consumers, ranges begun together. */
 

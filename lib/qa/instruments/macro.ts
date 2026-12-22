@@ -11,11 +11,10 @@ import { weightIn } from './companies'
 import { TEN_YEAR, US } from './bonds'
 import { countryFigures, inflationPath } from './countries'
 import { changeOver, PRICE_CHANGE, RATE_CHANGE, rangeFact, rangesFor, STATISTIC_CHANGE, trendOver, type ChangeStyle } from './derive'
-import {
-  average, bell, byDate, CORE_12M, CORE_INDEX, EXPECTED_INFLATION, INFLATION_12M, jobsDay, LAST_MONTH, monthlySeries, monthsAfter, POLICY_MIDDLE, PRICE_INDEX, quantile, releaseDay, round, seeded, TODAY,
-} from './economy'
+import { bell, CORE_12M, CORE_INDEX, EXPECTED_INFLATION, INFLATION_12M, jobsDay, LAST_MONTH, monthlySeries, POLICY_MIDDLE, PRICE_INDEX, quantile, releaseDay, seeded, TODAY } from './economy'
 import { DOLLAR_PRICE, FUND_PRICE, OIL_PRICE } from './prices'
 import { LAST_DAY } from './seed'
+import { average, byDate, monthsAfter, round } from './sums'
 
 /** Example data for US inflation. Every number is invented; what follows from another number is worked out from it. */
 
@@ -379,7 +378,7 @@ export const INFLATION_MENTIONS: IndicatorMentions = {
   passages: Object.fromEntries(PHRASES.map(([phrase], at) => [phrase, Object.fromEntries(NAMING.map(([sector, , , company], order) => [sector, WORDS[phrase].map((words, index): Mention => ({
     key: `${phrase}-${sector}-${index}`,
     company: index === 0 ? nameOf(company) : `Qa ${company} ${['Holdings', 'Group'][index - 1]}`,
-    href: `/stocks/${codeOf(company)}${['', 'H', 'G'][index]}`,
+    href: `/stocks/${codeOf(company)}${['', 'XH', 'XG'][index]}`,
     filing: index === 1 ? 'Quarterly report' : 'Yearly report',
     date: `2026-${['11', '10', '08'][index]}-${String(6 + ((order * 3 + at * 5) % 20)).padStart(2, '0')}`,
     words,

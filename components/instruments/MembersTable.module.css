@@ -69,25 +69,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.table thead button {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-small);
-  font-size: 0.8125rem;
-  cursor: pointer;
-}
-
-.table thead button:hover,
-.table th[aria-sort] button {
-  color: var(--text);
-}
-
-.table button:focus-visible,
 .table a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

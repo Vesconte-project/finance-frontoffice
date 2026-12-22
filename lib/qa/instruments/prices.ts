@@ -1,5 +1,6 @@
 import type { SeriesPoint } from '../../instruments/view'
 import { dailySeries, LAST_DAY } from './seed'
+import { round } from './sums'
 
 /**
  * The prices that more than one page names: the euro in every currency, oil, gold and the
@@ -28,8 +29,6 @@ export const FUND_PRICE = dailySeries('2007-03-01', {
   seed: 53, noise: 0.018,
   through: [['2007-03-01', 40], ['2009-03-09', 19], ['2015-05-20', 62], ['2016-02-11', 51], ['2020-02-19', 81], ['2020-03-23', 54], ['2021-12-30', 107], ['2022-10-12', 78], [LAST_DAY, 131]],
 })
-
-const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 
 /* ---------- Currencies ---------- */
 

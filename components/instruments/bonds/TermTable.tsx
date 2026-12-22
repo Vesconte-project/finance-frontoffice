@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { RangeMark } from '@/components/instruments/FactStrip'
+import SortHead from '@/components/instruments/SortHead'
 import type { TermRow } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -26,12 +27,9 @@ export default function TermTable({ rows, ariaLabel }: { rows: readonly TermRow[
         <thead>
           <tr>
             {COLUMNS.map((column) => (
-              <th key={column.key} scope="col" aria-sort={sort.key === column.key ? (sort.down ? 'descending' : 'ascending') : undefined}>
-                <button type="button" className={styles.sort} aria-label={column.label} onClick={() => setSort((now) => (now.key === column.key ? { key: column.key, down: !now.down } : { key: column.key, down: column.key !== 'term' }))}>
-                  {'short' in column ? <><span className={styles.long}>{column.label}</span><span className={styles.short}>{column.short}</span></> : column.label}
-                  <span aria-hidden="true">{sort.key === column.key ? (sort.down ? '\u2193' : '\u2191') : ''}</span>
-                </button>
-              </th>
+              <SortHead key={column.key} label={column.label} sorted={sort.key === column.key ? (sort.down ? 'down' : 'up') : null} onSort={() => setSort((now) => (now.key === column.key ? { key: column.key, down: !now.down } : { key: column.key, down: column.key !== 'term' }))}>
+                {'short' in column ? <><span className={styles.long}>{column.label}</span><span className={styles.short}>{column.short}</span></> : column.label}
+              </SortHead>
             ))}
           </tr>
         </thead>

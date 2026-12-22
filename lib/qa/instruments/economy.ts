@@ -1,17 +1,13 @@
 import type { SeriesPoint } from '../../instruments/view'
-import { monthsAfter, POLICY_MIDDLE, POLICY_RATE, RATE_CHANGED, RATE_MONTH } from './banks'
+import { POLICY_MIDDLE, POLICY_RATE, RATE_CHANGED, RATE_MONTH } from './banks'
 import { LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
+import { monthsAfter, round } from './sums'
 
 /**
  * What the pages about the economy share: prices, shares of the world and the days figures
  * come out. The one home of US inflation. Policy rates are in banks.ts, yields in bonds.ts.
  */
 
-export const round = (value: number, digits = 2): number => {
-  const text = Number(value.toFixed(digits))
-  return text === 0 ? 0 : text
-}
-export const average = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length
 export function quantile(values: readonly number[], share: number): number {
   const sorted = [...values].sort((a, b) => a - b)
   const at = (sorted.length - 1) * share
@@ -20,8 +16,6 @@ export function quantile(values: readonly number[], share: number): number {
 }
 /** Near a bell curve, middle 0 and usual size 1. */
 export const bell = (random: () => number) => (random() + random() + random() + random() + random() + random() - 3) * Math.SQRT2
-/** The value in force on a month: a monthly series read by date. */
-export const byDate = (points: readonly SeriesPoint[]) => new Map(points.map((point) => [point.date, point.value]))
 
 /* ---------- Prices ---------- */
 
@@ -89,4 +83,4 @@ export function jobsDay(month: string): string {
   return `${month}-${String(day).padStart(2, '0')}`
 }
 
-export { LAST_DAY, LAST_MONTH, monthsAfter, POLICY_MIDDLE, POLICY_RATE, RATE_CHANGED, RATE_MONTH, monthlySeries, seeded, weeklySeries }
+export { LAST_DAY, LAST_MONTH, POLICY_MIDDLE, POLICY_RATE, RATE_CHANGED, RATE_MONTH, monthlySeries, seeded, weeklySeries }

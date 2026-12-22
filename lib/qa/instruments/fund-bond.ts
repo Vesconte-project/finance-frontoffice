@@ -4,11 +4,12 @@ import type { DotItem, DotMeasure, MemberColumn, MemberRow } from '../../instrum
 import type { FundHoldings, FundOverview, MoveGrouping } from '../../instruments/fund'
 import type { InstrumentSeries, InstrumentUnit } from '../../instruments/view'
 import { boardHref } from './board'
-import { round, stockHref } from './companies'
+import { stockHref } from './companies'
 import { changeOver, latest, paidOver, PRICE_CHANGE, rangeFact, rangesFor, RATE_CHANGE } from './derive'
 import { PERIODS } from './fund'
 import { actsLike, changeSince, historyViews, inCurrency, rangeStart } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
+import { round, sum } from './sums'
 
 /** One invented bond fund, Qa US Bond ETF: the same page, led by when its bonds fall due. */
 
@@ -21,7 +22,6 @@ const PERCENT: InstrumentUnit = { kind: 'percent' }
 const EXACT: InstrumentUnit = { kind: 'percent', decimals: 2 }
 const COUNT = 10_842
 const DURATION = 6.1
-const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 
 /* ---------- The bonds ---------- */
 

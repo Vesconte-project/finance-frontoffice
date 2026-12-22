@@ -4,11 +4,12 @@ import type { DotRow } from '../../instruments/charts-rows'
 import type { InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../../instruments/view'
 import { withViewParam, type ViewChoice } from '../../view-params'
 import { boardHref } from './board'
-import { extraOver, HOMES, monthEnds, nameOf, NEIGHBOURS, POLICY, REAL, round, SPREADS, TERMS, US, valueOn, worldYields, yieldOn, type TermKey } from './bonds'
+import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, SPREADS, TERMS, US, worldYields, yieldOn, type TermKey } from './bonds'
 import { COMPANIES, SECTORS, seedOf, stockHref, type SectorKey } from './companies'
 import { changeOver, latest, RATE_CHANGE, rangeFact, rangeOver, rangesFor, STATISTIC_CHANGE, trendOver } from './derive'
 import { INFLATION_12M } from './economy'
 import { LAST_DAY, monthlySeries, seeded } from './seed'
+import { byDate, byKey, lastDays, monthEnds, round, valueOn } from './sums'
 
 /** US government bonds: every number is invented and follows from `bonds.ts`. */
 
@@ -24,7 +25,6 @@ const line = (key: string, label: string, points: readonly SeriesPoint[], ranges
   const series = { key, label, points: lighter(points) }
   return { key, label, series, ranges: rangesFor([series], ranges, RATE_CHANGE) }
 }
-const byKey = <K extends string, T>(keys: readonly K[], make: (key: K) => T) => Object.fromEntries(keys.map((key) => [key, make(key)])) as Record<K, T>
 const minus = (long: readonly SeriesPoint[], short: readonly SeriesPoint[]) => long.map((point, index) => ({ date: point.date, value: round(point.value - short[index].value) }))
 
 /* ---------- The band ---------- */
@@ -98,7 +98,7 @@ export const OVERVIEW: YieldsOverview = {
 /* ---------- Curve ---------- */
 
 const termOf = ([key, label, name, at]: (typeof TERMS)[number]): CurveTerm => ({ key, label, name, at })
-const ENDS = monthEnds(US['10y']).map((point) => point.date)
+const ENDS = lastDays(US['10y']).map((point) => point.date)
 const snapshots = (curve: Partial<Record<TermKey, readonly SeriesPoint[]>>, dates: readonly string[]): CurveSnapshot[] => {
   const by = Object.entries(curve).map(([key, points]) => [key, new Map(points.map((point) => [point.date, point.value]))] as const)
   return dates.map((date) => ({ date, values: Object.fromEntries(by.map(([key, values]) => [key, values.get(date) ?? null])) }))
@@ -175,8 +175,8 @@ const EARNED: Record<string, { seed: number; through: [string, number][]; ahead:
   energy: { seed: 2017, ahead: 0.2, through: [['1990-01', 7.4], ['1998-12', 4.4], ['2006-06', 10.4], ['2009-03', 9], ['2011-09', 11.4], ['2016-02', 1.2], ['2018-12', 7.4], ['2020-10', 0.6], ['2022-10', 14.6], ['2026-11', 8.1]] },
   utilities: { seed: 2027, ahead: 0.4, through: [['1990-01', 8.6], ['2000-03', 7.6], ['2003-01', 9.8], ['2007-06', 5.6], ['2009-03', 9.4], ['2016-06', 4.6], ['2021-12', 4.6], ['2026-11', 5.3]] },
 }
-const tenByMonth = new Map(monthEnds(US['10y']).map((point) => [point.date.slice(0, 7), point.value]))
-const monthly = (points: readonly SeriesPoint[]) => monthEnds(points).map((point) => ({ date: point.date.slice(0, 7), value: point.value })).filter(({ date }) => date <= '2026-11')
+const tenByMonth = byDate(monthEnds(US['10y']))
+const monthly = (points: readonly SeriesPoint[]) => monthEnds(points).filter(({ date }) => date <= '2026-11')
 const NOMINAL: InstrumentSeries = { key: 'nominal', label: '10-year yield', points: monthly(US['10y']) }
 const REAL_TEN: InstrumentSeries = { key: 'real', label: '10-year after inflation', points: monthly(REAL['10y']) }
 const earningsOf = (key: string, expected: boolean): EarningsView => {

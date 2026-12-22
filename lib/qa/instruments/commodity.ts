@@ -6,12 +6,12 @@ import type { Exposure } from '../../instruments/currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../../instruments/view'
 import { boardHref } from './board'
-import { monthEnds } from './currency'
 import { changeFact, changeOver, latest, PRICE_CHANGE, rangeFact, rangesFor, trendOver, usualMove } from './derive'
 import { EURO_INFLATION, INFLATION_12M as INFLATION, PRICE_INDEX } from './economy'
-import { GOLD_PRICE, OIL_PRICE as wti } from './prices'
+import { DOLLAR_PRICE, GOLD_PRICE, OIL_PRICE as wti } from './prices'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, weeklySeries } from './seed'
 import { FUND, OIL } from './shell'
+import { average, monthEnds, monthsAfter, round } from './sums'
 
 /**
  * Three commodities in one invented world: oil (energy), gold (a precious metal) and wheat (a
@@ -20,8 +20,6 @@ import { FUND, OIL } from './shell'
  * tests/currency-commodity-fixtures.test.ts checks the sums.
  */
 
-const round = (value: number, digits = 2) => Number(value.toFixed(digits))
-const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const USD: InstrumentUnit = { kind: 'money', currency: 'USD' }
 
@@ -30,10 +28,6 @@ function lines(points: readonly SeriesPoint[], label: string, keys: Parameters<t
   return { series, ranges: rangesFor(series, keys, style) }
 }
 const bySum = <T,>(rows: readonly T[], value: (row: T) => number) => [...rows].sort((a, b) => value(b) - value(a))
-const monthsBack = (month: string, count: number) => {
-  const [year, number] = month.split('-').map(Number)
-  return new Date(Date.UTC(year, number - 1 - count, 1)).toISOString().slice(0, 7)
-}
 
 /* ---------- Prices ---------- */
 
@@ -49,12 +43,12 @@ const level = new Map(PRICE_INDEX.map((point) => [point.date, point.value]))
 const now = level.get(LAST_MONTH)!
 /** In the money of the last month prices are known for. */
 const afterInflation = (points: readonly SeriesPoint[]) => points.map((point) => ({ date: point.date, value: round((point.value * now) / (level.get(point.date.slice(0, 7)) ?? now)) }))
-const average = (points: readonly SeriesPoint[]) => {
+const monthlyMeans = (points: readonly SeriesPoint[]) => {
   const months = new Map<string, number[]>()
   for (const point of points) months.set(point.date.slice(0, 7), [...(months.get(point.date.slice(0, 7)) ?? []), point.value])
-  return [...months].map(([date, values]) => ({ date, value: round(mean(values)) }))
+  return [...months].map(([date, values]) => ({ date, value: round(average(values)) }))
 }
-const oilMonths = average(wti)
+const oilMonths = monthlyMeans(wti)
 
 const said = (grade: Grade): Pick<InstrumentIdentity, 'value' | 'change'> => ({
   value: { value: latest(PRICE[grade]).value, unit: USD, dateLabel: 'Spot, daily close', date: LAST_DAY },
@@ -114,13 +108,13 @@ function stocksView(points: readonly SeriesPoint[]): StocksView {
     weeks: points.slice(-26).map((point, index) => {
       const at = points.length - 26 + index
       const usual = sameWeek(points, point.date).filter((item) => item.index > 0).map((item) => points[item.index].value - points[item.index - 1].value)
-      return { key: point.date, label: formatInstrumentDate(point.date).replace(/, \d+$/, ''), name: `Week to ${formatInstrumentDate(point.date)}`, values: [round(point.value - points[at - 1].value, 1)], tick: round(mean(usual), 1) }
+      return { key: point.date, label: formatInstrumentDate(point.date).replace(/, \d+$/, ''), name: `Week to ${formatInstrumentDate(point.date)}`, values: [round(point.value - points[at - 1].value, 1)], tick: round(average(usual), 1) }
     }),
   }
 }
 const allStocks = (Object.keys(PRODUCTS) as (keyof typeof PRODUCTS)[]).map((product, order) => [product, stocksOf(product, order)] as const)
 export const US_CRUDE = allStocks[0][1].us
-const usualStocks = mean(sameWeek(US_CRUDE, latest(US_CRUDE).date).map((item) => item.value))
+const usualStocks = average(sameWeek(US_CRUDE, latest(US_CRUDE).date).map((item) => item.value))
 
 /* ---------- Overview ---------- */
 
@@ -171,7 +165,6 @@ function seasonOf(points: readonly SeriesPoint[], years: number): CommodityOverv
 }
 
 const bonds = dailySeries('2007-03-01', { seed: 1051, noise: 0.007, through: [['2007-03-01', 71], ['2008-11-03', 69], ['2012-08-01', 92], ['2016-07-08', 101], ['2018-11-08', 97], ['2020-08-05', 113], ['2022-10-20', 86], ['2024-09-16', 96], [LAST_DAY, 99]] })
-const dollar = dailySeries('1995-01-03', { seed: 1061, noise: 0.008, through: [['1995-01-03', 91], ['2002-02-01', 113], ['2008-04-01', 86], ['2011-08-01', 85], ['2016-12-15', 118], ['2022-10-14', 128], ['2025-06-30', 119], [LAST_DAY, 124]] })
 const quarterEnds = (points: readonly SeriesPoint[]) => monthEnds(points).filter((point) => Number(point.date.slice(5)) % 3 === 0 && point.date < '2026-12')
 const quarterName = (month: string) => `Q${Number(month.slice(5)) / 3} ${month.slice(0, 4)}`
 const inflationOf = new Map(INFLATION.map((point) => [point.date, point.value]))
@@ -181,7 +174,7 @@ function quarterDots(points: readonly SeriesPoint[], other: readonly SeriesPoint
   const own = new Map(quarterEnds(points).map((point) => [point.date, point.value])), others = quarterEnds(other)
   return others.slice(1).map((point, index) => ({
     key: point.date, name: quarterName(point.date), x: round((point.value / others[index].value - 1) * 100, 1), y: round((own.get(point.date)! / own.get(others[index].date)! - 1) * 100, 1),
-    filled: mean([0, 1, 2].map((back) => inflationOf.get(monthsBack(point.date, back))!)) > HIGH_INFLATION,
+    filled: average([0, 1, 2].map((back) => inflationOf.get(monthsAfter(point.date, -back))!)) > HIGH_INFLATION,
   }))
 }
 
@@ -225,7 +218,7 @@ export function oilOverview(grade: Grade): CommodityOverview {
       price: lines(recent(price), grade, SHORT),
       by: [
         { key: 'stocks', label: 'Stocks', unit: 'US crude, million barrels', view: lines(recent(US_CRUDE), 'US crude stocks', SHORT, { unit: 'percent', tone: 'neutral' }) },
-        { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(dollar), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
+        { key: 'dollar', label: 'Dollar', unit: 'US dollar by trade, index', view: lines(recent(DOLLAR_PRICE), 'US dollar', SHORT, { unit: 'percent', tone: 'neutral' }) },
       ],
     },
     falls: { asTraded: fallsOf(price), afterInflation: fallsOf(real) },
@@ -280,7 +273,7 @@ const flow = (seed: number, through: readonly (readonly [string, number])[], sea
   .map((point) => ({ date: point.date, value: round(point.value + season * Math.cos(((Number(point.date.slice(5)) - 8) / 12) * 2 * Math.PI)) }))
 const eiaUse = flow(1103, [['2019-01', 100], ['2020-01', 98], ['2020-04', 81], ['2020-10', 95.5], ['2021-12', 100.5], ['2023-12', 102.6], ['2025-12', 104], ['2027-12', 105.9]], 0.7)
 const eiaSupply = flow(1109, [['2019-01', 100.6], ['2020-03', 100.8], ['2020-06', 88], ['2021-06', 95], ['2022-12', 101.2], ['2024-06', 102.4], ['2025-12', 105.9], ['2027-12', 106.6]])
-const yearMean = (points: readonly SeriesPoint[], year: string) => mean(points.filter((point) => point.date.startsWith(year)).map((point) => point.value))
+const yearMean = (points: readonly SeriesPoint[], year: string) => average(points.filter((point) => point.date.startsWith(year)).map((point) => point.value))
 const TARGETS = ['2020', '2021', '2022', '2023', '2024', '2025', '2026', '2027']
 
 export const OIL_SUPPLY: EnergySupply = {
@@ -314,12 +307,12 @@ const goldTonnes = QUARTERS.map((_, index) => BOUGHT.map(([from, to, stray]) => 
 goldTonnes[5][0] = 251
 goldTonnes[5][4] = 428
 const OUNCES = 32_150.7
-const goldQuarter = (quarter: string) => mean(GOLD_PRICE.filter((point) => point.date.slice(0, 7) > monthsBack(quarter, 3) && point.date.slice(0, 7) <= quarter).map((point) => point.value))
+const goldQuarter = (quarter: string) => average(GOLD_PRICE.filter((point) => point.date.slice(0, 7) > monthsAfter(quarter, -3) && point.date.slice(0, 7) <= quarter).map((point) => point.value))
 const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
 const buyerItems = (values: readonly (readonly number[])[]): ColumnItem[] => QUARTERS.map((quarter, index) => ({
   key: quarter, label: `Q${Number(quarter.slice(5)) / 3} '${quarter.slice(2, 4)}`, name: quarterName(quarter), values: values[index], total: total(values[index]),
 }))
-const goldUse: SeriesPoint[] = [...QUARTERS.map((quarter, index) => ({ date: quarter, value: total(goldTonnes[index]) })), ...[1118, 1126, 1105, 1121, 1140].map((value, index) => ({ date: monthsBack('2026-12', -3 * index), value }))]
+const goldUse: SeriesPoint[] = [...QUARTERS.map((quarter, index) => ({ date: quarter, value: total(goldTonnes[index]) })), ...[1118, 1126, 1105, 1121, 1140].map((value, index) => ({ date: monthsAfter('2026-12', 3 * index), value }))]
 const goldSupply: SeriesPoint[] = goldUse.map((point, index) => ({ date: point.date, value: Math.round(1090 + index * 4.4 + (index % 4 === 0 ? -48 : index % 4 === 2 ? 36 : 6) - (index === 5 ? 90 : 0)) }))
 const MINES: readonly (readonly [name: string, place: string, start: number, tonnes: number, built: boolean, code: string])[] = [
   ['Qa Cedar', 'Ghana', 2027, 12.4, true, 'QAGM'], ['Qa Falcon Ridge', 'Canada', 2028, 15.8, true, 'QACU'], ['Qa Lantern', 'Australia', 2027, 8.1, true, 'QAGM'], ['Qa Juniper', 'Peru', 2029, 14.2, false, 'QAAM'],
@@ -347,7 +340,7 @@ export const GOLD_SUPPLY: MetalSupply = {
 const CROPS = Array.from({ length: 25 }, (_, index) => 2002 + index)
 const cropName = (year: number | string) => `${year}/${String(Number(year) + 1).slice(2)}`
 const realWheat = afterInflation(WHEAT_PRICE)
-const cropPrice = (year: number) => round(mean(realWheat.filter((point) => point.date >= `${year}-07` && point.date <= `${year + 1}-06`).map((point) => point.value)), 0)
+const cropPrice = (year: number) => round(average(realWheat.filter((point) => point.date >= `${year}-07` && point.date <= `${year + 1}-06`).map((point) => point.value)), 0)
 function scarcity(seed: number, middle: number, slope: number, stray: number): ScatterItem[] {
   const random = seeded(seed)
   return CROPS.map((year) => ({ key: String(year), name: cropName(year), x: round(middle - slope * Math.log(cropPrice(year) / 300) + (random() - 0.5) * stray, 1), y: cropPrice(year), standsOut: [2007, 2016, 2022].includes(year) }))
@@ -364,7 +357,7 @@ const cropOf = (year: number) => cropSupply.find((point) => point.date === `${ye
 
 const YEAR_MONTHS: HeatColumn[] = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((label) => ({ key: label, label, short: label[0] }))
 const LAST_YEAR: HeatColumn[] = Array.from({ length: 12 }, (_, index) => {
-  const month = monthsBack(LAST_MONTH, 11 - index), label = YEAR_MONTHS[Number(month.slice(5)) - 1].label
+  const month = monthsAfter(LAST_MONTH, index - 11), label = YEAR_MONTHS[Number(month.slice(5)) - 1].label
   return { key: month, label, short: label[0], date: month }
 })
 /** Months of planting and of harvest, 1 to 12, and the crop's condition today. */
@@ -438,7 +431,7 @@ const AHEAD: readonly (readonly [code: string, ...years: (readonly [share: numbe
   ['QAPQ', [47, 70.6], [22, 68.8], [6, 67.1]], ['QACJ', [33, 72.2], [15, 70.9], [4, 68.4]], ['QABZ', [19, 70.1], [8, 69.3], [0, 0]],
 ]
 const SEASONS = Array.from({ length: 35 }, (_, index) => `${2018 + Math.floor(index / 4)}-${String(((index % 4) + 1) * 3).padStart(2, '0')}`)
-const oilQuarter = SEASONS.map((quarter) => ({ date: quarter, value: round(mean([0, 1, 2].map((back) => oilMonths.find((point) => point.date === monthsBack(quarter, back))!.value))) }))
+const oilQuarter = SEASONS.map((quarter) => ({ date: quarter, value: round(average([0, 1, 2].map((back) => oilMonths.find((point) => point.date === monthsAfter(quarter, -back))!.value))) }))
 /** Margin over the quarters: a level, what US$10 of oil does to it, how many quarters later, and the lockdowns of 2020. */
 function marginOf(code: string, role: string, seed: number, base: number, perTen: number, later: number, lockdown: number): MarginPanel {
   const random = seeded(seed)
@@ -470,7 +463,7 @@ function follows(share: number, later: number, slow: number, seed: number, noise
   return oilMonths.flatMap((point, index) => {
     if (point.date < '2006-01') return []
     const from = oilMonths.slice(index - later - slow, index - later + 1)
-    return [{ date: point.date, value: 100 * (mean(from.map((item) => item.value)) / 60) ** share * (1 + (random() - 0.5) * noise) }]
+    return [{ date: point.date, value: 100 * (average(from.map((item) => item.value)) / 60) ** share * (1 + (random() - 0.5) * noise) }]
   })
 }
 const STEPS: readonly (Omit<PriceLane, 'points' | 'peak'> & { points: readonly SeriesPoint[] })[] = [

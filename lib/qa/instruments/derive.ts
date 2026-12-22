@@ -1,6 +1,7 @@
 import type {
   Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentRange, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange,
 } from '../../instruments/view'
+import { round } from './sums'
 
 /**
  * Every figure of a board that follows from a series: its changes, its place in a range,
@@ -39,7 +40,6 @@ function monthsBefore(date: InstrumentDate, months: number): InstrumentDate {
   return at(Math.min(day, lastOfMonth)).slice(0, 10)
 }
 
-const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 const lastOf = (points: readonly SeriesPoint[]) => points[points.length - 1]
 
 /** The latest value, for the band. `const now = latest(euro)` */

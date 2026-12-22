@@ -7,7 +7,7 @@ import type {
 import { formatInstrumentDate, formatInstrumentValue } from '../../instruments/format'
 import { timeOf } from '../../instruments/series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentFact, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../../instruments/view'
-import { decisionDays, monthsAfter, policyMonths, policyOn } from './banks'
+import { decisionDays, policyMonths, policyOn } from './banks'
 import { boardHref } from './board'
 import { weightIn, weightOfCompany } from './companies'
 import { countryFigures, countryHref, inflationPath, WORLD_VALUE, type OwnMarket } from './countries'
@@ -16,6 +16,7 @@ import { EXPECTED_INFLATION, INFLATION_12M, jobsDay, releaseDay } from './econom
 import { RELEASES } from './macro'
 import { EURO_PRICE, FUND_PRICE, OIL_PRICE, rateBetween } from './prices'
 import { dailySeries, LAST_DAY, monthlySeries, seeded } from './seed'
+import { monthsAfter, round } from './sums'
 
 /**
  * Portugal and Japan as one invented world each: one market index, one set of companies, one
@@ -29,7 +30,6 @@ export type CountryChoice = { currency: string; beside: string | null; known: In
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const DAY = 86_400_000
-const round = (value: number, digits = 1) => Number(value.toFixed(digits))
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10)
 const addDays = (date: string, days: number) => isoDay(timeOf(date) + days * DAY)
 /** That day of a month, or the Monday after when it falls on a weekend. */
@@ -38,7 +38,6 @@ function weekdayOn(year: number, month: number, day: number): string {
   return isoDay(time + (weekday === 6 ? 2 : weekday === 0 ? 1 : 0) * DAY)
 }
 const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
-const once = <T>(make: () => T) => { let made: T | undefined; return () => (made ??= make()) }
 function remember<A extends unknown[], T>(make: (...args: A) => T): (...args: A) => T {
   const kept = new Map<string, T>()
   return (...args) => {
@@ -234,24 +233,24 @@ export const returnWindow = remember((slug: CountrySlug, choice: CountryChoice, 
   const price = speed(at(market, to) / at(market, from)), paid = speed(at(priced, to.slice(0, 7)) / at(priced, from.slice(0, 7)))
   const money = currency === own ? 0 : speed(rateOf(own, currency)[to] / rateOf(own, currency)[from])
   const whole = speed(latest(mine).value / START)
-  const total = round((Math.exp(whole) - 1) * 100)
+  const total = round((Math.exp(whole) - 1) * 100, 1)
   const scale = whole === 0 ? 100 : ((Math.exp(whole) - 1) * 100) / whole
   const parts: SplitPart[] = [
-    { key: 'profits', name: 'Profits grew', value: round((price - paid) * scale) },
-    { key: 'price', name: 'Price paid for them', value: round(paid * scale) },
-    { key: 'payouts', name: 'Payouts', value: round((whole - price - money) * scale) },
-    ...(currency === own ? [] : [{ key: 'currency', name: 'Currency', value: round(money * scale), href: boardHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro') }]),
+    { key: 'profits', name: 'Profits grew', value: round((price - paid) * scale, 1) },
+    { key: 'price', name: 'Price paid for them', value: round(paid * scale, 1) },
+    { key: 'payouts', name: 'Payouts', value: round((whole - price - money) * scale, 1) },
+    ...(currency === own ? [] : [{ key: 'currency', name: 'Currency', value: round(money * scale, 1), href: boardHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro') }]),
   ]
   if (parts[0].value < 0) parts[0].name = 'Profits fell'
   // The largest part takes the rounding, so the parts add up as written.
   const largest = parts.reduce((most, part) => (Math.abs(part.value) > Math.abs(most.value) ? part : most))
-  largest.value = round(largest.value + total - parts.reduce((sum, part) => sum + part.value, 0))
+  largest.value = round(largest.value + total - parts.reduce((sum, part) => sum + part.value, 0), 1)
   return {
     from, to, currency, series, worth: latest(mine).value, parts,
     total: { name: currency === own ? 'Return a year' : 'My return a year', value: total },
     range: {
       key: 'window', from,
-      changes: series.filter((item) => item.key !== 'next').map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100), unit: 'percent' as const, tone: 'price' as const, period: `since ${formatInstrumentDate(from.slice(0, 7))}` })),
+      changes: series.filter((item) => item.key !== 'next').map((item) => ({ series: item.key, value: round((latest(item.points).value / START - 1) * 100, 1), unit: 'percent' as const, tone: 'price' as const, period: `since ${formatInstrumentDate(from.slice(0, 7))}` })),
     },
   }
 })
@@ -341,7 +340,7 @@ export const marketFrame = remember((slug: CountrySlug, currency: string, date: 
   const share = (item: Valued) => (year === 2026 ? item.now : (item.path.get(year)! / whole) * 100)
   const gain = (item: Valued) => {
     const before = item.path.get(year - years)
-    return before === undefined || item.kind ? null : round((((item.path.get(year)! / before) * rateAt(year)) / rateAt(year - years) - 1) * 100)
+    return before === undefined || item.kind ? null : round((((item.path.get(year)! / before) * rateAt(year)) / rateAt(year - years) - 1) * 100, 1)
   }
   const groups = [...new Set(alive.map((item) => item.sector))].map((sector): TreemapGroup => {
     const members = alive.filter((item) => item.sector === sector).map((item) => ({
@@ -376,9 +375,9 @@ const salesOf = remember((slug: CountrySlug, currency: string, known: string | n
     const hidden = home < 90 && random() < 0.3 ? 4 + Math.round(random() * 14) : 0
     const away = 100 - home - hidden
     const lean = ABROAD[slug].map((part) => part * (0.25 + random() * 1.5)), all = lean.reduce((sum, part) => sum + part, 0)
-    const split = lean.map((part) => round((part / all) * away))
+    const split = lean.map((part) => round((part / all) * away, 1))
     const shares = [home, ...split, hidden]
-    shares[1] = round(shares[1] + 100 - shares.reduce((sum, part) => sum + part, 0))
+    shares[1] = round(shares[1] + 100 - shares.reduce((sum, part) => sum + part, 0), 1)
     const money = (whole * weight * (0.45 + random() * 1.1)) / 100
     return { code, name, sector, shares, money: Math.round(money) }
   })
@@ -457,7 +456,7 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
   const dates = frameYears.map(yearEnd).filter((date) => known === null || date <= known)
   const topShare = (count: number): SeriesPoint[] => dates.map((date) => {
     const weights = marketFrame(slug, currency, date, '1Y').groups.flatMap((group) => group.members.filter((member) => !member.kind).map((member) => member.weight)).sort((a, b) => b - a)
-    return { date, value: round(weights.slice(0, count).reduce((sum, weight) => sum + weight, 0)) }
+    return { date, value: round(weights.slice(0, count).reduce((sum, weight) => sum + weight, 0), 1) }
   })
   const lines: InstrumentSeries[] = beside
     ? [
@@ -467,8 +466,8 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
     : [{ key: 'ten', label: 'Top 10', points: topShare(10) }, { key: 'five', label: 'Top 5', points: topShare(5) }, { key: 'one', label: 'Largest', points: topShare(1) }]
   const sales = salesOf(slug, currency, known)
   const all = sales.reduce((sum, item) => sum + item.money, 0)
-  const whole = REGIONS.map((_, region) => round(sales.reduce((sum, item) => sum + item.shares[region] * item.money, 0) / all))
-  whole[0] = round(whole[0] + 100 - whole.reduce((sum, part) => sum + part, 0))
+  const whole = REGIONS.map((_, region) => round(sales.reduce((sum, item) => sum + item.shares[region] * item.money, 0) / all, 1))
+  whole[0] = round(whole[0] + 100 - whole.reduce((sum, part) => sum + part, 0), 1)
   const named = LISTED[slug].companies
   return {
     dates, regions: REGIONS, salesYear: known ? '2023' : '2025',
@@ -518,15 +517,14 @@ export const statistic = remember((slug: CountrySlug, key: Statistic): SeriesPoi
 })
 /** Months between a period and the day it was published. */
 const LAG: Record<Statistic, number> = { growth: 2, debt: 3, inflation: 1, unemployment: 1, policy: 0, tenYear: 0 }
-const monthsBack = (month: string, count: number) => isoDay(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 - count, 1)).slice(0, 7)
 
 /** The figures as they stood on a day: the last one out by then, before later revisions. */
 function asKnown(slug: CountrySlug, key: Statistic, known: string | null): SeriesPoint[] {
   const points = statistic(slug, key)
   if (known === null) return points
-  const shown = points.filter((point) => point.date <= monthsBack(known.slice(0, 7), LAG[key]))
+  const shown = points.filter((point) => point.date <= monthsAfter(known.slice(0, 7), -LAG[key]))
   const revised = key === 'growth' ? -0.3 : key === 'debt' ? 1.4 : 0
-  return shown.map((point, index) => (index === shown.length - 1 ? { ...point, value: round(point.value + revised) } : point))
+  return shown.map((point, index) => (index === shown.length - 1 ? { ...point, value: round(point.value + revised, 1) } : point))
 }
 
 const STATE: readonly { key: Statistic; name: string; slug: string; kind: 'macro' | 'central-bank' | 'yields' }[] = [
@@ -540,7 +538,7 @@ function stateRows(slug: CountrySlug, { beside, known }: CountryChoice): StateRo
   const bank = slug === 'portugal' ? 'european-central-bank' : 'bank-of-japan'
   return STATE.map(({ key, name, slug: page, kind }) => {
     const points = asKnown(slug, key, known), now = latest(points)
-    const recent = points.filter((point) => point.date >= monthsBack(now.date, 240)).map((point) => point.value)
+    const recent = points.filter((point) => point.date >= monthsAfter(now.date, -240)).map((point) => point.value)
     const sorted = [...recent].sort((a, b) => a - b), at = (share: number) => sorted[Math.round((sorted.length - 1) * share)]
     const other = beside ? countryFigures(beside)[key] : null
     return {
@@ -548,7 +546,7 @@ function stateRows(slug: CountrySlug, { beside, known }: CountryChoice): StateRo
       href: boardHref(kind, kind === 'macro' ? `${slug}-${page}` : kind === 'yields' ? slug : bank),
       ...(slug === 'portugal' && key === 'policy' ? { shared: 'euro area' } : {}),
       low: sorted[0], high: sorted.at(-1)!, middle: [at(0.25), at(0.75)] as const,
-      ...(beside ? { beside: { name: BESIDE[beside].name, value: other === null ? null : round(other + (known ? BEFORE[key] : 0)) } } : {}),
+      ...(beside ? { beside: { name: BESIDE[beside].name, value: other === null ? null : round(other + (known ? BEFORE[key] : 0), 1) } } : {}),
     }
   })
 }
@@ -566,10 +564,10 @@ function sectorPairs(slug: CountrySlug, choice: CountryChoice, by: 'value' | 'pr
   const market = new Map(marketFrame(slug, choice.currency, choice.known ? '2024-12-31' : LAST_DAY, '1Y').groups.map((group) => [group.name, group.weight * (by === 'profit' ? PROFITS[group.name] ?? 1 : 1)]))
   const whole = [...market.values()].reduce((sum, weight) => sum + weight, 0)
   const names = [...new Set([...Object.keys(OUTPUT[slug]), ...market.keys()])]
-  const pairs = names.map((name) => ({ key: name, name, market: round(((market.get(name) ?? 0) / whole) * 100), output: OUTPUT[slug][name] ?? 0 }))
+  const pairs = names.map((name) => ({ key: name, name, market: round(((market.get(name) ?? 0) / whole) * 100, 1), output: OUTPUT[slug][name] ?? 0 }))
   const largest = pairs.reduce((most, pair) => (pair.market > most.market ? pair : most))
-  largest.market = round(largest.market + 100 - pairs.reduce((sum, pair) => sum + pair.market, 0))
-  return pairs.map((pair) => ({ ...pair, gap: round(pair.market - pair.output) })).sort((a, b) => b.gap - a.gap)
+  largest.market = round(largest.market + 100 - pairs.reduce((sum, pair) => sum + pair.market, 0), 1)
+  return pairs.map((pair) => ({ ...pair, gap: round(pair.market - pair.output, 1) })).sort((a, b) => b.gap - a.gap)
 }
 
 type Tie = readonly [key: string, name: string, href: string | undefined, threeMonths: number, year: number, fiveYears: number, steady: number]
@@ -766,7 +764,7 @@ function releaseHistory(slug: CountrySlug, choice: CountryChoice): ReleaseHistor
     const rule = RULES[slug].find((candidate) => candidate.key === key)!, random = seeded(1700 + key.length * 3 + slug.length)
     const dates = datesOf(rule, '2020-01-01', day).filter((date) => moves.has(reactsOn(rule, date)))
     const items = dates.flatMap((date): PastRelease[] => {
-      const period = monthsBack(date.slice(0, 7), lag), point = points.find((candidate) => candidate.date === period)
+      const period = monthsAfter(date.slice(0, 7), -lag), point = points.find((candidate) => candidate.date === period)
       return point ? [{ date, period, published: point.value, expected: round(point.value + (random() - 0.5) * 2 * miss, digits), move: moves.get(reactsOn(rule, date))! }] : []
     }).slice(-12)
     return { key, label, href: rule.href, unit: PERCENT, items }
@@ -810,9 +808,9 @@ function ownMarket(series: (currency: string) => readonly SeriesPoint[]): OwnMar
   return {
     yearReturns: (currency) => {
       const points = series(currency), ends = frameYears.map((year) => points.filter((point) => point.date <= yearEnd(year)).at(-1)!.value)
-      return ends.map((end, index) => (index === ends.length - 1 ? round(changeOver(points, '1Y', PRICE_CHANGE)!.value) : round((end / (index === 0 ? points[0].value : ends[index - 1]) - 1) * 100)))
+      return ends.map((end, index) => (index === ends.length - 1 ? round(changeOver(points, '1Y', PRICE_CHANGE)!.value, 1) : round((end / (index === 0 ? points[0].value : ends[index - 1]) - 1) * 100, 1)))
     },
-    fiveYears: (currency) => round((Math.pow(1 + changeOver(series(currency), '5Y', PRICE_CHANGE)!.value / 100, 1 / 5) - 1) * 100),
+    fiveYears: (currency) => round((Math.pow(1 + changeOver(series(currency), '5Y', PRICE_CHANGE)!.value / 100, 1 / 5) - 1) * 100, 1),
   }
 }
 export const OWN_MARKETS: Record<string, OwnMarket> = Object.fromEntries([
@@ -823,6 +821,6 @@ export const OWN_MARKETS: Record<string, OwnMarket> = Object.fromEntries([
 export function dollarYears(currency: string): number[] {
   if (currency === 'USD') return frameYears.map(() => 0)
   const rate = rateOf('USD', currency)
-  return frameYears.map((year) => round((rate[yearEnd(year)] / (year === 2000 ? rate['2000-01-03'] ?? rate['1999-12-31'] : year === 2026 ? rate['2025-12-18'] : rate[yearEnd(year - 1)]) - 1) * 100))
+  return frameYears.map((year) => round((rate[yearEnd(year)] / (year === 2000 ? rate['2000-01-03'] ?? rate['1999-12-31'] : year === 2026 ? rate['2025-12-18'] : rate[yearEnd(year - 1)]) - 1) * 100, 1))
 }
 export { countryHref }

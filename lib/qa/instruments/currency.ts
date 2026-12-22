@@ -14,6 +14,7 @@ import { EURO_INFLATION, INFLATION_12M } from './economy'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded } from './seed'
 import { BASKET, CURRENCIES, euroIn, FUND_PRICE, OIL_PRICE } from './prices'
 import { EURO } from './shell'
+import { monthEnds, round } from './sums'
 
 /**
  * The euro's example world. Every rate comes from prices.ts and every policy rate from banks.ts, so the pairs, the trade basket, the ranking, what reached the reader and the
@@ -21,7 +22,6 @@ import { EURO } from './shell'
  * checks the sums.
  */
 
-const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 /* ---------- Rates ---------- */
 
@@ -190,10 +190,6 @@ function densityOf(points: readonly SeriesPoint[], key: string, label: string): 
 
 /* ---------- With shares ---------- */
 
-/** The last value of every month, with its month. */
-export function monthEnds(points: readonly SeriesPoint[]): SeriesPoint[] {
-  return points.filter((point, index) => points[index + 1]?.date.slice(0, 7) !== point.date.slice(0, 7)).map((point) => ({ date: point.date.slice(0, 7), value: point.value }))
-}
 function monthDots(rate: readonly SeriesPoint[], years: number): ScatterItem[] {
   const shares = monthEnds(FUND_PRICE), rates = new Map(monthEnds(rate).map((point) => [point.date, point.value]))
   const dots = shares.slice(1).map((point, index) => {

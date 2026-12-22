@@ -1,5 +1,6 @@
 import type { SeriesPoint } from '../../instruments/view'
 import { dailySeries, LAST_DAY, seeded } from './seed'
+import { round } from './sums'
 
 /**
  * The invented companies that the example funds and the example index hold: one list, so a
@@ -27,8 +28,6 @@ export const PLACES: Record<PlaceKey, string> = {
   us: 'United States', euro: 'Euro area', uk: 'United Kingdom', japan: 'Japan', switzerland: 'Switzerland', denmark: 'Denmark', taiwan: 'Taiwan', canada: 'Canada', china: 'China', other: 'Other countries', unknown: 'Not disclosed',
 }
 export const PLACE_SLUGS: Partial<Record<PlaceKey, string>> = { us: 'united-states', uk: 'united-kingdom', japan: 'japan', switzerland: 'switzerland', denmark: 'denmark', taiwan: 'taiwan', canada: 'canada', china: 'china' }
-
-export const round = (value: number, digits = 2) => Number(value.toFixed(digits))
 
 const NAMED: readonly (readonly [code: string, name: string, sector: SectorKey, base: PlaceKey, weight: number, zone: string])[] = [
   ['QANO', 'Qa Northern Oil plc', 'energy', 'uk', 7.2, 'Oil and gas'],

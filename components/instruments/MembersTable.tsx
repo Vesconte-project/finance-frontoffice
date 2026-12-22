@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import SortHead from '@/components/instruments/SortHead'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import MissingValue from '@/components/ui/MissingValue'
@@ -57,9 +57,7 @@ export default function MembersTable({ columns, rows, count, rest, itemName, ari
   const whole = found.length === rows.length
   const sortBy = (key: string) => setOrder((current) => ({ key, down: current.key === key ? !current.down : typeof valueOf(rows[0], key) === 'number' }))
   const head = (key: string, label: string, numeric: boolean, hide?: boolean) => (
-    <th key={key} scope="col" data-numeric={numeric || undefined} data-narrow={hide ? 'hidden' : undefined} aria-sort={order.key === key ? (order.down ? 'descending' : 'ascending') : undefined}>
-      <button type="button" onClick={() => sortBy(key)}>{label}{order.key === key ? (order.down ? <ArrowDown size={13} aria-hidden="true" /> : <ArrowUp size={13} aria-hidden="true" />) : null}</button>
-    </th>
+    <SortHead key={key} data-numeric={numeric || undefined} data-narrow={hide ? 'hidden' : undefined} sorted={order.key === key ? (order.down ? 'down' : 'up') : null} onSort={() => sortBy(key)}>{label}</SortHead>
   )
   const cell = (row: MemberRow, column: MemberColumn) => {
     const value = row.cells[column.key]

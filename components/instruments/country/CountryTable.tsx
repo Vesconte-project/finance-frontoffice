@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
+import SortHead from '@/components/instruments/SortHead'
 import MissingValue from '@/components/ui/MissingValue'
 import { everyOption } from '@/lib/choice'
 import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow, type CountrySet } from '@/lib/instruments/country'
@@ -49,9 +50,7 @@ export default function CountryTable({ view }: { view: CountriesView }) {
           <tr>
             <th scope="col">Country</th>
             {measures.map((measure) => (
-              <th key={measure.key} scope="col" className={styles.number} aria-sort={by.key === measure.key ? (up ? 'ascending' : 'descending') : undefined}>
-                <button type="button" className={styles.sort} aria-pressed={by.key === measure.key} onClick={() => { setUp(by.key === measure.key ? !up : false); setSort(measure.key) }}>{measure.short}</button>
-              </th>
+              <SortHead key={measure.key} className={styles.number} sorted={by.key === measure.key ? (up ? 'up' : 'down') : null} onSort={() => { setUp(by.key === measure.key ? !up : false); setSort(measure.key) }}>{measure.short}</SortHead>
             ))}
           </tr>
         </thead>

@@ -1,5 +1,6 @@
 import type { InstrumentDate, SeriesPoint } from '../../instruments/view'
 import { monthlySeries } from './seed'
+import { monthsAfter } from './sums'
 
 /**
  * Every central bank of the invented world: its page, its rate since the first date a board
@@ -8,8 +9,6 @@ import { monthlySeries } from './seed'
  */
 
 export const RATE_MONTH = '2026-12'
-export const monthsAfter = (from: string, count: number): string =>
-  new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1 + count, 1)).toISOString().slice(0, 7)
 /** A date's value: what was in force that day. */
 type Steps = readonly (readonly [date: string, value: number])[]
 

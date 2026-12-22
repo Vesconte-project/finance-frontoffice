@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { buttonClass } from '@/components/ui/Button'
+import SortHead from '@/components/instruments/SortHead'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { CompanyList, CompanySort } from '@/lib/instruments/country'
@@ -36,9 +37,7 @@ export default function CompanyTable({ list, sort, onSort, currency, country, sh
             <th scope="col">Company</th>
             <th scope="col">Sector</th>
             {heads.map((head) => (
-              <th key={head.key} scope="col" className={head.bar ? undefined : styles.number} aria-sort={sort === head.key ? (head.key === 'nextResults' ? 'ascending' : 'descending') : undefined}>
-                <button type="button" className={styles.sort} aria-pressed={sort === head.key} onClick={() => onSort(head.key)}>{head.label}</button>
-              </th>
+              <SortHead key={head.key} className={head.bar ? undefined : styles.number} sorted={sort === head.key ? (head.key === 'nextResults' ? 'up' : 'down') : null} onSort={() => onSort(head.key)}>{head.label}</SortHead>
             ))}
           </tr>
         </thead>

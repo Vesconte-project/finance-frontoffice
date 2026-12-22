@@ -34,30 +34,6 @@
   border-bottom-color: var(--line);
 }
 
-.sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-small);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.sort:hover,
-[aria-sort='ascending'] .sort,
-[aria-sort='descending'] .sort {
-  color: var(--text);
-}
-
-.sort:focus-visible {
-  outline: 2px solid var(--accent);
-  border-radius: 4px;
-}
-
 .table tbody th {
   color: var(--text);
   font-size: 0.875rem;
@@ -116,10 +92,6 @@
 
   .table thead tr > :last-child {
     display: none;
-  }
-
-  .sort {
-    min-height: 44px;
   }
 
   .long {

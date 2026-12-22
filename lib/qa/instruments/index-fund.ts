@@ -5,13 +5,14 @@ import type { IndexMembers, IndexOverview } from '../../instruments/fund'
 import { formatInstrumentValue } from '../../instruments/format'
 import type { InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesSpan } from '../../instruments/view'
 import { boardHref } from './board'
-import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, round, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
+import { COMPANIES, earnsOf, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, stockHref, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
 import { changeFact, latest, paidOver, PRICE_CHANGE, rangeOver, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
 import { usWeight } from './fund'
 import { actsLike, afterInflation, begunTogether, daysBefore, inCurrency } from './fund-views'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries, seeded, withPayouts } from './seed'
 import { FUND } from './shell'
+import { round, sum } from './sums'
 
 /**
  * The S&P 500 as the page may show it before the index's own level is licensed: through a
@@ -20,7 +21,6 @@ import { FUND } from './shell'
  */
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
-const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const sectorKeys = Object.keys(SECTORS) as SectorKey[]
 const COUNT = 503
 const MEMBERS = COMPANIES.filter((company) => company.base === 'us').map((company) => ({ ...company, weight: usWeight(company.weight) }))

@@ -7,9 +7,10 @@ import type { Connection, InstrumentFact, InstrumentIdentity, InstrumentSeries, 
 import { boardHref } from './board'
 import { US } from './bonds'
 import { changeFact, changeOver, PRICE_CHANGE, RATE_CHANGE, rangesFor, trendOver, usualMove } from './derive'
-import { average, bell, byDate, LAST_DAY, monthsAfter, quantile, round, seeded, WORLD_SHARES } from './economy'
+import { bell, LAST_DAY, quantile, seeded, WORLD_SHARES } from './economy'
 import { rateBetween } from './prices'
-import { dailySeries, weeklySeries } from './seed'
+import { weeklySeries } from './seed'
+import { average, byDate, monthsAfter, round } from './sums'
 
 /** Example data for bitcoin. Every number is invented; what follows from another number is worked out from it. */
 

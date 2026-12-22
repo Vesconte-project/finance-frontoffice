@@ -2,6 +2,7 @@ import type { InstrumentDate, SeriesPoint } from '../../instruments/view'
 import { policyOn } from './banks'
 import { countryFigures } from './countries'
 import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries } from './seed'
+import { byDate, lastDays, monthEnds, round, valueOn } from './sums'
 
 /**
  * The one invented bond market behind the government and the corporate bond pages: a yield
@@ -10,25 +11,12 @@ import { dailySeries, LAST_DAY, LAST_MONTH, monthlySeries } from './seed'
  * rates come from banks.ts, today's levels by country from countries.ts.
  */
 
-export const round = (value: number, digits = 2) => Number(value.toFixed(digits))
-
 /** Fridays until 2024, every weekday since: a long line needs no more to be drawn. */
 const thinned = (points: readonly SeriesPoint[]) => points.filter(({ date }) => date >= '2025' || new Date(date).getUTCDay() === 5)
 /** The same series, led over its last months to end on a given value. */
 function endingAt(points: readonly SeriesPoint[], value: number, over = 90): SeriesPoint[] {
   const gap = value - points[points.length - 1].value
   return points.map((point, index) => ({ ...point, value: round(point.value + gap * Math.max(0, 1 - (points.length - 1 - index) / over), 4) }))
-}
-export const asMap = (points: readonly SeriesPoint[]) => new Map(points.map((point) => [point.date, point.value]))
-/** The last value on or before a date. */
-export function valueOn(points: readonly SeriesPoint[], date: InstrumentDate): number {
-  let found = points[0].value
-  for (const point of points) { if (point.date > date) break; found = point.value }
-  return found
-}
-/** The last point of every month. */
-export function monthEnds(points: readonly SeriesPoint[]): SeriesPoint[] {
-  return points.filter((point, index) => points[index + 1]?.date.slice(0, 7) !== point.date.slice(0, 7))
 }
 
 /* ---------- US yields ---------- */
@@ -45,9 +33,9 @@ const TEN = endingAt(jolted(thinned(dailySeries('1990-01-02', {
   through: [['1990-01-02', 8], ['1990-09-20', 8.9], ['1993-10-15', 5.3], ['1994-11-07', 7.9], ['1995-12-29', 5.7], ['1997-04-10', 6.8], ['1998-10-05', 4.5], ['2000-01-20', 6.6], ['2003-06-13', 3.3], ['2006-06-28', 5.1], ['2007-07-05', 5], ['2008-12-30', 2.4], ['2010-04-05', 3.9], ['2012-07-24', 1.5],
     ['2013-12-31', 2.9], ['2016-07-08', 1.5], ['2018-10-05', 3.1], ['2020-07-31', 0.6], ['2021-03-31', 1.65], ['2022-10-21', 4.1], ['2023-10-19', 4.85], ['2024-09-16', 3.7], ['2025-01-13', 4.65], ['2025-10-16', 4.05], ['2026-05-20', 4.5], ['2026-09-22', 3.98], [LAST_DAY, 4.12]],
 }))), countryFigures('united-states').tenYear!)
-const BILL = asMap(endingAt(thinned(dailySeries('1990-01-02', { seed: 1933, noise: 0.05, absolute: true, decimals: 4, through: [['1990-01-02', 0.05], [LAST_DAY, 0.09]] })), 0.09))
+const BILL = byDate(endingAt(thinned(dailySeries('1990-01-02', { seed: 1933, noise: 0.05, absolute: true, decimals: 4, through: [['1990-01-02', 0.05], [LAST_DAY, 0.09]] })), 0.09))
 /** What two-year money expects of the policy rate: above it before rises, below it before cuts. */
-const AHEAD = asMap(thinned(dailySeries('1990-01-02', {
+const AHEAD = byDate(thinned(dailySeries('1990-01-02', {
   seed: 1937, noise: 0.13, absolute: true, decimals: 4,
   through: [['1990-01-02', -0.4], ['1993-06-01', 0.4], ['1994-06-01', 1.3], ['1995-06-01', -0.5], ['1998-10-05', -0.9], ['1999-12-01', 0.5], ['2000-12-20', -0.9], ['2002-03-20', 0.9], ['2003-06-13', -0.1], ['2005-01-03', 0.5], ['2006-12-01', -0.35], ['2007-12-20', -0.8], ['2009-06-05', 0.1], ['2012-01-01', -0.4], ['2015-06-01', 0.1],
     ['2018-06-01', 0.35], ['2019-08-01', -0.6], ['2020-07-31', -0.1], ['2021-12-31', 0.5], ['2022-06-14', 1.2], ['2023-05-04', -0.9], ['2024-08-05', -0.9], ['2025-01-13', 0], ['2025-10-16', -0.25], ['2026-05-20', 0.15], ['2026-10-20', -0.12], [LAST_DAY, 0.05]],
@@ -67,7 +55,7 @@ function yieldAt(years: number, bill: number, ten: number, ahead: number): numbe
   return bill + (ten - bill) * (way(years) - way(0.25)) / (1 - way(0.25)) + ahead * bump * (years >= 10 ? 0 : 1) + long
 }
 const dates = TEN.map((point) => point.date).filter((date) => date >= START)
-const tens = asMap(TEN)
+const tens = byDate(TEN)
 const billOn = (date: InstrumentDate) => Math.max(0.01, policyOn('USD', date)! + BILL.get(date)!)
 
 /** The US yield of a length of time, by day since 1990, in percent. */
@@ -80,7 +68,7 @@ export const TEN_YEAR: SeriesPoint[] = [
     seed: 93, noise: 0.16, absolute: true, memory: 0.75,
     through: [['1962-01', 4], ['1967-01', 4.6], ['1970-06', 7.8], ['1972-01', 6], ['1975-09', 8.4], ['1981-09', 15.3], ['1983-05', 10.4], ['1984-06', 13.5], ['1986-12', 7.1], ['1990-09', 8.9], ['1991-12', 7]],
   }, { to: '1989-12' }),
-  ...monthEnds(US['10y']).map(({ date, value }) => ({ date: date.slice(0, 7), value })).filter(({ date }) => date <= LAST_MONTH),
+  ...monthEnds(US['10y']).filter(({ date }) => date <= LAST_MONTH),
 ]
 /** The same curve on a day for any number of years. */
 export const yieldOn = (date: InstrumentDate, years: number) => yieldAt(years, billOn(date), tens.get(date)!, AHEAD.get(date)!)
@@ -96,7 +84,7 @@ const PRICED = thinned(dailySeries('1999-01-04', {
 /** The terms such bonds are sold for. */
 export const REAL_TERMS = TERMS.filter(([, , , years]) => years >= 5)
 export const REAL = Object.fromEntries(REAL_TERMS.map(([key, , , years]) => {
-  const own = asMap(US[key])
+  const own = byDate(US[key])
   return [key, PRICED.filter(({ date }) => own.has(date)).map(({ date, value }) => ({ date, value: round(own.get(date)! - value - (years - 10) * 0.004) }))]
 })) as Record<(typeof REAL_TERMS)[number][0], SeriesPoint[]>
 
@@ -139,7 +127,7 @@ const PAST: Record<string, { seed: number; bill: [string, number][]; ten: [strin
 export const NEIGHBOURS = ['germany', 'japan', 'united-kingdom'] as const
 export type Neighbour = (typeof NEIGHBOURS)[number]
 export const nameOf = (key: string) => PLACES.find((place) => place[0] === key)?.[1] ?? 'United States'
-const usMonths = Object.fromEntries((['2y', '5y', '10y', '30y'] as const).map((term) => [term, monthEnds(US[term]).filter(({ date }) => date >= '2000')]))
+const usMonths = Object.fromEntries((['2y', '5y', '10y', '30y'] as const).map((term) => [term, lastDays(US[term]).filter(({ date }) => date >= '2000')]))
 /** What the US pays above a neighbour for one term, at each month's end since 2000. */
 export function extraOver(key: Neighbour, term: '2y' | '5y' | '10y' | '30y'): SeriesPoint[] {
   const { seed, bill, ten } = PAST[key]
