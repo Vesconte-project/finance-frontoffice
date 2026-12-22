@@ -15,6 +15,19 @@
   border-top: 1px solid var(--line-soft);
 }
 
+/* As many columns as fit, two at most; no row is cut between them. */
+.list[data-flows='true'] {
+  display: block;
+  columns: 26rem 2;
+  column-gap: 2.5rem;
+}
+
+.list[data-flows='true'] .item {
+  break-inside: avoid;
+  border-top: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
 /* Narrow: the name and the value on one line, the bar under them. */
 .row {
   display: grid;

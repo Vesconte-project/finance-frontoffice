@@ -39,9 +39,9 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
 
   return (
     <InstrumentPage
-      facts={data.facts}
+      facts={data.facts[grade]}
       lead={(
-        <InstrumentPanel title="Spread" meta="Points above government">
+        <InstrumentPanel title="Extra yield" meta={`${own.term} spread, points`}>
           <SharedPlot>
             <SeriesChart
               key={`${grade}-${both}`} ariaLabel="Yield of corporate bonds above government bonds" headline="level" unit={POINTS} series={both ? [own.series, other.series] : [own.series]} ranges={shares ? own.besideShares : own.ranges}
@@ -57,34 +57,29 @@ export default function CreditOverview({ data, gradeView }: { data: Data; gradeV
       )}
       rail={<ConnectedTo connections={data.connections} miniPeriod="12 months" />}
     >
-      <ResearchChapter id="earned" label="How much is that" measure={EXTRA}>
+      <ResearchChapter id="earned" label="Is that a lot" measure={EXTRA}>
         <PanelPair inside>
           <InstrumentPanel title="What a holder earns" meta="Yield, percent a year">
             <ChoiceRow><ChoiceControl analyticsId="credit_then" label="Compared with" listed value={then} onChange={setThen} options={data.earned.slice(1)} /></ChoiceRow>
             <Columns
-              ariaLabel="Yield of new corporate bonds in two parts" unit={YIELD} series={['Government yield', 'Spread']} written="totals" itemName="Bonds" height="17rem"
+              ariaLabel="Yield of new corporate bonds in two parts" unit={YIELD} series={['Government yield', 'Extra yield']} written="totals" itemName="Bonds" height="17rem" fills
               items={data.earned[0].parts.flatMap((part, index) => [now, past].map((item, order) => ({
-                key: `${part.grade}-${item.key}`, label: order === 0 ? (index === 0 ? 'Inv. grade' : 'High yield') : 'Then', name: `${part.grade}, ${formatInstrumentDate(item.date)}`, values: [item.parts[index].government, item.parts[index].spread],
+                key: `${part.grade}-${item.key}`, label: order === 0 ? part.grade.split(' ')[0] : 'Then', name: `${part.grade}, ${formatInstrumentDate(item.date)}`, values: [item.parts[index].government, item.parts[index].spread],
               })))}
             />
           </InstrumentPanel>
-          <InstrumentPanel title="Every month's spread" meta={`${own.label}, points`} measure={RISK}>
+          <InstrumentPanel title="Extra yield, every month" meta={own.label} measure={RISK}>
             <ChoiceRow><ChoiceControl analyticsId="credit_since" label="Since" value={first} onChange={setFirst} options={['1973', '1990', '2010'].map((key) => ({ key, label: `Since ${key}` }))} /></ChoiceRow>
             <p className={styles.stat}><strong>{history.lower}%</strong> of {history.months} months paid less than today</p>
-            <Histogram ariaLabel={`Months since ${first} by ${own.label.toLowerCase()} spread`} axisLabel="Points above government" counted="months" unit={POINTS} bins={history.bins} marker={{ value: latest, label: `Today, ${formatInstrumentValue(latest, POINTS, true)}` }} side="below" height="14.5rem" />
+            <Histogram ariaLabel={`Months since ${first} by extra yield of ${own.label.toLowerCase()}`} axisLabel="Extra yield, points" counted="months" unit={POINTS} bins={history.bins} marker={{ value: latest, label: `Today, ${formatInstrumentValue(latest, POINTS, true)}` }} side="below" height="14.5rem" />
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>
 
-      <ResearchChapter id="mood" label="Risk or mood" measure={RISK}>
-        <PanelPair inside wide="first">
-          <InstrumentPanel title="Spread and default risk" meta="All companies, points" note="Explained part: a model of defaults, by month.">
-            <SeriesChart ariaLabel="Spread paid, and the part default risk explains" headline="level" unit={POINTS} series={[data.mood.total, data.mood.explained]} ranges={data.mood.ranges} defaultRange="All" area={{ label: 'The rest', between: ['total', 'explained'] }} />
-          </InstrumentPanel>
-          <InstrumentPanel title="Market strain" meta="0 calm, 1 distress" measure={EXTRA}>
-            <SeriesChart ariaLabel="Strain in trading corporate bonds" headline="level" unit={{ kind: 'index', decimals: 2 }} series={data.strain.series} ranges={data.strain.ranges} defaultRange="All" domain={[0, 1]} />
-          </InstrumentPanel>
-        </PanelPair>
+      <ResearchChapter id="mood" label="Why the extra yield" measure={RISK}>
+        <InstrumentPanel title="Extra yield and defaults" meta="All companies, points" note="Explained part: a model of defaults, by month.">
+          <SeriesChart ariaLabel="Extra yield paid, and the part default risk explains" headline="level" unit={POINTS} series={[data.mood.total, data.mood.explained]} ranges={data.mood.ranges} defaultRange="All" area={{ label: 'Not explained by defaults', between: ['total', 'explained'] }} />
+        </InstrumentPanel>
       </ResearchChapter>
     </InstrumentPage>
   )

@@ -23,11 +23,26 @@ test('government bonds say the same on the band, the facts and every tab', () =>
     assert.equal(OVERVIEW.places[line.key].find((place) => place.key === 'united-states')!.yield, now)
     assert.equal(STOCKS.paying.yields[line.key], now)
   }
-  const ten = numberOf([{ key: 'ten', value: { number: IDENTITY.value!.value! } }], 'ten')
-  near(numberOf(OVERVIEW.facts, 'slope'), ten - numberOf(OVERVIEW.facts, '2y'))
-  near(numberOf(OVERVIEW.facts, 'slope'), last(OVERVIEW.slopes[0].series.points).value)
-  near(numberOf(OVERVIEW.facts, 'extra'), ten - OVERVIEW.places['10y'].find((place) => place.key === 'germany')!.yield)
-  near(numberOf(OVERVIEW.facts, 'real'), last(CURVE.kinds[1].history).values['10y']!)
+  // The facts follow the maturity chosen, agree with the charts and leave the band's own figure to the band.
+  for (const { key: term } of OVERVIEW.maturities) {
+    const facts = OVERVIEW.facts[term], now = STOCKS.paying.yields[term], curve = last(CURVE.kinds[0].history).values
+    near(numberOf(facts, 'slope'), now - curve[term === '2y' ? '3m' : '2y']!)
+    near(numberOf(facts, 'extra'), now - OVERVIEW.places[term].find((place) => place.key === 'germany')!.yield)
+    assert.equal(numberOf(facts, 'extra'), last(OVERVIEW.extra.germany[term].series.points).value)
+    if (term !== '2y') near(numberOf(facts, 'real'), last(CURVE.kinds[1].history).values[term]!)
+    assert.ok(facts.every((fact) => !('number' in fact.value) || fact.value.number !== now))
+  }
+  near(numberOf(OVERVIEW.facts['10y'], 'slope'), last(OVERVIEW.slopes[0].series.points).value)
+  for (const item of OVERVIEW.pay) {
+    const row = CURVE.terms.find((found) => found.key === item.key)!
+    near(item.earns, row.yield * 10, 0.0051)
+    assert.equal(item.month, row.month)
+    const line = OVERVIEW.maturities.find((found) => found.key === item.key)
+    if (line) near(item.week, row.yield - line.series.points.find((point) => point.date === '2026-12-11')!.value, 0.0051)
+  }
+  // The date a reader presses has its own curve, and so has the last close.
+  assert.deepEqual(CURVE.field.curves.map((item) => item.date), CURVE.field.dates)
+  assert.ok(CURVE.field.dates.includes(CURVE.field.opens))
   for (const month of MONTHS) for (const [term, changes] of Object.entries(month.changes)) {
     assert.equal(changes.length, month.days.length)
     near(sum(changes), month.total[term])
@@ -54,7 +69,11 @@ test('the curve’s arithmetic holds: rises cost price, the longest most, and co
     assert.equal(sum(bins.map((bin) => bin.past ?? (bin.from >= line ? bin.count : 0))), count)
     assert.equal(STOCKS.paying.companies.filter((company) => company.values[measure] > line).length, count)
   }
-  for (const views of Object.values(STOCKS.earnings)) for (const view of Object.values(views)) near(view.gap, last(view.earnings.points).value - last(STOCKS.nominal.points).value)
+  for (const views of Object.values(STOCKS.earnings)) for (const view of Object.values(views)) {
+    near(view.gap, last(view.earnings.points).value - view.against)
+    assert.equal(view.against, last(STOCKS.nominal.points).value)
+    assert.equal(view.gapDate, last(STOCKS.nominal.points).date)
+  }
 })
 
 test('corporate bonds say the same on the band, the facts and every tab', () => {
@@ -68,13 +87,16 @@ test('corporate bonds say the same on the band, the facts and every tab', () => 
     near(REFINANCING.renewing[line.key].all[0].now, REFINANCING.yields[line.key])
   }
   for (const date of OVERVIEW.earned) for (const part of date.parts) near(part.total, part.government + part.spread)
-  assert.equal(numberOf(OVERVIEW.facts, 'ig'), last(OVERVIEW.spreads.investment.series.points).value)
-  near(numberOf(OVERVIEW.facts, 'yield'), REFINANCING.yields['high-yield'])
-  assert.equal(numberOf(OVERVIEW.facts, 'place'), OVERVIEW.history['high-yield']['1973'].lower)
-  for (const firsts of Object.values(OVERVIEW.history)) for (const { bins, months } of Object.values(firsts)) assert.equal(sum(bins.map((bin) => bin.count)), months)
   const years = REFINANCING.due.all.bonds
-  near(numberOf(OVERVIEW.facts, 'due'), years[0].total + years[1].total, 1e6)
-  near(numberOf(OVERVIEW.facts, 'new'), sum(last(REFINANCING.issuance).grades), 1e6)
+  for (const [at, [grade, other]] of [['investment', 'high-yield'], ['high-yield', 'investment']].entries()) {
+    const facts = OVERVIEW.facts[grade]
+    assert.equal(numberOf(facts, 'other'), last(OVERVIEW.spreads[other].series.points).value)
+    near(numberOf(facts, 'yield'), REFINANCING.yields[grade])
+    assert.equal(numberOf(facts, 'place'), OVERVIEW.history[grade]['1973'].lower)
+    near(numberOf(facts, 'due'), years[0].amounts[grade] + years[1].amounts[grade], 1e6)
+    near(numberOf(facts, 'new'), last(REFINANCING.issuance).grades[at], 1e6)
+  }
+  for (const firsts of Object.values(OVERVIEW.history)) for (const { bins, months } of Object.values(firsts)) assert.equal(sum(bins.map((bin) => bin.count)), months)
 })
 
 test('debt due adds up by quality, by sector and by company; new bonds by quality and by use', () => {
@@ -85,10 +107,45 @@ test('debt due adds up by quality, by sector and by company; new bonds by qualit
   })
   for (const due of Object.values(REFINANCING.due)) for (const years of Object.values(due)) for (const year of years) {
     near(sum(Object.values(year.amounts)), year.total, 1e6)
-    near(sum(year.companies.map((row) => row.value!)), year.total, 1.01e8)
-    assert.ok(year.companies.every((row) => row.value! >= 0))
+    // What we cover never reads as the whole: the rows are part of it, and it is part of the market.
+    const listed = sum(year.companies.map((row) => row.value!))
+    assert.ok(year.companies.every((row) => row.value! > 0))
+    assert.ok(year.companies.length <= year.covered.companies)
+    if (year.companies.length === year.covered.companies) near(listed, year.covered.amount, 1e6)
+    else assert.ok(listed < year.covered.amount)
+    assert.ok(year.covered.amount < year.total)
+    near(year.covered.share, (year.covered.amount / year.total) * 100, 0.051)
   }
   for (const month of REFINANCING.issuance) near(sum(month.grades), sum(month.uses), 1.1e8)
   for (const fund of COMPANIES_TAB.funds) near(sum(fund.mix!), 100, 0.05)
   for (const issuer of COMPANIES_TAB.issuers) assert.match(issuer.name, /^Qa /)
+})
+
+test('shares and bonds disagree only beyond the quality group’s own move', () => {
+  const { COMPANIES_TAB, OVERVIEW } = credit
+  const from: Record<string, string> = { '1M': '2026-11-18', '3M': '2026-09-18', '1Y': '2025-12-18' }
+  for (const [grade, moves] of Object.entries(COMPANIES_TAB.groups)) for (const [period, move] of Object.entries(moves)) {
+    const points = OVERVIEW.spreads[grade].series.points
+    near(move, last(points).value - points.find((point) => point.date === from[period])!.value)
+  }
+  for (const period of Object.keys(from)) {
+    const apart = COMPANIES_TAB.issuers.filter((issuer) => issuer.moves[period].apart)
+    for (const issuer of COMPANIES_TAB.issuers) near(issuer.moves[period].own, issuer.moves[period].spread - COMPANIES_TAB.groups[issuer.grade][period])
+    for (const { moves } of apart) {
+      assert.ok(moves[period].price * moves[period].own > 0)
+      assert.ok(Math.abs(moves[period].own) >= 0.1 && Math.abs(moves[period].price) >= 2)
+    }
+    // Not one market move seen many times: both kinds of disagreement are there.
+    assert.equal(new Set(apart.map(({ moves }) => Math.sign(moves[period].own))).size, 2)
+  }
+})
+
+test('extra yield by company lists the two ends of its own group', () => {
+  const { COMPANIES_TAB } = credit
+  for (const [grade, sectors] of Object.entries(COMPANIES_TAB.paying)) for (const [sector, view] of Object.entries(sectors)) {
+    const group = COMPANIES_TAB.issuers.filter((issuer) => issuer.grade === grade && (sector === 'all' || issuer.sector === sector)).map((issuer) => issuer.spread).sort((a, b) => b - a)
+    assert.equal(view.of, group.length)
+    const top = view.rows.length - view.lowest
+    assert.deepEqual(view.rows.map((row) => row.value), [...group.slice(0, top), ...(view.lowest ? group.slice(-view.lowest) : [])])
+  }
 })

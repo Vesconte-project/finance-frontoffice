@@ -9,6 +9,7 @@ import PanelPair from '@/components/instruments/PanelPair'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import FilterChip from '@/components/ui/FilterChip'
 import type { CreditRefinancing as Data } from '@/lib/instruments/bonds'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { formatMonthTick } from '@/lib/format-date'
@@ -38,67 +39,69 @@ export default function CreditRefinancing({ data, gradeView }: { data: Data; gra
   const [firms, setFirms] = useState('large')
 
   const chosen = years.find((item) => item.key === year)!
-  const felt = data.added[ahead].filter((row) => feltSector === 'all' || row.sector === feltSector).slice(0, 9)
+  const felt = data.added[ahead].filter((row) => feltSector === 'all' || row.sector === feltSector).slice(0, 10)
   const issued = data.issuance.slice(-Number(months))
   const renewing = data.renewing[grade][costSector]
 
   return (
     <InstrumentPage
       lead={(
-        <PanelPair inside wide="first">
-          <InstrumentPanel title="Debt falling due" meta="US$, by year">
-            <Columns
-              ariaLabel="Corporate debt falling due by year" unit={DOLLARS} series={['Investment grade', 'High yield']} tickLabel="As seen a year ago" itemName="Year" written="totals" height="25rem" selected={year} onSelect={setYear}
-              items={years.map((item) => ({ key: item.key, label: item.label, name: `Due in ${item.label}`, values: [item.amounts.investment, item.amounts['high-yield']], ...(item.before === null ? {} : { tick: item.before }) }))}
-            />
-            <ChoiceRow>
-              <ChoiceControl analyticsId="credit_due_sector" label="Sector" value={sector} onChange={setSector} options={data.sectors} />
-              <ChoiceControl analyticsId="credit_due_debts" label="Debts" value={debts} onChange={setDebts} options={[{ key: 'bonds', label: 'Bonds' }, { key: 'loans', label: 'Bonds and loans' }]} />
-            </ChoiceRow>
-          </InstrumentPanel>
-          <InstrumentPanel title={`Due in ${chosen.label}`} meta={`Bonds, ${chosen.count} largest`}>
-            <p className={styles.stat}><strong>{formatInstrumentValue(chosen.total, DOLLARS)}</strong> in all</p>
-            <RankedBars ariaLabel={`Companies with bonds due in ${chosen.label}`} unit={DOLLARS} rows={chosen.companies} />
-          </InstrumentPanel>
-        </PanelPair>
+        <InstrumentPanel title="Debt falling due" meta={debts === 'bonds' ? 'Bonds, US$ by year' : 'Bonds and loans, US$ by year'}>
+          <Columns
+            ariaLabel="Corporate debt falling due by year" unit={DOLLARS} series={['Safer companies', 'Riskier companies']} tickLabel="As seen a year ago" itemName="Year" written="totals" height="clamp(13rem, 8rem + 12vw, 20rem)" selected={year} onSelect={setYear}
+            items={years.map((item) => ({ key: item.key, label: item.label, name: `Due in ${item.label}`, values: [item.amounts.investment, item.amounts['high-yield']], ...(item.before === null ? {} : { tick: item.before }) }))}
+          />
+          <ChoiceRow>
+            <ChoiceControl analyticsId="credit_due_sector" label="Sector" value={sector} onChange={setSector} options={data.sectors} />
+            <FilterChip label="Loans" active={debts === 'loans'} onClick={() => setDebts((shown) => (shown === 'bonds' ? 'loans' : 'bonds'))} analyticsId="credit_due_debts" />
+          </ChoiceRow>
+          {/* The answer to a press stands in the same card, right under what was pressed. */}
+          <section className={styles.answer} aria-label={`Due in ${chosen.label}`} aria-live="polite">
+            <h3 className={styles.answerTitle}>Due in {chosen.label}</h3>
+            <p className={styles.stat}><strong>{formatInstrumentValue(chosen.covered.amount, DOLLARS)}</strong> of {formatInstrumentValue(chosen.total, DOLLARS)} is owed by companies we cover</p>
+            <span className={styles.share} role="img" aria-label={`${chosen.covered.share}% of the whole`}><i style={{ width: `${chosen.covered.share}%` }} /></span>
+            <p className={styles.under}>{chosen.companies.length < chosen.covered.companies ? `${chosen.companies.length} largest of ${chosen.covered.companies} companies` : 'Every company we cover'}, {debts === 'bonds' ? 'bonds' : 'bonds and loans'}</p>
+            <RankedBars flows ariaLabel={`Companies we cover with debt due in ${chosen.label}`} unit={DOLLARS} rows={chosen.companies} />
+          </section>
+        </InstrumentPanel>
       )}
     >
       <ResearchChapter id="cost" label="What renewing costs" measure={COST}>
-        <PanelPair inside>
-          <InstrumentPanel title="Old coupon, new yield" meta={`${gradeName}, by year due`}>
+        <div className={styles.stack}>
+          <InstrumentPanel title="Old rate, new rate" meta={`${gradeName}, by year due`}>
             <ChoiceRow>
               <ChoiceControl analyticsId="credit_cost_grade" label={gradeView.label} value={grade} onChange={setGrade} options={viewOptions(gradeView)} />
               <ChoiceControl analyticsId="credit_cost_sector" label="Sector" value={costSector} onChange={setCostSector} options={data.sectors} />
             </ChoiceRow>
             <DotRows
-              ariaLabel="Coupon falling due and the yield of a new bond, by year" unit={YIELD} joined rowName="Year due" endName="Difference"
-              legend={[{ look: 'ring', label: 'Coupon now' }, { look: 'measureDot', label: 'Yield of a new bond' }]}
-              rows={renewing.map((item) => ({ key: item.year, label: item.year, end: formatSignedInstrumentValue(item.difference, { kind: 'points' }), marks: [{ key: 'coupon', label: 'Coupon now', value: item.coupon, look: 'ring' }, { key: 'now', label: 'Yield of a new bond', value: item.now, look: 'measureDot' }] }))}
+              ariaLabel="Rate paid on debt falling due and the rate of a new bond, by year" unit={YIELD} joined rowName="Year due" endName="Difference"
+              legend={[{ look: 'ring', label: 'Rate paid now' }, { look: 'measureDot', label: 'Rate of a new bond' }]}
+              rows={renewing.map((item) => ({ key: item.year, label: item.year, end: formatSignedInstrumentValue(item.difference, { kind: 'points' }), marks: [{ key: 'coupon', label: 'Rate paid now', value: item.coupon, look: 'ring' }, { key: 'now', label: 'Rate of a new bond', value: item.now, look: 'measureDot' }] }))}
             />
           </InstrumentPanel>
-          <InstrumentPanel title="Who feels it most" meta="Added interest, share of profit" note="Renewed at each company's yield today. Operating profit of the last 12 months.">
+          <InstrumentPanel title="Added interest by company" meta="Percent of operating profit" note="Renewed at each company's yield today. Operating profit of the last 12 months.">
             <ChoiceRow>
               <ChoiceControl analyticsId="credit_ahead" label="Due within" value={ahead} onChange={setAhead} options={AHEAD} />
               <ChoiceControl analyticsId="credit_felt_sector" label="Sector" value={feltSector} onChange={setFeltSector} options={data.sectors} />
             </ChoiceRow>
-            <RankedBars ariaLabel="Added interest as a share of operating profit" unit={{ kind: 'percent' }} rows={felt.map((row) => ({ key: row.key, name: row.name, href: row.href, value: row.share, basis: `${formatInstrumentValue(row.due, DOLLARS)} due, pays ${formatInstrumentValue(row.coupon, YIELD)}` }))} />
+            <RankedBars flows ariaLabel="Added interest as a share of operating profit" unit={{ kind: 'percent' }} rows={felt.map((row) => ({ key: row.key, name: row.name, href: row.href, value: row.share, basis: `${formatInstrumentValue(row.due, DOLLARS)} due, pays ${formatInstrumentValue(row.coupon, YIELD)}` }))} />
           </InstrumentPanel>
-        </PanelPair>
+        </div>
       </ResearchChapter>
 
-      <ResearchChapter id="door" label="Are lenders open" measure={DEBT}>
+      <ResearchChapter id="door" label="Is new money available" measure={DEBT}>
         <PanelPair inside>
           <InstrumentPanel title="New bonds sold" meta="US$, by month" note="December so far.">
             <ChoiceRow>
-              <ChoiceControl analyticsId="credit_split" label="Split" value={split} onChange={setSplit} options={[{ key: 'grades', label: 'By quality' }, { key: 'uses', label: 'By use' }]} />
+              <ChoiceControl analyticsId="credit_split" label="Split" value={split} onChange={setSplit} options={[{ key: 'grades', label: 'By borrower' }, { key: 'uses', label: 'By use' }]} />
               <ChoiceControl analyticsId="credit_months" label="Months" value={months} onChange={setMonths} options={[{ key: '12', label: '1 year' }, { key: '36', label: '3 years' }]} />
             </ChoiceRow>
             <Columns
-              ariaLabel="New corporate bonds sold by month" unit={DOLLARS} series={split === 'grades' ? ['Investment grade', 'High yield'] : ['Renewing old debt', 'New money']} tickLabel="Usual month" itemName="Month" height="17rem"
+              ariaLabel="New corporate bonds sold by month" unit={DOLLARS} series={split === 'grades' ? ['Safer companies', 'Riskier companies'] : ['Renewing old debt', 'New money']} tickLabel="Usual month" itemName="Month" height="17rem"
               items={issued.map((item) => ({ key: item.month, label: formatMonthTick(item.month) ?? item.month, name: `${formatInstrumentDate(item.month)}${item.partial ? ', so far' : ''}`, values: item[split === 'grades' ? 'grades' : 'uses'], tick: item.usual }))}
             />
           </InstrumentPanel>
-          <InstrumentPanel title="Banks tightening loans" meta="Net share, percent" measure={COST}>
+          <InstrumentPanel title="Banks tightening loans" meta="Banks tightening minus easing, percent" measure={COST}>
             <ChoiceRow><ChoiceControl analyticsId="credit_firms" label="Borrowers" value={firms} onChange={setFirms} options={[{ key: 'large', label: 'Large firms' }, { key: 'small', label: 'Small firms' }]} /></ChoiceRow>
             <Columns
               ariaLabel={`Net share of banks tightening loans to ${firms} firms`} unit={{ kind: 'percent', decimals: 0 }} signed series={['Tighter minus easier']} itemName="Quarter" height="18.75rem"

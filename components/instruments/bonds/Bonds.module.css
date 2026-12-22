@@ -81,54 +81,123 @@
   font-size: 0.8125rem;
 }
 
-/* A short list of names with two figures each. */
-.table {
-  width: 100%;
-  border-collapse: collapse;
+/* What a press on the chart above gives, in the chart's own card. */
+.answer {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.answerTitle {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+/* A part of a whole, as one bar. */
+.share {
+  display: block;
+  overflow: hidden;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 16%, var(--surface));
+}
+
+.share i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: var(--chapter-measure, var(--accent));
+}
+
+.stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Companies with two figures each: two columns where there is room, so that a short list stays low. */
+.apart {
+  margin: 0;
+  padding: 0;
+  columns: 24rem 2;
+  column-gap: 2.5rem;
+  list-style: none;
+}
+
+.apart li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6.75rem 7.75rem;
+  align-items: center;
+  min-height: 44px;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--text);
   font-size: 0.875rem;
 }
 
-.table th,
-.table td {
-  padding: 0 0 0 0.75rem;
-  border-bottom: 1px solid var(--line-soft);
+.apart li > span {
   text-align: right;
-  white-space: nowrap;
 }
 
-.table tr > :first-child {
-  padding-left: 0;
-  text-align: left;
-  white-space: normal;
-}
-
-.table thead th {
-  padding-bottom: 0.375rem;
-  border-bottom-color: var(--line);
+.apart small {
   color: var(--text-small);
   font-size: 0.75rem;
-  font-weight: 400;
 }
 
-.table tbody th {
-  color: var(--text);
-  font-weight: 400;
-}
-
-.table tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
-.table td {
+.apart b {
   font-family: var(--font-mono), monospace;
   font-size: 0.8125rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
-.table [data-tone='up'] {
+.apart [data-tone='up'] {
   color: var(--up);
 }
 
-.table [data-tone='down'] {
+.apart [data-tone='down'] {
   color: var(--down);
+}
+
+/* A field of dates and the curve of the one pressed: side by side, or the curve right under the field. */
+.field {
+  display: grid;
+  gap: 1rem 2rem;
+  align-items: start;
+  min-width: 0;
+}
+
+@container instrument-panel (width >= 56rem) {
+  .field {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+
+/* Narrow: a name keeps its line, with both figures under it. */
+@container instrument-panel (width < 28rem) {
+  .apart li {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1.25rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .apart li > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .apart li > span:last-child {
+    text-align: left;
+  }
+}
+
+@media (forced-colors: active) {
+  .share i {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
 }

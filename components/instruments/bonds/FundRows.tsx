@@ -23,7 +23,7 @@ export default function FundRows({ funds, qualities, ariaLabel }: { funds: reado
   const percent = (value: number, decimals = 2) => formatInstrumentValue(value, { kind: 'percent', decimals })
   return (
     <div className={styles.root}>
-      {qualities ? <ul className={styles.key} aria-label="Quality">{qualities.map((quality, index) => <li key={quality}><i className={cn(shades.shade, shades.swatch)} data-shade={shade[index]} aria-hidden="true" />{quality}</li>)}</ul> : null}
+      {qualities ? <ul className={styles.key} aria-label="Quality, safest first"><li>Safer</li>{qualities.map((quality, index) => <li key={quality}><i className={cn(shades.shade, shades.swatch)} data-shade={shade[index]} aria-hidden="true" />{quality}</li>)}<li>Riskier</li></ul> : null}
       <div>
         <div className={styles.head} aria-hidden="true">
           <span>Fund</span>
