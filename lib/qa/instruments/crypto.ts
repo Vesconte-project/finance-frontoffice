@@ -153,7 +153,7 @@ const SWINGS: Choices<readonly DotRow[]> = Object.fromEntries(([['1M', [1, 0.6, 
 export const BITCOIN_OVERVIEW: CoinOverview = {
   currencies: Object.fromEntries([['USD', inDollars], ...Object.entries(converted)].map(([code, view]) => { const { price, entry, facts } = view as typeof inDollars; return [code as string, { price, entry, facts }] })),
   slice: {
-    slices: SLICES, starts: STARTS,
+    slices: SLICES.filter((slice) => slice > 0), starts: STARTS,
     alone: Object.fromEntries(STARTS.map((start) => { const { yearly, worst, wait } = sliceOf(start, 0, true); return [String(start), { yearly, worst, wait }] })),
     withSlice: Object.fromEntries(STARTS.flatMap((start) => SLICES.flatMap((slice) => [[`${start}:${slice}:rebalanced`, sliceOf(start, slice, true)], [`${start}:${slice}:left`, sliceOf(start, slice, false)]]))),
   },
@@ -290,6 +290,7 @@ export const BITCOIN_CONNECTIONS: Connection[] = [
   { key: 'holder', kind: 'company', name: 'Qa Coin Holdings', href: '/stocks/QAHC', basis: 'owns 709,000 coins', ...trendOver(shareOf(0), '1Y', PRICE_CHANGE) },
   { key: 'miner', kind: 'company', name: 'Qa Mining', href: '/stocks/QAMG', basis: 'mines it, owns 49,400', ...trendOver(shareOf(2), '1Y', PRICE_CHANGE) },
   { key: 'exchange', kind: 'company', name: 'Qa Coin Exchange', href: '/stocks/QACX', basis: '61% of sales from trading', ...trendOver(ROUTE_WEEKS.map((date, index) => ({ date, value: round(exchange[index] * 148) })), '1Y', PRICE_CHANGE) },
+  { key: 'hotels', kind: 'company', name: 'Qa Harbour Treasury', href: '/stocks/QAHY', basis: 'owns 31,600 coins', ...trendOver(shareOf(1), '1Y', PRICE_CHANGE) },
   { key: 'usd', kind: 'currency', name: 'US dollar', href: boardHref('currency', 'us-dollar'), basis: 'quoted in it' },
   { key: 'yields', kind: 'yields', name: 'US government bonds', href: boardHref('yields', 'united-states'), basis: 'the 10-year yield', ...trendOver(US['10y'], '1Y', RATE_CHANGE) },
 ]
