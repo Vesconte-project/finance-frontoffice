@@ -86,6 +86,8 @@ export type OverlayLine = {
   current?: boolean
   /** Which of two named groups it belongs to: 0 or 1. */
   group?: 0 | 1
+  /** The middle of its group, as sent: drawn strong over the cases. */
+  middle?: boolean
 }
 
 export type Fall = {
@@ -144,13 +146,26 @@ export type ScatterItem = {
   trail?: readonly { date: InstrumentDate; x: number; y: number }[]
 }
 
+/** A line through the dots and the usual distance from it, as sent: two ends of a straight line, or more. */
+export type ScatterFit = {
+  /** "Usual move". */
+  label: string
+  points: readonly { x: number; y: number; low: number; high: number }[]
+}
+
 /* ---------- ExpectedPath ---------- */
 
 /**
  * A path has a `value`; a cone of outcomes may have only `ranges`, the widest first
  * ("95%", then "68%"), at most two.
  */
-export type ExpectedPoint = { date: InstrumentDate; value?: number; ranges?: readonly { low: number; high: number }[] }
+export type ExpectedPoint = {
+  date: InstrumentDate
+  value?: number
+  ranges?: readonly { low: number; high: number }[]
+  /** Each person's own number, for a source that publishes them: one small dot each. */
+  each?: readonly number[]
+}
 
 export type ExpectedLine = {
   key: string
@@ -163,7 +178,7 @@ export type ExpectedLine = {
 
 export type ExpectedData = {
   actual: { label: string; points: readonly SeriesPoint[] }
-  /** Current expectations, at most two. The first one's ranges are filled, the second's outlined. */
+  /** Current expectations, at most three. The first one's ranges are filled, the others' outlined. */
   expected: readonly ExpectedLine[]
   /** What each range covers, widest first: "95% of outcomes". */
   rangeLabels?: readonly string[]

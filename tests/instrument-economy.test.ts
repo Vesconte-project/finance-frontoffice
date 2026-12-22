@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { BITCOIN_CONNECTIONS, BITCOIN_FUNDS, BITCOIN_IDENTITY, BITCOIN_OVERVIEW } from '../lib/qa/instruments/crypto'
+import { FED_CONNECTIONS, FED_FACTS, FED_IDENTITY, FED_OVERVIEW, FED_PATH } from '../lib/qa/instruments/central-bank'
+import { INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_OVERVIEW, INFLATION_RELEASES, KNOWN_DATES } from '../lib/qa/instruments/macro'
+import { disagreements } from './instrument-agreement'
+
+const near = (a: number, b: number, room: number, words: string) => assert.ok(Math.abs(a - b) <= room, `${words}: ${a} and ${b}`)
+const last = <T,>(items: readonly T[]) => items[items.length - 1]
+const number = (facts: readonly { key: string; value: object }[], key: string) => (facts.find((fact) => fact.key === key)!.value as { number: number }).number
+
+test('US inflation agrees with itself today and on every past date', () => {
+  for (const [key, view] of Object.entries(INFLATION_KNOWN)) {
+    const said = key === 'today' ? INFLATION_IDENTITY : { ...INFLATION_IDENTITY, ...INFLATION_IDENTITY.views!.known![key] }
+    assert.deepEqual(disagreements({ identity: said, facts: view.facts, series: [{ key: 'headline', label: 'All prices', points: view.recent }], connections: INFLATION_CONNECTIONS }), [])
+    const { releases, counts } = INFLATION_RELEASES[key]
+    assert.equal(releases[0].period, view.until)
+    assert.equal(releases[0].now, last(view.recent).value)
+    assert.equal(view.next.forecasts.spread.reduce((sum, item) => sum + item.count, 0), view.next.forecasts.count)
+    assert.equal(number(view.facts, 'expected'), view.next.expected)
+    for (const release of releases) near(release.first - release.expected, release.surprise, 1e-6, `surprise of ${release.period}`)
+    for (const [size, count] of Object.entries(counts)) assert.equal(count.above + count.asExpected + count.below, Math.min(Number(size), releases.length))
+    // The releases that moved markets are the ones listed.
+    assert.equal(last(INFLATION_MARKETS[key].assets.two.sameDay['5'].dots).period, view.until)
+    for (const sector of INFLATION_MARKETS[key].sectors['1']) assert.equal(sector.above === null, sector.releases < 24)
+  }
+})
+
+test('a revised figure never takes the place of the first one', () => {
+  const { releases, editions } = INFLATION_RELEASES.today
+  assert.ok(releases.some((release) => release.first !== release.now))
+  for (const edition of editions) {
+    const release = releases.find((item) => item.releasedOn === edition.date)!
+    assert.equal(last(edition.points).value, release.first)
+  }
+  for (const date of KNOWN_DATES) assert.ok(INFLATION_RELEASES[date].releases.every((release) => release.releasedOn <= date))
+})
+
+test('the pace, the change and the index are one series', () => {
+  const change = new Map(INFLATION_OVERVIEW.lines.change.headline.points.map((point) => [point.date, point.value]))
+  for (const { month, pace } of INFLATION_OVERVIEW.pace) near(pace.find((item) => item.months === 12)!.value, change.get(month)!, 1e-6, month)
+  assert.equal(last(INFLATION_OVERVIEW.countries.find((country) => country.key === 'us')!.points).value, INFLATION_IDENTITY.value!.value)
+})
+
+test('the Federal Reserve agrees with itself and with inflation', () => {
+  const { rate, inflation, real, meeting, banks } = FED_OVERVIEW
+  const identity = { ...FED_IDENTITY, value: { ...FED_IDENTITY.value!, date: last(rate.points).date } }
+  assert.deepEqual(disagreements({ identity, facts: FED_FACTS, series: [rate], connections: FED_CONNECTIONS }), [])
+  assert.equal(last(inflation.points).value, INFLATION_IDENTITY.value!.value)
+  near(number(FED_FACTS, 'real'), (FED_IDENTITY.value!.value! + FED_IDENTITY.value!.to!) / 2 - last(inflation.points).value, 0.006, 'rate after inflation')
+  assert.equal(last(real.points).value, number(FED_FACTS, 'real'))
+  assert.equal(meeting.outcomes.reduce((sum, item) => sum + item.now, 0), 100)
+  assert.equal(meeting.outcomes.reduce((sum, item) => sum + item.before, 0), 100)
+  assert.ok(banks.every((bank) => bank.cells.length === FED_OVERVIEW.months.length))
+})
+
+test('the path, the meetings and the chances tell one story', () => {
+  const { market, meetings, outcomes, lastYear } = FED_PATH
+  assert.equal(number(FED_FACTS, 'priced'), market.points.find((point) => point.date === last(meetings).date)!.value)
+  for (const meeting of meetings) near(last(meeting.points).value, market.points.find((point) => point.date === meeting.date)!.value!, 0.03, meeting.key)
+  for (const edition of lastYear) assert.equal(edition.points.length, meetings.length)
+  outcomes.quarters.forEach((_, column) => assert.equal(outcomes.rows.reduce((sum, row) => sum + row.cells[column]!.value!, 0), 100))
+})
+
+test('bitcoin agrees with itself in every currency', () => {
+  for (const [code, { price, facts, entry }] of Object.entries(BITCOIN_OVERVIEW.currencies)) {
+    const said = code === 'USD' ? BITCOIN_IDENTITY : { ...BITCOIN_IDENTITY, ...BITCOIN_IDENTITY.views!.currency![code] }
+    assert.deepEqual(disagreements({ identity: said, facts, series: [{ key: 'price', label: 'Close', points: price.price }], ranges: price.ranges, connections: code === 'USD' ? BITCOIN_CONNECTIONS : [] }), [])
+    assert.equal(number(facts, 'fall'), last(price.below).value)
+    for (const fall of price.falls) assert.equal(price.below.find((point) => point.date === fall.low)!.value, fall.depth)
+    assert.equal(entry.cells.length, (14 * 15) / 2)
+  }
+})
+
+test('a slice of nothing is the fund alone, and each route starts at 100', () => {
+  const { alone, withSlice, starts } = BITCOIN_OVERVIEW.slice
+  for (const start of starts) for (const kept of ['rebalanced', 'left']) {
+    const { swings, ...record } = withSlice[`${start}:0:${kept}`]
+    assert.equal(swings, 0)
+    assert.deepEqual(record, alone[start])
+  }
+  for (const { funds, companies } of Object.values(BITCOIN_FUNDS.routes)) {
+    for (const line of [...funds, ...companies]) assert.equal(line.points[0].value, 100)
+    assert.deepEqual(funds[0], companies[0])
+  }
+})
+
+test('coins behind a share move by what was added and what was diluted', () => {
+  for (const company of BITCOIN_FUNDS.companies) for (const { quarters, changes, now } of Object.values(company.behind)) {
+    changes.forEach((change, index) => near(quarters[index].values[0] + change.values[0] + change.values[1], quarters[index + 1].values[0], 0.21, `${company.key} ${change.key}`))
+    assert.equal(last(quarters).values[0], now)
+  }
+})

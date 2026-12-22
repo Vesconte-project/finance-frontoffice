@@ -1,26 +1,34 @@
-import SeriesChart from '@/components/charts/SeriesChart'
+import TabViews from '@/components/instruments/economy/TabViews'
 import ConnectedTo from '@/components/instruments/ConnectedTo'
-import InstrumentPage from '@/components/instruments/InstrumentPage'
-import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import IndicatorMarkets from '@/components/instruments/economy/IndicatorMarkets'
+import IndicatorOverview from '@/components/instruments/economy/IndicatorOverview'
+import IndicatorReleases from '@/components/instruments/economy/IndicatorReleases'
+import { besideChoice, knownOnChoice } from '@/lib/instruments/view-choices'
 import type { InstrumentBoards } from '@/lib/qa/instruments/board'
-import { INFLATION } from '@/lib/qa/instruments/shell'
+import {
+  INFLATION_CALENDAR, INFLATION_CLIMATES, INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_MENTIONS, INFLATION_OVERVIEW, INFLATION_RELEASES, KNOWN_DATES, MOVED_ASSETS,
+} from '@/lib/qa/instruments/macro'
 
-/** The frame around an example, until this kind's page replaces the file. */
+const beside = besideChoice(Object.entries(INFLATION_OVERVIEW.beside).map(([value, line]) => ({ value, label: line.label })))
+const known = knownOnChoice(KNOWN_DATES)
+
 const boards: InstrumentBoards = {
   'us-inflation': {
-    identity: INFLATION.identity,
+    identity: INFLATION_IDENTITY,
+    control: <TabViews first={[beside, known]} tabs={{ releases: [known], markets: [known] }} />,
     tabs: {
       overview: () => (
-        <InstrumentPage
-          facts={INFLATION.facts}
-          lead={(
-            <InstrumentPanel title="Change over 12 months" meta="Monthly">
-              <SeriesChart ariaLabel="Change over 12 months" unit={{ kind: 'percent' }} series={INFLATION.series} ranges={INFLATION.ranges} defaultRange="10Y" gaps={INFLATION.gaps} reference={INFLATION.reference} />
-            </InstrumentPanel>
-          )}
-          rail={<ConnectedTo connections={INFLATION.connections} miniPeriod="12 months" />}
+        <IndicatorOverview
+          data={INFLATION_OVERVIEW}
+          known={INFLATION_KNOWN}
+          besideChoice={beside}
+          knownChoice={known}
+          own="us"
+          rail={<ConnectedTo connections={INFLATION_CONNECTIONS} miniPeriod="12 months" />}
         />
       ),
+      releases: () => <IndicatorReleases releases={INFLATION_RELEASES} line={INFLATION_OVERVIEW.lines.change.headline} calendar={INFLATION_CALENDAR} knownChoice={known} />,
+      markets: () => <IndicatorMarkets markets={INFLATION_MARKETS} assets={MOVED_ASSETS} mentions={INFLATION_MENTIONS} climates={INFLATION_CLIMATES} knownChoice={known} />,
     },
   },
 }

@@ -47,6 +47,16 @@
   stroke-width: 1;
 }
 
+.spread {
+  fill: color-mix(in srgb, var(--own) 10%, transparent);
+}
+
+.fit {
+  fill: none;
+  stroke: var(--own);
+  stroke-width: 1.75;
+}
+
 .middle {
   stroke: var(--text-small);
   stroke-width: 1.25;

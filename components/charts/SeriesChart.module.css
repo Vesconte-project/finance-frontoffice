@@ -3,6 +3,7 @@
   --line-measure: var(--chapter-measure, var(--accent));
   --line-ink: var(--text);
   --line-quiet: var(--text-muted);
+  --series-band: color-mix(in srgb, var(--text-muted) 16%, var(--surface));
   container: series-chart / inline-size;
   display: flex;
   flex-direction: column;
@@ -117,6 +118,38 @@
   border-top: 2px dotted var(--line-quiet);
 }
 
+.swatch[data-line='dashed'] {
+  border-top: 1.75px dashed var(--line-ink);
+}
+
+.swatch[data-draw='dots'] {
+  width: 9px;
+  height: 9px;
+  border-width: 2px;
+  border: 2px solid var(--line-ink);
+  border-radius: 50%;
+}
+
+.swatch[data-draw='dots'][data-line='quiet'] {
+  border: 0;
+  background: var(--line-quiet);
+}
+
+.swatch[data-draw='dots'][data-line='dashed'] {
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+.bandSwatch {
+  flex: none;
+  width: 18px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--series-band);
+}
+
 .swatch[data-line='reference'] {
   border-top: 1.5px dashed var(--text-small);
 }
@@ -135,6 +168,15 @@
 @container series-chart (width < 32.5rem) {
   .head {
     row-gap: 0.125rem;
+  }
+
+  .head[data-ranges='below'] {
+    display: contents;
+  }
+
+  .head[data-ranges='below'] .ranges {
+    order: 1;
+    align-self: start;
   }
 
   .changes {
@@ -203,6 +245,10 @@
   stroke-width: 1;
 }
 
+.band {
+  fill: var(--series-band);
+}
+
 .reference {
   stroke: var(--text-small);
   stroke-width: 1.5;
@@ -245,6 +291,29 @@
   stroke-dasharray: 1.5 4;
 }
 
+.line[data-line='dashed'] {
+  stroke: var(--line-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+/* A figure on its own date, filled for the first line and open for the others. */
+.spot {
+  fill: var(--surface);
+  stroke: var(--line-ink);
+  stroke-width: 1.75;
+}
+
+.spot[data-line='measure'] {
+  fill: var(--line-measure);
+  stroke: var(--surface);
+}
+
+.spot[data-line='quiet'] {
+  fill: var(--line-quiet);
+  stroke: var(--surface);
+}
+
 @keyframes series-draw {
   to {
     stroke-dashoffset: 0;
@@ -263,6 +332,10 @@
 }
 
 .dot[data-line='ink'] {
+  fill: var(--line-ink);
+}
+
+.dot[data-line='dashed'] {
   fill: var(--line-ink);
 }
 

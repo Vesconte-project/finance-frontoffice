@@ -24,11 +24,11 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
-      return `${decimals(value, 1)}%`
+      return `${decimals(value, unit.decimals ?? 1)}%`
     case 'points':
       return `${decimals(value, unit.decimals ?? 2)}${short ? '' : ' pts'}`
     case 'index':
-      return decimals(value, 1)
+      return decimals(value, unit.decimals ?? 1)
     case 'count':
       return short && value >= 10_000
         ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })
@@ -40,6 +40,12 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
 export function formatInstrumentValue(value: number, unit: InstrumentUnit, short = false): string {
   const text = magnitude(Math.abs(value), unit, short)
   return value < 0 && /[1-9]/.test(text) ? `${MINUS}${text}` : text
+}
+
+/** A value published as a range: "3.25–3.50%". Rates keep two decimals. */
+export function formatInstrumentRange(low: number, high: number, unit: InstrumentUnit): string {
+  if (unit.kind === 'percent') return `${low < 0 ? MINUS : ''}${decimals(Math.abs(low), 2)}\u2013${decimals(Math.abs(high), 2)}%`
+  return `${formatInstrumentValue(low, unit)} to ${formatInstrumentValue(high, unit)}`
 }
 
 /** A gridline's value: as many decimals as it needs to be true, no unit words. */

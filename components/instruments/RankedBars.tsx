@@ -23,16 +23,19 @@ export default function RankedBars({
   ariaLabel,
   signed,
   max,
+  min,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
   ariaLabel: string
   signed?: 'price' | 'neutral'
   max?: number
+  /** Lowest value of the scale, so that a list of falls shares it with a list of rises. */
+  min?: number
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, ...values)
-  const low = Math.min(0, ...values)
+  const low = Math.min(0, min ?? 0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
   return (

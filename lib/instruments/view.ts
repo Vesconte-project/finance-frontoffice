@@ -1,3 +1,4 @@
+import type { ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -13,10 +14,11 @@ export type InstrumentUnit =
   | { kind: 'money-compact'; currency: string }
   /** An exchange rate, four decimals, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
-  | { kind: 'percent' }
+  /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
+  | { kind: 'percent'; decimals?: number }
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number }
-  | { kind: 'index' }
+  | { kind: 'index'; decimals?: number }
   | { kind: 'count' }
 
 /** A day (`2026-12-18`) or, for a monthly series, a month (`2026-11`). */
@@ -37,6 +39,8 @@ export type InstrumentValue = {
   /** Null when the source has none; `missing` then says why in 1–3 words. */
   value: number | null
   missing?: string
+  /** The upper end, for a value that is a range as published: a policy rate of 3.25–3.50%. `value` is then the lower one. */
+  to?: number
   unit: InstrumentUnit
   /** Read before the number: "1 EUR =", "10-year". */
   lead?: string
@@ -64,6 +68,11 @@ export type InstrumentIdentity = {
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null
+  /**
+   * What the band says under a page-wide choice, by parameter and value: the same figure in
+   * another currency, or as it was known on a past date. A choice with nothing here keeps the default.
+   */
+  views?: Partial<Record<ViewParam, Readonly<Record<string, Pick<InstrumentIdentity, 'value' | 'change'>>>>>
 }
 
 export type InstrumentRange = {
@@ -87,7 +96,12 @@ export type InstrumentFact = {
   range?: InstrumentRange
 }
 
-export type SeriesPoint = { date: InstrumentDate; value: number }
+export type SeriesPoint = {
+  date: InstrumentDate
+  value: number
+  /** The upper end, when the source publishes a range for the date. */
+  to?: number
+}
 
 /** A stretch with no values at the source. `from` and `to` are the missing dates, both included. */
 export type SeriesGap = {
@@ -105,6 +119,8 @@ export type InstrumentSeries = {
   label: string
   /** Oldest first. A date with no value is left out and named in the chart's `gaps`. */
   points: readonly SeriesPoint[]
+  /** `steps` for a rate that holds until the next decision, `dots` for figures reported apart from each other. A line by default. */
+  draw?: 'line' | 'steps' | 'dots'
 }
 
 export type SeriesRange = {
