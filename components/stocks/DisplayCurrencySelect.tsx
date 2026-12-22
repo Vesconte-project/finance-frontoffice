@@ -79,12 +79,12 @@ function ListingSwitch({ ticker, listings, onNavigate }: {
 }
 
 /** The control's face: where a converted price comes from, then the currency shown. Shared with `ViewControls`. */
-export function CurrencyFace({ listing, selected }: { listing: string; selected: string | null }) {
+export function CurrencyFace({ listing, selected, exact = false }: { listing: string; selected: string | null; /** The value exists in that currency (an exchange rate): nothing is converted. */ exact?: boolean }) {
   return (
     <>
       {selected ? <span className={styles.faceFrom} aria-hidden="true">{listing}</span> : null}
       <span className={styles.facePill} data-real={selected ? undefined : ''} aria-hidden="true">
-        {selected ? <span className={styles.approx}>≈</span> : null}
+        {selected && !exact ? <span className={styles.approx}>≈</span> : null}
         {selected ?? listing}
       </span>
     </>
@@ -92,9 +92,11 @@ export function CurrencyFace({ listing, selected }: { listing: string; selected:
 }
 
 /** The currencies to choose from, the page's own first. Shared with `ViewControls`. */
-export function CurrencyList({ listing, note, selected, options, status, hrefFor, onChoose }: {
+export function CurrencyList({ listing, note, selected, options, status, hrefFor, onChoose, exact = false }: {
   /** The currency the value is quoted in. */
   listing: string
+  /** Nothing is converted: the value exists in each of them. */
+  exact?: boolean
   /** What stands beside it; "Traded price" when nothing is given. */
   note?: ReactNode
   selected: string | null
@@ -137,7 +139,7 @@ export function CurrencyList({ listing, note, selected, options, status, hrefFor
                 data-currency-option={option.code}
                 onClick={onChoose}
               >
-                <span className={styles.code}><span className={styles.approx} aria-hidden="true">≈</span>{option.code}</span>
+                <span className={styles.code}>{exact ? null : <span className={styles.approx} aria-hidden="true">≈</span>}{option.code}</span>
                 <span className={styles.optionNote}>
                   {[nameOf(currencyNames, option.code), option.status === 'stale' ? 'older rates' : null].filter(Boolean).join(' · ')}
                 </span>

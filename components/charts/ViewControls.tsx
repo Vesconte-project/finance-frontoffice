@@ -74,7 +74,7 @@ function Controls({ views }: { views: readonly View[] }) {
   const changed = (view: View) => (isCurrency(view) ? selected !== null : valueOf(view) !== viewDefault(view))
   const labelOf = (view: View) => (isCurrency(view) ? valueOf(view) : view.options.find((option) => option.value === valueOf(view))?.label ?? '')
   const face = (view: View) => (isCurrency(view)
-    ? <CurrencyFace listing={view.own} selected={selected} />
+    ? <CurrencyFace listing={view.own} selected={selected} exact={view.exact} />
     : <span className={cn(currency.facePill, styles.pill)} data-changed={changed(view) ? '' : undefined} aria-hidden="true">{labelOf(view)}</span>)
   const changes = views.filter(changed).length
 
@@ -83,6 +83,7 @@ function Controls({ views }: { views: readonly View[] }) {
       listing={view.own}
       note={view.note ? <span className={currency.optionNote}>{view.note}</span> : undefined}
       selected={selected}
+      exact={view.exact}
       options={options}
       status={view.codes ? 'ready' : currencies.status === 'loading' ? 'loading' : available ? 'ready' : 'unavailable'}
       hrefFor={(code) => withViewParam(address, 'currency', code)}

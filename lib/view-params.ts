@@ -23,6 +23,8 @@ export type CurrencyView = {
   own: string
   /** What stands beside it in the list: "Traded price", "Daily rate". */
   note?: string
+  /** The value exists in each currency (an exchange rate), so none of them reads as converted. */
+  exact?: boolean
   /** Codes, when a page takes fewer than the site converts to. Left out, all of those. */
   codes?: readonly string[]
 }
