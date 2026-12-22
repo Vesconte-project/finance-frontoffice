@@ -356,7 +356,7 @@ export const STATE_COPY = {
     statusLabel: 'Pro feature',
     title: '{list} ranking, in full',
     primary: 'See plans',
-    offer: { label: 'Free this week', title: 'Top 10 in {sector}' },
+    offer: { label: 'Free this week', title: 'Top {count} in {sector}' },
     where: 'Picks: a ranking without Pro, signed in, in the list’s place beside its dots',
   },
   'picks.pro-only.signed-out': {
@@ -366,7 +366,7 @@ export const STATE_COPY = {
     title: '{list} ranking, in full',
     primary: 'See plans',
     secondary: 'Sign in',
-    offer: { label: 'Free this week', title: 'Top 10 in {sector}' },
+    offer: { label: 'Free this week', title: 'Top {count} in {sector}' },
     where: 'Picks: a ranking without Pro, signed out, in the list’s place beside its dots',
   },
 
@@ -1765,7 +1765,7 @@ export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateC
     id,
     title: fill(entry.title, params),
     description: entry.description === undefined ? undefined : fill(entry.description, params),
-    offer: entry.offer && params.sector ? { ...entry.offer, title: fill(entry.offer.title, params) } : undefined,
+    offer: entry.offer && params.sector && params.count ? { ...entry.offer, title: fill(entry.offer.title, params) } : undefined,
   }
 }
 

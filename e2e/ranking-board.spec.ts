@@ -16,9 +16,9 @@ function company(symbol: string) {
     line: Array.from({ length: 53 }, (_, index) => 120 + index + 9 * Math.sin(index / 3)),
     change: { percent: 24, span: '1Y' },
     standings: {
-      longTerm: { status: 'ranked', position: 2, universeSize: 575, score: 94 },
+      longTerm: { status: 'ranked', position: 2, universeSize: 575 },
       income: { status: 'absent', reason: 'Pays no dividend' },
-      shortTerm: { status: 'ranked', position: 402, universeSize: 571, score: 66 },
+      shortTerm: { status: 'ranked', position: 402, universeSize: 571 },
     },
     marketCap: '$48.2B',
     trailingPe: null,
@@ -26,7 +26,7 @@ function company(symbol: string) {
   }
 }
 
-async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], outside = {} as Record<string, unknown> } = {}) {
+async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], counts = true, outside = {} as Record<string, unknown> } = {}) {
   const cards: string[] = []
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
@@ -41,8 +41,8 @@ async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], 
     if (symbols.length) window.localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(symbols))
   }, recent)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto(`/qa/rankings?reader=${reader}`)
-  await expect(page.locator('[data-ranking-dots] circle').first()).toBeAttached()
+  await page.goto(`/qa/rankings?reader=${reader}${counts ? '' : '&counts=none'}`)
+  await expect(counts ? page.locator('[data-ranking-dots] circle').first() : page.locator('[data-ranking-row]').first()).toBeAttached()
   return cards
 }
 
@@ -74,6 +74,40 @@ test('the switch on a ranking’s own address moves the address, the tab name an
   await expect(page).toHaveURL(/\/picks\/long-term$/)
   await expect(page.getByRole('radio', { name: 'Long term' })).toBeChecked()
   await expect(page).toHaveTitle('Long term ranking · Vesconte')
+})
+
+test('Back from another page to a switched ranking shows the ranking the address names', async ({ page }) => {
+  await page.goto('/picks/long-term')
+  await page.getByRole('radio', { name: 'Income' }).click()
+  await expect(page).toHaveURL(/\/picks\/income$/)
+  // Choosing the ranking already shown adds nothing to the history.
+  await page.getByRole('radio', { name: 'Income' }).click()
+  await page.locator('header a[href="/"]').first().click()
+  await expect(page).toHaveURL(/\/$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/picks\/income$/)
+  await expect(page.getByRole('radio', { name: 'Income' })).toBeChecked()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Income ranking')
+  await page.goBack()
+  await expect(page).toHaveURL(/\/picks\/long-term$/)
+  await expect(page.getByRole('radio', { name: 'Long term' })).toBeChecked()
+})
+
+test('without the counts there are no dots, and a row still opens its company', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openBoard(page, { counts: false })
+  await expect(page.locator('[data-ranking-dots]')).toHaveCount(0)
+  await row(page, 'QAH').getByRole('button').first().click()
+  await expect(page.locator('[data-ranking-company="QAH"]').getByRole('link', { name: 'Open QAH' })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'open after the list' })).toHaveCount(1)
+})
+
+test('on a low laptop screen the way into the company stays on screen while the list scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 })
+  await openBoard(page, { recent: ['QAH'] })
+  await expect(page.locator('[data-ranking-company="QAH"]')).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 400))
+  await expect(page.getByRole('link', { name: 'Open QAH' })).toBeInViewport({ ratio: 1 })
 })
 
 test('a row opens its company beside the list, asked for once', async ({ page }) => {
@@ -111,13 +145,16 @@ test('the site search finds a company in the list and hands its row the focus', 
 
 test('a company below the named places gets a row of its own with its place, and no part score', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await openBoard(page, { outside: { standings: { ...company('QZFAR').standings, longTerm: { status: 'ranked', position: 358, universeSize: 575, score: 61 } } } })
+  await openBoard(page, { outside: { standings: { ...company('QZFAR').standings, longTerm: { status: 'ranked', position: 358, universeSize: 575 } } } })
   await page.getByRole('button', { name: /search/i }).first().click()
   await page.getByRole('combobox').fill('QZFAR')
   await page.getByRole('option', { name: /QZFAR/ }).click()
   const far = row(page, 'QZFAR')
-  await expect(far).toContainText('358')
-  await expect(far).toContainText('of 575')
+  // The row's own words, outside the card open under it, which names the same place.
+  const own = far.locator(':scope > div').first()
+  await expect(own).toContainText('358')
+  await expect(own).toContainText('of 575')
+  await expect(far.getByRole('button').first()).toBeFocused()
   await expect(far.locator('[data-measure]')).toHaveCount(0)
   await expect(far.locator('[data-ranking-company="QZFAR"]')).toBeVisible()
   await expect(far.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')

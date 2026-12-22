@@ -18,9 +18,9 @@ export type CompanyRead = { status: 'loading' } | { status: 'failed' } | { statu
 const LINE = { width: 320, height: 80, pad: 9, end: 12 }
 
 /** A year of closes: the line, the level it started at, and where it is now. */
-function YearLine({ line, span }: { line: readonly number[]; span: string | null }) {
+function YearLine({ line, span }: { line: readonly number[] | null; span: string | null }) {
   const id = useId()
-  if (line.length < 2) return <div className={styles.line} data-empty=""><MissingValue reason={MISSING_REASON.notAvailableNow} subject="Price history" variant="label" /></div>
+  if (!line || line.length < 2) return <div className={styles.line} data-empty=""><MissingValue reason={line ? MISSING_REASON.notAvailableNow : MISSING_REASON.notLoaded} subject="Price history" variant="label" /></div>
   const low = Math.min(...line)
   const range = Math.max(...line) - low || 1
   const reach = LINE.width - LINE.end
@@ -79,9 +79,14 @@ export default function CompanyCard({
           id="company.failed"
           params={{ ticker: symbol }}
           actions={(copy) => (
-            <RetryButton feedback={false} variant="primary" size="sm" onRetry={onRetry} analyticsId="picks_card_retry">
-              {copy.primary}
-            </RetryButton>
+            <>
+              <RetryButton feedback={false} variant="primary" size="sm" onRetry={onRetry} analyticsId="picks_card_retry">
+                {copy.primary}
+              </RetryButton>
+              <Link href={`/stocks/${encodeURIComponent(symbol)}`} prefetch={false} className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="picks_card_open">
+                Open {symbol}
+              </Link>
+            </>
           )}
         />
       </div>
@@ -139,7 +144,7 @@ export default function CompanyCard({
               <dd>
                 {company.dividend
                   ? 'none' in company.dividend ? 'None' : company.dividend.yield
-                  : <MissingValue reason={MISSING_REASON.notReported} subject="Dividend" />}
+                  : <MissingValue reason={company.standings ? MISSING_REASON.notReported : MISSING_REASON.notLoaded} subject="Dividend" />}
               </dd>
             </div>
           </dl>

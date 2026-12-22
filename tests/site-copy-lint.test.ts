@@ -264,7 +264,7 @@ test('status labels: Being built for a whole unpublished route or tab, Empty for
 
 test('placeholders are filled, and a missing value throws instead of printing a brace', () => {
   assert.equal(stateCopy('watchlist.save.signed-out', { ticker: 'AAPL' }).title, 'Save AAPL to your watchlist')
-  assert.equal(stateCopy('picks.pro-only', { list: 'Income', sector: 'Energy' }).offer?.title, 'Top 10 in Energy')
+  assert.equal(stateCopy('picks.pro-only', { list: 'Income', sector: 'Energy', count: 7 }).offer?.title, 'Top 7 in Energy')
   // The free row needs a sector to name; a week with none leaves the row out, never "Top 10 in ".
   assert.equal(stateCopy('picks.pro-only', { list: 'Income' }).offer, undefined)
   assert.throws(() => stateCopy('research.failed'), /\{ticker\}/)

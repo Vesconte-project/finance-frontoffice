@@ -45,6 +45,8 @@ export type TickerProfileSummary = {
   latestMarketCapUpdatedAt: string | null
   latestMarketCapSource: 'feature_store.entity_attributes_static' | null
   trailingPe: number | null
+  /** In percent, as the company page prints it. */
+  dividendYield?: number | null
 }
 
 export type SymbolCoverageRow = {

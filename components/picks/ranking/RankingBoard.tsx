@@ -93,28 +93,30 @@ export default function RankingBoard({
   initial,
   data,
   signedOut,
-  weeklySector,
+  weekly,
   emptyAction,
 }: {
   initial: PickReadingKey
   data: RankingBoardData
   signedOut: boolean
-  /** This week's free sector, when its list has rows. */
-  weeklySector: string | null
+  /** This week's free sector and how many it lists, when it lists any. */
+  weekly: { sector: string; count: number } | null
   emptyAction: ReactNode
 }) {
   // The address names the ranking; the switch moves both at once, so rows change without a load.
+  // It also wins over `initial`: Back into a switched address restores the page first opened.
   const routed = readingFromPath(usePathname())
-  const [reading, setReading] = useState<PickReadingKey>(initial)
+  const [reading, setReading] = useState<PickReadingKey>(routed ?? initial)
   const [seenRoute, setSeenRoute] = useState(routed)
   if (routed !== seenRoute) {
     setSeenRoute(routed)
     if (routed) setReading(routed)
   }
   const choose = useCallback((next: PickReadingKey) => {
+    if (next === reading) return
     setReading(next)
     if (readingFromPath(window.location.pathname)) window.history.pushState(null, '', `/picks/${PICK_READING_TO_SLUG[next]}`)
-  }, [])
+  }, [reading])
 
   const content = PICK_READING_CONTENT[reading]
   const state = data.readings[reading]
@@ -131,6 +133,8 @@ export default function RankingBoard({
   const [selected, setSelected] = useState<string | null>(null)
   /** A company the site search asked for: brought into view once its row is drawn. */
   const [wanted, setWanted] = useState<string | null>(null)
+  /** The reader chose the company shown, so its card beside the list is announced. */
+  const [picked, setPicked] = useState(false)
 
   const ranked = state.status === 'ranked' ? state : null
   const open = useCallback((symbol: string) => {
@@ -143,6 +147,7 @@ export default function RankingBoard({
   useEffect(() => {
     if (!answers) return
     return answerRankingPicks((symbol) => {
+      setPicked(true)
       open(symbol)
       setWanted(symbol)
     })
@@ -167,10 +172,10 @@ export default function RankingBoard({
   const place = row >= 0 ? row + 1 : standing?.status === 'ranked' ? standing.position : null
   const selectedName = (row >= 0 ? ranked?.rows[row]?.name : null) ?? (card?.status === 'ok' ? card.company.name : null)
 
-  // Bring the wanted row into view with its card, then hand it the focus.
-  const settled = card !== undefined && card.status !== 'loading'
+  // Bring the wanted row into view with its card, once, then hand it the focus.
+  const drawn = row >= 0 || card !== undefined
   useEffect(() => {
-    if (!wanted || wanted !== selected || (row < 0 && !settled)) return
+    if (!wanted || !drawn) return
     const frame = requestAnimationFrame(() => {
       const item = listRef.current?.querySelector<HTMLElement>(`[data-ranking-row="${CSS.escape(wanted)}"]`)
       if (!item) return
@@ -178,12 +183,14 @@ export default function RankingBoard({
       const room = Math.max(88, (window.innerHeight - box.height) * (rail ? 0.55 : 0.4))
       runtime.scrollTo(Math.max(0, box.top + window.scrollY - room), { smooth: !reducedMotion })
       item.querySelector('button')?.focus({ preventScroll: true })
-      if (settled) setWanted(null)
+      setWanted(null)
     })
     return () => cancelAnimationFrame(frame)
-  }, [rail, reducedMotion, row, runtime, selected, settled, wanted])
+  }, [drawn, rail, reducedMotion, runtime, wanted])
 
   const pickRow = (symbol: string) => {
+    setWanted(null)
+    setPicked(true)
     if (!rail && selected === symbol) setSelected(null)
     else open(symbol)
   }
@@ -238,13 +245,16 @@ export default function RankingBoard({
     />
   ) : null
 
+  // Without the counts there are no dots, and the card still needs its place beside the list.
+  const beside = dots !== null || (ranked !== null && rail)
+
   let body: ReactNode
   if (locked) {
     body = (
       <div className={styles.locked} data-picks-pro-only="">
         <StatePrompt
           id={signedOut ? 'picks.pro-only.signed-out' : 'picks.pro-only'}
-          params={{ list: content.label, sector: weeklySector ?? undefined }}
+          params={{ list: content.label, sector: weekly?.sector, count: weekly?.count }}
           headingLevel="h2"
           preview={<RankingPreview seed={reading} />}
           measures={promptMeasures(reading)}
@@ -286,7 +296,7 @@ export default function RankingBoard({
       </div>
     )
   } else {
-    const outside = selected && card && row < 0 ? { symbol: selected, name: selectedName, score: standing?.status === 'ranked' ? standing.score : null } : null
+    const outside = selected && card && row < 0 ? { symbol: selected, name: selectedName, score: null } : null
     body = (
       <>
         <div className={styles.head}>
@@ -338,11 +348,16 @@ export default function RankingBoard({
           />
           {asOf ? <p className={styles.date}>{asOf}</p> : null}
         </div>
-        <div className={styles.columns} data-with-dots={dots ? '' : undefined}>
+        <div className={styles.columns} data-with-dots={beside ? '' : undefined}>
           <div className={styles.main}>{body}</div>
-          {dots ? (
+          {beside ? (
             <aside className={styles.aside} aria-label={`${content.label} ranking at a glance`}>
-              {ranked && rail ? <div className={styles.card}>{dots}{cardFor(false)}</div> : dots}
+              {ranked ? <div className={styles.card}>{dots}{rail ? cardFor(false) : null}</div> : dots}
+              {ranked && rail ? (
+                <p className="sr-only" role="status">
+                  {picked && selected && card?.status === 'ok' ? `${selectedName ?? selected} is open after the list.` : null}
+                </p>
+              ) : null}
             </aside>
           ) : null}
         </div>

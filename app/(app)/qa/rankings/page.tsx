@@ -14,19 +14,20 @@ export const metadata: Metadata = {
 
 /**
  * The ranking board over made-up companies, in each state: `?reader=pro` (default), `free` or
- * `signed-out`, and `?ranking=income`. Browser QA has no signed-in reader, so this is where the
+ * `signed-out`, `?ranking=income`, and `?counts=none` for a failed count. Browser QA has no signed-in reader, so this is where the
  * open list, its switch, its search and its card are checked.
  */
 export default async function RankingSamplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!stateGalleryEnabled()) notFound()
-  const { reader, ranking } = await searchParams
+  const { reader, ranking, counts } = await searchParams
   const locked = reader === 'free' || reader === 'signed-out'
+  const sample = sampleRankings(locked ? 'locked' : 'ranked')
   return (
     <RankingBoard
       initial={readingFromPath(`/picks/${ranking}`) ?? 'longTerm'}
-      data={sampleRankings(locked ? 'locked' : 'ranked')}
+      data={counts === 'none' ? { ...sample, universe: {} } : sample}
       signedOut={reader === 'signed-out'}
-      weeklySector="Consumer Staples"
+      weekly={{ sector: 'Consumer Staples', count: 10 }}
       emptyAction={null}
     />
   )

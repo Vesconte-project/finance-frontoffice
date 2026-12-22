@@ -32,7 +32,10 @@ async function expectWayOut(scope: Locator, published: boolean) {
   await expect(scope.locator('a[href^="/picks/long-term"], a[href^="/picks/income"], a[href^="/picks/short-term"]')).toHaveCount(0)
 }
 
-/** Every ranked card links to /stocks/{symbol}; nothing else on the page does. */
+/** A board that was handed rows: its data travels as props, not as links, escaped inside the flight data. */
+const SENT_ROWS = /\\?"status\\?":\\?"ranked|\\?"rows\\?":/
+
+/** Company links in what was sent. */
 function symbolsInPayload(body: string): string[] {
   const found = new Set<string>()
   for (const match of body.matchAll(/\/stocks\/([A-Za-z0-9.\-%]{1,20})/g)) {
@@ -55,8 +58,13 @@ for (const reading of READINGS) {
     const raw = await (await request.get(`/picks/${reading}`)).text()
     const symbols = symbolsInPayload(raw)
     expect(symbols, `payload carried ${symbols.join(', ')}`).toEqual([])
+    expect(raw).not.toMatch(SENT_ROWS)
   })
 }
+
+test('positive control: the same check finds the rows of an open board', async ({ request }) => {
+  expect(await (await request.get('/qa/rankings?reader=pro')).text()).toMatch(SENT_ROWS)
+})
 
 /**
  * The made-up picture under a locked ranking: hidden from assistive technology, inert,
@@ -190,6 +198,7 @@ test.describe('a locked ranking sends no ranked row', () => {
     const html = await landing!.text()
     expect(symbolsInPayload(html), 'company links in the locked page').toEqual([])
     expect(html).not.toMatch(/data-pick-card|data-ranking-row/)
+    expect(html).not.toMatch(SENT_ROWS)
     // The made-up rows are built in the browser: the server's HTML has none.
     expect(html).not.toContain('data-preview-row')
 

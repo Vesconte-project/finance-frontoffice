@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import type { PickItem } from '../lib/picks'
+import { resolvePicksFor } from '../lib/picks-resolution'
 import { PICK_READING_CONTENT, PICK_READING_KEYS } from '../lib/picks-content'
-import { sampleRankings } from '../lib/qa/ranking-sample'
-import { DOT_LAYOUTS, RANKING_TOP, boardRows, dotAt, dotBox, readingFromPath } from '../lib/ranking-board'
-import { CARD_LINE_POINTS, rankingCompany, thinned, type CompanyCardSources } from '../lib/ranking-company'
+import { DOT_LAYOUTS, RANKING_TOP, boardReading, boardRows, dotAt, dotBox, readingFromPath } from '../lib/ranking-board'
+import { CARD_LINE_POINTS, companyIsWhole, rankingCompany, thinned, type CompanyCardSources } from '../lib/ranking-company'
 
 /* The ranking page's board (PRD-130; FV-89, FV-91, FV-92, FV-96 to FV-99). */
 
@@ -64,12 +64,22 @@ test('the dots: one per company, inside the box, the top 25 first in either flow
   assert.equal(new Set(column).size, 1, 'the top 25 is the first column')
 })
 
-test('a locked board is a status and nothing else', () => {
-  const locked = sampleRankings('locked')
-  for (const reading of PICK_READING_KEYS) assert.deepEqual(locked.readings[reading], { status: 'locked' })
-  const page = readRepoFile('components/picks/PicksReadingPage.tsx')
-  assert.match(page, /if \(result\.status === 'locked'\) return \{ status: 'locked' \}/)
-  assert.match(page, /if \(result\.items\.length === 0\) return \{ status: 'locked' \}/)
+test('what the board receives: a locked reader gets a status and nothing else, whatever the ranking holds', async () => {
+  const filters = { minCoverage: 0.7, eligibility: null, includeNonCompanies: false, nonCompanyRule: null, sector: null }
+  const items = Array.from({ length: 25 }, (_, index) => ({ ...item([]), symbol: `QCANARY${index}`, name: 'Canary' }))
+  const loaders = {
+    ranking: async () => ({ asOf: '2026-12-18', reading: 'longTerm' as const, filters, items }),
+    summary: async () => ({ asOf: '2026-12-18', ranked: { longTerm: 575, income: 0 } }),
+  }
+  for (const tier of ['anonymous', 'free'] as const) {
+    assert.deepEqual(boardReading(await resolvePicksFor('longTerm', tier, loaders)), { status: 'locked' })
+    assert.deepEqual(boardReading(await resolvePicksFor('income', tier, loaders)), { status: 'empty' })
+  }
+  assert.deepEqual(boardReading({ status: 'locked', reading: 'longTerm', tier: 'free' }), { status: 'locked' })
+  assert.deepEqual(boardReading({ status: 'unavailable', reading: 'longTerm', tier: 'pro' }), { status: 'failed' })
+  // Positive control: the same loaders give a Pro reader the canary rows.
+  const open = boardReading(await resolvePicksFor('longTerm', 'pro', loaders))
+  assert.ok(open.status === 'ranked' && open.rows.length === 25 && open.rows[0]!.symbol === 'QCANARY0')
 })
 
 /* ---- The company's card ---- */
@@ -83,6 +93,7 @@ const sources = (over: Partial<CompanyCardSources> = {}): CompanyCardSources => 
     quote: { name: 'Sample', price: 120, marketCapText: null },
     marketStats: null,
     fundamentalsSummary: { marketCap: 48_200_000_000, trailingPe: 18.42, currency: 'USD' },
+    profile: { marketCap: null, trailingPe: null, dividendYield: 1.2 },
   },
   readings: {
     ticker: 'QAA', asOf: '2026-12-18', readings: [
@@ -92,28 +103,34 @@ const sources = (over: Partial<CompanyCardSources> = {}): CompanyCardSources => 
     ],
   },
   history: history(364, 100, 120),
-  dividendYield: '1.20%',
   ...over,
 })
 
 test('the card: a year of closes, its change, and where the company stands in each ranking', () => {
   const card = rankingCompany('QAA', sources())
-  assert.equal(card.line.length, CARD_LINE_POINTS)
-  assert.equal(card.line[0], 100)
-  assert.equal(card.line.at(-1), 120)
+  assert.equal(card.line?.length, CARD_LINE_POINTS)
+  assert.equal(card.line?.[0], 100)
+  assert.equal(card.line?.at(-1), 120)
   assert.deepEqual(card.change, { percent: 20, span: '1Y' })
-  assert.deepEqual(card.standings?.longTerm, { status: 'ranked', position: 112, universeSize: 1482, score: 71 })
-  assert.deepEqual(card.standings?.shortTerm, { status: 'ranked', position: 3, universeSize: 1530, score: null })
+  assert.deepEqual(card.standings?.longTerm, { status: 'ranked', position: 112, universeSize: 1482 })
+  assert.deepEqual(card.standings?.shortTerm, { status: 'ranked', position: 3, universeSize: 1530 })
   assert.equal(card.standings?.income.status, 'absent')
   assert.equal(card.trailingPe, '18.4')
+  // The route has no entitlement check: the score is paid with the list and never leaves here.
+  assert.doesNotMatch(JSON.stringify(card), /score|71/i)
+  assert.equal(companyIsWhole(card), true)
   // A company known to pay nothing says so, whatever a yield field holds.
   assert.deepEqual(card.dividend, { none: true })
 })
 
 test('the card says since when for a short history, and leaves out what it could not read', () => {
   assert.match(rankingCompany('QAA', sources({ history: history(90, 100, 90) })).change!.span, /^since /)
-  const bare = rankingCompany('QAA', sources({ history: [], readings: null, dividendYield: null }))
-  assert.deepEqual([bare.line, bare.change, bare.standings, bare.dividend], [[], null, null, null])
+  assert.deepEqual(rankingCompany('QAA', sources({ history: [] })).line, [], 'no history is empty')
+  const bare = rankingCompany('QAA', sources({ history: null, readings: null }))
+  assert.deepEqual([bare.line, bare.change, bare.standings, bare.dividend], [null, null, null, { yield: '1.20%' }])
+  // An answer with a failed piece is not one to keep.
+  assert.equal(companyIsWhole(bare), false)
+  assert.match(readRepoFile('app/api/stocks/[ticker]/card/route.ts'), /companyIsWhole\(company\) \? 'private, max-age=300' : 'no-store'/)
   assert.equal(rankingCompany('QAA', sources({ history: history(10, 0, 5) })).change, null, 'no change from a zero close')
   assert.deepEqual(thinned([1, 2, 3, 4, 5], 3), [1, 3, 5])
 })

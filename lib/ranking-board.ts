@@ -6,6 +6,7 @@
  * and nothing else, never a row and never how many rows were withheld.
  */
 import type { PickFilters, PickItem } from './picks'
+import type { VisiblePicks } from './picks-resolution'
 import { PICK_READING_CONTENT, PICK_READING_KEYS, PICK_READING_TO_SLUG, type PickReadingKey } from './picks-content'
 
 /** How many places a ranking names. The rest of the field is only counted. */
@@ -48,6 +49,15 @@ export function boardRows(reading: PickReadingKey, items: readonly PickItem[]): 
       }),
     }
   })
+}
+
+/** What the page may tell the browser about one ranking: rows only when this reader was given them. */
+export function boardReading(result: VisiblePicks): BoardReading {
+  if (result.status === 'locked') return { status: 'locked' }
+  if (result.status === 'unavailable') return { status: 'failed' }
+  if (result.totalRanked === 0) return { status: 'empty' }
+  if (result.items.length === 0) return { status: 'locked' }
+  return { status: 'ranked', asOf: result.asOf, rows: boardRows(result.reading, result.items), filters: result.filters }
 }
 
 /** The ranking a path shows (`/picks/income`), or null for any other page. */
