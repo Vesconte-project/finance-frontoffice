@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { CircleAlert, Hourglass, Lock, Star, TriangleAlert, type LucideIcon } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowRight, CircleAlert, Hourglass, Lock, Star, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { PromptStatus, PromptSurface } from '@/lib/state-copy'
 import styles from './PromptPanel.module.css'
 
@@ -43,6 +44,14 @@ const HEADINGS: Record<PromptSurface, 'h1' | 'h2' | 'h3'> = {
   page: 'h1',
   inline: 'h3',
   overlay: 'h3',
+}
+
+/** One part of a weighed result, drawn as a star of the panel's constellation. */
+export type PromptMeasure = {
+  label: string
+  /** "40%", or null for a part without a fixed weight: its star shows the icon instead. */
+  weight: string | null
+  icon: LucideIcon
 }
 
 type PromptPanelProps = {
@@ -91,6 +100,13 @@ type PromptPanelProps = {
    * inert; the panel is the block's accessible content.
    */
   preview?: ReactNode
+  /**
+   * `overlay` only: exactly three parts of the locked result. The constellation then says what
+   * it is made of: one star per part, its area in proportion to the weight (FV-91, FV-92).
+   */
+  measures?: readonly PromptMeasure[]
+  /** One row at the foot of the panel: what the reader can open for free instead (FV-89). */
+  offer?: { label: string; title: string; href: string; analyticsId?: string }
 }
 
 /*
@@ -185,7 +201,7 @@ const LINE: Field = {
   dust: [[28, 3], [28, 42], [2, 22], [54, 24]],
 }
 
-function edgeStart(field: Field, to: { x: number; y: number }) {
+function edgeStart(field: Pick<Field, 'center' | 'clearance'>, to: { x: number; y: number }) {
   const { center, clearance } = field
   const dx = to.x - center.x
   const dy = to.y - center.y
@@ -268,6 +284,118 @@ function Constellation({ status, field }: { status: PromptStatus; field: Field }
   )
 }
 
+/*
+ * The weighed constellation, in three shapes of the same figure: the overlay's own width, a
+ * phone's, and beside the words on a phone on its side. CSS shows one of them.
+ */
+type Weighed = {
+  width: number
+  height: number
+  center: { x: number; y: number }
+  clearance: number
+  /** Star radius per square root of a percent. */
+  scale: number
+  label: number
+  figure: number
+  stars: readonly [Point, Point, Point]
+  outer: readonly (Node & { from: number })[]
+  dust: readonly (readonly [number, number])[]
+}
+type Point = { x: number; y: number }
+
+const WEIGHED: Record<'wide' | 'narrow' | 'side', Weighed> = {
+  wide: {
+    width: 432, height: 212, center: { x: 216, y: 64 }, clearance: 30, scale: 4.9, label: 13.5, figure: 16,
+    stars: [{ x: 84, y: 96 }, { x: 348, y: 88 }, { x: 216, y: 166 }],
+    outer: [
+      { x: 132, y: 34, r: 1.8, from: 0 }, { x: 30, y: 58, r: 1.8, from: 0 }, { x: 404, y: 52, r: 2, from: 1 },
+      { x: 302, y: 40, r: 1.6, from: 1 }, { x: 272, y: 196, r: 1.6, from: 2 }, { x: 160, y: 196, r: 1.8, from: 2 },
+    ],
+    dust: [[24, 28], [62, 30], [150, 24], [290, 22], [404, 30], [410, 160], [24, 170], [140, 196], [300, 190]],
+  },
+  narrow: {
+    width: 318, height: 150, center: { x: 159, y: 42 }, clearance: 26, scale: 4.1, label: 13, figure: 14,
+    stars: [{ x: 63, y: 60 }, { x: 259, y: 55 }, { x: 159, y: 120 }],
+    outer: [
+      { x: 98, y: 20, r: 1.6, from: 0 }, { x: 16, y: 34, r: 1.6, from: 0 }, { x: 302, y: 24, r: 1.8, from: 1 },
+      { x: 222, y: 18, r: 1.5, from: 1 }, { x: 206, y: 146, r: 1.5, from: 2 }, { x: 112, y: 144, r: 1.6, from: 2 },
+    ],
+    dust: [[20, 14], [126, 12], [190, 10], [306, 120], [14, 136], [84, 140], [286, 142]],
+  },
+  side: {
+    width: 236, height: 212, center: { x: 118, y: 42 }, clearance: 26, scale: 4, label: 13, figure: 14,
+    stars: [{ x: 54, y: 96 }, { x: 186, y: 90 }, { x: 118, y: 172 }],
+    outer: [
+      { x: 34, y: 40, r: 1.6, from: 0 }, { x: 14, y: 66, r: 1.6, from: 0 }, { x: 216, y: 50, r: 1.8, from: 1 },
+      { x: 176, y: 30, r: 1.5, from: 1 }, { x: 156, y: 200, r: 1.5, from: 2 }, { x: 76, y: 196, r: 1.6, from: 2 },
+    ],
+    dust: [[60, 16], [150, 14], [222, 150], [14, 170], [210, 196], [30, 196]],
+  },
+}
+
+/** Parts without a fixed weight are drawn alike, at the size of an equal share. */
+const EQUAL_SHARE = 5.5
+
+function WeighedConstellation({ shape, measures }: { shape: keyof typeof WEIGHED; measures: readonly PromptMeasure[] }) {
+  const { width, height, center, clearance, scale, label, figure, stars, outer, dust } = WEIGHED[shape]
+  return (
+    <svg className={styles.weighed} data-shape={shape} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+      {dust.map(([x, y], index) => (
+        <circle key={`dust-${index}`} className={styles.dust} cx={x} cy={y} r={1} style={{ ['--i' as never]: index }} />
+      ))}
+      {outer.map((node, index) => (
+        <g key={`outer-${index}`}>
+          <line className={styles.edgeFaint} x1={stars[node.from]!.x} y1={stars[node.from]!.y} x2={node.x} y2={node.y} pathLength={1} style={{ ['--i' as never]: index + 3 }} />
+          <circle className={styles.node} cx={node.x} cy={node.y} r={node.r} style={{ ['--i' as never]: index }} />
+        </g>
+      ))}
+      {measures.slice(0, 3).map((measure, index) => {
+        const star = stars[index]!
+        const start = edgeStart({ center, clearance }, star)
+        return (
+          <line
+            key={measure.label}
+            className={styles.edgeMeasure}
+            data-measure={index + 1}
+            x1={start.x}
+            y1={start.y}
+            x2={star.x}
+            y2={star.y}
+            pathLength={1}
+            style={{ ['--i' as never]: index }}
+          />
+        )
+      })}
+      {measures.slice(0, 3).map(({ label: name, weight, icon: Icon }, index) => {
+        const { x, y } = stars[index]!
+        const share = weight ? Number.parseFloat(weight) : Number.NaN
+        const radius = scale * (Number.isFinite(share) ? Math.sqrt(share) : EQUAL_SHARE)
+        return (
+          <g key={name} className={styles.star} data-measure={index + 1} style={{ ['--i' as never]: index }}>
+            <circle className={styles.starDisc} cx={x} cy={y} r={radius} />
+            {weight ? (
+              <text className={styles.starFigure} x={x} y={y + figure * 0.34} textAnchor="middle" fontSize={figure}>{weight}</text>
+            ) : (
+              <Icon className={styles.starIcon} x={x - 10} y={y - 10} width={20} height={20} strokeWidth={1.7} />
+            )}
+            {/* The lowest star has room beside it, not under it. */}
+            {index < 2 ? (
+              <text className={styles.starLabel} x={x} y={y + radius + label + 4.5} textAnchor="middle" fontSize={label}>{name}</text>
+            ) : (
+              <text className={styles.starLabel} x={x + radius + 9} y={y + 5} fontSize={label}>{name}</text>
+            )}
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+/** The weights in words, for the figure's accessible name. */
+function measuresName(measures: readonly PromptMeasure[]): string {
+  return measures.map(({ label, weight }) => (weight ? `${label} ${weight}` : label)).join(', ')
+}
+
 function Badge({ status }: { status: PromptStatus }) {
   const Glyph = GLYPHS[status]
   return (
@@ -314,6 +442,8 @@ export default function PromptPanel({
   short,
   compact = false,
   edge,
+  measures,
+  offer,
 }: PromptPanelProps) {
   const Heading = headingLevel ?? HEADINGS[surface]
   const band = surface === 'inline'
@@ -343,11 +473,22 @@ export default function PromptPanel({
     )
   }
 
+  const weighed = surface === 'overlay' && measures?.length === 3 ? measures : null
   const panel = (
-    <div className={styles.prompt} data-status={status} data-surface={surface} data-prompt-panel="">
-      <div className={styles.visual} data-prompt-visual="">
+    <div className={styles.prompt} data-status={status} data-surface={surface} data-weighed={weighed ? '' : undefined} data-prompt-panel="">
+      <div className={styles.visual} data-prompt-visual="" {...(weighed ? { role: 'img', 'aria-label': measuresName(weighed) } : {})}>
+        {/* Under a weighed figure too: the small form keeps the plain field, where names would not fit. */}
         <Constellation status={status} field={band ? BAND : HEADER} />
-        <Badge status={status} />
+        {weighed ? (
+          <div className={styles.figure}>
+            <WeighedConstellation shape="wide" measures={weighed} />
+            <WeighedConstellation shape="narrow" measures={weighed} />
+            <WeighedConstellation shape="side" measures={weighed} />
+            <Badge status={status} />
+          </div>
+        ) : (
+          <Badge status={status} />
+        )}
         {name ? (
           <span className={styles.name} aria-hidden="true" data-kind={ticker ? 'ticker' : 'section'}>
             {name}
@@ -378,6 +519,15 @@ export default function PromptPanel({
         {note ? <p className={styles.note}>{note}</p> : null}
         {reference ? <p className={styles.reference}>Ref {reference}</p> : null}
       </div>
+      {offer ? (
+        <Link href={offer.href} className={styles.offer} data-prompt-offer="" data-analytics-id={offer.analyticsId}>
+          <span className={styles.offerWords}>
+            <span className={styles.offerLabel}>{offer.label}</span>
+            <span className={styles.offerTitle}>{offer.title}</span>
+          </span>
+          <ArrowRight className={styles.offerArrow} strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+      ) : null}
     </div>
   )
 

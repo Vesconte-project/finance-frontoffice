@@ -56,7 +56,7 @@ Notes from the wave:
 
 ## Method: reader questions to visual encodings
 
-This is the step that turned the "boring" watchlist into the accepted one. New pages start from the company tabs, the homepage and the Rankings header ([`visual-references.md`](visual-references.md)), not from older screens.
+This is the step that turned the "boring" watchlist into the accepted one. New pages start from the company tabs, the homepage and the ranking pages ([`visual-references.md`](visual-references.md)), not from older screens.
 
 1. **Mode and job.** Write the mode in one line: Operate (company tabs, rankings, watchlist, alerts, account, Model Lab), Read (methodology, FAQ) or Persuade (homepage hero only). On Operate and Read surfaces ambition shows as precision and restraint, not novelty. Then the screen's one job, for example "see how my saved companies stand on the five dimensions and open one".
 2. **Reader questions.** List the 5–8 questions the screen must answer, from data a verified contract actually serves. The watchlist's: is every company covered; where is each one strong or weak; who leads and trails on one dimension; is the list balanced; how does one company sit against the rest; how fresh are the scores; where do I go next.
@@ -100,7 +100,7 @@ Short copy focuses the eye; it does not empty the screen. Space should carry inf
 
 The founder wants locked blocks to look rich, with one hard limit: "não podemos de todo chamar a api para este tipo de casos. não queremos tornar num exploit que as pessoas manipulam o javascript para poder ver o que está por trás" (2026-12-01).
 
-- **The picture is fake.** Generated client-side from a fixed seed after hydration (`lib/ranking-preview.ts`, `components/picks/RankingPreview.tsx`): placeholder words, symbols with a middle dot that no exchange lists, random-looking numbers, always six rows. It is `aria-hidden` and `inert`; forced colours drop it.
+- **The picture is fake.** Generated client-side from a fixed seed after hydration (`lib/ranking-preview.ts`, `components/picks/RankingPreview.tsx`): placeholder words, symbols with a middle dot that no exchange lists, random-looking numbers, always the same twelve rows. It is `aria-hidden` and `inert`; forced colours drop it.
 - **The gated data is never requested for that reader** and never sent to the browser to be hidden. Removing the blur or editing the JavaScript reveals nothing real.
 - **Prove it with canaries.** The fixture backend holds canary rows; `e2e/picks-gate.spec.ts` reads the locked page's HTML, flight data and every response against them, and `tests/locked-preview.test.ts` covers the signed-in free reader. The states critic also put a logging proxy between the app and the fixture backend and confirmed the full ranking was never requested. An entitled account must receive the canaries, which proves the test would catch a leak.
 - **No fake values next to a real ticker.** The company-limit gate did not get a preview: invented prices beside a real symbol would mislead anyone who removed the blur. One exception: locked statement history beyond the reader's plan window, with no labels, values, dates or axis, a count taken from the plan window, generated in the browser and never requested (`quarterly-view-spec.md`, section 3).

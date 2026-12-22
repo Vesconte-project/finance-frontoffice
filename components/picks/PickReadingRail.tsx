@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { PICK_READING_CONTENT, type PickReadingKey } from '@/lib/picks-content'
 import type { PickFilters } from '@/lib/picks'
-import { eligibilitySentence } from '@/lib/reading-eligibility'
+import { rankingCoverage } from '@/lib/reading-eligibility'
 import styles from './Rankings.module.css'
 import MissingValue from '@/components/ui/MissingValue'
 
@@ -22,12 +22,6 @@ export default function PickReadingRail({
   const content = PICK_READING_CONTENT[reading]
   // Income's parts carry no fixed weights; they are drawn as equal and say so.
   const shares = content.measures.map((measure) => (measure.weight ? Number.parseFloat(measure.weight) : 1))
-
-  const coverage = filters.eligibility
-    ? eligibilitySentence(filters.eligibility)
-    : filters.minCoverage > 0
-      ? `A reading built from less than ${Math.round(filters.minCoverage * 100)}% of its parts is not ranked.`
-      : 'A reading built from too little of its data is not ranked.'
 
   return (
     <aside className={styles.panel} aria-labelledby="reading-panel-title">
@@ -57,7 +51,7 @@ export default function PickReadingRail({
       <details className={styles.fold}>
         <summary>What&apos;s left out</summary>
         <div className={styles.foldBody}>
-          <p>{coverage}</p>
+          <p>{rankingCoverage(filters)}</p>
           <p>Funds and ETFs are not ranked as companies.</p>
           {content.note ? <p>{content.note}</p> : null}
         </div>

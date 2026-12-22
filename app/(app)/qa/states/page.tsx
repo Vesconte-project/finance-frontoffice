@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import PromptPanel from '@/components/ui/PromptPanel'
 import RankingPreview from '@/components/picks/RankingPreview'
+import { promptMeasures } from '@/components/picks/ranking/measure-icons'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import { buttonClass } from '@/components/ui/Button'
 import {
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long term', name: 'RSI', wait: 'in about 3 hours' }
+const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long term', sector: 'Health Care', name: 'RSI', wait: 'in about 3 hours' }
 
 /** Where each inline state sits: the block it replaces. */
 const BLOCK: Record<PromptStatus, string> = {
@@ -71,6 +72,9 @@ function Panel({ copy, surface, ticker }: { copy: ResolvedStateCopy; surface: Pr
       reference={copy.status === 'error' && surface === 'page' ? '4f1c9a07' : undefined}
       // An overlay locks a ranking or, on Free, the composer's run block; the gallery draws the same made-up picture.
       preview={surface === 'overlay' ? copy.id === 'lab.composer.pro' ? <RunPreview /> : <RankingPreview seed={SAMPLE.list} /> : undefined}
+      // A ranking's lock names what the list weighs and what is free this week.
+      measures={copy.offer ? promptMeasures('longTerm') : undefined}
+      offer={copy.offer ? { ...copy.offer, href: '/picks/weekly' } : undefined}
       actions={<Actions copy={copy} size={surface === 'inline' || surface === 'overlay' ? 'sm' : 'md'} />}
     />
   )

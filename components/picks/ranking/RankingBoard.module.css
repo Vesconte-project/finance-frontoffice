@@ -1,0 +1,1359 @@
+/* A ranking's page (FV-89, FV-91, FV-92, FV-96 to FV-99): one switch, the list, every company
+   as a dot, and the card of the one being read.
+
+   The three shapes are the ones RankingBoard.tsx reads with matchMedia, so the queries are the
+   same in both files:
+   - rail (default): dots and card stand beside the list;
+   - phone: the dots are a band over the list, a card opens under its row;
+   - side (a phone on its side): dots beside the list, a card opens under its row.
+   Measures take --rank-1..3 in the order the page names them, on bars and icons only. */
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  /* The site's header floats over the page's own top padding; the sky starts behind it. */
+  --under-header: 72px;
+  --row-columns: 40px 190px minmax(0, 1fr) 56px;
+  --row-gap: 22px;
+  --row-inset: 4px;
+  --side-gap: 40px;
+  --side-width: 212px;
+}
+
+.stage[data-state='locked'] {
+  --side-gap: 68px;
+  --side-width: 164px;
+}
+
+.stage > canvas {
+  top: calc(var(--under-header) * -1);
+}
+
+/* The centre of the mark in the header, on the page's own column. */
+.anchor {
+  position: absolute;
+  top: -36px;
+  left: calc(max(0px, (100% - 1400px) / 2) + 41px);
+  width: 0;
+  height: 0;
+}
+
+.band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 190px;
+  pointer-events: none;
+}
+
+.page {
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 0.75rem 1.25rem 3rem;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 48px;
+  margin-bottom: 14px;
+}
+
+.switch {
+  --segmented-option-height: 38px;
+  --segmented-option-padding: 20px;
+  --segmented-option-font-size: 15px;
+}
+
+.date {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--text-body);
+  white-space: nowrap;
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+  margin-bottom: 1.5rem;
+}
+
+.columns[data-with-dots] {
+  grid-template-columns: minmax(0, 1fr) var(--side-width);
+  column-gap: var(--side-gap);
+}
+
+.main {
+  min-width: 0;
+}
+
+.aside {
+  position: sticky;
+  top: calc(var(--under-header) + 8px);
+  min-width: 0;
+}
+
+.stage[data-state='locked'] .aside {
+  padding-top: 26px;
+}
+
+/* ---- The list ---- */
+
+.head,
+.row {
+  display: grid;
+  /* The fallbacks are for the made-up rows where no board sets them (the state gallery). */
+  grid-template-columns: var(--row-columns, 26px 118px minmax(0, 1fr) 34px);
+  column-gap: var(--row-gap, 10px);
+  align-items: center;
+}
+
+.head {
+  padding: 6px var(--row-inset) 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.headParts {
+  grid-column: 3;
+}
+
+.headParts,
+.parts {
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+}
+
+.headPart,
+.part {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  transition: flex-grow 550ms var(--motion-ease-soft);
+}
+
+.headPart[data-measure='1'],
+.part[data-measure='1'] {
+  --measure: var(--rank-1);
+}
+
+.headPart[data-measure='2'],
+.part[data-measure='2'] {
+  --measure: var(--rank-2);
+}
+
+.headPart[data-measure='3'],
+.part[data-measure='3'] {
+  --measure: var(--rank-3);
+}
+
+.headIcon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--measure);
+}
+
+.headBrief {
+  display: none;
+}
+
+.headWeight {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--text-body);
+}
+
+.headScore {
+  font-weight: 400;
+  text-align: right;
+  color: var(--text-body);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+}
+
+.row {
+  position: relative;
+  padding: 16px var(--row-inset);
+  border-bottom: 1px solid var(--line-soft);
+  transition: background-color var(--motion-fast) ease;
+}
+
+@media (hover: hover) {
+  .item .row:hover {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+}
+
+.item[data-selected] .row {
+  background: var(--surface);
+}
+
+.item[data-selected] .rank {
+  color: var(--accent);
+}
+
+.rank {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-small);
+}
+
+.identity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+button.identity {
+  cursor: pointer;
+}
+
+/* The whole row opens the company; the words stay the button's name. */
+button.identity::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+button.identity:focus-visible {
+  outline: none;
+}
+
+button.identity:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.ticker {
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-soft);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--measure) 88%, var(--bg));
+  transition: width 600ms var(--motion-ease-soft);
+  transition-delay: calc(var(--i, 0) * 28ms);
+}
+
+.value {
+  /* Over the row's button, so a missing score can still say why. */
+  position: relative;
+  flex: none;
+  min-width: 20px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-body);
+}
+
+.value:not(:has([data-missing-value])) {
+  pointer-events: none;
+}
+
+.score {
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+
+/* A company the site search found below the named places. */
+.gap {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  width: 34px;
+  padding: 12px 0;
+}
+
+.gap span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  color: var(--text-body);
+}
+
+.place > .placeTrack {
+  flex: 1;
+}
+
+/* ---- The dots ---- */
+
+.field {
+  position: relative;
+}
+
+.dots {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--rail);
+  overflow: visible;
+}
+
+.dot {
+  fill: var(--text);
+  opacity: 0.24;
+  transition: opacity 220ms ease;
+}
+
+.dot[data-ahead] {
+  opacity: 0.7;
+}
+
+.dot[data-top] {
+  fill: var(--accent);
+  opacity: 1;
+}
+
+.dot[data-off] {
+  opacity: 0;
+}
+
+.pointed {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.6;
+}
+
+.mark {
+  transition: transform 550ms var(--motion-ease-soft);
+}
+
+.markGround {
+  fill: var(--bg);
+}
+
+.markRing {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.markDot {
+  fill: var(--text);
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.71875rem;
+  letter-spacing: -0.01em;
+  color: var(--text-body);
+  white-space: nowrap;
+}
+
+.caption strong {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.captionTop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.captionLock {
+  width: 12px;
+  height: 12px;
+  color: var(--accent);
+}
+
+.captionDate {
+  display: none;
+}
+
+/* ---- The company's card ---- */
+
+/* Nothing here clips: a missing value's reason opens past the frame. */
+.card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.card:empty {
+  display: none;
+}
+
+.card > .field {
+  padding: 14px 16px 10px;
+  border-radius: 9px 9px 0 0;
+  background: var(--bg);
+}
+
+.card > .field:last-child {
+  border-radius: 9px;
+}
+
+.card > .field:not(:last-child) {
+  border-bottom: 1px solid var(--line);
+}
+
+.cardState {
+  padding: 12px;
+}
+
+.company {
+  --tone: var(--up);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 13px 16px 14px;
+}
+
+.company[data-tone='down'] {
+  --tone: var(--down);
+}
+
+.company dl,
+.company dd {
+  margin: 0;
+}
+
+.company dt {
+  color: var(--text-body);
+}
+
+.company dd {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.who strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.3125rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.who span {
+  display: block;
+  overflow: hidden;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+
+.price strong {
+  font-family: var(--font-mono);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.change {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: color-mix(in srgb, var(--tone) 92%, var(--text));
+  font-family: var(--font-mono);
+  font-size: 0.78125rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.change span {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+/* The line runs to both edges of the card. */
+.line {
+  position: relative;
+  height: 50px;
+  margin: 6px -16px 0;
+  color: var(--tone);
+}
+
+.line[data-empty] {
+  display: grid;
+  place-items: center;
+  margin-inline: 0;
+}
+
+.line svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: wipe 700ms var(--motion-ease-soft);
+}
+
+.linePath {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lineStart {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.55;
+}
+
+.lineEnd {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 24%, transparent);
+  animation: arrive 400ms var(--motion-ease-soft) 450ms both;
+}
+
+/* Where it stands in each ranking: first place on the left, last on the right. */
+.places {
+  display: grid;
+  font-size: 0.84375rem;
+}
+
+.places > div {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.places dd:last-child {
+  min-width: 38px;
+  text-align: right;
+}
+
+.places > [data-current] dt {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.places > [data-current] dd:last-child {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.placeTrack {
+  position: relative;
+  height: 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+}
+
+.placeTrack span {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.places > [data-current] .placeTrack span,
+.place > .placeTrack span {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.facts {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 0.84375rem;
+}
+
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.open {
+  gap: 9px;
+  width: 100%;
+}
+
+.openArrow {
+  width: 17px;
+  height: 17px;
+  transition: transform 250ms var(--motion-ease-soft);
+}
+
+@media (hover: hover) {
+  .open:hover .openArrow {
+    transform: translateX(3px);
+  }
+}
+
+/* As tall as the card it becomes, so nothing under it moves. */
+.cardLoading {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 252px;
+}
+
+.cardLoadingChart {
+  height: 78px;
+}
+
+.cardLoadingLine {
+  height: 68px;
+}
+
+/* ---- Open under its row: the row, the chart, the places and the facts are one frame ---- */
+
+.opened {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: unfold 340ms var(--motion-ease-soft);
+}
+
+.opened > div {
+  min-height: 0;
+  animation: clip 340ms;
+}
+
+.item[data-selected]:has(> .opened) {
+  margin: 10px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.item[data-selected]:has(> .opened) .row {
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+}
+
+.company[data-inline] {
+  gap: 0;
+  padding: 0;
+}
+
+.company[data-inline] .chart {
+  display: flex;
+  flex-direction: column;
+  padding-top: 14px;
+  border-block: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.company[data-inline] .price {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 14px;
+}
+
+.company[data-inline] .price strong {
+  font-size: 1.5rem;
+}
+
+.company[data-inline] .line {
+  height: 86px;
+  margin: -8px 0 0;
+}
+
+.company[data-inline] .places {
+  padding: 13px 14px 11px;
+}
+
+.company[data-inline] .places > div {
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 6px 0;
+}
+
+.company[data-inline] .places dt {
+  font-size: 0.875rem;
+}
+
+.company[data-inline] .places dd {
+  font-size: 0.9375rem;
+}
+
+.company[data-inline] .facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 14px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.company[data-inline] .facts > div {
+  display: grid;
+  gap: 2px;
+  justify-content: start;
+  padding: 10px 12px;
+}
+
+.company[data-inline] .facts > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.company[data-inline] .facts dt {
+  font-size: 0.78125rem;
+}
+
+.company[data-inline] .facts dd {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.company[data-inline] .open {
+  width: calc(100% - 28px);
+  margin: 14px 14px 15px;
+}
+
+.company[data-inline] .cardLoading {
+  min-height: 317px;
+  padding: 14px 14px 0;
+}
+
+/* ---- The locked list: the pop-up over made-up rows ---- */
+
+.locked {
+  --overlay-place: start center;
+  --overlay-height: 600px;
+  --overlay-padding: 44px 16px 40px;
+}
+
+/* ---- Smaller screens ---- */
+
+@media (min-width: 768px) {
+  .page {
+    padding: 1rem 1.5rem 3.5rem;
+  }
+}
+
+/* The wide page with every piece slimmer; the dots stay beside the rows. */
+@media (max-width: 1120px) {
+  .stage {
+    --row-columns: 30px 156px minmax(0, 1fr) 44px;
+    --row-gap: 16px;
+    --side-gap: 24px;
+    --side-width: 180px;
+  }
+
+  .stage[data-state='locked'] {
+    --side-gap: 52px;
+    --side-width: 148px;
+  }
+
+  .headParts,
+  .parts {
+    gap: 14px;
+  }
+
+  .part {
+    gap: 8px;
+  }
+
+  .headPart {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 7px;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  .headWeight {
+    grid-column: 2;
+    font-size: 0.75rem;
+  }
+
+  .score {
+    font-size: 1.375rem;
+  }
+
+  .caption {
+    flex-direction: column;
+    font-size: 0.75rem;
+  }
+
+  .card > .field {
+    padding: 12px 13px 10px;
+  }
+
+  .company:not([data-inline]) {
+    padding: 12px 13px 13px;
+  }
+
+  .company:not([data-inline]) .line {
+    margin-inline: -13px;
+  }
+
+  .company:not([data-inline]) .price {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .company:not([data-inline]) .price strong {
+    font-size: 1rem;
+  }
+
+  .company:not([data-inline]) .change {
+    padding: 2px 6px;
+    font-size: 0.75rem;
+  }
+
+  .places,
+  .facts {
+    font-size: 0.8125rem;
+  }
+
+  .company:not([data-inline]) .places > div {
+    grid-template-columns: 1fr auto;
+    gap: 5px 8px;
+    padding: 3px 0 6px;
+  }
+
+  .company:not([data-inline]) .placeTrack {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1120px) and (min-height: 700px) {
+  .locked {
+    --overlay-height: clamp(600px, calc(100svh - 230px), 800px);
+  }
+}
+
+@media (max-width: 900px) {
+  .stage {
+    --row-columns: 26px 118px minmax(0, 1fr) 34px;
+    --row-gap: 10px;
+    --side-gap: 18px;
+    --side-width: 172px;
+  }
+
+  .stage[data-state='locked'] {
+    --row-columns: 26px 128px minmax(0, 1fr) 38px;
+    --row-gap: 12px;
+    --side-gap: 40px;
+    --side-width: 124px;
+  }
+
+  .switch {
+    --segmented-option-height: 36px;
+    --segmented-option-padding: 17px;
+    --segmented-option-font-size: 14.5px;
+  }
+
+  .bar {
+    min-height: 46px;
+    margin-bottom: 10px;
+  }
+
+  .ticker {
+    font-size: 1.0625rem;
+  }
+}
+
+/* A low laptop screen: the dots shrink beside their words, so the card's way into the
+   company stays on screen while the list scrolls. */
+@media (min-width: 700px) and (min-height: 481px) and (max-height: 760px) {
+  .card > .field:not(:last-child) {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding-block: 12px;
+  }
+
+  .card > .field:not(:last-child) .caption {
+    flex-direction: column;
+    margin: 0;
+    white-space: normal;
+  }
+
+  .company:not([data-inline]) {
+    gap: 8px;
+  }
+}
+
+/* Phone: dots over the list, the three scores in narrow columns, the list to the edges. */
+@media (max-width: 599px), (max-width: 699px) and (min-height: 481px) {
+  .stage,
+  .stage[data-state='locked'] {
+    --row-columns: 22px minmax(0, 1fr) auto 30px;
+    --row-gap: 10px;
+    --row-inset: 10px;
+    --part: 42px;
+  }
+
+  .page {
+    padding-top: 0.25rem;
+  }
+
+  .bar > .switch {
+    display: flex;
+    flex: 1;
+    --segmented-option-padding: 4px;
+  }
+
+  .switch > button {
+    flex: 1 1 0;
+  }
+
+  .date {
+    display: none;
+  }
+
+  .captionDate {
+    display: inline;
+  }
+
+  .columns[data-with-dots] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .aside,
+  .stage[data-state='locked'] .aside {
+    position: static;
+    order: -1;
+    padding: 10px 0 18px;
+  }
+
+  .stage[data-state='locked'] .aside {
+    padding-bottom: 0;
+  }
+
+  .card {
+    border: 0;
+    background: none;
+  }
+
+  .card > .field {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .dots {
+    aspect-ratio: var(--band);
+  }
+
+  .caption {
+    flex-direction: row;
+    margin-top: 9px;
+  }
+
+  .head,
+  .list {
+    margin-inline: calc(var(--row-inset) * -1);
+  }
+
+  .head {
+    align-items: end;
+    padding-block: 0 10px;
+    font-size: 0.75rem;
+    line-height: 1.15;
+  }
+
+  .headParts,
+  .parts {
+    gap: 4px;
+  }
+
+  .headPart,
+  .part {
+    display: flex;
+    flex: 0 0 var(--part) !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .part {
+    flex-direction: column-reverse;
+    gap: 5px;
+    justify-content: center;
+  }
+
+  /* "Momentum" is the one word that needs more room. */
+  .stage[data-ranking-board='shortTerm'] :is(.headPart, .part)[data-measure='2'] {
+    flex-basis: calc(var(--part) + 18px) !important;
+  }
+
+  .headName {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .headBrief {
+    display: block;
+    font-size: 0.75rem;
+  }
+
+  .headWeight {
+    font-size: 0.71875rem;
+  }
+
+  .row {
+    min-height: 60px;
+    padding-block: 9px;
+  }
+
+  .rank {
+    font-size: 0.8125rem;
+  }
+
+  .identity {
+    gap: 0;
+  }
+
+  .ticker {
+    font-size: 1rem;
+  }
+
+  .name {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+
+  .value {
+    min-width: 0;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .track {
+    flex: none;
+    width: 30px;
+    height: 3px;
+  }
+
+  .score {
+    font-size: 1.25rem;
+  }
+
+  .gap {
+    width: 42px;
+  }
+
+  .place {
+    width: calc(var(--part) * 3 + 8px);
+  }
+
+  .locked {
+    --overlay-height: 0px;
+    --overlay-padding: 60px 36px 34px;
+    margin-inline: -20px;
+  }
+
+  .locked .list {
+    margin-inline: 0;
+    padding: 0 4px 0 18px;
+  }
+}
+
+@media (min-width: 480px) and (max-width: 599px), (min-width: 480px) and (max-width: 699px) and (min-height: 481px) {
+  .dots {
+    aspect-ratio: var(--wide-band);
+  }
+}
+
+@media (max-width: 359px) {
+  .stage,
+  .stage[data-state='locked'] {
+    --row-gap: 7px;
+    --part: 37px;
+  }
+
+  .switch {
+    --segmented-option-font-size: 13.5px;
+  }
+
+  .headParts,
+  .parts {
+    gap: 3px;
+  }
+
+  .headBrief {
+    font-size: 0.71875rem;
+  }
+
+  .caption {
+    font-size: 0.65625rem;
+  }
+
+  .locked {
+    /* As wide as the pop-up needs to keep its weights. */
+    --overlay-padding: 58px 17px 30px;
+  }
+
+  .company[data-inline] .facts > div {
+    padding: 9px 8px;
+  }
+
+  .company[data-inline] .facts dt {
+    font-size: 0.75rem;
+  }
+
+  .company[data-inline] .facts dd {
+    font-size: 0.90625rem;
+  }
+}
+
+/* A phone on its side: the dots stay small beside the rows, and the card opens in two halves. */
+@media (min-width: 600px) and (max-height: 480px) {
+  .stage {
+    --side-gap: 24px;
+    --side-width: 112px;
+  }
+
+  .aside {
+    top: calc(var(--under-header) + 4px);
+  }
+
+  .card {
+    border: 0;
+    background: none;
+  }
+
+  .card > .field {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .locked {
+    --overlay-height: 0px;
+    --overlay-padding: 20px 8px 28px;
+  }
+
+  .company[data-inline] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .company[data-inline] .chart {
+    grid-row: 1 / 4;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    border-radius: 0 0 0 9px;
+  }
+
+  .company[data-inline] .line {
+    flex: 1;
+    height: auto;
+    min-height: 80px;
+    margin-top: 0;
+  }
+
+  .company[data-inline] .places {
+    padding-block: 7px;
+    border-top: 1px solid var(--line);
+  }
+
+  .company[data-inline] .places > div {
+    padding: 2px 0;
+  }
+
+  .company[data-inline] .facts > div {
+    padding: 6px 9px;
+  }
+
+  .company[data-inline] .facts dd {
+    font-size: 0.875rem;
+  }
+
+  .company[data-inline] .open {
+    margin-block: 10px 12px;
+  }
+
+  .item[data-selected]:has(> .opened) .row {
+    padding-inline: 12px 10px;
+  }
+
+  .company[data-inline] .cardLoading {
+    grid-column: 1 / -1;
+    min-height: 180px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 759px) and (max-height: 480px) {
+  .stage[data-state='locked'] {
+    --side-gap: 28px;
+    --side-width: 98px;
+  }
+
+  .locked {
+    --overlay-padding: 18px 4px 24px;
+  }
+
+  .headPart {
+    font-size: 0.75rem;
+  }
+}
+
+/* ---- Motion, forced colours ---- */
+
+@keyframes wipe {
+  from {
+    clip-path: inset(-10px 100% -10px 0);
+  }
+
+  to {
+    clip-path: inset(-10px -10px -10px 0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+/* The card is cut to the fold only while it unfolds. */
+@keyframes clip {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+
+@keyframes unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .headPart,
+  .part,
+  .fill,
+  .dot,
+  .mark,
+  .row,
+  .openArrow {
+    transition: none;
+  }
+
+  .line svg,
+  .lineEnd,
+  .opened,
+  .opened > div {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .dot {
+    fill: CanvasText;
+  }
+
+  .dot[data-top],
+  .markRing {
+    forced-color-adjust: none;
+    fill: Highlight;
+  }
+
+  .markRing {
+    fill: none;
+    stroke: Highlight;
+  }
+
+  .fill,
+  .placeTrack span {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}

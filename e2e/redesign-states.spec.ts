@@ -191,13 +191,12 @@ const SHOTS: Shot[] = [
   { slug: 'picks-weekly', path: '/picks/weekly' },
   // Without E2E_STUB_PICKS the summary is missing, so this is the failed ranking.
   { slug: 'picks-failed', path: '/picks/long-term' },
-  { slug: 'picks-locked-rows', path: '/picks/long-term', mode: 'ranked' },
+  { slug: 'picks-locked', path: '/picks/long-term', mode: 'ranked' },
   { slug: 'picks-empty', path: '/picks/income', mode: 'ranked' },
   // The account refuses a signed-out reader (401) through the platform session.
   { slug: 'picks-pro-only', path: '/picks/long-term', mode: 'platform' },
   // Signed in needs Clerk, which browser QA does not run: the gallery draws the catalog entry.
   { slug: 'picks-pro-only-signed-in-gallery', path: '/qa/states?id=picks.pro-only' },
-  { slug: 'picks-locked-rows-signed-in-gallery', path: '/qa/states?id=picks.locked-rows' },
   // Every block state the routes above do not reach, as the gallery draws it.
   ...[
     'atlas-place.signed-out',

@@ -23,6 +23,7 @@ import {
 } from '@/lib/ticker-search'
 import { trackEvent } from '@/lib/analytics'
 import { flyToTicker } from '@/lib/universe-flight'
+import { RECENT_TICKERS_KEPT, RECENT_TICKERS_STORAGE_KEY, readRecentTickers } from '@/lib/recent-tickers'
 import { tickerMark } from '@/lib/ticker-mark'
 import { cn } from '@/lib/utils'
 
@@ -58,7 +59,6 @@ type DisplaySection = {
   label: string
 }
 
-const RECENT_TICKERS_STORAGE_KEY = 'spy_recent_tickers_v1'
 const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
@@ -378,20 +378,7 @@ export default function TickerSearchCombobox({
   }, [])
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(RECENT_TICKERS_STORAGE_KEY)
-      if (!raw) return
-      const parsed = JSON.parse(raw) as unknown
-      if (!Array.isArray(parsed)) return
-      const next = parsed
-        .filter((value): value is string => typeof value === 'string')
-        .map((value) => value.trim().toUpperCase())
-        .filter((value) => /^[A-Z0-9][A-Z0-9.\-]{0,14}$/.test(value))
-        .slice(0, 6)
-      setRecentTickers(next)
-    } catch {
-      setRecentTickers([])
-    }
+    setRecentTickers(readRecentTickers())
   }, [])
 
   useEffect(() => {
@@ -627,7 +614,7 @@ export default function TickerSearchCombobox({
     if (!symbol) return
 
     setRecentTickers((prev) => {
-      const next = [symbol, ...prev.filter((value) => value !== symbol)].slice(0, 6)
+      const next = [symbol, ...prev.filter((value) => value !== symbol)].slice(0, RECENT_TICKERS_KEPT)
       try {
         window.localStorage.setItem(RECENT_TICKERS_STORAGE_KEY, JSON.stringify(next))
       } catch {

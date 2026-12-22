@@ -26,7 +26,7 @@ async function sidewaysOverflow(page: Page) {
 test.describe('missing-value mark', () => {
   test('names its reason, opens on hover and focus, and closes on Escape', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/picks/income')
+    await page.goto('/picks/weekly')
     await expect(mark(page)).toBeVisible()
     await expect(page.locator('[data-missing-value][data-reason="Not weighted"]')).toHaveCount(3)
     expect(await dashValues(page)).toBe(0)
@@ -49,7 +49,7 @@ test.describe('missing-value mark', () => {
   test('opens on a tap, closes on a tap elsewhere, and keeps a 320 px page from scrolling sideways', async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
     const page = await context.newPage()
-    await page.goto('/picks/income')
+    await page.goto('/picks/weekly')
     await expect(mark(page)).toBeVisible()
     await mark(page).tap()
     const tip = page.getByRole('tooltip')

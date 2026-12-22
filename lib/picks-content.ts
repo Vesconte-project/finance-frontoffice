@@ -35,6 +35,17 @@ export function picksSignInHref(reading: PickReadingKey): string {
   return `/sign-in?redirect_url=${encodeURIComponent(`/picks/${PICK_READING_TO_SLUG[reading]}`)}`
 }
 
+export type PickMeasure = {
+  /** The score's key in the backend's ranking (`components[].key`). */
+  key: string
+  label: string
+  /** The name over its column and beside its star; `brief` where a phone's column is narrower still. */
+  short: string
+  brief?: string
+  detail: string
+  weight: string | null
+}
+
 export type PickReadingContent = {
   key: PickReadingKey
   slug: PickReadingSlug
@@ -45,7 +56,7 @@ export type PickReadingContent = {
   subtitle: string
   /** What the reading looks at, in plain terms. Describes the model, never the reader. */
   reader: string
-  measures: { label: string; detail: string; weight: string | null }[]
+  measures: PickMeasure[]
   ignores: string
   /** Why that omission is deliberate. */
   ignoresReason: string
@@ -62,9 +73,9 @@ export const PICK_READING_CONTENT: Record<PickReadingKey, PickReadingContent> = 
     subtitle: 'Ranked on the balance sheet, the price against peers, and whether the growth is real.',
     reader: 'Reads the business itself over years, not the recent path of its share price.',
     measures: [
-      { label: 'Financial health', detail: 'Leverage, return on equity and margins', weight: '40%' },
-      { label: 'Price versus peers', detail: 'Valuation multiples ranked inside the sector', weight: '35%' },
-      { label: 'Growth', detail: 'Revenue and earnings growth year over year', weight: '25%' },
+      { key: 'health', label: 'Financial health', short: 'Financial health', brief: 'Health', detail: 'Leverage, return on equity and margins', weight: '40%' },
+      { key: 'value', label: 'Price versus peers', short: 'Price', detail: 'Valuation multiples ranked inside the sector', weight: '35%' },
+      { key: 'potential', label: 'Growth', short: 'Growth', detail: 'Revenue and earnings growth year over year', weight: '25%' },
     ],
     ignores: 'Momentum',
     ignoresReason:
@@ -79,9 +90,9 @@ export const PICK_READING_CONTENT: Record<PickReadingKey, PickReadingContent> = 
     subtitle: 'Ranked on the yield, whether the cash actually covers it, and whether it has ever been cut.',
     reader: 'Reads how much a company pays out, whether its cash covers it, and how long it has kept paying.',
     measures: [
-      { label: 'Yield', detail: 'Trailing annual yield', weight: null },
-      { label: 'Cover', detail: 'Whether earnings and free cash flow pay for the payout', weight: null },
-      { label: 'Record', detail: 'Consecutive years of payments, and any cuts', weight: null },
+      { key: 'yield', label: 'Yield', short: 'Yield', detail: 'Trailing annual yield', weight: null },
+      { key: 'coverage', label: 'Cover', short: 'Cover', detail: 'Whether earnings and free cash flow pay for the payout', weight: null },
+      { key: 'record', label: 'Record', short: 'Record', detail: 'Consecutive years of payments, and any cuts', weight: null },
     ],
     ignores: 'Growth and momentum',
     ignoresReason:
@@ -96,9 +107,9 @@ export const PICK_READING_CONTENT: Record<PickReadingKey, PickReadingContent> = 
     subtitle: 'Ranked on trend, momentum measured per unit of volatility, and how much is trading.',
     reader: 'Reads trend, momentum and trading activity over weeks, not years.',
     measures: [
-      { label: 'Trend', detail: 'Price against its long moving average', weight: '40%' },
-      { label: 'Momentum', detail: 'Recent return, measured per unit of volatility', weight: '35%' },
-      { label: 'Participation', detail: 'Volume against its own normal', weight: '25%' },
+      { key: 'trend', label: 'Trend', short: 'Trend', detail: 'Price against its long moving average', weight: '40%' },
+      { key: 'momentum', label: 'Momentum', short: 'Momentum', detail: 'Recent return, measured per unit of volatility', weight: '35%' },
+      { key: 'participation', label: 'Participation', short: 'Volume', detail: 'Volume against its own normal', weight: '25%' },
     ],
     ignores: 'Value and financial health',
     ignoresReason:

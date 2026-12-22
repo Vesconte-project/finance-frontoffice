@@ -13,7 +13,7 @@ import styles from './Rankings.module.css'
  * own node (`[data-rankings-anchor]`). Decorative and seeded per page, so each
  * reading has its own sky. Reduced motion draws one still frame.
  */
-export default function RankingsUniverse({ seed, subject = true }: {
+export default function RankingsUniverse({ seed, subject = true, signals = true }: {
   seed: string
   /**
    * False for a page about no company (the calendar): the seeded node still
@@ -21,6 +21,8 @@ export default function RankingsUniverse({ seed, subject = true }: {
    * its own, so nothing on screen is the subject.
    */
   subject?: boolean
+  /** False where rows stand over the sky: no accent node passes behind them, which would read as a mark on a row. */
+  signals?: boolean
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const { reducedMotion } = useScrollRuntime()
@@ -42,6 +44,7 @@ export default function RankingsUniverse({ seed, subject = true }: {
         universe.pairLengths.push(pairLengths[p / 2])
       }
     }
+    if (!signals) universe.nodes.forEach((node) => { node.signal = false })
     const ownLinksFrom = subject ? ensureOwnLinks(universe) : universe.pairs.length
     const plan = planCamera(universe, null)
     const projected: ProjectedNode[] = []
@@ -107,7 +110,7 @@ export default function RankingsUniverse({ seed, subject = true }: {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
     }
-  }, [seed, subject, reducedMotion])
+  }, [seed, signals, subject, reducedMotion])
 
   return <canvas ref={canvasRef} className={styles.universe} aria-hidden="true" data-rankings-universe="" />
 }
