@@ -272,9 +272,10 @@ p.key {
     font-size: 0.75rem;
   }
 
-  .mark[data-mark='up'],
-  .mark[data-mark='down'] {
-    aspect-ratio: 1 / 1.7;
+  /* Months are narrow here: a little taller, still a triangle. The key keeps its shape. */
+  .cell .mark[data-mark='up'],
+  .cell .mark[data-mark='down'] {
+    aspect-ratio: 1 / 1.3;
   }
 
   .long:not(:only-child) {
