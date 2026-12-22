@@ -15,12 +15,14 @@ export const WEIGHTS = {
     /** Kept when the first letter is wrong; people rarely miss it. */
     wrongFirstLetter: 0.8,
     /** Kept when the index word is a translation or an everyday word for the row's own. */
-    sameMeaning: 0.93,
+    sameMeaning: 0.85,
     /** A joining word or a legal form: under a half-typed word, so "banco sa" is Santander before "Bradesco Sa". */
     small: 0.94,
   },
   /** Where in the name the words sit, when they are not the whole of it. */
   shape: {
+    /** All of it but its legal form or joining words: "apple" for Apple Inc. */
+    withoutForm: 0.98,
     /** Every word of it is there but the end of the last. */
     begun: 0.84,
     start: 0.8,
@@ -38,7 +40,6 @@ export const WEIGHTS = {
     subject: { alone: 0.88, beside: 0.95 },
     adjective: { alone: 0.72, beside: 0.9 },
     place: { alone: 0.6, beside: 0.97 },
-    line: { alone: 0.5, beside: 0.9 },
     venue: { alone: 0.4, beside: 0.85 },
   },
   /** Another name only counts in full; half of one says less than half of the row's own name. */
@@ -67,14 +68,13 @@ export const WEIGHTS = {
     /** … or another row answers to both words by itself, which is this sure. */
     topicBesideAnswer: 0.55,
     answer: 0.6,
-    /** The second word names the kind ("gold etf"). */
-    kindMeant: 1,
+    /** A word named another kind ("gold etf", and the row is not a fund). */
     otherKind: 0.5,
-    /** Nothing matched it all: the closest without one word. */
-    withoutOneWord: 0.6,
+    /** Nothing matched it all: the closest without some words. */
+    closest: 0.6,
   },
-  /** A half-typed pair is a guess: it gives way when the words already begin a name this surely. */
-  pair: { whole: 1, halfTyped: 0.93, nameBegun: 0.75 },
+  /** The other side of a pair, under the one whose page opens. */
+  pairOther: 0.93,
   /** Slips for each letter typed, up to which a word inside a name is believed with nothing else to go by. */
   slipsInside: 1 / 7,
   /** A slip next to a row that matched well without one. */

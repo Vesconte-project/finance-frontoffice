@@ -65,17 +65,17 @@ export const SAME_WORD: readonly (readonly string[])[] = [
 export type Topic = { words: readonly string[]; tabs: Partial<Record<InstrumentKind, string>> }
 
 export const TOPICS: Readonly<Record<string, Topic>> = {
-  dividends: { words: ['dividend', 'dividends', 'dividendo', 'dividendos', 'payout', 'distribution', 'distributions'], tabs: { company: 'fundamentals', fund: 'income', index: 'history' } },
+  dividends: { words: ['dividend', 'dividends', 'dividendo', 'dividendos', 'payout', 'pays', 'paga', 'distribution', 'distributions'], tabs: { company: 'fundamentals', fund: 'income', index: 'history' } },
   income: { words: ['income'], tabs: { company: 'financials', fund: 'income' } },
-  results: { words: ['earnings', 'results', 'resultados', 'eps'], tabs: { company: 'events', index: 'value' } },
+  results: { words: ['earnings', 'results', 'result', 'report', 'reports', 'resultados', 'resultado', 'eps'], tabs: { company: 'events', index: 'value' } },
   calendar: { words: ['calendar', 'calendario', 'events', 'eventos', 'splits', 'dates', 'schedule'], tabs: { company: 'events', country: 'calendar', macro: 'releases', 'central-bank': 'decisions' } },
-  accounts: { words: ['revenue', 'revenues', 'sales', 'receitas', 'vendas', 'profit', 'profits', 'lucro', 'lucros', 'margin', 'margins', 'financials', 'balance', 'cash', 'cashflow', 'debt', 'divida'], tabs: { company: 'financials', index: 'value' } },
+  accounts: { words: ['revenue', 'revenues', 'sales', 'receitas', 'vendas', 'profit', 'profits', 'lucro', 'lucros', 'margin', 'margins', 'lucrou', 'financials', 'balance', 'sheet', 'balanco', 'cash', 'flow', 'cashflow', 'net', 'debt', 'divida'], tabs: { company: 'financials', index: 'value' } },
   basics: { words: ['fundamentals', 'fundamentais', 'buybacks'], tabs: { company: 'fundamentals', index: 'value' } },
-  value: { words: ['valuation', 'pe', 'multiple', 'multiples', 'avaliacao', 'expensive', 'cheap', 'overvalued', 'undervalued'], tabs: { company: 'valuation', index: 'value', country: 'market', currency: 'value' } },
+  value: { words: ['valuation', 'pe', 'multiple', 'multiples', 'avaliacao', 'cap', 'capitalization', 'capitalizacao', 'expensive', 'cheap', 'overvalued', 'undervalued'], tabs: { company: 'valuation', index: 'value', country: 'market', currency: 'value' } },
   ranking: { words: ['ranking', 'rankings', 'score', 'rank'], tabs: { company: 'rankings' } },
   links: { words: ['competitors', 'peers', 'concorrentes', 'suppliers', 'relationships', 'related'], tabs: { company: 'relationships' } },
   business: { words: ['business', 'segments', 'profile', 'products', 'negocio'], tabs: { company: 'business', fund: 'holdings' } },
-  owners: { words: ['ownership', 'owners', 'shareholders', 'acionistas', 'insiders', 'holders', 'capital'], tabs: { company: 'ownership', crypto: 'owners' } },
+  owners: { words: ['ownership', 'owners', 'owner', 'owns', 'dono', 'donos', 'controla', 'shareholders', 'acionistas', 'insider', 'insiders', 'holders', 'capital'], tabs: { company: 'ownership', crypto: 'owners' } },
   signals: { words: ['signals', 'technicals'], tabs: { company: 'signals' } },
   members: { words: ['holdings', 'constituents', 'members', 'composition', 'composicao', 'weights'], tabs: { fund: 'holdings', index: 'members', macro: 'inside' } },
   exposure: { words: ['exposure', 'sectors', 'setores'], tabs: { fund: 'exposure', country: 'market' } },
@@ -112,10 +112,10 @@ export const KIND_WORDS: Readonly<Record<string, readonly InstrumentKind[]>> = {
  * left out when nothing does ("best dividend etf").
  */
 export const ADDS_NOTHING = new Set([
-  'price', 'prices', 'preco', 'precos', 'cotacao', 'chart', 'grafico', 'quote', 'value', 'valor', 'news', 'noticias', 'date', 'data', 'live',
-  'today', 'hoje', 'now', 'agora', 'latest', 'current', 'atual', 'best', 'top', 'melhor', 'melhores', 'buy', 'sell', 'comprar', 'vender',
-  'how', 'much', 'many', 'what', 'whats', 'when', 'which', 'is', 'are', 'was', 'does', 'an', 'my', 'on', 'at', 'with', 'about',
-  'quanto', 'quantos', 'custa', 'vale', 'qual', 'quais', 'quando', 'como', 'que', 'um', 'uma', 'esta', 'os', 'as', 'no', 'na', 'ao',
+  'price', 'prices', 'preco', 'precos', 'cotacao', 'chart', 'grafico', 'quote', 'value', 'valor', 'news', 'noticias', 'date', 'data', 'live', 'ratio', 'per', 'capita', 'market', 'mercado',
+  'today', 'hoje', 'now', 'agora', 'latest', 'current', 'atual', 'next', 'proxima', 'proximo', 'new', 'annual', 'anual', 'best', 'top', 'melhor', 'melhores', 'buy', 'sell', 'comprar', 'vender',
+  'how', 'much', 'many', 'what', 'whats', 'when', 'which', 'who', 'is', 'are', 'was', 'does', 'did', 'an', 'my', 'on', 'at', 'with', 'about',
+  'quanto', 'quantos', 'custa', 'vale', 'qual', 'quais', 'quando', 'quem', 'como', 'que', 'um', 'uma', 'esta', 'os', 'as', 'no', 'na', 'ao',
 ])
 
 /** Languages whose names for countries and currencies are read from the platform (`Intl`), and where each puts the word for the money: "Swiss franc", "franco suíço". */

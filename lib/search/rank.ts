@@ -26,7 +26,6 @@ export type SearchableRow = {
   /** The row's place among all rows by how many readers want it; 1 is the most wanted. */
   rank?: number | null
   aliases?: readonly string[]
-  line?: string | null
   exchange?: string | null
   /** The venue as the row shows it, when it is not the exchange's own name. */
   venue?: string | null
@@ -49,7 +48,8 @@ type FieldType = keyof typeof WEIGHTS.field
 /** Where a term stands in a field: its first word, and how many of the field's words it is (none for a joining word or a legal form). `past`: the letters before the last of them. */
 type Posting = { field: number; at: number; span: number; past: number; quality: number }
 
-type Field = { row: number; type: FieldType; size: number; text: string }
+/** `size`: the words that carry the name; `length`: all of them but "&". */
+type Field = { row: number; type: FieldType; size: number; length: number; text: string }
 
 type Money = { row: number; code: string }
 
@@ -69,8 +69,7 @@ export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   wanted: Float64Array
   /** Every whole name of a currency, and its code. */
   money: Map<string, Money>
-  /** Rows by their full name, legal form and all. */
-  fullNames: Map<string, number[]>
+  kinds: Set<string>
   /** Each row's own names, a space before every word. */
   names: string[]
 }
@@ -95,6 +94,9 @@ function isWeak(all: readonly string[], i: number, listing: boolean): boolean {
   if (COMPANY_FORMS.has(all[i])) return true
   return i > 0 && all[i].length <= 2 && (all[i - 1] === 'class' || all[i - 1] === 'series')
 }
+
+/* What people write between the two sides of a pair. */
+const BETWEEN_PAIR = new Set(['to', 'vs', 'versus', 'in', 'em', 'para', 'a', '&'])
 
 const isCode = (type: FieldType) => type === 'code' || type === 'otherCode'
 
@@ -142,7 +144,6 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
   const byTerm = new Map<string, Posting[]>()
   const fields: Field[] = []
   const money = new Map<string, Money>()
-  const fullNames = new Map<string, number[]>()
   const nameTexts: string[] = []
 
   const post = (term: string, posting: Posting) => {
@@ -157,7 +158,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     const strong = core(folded, listing)
     const only = strong.length === all.length
     const field = fields.length
-    fields.push({ row, type, size: strong.length, text: folded })
+    fields.push({ row, type, size: strong.length, length: all.filter((word) => word !== '&').length, text: folded })
     let at = 0
     const seen: string[] = []
     all.forEach((word, i) => {
@@ -211,10 +212,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     }
 
     const names = [...new Set([row.name, row.displayName, row.legalName].flatMap((name) => (name ? [fold(name)] : [])))]
-    for (const name of names) {
-      addField(r, 'name', name, listing)
-      fullNames.set(name, [...(fullNames.get(name) ?? []), r])
-    }
+    for (const name of names) addField(r, 'name', name, listing)
     nameTexts.push(` ${names.join(' ')}`)
     const cores = names.map((name) => core(name, listing))
     const own = new Set(cores.map((name) => name.join(' ')))
@@ -252,7 +250,6 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     for (const alias of aliases) if (alias && !own.has(alias)) addField(r, 'alias', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
 
-    if (row.line) addField(r, 'line', fold(row.line))
     if (row.exchange) addField(r, 'venue', fold(row.exchange))
     if (row.venue && row.venue !== row.exchange) addField(r, 'venue', fold(row.venue))
   }
@@ -281,7 +278,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     fields,
     wanted: Float64Array.from(rows, wantedShare),
     money,
-    fullNames,
+    kinds: new Set(rows.map(({ kind }) => kind)),
     names: nameTexts,
   }
 }
@@ -380,7 +377,8 @@ function matchWord(index: PreparedIndex, word: string, last: boolean, alone: boo
 /** `places` has a bit for each position of the field the word was met at, as well. */
 type FieldHit = { quality: number; places: number; span: number; how: TermMatch['how']; slips: number }
 
-type Match = { row: number; sure: number; slips: number; field: number }
+/** `whole`: the words are all of a name, not only its start. */
+type Match = { row: number; sure: number; slips: number; field: number; whole: boolean }
 
 function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: string, last: boolean, alone: boolean) => TermMatch[], lastOpen: boolean): Map<number, Match> {
   const { fields, postings } = index
@@ -410,9 +408,11 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
         if (posting.past > 0 && how !== 'whole word' && typed[j].length <= posting.past) continue
         const value = quality * posting.quality
         const known = hits.get(posting.field)
-        if (!known || value > known.quality || (value === known.quality && posting.span > known.span)) {
+        // The word itself comes before the start of another: the "b" of "class b" is not that of "berkshire".
+        const itself = Number(how === 'whole word') - Number(known?.how === 'whole word')
+        if (!known || itself > 0 || (itself === 0 && (value > known.quality || (value === known.quality && posting.span > known.span)))) {
           hits.set(posting.field, { quality: value, places: 1 << posting.at, span: posting.span, how, slips })
-        } else if (value === known.quality && posting.span === known.span) known.places |= 1 << posting.at
+        } else if (itself === 0 && value === known.quality && posting.span === known.span) known.places |= 1 << posting.at
         const beside = value * WEIGHTS.field[field.type].beside
         const row = rows.get(field.row)
         if (!row || beside > row.quality) rows.set(field.row, { quality: beside, slips })
@@ -435,9 +435,9 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
       if (typed.some((_, other) => !perRow[other].has(field.row))) continue
       const judged = judgeField(index, f, typed, perWord, perRow, total, lastOpen)
       if (!judged) continue
-      const { sure, slips } = judged
+      const { sure, slips, whole } = judged
       const known = best.get(field.row)
-      if (!known || sure > known.sure) best.set(field.row, { row: field.row, sure, slips, field: f })
+      if (!known || sure > known.sure) best.set(field.row, { row: field.row, sure, slips, field: f, whole })
     }
   }
   return best
@@ -451,12 +451,14 @@ function judgeField(
   perRow: ReadonlyArray<Map<number, { quality: number; slips: number }>>,
   total: number,
   lastOpen: boolean,
-): { sure: number; slips: number } | null {
+): { sure: number; slips: number; whole: boolean } | null {
   const field = index.fields[f]
   const { shape } = WEIGHTS
   let quality = 0
   let slips = 0
   let size = 0
+  let used = 0
+  let met = 0
   let whole = true
   let start = false
   let clean = false
@@ -476,7 +478,11 @@ function judgeField(
     }
     quality += part * hit.quality
     slips += hit.slips
-    size += hit.span
+    // A word typed twice needs two places: "short vix short term".
+    const free = hit.places & ~used
+    used |= (free & -free) * ((1 << hit.span) - 1)
+    if (free || hit.span === 0) size += hit.span
+    if (hit.quality >= WEIGHTS.word.small) met += 1
     if (hit.slips === 0) clean = true
     if (hit.how !== 'whole word') {
       whole = false
@@ -491,8 +497,10 @@ function judgeField(
   const all = size >= field.size
   const code = isCode(field.type)
   const part = !(all && whole) && (field.type === 'alias' || field.type === 'subject') ? WEIGHTS.partOfAlias : 1
-  const place = all && whole ? 1 : code ? WEIGHTS.codeStart : all && start && finished && inOrder ? shape.begun : start ? shape.start : shape.inside
-  return { sure: quality * place * (inOrder ? 1 : shape.otherOrder) * WEIGHTS.field[field.type].alone * part, slips }
+  // To the letter, legal form and all, or without what people leave out.
+  if (whole && inOrder && met === typed.length && met === field.length) quality = 1
+  const place = all && whole ? (met >= field.length ? 1 : shape.withoutForm) : code ? WEIGHTS.codeStart : all && start && finished && inOrder ? shape.begun : start ? shape.start : shape.inside
+  return { sure: quality * place * (inOrder ? 1 : shape.otherOrder) * WEIGHTS.field[field.type].alone * part, slips, whole: all && whole }
 }
 
 /* ---- Readings: what the words could mean ---- */
@@ -544,31 +552,30 @@ const firstOf = (...lists: string[][]) => lists.find((list) => list.length > 0) 
 
 const carries = (word: string) => !isJoining(word) && !COMPANY_FORMS.has(word)
 
-/** The words without joining words and legal forms, and then without those that add nothing. */
-function bare(all: string[]): { main: string[]; useful: string[] } {
-  const main = firstOf(all.filter(carries), all)
-  return { main, useful: firstOf(main.filter((word) => !ADDS_NOTHING.has(word)), main) }
-}
+const isKind = (word: string) => Object.hasOwn(KIND_WORDS, word)
+const isFiller = (word: string) => ADDS_NOTHING.has(word)
 
 function readings(query: string, ended: boolean, known: (word: string) => boolean, begun: (word: string) => boolean): Reading[] {
   const all = words(query).filter((word) => word !== '&').slice(0, MAX_WORDS)
   if (all.length === 0) return []
   const { reading } = WEIGHTS
-  const { main, useful } = bare(all)
-  const isOpen = (list: string[]) => !ended && list[list.length - 1] === all[all.length - 1]
+  const main = firstOf(all.filter(carries), all)
   const list: Reading[] = []
+  // A word left out may still have said which kind is meant: "gold etf", "best gold etf".
+  const read = (left: string[], weight: number, note: string, more: Partial<Reading> = {}) => {
+    const kind = all.find((word) => isKind(word) && !left.includes(word))
+    // "best etf": what is left says nothing by itself.
+    if (left.length === 0 || (left.length < main.length || kind) && left.every(isFiller)) return
+    list.push({ words: left, weight, note, open: !ended && left[left.length - 1] === all[all.length - 1], ...(kind ? { kinds: KIND_WORDS[kind] } : {}), ...more })
+  }
   // "brk-a", "sap.de": a code written with its mark.
   const compact = all.join('')
   if (all.length > 1 && compact.length <= 8) list.push({ words: [compact], weight: 1, open: false, exact: true, note: 'one code' })
   list.push({ words: all, weight: 1, open: !ended, complete: true, note: 'as typed' })
-  if (main.length < all.length) {
-    // "gold etf": the legal form is left out of the name, but it did say which kind.
-    const kind = all.find((word) => COMPANY_FORMS.has(word) && Object.hasOwn(KIND_WORDS, word))
-    list.push({ words: main, weight: reading.withoutForms, open: isOpen(main), complete: true, ...(kind ? { kinds: KIND_WORDS[kind] } : {}), note: 'without the small words' })
-  }
-  if (useful.length < main.length) list.push({ words: useful, weight: reading.withoutFiller, open: isOpen(useful), fallback: true, note: 'without the words that add nothing' })
+  if (main.length < all.length) read(main, reading.withoutForms, 'without the small words', { complete: true })
+  const useful = main.filter((word) => !isFiller(word))
+  if (useful.length < main.length) read(useful, reading.withoutFiller, 'without the words that add nothing', { fallback: true })
 
-  if (all.length === 1) return list
   // "sales force": side by side, when a word of the index begins so. Lone letters are a code, read above.
   for (let i = 0; i + 1 < all.length; i += 1) {
     const both = all[i] + all[i + 1]
@@ -580,50 +587,28 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
   all.forEach((word, i) => {
     const second = secondWord(word, i === all.length - 1 && !ended, known)
     if (!second) return
-    const others = all.filter((other, at) => at !== i && carries(other) && !ADDS_NOTHING.has(other))
-    const rest = firstOf(others.filter((other) => !isSecondWord(other)), others)
-    if (rest.length === 0) return
+    const rest = all.filter((other, at) => at !== i && !isJoining(other))
     const topics = topicWords.get(second)
-    if (topics) list.push({ words: rest, weight: reading.topic, open: isOpen(rest), topics, second: word, note: `"${second}" says what about it` })
-    else list.push({ words: rest, weight: 1, open: isOpen(rest), kinds: KIND_WORDS[second], note: `"${second}" names the kind` })
+    if (topics) read(rest, reading.topic, `"${second}" says what about it`, { topics, second: word })
+    else read(rest, 1, `"${second}" names the kind`, { kinds: KIND_WORDS[second] })
   })
   return list
 }
 
-/** "eurusd", "eur/usd", "usd to eur", "euro dollar", and the last one half typed. */
-function readPair(index: PreparedIndex, rawQuery: string): { base: number; code: string; against: Money; whole: boolean } | null {
+type Pair = { base: Money; against: Money }
+
+/** "eurusd", "eur/usd", "usd to eur", "euro dollar". The dollar is what the others are quoted in, so a pair with it is the other currency's page. */
+function readPair(index: PreparedIndex, rawQuery: string): Pair | null {
   const text = fold(rawQuery).replace(/^\d+ /, '').replace(/ x$/, '')
-  const compact = /^([a-z]{3})([a-z]{1,3})$/.exec(text)
-  const marked = /[/\-]|\b(?:to|vs|in|em|para|versus)\b/i.test(rawQuery)
-  const parts = compact ? [compact[1], compact[2]] : null
-  const spoken = words(text).filter((word) => !['to', 'vs', 'versus', 'in', 'em', 'para', 'a', '&'].includes(word))
-  const splits = parts ? [parts] : spoken.slice(1).map((_, i) => [spoken.slice(0, i + 1).join(' '), spoken.slice(i + 1).join(' ')])
+  const compact = /^([a-z]{3})([a-z]{3})$/.exec(text)
+  const spoken = words(text).filter((word) => !BETWEEN_PAIR.has(word))
+  const splits = compact ? [[compact[1], compact[2]]] : spoken.slice(1).map((_, i) => [spoken.slice(0, i + 1).join(' '), spoken.slice(i + 1).join(' ')])
   for (const [first, second] of splits) {
     const base = index.money.get(first)
-    if (!base) continue
     const against = index.money.get(second)
-    if (against) {
-      if (against.row !== base.row) return { base: base.row, code: base.code, against, whole: true }
-      continue
-    }
-    // Half typed: only a currency's code, unless a mark or a word already said it is a pair.
-    if (parts && first !== base.code.toLowerCase()) continue
-    if (second.length < (marked ? 1 : 2)) continue
-    let likely: Money | null = null
-    for (const [name, money] of index.money) {
-      const code = name === money.code.toLowerCase()
-      if ((!code && !marked) || !name.startsWith(second) || money.row === base.row) continue
-      if (!likely || index.wanted[money.row] > index.wanted[likely.row]) likely = money
-    }
-    if (likely) return { base: base.row, code: base.code, against: likely, whole: false }
+    if (base && against && base.row !== against.row) return base.code === 'USD' ? { base: against, against: base } : { base, against }
   }
   return null
-}
-
-/** The dollar is what the others are quoted in, so a pair with it is the other currency's page. */
-function turnToTheOther(pair: ReturnType<typeof readPair>): ReturnType<typeof readPair> {
-  if (!pair || pair.code !== 'USD') return pair
-  return { ...pair, base: pair.against.row, code: pair.against.code, against: { row: pair.base, code: pair.code } }
 }
 
 /* ---- The answer ---- */
@@ -685,6 +670,7 @@ function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number,
   let clean = false
   for (const reading of list) {
     if (reading.fallback && clean) continue
+    const has = reading.kinds?.some((kind) => index.kinds.has(kind))
     for (const match of matchRows(index, reading.words, find(reading), reading.open).values()) {
       const kind = index.rows[match.row].kind
       let weight = reading.weight
@@ -696,7 +682,11 @@ function candidates(index: PreparedIndex, list: readonly Reading[]): Map<number,
         else if (!tab) weight *= weights.topicWithoutTab
         else if (answered) weight *= weights.topicBesideAnswer
       }
-      if (reading.kinds) weight *= reading.kinds.includes(kind) ? weights.kindMeant : weights.otherKind
+      if (reading.kinds && !reading.kinds.includes(kind)) {
+        // Another kind only by its name: "best gold etf" may still show gold, "crypto market" no stock fund.
+        if (has && (match.slips > 0 || match.sure < WEIGHTS.wholeName)) continue
+        weight *= weights.otherKind
+      }
       const known = best.get(match.row)
       const sure = match.sure * weight
       if (!known || sure > known.sure) best.set(match.row, { ...match, sure, reading, weight, tab })
@@ -715,18 +705,14 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
   if (list.length === 0) return []
 
   let found = candidates(index, list)
-  const pair = turnToTheOther(readPair(index, rawQuery))
-  if (found.size === 0 && !pair) found = closest(index, bare(words(query)).useful)
-  const begun = [...found.values()].some(({ sure, slips }) => slips === 0 && sure >= WEIGHTS.pair.nameBegun)
-  if (pair && (pair.whole || !begun)) {
-    const weight = pair.whole ? WEIGHTS.pair.whole : WEIGHTS.pair.halfTyped
-    const reading: Reading = { words: words(query), weight, open: false, note: 'a pair of currencies' }
+  const pair = readPair(index, rawQuery)
+  if (found.size === 0 && !pair) found = closest(index, words(query))
+  if (pair) {
+    const reading: Reading = { words: words(query), weight: 1, open: false, note: 'a pair of currencies' }
     // The other currency stays in the list, right under the pair.
-    found.set(pair.against.row, { row: pair.against.row, sure: WEIGHTS.pair.halfTyped * weight, slips: 0, field: -1, reading, weight })
-    found.set(pair.base, { row: pair.base, sure: weight, slips: 0, field: -1, reading, weight, against: pair.against })
+    found.set(pair.against.row, { row: pair.against.row, sure: WEIGHTS.pairOther, slips: 0, field: -1, whole: true, reading, weight: 1 })
+    found.set(pair.base.row, { row: pair.base.row, sure: 1, slips: 0, field: -1, whole: true, reading, weight: 1, against: pair.against })
   }
-  // A full name typed or pasted is that row, whatever else is wanted more; one word may also be a code ("GOLD").
-  const named = new Set(query.includes(' ') || !hasCode(index, query) ? index.fullNames.get(query) : [])
 
   let cleanest = 0
   for (const { sure, slips } of found.values()) if (slips === 0 && sure > cleanest) cleanest = sure
@@ -736,7 +722,7 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
     const wanted = index.wanted[candidate.row]
     const place = recent.indexOf(index.rows[candidate.row].id)
     const habit = place < 0 ? 1 : 1 + WEIGHTS.habit * (1 - place / Math.max(1, recent.length))
-    const forced = (candidate.against && pair?.whole) || named.has(candidate.row) ? 1 : 0
+    const forced = candidate.against ? 1 : 0
     return { candidate, sure, wanted, habit, score: forced + sure ** WEIGHTS.sureness * (WEIGHTS.leastWanted + (1 - WEIGHTS.leastWanted) * wanted) * habit }
   })
   // The same score: a code typed in full first, then by code.
@@ -762,31 +748,38 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
   }))
 }
 
-function hasCode(index: PreparedIndex, word: string): boolean {
-  const term = firstAtOrAfter(index.terms, word)
-  return index.terms[term] === word && index.postings[term].some(({ field }) => index.fields[field].type === 'code')
-}
-
 /**
- * Nothing matched every word. One may be left out, the commoner the better, when the
- * others are a whole name or its first word: "nvidia amd" finds both, "barrick gold"
- * finds Barrick Mining, "red bull" finds nothing.
+ * Nothing matched every word. First what the question is about, without the words that only ask
+ * ("who owns tesla", "nvidia market cap"). Then without one more word, or without all those no
+ * row has: "nvidia amd" finds both, "netflix subscribers" Netflix. What is left has to be a
+ * name or its first word in full, so "red bull" finds nothing.
  */
 function closest(index: PreparedIndex, typed: readonly string[]): Map<number, Candidate> {
-  if (typed.length === 1) return new Map()
-  const rarity = typed.map((word) => Math.log(1 + index.rows.length / (1 + rowsWith(index, word))))
-  const total = rarity.reduce((sum, value) => sum + value, 0)
-  const found = candidates(index, typed.map((word, i): Reading => ({
-    words: typed.filter((_, at) => at !== i),
-    weight: 1 - rarity[i] / total,
-    open: false,
-    note: `without "${word}"`,
-  })).filter((reading) => reading.words.join('').length > 1))
-  for (const [row, match] of found) {
-    if (match.slips > 0 || match.sure / match.weight < WEIGHTS.wholeName) found.delete(row)
-    else match.sure *= WEIGHTS.reading.withoutOneWord
+  const subject = typed.filter((word) => carries(word) && !isFiller(word) && !isSecondWord(word))
+  if (subject.length === 0) return new Map()
+  const asked = typed.find((word) => topicWords.has(word))
+  const kind = typed.find(isKind)
+  const about = { open: false, ...(asked ? { topics: topicWords.get(asked), second: asked } : {}), ...(kind ? { kinds: KIND_WORDS[kind] } : {}) }
+  const named = (list: Reading[], onlyWhole: boolean) => {
+    const found = candidates(index, list.filter((reading) => reading.words.join('').length > 1))
+    for (const [row, match] of found) {
+      if (onlyWhole || match.slips > 0 ? !match.whole : match.sure / match.weight < WEIGHTS.wholeName) found.delete(row)
+      else match.sure *= WEIGHTS.reading.closest
+    }
+    return found
   }
-  return found
+  if (subject.length < typed.length) {
+    const found = named([{ ...about, words: subject, weight: 1, note: 'what the question is about' }], false)
+    if (found.size > 0) return found
+  }
+  const unknown = subject.filter((word) => rowsWith(index, word) === 0)
+  if (unknown.length > 0) {
+    const left = subject.filter((word) => !unknown.includes(word))
+    return left.length === 0 ? new Map() : named([{ ...about, words: left, weight: 1, note: `without "${unknown.join(' ')}"` }], unknown.length > 1)
+  }
+  const rarity = subject.map((word) => Math.log(1 + index.rows.length / (1 + rowsWith(index, word))))
+  const total = rarity.reduce((sum, value) => sum + value, 0)
+  return subject.length === 1 ? new Map() : named(subject.map((word, i) => ({ ...about, words: subject.filter((_, at) => at !== i), weight: 1 - rarity[i] / total, note: `without "${word}"` })), false)
 }
 
 function rowsWith(index: PreparedIndex, word: string): number {

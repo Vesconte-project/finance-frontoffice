@@ -25,7 +25,7 @@ export function words(folded: string): string[] {
 }
 
 /** Words that only join others. They are never needed for a match. */
-const JOINING = new Set([AND, 'and', 'the', 'of', 'e', 'y', 'und', 'et', 'de', 'do', 'da', 'dos', 'das', 'del', 'la', 'le', 'los', 'las', 'du', 'des', 'a', 'o', 'in', 'for', 'to', 'em', 'para', 'vs', 'versus'])
+const JOINING = new Set([AND, 'and', 'the', 'of', 'e', 'y', 'und', 'et', 'de', 'do', 'da', 'dos', 'das', 'del', 'la', 'le', 'los', 'las', 'du', 'des', 'a', 'o', 'or', 'ou', 'in', 'for', 'to', 'em', 'para', 'vs', 'versus'])
 
 export function isJoining(word: string): boolean {
   return JOINING.has(word)
