@@ -28,7 +28,17 @@ export async function getViewerAccess(options: { publicPage?: boolean } = {}): P
   return { userId: state.userId, isSignedIn: true, plan: isPro ? 'pro' : 'free', isPro }
 }
 
-/** The site's one reading of "Pro" from the account's access, shared with the account page. */
+/** The plans finance-backend marks `pro` (`app/platform_plans.py`). */
+const PRO_PLANS: ReadonlySet<string> = new Set(['pro', 'premium', 'internal'])
+
+/**
+ * The site's one reading of "Pro" from the account's access, shared with the account page. It is the
+ * platform's own (`market_reader` in finance-backend `app/platform_authorization.py`): the account can
+ * use something, and its plan is not Free. An account with no plan holds what it can use from a Stripe
+ * subscription, so it is Pro too. No single feature says it: `research.ai` is in every plan.
+ */
 export function isProAccess(access: Pick<PlatformAccess, 'features'>): boolean {
-  return access.features['research.ai']?.allowed === true
+  const decisions = Object.values(access.features)
+  const plan = decisions.find((decision) => decision.plan_key)?.plan_key
+  return decisions.some((decision) => decision.allowed) && (!plan || PRO_PLANS.has(plan))
 }

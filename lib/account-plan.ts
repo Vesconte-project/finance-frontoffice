@@ -5,11 +5,11 @@ import { platformAccess, type PlatformAccess } from './platform-server'
 import { LAB_BASE } from './model-lab/ia'
 
 /*
- * What a plan opens on the site, each row tied to the access feature that gates
- * it today (`GET /v1/accounts/{id}/access`, the backend's feature catalog):
- * - `research.ai`: AI research, Model Lab tests (a run needs it) and the
- *   spreadsheet export (`lib/ticker-export.ts` reads Pro from it, `lib/billing.ts`);
- * - `rankings.read`: the ranked picks lists (`lib/picks-access.ts`).
+ * What a plan opens on the site, each row tied to what gates it today
+ * (`GET /v1/accounts/{id}/access`, the backend's feature catalog):
+ * - `research.ai`: AI research and Model Lab tests (a run needs it);
+ * - `rankings.read`: the ranked picks lists (`lib/picks-access.ts`);
+ * - no feature: the spreadsheet export, open to every Pro account (`isProAccess`).
  * The watchlist (any account) and the weekly picks (everyone) are not gated by
  * plan, so they are not rows.
  */
@@ -17,7 +17,7 @@ export const PLAN_FEATURES = [
   { key: 'research', label: 'AI research', href: '/dashboard/research', feature: 'research.ai' },
   { key: 'lab', label: 'Model Lab runs', href: LAB_BASE, feature: 'research.ai' },
   { key: 'rankings', label: 'Picks in rank order', href: '/picks/long-term', feature: 'rankings.read' },
-  { key: 'export', label: 'Spreadsheet export', href: null, feature: 'research.ai' },
+  { key: 'export', label: 'Spreadsheet export', href: null, feature: null },
 ] as const
 
 export type PlanFeatureRow = Readonly<{ key: string; label: string; href: string | null; open: boolean }>
@@ -81,7 +81,7 @@ export function planFeatures(access: Pick<PlatformAccess, 'features'>): readonly
     key,
     label,
     href,
-    open: access.features[feature]?.allowed === true,
+    open: feature === null ? isProAccess(access) : access.features[feature]?.allowed === true,
   }))
 }
 

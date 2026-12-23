@@ -319,8 +319,8 @@ const server = createServer((request, response) => {
       policy_version: '2026-11-15.1',
       can_manage_billing: true,
       features: {
-        'rankings.read': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
-        'research.ai': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
+        'rankings.read': { allowed: pro, reason: pro ? 'authorized' : 'plan_required', plan_key: pro ? 'pro' : 'free' },
+        'research.ai': { allowed: pro, reason: pro ? 'authorized' : 'plan_required', plan_key: pro ? 'pro' : 'free' },
       },
       commercial_sync: pro
         ? { status: 'current', last_confirmed_at: '2026-12-01T00:00:00Z', operational_read_until: '2026-12-02T00:00:00Z' }
