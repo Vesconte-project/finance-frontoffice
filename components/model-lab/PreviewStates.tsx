@@ -23,6 +23,7 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   // Panels unit.
   { key: 'detail', label: 'Run bundle', options: [['v1', 'As today'], ['v2', 'With engine exports']] },
   { key: 'set', label: 'Set', options: [['plain', 'Nothing kept'], ['kept', 'One kept'], ['partial', 'Kept, one failed']] },
+  { key: 'periods', label: 'Test periods', options: [['absent', 'Not served'], ['all', 'All scored'], ['left-out', 'Some left out'], ['missing', 'Not recorded']] },
   { key: 'review', label: 'Review', options: [['some', 'Served'], ['closed', 'Not served']] },
   // FO-1: the capabilities payload, the run index's scale and the universe resolver.
   { key: 'capabilities', label: 'Capabilities', options: [['v1', 'As served'], ['rich', 'Layout example'], ['absent', 'Not served'], ['fail', 'Fails']] },

@@ -2,6 +2,7 @@ import { camelKey } from './case'
 import { ModelLabError, type ServedBenchmark } from './contract'
 import { readJob, type Job } from './jobs'
 import { UNIVERSE_KINDS, type UniverseKind } from './read-models'
+import { readReasonCode } from './test-periods'
 
 /*
  * The run index (finance-backend `GET /v1/model-lab/runs`, unit BE-4, `app/model_lab_run_index.py`
@@ -64,6 +65,12 @@ export type RunIndexItem = Readonly<{
   finishedAt: string | null
   status: RunIndexStatus
   failureCode: string | null
+  /**
+   * ENG-1570: the one reason every test period of a failed training was left out for
+   * (`lib/model-lab/test-periods.ts` words it). Null when there is none, with `unavailable.failureReason`
+   * on a failed run; absent from an older backend.
+   */
+  failureReason?: string | null
   variants: number
   kept: boolean
   /** Null when what was charged is not recorded. Never read it as free. */
@@ -205,6 +212,7 @@ function item(raw: unknown): RunIndexItem {
     finishedAt: raw.finished_at as string | null,
     status,
     failureCode: textOrNull(raw.failure_code ?? null),
+    ...(raw.failure_reason === undefined ? {} : { failureReason: readReasonCode(raw.failure_reason) ?? null }),
     variants,
     kept: raw.kept,
     cost: raw.cost as number | null,

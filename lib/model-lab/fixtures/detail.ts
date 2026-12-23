@@ -24,6 +24,7 @@ import type {
 } from '../contract'
 import { EXECUTION_MODES, type TimingAt, type TimingPart, type TimingResolution, type TimingRole } from '../contract'
 import { gauss, rng, round } from './random'
+import { periodFolds, plannedPeriods, type PeriodsFixture } from './test-periods'
 
 /*
  * The fixture side of `GET …/tests/{id}/variants/{variant}`. It plays the backend:
@@ -113,12 +114,12 @@ function exposureOf(seed: number, n: number): number[] {
   return out
 }
 
-function v2Members(dates: readonly string[], seed: number, netTotal: number) {
+function v2Members(dates: readonly string[], seed: number, netTotal: number, variantId: string, periods: PeriodsFixture) {
   const r = rng(seed + 11)
   const n = dates.length
-  const foldCount = 5
+  const foldCount = plannedPeriods(periods)
   const testLen = Math.floor(n / (foldCount + 1))
-  const folds: DetailFold[] = Array.from({ length: foldCount }, (_, k) => {
+  const folds: DetailFold[] = periodFolds(Array.from({ length: foldCount }, (_, k) => {
     const testStart = testLen * (k + 1)
     const testEnd = Math.min(n - 1, testStart + testLen - 1)
     return {
@@ -131,11 +132,13 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
       trainRows: (testStart - 5) * 3,
       testRows: (testEnd - testStart + 1) * 3,
     }
-  })
-  const foldMetrics: DetailFoldMetric[] = folds.flatMap((f) => {
+  }), variantId, periods)
+  // As the engine stores them: a period it never trained has no number; one whose outcomes are still to
+  // come has its numbers in sample and none out of sample; the inputs' weights come with a completed one.
+  const foldMetrics: DetailFoldMetric[] = folds.filter((f) => f.trainRows !== null).flatMap((f) => {
     const train = 0.6 + r() * 0.05
     const test = 0.5 + (r() - 0.35) * 0.08
-    return [
+    const rows: DetailFoldMetric[] = [
       { foldIndex: f.foldIndex, split: 'train', entityId: null, metricName: 'roc_auc', metricValue: round(train, 3) },
       { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'roc_auc', metricValue: round(test, 3) },
       { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'base_rate', metricValue: round(0.52 + (r() - 0.5) * 0.04, 3) },
@@ -143,9 +146,10 @@ function v2Members(dates: readonly string[], seed: number, netTotal: number) {
       { foldIndex: f.foldIndex, split: 'train', entityId: null, metricName: 'accuracy', metricValue: round(train - 0.04, 3) },
       { foldIndex: f.foldIndex, split: 'test', entityId: null, metricName: 'accuracy', metricValue: round(test + 0.01, 3) },
     ]
+    return f.testRows === 0 ? rows.filter((m) => m.split === 'train') : rows
   })
   const features = FEATURES
-  const importance: DetailImportance[] = folds.flatMap((f) =>
+  const importance: DetailImportance[] = folds.filter((f) => f.status === 'completed').flatMap((f) =>
     features.map((feature, j) => ({ foldIndex: f.foldIndex, feature, importance: round(Math.max(0.01, (0.3 - j * 0.04) * (0.7 + r() * 0.6)), 4), source: 'feature_importances_' }))
   )
   const raw = n * 3
@@ -348,11 +352,14 @@ export function predictionOf(members: { folds: readonly DetailFold[]; foldMetric
   return { prediction: { version: 1, folds: foldTable(members.folds, members.foldMetrics), importanceRanges: ranges, importanceFolds: folds, reliability: reliabilityOf(seed, members.folds.length) }, unavailable }
 }
 
-export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle: DetailFixture }): VariantDetail {
+export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle: DetailFixture; periods: PeriodsFixture }): VariantDetail {
   const base = { id: results.id, thesisId: results.thesisId, variantId: v.id, status: 'completed' as const, values: v.values, returnBasis: v.returnBasis ?? 'price_return', matchesLabelBasis: v.matchesLabelBasis ?? null, benchmarkSymbol: v.benchmarkSymbol }
   const dates = v.dates ?? results.dates
   const net = v.series
   const unavailable: Record<string, string> = {}
+  // ENG-1570: the count the results serve for this variant; absent on an older backend.
+  const testPeriods = v.testPeriods === undefined ? {} : { testPeriods: v.testPeriods }
+  if (v.testPeriods === null) unavailable.testPeriods = v.unavailable.testPeriods ?? 'not_recorded'
   const v2 = opts.bundle === 'v2' || opts.bundle === 'audit'
   const exec = EXECUTION_MODES.find((mode) => mode === v.values.exec) ?? null
   const timing = timingOf(exec, opts.bundle !== 'no-lag')
@@ -364,7 +371,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
     unavailable.rowsByFilter = reason
     unavailable.leakageAudit = reason
     unavailable.prediction = reason
-    return { ...base, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, timing, rowsByFilter: null, leakageAudit: null, prediction: null, unavailable }
+    return { ...base, ...testPeriods, dates: null, series: null, monthly: null, calendarYears: null, drawdownEpisodes: null, drawdownEpisodeCount: null, findings: [], ...noV2, timing, rowsByFilter: null, leakageAudit: null, prediction: null, unavailable }
   }
   const seed = [...v.id].reduce((a, c) => a + c.charCodeAt(0), 0) + net.length
   const bench = v.benchmarkSeries ?? results.benchmarkSeries
@@ -408,7 +415,7 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   let rowsByFilter: DetailRowFilter[] | null = null
   let leakageAudit: LeakageAudit | null = null
   if (v2) {
-    const built = v2Members(dates, seed, v.netReturn ?? 0)
+    const built = v2Members(dates, seed, v.netReturn ?? 0, v.id, opts.periods)
     members = built
     rowsByFilter = rowsByFilterOf(built.trainingRows)
     if (opts.bundle === 'audit') leakageAudit = auditOf(seed, built.trainingRows.testRows)
@@ -424,5 +431,5 @@ export function variantDetailOf(results: TestResults, v: Variant, opts: { bundle
   // ENG-667: the data ends; the last session has signals without a return, the last two predictions without a label.
   const last = dates[dates.length - 1]
   const unscoredTail: UnscoredTail = { version: 1, reason: 'data_end', lastSession: last, lastBookedSession: dates[dates.length - 2] ?? null, sessionsWithoutReturn: 1, signalRowsWithoutReturn: 3, lastLabelledSession: dates[dates.length - 3] ?? null, sessionsWithoutLabel: 2, predictionRowsWithoutLabel: 6 }
-  return { ...base, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unscoredTail, unavailable }
+  return { ...base, ...testPeriods, dates, series, monthly, calendarYears, drawdownEpisodes: falls.rows, drawdownEpisodeCount: falls.count, findings, ...members, timing, rowsByFilter, leakageAudit, prediction: p.prediction, unscoredTail, unavailable }
 }

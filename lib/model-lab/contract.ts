@@ -401,6 +401,11 @@ export type Quote = Readonly<{
 }>
 
 export type RunState = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+/**
+ * `reason` is the one reason every test period of a failed training was left out for (ENG-1570), read
+ * by `lib/model-lab/test-periods.ts`; absent from older backends, null with `unavailable.reason`.
+ */
+export type RunFailure = Readonly<{ stage: string; message: string; refunded: boolean; reason?: string | null; unavailable?: Readonly<Record<string, string>> }>
 export type RunStage = Readonly<{ index: number; name: string; owner: string; detail: string; skipped: boolean }>
 export type Run = Readonly<{
   id: string
@@ -414,16 +419,26 @@ export type Run = Readonly<{
   unit: Unit
   reused: boolean
   isSet: boolean
-  failure: Readonly<{ stage: string; message: string; refunded: boolean }> | null
+  failure: RunFailure | null
   resultTestId: string | null
   receipt: Quote | null
 }>
 
 export type VariantValues = Readonly<Record<string, ParamValue>>
 export type ResultMetric = 'netReturn' | 'excessPoints' | 'sharpe' | 'hitRate'
-export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine' | 'stageCounts' | 'setResults' | 'worstFall'
+export type ResultField = ResultMetric | 'series' | 'dates' | 'benchmarkSeries' | 'receipt' | 'envelope' | 'checks' | 'intervals' | 'chanceLine' | 'stageCounts' | 'setResults' | 'worstFall' | 'testPeriods'
 /** Why a field is null: a reason code from the platform. `lib/model-lab/results.ts` words it. */
 export type Unavailable = Readonly<Partial<Record<ResultField, string>>>
+
+/* ---------- test periods (finance-backend `app/model_lab_periods.py`, ENG-1570) ---------- */
+
+/** How many test periods were left out for one reason; `lib/model-lab/test-periods.ts` words the code. */
+export type PeriodReasonCount = Readonly<{ reason: string; count: number }>
+/**
+ * Every test period of a training: `planned` is `scored` plus `leftOut`, and the counts of `reasons`
+ * add up to `leftOut`. Absent from older backends; null with `unavailable.testPeriods`.
+ */
+export type TestPeriods = Readonly<{ version: 1; planned: number; scored: number; leftOut: number; reasons: readonly PeriodReasonCount[] }>
 
 /** One variant of a test. A field without a stored source is null, with its reason in `unavailable`. */
 export type Variant = Readonly<{
@@ -445,6 +460,7 @@ export type Variant = Readonly<{
    * Null with `unavailable.worstFall`; absent from an older backend (drawn "Being built").
    */
   worstFall?: number | null
+  testPeriods?: TestPeriods | null
   /** Value of 1 held from the start; one point per date. */
   series: readonly number[] | null
   /** Set only when the variants do not share one axis; otherwise `TestResults.dates` applies. */
@@ -713,8 +729,8 @@ export type HoldOutOpening = Readonly<{
   configurationsSeen: number
   seenBefore: boolean
 }>
-/** The sealed numbers, served once opened and only to the internal plan. */
-export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>> }>
+/** The sealed numbers, served once opened and only to the internal plan. `testPeriods` counts the periods whose test days meet the hold-out's dates. */
+export type HoldOutResults = Readonly<{ variantId: string; tradingDays: number | null; metrics: Readonly<Record<string, number | null>>; testPeriods?: TestPeriods | null; unavailable?: Readonly<Record<string, string>> }>
 /**
  * The results' `hold_out`. `status`: `not_available` (reason `not_built`, `not_requested`,
  * `not_enough_history`), `sealed` (`not_opened`) or `opened` (`opened_once`). The fields after
@@ -763,7 +779,14 @@ export type KeepOutcome =
   | Readonly<{ outcome: 'refused'; reason: KeepRefusalReason; guards: readonly KeepBlockingGuard[] }>
 
 /** A set's variant whose chain failed before it had a result (finance-backend #158, B2.3). */
-export type FailedVariant = Readonly<{ variantId: string; failureCode: string; failureStage: string }>
+export type FailedVariant = Readonly<{
+  variantId: string
+  failureCode: string
+  failureStage: string | null
+  /** As `RunFailure.reason`; absent from older backends, null with `unavailable.failureReason`. */
+  failureReason?: string | null
+  unavailable?: Readonly<Record<string, string>>
+}>
 
 /* ---------- stress (finance-backend B2.4) and check families (B2.5) ---------- */
 
@@ -912,7 +935,8 @@ export type DetailFinding = Readonly<{
 }>
 
 /* The optional bundle v2 members, as the engines wrote them (null in every v1 bundle). */
-export type DetailFold = Readonly<{ foldIndex: number; trainStart: string; trainEnd: string; testStart: string; testEnd: string; status: string; trainRows: number | null; testRows: number | null }>
+/** `reason` (ENG-1570): why the period was left out, or `no_outcomes_yet`; null when it was scored, absent from older backends. */
+export type DetailFold = Readonly<{ foldIndex: number; trainStart: string; trainEnd: string; testStart: string; testEnd: string; status: string; trainRows: number | null; testRows: number | null; reason?: string | null }>
 export type DetailFoldMetric = Readonly<{ foldIndex: number | null; split: string | null; entityId: string | null; metricName: string; metricValue: number | null }>
 export type DetailImportance = Readonly<{ foldIndex: number; feature: string; importance: number; source: string }>
 export type DetailTrainingRows = Readonly<{
@@ -1106,6 +1130,8 @@ export type PredictionFold = Readonly<{
   testStart: string
   testEnd: string
   status: string
+  /** As `DetailFold.reason`. */
+  reason?: string | null
   trainRows: number | null
   testRows: number | null
   baseRateInSample: number | null
@@ -1254,6 +1280,7 @@ export type VariantDetail = Readonly<{
   drawdownEpisodes: readonly DetailEpisode[] | null
   drawdownEpisodeCount: number | null
   findings: readonly DetailFinding[]
+  testPeriods?: TestPeriods | null
   folds: readonly DetailFold[] | null
   foldMetrics: readonly DetailFoldMetric[] | null
   importance: readonly DetailImportance[] | null

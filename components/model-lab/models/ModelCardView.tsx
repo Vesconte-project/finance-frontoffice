@@ -2,11 +2,13 @@ import Link from 'next/link'
 import { CheckMark, pct } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
 import { StateMark } from '@/components/model-lab/run/Checks'
+import { PeriodCount } from '@/components/model-lab/run/TestPeriods'
 import { formatFullDay, formatFullMoment } from '@/lib/format-date'
 import type { GuardCheck } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardThreshold, guardValue, notApplicableLine } from '@/lib/model-lab/guards'
 import { CHECK_WORDS } from '@/lib/model-lab/check-policy'
 import { labHref } from '@/lib/model-lab/ia'
+import { periodsView } from '@/lib/model-lab/results-view'
 import {
   CLAIM_REASON_WORD,
   HOLDOUT_STATUS_WORD,
@@ -131,6 +133,7 @@ export function ClaimRow({ c }: { c: SealedClaim }) {
 /** Who opened the hold-out, when, and what they had looked at before (the access log). */
 export function HoldOutLog({ h }: { h: ModelHoldOut }) {
   const o = h.opened
+  const periods = periodsView(h.results)
   return (
     <Facts
       items={[
@@ -140,6 +143,7 @@ export function HoldOutLog({ h }: { h: ModelHoldOut }) {
         ['Settings seen first', o?.configurationsSeen != null ? n(o.configurationsSeen) : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Settings seen first" />],
         ['Seen before', o?.seenBefore != null ? (o.seenBefore ? 'Yes' : 'No') : <MissingValue reason={h.status === 'sealed' ? 'Sealed' : 'Not recorded'} subject="Seen before" />],
         ['Sealed days', h.results?.tradingDays != null ? n(h.results.tradingDays) : <MissingValue reason={h.status === 'opened' ? 'Not reported' : 'Sealed'} subject="Sealed days" />],
+        ...(periods ? [['Hold-out periods', <PeriodCount key="periods" view={periods} subject="Hold-out periods" />] as const] : []),
       ]}
     />
   )
