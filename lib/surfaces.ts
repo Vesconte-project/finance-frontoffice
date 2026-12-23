@@ -74,13 +74,15 @@ export const PAGE_SURFACES = {
   '/dashboard': 'redirect',
   '/dashboard/ai-research/[id]': 'redirect',
   '/dashboard/alerts': 'redirect',
+  // Saved AI research: the reader's own results, which stay readable after the feature closes.
   '/dashboard/research': 'account',
   '/dashboard/research/[id]': 'account',
-  '/dashboard/research/synthetic': 'account',
   '/dashboard/watchlist': 'account',
 
   // The Model Lab, and the site inbox it fills. `/lab/review` also reads the administrator role.
+  // `/dashboard/research/synthetic` runs the Lab's own jobs and lists them, not saved AI research.
   '/alerts': 'research.ai',
+  '/dashboard/research/synthetic': 'research.ai',
   '/lab': 'research.ai',
   '/lab/compare': 'research.ai',
   '/lab/features': 'research.ai',
@@ -130,8 +132,8 @@ export const API_SURFACES = {
   '/api/atlas/zones/[zoneId]': 'public',
   '/api/currencies': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
-  // The menu entries that follow a feature, as they are for this account.
-  '/api/navigation': 'account',
+  // The menu entries that follow a feature, as they are for this account or for a visitor.
+  '/api/navigation': 'public',
   '/api/platform/[...parts]': 'account',
   '/api/stocks/[ticker]/card': 'public',
   '/api/stocks/[ticker]/chart-events': 'public',

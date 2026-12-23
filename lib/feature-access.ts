@@ -9,21 +9,34 @@
 export const FEATURE_KEYS = ['atlas.pro', 'rankings.read', 'research.ai'] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
-/** `unavailable`: the answer could not be read. It never opens anything. */
-export type FeatureState = 'open' | 'closed' | 'unavailable'
+/**
+ * - `open`: the account may use it.
+ * - `locked`: the feature is open, and the account has no right to it now: its plan, its billing
+ *   or its quota. The pages exist and say what is missing; the backend refuses each paid request.
+ * - `closed`: for this account the feature does not exist.
+ * - `unavailable`: the answer could not be read. It never opens anything.
+ */
+export type FeatureState = 'open' | 'locked' | 'closed' | 'unavailable'
 
 type FeatureAnswer = Readonly<{ allowed?: unknown; reason?: unknown }>
 export type AccessFeatures = Readonly<Record<string, FeatureAnswer | undefined>>
 
+/** The backend's reasons that close a feature whatever the account pays (`AccessDecision.closed`). */
+const CLOSED: ReadonlySet<unknown> = new Set(['feature_qa', 'feature_internal'])
+
 /**
- * Whether a feature is open to the account the answer is about; `null` is an answer that
- * could not be read. Open only when the answer says so. A backend that leaves a closed
- * feature out of the answer and one that names it `feature_internal` read the same: closed.
+ * What a feature is to the account the answer is about; `null` is an answer that could not be
+ * read. The backend decides the feature's state before the account's plan. So a refusal for any
+ * reason but those in `CLOSED` is about the account, and the feature itself is open. A backend
+ * that leaves a closed feature out of the answer and one that names it with its reason read the
+ * same: closed.
  */
 export function featureState(access: Readonly<{ features: AccessFeatures }> | null, key: FeatureKey): FeatureState {
   if (!access) return 'unavailable'
   const answer = access.features[key]
-  return answer?.allowed === true && answer.reason !== 'feature_internal' ? 'open' : 'closed'
+  if (!answer || CLOSED.has(answer.reason)) return 'closed'
+  if (answer.allowed === true) return 'open'
+  return answer.allowed === false && typeof answer.reason === 'string' ? 'locked' : 'closed'
 }
 
 /**

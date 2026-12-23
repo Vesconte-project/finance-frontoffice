@@ -12,7 +12,6 @@
   },
   "internal-language": {},
   "page-title-over-4-words": {
-    "app/(app)/dashboard/research/synthetic/page.tsx": 1,
     "app/(auth)/layout.tsx": 1,
     "components/marketing/ProductPage.tsx": 1
   },

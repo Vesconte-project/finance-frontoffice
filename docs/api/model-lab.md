@@ -11,19 +11,29 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 
 ## Who it opens for
 
-`/lab/**`, `/alerts` and `/api/model-lab/**` follow the state of `research.ai` in the backend's catalogue, read from `GET /v1/accounts/{account_id}/access` (`lib/surfaces.ts`, `lib/surface-access.ts`):
+`/lab/**`, `/alerts`, `/dashboard/research/synthetic` (the Lab's own jobs on example data) and `/api/model-lab/**` follow the state of `research.ai` in the backend's catalogue (`lib/surfaces.ts`, `lib/surface-access.ts`). For an account the site reads `GET /v1/accounts/{account_id}/access`; for a reader with no session, `GET /v1/features` (`lib/released-features.ts`). Releasing the feature in the backend changes every row below with no change on the site:
 
-| Access answer | Pages | `/api/model-lab/*` | Account menu |
+| Answer | Pages | `/api/model-lab/*` | Menu |
 |---|---|---|---|
 | Allowed | as described below | as described below | Alerts and Model Lab |
-| Not allowed, `feature_internal`, or no such feature in the answer | 404 | 404, no body | neither |
-| Signed out | 404 | 401 | neither |
+| Refused for the account's plan, billing or quota (`allowed: false`, any reason but the two below) | The same pages, which say what the plan leaves out | as described below; the backend refuses what the plan does not include | Alerts and Model Lab |
+| Closed: `feature_internal`, `feature_qa`, or no such feature in the answer | 404 | 404, no body | neither |
+| Signed out, `research.ai` not among the released features, or that list not read | 404 | 401 | neither |
+| Signed out, `research.ai` released | Sign in, then back to the address asked for | 401 | Alerts and Model Lab, at the end of Today |
 | Not read: platform API off, timeout, upstream error | Not opened, with a retry (below) | 503 | neither |
 | Session token lapsed in an open page (a page load renews it) | Not opened, with a retry (below) | 401 | neither |
 
 Not opened, a page says "Model Lab didn’t respond" when it is loaded or reached from outside the Lab. On a move between two Lab pages the layout stays and does not run again, so the page shows the site's general "This page didn’t load". Both have "Try again". A page asks before it returns anything, or its first markup would be sent inside the 404.
 
-The menu asks `/api/navigation` when it opens; the entries are not in the page or its scripts. It keeps a 200, which is about the account; after a 401 or a 503 the next opening asks again. The generic relay `/api/platform/*` answers 404 to `model-lab/*`. An access answer that fails is logged as `platform_session_failed` with its step (`access_request`, `access_response`) and status.
+The backend decides the state of a feature before the account's plan, so a refusal for any other reason means that the feature is open and the account has no right to it now. The Lab is drawn for that reader too: "Free plan" with "See plans" on the home, the Pro prompt in place of Your run in the composer, the locked checks in a run. So a visitor who signs in from a link and has no plan finds the page they asked for. Before the release no ordinary account gets that answer.
+
+`/dashboard/research` and `/dashboard/research/{id}` are saved AI research, the reader's own results: they need an account and stay readable after the feature closes. Every address under `/dashboard` sends a signed-out reader to sign in before the feature is asked about (`proxy.ts`), whether or not there is a page.
+
+`GET /v1/features` names the released features and nothing about the others. A closed page has the status, the title and the drawn page of an address with no page. The raw response is not the same: Next's data in it still names the route and its script files, so a reader who looks at the source can tell that the address exists.
+
+The server asks for the list with no session, keeps the answer for one minute (the backend's `max-age`) for all visitors, and waits ten seconds after a failed one. A backend without the route (404) has nothing released. An error, a timeout (three seconds) or a body that is not a list of names is a failed read: the pages stay closed and `/api/navigation` answers 503. Both are logged as `released_features_failed` with the status. The list does not say which released feature needs no account, so a visitor always signs in first.
+
+The menu that lists the entries asks `/api/navigation` when it opens; the entries are not in the page or its scripts, so static pages stay static. The account menu asks for an account; for a visitor, Today does, and the menu of a company page on a phone. It keeps a 200, which is about this reader; after a 401 or a 503 the next opening asks again. The footer, the home and the marketing pages carry no link to a page behind a feature, because they would need a request on each page view. The sitemap lists only pages that need no account. The generic relay `/api/platform/*` answers 404 to `model-lab/*`. An access answer that fails is logged as `platform_session_failed` with its step (`access_request`, `access_response`) and status.
 
 ## Boundary
 

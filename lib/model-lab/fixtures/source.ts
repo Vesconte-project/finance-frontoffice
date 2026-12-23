@@ -96,8 +96,8 @@ import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
 
 export type FixtureState = Readonly<{
-  /** The account's access answer: features open, closed to it (404), or an answer that cannot be read. Read by `fixtures/access.ts`. */
-  access: 'open' | 'closed' | 'unreadable'
+  /** The access answer: features open to the account, closed to it (404), released and read with no session (sign in), or an answer that cannot be read. Read by `fixtures/access.ts`, which reads `plan` too: on Free the features are open and the account has no right to them. */
+  access: 'open' | 'closed' | 'signed-out' | 'unreadable'
   role: Role
   plan: Plan
   /**
@@ -200,7 +200,7 @@ export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout'
 export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run' }
 
 const CHOICES = {
-  access: ['open', 'closed', 'unreadable'],
+  access: ['open', 'closed', 'signed-out', 'unreadable'],
   role: ['investor', 'admin'],
   plan: ['pro', 'free', 'internal'],
   account: ['full', 'many', 'board', 'empty'],

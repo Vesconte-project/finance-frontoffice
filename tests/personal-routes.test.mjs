@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createSign, generateKeyPairSync, randomUUID, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
@@ -16,7 +17,7 @@ function load(file, imports, env, fetch) {
   }).outputText
   const exports = {}
   runInNewContext(code, { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
-    URL, URLSearchParams, Response, Request, ReadableStream, Date, SyntaxError,
+    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
   return exports
@@ -27,6 +28,7 @@ function setup(options = {}) {
   const token = randomBytes(32).toString('base64url')
   const env = { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'true',
     BACKEND_BASE_URL: 'https://backend.example.invalid',
+    CLERK_SECRET_KEY: randomUUID(), NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: randomUUID(),
     PERPLEXITY_API_KEY: randomUUID(), ...options.env }
   const calls = [], logs = []
   const fetch = async (url, init) => {
@@ -36,6 +38,11 @@ function setup(options = {}) {
       return new Response('data: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
     }
     const parsed = new URL(url)
+    // The released features are asked for with no session. By default the backend is one without the route.
+    if (parsed.pathname === '/v1/features') {
+      assert.equal(new Headers(init.headers).get('Authorization'), null)
+      return options.released ? options.released(init.signal) : Response.json({ detail: 'Not Found' }, { status: 404 })
+    }
     assert.ok(parsed.pathname.startsWith('/v1/'), 'No legacy shared-secret fallback')
     assert.equal(init.headers.Authorization, 'Bearer '+token)
     assert.equal(init.headers['x-backend-shared-secret'], undefined)
@@ -65,20 +72,28 @@ function setup(options = {}) {
   const platform = load('lib/platform-client.ts', { './retry-policy': retryPolicy }, env, fetch)
   const diagnostics = load('lib/platform-session-diagnostics.ts', { './platform-client': platform,
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
+  const clerk = { auth: async () => {
+    if (options.frameworkRedirect) redirect('/sign-in')
+    return ({ userId: options.anonymous ? null : 'user_synthetic001',
+      orgId: options.org, getToken: async () => options.anonymous ? null : token }) } }
+  const sent = { headers: async () => new Headers({ 'x-clerk-auth-reason': options.authReason ?? '',
+    'x-clerk-clerk-url': options.address ?? 'https://example.invalid/gated' }) }
   const session = load('lib/platform-server.ts', { 'server-only': {}, react: React, './platform-client': platform, './backend-origin': {backendOriginHeaders:async()=>({})},
     './platform-session-diagnostics': diagnostics, 'next/navigation': { unstable_rethrow },
-    'next/headers': { headers: async () => new Headers({ 'x-clerk-auth-reason': options.authReason ?? '' }) },
-    '@clerk/nextjs/server': { auth: async () => {
-      if (options.frameworkRedirect) redirect('/sign-in')
-      return ({ userId: options.anonymous ? null : 'user_synthetic001',
-      orgId: options.org, getToken: async () => options.anonymous ? null : token }) } } }, env, fetch)
+    'next/headers': sent, '@clerk/nextjs/server': clerk }, env, fetch)
+  const backend = load('lib/backend.ts', { 'server-only': {}, './backend-origin': { backendOriginHeaders: async () => ({}) },
+    '@clerk/nextjs/server': clerk, './backend-request-log': load('lib/backend-request-log.ts', { 'server-only': {},
+      'node:async_hooks': { AsyncLocalStorage } }, env, fetch) }, env, fetch)
+  const released = load('lib/released-features.ts', { 'server-only': {}, './backend': backend,
+    './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
   // The real rule over a small table, so the cases do not depend on which page follows a feature today.
   const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai',
     '/api/model-lab/[...parts]': 'research.ai' },
     isFeature: surface => surface === 'research.ai' }
   const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform,
     './feature-access': load('lib/feature-access.ts', {}, env, fetch), './surfaces': surfaces,
-    './model-lab/mode': { modelLabMode: () => 'backend' }, 'next/navigation': { notFound, unstable_rethrow } }, env, fetch)
+    './released-features': released, 'next/headers': sent,
+    './model-lab/mode': { modelLabMode: () => 'backend' }, 'next/navigation': { notFound, redirect, unstable_rethrow } }, env, fetch)
   const personal = load('lib/personal-server.ts', { 'server-only': {}, './platform-server': session,
     './platform-client': platform }, env, fetch)
   const watchlist = load('lib/watchlist.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
@@ -104,7 +119,7 @@ function setup(options = {}) {
     '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, navigation, relay }
+  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, navigation, relay, released }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -290,6 +305,8 @@ test('Next framework redirects propagate without being logged as platform failur
 })
 
 const authorized = { 'research.ai': { allowed: true, reason: 'authorized' } }
+/** What a new account reads of a released feature that needs a plan. */
+const noPlan = { allowed: false, reason: 'entitlement_required' }
 
 test('a page with no feature is open without asking the Backend anything', async () => {
   for (const options of [{}, { anonymous: true }, { env: { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'false' } }]) {
@@ -299,7 +316,7 @@ test('a page with no feature is open without asking the Backend anything', async
   }
 })
 
-test('a page behind a feature opens only for an account whose access answer says so', async () => {
+test('a page behind a feature opens only for an account the feature is open to', async () => {
   const open = setup({ features: authorized })
   const access = await open.surface.surfaceAccess('/gated')
   assert.equal(access.state, 'open')
@@ -307,10 +324,25 @@ test('a page behind a feature opens only for an account whose access answer says
   assert.equal(access.session.account.id, open.account)
   assert.deepEqual(open.calls.map(call => new URL(call.url).pathname), ['/v1/me', `/v1/accounts/${open.account}/access`])
   for (const features of [{}, { 'research.ai': { allowed: false, reason: 'feature_internal' } },
-    { 'research.ai': { allowed: false, reason: 'entitlement_required' } }]) {
+    { 'research.ai': { allowed: false, reason: 'feature_qa' } }, { 'atlas.pro': noPlan }]) {
     const closed = await setup({ features }).surface.surfaceAccess('/gated')
     assert.equal(closed.state, 'closed')
     assert.equal(closed.signedOut, false)
+  }
+})
+
+test('a released feature the account has no right to keeps its pages, its links and its API', async () => {
+  for (const reason of ['entitlement_required', 'entitlement_expired', 'billing_stale', 'usage_policy_unconfigured']) {
+    const c = setup({ features: { 'research.ai': { allowed: false, reason } } })
+    assert.equal((await c.surface.surfaceAccess('/gated')).state, 'open', reason)
+    // The page reads the plan on this session and says what it leaves out.
+    assert.equal((await c.surface.requireSurface('/gated')).account.id, c.account, reason)
+    assert.equal((await c.surface.surfaceMetadata('/gated', { title: 'Gated' })).title, 'Gated', reason)
+    assert.equal(await (await c.navigation.GET()).text(), '{"links":[{"label":"Gated","href":"/gated"}]}', reason)
+    // The backend, which decides what the account can do, gets the request.
+    const context = { params: Promise.resolve({ parts: ['viewer'] }) }
+    assert.equal((await c.lab.GET({ method: 'GET', headers: new Headers(), nextUrl: new URL('https://example.invalid/api/model-lab/viewer') }, context)).status, 200, reason)
+    assert.equal(c.opened[0].account.id, c.account, reason)
   }
 })
 
@@ -319,7 +351,8 @@ test('no account to ask about is closed, and a failed read is unavailable, never
   const signedOut = await anonymous.surface.surfaceAccess('/gated')
   assert.equal(signedOut.state, 'closed')
   assert.equal(signedOut.signedOut, true)
-  assert.equal(anonymous.calls.length, 0)
+  // No account is asked about: only whether the feature is released, which this backend cannot say.
+  assert.deepEqual(anonymous.calls.map(call => new URL(call.url).pathname), ['/v1/features'])
   const unmapped = await setup({ org: 'org_synthetic001', wrongOrg: true, features: authorized }).surface.surfaceAccess('/gated')
   assert.equal(unmapped.state, 'closed')
   assert.equal(unmapped.signedOut, false)
@@ -350,8 +383,10 @@ test('a session token that lapsed is not an absent reader: the state is unavaila
     assert.equal((await setup({ anonymous: true, authReason }).surface.surfaceAccess('/gated')).state, 'closed', authReason)
 })
 
-test('the installed Clerk gives those reasons, under the header the site reads', async () => {
+test('the installed Clerk gives those reasons, under the headers the site reads', async () => {
   assert.equal(constants.Headers.AuthReason, 'x-clerk-auth-reason')
+  // The address asked for, which the sign-in returns to.
+  assert.equal(constants.Headers.ClerkUrl, 'x-clerk-clerk-url')
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const now = Math.floor(Date.now() / 1000)
   const token = (iat, exp) => {
@@ -391,6 +426,133 @@ test('an access answer that failed is reported once with its step and status, ne
   assert.equal(closed.logs.length, 0)
 })
 
+/** What the backend's `GET /v1/features` answers when these features are released. */
+const releases = (...features) => () => Response.json({ version: 'features.0123456789ab', digest: 'synthetic', features },
+  { headers: { 'Cache-Control': 'public, max-age=60, must-revalidate' } })
+const digest = async promise => { try { await promise; return 'open' } catch (error) { return error.digest } }
+const NOT_FOUND = 'NEXT_HTTP_ERROR_FALLBACK;404'
+
+test('released, a page behind a feature sends a visitor to sign in and back to the address asked for', async () => {
+  for (const [address, back] of [['https://example.invalid/gated', '/gated'],
+    ['https://example.invalid/gated/new?job=beat&step=2', '/gated/new?job=beat&step=2'],
+    // Only the path is kept, so the way back never leaves the site.
+    ['https://elsewhere.invalid/gated', '/gated']]) {
+    const c = setup({ anonymous: true, address, released: releases('atlas.pro', 'research.ai') })
+    assert.deepEqual({ ...await c.surface.surfaceAccess('/gated') }, { state: 'sign-in', signedOut: true })
+    const signIn = `NEXT_REDIRECT;replace;/sign-in?redirect_url=${encodeURIComponent(back)};307;`
+    assert.equal(await digest(c.surface.requireSurface('/gated')), signIn)
+    // The title says nothing about the page before the reader signs in.
+    assert.equal(await digest(c.surface.surfaceMetadata('/gated', { title: 'Gated' })), signIn)
+  }
+  // Without the address, the sign-in still opens.
+  assert.equal(await digest(setup({ anonymous: true, address: '', released: releases('research.ai') }).surface.requireSurface('/gated')),
+    'NEXT_REDIRECT;replace;/sign-in;307;')
+})
+
+test('the visitor a released page sent to sign in finds it on coming back, with or without a plan', async () => {
+  const released = releases('research.ai')
+  assert.match(await digest(setup({ anonymous: true, released }).surface.requireSurface('/gated')), /^NEXT_REDIRECT;replace;\/sign-in\?redirect_url=%2Fgated;/)
+  for (const features of [authorized, { 'research.ai': noPlan }])
+    assert.equal(await digest(setup({ features, released }).surface.requireSurface('/gated')), 'open')
+})
+
+test('a visitor gets the 404 for a feature the backend does not name, or when it cannot answer', async () => {
+  const answered = ['a backend without the route', 'not released', 'nothing released', 'a similar name']
+  for (const [name, released] of [
+    ['a backend without the route', undefined],
+    ['not released', releases('atlas.pro', 'rankings.read')],
+    ['nothing released', releases()],
+    ['a similar name', releases('research.ai.beta', 'RESEARCH.AI')],
+    ['a failure', () => new Response(null, { status: 500 })],
+    ['a refusal', () => new Response(null, { status: 429, headers: { 'Retry-After': '30' } })],
+    ['no answer', () => { throw new TypeError('fetch failed') }],
+    ['not JSON', () => new Response('<html>research.ai</html>')],
+    ['an empty body', () => new Response('')],
+    ['null', () => Response.json(null)],
+    ['no list', () => Response.json({ features: 'research.ai' })],
+    ['a list of something else', () => Response.json({ features: ['research.ai', { key: 'research.ai' }] })],
+    ['states in the place of names', () => Response.json({ features: { 'research.ai': 'internal' } })],
+  ]) {
+    const c = setup({ anonymous: true, released })
+    assert.deepEqual({ ...await c.surface.surfaceAccess('/gated') }, { state: 'closed', signedOut: true }, name)
+    assert.equal(await digest(c.surface.requireSurface('/gated')), NOT_FOUND, name)
+    assert.equal(await digest(c.surface.surfaceMetadata('/gated', { title: 'Gated' })), NOT_FOUND, name)
+    // A menu keeps the list it gets. So only an answer gives one; after a failed read the menu asks again.
+    const links = await c.surface.openLinks([{ href: '/gated' }, { href: '/own' }])
+    if (answered.includes(name)) assert.deepEqual(Array.from(links, ({ href }) => href), ['/own'], name)
+    else assert.equal(links, 'unavailable', name)
+  }
+})
+
+test('an account is answered by its own access, never by the released features', async () => {
+  const released = releases('research.ai')
+  for (const [options, state] of [[{}, 'closed'], [{ features: { 'research.ai': noPlan } }, 'open'],
+    [{ features: authorized }, 'open'], [{ org: 'org_synthetic001', wrongOrg: true }, 'closed'], [{ accessReject: 503 }, 'unavailable'],
+    [{ meReject: 401 }, 'unavailable'], ...LAPSED.map(authReason => [{ anonymous: true, authReason }, 'unavailable'])]) {
+    const c = setup({ ...options, released })
+    assert.equal((await c.surface.surfaceAccess('/gated')).state, state, JSON.stringify(options))
+    assert.ok(c.calls.every(call => new URL(call.url).pathname !== '/v1/features'), JSON.stringify(options))
+  }
+})
+
+test('one answer about the released features serves every visitor for a minute, and a failed one for a moment', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
+  let answer = releases('research.ai')
+  const c = setup({ anonymous: true, released: () => answer() })
+  const state = async () => (await c.surface.surfaceAccess('/gated')).state
+  // Visitors who arrive together share one request.
+  assert.deepEqual(await Promise.all([state(), state(), state()]), ['sign-in', 'sign-in', 'sign-in'])
+  assert.equal(c.calls.length, 1)
+  // Closed again in the backend, the site follows when the minute ends.
+  answer = releases()
+  t.mock.timers.tick(59_999)
+  assert.equal(await state(), 'sign-in')
+  assert.equal(c.calls.length, 1)
+  t.mock.timers.tick(1)
+  assert.equal(await state(), 'closed')
+  assert.equal(c.calls.length, 2)
+  answer = releases('research.ai')
+  t.mock.timers.tick(60_000)
+  assert.equal(await state(), 'sign-in')
+  assert.equal(c.calls.length, 3)
+  // An answer that stops coming closes the page: the last good one is not served in its place.
+  answer = () => new Response(null, { status: 503 })
+  t.mock.timers.tick(60_000)
+  assert.equal(await state(), 'closed')
+  assert.equal(await state(), 'closed')
+  assert.equal(c.calls.length, 4)
+  // It is asked for again after ten seconds.
+  answer = releases('research.ai')
+  t.mock.timers.tick(9_999)
+  assert.equal(await state(), 'closed')
+  assert.equal(c.calls.length, 4)
+  t.mock.timers.tick(1)
+  assert.equal(await state(), 'sign-in')
+  // A 429 is about one visitor's own requests: the next visitor asks at once.
+  answer = () => new Response(null, { status: 429 })
+  t.mock.timers.tick(60_000)
+  assert.equal(await state(), 'closed')
+  answer = releases('research.ai')
+  assert.equal(await state(), 'sign-in')
+  assert.equal(c.calls.length, 7)
+})
+
+test('a slow backend holds a visitor for three seconds at most, then reads as a failed answer', async t => {
+  const limits = []
+  // The deadline passes at once: the request has to be one that it can stop.
+  t.mock.method(AbortSignal, 'timeout', ms => { limits.push(ms); return AbortSignal.abort(new DOMException('Too slow', 'TimeoutError')) })
+  const c = setup({ anonymous: true, released: signal => { signal.throwIfAborted(); return releases('research.ai')() } })
+  assert.equal((await c.surface.surfaceAccess('/gated')).state, 'closed')
+  assert.deepEqual(limits, [3_000])
+  assert.equal(JSON.stringify(c.logs), JSON.stringify([['released_features_failed', { status: 503 }, 'warn']]))
+})
+
+test('a failed answer about the released features is reported with its status only', async () => {
+  const c = setup({ anonymous: true, released: () => new Response('private upstream text', { status: 503 }) })
+  await c.surface.surfaceAccess('/gated')
+  assert.equal(JSON.stringify(c.logs), JSON.stringify([['released_features_failed', { status: 503 }, 'warn']]))
+})
+
 test('a framework redirect passes through the access read', async () => {
   const c = setup({ frameworkRedirect: true })
   await assert.rejects(c.surface.surfaceAccess('/gated'), error => String(error.digest).startsWith('NEXT_REDIRECT;'))
@@ -421,8 +583,8 @@ test('links behind a feature are listed only when open, with one read for all of
   assert.deepEqual(labels(await open.surface.openLinks(links)), ['one', 'own', 'two'])
   assert.equal(open.calls.length, 2)
   assert.deepEqual(labels(await setup().surface.openLinks(links)), ['own'])
-  // No list without a reader: the caller keeps a list it gets, and this one would say "none".
-  for (const authReason of ['', ...LAPSED])
+  // No list for a lapsed session: the caller keeps a list it gets, and this one would say "none".
+  for (const authReason of LAPSED)
     assert.equal(await setup({ anonymous: true, authReason }).surface.openLinks(links), 'signed-out', authReason)
   assert.equal(await setup({ accessReject: 503 }).surface.openLinks(links), 'unavailable')
   const ordinary = setup()
@@ -430,7 +592,7 @@ test('links behind a feature are listed only when open, with one read for all of
   assert.equal(ordinary.calls.length, 0)
 })
 
-test('the navigation route names an entry only to an account it is open to', async () => {
+test('the navigation route names an entry only to a reader who can reach it', async () => {
   const read = async options => {
     const response = await setup(options).navigation.GET()
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
@@ -438,7 +600,13 @@ test('the navigation route names an entry only to an account it is open to', asy
   }
   assert.deepEqual(await read({ features: authorized }), [200, '{"links":[{"label":"Gated","href":"/gated"}]}'])
   assert.deepEqual(await read({}), [200, '{"links":[]}'])
-  for (const authReason of ['', ...LAPSED]) assert.deepEqual(await read({ anonymous: true, authReason }), [401, '{"error":"unauthenticated"}'])
+  // A visitor gets it once the feature is released, and until then a list that names nothing.
+  assert.deepEqual(await read({ anonymous: true, released: releases('research.ai') }), [200, '{"links":[{"label":"Gated","href":"/gated"}]}'])
+  assert.deepEqual(await read({ anonymous: true, released: releases('atlas.pro') }), [200, '{"links":[]}'])
+  assert.deepEqual(await read({ anonymous: true }), [200, '{"links":[]}'])
+  // The browser keeps a 200: a failed read must not be one, or the links stay hidden for the rest of the visit.
+  assert.deepEqual(await read({ anonymous: true, released: () => new Response(null, { status: 503 }) }), [503, '{"error":"unavailable"}'])
+  for (const authReason of LAPSED) assert.deepEqual(await read({ anonymous: true, authReason }), [401, '{"error":"unauthenticated"}'])
   assert.deepEqual(await read({ accessReject: 503 }), [503, '{"error":"unavailable"}'])
 })
 
@@ -454,7 +622,7 @@ test('the Model Lab route answers 404 outside its feature, before it reads the r
   assert.equal(closed.opened.length, 0)
 
   // A session that ended, lapsed or was refused asks the open page to sign in again.
-  for (const options of [{ anonymous: true }, ...LAPSED.map(authReason => ({ anonymous: true, authReason })), { meReject: 401 }]) {
+  for (const options of [{ anonymous: true }, { anonymous: true, released: releases('research.ai') }, ...LAPSED.map(authReason => ({ anonymous: true, authReason })), { meReject: 401 }]) {
     const signedOut = await setup(options).lab.POST(unread, context)
     assert.equal(signedOut.status, 401, JSON.stringify(options))
     assert.deepEqual(await signedOut.json(), { error: 'unauthenticated' })

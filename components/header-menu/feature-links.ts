@@ -5,12 +5,15 @@ import { useAuth } from '@clerk/nextjs'
 import type { HeaderMenuTileData } from '@/components/header-menu/header-menus'
 
 /**
- * The account menu's destinations behind a feature (lib/navigation.ts), as the server lists
- * them for this account. Asked once per reader when a menu that shows them opens, never on
- * page load; until the answer arrives, and after a failed one, the menu has none.
+ * The menu destinations behind a feature (lib/navigation.ts), as the server lists them for this
+ * account, or for a visitor. Asked once per reader when a menu that shows them opens, never on
+ * page load, so a static page stays static; until the answer arrives, and after a failed one,
+ * the menu has none.
  */
 type Known = Readonly<{ reader: string; links: readonly HeaderMenuTileData[] }>
 
+/** Everyone with no session is one reader: the answer is the same for all of them. */
+const VISITOR = 'visitor'
 const NONE: readonly HeaderMenuTileData[] = []
 let known: Known | null = null
 let asking: string | null = null
@@ -39,9 +42,10 @@ async function ask(reader: string) {
   }
 }
 
+/** `askLinks` changes with the reader and does nothing while Clerk loads: call it in an effect while the menu is open. */
 export function useFeatureLinks(): { links: readonly HeaderMenuTileData[]; askLinks: () => void } {
-  const { userId, orgId } = useAuth()
-  const reader = userId ? `${userId}:${orgId ?? ''}` : null
+  const { isLoaded, userId, orgId } = useAuth()
+  const reader = !isLoaded ? null : userId ? `${userId}:${orgId ?? ''}` : VISITOR
   const current = useSyncExternalStore(subscribe, () => known, () => null)
   const askLinks = useCallback(() => { if (reader) void ask(reader) }, [reader])
   return { links: reader && current?.reader === reader ? current.links : NONE, askLinks }
