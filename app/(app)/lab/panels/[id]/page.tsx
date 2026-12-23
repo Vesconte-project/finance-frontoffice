@@ -12,8 +12,11 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { isUuid } from '@/lib/model-lab/validate'
 import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Panel' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/panels/[id]', { title: 'Panel' })
+}
 export const dynamic = 'force-dynamic'
 
 const BACK = { href: labHref.panels(), label: 'All panels' }
@@ -42,8 +45,8 @@ function Block({ id, title, aside, children }: { id: string; title: string; asid
  */
 export default async function PanelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
   const { source, viewer } = await labContext()
+  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={BACK} />
   const panel = await load(() => source.getPanel(id))
   if (!panel.ok) return <Problem error={panel.error} back={BACK} />
 

@@ -728,7 +728,7 @@ export const STATE_COPY = {
     statusLabel: 'Being built',
     title: 'Model Lab isn’t open yet',
     primary: 'Open watchlist',
-    where: '/lab/** (the Lab frame), when the Model Lab is not served: platform off, or the viewer answers 404',
+    where: '/lab/** (the Lab frame), when the Model Lab is not served: the viewer answers 404',
   },
   // Lab places not built yet (FO-2 frame). "Not yet" is the Lab's own availability word
   // (N-decisions §9), used as a status label only for a Lab place with `.unpublished`.
@@ -960,7 +960,7 @@ export const STATE_COPY = {
     title: 'Model Lab didn’t respond',
     description: 'Try again {wait}.',
     primary: 'Try again',
-    where: '/lab/**: a page read that answered 503 after the Lab opened',
+    where: '/lab/**, /alerts: the account’s access could not be read, or a page read that answered 503',
   },
   'lab.error.failed-verification': {
     status: 'error',

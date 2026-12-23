@@ -26,8 +26,11 @@ import { THESES_SHOWN, modelsByJob, thesesByJob, thesisFamily } from '@/lib/mode
 import { stateCopy } from '@/lib/state-copy'
 import type { Viewer } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Model Lab' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab', { title: 'Model Lab' })
+}
 export const dynamic = 'force-dynamic'
 
 /**

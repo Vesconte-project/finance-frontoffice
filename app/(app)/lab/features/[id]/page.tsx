@@ -12,8 +12,11 @@ import { ALWAYS_IN, OUTSIDE_FAMILIES, catalogueView, findFeature, isFeatureId, s
 import { readFeatureUse } from '@/lib/model-lab/feature-use'
 import { LAB_NAV, LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 import { cn } from '@/lib/utils'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Feature' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/features/[id]', { title: 'Feature' })
+}
 export const dynamic = 'force-dynamic'
 
 type Search = Record<string, string | string[] | undefined>
@@ -30,9 +33,9 @@ export default async function FeaturePage({ params, searchParams }: { params: Pr
   const query = await searchParams
   const back = { href: labHref.features(), label: LAB_NAV.features }
   const path = { root: { label: LAB_TITLE, href: labHref.home() }, steps: [{ label: LAB_NAV.features, href: labHref.features() }, { label: id }] }
+  const { source, viewer } = await labContext()
   if (!isFeatureId(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
 
-  const { source, viewer } = await labContext()
   const ask = { over: num(query.over), against: typeof query.against === 'string' ? query.against : null }
   const [caps, use, statsRead] = await Promise.all([
     load(() => source.capabilities()),

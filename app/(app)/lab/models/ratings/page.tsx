@@ -18,8 +18,11 @@ import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { stocksLabel } from '@/lib/model-lab/lab-home'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, WINDOWS, WINDOW_NAME, isRatingKey, ratingName, type RatingKey, type RatingsWindow } from '@/lib/model-lab/ratings'
 import { cn } from '@/lib/utils'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Ratings vs models' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/models/ratings', { title: 'Ratings vs models' })
+}
 export const dynamic = 'force-dynamic'
 
 /** The board's three ratings, in its order. */

@@ -15,8 +15,11 @@ import { MISSING_REASON } from '@/lib/missing-value'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Review' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/review', { title: 'Review' })
+}
 export const dynamic = 'force-dynamic'
 
 function Returns({ model }: { model: Pick<SharedThesis, 'returnAfterCosts' | 'benchmarkReturn'> }) {

@@ -2,10 +2,12 @@ import 'server-only'
 import { cache } from 'react'
 import type { ModelLabError, Viewer } from './contract'
 import type { FixtureState } from './fixtures/source'
+import { LAB_BASE } from './ia'
 import { notOpenYet, type ModelLabMode } from './mode'
 import { openModelLab } from './server'
 import type { ModelLabSource } from './source'
 import { toModelLabError } from './backend-source'
+import { requireSurface } from '../surface-access'
 
 export type LabContext = Readonly<{
   mode: ModelLabMode
@@ -14,9 +16,17 @@ export type LabContext = Readonly<{
   fixtureState: FixtureState | null
 }>
 
-/** One source and one viewer per request, shared by the layout and the page. */
+/**
+ * One source and one viewer per request, shared by the layout and the page. All of the Lab and
+ * the alerts inbox read through here, so they follow the Lab's feature: closed is the site's 404,
+ * and a layout that catches an error lets that one through (`unstable_rethrow`).
+ *
+ * A page asks before it returns anything (`tests/surfaces.test.ts`). Next draws a page beside
+ * its layout, not after it: what a page returned before asking would be sent, unseen, inside the
+ * 404 of a reader it is closed to.
+ */
 export const labContext = cache(async (): Promise<LabContext> => {
-  const opened = await openModelLab()
+  const opened = await openModelLab(await requireSurface(LAB_BASE))
   let viewer: Viewer
   try {
     viewer = await opened.source.viewer()

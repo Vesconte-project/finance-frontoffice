@@ -3,8 +3,11 @@ import PanelBuilder from '@/components/model-lab/PanelBuilder'
 import Problem from '@/components/model-lab/Problem'
 import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'New panel' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/panels/new', { title: 'New panel' })
+}
 export const dynamic = 'force-dynamic'
 
 export default async function NewPanelPage({ searchParams }: { searchParams: Promise<{ models?: string }> }) {

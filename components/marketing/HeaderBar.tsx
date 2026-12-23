@@ -14,6 +14,7 @@ import {
   openSearchFromTrigger,
 } from '@/components/header-menu/HeaderSearchDisclosure'
 import { HEADER_LINKS, HEADER_MENUS, accountMenu, type HeaderMenuData } from '@/components/header-menu/header-menus'
+import { useFeatureLinks } from '@/components/header-menu/feature-links'
 import { useHeaderDisclosure } from '@/components/header-menu/useHeaderDisclosure'
 import { cn } from '@/lib/utils'
 import { BRAND_NAME } from '@/components/marketing/site-config'
@@ -28,6 +29,7 @@ const SEARCH_KEY = 'search'
 export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const { isSignedIn } = useAuth()
   const { user } = useUser()
+  const { links, askLinks } = useFeatureLinks()
   const rowRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -39,8 +41,8 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
     // The same mark the account trigger draws (HeaderAccountControl).
     const initial = (user?.firstName ?? identity ?? 'Account').trim().charAt(0).toUpperCase()
     const imageUrl = user?.hasImage && user.imageUrl ? user.imageUrl : undefined
-    return [...HEADER_MENUS, accountMenu(identity, { initial, imageUrl })]
-  }, [isSignedIn, user])
+    return [...HEADER_MENUS, accountMenu(identity, { initial, imageUrl }, links)]
+  }, [isSignedIn, user, links])
 
   const { openKey, stage, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
   const searchOpen = openKey === SEARCH_KEY
@@ -148,7 +150,10 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
             isHome={isHome}
             accountOpen={openKey === 'account'}
             controls={PANEL_ID}
-            onToggleAccount={(trigger, viaKeyboard) => toggle('account', trigger, viaKeyboard)}
+            onToggleAccount={(trigger, viaKeyboard) => {
+              if (openKey !== 'account') askLinks()
+              toggle('account', trigger, viaKeyboard)
+            }}
           />
         </div>
 

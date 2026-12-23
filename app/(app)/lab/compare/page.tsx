@@ -28,9 +28,12 @@ import type { Job } from '@/lib/model-lab/jobs'
 import { type CompareRef, type TestResults, type TestSummary, type Variant } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
+import { surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'Compare runs' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/compare', { title: 'Compare runs' })
+}
 
 const TITLE = 'Compare runs'
 /** Other theses read for the picker; a longer list is cut, never paged in silently. */
@@ -91,6 +94,7 @@ type CompareQuery = { runs?: string | string[]; tab?: string | string[]; q?: str
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<CompareQuery> }) {
   const query = await searchParams
+  const { source, viewer } = await labContext()
   // The picker's search and page (round-3 Compare "Search runs"), read as the Runs page reads its own.
   const pick = parseRunsView({ q: query.q, cursor: query.cursor, trail: query.trail })
   // A search or a page in the address pages by the address (Previous / Next); otherwise further pages load in place (MorePicks).
@@ -117,7 +121,6 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const tab = readTab(query.tab)
   const back = { href: labHref.home(), label: 'Lab home' }
   if (!valid) return <ComparePrompt id="lab.compare.pick" href={labHref.home()} />
-  const { source, viewer } = await labContext()
   // The job's name in the board's words ("Beat a benchmark") comes from the capabilities, read once beside the runs.
   const [capabilities, ...loaded] = await Promise.all([load(() => source.capabilities()), ...refs.map((r) => load(() => source.getTestResults(r.testId)))])
   const jobLabel = (job: string) => jobEntry(capabilities.ok ? capabilities.data : null, job)?.name ?? jobName(job)

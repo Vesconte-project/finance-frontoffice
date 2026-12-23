@@ -7,8 +7,11 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { labContext, load } from '@/lib/model-lab/context'
 import { catalogueView, pickedSets, vesconteSets } from '@/lib/model-lab/feature-lab'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Feature sets' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/features/sets', { title: 'Feature sets' })
+}
 export const dynamic = 'force-dynamic'
 
 type Search = Record<string, string | string[] | undefined>
