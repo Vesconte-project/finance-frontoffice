@@ -22,3 +22,30 @@
 .sections[data-field-story-live] {
   padding-top: 72svh;
 }
+
+/* ---- The site's bar, on the studies only ---- */
+
+/* The account buttons stand here once the sign-in service answers; until then no gap is held for them. */
+.page :global(.site-header__account-slot) { display: none; }
+:global(html:not(.chrome-scrolled)) .page :global(.site-header__cluster:has(.site-header__account-slot)) { margin-right: -9px; }
+
+/* Once the page scrolls it is one bar on the page's own column, with a search field to type in. */
+@media (min-width: 768px) {
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open])) {
+    max-width: min(1352px, 100vw - 48px);
+  }
+
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open]) .site-header__bar) {
+    padding: 6px 10px 6px 12px;
+  }
+
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open]) .site-header__pill-search) {
+    flex: 0 1 372px;
+    width: 372px;
+    max-width: none;
+  }
+
+  :global(html.chrome-scrolled) .page :global(.site-header__row[data-home]:not([data-menu-open]) .site-header__pill-search input::placeholder) {
+    color: var(--text-muted) !important;
+  }
+}

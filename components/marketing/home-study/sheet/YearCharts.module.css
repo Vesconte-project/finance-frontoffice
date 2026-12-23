@@ -1,0 +1,54 @@
+/* The flow's colours: sales in the accent, what is left in the up role. */
+.sales {
+  fill: color-mix(in srgb, var(--accent) var(--sales-share, 36%), var(--surface));
+}
+
+.profit {
+  fill: var(--up);
+}
+
+.area {
+  fill: color-mix(in srgb, var(--tone) var(--area-share, 22%), var(--surface));
+}
+
+.line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dot {
+  fill: var(--tone);
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.end {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.end span {
+  display: block;
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
+@media (max-width: 767px) {
+  .end { font-size: 13px; line-height: 18px; }
+}
+
+/* On the dark ground a light share of a colour reads as mud, so each takes more. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) :is(.sales, .area) { --sales-share: 88%; --area-share: 34%; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) :is(.sales, .area) { --sales-share: 88%; --area-share: 34%; }

@@ -1,0 +1,118 @@
+/* Two of the calendar's hues and the network's slate, taken deep enough to carry light type. */
+.map {
+  --gap: 3px;
+  --depth: 66%;
+  --into: var(--text);
+  --ink: var(--surface);
+  --slate-depth: 72%;
+  margin: 0;
+}
+
+.map figcaption {
+  height: var(--caption);
+  color: var(--text-small);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.wide,
+.medium,
+.phone {
+  position: relative;
+  height: var(--map);
+}
+
+.medium,
+.phone { display: none; }
+
+/* Every box carries the gap on its right and at its foot; the sheet hides the last ones. */
+.sheet {
+  position: absolute;
+  inset: 0 calc(var(--gap) * -1) calc(var(--gap) * -1) 0;
+}
+
+/* As the words above: on the page's own colour, clear of the network. */
+.map figcaption span,
+.map h2 {
+  padding-right: 8px;
+  background: var(--page-bg);
+}
+
+.map figcaption span {
+  display: block;
+  width: fit-content;
+  min-height: 100%;
+}
+
+.map h2 {
+  position: absolute;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.map [data-ground='blue'] { --hue: var(--sector-tech); }
+.map [data-ground='teal'] { --hue: var(--sector-health); }
+.map [data-ground='slate'] { --hue: var(--network-node); --depth: var(--slate-depth); }
+
+.tile {
+  position: absolute;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  padding: 7px 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--hue) var(--depth), var(--into));
+  color: var(--ink);
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.name { font-weight: 500; }
+
+.figure {
+  margin-top: 1px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile:hover { --depth: 84%; }
+
+.tile:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 1279px) {
+  .wide { display: none; }
+  .medium { display: block; }
+}
+
+@media (max-width: 767px) {
+  .medium { display: none; }
+  .phone { display: block; }
+}
+
+/* On the dark ground the shades are light themselves, so they sink into the panel's colour. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .map {
+    --depth: 40%;
+    --slate-depth: 40%;
+    --into: var(--surface);
+    --ink: var(--text);
+  }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .map {
+  --depth: 40%;
+  --slate-depth: 40%;
+  --into: var(--surface);
+  --ink: var(--text);
+}
+
+@media (forced-colors: active) {
+  .tile { border: 1px solid CanvasText; }
+}

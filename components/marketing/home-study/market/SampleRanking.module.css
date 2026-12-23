@@ -1,0 +1,31 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+.bar p {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* A name alone stands where the ranking pages write a code and a name. */
+.name {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+@media (min-width: 1121px) {
+  .board { --row-columns: 40px 240px minmax(0, 1fr) 56px; }
+
+  .name {
+    font-size: 18px;
+    line-height: 28px;
+  }
+}

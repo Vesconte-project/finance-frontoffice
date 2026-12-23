@@ -1,0 +1,107 @@
+.flow {
+  min-width: 0;
+  margin: 0;
+}
+
+.flow figcaption {
+  margin-top: 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---- The drawing, in the colours of the sales flow on the Financials tab ---- */
+
+.drawing {
+  --flow-sales: var(--accent);
+  --flow-cost: var(--signal-bearish);
+  --flow-profit: var(--signal-bullish);
+  position: relative;
+  height: 600px;
+}
+
+.drawing[data-shape='tall'] { display: none; }
+
+.drawing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.drawing [data-tone='sales'] { color: var(--flow-sales); }
+.drawing [data-tone='cost'] { color: var(--flow-cost); }
+.drawing [data-tone='profit'] { color: var(--flow-profit); }
+
+.band {
+  fill: currentColor;
+  opacity: 0.24;
+}
+
+.bar { fill: currentColor; }
+
+.label {
+  position: absolute;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.label strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.drawing[data-shape='wide'] .label {
+  display: grid;
+  padding-left: 12px;
+  transform: translateY(-50%);
+}
+
+.drawing[data-shape='wide'] .label:not([data-place='end']) strong {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.drawing[data-shape='wide'] .label[data-place='end'] {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* The names keep clear of the next bar as the drawing narrows. */
+@media (max-width: 1399px) {
+  .label { font-size: 14px; }
+  .drawing[data-shape='wide'] .label:not([data-place='end']) strong { font-size: 16px; line-height: 22px; }
+}
+
+@media (max-width: 767px) {
+  .drawing[data-shape='wide'] { display: none; }
+
+  .drawing[data-shape='tall'] {
+    display: block;
+    height: 624px;
+  }
+
+  .label { font-size: 14px; line-height: 18px; }
+
+  .drawing[data-shape='tall'] .label { display: grid; }
+
+  .drawing[data-shape='tall'] .label[data-place='sales'] {
+    align-content: center;
+    padding-left: 12px;
+  }
+
+  .drawing[data-shape='tall'] .label[data-place='within'] {
+    padding: 0 8px 8px 12px;
+    text-align: right;
+  }
+
+  .drawing[data-shape='tall'] .label[data-place='end'] {
+    padding-top: 5px;
+    white-space: nowrap;
+  }
+}

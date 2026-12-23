@@ -1,0 +1,231 @@
+.first {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: 40px;
+  max-width: 1400px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 120px 24px 50px;
+}
+
+.beside {
+  height: 100%;
+  min-height: 540px;
+  max-height: 760px;
+}
+
+.words,
+.beside {
+  position: relative;
+}
+
+/* A little more than the words, and more than the sheet, so no name of the network lands on their edge. */
+.room {
+  position: absolute;
+  inset: -72px -20px -72px -90px;
+  pointer-events: none;
+}
+
+.beside .room {
+  inset: -44px -90px -44px -20px;
+}
+
+.words h1,
+.words .lead,
+.words .search,
+.words .free {
+  position: relative;
+}
+
+.words .free { width: fit-content; }
+
+.words h1 {
+  max-width: 324px;
+  margin-top: 0;
+  margin-bottom: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  line-height: 60px;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 540px;
+  margin-top: 20px;
+  margin-bottom: 0;
+  color: var(--text-body);
+  font-size: 20px;
+  line-height: 30px;
+}
+
+/* As tall as the field alone: results open over what follows. */
+.search {
+  position: relative;
+  z-index: 1;
+  max-width: 540px;
+  height: 62px;
+  margin-top: 32px;
+}
+
+.search :global(.dock-search[data-reveal-ready='true'] .dock-search__field) {
+  animation-delay: 80ms;
+}
+
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+}
+
+.free {
+  margin-top: 14px;
+  margin-bottom: 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+/* The two short sentences break between them, never inside one. */
+.free span { display: inline-block; }
+
+/* ---- What follows ---- */
+
+.section {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.section[data-ground='surface'] {
+  background: var(--surface);
+}
+
+.column {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 80px 24px 64px;
+}
+
+.column h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 48px;
+}
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 40px;
+  margin-bottom: 32px;
+}
+
+.head h2 { grid-column: 1 / -1; }
+
+.head a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.head a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 6px;
+}
+
+.head svg {
+  width: 17px;
+  height: 17px;
+}
+
+.line {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.source {
+  margin: 24px 0 0;
+  color: var(--text-small);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+/* Below desktop width the same page of the company follows the words. */
+.under {
+  display: none;
+  position: relative;
+}
+
+.under .room { inset: -20px 0 -20px -90px; }
+
+@media (max-width: 1199px) {
+  .first {
+    display: block;
+    padding: 132px 24px 0;
+  }
+
+  .words h1 { max-width: 610px; }
+
+  .beside { display: none; }
+
+  .under {
+    display: block;
+    height: 720px;
+    /* Up into the first screen, right after the words. */
+    margin-top: calc(536px - 100svh);
+    margin-bottom: 72px;
+    padding: 0 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  .first { padding: 104px 20px 0; }
+
+  .words h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+
+  .lead {
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .search {
+    height: 52px;
+    margin-top: 24px;
+  }
+
+  .under {
+    height: 590px;
+    margin-top: calc(512px - 100svh);
+    margin-bottom: 56px;
+    padding: 0 20px;
+  }
+
+  .column { padding: 56px 20px 48px; }
+  .column h2 { font-size: 30px; line-height: 36px; }
+  .head { grid-template-columns: minmax(0, 1fr); margin-bottom: 28px; }
+  .head a { min-height: 44px; }
+  .line { font-size: 17px; line-height: 26px; }
+}
+
+/* The words take a line more here. */
+@media (max-width: 379px) {
+  .free { font-size: 14px; }
+  .under { margin-top: calc(530px - 100svh); }
+}

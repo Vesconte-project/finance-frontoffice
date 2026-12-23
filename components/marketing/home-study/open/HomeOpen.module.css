@@ -1,0 +1,258 @@
+/* ---- The first screen: the words on the left, the rest left to the field ---- */
+
+.first {
+  display: flex;
+  align-items: center;
+  max-width: 1400px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 40px 24px 96px;
+}
+
+.opening {
+  position: relative;
+  width: 580px;
+  max-width: 100%;
+}
+
+.opening > * { position: relative; }
+
+.opening .room {
+  position: absolute;
+  inset: -72px -32px -56px -90px;
+  pointer-events: none;
+}
+
+.opening h1 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 500;
+  letter-spacing: -0.024em;
+  line-height: 64px;
+  white-space: nowrap;
+}
+
+.opening h1 span { display: block; }
+
+.lede {
+  margin: 22px 0 0;
+  color: var(--text-body);
+  font-size: 20px;
+  line-height: 30px;
+  text-wrap: pretty;
+}
+
+/* As tall as the field alone: results open below it and the words above keep their place. */
+.search {
+  position: relative;
+  z-index: 2;
+  height: 56px;
+  margin-top: 32px;
+}
+
+.search :global(.dock-search__field) { --dock-search-input-height: 56px; }
+
+.search :global(.dock-search[data-reveal-ready='true'] .dock-search__field) { animation-delay: 80ms; }
+
+/* With less motion the shared styles give the search its own margins; here the words already place it. */
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+}
+
+.reach {
+  margin: 16px 0 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* ---- What follows: one use to a screen, on its own ground ---- */
+
+.money,
+.dividend,
+.compare {
+  border-top: 1px solid var(--line);
+  background: var(--page-bg);
+}
+
+.money,
+.compare { background: var(--surface); }
+
+
+.money,
+.dividend,
+.compare {
+  display: grid;
+  align-items: center;
+  min-height: min(100svh, 1080px);
+}
+
+.column {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 104px 24px 56px;
+}
+
+
+.words h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 46px;
+  text-wrap: balance;
+}
+
+.words p {
+  margin: 14px 0 0;
+  color: var(--text-body);
+  font-size: 18px;
+  line-height: 28px;
+  text-wrap: pretty;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+
+.link:hover { text-decoration-color: var(--accent); }
+
+.column .source {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The words fill the height of the drawing: the title at its top, the source on its last line. */
+.beside .column {
+  display: grid;
+  grid-template-columns: 372px minmax(0, 1fr);
+  column-gap: 80px;
+}
+
+.beside .words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.words .reading {
+  margin-top: 56px;
+  max-width: 240px;
+}
+
+.reading strong {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 72px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 72px;
+}
+
+.beside .link { margin-top: 28px; }
+.beside .source { margin-top: auto; }
+
+.compare .words {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  margin-bottom: 36px;
+}
+
+.compare h2 { grid-column: 1 / -1; }
+.compare .words p { margin-top: 8px; }
+.compare .source { margin-top: 20px; }
+
+/* ---- Smaller screens ---- */
+
+@media (max-width: 1399px) {
+  .opening h1 { font-size: 52px; line-height: 56px; }
+  .beside .column { grid-template-columns: 320px minmax(0, 1fr); column-gap: 56px; }
+}
+
+@media (max-width: 1279px) {
+  .money,
+  .dividend,
+  .compare { min-height: 0; }
+
+  .column { padding-block: 80px 64px; }
+
+  /* One column: the source moves under the drawing it belongs to. */
+  .beside .column { grid-template-columns: minmax(0, 1fr); }
+  .beside .words { display: contents; }
+  .words .reading { margin-top: 28px; }
+  .beside .link { justify-self: start; margin: 12px 0 32px; }
+  .beside .source { order: 1; margin-top: 20px; }
+
+}
+
+@media (max-width: 767px) {
+  .first { padding: 40px 20px 72px; }
+
+  .opening h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+
+  .lede {
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .search {
+    height: 52px;
+    margin-top: 22px;
+  }
+
+  .search :global(.dock-search__field) { --dock-search-input-height: 52px; }
+
+  .reach { margin-top: 12px; text-wrap: balance; }
+
+  .column { padding: 56px 20px 48px; }
+
+  .words h2 {
+    font-size: 30px;
+    line-height: 36px;
+  }
+
+  .words p {
+    margin-top: 10px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .reading strong { font-size: 56px; line-height: 60px; margin-bottom: 4px; }
+
+  .compare .words { grid-template-columns: minmax(0, 1fr); margin-bottom: 24px; }
+  .compare .link { margin-top: 4px; justify-self: start; }
+
+}
+
+/* The first line of the headline still fits the narrowest phones. */
+@media (max-width: 374px) {
+  .opening h1 {
+    font-size: 36px;
+    line-height: 40px;
+  }
+}

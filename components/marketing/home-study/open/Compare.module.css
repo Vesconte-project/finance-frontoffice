@@ -1,0 +1,112 @@
+/* The ranking board's rows and its three colours (RankingBoard.module.css), with real amounts. */
+.head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) repeat(3, minmax(0, 1fr)) 116px;
+  column-gap: 48px;
+  align-items: center;
+}
+
+.head {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.head .filed { color: var(--text-muted); font-family: inherit; font-size: 15px; font-weight: 400; }
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  height: 58px;
+  border-bottom: 1px solid var(--line);
+}
+
+.row:hover .name { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 6px; }
+
+.name {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.measure[data-measure='profit'] { --measure: var(--rank-2); }
+.measure[data-measure='debt'] { --measure: var(--rank-1); }
+.measure[data-measure='dividends'] { --measure: var(--rank-3); }
+
+.row .measure {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.value {
+  flex: none;
+  width: 60px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  flex: 1;
+  height: 12px;
+}
+
+.track > span {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  background: var(--measure);
+}
+
+.filed {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 1199px) {
+  .head,
+  .row {
+    grid-template-columns: minmax(0, 170px) repeat(3, minmax(0, 1fr)) 104px;
+    column-gap: 28px;
+  }
+
+  .value { width: 46px; font-size: 17px; }
+}
+
+/* On a phone the bar stands under its amount and the filing dates give way to the names. */
+@media (max-width: 767px) {
+  .head,
+  .row {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 66px);
+    column-gap: 14px;
+  }
+
+  .head { font-size: 14px; line-height: 20px; }
+  .head > :first-child { visibility: hidden; }
+  .filed { display: none; }
+  .row { height: 62px; }
+  .name { font-size: 16px; line-height: 20px; }
+
+  .row .measure {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .value { width: auto; font-size: 16px; line-height: 20px; }
+  .track { flex: none; height: 6px; }
+}

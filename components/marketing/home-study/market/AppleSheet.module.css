@@ -1,0 +1,159 @@
+.sheet {
+  container: apple-sheet / inline-size;
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+
+.sheet > header,
+.sheet > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 16px 0;
+}
+
+.sheet > header { border-bottom: 1px solid var(--line); }
+.sheet > footer { border-top: 1px solid var(--line); }
+
+.sheet h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 32px;
+}
+
+.sheet p {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.sheet footer a {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 5px;
+}
+
+.sheet footer a:hover { text-decoration-color: var(--accent); }
+
+.body {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+.figures {
+  display: grid;
+  margin: 0;
+}
+
+.figures > div { padding: 22px 28px 22px 0; }
+.figures > div + div { border-top: 1px solid var(--line); }
+
+.figures dt {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.figures dd {
+  display: grid;
+  margin: 0;
+}
+
+.figures strong {
+  margin: 2px 0 4px -2px;
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 60px;
+}
+
+.figures dd span {
+  color: var(--text-body);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.figures a {
+  color: var(--text-small);
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.figures a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+.flow {
+  --flow-sales: var(--accent);
+  --flow-cost: color-mix(in srgb, var(--down) 90%, var(--bg));
+  --flow-profit: var(--up);
+  display: grid;
+  align-items: center;
+  padding: 28px 0 28px 44px;
+}
+
+.flow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.flow [data-tone='sales'] { --tone: var(--flow-sales); }
+.flow [data-tone='cost'] { --tone: var(--flow-cost); }
+.flow [data-tone='profit'] { --tone: var(--flow-profit); }
+
+.flow path {
+  fill: var(--tone);
+  opacity: 0.22;
+}
+
+.flow rect { fill: var(--tone); }
+
+.flow text {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.flow tspan {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+.flow .down { display: none; }
+
+@container apple-sheet (width >= 1040px) {
+  .body { grid-template-columns: 300px minmax(0, 1fr); }
+  .figures { border-right: 1px solid var(--line); }
+}
+
+@container apple-sheet (640px <= width < 1040px) {
+  .figures { grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+  .figures > div + div { border-top: 0; border-left: 1px solid var(--line); }
+  .figures > div { padding: 20px 16px 20px 0; }
+  .figures > div + div { padding-left: 20px; }
+  .figures strong { font-size: 40px; line-height: 48px; }
+  .flow { padding: 28px 0; }
+}
+
+@container apple-sheet (width < 640px) {
+  .figures { border-bottom: 1px solid var(--line); }
+  .figures > div { padding: 16px 0; }
+  .figures strong { font-size: 44px; line-height: 50px; }
+  .flow { padding: 24px 0 20px; }
+  .flow .across { display: none; }
+  .flow .down { display: block; }
+  .flow text { font-size: 14px; }
+  .flow tspan { font-size: 14px; }
+}

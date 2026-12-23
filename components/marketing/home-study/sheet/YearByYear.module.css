@@ -1,0 +1,107 @@
+/* One large chart and two beside it, on the page itself: hairlines, no cards. */
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 848fr) minmax(0, 416fr);
+  grid-template-rows: auto auto;
+  column-gap: 88px;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+}
+
+.question:first-child {
+  grid-row: 1 / span 2;
+}
+
+.question:first-child::after {
+  content: '';
+  position: absolute;
+  inset: 0 -44px 0 auto;
+  width: 1px;
+  background: var(--line);
+}
+
+.question:nth-child(2) {
+  padding-bottom: 26px;
+  border-bottom: 1px solid var(--line);
+}
+
+.question:nth-child(3) {
+  padding-top: 26px;
+}
+
+.question h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.question p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  margin: 2px 0 12px;
+  color: var(--text-body);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.question strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 40px;
+}
+
+.question:first-child strong {
+  font-size: 44px;
+  line-height: 52px;
+}
+
+.question figure {
+  margin-top: auto;
+}
+
+@media (max-width: 1199px) {
+  .board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 40px;
+  }
+
+  .question:first-child {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .question:first-child::after { display: none; }
+
+  .question:nth-child(2) {
+    padding-top: 26px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+
+  .question:nth-child(2) {
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .question p { font-size: 15px; }
+  .question:first-child strong { font-size: 38px; line-height: 46px; }
+}

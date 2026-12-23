@@ -1,0 +1,43 @@
+/* On the dark page such large areas are quieter. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .chart { --strength: 76%; }
+}
+
+:global(:root[data-theme='dark']) .chart { --strength: 76%; }
+
+/* The two colours profit and dividends have in the table under it. */
+.earned { fill: color-mix(in srgb, var(--rank-2) var(--strength, 100%), var(--bg)); }
+.paid { fill: color-mix(in srgb, var(--rank-3) var(--strength, 100%), var(--bg)); }
+
+.zero { stroke: var(--line-strong); }
+.leader { stroke: var(--text-muted); }
+
+.name {
+  display: grid;
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.name span {
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+
+.name[data-tone='earned'] span { color: color-mix(in srgb, var(--rank-2) 86%, var(--text)); }
+.name[data-tone='paid'] span { color: color-mix(in srgb, var(--rank-3) 86%, var(--text)); }
+
+.event {
+  display: grid;
+  color: var(--text-body);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .name { font-size: 16px; line-height: 20px; }
+  .name span { font-size: 14px; }
+}

@@ -1,0 +1,166 @@
+/* The colours a measure has on the company pages: profit green, debt the flow's terracotta, and
+   what goes to shareholders the dividends mix. */
+.table {
+  --unit: calc((100% - 60px) / 100);
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  table-layout: fixed;
+}
+
+.table [data-measure='profit'] { --measure: var(--up); }
+.table [data-measure='debt'] { --measure: color-mix(in srgb, var(--down) 90%, var(--bg)); }
+.table [data-measure='paid'] { --measure: color-mix(in oklch, var(--accent) 55%, var(--up)); }
+
+.table th {
+  font-weight: 500;
+  text-align: left;
+}
+
+.table thead th {
+  padding: 0 24px 12px 0;
+  border-bottom: 1px solid var(--line-strong);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.table thead th:first-child { width: 184px; }
+
+.table thead th:last-child {
+  width: 172px;
+  padding-right: 0;
+  text-align: right;
+}
+
+.table tbody tr { border-bottom: 1px solid var(--line); }
+
+.table tbody :is(th, td) {
+  height: 60px;
+  padding: 0 24px 0 0;
+}
+
+.table tbody th {
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.table tbody th a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.table tbody th a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 6px;
+}
+
+.bar {
+  display: inline-block;
+  width: calc(var(--unit) * var(--value));
+  min-width: 2px;
+  height: 26px;
+  margin-right: 10px;
+  background: var(--measure);
+  vertical-align: middle;
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  line-height: 26px;
+  vertical-align: middle;
+}
+
+.table tbody .report {
+  padding-right: 0;
+  text-align: right;
+}
+
+.report a {
+  color: var(--text-small);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.report a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 1023px) {
+  .table thead th:first-child { width: 132px; }
+  .table thead th:last-child { width: 148px; }
+  .table tbody th { font-size: 17px; }
+  .table :is(th, td) { padding-right: 14px; }
+}
+
+/* On a phone a company takes two lines: its name and report, then its three measures. */
+@media (max-width: 767px) {
+  .table { --unit: calc((100vw - 40px) * 0.0026); }
+
+  .table,
+  .table :is(thead, tbody) { display: block; }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 122px;
+    gap: 8px 14px;
+  }
+
+  .table thead tr {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line-strong);
+  }
+
+  .table thead th {
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .table thead th:is(:first-child, :last-child) { display: none; }
+
+  .table tbody tr { padding: 13px 0 16px; }
+
+  .table tbody :is(th, td) {
+    height: auto;
+    padding: 0;
+  }
+
+  .table tbody th {
+    grid-column: 1 / 3;
+    font-size: 18px;
+  }
+
+  .table tbody .report {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    white-space: nowrap;
+  }
+
+  .report a { font-size: 13px; }
+
+  .table td[data-measure] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .value {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .bar {
+    order: 1;
+    height: 12px;
+    margin: 2px 0 0;
+  }
+}

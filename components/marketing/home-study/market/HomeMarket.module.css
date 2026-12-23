@@ -1,0 +1,162 @@
+/* The map runs past the first screen, which the shell keeps one screen tall: `--end` is where it
+   stops, and the sections start after it. */
+.first,
+.after {
+  --map-top: 404px;
+  --caption: 32px;
+  --map: var(--wide);
+  --end: calc(var(--map-top) + var(--caption) + var(--map));
+}
+
+.first,
+.section {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+
+.top {
+  position: relative;
+  z-index: 1;
+  height: var(--map-top);
+  padding-top: 84px;
+}
+
+.words {
+  width: 584px;
+  max-width: 100%;
+  padding-top: 20px;
+}
+
+.words h1 {
+  max-width: 700px;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 56px;
+  text-wrap: balance;
+}
+
+.words p {
+  margin: 14px 0 0;
+  color: var(--text-body);
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.words p span { display: block; }
+
+/* As tall as the field alone: results open over the map and nothing moves. */
+.search {
+  width: 560px;
+  max-width: 100%;
+  height: 62px;
+  margin-top: 22px;
+}
+
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+}
+
+.after { padding-top: max(0px, calc(var(--end) + 48px - 100svh)); }
+
+/* From here on the page is white and still: nothing shows behind a figure. */
+.ground {
+  padding-block: 80px 104px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.section + .section { padding-top: 96px; }
+
+.section > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 24px;
+  margin-bottom: 28px;
+}
+
+.section > header h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 46px;
+}
+
+.section > header p {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.section > header a {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 26px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 5px;
+}
+
+.section > header a:hover { text-decoration-color: var(--accent); }
+
+.note {
+  margin: 16px 0 0;
+  color: var(--text-small);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+@media (max-width: 1279px) {
+  .first,
+  .after { --map: var(--medium); }
+}
+
+@media (max-width: 767px) {
+  .first,
+  .after {
+    --map-top: 412px;
+    --caption: 52px;
+    --map: var(--phone);
+  }
+
+  .first,
+  .section { padding-inline: 20px; }
+
+  .top { padding-top: 72px; }
+  .words { padding-top: 16px; }
+  .words h1 { font-size: 38px; line-height: 42px; }
+  .words p { font-size: 17px; line-height: 25px; }
+  .words p span { display: inline; }
+  .search { height: 54px; }
+
+  .after { padding-top: max(0px, calc(var(--end) + 36px - 100svh)); }
+  .ground { padding-block: 56px 72px; }
+  .section + .section { padding-top: 72px; }
+  .section > header { grid-template-columns: 1fr; margin-bottom: 20px; }
+  .section > header h2 { font-size: 30px; line-height: 36px; }
+  .section > header a { width: fit-content; padding-block: 9px; }
+  .section > header p { font-size: 17px; line-height: 25px; }
+}
+
+/* The title takes one line less. */
+@media (min-width: 420px) and (max-width: 499px) {
+  .first,
+  .after { --map-top: 370px; }
+}
+
+@media (min-width: 500px) and (max-width: 767px) {
+  .first,
+  .after { --map-top: 356px; }
+}

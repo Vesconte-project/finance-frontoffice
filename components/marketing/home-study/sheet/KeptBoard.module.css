@@ -1,0 +1,127 @@
+.board {
+  --columns: 220px 60px minmax(0, 1fr) 84px 84px;
+}
+
+.head,
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  column-gap: 24px;
+  align-items: center;
+}
+
+.head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--text-body);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.number { text-align: right; }
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.row {
+  height: 53px;
+  color: var(--text);
+}
+
+/* The company the page has been about. */
+.list li[data-subject] {
+  margin-inline: -16px;
+  padding-inline: 16px;
+  background: var(--surface);
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.name span {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.row:hover .name {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 6px;
+}
+
+.kept {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 22px;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* The whole bar is $100 of sales: what costs and tax took, and what was left. */
+.bar {
+  display: block;
+  height: 24px;
+  background: color-mix(in srgb, var(--down) var(--spent-share, 20%), var(--bg));
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--up);
+}
+
+.sales,
+.profit {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  text-align: right;
+}
+
+@media (max-width: 1023px) {
+  .board { --columns: 164px 48px minmax(0, 1fr) 56px 56px; }
+
+  .head,
+  .row { column-gap: 18px; }
+}
+
+@media (max-width: 767px) {
+  .head { display: none; }
+
+  .list li:first-child { border-top: 1px solid var(--line-strong); }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    height: auto;
+    padding: 11px 0 14px;
+  }
+
+  .bar { grid-column: 1 / -1; grid-row: 2; height: 16px; }
+  .name { font-size: 17px; }
+  .kept { font-size: 20px; }
+  .sales,
+  .profit { display: none; }
+}
+
+/* On the dark ground a light share of a colour reads as mud, so it takes more. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .bar { --spent-share: 36%; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .bar { --spent-share: 36%; }
