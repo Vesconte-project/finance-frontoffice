@@ -1,10 +1,24 @@
+/* The field's own two corner captions belong to today's hero, not to these. */
+.page :global(.hc-fieldcaption),
+.page :global(.hc-fieldreadings) {
+  display: none;
+}
+
+/* The first screen lies over the field's stage and scrolls with the page. */
+.hero {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  height: 100svh;
+}
+
 .sections {
   position: relative;
   z-index: 20;
 }
 
 /* Once the field follows the sections it shortens its own stage to 28svh; this
-   gives the first screen back to the hero, so nothing rises over the search. */
+   gives the first screen back to the hero. */
 .sections[data-field-story-live] {
   padding-top: 72svh;
 }

@@ -1,0 +1,53 @@
+/* A window shorter than the first screen can be: the sections start below it, not over it. */
+.sections {
+  --heading: 40px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: max(0px, calc(var(--first-min) - 100svh)) 24px 0;
+  color: var(--text);
+}
+
+/* With reduced motion the network gives up its stage, which is the room the first screen lies over: given back here. */
+:global(.marketing-home:has(.hc-root[data-reduced-motion='true'])) .sections { padding-top: max(100svh, var(--first-min)); }
+
+/* The last search opens over the footer. */
+.footer { position: relative; z-index: 19; }
+
+:global(:root):has(.sections) {
+  --first-min: 640px;
+  --tint: color-mix(in srgb, var(--accent) 9%, transparent);
+  --hair: color-mix(in srgb, var(--accent) 42%, transparent);
+  --area: color-mix(in srgb, var(--accent) 11%, transparent);
+  --gap-own: color-mix(in srgb, var(--accent) 20%, transparent);
+  --gap-usd: color-mix(in srgb, var(--text) 13%, transparent);
+  --hair-usd: color-mix(in srgb, var(--text) 34%, transparent);
+  --chosen: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+
+/* Ochre thinned over the dark page turns to mud: there the areas take the page's own blue and only the lines the colour. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)):has(.sections) {
+    --tint: color-mix(in srgb, var(--line) 38%, transparent);
+    --hair: color-mix(in srgb, var(--accent) 54%, transparent);
+    --area: color-mix(in srgb, var(--line) 52%, transparent);
+    --gap-own: color-mix(in srgb, var(--accent) 21%, transparent);
+    --gap-usd: color-mix(in srgb, var(--text) 14%, transparent);
+    --chosen: color-mix(in srgb, var(--line) 62%, transparent);
+  }
+}
+
+:global(:root:is([data-theme='dark'], .dark)):has(.sections) {
+  --tint: color-mix(in srgb, var(--line) 38%, transparent);
+  --hair: color-mix(in srgb, var(--accent) 54%, transparent);
+  --area: color-mix(in srgb, var(--line) 52%, transparent);
+  --gap-own: color-mix(in srgb, var(--accent) 21%, transparent);
+  --gap-usd: color-mix(in srgb, var(--text) 14%, transparent);
+  --chosen: color-mix(in srgb, var(--line) 62%, transparent);
+}
+
+@media (max-width: 1279px) { .sections { --heading: clamp(28px, 3.15vw, 40px); } }
+@media (max-width: 999px) { :global(:root):has(.sections) { --first-min: 700px; } }
+@media (max-width: 767px) {
+  :global(:root):has(.sections) { --first-min: 720px; }
+  .sections { --heading: clamp(26px, 7.6vw, 32px); padding-right: 20px; padding-left: 20px; }
+}

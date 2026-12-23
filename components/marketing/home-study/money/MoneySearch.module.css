@@ -1,0 +1,37 @@
+/* The height of the field alone: the results open over what follows. Three classes, because
+   the site's own rule for reduced motion sets the search in the page at 700px otherwise. */
+.search.search.search {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 52px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  transform: none;
+}
+
+.search :global(.dock-search__field) { --dock-search-input-height: 52px; }
+
+.search :global(.dock-search__field) :is(input) { font-size: 16px; }
+
+/* The room of the clear button, until there is something to clear. */
+.search :global(.dock-search__field) :is(input):placeholder-shown { padding-right: 12px; }
+
+:global(html.chrome-scrolled) .last.last {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* In the single column the first one stands between two paragraphs: it scrolls away with them rather than leave a hole. */
+@media (max-width: 999px) {
+  :global(html.chrome-scrolled) .search.search {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.last :global(.dock-search__field) {
+  opacity: 1;
+  animation: none;
+}

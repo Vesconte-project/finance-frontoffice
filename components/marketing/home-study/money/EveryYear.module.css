@@ -1,0 +1,227 @@
+.every { padding-top: 112px; }
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--heading);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+/* One picture: eleven distances on one scale, each between its own two figures. The
+   columns stand over the same years of the long line that follows. */
+.comb {
+  --tall: clamp(340px, 50svh, 500px);
+  --head: 40px;
+  --in: calc(var(--tall) - 2 * var(--head));
+  --scale: 52px;
+  --ends: 164px;
+  --glide: 620ms cubic-bezier(0.33, 1, 0.68, 1);
+  position: relative;
+  height: calc(var(--tall) + 56px);
+  margin: 40px 0 0 -44px;
+  padding: 0 var(--ends) 0 calc(var(--scale) + 44px);
+}
+
+/* Over the chosen year's ground, under the pointer's way to it. */
+.scale {
+  position: absolute;
+  z-index: 1;
+  top: var(--head);
+  right: var(--ends);
+  left: calc(var(--scale) + 44px);
+  height: var(--in);
+  pointer-events: none;
+}
+
+.scale > span { transition: top var(--glide); }
+
+.years {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  height: 100%;
+}
+
+.year {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ground, transparent);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.year > :global(b) {
+  position: absolute;
+  top: calc(var(--tall) + 8px);
+  right: 0;
+  left: 0;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+
+.year small { display: block; font-size: 13px; line-height: 16px; }
+
+.track {
+  position: absolute;
+  z-index: 2;
+  top: var(--head);
+  left: 50%;
+  width: clamp(28px, 42%, 48px);
+  height: var(--in);
+  transform: translateX(-50%);
+}
+
+/* The distance, drawn as on the first screen: tinted, with upright hairlines. */
+.track::before {
+  content: '';
+  position: absolute;
+  top: calc((100 - max(var(--usd), var(--own))) * 1%);
+  right: 0;
+  bottom: calc(min(var(--usd), var(--own)) * 1%);
+  left: 0;
+  background: repeating-linear-gradient(90deg, var(--ahead-hair) 0 1px, var(--ahead) 1px 8px);
+  transition: top var(--glide), bottom var(--glide);
+}
+
+.year[data-ahead='own'] { --ahead: var(--gap-own); --ahead-hair: var(--hair); }
+.year[data-ahead='usd'] { --ahead: var(--gap-usd); --ahead-hair: var(--hair-usd); }
+
+.track > i { position: absolute; right: 0; left: 0; height: 3px; margin-top: -1.5px; transition: top var(--glide); }
+.track > i:nth-child(1) { display: none; }
+.track > i:nth-child(2) { top: calc((100 - var(--usd)) * 1%); background: var(--text); }
+.track > i:nth-child(3) { top: calc((100 - var(--own)) * 1%); background: var(--accent); }
+
+/* Not closed yet: the ends are broken lines and the distance is left empty. */
+.year[data-open] .track > i:nth-child(2) { background: repeating-linear-gradient(90deg, var(--text) 0 8px, transparent 8px 13px); }
+.year[data-open] .track > i:nth-child(3) { background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 13px); }
+.year[data-open] { --ahead: transparent; }
+
+/* The figure of the currency ahead stands over the distance, the other under it. */
+.year > span {
+  --at: var(--usd);
+  --off: 17px;
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--head) + var(--in) * (100 - var(--at)) / 100 + var(--off));
+  left: 50%;
+  padding: 0 4px;
+  /* The page's own ground, so that no line of the scale runs through a figure. */
+  background: linear-gradient(var(--ground, transparent), var(--ground, transparent)), var(--page-bg);
+  line-height: 18px;
+  transform: translate(-50%, -50%);
+  transition: top var(--glide);
+}
+
+.year > span:nth-of-type(2) { --at: var(--own); color: var(--accent); }
+.year[data-ahead='usd'] > span:nth-of-type(1),
+.year[data-ahead='own'] > span:nth-of-type(2) { --off: -17px; }
+
+.year:not([aria-checked='true']):hover { --ground: color-mix(in srgb, var(--text) 4%, transparent); }
+.year[aria-checked='true'] { --ground: var(--chosen); }
+.year[aria-checked='true'] > * { font-weight: 500; }
+.year[aria-checked='true'] > :global(b) { color: var(--text); font-weight: 500; }
+.year:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* The two lines are named once, at the last year, as they are on the first screen. */
+.names { position: absolute; top: var(--head); left: calc(100% - var(--ends) + 18px); height: var(--in); margin: 0; font-size: 15px; line-height: 20px; white-space: nowrap; }
+
+.names span {
+  --push: calc(var(--side) * max(var(--half) * 1%, 10px));
+  position: absolute;
+  top: calc(var(--middle) * 1% - var(--push));
+  left: 0;
+  transform: translateY(-50%);
+  transition: top var(--glide);
+}
+
+.names span:nth-child(2) { top: calc(var(--middle) * 1% + var(--push)); color: var(--accent); }
+
+.up {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.up:hover { text-decoration: underline; text-underline-offset: 4px; }
+.up:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.up svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 1199px) {
+  .comb { --ends: 104px; }
+  .year { font-size: 13px; }
+}
+
+/* Too narrow for eleven columns: each year is a line, its two answers on one scale across. */
+@media (max-width: 899px) {
+  .every { padding-top: 72px; }
+  .comb { height: auto; margin: 24px -12px 0; padding: 0; }
+  .scale { display: none; }
+  .years { display: block; height: auto; }
+
+  .year,
+  .names {
+    display: grid;
+    grid-template: auto / 98px minmax(0, 1fr) 56px 56px;
+    column-gap: 8px;
+    align-items: center;
+    width: 100%;
+    padding: 0 12px;
+    text-align: right;
+  }
+
+  .year { min-height: 44px; font-size: 14px; }
+  .year > :global(b) { position: static; justify-self: start; font-size: 14px; white-space: nowrap; }
+  .year small { display: inline; font-size: inherit; }
+  .year > span { position: static; justify-self: end; padding: 0; background: none; transform: none; }
+  .year + .year { border-radius: 0; box-shadow: inset 0 1px var(--line-soft); }
+  .year[aria-checked='true'] { border-radius: 6px; box-shadow: none; }
+
+  .names { position: static; height: auto; padding-bottom: 6px; font-size: 13px; }
+  .names span { position: static; transform: none; }
+  .names span:nth-child(1) { grid-column: 3; }
+  .names span:nth-child(2) { grid-column: 4; }
+
+  .track { position: relative; top: auto; left: auto; justify-self: stretch; width: auto; height: 20px; margin: 0 6px; transform: none; }
+
+  .track::before {
+    top: 6px;
+    right: calc(100% - max(var(--usd), var(--own)) * 1%);
+    bottom: 6px;
+    left: calc(min(var(--usd), var(--own)) * 1%);
+    background: var(--ahead);
+    transition: left var(--glide), right var(--glide);
+  }
+
+  .track > i { right: auto; transition: left var(--glide); }
+  .track > i:nth-child(1) { top: 0; bottom: 0; left: calc(var(--zero) * 1%); display: block; width: 1px; height: auto; margin: 0; background: var(--line-strong); }
+  .track > i:nth-child(n + 2) { top: 50%; left: calc(var(--usd) * 1%); width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; }
+  .track > i:nth-child(3) { left: calc(var(--own) * 1%); }
+  .year[data-open] .track > i:nth-child(n + 2) { border: 2px solid var(--text); background: var(--bg); }
+  .year[data-open] .track > i:nth-child(3) { border-color: var(--accent); }
+  .up { margin: 10px 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comb { --glide: 0s; }
+}

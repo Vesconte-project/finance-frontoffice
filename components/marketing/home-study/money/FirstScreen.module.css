@@ -1,0 +1,103 @@
+/* One screen: the sentence, what the house is, the drawing, the source. The drawing takes the room that is left. */
+.first {
+  --title: clamp(46px, 3.9vw, 60px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: 1400px;
+  height: 100%;
+  min-height: var(--first-min);
+  margin: 0 auto;
+  padding: 112px 24px 24px;
+  color: var(--text);
+  /* The first screen lies over the network: only its words and controls take the pointer. */
+  pointer-events: none;
+}
+
+.first :is(a, button, [role='slider'], [role='listbox'], [data-dock-search]) { pointer-events: auto; }
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--title);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.015em;
+  line-height: 1.14;
+}
+
+.title em { color: var(--accent); font-style: normal; }
+
+.dollar {
+  margin: 14px 0 0;
+  color: var(--text-body);
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.house {
+  position: absolute;
+  z-index: 3;
+  top: calc(112px + var(--title) * 1.14 + 20px);
+  right: 24px;
+  width: 480px;
+}
+
+.house p {
+  margin-top: 0;
+  margin-bottom: 14px;
+  color: var(--text-body);
+  font-size: 18px;
+  line-height: 26px;
+}
+
+.drawing {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: 62px;
+}
+
+.source {
+  position: relative;
+  margin: 40px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+@media (max-width: 1199px) {
+  .first { --title: clamp(33px, 4.4vw, 48px); }
+  .house { width: 460px; }
+}
+
+@media (max-width: 999px) {
+  .house { position: relative; top: auto; right: auto; width: 100%; max-width: 560px; margin-top: 48px; }
+  .source { order: 6; margin-top: 16px; }
+
+  .drawing { order: 4; }
+  .house { order: 5; }
+
+  /* The search is near the foot of the screen, where a keyboard comes up: while in use it stands under the header. */
+  .first { transition: transform 180ms ease-out; }
+  .first > :not(.house) { transition: opacity 120ms ease-out; }
+  .first:has([data-dock-search]:focus-within) { transform: translateY(calc(-100% + 290px)); }
+  .first:has([data-dock-search]:focus-within) > :not(.house) { opacity: 0; }
+}
+
+@media (max-width: 999px) and (prefers-reduced-motion: reduce) {
+  .first,
+  .first > :not(.house) { transition: none; }
+}
+
+@media (max-width: 767px) {
+  .first { --title: clamp(26px, 8.2vw, 38px); padding: 76px 20px 20px; }
+  .title { line-height: calc(var(--title) * 1.12); }
+  /* "10.6% in 2026, to Oct 30." is set to fit its line, so the drawing below keeps its place. */
+  .title[data-open] { font-size: min(var(--title), calc((100vw - 40px) / 12)); }
+  .title > span:first-child > span { display: block; }
+  .dollar { margin-top: 10px; font-size: 16px; line-height: 24px; }
+  .drawing { margin-top: 34px; }
+  .source { margin-top: 14px; font-size: 12px; line-height: 16px; }
+  .house { margin-top: 44px; }
+  .house p { margin-bottom: 12px; line-height: 24px; }
+}

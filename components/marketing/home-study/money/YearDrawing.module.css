@@ -1,0 +1,35 @@
+.months {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  height: 16px;
+}
+
+.months span {
+  position: absolute;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Arrival: drawn once from the first day to the last, then the figures. */
+@media (prefers-reduced-motion: no-preference) {
+  .arrives svg { animation: draw 1000ms cubic-bezier(0.4, 0, 0.2, 1) 120ms backwards; }
+  .arrives > :is(i, p) { animation: land 260ms ease-out 1060ms backwards; }
+  .arrives > :is(i, p)[data-place='second'] { animation-delay: 1180ms; }
+}
+
+@keyframes draw {
+  from { clip-path: inset(-10% 100% -10% -1%); }
+  to { clip-path: inset(-10% -1% -10% -1%); }
+}
+
+@keyframes land {
+  from { opacity: 0; }
+}
+
+@media (max-width: 767px) {
+  .months span:nth-child(even) { display: none; }
+}

@@ -1,0 +1,184 @@
+/* Words over the network. A ticker's name is written to the right of its node, so the room kept
+   clear begins a name's length before the words do. */
+.clear {
+  display: block;
+  width: fit-content;
+  max-width: calc(100% + 44px);
+  margin-left: -44px;
+  padding-left: 44px;
+}
+
+/* The two line drawings share one box: the scale to its left, the figures to its right. */
+.plot {
+  --ends: 164px;
+  --scale: 52px;
+  --gap: 29px;
+  position: relative;
+  height: 100%;
+  margin: 0 var(--ends) 0 var(--scale);
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lines path { vector-effect: non-scaling-stroke; }
+
+.usd,
+.own {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.own { stroke: var(--accent); stroke-width: 2.5; }
+
+/* A difference is drawn the same way everywhere: tinted, with a hairline at each step. */
+.between { fill: var(--tint); }
+.gaps { fill: none; stroke: var(--hair); stroke-width: 1; }
+
+/* The room the network leaves the drawing: scale, lines and end figures, and a name's length before them. */
+.room {
+  position: absolute;
+  inset: -20px calc(-1 * var(--ends)) -28px calc(-1 * var(--scale) - 44px);
+  pointer-events: none;
+}
+
+/* ---- Scale ---- */
+
+.tick {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.tick[data-base] { border-color: var(--line-strong); }
+
+.tick > span {
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--scale));
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  transform: translateY(-50%);
+}
+
+/* ---- Line ends. Two labels keep `gap` from the middle, or stand at their line's end when that is further. ---- */
+
+.dot {
+  position: absolute;
+  left: calc(var(--end) * 1%);
+  top: calc(var(--first) * 1%);
+  width: 9px;
+  height: 9px;
+  margin: -4.5px;
+  border-radius: 50%;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.dot[data-tone='own'] { background: var(--accent); width: 11px; height: 11px; margin: -5.5px; }
+.dot[data-place='second'] { top: calc(var(--second) * 1%); }
+
+.end {
+  --push: calc(var(--side) * max(var(--half) * 1%, var(--gap)));
+  position: absolute;
+  left: calc(var(--end) * 1% + 18px);
+  top: calc(var(--middle) * 1% - var(--push));
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.end[data-place='second'] { top: calc(var(--middle) * 1% + var(--push)); }
+.end[data-tone='own'] { color: var(--accent); }
+
+.end b {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 32px;
+}
+
+/* ---- One date, under the pointer ---- */
+
+.reader {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  touch-action: pan-y;
+}
+
+.reader:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
+
+.stop {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--x) * 1%);
+  width: 0;
+  border-left: 1px solid var(--line-strong);
+  pointer-events: none;
+}
+
+.stop i {
+  position: absolute;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.stop i[data-tone='own'] { border-color: var(--accent); }
+
+.stop p {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 3px 0 5px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(calc(var(--x) * -1%));
+}
+
+.stop b { color: var(--text); font-weight: 500; }
+.stop b[data-tone='own'] { color: var(--accent); }
+
+@media (max-width: 767px) {
+  .plot { --ends: 82px; --scale: 36px; --gap: 21px; }
+  .end { left: calc(var(--end) * 1% + 10px); font-size: 13px; line-height: 16px; }
+  .end b { font-size: 19px; line-height: 23px; }
+  .reader:focus-visible { outline-offset: 2px; }
+
+  /* The figures of a date may be wider than the plot: they travel over the scale and the end figures too. */
+  .stop p { left: calc(var(--x) / 100 * (var(--ends) + var(--scale)) - var(--scale)); gap: 9px; font-size: 12px; }
+}
+
+@media (forced-colors: active) {
+  .usd { stroke: CanvasText; }
+  .own, .gaps { stroke: Highlight; }
+  .dot { background: CanvasText; }
+  .dot[data-tone='own'] { background: Highlight; }
+}
