@@ -150,13 +150,7 @@ export function SectionHeading({
         {eyebrow}
       </p>
       <h2 className="mt-4 text-4xl font-black tracking-tight md:text-6xl">{title}</h2>
-      {accent === false ? null : accent ? (
-        accent
-      ) : (
-        <HandScript className="mt-4 block text-[2.15rem] leading-none text-[var(--text)] dark:text-[var(--text)]">
-          Signal before the open.
-        </HandScript>
-      )}
+      {accent || null}
       {body ? <p className="mt-5 max-w-2xl text-lg leading-8 text-[var(--text-muted)] dark:text-[var(--text)]">{body}</p> : null}
       {href ? (
         <Link
@@ -201,7 +195,6 @@ export function MarketingPageShell({
   return (
     <main className="relative min-h-screen overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <div className="absolute inset-x-0 top-0 -z-10 h-[34rem] bg-transparent bg-transparent" />
-      <div className="pointer-events-none absolute left-[-5%] top-[8rem] h-72 w-72 rounded-md border border-[var(--line)] bg-[var(--surface)] dark:border-[var(--line)] dark:bg-[var(--surface)]" />
       <div className="pointer-events-none absolute right-[-3%] top-[16rem] h-56 w-56 rounded-md border border-[var(--line)]/26 bg-[var(--line)]/8" />
       <SiteHeader activeHref={activeHref} />
       <div className={sharedHeaderSpacerClass} aria-hidden="true" />
@@ -214,15 +207,7 @@ export function MarketingPageShell({
           <h1 className="mt-5 text-[clamp(2.7rem,6vw,5rem)] font-black leading-[0.98] tracking-tight">
             {title}
           </h1>
-          {heroAccent === false ? null : heroAccent ? (
-            heroAccent
-          ) : (
-            <CircleHighlight tone="blue" className="mt-6">
-              <HandScript className="text-[2.6rem] leading-none text-[var(--text)] dark:text-[var(--text)]">
-                Signal before the open.
-              </HandScript>
-            </CircleHighlight>
-          )}
+          {heroAccent || null}
           <p className="mt-6 max-w-2xl text-lg leading-8 text-[var(--text-muted)] dark:text-[var(--text)]">
             {description}
           </p>
@@ -264,29 +249,29 @@ export function MarketingPageOutro() {
       <GlassPanel className="mx-auto grid max-w-[1280px] gap-6 bg-transparent p-8 md:grid-cols-[1fr_auto] md:items-center">
         <div>
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-[var(--text)] dark:text-[var(--text)]">
-            Membership
+            Free account
           </p>
-          <h2 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Signals, research, and alerts in one workspace.</h2>
+          <h2 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">Research, rankings and watchlists in one place.</h2>
           <HandScript className="mt-3 block text-[2.2rem] leading-none text-[var(--text)] dark:text-[var(--text)]">
             Open the workspace.
           </HandScript>
           <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--text-muted)] dark:text-[var(--text)]">
-            {BRAND_NAME} keeps the workflow focused: review signals, follow the market context, and keep research and watchlists in one place.
+            {BRAND_NAME} keeps the workflow focused: study a company, compare it with others, and save the ones you follow.
           </p>
         </div>
         <div className="flex flex-col gap-3 sm:flex-row">
           <AccountEntryLink
-            signedOutLabel="Start membership"
+            signedOutLabel="Create free account"
             signedInLabel="Open workspace"
             analyticsId="page_hero_sign_up"
             className="inline-flex h-12 items-center justify-center rounded-md bg-[var(--btn-primary-bg)] px-6 text-sm font-medium text-[var(--btn-primary-fg)] transition"
           />
           <Link
-            href="/screener"
-            data-analytics-id="page_hero_view_signal"
+            href="/picks/weekly"
+            data-analytics-id="page_hero_view_ranking"
             className="inline-flex h-12 items-center justify-center rounded-md border border-[var(--text)] bg-transparent px-6 text-sm font-medium text-[var(--text)] transition"
           >
-            View current signal
+            See this week&apos;s ranking
           </Link>
         </div>
       </GlassPanel>

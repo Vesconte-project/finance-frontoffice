@@ -5,8 +5,8 @@ import { getViewerAccess } from '@/lib/billing'
 
 
 const freeFeatures = [
-  'Signal previews',
-  'Market and ticker context',
+  'Company pages and market context',
+  'A watchlist',
   'Where any company stands in each ranking',
   "This week's ranking",
 ] as const
@@ -14,14 +14,13 @@ const freeFeatures = [
 const proFeatures = [
   'Extended ML Lab usage',
   'Daily rankings',
-  'Faster watchlist alerts',
+  'Watchlist alerts',
 ] as const
 
 const premiumFeatures = [
   'Pre-configured models',
   'More complex analysis systems',
   'Advanced ML Lab tools',
-  'Additional benefits over Pro',
 ] as const
 
 function FeatureList({ features, future = false }: { features: readonly string[]; future?: boolean }) {
@@ -69,7 +68,7 @@ export default async function PricingPage() {
             </div>
             <span className="pricing-status">Available now</span>
           </div>
-          <p className="pricing-plan-summary mt-6">A simple way to explore the signal workspace.</p>
+          <p className="pricing-plan-summary mt-6">A simple way to explore the workspace.</p>
           <FeatureList features={freeFeatures} />
           <Link href={freeHref} className="pricing-cta pricing-cta--quiet mt-7 w-full">
             {freeLabel} <ArrowRight className="size-4" aria-hidden="true" />

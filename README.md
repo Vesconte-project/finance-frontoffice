@@ -120,32 +120,14 @@ If `PERPLEXITY_API_KEY` is not set, the AI Analyst UI is hidden automatically.
 
 ## Usage Telemetry and Analytics Events
 
-Page, feature, and button usage is logged as structured JSON to **Vercel Runtime
-Logs**, where each field is filterable and drainable. Full reference, including
-how to add an event and how to query the logs, is in
+Browser measurement is **off** (`BROWSER_MEASUREMENT` in `lib/measurement.ts`). The
+browser sends no usage event and keeps no measurement identifier, and
+`/api/analytics/event` answers 410. Turning it on needs the visitor's consent first.
+How it works when it is on, and how to query the logs, is in
 [`docs/observability/usage-telemetry.md`](docs/observability/usage-telemetry.md).
 
-The short version:
-
-- Every button, link, tab, and form submit is captured automatically by a
-  delegated listener installed in `instrumentation-client.ts`. New controls need
-  no per-component work.
-- Page views and web vitals come from `components/analytics/AnalyticsProvider.tsx`,
-  mounted once in the root layout.
-- Events batch in the browser and post to `/api/analytics/event`, which writes one
-  JSON line per event and then forwards to `finance-backend` best-effort.
-- Filter the Vercel logs on `vesconte.telemetry` for usage, `vesconte.server` for
-  server events, then narrow by `event`, `category`, `route`, or any `p_*` payload
-  field.
-- Set `NEXT_PUBLIC_ANALYTICS_DEBUG=1`, or append `?analytics_debug=1` to a URL, to
-  mirror every event to the browser console.
-
-### Persistência no backend
-
-Só eventos com sessão autenticada são enviados a `/v1/analytics/events`, com owner
-da sessão verificada. Visitantes anónimos continuam apenas na telemetria própria
-do frontoffice; os seus eventos deixam de existir no backend. Não há owner
-inventado nem caminho anónimo de persistência. Não aplicar SQL Supabase antigo.
+Server events (upstream failures, request errors) still go to **Vercel Runtime Logs**
+under `vesconte.server`.
 
 ## Native account API migration (local validation)
 
@@ -328,7 +310,7 @@ em traces/videos. Consultar o manifesto infra para resultados e SHAs exatos.
 
 ## Recursos pessoais autenticados
 
-Watchlist, runs/feedback AI e analytics autenticados usam exclusivamente `/v1`,
+Watchlist e runs/feedback AI autenticados usam exclusivamente `/v1`,
 com session JWT e a conta ativa resolvida por `/v1/me`. O owner nunca é enviado.
 As rotas antigas não são fallback. Com a plataforma desligada, a watchlist e o
 histórico mostram indisponibilidade; a estrela não assume uma watchlist vazia se
@@ -336,11 +318,8 @@ a leitura falhar. Não há geração AI antes de uma admissão aceite pelo backe
 O direito `research.ai` e a política de consumo existente não são alterados:
 sem política configurada, o backend recusa gerar mesmo com subscrição.
 
-A telemetria anónima continua nos logs próprios do frontoffice e não é enviada
-ao backend. Com sessão, o encaminhamento autenticado é best effort; uma falha não
-apaga o registo local nem atribui um owner anónimo. O middleware estabelece contexto
-opcional quando há uma credencial para verificar; o ingresso anónimo mantém-se
-independente do Clerk, mesmo com a integração configurada. Runs AI novos usam UUID; feedback exige um run concreto.
+A medição no browser está desligada e nenhum evento de utilização é enviado ao backend.
+Runs AI novos usam UUID; feedback exige um run concreto.
 
 Este corte não ativa /v1, aplica migrações ou configura tokens. Em produção com
 /v1 desligado deixam de funcionar guardar/remover watchlist, histórico/feedback e

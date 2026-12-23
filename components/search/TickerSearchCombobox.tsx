@@ -28,7 +28,7 @@ import { trackEvent } from '@/lib/analytics'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { searchHref } from '@/lib/search/href'
 import { flyToTicker } from '@/lib/universe-flight'
-import { RECENT_TICKERS_KEPT, RECENT_TICKERS_STORAGE_KEY, readRecentTickers } from '@/lib/recent-tickers'
+import { RECENT_TICKERS_KEPT, readRecentTickers, writeRecentTickers } from '@/lib/recent-tickers'
 import { tickerMark } from '@/lib/ticker-mark'
 import { cn } from '@/lib/utils'
 
@@ -501,7 +501,6 @@ export default function TickerSearchCombobox({
 
     const timer = setTimeout(() => {
       trackEvent('search_query', {
-        query: query.slice(0, 32),
         query_length: query.length,
         result_count: resultSuggestions.length,
         has_results: resultSuggestions.length > 0,
@@ -614,11 +613,7 @@ export default function TickerSearchCombobox({
   function pushRecent(id: string) {
     setRecentTickers((prev) => {
       const next = [id, ...prev.filter((value) => value !== id)].slice(0, RECENT_TICKERS_KEPT)
-      try {
-        window.localStorage.setItem(RECENT_TICKERS_STORAGE_KEY, JSON.stringify(next))
-      } catch {
-        // Ignore storage errors.
-      }
+      writeRecentTickers(next)
       return next
     })
   }

@@ -69,6 +69,7 @@ export default function HeaderAccountControl({
       expanded={accountOpen}
       controls={controls}
       label={`Account menu for ${label}`}
+      analyticsId="header_account"
       onToggle={onToggleAccount}
       className="site-header__account"
     >

@@ -39,7 +39,6 @@ export type TelemetryEventInput = {
   sessionId: string
   anonymousId: string
   userAgent?: string | null
-  viewerId?: string | null
   level?: TelemetryLevel
 }
 
@@ -54,7 +53,6 @@ export type TelemetryLogLine = {
   referrer?: string
   sessionId: string
   anonymousId: string
-  viewerId?: string
   occurredAt: string
   loggedAt: string
   env: string
@@ -159,7 +157,6 @@ export function buildTelemetryLogLine(input: TelemetryEventInput): TelemetryLogL
     referrer: input.referrer ? truncate(input.referrer, 512) : undefined,
     sessionId: truncate(input.sessionId, 64),
     anonymousId: truncate(input.anonymousId, 64),
-    viewerId: input.viewerId ? truncate(input.viewerId, 64) : undefined,
     occurredAt: input.occurredAt,
     loggedAt: new Date().toISOString(),
     ua: input.userAgent ? truncate(input.userAgent, 256) : undefined,

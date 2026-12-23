@@ -59,7 +59,7 @@ export default function AnalystsChapter({ data }: { data: StockResearchData }) {
       )}
     >
       {hasRange && snapshot ? <TargetRange snapshot={snapshot} /> : <BeingBuilt size="chart">The range of price targets, from the lowest to the highest, with the price and the median, is being added.</BeingBuilt>}
-      {snapshot && (median !== null || recommendation) ? <p className={styles.source}>Yahoo Finance · observed {formatFullDay(snapshot.observedAt)}</p> : null}
+      {snapshot && (median !== null || recommendation) ? <p className={styles.source}>Yahoo Finance · observed {formatFullDay(snapshot.observedAt)}. Opinions of other firms, not ours.</p> : null}
     </ResearchChapter>
   )
 }

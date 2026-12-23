@@ -1,27 +1,27 @@
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, Bookmark, BrainCircuit, GitBranch, History, Search, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Bookmark, GitBranch, History, Search, ShieldCheck, SlidersHorizontal, Sparkles, Star, Users } from 'lucide-react'
 import { SiteHeader, sharedHeaderSpacerClass } from '@/components/marketing/site-chrome'
 import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 
 const productPath = [
   { label: 'Search', body: 'Find a ticker or company by symbol, name, or exchange.', icon: Search },
-  { label: 'Understand', body: 'Read price, market context, signals, history, and scorecards together.', icon: GitBranch },
-  { label: 'Compare', body: 'Use the screener and relationship views to widen or narrow the list.', icon: SlidersHorizontal },
+  { label: 'Understand', body: 'Read price, history, accounts, dividends and rankings together.', icon: GitBranch },
+  { label: 'Compare', body: 'Use the rankings and the relationship views to widen or narrow the list.', icon: SlidersHorizontal },
   { label: 'Save', body: 'Keep the names that matter in a watchlist tied to your account.', icon: Bookmark },
-  { label: 'Monitor', body: 'Return to saved names, recent signal changes, and research runs.', icon: History },
+  { label: 'Monitor', body: 'Return to the names you saved and see where they stand.', icon: History },
 ] as const
 
 const tickerAreas = [
   { label: 'Market view', body: 'Price, daily move, historical chart, key stats, and technical summaries.' },
-  { label: 'Signal view', body: 'Direction, conviction, prediction horizon, signal date, and signal history.' },
+  { label: 'Rankings', body: 'Where the company stands in the long term, income and short term rankings.' },
   { label: 'Scorecard', body: 'Overall score plus Value, Potential, Health, Income, and Momentum axes when available.' },
-  { label: 'Research context', body: 'Fundamentals, related assets, relationships, and the AI research copilot.' },
+  { label: 'Research context', body: 'Fundamentals, ownership, events and the companies it moves with.' },
 ] as const
 
 const signalReading = [
-  { label: 'Direction', body: 'Bullish, bearish, or neutral describes the current model stance.' },
-  { label: 'Conviction', body: 'A percentage-like probability field showing how strongly the model leans.' },
-  { label: 'Horizon', body: 'The prediction horizon tells you the intended window for interpreting the signal.' },
+  { label: 'Position', body: 'First place means the highest score on the published criteria that day, not the best share to buy.' },
+  { label: 'Criteria', body: 'Each ranking says what it looks at and what it leaves out.' },
+  { label: 'Date', body: 'Each ranking shows the date of the data behind it.' },
   { label: 'Scorecard', body: 'A separate company-oriented view; missing inputs are shown instead of hidden.' },
 ] as const
 
@@ -51,7 +51,7 @@ export default function ProductPage() {
               Research the market with more context.
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-8 text-content-secondary">
-              Vesconte connects ticker search, market signals, company data, comparisons, saved names, and AI research in one practical flow.
+              Vesconte connects company search, company data, rankings, relationships and saved names in one practical flow.
             </p>
             <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
               {/* While Signals are unpublished, the first step leads to the relationship map. */}
@@ -123,7 +123,7 @@ export default function ProductPage() {
               One asset, one research surface.
             </h2>
             <p className="mt-5 max-w-md text-base leading-7 text-content-secondary">
-              Open a company or asset to move from a headline price to the signal, history, scorecard, fundamentals, relationships, and research tools behind it.
+              Open a company to move from a headline price to the history, accounts, dividends and relationships behind it.
             </p>
             <Link href="/markets" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-brand-spark transition hover:gap-3">
               Explore markets <ArrowRight className="size-4" aria-hidden="true" />
@@ -151,7 +151,7 @@ export default function ProductPage() {
               Make the shortlist visible.
             </h2>
             <p className="mt-5 max-w-md text-base leading-7 text-content-secondary">
-              The screener ranks live signal rows so you can filter by direction, conviction, freshness, ticker, or daily movement before opening the names that deserve a closer read.
+              The rankings order the tracked companies by the same published criteria, so you can choose which ones deserve a closer read.
             </p>
             <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-sm font-semibold">
               {SIGNALS_PUBLISHED ? (
@@ -167,17 +167,17 @@ export default function ProductPage() {
 
           <div className="border-y border-border">
             <div className="grid grid-cols-2 gap-4 border-b border-border px-4 py-4 text-xs font-semibold uppercase tracking-[0.16em] text-content-muted sm:grid-cols-4">
-              <span>Direction</span>
-              <span>Conviction</span>
-              <span>Signal date</span>
-              <span>Daily move</span>
+              <span>Position</span>
+              <span>Company</span>
+              <span>Measures</span>
+              <span>Data date</span>
             </div>
             <div className="grid gap-5 px-4 py-6 sm:grid-cols-2">
               <div className="flex gap-3">
                 <SlidersHorizontal className="mt-1 size-5 shrink-0 text-brand-spark" aria-hidden="true" />
                 <div>
-                  <h3 className="font-semibold">Filter the tape</h3>
-                  <p className="mt-1 text-sm leading-6 text-content-secondary">Start with a view such as high-conviction, fresh, bearish, or biggest movers.</p>
+                  <h3 className="font-semibold">Pick a ranking</h3>
+                  <p className="mt-1 text-sm leading-6 text-content-secondary">Start with long term, income or short term. Each one asks a different question.</p>
                 </div>
               </div>
               <div className="flex gap-3">
@@ -202,7 +202,7 @@ export default function ProductPage() {
               Keep the names that matter close.
             </h2>
             <p className="mt-5 max-w-xl text-base leading-7 text-content-secondary">
-              A signed-in user can save tickers from their pages. The dashboard then brings together the saved list, current stance, conviction, and recent signal changes.
+              A signed-in user can save tickers from their pages. The dashboard then keeps the saved list in one place.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <Link href="/dashboard/watchlist" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-spark transition hover:gap-3">
@@ -223,10 +223,10 @@ export default function ProductPage() {
               </div>
             </div>
             <div className="flex items-start gap-4 py-5">
-              <History className="mt-1 size-5 shrink-0 text-brand-spark" aria-hidden="true" />
+              <Star className="mt-1 size-5 shrink-0 text-brand-spark" aria-hidden="true" />
               <div>
-                <h3 className="font-semibold">History and alerts</h3>
-                <p className="mt-1 text-sm leading-6 text-content-secondary">Ticker pages expose signal history. Watchlist-based signal-change notifications depend on the current alert and account setup.</p>
+                <h3 className="font-semibold">Saved from the company page</h3>
+                <p className="mt-1 text-sm leading-6 text-content-secondary">Save or remove a company with the star beside its name.</p>
               </div>
             </div>
           </div>
@@ -242,7 +242,7 @@ export default function ProductPage() {
             Read the output with its limits attached.
           </h2>
           <p className="mt-5 max-w-xl text-base leading-7 text-content-secondary">
-            Vesconte gives you model output and research context. It does not turn a direction, score, or generated answer into a guaranteed outcome or an instruction to trade.
+            Vesconte gives you model output and research context. It does not turn a position or a score into a guaranteed outcome or an instruction to trade.
           </p>
         </div>
 
@@ -258,10 +258,10 @@ export default function ProductPage() {
 
           <div className="space-y-6 border-y border-border py-5">
             <div className="flex items-start gap-4">
-              <BrainCircuit className="mt-1 size-5 shrink-0 text-brand-spark" aria-hidden="true" />
+              <Users className="mt-1 size-5 shrink-0 text-brand-spark" aria-hidden="true" />
               <div>
-                <h3 className="font-semibold">AI Analyst</h3>
-                <p className="mt-1 text-sm leading-6 text-content-secondary">Ask follow-up questions about catalysts, risks, and stance shifts. The response is generated research context; check it against the underlying ticker data.</p>
+                <h3 className="font-semibold">The same for every reader</h3>
+                <p className="mt-1 text-sm leading-6 text-content-secondary">Rankings and scores use nothing about you: not your holdings, your income or your goals.</p>
               </div>
             </div>
             <div className="flex items-start gap-4">

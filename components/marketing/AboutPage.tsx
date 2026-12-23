@@ -12,22 +12,22 @@ import {
 const principles = [
   {
     title: 'Clarity',
-    body: 'The product is designed to reduce market noise into one weekly decision.',
+    body: 'Figures first, in plain words, with little noise around them.',
     icon: Eye,
   },
   {
     title: 'Discipline',
-    body: 'Rules and cadence matter more than opinions and constant commentary.',
+    body: 'The same published criteria for every company, instead of opinions and constant commentary.',
     icon: Target,
   },
   {
     title: 'Risk awareness',
-    body: 'The system exists to manage participation, not to maximize thrill.',
+    body: 'Shares can lose value. Limits and missing data stay visible.',
     icon: ShieldCheck,
   },
   {
     title: 'Consistency',
-    body: 'The same process is applied through bull markets, crashes, and chop.',
+    body: 'Every reader sees the same rankings. Nobody picks companies by hand.',
     icon: TrendingUp,
   },
 ] as const
@@ -41,19 +41,19 @@ export default function AboutPage() {
         <>
           Built for investors
           <br />
-          who want one clean
+          who read before
           <br />
-          <span className="text-[var(--text)]">weekly read on SPY.</span>
+          <span className="text-[var(--text)]">they decide.</span>
         </>
       }
-      description="Vesconte exists for one kind of person: someone who wants a clear weekly read on SPY and a calm room to think it through — not another feed to keep up with."
+      description="Vesconte puts a company's price, accounts, dividends and rankings in one place, so you can study it calmly."
       primaryCta={{ label: 'Explore the product', href: '/product' }}
       secondaryCta={{ label: 'Read the methodology', href: '/product#methodology' }}
       heroAside={
         <GlassPanel className="p-7">
           <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[var(--text)] dark:text-[var(--text)]">Who this is for</p>
           <div className="mt-5 grid gap-3">
-            {['Investors who want a system', 'People who value calmer execution', 'Users who prefer one clear signal'].map((item) => (
+            {['People who study a company first', 'People who like to compare', 'People who prefer a calm page'].map((item) => (
               <div key={item} className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm font-semibold dark:border-[var(--line)] dark:bg-[var(--surface)]">
                 {item}
               </div>
@@ -63,9 +63,9 @@ export default function AboutPage() {
             <HandScript className="text-[2.15rem] leading-none text-[var(--down)]">Built for clarity.</HandScript>
           </CircleHighlight>
           <ScribbleNote className="mt-6" tone="blue">
-            Clear signal.
+            Clear figures.
             <br />
-            Cleaner week.
+            Calm page.
           </ScribbleNote>
         </GlassPanel>
       }
@@ -96,12 +96,12 @@ export default function AboutPage() {
         <div className="mx-auto grid max-w-[1280px] gap-8 px-6 py-20 sm:px-10 lg:grid-cols-[0.9fr_1.1fr] lg:px-16">
           <div>
             <SectionHeading
-              eyebrow="The lounge"
-              title="A room, not a feed."
-              body="The lounge is a small group reading the same tape every week — structure, cadence, and a second opinion when you want one, without the noise of an endless timeline."
+              eyebrow="How it works"
+              title="A page to study, not a feed."
+              body="Look up a company, read its figures, see where it stands in each ranking, and save it to your watchlist."
             />
             <HandScript className="mt-5 block text-[2.15rem] leading-none text-[var(--text)] dark:text-[var(--text)]">
-              One clean weekly read.
+              One company at a time.
             </HandScript>
           </div>
           <GlassPanel className="grid gap-5 p-7 sm:grid-cols-2">

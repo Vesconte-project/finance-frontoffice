@@ -121,7 +121,7 @@ Status: implemented and visually approved on 2026-07-22. This slice is limited t
 - The page distinguishes the canonical score, reported model signal, and OHLC-derived technical read without adding new scoring or signal semantics.
 - It documents finance-backend as the product-data source, shows how timestamps and frequency are treated, and explains Available, Partial coverage, Preview, Unavailable, and Plan required states.
 - Equity and fund applicability is described separately; corporate concepts are not implied for funds.
-- Disclosures use only confirmed public destinations: `/product#limits` and `/faq`. No disclosures route was invented.
+- Disclosures link to confirmed public destinations: `/product#limits`, `/faq` and, once the legal documents are open (`lib/legal/`), `/legal/disclosures`.
 
 ## Phase 3 Relationships
 

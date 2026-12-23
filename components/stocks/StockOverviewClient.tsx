@@ -768,6 +768,9 @@ export default function StockOverviewClient({
           {technicalGauges.slice(1).map(({ key, label, gauge }) => (
             <TechnicalRow key={key} label={label} gauge={gauge} />
           ))}
+          <p className={styles.technicalNote} data-technical-note="">
+            “Buy” means more indicators point up than down. It comes from a formula and is not personal advice.
+          </p>
         </div>
       ) : (
         <StatePrompt

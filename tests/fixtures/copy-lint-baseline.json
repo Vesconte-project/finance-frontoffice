@@ -23,9 +23,8 @@
     "components/marketing/HomeStoryPlots.tsx": 1
   },
   "sentence-over-20-words": {
-    "components/marketing/AboutPage.tsx": 2,
     "components/marketing/HomeStoryPlots.tsx": 1,
-    "components/marketing/ProductPage.tsx": 2,
+    "components/marketing/ProductPage.tsx": 1,
     "components/stocks/CurrencyCompare.tsx": 1,
     "components/stocks/StockBusinessResearch.tsx": 2,
     "components/stocks/StockFundamentalsResearch.tsx": 1,

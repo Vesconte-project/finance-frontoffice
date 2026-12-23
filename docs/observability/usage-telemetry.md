@@ -1,7 +1,23 @@
 # Usage telemetry in Vercel Runtime Logs
 
-How page, feature, and button usage reaches Vercel, what a log line looks like,
-and how to add or read an event.
+**Browser measurement is off.** `BROWSER_MEASUREMENT` in `lib/measurement.ts` is
+`false`. While it is off:
+
+- the browser sends no usage event and keeps no measurement identifier;
+- identifiers left by earlier versions are deleted when a page opens;
+- `POST /api/analytics/event` answers 410 and logs nothing;
+- `AnalyticsProvider` is not mounted.
+
+The code below stays in place. Turning it on needs the visitor's consent first,
+because it keeps identifiers on the device, and a new version of `/legal/cookies`
+and `/legal/privacy`. `tests/measurement.test.ts` holds the off state.
+
+Server logs (`vesconte.server`: upstream failures and request errors) are not
+affected.
+
+The rest of this page describes how the measurement works when it is on: how page,
+feature, and button usage reaches Vercel, what a log line looks like, and how to
+add or read an event.
 
 ## Why runtime logs
 
@@ -14,9 +30,7 @@ dependency, and no plan tier, which is why it was chosen over Vercel Web
 Analytics custom events (Pro-plan only, and capped at two keys per event on
 Pro) and over adding a third-party analytics package.
 
-The existing best-effort forward to `finance-backend` is unchanged and still
-runs. The log is now the durable record, and it is written first, so a backend
-outage never costs a usage log.
+Events are not forwarded to `finance-backend`. The log is the only record.
 
 ## The path an event takes
 
@@ -121,13 +135,10 @@ caused it.
   parsing as JSON at all, so `serializeLogLine` sheds payload fields from the
   end until the line fits and marks the result `truncated: true`. Payloads are
   additionally capped at 24 keys and 256 characters per string.
-- **Telemetry never breaks a product path.** Every entry point is wrapped, the
-  ingest route answers 204 on any upstream failure, and the browser tracker
-  swallows its own errors.
+- **Telemetry never breaks a product path.** Every entry point is wrapped, and
+  the browser tracker swallows its own errors.
 - **The ingress does not depend on auth.** `/api/analytics` is deliberately not
-  matched by Clerk middleware: `clerkMiddleware` throws when no publishable key
-  is configured, which would turn every usage event into a 500 and make
-  analytics an availability risk for the thing it is measuring.
+  matched by Clerk middleware, and the route never reads the account.
 - **No new dependency.**
 
 ## Local development
@@ -139,10 +150,8 @@ the last 200 envelopes stay readable at `window.__vesconteAnalyticsQueue`.
 
 ## Known gaps
 
-- **Viewer attribution.** Events carry `sessionId` and `anonymousId` but no
-  Clerk user id, for the middleware reason above. The route already reads the
-  viewer opportunistically, so attribution starts working by itself if the
-  telemetry path is ever brought under middleware with a guaranteed key.
+- **No viewer attribution, by design.** Events carry `sessionId` and `anonymousId`
+  and never a Clerk user id, so a log line cannot be tied to an account.
 - **`components/WatchlistButton.tsx` is not instrumented.** Its accepted scope
   records "No analytics (R-6): V1 adds none", asserted by
   `tests/watchlist-signed-out-recovery.test.ts`. The control is still counted by

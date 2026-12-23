@@ -97,7 +97,7 @@ export const PICK_READING_CONTENT: Record<PickReadingKey, PickReadingContent> = 
     ignores: 'Growth and momentum',
     ignoresReason:
       'This reading asks about the payout, not the price move. Momentum here is noise against the question being asked.',
-    note: 'Companies that pay no dividend are absent rather than ranked last. Not paying is not a poor income investment — it is not an income investment, and listing hundreds of them would bury the ones this page exists to find. These three parts also carry no fixed weights, because they do not substitute for each other: a yield nothing pays for is not offset by a long record.',
+    note: 'Companies that pay no dividend are absent rather than ranked last. Not paying is not a poor income investment — it is not an income investment, and listing hundreds of them would bury the ones this page exists to find. The three parts are not added up. The yield comes first; cover and record can lift it a little or cut it a lot, and a long record never makes up for a very small yield.',
   },
   shortTerm: {
     key: 'shortTerm',

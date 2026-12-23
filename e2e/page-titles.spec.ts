@@ -7,6 +7,8 @@ const TITLES: ReadonlyArray<readonly [path: string, title: string]> = [
   ['/calendar/earnings', 'Earnings calendar · Vesconte'],
   ['/pricing', 'Pricing · Vesconte'],
   ['/faq', 'FAQ · Vesconte'],
+  ['/legal', 'Legal · Vesconte'],
+  ['/legal/terms', 'Terms of service · Vesconte'],
   ['/picks/weekly', "This week's ranking · Vesconte"],
   ['/markets/network', 'Correlation · Vesconte'],
   ['/picks/income', 'Income ranking · Vesconte'],

@@ -4,7 +4,7 @@ import PricingPage from '@/components/marketing/PricingPage'
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description: 'Pricing for access to the Vesconte signal workspace, markets coverage, research, watchlists, and alerts.',
+  description: 'What is free in Vesconte today, and the paid plans in preparation.',
 }
 
 export default function Pricing() {

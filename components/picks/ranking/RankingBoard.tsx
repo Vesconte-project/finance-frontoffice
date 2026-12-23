@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import type { ResearchDisclosure } from '@/lib/legal/research'
 import PickDisclosure from '@/components/picks/PickDisclosure'
 import RankingPreview from '@/components/picks/RankingPreview'
 import RankingsUniverse from '@/components/picks/RankingsUniverse'
@@ -71,6 +72,7 @@ export default function RankingBoard({
   signedOut,
   weekly,
   emptyAction,
+  research,
 }: {
   initial: PickReadingKey
   data: RankingBoardData
@@ -78,6 +80,7 @@ export default function RankingBoard({
   /** This week's free sector and how many it lists, when it lists any. */
   weekly: { sector: string; count: number } | null
   emptyAction: ReactNode
+  research: ResearchDisclosure
 }) {
   // The address names the ranking; the switch moves both at once, so rows change without a load.
   // It also wins over `initial`: Back into a switched address restores the page first opened.
@@ -325,7 +328,7 @@ export default function RankingBoard({
             </aside>
           ) : null}
         </div>
-        <PickDisclosure asOfLabel={asOf} reading={reading} filters={ranked?.filters} />
+        <PickDisclosure asOfLabel={asOf} reading={reading} filters={ranked?.filters} research={research} />
       </div>
     </div>
   )
