@@ -58,7 +58,8 @@ jobs:
         timeout-minutes: 5
         if: steps.route.outputs.build == 'true'
         env:
-          # The publishable development key is all CI has of Clerk.
+          # The public build artifact uses only the publishable development key.
+          # The secret key is supplied separately to each browser test runtime.
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_CI_PUBLISHABLE_KEY }}
           # Keyless stays off. Runners set CI, which the Next server reads to
           # disable keyless while the browser bundle never sees it and would
@@ -200,9 +201,7 @@ jobs:
         timeout-minutes: 12
         env:
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_CI_PUBLISHABLE_KEY }}
-          # No secret: the instance is the one DEV and the Previews trust, and this
-          # step runs the pull request's own code (e2e/clerk-browser.ts).
-          CLERK_SECRET_KEY: sk_test_without_secret
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_CI_SECRET_KEY }}
           NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: '1'
           PLAYWRIGHT_SERVER_MODE: production
           PLAYWRIGHT_CAPTURE: '1'
