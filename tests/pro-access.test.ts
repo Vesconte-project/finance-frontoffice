@@ -56,3 +56,10 @@ test('a plan that opens nothing now, and an account with no decision, are not Pr
   assert.equal(isProAccess({ features: { 'rankings.read': { allowed: false, reason: 'billing_stale', plan_key: 'pro' } } }), false)
   assert.equal(isProAccess({ features: {} }), false)
 })
+
+test('a feature open to any account does not make it Pro', () => {
+  const open = { 'some.feature': { allowed: true, reason: 'account_access', plan_key: null } }
+  assert.equal(isProAccess({ features: open }), false)
+  assert.equal(isProAccess({ features: { ...open, ...access('pro', 'internal').features } }), true)
+  assert.equal(isProAccess({ features: { ...open, ...access('free', 'internal').features } }), false)
+})

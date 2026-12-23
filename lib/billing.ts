@@ -34,11 +34,12 @@ const PRO_PLANS: ReadonlySet<string> = new Set(['pro', 'premium', 'internal'])
 /**
  * The site's one reading of "Pro" from the account's access, shared with the account page. It is the
  * platform's own (`market_reader` in finance-backend `app/platform_authorization.py`): the account can
- * use something, and its plan is not Free. An account with no plan holds what it can use from a Stripe
- * subscription, so it is Pro too. No single feature says it: `research.ai` is in every plan.
+ * use something its plan can hold, and its plan is not Free. An account with no plan holds what it can
+ * use from a Stripe subscription, so it is Pro too. No single feature says it: `research.ai` is in every
+ * plan. A feature open to any account (`account_access`) says nothing about the plan, so it never counts.
  */
 export function isProAccess(access: Pick<PlatformAccess, 'features'>): boolean {
-  const decisions = Object.values(access.features)
+  const decisions = Object.values(access.features).filter((decision) => decision.reason !== 'account_access')
   const plan = decisions.find((decision) => decision.plan_key)?.plan_key
   return decisions.some((decision) => decision.allowed) && (!plan || PRO_PLANS.has(plan))
 }
