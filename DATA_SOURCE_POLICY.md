@@ -41,7 +41,7 @@ Classify missing support before proposing an endpoint:
 - signal intent → `finance-strategy-lab`
 - realized simulated validation → `finance-backtest`
 - experiment lineage → `finance-research-orchestrator`
-- eligibility/activation → `finance-model-registry`
+- eligibility/activation → `finance-backend`, module `app/registry_domain`
 - HTTP exposure → `finance-backend`
 - deployment/runtime composition → `finance-infra`
 - frontend consumption/state → `finance-frontoffice`
