@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { CLERK_BROWSER, WITHOUT_CLERK_SECRET } from './e2e/clerk-browser'
 
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL?.trim()
 // The browser addresses the app server as localhost, and the app server does not
@@ -73,7 +74,7 @@ export default defineConfig({
       name: 'chromium',
       testIgnore: ['**/local/**', '**/setup/**'],
       dependencies: ['runtime'],
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], ...(WITHOUT_CLERK_SECRET ? { storageState: CLERK_BROWSER } : {}) },
     },
   ],
   // The fixture backend starts first: the market atlas page fetches its atlas
