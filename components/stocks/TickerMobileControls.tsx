@@ -8,7 +8,7 @@ import { Menu, Search } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import HeaderSearch from '@/components/HeaderSearch'
 import { useFeatureLinks } from '@/components/header-menu/feature-links'
-import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '@/components/header-menu/header-menus'
+import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS, visitorMenus } from '@/components/header-menu/header-menus'
 import { buttonClass } from '@/components/ui/Button'
 import styles from './TickerMobileControls.module.css'
 
@@ -43,6 +43,11 @@ export default function TickerMobileControls({
   const { isLoaded, isSignedIn } = useAuth()
   const { links, askLinks } = useFeatureLinks()
 
+  // The destinations behind a feature are asked for while the menu is open.
+  useEffect(() => {
+    if (menuOpen) askLinks()
+  }, [menuOpen, askLinks])
+
   // The search field takes the keyboard as soon as the dialog opens.
   useEffect(() => {
     if (!searchOpen) return
@@ -73,10 +78,7 @@ export default function TickerMobileControls({
         aria-label="Menu"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
-        onClick={() => {
-          askLinks()
-          setMenuOpen(true)
-        }}
+        onClick={() => setMenuOpen(true)}
         data-ticker-mobile-menu-trigger=""
       >
         <Menu size={20} strokeWidth={1.6} aria-hidden="true" />
@@ -118,7 +120,7 @@ export default function TickerMobileControls({
           ) : null}
 
           <nav className={styles.group} aria-label="Site">
-            {HEADER_MENUS.map((menu) => (
+            {(isSignedIn ? HEADER_MENUS : visitorMenus(links)).map((menu) => (
               <div key={menu.key} className={styles.section}>
                 <Link prefetch={false} href={menu.href} className={styles.sectionLink}>{menu.label}</Link>
                 <ul className={styles.tiles}>

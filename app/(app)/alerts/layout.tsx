@@ -17,7 +17,7 @@ export default async function AlertsLayout({ children }: { children: React.React
   try {
     context = await labContext()
   } catch (error) {
-    // Closed to this account: the site's 404, decided before anything is sent.
+    // Closed to this reader: the site's 404, or its sign-in once released, decided before anything is sent.
     unstable_rethrow(error)
     return <LabFrameFailure error={error} />
   }

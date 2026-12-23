@@ -62,7 +62,9 @@ function heights(page: Page) {
   }))
 }
 
-test('the panel is as tall as the menu it opens to', async ({ page }) => {
+test('the panel is as tall as the menu it opens to', async ({ page, context, baseURL }) => {
+  // No destination behind a feature arrives while the panel is measured.
+  await context.addCookies([{ name: 'model_lab_preview', value: 'access=closed', url: baseURL! }])
   await page.setViewportSize({ width: 1440, height: 900 })
   await visit(page, '/stocks/QAM')
   await trigger(page, 'Today').click()

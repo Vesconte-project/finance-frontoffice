@@ -86,6 +86,10 @@ test('the Model Lab, its API and the alerts inbox follow one feature, and so do 
   const lab = Object.entries({ ...PAGE_SURFACES, ...API_SURFACES })
     .filter(([path]) => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`) || path === ALERTS_PATH || path.startsWith('/api/model-lab/'))
   assert.ok(lab.length >= 19)
+  // It runs the Lab's jobs under the saved research address; the saved results themselves stay the reader's own.
+  assert.equal(surfaceOf('/dashboard/research/synthetic'), 'research.ai')
+  assert.equal(surfaceOf('/dashboard/research'), 'account')
+  assert.equal(surfaceOf('/dashboard/research/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11'), 'account')
   // `labContext` asks once, for the Lab's address, on behalf of all of them.
   for (const [path, surface] of lab) assert.equal(surface, 'research.ai', path)
   for (const link of Object.values(FEATURE_LINKS)) assert.equal(surfaceOf(link.href), 'research.ai', link.label)
@@ -115,6 +119,24 @@ test('a page behind a feature asks before it returns anything', () => {
   }
 })
 
+test('no loading shape is sent above a page behind a feature before something has asked', () => {
+  const folder = (file: string) => file.slice(0, file.lastIndexOf('/'))
+  const inside = (file: string, outer: string) => folder(file) === folder(outer) || file.startsWith(`${folder(outer)}/`)
+  const app = files('app')
+  const asking = app.filter((file) => file.endsWith('/layout.tsx') && /await (?:labContext|requireSurface)\(/.test(readFileSync(file, 'utf8')))
+  assert.ok(asking.length >= 2, 'the Lab and alerts layouts were not found')
+  let checked = 0
+  for (const page of app.filter((name) => name.endsWith('/page.tsx'))) {
+    const path = `/${page.split('/').slice(1, -1).filter((part) => !/^\(.*\)$/.test(part)).join('/')}`
+    if (!isFeature(PAGE_SURFACES[path as keyof typeof PAGE_SURFACES])) continue
+    checked += 1
+    // A `loading.tsx` sends a 200 at once: after it, a closed page can no longer answer 404 nor a released one redirect.
+    for (const loading of app.filter((file) => file.endsWith('/loading.tsx') && inside(page, file)))
+      assert.ok(asking.some((layout) => inside(loading, layout)), `${loading} answers before ${page} asks`)
+  }
+  assert.ok(checked >= 19)
+})
+
 test('a page behind a feature runs under the Clerk proxy, or its access could not be read', () => {
   const proxy = readFileSync('proxy.ts', 'utf8')
   for (const [path, surface] of Object.entries({ ...PAGE_SURFACES, ...API_SURFACES })) {
@@ -124,19 +146,24 @@ test('a page behind a feature runs under the Clerk proxy, or its access could no
   }
 })
 
-test('a feature is open only when the access answer says so', () => {
+test('a feature is open to an account, locked by its plan, or closed, as the access answer says', () => {
   const answer = (allowed: boolean, reason: string) => ({ features: { 'research.ai': { allowed, reason } } })
   assert.equal(featureState(answer(true, 'authorized'), 'research.ai'), 'open')
-  assert.equal(featureState(answer(false, 'feature_internal'), 'research.ai'), 'closed')
-  assert.equal(featureState(answer(false, 'entitlement_required'), 'research.ai'), 'closed')
-  // `feature_internal` closes whatever else the answer carries.
-  assert.equal(featureState(answer(true, 'feature_internal'), 'research.ai'), 'closed')
+  // The backend's two reasons for a closed feature close it whatever else the answer carries.
+  for (const reason of ['feature_internal', 'feature_qa']) {
+    assert.equal(featureState(answer(false, reason), 'research.ai'), 'closed')
+    assert.equal(featureState(answer(true, reason), 'research.ai'), 'closed')
+  }
+  // Every other refusal is about the account (finance-backend `AuthorizationStore._decision`).
+  for (const reason of ['entitlement_required', 'entitlement_expired', 'billing_stale', 'billing_unavailable', 'subscription_ineligible', 'policy_unconfigured', 'usage_policy_unconfigured'])
+    assert.equal(featureState(answer(false, reason), 'research.ai'), 'locked', reason)
   // Left out of the answer is closed; an answer that could not be read is neither.
   assert.equal(featureState({ features: {} }, 'research.ai'), 'closed')
   assert.equal(featureState(answer(true, 'authorized'), 'atlas.pro'), 'closed')
   assert.equal(featureState(null, 'research.ai'), 'unavailable')
-  // Only the literal `true` opens.
+  // Only the literal `true` opens, and a refusal with no reason says nothing about the feature.
   assert.equal(featureState({ features: { 'research.ai': { allowed: 'true', reason: 'authorized' } } }, 'research.ai'), 'closed')
+  assert.equal(featureState({ features: { 'research.ai': { allowed: false } } }, 'research.ai'), 'closed')
   assert.equal(new Set(FEATURE_KEYS).size, FEATURE_KEYS.length)
 })
 

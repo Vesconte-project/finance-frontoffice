@@ -14,6 +14,7 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Ranking completo | `/v1/rankings` | BFF, sessão + `rankings.read` |
 | Atlas semanal | `/v1/atlas`, `/v1/atlas/zones/{id}`, `/v1/atlas/companies/{ticker}` (`/weeks` e `/movement` só Pro) | SSR e BFF `/api/atlas*`, sessão opcional: sem sessão a projeção da regra 7 do backend; com sessão o mapa real da semana mais recente |
 | Conta/research/artefactos/billing | `/v1/me`, `/v1/accounts/*`, `/v1/research/*`, `/v1/artifacts/*`, `/v1/billing/*` | `/api/platform/*` ou SSR, sessão obrigatória |
+| Funcionalidades lançadas | `/v1/features` | SSR e BFF `/api/navigation`, sem sessão, um minuto em memória no servidor; ver `model-lab.md` |
 | Watchlist | `/v1/watchlist` | BFF, GET/POST/DELETE, owner da sessão |
 | AI e feedback | `/v1/ai-research/*` | BFF, sessão; geração também `research.ai` |
 | Model Lab (alvo, ainda não servido) | `/v1/model-lab/*` | BFF `/api/model-lab/*`, sessão; equipa com `research.internal.run`. Ver `docs/api/model-lab.md` |

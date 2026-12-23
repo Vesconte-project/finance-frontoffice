@@ -21,6 +21,8 @@ async function stubBackends(page: import('@playwright/test').Page) {
     })
   )
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+  // Nothing behind a feature is released: Today keeps its own length under the taps below it.
+  await page.route('**/api/navigation', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"links":[]}' }))
 }
 
 test.use(mobileContext)

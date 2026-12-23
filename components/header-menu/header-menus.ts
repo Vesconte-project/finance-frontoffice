@@ -61,6 +61,15 @@ export const HEADER_MENUS: HeaderMenuData[] = [
   },
 ]
 
+/**
+ * The site's menus for a reader with no session. Today is the only one a visitor has, so
+ * `featureLinks`, the destinations behind a feature that is released, come last in it.
+ */
+export function visitorMenus(featureLinks: readonly HeaderMenuTileData[]): HeaderMenuData[] {
+  if (featureLinks.length === 0) return HEADER_MENUS
+  return HEADER_MENUS.map((menu) => (menu.key === 'today' ? { ...menu, tiles: [...menu.tiles, ...featureLinks] } : menu))
+}
+
 /** A header destination with one place behind it: a link, not a menu. */
 export type HeaderLinkData = { key: string; label: string; href: string }
 

@@ -13,7 +13,7 @@ import {
   HeaderSearchTrigger,
   openSearchFromTrigger,
 } from '@/components/header-menu/HeaderSearchDisclosure'
-import { HEADER_LINKS, HEADER_MENUS, accountMenu, type HeaderMenuData } from '@/components/header-menu/header-menus'
+import { HEADER_LINKS, HEADER_MENUS, accountMenu, visitorMenus, type HeaderMenuData } from '@/components/header-menu/header-menus'
 import { useFeatureLinks } from '@/components/header-menu/feature-links'
 import { useHeaderDisclosure } from '@/components/header-menu/useHeaderDisclosure'
 import { cn } from '@/lib/utils'
@@ -36,7 +36,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const searchFieldRef = useRef<HTMLDivElement>(null)
 
   const menus = useMemo<HeaderMenuData[]>(() => {
-    if (!isSignedIn) return HEADER_MENUS
+    if (!isSignedIn) return visitorMenus(links)
     const identity = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined
     // The same mark the account trigger draws (HeaderAccountControl).
     const initial = (user?.firstName ?? identity ?? 'Account').trim().charAt(0).toUpperCase()
@@ -47,6 +47,12 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const { openKey, stage, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
   const searchOpen = openKey === SEARCH_KEY
   const menuOpen = !!openKey && !searchOpen
+
+  // The menu that lists the destinations behind a feature asks for them while it is open.
+  const linksMenu = isSignedIn ? 'account' : 'today'
+  useEffect(() => {
+    if (openKey === linksMenu) askLinks()
+  }, [openKey, linksMenu, askLinks])
 
   // Closing the search by any route (Cancel, outside tap, a menu) drops the
   // keyboard with it.
@@ -150,10 +156,7 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
             isHome={isHome}
             accountOpen={openKey === 'account'}
             controls={PANEL_ID}
-            onToggleAccount={(trigger, viaKeyboard) => {
-              if (openKey !== 'account') askLinks()
-              toggle('account', trigger, viaKeyboard)
-            }}
+            onToggleAccount={(trigger, viaKeyboard) => toggle('account', trigger, viaKeyboard)}
           />
         </div>
 

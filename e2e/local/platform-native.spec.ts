@@ -124,12 +124,18 @@ test('real Clerk identities receive internal accounts; Free and cross-account re
       { name: 'forest', model: 'random_forest_classifier', probability_threshold: 0.6 },
     ],
   } }, `native-${run}`)).status).toBe(403)
-  await page.goto('/dashboard/research/synthetic')
-  await expect(page.getByRole('heading', { name: 'Compare synthetic variants' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Submit synthetic comparison' })).toBeDisabled()
-  await expect(page.getByText('Research requires Pro access.')).toBeVisible()
-  await expect(page.getByText('No comparisons have been submitted for this account.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeEnabled()
+  // The comparison follows research.ai. Closed to this account, its address has no page; released, it says that it needs Pro.
+  const comparison = await page.goto('/dashboard/research/synthetic')
+  if (['feature_internal', undefined].includes(access.body.features['research.ai']?.reason)) {
+    expect(comparison?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page doesn’t exist')
+  } else {
+    await expect(page.getByRole('heading', { name: 'Compare synthetic variants' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Submit synthetic comparison' })).toBeDisabled()
+    await expect(page.getByText('Research requires Pro access.')).toBeVisible()
+    await expect(page.getByText('No comparisons have been submitted for this account.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeEnabled()
+  }
   mkdirSync('test-results/platform', { recursive: true })
   mkdirSync(`.platform-qa/${run}`, { recursive: true, mode: 0o700 })
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1366, 768], [1440, 900], [1920, 1080]]) {

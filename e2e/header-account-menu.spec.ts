@@ -268,6 +268,11 @@ test.describe('signed in', () => {
 })
 
 test.describe('signed out', () => {
+  // Nothing behind a feature is released, so Today holds the site's own destinations (e2e/feature-pages.spec.ts has the other case).
+  test.beforeEach(async ({ context, baseURL }) => {
+    await context.addCookies([{ name: 'model_lab_preview', value: 'access=closed', url: baseURL! }])
+  })
+
   for (const viewport of VIEWPORTS) {
     for (const colorScheme of SCHEMES) {
       test(`Correlation ${viewport.name} ${colorScheme}`, async ({ page }) => {
