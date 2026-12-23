@@ -120,6 +120,27 @@ for (const width of [320, 390, 820]) {
   })
 }
 
+test('a tap near the edge of a step’s mark opens the reason of that step', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+  await open(page, `${SINGLE}?tab=checks`, 'periods=left-out')
+  const marks = page.locator('[data-base-rate-steps] [data-missing-value] button')
+  await expect(marks).toHaveCount(5)
+  for (const mark of await marks.all()) {
+    await mark.scrollIntoViewIfNeeded()
+    const box = (await mark.boundingBox())!
+    for (const x of [box.x + 2, box.x + box.width - 2]) {
+      await page.touchscreen.tap(x, box.y + box.height / 2)
+      await expect(mark).toHaveAttribute('aria-describedby', /.+/)
+      await expect(page.getByRole('tooltip')).toHaveCount(1)
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('tooltip')).toHaveCount(0)
+    }
+  }
+  await context.close()
+})
+
 test('a set says on how many periods each variant was scored and why one failed', async ({ page }) => {
   await open(page, SET, 'periods=left-out;set=partial')
   const grid = page.locator('[data-setting-grid]')
