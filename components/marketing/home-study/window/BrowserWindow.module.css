@@ -1,0 +1,273 @@
+/* One line round it, one under the bar. The bar and the page are the same paper. */
+.window {
+  --edge: var(--line-strong);
+  --bar: 36px;
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: calc(var(--page-width) + 2px);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  transition: border-color 160ms ease;
+}
+
+/* ---- The bar ---- */
+
+.bar {
+  display: grid;
+  /* The address sits in the middle while it can, and never nearer the dots than 14px. */
+  grid-template-columns: minmax(64px, 1fr) minmax(0, auto) minmax(14px, 1fr);
+  align-items: center;
+  height: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+  padding-left: 14px;
+}
+
+.dots i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+}
+
+.address {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+/* The middle of a long address gives way, down to an ellipsis; then the last part; the site never. */
+.address span { flex: none; }
+
+.address .gives,
+.address .last {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.address .gives {
+  flex-shrink: 10000;
+  min-width: 1.4em;
+}
+
+.address .last {
+  color: var(--text);
+  text-decoration: underline transparent 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 160ms ease;
+}
+
+/* ---- Tabs: the open one is drawn in the same line as the bar's foot and leaves the page open below it ---- */
+
+.bar[data-tabbed] {
+  grid-template: 100% / auto minmax(0, 1fr) minmax(0, auto);
+  padding-top: 5px;
+  border-bottom-color: var(--edge);
+}
+
+.bar[data-tabbed] .address { padding-right: 16px; }
+
+.tabs {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-self: end;
+  height: var(--bar);
+  margin-bottom: -1px;
+  padding: 0 20px 0 16px;
+}
+
+.tab {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  height: 100%;
+  padding: 4px 16px 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+  transition: color 160ms ease;
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab:hover,
+.tab[aria-selected='true'] { color: var(--text); }
+
+.tab[aria-selected='true']::before {
+  position: absolute;
+  z-index: -1;
+  inset: 5px 0 6px;
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  content: '';
+}
+
+/* Its two feet turn out into the bar's line, which stops between them. */
+.foot {
+  position: absolute;
+  z-index: -1;
+  inset: auto -6px 0;
+  height: 6px;
+  border-bottom: 1px solid var(--bg);
+}
+
+.foot::before,
+.foot::after {
+  position: absolute;
+  bottom: -1px;
+  width: 7px;
+  height: 6px;
+  border: 0 solid var(--edge);
+  border-bottom-width: 1px;
+  content: '';
+}
+
+.foot::before {
+  left: 0;
+  border-right-width: 1px;
+  border-bottom-right-radius: 6px;
+}
+
+.foot::after {
+  right: 0;
+  border-left-width: 1px;
+  border-bottom-left-radius: 6px;
+}
+
+.tab[aria-selected='false'] + .tab[aria-selected='false']::before {
+  position: absolute;
+  top: calc(50% - 4px);
+  left: 0;
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+  content: '';
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -8px;
+}
+
+/* ---- The page ---- */
+
+.page {
+  overflow: hidden;
+  border-radius: 0 0 7px 7px;
+}
+
+.sheet > img { display: block; }
+
+/* In less room a page keeps its size. What shows of it is never flatter than the page itself, nor, unless
+   the page is, taller than five parts to four. */
+.window[data-fit='cut'] .page {
+  height: var(--page-height);
+  max-height: var(--window-cut, max(125cqi, 100cqi * var(--page-ratio)));
+}
+
+.window[data-fit='cut'] .sheet { width: var(--page-width); }
+
+.window[data-fit='cut'] .sheet > img {
+  width: var(--page-width);
+  max-width: none;
+  height: var(--page-height);
+}
+
+.window[data-fit='shrink'] .page { max-height: var(--window-cut, none); }
+
+.window[data-fit='shrink'] .sheet > img {
+  width: 100%;
+  height: auto;
+}
+
+/* The site's theme: the system's, unless the reader has set one. */
+.sheet > .inDark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .sheet > .inLight { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .sheet > .inDark { display: block; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .sheet > .inLight { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .sheet > .inDark { display: block; }
+
+/* ---- The whole window as one link; only the tabs stand above it ---- */
+
+.link {
+  display: block;
+  color: inherit;
+}
+
+.link::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  content: '';
+}
+
+.window .link:focus-visible { outline: none; }
+
+.window:has(.link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .window:has(.link:hover) { border-color: var(--text-muted); }
+  .window:has(.link:hover) .last { text-decoration-color: var(--line-strong); }
+}
+
+/* ---- Less room ---- */
+
+@container (max-width: 600px) {
+  .bar[data-tabbed] .address { display: none; }
+}
+
+@container (max-width: 480px) {
+  .address { font-size: 12px; }
+
+  .bar[data-tabbed] { grid-template-columns: minmax(0, 1fr); }
+  .bar[data-tabbed] .dots { display: none; }
+
+  .tabs { padding: 0 10px; }
+
+  .tab {
+    flex: 1 1 0;
+    padding-inline: 8px;
+  }
+}
+
+/* Room for a finger on each tab. */
+@media (pointer: coarse) {
+  .window:has(.tabs) { --bar: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window,
+  .tab,
+  .address .last { transition: none; }
+}

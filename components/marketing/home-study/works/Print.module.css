@@ -1,0 +1,23 @@
+.print { --ink: #6f83a3; }
+
+.print picture { display: contents; }
+
+.print img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--ink);
+}
+
+/* The site's theme: the system's, unless the reader has set one. */
+.print .dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .print { --ink: #2c3a4f; }
+  :global(:root:not([data-theme='light']):not(.light)) .print .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .print .dark { display: contents; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .print { --ink: #2c3a4f; }
+:global(:root:is([data-theme='dark'], .dark)) .print .light { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .print .dark { display: contents; }

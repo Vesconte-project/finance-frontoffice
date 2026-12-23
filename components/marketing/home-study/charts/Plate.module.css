@@ -1,0 +1,20 @@
+.plate { overflow: hidden; }
+
+.plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.plate picture { display: contents; }
+.plate .inDark { display: none; }
+
+/* The site's theme: the system's, unless the reader has set one. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .plate .inLight { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .plate .inDark { display: contents; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .plate .inLight { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .plate .inDark { display: contents; }

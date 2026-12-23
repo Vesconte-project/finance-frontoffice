@@ -1,0 +1,53 @@
+.states {
+  display: grid;
+  gap: 88px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 64px 24px 120px;
+}
+
+.states.states { background: var(--bg); }
+
+.states section { min-width: 0; }
+
+.states h2 {
+  margin: 0 0 16px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+/* The page's own gap between its two columns falls at 1028px. */
+.half { max-width: 1028px; }
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+  gap: 88px 48px;
+}
+
+.lines {
+  width: calc(100% - 88px);
+  margin: 40px 44px;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.lines :is(th, td) {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.lines td {
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+  .states { padding-inline: 20px; }
+}

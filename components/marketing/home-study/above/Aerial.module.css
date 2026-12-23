@@ -1,0 +1,23 @@
+.aerial {
+  overflow: hidden;
+  background: #14263c;
+}
+
+.aerial > img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The site's theme: the system's, unless the reader has set one. */
+.aerial > .dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .aerial > .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .aerial > .dark { display: block; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .aerial > .light { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .aerial > .dark { display: block; }

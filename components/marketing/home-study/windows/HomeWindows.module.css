@@ -1,0 +1,252 @@
+/* One deep blue ground, from the foot of the first screen to the footer. The windows and the paper are what is lit on it. */
+.ground {
+  --ground: #11254a;
+  --on-ground: var(--bg);
+  --on-ground-quiet: #a9b6cf;
+  position: relative;
+  overflow-x: clip;
+  background: var(--ground);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .ground {
+    --ground: #18294a;
+    --on-ground: var(--text);
+  }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .ground {
+  --ground: #18294a;
+  --on-ground: var(--text);
+}
+
+.column {
+  container-type: inline-size;
+  width: min(100% - 40px, 480px);
+  margin: 0 auto;
+  padding-top: 56px;
+}
+
+.title {
+  margin: 0;
+  color: var(--on-ground);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  line-height: 36px;
+}
+
+.title a {
+  color: inherit;
+  white-space: nowrap;
+}
+
+.title svg {
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--on-ground-quiet);
+  vertical-align: -1px;
+  transition: color 160ms ease;
+}
+
+.title a:hover svg { color: var(--on-ground); }
+
+.title a:focus-visible,
+.proof figcaption a:focus-visible {
+  outline: 2px solid var(--on-ground);
+  outline-offset: 4px;
+}
+
+.wide,
+.shades { display: none; }
+
+/* A phone's page fills the column, whatever its width. */
+.phone .window.window { max-width: none; }
+
+/*
+ * ---- The number and the page it was filed on ----
+ *
+ * On a phone the sheet keeps its names and its latest year and comes out from under the window, with its marked
+ * line below the site's number. Measures are parts of the column, 350 to its width.
+ */
+.proof {
+  --u: calc(100cqi / 350);
+  position: relative;
+  margin: 20px 0 0;
+}
+
+.number {
+  position: relative;
+  z-index: 1;
+}
+
+.sheet {
+  margin-top: -10px;
+  background: #fff;
+}
+
+.sheet img {
+  width: 100%;
+  height: auto;
+}
+
+/* A line of the network, from a number to the same number where it was filed. The ring stands at the site's. */
+.thread {
+  position: absolute;
+  z-index: 2;
+  top: calc(37px + var(--u) * 186 + 5px);
+  left: calc(var(--u) * 8);
+  width: calc(var(--u) * 6);
+  height: calc(var(--u) * 398.4 - 14px);
+  border: solid var(--accent);
+  border-width: 0 0 1px 1px;
+  pointer-events: none;
+}
+
+.thread::before {
+  position: absolute;
+  bottom: 100%;
+  left: -5px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  content: '';
+}
+
+.proof figcaption {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.proof figcaption a {
+  color: var(--on-ground-quiet);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--on-ground-quiet) 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+.proof figcaption a:hover {
+  color: var(--on-ground);
+  text-decoration-color: currentColor;
+}
+
+.proof figcaption svg {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: -2px;
+}
+
+/* ---- What is owed and what is paid: two windows with their feet on one line ---- */
+
+.pair {
+  padding: 80px 0 72px;
+}
+
+.pair .title { margin-bottom: 20px; }
+.pays { margin-top: 72px; }
+
+/* Room for a finger on each tab. */
+.owes .window.window.window { --bar: 44px; }
+
+/* ---- A wide screen ---- */
+
+@media (min-width: 1100px) {
+  .column {
+    width: min(100% - 48px, 1352px);
+    padding-top: 80px;
+  }
+
+  .title {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .phone,
+  .phoneOnly,
+  .sheet .phone { display: none; }
+
+  .wide { display: block; }
+
+  /*
+   * Everything is measured in parts of the column, 1352 to its width, so that the line holds at every size: the
+   * sheet's marked line (246.1 down it) lies at the height of the number (188 down the page, under a bar of 37px).
+   * The window stands in front of the sheet's empty left margin and covers none of its words.
+   */
+  .proof {
+    --u: calc(100cqi / 1352);
+    --line: calc(var(--u) * 246.1);
+    margin-top: 28px;
+  }
+
+  .number {
+    position: absolute;
+    top: calc(var(--line) - 37px - var(--u) * 188);
+    left: 0;
+    width: calc(var(--u) * 568);
+  }
+
+  .sheet {
+    width: calc(var(--u) * 824);
+    margin: 0 0 0 auto;
+  }
+
+  .thread {
+    top: var(--line);
+    left: calc(var(--u) * 322);
+    width: calc(var(--u) * 272.6);
+    height: 0;
+    border-width: 1px 0 0;
+  }
+
+  .thread::before {
+    top: -5px;
+    right: 100%;
+    bottom: auto;
+    left: auto;
+  }
+
+  .proof figcaption {
+    margin: 14px 0 0 calc(var(--u) * 528);
+    font-size: 14px;
+  }
+
+  .shades {
+    position: absolute;
+    top: calc(var(--line) + var(--u) * 424 + 16px);
+    display: block;
+    margin: 0;
+    color: var(--on-ground-quiet);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .pair {
+    --u: calc(100cqi / 1352);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 112px 0 104px;
+  }
+
+  .pair .title { margin-bottom: 24px; }
+  .owes { width: calc(var(--u) * 764); }
+
+  .pays {
+    width: calc(var(--u) * 480);
+    margin: 0;
+  }
+
+  .owes .window.window.window { --bar: 40px; }
+}
+
+@media (max-width: 359px) {
+  .title { font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title svg { transition: none; }
+}

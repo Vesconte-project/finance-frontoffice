@@ -1,0 +1,453 @@
+/*
+ * One scene after another: a title on the page's left line, a photograph, and in front of it the accounts of a
+ * company. The prints end in the page's own paper, so an empty sky has no edge.
+ */
+.works {
+  container-type: inline-size;
+  color: var(--text);
+
+  --left: max(24px, 50cqi - 676px);
+  --right: calc(100cqi - var(--left));
+}
+
+.works section {
+  position: relative;
+  background: var(--bg);
+}
+
+.works h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 36px;
+}
+
+.plate,
+.filed {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+
+.link:hover { text-decoration-color: var(--accent); }
+
+/* Which of a page's photographs shows: a wide screen's, a tablet's or a phone's. */
+.works .phone,
+.works .tablet { display: none; }
+
+@media (max-width: 999px) {
+  .works .wide { display: none; }
+  .works .tablet { display: revert; }
+}
+
+@media (max-width: 767px) {
+  .works .large,
+  .works .tablet { display: none; }
+  .works .phone { display: revert; }
+}
+
+.sheet {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+}
+
+.sheet img { display: block; }
+
+.number { margin: 0; }
+
+.number strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 500;
+  letter-spacing: -0.028em;
+  line-height: 56px;
+}
+
+.what {
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* A line of the network, from the number to where it was filed. The ring stands at the number. */
+.thread { pointer-events: none; }
+
+.thread::before {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  content: '';
+}
+
+/* ---- What Apple earns: they stand on the window, and the window stands in the bridge ---- */
+
+/* No ground of its own: the network of the first screen runs on behind the words, down to the iron. */
+.works .earns { background: none; }
+
+.strip {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 88px;
+  padding: 26px var(--left) 0;
+}
+
+.strip p {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.stand {
+  /* The toes of the last man are on line 1395 of the print's 1761, and the print is as wide as the page. */
+  --print: calc(100cqi * 1761 / 2880);
+  --foot: calc(100cqi * (1761 - 1395) / 2880);
+  position: relative;
+  display: flow-root;
+  background: var(--bg);
+}
+
+.stand .window {
+  position: relative;
+  width: min(1046px, 100cqi - 2 * var(--left));
+  margin: calc(-1 * var(--foot)) auto 0;
+}
+
+.stand .tablet { margin-inline: auto; }
+
+.works .earns .plate {
+  padding: 14px var(--left) 0;
+  background: var(--bg);
+}
+
+/* ---- The end is the beginning again ---- */
+
+.works .again {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 818px;
+  align-items: center;
+  padding: 56px var(--left);
+}
+
+.again > :last-child { margin: 0; }
+
+/* The first screen's field gives way to the bar's once the page scrolls. This one stays. */
+.works .again :global(.dock-search) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Its results open over the foot of the page. */
+:global([data-field-story]):has(.again:focus-within) { z-index: 21; }
+
+/* ---- Side by side ---- */
+
+@media (min-width: 1240px) {
+  .strip { grid-template-columns: minmax(0, 1fr) minmax(0, 714px); }
+
+  /* The photograph waits while the window rises through it, so there is iron on both sides of it to the end. */
+  .stand > :first-child {
+    position: sticky;
+    top: min(0px, 100svh - var(--print));
+  }
+
+  .stand .window { --window-cut: calc(100cqi * 794 / 1044); margin-bottom: 56px; }
+
+  /* ---- What Coca-Cola pays: the hall runs off the screen, the window stands at its door ---- */
+
+  .works .pays {
+    --from: calc(var(--left) + 354px);
+    border-top: 64px solid var(--bg);
+  }
+
+  .pays > :nth-child(2) { margin-left: var(--from); }
+
+  .pays > :nth-child(2) img {
+    height: 660px;
+    object-fit: cover;
+    object-position: 100% 30%;
+  }
+
+  /* The tops of the letters are level with the top of the picture. */
+  .pays h2 {
+    position: absolute;
+    top: -6px;
+    left: var(--left);
+  }
+
+  .pays .window {
+    --window-cut: 610px;
+    position: relative;
+    width: 568px;
+    margin: -580px 0 0 var(--left);
+  }
+
+  .pays .plate {
+    position: absolute;
+    top: 674px;
+    left: calc(var(--left) + 592px);
+  }
+
+  /* ---- Where it says so: the number and the line it was filed on ---- */
+
+  .works .source {
+    /* The sheet ends on the column. Its marked line is 244 down, and starts 66 in. */
+    --sheet: calc(var(--right) - 818px);
+    height: calc(812px + 64px);
+    border-top: 64px solid var(--bg);
+  }
+
+  .source h2 {
+    position: absolute;
+    top: -6px;
+    left: var(--left);
+  }
+
+  .source .link {
+    position: absolute;
+    top: 34px;
+    left: var(--left);
+  }
+
+  .sheet {
+    position: absolute;
+    top: 0;
+    left: var(--sheet);
+    width: 818px;
+    height: 780px;
+  }
+
+  .source .number {
+    position: absolute;
+    z-index: 1;
+    top: 217px;
+    left: var(--left);
+    display: flex;
+    align-items: center;
+    width: calc(var(--sheet) + 67px - var(--left));
+    height: 56px;
+  }
+
+  .thread {
+    position: relative;
+    flex: 1;
+    height: 0;
+    margin-left: 25px;
+    border: 0 solid var(--accent);
+    border-top-width: 1px;
+  }
+
+  .thread::before {
+    top: -5px;
+    right: 100%;
+  }
+
+  .what {
+    position: absolute;
+    top: 58px;
+    left: 0;
+  }
+
+  /* The works stand on the foot of the sheet and run off the screen. */
+  .source > :nth-child(2) {
+    position: absolute;
+    top: 332px;
+    left: 0;
+    width: var(--sheet);
+  }
+
+  .source > :nth-child(2) img {
+    height: 448px;
+    object-fit: cover;
+    object-position: 34% 62%;
+  }
+
+  .source .plate,
+  .source .filed { position: absolute; top: 794px; }
+
+  .source .plate { left: var(--left); width: calc(var(--sheet) - var(--left) - 24px); }
+  .source .filed { left: var(--sheet); }
+}
+
+/* ---- What Microsoft owes: the jetty ends where the column does, and the window stands on the calm water ---- */
+
+/* Its title stands beside it once there is room for the two. */
+@media (min-width: 1380px) {
+  .works .owes {
+    /* The jetty's end is on column 2716 of the print's 2880. */
+    --across: calc(var(--right) * 2880 / 2716);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1082px);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 24px;
+    padding: 8px var(--left) 0;
+    overflow: clip;
+  }
+
+  .owes > :nth-child(2) {
+    grid-area: 1 / 1 / 2 / 3;
+    width: var(--across);
+    margin-left: calc(-1 * var(--left));
+  }
+
+  .owes .window,
+  .owes h2 { margin-top: calc(var(--across) * (488 - 591) / 2880); }
+
+  .owes .window { position: relative; grid-area: 2 / 2 / 4; }
+
+  .works .owes h2 {
+    position: relative;
+    grid-area: 2 / 1;
+    padding-top: 26px;
+  }
+
+  .owes .plate { grid-area: 3 / 1; align-self: end; }
+  .owes .plate span { display: block; }
+}
+
+@media (min-width: 1240px) and (max-width: 1379px) {
+  /* The plate under the site takes a second line. */
+  .works .source { height: calc(832px + 64px); }
+
+  .works .owes { padding-top: 64px; }
+  .owes h2 { margin: 0 var(--left) 24px; }
+
+  .owes .window {
+    position: relative;
+    width: 1082px;
+    margin: calc(-100cqi * 94 / 2880) var(--left) 0 auto;
+  }
+
+  .owes .plate { padding: 14px var(--left) 0; }
+}
+
+/* ---- One under the other: the title, the picture to both edges, and in front of its foot the window ---- */
+
+@media (max-width: 1239px) {
+  .works section { padding-top: 88px; }
+  .works .earns { padding-top: 0; }
+
+  .works section > h2 { margin: 0 var(--left) 24px; }
+  .works section > .window { position: relative; margin-inline: var(--left); }
+  .works section > .plate { padding: 14px var(--left) 0; }
+
+  .works .owes .window { margin-top: calc(-100cqi * 94 / 2880); }
+  .works .pays .window { --window-cut: 610px; margin-top: -240px; }
+
+  .source {
+    --sheet: min(818px, 100cqi - 2 * var(--left));
+    /* The marked line: how far down the sheet, and how far in. */
+    --line-top: calc(var(--sheet) * 244 / 816);
+    --line-left: calc(var(--sheet) * 66 / 816);
+  }
+
+  .source > :nth-child(2) img {
+    height: 480px;
+    object-fit: cover;
+    object-position: 50% 62%;
+  }
+
+  .source .number {
+    position: relative;
+    z-index: 1;
+    margin: 48px var(--left) 0;
+  }
+
+  .number strong { display: block; }
+
+  .what { display: block; margin-top: 4px; }
+
+  .thread {
+    position: absolute;
+    top: calc(100% + 17px);
+    left: calc(var(--line-left) / 2);
+    width: calc(var(--line-left) / 2 + 1px);
+    height: calc(40px - 17px + var(--line-top));
+    border: 0 solid var(--accent);
+    border-width: 0 0 1px 1px;
+  }
+
+  .thread::before {
+    bottom: 100%;
+    left: -5px;
+  }
+
+  .sheet {
+    width: var(--sheet);
+    margin: 40px var(--left) 0;
+    aspect-ratio: 818 / 780;
+  }
+
+  .sheet img { width: 100%; height: auto; }
+
+  .filed { margin: 14px var(--left) 0; }
+  .source .link { margin: 8px var(--left) 0; }
+
+  .works .again { display: block; padding: 72px var(--left); }
+  .works section.again > h2 { margin: 0 0 20px; }
+}
+
+@media (max-width: 999px) {
+  .owes .window { --window-cut: 682px; }
+}
+
+@media (max-width: 767px) {
+  .works { --left: 20px; }
+  .works h2 { font-size: 28px; line-height: 32px; }
+  .works section { padding-top: 72px; }
+  .works section > h2 { margin-bottom: 20px; }
+
+  .strip { display: block; height: auto; padding: 32px 20px 24px; }
+  .strip p { margin-top: 6px; font-size: 16px; line-height: 24px; text-wrap: balance; }
+
+  .works .window { width: min(350px, 100cqi - 40px); }
+  .stand .window { --window-cut: 562px; margin-top: calc(-100cqi * (1609 - 1384) / 1170); }
+  .works .owes .window { --window-cut: 624px; margin-top: calc(-100cqi * 100 / 1170); }
+  .works .pays .window { --window-cut: 489px; margin-top: -112px; }
+
+  .source { --sheet: min(350px, 100cqi - 40px); --line-top: 119px; --line-left: 14px; }
+  .source > :nth-child(2) img { height: auto; }
+  .number strong { font-size: 44px; line-height: 48px; }
+  .sheet { padding: 20px 0 18px; aspect-ratio: auto; }
+
+}
+
+/* ---- The night ---- */
+
+/* Paper by lamplight. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .sheet { background: #e6e8ec; }
+  :global(:root:not([data-theme='light']):not(.light)) .sheet img { mix-blend-mode: multiply; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .sheet { background: #e6e8ec; }
+:global(:root:is([data-theme='dark'], .dark)) .sheet img { mix-blend-mode: multiply; }
+
+@media (prefers-reduced-motion: reduce) {
+  .stand > :first-child { position: static; }
+}
