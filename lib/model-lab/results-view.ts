@@ -1,4 +1,4 @@
-import type { CheckFamilies, FamilyCheck, FamilyCheckId, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestResults, UnscoredTail, Variant, VariantDetail } from './contract'
+import type { CheckFamilies, FamilyCheck, FamilyCheckId, GuardState, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestResults, UnscoredTail, Variant, VariantDetail } from './contract'
 import { formatFullDay } from '../format-date'
 import { formatParam, paramById } from './params'
 import { reasonText, reasonWord } from './results'
@@ -185,10 +185,16 @@ export function costBar(stress: StressBlock | null | undefined): CostBar | null 
 /* ---------- checks: the board's rows, glyphs and words ---------- */
 
 /** The board's four marks (RunReport-Checks key): ✓ holds, a short rule for unclear (drawn, not a dash character), × does not hold, ○ not run. */
-export type Glyph = 'holds' | 'unclear' | 'does_not_hold' | 'not_run' | 'measured'
-/** `measured`: a served measure with no served verdict (the fluke chance): a quiet dot, never a ✓ or ×. */
-export const GLYPH_WORD: Readonly<Record<Glyph, string>> = { holds: 'Holds', unclear: 'Unclear', does_not_hold: 'Does not hold', not_run: 'Not run', measured: 'Measured' }
-export const GLYPH_CHAR: Readonly<Record<Glyph, string>> = { holds: '✓', unclear: '', does_not_hold: '×', not_run: '○', measured: '·' }
+export type Glyph = 'holds' | 'unclear' | 'does_not_hold' | 'not_run' | 'measured' | 'does_not_apply'
+/**
+ * `measured`: a served measure with no served verdict (the fluke chance); `does_not_apply`: a guard
+ * this run has no use for (no benchmark). Both are a quiet dot, never a ✓ or ×; the word tells them apart.
+ */
+export const GLYPH_WORD: Readonly<Record<Glyph, string>> = { holds: 'Holds', unclear: 'Unclear', does_not_hold: 'Does not hold', not_run: 'Not run', measured: 'Measured', does_not_apply: 'Does not apply' }
+export const GLYPH_CHAR: Readonly<Record<Glyph, string>> = { holds: '✓', unclear: '', does_not_hold: '×', not_run: '○', measured: '·', does_not_apply: '·' }
+
+/** The mark of one guard, by its served state. */
+export const GUARD_GLYPH: Readonly<Record<GuardState, Glyph>> = { holds: 'holds', does_not_hold: 'does_not_hold', not_evaluated: 'not_run', not_applicable: 'does_not_apply' }
 
 /** Each check's row name on the board (four words at most). */
 export const BOARD_CHECK_NAME: Readonly<Record<FamilyCheckId, string>> = {

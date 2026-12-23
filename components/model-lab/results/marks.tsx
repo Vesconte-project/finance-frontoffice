@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 /** One check glyph (✓ – × ○), ink only, its word for assistive technology. */
 export function GlyphMark({ glyph, className }: { glyph: Glyph; className?: string }) {
   return (
-    <span role="img" aria-label={GLYPH_WORD[glyph]} data-glyph={glyph} className={cn('inline-flex w-4 shrink-0 items-center justify-center font-mono text-[13px] leading-none', glyph === 'not_run' || glyph === 'measured' ? 'text-content-muted' : 'text-content-primary', className)}>
+    <span role="img" aria-label={GLYPH_WORD[glyph]} data-glyph={glyph} className={cn('inline-flex w-4 shrink-0 items-center justify-center font-mono text-[13px] leading-none', glyph === 'not_run' || glyph === 'measured' || glyph === 'does_not_apply' ? 'text-content-muted' : 'text-content-primary', className)}>
       {glyph === 'unclear' ? <span aria-hidden="true" className="block h-[1.5px] w-2 bg-current" /> : GLYPH_CHAR[glyph]}
     </span>
   )
