@@ -20,10 +20,12 @@ import {
   BENCHMARK_OPTIONS,
   CONDITION_OPTIONS,
   DOES_OPTIONS,
+  WHO_FAMILY,
   WHO_OPTIONS,
   type DoesKey,
   type Option,
   type ThesisSentence,
+  type WhoKey,
 } from './thesis-sentence'
 
 /*
@@ -122,8 +124,8 @@ export function bindingOf(setting: CapabilitySetting): Binding {
 /**
  * Settings each step draws with its own control rather than the generic editor (`search`: the model
  * settings' switch, ENG-836). `who` (the
- * sentence's stock style) is served without labels and drawn on no board: it keeps its value
- * and is never shown as a raw id.
+ * sentence's stock style) is served without labels and drawn on no board: it follows the
+ * chosen families (`whoOfFamilies`) and is never shown as a raw id.
  */
 const OWN_CONTROL = new Set(['label', 'universe', 'families', 'hyper', 'search', 'rigor', 'holdout', 'diagnostics', 'reuse_test_id', 'register_candidate', 'who'])
 
@@ -362,6 +364,24 @@ export function initialFamilies(capabilities: Capabilities): string[] {
   return capabilities.features.families
     .filter((f) => f.availability.state === 'available' && (FAMILIES as readonly string[]).includes(f.id))
     .map((f) => f.id)
+}
+
+/** The families a draft trains on: the platform adds the family of `who` to the ones sent. */
+export function trainedFamilies(who: WhoKey, families: readonly string[]): string[] {
+  const own = WHO_FAMILY[who]
+  return own === null || families.includes(own) ? [...families] : [own, ...families]
+}
+
+/**
+ * The `who` a draft sends, so the platform trains on the chosen families and no other: the starting
+ * one while its family is chosen, else the first chosen family's, in catalogue order. With no family
+ * chosen none fits, and the composer holds the run until one is.
+ */
+export function whoOfFamilies(start: WhoKey, families: readonly string[]): WhoKey {
+  const own = WHO_FAMILY[start]
+  if (own === null || families.includes(own)) return start
+  const first = FAMILIES.find((family) => families.includes(family))
+  return WHO_OPTIONS.find((o) => WHO_FAMILY[o.key] === first)?.key ?? start
 }
 
 /** Whether a family can be chosen: served available and known to today's draft. */

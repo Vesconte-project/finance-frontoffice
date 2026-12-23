@@ -25,14 +25,17 @@ import {
   splitSettings,
   stepIndex,
   stepSearch,
+  trainedFamilies,
   universePhrase,
+  whoOfFamilies,
   appliedValues,
   childSettings,
   shownValues,
 } from '../lib/model-lab/composer-steps'
 import { POSITION_SETTINGS } from '../lib/model-lab/composer-board'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
-import { countCombinations, defaultValues, formatParam, formatValue } from '../lib/model-lab/params'
+import { FAMILIES, countCombinations, defaultValues, formatParam, formatValue } from '../lib/model-lab/params'
+import { DEFAULT_SENTENCE, WHO_FAMILY, WHO_OPTIONS } from '../lib/model-lab/thesis-sentence'
 
 /*
  * FO-3 (N-decisions §10.3): the composer as a stepper, drawn from the capabilities payload.
@@ -262,6 +265,32 @@ test('a new draft starts with the available families the draft can carry', () =>
   const families = initialFamilies(c)
   assert.ok(families.length > 0)
   for (const id of families) assert.equal(c.features.families.find((f) => f.id === id)?.availability.state, 'available')
+})
+
+/** What the platform trains on (finance-backend `model_lab_compiler._families`): the family of `who`, then the draft's. */
+const platformTrains = (who: keyof typeof WHO_FAMILY, families: readonly string[]) => new Set([WHO_FAMILY[who], ...families].filter((f) => f !== null))
+
+test('a run trains on the chosen families and no other, whatever the thesis started from', () => {
+  const chosen = [...FAMILIES.map((f) => [f]), ['Volatility', 'Liquidity'], ['Liquidity', 'Volatility'], [...FAMILIES]]
+  for (const { key: start } of WHO_OPTIONS) {
+    for (const families of chosen) assert.deepEqual(platformTrains(whoOfFamilies(start, families), families), new Set(families), `${start}: ${families.join(', ')}`)
+  }
+})
+
+test('the kind of stock changes only when its family is removed, and comes back with it', () => {
+  const start = DEFAULT_SENTENCE.who
+  assert.equal(whoOfFamilies(start, ['Volatility', 'Momentum']), 'momentum')
+  assert.equal(whoOfFamilies(start, ['Volatility', 'Liquidity']), 'lowvol')
+  // The order of the clicks does not decide it.
+  assert.equal(whoOfFamilies(start, ['Liquidity', 'Volatility']), 'lowvol')
+  assert.equal(whoOfFamilies(start, ['Liquidity']), 'liquid')
+  assert.equal(whoOfFamilies('earnings', ['Liquidity']), 'earnings')
+})
+
+test('the families a thesis or an earlier run opens with are the ones that train', () => {
+  assert.deepEqual(trainedFamilies('momentum', ['Volatility']), ['Momentum', 'Volatility'])
+  assert.deepEqual(trainedFamilies('momentum', ['Volatility', 'Momentum']), ['Volatility', 'Momentum'])
+  assert.deepEqual(trainedFamilies('earnings', ['Volatility']), ['Volatility'])
 })
 
 /* ---------- jobs ---------- */
