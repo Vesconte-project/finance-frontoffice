@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MIN_FRAMES, judgeOpening } from '../components/header-menu/backdrop-cost'
-import { ACCOUNT_MENU_TILES, HEADER_MENUS } from '../components/header-menu/header-menus'
+import { headerPlace, setHeaderPlace } from '../components/header-menu/header-place'
+import { ACCOUNT_MENU_TILES, HEADER_MENUS, accountMenu } from '../components/header-menu/header-menus'
 import { clearMenu, emptyStage, settleMenu, showMenu } from '../components/header-menu/menu-stage'
+import { FEATURE_LINKS } from '../lib/navigation'
 
 const frames = (count: number, ms: number) => Array.from({ length: count }, () => ms)
 
@@ -19,7 +21,8 @@ test('an opening is judged on enough frames, and only most of them slow makes it
 })
 
 test('every header destination has a mark and a line of at most four words', () => {
-  for (const tiles of [...HEADER_MENUS.map((menu) => menu.tiles), ACCOUNT_MENU_TILES]) {
+  // The account menu at its longest: every destination behind a feature open.
+  for (const tiles of [...HEADER_MENUS.map((menu) => menu.tiles), accountMenu(undefined, undefined, Object.values(FEATURE_LINKS)).tiles]) {
     const firstWords = new Set<string>()
     for (const tile of tiles) {
       assert.ok(tile.glyph, tile.label)
@@ -31,6 +34,24 @@ test('every header destination has a mark and a line of at most four words', () 
     // Siblings never start with the same word, so the first word tells them apart.
     assert.equal(firstWords.size, tiles.length)
   }
+})
+
+test('the account menu lists a destination behind a feature only when the server sent it', () => {
+  const labels = (links?: Parameters<typeof accountMenu>[2]) => accountMenu('a@example.com', undefined, links).tiles.map((tile) => tile.label)
+  assert.deepEqual(labels(), ['Watchlist', 'Research'])
+  assert.deepEqual(labels(Object.values(FEATURE_LINKS)), ['Watchlist', 'Research', 'Alerts', 'Model Lab'])
+  assert.equal(ACCOUNT_MENU_TILES.length, 2)
+})
+
+test('a page behind a feature names itself in the header, and takes its name back when it goes', () => {
+  const leaveLab = setHeaderPlace(FEATURE_LINKS.lab)
+  assert.equal(headerPlace()?.label, 'Model Lab')
+  // The next page can arrive before the last one goes: the later name stays.
+  const leaveAlerts = setHeaderPlace(FEATURE_LINKS.alerts)
+  leaveLab()
+  assert.equal(headerPlace()?.label, 'Alerts')
+  leaveAlerts()
+  assert.equal(headerPlace(), null)
 })
 
 const today = { key: 'today' }

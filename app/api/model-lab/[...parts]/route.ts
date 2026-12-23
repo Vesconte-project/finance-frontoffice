@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
+import { surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -43,9 +44,17 @@ async function readBody(request: NextRequest): Promise<unknown> {
 
 async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
   try {
+    // Before the path or the body is read: outside the feature this route does not exist.
+    const access = await surfaceAccess('/api/model-lab/[...parts]')
+    if (access.state !== 'open') {
+      // A session that ended or lapsed keeps its own answer, so an open Lab page can ask to sign in again.
+      if (access.signedOut) return NextResponse.json({ error: 'unauthenticated' }, { status: 401, headers: HEADERS })
+      if (access.state === 'closed') return new NextResponse(null, { status: 404, headers: HEADERS })
+      return failure(new ModelLabError('unavailable', access.retryAfter))
+    }
     const { parts } = await context.params
     const body = await readBody(request)
-    const { source } = await openModelLab()
+    const { source } = await openModelLab(access.session)
     const result = await handleModelLabRequest(source, {
       method: request.method as BffMethod,
       parts,

@@ -21,6 +21,7 @@ import { removalsShown } from '@/lib/model-lab/removals'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
 import { evidenceDocumentTitle, leadVariant, runDayTitle, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
+import { surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
 const one = (x: string | string[] | undefined) => (typeof x === 'string' && x ? x : null)
@@ -42,7 +43,8 @@ const readThesis = cache(async (thesisId: string) => {
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const [{ id }, query] = await Promise.all([params, searchParams])
   const page = one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null
-  if (!page || !isUuid(id)) return { title: RUN.title }
+  const run = await surfaceMetadata('/lab/runs/[id]', { title: RUN.title })
+  if (!page || !isUuid(id)) return run
   const results = await readResults(id)
   const thesis = results.ok ? await readThesis(results.data.thesisId) : null
   return { title: evidenceDocumentTitle(page, (thesis?.ok ? runDayTitle(thesis.data.tests, id) : null) ?? RUN.title) }
@@ -61,8 +63,8 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const query = await searchParams
   const variantId = one(query.variant)
   const back = { href: labHref.home(), label: 'All theses' }
-  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { source, viewer, mode } = await labContext()
+  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const results = await readResults(id)
 
   if (!results.ok) {

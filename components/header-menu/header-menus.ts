@@ -1,5 +1,3 @@
-import { ALERTS_PATH, LAB_BASE, LAB_TITLE } from '../../lib/model-lab/ia'
-
 /** The static mark beside each destination (HeaderMenuGlyph). */
 export type HeaderMenuGlyphName =
   | 'long-term'
@@ -70,23 +68,23 @@ export const HEADER_LINKS: HeaderLinkData[] = [
   { key: 'correlation', label: 'Correlation', href: '/markets/network' },
 ]
 
-/* Alerts are a site place, `/alerts`, listed only there; the Model Lab produces them
-   and links into it filtered. No counts: no contract serves one, and fetching each
-   list from the header to count it would add requests to every signed-in page.
-   Both addresses come from lib/model-lab/ia.ts. */
+/* What every signed-in reader has. A destination behind a feature is not written here,
+   where every browser would receive it: lib/navigation.ts holds those, and the menu adds
+   the ones the server lists for the account (feature-links.ts). No counts: no contract
+   serves one, and fetching each list from the header to count it would add requests to
+   every signed-in page. */
 export const ACCOUNT_MENU_TILES: HeaderMenuTileData[] = [
   { label: 'Watchlist', href: '/dashboard/watchlist', description: 'Companies you follow', glyph: 'watchlist' },
   { label: 'Research', href: '/dashboard/research', description: 'Saved AI research', glyph: 'research' },
-  { label: 'Alerts', href: ALERTS_PATH, description: 'Thesis and panel changes', glyph: 'alerts' },
-  { label: LAB_TITLE, href: LAB_BASE, description: 'Test ideas on history', glyph: 'lab' },
 ]
 
 /**
  * The account menu. `identity` is the viewer's email or username, when Clerk has
  * one. Signing out lives on the account page, not here: a press meant for a
- * destination never ends the session (founder, 2026-12-06).
+ * destination never ends the session (founder, 2026-12-06). `featureLinks` are the
+ * destinations behind a feature that are open to this account.
  */
-export function accountMenu(identity?: string, avatar?: HeaderAvatar): HeaderMenuData {
+export function accountMenu(identity?: string, avatar?: HeaderAvatar, featureLinks: readonly HeaderMenuTileData[] = []): HeaderMenuData {
   return {
     key: 'account',
     label: 'Account',
@@ -94,7 +92,7 @@ export function accountMenu(identity?: string, avatar?: HeaderAvatar): HeaderMen
     hrefLabel: 'Manage account',
     identity: identity?.trim() || undefined,
     avatar,
-    tiles: ACCOUNT_MENU_TILES,
+    tiles: [...ACCOUNT_MENU_TILES, ...featureLinks],
     kind: 'account',
   }
 }

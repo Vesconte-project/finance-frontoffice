@@ -9,6 +9,7 @@ import { FOOTER_LINKS } from '../components/marketing/site-config'
 import { allStockResearchItems, stockResearchHref, stockResearchPrimaryItems } from '../components/stocks/stock-nav-config'
 import { INDEXABLE_PAGES, publicSitemap } from '../lib/crawl-policy'
 import { ALERTS_PATH, LAB_BASE } from '../lib/model-lab/ia'
+import { FEATURE_LINKS } from '../lib/navigation'
 
 const files = (directory: string): string[] => readdirSync(directory, { recursive: true, encoding: 'utf8' })
   .map((name) => join(directory, name).replaceAll('\\', '/'))
@@ -57,8 +58,7 @@ test('every menu, footer, ticker tab and sitemap entry opens a classified page',
     ...ACCOUNT_MENU_TILES.map((tile) => tile.href),
     ...FOOTER_LINKS.map((link) => link.href),
     ...allStockResearchItems.map((item) => stockResearchHref('AAPL', item)),
-    ALERTS_PATH,
-    LAB_BASE,
+    ...Object.values(FEATURE_LINKS).map((link) => link.href),
   ]
   for (const href of entries) assert.notEqual(surfaceOf(href), null, href)
   // The sitemap and the ticker tabs are what an anonymous reader is sent to: always a public page.
@@ -74,7 +74,45 @@ test('every link written in the home, the marketing pages, the header and the fo
       // A `${value}` inside an address stands for one segment.
       .map((match) => ({ file, href: match[2].replace(/\$\{[^}]*\}/g, 'x') })))
   assert.ok(links.some(({ file }) => file.startsWith('components/marketing/Home')), 'the home links were not found')
-  for (const { file, href } of links) assert.notEqual(surfaceOf(href), null, `${file}: ${href}`)
+  for (const { file, href } of links) {
+    const surface = surfaceOf(href)
+    assert.notEqual(surface, null, `${file}: ${href}`)
+    // Written here, it would reach every browser: a link behind a feature lives in lib/navigation.ts.
+    assert.ok(surface && !isFeature(surface), `${file}: ${href} is behind a feature`)
+  }
+})
+
+test('the Model Lab, its API and the alerts inbox follow one feature, and so do their links', () => {
+  const lab = Object.entries({ ...PAGE_SURFACES, ...API_SURFACES })
+    .filter(([path]) => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`) || path === ALERTS_PATH || path.startsWith('/api/model-lab/'))
+  assert.ok(lab.length >= 19)
+  // `labContext` asks once, for the Lab's address, on behalf of all of them.
+  for (const [path, surface] of lab) assert.equal(surface, 'research.ai', path)
+  for (const link of Object.values(FEATURE_LINKS)) assert.equal(surfaceOf(link.href), 'research.ai', link.label)
+  for (const tile of [...ACCOUNT_MENU_TILES, ...HEADER_MENUS.flatMap((menu) => menu.tiles)]) assert.ok(!isFeature(surfaceOf(tile.href)!), tile.label)
+})
+
+test('a page behind a feature asks before giving its title, for its own address', () => {
+  for (const file of files('app').filter((name) => name.endsWith('/page.tsx'))) {
+    const path = `/${file.split('/').slice(1, -1).filter((part) => !/^\(.*\)$/.test(part)).join('/')}`
+    const source = readFileSync(file, 'utf8')
+    if (isFeature(PAGE_SURFACES[path as keyof typeof PAGE_SURFACES])) assert.ok(source.includes(`surfaceMetadata('${path}', `), file)
+    else assert.ok(!source.includes('surfaceMetadata('), file)
+  }
+})
+
+test('a page behind a feature asks before it returns anything', () => {
+  for (const file of files('app').filter((name) => name.endsWith('/page.tsx'))) {
+    const path = `/${file.split('/').slice(1, -1).filter((part) => !/^\(.*\)$/.test(part)).join('/')}`
+    if (!isFeature(PAGE_SURFACES[path as keyof typeof PAGE_SURFACES])) continue
+    const source = readFileSync(file, 'utf8')
+    const page = source.slice(source.indexOf('export default'))
+    // The Lab home sends its loading shapes while it asks, as a `loading.tsx` does: no link in them.
+    if (path === LAB_BASE && /^[^{]*\{\s*return \(\s*<Suspense fallback=\{<HomeSkeleton \/>\}>\s*<HomeBody \/>\s*<\/Suspense>/.test(page)) continue
+    const asked = page.search(/await (?:labContext|requireSurface)\(/)
+    assert.ok(asked > 0, `${file} never asks`)
+    assert.doesNotMatch(page.slice(0, asked), /\breturn\b/, `${file} returns before it asks`)
+  }
 })
 
 test('a page behind a feature runs under the Clerk proxy, or its access could not be read', () => {

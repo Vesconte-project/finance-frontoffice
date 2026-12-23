@@ -12,8 +12,11 @@ import { jobName } from '@/lib/model-lab/compare'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { MEASURE_NOT_SERVED } from '@/lib/model-lab/model-groups'
 import { isModelId, proposalState, type ModelCard } from '@/lib/model-lab/models'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Model' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/models/[id]', { title: 'Model' })
+}
 export const dynamic = 'force-dynamic'
 
 function proposeState(card: ModelCard): ProposeState | null {
@@ -33,8 +36,8 @@ function proposeState(card: ModelCard): ProposeState | null {
 export default async function ModelPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const back = { href: labHref.models(), label: LAB_NAV.models }
-  if (!isModelId(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { source } = await labContext()
+  if (!isModelId(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const card = await load(() => source.getModel(id))
   if (!card.ok) return <Problem error={card.error} back={back} />
   const c = card.data

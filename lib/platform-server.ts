@@ -1,4 +1,5 @@
 import 'server-only'
+import { cache } from 'react'
 import { backendOriginHeaders } from './backend-origin'
 import { auth } from '@clerk/nextjs/server'
 import { headers } from 'next/headers'
@@ -76,7 +77,8 @@ export async function platformSession() {
   }
 }
 
-export async function platformAccess() {
+/** The account's access answer, read once per rendered request: a page, its layout and its data ask for the same one. */
+export const platformAccess = cache(async () => {
   const session = await platformSession()
   let phase: PlatformSessionPhase = 'access_request'
   try {
@@ -92,4 +94,4 @@ export async function platformAccess() {
     reportPlatformSessionFailure(phase, error)
     throw error
   }
-}
+})

@@ -7,7 +7,23 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 | Variable | Effect |
 |---|---|
 | `MODEL_LAB_FIXTURES=true` | Synthetic in-memory data. Never active when `VERCEL_ENV=production`. The browser QA server sets it. |
-| not set | Platform API under `/v1/model-lab`. While the platform API is off, or answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
+| not set | Platform API under `/v1/model-lab`. When it answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
+
+## Who it opens for
+
+`/lab/**`, `/alerts` and `/api/model-lab/**` follow the state of `research.ai` in the backend's catalogue, read from `GET /v1/accounts/{account_id}/access` (`lib/surfaces.ts`, `lib/surface-access.ts`):
+
+| Access answer | Pages | `/api/model-lab/*` | Account menu |
+|---|---|---|---|
+| Allowed | as described below | as described below | Alerts and Model Lab |
+| Not allowed, `feature_internal`, or no such feature in the answer | 404 | 404, no body | neither |
+| Signed out | 404 | 401 | neither |
+| Not read: platform API off, timeout, upstream error | Not opened, with a retry (below) | 503 | neither |
+| Session token lapsed in an open page (a page load renews it) | Not opened, with a retry (below) | 401 | neither |
+
+Not opened, a page says "Model Lab didn’t respond" when it is loaded or reached from outside the Lab. On a move between two Lab pages the layout stays and does not run again, so the page shows the site's general "This page didn’t load". Both have "Try again". A page asks before it returns anything, or its first markup would be sent inside the 404.
+
+The menu asks `/api/navigation` when it opens; the entries are not in the page or its scripts. It keeps a 200, which is about the account; after a 401 or a 503 the next opening asks again. The generic relay `/api/platform/*` answers 404 to `model-lab/*`. An access answer that fails is logged as `platform_session_failed` with its step (`access_request`, `access_response`) and status.
 
 ## Boundary
 

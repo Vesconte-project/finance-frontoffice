@@ -12,6 +12,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ parts: s
     headers: { 'Cache-Control': 'private, no-store' } })
   try {
     const { parts } = await context.params
+    // The Model Lab has its own route, which follows its feature; this one is not a way around it.
+    if (parts[0] === 'model-lab') throw new PlatformError(404)
     // The shared native client admits only the closed native contract below.
     const path = '/' + parts.map(encodeURIComponent).join('/') + request.nextUrl.search
     let body: unknown

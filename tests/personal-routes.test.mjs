@@ -5,7 +5,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { constants, createAuthenticateRequest } from '@clerk/backend/internal'
-import { redirect, unstable_rethrow } from 'next/navigation.js'
+import { notFound, redirect, unstable_rethrow } from 'next/navigation.js'
 import * as React from 'react'
 import * as JSXRuntime from 'react/jsx-runtime'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -65,7 +65,7 @@ function setup(options = {}) {
   const platform = load('lib/platform-client.ts', { './retry-policy': retryPolicy }, env, fetch)
   const diagnostics = load('lib/platform-session-diagnostics.ts', { './platform-client': platform,
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
-  const session = load('lib/platform-server.ts', { 'server-only': {}, './platform-client': platform, './backend-origin': {backendOriginHeaders:async()=>({})},
+  const session = load('lib/platform-server.ts', { 'server-only': {}, react: React, './platform-client': platform, './backend-origin': {backendOriginHeaders:async()=>({})},
     './platform-session-diagnostics': diagnostics, 'next/navigation': { unstable_rethrow },
     'next/headers': { headers: async () => new Headers({ 'x-clerk-auth-reason': options.authReason ?? '' }) },
     '@clerk/nextjs/server': { auth: async () => {
@@ -73,11 +73,12 @@ function setup(options = {}) {
       return ({ userId: options.anonymous ? null : 'user_synthetic001',
       orgId: options.org, getToken: async () => options.anonymous ? null : token }) } } }, env, fetch)
   // The real rule over a small table, so the cases do not depend on which page follows a feature today.
-  const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai' },
+  const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai',
+    '/api/model-lab/[...parts]': 'research.ai' },
     isFeature: surface => surface === 'research.ai' }
   const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform,
     './feature-access': load('lib/feature-access.ts', {}, env, fetch), './surfaces': surfaces,
-    'next/navigation': { unstable_rethrow } }, env, fetch)
+    './model-lab/mode': { modelLabMode: () => 'backend' }, 'next/navigation': { notFound, unstable_rethrow } }, env, fetch)
   const personal = load('lib/personal-server.ts', { 'server-only': {}, './platform-server': session,
     './platform-client': platform }, env, fetch)
   const watchlist = load('lib/watchlist.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
@@ -91,9 +92,19 @@ function setup(options = {}) {
   const ingest = load('lib/analytics-ingest.ts', {}, env, fetch)
   const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/analytics-ingest': ingest,
     '@/lib/observability/vercel-log': { logServerEvent: (...args) => logs.push(args), logTelemetryEvent: event => logs.push(event) } }, env, fetch)
+  const opened = []
+  const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface,
+    '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
+    '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
+    '@/lib/model-lab/bff': { handleModelLabRequest: async () => ({ status: 200, body: { ok: true } }) } }, env, fetch)
+  const navigation = load('app/api/navigation/route.ts', { ...imports,
+    '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
+  const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform,
+    '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+    '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface }
+  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, navigation, relay }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -383,4 +394,92 @@ test('an access answer that failed is reported once with its step and status, ne
 test('a framework redirect passes through the access read', async () => {
   const c = setup({ frameworkRedirect: true })
   await assert.rejects(c.surface.surfaceAccess('/gated'), error => String(error.digest).startsWith('NEXT_REDIRECT;'))
+})
+
+test('a page behind a feature opened with a lapsed session offers a retry, not the 404', async () => {
+  for (const authReason of LAPSED) {
+    const c = setup({ anonymous: true, authReason })
+    await assert.rejects(c.surface.requireSurface('/gated'), error => error instanceof c.surface.SurfaceUnavailable, authReason)
+  }
+})
+
+test('a page behind a feature is the site 404 when closed, says so when unreadable, and hands its session on when open', async () => {
+  const open = setup({ features: authorized })
+  assert.equal((await open.surface.requireSurface('/gated')).account.id, open.account)
+  for (const options of [{}, { anonymous: true }]) {
+    await assert.rejects(setup(options).surface.requireSurface('/gated'), error => error.digest === 'NEXT_HTTP_ERROR_FALLBACK;404')
+  }
+  const down = setup({ accessReject: 503 })
+  await assert.rejects(down.surface.requireSurface('/gated'),
+    error => error instanceof down.surface.SurfaceUnavailable && error.retryAfter === 17)
+})
+
+test('links behind a feature are listed only when open, with one read for all of them', async () => {
+  const links = [{ href: '/gated', label: 'one' }, { href: '/own', label: 'own' }, { href: '/gated', label: 'two' }]
+  const labels = list => Array.from(list, ({ label }) => label)
+  const open = setup({ features: authorized })
+  assert.deepEqual(labels(await open.surface.openLinks(links)), ['one', 'own', 'two'])
+  assert.equal(open.calls.length, 2)
+  assert.deepEqual(labels(await setup().surface.openLinks(links)), ['own'])
+  // No list without a reader: the caller keeps a list it gets, and this one would say "none".
+  for (const authReason of ['', ...LAPSED])
+    assert.equal(await setup({ anonymous: true, authReason }).surface.openLinks(links), 'signed-out', authReason)
+  assert.equal(await setup({ accessReject: 503 }).surface.openLinks(links), 'unavailable')
+  const ordinary = setup()
+  assert.deepEqual(labels(await ordinary.surface.openLinks([links[1]])), ['own'])
+  assert.equal(ordinary.calls.length, 0)
+})
+
+test('the navigation route names an entry only to an account it is open to', async () => {
+  const read = async options => {
+    const response = await setup(options).navigation.GET()
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    return [response.status, await response.text()]
+  }
+  assert.deepEqual(await read({ features: authorized }), [200, '{"links":[{"label":"Gated","href":"/gated"}]}'])
+  assert.deepEqual(await read({}), [200, '{"links":[]}'])
+  for (const authReason of ['', ...LAPSED]) assert.deepEqual(await read({ anonymous: true, authReason }), [401, '{"error":"unauthenticated"}'])
+  assert.deepEqual(await read({ accessReject: 503 }), [503, '{"error":"unavailable"}'])
+})
+
+test('the Model Lab route answers 404 outside its feature, before it reads the request', async () => {
+  const context = { params: Promise.resolve({ parts: ['viewer'] }) }
+  const unread = { method: 'POST', headers: new Headers(), nextUrl: new URL('https://example.invalid/api/model-lab/runs'),
+    get body() { throw Error('The body was read') } }
+  const closed = setup()
+  const refused = await closed.lab.POST(unread, context)
+  assert.equal(refused.status, 404)
+  assert.equal(await refused.text(), '')
+  assert.equal(refused.headers.get('Cache-Control'), 'private, no-store')
+  assert.equal(closed.opened.length, 0)
+
+  // A session that ended, lapsed or was refused asks the open page to sign in again.
+  for (const options of [{ anonymous: true }, ...LAPSED.map(authReason => ({ anonymous: true, authReason })), { meReject: 401 }]) {
+    const signedOut = await setup(options).lab.POST(unread, context)
+    assert.equal(signedOut.status, 401, JSON.stringify(options))
+    assert.deepEqual(await signedOut.json(), { error: 'unauthenticated' })
+  }
+
+  const down = setup({ accessReject: 503 })
+  const unavailable = await down.lab.POST(unread, context)
+  assert.equal(unavailable.status, 503)
+  assert.equal(unavailable.headers.get('Retry-After'), '17')
+  assert.equal((await unavailable.json()).error, 'unavailable')
+  assert.equal(down.opened.length, 0)
+
+  const open = setup({ features: authorized })
+  const answer = await open.lab.GET({ method: 'GET', headers: new Headers(), nextUrl: unread.nextUrl }, context)
+  assert.equal(answer.status, 200)
+  // The Lab reads on the session the access answer came from: no second account read.
+  assert.equal(open.opened[0].account.id, open.account)
+  assert.equal(open.calls.length, 2)
+})
+
+test('the platform relay is not a way around the Model Lab route', async () => {
+  const c = setup({ features: authorized })
+  const request = { method: 'GET', headers: new Headers(), nextUrl: new URL('https://example.invalid/') }
+  const relay = parts => c.relay.GET(request, { params: Promise.resolve({ parts }) })
+  assert.equal((await relay(['model-lab', 'viewer'])).status, 404)
+  assert.equal(c.calls.length, 0)
+  assert.equal((await relay(['me'])).status, 200)
 })

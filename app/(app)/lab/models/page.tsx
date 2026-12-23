@@ -20,6 +20,7 @@ import { DAILY_NOT_SERVED } from '@/lib/model-lab/daily'
 import { onPhone, phonePart } from '@/lib/model-lab/phone'
 import PhoneParts from '@/components/model-lab/phone/PhoneParts'
 import { formatFullDay } from '@/lib/format-date'
+import { surfaceMetadata } from '@/lib/surface-access'
 
 /** The page's parts on a phone, one at a time (FV-35). */
 const PARTS = ['models', 'plan', 'ratings'] as const
@@ -33,7 +34,9 @@ const PART_NAME = { models: 'Models', plan: 'Slots', ratings: 'Our ratings' } as
 const NARROW_ROWS = 1
 const WIDE_ROWS = 2
 
-export const metadata = { title: 'Models' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/models', { title: 'Models' })
+}
 export const dynamic = 'force-dynamic'
 
 /*

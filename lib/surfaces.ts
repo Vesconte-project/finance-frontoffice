@@ -8,7 +8,7 @@ import { FEATURE_KEYS, type FeatureKey } from './feature-access'
  *
  * - `public`: answers without a session. It may show less to some readers, or a locked state.
  * - `account`: made for a signed-in reader, whatever the plan.
- * - `admin`: made for an administrator; the page itself reads the role.
+ * - `admin`: made for an administrator, whatever the feature; the page itself reads the role.
  * - `preview`: design review on example data, never on Vercel Production.
  * - `redirect`: an address that only leads to another one.
  * - a feature key: the page follows that feature of the backend's catalogue.
@@ -79,26 +79,26 @@ export const PAGE_SURFACES = {
   '/dashboard/research/synthetic': 'account',
   '/dashboard/watchlist': 'account',
 
-  // The Model Lab, and the site inbox it fills.
-  '/alerts': 'account',
-  '/lab': 'account',
-  '/lab/compare': 'account',
-  '/lab/features': 'account',
-  '/lab/features/[id]': 'account',
-  '/lab/features/sets': 'account',
-  '/lab/models': 'account',
-  '/lab/models/[id]': 'account',
-  '/lab/models/panel': 'account',
-  '/lab/models/ratings': 'account',
-  '/lab/new': 'account',
-  '/lab/panels': 'account',
-  '/lab/panels/[id]': 'account',
-  '/lab/panels/new': 'account',
-  '/lab/review': 'admin',
-  '/lab/review/[id]': 'admin',
-  '/lab/runs': 'account',
-  '/lab/runs/[id]': 'account',
-  '/lab/theses/[id]': 'account',
+  // The Model Lab, and the site inbox it fills. `/lab/review` also reads the administrator role.
+  '/alerts': 'research.ai',
+  '/lab': 'research.ai',
+  '/lab/compare': 'research.ai',
+  '/lab/features': 'research.ai',
+  '/lab/features/[id]': 'research.ai',
+  '/lab/features/sets': 'research.ai',
+  '/lab/models': 'research.ai',
+  '/lab/models/[id]': 'research.ai',
+  '/lab/models/panel': 'research.ai',
+  '/lab/models/ratings': 'research.ai',
+  '/lab/new': 'research.ai',
+  '/lab/panels': 'research.ai',
+  '/lab/panels/[id]': 'research.ai',
+  '/lab/panels/new': 'research.ai',
+  '/lab/review': 'research.ai',
+  '/lab/review/[id]': 'research.ai',
+  '/lab/runs': 'research.ai',
+  '/lab/runs/[id]': 'research.ai',
+  '/lab/theses/[id]': 'research.ai',
 
   // Design review.
   '/qa/instruments': 'preview',
@@ -129,7 +129,9 @@ export const API_SURFACES = {
   '/api/atlas/weeks': 'public',
   '/api/atlas/zones/[zoneId]': 'public',
   '/api/currencies': 'public',
-  '/api/model-lab/[...parts]': 'account',
+  '/api/model-lab/[...parts]': 'research.ai',
+  // The menu entries that follow a feature, as they are for this account.
+  '/api/navigation': 'account',
   '/api/platform/[...parts]': 'account',
   '/api/stocks/[ticker]/card': 'public',
   '/api/stocks/[ticker]/chart-events': 'public',

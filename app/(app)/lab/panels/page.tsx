@@ -11,8 +11,11 @@ import type { PanelSummary } from '@/lib/model-lab/contract'
 import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_TITLE, labHref } from '@/lib/model-lab/ia'
 import { stateCopy } from '@/lib/state-copy'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Panels' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/panels', { title: 'Panels' })
+}
 export const dynamic = 'force-dynamic'
 
 const STOCKS_SHOWN = 8

@@ -30,7 +30,7 @@ Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; final
 - Settings change what is retrained (model), reused (rules) or only re-simulated (trading assumptions); the quote prices them differently.
 - A track never loses its last value; at most eight values; settings that do not apply to the chosen verb do not multiply the run count.
 - Every action has a keyboard route; touch targets are at least 44px.
-- Fixture "States" control (cookie `model_lab_preview`) exists only in fixtures mode.
+- Fixture "States" control (cookie `model_lab_preview`) exists only in fixtures mode. The cookie also takes `access=closed` or `access=unreadable`, which the control does not offer: the pages as an account without the Lab gets them, and as they are when access cannot be read.
 
 ## Checks
 

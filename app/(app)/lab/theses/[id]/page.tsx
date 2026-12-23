@@ -28,9 +28,12 @@ import { PhoneMoreList } from '@/components/model-lab/PhoneFold'
 import { PHONE_OPEN_RUNS, phoneFoldCount } from '@/lib/model-lab/phone-fold'
 import { jobInfo, stocksLabel, thesisFamily } from '@/lib/model-lab/lab-home'
 import { RUNS_PER_PAGE, runsHref, thesisRunsSource } from '@/lib/model-lab/runs-view'
+import { surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'Thesis' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/theses/[id]', { title: 'Thesis' })
+}
 
 // The platform serves draft and tested; a schedule is its own block, never a status word.
 const STATUS: Readonly<Record<ThesisStatus, string>> = { watching: 'Tested', tested: 'Tested', draft: 'Draft' }
@@ -46,8 +49,8 @@ const SHOWN_STOCKS = 10
 export default async function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const back = { href: labHref.home(), label: 'All theses' }
-  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { source, viewer, mode } = await labContext()
+  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const detail = await load(() => source.getThesis(id))
   if (!detail.ok) return <Problem error={detail.error} back={back} />
 

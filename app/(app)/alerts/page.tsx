@@ -7,8 +7,11 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { currentTimeMs } from '@/lib/model-lab/time'
 import { stateCopy } from '@/lib/state-copy'
 import { labHref } from '@/lib/model-lab/ia'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Alerts' }
+export async function generateMetadata() {
+  return surfaceMetadata('/alerts', { title: 'Alerts' })
+}
 export const dynamic = 'force-dynamic'
 
 /** `?source=thesis:{id}` or `panel:{id}` opens on one source; `?show=unread` on what is unread. */

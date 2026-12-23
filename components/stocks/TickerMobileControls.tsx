@@ -7,6 +7,7 @@ import { useAuth } from '@clerk/nextjs'
 import { Menu, Search } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import HeaderSearch from '@/components/HeaderSearch'
+import { useFeatureLinks } from '@/components/header-menu/feature-links'
 import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '@/components/header-menu/header-menus'
 import { buttonClass } from '@/components/ui/Button'
 import styles from './TickerMobileControls.module.css'
@@ -40,6 +41,7 @@ export default function TickerMobileControls({
   const setSearchOpen = (open: boolean) => setOpened(open ? { kind: 'search', at: address } : null)
   const setMenuOpen = (open: boolean) => setOpened(open ? { kind: 'menu', at: address } : null)
   const { isLoaded, isSignedIn } = useAuth()
+  const { links, askLinks } = useFeatureLinks()
 
   // The search field takes the keyboard as soon as the dialog opens.
   useEffect(() => {
@@ -71,7 +73,10 @@ export default function TickerMobileControls({
         aria-label="Menu"
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
-        onClick={() => setMenuOpen(true)}
+        onClick={() => {
+          askLinks()
+          setMenuOpen(true)
+        }}
         data-ticker-mobile-menu-trigger=""
       >
         <Menu size={20} strokeWidth={1.6} aria-hidden="true" />
@@ -137,7 +142,7 @@ export default function TickerMobileControls({
               <nav className={styles.group} aria-label="Account">
                 <p className={styles.groupLabel}>Account</p>
                 <ul className={styles.tiles}>
-                  {ACCOUNT_MENU_TILES.map((tile) => (
+                  {[...ACCOUNT_MENU_TILES, ...links].map((tile) => (
                     <li key={tile.href}>
                       <Link prefetch={false} href={tile.href} className={styles.tile}>{tile.label}</Link>
                     </li>

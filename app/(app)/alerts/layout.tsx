@@ -1,6 +1,9 @@
+import { unstable_rethrow } from 'next/navigation'
+import HeaderPlace from '@/components/header-menu/HeaderPlace'
 import LabFrameFailure from '@/components/model-lab/LabFrameFailure'
 import PreviewStates from '@/components/model-lab/PreviewStates'
 import { labContext } from '@/lib/model-lab/context'
+import { FEATURE_LINKS } from '@/lib/navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,10 +17,13 @@ export default async function AlertsLayout({ children }: { children: React.React
   try {
     context = await labContext()
   } catch (error) {
+    // Closed to this account: the site's 404, decided before anything is sent.
+    unstable_rethrow(error)
     return <LabFrameFailure error={error} />
   }
   return (
     <div className="container-md section-gap">
+      <HeaderPlace place={FEATURE_LINKS.alerts} />
       <div className="space-y-6">{children}</div>
       {context.fixtureState ? <PreviewStates state={context.fixtureState} /> : null}
     </div>
