@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { randomUUID, randomBytes } from 'node:crypto'
+import { createSign, generateKeyPairSync, randomUUID, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { constants, createAuthenticateRequest } from '@clerk/backend/internal'
 import { redirect, unstable_rethrow } from 'next/navigation.js'
 import * as React from 'react'
 import * as JSXRuntime from 'react/jsx-runtime'
@@ -46,6 +47,10 @@ function setup(options = {}) {
     if (parsed.pathname === '/v1/me') return Response.json({ user: { id: user }, accounts: [{
       id: account, type: options.org ? 'organization' : 'personal', status: 'active', role: 'member',
       clerk_organization_id: options.wrongOrg ? 'org_wrong0001' : options.org || null }] })
+    if (parsed.pathname === `/v1/accounts/${account}/access`) {
+      if (options.accessReject) return new Response(null, { status: options.accessReject, headers: { 'Retry-After': '17' } })
+      return Response.json({ account_id: account, policy_version: 'test', features: options.features ?? {} })
+    }
     assert.equal(parsed.searchParams.get('account_id'), account)
     if (options.reject) return Response.json({ detail: 'private upstream text' },
       { status: options.reject, headers: { 'Retry-After': '17' } })
@@ -62,10 +67,17 @@ function setup(options = {}) {
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
   const session = load('lib/platform-server.ts', { 'server-only': {}, './platform-client': platform, './backend-origin': {backendOriginHeaders:async()=>({})},
     './platform-session-diagnostics': diagnostics, 'next/navigation': { unstable_rethrow },
+    'next/headers': { headers: async () => new Headers({ 'x-clerk-auth-reason': options.authReason ?? '' }) },
     '@clerk/nextjs/server': { auth: async () => {
       if (options.frameworkRedirect) redirect('/sign-in')
       return ({ userId: options.anonymous ? null : 'user_synthetic001',
       orgId: options.org, getToken: async () => options.anonymous ? null : token }) } } }, env, fetch)
+  // The real rule over a small table, so the cases do not depend on which page follows a feature today.
+  const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai' },
+    isFeature: surface => surface === 'research.ai' }
+  const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform,
+    './feature-access': load('lib/feature-access.ts', {}, env, fetch), './surfaces': surfaces,
+    'next/navigation': { unstable_rethrow } }, env, fetch)
   const personal = load('lib/personal-server.ts', { 'server-only': {}, './platform-server': session,
     './platform-client': platform }, env, fetch)
   const watchlist = load('lib/watchlist.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
@@ -81,7 +93,7 @@ function setup(options = {}) {
     '@/lib/observability/vercel-log': { logServerEvent: (...args) => logs.push(args), logTelemetryEvent: event => logs.push(event) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session }
+  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -264,4 +276,111 @@ test('Next framework redirects propagate without being logged as platform failur
   await assert.rejects(c.session.platformSession(), error => String(error.digest).startsWith('NEXT_REDIRECT;'))
   assert.equal(c.logs.length, 0)
   assert.equal(c.calls.length, 0)
+})
+
+const authorized = { 'research.ai': { allowed: true, reason: 'authorized' } }
+
+test('a page with no feature is open without asking the Backend anything', async () => {
+  for (const options of [{}, { anonymous: true }, { env: { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'false' } }]) {
+    const c = setup(options)
+    for (const path of ['/open', '/own', '/admins']) assert.equal((await c.surface.surfaceAccess(path)).state, 'open')
+    assert.equal(c.calls.length, 0)
+  }
+})
+
+test('a page behind a feature opens only for an account whose access answer says so', async () => {
+  const open = setup({ features: authorized })
+  const access = await open.surface.surfaceAccess('/gated')
+  assert.equal(access.state, 'open')
+  // The caller goes on with the session the answer was read on, so the account is resolved once.
+  assert.equal(access.session.account.id, open.account)
+  assert.deepEqual(open.calls.map(call => new URL(call.url).pathname), ['/v1/me', `/v1/accounts/${open.account}/access`])
+  for (const features of [{}, { 'research.ai': { allowed: false, reason: 'feature_internal' } },
+    { 'research.ai': { allowed: false, reason: 'entitlement_required' } }]) {
+    const closed = await setup({ features }).surface.surfaceAccess('/gated')
+    assert.equal(closed.state, 'closed')
+    assert.equal(closed.signedOut, false)
+  }
+})
+
+test('no account to ask about is closed, and a failed read is unavailable, never open', async () => {
+  const anonymous = setup({ anonymous: true, features: authorized })
+  const signedOut = await anonymous.surface.surfaceAccess('/gated')
+  assert.equal(signedOut.state, 'closed')
+  assert.equal(signedOut.signedOut, true)
+  assert.equal(anonymous.calls.length, 0)
+  const unmapped = await setup({ org: 'org_synthetic001', wrongOrg: true, features: authorized }).surface.surfaceAccess('/gated')
+  assert.equal(unmapped.state, 'closed')
+  assert.equal(unmapped.signedOut, false)
+  for (const options of [{ meReject: 500 }, { meReject: 401 }, { malformedMe: true }, { invalidMe: true }, { accessReject: 503 },
+    { accessReject: 403 }, { features: { 'research.ai': { allowed: 'yes', reason: 'authorized' } } },
+    { env: { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'false' } }, { env: { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'typo' } }]) {
+    const down = await setup(options).surface.surfaceAccess('/gated')
+    assert.equal(down.state, 'unavailable', JSON.stringify(options))
+    // Only a session the Backend refuses asks for a new sign-in.
+    assert.equal(down.signedOut, options.meReject === 401, JSON.stringify(options))
+  }
+  assert.equal((await setup({ accessReject: 503 }).surface.surfaceAccess('/gated')).retryAfter, 17)
+})
+
+const LAPSED = ['session-token-expired-refresh-non-eligible-no-refresh-cookie', 'session-token-iat-before-client-uat', 'client-uat-but-no-session-token']
+
+test('a session token that lapsed is not an absent reader: the state is unavailable, not closed', async () => {
+  for (const authReason of LAPSED) {
+    const c = setup({ anonymous: true, authReason })
+    const { state, signedOut } = await c.surface.surfaceAccess('/gated')
+    assert.deepEqual([state, signedOut], ['unavailable', true], authReason)
+    assert.equal(c.calls.length, 0)
+    assert.equal(c.logs.length, 0)
+    // The other personal routes still answer 401, as to any request with no reader.
+    assert.equal((await c.watch.POST(c.request({ ticker: 'SYNTH' }))).status, 401)
+  }
+  for (const authReason of ['', 'session-token-and-uat-missing', 'session-token-but-no-client-uat', 'dev-browser-missing'])
+    assert.equal((await setup({ anonymous: true, authReason }).surface.surfaceAccess('/gated')).state, 'closed', authReason)
+})
+
+test('the installed Clerk gives those reasons, under the header the site reads', async () => {
+  assert.equal(constants.Headers.AuthReason, 'x-clerk-auth-reason')
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  const now = Math.floor(Date.now() / 1000)
+  const token = (iat, exp) => {
+    const parts = [{ alg: 'RS256', typ: 'JWT', kid: 'synthetic' }, { iss: 'https://clerk.example.invalid', sub: 'user_synthetic001',
+      sid: 'sess_synthetic001', azp: 'https://example.invalid', iat, nbf: iat, exp }].map(part => Buffer.from(JSON.stringify(part)).toString('base64url'))
+    return `${parts.join('.')}.${createSign('RSA-SHA256').update(parts.join('.')).sign(privateKey, 'base64url')}`
+  }
+  const { authenticateRequest } = createAuthenticateRequest({ options: { secretKey: `sk_live_${'synthetic'.repeat(4)}`,
+    publishableKey: `pk_live_${Buffer.from('clerk.example.invalid$').toString('base64')}`, jwtKey: publicKey.export({ type: 'spki', format: 'pem' }) } })
+  // What an open page sends when it asks for data: not a page load, so Clerk cannot renew the token.
+  const reason = async cookie => (await authenticateRequest(new Request('https://example.invalid/lab', {
+    headers: { cookie, 'sec-fetch-dest': 'empty' } }))).reason
+  const reasons = [await reason(`__client_uat=${now - 600}; __session=${token(now - 120, now - 60)}`),
+    await reason(`__client_uat=${now}; __session=${token(now - 120, now + 60)}`), await reason(`__client_uat=${now}`)]
+  assert.deepEqual(reasons, LAPSED)
+  // Signed out for good, Clerk sets its mark to 0.
+  assert.equal(await reason('__client_uat=0'), 'session-token-and-uat-missing')
+})
+
+test('an access answer that failed is reported once with its step and status, never its body', async () => {
+  for (const [options, phase, status, failure] of [
+    [{ accessReject: 503 }, 'access_request', 503, 'platform_error'],
+    [{ accessReject: 403 }, 'access_request', 403, 'platform_error'],
+    [{ features: { 'research.ai': { allowed: 'yes', reason: 'authorized' } } }, 'access_response', 502, 'platform_error'],
+  ]) {
+    const c = setup(options)
+    assert.equal((await c.surface.surfaceAccess('/gated')).state, 'unavailable')
+    assert.equal(c.logs.length, 1)
+    const [event, fields, level] = c.logs[0]
+    assert.equal(event, 'platform_session_failed')
+    assert.equal(level, 'error')
+    assert.equal(JSON.stringify(fields), JSON.stringify({ phase, status, failure }))
+  }
+  // A closed feature is an answer, not a failure.
+  const closed = setup()
+  await closed.surface.surfaceAccess('/gated')
+  assert.equal(closed.logs.length, 0)
+})
+
+test('a framework redirect passes through the access read', async () => {
+  const c = setup({ frameworkRedirect: true })
+  await assert.rejects(c.surface.surfaceAccess('/gated'), error => String(error.digest).startsWith('NEXT_REDIRECT;'))
 })

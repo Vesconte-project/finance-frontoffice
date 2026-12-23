@@ -110,7 +110,8 @@ test('real Clerk identities receive internal accounts; Free and cross-account re
   expect(account.role).toBe('owner')
   const access = await request(page, `/accounts/${account.id}/access`)
   expect(access.status).toBe(200)
-  for (const feature of ['rankings.read', 'research.ai']) expect(access.body.features[feature].allowed).toBe(false)
+  // Closed by name or left out of the answer: the site reads both the same (lib/feature-access.ts).
+  for (const feature of ['rankings.read', 'research.ai']) expect(access.body.features[feature]?.allowed ?? false).toBe(false)
   expect(Object.hasOwn(access.body.features,'signals.export')).toBe(false)
   expect((await request(page, '/signals/export', { account_id: account.id, ticker: 'ACME' })).status).toBe(404)
   expect((await request(page, `/rankings?account_id=${account.id}&reading=growth`)).status).toBe(403)
@@ -219,7 +220,7 @@ test('Stripe TEST checkout activates verified rights and a native comparison com
   await expect.poll(async () => {
     const access = await request(page, `/accounts/${account.id}/access`)
     expect(access.status).toBe(200)
-    return access.body.features['research.ai'].allowed && access.body.research_actions?.can_create === true
+    return access.body.features['research.ai']?.allowed === true && access.body.research_actions?.can_create === true
   }, { timeout: 120_000, intervals: [3000] }).toBe(true)
   try {
     // The UI intentionally loads only on user action. A pending snapshot does
