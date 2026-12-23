@@ -8,7 +8,8 @@ import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
 import { formatDay } from '@/lib/format-date'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { fallText, percentText, pointsBySetting, pointsText, servedFall, signTone, symmetricScale, variantScatter, why, type SettingGrid } from '@/lib/model-lab/results-view'
+import { fallText, percentText, periodsView, type PeriodsView, pointsBySetting, pointsText, servedFall, signTone, symmetricScale, variantScatter, why, type SettingGrid } from '@/lib/model-lab/results-view'
+import { countText, periodCountText } from '@/lib/model-lab/test-periods'
 import { cn } from '@/lib/utils'
 import { GlyphMark, KeptRing, toneClass } from './marks'
 
@@ -67,6 +68,38 @@ export function KeptCard({ results, variant, kept, keptAt, pickedAfter }: {
   )
 }
 
+/**
+ * The test periods a variant was scored on, for its cell only when some were left out (ENG-1570): the
+ * cells are read against each other. `counted`: the set has counts, so a variant without one says why.
+ */
+function cellPeriods(v: Variant, counted: boolean): PeriodsView | null {
+  const view = counted ? periodsView(v) : null
+  return view?.kind === 'value' && !view.periods.leftOut ? null : view
+}
+
+/** `compact`: a narrow cell holds the two numbers alone, able to break between them so they never widen the grid; the grid's caption names them. */
+function CellPeriods({ variant: v, counted, compact }: { variant: Variant; counted: boolean; compact: boolean }) {
+  const view = cellPeriods(v, counted)
+  if (!view) return null
+  if (compact) {
+    return (
+      <span className="mt-1 block font-mono text-[12px] leading-4 text-content-secondary" data-grid-periods="">
+        {view.kind === 'missing' ? <MissingValue reason={view.why.word} detail={view.why.detail} subject={`${v.id} test periods`} /> : (
+          <>
+            <span aria-hidden="true">{countText(view.periods.scored)}/<wbr />{countText(view.periods.planned)}</span>
+            <span className="sr-only">{`${periodCountText(view.periods)} test periods scored`}</span>
+          </>
+        )}
+      </span>
+    )
+  }
+  return (
+    <span className="mt-1 block text-[12px] leading-4 text-content-secondary" data-grid-periods="">
+      {view.kind === 'value' ? <><span className="whitespace-nowrap font-mono">{periodCountText(view.periods)}</span> periods</> : <>Periods <MissingValue variant="label" reason={view.why.word} detail={view.why.detail} subject={`${v.id} test periods`} /></>}
+    </span>
+  )
+}
+
 /** "By setting": rows the first setting's values, columns the others'; each cell one variant. */
 export function SettingGridView({ grid, results, keptId, benchmark, family, href }: {
   grid: SettingGrid | null
@@ -79,6 +112,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
   if (!grid) return <BeingBuilt size="block" height={420} label="By setting" headingLevel="h2" element="variants.by-setting">Each variant’s points ahead, laid out by its settings.</BeingBuilt>
   const scale = symmetricScale(results.variants.map((v) => v.excessPoints), 5)
   const compact = grid.columns.length > 4
+  const counted = results.variants.some((v) => v.testPeriods)
   // Many columns: each header names only its values, and one caption names the settings.
   const others = results.dimensions.filter((dim) => dim.id !== grid.rows.dim.id)
   const valueLines = (values: Readonly<Record<string, unknown>>) => others.map((dim) => dim.labels[dim.values.findIndex((x) => x === values[dim.id])] ?? String(values[dim.id]))
@@ -88,7 +122,12 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
         <h2 className="text-card-title text-content-primary">By setting</h2>
         <p className="text-caption text-content-secondary">{`pts ahead of ${benchmark} after costs · bars −${scale} to +${scale}`}</p>
       </div>
-      {compact ? <p className="mt-1 text-caption text-content-secondary" data-grid-columns="">{`Columns: ${others.map((dim) => dim.label).join(' · ')}`}</p> : null}
+      {compact ? (
+        <p className="mt-1 text-caption text-content-secondary" data-grid-columns="">
+          {`Columns: ${others.map((dim) => dim.label).join(' · ')}`}
+          {results.variants.some((v) => cellPeriods(v, counted)) ? <span className="block" data-grid-periods-key="">Last line: test periods scored / planned</span> : null}
+        </p>
+      ) : null}
       <div className="mt-3 overflow-x-auto">
         <table className="w-full border-separate border-spacing-2 text-body-sm">
           <thead>
@@ -110,7 +149,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
                   if (!v) {
                     return (
                       <td key={cell.key} className={cn('rounded-md border border-dashed border-[var(--line)] align-top text-caption text-content-muted', compact ? 'px-2 py-2' : 'px-3 py-2.5')} data-grid-cell="empty">
-                        {cell.failed ? <MissingValue variant="label" reason={MISSING_REASON.notCalculated} detail="This variant has no result." subject="Variant" /> : 'Not asked'}
+                        {cell.failed ? <MissingValue variant="label" tip reason={MISSING_REASON.notCalculated} detail={cell.why ?? 'This variant has no result.'} subject="Variant" /> : 'Not asked'}
                       </td>
                     )
                   }
@@ -128,6 +167,7 @@ export function SettingGridView({ grid, results, keptId, benchmark, family, href
                         </span>
                         <span aria-hidden="true" className="mt-1.5 block h-[3px] rounded-[1px]" style={{ width: `${share * 100}%`, background: v.excessPoints !== null && v.excessPoints < 0 ? 'var(--down)' : familyColor(family) }} />
                         {compact ? null : <span className="mt-2 block font-mono text-[12px] text-content-secondary" data-grid-sharpe="">{v.sharpe === null ? <>Sharpe <MissingValue reason={reasonWord(v.unavailable.sharpe)} detail={reasonText(v.unavailable.sharpe, v)} subject={`${v.id} Sharpe`} /></> : `Sharpe ${v.sharpe.toFixed(2)}`}</span>}
+                        <CellPeriods variant={v} counted={counted} compact={compact} />
                       </Link>
                     </td>
                   )

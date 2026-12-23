@@ -18,6 +18,8 @@ type MissingValueProps = {
    * as visible text, where the space allows it.
    */
   variant?: 'mark' | 'label'
+  /** `label` only: its detail opens as the mark's does. Never inside a link or a hover card, where a label is not a button. */
+  tip?: boolean
   className?: string
 }
 
@@ -30,11 +32,11 @@ type MissingValueProps = {
  * width of a short value so the layout does not move. It is not `BeingBuilt`, which marks
  * a feature that has not arrived; this marks one value a company or a source does not have.
  */
-export default function MissingValue({ reason, subject, detail, variant = 'mark', className }: MissingValueProps) {
+export default function MissingValue({ reason, subject, detail, variant = 'mark', tip = false, className }: MissingValueProps) {
   // A detail that only repeats the reason is said once (the placebo row read "Not built yet. Not built yet.").
   const name = missingName(subject, reason, detail)
   const more = extraDetail(reason, detail)
-  if (variant === 'label') {
+  if (variant === 'label' && !(tip && more)) {
     return (
       <span className={cn(styles.root, className)} data-missing-value="" data-reason={reason}>
         <span className={cn(styles.mark, styles.labelled)}>
@@ -45,10 +47,10 @@ export default function MissingValue({ reason, subject, detail, variant = 'mark'
       </span>
     )
   }
-  return <MissingMark name={name} reason={reason} detail={more} className={className} />
+  return <MissingMark name={name} reason={reason} detail={more} labelled={variant === 'label'} className={className} />
 }
 
-function MissingMark({ name, reason, detail, className }: { name: string; reason: string; detail?: string | null; className?: string }) {
+function MissingMark({ name, reason, detail, labelled, className }: { name: string; reason: string; detail?: string | null; labelled: boolean; className?: string }) {
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const [pinned, setPinned] = useState(false)
@@ -57,15 +59,30 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
   const tipId = useId()
   const open = hovered || focused || pinned
 
-  // Keep the tip inside the screen: it is drawn only while open, then nudged in before paint.
+  // The tip is in the top layer, over the page, so a table that scrolls sideways never cuts it. It sits
+  // above the mark, or under it where the screen has no room above, and never past the screen's sides.
   useLayoutEffect(() => {
+    const root = rootRef.current
     const tip = tipRef.current
-    if (!open || !tip) return
-    const rect = tip.getBoundingClientRect()
-    const gutter = 8
-    const width = document.documentElement.clientWidth
-    const shift = rect.left < gutter ? gutter - rect.left : rect.right > width - gutter ? width - gutter - rect.right : 0
-    tip.style.translate = shift ? `${shift}px 0` : ''
+    if (!open || !root || !tip) return
+    if (typeof tip.showPopover === 'function' && !tip.matches(':popover-open')) tip.showPopover()
+    const place = () => {
+      const gap = 8
+      const mark = root.getBoundingClientRect()
+      const { width, height } = tip.getBoundingClientRect()
+      const above = mark.top - gap - height
+      const left = Math.min(mark.left + (mark.width - width) / 2, document.documentElement.clientWidth - gap - width)
+      tip.style.left = `${Math.max(gap, left)}px`
+      tip.style.top = `${above < gap ? mark.bottom + gap : above}px`
+    }
+    place()
+    // The mark can move under an open tip: the page, or the table it stands in, scrolls.
+    window.addEventListener('scroll', place, { capture: true, passive: true })
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, { capture: true })
+      window.removeEventListener('resize', place)
+    }
   }, [open])
 
   // A tap pins the tip; a press anywhere else or Escape closes it.
@@ -92,7 +109,7 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
     <span ref={rootRef} className={cn(styles.root, className)} data-missing-value="" data-reason={reason} data-open={open ? 'true' : undefined}>
       <button
         type="button"
-        className={styles.trigger}
+        className={cn(styles.trigger, labelled && styles.labelTrigger)}
         aria-label={name}
         aria-describedby={open ? tipId : undefined}
         onPointerEnter={onEnter}
@@ -115,13 +132,14 @@ function MissingMark({ name, reason, detail, className }: { name: string; reason
           setPinned((value) => !value)
         }}
       >
-        <span className={styles.mark} aria-hidden="true" />
+        <span className={cn(styles.mark, labelled && styles.labelled)} aria-hidden="true">{labelled ? reason : null}</span>
       </button>
       {open ? (
         <span
           ref={tipRef}
           id={tipId}
           role="tooltip"
+          popover="manual"
           className={styles.tip}
           data-missing-tip=""
         >

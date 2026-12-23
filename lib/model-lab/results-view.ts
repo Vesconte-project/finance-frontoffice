@@ -1,8 +1,9 @@
-import type { CheckFamilies, FamilyCheck, FamilyCheckId, GuardState, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestResults, UnscoredTail, Variant, VariantDetail } from './contract'
+import type { CheckFamilies, FamilyCheck, FamilyCheckId, GuardState, ParamValue, PredictionReliability, ResultDimension, StressBlock, TestPeriods, TestResults, UnscoredTail, Variant, VariantDetail } from './contract'
 import { formatFullDay } from '../format-date'
 import { formatParam, paramById } from './params'
 import { reasonText, reasonWord } from './results'
 import { NOT_SERVED, type RunIndexItem } from './run-index'
+import { periodLeftOut, periodNotScored, variantFailedWhy } from './test-periods'
 
 /*
  * What the round-3 result boards read (RunReport, RunReport-Checks, RunSet, Compare), as plain
@@ -136,16 +137,22 @@ export function unscoredTailLine(tail: UnscoredTail | null | undefined): Readonl
   return { value: parts.join(' · '), why: `${end}${past}` }
 }
 
+/** How many of the test periods were scored, or why that is not known; null where an older backend serves no count. */
+export type PeriodsView = Readonly<{ kind: 'value'; periods: TestPeriods }> | Readonly<{ kind: 'missing'; why: Why }>
+export function periodsView(of: Readonly<{ testPeriods?: TestPeriods | null; unavailable?: Readonly<Partial<Record<string, string>>> }> | null | undefined): PeriodsView | null {
+  if (!of || of.testPeriods === undefined) return null
+  return of.testPeriods ? { kind: 'value', periods: of.testPeriods } : { kind: 'missing', why: why(of.unavailable?.testPeriods, reasonWord(undefined)) }
+}
+
 export function baseRateView(detail: VariantDetail | null): BaseRateView {
   if (!detail || detail.prediction === undefined) return { kind: 'being-built' }
   const reliability = detail.prediction?.reliability
   if (!reliability) return { kind: 'missing', why: why(detail.unavailable['prediction.reliability'] ?? detail.unavailable.prediction, reasonWord(undefined)) }
   const foldReason = detail.unavailable['prediction.folds']
-  const folds = (detail.prediction?.folds ?? []).map((f, i) => ({
-    step: i + 1,
-    value: f.baseRateOutOfSample,
-    missing: f.baseRateOutOfSample === null ? why(foldReason, reasonWord(undefined)) : null,
-  }))
+  const folds = (detail.prediction?.folds ?? []).map((f, i) => {
+    const value = periodLeftOut(f) ? null : f.baseRateOutOfSample
+    return { step: i + 1, value, missing: value === null ? periodNotScored(f) ?? why(foldReason, reasonWord(undefined)) : null }
+  })
   return { kind: 'value', all: reliability.baseRate, folds }
 }
 
@@ -365,7 +372,8 @@ export function symmetricScale(values: readonly (number | null)[], step = 2): nu
 
 /* ---------- a set: the grid by setting ---------- */
 
-export type GridCell = Readonly<{ key: string; variant: Variant | null; failed: boolean }>
+/** `why`: the reason in words when every failed variant of the set gives the same one (their ids name no cell). */
+export type GridCell = Readonly<{ key: string; variant: Variant | null; failed: boolean; why?: string | null }>
 export type SettingGrid = Readonly<{
   /** The first compared setting: one row per value. */
   rows: Readonly<{ dim: ResultDimension; labels: readonly string[] }>
@@ -398,10 +406,12 @@ export function settingGrid(results: Pick<TestResults, 'dimensions' | 'variants'
   const failed = results.failedVariants ?? []
   const empty = cells.flat().filter((c) => !c.variant)
   const filled = failed.length > 0 && empty.length === failed.length
+  const reasons = [...new Set(failed.map((f) => variantFailedWhy(f)?.text ?? null))]
+  const why = reasons.length === 1 ? reasons[0] : null
   return {
     rows: { dim: first, labels: first.labels },
     columns: combos.map((c) => ({ key: c.key, lines: c.lines, values: c.values })),
-    cells: filled ? cells.map((row) => row.map((c) => (c.variant ? c : { ...c, failed: true }))) : cells,
+    cells: filled ? cells.map((row) => row.map((c) => (c.variant ? c : { ...c, failed: true, why }))) : cells,
   }
 }
 
