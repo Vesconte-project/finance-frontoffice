@@ -15,7 +15,7 @@ import {
 } from '../lib/model-lab/feature-lab'
 import { evidenceTarget, groupLink, groupModels, groupRows, groupTable, linkText, marketSeries, parseGroupQuery, samePublication } from '../lib/model-lab/feature-catalogue'
 import {
-  FEATURE_EVIDENCE_ROUTE, featureEvidencePath, featureMapPath, parseEvidenceResponse, parseFeatureEvidence, parseFeatureMap, parseMapResponse, readFeatureEvidence, readFeatureMap,
+  EVIDENCE_SCHEMA_VERSION, FEATURE_EVIDENCE_ROUTE, MAP_SCHEMA_VERSION, featureEvidencePath, featureMapPath, parseEvidenceResponse, parseFeatureEvidence, parseFeatureMap, parseMapResponse, readFeatureEvidence, readFeatureMap,
 } from '../lib/model-lab/feature-stats'
 import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
 import { FEATURE_MAP_SYNTHETIC } from '../lib/model-lab/fixtures/feature-map'
@@ -326,7 +326,7 @@ test('the round-3 board pictures have no route: BackendSource asks for nothing a
   assert.deepEqual(calls, [])
 })
 
-/* ---------- the evidence artifact (engine schema 26) ---------- */
+/* ---------- the evidence artifact (engine `ml_lab.feature_evidence`) ---------- */
 
 const ARTIFACT = () => structuredClone(FEATURE_EVIDENCE_SYNTHETIC) as Json
 const EVIDENCE = `GET /v1${FEATURE_EVIDENCE_ROUTE}`
@@ -334,7 +334,7 @@ const EVIDENCE = `GET /v1${FEATURE_EVIDENCE_ROUTE}`
 test('the reader takes the artifact the engine wrote: no classes, every number with its interval or its reason', () => {
   const evidence = parseFeatureEvidence(ARTIFACT())
   assert.ok(evidence)
-  assert.equal(evidence.schemaVersion, 26)
+  assert.equal(evidence.schemaVersion, EVIDENCE_SCHEMA_VERSION)
   assert.equal(evidence.target, 'forward_total_return')
   assert.equal(evidence.displayHorizon, 21)
   assert.deepEqual(evidence.horizons, [5, 21])
@@ -378,9 +378,9 @@ test('the reader refuses another schema, another version, a missing field or a n
     assert.equal(parseFeatureEvidence(a), null, why)
   }
   refuse((a) => { a.schema = 'ml_lab.feature_map' }, 'the label-free map is not evidence')
-  refuse((a) => { a.schema_version = 25 }, 'schema 25')
+  refuse((a) => { a.schema_version = EVIDENCE_SCHEMA_VERSION - 1 }, 'the schema before this one')
   refuse((a) => { a.schema_version = 1; (a.key as Json).schema_version = 1 }, 'the design\'s schema 1')
-  refuse((a) => { (a.key as Json).schema_version = 25 }, 'a key of another version')
+  refuse((a) => { (a.key as Json).schema_version = EVIDENCE_SCHEMA_VERSION - 1 }, 'a key of the schema before this one')
   refuse((a) => { (a.key as Json).target = 'beat_spy' }, 'an unknown target')
   refuse((a) => { (a.lens as Json).display_horizon = 63 }, 'a display horizon not scored')
   refuse((a) => { (a.key as Json).evidence_period = [] }, 'no evidence period')
@@ -474,7 +474,7 @@ test('the route answers for one target, wrapped: the map, another target or a ba
   assert.equal(parseEvidenceResponse(ARTIFACT(), 'forward_total_return'), null, 'a bare artifact')
   assert.equal(parseEvidenceResponse(wrapped(ARTIFACT()), 'forward_risk'), null, 'another target than asked')
   assert.equal(parseEvidenceResponse(wrapped(ARTIFACT(), { event_id: '' }), 'forward_total_return'), null, 'an exposure without its event')
-  const map = { schema: 'ml_lab.feature_map', schema_version: 1, kind: 'map', label_free: true, price_free: false }
+  const map = { schema: 'ml_lab.feature_map', schema_version: MAP_SCHEMA_VERSION, kind: 'map', label_free: true, price_free: false }
   assert.equal(parseEvidenceResponse(wrapped(map), 'forward_total_return'), null, 'the map')
 })
 
@@ -493,7 +493,7 @@ test('BackendSource reads the evidence route: the artifact served, 404 not serve
   await assert.rejects(locked.src.featureStatistics(target), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')
   assert.deepEqual(await readFeatureEvidence(() => locked.src.featureStatistics(target)), { kind: 'locked', reason: USE_LOCKED_REASON })
   const old = ARTIFACT()
-  old.schema_version = 2
+  old.schema_version = EVIDENCE_SCHEMA_VERSION - 1
   const failed = await readFeatureEvidence(() => backend({ [EVIDENCE]: [200, { artifact: old }] }).src.featureStatistics(target))
   assert.equal(failed.kind, 'failed')
   if (failed.kind === 'failed') assert.equal(failed.error.code, 'upstream')
@@ -509,7 +509,7 @@ test('the fixture source serves the engine artifact on the internal plan, the lo
   assert.deepEqual(await readFeatureEvidence(() => new FixtureSource({ ...internal, featureStats: 'none' }).featureStatistics('forward_total_return')), { kind: 'not-served' })
 })
 
-/* ---------- the label-free map (engine `ml_lab.feature_map` 1) ---------- */
+/* ---------- the label-free map (engine `ml_lab.feature_map`) ---------- */
 
 const MAP = () => structuredClone(FEATURE_MAP_SYNTHETIC) as Json
 const mapWith = (change: (map: Json) => void) => { const map = MAP(); change(map); return map }
@@ -517,7 +517,7 @@ const mapWith = (change: (map: Json) => void) => { const map = MAP(); change(map
 test('the map reader takes the map the engine wrote: groups, units, health, trust line and the price caveat, no return', () => {
   const map = parseFeatureMap(MAP())
   assert.ok(map)
-  assert.equal(map.schemaVersion, 1)
+  assert.equal(map.schemaVersion, MAP_SCHEMA_VERSION)
   assert.deepEqual(map.evidencePeriod, [{ start: '2016-01-04', end: '2018-12-14' }])
   assert.equal(map.darkWindowMonths, 6)
   assert.deepEqual(map.featureSelection, { mode: 'explicit', labelColumns: ['fwd_ret_21d'], excludedAsLabels: [] })
@@ -542,7 +542,7 @@ test('the map reader takes the map the engine wrote: groups, units, health, trus
 })
 
 test('the map reader holds the engine contract: allowlist, no link field, nulls with reasons, groups that partition the inputs', () => {
-  assert.equal(parseFeatureMap(mapWith((m) => { m.schema_version = 2 })), null, 'another version')
+  assert.equal(parseFeatureMap(mapWith((m) => { m.schema_version = MAP_SCHEMA_VERSION + 1 })), null, 'another version')
   assert.equal(parseFeatureMap(mapWith((m) => { delete m.kind })), null, 'no kind')
   assert.equal(parseFeatureMap(mapWith((m) => { m.label_free = false })), null, 'not label-free')
   assert.equal(parseFeatureMap(ARTIFACT()), null, 'evidence is not a map')
