@@ -71,7 +71,7 @@ Some paths are not counted:
 | `/_next/` | static assets, images |
 | `/api/webhooks/` | Stripe deliveries |
 | `/api/analytics/event` | the beacon, 2–3 per page view |
-| `/api/model-lab/runs/` | the run page polls every 2 s. It requires sign-in, and the backend limits it per account |
+| `/api/model-lab/runs/` | the run page polls every 2 s while its tab is in view, and more slowly after failed reads (`lib/model-lab/run-poll.ts`). It requires sign-in, and the backend limits it per account |
 | `/.well-known/`, icons, `robots.txt`, `sitemap.xml` | small and fetched by crawlers |
 
 Everything else is counted, including `/marketing/*` images and `/_vercel/*`. Those

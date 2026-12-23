@@ -13,11 +13,11 @@ import RetryDialog from '@/components/model-lab/thesis/RetryDialog'
 import { CONTACT_EMAIL } from '@/components/marketing/site-config'
 import type { StateId } from '@/lib/state-copy'
 import { RUN, labHref } from '@/lib/model-lab/ia'
+import { runPoll } from '@/lib/model-lab/run-poll'
 import { isSignalProgress } from '@/lib/model-lab/signal-view'
 import LabPath from './LabPath'
 import DeleteAction from './DeleteAction'
 
-const POLL_MS = 2000
 const TERMINAL: ReadonlySet<Run['state']> = new Set(['completed', 'failed', 'cancelled'])
 const HEADINGS: Readonly<Record<Run['state'], string>> = {
   queued: 'Waiting to start',
@@ -70,27 +70,20 @@ export default function RunProgress({ initial, deletable = false }: { initial: R
 
   useEffect(() => {
     if (ended) return
-    let live = true
-    let timer: ReturnType<typeof setTimeout>
-    const tick = () => {
-      labFetch<Run>(`runs/${id}`)
-        .then((next) => {
-          if (!live) return
-          setRun(next)
-          setReadAt(new Date().toISOString())
-          setStalled(false)
-          if (!TERMINAL.has(next.state)) timer = setTimeout(tick, POLL_MS)
-        })
-        .catch(() => {
-          if (!live) return
-          setStalled(true)
-          timer = setTimeout(tick, POLL_MS * 3)
-        })
-    }
-    timer = setTimeout(tick, POLL_MS)
+    const poll = runPoll({
+      read: () => labFetch<Run>(`runs/${id}`),
+      hidden: () => document.hidden,
+      onRead: (next) => {
+        setRun(next)
+        setReadAt(new Date().toISOString())
+        setStalled(false)
+      },
+      onFail: () => setStalled(true),
+    })
+    document.addEventListener('visibilitychange', poll.shown)
     return () => {
-      live = false
-      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', poll.shown)
+      poll.stop()
     }
   }, [id, ended])
 

@@ -51,10 +51,10 @@ const runIndex = load('lib/model-lab/run-index.ts', { './case': caseMod, './cont
 const theses = load('lib/model-lab/theses.ts', { './case': caseMod, './contract': contract, './jobs': jobs, './run-index': runIndex })
 const runsView = load('lib/model-lab/runs-view.ts', { './jobs': jobs, './ia': ia, './read-models': readModels, './run-search': runSearch })
 const missingValue = load('lib/missing-value.ts', {})
-const labHome = load('lib/model-lab/lab-home.ts', { './compare': { jobName: (job) => job }, './jobs': jobs })
+const thesisSentence = load('lib/model-lab/thesis-sentence.ts', {})
+const labHome = load('lib/model-lab/lab-home.ts', { './compare': { jobName: (job) => job }, './jobs': jobs, './thesis-sentence': thesisSentence })
 const alertsView = load('lib/model-lab/alerts-view.ts', { '../format-date': formatDate })
 const frame = load('lib/model-lab/frame.ts', {})
-const thesisSentence = load('lib/model-lab/thesis-sentence.ts', {})
 const runStrip = load('lib/model-lab/run-strip.ts', { './thesis-sentence': thesisSentence })
 const boardElements = { boardElement: (id) => ({ 'data-board-element': id }) }
 

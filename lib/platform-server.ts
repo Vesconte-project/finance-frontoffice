@@ -13,7 +13,8 @@ export type PlatformAccount = {
 }
 export type PlatformAccess = {
   account_id: string; policy_version: string; can_manage_billing: boolean
-  features: Record<string, { allowed: boolean; reason: string }>
+  /** `plan_key`: the account's plan, the same on every feature; null for a subscription with no named plan. */
+  features: Record<string, { allowed: boolean; reason: string; plan_key?: string | null }>
   commercial_sync: { status: string; last_confirmed_at: string | null; operational_read_until: string | null }
   research_actions: Record<string, unknown> | null
 }

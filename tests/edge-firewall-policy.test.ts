@@ -89,7 +89,7 @@ test('callers that must never be limited stay outside the rule', () => {
     assert.ok(excluded(path), `${path} must not count`)
   }
   assert.ok(excluded('/_next/static/chunks/app.js'))
-  // The run page polls every 2 s while a run is open (components/model-lab/RunProgress.tsx).
+  // The run page polls every 2 s while a run is open and its tab is in view (components/model-lab/RunProgress.tsx).
   assert.match(readFileSync('components/model-lab/RunProgress.tsx', 'utf8'), /labFetch<Run>\(`runs\/\$\{id\}`\)/)
   assert.ok(existsSync('app/api/model-lab/[...parts]/route.ts'))
   assert.ok(excluded('/api/model-lab/runs/run_1'))

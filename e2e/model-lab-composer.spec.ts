@@ -495,6 +495,32 @@ test('with no stocks chosen, the list is an empty prompt and Run waits for stock
   await expect(page.getByText('Price by step')).toBeVisible()
 })
 
+test('a family removed on Features is in nothing the run sends, and Run waits while none is chosen', async ({ page }) => {
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1', 'FXA2'])
+  await rail(page).getByRole('button', { name: /Features/ }).click()
+  const families = page.locator('[data-families]')
+  await families.locator('[data-family="Momentum"]').click()
+  const asked = page.waitForRequest((request) => request.url().endsWith('/api/model-lab/quotes') && request.postDataJSON().families.join() === 'Volatility')
+  await families.locator('[data-family="Liquidity"]').click()
+  // The platform adds the family of the sentence's kind of stock (`who`) to the families sent.
+  expect((await asked).postDataJSON().sentence.who).toBe('lowvol')
+  const thesis = page.locator('[data-composer-sentence]')
+  await expect(thesis.getByRole('button', { name: 'volatility', exact: true })).toBeVisible()
+  await expect(summary(page).getByText('Ready to run')).toBeVisible({ timeout: 30_000 })
+
+  await families.locator('[data-family="Volatility"]').click()
+  await expect(summary(page).getByText('Features needed')).toBeVisible()
+  await expect(thesis.getByRole('button', { name: 'my', exact: true })).toBeVisible()
+  await rail(page).getByRole('button', { name: /Review/ }).click()
+  await expect(page.locator('[data-composer-run]')).toBeDisabled()
+  await expect(page.getByRole('list', { name: 'Your choices' }).getByRole('listitem').filter({ hasText: 'Features' })).toContainText('Not chosen')
+  await summary(page).getByRole('button', { name: 'Add a family' }).click()
+  await expect(families.locator('[data-family]').first()).toBeFocused()
+  await families.locator('[data-family="Momentum"]').click()
+  await expect(summary(page).getByText('Ready to run')).toBeVisible({ timeout: 30_000 })
+})
+
 test('the allowance sits right above Run test', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await preview(page, 'composer=ok')
