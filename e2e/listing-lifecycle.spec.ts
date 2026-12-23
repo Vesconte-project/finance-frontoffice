@@ -172,10 +172,10 @@ test('a newly listed company offers only the ranges its history fills and says w
   for (const text of ['ajustado', 'Unavailable']) await expect(page.locator('main')).not.toContainText(text)
   // The whole history is in the daily year: ALL draws every session, and the technical board has its readings.
   await expect(page.locator('#signals [data-technical-board]')).toBeVisible()
-  // An indicator the bars cannot give does not vote: the caption says how many did, and the split
-  // bar and the counts name the rest as not calculated (N6).
-  await expect(page.locator('[data-technical-voters]')).toHaveText(/^\d+ of 27 indicators$/)
-  await expect(page.locator('[data-technical-summary]')).toContainText(/\d+ not calculated/)
+  // An average the bars cannot give is the missing mark in its place; the board says the day of its prices.
+  const board = page.locator('#signals [data-technical-board]')
+  await expect(board.getByRole('row', { name: /^200 days/ }).locator('[data-missing-value][data-reason="Not calculated"]').first()).toBeVisible()
+  await expect(board.locator('[data-technical-date]')).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, 20\d\d$/)
   await expect(page.locator('[data-overview-grade]')).not.toContainText(/\bF\b/)
   await expect(page.locator('main')).toContainText('Adjusted for splits and dividends')
 })
@@ -196,15 +196,90 @@ test('a score that could not be read is not known, not unscored', async ({ page 
   await expect(page.locator('[data-overview-grade] [data-missing-value][data-reason="Not known"]')).toBeVisible()
 })
 
-test('a short history reads its technicals from the few indicators it can calculate, or says it cannot', async ({ page }) => {
+test('a short history shows the technical readings it can calculate, or says it cannot', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/stocks/QANEW')
   const timeframe = page.getByRole('radiogroup', { name: 'Technical timeframe' })
-  // Weekly bars: fewer than half of the 27 indicators can be calculated from this history.
+  // Weekly bars: this history is too short for a 30-week average.
   await timeframe.getByRole('radio', { name: '1W', exact: true }).click()
   await expect(page.locator('#signals [data-technical-board]')).toHaveCount(0)
   await expect(page.locator('#signals').getByRole('heading', { name: 'Not enough price history' })).toBeVisible()
   await expect(page.locator('[data-key-readings] [data-missing-value]').first()).toBeVisible()
+})
+
+test('a pressed average or reading draws its history beside what was pressed, and nothing is open before', async ({ page }) => {
+  // Playwright scrolls the page itself, which a smooth scroll still under way would undo.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/stocks/QAS')
+  const section = page.locator('#signals'), history = section.locator('[data-technical-history]')
+  await expect(section.locator('[data-technical-board]')).toBeVisible()
+  await expect(section.locator('[data-technical-key][aria-pressed="true"]')).toHaveCount(0)
+  await expect(history).toHaveCount(0)
+  for (const [key, name] of [['average50', 'Average of 50 days'], ['rsi14', 'RSI, 14 days']] as const) {
+    const row = section.locator(`[data-technical-key="${key}"]`)
+    await row.click()
+    await expect(history.getByRole('heading', { name, exact: true })).toBeInViewport()
+    await expect(row).toHaveAttribute('aria-pressed', 'true')
+    await expect(row).toBeInViewport()
+  }
+  await history.getByRole('button', { name: 'Close the history' }).click()
+  await expect(history).toHaveCount(0)
+  await expect(section.locator('[data-technical-key="rsi14"]')).toBeFocused()
+})
+
+test('a history that covers nothing leaves the page where it is', async ({ page }) => {
+  // With the usual motion: the history rises into its place, and the page does not follow it.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAS')
+  const section = page.locator('#signals'), history = section.locator('[data-technical-history]'), row = section.locator('[data-technical-key="average50"]')
+  await expect(section.locator('[data-technical-board]')).toBeVisible()
+  await row.evaluate((element) => window.scrollTo({ top: window.scrollY + element.getBoundingClientRect().top - 250, behavior: 'instant' }))
+  const still = () => page.evaluate(async () => {
+    const before = window.scrollY
+    await new Promise((done) => setTimeout(done, 250))
+    return window.scrollY === before
+  })
+  await expect.poll(still).toBe(true)
+  const before = await page.evaluate(() => window.scrollY)
+  // Pressed without Playwright's own scrolling.
+  await row.dispatchEvent('click')
+  await expect(history).toBeVisible()
+  await history.evaluate((element) => Promise.all(element.closest('[data-chapter-dock]')!.getAnimations({ subtree: true }).map((animation) => animation.finished)))
+  await expect.poll(still).toBe(true)
+  await expect(history).toBeInViewport({ ratio: 1 })
+  await expect(row).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(before)
+})
+
+test('with a history open the keyboard reaches its chart next, and no row it stops at is under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/stocks/QAS')
+  const section = page.locator('#signals'), history = section.locator('[data-technical-history]'), first = section.locator('[data-technical-key="average10"]')
+  await first.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(history.getByRole('slider')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(first).toBeFocused()
+  await page.keyboard.press('Tab')
+  const reached: string[] = []
+  for (let stop = 0; stop < 40 && reached.at(-1) !== 'cci20'; stop += 1) {
+    await page.keyboard.press('Tab')
+    // The pixel at the row's name belongs to the row, not to the history over it.
+    await expect.poll(() => page.evaluate(() => {
+      const row = document.activeElement!, { left, top, height } = row.getBoundingClientRect(), there = document.elementFromPoint(left + 8, top + height / 2)
+      return row.contains(there) || !!there?.contains(row)
+    })).toBe(true)
+    const key = await page.evaluate(() => (document.activeElement as HTMLElement).dataset.technicalKey)
+    if (key) reached.push(key)
+  }
+  expect(reached).toContain('average200')
+  expect(reached).toContain('middle26')
+  expect(reached).toContain('rsi14')
+  await page.keyboard.press('Escape')
+  await expect(history).toHaveCount(0)
+  await expect(first).toBeFocused()
 })
 
 test('a newly listed company expands its chart to the same ranges and the same daily bars', async ({ page }) => {

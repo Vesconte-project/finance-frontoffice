@@ -60,7 +60,7 @@ These notes describe how the frontoffice consumes them; they are not contract tr
     is left out, an open/high/low without one is null and the bar is drawn neutral);
   - moving averages and Bollinger come converted the same way
     (`technical-series?currency=`, `convertedTechnicalSeries`); RSI and volume do not change;
-  - the Overview's technical summary keeps reading reported bars.
+  - the Overview's technical readings use the reported bars.
 - **Compare currencies** (expanded chart, `CurrencyCompare`): the price in
   up to four currencies at once, each line the change since the same first day of the chosen
   range (`compareFrom`), so the gap between two lines is how those currencies moved against

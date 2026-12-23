@@ -23,8 +23,12 @@ function compact(value: number, currency: string): string {
 /** The number without its sign. `short` is for an axis or the ends of a range. */
 function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
   switch (unit.kind) {
-    case 'money':
-      return short && value >= 10_000 ? compact(value, unit.currency) : grouped(formatMoney(value, unit.currency))
+    case 'money': {
+      if (short && value >= 10_000) return compact(value, unit.currency)
+      if (unit.decimals === undefined) return grouped(formatMoney(value, unit.currency))
+      const normalized = normalizeMoneyValue(value, unit.currency)
+      return withCurrency(decimals(normalized.value, unit.decimals), normalized.currency)
+    }
     case 'money-compact':
       return compact(value, unit.currency)
     case 'rate': {
@@ -67,7 +71,11 @@ export function formatAxisValue(value: number, unit: InstrumentUnit): string {
     case 'percent': return `${sign}${upTo(0, 2)}%`
     case 'points':
     case 'index': return `${sign}${upTo(0, 2)}`
-    default: return formatInstrumentValue(value, unit, true).replace(/\.00$/, '')
+    default: {
+      const text = formatInstrumentValue(value, unit, true)
+      // The decimals of a low price, down to the last one that counts.
+      return unit.kind === 'money' && unit.decimals ? text.replace(/(\.\d*?)0+(?=\D*$)/, '$1').replace(/\.(?=\D*$)/, '') : text.replace(/\.00(?=\D*$)/, '')
+    }
   }
 }
 

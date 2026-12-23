@@ -515,7 +515,7 @@ export const STATE_COPY = {
     statusLabel: 'Error',
     title: '{ticker} prices didn’t load',
     primary: 'Try again',
-    where: 'Company page: the price chart, when its history failed',
+    where: 'Company page: the price chart, or the technicals, when their prices failed',
   },
   'company.prices.empty': {
     status: 'empty',

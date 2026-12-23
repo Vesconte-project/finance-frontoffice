@@ -72,7 +72,7 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'what-does-a-signal-mean',
         question: 'What does a signal mean?',
         answer:
-          "A signal is a directional reading for one company — bullish, bearish, or neutral — with a conviction level, a prediction horizon, and the date it was produced. Signals are being rebuilt and are not published today.",
+          'A signal is the reading a model gives for one company, with its horizon and the date it was produced. Signals are being rebuilt and are not published today.',
       },
       {
         slug: 'market-wide-monitoring',

@@ -56,7 +56,7 @@ test.describe('ticker AI Research and Methodology preview', () => {
   test('Methodology preserves Lens context and editorial reading at desktop, mobile and zoom', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/stocks/AAPL/methodology')
-    await expect(page.getByRole('heading', { name: 'Score, signal and technical read', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Score, signal and technical readings', exact: true })).toBeVisible()
     // One chapter per subject, with no numbering, contents index or summary.
     const chapters = await page.locator('[data-research-chapter]').evaluateAll((nodes) => nodes.map((node) => node.id))
     expect(chapters).toEqual(['evidence', 'relationships', 'data', 'coverage', 'limits', 'assets', 'disclosures'])

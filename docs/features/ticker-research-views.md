@@ -4,7 +4,7 @@ Status: Phase 2 first vertical slice implemented for visual review.
 
 ## Information architecture
 
-- Overview remains the quick read. Research views do not repeat its price chart, final grade, technical gauges, metric ribbon, or relationships preview.
+- Overview remains the quick read. Research views do not repeat its price chart, final grade, technical readings, metric ribbon, or relationships preview.
 - Research navigation keeps the primary destinations visible in one horizontally scrollable secondary bar. Only Financials, Signals, and More use compact anchored disclosures.
 - Research, Overview, and Relationships links preserve only controls local to their destination.
 - Overview and Research views use one stable evidence order; chart, statement, metric, event, and relationship controls remain explicit local states.
@@ -82,7 +82,7 @@ Status: closed and visually approved. `/stocks/[ticker]/signals` is the single S
 - Current signal: direction, signal date, reported horizon, current price when available, and `coverage.hasSignals`.
 - Signal history: validated `id`, date, direction, and reported horizon from the existing `/signals/history/:ticker` helper.
 - Price timeline: existing OHLC date and close rows from `/tickers/:ticker/ohlc`.
-- Technical evidence: the existing `buildTechnicalSummary` implementation over available OHLC, keeping Summary, Oscillators, and Moving Averages together.
+- Technical readings: on the Overview only, from `technicalHistory` and `latestReadings` (`lib/technical-readings.ts`) over available OHLC.
 - Equity next earnings: date, time when supplied, fiscal period, EPS estimate, revenue estimate, and as-of metadata from the existing summary.
 - Fund event context: existing ex-distribution/ex-dividend field only when supplied by the profile normalizer.
 - The Events view reads earnings and corporate actions from the ticker-scoped calendar and filings from the disclosure stream; no other domain is shown.
@@ -97,8 +97,8 @@ Status: closed and visually approved. `/stocks/[ticker]/signals` is the single S
 
 ### Final slice decisions
 
-- Signal History remains collapsed by default so the price timeline and current technical evidence lead the page; validated observations remain available without making the first view a long table.
-- `family=summary|oscillators|moving-averages` is the shareable technical subview state. Chart range is selected from the existing Lens defaults and is not exposed as a signal horizon.
+- Signal History remains collapsed by default so the price timeline leads the page; validated observations remain available without making the first view a long table.
+- Chart range is selected from the existing Lens defaults and is not exposed as a signal horizon.
 - Equity Events uses only safe next-earnings and ex-dividend fields. Fund Events uses fund-specific labels, shows its next dividend only when one is scheduled, and does not show corporate earnings as if they applied to the fund.
 - Current signal and event rows remain factual. No client-side score, performance, regime, surprise, timezone, certainty, source, or price-impact inference was added.
 
@@ -118,7 +118,7 @@ Status: implemented and visually approved on 2026-07-22. This slice is limited t
 ### Methodology
 
 - `/stocks/[ticker]/methodology` presents a document-flow editorial layout with a compact on-page index.
-- The page distinguishes the canonical score, reported model signal, and OHLC-derived technical read without adding new scoring or signal semantics.
+- The page distinguishes the canonical score, reported model signal, and OHLC-derived technical readings without adding new scoring or signal semantics.
 - It documents finance-backend as the product-data source, shows how timestamps and frequency are treated, and explains Available, Partial coverage, Preview, Unavailable, and Plan required states.
 - Equity and fund applicability is described separately; corporate concepts are not implied for funds.
 - Disclosures link to confirmed public destinations: `/product#limits`, `/faq` and, once the legal documents are open (`lib/legal/`), `/legal/disclosures`.

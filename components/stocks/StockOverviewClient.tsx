@@ -14,14 +14,7 @@ import { canExpandHistory, conversionNotice, fullHistoryState, longRangeNotice, 
 import type { MarketResolution, OhlcLoadResult } from '@/lib/ohlc-data'
 import type { OhlcPoint } from '@/lib/finance'
 import type { Scorecard } from '@/lib/scorecard-types'
-import {
-  buildTechnicalSummary,
-  distanceFromAverage,
-  type TechnicalAction,
-  type TechnicalGaugeData,
-  gaugeVotes,
-  type TechnicalTimeframe,
-} from '@/lib/technicalSignals'
+import { latestReadings, technicalBars, technicalHistory, type TechnicalTimeframe } from '@/lib/technical-readings'
 import type { ScorecardAxis } from '@/lib/scorecard-types'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/stocks/research/BeingBuilt'
 import MiniBars from '@/components/stocks/research/MiniBars'
@@ -34,13 +27,15 @@ import {
   type ConvertedClose,
 } from '@/lib/display-currency'
 import { shortYear, type ReportedPoint } from '@/lib/statement-reading'
-import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
+import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { hasUsableMaterializedScorecard } from '@/lib/ticker-page-scorecard'
 import { cn } from '@/lib/utils'
 import styles from './StockOverviewClient.module.css'
 import expandedChartStyles from './ExpandedChart.module.css'
 import ScorecardDisc from './ScorecardDisc'
 import CurrencyStory from './CurrencyStory'
+import { RsiLine } from './TechnicalReadings'
+import TechnicalsChapter from './TechnicalsChapter'
 import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
 import StatePrompt from '@/components/ui/StatePrompt'
 import RetryButton from '@/components/ui/RetryButton'
@@ -101,7 +96,7 @@ type StockOverviewClientProps = {
   historicalChartState: HistoricalChartState
   /**
    * The complete history, streamed (ENG-272): it walks its pages one after another, so the page
-   * renders with the last year and upgrades the chart and the technical read when it arrives.
+   * renders with the last year and upgrades the chart and the technical readings when it arrives.
    */
   fullOhlc: Promise<Pick<OhlcLoadResult, 'rows' | 'status' | 'resolution'>>
   dailyOhlcData: OhlcPoint[]
@@ -137,7 +132,6 @@ type StockOverviewClientProps = {
 }
 
 const HERO_TIMEFRAMES: ChartTimeframe[] = ['1D', '5D', '1M', '3M', 'YTD', '1Y', '5Y', '10Y', 'ALL']
-const SIGNAL_TIMEFRAMES: TechnicalTimeframe[] = ['1D', '1W', '1M']
 
 function formatCompactPercent(value: number): string {
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(2)}%`
@@ -150,12 +144,6 @@ function scorecardReadinessMessage(scorecard: Scorecard): string | null {
   if (scorecard.readiness === 'error') return MISSING_REASON.notKnown
   // Pending or not tracked for this company: the score is missing, not a feature being built.
   return MISSING_REASON.notScored
-}
-
-function actionTone(action: TechnicalAction): string {
-  if (action === 'Buy') return styles.positiveText
-  if (action === 'Sell') return styles.negativeText
-  return styles.neutralText
 }
 
 function directionToneClass(value: number | null): string {
@@ -194,17 +182,6 @@ function filterChartData<T extends { date: string }>(data: readonly T[], timefra
 
   const filtered = data.filter((point) => parseChartDate(point.date) >= start)
   return filtered.length >= 2 ? filtered : [...data]
-}
-
-function gaugeArcPath(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
-  const toPoint = (deg: number) => {
-    const rad = ((deg - 90) * Math.PI) / 180
-    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }
-  }
-  const start = toPoint(startDeg)
-  const end = toPoint(endDeg)
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0
-  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`
 }
 
 // The expand and candle buttons over the chart's top-left corner, with a margin.
@@ -340,56 +317,6 @@ function RelatedAssetsContent({
   )
 }
 
-/** Sell, neutral and buy counts in words, for the split bar and its rows. */
-function countsLabel(counts: TechnicalGaugeData['counts']): string {
-  const votes = `${counts.sell} sell · ${counts.neutral} neutral · ${counts.buy} buy`
-  return counts.notCalculated ? `${votes} · ${counts.notCalculated} not calculated` : votes
-}
-
-/** The technical summary: a dial, the verdict with its position, and every indicator's vote. */
-function TechnicalSummaryPanel({ gauge }: { gauge: TechnicalGaugeData }) {
-  const clamped = Math.max(0, Math.min(100, gauge.position))
-  const needleAngle = (clamped / 100) * 180 - 90
-  const { voted, all } = gaugeVotes(gauge)
-  const share = (count: number) => (all ? `${(count / all) * 100}%` : '0%')
-  return (
-    <div className={styles.technicalSummary} data-technical-summary="">
-      <div className={styles.dialFrame}>
-      <svg viewBox="0 0 120 70" className={styles.technicalDial} role="img" aria-label={`${gauge.verdict}, ${Math.round(clamped)} of 100`}>
-        <path d={gaugeArcPath(60, 62, 46, -90, 90)} className={styles.gaugeArcTrack} />
-        <path d={gaugeArcPath(60, 62, 46, -90, -34)} className={styles.gaugeArcSell} />
-        <path d={gaugeArcPath(60, 62, 46, -30, 30)} className={styles.gaugeArcNeutral} />
-        <path d={gaugeArcPath(60, 62, 46, 34, 90)} className={styles.gaugeArcBuy} />
-        <g className={styles.gaugeNeedle} style={{ transform: `rotate(${needleAngle}deg)` }}>
-          <path d="M 57.8 62 L 60 24.5 L 62.2 62 Z" />
-        </g>
-        <circle cx={60} cy={62} r={5.5} className={styles.gaugeHub} />
-        <circle cx={60} cy={62} r={2.2} className={styles.gaugeHubCore} />
-      </svg>
-        {/* The dial runs from "Strong sell" to "Strong buy", written at its ends. */}
-        <span className={styles.dialEnd} data-end="sell" aria-hidden="true">Strong sell</span>
-        <span className={styles.dialEnd} data-end="buy" aria-hidden="true">Strong buy</span>
-      </div>
-      <div className={styles.technicalVerdict}>
-        <span className={styles.technicalCaption} data-technical-voters="">
-          {voted === all ? `All ${all} indicators` : `${voted} of ${all} indicators`}
-        </span>
-        <p>
-          <strong className={actionTone(gauge.verdictAction)}>{gauge.verdict}</strong>
-          <span>{Math.round(clamped)}/100</span>
-        </p>
-        <div className={styles.technicalSplit} aria-hidden="true">
-          <span data-vote="sell" style={{ width: share(gauge.counts.sell) }} />
-          <span data-vote="neutral" style={{ width: share(gauge.counts.neutral) }} />
-          <span data-vote="buy" style={{ width: share(gauge.counts.buy) }} />
-          <span data-vote="none" style={{ width: share(gauge.counts.notCalculated) }} />
-        </div>
-        <p className={styles.technicalCounts}>{countsLabel(gauge.counts)}</p>
-      </div>
-    </div>
-  )
-}
-
 const TAKES = ['Overdone', 'Fair', 'Not sure yet'] as const
 
 /**
@@ -412,24 +339,6 @@ function TakeButtons() {
           <button type="button" className={styles.takeOk} onClick={() => setOpen(false)}>OK</button>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-/** One family of indicators (oscillators, moving averages) as a compact row. */
-function TechnicalRow({ label, gauge }: { label: string; gauge: TechnicalGaugeData }) {
-  const clamped = Math.max(0, Math.min(100, gauge.position))
-  return (
-    <div className={styles.technicalRow} data-technical-row="">
-      <span className={styles.technicalRowLabel}>{label}</span>
-      <span className={styles.technicalTrack} aria-hidden="true">
-        <span className={styles.technicalMarker} style={{ left: `${clamped}%` }} />
-      </span>
-      <strong className={cn(styles.technicalRowVerdict, actionTone(gauge.verdictAction))}>{gauge.verdict}</strong>
-      <span className={styles.technicalRowCounts} aria-label={countsLabel(gauge.counts)}>
-        {gauge.counts.sell} · {gauge.counts.neutral} · {gauge.counts.buy}
-        {gauge.counts.notCalculated ? <span className={styles.technicalRowNone} data-none="">{gauge.counts.notCalculated} not calculated</span> : null}
-      </span>
     </div>
   )
 }
@@ -559,7 +468,7 @@ export default function StockOverviewClient({
   const fullHistory = currentHistory?.value ?? null
   const fullState = fullHistoryState(fullHistory, currentHistory?.failed ?? false)
   const fullLoaded = fullState === 'loaded' && fullHistory !== null
-  // Reported prices only: the technical read never uses the display-currency bars.
+  // Reported prices only: the technical readings never use the display-currency bars.
   // The complete history as served (weekly over long spans): the expanded chart's own source.
   const completeOhlcData = fullLoaded ? fullHistory.rows : dailyOhlcData
   // A newly listed company: the last year of daily prices already holds its whole history,
@@ -668,19 +577,19 @@ export default function StockOverviewClient({
     })),
     [showCandles, chartBars, heroRange],
   )
-  const technicalSummary = useMemo(
-    () => buildTechnicalSummary(ohlcData, signalTimeframe),
-    [ohlcData, signalTimeframe]
+  const technicalPrices = useMemo(
+    () => technicalBars(signalTimeframe, fullLoaded ? { rows: completeOhlcData, resolution: fullResolution } : null, { rows: dailyOhlcData, resolution: dailyResolution }),
+    [signalTimeframe, fullLoaded, completeOhlcData, fullResolution, dailyOhlcData, dailyResolution],
   )
-  // Fewer than half of the indicators calculable: the board would be a verdict from a few votes, so the
-  // short-history state takes its place (the Key readings card still shows what can be read).
-  const summaryVotes = gaugeVotes(technicalSummary.gauges.summary)
-  const hasTechnicalData = ohlcData.length >= 30 && summaryVotes.voted > 0 && summaryVotes.voted * 2 >= summaryVotes.all
-  const technicalGauges = [
-    { key: 'summary', label: 'Summary', gauge: technicalSummary.gauges.summary },
-    { key: 'oscillators', label: 'Oscillators', gauge: technicalSummary.gauges.oscillators },
-    { key: 'moving-averages', label: 'Moving averages', gauge: technicalSummary.gauges.movingAverages },
-  ] as const
+  const technicals = useMemo(() => technicalHistory(technicalPrices.rows, signalTimeframe, technicalPrices.midway), [technicalPrices, signalTimeframe])
+  const readings = useMemo(() => latestReadings(technicals), [technicals])
+  const listingPrices = {
+    currency,
+    through: technicalPrices.rows.at(-1)?.date ?? null,
+    weekly: fullResolution === 'weekly' && dailyResolution !== 'daily',
+  }
+  // What a timeframe reads did not load: its readings are missing for that, not for a short history.
+  const technicalsFailed = (technicalPrices.rows.length === 0 && firstChartState === 'error') || (signalTimeframe !== '1D' && fullState === 'error')
   const availableScorecardAxes = scorecard.axes.filter((axis) => axis.available && axis.score !== null).length
   const selectedAxisData = selectedAxis ? scorecard.axes.find((axis) => axis.key === selectedAxis) ?? null : null
   const toggleAxis = (key: ScorecardAxis['key']) => setSelectedAxis((current) => (current === key ? null : key))
@@ -688,14 +597,6 @@ export default function StockOverviewClient({
   // Full history and daily bars are already loaded; range changes are local.
   const selectHeroTimeframe = (timeframe: ChartTimeframe) => setHeroTimeframe(timeframe)
 
-  const researchVerdicts = [
-    {
-      label: `Technical · ${signalTimeframe}`,
-      value: hasTechnicalData ? technicalSummary.gauges.summary.verdict : null,
-      tone: hasTechnicalData ? actionTone(technicalSummary.gauges.summary.verdictAction) : undefined,
-      detail: hasTechnicalData ? `${Math.round(technicalSummary.gauges.summary.position)}/100` : null,
-    },
-  ]
   const nextEarningsReference = nextEarnings?.date
     ? formatCurrentYearDay(nextEarnings.date)
     : null
@@ -708,70 +609,25 @@ export default function StockOverviewClient({
       : null,
   ].filter((fact): fact is OverviewStat => fact !== null)
 
-  const summaryGauge = technicalSummary.gauges.summary
-  const readings = technicalSummary.readings
-  const periodUnit = signalTimeframe === '1D' ? 'day' : signalTimeframe === '1W' ? 'week' : 'month'
-  const keyReadings = [
-    { label: 'RSI (14)', value: readings.rsi14 === null ? null : readings.rsi14.toFixed(0), tone: undefined },
-    ...readings.averagePeriods.map((period, index) => {
-      const distance = distanceFromAverage(readings.close, index === 0 ? readings.shortAverage : readings.longAverage)
-      return {
-        label: `vs ${period}-${periodUnit} average`,
-        value: distance === null ? null : `${distance > 0 ? '+' : distance < 0 ? '−' : ''}${Math.abs(distance).toFixed(1)}%`,
-        tone: distance === null || distance === 0 ? undefined : distance > 0 ? 'up' : 'down',
-      }
-    }),
-    {
-      label: 'MACD',
-      value: readings.macd === null || readings.macdSignal === null
-        ? null
-        : readings.macd > readings.macdSignal ? 'above signal' : readings.macd < readings.macdSignal ? 'below signal' : 'on signal',
-      tone: readings.macd === null || readings.macdSignal === null || readings.macd === readings.macdSignal
-        ? undefined
-        : readings.macd > readings.macdSignal ? 'up' : 'down',
-    },
-  ]
-
   const timingSection = (
-    <ResearchChapter
-      id="signals"
-      label="Technicals"
-      actions={(
-        <SegmentedControl
-          options={SIGNAL_TIMEFRAMES}
-          value={signalTimeframe}
-          onChange={setSignalTimeframe}
-          ariaLabel="Technical timeframe"
-          analyticsId="ticker_technical_timeframe"
+    <TechnicalsChapter
+      history={technicals}
+      readings={readings}
+      timeframe={signalTimeframe}
+      onTimeframe={setSignalTimeframe}
+      {...listingPrices}
+      olderWeekly={fullResolution === 'weekly'}
+      failed={technicalsFailed}
+      unavailable={technicalsFailed ? (
+        <StatePrompt
+          id="company.prices.failed"
+          params={{ ticker }}
+          actions={(copy) => (
+            <RetryButton feedback={false} variant="primary" size="sm" analyticsId="ticker_technicals_retry">
+              {copy.primary}
+            </RetryButton>
+          )}
         />
-      )}
-      aside={(
-        <ChapterCard title={`Key readings · ${signalTimeframe}`}>
-          <dl className={styles.keyReadings} data-key-readings="">
-            {keyReadings.map((reading) => (
-              <div key={reading.label}>
-                <dt>{reading.label}</dt>
-                <dd data-tone={reading.tone}>{reading.value ?? <MissingValue reason={MISSING_REASON.notCalculated} subject={reading.label} detail="Not enough price history" />}</dd>
-              </div>
-            ))}
-          </dl>
-          {technicalNotice ? <p className={styles.chartStatus} role="status" data-technical-base="">{technicalNotice}</p> : null}
-          {SIGNALS_PUBLISHED ? (
-            <Link prefetch={false} href={`/stocks/${ticker}/signals`} className={styles.inlineArrow}>Indicator details →</Link>
-          ) : null}
-        </ChapterCard>
-      )}
-    >
-      {hasTechnicalData ? (
-        <div className={styles.technicalBoard} data-technical-board="">
-          <TechnicalSummaryPanel gauge={summaryGauge} />
-          {technicalGauges.slice(1).map(({ key, label, gauge }) => (
-            <TechnicalRow key={key} label={label} gauge={gauge} />
-          ))}
-          <p className={styles.technicalNote} data-technical-note="">
-            “Buy” means more indicators point up than down. It comes from a formula and is not personal advice.
-          </p>
-        </div>
       ) : (
         <StatePrompt
           id="company.technicals.short"
@@ -782,7 +638,12 @@ export default function StockOverviewClient({
           )}
         />
       )}
-    </ResearchChapter>
+    >
+      {technicalNotice ? <p className={styles.chartStatus} role="status" data-technical-base="">{technicalNotice}</p> : null}
+      {SIGNALS_PUBLISHED ? (
+        <Link prefetch={false} href={`/stocks/${ticker}/signals`} className={styles.inlineArrow}>Indicator details →</Link>
+      ) : null}
+    </TechnicalsChapter>
   )
 
   const sinceSection = (
@@ -960,7 +821,7 @@ export default function StockOverviewClient({
             ) : null}
           </div>
 
-          <aside className={styles.snapshotEditorial} aria-label="Research score and verdicts" data-overview-grade="">
+          <aside className={styles.snapshotEditorial} aria-label="Research score and readings" data-overview-grade="">
             {isFund ? (
               // A fund is not scored on company measures: no score, no disc, and no
               // company dimensions presented as a fund's grade.
@@ -1009,21 +870,7 @@ export default function StockOverviewClient({
                 ) : null}
               </div>
             )}
-            <dl className={styles.snapshotVerdicts} aria-label="Current research snapshot">
-              {researchVerdicts.map((verdict) => (
-                <div key={verdict.label} className={styles.snapshotVerdict}>
-                  <dt>{verdict.label}</dt>
-                  <dd>
-                    {verdict.value === null ? (
-                      <strong><MissingValue reason={MISSING_REASON.notCalculated} subject={verdict.label} detail="Not enough price history" variant="label" /></strong>
-                    ) : (
-                      <strong className={verdict.tone}>{verdict.value}</strong>
-                    )}
-                    {verdict.detail ? <span> · {verdict.detail}</span> : null}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <RsiLine readings={readings} history={technicals} timeframe={signalTimeframe} through={listingPrices.through} weekly={listingPrices.weekly} failed={technicalsFailed} />
           </aside>
         </div>
       </section>

@@ -12,7 +12,7 @@ const productPath = [
 ] as const
 
 const tickerAreas = [
-  { label: 'Market view', body: 'Price, daily move, historical chart, key stats, and technical summaries.' },
+  { label: 'Market view', body: 'Price, daily move, historical chart, key stats, and technical readings.' },
   { label: 'Rankings', body: 'Where the company stands in the long term, income and short term rankings.' },
   { label: 'Scorecard', body: 'Overall score plus Value, Potential, Health, Income, and Momentum axes when available.' },
   { label: 'Research context', body: 'Fundamentals, ownership, events and the companies it moves with.' },

@@ -73,7 +73,7 @@ export const terms: LegalDocument = {
             title: 'Análise, não aconselhamento personalizado',
             blocks: [
               { kind: 'text', text: 'As nossas classificações e pontuações, o lugar de uma empresa numa classificação e as nossas leituras técnicas são iguais para todos os leitores. Não são aconselhamento personalizado.' },
-              { kind: 'text', text: 'Não conhecemos os teus rendimentos, as tuas poupanças, os teus objetivos nem a tua experiência. Por isso, nada aqui te diz o que é certo para ti. Palavras como «Buy» (comprar) ou «Sell» (vender), numa leitura técnica, resumem preços e volumes de negociação passados. Não são uma instrução para ti.' },
+              { kind: 'text', text: 'Não conhecemos os teus rendimentos, as tuas poupanças, os teus objetivos nem a tua experiência. Por isso, nada aqui te diz o que é certo para ti. Uma pontuação, um lugar numa classificação ou uma leitura técnica não é uma instrução para comprar ou vender.' },
               { kind: 'text', text: 'Não prometemos que um investimento corra bem. A [Informação sobre a análise](/pt/legal/disclosures) explica como fazemos as classificações e pontuações, os seus limites e os nossos interesses.' },
             ],
           },
@@ -310,7 +310,7 @@ export const terms: LegalDocument = {
           title: 'Research, not personal advice',
           blocks: [
             { kind: 'text', text: 'Our rankings and scores, a company’s position in a ranking and our technical readings are the same for every reader. They are not personal advice.' },
-            { kind: 'text', text: 'We do not know your income, savings, goals or experience, so nothing here says what is right for you. Words such as “buy” or “sell” in a technical reading sum up past prices and trading volume. They are not an instruction to you.' },
+            { kind: 'text', text: 'We do not know your income, savings, goals or experience, so nothing here says what is right for you. A score, a position in a ranking or a technical reading is not an instruction to buy or sell.' },
             { kind: 'text', text: 'We do not promise that an investment will do well. How we make our rankings and scores, their limits and our interests are in [Research disclosures](/legal/disclosures).' },
           ],
         },
