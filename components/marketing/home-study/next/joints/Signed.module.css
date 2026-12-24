@@ -1,0 +1,63 @@
+/*
+ * On the ground of one/close/Close.module.css, which is dark in both themes. No height of its own: it is written on the
+ * chart, above the line of the credit, which is the last thing in the section before it.
+ */
+.signed {
+  --bg: #0F1620;
+  --m: 24px;
+  /* The credit's height, and how far above it the last line ends. */
+  --credit: 43px;
+  --above: 24px;
+  position: relative;
+  z-index: 2;
+  container-type: inline-size;
+  height: 0;
+  color: #ECE6DA;
+  pointer-events: none;
+}
+
+.hand {
+  position: absolute;
+  bottom: calc(var(--credit) + var(--above));
+  left: calc(50cqw - max(min(1352px, 100cqw - 2 * var(--m)), 100cqw * 1352 / 1920) / 2);
+  width: 340px;
+  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
+  pointer-events: auto;
+  transition: opacity 240ms;
+}
+
+.hand p { margin: 0; }
+.name { font-size: 22px; font-weight: 500; line-height: 30px; }
+.name span { display: block; }
+.hand .after { margin-top: 10px; color: #A9B0BB; font-size: 14px; line-height: 21px; }
+
+/* The names first, then the hand. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :global(section[data-play]) + .signed .hand { opacity: 0; }
+}
+
+/* The credit takes two lines. */
+@media (max-width: 1196px) { .signed { --credit: 63px; --above: 20px; } }
+
+/* The chart takes the whole width, and leaves this corner of the sea. */
+@media (max-width: 959px) {
+  .hand { width: 188px; }
+  .name { font-size: 15px; line-height: 22px; }
+  .hand .after { margin-top: 6px; font-size: 12px; line-height: 18px; }
+}
+
+@media (max-width: 767px) { .signed { --m: 20px; } }
+
+/* No corner any more: the hand has a strip under the chart, ruled off as the credit is. */
+@media (max-width: 699px) {
+  .signed { --above: 19px; }
+  :global(section):has(+ .signed) > :first-child { box-sizing: content-box; border-bottom: 1px solid #2A3444; }
+  :global(section):has(+ .signed) > :last-child { margin-top: 97px; }
+  .hand { right: var(--m); width: auto; max-width: 350px; text-shadow: none; }
+  .name { font-size: 16px; line-height: 24px; }
+  .name span { display: inline; }
+  .hand .after { margin-top: 2px; }
+}
+
+@media (max-width: 639px) { .signed { --credit: 59px; } }
+@media (max-width: 370px) { .signed { --credit: 77px; } .name { font-size: 15px; } }

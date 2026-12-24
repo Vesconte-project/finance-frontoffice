@@ -23,7 +23,7 @@
 
 /* As tall as a finger needs, without moving the line it stands in. */
 .credit a {
-  padding-block: 4px;
+  padding-block: 5px;
   color: inherit;
   text-decoration: underline 1px var(--line-strong);
   text-underline-offset: 3px;

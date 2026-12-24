@@ -1,0 +1,6 @@
+/*
+ * The site's bar changes with the scroll by a class on the root, and the browser then goes through every element of the
+ * page: with four cities that is a stop of half a second on a slow machine, just as the circle begins to grow. A city that
+ * still waits for its turn (Play.tsx) is left out of it. It keeps its place, because its drawing has a height of its own.
+ */
+.page > section[aria-labelledby^='next-city-'][data-play='wait'] > :first-child { content-visibility: auto; }

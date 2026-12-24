@@ -1,0 +1,179 @@
+/* The column and its margins are the sheets', and each drawing and its words begin at the left edge of their fifth of it, as every caption and title on the page does. */
+.section {
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.row {
+  --column: max(min(1352px, 100cqw - 48px), 100cqw * 1352 / 1920);
+  --unit: calc(var(--column) / 1352);
+  --gap: calc(40 * var(--unit));
+  --one: calc((var(--column) - 4 * var(--gap)) / 5);
+  --tall: min(132px, var(--one) * 0.8);
+  /* From the section's top: where the line turns under the title, and where the drawings begin. */
+  --turn: 92px;
+  --hang: 120px;
+  /* One unit of the open drawing, and the point of it the line runs into, from the row's top left corner. */
+  --k: min(var(--one) / var(--wide), var(--tall) / 100);
+  --end-x: calc(var(--here) * (var(--one) + var(--gap)) + var(--to-x) * var(--k));
+  --end-y: calc(var(--hang) + var(--tall) / 2 + var(--to-y) * var(--k));
+  /* The middle of the line that comes down out of the sheet: at the column's right edge. */
+  --comes: calc(var(--column) - 1px);
+  position: relative;
+  width: var(--column);
+  margin: 0 auto;
+}
+
+.row h2 {
+  margin: 0;
+  padding-top: 36px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 36px;
+}
+
+.row ul {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--gap);
+  margin: 0;
+  padding: calc(var(--hang) - 72px) 0 40px;
+  list-style: none;
+}
+
+.place {
+  display: block;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.small {
+  display: block;
+  width: 100%;
+  height: var(--tall);
+  overflow: visible;
+}
+
+.small path {
+  stroke: var(--text-muted);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  transition: stroke 160ms;
+}
+
+.name {
+  display: block;
+  margin-top: 20px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* As wide as its fifth and as tall as a finger needs, however short the name is. */
+.company {
+  display: block;
+  padding-block: 2px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 160ms;
+}
+
+.company:hover { text-decoration-color: var(--accent); }
+.company:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+.week {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.open .small path { stroke: var(--accent); }
+.place:is(a):is(:hover, :focus-visible, [data-opening]) .small path { stroke: var(--accent); }
+.place:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+/* ---- The line: down from where it leaves the sheet, level under the title, and down into its own drawing ---- */
+
+.line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--end-y);
+  pointer-events: none;
+}
+
+.line i { position: absolute; background: var(--accent); }
+.drop { top: 0; left: calc(var(--comes) - 1px); width: 2px; height: var(--turn); transform-origin: top; }
+.along {
+  top: calc(var(--turn) - 1px);
+  left: calc(min(var(--comes), var(--end-x)) - 1px);
+  width: calc(max(var(--comes), var(--end-x)) - min(var(--comes), var(--end-x)) + 2px);
+  height: 2px;
+  transform-origin: right;
+}
+.down { top: var(--turn); bottom: 0; left: calc(var(--end-x) - 1px); width: 2px; transform-origin: top; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* The first time with the section (one/manhattan/Play.tsx), and again under each sheet that is opened from here. */
+  :is(.section[data-play], :global(body:has(#place[data-opened])) .section) {
+    .drop { animation: down 120ms linear both; }
+    .along { animation: along 360ms linear 120ms both; }
+    .down { animation: down 80ms linear 480ms both; }
+    .open .small path { animation: lit 200ms linear 560ms both; }
+  }
+
+  /* The row waits while the sheet over it still plays, so its line goes on from where that one ends. */
+  .section[data-play='wait'] *,
+  :global(body:has(#place :is([data-play], [data-motion]))) .section * { animation-play-state: paused !important; }
+}
+
+@keyframes along { from { transform: scaleX(0); } }
+@keyframes down { from { transform: scaleY(0); } }
+@keyframes lit { from { stroke: var(--text-muted); } }
+
+@media (forced-colors: active) {
+  .line i { forced-color-adjust: none; }
+  .small path { stroke: CanvasText; }
+}
+
+@media (max-width: 959px) {
+  .row {
+    --column: calc(100cqw - 48px);
+    --gap: 16px;
+    --turn: 72px;
+    --hang: 96px;
+  }
+
+  /* The sheet's own unit, to know where its line comes down. */
+  .row[data-line='left'] {
+    --u: max(min(1.45px, calc((100cqw - 40px) / 350)), calc(100cqw / 640));
+    --comes: calc(var(--column) / 2 + var(--from) * var(--u));
+  }
+
+  .row[data-line='left'] .along { transform-origin: left; }
+  /* The title begins to the right of the line, as the sheet's words do. */
+  .row[data-line='left'] h2 { padding-left: calc(var(--comes) + 20px); }
+
+  .row h2 { padding-top: 28px; font-size: 22px; line-height: 28px; }
+  .row ul { padding: calc(var(--hang) - 56px) 0 32px; }
+  .name { margin-top: 16px; }
+}
+
+@media (max-width: 767px) {
+  .row { --column: calc(100cqw - 40px); --gap: 10px; }
+}
+
+/* Five across on a phone too: the names take two lines or three. */
+@media (max-width: 639px) {
+  .name { margin-top: 14px; font-size: 12px; line-height: 16px; }
+  .company { margin-top: 2px; padding-block: 4px; font-size: 12px; line-height: 16px; }
+  .week { margin-top: 0; font-size: 12px; line-height: 16px; }
+}

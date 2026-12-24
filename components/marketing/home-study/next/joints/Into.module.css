@@ -1,0 +1,103 @@
+/*
+ * Three layers on the first section: the section, the disc and its label, and the links. The links' layer begins one
+ * screen above the section, so that they reach their points over the field, and it is cut at the sides of the window.
+ * Without scripts, or on paper, none of it is there and the section stands as it is.
+ */
+.into { position: relative; }
+
+.sky, .over { display: none; }
+
+.into[data-live] .sky {
+  position: absolute;
+  z-index: 2;
+  inset: -100svh 0 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sky svg { display: block; }
+
+.into[data-live] .over {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 0;
+  /* It may lie over the whole section, whose links are the reader's. */
+  pointer-events: none;
+}
+
+/* The picture comes out of the field, not from under a rule. */
+.into[data-live] :is(.place, .relief) > section,
+.into[data-live] :is(.place, .relief) > div > section { border-top-color: transparent; }
+
+/* ---- The disc: the place itself, cut to its circle ---- */
+
+.disc {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.relief { position: absolute; }
+
+/* The words come and go with the section: in the circle alone the rim would cut through them. */
+.relief :is(h2, p) { visibility: hidden; }
+
+/* In the section they come as the circle goes, which would lie over a part of them. */
+.place[data-quiet] :is(svg[data-city], [data-cut], svg g:has(> text)) { opacity: var(--said); }
+
+/* When the circle grows past its size it is the section that opens: nothing over its upper edge, and nothing below it. */
+.into[data-live] .over[data-wider] { height: 100%; overflow: clip; }
+
+/* ---- The links ---- */
+
+.link { stroke: color-mix(in srgb, color-mix(in srgb, var(--text) 56%, var(--bg)) calc(100% * var(--awake, 1)), var(--network-node)); stroke-width: 1; }
+.link[data-bright] { stroke: color-mix(in srgb, var(--accent) calc(100% * var(--awake, 1)), var(--network-node)); stroke-width: calc(1px + 0.6px * var(--awake, 1)); }
+.dot { fill: var(--network-node); }
+.name { fill: var(--text-muted); }
+.core { fill: color-mix(in srgb, var(--accent) calc(100% * var(--awake, 0)), var(--network-node)); }
+.rim { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+
+/* On paper white the links lie on a busy relief, so they carry a little ground with them. */
+.halo { stroke: var(--bg); stroke-width: 4; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .halo { display: none; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .halo { display: none; }
+
+/* ---- The company's mark, as the field writes it ---- */
+
+.tag {
+  position: absolute;
+  padding: 2px;
+  margin-left: -2px;
+  transform-origin: left center;
+  color: color-mix(in srgb, var(--text) calc(100% * var(--awake, 1)), var(--text-muted));
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
+  pointer-events: auto;
+  /* Its colour follows the scroll, so it does not run after it. */
+  transition: none;
+}
+
+.tag:hover { color: var(--accent); }
+.tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media print {
+  .into[data-live] :is(.sky, .over) { display: none; }
+  .into .place { --said: 1 !important; opacity: 1 !important; translate: none !important; }
+  .into { break-before: page; }
+  .place > section, .place > div > section { break-inside: avoid; }
+}

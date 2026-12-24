@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { APPLE_YEARS } from '../../apple-accounts'
 import Credit from '../Credit'
 import styles from './Apple.module.css'
@@ -50,6 +51,9 @@ const GREAT = `$${(LAST.sales / 1000).toFixed(2)}B`
 const WHAT = 'Apple’s sales, year to September 26, 2026'
 /** Where it breaks when it takes two lines. */
 const AT = WHAT.indexOf(' September')
+/** The company's own page, for `linked`; and where its name stands on a wide screen, when the words are in one line and in two. */
+const PAGE = '/stocks/AAPL'
+const NAMES = [['inOne', 396, 37.4, 14.4], ['inTwo', 495.6, 46.2, 17.8]] as const
 
 /** Three figures, as the company's page writes its chart: $42.9B, $416B. */
 const billions = (millions: number) => `$${millions < 100_000 ? (millions / 1000).toFixed(1) : Math.round(millions / 1000)}B`
@@ -98,9 +102,10 @@ const PAGES = [['', 612, 167.05], ['-middle', 372, 181.25], ['-phone', 233, 181.
 /**
  * A company's place is seen, then drawn. One line runs from the place to its number and on to the row it was filed in.
  * On a wide screen the number and that row are seen together, so the one caption stands under the plate and the page
- * is cut by the end of the section; on a narrow one the caption comes last.
+ * is cut by the end of the section; on a narrow one the caption comes last. With `linked` the company's name leads to its
+ * page, as on every sheet of the atlas.
  */
-export default function Apple({ photograph = PHOTOGRAPH }: { photograph?: Photograph }) {
+export default function Apple({ photograph = PHOTOGRAPH, linked }: { photograph?: Photograph; linked?: boolean }) {
   const made = MADE[photograph]
   const credit = (
     <>
@@ -120,13 +125,19 @@ export default function Apple({ photograph = PHOTOGRAPH }: { photograph?: Photog
             <text className={`${styles.what} ${styles.inTwo}`} y={DESK.level + 94} textAnchor="end">
               <tspan x="664">{WHAT.slice(0, AT)}</tspan><tspan x="664" dy="23">{WHAT.slice(AT)}</tspan>
             </text>
+            {linked ? NAMES.map(([lines, x, width, size]) => (
+              <Link key={lines} href={PAGE} prefetch={false} className={`${styles.name} ${styles[lines]}`} aria-label="Apple">
+                <rect x={x - 4} y={DESK.level + 94 - size * 1.36} width={width + 8} height={size * 2} />
+                <path d={`M${x} ${DESK.level + 94 + size * 0.28}h${width}`} />
+              </Link>
+            )) : null}
           </g>
         </Half>
         <Half plan={PHONE} photograph={photograph} cut="tablet" narrow="phone" className={styles.phone} />
         <p className={`${styles.last} ${styles.under}`}>
           <span className={styles.year}>{LAST.fiscalYear}</span>
           <strong>{GREAT}</strong>
-          {WHAT}
+          {linked ? <><Link href={PAGE} prefetch={false}>{WHAT.slice(0, 5)}</Link>{WHAT.slice(5)}</> : WHAT}
         </p>
         <Credit className={styles.above}>{credit}</Credit>
         <a className={styles.paper} href={REPORT}>

@@ -87,6 +87,25 @@
 }
 
 .what { font-size: 14.4px; }
+
+/* The company's name as a link (`linked`): as tall as a finger needs, without moving the line it stands in. */
+.name rect { fill: transparent; stroke: none; }
+.name path { stroke: var(--line-strong); transition: stroke 160ms; }
+.name:hover path { stroke: var(--accent); }
+.name:focus-visible { outline: none; }
+.name:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+
+.under a {
+  padding-block: 5px;
+  color: inherit;
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 160ms;
+}
+
+.under a:hover { text-decoration-color: var(--accent); }
+.under a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .inTwo, .under, .section > .below { display: none; }
 
 /* ---- The filed page: its own words, sides and spaces, cut above its first line and under the marked row ---- */

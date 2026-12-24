@@ -1,0 +1,327 @@
+/*
+ * The frame is Apple's (one/apple/Apple.module.css): one unit is one pixel from a 1400 screen to a 1920 one, the plan is
+ * 1920 units wide, or 640 on a narrow screen, and --d is the plan's own unit, less on a low screen.
+ */
+.sheet { position: relative; outline: none; overflow: clip; }
+
+/* A sheet that was asked for waits under the view for its pictures (Open.tsx). */
+.sheet[data-held] > * { transform: translateY(200vh); }
+
+.section {
+  --bed: #172B50;
+  --crown: #1C3560;
+  --rail: #6F86B3;
+  --ring: #1F3763;
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.section > * {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --d: min(var(--u), max(0.8px, calc(100cqw / 1920), calc((100svh - 44px) / 832)));
+  --plan: calc(1920 * var(--d));
+  --column: calc(1352 * var(--u));
+  --x: var(--desk-x);
+  --y: var(--desk-y);
+  --level-at: var(--desk-level-at);
+  --level-for: var(--desk-level-for);
+  --down-at: var(--desk-down-at);
+  --down-for: var(--desk-down-for);
+}
+
+.run { position: relative; }
+
+/* Where Apple's level line is: the sheets begin to play at the same moment of the scroll. */
+.start { position: absolute; top: calc(372 * var(--d)); width: 1px; height: 1px; }
+
+/* ---- The plate ---- */
+
+.plan {
+  position: relative;
+  left: 50%;
+  width: var(--plan);
+  height: calc(var(--h) * var(--d));
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+
+.narrow { display: none; }
+
+.place,
+.side,
+.drawing,
+.figures {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
+.side { overflow: hidden; }
+.side > div { height: 100%; }
+
+.figures {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.port path { stroke: var(--text); }
+.year { fill: var(--text-muted); color: var(--text-muted); }
+
+/* A hard edge in the colour of the ground: the drawing's lines stop short of the letters. */
+.port text {
+  stroke: var(--bg);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+.gold { stroke: var(--accent); }
+.solid { fill: var(--accent); }
+.ground { stroke: var(--bg); }
+.bed { stroke: var(--bed); }
+.crown { stroke: var(--crown); }
+.rail { stroke: var(--rail); }
+.ring { stroke: var(--ring); stroke-width: 1.4; }
+.edge { stroke: var(--ring); stroke-width: 1.1; }
+.shade { fill: var(--bg); opacity: 0; }
+
+/* ---- The last number, beside the line on a wide screen and under the plate on a narrow one ---- */
+
+.number {
+  position: absolute;
+  right: calc(50% - var(--column) / 2 + 12 * var(--u));
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  text-align: right;
+}
+
+.number[data-side='above'] { bottom: calc((var(--h, 832) - var(--y) + var(--away)) * var(--d)); }
+.number[data-side='below'] { top: calc((var(--y) + var(--away)) * var(--d)); }
+
+.first {
+  display: flex;
+  gap: calc(15 * var(--d));
+  align-items: baseline;
+  font-size: max(15 * var(--d), 12px);
+}
+
+.number strong {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: calc(65 * var(--d));
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.what {
+  margin-top: calc(6 * var(--d));
+  font-size: max(14.4 * var(--d), 12.5px);
+  line-height: calc(22 * var(--d));
+}
+
+/* The second part goes to the next line whole. */
+.what > span { display: inline-block; white-space: nowrap; }
+.number[data-two] .what > span { display: block; }
+
+/* As large as a finger needs, also when the name is two letters, without moving the line it stands in. */
+.what a {
+  margin-inline: -5px;
+  padding: 4px 5px;
+  color: inherit;
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 160ms;
+}
+
+.what a:hover { text-decoration-color: var(--accent); }
+.what a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* As tall as a finger needs. */
+.credit a { padding-block: 5px; }
+.short { display: none; }
+
+/* ---- The line, once it has left the place: level to the column's edge and down out of the section ---- */
+
+.line {
+  --w: calc(2 * var(--d));
+  position: absolute;
+  top: calc(var(--y) * var(--d) - var(--w) / 2);
+  bottom: 0;
+  left: calc(50% + var(--x) * var(--d));
+  width: calc(var(--column) / 2 - var(--x) * var(--d));
+  pointer-events: none;
+}
+
+.line i { position: absolute; background: var(--accent); }
+.level { top: 0; left: 0; width: 100%; height: var(--w); transform-origin: left; }
+.down { top: 0; right: 0; width: var(--w); height: 100%; transform-origin: top; }
+
+/* ---- The motion. It is only ever on a section that was still below the view, and never on paper ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .pen { stroke-dasharray: 1 2; animation: draw var(--for) linear var(--at) both; }
+  .section[data-play] :is(.port, .shown) { animation: appear 140ms linear var(--at) both; }
+  .section[data-play] .shade { animation: uncover var(--for) linear var(--at) both; }
+  .section[data-play] .level { animation: across var(--level-for) linear var(--level-at) both; }
+  .section[data-play] .down { animation: fall var(--down-for) linear var(--down-at) both; }
+
+  .section[data-play] .side[data-from='round'] { animation: appear var(--for) linear var(--at) both; }
+  /* The drawn side's box and what is in it move against each other: the picture stands still and its edge travels. */
+  .section[data-play] .side[data-from='left'] { animation: from-left var(--for) var(--ease, linear) var(--at) both; }
+  .section[data-play] .side[data-from='left'] > div { animation: held-left var(--for) var(--ease, linear) var(--at) both; }
+  .section[data-play] .side[data-from='top'] { animation: from-top var(--for) var(--ease, linear) var(--at) both; }
+  .section[data-play] .side[data-from='top'] > div { animation: held-top var(--for) var(--ease, linear) var(--at) both; }
+
+  .section[data-play='wait'] * { animation-play-state: paused !important; }
+}
+
+/* On a wide screen the number comes with the line. On a narrow one it is under the plate, and stands there when it is scrolled to: the line comes down to it. */
+@media screen and (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .number { animation: appear 140ms linear var(--number-at) both; }
+}
+
+@keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes uncover { from { opacity: 0.74; } to { opacity: 0; } }
+@keyframes across { from { transform: scaleX(0); } }
+@keyframes fall { from { transform: scaleY(0); } }
+@keyframes from-left { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes held-left { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes from-top { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes held-top { from { transform: translateY(100%); } to { transform: none; } }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; }
+}
+
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; }
+}
+
+/* Paper keeps the file the screen had. The phone's holds the middle 420 units of the same plan, and is not to be drawn out over all of it. */
+@media print {
+  .place { object-fit: contain; }
+  .section { break-inside: avoid; }
+}
+
+/* With the reader's own colours the plate keeps its inks and so its ground; the words under it take the reader's. */
+@media (forced-colors: active) {
+  .plan { forced-color-adjust: none; background: var(--bg); }
+  .line i { forced-color-adjust: none; }
+}
+
+@media (forced-colors: active) and (min-width: 960px) {
+  .number { forced-color-adjust: none; }
+}
+
+/* The plan at less than nine tenths: its letters grow, so they stay at 12px or more. */
+@media (min-width: 960px) and (max-width: 1179px), (min-width: 960px) and (max-width: 1560px) and (max-height: 740px) {
+  .figures { font-size: 17.8px; }
+  .number[data-side='below'] .what > span { display: block; }
+}
+
+/* The mine's benches lie closer than that: its letters are 12px and no more, and keep to themselves. */
+@media (min-width: 960px) and (max-width: 1129px) {
+  .plan[data-from='top'] .port text { stroke-width: 1.5px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1129px) {
+  .plan[data-from='top'] .figures { font-size: 16.7px; }
+}
+
+@media (min-width: 1130px) {
+  .plan[data-from='top'] .figures { font-size: 15px; }
+}
+
+/* ---- Phones and small tablets: 350 units of plan between the margins, one thing under the other ---- */
+
+@media (max-width: 959px) {
+  .section > * {
+    --u: max(min(1.45px, calc((100cqw - 40px) / 350)), calc(100cqw / 640));
+    --d: var(--u);
+    --plan: calc(640 * var(--d));
+    --column: calc(100cqw - 48px);
+    --x: var(--narrow-x);
+    --y: var(--narrow-y);
+    --level-at: var(--narrow-level-at);
+    --level-for: var(--narrow-level-for);
+    --down-at: var(--narrow-down-at);
+    --down-for: var(--narrow-down-for);
+  }
+
+  .desk, .wide { display: none; }
+  .short { display: inline; }
+  .narrow { display: block; }
+  .narrow .figures { font-size: 13.2px; }
+  .narrow .ring { stroke-width: 1.2; }
+  .start { top: calc(188 * var(--u)); }
+
+  /* A caption line under the plate, as on Apple's sheet. */
+  .number::before {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 100cqw;
+    border-top: 1px solid var(--line);
+    transform: translateX(-50%);
+    content: '';
+  }
+
+  .number.number {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    display: block;
+    justify-items: normal;
+    width: var(--column);
+    margin: 0 auto;
+    padding: 18px 16px 16px 0;
+    text-align: left;
+  }
+
+  .first { display: block; }
+  .first .year { display: block; font-size: 14px; line-height: 20px; }
+
+  .number strong {
+    display: block;
+    margin-left: -3px;
+    font-size: 64px;
+    line-height: 66px;
+    white-space: nowrap;
+  }
+
+  .what { display: block; margin: 0; font-size: 15px; line-height: 24px; }
+
+  /* Where the line goes straight down beside the words, they begin to the right of it. */
+  .section[data-exit='left'] :is(.number, .credit) { padding-left: calc(var(--column) / 2 + var(--x) * var(--d) + 20px); }
+  .section[data-exit='left'] .line { width: var(--w); left: calc(50% + var(--x) * var(--d) - var(--w) / 2); }
+  .section[data-exit='left'] .level, .section[data-exit='left'] .credit::before { display: none; }
+  .section[data-exit='left'] .number { padding-bottom: 6px; }
+  .section[data-exit='right'] .credit { padding-right: 20px; }
+}
+
+@media (max-width: 767px) {
+  .section > * { --column: calc(100cqw - 40px); }
+}
+
+/* On a phone the relief stops at 420 units: what is wider would never be seen. */
+@media (max-width: 599px) {
+  .narrow .place {
+    left: 50%;
+    width: calc(420 * var(--u));
+    transform: translateX(-50%);
+  }
+}
