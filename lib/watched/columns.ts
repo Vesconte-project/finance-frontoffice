@@ -6,8 +6,9 @@ export const isFlat = (shape: Shape, figures: number) => shape === 'phone' && fi
 
 /** The crowds stand taller when almost nothing stands under them. */
 export function crowdHeight(shape: Shape, { figures, companies, open }: { figures: number; companies: number; open: boolean }): number {
-  if (shape === 'phone') return companies === 1 ? 100 : isFlat(shape, figures) ? 88 : 66
-  return companies === 1 || (companies === 2 && !open) ? 120 : 76
+  if (companies === 1 || (shape !== 'phone' && companies === 2 && !open)) return 120
+  if (shape === 'phone') return isFlat(shape, figures) ? 88 : 66
+  return 76
 }
 
 /** The radius of the reader's own dots in a crowd this wide. */

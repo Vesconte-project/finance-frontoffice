@@ -185,7 +185,7 @@ test('a column has its shape from the screen and how many figures stand beside i
   assert.equal(crowdHeight('phone', { ...many, figures: 4 }), 88)
   assert.equal(crowdHeight('desk', { ...many, companies: 2 }), 120)
   assert.equal(crowdHeight('desk', { ...many, companies: 2, open: true }), 76)
-  assert.equal(crowdHeight('phone', { ...many, companies: 1 }), 100)
+  assert.equal(crowdHeight('phone', { ...many, companies: 1 }), 120)
   // A dot of the reader's grows with its column and never gets smaller in a wider one.
   WIDTHS.reduce((before, width) => {
     assert.ok(ownRadius(width) >= before)

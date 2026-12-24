@@ -65,7 +65,6 @@
 }
 
 [data-phase='blank'] .heading {
-  margin-top: 0;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
@@ -273,7 +272,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
-  padding: 8px 0 6px;
+  padding: 14px 0 6px;
   color: var(--text-body);
   font-size: 14px;
   line-height: 20px;
@@ -666,6 +665,10 @@
   background: var(--surface);
 }
 
+.item[data-open]:last-child .card {
+  margin-bottom: 0;
+}
+
 .item[data-open] .row {
   border-bottom: 0;
 }
@@ -696,6 +699,12 @@
   color: var(--text-body);
   font-size: 12.5px;
   line-height: 18px;
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  [data-phase='ordered'][data-alone] .slot {
+    margin-bottom: 29px;
+  }
 }
 
 @media (min-width: 700px) {
@@ -764,6 +773,10 @@
 
   [data-phase='blank'] .slot {
     margin-bottom: 0;
+  }
+
+  [data-phase='blank'] .heading {
+    margin-top: 0;
   }
 
   .order {

@@ -128,13 +128,23 @@
   }
 }
 
-[data-chosen] .about {
+[data-chosen] .about,
+.about[data-sourced] {
   min-height: 0;
+}
+
+/* Over the source of one value, the calculation takes the line of the period: nothing under it moves. */
+.face:has(.choose:focus-visible) .about[data-sourced] .period {
+  display: none;
 }
 
 @media (hover: hover) and (min-width: 700px) {
   [data-phase]:not([data-held]) .face:hover:not(:has([aria-disabled])) .about .whole {
     display: block;
+  }
+
+  [data-phase]:not([data-held]) .face:hover:not(:has([aria-disabled])) .about[data-sourced] .period {
+    display: none;
   }
 }
 

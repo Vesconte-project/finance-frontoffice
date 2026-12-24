@@ -58,19 +58,19 @@
   padding-left: var(--in);
 }
 
+/* The clouds of one card stand on one line, whether or not the words over them take two. */
 .parts > div {
   --cloud: 132px;
   --mark-size: 11px;
   --mark-line: 2.5px;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .name {
   display: none;
-}
-
-/* The clouds of one card stand on one line, whether or not the words over them take two. */
-.parts:has(small, .why) > div > :is(.name + p) {
-  min-height: 40px;
 }
 
 .why {
@@ -79,6 +79,10 @@
   font-weight: 500;
   line-height: 20px;
   text-wrap: balance;
+}
+
+[data-alone] .parts > div {
+  display: block;
 }
 
 /* Alone on the list, what the company is stands beside its line, in the columns of the figures. */
@@ -192,21 +196,20 @@
     flex: none;
   }
 
-  [data-alone] .open[data-kind='why'] {
-    row-gap: 14px;
-  }
-
   [data-alone] .open[data-kind='why'] .company {
     grid-row: 1 / 3;
-  }
-
-  [data-alone] .open[data-kind='why'] .year {
-    height: 124px;
-    margin: 0;
   }
 }
 
 @media (min-width: 1200px) {
+  [data-alone] .open[data-kind='why'] {
+    row-gap: 14px;
+  }
+
+  [data-alone] .open[data-kind='why'] .year {
+    height: 124px;
+  }
+
   /* The three facts of one company stand under the three figures. */
   [data-many='3'] .below dl {
     column-gap: var(--gap);
@@ -261,6 +264,10 @@
     order: 0;
   }
 
+  .open[data-kind='figures'] .year {
+    height: 68px;
+  }
+
   .parts {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
@@ -273,10 +280,7 @@
 
   .parts > div {
     --cloud: 88px;
-  }
-
-  .parts:has(small, .why) > div > :is(.name + p) {
-    min-height: 0;
+    display: block;
   }
 
   .name {

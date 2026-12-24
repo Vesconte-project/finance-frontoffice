@@ -129,6 +129,6 @@ function Source({ company, figure }: { company: Company; figure: FigureKey }) {
   const { catalogue } = useDrawing()
   const value = company.values[figure]
   if (!value || value.value === null) return <span className={styles.source}>{whyMissing(figure, value?.reason ?? 'unavailable')}</span>
-  const { when, who } = provenance(catalogue.figures.find((one) => one.key === figure)!.period, value)
-  return <span className={styles.source}><span>{when}</span><span>{who}</span></span>
+  const { day, who } = provenance(catalogue.figures.find((one) => one.key === figure)!.period, value)
+  return <span className={styles.source}><span>{day}</span><span>{who}</span></span>
 }

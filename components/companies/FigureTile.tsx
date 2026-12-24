@@ -114,7 +114,7 @@ export function FigureFace({ figure: key, chosen, full, verb = 'Choose', onChoos
           )}
         </span>
         {value}
-        <span className={styles.about} aria-hidden="true">
+        <span className={styles.about} data-sourced={source ? '' : undefined} aria-hidden="true">
           <span className={styles.whole}>{calculation}</span>
           <span className={styles.period}>{capital(period)}</span>
         </span>
