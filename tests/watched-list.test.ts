@@ -6,8 +6,9 @@ import { MISSING_CODES, parseCompanyFigures, valueOf, type FigureKey } from '../
 import { FIGURE_WORDS, MISSING_WORD, whyMissing } from '../lib/companies/figures'
 import { keepWork, saveRanking } from '../lib/companies/keep'
 import type { Direction } from '../lib/companies/order'
+import { beginChange, endChange, isComingBack, missedBy, type ListChange } from '../lib/watched/changes'
 import { inRankingColours, withFigure, withoutFigure, type WatchedFigure } from '../lib/watched/figures'
-import { keepListChange, keepWatchWork, NO_WORK, readWatchWork, type WatchWork } from '../lib/watched/keep'
+import { keepWatchWork, NO_WORK, readWatchWork, type WatchWork } from '../lib/watched/keep'
 import { arrange, isSameOrder, missingUnseen, nameOf, onceEach, withFigures, type ListOrder } from '../lib/watched/order'
 import { keptRanking, type Ranking } from '../lib/watched/ranking'
 import { alsoCounts, crowdAloud, orderAloud, ownChoice } from '../lib/watched/words'
@@ -229,25 +230,60 @@ test('the tab finds again what the reader chose on the list, and never writes in
   keepWatchWork(work, blocked)
 })
 
+/** The changes of a tab are kept for as long as it is open: each test here has a day of its own. */
+const make = (act: ListChange['act'], ticker: string, at: string, wasPressedHere = false) => endChange({ act, company: { ticker, name: null } }, Date.parse(at), wasPressedHere)
+
 test('a company removed or brought back after the page was left is so when the reader comes back', () => {
   const work: WatchWork = { figures: null, order: { by: 'added' }, open: 'Q05', list: { readAt: 'x', tickers: ['Q05', 'FUND'] } }
-  inBrowser(() => {
-    keepListChange('remove', 'Q05')
+  const day = '2026-12-01T10:00:00Z'
+  inBrowser(({ session }) => {
+    make('remove', 'Q05', day)
     assert.deepEqual(readWatchWork(), NO_WORK, 'no page has kept a list')
     keepWatchWork(work)
-    keepListChange('remove', 'Q05')
+    make('remove', 'Q05', day, true)
+    assert.deepEqual(readWatchWork(), work, 'the page that is there keeps its own list')
+    make('remove', 'Q05', day)
     assert.deepEqual(readWatchWork(), { ...work, open: 'FUND', list: { readAt: 'x', tickers: ['FUND'] } })
-    keepListChange('save', 'Q05')
+    make('save', 'Q05', day)
     assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'])
-    keepListChange('save', 'Q05')
+    make('save', 'Q05', day)
     assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'], 'never twice')
     // The list of a later answer, which was read before the change.
     keepWatchWork({ ...work, list: { readAt: 'later', tickers: ['Q07', 'Q05', 'FUND'] } })
-    keepListChange('remove', 'Q05')
+    make('remove', 'Q05', day)
     assert.deepEqual(readWatchWork().list, { readAt: 'later', tickers: ['Q07', 'FUND'] })
-    keepListChange('remove', 'Q05')
+    make('remove', 'Q05', day)
     assert.deepEqual(readWatchWork().list, { readAt: 'later', tickers: ['Q07', 'FUND'] })
+    session.setItem('vesconte:watchlist-work', '{"list":{}}')
+    make('remove', 'Q05', day)
+    assert.equal(session.getItem('vesconte:watchlist-work'), '{"list":{}}')
   })
+})
+
+test('a list misses the last change of each company made after it was read, whatever was pressed since', () => {
+  const at = (time: string) => `2026-12-02T${time}:00.000Z`
+  const missed = (time: string) => missedBy(at(time)).map(({ act, company }) => `${act} ${company.ticker}`)
+  make('remove', 'Q05', at('10:00'))
+  make('remove', 'Q07', at('10:10'))
+  const refused: ListChange = { act: 'remove', company: { ticker: 'Q05', name: null } }
+  beginChange(refused)
+  assert.deepEqual(missed('09:00'), ['remove Q05', 'remove Q07'])
+  endChange(refused, null)
+  assert.deepEqual(missed('09:00'), ['remove Q05', 'remove Q07'])
+  assert.deepEqual(missed('10:00'), ['remove Q07'], 'a list read then has it')
+  assert.ok(!isComingBack(at('09:00')))
+  // The same company again: its last change is the one that counts, by the time it was made and not by when that was heard.
+  make('save', 'Q05', at('10:20'))
+  make('remove', 'Q05', at('10:15'))
+  assert.deepEqual(missed('09:00'), ['remove Q07', 'save Q05'])
+  assert.ok(isComingBack(at('10:15')))
+  assert.ok(!isComingBack(at('10:20')))
+  // One that is on its way, whatever the time.
+  const saving: ListChange = { act: 'save', company: { ticker: 'Q09', name: null } }
+  beginChange(saving)
+  assert.ok(isComingBack(at('11:00')))
+  endChange(saving, null)
+  assert.ok(!isComingBack(at('11:00')))
 })
 
 test('two orders are the same only with the same figure and direction', () => {
