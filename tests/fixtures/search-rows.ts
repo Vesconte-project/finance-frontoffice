@@ -7,7 +7,7 @@ import type { InstrumentKind } from '../../lib/instruments/kinds'
  */
 const thing = (kind: InstrumentKind, line: string) =>
   (rank: number, slug: string, name: string, code: string | null = null, aliases: string[] = []) =>
-    ({ id: `${kind}:${slug}`, kind, code, name, line, aliases, rank })
+    ({ id: `${kind}:${slug}`, kind, slug, code, name, line, aliases, rank })
 
 const country = thing('country', 'Country')
 const currency = thing('currency', 'Currency')

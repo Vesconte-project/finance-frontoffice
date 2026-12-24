@@ -16,6 +16,7 @@ import {
   normalizeTickerSearchQuery,
   prepareSearchSoon,
   searchIndexItems,
+  TICKER_INDEX_STORAGE_KEY,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
   type CachedTickerIndex,
@@ -66,8 +67,6 @@ type DisplaySection = {
   items: DisplayItem[]
   label: string
 }
-
-const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
 let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null

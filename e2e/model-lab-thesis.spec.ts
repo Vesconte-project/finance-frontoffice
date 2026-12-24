@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: [{ symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { symbol: 'MSFT', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }] }),
+      body: JSON.stringify({ items: [{ id: 'AAPL', kind: 'company', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { id: 'MSFT', kind: 'company', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }] }),
     })
   )
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))

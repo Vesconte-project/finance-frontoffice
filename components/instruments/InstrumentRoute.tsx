@@ -81,11 +81,15 @@ export function fundMetadata({ identity, example }: InstrumentContent): Metadata
   return { title: companyTitle({ ticker: identity.code ?? identity.name, name: identity.name }), ...(example ? NOT_INDEXED : {}) }
 }
 
-/** `app/(app)/stocks/[ticker]/<tab>/page.tsx`, for a tab that only funds have. The ticker layout draws the frame. */
+/**
+ * `app/(app)/stocks/[ticker]/<tab>/page.tsx`, for a tab that only funds have. The ticker layout draws the frame.
+ * A ticker without a fund page of its own has none of these tabs, so its address leads to the page it has: a search
+ * for "spy holdings" opens SPY until its Holdings tab exists, and then opens that.
+ */
 export function fundTabPage(source: InstrumentSource, tab: string) {
   return async function FundTabPage({ params, searchParams }: FundProps) {
     const ticker = tickerFromParam((await params).ticker), content = await findInstrument(source, ticker)
-    if (!content) notFound()
+    if (!content) redirect(instrumentHref('fund', ticker))
     return <InstrumentTab kind="fund" slug={ticker} content={content} tab={tab} searchParams={searchParams} />
   }
 }

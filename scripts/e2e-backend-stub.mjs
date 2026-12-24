@@ -20,7 +20,7 @@ import {
   atlasOverviewFixture,
   atlasZoneFixture,
   MEMBERS,
-  tickerIndexFixture,
+  instrumentIndexFixture,
 } from '../e2e/fixtures/market-atlas.mjs'
 import {
   compareFixture,
@@ -294,9 +294,9 @@ const server = createServer((request, response) => {
 
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
-  if (path === '/v1/tickers/index') {
-    const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+  if (path === '/v1/instruments/index') {
+    const index = instrumentIndexFixture()
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false }))] })
     return
   }
 
