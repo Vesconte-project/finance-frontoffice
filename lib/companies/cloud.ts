@@ -69,8 +69,8 @@ function spiral(from: number, reachOf: (turn: number) => number, radius: number,
   }
 }
 
-/** Between two of the reader's companies. */
-const OWN_AIR = 0.9
+/** The room one of the reader's companies takes from the next: its dot and a little air. */
+const withAir = (radius: number) => radius + Math.min(0.9, radius * 0.36)
 
 const firstToFront = (group: readonly Point[], first: number | null) => [...group].sort((a, b) => Number(b.index === first) - Number(a.index === first))
 
@@ -80,7 +80,7 @@ function roundGroup(points: readonly Point[], pitch: number, own: OwnDots | null
   const taken: Taken[] = []
   for (const { index } of points.filter(isIn(own))) {
     const { x, y } = spiral(0, (turn) => 0.8 * Math.sqrt(turn), own!.room, taken)
-    taken.push([x, y, own!.room + OWN_AIR])
+    taken.push([x, y, withAir(own!.room)])
     seats.set(index, [x, y])
   }
   let next = 0
@@ -122,7 +122,13 @@ function seatsAlong(pitch: number, middle: number, taken: readonly Taken[], over
     if (seats) seats.push([x, y])
     else bins.set(bin, [[x, y]])
   }
-  return { heightAt, take }
+  /** Where every height is taken: the one that covers the least of what stands there. */
+  const crowdedHeight = (x: number, radius: number): number => {
+    const heights = Array.from({ length: Math.floor(middle - radius) * 2 + 1 }, (_, index) => (index % 2 ? 1 : -1) * Math.ceil(index / 2))
+    const clear = (y: number) => Math.min(...taken.map((other) => Math.hypot(other[0] - x, other[1] - y) - other[2]))
+    return heights.reduce((best, y) => (clear(y) > clear(best) ? y : best))
+  }
+  return { heightAt, crowdedHeight, take }
 }
 
 const SIDESTEPS = 40
@@ -159,16 +165,16 @@ function seated(figure: Figure, values: readonly (number | null)[], width: numbe
 
   let moved = 0
   const taken: Taken[] = own?.middle && points.length > 0 ? [[xOf(middleOf(points.map(({ value }) => value))), 0, own.middle]] : []
-  const { heightAt, take } = seatsAlong(pitch, middle, taken, own?.places.length === 1)
-  const seatAt = (value: number, radius?: number): Seat => {
+  const { heightAt, crowdedHeight, take } = seatsAlong(pitch, middle, taken, own?.places.length === 1)
+  const seatAt = (value: number): Seat => {
     const at = onScale(value)
-    const straight = heightAt(at, radius)
+    const straight = heightAt(at)
     if (straight !== undefined) return [at, straight]
-    if (radius === undefined) moved += 1
+    moved += 1
     for (let step = 1; step < SIDESTEPS; step += 1) {
       for (const side of [1, -1]) {
         const x = at + side * step * pitch * 0.5
-        const y = x < from || x > to ? undefined : heightAt(x, radius)
+        const y = x < from || x > to ? undefined : heightAt(x)
         if (y !== undefined) return [x, y]
       }
     }
@@ -176,8 +182,9 @@ function seated(figure: Figure, values: readonly (number | null)[], width: numbe
   }
   const rest = points.filter(({ index }) => !seats.has(index))
   for (const { index, value } of rest.filter(isIn(own))) {
-    const [x, y] = seatAt(value, own!.room)
-    taken.push([x, y, own!.room + OWN_AIR])
+    const x = onScale(value)
+    const y = heightAt(x, own!.room) ?? crowdedHeight(x, own!.room)
+    taken.push([x, y, withAir(own!.room)])
     seats.set(index, [x, middle + y])
   }
   for (const { index, value } of firstToFront(shuffled(rest.filter((point) => !isIn(own)(point))), first)) {

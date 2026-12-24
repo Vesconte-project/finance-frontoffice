@@ -88,6 +88,33 @@ test('the reader’s companies stand at their exact value, and no other dot unde
   }
 })
 
+test('on a long list every company still stands at its exact value, side by side while there is a height for each', () => {
+  for (const length of [50, 120]) {
+    const places = Array.from({ length }, (_, index) => (index * 37) % companies.companies.length)
+    for (const [width, height] of [[56, 88], [104, 66], [160, 76], [240, 76]] as const) {
+      const own = ownDots(places, width, false)
+      const [standing, covered] = [[] as string[], [] as string[]]
+      for (const { key, low, high, zerosApart } of catalogue.figures) {
+        const { seats, xOf } = catalogue.clouds.cloud(key, width, height, [key], own)
+        const before: (readonly [number, number])[] = []
+        for (const place of places) {
+          const value = valuesOf(key)[place]!
+          if (value === null || value < low || value > high || (zerosApart && value === 0)) continue
+          const [x, y] = seats.get(place)!
+          const what = `${key}: ${place} of ${length} at ${width}`
+          assert.ok(Math.abs(x - xOf(value)) < 0.01 && y >= own.room - 0.01 && y <= height - own.room + 0.01, what)
+          standing.push(what)
+          if (before.some((other) => Math.hypot(other[0] - x, other[1] - y) < 2 * own.room - 0.1)) covered.push(what)
+          before.push([x, y])
+        }
+      }
+      // Only the narrowest column of a phone with five figures is too full for the longest list.
+      if (length === 120 && width === 56) assert.ok(covered.length < standing.length / 10, `${covered.length} of ${standing.length}`)
+      else assert.deepEqual(covered, [])
+    }
+  }
+})
+
 test('a branch goes from the line to the company’s value: left is less, right is more', () => {
   for (const [at, side] of [[40, -1], [180, 1]] as const) {
     const { path } = branchOf({ stem: 100.5, at, y: 38.5, width: 240, text: 40, side })
@@ -187,10 +214,10 @@ test('a column has its shape from the screen and how many figures stand beside i
   assert.equal(crowdHeight('desk', { ...many, companies: 2, open: true }), 76)
   assert.equal(crowdHeight('phone', { ...many, companies: 1 }), 120)
   // The ring is for the only company of the list, not for the only one with figures.
-  assert.deepEqual([true, false].map((alone) => ownDots([4], 240, alone).room), [6.5, ownRadius(240)])
+  assert.deepEqual([true, false].map((alone) => ownDots([4], 240, alone).room), [6.5, ownRadius(240, 1)])
   // A dot of the reader's grows with its column and never gets smaller in a wider one.
   WIDTHS.reduce((before, width) => {
-    assert.ok(ownRadius(width) >= before)
-    return ownRadius(width)
+    assert.ok(ownRadius(width, 30) >= before)
+    return ownRadius(width, 30)
   }, 0)
 })

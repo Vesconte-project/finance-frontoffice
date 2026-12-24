@@ -120,7 +120,7 @@ function CrowdPlot({ column: { key, width, stem, nudge }, companies, places, ris
         figure={key}
         pointing={pointing}
         dots={dots}
-        radius={ownRadius(width)}
+        radius={ownRadius(width, places.length)}
         alone={alone}
         colour={colour}
         tone={tone}

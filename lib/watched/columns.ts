@@ -13,8 +13,13 @@ export function crowdHeight(shape: Shape, { figures, companies, open }: { figure
   return 76
 }
 
-/** The radius of the reader's own dots in a crowd this wide. */
-export const ownRadius = (width: number) => (width < 80 ? 2 : width < 130 ? 2.5 : width < 200 ? 3 : 3.5)
+const largestRadius = (width: number) => (width < 80 ? 2 : width < 130 ? 2.5 : width < 200 ? 3 : 3.5)
+/** Still larger than a dot of the others beside it. */
+const SMALLEST_RADIUS = 1.2
+
+/** The radius of the reader's own dots in a crowd this wide: smaller as the list grows, for each to stand at its value beside the others. */
+export const ownRadius = (width: number, companies: number) =>
+  Math.min(largestRadius(width), Math.max(SMALLEST_RADIUS, 1.25 * Math.sqrt(width / companies)))
 /** The radius of the ring on the middle value. */
 export const ringRadius = (width: number) => (width < 80 ? 5 : 6.5)
 /** The radius that the ring of a company alone on the list keeps free. */
@@ -23,7 +28,7 @@ const LONE_ROOM = 6.5
 /** What the reader's own companies need in a crowd this wide. `alone`: the only company of the list, which has a ring around its dot. */
 export const ownDots = (places: readonly number[], width: number, alone: boolean): OwnDots => ({
   places,
-  room: alone ? LONE_ROOM : ownRadius(width),
+  room: alone ? LONE_ROOM : ownRadius(width, places.length),
   middle: ringRadius(width) + 1,
 })
 

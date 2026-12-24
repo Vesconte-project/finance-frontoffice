@@ -106,7 +106,7 @@ function Tile({ figure: key, chosen, isFull, companies, places, size, rises, wri
           figure={key}
           pointing={pointing}
           dots={dots}
-          radius={ownRadius(width)}
+          radius={ownRadius(width, places.length)}
           alone={alone}
           colour={slot && !alone ? ink.figure[slot] : ink.accent}
           tone={tone}
