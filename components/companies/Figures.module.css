@@ -1,0 +1,673 @@
+/* The figures: each one a cloud with a dot for each company, its name and, once chosen, its controls. */
+.rail {
+  --cloud: 104px;
+  display: grid;
+  grid-template-columns: repeat(var(--figures), minmax(0, 1fr));
+  column-gap: 18px;
+  margin-top: 22px;
+}
+
+.figure {
+  position: relative;
+  min-width: 0;
+}
+
+.face {
+  position: relative;
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-phase='blank'] .face {
+  --mark-ring: var(--text);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--hue);
+}
+
+.name > .icon {
+  display: none;
+}
+
+.choose,
+.remove {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.choose svg,
+.remove svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.4;
+}
+
+/* The whole figure adds it; once chosen, only the minus takes it away. */
+.choose::after {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  content: '';
+}
+
+.choose:focus-visible {
+  outline: none;
+}
+
+.choose:focus-visible::after {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 5px;
+}
+
+.remove {
+  position: relative;
+  border-color: var(--hue);
+  background: var(--hue);
+  color: var(--bg);
+  animation: rise 260ms var(--motion-ease-soft);
+}
+
+.remove::before {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.about {
+  display: block;
+  min-height: 32px;
+  margin-top: 2px;
+  color: var(--text-body);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.about span {
+  display: block;
+  white-space: nowrap;
+}
+
+.about .whole {
+  display: none;
+}
+
+/* On a phone the controls carry it. */
+@media (min-width: 700px) {
+  [data-chosen] .about .period {
+    display: none;
+  }
+
+  [data-chosen] .about .whole,
+  .face:has(.choose:focus-visible) .about .whole {
+    display: block;
+  }
+}
+
+[data-chosen] .about {
+  min-height: 0;
+}
+
+@media (hover: hover) and (min-width: 700px) {
+  [data-phase]:not([data-held]) .face:hover:not(:has([aria-disabled])) .about .whole {
+    display: block;
+  }
+}
+
+@media (hover: hover) {
+  [data-phase]:not([data-held]) .face:hover .choose:not([aria-disabled='true']) {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .remove:hover {
+    border-color: var(--text);
+    background: var(--text);
+  }
+}
+
+[data-full] .choose::after {
+  cursor: default;
+}
+
+[data-full] :is(.name, .about) {
+  opacity: 0.5;
+}
+
+/* ---- Direction and weight, under the figure they belong to ---- */
+.controls {
+  animation: rise 260ms var(--motion-ease-soft);
+}
+
+.calculation {
+  display: none;
+}
+
+.label {
+  display: flex;
+  height: 16px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: var(--text-body);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+[data-next] .hint {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 7px;
+}
+
+/* The shared control, in the size of a figure: a light pane instead of the solid one. */
+.direction {
+  --segmented-option-height: 22px;
+  --segmented-option-padding: 8px;
+  --segmented-option-font-size: 12.5px;
+  display: inline-flex;
+}
+
+.direction > [data-segmented-control] {
+  gap: 0;
+  padding: 2px;
+  background: var(--bg);
+}
+
+.direction [role='radio'] {
+  color: var(--text-body);
+}
+
+.direction [role='radio']:is(:hover, [aria-checked='true']) {
+  color: var(--text);
+}
+
+[data-next='direction'] .direction > [data-segmented-control] {
+  border-color: var(--accent);
+}
+
+@media (forced-colors: none) {
+  .direction [data-segmented-drop] > span:first-child {
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+  }
+
+  .direction [data-segmented-drop] > span:last-child > span > span {
+    color: var(--text);
+  }
+}
+
+.weight {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-body);
+  font-size: 12.5px;
+}
+
+.word {
+  display: none;
+}
+
+.weight input {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 14px / 26px var(--font-mono), ui-monospace, monospace;
+  text-align: center;
+}
+
+.weight input:hover {
+  border-color: var(--text);
+}
+
+[data-next='weight'] .weight input:not(:focus) {
+  border-color: var(--accent);
+}
+
+.weight input:focus {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+@media (min-width: 700px) {
+  .controls {
+    width: fit-content;
+  }
+
+  .line {
+    flex-wrap: nowrap;
+  }
+
+  /* A long step runs over the empty room beside the box, and never widens the figure. */
+  .hint {
+    width: 0;
+    flex: 1;
+  }
+}
+
+/* ---- In an order, on a computer: the figures left are a line of names ---- */
+.rail[data-names] {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  gap: 8px 28px;
+  margin-top: 13px;
+}
+
+.rail[data-names] .face > :not(.name) {
+  display: none;
+}
+
+.rail[data-names] .name {
+  margin: 0;
+  font-weight: 400;
+}
+
+.most {
+  min-height: 22px;
+  margin-top: 13px;
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 22px;
+}
+
+/* ---- And each chosen one stands over its own column ---- */
+.figure[data-place='column'] {
+  --cloud: 52px;
+  width: 100%;
+  white-space: nowrap;
+}
+
+/* When the site's header comes back over the list, the clouds do not show behind it. */
+[data-place='column'] .face > :not(.name) {
+  transition: opacity var(--motion-normal) ease;
+}
+
+[data-stuck] [data-place='column'] .face > :not(.name) {
+  opacity: 0;
+}
+
+[data-place='column'] :is(.about, .label) {
+  display: none;
+}
+
+[data-place='column'] .name {
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+[data-place='column'] .name > .icon {
+  display: block;
+}
+
+[data-place='column'] .controls {
+  width: auto;
+  margin-top: 2px;
+  animation: none;
+}
+
+[data-place='column'] .line {
+  min-height: 28px;
+  gap: 8px;
+}
+
+.ask {
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-place='column'] .weight {
+  gap: 6px;
+  white-space: nowrap;
+}
+
+[data-place='column'] .word {
+  display: inline;
+}
+
+[data-place='column'] [data-next='weight'] .word {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.share {
+  margin-left: auto;
+  color: var(--text-body);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12.5px;
+}
+
+@container figure-column (max-width: 244px) {
+  [data-place='column'] .line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 5px 6px;
+  }
+
+  [data-place='column'] .direction {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  [data-place='column'] :is(.ask, .weight) {
+    min-height: 28px;
+    align-self: center;
+    line-height: 28px;
+  }
+
+  [data-place='column'] .share {
+    justify-self: end;
+  }
+}
+
+@container figure-column (max-width: 172px) {
+  [data-place='column'] .name > .icon {
+    display: none;
+  }
+}
+
+@container figure-column (max-width: 135px) {
+  [data-place='column'] .name {
+    gap: 4px;
+    font-size: 13px;
+    letter-spacing: -0.025em;
+  }
+
+  [data-place='column'] .remove {
+    width: 16px;
+    height: 16px;
+  }
+
+  [data-place='column'] .remove svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  [data-place='column'] .weight {
+    gap: 4px;
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
+  }
+
+  [data-place='column'] .share {
+    font-size: 11.5px;
+    letter-spacing: -0.03em;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1365.98px) {
+  .rail {
+    column-gap: 12px;
+  }
+
+  .rail[data-names] {
+    column-gap: 20px;
+  }
+
+  .line {
+    gap: 4px;
+  }
+
+  .direction {
+    --segmented-option-padding: 6px;
+    --segmented-option-font-size: 12px;
+  }
+
+  .weight input {
+    width: 30px;
+  }
+
+  .label {
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
+  }
+
+  .name {
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .choose,
+  .remove {
+    width: 16px;
+    height: 16px;
+  }
+
+  .choose svg,
+  .remove svg {
+    width: 10px;
+    height: 10px;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .rail {
+    --cloud: 56px;
+    grid-template-columns: repeat(var(--per-line), minmax(0, 1fr));
+    gap: 20px 14px;
+    margin-top: 12px;
+  }
+
+  .about,
+  [data-chosen] .about {
+    min-height: 16px;
+  }
+
+  .line {
+    gap: 5px;
+  }
+
+  .direction {
+    --segmented-option-height: 38px;
+    --segmented-option-padding: 7.5px;
+    --segmented-option-font-size: 14px;
+  }
+
+  /* The whole 44px answers to a finger, also around the small ones. */
+  .direction [role='radio']::before {
+    position: absolute;
+    inset: -3px 0;
+    content: '';
+  }
+
+  .remove::before {
+    inset: -15px;
+  }
+
+  .weight input {
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+  }
+}
+
+/* ---- On a phone a figure is one row: name and period, its cloud, a plus ---- */
+/* Direction and weight still fit side by side in a quarter of the narrowest tablet. */
+@media (min-width: 700px) and (max-width: 779.98px) {
+  .direction {
+    --segmented-option-padding: 4.5px;
+    --segmented-option-font-size: 13px;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .rail {
+    --cloud: 34px;
+    display: block;
+    margin-top: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .figure {
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .face {
+    display: grid;
+    grid-template: 'name plot' 28px 'about axis' 24px / minmax(0, 1fr) 148px;
+    align-items: start;
+    column-gap: 10px;
+    padding-right: 32px;
+  }
+
+  .face > [data-cloud] {
+    grid-area: plot;
+    margin-top: 2px;
+  }
+
+  .face > [data-axis] {
+    grid-area: axis;
+    margin-top: 7px;
+  }
+
+  .name {
+    grid-area: name;
+    margin-top: 5px;
+    font-size: 16px;
+  }
+
+  .choose,
+  .remove {
+    position: absolute;
+    top: 14px;
+    right: 1px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .choose svg,
+  .remove svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .choose::after {
+    inset: -15px -2px -17px calc(-100vw + 62px);
+  }
+
+  .remove::before {
+    inset: -13px;
+  }
+
+  .about {
+    min-height: 0;
+    grid-area: about;
+    margin-top: 3px;
+    font-size: 12.5px;
+  }
+
+  .controls {
+    padding-bottom: 12px;
+  }
+
+  .calculation {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-body);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .label {
+    height: auto;
+    margin-bottom: 7px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .over,
+  .label:has([data-rest]) {
+    display: none;
+  }
+
+  .line {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .direction {
+    --segmented-option-padding: 11px;
+  }
+
+  .weight {
+    gap: 7px;
+  }
+
+  .word {
+    display: inline;
+    font-size: 14px;
+  }
+
+  .weight input {
+    width: 50px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .face {
+    grid-template-columns: minmax(0, 1fr) 108px;
+  }
+
+  .line {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remove,
+  .controls {
+    animation: none;
+  }
+
+  [data-place='column'] .face > :not(.name) {
+    transition: none;
+  }
+}

@@ -1,0 +1,434 @@
+/*
+ * The ranking the reader builds. Three shapes: from 1200px the figures stand in one line and,
+ * once there is an order, each chosen one over its column; from 700px they stand in two lines
+ * and fold away; below that a figure is one row.
+ *
+ * `data-phase` (blank, choosing, ordered) and `data-many` (figures chosen) are on `.board` and
+ * steer every style sheet of the page.
+ */
+
+/* As on the calendar: the stage runs up under the site's fixed header. */
+.stage {
+  --header: 72px;
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+  margin-top: calc(var(--header) * -1);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: normal;
+}
+
+/* On a phone the header keeps only its line at rest, so the sky starts at the top there too. */
+:global(html:not(.chrome-scrolled) .app-shell:has([data-companies-stage]) .site-header__row:not([data-menu-open]):not([data-search-open])::before) {
+  background: transparent;
+}
+
+.board {
+  /* How far the site's header reaches over the page while it is there. */
+  --under: 0px;
+  position: relative;
+}
+
+:global(html.chrome-past-fold:not(.chrome-scroll-down)) .board {
+  --under: 72px;
+}
+
+.page {
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 92px 24px 72px;
+}
+
+/* The clouds that change place are drawn here on the way. */
+.flight {
+  position: absolute;
+  z-index: 4;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* ---- The page's own node and its name ---- */
+.lead {
+  position: relative;
+  display: flex;
+  min-height: 56px;
+  align-items: baseline;
+  gap: 18px;
+  padding-left: 41px;
+}
+
+.node {
+  position: absolute;
+  top: 20px;
+  left: 7px;
+  width: 17px;
+  height: 17px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  transition: background-color var(--motion-slow) ease;
+}
+
+/* The sky ends a little under the node. */
+.band {
+  position: absolute;
+  top: calc(20px + 8.5px);
+  left: 0;
+  width: 1px;
+  height: 62px;
+  pointer-events: none;
+}
+
+.lead h1 {
+  font-family: var(--font-body), sans-serif;
+  font-size: 2.125rem;
+  font-weight: 500;
+  line-height: 56px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.lead h1:focus {
+  outline: none;
+}
+
+.lede {
+  color: var(--text-body);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.lede b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.missingLink {
+  color: var(--text-body);
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+  white-space: nowrap;
+}
+
+.lede .missingLink {
+  font-size: inherit;
+}
+
+.missingLink:hover {
+  color: var(--accent);
+}
+
+.barKey > span {
+  display: inline-block;
+  width: 34px;
+  height: 6px;
+  margin-right: 9px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-soft);
+  vertical-align: 2px;
+}
+
+.barKey i {
+  display: block;
+  width: 70%;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--text-muted);
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.tool,
+.mainTool {
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-body);
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mainTool {
+  border-color: var(--text);
+  color: var(--text);
+}
+
+.tool:hover {
+  color: var(--text);
+}
+
+.tools [aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+.date {
+  margin-left: 16px;
+  color: var(--text-body);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+[data-phase='ordered'] .lead {
+  min-height: 32px;
+  align-items: center;
+}
+
+[data-phase='ordered'] .node {
+  top: 7.5px;
+  background: var(--accent);
+}
+
+[data-phase='ordered'] .band {
+  top: 16px;
+  height: 46px;
+}
+
+[data-phase='ordered'] .lead h1 {
+  font-size: 1.5rem;
+  line-height: 32px;
+}
+
+[data-phase='ordered'] :is(.tool, .mainTool) {
+  height: 32px;
+}
+
+[data-phase='ordered'] .lede {
+  font-size: 13px;
+}
+
+/* ---- The list, and every company as a dot beside it ---- */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 212px;
+  align-items: start;
+  column-gap: 40px;
+  margin-top: 18px;
+}
+
+[data-phase='choosing'] .columns {
+  margin-top: 14px;
+}
+
+.main {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+
+/* At the foot of the screen for as long as the list goes on; it never stands over the site's footer. */
+.foot {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  padding: 10px max(20px, calc((100vw - 480px) / 2)) calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.show {
+  width: 100%;
+  height: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* ---- While the figures are on their way, or did not come ---- */
+.waiting {
+  display: grid;
+  min-height: 420px;
+  margin-top: 22px;
+  align-items: start;
+}
+
+.waiting > [role='status'] {
+  place-self: center;
+}
+
+.ownShares {
+  color: var(--text-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+@media (min-width: 1200px) {
+  [data-phase='ordered'] .columns {
+    margin-top: 6px;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1365.98px) {
+  .columns {
+    column-gap: 28px;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  [data-phase='ordered'] .lead {
+    min-height: 44px;
+  }
+
+  [data-phase='ordered'] .node {
+    top: 13.5px;
+  }
+
+  [data-phase='ordered'] .band {
+    top: 22px;
+  }
+
+  [data-phase='ordered'] .lead h1 {
+    line-height: 44px;
+  }
+
+  :is([data-phase], [data-phase='ordered']) :is(.tool, .mainTool) {
+    height: 44px;
+  }
+
+  .columns,
+  [data-phase] .columns {
+    display: block;
+    margin-top: 14px;
+  }
+
+  /* The whole 44px answers to a finger, also around a small line of words. */
+  .missingLink {
+    position: relative;
+    z-index: 1;
+  }
+
+  .missingLink::before {
+    position: absolute;
+    inset: -14px -8px;
+    content: '';
+  }
+
+  .lede .missingLink::before {
+    inset: -1px -8px -27px;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  :where([data-phase]):not([data-phase='ordered']) .lead {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .lede {
+    flex-basis: 100%;
+    order: 3;
+    margin-top: -4px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 699.98px) {
+  :global(html.chrome-past-fold:not(.chrome-scroll-down)) .board {
+    --under: 55px;
+  }
+
+  .page {
+    padding: 56px 20px;
+  }
+
+  [data-phase] .lead {
+    min-height: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    padding: 2px 0 0 30px;
+  }
+
+  [data-phase] .node {
+    top: 16px;
+    left: 3px;
+    width: 15px;
+    height: 15px;
+  }
+
+  [data-phase] .band {
+    top: 23.5px;
+    height: 70px;
+  }
+
+  [data-phase] .lead h1 {
+    font-size: 1.625rem;
+    line-height: 44px;
+  }
+
+  [data-phase] .lede {
+    flex-basis: 100%;
+    order: 3;
+    margin-left: -30px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .tools {
+    gap: 2px;
+    margin-right: -1px;
+  }
+
+  [data-folded] .tools {
+    gap: 6px;
+  }
+
+  .tool,
+  .mainTool {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+
+  .tools .date {
+    display: none;
+  }
+}
+
+@media (max-width: 374.98px) {
+  .tool,
+  .mainTool {
+    padding: 0 9px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  [data-phase] .lead {
+    column-gap: 4px;
+  }
+
+  [data-phase] .lead h1 {
+    font-size: 1.375rem;
+  }
+
+  [data-folded] .tools {
+    gap: 2px;
+  }
+
+  .tool,
+  .mainTool {
+    padding: 0 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .node {
+    transition: none;
+  }
+}

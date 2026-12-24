@@ -1,0 +1,724 @@
+/* Every company: A to Z as the index of an atlas, then in the reader's order. */
+.heading,
+.list {
+  --cols: 44px 196px minmax(0, 1fr);
+  --gap: 28px;
+}
+
+.heading,
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: 20px;
+}
+
+:where([data-phase]):not([data-phase='ordered']) :is(.heading, .list) {
+  --cols: 44px minmax(170px, 1.5fr) minmax(56px, 0.5fr) minmax(0, 1.1fr) minmax(0, 0.7fr);
+}
+
+[data-phase='choosing'] :is(.heading, .list) {
+  --cols: 44px minmax(170px, 1.3fr) minmax(56px, 0.45fr) minmax(0, 1.1fr) minmax(0, 0.7fr) minmax(120px, 0.8fr);
+}
+
+[data-phase='choosing']:is([data-many='2'], [data-many='3']) :is(.heading, .list) {
+  --cols: 44px minmax(170px, 1fr) 60px minmax(0, 1fr) minmax(0, calc(136px * var(--many) - 20px));
+}
+
+[data-phase='choosing']:is([data-many='4'], [data-many='5']) :is(.heading, .list) {
+  --cols: 44px minmax(150px, 1fr) 60px minmax(0, calc(136px * var(--many) - 20px));
+}
+
+[data-phase='ordered'][data-many='1'] :is(.heading, .list) {
+  --cols: 44px 196px minmax(0, 2.3fr) minmax(0, 1.1fr) minmax(0, 0.75fr);
+}
+
+[data-phase='choosing']:not([data-many='1']) :is(.place, .placeHead),
+[data-phase='choosing']:is([data-many='4'], [data-many='5']) :is(.sector, .sectorHead) {
+  display: none;
+}
+
+/* ---- The heading stays on screen, under the site's header while that one is there ---- */
+.heading {
+  position: sticky;
+  z-index: 3;
+  top: calc(var(--under) - var(--slip, 0px));
+  min-height: 34px;
+  padding: 6px 0 8px;
+  overflow-x: clip;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / 3;
+  gap: 0 10px;
+}
+
+.count h2 {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+.count h2:focus {
+  outline: none;
+}
+
+:where([data-phase]):not([data-phase='ordered']) .count {
+  grid-column: 2 / 3;
+}
+
+:where([data-phase]):not([data-phase='ordered']) .count h2 {
+  position: relative;
+  margin-left: -64px;
+}
+
+.codeHead,
+.sectorHead,
+.placeHead {
+  color: var(--text-body);
+}
+
+.values {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--many), minmax(0, 1fr));
+  column-gap: var(--gap);
+}
+
+[data-phase]:is([data-many='4'], [data-many='5']) .values {
+  --gap: 18px;
+}
+
+.heading .values {
+  align-items: end;
+}
+
+.column {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 10px;
+  white-space: nowrap;
+}
+
+.column b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.said {
+  display: flex;
+  gap: 8px;
+  color: var(--text-body);
+  font-size: 13px;
+}
+
+.said [data-share] {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+/* The share of the order this column has. */
+.column::after {
+  position: absolute;
+  bottom: -9px;
+  left: 0;
+  width: var(--share, 0);
+  height: 2px;
+  background: var(--hue);
+  content: '';
+  transition: width 550ms var(--motion-ease-soft);
+}
+
+[data-phase='choosing'] .column {
+  justify-content: flex-end;
+}
+
+.light {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 26%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.letterChoice {
+  display: none;
+}
+
+/* ---- Rows ---- */
+.item {
+  contain-intrinsic-size: auto 73px;
+  content-visibility: auto;
+  scroll-margin-top: calc(var(--under) + 112px);
+}
+
+.row {
+  position: relative;
+  min-height: 72px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background-color var(--motion-fast) ease;
+}
+
+@media (hover: hover) {
+  [data-phase]:not([data-held]) .item:not([data-open]) .row:hover {
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+  }
+}
+
+.rank {
+  color: var(--text-small);
+  font: 400 15px var(--font-mono), ui-monospace, monospace;
+}
+
+.name {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  scroll-margin: 170px 0 90px;
+  text-align: left;
+}
+
+/* The whole row opens the company. */
+.name::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.name:focus-visible {
+  outline: none;
+}
+
+.name:focus-visible::after {
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.name > span:first-child {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name > .code,
+.code {
+  color: var(--text-body);
+  font: 400 13px / 1.45 var(--font-mono), ui-monospace, monospace;
+}
+
+.cells {
+  display: contents;
+}
+
+/* In an order the value comes first; the row keeps its parts, so 640 of them change at once. */
+[data-phase='ordered'] :is(.sector, .place) {
+  order: 1;
+  color: var(--text-body);
+  font-size: 14px;
+}
+
+.cell {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.bar {
+  display: block;
+  height: 6px;
+  flex: 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line-soft);
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--hue) 90%, var(--bg));
+  transform-origin: 0 50%;
+}
+
+[data-grows] .bar i {
+  animation: fill 600ms var(--motion-ease-soft) calc(var(--turn, 0) * 28ms) both;
+}
+
+/* Every number of a column takes the room of its longest one, so that its bars share one length. */
+.value {
+  min-width: max(52px, var(--room));
+  flex: none;
+  margin-left: auto;
+  color: var(--text-body);
+  font: 400 13px var(--font-mono), ui-monospace, monospace;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* With one figure the value itself is the reading: a bar would only repeat the position. */
+.lone .value {
+  color: var(--text);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* A second figure still without a weight stands beside it the same way. */
+.values:has(.lone) .value,
+[data-phase='ordered'][data-many='1'] :is(.value, .missing) {
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+}
+
+.missing {
+  margin-left: auto;
+}
+
+/* A to Z */
+:where([data-phase]):not([data-phase='ordered']) .item {
+  contain-intrinsic-size: auto 47px;
+}
+
+:where([data-phase]):not([data-phase='ordered']) .row {
+  min-height: 46px;
+  color: var(--text-body);
+  font-size: 14px;
+}
+
+:where([data-phase]):not([data-phase='ordered']) .item[data-letter] .rank {
+  color: var(--text);
+}
+
+:where([data-phase]):not([data-phase='ordered']) .code {
+  font-size: 14px;
+}
+
+.nobody {
+  padding: 28px 0;
+  color: var(--text-body);
+  font-size: 15px;
+}
+
+.missingHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 40px 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.3;
+  scroll-margin-top: calc(var(--under) + 72px);
+}
+
+.missingHeading:focus {
+  outline: none;
+}
+
+.missingHeading small {
+  color: var(--text-body);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* ---- A company open: its row goes on downwards, in the same columns ---- */
+.item[data-open] {
+  margin: 10px -20px 12px;
+  padding: 0 19px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  content-visibility: visible;
+  --mark-ground: var(--surface);
+}
+
+.item[data-open] .row {
+  border-bottom: 0;
+}
+
+.item[data-open] .rank {
+  color: var(--accent);
+}
+
+@media (min-width: 1200px) {
+  [data-phase='ordered'] .heading {
+    /* The clouds over the columns scroll away; names and controls stay. */
+    --slip: 70px;
+    align-items: end;
+    padding: 0 0 9px;
+    transition: top 0.3s ease;
+  }
+
+  [data-phase='ordered'] :is(.sectorHead, .placeHead) {
+    line-height: 28px;
+  }
+
+  [data-phase='ordered'] .count {
+    min-height: 28px;
+    align-items: center;
+  }
+
+  [data-phase='ordered'] .column {
+    align-self: stretch;
+    container: figure-column / inline-size;
+  }
+
+  [data-many='5'] .value {
+    min-width: max(48px, var(--room));
+  }
+
+  [data-many='5'] .cell {
+    gap: 8px;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1365.98px) {
+  .heading,
+  .list {
+    --cols: 36px 176px minmax(0, 1fr);
+  }
+
+  .heading,
+  .row {
+    column-gap: 16px;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .count h2 {
+    margin-left: -60px;
+  }
+
+  [data-phase='ordered'][data-many='1'] :is(.heading, .list) {
+    --cols: 36px 176px minmax(0, 2.1fr) minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .heading {
+    min-height: 48px;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .heading {
+    padding: 2px 0;
+  }
+
+  [data-phase='ordered'][data-many='1'] :is(.heading, .list) {
+    --cols: 36px 190px minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.7fr);
+  }
+
+  [data-many='5'][data-phase] .values {
+    --gap: 14px;
+  }
+
+  .letterChoice {
+    position: relative;
+    display: block;
+    justify-self: end;
+  }
+
+  .letterChoice select {
+    height: 44px;
+    padding: 0 30px 0 13px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    appearance: none;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .letterChoice svg {
+    position: absolute;
+    top: 15px;
+    right: 10px;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+  }
+
+  .column {
+    align-self: end;
+  }
+
+  [data-phase='ordered'] .column {
+    display: block;
+    font-size: 13px;
+    line-height: 17px;
+    white-space: normal;
+  }
+
+  [data-phase='ordered'] .column b {
+    gap: 6px;
+  }
+
+  [data-phase='ordered'] .said {
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  /* The value over its bar, and the bar as wide as the column. */
+  [data-phase='ordered'] .cell {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  [data-phase='ordered'] .bar {
+    height: 5px;
+    flex: none;
+  }
+
+  .value {
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  [data-phase='ordered'] :is(.value, .missing) {
+    min-width: 0;
+    margin: 0 auto 0 0;
+    text-align: left;
+  }
+
+  [data-phase='ordered'] .lone .value {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  .heading,
+  .list {
+    --cols: 36px 190px minmax(0, 1fr);
+  }
+
+  [data-phase='blank'] :is(.heading, .list) {
+    --cols: 36px minmax(150px, 1.4fr) 70px minmax(0, 1.1fr) 92px 96px;
+  }
+
+  [data-phase='choosing'][data-many] :is(.heading, .list) {
+    --cols: 36px minmax(150px, 1fr) 60px minmax(0, calc(104px * var(--many))) 96px;
+  }
+
+  [data-phase='choosing'] :is(.sector, .place, .sectorHead, .placeHead) {
+    display: none;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .count h2 {
+    margin-left: -56px;
+  }
+
+  /* Nothing of the list shows between the site's header and the heading under it. */
+  :global(html.chrome-past-fold:not(.chrome-scroll-down)) [data-pinned] .heading::before {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 72px;
+    background: var(--bg);
+    content: '';
+  }
+}
+
+@media (min-width: 700px) and (max-width: 779.98px) {
+  [data-many='5'] .column svg {
+    display: none;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .heading,
+  .row {
+    column-gap: 8px;
+  }
+
+  .heading,
+  .list,
+  [data-phase='ordered'][data-many] :is(.heading, .list) {
+    --cols: 28px minmax(0, 1fr);
+  }
+
+  [data-phase][data-many]:not([data-phase='ordered']) :is(.heading, .list) {
+    --cols: 28px minmax(0, 1fr) auto;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .count {
+    grid-column: 1;
+  }
+
+  :where([data-phase]):not([data-phase='ordered']) .count h2 {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  :is(.codeHead, .sectorHead, .placeHead),
+  [data-phase='choosing'] .values,
+  :where([data-phase]):not([data-phase='ordered']) :is(.sector, .place) {
+    display: none;
+  }
+
+  [data-phase='ordered'] .heading {
+    display: block;
+    padding: 8px 0 9px;
+  }
+
+  [data-phase='ordered'] .count {
+    display: none;
+  }
+
+  [data-phase][data-many] .values {
+    --gap: 12px;
+  }
+
+  [data-phase][data-many='5'] .values {
+    --gap: 9px;
+  }
+
+  .column svg {
+    display: none;
+  }
+
+  [data-phase='ordered'] .row {
+    min-height: 0;
+    padding: 11px 0 14px;
+    row-gap: 9px;
+  }
+
+  [data-phase='ordered'] .row .values {
+    grid-column: 1 / -1;
+  }
+
+  /* One figure: its value under the name, and sector and listing at the end of the same line. */
+  [data-phase='ordered'][data-many='1'] .cells {
+    display: flex;
+    grid-column: 2;
+    align-items: baseline;
+    font-size: 13px;
+  }
+
+  [data-phase='ordered'][data-many='1'] .cells .values {
+    margin-right: auto;
+  }
+
+  [data-phase='ordered'][data-many='1'] :is(.sector, .place) {
+    font-size: 13px;
+  }
+
+  [data-phase='ordered'][data-many='1'] .place::before {
+    margin: 0 6px;
+    content: '·';
+  }
+
+  [data-phase='ordered'] .name {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+
+  .rank {
+    font-size: 13px;
+  }
+
+  [data-phase='ordered'] .code {
+    flex: none;
+    font-size: 12.5px;
+  }
+
+  .item {
+    contain-intrinsic-size: auto 80px;
+    scroll-margin-top: 76px;
+  }
+
+  :is([data-many='4'], [data-many='5']) .value {
+    font-size: 12.5px;
+  }
+
+  [data-phase='ordered']:is([data-many='4'], [data-many='5']) .column {
+    font-size: 12px;
+    line-height: 15px;
+  }
+
+  :is([data-many='4'], [data-many='5']) .missing > span {
+    padding: 2px 3px;
+    font-size: 11px;
+  }
+
+  [data-phase='ordered']:is([data-many='4'], [data-many='5']) .said,
+  [data-phase='ordered']:is([data-many='4'], [data-many='5']) .said span {
+    display: block;
+  }
+
+  .item[data-open] {
+    margin-inline: -11px;
+    padding: 0 10px;
+  }
+
+  .missingHeading {
+    flex-wrap: wrap;
+    padding: 32px 0 10px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  [data-phase][data-many='5'] .values {
+    --gap: 7px;
+  }
+
+  [data-many='5'] .cell[data-long] .value {
+    font-size: 11px;
+    letter-spacing: -0.04em;
+  }
+
+  [data-phase='ordered'] .said,
+  [data-phase='ordered'] .said span {
+    display: block;
+  }
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-grows] .bar i {
+    animation: none;
+  }
+
+  .column::after,
+  .row,
+  [data-phase='ordered'] .heading {
+    transition: none;
+  }
+}

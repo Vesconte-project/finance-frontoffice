@@ -247,6 +247,23 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/alerts, when the inbox cannot be read',
   },
+  'companies.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Companies didn’t load',
+    primary: 'Try again',
+    where: '/companies, when the figures cannot be read',
+  },
+  'companies.failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Companies didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: '/companies, when the figures cannot be read and the answer says when to ask again',
+  },
   'alerts.unpublished': {
     status: 'empty',
     surface: 'inline',
