@@ -10,15 +10,15 @@ import { countCompanies, FIVE_AT_MOST } from '@/lib/companies/words'
 import { formatFullDay } from '@/lib/format-date'
 import { CHOOSE_FIGURES, EVERY_COMPANY, KEYS_PHONE, LEDE, MIDDLE_VALUE, TITLE, USE_RANKING, YOUR_COMPANIES, YOUR_COMPANY } from '@/lib/watched/words'
 import type { WatchState } from './board'
-import { useWatch } from './shared'
+import { useWatch, type FiguresHere } from './shared'
 import styles from './Watchlist.module.css'
 
 /** The page's name, how many companies, and what to do or know now. `chosen` is how many figures stand over the list. */
-export default function WatchLead({ state, chosen, catalogue, size }: { state: WatchState; chosen: number; catalogue: Catalogue | null; size: Size }) {
+export default function WatchLead({ state, chosen, catalogue, size, read }: { state: WatchState; chosen: number; catalogue: Catalogue | null; size: Size; read: FiguresHere }) {
   const count = state.saved.length
   return (
     <Lead title={TITLE} beside={<Count count={count} size={size} />} tools={<Tools state={state} chosen={chosen} catalogue={catalogue} size={size} />}>
-      <Lede chosen={chosen} count={count} panel={state.panel} size={size} />
+      {read === 'failed' ? null : <Lede chosen={chosen} count={count} panel={state.panel} size={size} />}
     </Lead>
   )
 }

@@ -113,7 +113,7 @@ export default function WatchPage({ list, readAt, drawing, failed }: {
               {/* Reduced motion draws one still sky for each place the node stands in. */}
               <RankingsUniverse key={still ? phase : 'turning'} seed="Your ranking" signals={false} fades pulses={state.orders} />
               <div className={companies.page}>
-                <WatchLead state={state} chosen={chosen} catalogue={catalogue} size={size} />
+                <WatchLead state={state} chosen={chosen} catalogue={catalogue} size={size} read={read} />
                 {size === 'phone' && !failed && (chosen === 0 || state.panel) ? <PanelButton chosen={chosen} open={state.panel} /> : null}
                 {failed
                   ? <div className={styles.failed} data-figures-failed=""><FiguresFailed state="watchlist.figures-failed" {...failed} /></div>

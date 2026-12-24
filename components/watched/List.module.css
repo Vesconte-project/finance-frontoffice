@@ -725,6 +725,11 @@
     justify-self: end;
     margin-bottom: 6px;
   }
+
+  /* Without a price the place of the line is empty too. */
+  .price .reason.reason > span {
+    white-space: nowrap;
+  }
 }
 
 /* A long name and a small column: the icon goes first, then the size. */
