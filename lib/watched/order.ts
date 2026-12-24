@@ -22,10 +22,14 @@ export type WatchedCompany = {
 export type ListOrder = { by: 'name' | 'added' | 'ranking' } | { by: 'figure'; key: FigureKey; direction: Direction }
 export type Arranged = { rows: readonly WatchedCompany[]; missing: readonly WatchedCompany[] }
 
+/** The company's own name, or its code when neither the list nor the figures know one. */
+export const nameOf = ({ ticker, name }: SavedCompany, catalogue: Catalogue | null) => name ?? catalogue?.find(ticker)?.name ?? ticker
+
 export function withFigures(list: readonly SavedCompany[], catalogue: Catalogue | null): WatchedCompany[] {
-  return list.map(({ ticker, name }) => {
+  return list.map((saved) => {
+    const { ticker } = saved
     const company = catalogue?.find(ticker) ?? null
-    return { ticker, name: name ?? company?.name ?? ticker, company, place: company && catalogue!.placeOf(company.symbol) }
+    return { ticker, name: nameOf(saved, catalogue), company, place: company && catalogue!.placeOf(company.symbol) }
   })
 }
 

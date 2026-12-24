@@ -15,7 +15,7 @@ export function Removed({ undone, moving }: { undone: Extract<Undone, { what: 'c
   const isGoing = moving?.failed === false
   return (
     <div className={styles.removed} data-at="removed">
-      <span>{removedAloud(undone.company.name ?? undone.company.ticker)}</span>
+      <span>{removedAloud(undone.name)}</span>
       <button type="button" className={styles.undo} data-at="undo" data-once="" aria-busy={isGoing || undefined} aria-disabled={isGoing || undefined} onClick={actions.undo}>Undo</button>
     </div>
   )

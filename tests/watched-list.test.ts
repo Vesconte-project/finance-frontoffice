@@ -8,7 +8,7 @@ import { keepWork, saveRanking } from '../lib/companies/keep'
 import type { Direction } from '../lib/companies/order'
 import { inRankingColours, withFigure, withoutFigure, type WatchedFigure } from '../lib/watched/figures'
 import { keepWatchWork, NO_WORK, readWatchWork, type WatchWork } from '../lib/watched/keep'
-import { arrange, isSameOrder, missingUnseen, onceEach, withFigures, type ListOrder } from '../lib/watched/order'
+import { arrange, isSameOrder, missingUnseen, nameOf, onceEach, withFigures, type ListOrder } from '../lib/watched/order'
 import { keptRanking, type Ranking } from '../lib/watched/ranking'
 import { alsoCounts, crowdAloud, orderAloud, ownChoice } from '../lib/watched/words'
 
@@ -101,6 +101,7 @@ test('a company is found by any of its listings, and one without figures keeps i
   assert.equal(list[2]!.name, 'Company 13')
   assert.deepEqual(list[3], { ticker: 'FUND', name: 'A fund of invented companies', company: null, place: null })
   assert.deepEqual(withFigures([{ ticker: 'NEW', name: null }], catalogue)[0]!.name, 'NEW')
+  assert.deepEqual(['Q13.CO', 'NEW'].map((ticker) => nameOf({ ticker, name: null }, catalogue)), ['Company 13', 'NEW'])
 })
 
 test('A to Z goes by the name, and Last added leaves the list as it was saved', () => {

@@ -269,6 +269,13 @@ test('a company the site has no figures for keeps its row and says so', async ({
   // Saved by another of its listings: the figures are those of the company.
   await expect(row(page, 'QANI.CO')).toContainText('Abernale Insurance')
   await expect(row(page, 'QANI.CO')).toContainText(writeFigure('netMargin', valueOf('QANI', 'netMargin')!))
+  // Removed, it has the name its row had.
+  await page.route('**/api/watchlist', (route) => route.fulfill({ json: { ok: true } }))
+  await row(page, 'QANI.CO').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Abernale Insurance').click()
+  await expect(list(page).getByText('Abernale Insurance removed')).toBeVisible()
+  await button(page, 'Undo').click()
+  await expect(said(page)).toHaveText('Abernale Insurance is back')
 })
 
 test('the whole page works from the keyboard', async ({ page }) => {

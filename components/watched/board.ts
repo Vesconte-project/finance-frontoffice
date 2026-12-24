@@ -12,7 +12,7 @@ import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { FIVE_AT_MOST } from '@/lib/companies/words'
 import { inRankingColours, withFigure, withoutFigure } from '@/lib/watched/figures'
 import { keepWatchWork, readWatchWork } from '@/lib/watched/keep'
-import { isSameOrder, type ListOrder, type SavedCompany } from '@/lib/watched/order'
+import { isSameOrder, nameOf, type ListOrder, type SavedCompany } from '@/lib/watched/order'
 import { keptRanking } from '@/lib/watched/ranking'
 import { hasSameLines, linesOf, viewOf, type Watched } from '@/lib/watched/view'
 import { backAloud, CLEARED, orderAloud, removedAloud, REMOVING, SAVING, shownAloud } from '@/lib/watched/words'
@@ -21,8 +21,8 @@ import { changeWatchlist } from './watch-api'
 /** What the next press of "Undo" brings back. */
 export type Undone =
   | ({ what: 'figures' } & Pick<Watched, 'figures' | 'order'>)
-  /** Where its row stood, and among which companies. */
-  | { what: 'company'; company: SavedCompany; index: number; missing: boolean }
+  /** The name its row had, where that stood, and among which companies. */
+  | { what: 'company'; company: SavedCompany; name: string; index: number; missing: boolean }
 
 /** A company on its way out of the list or back into it, or one that did not get there. */
 export type Moving = { act: 'save' | 'remove'; company: SavedCompany; failed: boolean }
@@ -184,22 +184,23 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     const [inRows, inMissing] = [rows, missing].map((group) => group.findIndex(({ ticker }) => ticker === company.ticker)) as [number, number]
     const at = Math.min(topOf(`company:${company.ticker}`), window.innerHeight - FOOT_PX)
     const isLast = board.get().saved.length === 1
+    const name = nameOf(company, catalogue)
     change((now) => ({
       ...now,
       ...leavesOne(now.saved.filter(({ ticker }) => ticker !== company.ticker)),
       moving: null,
-      undone: { what: 'company', company, index: Math.max(inRows, inMissing), missing: inRows < 0 },
-    }), { keep: isLast ? undefined : { part: 'removed', at, clear: true }, atOnce: true, focus: 'undo', aloud: removedAloud(company.name ?? company.ticker) })
+      undone: { what: 'company', company, name, index: Math.max(inRows, inMissing), missing: inRows < 0 },
+    }), { keep: isLast ? undefined : { part: 'removed', at, clear: true }, atOnce: true, focus: 'undo', aloud: removedAloud(name) })
     if (isLast) toTop()
   }
 
   function putBack(company: SavedCompany) {
-    const [name, at] = [`company:${company.ticker}`, find('[data-at="removed"]') && topOf('removed')]
+    const [part, at] = [`company:${company.ticker}`, find('[data-at="removed"]') && topOf('removed')]
     change((now) => {
       // The list has it again as the last one added.
       const saved = [company, ...now.saved]
       return { ...now, saved, open: alone(saved), moving: null, undone: null }
-    }, { keep: at !== null && board.get().saved.length > 0 ? { part: name, at, clear: true } : undefined, atOnce: true, focus: name, aloud: backAloud(company.name ?? company.ticker) })
+    }, { keep: at !== null && board.get().saved.length > 0 ? { part, at, clear: true } : undefined, atOnce: true, focus: part, aloud: backAloud(nameOf(company, catalogue)) })
   }
 
   /** The list changes here when it has changed for the account, and not before. */

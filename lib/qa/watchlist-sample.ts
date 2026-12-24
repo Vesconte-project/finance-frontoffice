@@ -11,8 +11,8 @@ const SAVED: readonly SavedCompany[] = [
   ['QNTH', 'Netherquay Homes'], ['QCAG', 'Corvanda Glass'], ['QLNI', 'Lindqvale Insurance'],
 ].map(([ticker, name]) => ({ ticker: ticker!, name: name! }))
 
-/** One saved by another of its listings, and one that no company answers to: a fund, or a new listing. */
-const UNUSUAL: readonly SavedCompany[] = [{ ticker: 'QANI.CO', name: 'Abernale Insurance' }, { ticker: 'QAFND', name: 'Qa Broad Market Fund' }]
+/** One saved by another of its listings, whose name only the figures know, and one that no company answers to: a fund, or a new listing. */
+const UNUSUAL: readonly SavedCompany[] = [{ ticker: 'QANI.CO', name: null }, { ticker: 'QAFND', name: 'Qa Broad Market Fund' }]
 
 export const SAMPLE_WATCHLISTS = {
   many: SAVED,
