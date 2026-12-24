@@ -30,6 +30,10 @@
   font-weight: 500;
 }
 
+.undo[aria-disabled] {
+  opacity: 0.5;
+}
+
 /* The focus comes here with the press that removed it, so it is always shown. */
 .undo:focus {
   border-radius: 6px;

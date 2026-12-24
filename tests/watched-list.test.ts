@@ -232,15 +232,21 @@ test('the tab finds again what the reader chose on the list, and never writes in
 test('a company removed or brought back after the page was left is so when the reader comes back', () => {
   const work: WatchWork = { figures: null, order: { by: 'added' }, open: 'Q05', list: { readAt: 'x', tickers: ['Q05', 'FUND'] } }
   inBrowser(() => {
-    keepListChange('x', 'remove', 'Q05')
+    keepListChange('remove', 'Q05')
     assert.deepEqual(readWatchWork(), NO_WORK, 'no page has kept a list')
     keepWatchWork(work)
-    keepListChange('x', 'remove', 'Q05')
+    keepListChange('remove', 'Q05')
     assert.deepEqual(readWatchWork(), { ...work, open: 'FUND', list: { readAt: 'x', tickers: ['FUND'] } })
-    keepListChange('x', 'save', 'Q05')
+    keepListChange('save', 'Q05')
     assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'])
-    keepListChange('another answer', 'remove', 'Q05')
-    assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'])
+    keepListChange('save', 'Q05')
+    assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'], 'never twice')
+    // The list of a later answer, which was read before the change.
+    keepWatchWork({ ...work, list: { readAt: 'later', tickers: ['Q07', 'Q05', 'FUND'] } })
+    keepListChange('remove', 'Q05')
+    assert.deepEqual(readWatchWork().list, { readAt: 'later', tickers: ['Q07', 'FUND'] })
+    keepListChange('remove', 'Q05')
+    assert.deepEqual(readWatchWork().list, { readAt: 'later', tickers: ['Q07', 'FUND'] })
   })
 })
 

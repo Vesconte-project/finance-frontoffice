@@ -8,6 +8,22 @@
   animation: rise 340ms var(--motion-ease-soft);
 }
 
+/* The room of the figures, so the ways out and the rows under them do not move when they come. */
+.open[aria-busy] {
+  min-height: 301px;
+  grid-template-rows: 1fr auto;
+}
+
+.open[data-kind='figures'][aria-busy] {
+  min-height: 431px;
+}
+
+.waiting {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
 .company {
   grid-column: 1 / 4;
   padding-right: 12px;
@@ -174,6 +190,11 @@
 }
 
 @media (min-width: 700px) {
+  /* Alone on the list, the company has its figures over it. */
+  [data-alone] .open[data-kind][aria-busy] {
+    min-height: 0;
+  }
+
   /* The line takes the height of the figures beside it. */
   .open[data-kind='figures'] .company {
     display: flex;
@@ -217,6 +238,14 @@
 }
 
 @media (max-width: 1199.98px) {
+  .open[aria-busy] {
+    min-height: 322px;
+  }
+
+  .open[data-kind='figures'][aria-busy] {
+    min-height: 451px;
+  }
+
   .company {
     grid-column: 1 / 3;
   }
@@ -246,6 +275,12 @@
   }
 }
 
+@media (max-width: 849.98px) {
+  .open[data-kind='figures'][aria-busy] {
+    min-height: 533px;
+  }
+}
+
 @media (max-width: 699.98px) {
   .open {
     display: flex;
@@ -253,6 +288,22 @@
     align-items: stretch;
     gap: 20px;
     padding: 6px 0 16px;
+  }
+
+  .open[data-kind='why'][aria-busy] {
+    min-height: calc(var(--many) * 192px + 353px);
+  }
+
+  [data-alone] .open[data-kind='why'][aria-busy] {
+    min-height: calc(var(--many) * 75px + 371px);
+  }
+
+  .open[data-kind='figures'][aria-busy] {
+    min-height: 920px;
+  }
+
+  [data-alone][data-panel] .open[data-kind='figures'][aria-busy] {
+    min-height: 720px;
   }
 
   .company {

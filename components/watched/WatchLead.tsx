@@ -8,6 +8,7 @@ import { MOST_FIGURES } from '@/lib/companies/choice'
 import { figureSentence } from '@/lib/companies/figures'
 import { countCompanies, FIVE_AT_MOST } from '@/lib/companies/words'
 import { formatFullDay } from '@/lib/format-date'
+import { cn } from '@/lib/utils'
 import { CHOOSE_FIGURES, EVERY_COMPANY, KEYS_PHONE, LEDE, MIDDLE_VALUE, TITLE, USE_RANKING, YOUR_COMPANIES, YOUR_COMPANY } from '@/lib/watched/words'
 import type { WatchState } from './board'
 import { useWatch, type FiguresHere } from './shared'
@@ -17,7 +18,7 @@ import styles from './Watchlist.module.css'
 export default function WatchLead({ state, chosen, catalogue, size, read }: { state: WatchState; chosen: number; catalogue: Catalogue | null; size: Size; read: FiguresHere }) {
   const count = state.saved.length
   return (
-    <Lead title={TITLE} beside={<Count count={count} size={size} />} tools={<Tools state={state} chosen={chosen} catalogue={catalogue} size={size} />}>
+    <Lead title={TITLE} beside={<Count count={count} size={size} />} tools={<Tools state={state} chosen={chosen} catalogue={catalogue} size={size} read={read} />}>
       {read === 'failed' ? null : <Lede chosen={chosen} count={count} panel={state.panel} size={size} />}
     </Lead>
   )
@@ -47,7 +48,7 @@ export function Keys({ alone, size, middle = false }: { alone: boolean; size: Si
   )
 }
 
-function Tools({ state: { undone, ranking, panel }, chosen, catalogue, size }: { state: WatchState; chosen: number; catalogue: Catalogue | null; size: Size }) {
+function Tools({ state: { undone, ranking, panel }, chosen, catalogue, size, read }: { state: WatchState; chosen: number; catalogue: Catalogue | null; size: Size; read: FiguresHere }) {
   const { actions } = useWatch()
   const isFolded = size !== 'desk' && !panel
   return (
@@ -55,8 +56,9 @@ function Tools({ state: { undone, ranking, panel }, chosen, catalogue, size }: {
       {undone?.what === 'figures' ? <button type="button" className={companies.mainTool} data-at="undo" data-once="" onClick={actions.undo}>Undo</button> : null}
       {chosen > 0 && !(size === 'phone' && isFolded) ? <button type="button" className={companies.tool} onClick={actions.clear}>Clear</button> : null}
       {chosen > 0 && isFolded ? <button type="button" className={companies.mainTool} data-at="edit" onClick={actions.editFigures}>Edit</button> : null}
-      {catalogue && chosen === 0 && ranking ? <button type="button" className={companies.mainTool} data-once="" onClick={actions.useRanking}>{USE_RANKING}</button> : null}
-      {catalogue ? <span className={companies.date}>{formatFullDay(catalogue.asOf)}</span> : null}
+      {read !== 'failed' && chosen === 0 && ranking ? <button type="button" className={companies.mainTool} data-once="" onClick={actions.useRanking}>{USE_RANKING}</button> : null}
+      {/* Its room is there before it, so the buttons stay where they are when it comes. */}
+      <span className={cn(companies.date, styles.date)}>{catalogue ? formatFullDay(catalogue.asOf) : null}</span>
     </div>
   )
 }

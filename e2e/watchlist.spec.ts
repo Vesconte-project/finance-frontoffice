@@ -10,6 +10,20 @@ import { KEPT, NAMES, RANKING, SAVED, columns, companyOf, list, names, openWatch
  */
 
 const button = (page: Page, name: string | RegExp) => page.locator('[data-watchlist-stage]').getByRole('button', { name, exact: typeof name === 'string' })
+/** To another page of the site, as a link of it goes there. */
+const goTo = (page: Page, path: string) => page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path)
+const keptTickers = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('vesconte:watchlist-work')!).list.tickers as string[])
+/** The changes of the list wait, one after the other, until each is let go. */
+async function holdChanges(page: Page) {
+  const held: (() => void)[] = []
+  const sent: string[] = []
+  await page.route('**/api/watchlist', async (route) => {
+    sent.push(`${route.request().method()} ${JSON.parse(route.request().postData()!).ticker}`)
+    await new Promise<void>((resolve) => held.push(resolve))
+    await route.fulfill({ json: { ok: true } })
+  })
+  return { sent, end: () => held.shift()!() }
+}
 const said = (page: Page) => page.locator('[data-watchlist-stage] [aria-live="polite"]').first()
 /** The order among all the companies, for those on the list. */
 const inRanking = (picks: Parameters<typeof orderOf>[0]) => orderOf(picks).flatMap((symbol) => SAVED.find(({ ticker }) => ticker === symbol)?.name ?? [])
@@ -179,6 +193,91 @@ test('a company removed after its page was left is gone when the reader comes ba
   await expect(row(page, 'QBIR')).toHaveCount(0)
 })
 
+test('a change of the list that ends after the reader came back is made on the page that is there', async ({ page }) => {
+  const { sent, end } = await holdChanges(page)
+  await openWatchlist(page)
+  const taken = row(page, 'QBIR')
+  const takeOut = button(page, 'Remove from watchlist: Brindlow Rail')
+  await taken.getByRole('button').first().click()
+  await takeOut.click()
+  await taken.getByRole('link', { name: 'Open company page' }).click()
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+  await page.goBack()
+  await expect(takeOut).toHaveAttribute('aria-busy', 'true')
+  end()
+  await expect(taken).toHaveCount(0)
+  await expect(page.getByText('10 companies')).toBeVisible()
+  // What the page keeps at the next press is the list without it.
+  await order(page, 'Last added').click()
+  const others = SAVED.filter(({ ticker }) => ticker !== 'QBIR')
+  expect(await names(page)).toEqual(others.map(({ name }) => name))
+  expect(await keptTickers(page)).toEqual(others.map(({ ticker }) => ticker))
+
+  // The way back, the same: once, as the last added.
+  await row(page, 'QMIF').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Meridew Foods').click()
+  end()
+  await button(page, 'Undo').click()
+  await goTo(page, '/faq')
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByText('9 companies')).toBeVisible()
+  end()
+  await expect(page.getByText('10 companies')).toBeVisible()
+  const back = ['QMIF', ...others.map(({ ticker }) => ticker).filter((ticker) => ticker !== 'QMIF')]
+  expect(await keptTickers(page)).toEqual(back)
+  await expect(list(page).locator('[data-company]')).toHaveCount(10)
+  expect(sent).toEqual(['DELETE QBIR', 'DELETE QMIF', 'POST QMIF'])
+})
+
+test('a list read again while a change of it is on its way ends with the change, whether or not it had it', async ({ page }) => {
+  const { end } = await holdChanges(page)
+  await openWatchlist(page)
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Brindlow Rail').click()
+  // Read before the change: the company is still on it.
+  await goTo(page, '/qa/watchlist?list=one')
+  await expect(page.getByText('1 company', { exact: true })).toBeVisible()
+  await expect(button(page, 'Remove from watchlist: Brindlow Rail')).toHaveAttribute('aria-busy', 'true')
+  end()
+  await expect(said(page)).toHaveText('Brindlow Rail removed')
+  await expect(row(page, 'QBIR')).toHaveCount(0)
+  expect(await keptTickers(page)).toEqual([])
+
+  // Read after it: nothing more is to be done.
+  await button(page, 'Undo').click()
+  await goTo(page, '/qa/watchlist?list=many')
+  await expect(page.getByText('11 companies')).toBeVisible()
+  end()
+  await row(page, 'QMIF').getByRole('button').first().click()
+  await expect(button(page, 'Remove from watchlist: Meridew Foods')).not.toHaveAttribute('aria-disabled')
+  expect(await names(page)).toEqual(NAMES)
+})
+
+test('while a company is on its way off the list no other can be removed, and the one opened meanwhile stays open', async ({ page }) => {
+  const { sent, end } = await holdChanges(page)
+  await openWatchlist(page)
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Brindlow Rail').click()
+  const other = button(page, 'Remove from watchlist: Meridew Foods')
+  await row(page, 'QMIF').getByRole('button').first().click()
+  await expect(other).toHaveAttribute('aria-disabled', 'true')
+  await expect(other).toHaveCSS('opacity', '0.5')
+  await other.click({ force: true })
+  expect(sent).toEqual(['DELETE QBIR'])
+  const top = () => row(page, 'QMIF').evaluate((one) => Math.round(one.getBoundingClientRect().top))
+  const place = await top()
+  end()
+  await expect(row(page, 'QBIR')).toHaveCount(0)
+  expect(await top()).toBe(place)
+  await expect(other).toBeFocused()
+  await other.click()
+  end()
+  await expect(row(page, 'QMIF')).toHaveCount(0)
+  await expect(page.getByText('9 companies')).toBeVisible()
+  expect(sent).toEqual(['DELETE QBIR', 'DELETE QMIF'])
+})
+
 test('prices are asked for near the screen, a few at a time, and not while the answer is to wait', async ({ page }) => {
   await page.clock.install()
   const asked: string[] = []
@@ -323,12 +422,58 @@ test('a list of one opens its company, and nothing saved asks for nothing', asyn
   await openWatchlist(page, { sample: 'one' })
   await expect(row(page, 'QBIR').getByRole('link', { name: 'Open company page' })).toHaveAttribute('href', '/stocks/QBIR')
   await expect(page.locator('main').getByRole('radiogroup')).toHaveCount(0)
+  // Closed, it stays so on a refresh. What the tab kept of a longer list does not close it.
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await page.reload()
+  await expect(row(page, 'QBIR').getByRole('button').first()).toHaveAttribute('aria-expanded', 'false')
+  await page.evaluate(() => sessionStorage.setItem('vesconte:watchlist-work', JSON.stringify({ figures: null, order: { by: 'name' }, open: null, list: { readAt: 'before', tickers: ['QMIF', 'QBIR'] } })))
+  await page.reload()
+  await expect(row(page, 'QBIR').getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await openWatchlist(page, { sample: 'none' })
   await expect(page.getByRole('heading', { name: 'No companies saved yet' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Find a company' })).toBeVisible()
   expect(asked.filter((path) => path.startsWith('/api/companies') || path.startsWith('/api/stocks'))).toEqual([])
+})
+
+test('nothing the reader can press moves when the figures come', async ({ page }) => {
+  await openWatchlist(page)
+  await row(page, 'QMIF').getByRole('button').first().click()
+  let come = () => {}
+  await page.route('**/api/companies/figures', async (route) => {
+    await new Promise<void>((resolve) => { come = resolve })
+    await route.fulfill({ json: ANSWER })
+  })
+  // The prices come on their own.
+  await page.route('**/api/stocks/*/year', () => {})
+  const stage = page.locator('[data-watchlist-stage]')
+  for (const many of [3, 0]) {
+    for (const viewport of [PHONE, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport)
+      await page.reload()
+      await expect(stage.locator('[data-figures="loading"]')).toBeVisible()
+      await expect(row(page, 'QMIF').getByRole('link', { name: 'Open company page' })).toBeVisible()
+      const placed = await stage.evaluateHandle((all) => [...all.querySelectorAll('button, a, [role="radio"]')].flatMap((one) => {
+        const { left, top, width } = one.getBoundingClientRect()
+        return width > 0 ? [{ one, left, top: top + window.scrollY }] : []
+      }))
+      come()
+      await expect(stage.locator('[data-figures="ready"]')).toBeVisible()
+      const [stayed, moved] = await placed.evaluate((all) => {
+        const here = all.filter(({ one }) => one.isConnected)
+        return [here.length, here.flatMap(({ one, left, top }) => {
+          const now = one.getBoundingClientRect()
+          const by = [now.left - left, now.top + window.scrollY - top].map(Math.round)
+          return by.some(Boolean) ? [`${one.getAttribute('aria-label') ?? one.textContent} by ${by}`] : []
+        })] as const
+      })
+      expect(moved, `${many} figures at ${viewport.width}px`).toEqual([])
+      expect(stayed).toBeGreaterThan(SAVED.length)
+    }
+    // At its widest the page has Clear at hand.
+    if (many > 0) await button(page, 'Clear').click()
+  }
 })
 
 test('with movement, everything ends in its place', async ({ page }) => {
@@ -473,5 +618,19 @@ test.describe('on a phone', () => {
 
     await row(page, 'QSLS').scrollIntoViewIfNeeded()
     await expect(page.locator('[data-column="priceToEarnings"]')).toBeInViewport()
+  })
+
+  test('the names of the columns are drawn as fixed at the top as soon as they are, without another scroll', async ({ page }) => {
+    await page.route('**/api/watchlist', (route) => route.fulfill({ json: { ok: true } }))
+    await openWatchlist(page, { viewport: PHONE, still: false })
+    await order(page, 'Your ranking').tap()
+    await row(page, 'QNTH').getByRole('button').first().tap()
+    await button(page, 'Remove from watchlist: Netherquay Homes').tap()
+    await button(page, 'Undo').tap()
+    await expect(row(page, 'QNTH')).toBeVisible()
+    const heading = page.locator('[data-list-heading]')
+    await expect.poll(() => heading.evaluate((one) => one.getBoundingClientRect().top)).toBe(0)
+    await expect(page.locator('[data-watchlist-stage] [data-stuck]')).toHaveCount(1)
+    await expect(heading).not.toHaveCSS('box-shadow', 'none')
   })
 })

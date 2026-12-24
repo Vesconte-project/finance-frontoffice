@@ -11,6 +11,7 @@ import companies from '@/components/companies/Companies.module.css'
 import { catalogueOf } from '@/lib/companies/catalogue'
 import { cn } from '@/lib/utils'
 import type { SavedCompany } from '@/lib/watched/order'
+import { isComingBack } from './board'
 import Nothing from './Nothing'
 import WatchPage from './WatchPage'
 import styles from './Watchlist.module.css'
@@ -27,7 +28,7 @@ export default function Watchlist({ list, readAt }: {
   readAt: string
 }) {
   // What a reader with no company sees asks for nothing; one who removes the last company here still has the way back.
-  const [wasEmpty] = useState(list.length === 0)
+  const [wasEmpty] = useState(() => list.length === 0 && !isComingBack())
   return wasEmpty ? <Nothing /> : <Filled list={list} readAt={readAt} />
 }
 
