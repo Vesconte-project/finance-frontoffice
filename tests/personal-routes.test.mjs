@@ -89,8 +89,8 @@ function setup(options = {}) {
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
   // The real rule over a small table, so the cases do not depend on which page follows a feature today.
   const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai',
-    '/api/model-lab/[...parts]': 'research.ai', '/companies': 'research.ai', '/api/companies/figures': 'research.ai' },
-    isFeature: surface => surface === 'research.ai' }
+    '/api/model-lab/[...parts]': 'research.ai', '/companies': 'companies.figures', '/api/companies/figures': 'companies.figures' },
+    isFeature: surface => ['companies.figures', 'research.ai'].includes(surface) }
   const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform,
     './feature-access': load('lib/feature-access.ts', {}, env, fetch), './surfaces': surfaces,
     './released-features': released, 'next/headers': sent,
@@ -116,7 +116,8 @@ function setup(options = {}) {
   const companies = load('app/api/companies/figures/route.ts', { ...imports, '@/lib/surface-access': surface,
     '@/lib/company-figures-proxy': { proxyCompanyFigures: async () => Response.json({ figures: [] }) } }, env, fetch)
   const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
-    '@/components/companies/Companies': { default: () => null }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
+    '@/components/companies/Companies': { default: () => null }, '@/components/header-menu/HeaderPlace': { default: () => null },
+    '@/lib/navigation': { FEATURE_LINKS: {} }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
   const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform,
@@ -612,6 +613,11 @@ test('links behind a feature are listed only when open, with one read for all of
   for (const authReason of LAPSED)
     assert.equal(await setup({ anonymous: true, authReason }).surface.openLinks(links), 'signed-out', authReason)
   assert.equal(await setup({ accessReject: 503 }).surface.openLinks(links), 'unavailable')
+  // What needs no account is listed even for an account whose own answer opens nothing.
+  const companies = { href: '/companies', label: 'companies' }
+  for (const options of [{}, { org: 'org_known0001', wrongOrg: true }])
+    assert.deepEqual(labels(await setup({ ...options, released: releases('companies.figures') }).surface.openLinks([...links, companies])), ['own', 'companies'])
+  assert.deepEqual(labels(await setup().surface.openLinks([...links, companies])), ['own'])
   const ordinary = setup()
   assert.deepEqual(labels(await ordinary.surface.openLinks([links[1]])), ['own'])
   assert.equal(ordinary.calls.length, 0)
@@ -668,24 +674,49 @@ test('the Model Lab route answers 404 outside its feature, before it reads the r
   assert.equal(open.calls.length, 2)
 })
 
+/** The access answer of an account the figures are open to before they are released. */
+const figuresOpen = { features: { 'companies.figures': { allowed: true, reason: 'account_access' } } }
+
 test('the figures of the companies are a 404 while closed, to a visitor as to an account', async () => {
   const read = async options => {
     const response = await setup(options).companies.GET()
     return [response.status, await response.text(), response.headers.get('Retry-After')]
   }
-  for (const options of [{}, { anonymous: true }, { anonymous: true, released: releases('atlas.pro') }]) {
+  for (const options of [{}, { anonymous: true }, { anonymous: true, released: releases('atlas.pro') }, { released: releases('research.ai') }]) {
     assert.deepEqual(await read(options), [404, '', null], JSON.stringify(options))
   }
   const signIn = [401, '{"error":"unauthenticated"}', null]
-  assert.deepEqual(await read({ anonymous: true, released: releases('research.ai') }), signIn)
   for (const options of [...LAPSED.map(authReason => ({ anonymous: true, authReason })), { meReject: 401 }]) assert.deepEqual(await read(options), signIn)
   assert.deepEqual(await read({ accessReject: 503 }), [503, '{"error":"unavailable"}', '17'])
-  assert.deepEqual(await read({ features: authorized }), [200, '{"figures":[]}', null])
+  assert.deepEqual(await read(figuresOpen), [200, '{"figures":[]}', null])
+})
+
+test('released, the companies are open to every reader, and nothing is asked about the reader', async () => {
+  const released = releases('companies.figures', 'rankings.read')
+  for (const options of [{}, figuresOpen, { anonymous: true }, { accessReject: 503 }, { meReject: 401 },
+    ...LAPSED.map(authReason => ({ anonymous: true, authReason }))]) {
+    const c = setup({ ...options, released })
+    assert.deepEqual({ ...await c.surface.surfaceAccess('/companies') }, { state: 'open', session: null }, JSON.stringify(options))
+    assert.equal((await c.companies.GET()).status, 200)
+    assert.equal(await digest(c.surface.surfaceMetadata('/companies', { title: 'Companies' })), 'open')
+    assert.ok(await c.companiesPage.default())
+    assert.deepEqual(c.calls.map(call => new URL(call.url).pathname), ['/v1/features'], JSON.stringify(options))
+  }
+  // Every other feature still needs an account.
+  assert.equal((await setup({ anonymous: true, released: releases('companies.figures', 'research.ai') }).surface.surfaceAccess('/gated')).state, 'sign-in')
+})
+
+test('when the released features cannot be read, a visitor is told so and not that the companies do not exist', async () => {
+  const c = setup({ anonymous: true, released: () => new Response(null, { status: 500 }) })
+  assert.deepEqual({ ...await c.surface.surfaceAccess('/companies') }, { state: 'unavailable', signedOut: false, retryAfter: null })
+  assert.ok(await c.companiesPage.default())
+  assert.equal((await c.companies.GET()).status, 503)
+  assert.equal((await c.surface.surfaceAccess('/gated')).state, 'closed')
 })
 
 test('the page of the companies opens on its own failed state only when the access could not be read', async () => {
   const open = options => setup(options).companiesPage.default()
-  assert.ok(await open({ features: authorized }))
+  assert.ok(await open(figuresOpen))
   assert.ok(await open({ accessReject: 503 }))
   await assert.rejects(open({}), error => error.digest === 'NEXT_HTTP_ERROR_FALLBACK;404')
   class SurfaceUnavailable extends Error {}

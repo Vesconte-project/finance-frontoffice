@@ -10,6 +10,12 @@ export const FEATURE_KEYS = ['atlas.pro', 'companies.figures', 'rankings.read', 
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
 /**
+ * The features that need no account once released (`access=PUBLIC` in the catalogue; the backend's
+ * list of released features does not say which). Until then they are closed like any other.
+ */
+export const OPEN_WITHOUT_ACCOUNT: ReadonlySet<FeatureKey> = new Set<FeatureKey>(['companies.figures'])
+
+/**
  * - `open`: the account may use it.
  * - `locked`: the feature is open, and the account has no right to it now: its plan, its billing
  *   or its quota. The pages exist and say what is missing; the backend refuses each paid request.

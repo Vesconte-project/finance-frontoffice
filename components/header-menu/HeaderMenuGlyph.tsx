@@ -78,6 +78,17 @@ const GLYPHS: Record<HeaderMenuGlyphName, ReactNode> = {
       )))}
     </>
   ),
+  // Companies in an order: each reaches a little further than the next.
+  companies: (
+    <>
+      <line className="header-glyph__edge" x1={3} y1={5.5} x2={20} y2={5.5} />
+      <line className="header-glyph__edge" x1={3} y1={12} x2={14} y2={12} />
+      <line className="header-glyph__edge" x1={3} y1={18.5} x2={8.5} y2={18.5} />
+      <Node at={[20, 5.5]} r={2.2} accent />
+      <Node at={[14, 12]} />
+      <Node at={[8.5, 18.5]} />
+    </>
+  ),
   // The star you press to follow a company, drawn as a constellation.
   watchlist: (
     <>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { FEATURE_KEYS, featureReadable, featureState } from '../lib/feature-access'
+import { FEATURE_KEYS, featureReadable, featureState, OPEN_WITHOUT_ACCOUNT } from '../lib/feature-access'
 import { API_SURFACES, isFeature, PAGE_SURFACES, surfaceOf } from '../lib/surfaces'
 import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '../components/header-menu/header-menus'
 import { FOOTER_LINKS } from '../components/marketing/site-config'
@@ -92,8 +92,17 @@ test('the Model Lab, its API and the alerts inbox follow one feature, and so do 
   assert.equal(surfaceOf('/dashboard/research/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11'), 'account')
   // `labContext` asks once, for the Lab's address, on behalf of all of them.
   for (const [path, surface] of lab) assert.equal(surface, 'research.ai', path)
-  for (const link of Object.values(FEATURE_LINKS)) assert.equal(surfaceOf(link.href), 'research.ai', link.label)
+  for (const link of [FEATURE_LINKS.alerts, FEATURE_LINKS.lab]) assert.equal(surfaceOf(link.href), 'research.ai', link.label)
   for (const tile of [...ACCOUNT_MENU_TILES, ...HEADER_MENUS.flatMap((menu) => menu.tiles)]) assert.ok(!isFeature(surfaceOf(tile.href)!), tile.label)
+})
+
+test('Today lists for every reader only a destination that needs no account', () => {
+  for (const link of Object.values(FEATURE_LINKS)) {
+    const surface = surfaceOf(link.href)!
+    assert.ok(isFeature(surface), link.label)
+    assert.equal('menu' in link, OPEN_WITHOUT_ACCOUNT.has(surface), link.label)
+  }
+  assert.equal(surfaceOf(FEATURE_LINKS.companies.href), 'companies.figures')
 })
 
 test('a page behind a feature asks before giving its title, for its own address', () => {

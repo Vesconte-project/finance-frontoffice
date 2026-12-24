@@ -2,7 +2,7 @@ import 'server-only'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound, redirect, unstable_rethrow } from 'next/navigation'
-import { featureState, type AccessFeatures, type FeatureKey } from './feature-access'
+import { featureState, OPEN_WITHOUT_ACCOUNT, type AccessFeatures, type FeatureKey } from './feature-access'
 import { modelLabMode } from './model-lab/mode'
 import { PlatformError } from './platform-client'
 import { NoActiveAccount, platformAccess, platformEnabled, type PlatformSession } from './platform-server'
@@ -12,10 +12,12 @@ import { isFeature, SURFACES, type SurfacePath } from './surfaces'
 /**
  * Whether the current reader may open a page or route, as far as its feature goes. For an
  * account the answer is its own access; for a reader with no session, whether the feature is
- * released. Both are the backend's.
+ * released. Both are the backend's. A feature that needs no account (`OPEN_WITHOUT_ACCOUNT`) is
+ * open to every reader once released, whatever their session.
  *
  * - `open`: with the Backend session the answer was read on, so the caller reads its data
- *   on the same one. `null` when there is none: a page with no feature, or synthetic data.
+ *   on the same one. `null` when there is none: a page with no feature or no need of an account,
+ *   or synthetic data.
  *   It says nothing about the plan: an account that has no right to an open feature (`locked`
  *   in `lib/feature-access.ts`) gets the page too, and the page says what its plan leaves out.
  * - `sign-in`: the feature is released and there is no reader yet, so the page is one that needs
@@ -67,8 +69,21 @@ async function readAccess(): Promise<AccessRead> {
 /** The one place where an answer becomes a state: the pages, their titles, the routes and the menus all use it. */
 function stateOf(read: AccessRead, feature: FeatureKey): SurfaceAccess {
   if ('state' in read) return read
-  if ('released' in read) return read.released?.has(feature) ? { state: 'sign-in', signedOut: true } : { state: 'closed', signedOut: true }
+  if ('released' in read) {
+    const everyone = OPEN_WITHOUT_ACCOUNT.has(feature)
+    // The visitor may be in front of a page that is open to all: the site does not say that it does not
+    // exist. An unreadable list does not tell a page not released yet from one that is.
+    if (!read.released && everyone) return { state: 'unavailable', signedOut: false, retryAfter: null }
+    if (!read.released?.has(feature)) return { state: 'closed', signedOut: true }
+    return everyone ? { state: 'open', session: null } : { state: 'sign-in', signedOut: true }
+  }
   return featureState(read, feature) === 'closed' ? { state: 'closed', signedOut: false } : { state: 'open', session: read.session }
+}
+
+/** Released, a feature that needs no account asks nothing about the reader: a lapsed session does not close it. */
+async function openToEveryone(feature: FeatureKey): Promise<boolean> {
+  // Synthetic data has its own list of released features, in its access answer.
+  return OPEN_WITHOUT_ACCOUNT.has(feature) && modelLabMode() !== 'fixtures' && !!(await releasedFeatures())?.has(feature)
 }
 
 /**
@@ -77,7 +92,7 @@ function stateOf(read: AccessRead, feature: FeatureKey): SurfaceAccess {
  */
 export async function surfaceAccess(path: SurfacePath): Promise<SurfaceAccess> {
   const surface = SURFACES[path]
-  if (!isFeature(surface)) return { state: 'open', session: null }
+  if (!isFeature(surface) || await openToEveryone(surface)) return { state: 'open', session: null }
   return stateOf(await readAccess(), surface)
 }
 
@@ -124,15 +139,17 @@ export async function surfaceMetadata(path: SurfacePath, metadata: Metadata): Pr
 /**
  * The links whose page the current reader can reach, with one read for all of them: open to the
  * account, or, with no session, released. When the answer could not be read there is no list, for
- * an account or a visitor: it says whether the session lapsed or the read failed.
+ * an account or a visitor: it says whether the session lapsed or the read failed. That holds for a
+ * page that needs no account too: a browser keeps the list, and a part of it would hide the rest.
  */
 export async function openLinks<T extends Readonly<{ href: SurfacePath }>>(links: readonly T[]): Promise<readonly T[] | 'signed-out' | 'unavailable'> {
   if (!links.some(({ href }) => isFeature(SURFACES[href]))) return links
   const read = await readAccess()
   if ('state' in read && read.state === 'unavailable') return read.signedOut ? 'signed-out' : 'unavailable'
   if ('released' in read && !read.released) return 'unavailable'
-  return links.filter(({ href }) => {
+  const reached = await Promise.all(links.map(async ({ href }) => {
     const surface = SURFACES[href]
-    return !isFeature(surface) || ['open', 'sign-in'].includes(stateOf(read, surface).state)
-  })
+    return !isFeature(surface) || await openToEveryone(surface) || ['open', 'sign-in'].includes(stateOf(read, surface).state)
+  }))
+  return links.filter((_, index) => reached[index])
 }
