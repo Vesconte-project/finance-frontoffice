@@ -149,6 +149,7 @@ export const API_SURFACES = {
   '/api/atlas/weeks': 'public',
   '/api/atlas/zones/[zoneId]': 'public',
   '/api/currencies': 'public',
+  '/api/instruments/[id]/members': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
   // The menu entries that follow a feature, as they are for this account or for a visitor.
   '/api/navigation': 'public',

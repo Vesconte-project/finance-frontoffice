@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
+
+/* The tabs of a fund, drawn as the page draws them, from the answers of a backend and in each way one can fail. */
+
+const packages = createRequire(import.meta.url)
+const loaded = new Map()
+/** An answer that has come, for a server drawing in one pass. */
+const settled = (value) => ({ settled: value })
+const chart = ({ children }) => children({ width: 900, height: 320 })
+const STANDINS = {
+  react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
+  'server-only': {},
+  '@/components/charts/ChartContainer': { default: chart },
+  '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
+  '@/components/instruments/Related': { default: ({ label, connections }) => React.createElement('section', null, `${label} ${connections.length}`) },
+  'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
+  'next/dynamic': { default: () => () => null },
+  'next/navigation': { usePathname: () => '/stocks/QAFLC', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams() },
+}
+function load(file) {
+  if (loaded.has(file)) return loaded.get(file)
+  const exports = {}
+  loaded.set(file, exports)
+  const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText
+  const require = (name) => {
+    const base = name.startsWith('@/') ? name.slice(2) : name.startsWith('.') ? path.join(path.dirname(file), name) : null
+    const standin = STANDINS[name] ?? (base && STANDINS[`@/${base}`])
+    if (standin) return { __esModule: true, ...standin }
+    if (!base) return packages(name)
+    if (base.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => (key === '__esModule' ? undefined : `${path.basename(base, '.module.css')}.${String(key)}`) })
+    return load([`${base}.tsx`, `${base}.ts`].find((candidate) => existsSync(candidate)) ?? assert.fail(`${file} imports ${name}`))
+  }
+  runInNewContext(code, { exports, require, process: { env: { NODE_ENV: 'production' } }, console, Intl, URL, URLSearchParams, structuredClone, setTimeout, clearTimeout }, { filename: file })
+  return exports
+}
+
+const { Exposure, Holdings, Income, Overview } = load('components/instruments/pages/fund-tabs.tsx')
+const read = load('lib/instruments/fund-reader.ts')
+const { EXPOSURE, INCOME } = load('tests/fixtures/fund-tabs.ts')
+const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
+const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), REFUSED = settled({ state: 'refused' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
+/** Apostrophes and marks as a reader sees them, without the markup. */
+const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
+
+const today = '2026-12-19'
+const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, null)), inside: ready(read.readMembers(answer(id, 'members'), id, today).map), related: ready(read.readRelated(answer(id, 'related'), id, null)), ...other })
+const holdingsOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready(read.readOverlap(answer(id, 'overlap'), id)), ...other })
+
+test('a real fund draws the blocks it has figures for, and no empty one', () => {
+  const overview = draw(Overview, overviewOf('QAFLC'))
+  assert.deepEqual(headings(overview), ['Growth', 'Holdings'])
+  assert.match(textOf(overview), /Related funds/)
+  assert.doesNotMatch(textOf(overview), /Return breakdown|Cost and size|soon/i)
+  const holdings = draw(Holdings, holdingsOf('QAFLC'))
+  assert.deepEqual(headings(holdings), ['Largest holdings', 'Concentration', 'All holdings', 'Fund overlap'])
+  assert.doesNotMatch(textOf(holdings), /Valuation|Yield/)
+  // The day, the filing it comes from, and what the list leaves out.
+  assert.match(textOf(holdings), /As of Sep 30, 2026 , from the fund’s filing \. Not shown: 2 contracts that follow prices, size not known\./)
+  assert.match(holdings, /href="https:\/\/example\.com\/QAFLC\/2026-09-30"/)
+  assert.match(textOf(holdings), /1,230 in all/)
+})
+
+test('a fund of bonds starts with the years they fall due, and says when no fund is near it', () => {
+  const text = textOf(draw(Holdings, holdingsOf('QAFLB')))
+  assert.match(text, /Bond maturities/)
+  assert.match(text, /None of 60 other funds shares 5% or more with QAFLB\./)
+  assert.doesNotMatch(text, /Not shown/)
+})
+
+test('a block that did not come says so in its own place, and the others are drawn', () => {
+  const page = draw(Overview, overviewOf('QAFLC', { inside: FAILED }))
+  assert.deepEqual(headings(page), ['Growth', 'Holdings'])
+  assert.match(textOf(page), /Related funds 1\d/)
+  assert.equal(textOf(page).match(/Try again/g).length, 1)
+})
+
+test('prices that may not be shown leave the holdings on the page', () => {
+  const page = draw(Overview, overviewOf('QAFLC', { study: REFUSED, related: ready(null) }))
+  assert.match(textOf(page), /Qa Company 1 /)
+  assert.doesNotMatch(textOf(page), /Related funds/)
+  assert.equal(textOf(page).match(/Try again/g).length, 1)
+})
+
+test('a reader over the limit is told once, with when it frees up', () => {
+  for (const page of [draw(Overview, overviewOf('QAFLC', { study: LIMIT, inside: LIMIT, related: LIMIT })), draw(Holdings, holdingsOf('QAFLC', { holdings: LIMIT, through: LIMIT, overlap: LIMIT }))]) assert.equal(textOf(page).match(/in about 4 minutes/g).length, 1)
+})
+
+test('the two tabs that wait for figures still draw them', () => {
+  const exposure = textOf(draw(Exposure, { exposure: EXPOSURE }))
+  for (const words of ['Exposure per $100', 'Qa Technology', 'Correlation', 'Qa Oil', 'Fund profile', 'Company size', 'Currency effect']) assert.ok(exposure.includes(words), words)
+  const income = textOf(draw(Income, { income: INCOME }))
+  for (const words of ['Payouts by year', '$2.40', '91% came from dividends in 2025', 'Value and payouts', 'Next payout', 'Paid 29.0¢ on Dec 15, 2026']) assert.ok(income.includes(words), words)
+})

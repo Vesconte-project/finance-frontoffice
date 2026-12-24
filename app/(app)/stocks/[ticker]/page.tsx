@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Badge from '@/components/ui/Badge'
-import Link from 'next/link'
-import { buttonClass } from '@/components/ui/Button'
 import { marketLimitWait } from '@/lib/market-limit'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
@@ -10,6 +8,7 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
 import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
+import MarketLimit from '@/components/stocks/MarketLimit'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
 import { lifecycleView } from '@/lib/listing-lifecycle'
@@ -263,43 +262,7 @@ export default async function TickerPage({
       timeout: details.timeout,
     })
     if (summaryState.status === 'limit') {
-      // A reached limit, not a fault: no retry button, which would only spend the wait.
-      const wait = marketLimitWait(summaryState.notice)
-      return summaryState.signedIn ? (
-        <div>
-          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached_signed_in' }} />
-          <StatePrompt
-            id="company.limit.plan"
-            params={{ wait }}
-            actions={(copy) => (
-              <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}
-                data-analytics-id="market_limit_plans">
-                {copy.primary}
-              </Link>
-            )}
-          />
-        </div>
-      ) : (
-        <div>
-          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached' }} />
-          <StatePrompt
-            id="company.limit.signed-out"
-            params={{ wait }}
-            actions={(copy) => (
-              <>
-                <Link prefetch={false} href={`/sign-up?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="market_limit_sign_up">
-                  {copy.primary}
-                </Link>
-                <Link prefetch={false} href={`/sign-in?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="market_limit_sign_in">
-                  {copy.secondary}
-                </Link>
-              </>
-            )}
-          />
-        </div>
-      )
+      return <MarketLimit wait={marketLimitWait(summaryState.notice)} signedIn={summaryState.signedIn} page={`/stocks/${ticker}`} />
     }
     return (
       <StatePrompt

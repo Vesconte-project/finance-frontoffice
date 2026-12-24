@@ -29,6 +29,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.more {
+  margin-top: 0.75rem;
+}
+
 .none {
   margin: 0;
   color: var(--text-body);

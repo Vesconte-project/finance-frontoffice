@@ -17,7 +17,7 @@ export default function ConcentrationLines({ series, lead, beside }: Pick<Concen
   return (
     <div className={styles.root}>
       <ShareCells ariaLabel={`${formatInstrumentValue(lead.share, lead.unit)} ${lead.words}`} share={lead.share} />
-      <SeriesChart key={key} ariaLabel="Weight of the largest" headline="none" unit={SHARE} series={key === 'own' || !beside ? series : beside.series} fill="none" height="15rem" />
+      {series.length ? <SeriesChart key={key} ariaLabel="Weight of the largest" headline="none" unit={SHARE} series={key === 'own' || !beside ? series : beside.series} fill="none" height="15rem" /> : null}
       {beside ? <ChoiceRow><ChoiceControl options={[{ key: 'own', label: 'This index' }, { key: beside.key, label: `Beside the ${beside.label.toLowerCase()}` }]} value={key} onChange={setKey} label="Compare" analyticsId="index_concentration" /></ChoiceRow> : null}
     </div>
   )

@@ -111,6 +111,10 @@ test('every tab a second word can open is a tab of that kind of page', () => {
       assert.ok(known.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
     }
   }
+  // A fund's page draws only some of its kind's tabs, and the search offers no other.
+  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        ([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
+  assert.deepEqual(drawn, ['overview', 'holdings'])
+  for (const [topic, { tabs }] of Object.entries(TOPICS)) if (tabs.fund) assert.ok(drawn.includes(tabs.fund), topic)
 })
 
 test('9. rows opened lately rise, but not above a clearly better match', () => {
@@ -165,9 +169,9 @@ test('the search lists every example page and nothing else that is invented', as
   // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.example).map(({ id }) => id), EXAMPLE_ROWS.map(({ id }) => id))
-  // Nothing but a page stands behind an example fund, so no list that works with symbols takes it.
+  // No example is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
-  for (const [typed, id] of [['gold', 'commodity:gold'], ['cpi', 'macro:us-inflation'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['qawld', 'QAWLD'], ['s&p 500', 'index:sp-500']])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['cpi', 'macro:us-inflation'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
 })
 

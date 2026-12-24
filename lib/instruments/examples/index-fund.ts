@@ -5,14 +5,14 @@ import type { IndexMembers, IndexOverview } from '../fund'
 import { formatInstrumentValue } from '../format'
 import type { StudyView } from '../study'
 import type { Connection, InstrumentSeries, InstrumentThrough, InstrumentUnit, SeriesPoint } from '../view'
-import { pageHref, stockHref } from './open'
-import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, returnBetween, SECTORS, seedOf, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
+import { pageHref } from './open'
+import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, REST_HOMES, returnBetween, SECTORS, seedOf, STOPS, US_PRICE, type SectorKey, type Stop } from './companies'
 import { SHORT_NAMES, countriesView, countryFigures } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
 import { beside as movesWith, changeOver, latest, PRICE_CHANGE, PRICE_ONLY, standing, trendOver } from './derive'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
-import { usWeight } from './fund'
-import { actsLike, begunTogether, byCurrency, daysBefore, happened, inCurrency, inMoney, paidThrough, returnIn } from './fund-views'
+import { actsLike, begunTogether, byCurrency, daysBefore, happened, inCurrency, paidThrough, returnIn } from './index-views'
+import { inMoney } from './reader-money'
 import { besideMarket, MARKETS, marketIn, REGION_PRICES } from './markets'
 import { dailySeries, LAST_DAY, seeded, weeklySeries, withPayouts } from './seed'
 import { FUND } from './shell'
@@ -29,7 +29,9 @@ import type { TabChoices } from '../../view-params'
 const PERCENT: InstrumentUnit = { kind: 'percent' }
 const sectorKeys = Object.keys(SECTORS) as SectorKey[]
 const COUNT = 503
-const MEMBERS = COMPANIES.filter((company) => company.base === 'us').map((company) => ({ ...company, weight: usWeight(company.weight) }))
+/** The world's US companies carry this much of it. */
+const US_WEIGHT = sum(COMPANIES.filter((company) => company.base === 'us').map((company) => company.weight)) + NOT_LISTED * REST_HOMES.us!
+const MEMBERS = COMPANIES.filter((company) => company.base === 'us').map((company) => ({ ...company, weight: round((company.weight / US_WEIGHT) * 100) }))
 const LISTED = round(sum(MEMBERS.map((member) => member.weight)))
 const OTHERS = round(100 - LISTED)
 const othersIn = (sector: SectorKey) => (OTHERS * REST[sector]) / NOT_LISTED
@@ -56,7 +58,7 @@ const PAID = { paid: { name: 'Dividends' }, currency: { name: 'Currency' } }
 const movesIn = (currency: string): SpanGrouping[] => [
   {
     key: 'company', label: 'Company',
-    parts: { ...Object.fromEntries(MEMBERS.map((member) => [member.code, { name: member.name, href: stockHref(member.code) }])), rest: { name: `${COUNT - 5} other companies`, kind: 'rest' }, ...PAID },
+    parts: { ...Object.fromEntries(MEMBERS.map((member) => [member.code, { name: member.name }])), rest: { name: `${COUNT - 5} other companies`, kind: 'rest' }, ...PAID },
     results: resultsOf(currency, (from, to, price) => {
       const shown = MEMBERS.map((member) => [member.code, round(gainOf(member.code, member.weight, from, to))] as [string, number]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 5).sort((a, b) => b[1] - a[1])
       return [...shown, ['rest', round(price - sum(shown.map((part) => part[1])))]]
@@ -99,7 +101,7 @@ function mapOf(grouping: 'sector' | 'zone', from: Stop, currency: string): Treem
     const rest = round(others + sum(small.map((member) => member.weight)))
     const restGain = (others * othersMove) / 100 + sum(small.map((member) => gainOf(member.code, member.weight, from, LAST_DAY)))
     const members = [
-      ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, href: stockHref(code), change: reader(returnBetween(code, from, LAST_DAY)) })),
+      ...named.map(({ code, name, weight }) => ({ key: code, code, name, weight, change: reader(returnBetween(code, from, LAST_DAY)) })),
       ...(rest > 0 ? [{ key: `${key}-rest`, name: 'Others', weight: rest, kind: 'rest' as const, count: small.length + sum(unlisted.map((group) => group.count)), change: reader((restGain / rest) * 100) }] : []),
     ]
     const weight = round(sum(members.map((member) => member.weight)))
@@ -109,7 +111,7 @@ function mapOf(grouping: 'sector' | 'zone', from: Stop, currency: string): Treem
 
 const REGIONS: { key: string; label: string; href?: string; points: readonly SeriesPoint[] }[] = [
   { key: 'us', label: 'S&P 500', points: US_PRICE },
-  { key: 'world', label: 'World', href: pageHref('fund', 'qawld'), points: FUND.series.find((line) => line.key === 'price')!.points },
+  { key: 'world', label: 'World', points: FUND.series.find((line) => line.key === 'price')!.points },
   { key: 'europe', label: 'Europe', points: REGION_PRICES.europe },
   { key: 'japan', label: 'Japan', href: pageHref('country', 'japan'), points: REGION_PRICES.japan },
   { key: 'emerging', label: 'Emerging markets', points: REGION_PRICES.emerging },
@@ -137,8 +139,8 @@ const EVENTS: LaneEvent[] = ([
   ['results', '2027-01-14', 'Qa Mutual Insurance', 'QAMI', [['Expected a share', '$3.05'], ['Expected swing', '±3.8%']]],
   ['economy', '2027-01-13', 'US inflation', null, [['Expected', PRICES_EXPECTED], ['Before', PRICES_BEFORE]]],
   ['results', '2027-01-15', 'Qa Diagnostics', 'QADX', [['Expected a share', '$1.96'], ['Expected swing', '±5.0%']]],
-] as const).filter((event) => event[2] !== 'Qa Memory Stores').map(([lane, date, title, code, facts]): LaneEvent => ({
-  key: `${lane}-${date}-${title}`, lane, date, title, ...(code ? { href: stockHref(code) } : title === 'US inflation' ? { href: pageHref('macro', 'us-inflation') } : {}),
+] as const).filter((event) => event[2] !== 'Qa Memory Stores').map(([lane, date, title, , facts]): LaneEvent => ({
+  key: `${lane}-${date}-${title}`, lane, date, title, ...(title === 'US inflation' ? { href: pageHref('macro', 'us-inflation') } : {}),
   major: ['US jobs report', 'US inflation', 'Quarterly change of members'].includes(title), facts: facts.map(([label, value]) => ({ label, value })),
 })).sort((a, b) => a.date.localeCompare(b.date))
 
@@ -189,24 +191,24 @@ const TOP: DatedFrame[] = (() => {
   const random = seeded(2301)
   const now = MEMBERS.slice(0, 16)
   const paths = [
-    ...PAST.map(([name, peak, year, width, end, fate]) => ({ key: name, name, fate, href: undefined, latest: null, values: YEARS.map((date) => { const at1 = Number(date.slice(0, 4)); return at1 >= end ? null : round(peak * Math.exp(-((at1 - year) ** 2) / (2 * width * width)) * (0.95 + random() * 0.1)) }) })),
+    ...PAST.map(([name, peak, year, width, end, fate]) => ({ key: name, name, fate, latest: null, values: YEARS.map((date) => { const at1 = Number(date.slice(0, 4)); return at1 >= end ? null : round(peak * Math.exp(-((at1 - year) ** 2) / (2 * width * width)) * (0.95 + random() * 0.1)) }) })),
     ...now.map((member, order) => {
       const joined = 1996 + ((order * 7) % 19)
-      return { key: member.code, name: member.name, fate: undefined, href: stockHref(member.code), latest: member.weight, values: YEARS.map((date, index) => {
+      return { key: member.code, name: member.name, fate: undefined, latest: member.weight, values: YEARS.map((date, index) => {
         const year = Number(date.slice(0, 4))
         if (index === YEARS.length - 1) return member.weight
         return year < joined ? null : round((0.35 + (member.weight - 0.35) * ((year - joined) / (2026 - joined)) ** 1.5) * (0.95 + random() * 0.1))
       }) }
     }),
-    ...['Qa Paper Mills', 'Qa Chemicals', 'Qa Telephone', 'Qa Drugstores', 'Qa Steel Works', 'Qa Airlines Group'].map((name, order) => ({ key: name, name, fate: undefined, href: undefined, latest: null, values: YEARS.map((date) => { const year = Number(date.slice(0, 4)); return year > 2020 ? null : round((1.5 - order * 0.08) * Math.exp(-((year - 1994 - order * 2) ** 2) / 260) * (0.95 + random() * 0.1)) }) })),
+    ...['Qa Paper Mills', 'Qa Chemicals', 'Qa Telephone', 'Qa Drugstores', 'Qa Steel Works', 'Qa Airlines Group'].map((name, order) => ({ key: name, name, fate: undefined, latest: null, values: YEARS.map((date) => { const year = Number(date.slice(0, 4)); return year > 2020 ? null : round((1.5 - order * 0.08) * Math.exp(-((year - 1994 - order * 2) ** 2) / 260) * (0.95 + random() * 0.1)) }) })),
   ]
   const top = (index: number) => paths.flatMap(({ values, ...path }) => (values[index] ? [{ ...path, value: values[index]! }] : [])).sort((a, b) => b.value - a.value).slice(0, 10)
   return YEARS.map((date, index) => {
     const rows = top(index), before = index > 0 ? top(index - 1) : rows
     return {
       date,
-      rows: rows.map(({ latest, fate, href, ...row }) => ({ ...row, href, latest, ...(latest === null ? { mark: 'gone' as const, fate: fate ?? 'smaller today' } : before.some((item) => item.key === row.key) ? {} : { mark: 'entered' as const }) })),
-      left: before.filter((row) => !rows.some((item) => item.key === row.key)).map(({ key, name, value, fate, href }) => ({ key, name, value, href, fate })),
+      rows: rows.map(({ latest, fate, ...row }) => ({ ...row, latest, ...(latest === null ? { mark: 'gone' as const, fate: fate ?? 'smaller today' } : before.some((item) => item.key === row.key) ? {} : { mark: 'entered' as const }) })),
+      left: before.filter((row) => !rows.some((item) => item.key === row.key)).map(({ key, name, value, fate }) => ({ key, name, value, fate })),
     }
   })
 })()
@@ -228,7 +230,7 @@ const COLUMNS: MemberColumn[] = [
 ]
 const JOINED = new Map(MEMBERS.map((member, order) => [member.code, order < 16 ? 1996 + ((order * 7) % 19) : 1984 + (seedOf(member.code) % 41)]))
 const rowsIn = (currency: string): MemberRow[] => MEMBERS.map((member) => ({
-  key: member.code, code: member.code, name: member.name, href: stockHref(member.code), weight: member.weight,
+  key: member.code, code: member.code, name: member.name, weight: member.weight,
   cells: { joined: String(JOINED.get(member.code)), return: round(returnIn(returnBetween(member.code, '2025-12-18', LAST_DAY), '2025-12-18', currency), 1), home: earnsOf(member.code, member.sector).us ?? 0, sector: SECTORS[member.sector], zone: member.zone },
 }))
 
@@ -256,7 +258,7 @@ const CHANGES: MemberChange[] = (() => {
   const joined = MEMBERS.filter((member) => (JOINED.get(member.code) ?? 0) >= 2010).map((member, index): MemberChange => {
     const reason = index % 6 === 5 ? 'Split off' : 'Grew'
     const date = `${JOINED.get(member.code)}-${['03', '06', '09', '12'][index % 4]}-${String(17 + (index % 5)).padStart(2, '0')}`
-    return { key: `in-${member.code}`, name: member.name, href: stockHref(member.code), side: 'in', reason, date, weight: round(0.06 + random() * 0.3), around: around('in', reason, date) }
+    return { key: `in-${member.code}`, name: member.name, side: 'in', reason, date, weight: round(0.06 + random() * 0.3), around: around('in', reason, date) }
   })
   return [...out, ...joined].filter((change) => change.date <= LAST_DAY).sort((a, b) => a.date.localeCompare(b.date))
 })()
@@ -292,7 +294,7 @@ const membersIn = (currency: string): IndexMembers => ({
     series: CONCENTRATION, lead: { share: topTen, unit: { kind: 'percent', decimals: 0 }, words: 'of the index in its largest 10' }, actsLike: actsLike(MEMBERS.map((member) => member.weight)), count: COUNT,
     beside: { key: 'world', label: 'World', series: [CONCENTRATION[0], { key: 'world', label: 'Largest 10 of the world', points: YEARS.map((date, index) => ({ date, value: index === YEARS.length - 1 ? round(sum(COMPANIES.slice(0, 10).map((company) => company.weight))) : round(CONCENTRATION[0].points[index].value * 0.62 + 4 + Math.sin(index / 5) * 1.6 + index * 0.3) })) }] },
   },
-  table: { columns: COLUMNS, rows: rowsIn(currency), count: COUNT, rest: OTHERS, others: UNLISTED.map(({ sector, zone, count, weight }) => ({ cells: { sector: SECTORS[sector as SectorKey], zone }, count, weight })) },
+  table: { columns: COLUMNS, rows: rowsIn(currency), count: COUNT, others: UNLISTED.map(({ sector, zone, count, weight }) => ({ cells: { sector: SECTORS[sector as SectorKey], zone }, count, weight })) },
   changes: { events: CHANGES, from: '2010-01-01', to: LAST_DAY },
   unchanged: { series: UNCHANGED[0].series, ranges: UNCHANGED },
 })

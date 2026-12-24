@@ -4,7 +4,7 @@ import type { DotRow } from '../charts-rows'
 import type { StudyMeasure, StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../view'
 import { withViewParam, type ViewChoice } from '../../view-params'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { extraOver, HOMES, nameOf, NEIGHBOURS, POLICY, REAL, TERMS, US, worldYields, yieldBeside, yieldOn, type Neighbour, type TermKey } from './bonds'
 import { COMPANIES, FUND_NAMES, SECTORS, seedOf, type SectorKey } from './companies'
 import { SHORT_NAMES, countriesView, YEAR_ENDS } from './countries'
@@ -281,13 +281,13 @@ const PAYING: PayingCompany[] = COMPANIES.map(({ code, name, sector, weight }) =
   const random = seeded(seedOf(code) + 31)
   const [dividend, cash] = PAYS[sector]
   const none = random() < (sector === 'tech' ? 0.38 : 0.06)
-  return { key: code, name, href: stockHref(code), size: Math.round(weight * 62) * 1e9, sector: SECTORS[sector], values: { dividend: none ? 0 : round(dividend * (0.45 + random() * 1.15), 1), cash: round(Math.max(0.1, cash * (0.4 + random() * 1.25)), 1) } }
+  return { key: code, name, size: Math.round(weight * 62) * 1e9, sector: SECTORS[sector], values: { dividend: none ? 0 : round(dividend * (0.45 + random() * 1.15), 1), cash: round(Math.max(0.1, cash * (0.4 + random() * 1.25)), 1) } }
 })
 const PAY_YIELDS = byKey(MATURITIES, (term) => latest(US[term]).value)
 const payingOf = (measure: string) => PAYING.map(({ values }) => values[measure]).filter((value) => value > 0)
 
 const fund = (code: string, name: string, from: number, to: number, band: string, cost: number, share: number): BondFund => ({
-  key: code, name, href: stockHref(code), from, to, band, cost, share, yield: round(yieldOn(LAST_DAY, (from + to) / 2) - (band === 'all' ? 0.1 : 0) + (share < 60 ? 0.42 : 0)),
+  key: code, name, from, to, band, cost, share, yield: round(yieldOn(LAST_DAY, (from + to) / 2) - (band === 'all' ? 0.1 : 0) + (share < 60 ? 0.42 : 0)),
 })
 
 export const STOCKS: YieldsStocks = {

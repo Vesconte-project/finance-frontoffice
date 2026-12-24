@@ -7,7 +7,7 @@ import type { StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
 import { bankOf, expectedOn, expectedPath, nextDecision, policyOn } from './banks'
 import { sharesWhenMoved, type Moved } from './moved'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { FUND_NAMES, weightIn } from './companies'
 import { US, yieldToday } from './bonds'
 import { countryFigures, inflationPath } from './countries'
@@ -270,9 +270,9 @@ export function euroOverview(reader: Reader): CurrencyOverview {
   const rate = euroIn(other)
   // A reader in euros holds something priced abroad: the same rate, read from the other side.
   const abroad = own ? rateBetween(other, 'EUR') : rate
-  const held = own ? [{ key: 'qawld', name: FUND_NAMES.QAWLD, href: pageHref('fund', 'qawld'), points: FUND.series.find((series) => series.key === 'return')!.points }] : EURO_FUNDS.map((fund) => ({ ...fund, href: pageHref('fund', fund.key) }))
-  const funds: ForeignFund[] = held.map(({ key, name, href, points }) => ({
-    key, name, href, currency: own ? other : 'EUR',
+  const held = own ? [{ key: 'qawld', name: FUND_NAMES.QAWLD, points: FUND.series.find((series) => series.key === 'return')!.points }] : EURO_FUNDS
+  const funds: ForeignFund[] = held.map(({ key, name, points }) => ({
+    key, name, currency: own ? other : 'EUR',
     periods: Object.fromEntries(startsOf(abroad).map(([period, from]) => [period, yourReturn(points, abroad, from, LAST_DAY)])),
     years: YEARS.map((year) => {
       const { atHome, currency, yours } = yourReturn(points, abroad, `${year - 1}-12-31`, year === 2026 ? LAST_DAY : `${year}-12-31`)
@@ -351,7 +351,7 @@ const LEDGER: readonly Line[] = [
 ]
 const inEuroArea = (country: string) => ['Portugal', 'France', 'Germany', 'Spain', 'Ireland'].includes(country)
 const EXPOSURES: Exposure[] = LEDGER.map(([code, name, country, sector, revenue, cost, debt, filing]) => ({
-  key: code, name, href: stockHref(code), home: inEuroArea(country) ? EURO_AREA : ABROAD, sector: `${sector} · ${country}`, revenue, cost, debt, filing,
+  key: code, name, home: inEuroArea(country) ? EURO_AREA : ABROAD, sector: `${sector} · ${country}`, revenue, cost, debt, filing,
 }))
 
 /** Effect of the company's own stated move, in percent of profit or equity, for two years. */
@@ -372,7 +372,7 @@ function statedRows(measure: 'profit' | 'equity', year: 2025 | 2024): DotRow[] {
   // Each stated move in order: from the most harmed to the most helped, in the year shown.
   return [...STATED].sort((a, b) => a[1].localeCompare(b[1]) || shown(a) - shown(b)).map((row) => {
     const [code, move, filing] = row, value = shown(row)
-    return { key: code, label: companyName(code), basis: `${filing}, ${year}`, href: stockHref(code), group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
+    return { key: code, label: companyName(code), basis: `${filing}, ${year}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
   })
 }
 
@@ -420,7 +420,7 @@ const FUNDS: readonly (readonly [code: string, name: string, listed: 'us' | 'eur
   ['QAGBD', 'Qa Global Bond ETF', 'us', 22, 'hedged to USD'],
 ]
 const fundRows = (listed: 'all' | 'us' | 'europe'): RankedRow[] => FUNDS.filter((fund) => listed === 'all' || fund[2] === listed).sort((a, b) => b[3] - a[3])
-  .map(([code, name, , share, note]) => ({ key: code, name, href: stockHref(code), value: share, basis: note }))
+  .map(([code, name, , share, note]) => ({ key: code, name, value: share, basis: note }))
 
 /** Months in which the euro moved this much against its trade basket, up or down. */
 export const EURO_MOVED = 1
@@ -438,7 +438,7 @@ export const EURO_COMPANIES: CurrencyCompanies = {
     stages: [{ key: 'home', name: 'Home country' }, { key: 'company', name: 'Companies' }, { key: 'place', name: 'Sales region' }],
     nodes: [
       ...HOMES.map((home) => ({ key: home, name: home, stage: 'home', value: through(home), href: pageHref('country', home.toLowerCase()) })),
-      ...[...SALES].sort((a, b) => HOMES.indexOf(homeOf(a[0])) - HOMES.indexOf(homeOf(b[0])) || b[1] - a[1]).map(([code]) => ({ key: code, name: companyName(code), stage: 'company', value: through(code), href: stockHref(code) })),
+      ...[...SALES].sort((a, b) => HOMES.indexOf(homeOf(a[0])) - HOMES.indexOf(homeOf(b[0])) || b[1] - a[1]).map(([code]) => ({ key: code, name: companyName(code), stage: 'company', value: through(code) })),
       ...PLACES.map(([key, name, slug]) => ({ key, name, stage: 'place', value: through(key), href: slug ? pageHref('country', slug) : undefined, kind: key === 'other' ? 'rest' as const : undefined })),
     ],
     flows: salesFlows,

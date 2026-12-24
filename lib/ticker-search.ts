@@ -37,7 +37,7 @@ type IndexRowFields = {
   aliases?: string[]
   /** How wanted the row is, 1 the most, over every kind. Absent until the backend sends it. */
   rank?: number
-  /** Its page shows invented figures. The search says so, and no list that works with symbols takes it (`listingsOnly`). */
+  /** Its page shows invented figures. The search says so. Never a listing. */
   example?: true
 }
 
@@ -94,11 +94,10 @@ export const isListing = (item: SearchIndexItem): item is TickerIndexItem => !it
 
 /**
  * Only the listings of the index. The one way to read it for whoever works with
- * symbols (Model Lab, calendar, watchlist). An example fund has a page and nothing
- * behind its symbol, so it is left out too.
+ * symbols (Model Lab, calendar, watchlist).
  */
 export function listingsOnly(items: readonly SearchIndexItem[]): TickerIndexItem[] {
-  return items.filter(isListing).filter((item) => item.example !== true)
+  return items.filter(isListing)
 }
 
 export function normalizeTickerSearchQuery(raw: string): string {

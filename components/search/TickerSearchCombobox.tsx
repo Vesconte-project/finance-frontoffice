@@ -225,7 +225,7 @@ function statusChipClass({ readiness, hasSignals }: TickerIndexItem): string {
 function rowParts(item: SearchIndexItem) {
   if (isListing(item)) {
     const { venue, ...mark } = tickerMark(item.symbol, item.exchange)
-    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · ') : venue
+    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue].filter(Boolean).join(' · ') : venue
     return {
       name: tickerEntityDisplayName(item),
       code: item.symbol,

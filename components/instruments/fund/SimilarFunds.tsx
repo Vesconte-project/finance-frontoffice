@@ -5,10 +5,10 @@ import MeasureDots from '@/components/charts/MeasureDots'
 import FilterChip from '@/components/ui/FilterChip'
 import { ChoiceRow } from '@/components/instruments/Choice'
 import styles from '@/components/instruments/Choice.module.css'
-import type { FundOverview } from '@/lib/instruments/fund'
+import type { FundOverviewMore } from '@/lib/instruments/fund'
 
 /** The fund beside the largest that follow the same market; a name swaps one in or out, and the last one stays. */
-export default function SimilarFunds({ measures, own, others, shown }: FundOverview['similar'][string]) {
+export default function SimilarFunds({ measures, own, others, shown }: FundOverviewMore['similar']) {
   const [keys, setKeys] = useState<readonly string[]>(others.slice(0, shown).map((item) => item.key))
   const toggle = (key: string) => setKeys((now) => {
     if (!now.includes(key)) return [...now, key].slice(-shown)

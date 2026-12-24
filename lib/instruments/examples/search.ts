@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto'
 import { INSTRUMENT_KINDS } from '../kinds'
 import type { PageKind } from '../href'
-import { FUND_NAMES } from './companies'
 
-/** A row of the index that opens an example page. `example` keeps an invented ticker out of the lists that work with symbols (`listingsOnly`). */
+/** A row of the index that opens an example page.  */
 type ExampleRow = {
   id: string
   kind: PageKind
-  /** The last segment of its page's address; a fund's is its ticker. */
-  slug?: string
+  /** The last segment of its page's address. */
+  slug: string
   code: string | null
   name: string
   line: string
@@ -18,12 +17,9 @@ type ExampleRow = {
 
 const row = (kind: PageKind, slug: string, name: string, code: string | null = null, aliases: readonly string[] = [], line = INSTRUMENT_KINDS[kind].label): ExampleRow =>
   ({ id: `${kind}:${slug}`, kind, slug, code, name, line, aliases, example: true })
-const fund = (symbol: keyof typeof FUND_NAMES): ExampleRow => ({ id: symbol, kind: 'fund', code: symbol, name: FUND_NAMES[symbol], line: 'ETF', aliases: [], example: true })
 
 /** One row for each example page, and none that opens nothing: tests/search-rank.test.ts holds the two lists together. */
 export const EXAMPLE_ROWS: readonly ExampleRow[] = [
-  fund('QAWLD'),
-  fund('QABND'),
   row('index', 'sp-500', 'S&P 500', null, ['SPX', 'US stocks']),
   row('country', 'portugal', 'Portugal', 'PT'),
   row('country', 'japan', 'Japan', 'JP'),

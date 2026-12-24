@@ -38,6 +38,7 @@ export const config = {
     '/markets(.*)',
     '/api/stocks(.*)',
     '/api/tickers(.*)',
+    '/api/instruments(.*)',
     '/api/atlas(.*)',
     '/api/calendar(.*)',
     '/api/market(.*)',

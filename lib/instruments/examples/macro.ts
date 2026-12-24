@@ -8,7 +8,7 @@ import { asKnownOn, released } from '../known'
 import type { StudyMeasure, StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
 import { decisionDays } from './banks'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { FUND_NAMES } from './companies'
 import { REAL, US } from './bonds'
 import { countryFigures, inflationPath } from './countries'
@@ -299,10 +299,10 @@ const ASSETS: readonly (MovedAsset & { move: number; noise: number; drift: numbe
   { key: 'two', name: '2-year yield', href: pageHref('yields', 'united-states'), unit: 'points', move: 0.048, noise: 0.045, drift: 0.0015 },
   { key: 'ten', name: '10-year yield', href: pageHref('yields', 'united-states'), unit: 'points', move: 0.036, noise: 0.045, drift: 0.001 },
   { key: 'dollar', name: 'US dollar', href: pageHref('currency', 'us-dollar'), unit: 'percent', move: 0.24, noise: 0.32, drift: 0.01 },
-  { key: 'fund', name: FUND_NAMES.QAWLD, href: pageHref('fund', 'qawld'), unit: 'percent', move: -0.52, noise: 0.75, drift: 0.02 },
+  { key: 'fund', name: FUND_NAMES.QAWLD, unit: 'percent', move: -0.52, noise: 0.75, drift: 0.02 },
   { key: 'gold', name: 'Gold', href: pageHref('commodity', 'gold'), unit: 'percent', move: -0.34, noise: 0.7, drift: 0.03 },
   { key: 'banks', name: 'Banks', unit: 'percent', move: 0.31, noise: 0.8, drift: 0.01 },
-  { key: 'qaq', name: 'Qa Fifteen Years of Quarters', href: stockHref('QAQ'), unit: 'percent', move: -0.85, noise: 1.3, drift: 0.02 },
+  { key: 'qaq', name: 'Qa Fifteen Years of Quarters', unit: 'percent', move: -0.85, noise: 1.3, drift: 0.02 },
 ]
 /** Shares of the world first: the page opens on them. */
 export const MOVED_ASSETS: readonly MovedAsset[] = [...ASSETS].sort((a, b) => Number(b.key === 'fund') - Number(a.key === 'fund')).map(({ key, name, href, unit }) => ({ key, name, href, unit }))
@@ -388,7 +388,7 @@ function marketsOn(knownOn: string | null): IndicatorMarkets {
     companies: Object.fromEntries(['all', ...COMPANY_SECTORS.map(([key]) => key)].flatMap((sector) => (['any', 'large'] as const).map((size) => {
       const most = (side: 'above' | 'below') => COMPANIES.filter((company) => (sector === 'all' || company.sector === sector) && (size === 'any' || company.large)).flatMap((company): RankedRow[] => {
         const count = sided[side].filter((item) => SURPRISES.indexOf(item) >= company.since).length
-        return count < LEAST_RELEASES ? [] : [{ key: company.key, name: company.name, href: stockHref(company.key), value: round(company.move[side] * (1 + (out.length % 7) / 40), 1), basis: `${company.sectorName} · ${count} releases` }]
+        return count < LEAST_RELEASES ? [] : [{ key: company.key, name: company.name, value: round(company.move[side] * (1 + (out.length % 7) / 40), 1), basis: `${company.sectorName} · ${count} releases` }]
       }).sort((a, b) => Math.abs(b.value!) - Math.abs(a.value!)).slice(0, 5).sort((a, b) => b.value! - a.value!)
       return [`${sector}:${size}`, { higher: most('above'), lower: most('below') }]
     }))),
@@ -423,7 +423,7 @@ const MENTIONS: IndicatorMentions = {
   passages: Object.fromEntries(PHRASES.map(([phrase], at) => [phrase, Object.fromEntries(NAMING.map(([sector, , , company], order) => [sector, WORDS[phrase].map((words, index): Mention => ({
     key: `${phrase}-${sector}-${index}`,
     company: index === 0 ? nameOf(company) : `Qa ${company} ${['Holdings', 'Group', 'Partners'][index - 1]}`,
-    href: stockHref(`${codeOf(company)}${['', 'XH', 'XG', 'XP'][index]}`),
+    
     filing: index === 1 ? 'Quarterly report' : 'Yearly report',
     date: `2026-${['11', '10', '08', '05'][index]}-${String(6 + ((order * 3 + at * 5) % 20)).padStart(2, '0')}`,
     words,

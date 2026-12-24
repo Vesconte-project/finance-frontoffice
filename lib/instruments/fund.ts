@@ -5,7 +5,7 @@ import type { EventLane, LaneEvent, ScatterAxis } from './charts-time'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
-/** The view models of a fund's page and of an index's: what the backend would send, by tab. */
+/** The view models of a fund's page and of an index's, by tab. `fund-reader.ts` makes a fund's from the backend's answers. */
 
 /** One view for each currency the reader can choose. */
 export type ByCurrency<T> = Readonly<Record<string, T>>
@@ -16,20 +16,41 @@ export type HistoryView = { series: readonly InstrumentSeries[]; ranges: readonl
 /** What moved a return over a period, by grouping: parts in points, their total in percent. */
 export type MoveGrouping = { key: string; label: string; byPeriod: Readonly<Record<string, { parts: readonly SplitPart[]; total: SplitTotal }>> }
 
+/**
+ * What a list of holdings says of itself. A list is one day's, and it comes out weeks later: wherever its
+ * figures stand, so does its day.
+ */
+export type FundList = {
+  date: InstrumentDate
+  /** Where it was published: "the fund's filing", and its address when known. */
+  source: string
+  url: string | null
+  /** The fund has published nothing newer for longer than it should have. */
+  old: boolean
+  /** Contracts the list of holdings leaves out, when they matter: how much of the fund they stand for, or null when that is not known. */
+  contracts: { count: number; share: number | null } | null
+}
+
+/** What it holds, as a map: shares by sector, or by country when few have a sector; bonds by kind. */
+export type FundMap = { list: FundList; ariaLabel: string; itemName: string; groups: readonly TreemapGroup[] }
+
 export type FundOverview = {
-  identity: InstrumentIdentity
-  /** The first chapter: its return beside its index's, and the readings it is studied by. */
-  study: ByCurrency<StudyView>
+  /** The first chapter: its return, and the readings it is studied by. */
+  study: StudyView | null
+  /** What the return counts: "with payouts". */
+  context?: string
+}
+
+/** The blocks of an overview that a fund has only when their figures are held. */
+export type FundOverviewMore = {
   moves: ByCurrency<readonly MoveGrouping[]>
-  /** The periods `moves` explains, under the names the ranges of `study` have. */
+  /** The periods `moves` explains, under the names the ranges of the study have. */
   periods: readonly { key: string; label: string }[]
-  /** With `period`, every member and group carries its return over it. */
-  inside: ByCurrency<{ date: InstrumentDate; groups: readonly TreemapGroup[]; period?: string; strong?: number }>
-  similar: ByCurrency<{ measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }>
+  similar: { measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }
 }
 
 /** Other funds by how closely they move with this one, and its own last 12 months. */
-export type RelatedFunds = ByCurrency<{ connections: readonly Connection[]; lastYear: Connection['mini'] }>
+export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini'] }
 
 /** The largest holdings on past dates, by company, sector or country. */
 export type DatedGrouping = { key: string; label: string; frames: readonly DatedFrame[] }
@@ -38,22 +59,53 @@ export type Concentration = {
   series: readonly InstrumentSeries[]
   /** The one share that says it: "31% of the fund in its largest 10". */
   lead: { share: number; unit: InstrumentUnit; words: string }
-  /** As many equal companies would spread the weight as widely. */
-  actsLike: number
+  /** As many equal companies would spread the weight as widely; null when not known. */
+  actsLike: number | null
   count: number
 }
 
 export type PriceMeasure = { key: string; label: string; /** What the figure counts: "years of earnings". */ counts: string; series: InstrumentSeries; ranges: readonly SeriesRange[] }
 
-export type FundHoldings = {
-  /** Shares, or a bond fund's ladder in their place. */
-  past?: readonly DatedGrouping[]
-  ladder?: { grades: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
-  concentration: Concentration
-  table: { columns: readonly MemberColumn[]; rows: readonly MemberRow[]; /** All of them, listed here or not. */ count: number; /** Weight of those not listed. */ rest: number; /** Those not listed by sector, country or grade, so that a filter's total is the group's. */ others: readonly MemberOthers[] }
-  overlap: OverlapData
-  price: { measures: readonly PriceMeasure[]; covered: number; losing?: InstrumentSeries; losingRanges?: readonly SeriesRange[] }
+/** Everything inside, for `MembersTable`. */
+export type MembersList = {
+  columns: readonly MemberColumn[]
+  rows: readonly MemberRow[]
+  /** All of them, listed here or not. */
+  count: number
+  /** Those not listed by sector, country or grade, so that a filter's total is the group's. */
+  others: readonly MemberOthers[]
 }
+
+/** The largest holdings of a fund, and how to ask for the others (`/api/instruments/[id]/members`). */
+export type FundTable = Omit<MembersList, 'others'> & {
+  symbol: string
+  /** Names the list, so that rows of a newer one are never put under it. */
+  reference: string
+  date: InstrumentDate
+  /** All of them by the values the filters keep, from which those listed are taken off. */
+  groups: readonly MemberOthers[]
+  pages: number
+}
+
+/** What the route answers: one page of the same list. */
+export type FundRows = { reference: string; page: number; rows: readonly MemberRow[] }
+
+export type FundHoldings = { list: FundList; bonds: boolean; itemName: string; table: FundTable }
+
+/** What it held on every date: the largest, or a bond fund's maturities in their place. */
+export type FundThrough = {
+  /** The day of the list, when only one is held. */
+  only?: InstrumentDate
+  past?: readonly DatedGrouping[]
+  ladder?: { series: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
+  /** Null for a fund of few holdings: all of them are its largest. */
+  concentration: Concentration | null
+}
+
+/** `data` is null when no other fund shares enough to be called close. */
+export type FundOverlap = { data: OverlapData | null; /** How many were compared. */ compared: number; /** What counts as close, in percent. */ floor: number }
+
+export type FundValuation = { measures: readonly PriceMeasure[]; covered: number; losing?: InstrumentSeries; losingRanges?: readonly SeriesRange[] }
 
 export type Factor = {
   key: string
@@ -112,7 +164,7 @@ export type IndexMembers = {
   /** Sectors, or where the members earn, on each date; and the ten largest then. */
   then: { groupings: readonly { key: string; label: string; parts: readonly StreamPart[]; points: readonly StreamPoint[] }[]; frames: readonly DatedFrame[] }
   concentration: Concentration & { beside: { key: string; label: string; series: readonly InstrumentSeries[] } }
-  table: FundHoldings['table']
+  table: MembersList
   changes: { events: readonly MemberChange[]; from: InstrumentDate; to: InstrumentDate }
   /** One range for each year whose list is held. */
   unchanged: HistoryView

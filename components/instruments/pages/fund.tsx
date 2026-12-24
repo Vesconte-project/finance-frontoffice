@@ -1,36 +1,61 @@
-import type { FundOverview, RelatedFunds } from '@/lib/instruments/fund'
-import type { InstrumentContents, TabView } from '@/lib/instruments/page'
-import { exampleSource } from '@/lib/instruments/examples/source'
-import { QAWLD, QAWLD_CHOICES, QAWLD_EXPOSURE, QAWLD_HOLDINGS_IN, QAWLD_INCOME } from '@/lib/instruments/examples/fund'
-import { QABND, QABND_CHOICES, QABND_HOLDINGS_IN } from '@/lib/instruments/examples/fund-bond'
-import { AROUND_QABND, AROUND_QAWLD } from '@/lib/instruments/examples/related-funds'
-import { Exposure, Holdings, Income, Overview } from './fund-lazy'
+import { isoCurrency } from '@/lib/display-currency'
+import { mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
+import type { FundMembers } from '@/lib/instruments/fund-reader'
+import { findFund, fundMembers, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
+import { instrumentHref } from '@/lib/instruments/href'
+import type { InstrumentSource, TabView } from '@/lib/instruments/page'
+import { Holdings, Overview } from './fund-lazy'
 
-/** The reader's currency, when the tab offers it and the figures hold it. */
-const moneyOf = (view: TabView, known: Readonly<Record<string, unknown>>) => (view.currency && Object.hasOwn(known, view.currency) ? view.currency : 'USD')
+/** One fund, by its ticker and the currency it trades in. */
+type Fund = { code: string; page: string; traded: string | null }
 
-/** Only the figures in one currency go to the page. */
-function overviewIn(currency: string, fund: FundOverview, around: RelatedFunds, itemName: string) {
-  return <Overview code={fund.identity.code!} study={fund.study[currency]} moves={fund.moves} periods={fund.periods} inside={fund.inside[currency]} similar={fund.similar[currency]} related={around[currency]} itemName={itemName} />
+/** A list that was here when the page was found and is not any more did not load. */
+const held = <Key extends keyof FundMembers>(answer: Answer<FundMembers | null>, key: Key): Answer<FundMembers[Key]> => (
+  answer.state !== 'ready' ? answer : answer.data ? ready(answer.data[key]) : { state: 'failed' })
+
+/** Each block is sent to the page as its answer comes: none waits for another. */
+function FundOverviewTab({ code, page, traded, view }: Fund & { view: TabView }) {
+  const money = moneyAsked(view.currency, traded), study = money.then((asked) => fundStudy(code, asked))
+  return (
+    <Overview
+      code={code} page={page}
+      study={study.then((answer) => mapAnswer(answer, ({ study, context }) => ({ study, context })))}
+      inside={fundMembers(code).then((answer) => held(answer, 'map'))}
+      // Prices that may not be shown are said once, by the first chapter.
+      related={money.then((asked) => fundRelated(code, asked, traded)).then((answer) => (answer.state === 'refused' ? { state: 'ready', data: null } : answer))}
+    />
+  )
 }
 
-const pages: InstrumentContents = {
-  qawld: {
-    identity: QAWLD.identity, choices: QAWLD_CHOICES,
-    tabs: {
-      overview: (view) => overviewIn(moneyOf(view, QAWLD.study), QAWLD, AROUND_QAWLD, 'Company'),
-      holdings: (view) => <Holdings holdings={QAWLD_HOLDINGS_IN[moneyOf(view, QAWLD_HOLDINGS_IN)]} itemName="Company" />,
-      exposure: () => <Exposure exposure={QAWLD_EXPOSURE} />,
-      income: (view) => <Income income={QAWLD_INCOME[moneyOf(view, QAWLD_INCOME)]} />,
-    },
-  },
-  qabnd: {
-    identity: QABND.identity, choices: QABND_CHOICES,
-    tabs: {
-      overview: (view) => overviewIn(moneyOf(view, QABND.study), QABND, AROUND_QABND, 'Borrower'),
-      holdings: (view) => <Holdings holdings={QABND_HOLDINGS_IN[moneyOf(view, QABND_HOLDINGS_IN)]} itemName="Bond" />,
-    },
+function FundHoldingsTab({ code, page }: Fund) {
+  return (
+    <Holdings
+      code={code} page={page}
+      holdings={fundMembers(code).then((answer) => held(answer, 'holdings'))}
+      through={fundThrough(code)}
+      overlap={fundOverlap(code)}
+    />
+  )
+}
+
+/** Funds, from the backend. The tabs a fund has are those whose figures are held: the other two of its kind wait for theirs. */
+const source: InstrumentSource = {
+  kind: 'fund',
+  async find(slug) {
+    const found = await findFund(slug)
+    if (!found) return null
+    const { fund, band } = found, code = fund.symbol, page = instrumentHref('fund', code)
+    const traded = isoCurrency(fund.currency ?? (band.value && 'currency' in band.value.unit ? band.value.unit.currency : null))
+    const own: Fund = { code, page, traded }
+    return {
+      identity: { kind: 'fund', name: fund.name, code, line: fund.line ?? 'Fund', ...band },
+      ...(traded ? { choices: { overview: [{ param: 'currency' as const, own: traded, note: 'Traded price' }] } } : {}),
+      tabs: {
+        overview: (view) => <FundOverviewTab {...own} view={view} />,
+        holdings: () => <FundHoldingsTab {...own} />,
+      },
+    }
   },
 }
 
-export default exampleSource('fund', pages)
+export default source

@@ -34,7 +34,6 @@ import {
   RELEASE_MEASURES, RETURN_PERIODS, biggestDays, companyList, countryCalendar, countryCompanies, countryMap, countryOverview, countryRanking, countryStudy, countryViews, marketFrame, outsideEarners, releaseMoves, returnDates, returnWindow, windowStart, type CountrySlug, type ReleaseMeasureKey, type WindowKey,
 } from '@/lib/instruments/examples/country'
 import { countryFigures } from '@/lib/instruments/examples/countries'
-import { stockHref } from '@/lib/instruments/examples/open'
 import { MONEY_NAMES } from '@/lib/instruments/examples/reader-money'
 import { viewOptions } from '@/lib/view-params'
 import { readCountryChoice } from './country-choices'
@@ -70,7 +69,7 @@ export function CountryOverviewTab({ slug }: { slug: CountrySlug }) {
       <ResearchChapter id="sources" label="Return by source">
         <ReturnParts view={story} dates={dates} onChange={onDates} />
       </ResearchChapter>
-      <TopRanked label="Company rankings" rows={ranking.rows} first={ranking.first} read={(symbol) => ({ status: 'ok', company: ranking.companies[symbol] })} hrefOf={stockHref} />
+      <TopRanked label="Company rankings" rows={ranking.rows} first={ranking.first} read={(symbol) => ({ status: 'ok', company: ranking.companies[symbol] })} hrefOf={() => undefined} />
       <LeadBlock lead={view.lead} />
       <ResearchChapter
         id="market-economy"
