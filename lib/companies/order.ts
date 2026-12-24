@@ -24,6 +24,8 @@ export type Order = { rows: readonly RankedCompany[]; missing: readonly Company[
 
 /** Averages this close are the same average: only the arithmetic of the computer tells them apart. */
 const SAME = 1e-9
+/** With as many decimals as that, no two different averages look equal. */
+const MOST_DECIMALS = 9
 
 export function spreadsOf(companies: readonly Company[], keys: readonly FigureKey[]): Spreads {
   return Object.fromEntries(keys.map((key) => [
@@ -97,6 +99,6 @@ export function neighbours(rows: readonly RankedCompany[], index: number): { nea
   const below = rows.slice(index).find((other) => other.position !== row.position)
   const near = [above, below].filter((other) => other !== undefined)
   let decimals = 1
-  while (decimals < 4 && near.some((other) => other.average.toFixed(decimals) === row.average.toFixed(decimals))) decimals += 1
+  while (decimals < MOST_DECIMALS && near.some((other) => other.average.toFixed(decimals) === row.average.toFixed(decimals))) decimals += 1
   return { near, decimals }
 }

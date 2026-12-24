@@ -62,6 +62,10 @@ test('the order is the one a second calculation finds, for 40 mixes of figures, 
     const rules = keys.map((key): Rule => ({ key, direction: upTo(2) ? 'high' : 'low', weight: 1 + upTo(100) }))
     const mine = order(companies, rules)
     assert.deepEqual(written(mine.rows), byComparingEveryPair(companies, rules), JSON.stringify(rules))
+    mine.rows.forEach((row, index) => {
+      const { near, decimals } = neighbours(mine.rows, index)
+      assert.ok(near.every((other) => other.average.toFixed(decimals) !== row.average.toFixed(decimals)), `${row.position} looks like its neighbour`)
+    })
     assert.equal(mine.rows.length + mine.missing.length, companies.length)
     rows += mine.rows.length
   }
@@ -118,4 +122,8 @@ test('the neighbours are the nearest different positions, with decimals enough t
   assert.deepEqual(neighbours(rows, 0), { near: [rows[1]], decimals: 1 })
   assert.deepEqual(neighbours(rows, 4), { near: [rows[3]], decimals: 1 })
   assert.deepEqual(neighbours([row(1, 50)], 0), { near: [], decimals: 1 })
+  const close = [row(334, 34.913714), row(335, 34.913703)]
+  assert.deepEqual(neighbours(close, 0), { near: [close[1]], decimals: 5 })
+  const closest = [row(1, 42.000000002), row(2, 42)]
+  assert.deepEqual(neighbours(closest, 1), { near: [closest[0]], decimals: 9 }, 'as close as two different positions can be')
 })
