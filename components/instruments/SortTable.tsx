@@ -38,7 +38,7 @@ const isDown = <Row,>(column: SortColumn<Row>) => Boolean(column.numeric) && !co
  *
  * Usage: `<SortTable ariaLabel="Countries" rows={rows} rowKey={(row) => row.key} columns={columns} first="value" />`
  */
-export default function SortTable<Row>({ ariaLabel, columns, rows, rowKey, first, order: given, onOrder, oneWay = false, wide = 15, phone = TABLE_FIRST, last }: {
+export default function SortTable<Row>({ ariaLabel, columns, rows, rowKey, first, order: given, onOrder, oneWay = false, wide = 15, phone = TABLE_FIRST, last, more }: {
   ariaLabel: string
   /** The first one names the row. */
   columns: readonly SortColumn<Row>[]
@@ -56,6 +56,8 @@ export default function SortTable<Row>({ ariaLabel, columns, rows, rowKey, first
   phone?: number
   /** A closing row for what is not listed, by column. Drawn under the last row. */
   last?: Readonly<Record<string, ReactNode>>
+  /** How to read on, for rows that are not here yet. */
+  more?: ReactNode
 }) {
   const sortable = columns.filter((column) => column.value)
   const start = sortable.find((column) => column.key === first) ?? sortable[0]
@@ -87,7 +89,7 @@ export default function SortTable<Row>({ ariaLabel, columns, rows, rowKey, first
         <ChoiceControl listed label="Order" options={sortable.map((column) => ({ key: column.key, label: column.label }))} value={by.key} onChange={(key) => press(sortable.find((column) => column.key === key)!)} analyticsId="instrument_table_order" />
         {oneWay ? null : <button type="button" aria-label={turned} title={turned} onClick={() => choose({ key: by.key, down: !down })}><Arrow size={16} aria-hidden="true" /></button>}
       </div>
-      <ShowAll late={late}>
+      <ShowAll late={late} more={more}>
         <table role="table" className={styles.table} aria-label={ariaLabel}>
           <thead role="rowgroup">
             <tr role="row">

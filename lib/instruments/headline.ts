@@ -35,7 +35,7 @@ export type HeadlineView = {
 /** What stands between two lines today, as sent: "Euro less dollar, −1.33 pts". It is read first. */
 export type HeadlineGap = { label: string; value: number; unit: InstrumentUnit }
 
-/** A return past this many percent says little: the price then and the price now take its place. */
+/** A return past this many percent says little: the price then and the price now take its place. Not on a line that counts payouts, whose old values were never prices. */
 const TOO_LARGE = 1000
 
 /** The headline of a chart, worked out once for every chart that has one. */
@@ -68,7 +68,7 @@ export function headlineOf({ headline, series, range, unit, expectedFrom }: {
     basis: oneBasis ? made[0]?.basis ?? null : null,
     rows: shown.map(({ item, line }) => {
       const now = nowOf(item), change = changeOf(item.key)
-      const huge = headline === 'return' && shown.length === 1 && change?.unit === 'percent' && change.value >= TOO_LARGE && !range?.series
+      const huge = headline === 'return' && shown.length === 1 && change?.unit === 'percent' && change.value >= TOO_LARGE && !change.basis?.startsWith('with ') && !range?.series
       const then = huge ? item.points.find((point) => point.date >= range!.from) : undefined
       const basis = oneBasis || !change?.basis || item.label.toLowerCase().includes(change.basis.replace('with ', '')) ? null : change.basis
       return {

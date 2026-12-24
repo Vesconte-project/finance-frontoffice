@@ -2,7 +2,7 @@
  * Synthetic public calendar for browser QA. Symbols come from the market atlas
  * fixture so the ticker index names them; nothing here is a real schedule.
  */
-import { tickerIndexFixture } from './market-atlas.mjs'
+import { instrumentIndexFixture } from './market-atlas.mjs'
 
 const EMPTY = { marketCapUsd: null, epsEstimate: null, epsActual: null, cashAmount: null, currency: null, sector: null }
 const SECTORS = ['Technology', 'Healthcare', 'Energy', 'Industrials', null]
@@ -32,7 +32,7 @@ export function calendarFails(startDate) {
 }
 
 export function calendarFixture(startDate, endDate, category = 'all') {
-  const symbols = tickerIndexFixture().items.map((item) => item.symbol)
+  const symbols = instrumentIndexFixture().items.map((item) => item.id)
   const rows = []
   const span = Math.round((Date.parse(`${endDate}T12:00:00Z`) - Date.parse(`${startDate}T12:00:00Z`)) / 86_400_000)
   for (let offset = 0; offset <= span; offset += 1) {

@@ -24,7 +24,7 @@ test('a page shows the tabs it draws, in its kind\'s order, the first at its own
   assert.equal(tabKeyFromPath(gold, '/commodities/gold', '/commodities/gold'), 'supply-demand')
   assert.equal(tabKeyFromPath(gold, '/commodities/gold', '/commodities/gold/companies'), 'companies')
   // A ticker typed in small letters is on the same tab.
-  assert.equal(tabKeyFromPath(INSTRUMENT_KINDS.fund.tabs, '/stocks/QAWLD', '/stocks/qawld/holdings'), 'holdings')
+  assert.equal(tabKeyFromPath(INSTRUMENT_KINDS.fund.tabs, '/stocks/QAF', '/stocks/qaf/holdings'), 'holdings')
 })
 
 test('one function writes every address', () => {
@@ -32,7 +32,7 @@ test('one function writes every address', () => {
   assert.equal(instrumentHref('currency', 'euro', 'rates'), '/currencies/euro/rates')
   assert.equal(instrumentHref('currency', 'euro', 'overview'), '/currencies/euro')
   assert.equal(instrumentHref('currency', 'euro', 'nothing'), '/currencies/euro')
-  assert.equal(instrumentHref('fund', 'qawld', 'holdings'), '/stocks/QAWLD/holdings')
+  assert.equal(instrumentHref('fund', 'qaf', 'holdings'), '/stocks/QAF/holdings')
   const places = Object.entries(INSTRUMENT_KINDS).filter(([kind]) => kind !== 'company')
   for (const [kind, { basePath, tabs }] of places) for (const { key } of tabs) assert.equal(surfaceOf(instrumentHref(kind as PageKind, 'x', key)), 'public', `${basePath} ${key}`)
 })

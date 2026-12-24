@@ -30,7 +30,7 @@ async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], 
   const cards: string[] = []
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
-    { symbol: 'QAH', name: 'Tamar Shipping' }, { symbol: 'QZFAR', name: 'Far Company' },
+    { id: 'QAH', kind: 'company', name: 'Tamar Shipping' }, { id: 'QZFAR', kind: 'company', name: 'Far Company' },
   ] } }))
   await page.route('**/api/stocks/*/card', (route) => {
     const symbol = decodeURIComponent(route.request().url().split('/').at(-2)!)

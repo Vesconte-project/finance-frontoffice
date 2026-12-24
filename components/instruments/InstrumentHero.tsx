@@ -77,7 +77,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
               </li>
             ))}
           </ul>
-          <p className={styles.key}><i aria-hidden="true" />{view.usualLabel}</p>
+          {view.usualLabel ? <p className={styles.key}><i aria-hidden="true" />{view.usualLabel}</p> : null}
         </ChapterCard>
       ) : null}
     >
@@ -112,11 +112,11 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
 /** Where today's value stands: the whole reach as a line, the usual range on it, today as a dot. */
 function Place({ measure: { place, points, unit } }: { measure: StudyMeasure }) {
   const now = points[points.length - 1].value, at = (value: number) => Math.max(0, Math.min(100, ((value - place.low) / (place.high - place.low || 1)) * 100))
-  const [low, high] = place.usual, state = now < low ? 'below' : now > high ? 'above' : 'within'
+  const [low, high] = place.usual ?? [], known = low !== undefined && high !== undefined
   return (
-    <span className={styles.place} style={{ '--from': `${at(low)}%`, '--to': `${at(high)}%`, '--now': `${at(now)}%` } as CSSProperties}>
-      <i /><b />
-      <span className="sr-only">, {state} its usual range of {formatInstrumentValue(low, unit)} to {formatInstrumentValue(high, unit)}: </span>
+    <span className={styles.place} style={{ '--now': `${at(now)}%`, ...(known ? { '--from': `${at(low)}%`, '--to': `${at(high)}%` } : {}) } as CSSProperties}>
+      {known ? <i /> : null}<b />
+      {known ? <span className="sr-only">, {now < low ? 'below' : now > high ? 'above' : 'within'} its usual range of {formatInstrumentValue(low, unit)} to {formatInstrumentValue(high, unit)}: </span> : <span className="sr-only">: </span>}
     </span>
   )
 }

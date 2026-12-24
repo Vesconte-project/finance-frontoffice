@@ -101,8 +101,12 @@ export type OverlapPeer = {
   href?: string
   /** Weight both hold in the same companies, in percent of each. */
   shared: number
-  /** How many companies are in both. */
+  /** The day of its list, when it is far from the other's. */
+  listed?: InstrumentDate
+  /** How many holdings are in both. */
   names: number
+  /** Who issued every bond among the largest, when it is one: their names then leave it out. */
+  issuer?: string
   /** The largest of them, with the weight each side gives. */
   largest: readonly { key: string; name: string; href?: string; own: number; other: number }[]
 }
@@ -120,6 +124,8 @@ export type MemberRow = {
   key: string
   name: string
   code?: string
+  /** What else a search finds it by: who issued a bond. */
+  also?: string
   href?: string
   weight: number
   /** By column key: a number, a word, or null with its reason in `missing`. */
@@ -134,6 +140,31 @@ export type MemberColumn = {
   /** Shown only from a wide table on; a narrow one opens a row to read it. */
   unit?: InstrumentUnit
   signed?: 'price' | 'neutral'
+  /** Its values are days, written "Feb 2055" and put in order by time, the nearest first. */
+  date?: boolean
   /** The reader can keep one of its values: a sector, a country, a grade. */
   filter?: boolean
+  /** Stands right after the name, before the weight: it is part of what the row is. */
+  beside?: boolean
+}
+
+/** What a cell says when its value is not known: also one of the values a filter keeps. */
+export const NOT_KNOWN = 'Not known'
+
+/**
+ * Those a table does not list, from all of them and the ones it does: a filter's count and weight are then
+ * the group's, however many rows have arrived. `keys` are the columns with a filter.
+ */
+export function othersOf(all: readonly MemberOthers[], listed: readonly MemberRow[], keys: readonly string[]): MemberOthers[] {
+  const id = (cells: Readonly<Record<string, unknown>>) => JSON.stringify(keys.map((key) => cells[key] ?? NOT_KNOWN))
+  const left = new Map<string, { cells: Readonly<Record<string, string>>; count: number; weight: number }>()
+  for (const group of all) {
+    const held = left.get(id(group.cells))
+    left.set(id(group.cells), { cells: group.cells, count: (held?.count ?? 0) + group.count, weight: (held?.weight ?? 0) + group.weight })
+  }
+  for (const row of listed) {
+    const group = left.get(id(row.cells))
+    if (group) { group.count -= 1; group.weight -= row.weight }
+  }
+  return [...left.values()].filter((group) => group.count > 0)
 }

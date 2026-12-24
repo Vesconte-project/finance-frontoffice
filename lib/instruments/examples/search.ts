@@ -1,28 +1,25 @@
 import { createHash } from 'node:crypto'
 import { INSTRUMENT_KINDS } from '../kinds'
 import type { PageKind } from '../href'
-import { FUND_NAMES } from './companies'
 
-/** A row of the index that opens an example page. `example` keeps an invented ticker out of the lists that work with symbols (`listingsOnly`). */
+/** A row of the index that opens an example page.  */
 type ExampleRow = {
   id: string
   kind: PageKind
+  /** The last segment of its page's address. */
+  slug: string
   code: string | null
   name: string
   line: string
   aliases: readonly string[]
   example: true
-  symbol?: string
 }
 
 const row = (kind: PageKind, slug: string, name: string, code: string | null = null, aliases: readonly string[] = [], line = INSTRUMENT_KINDS[kind].label): ExampleRow =>
-  ({ id: `${kind}:${slug}`, kind, code, name, line, aliases, example: true })
-const fund = (symbol: keyof typeof FUND_NAMES): ExampleRow => ({ ...row('fund', '', FUND_NAMES[symbol], symbol, [], 'ETF'), id: symbol, symbol })
+  ({ id: `${kind}:${slug}`, kind, slug, code, name, line, aliases, example: true })
 
 /** One row for each example page, and none that opens nothing: tests/search-rank.test.ts holds the two lists together. */
 export const EXAMPLE_ROWS: readonly ExampleRow[] = [
-  fund('QAWLD'),
-  fund('QABND'),
   row('index', 'sp-500', 'S&P 500', null, ['SPX', 'US stocks']),
   row('country', 'portugal', 'Portugal', 'PT'),
   row('country', 'japan', 'Japan', 'JP'),
@@ -37,10 +34,7 @@ export const EXAMPLE_ROWS: readonly ExampleRow[] = [
   row('credit', 'united-states', 'US corporate bonds', null, ['corporate debt', 'high yield']),
 ]
 
-const idOf = (item: unknown) => {
-  const { id, symbol } = (item ?? {}) as { id?: unknown; symbol?: unknown }
-  return id ?? symbol
-}
+const idOf = (item: unknown) => (item as { id?: unknown } | null)?.id
 
 /** Marks the index's etag with the example rows it was sent with, so a change to them alone is read again. */
 const MARK = `+${createHash('sha256').update(JSON.stringify(EXAMPLE_ROWS)).digest('hex').slice(0, 8)}`

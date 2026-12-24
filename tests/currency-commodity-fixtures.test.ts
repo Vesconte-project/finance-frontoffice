@@ -5,7 +5,6 @@ import { EURO_COMPANIES, EURO_SALES_TOTAL, READERS, euroOverview, euroRates } fr
 import { INFLATION } from '../lib/instruments/examples/shell'
 import { euroIn, rateBetween } from '../lib/instruments/examples/prices'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
-import { QAWLD_EXPOSURE } from '../lib/instruments/examples/fund'
 import { PRICE_CHANGE, rangesFor } from '../lib/instruments/examples/derive'
 import { identityView } from '../lib/instruments/identity-view'
 import { disagreements } from './instrument-agreement'
@@ -190,16 +189,7 @@ test('one period, one change of the euro: the chart, the ranking and the fund’
   }
 })
 
-test('a fund returns the same with payouts here and on its own page', () => {
-  const years = euroOverview('EUR').funds[0].years
-  const totals = (currency: string, of: (year: (typeof years)[number]) => number) => {
-    const columns = QAWLD_EXPOSURE.currency[currency].find((view) => view.key === 'plain')!.columns
-    assert.equal(columns.length, 10)
-    for (const column of columns) near(of(years.find((year) => year.key === column.key)!), column.total!, 0.11, `QAWLD in ${currency}, ${column.label}`)
-  }
-  totals('USD', (year) => year.values[0]!)
-  totals('EUR', (year) => year.total!)
-  // Interest is counted: a bond fund gives more than its price says.
+test('interest is counted: a bond fund gives more than its price says', () => {
   assert.ok(euroOverview('USD').funds[1].periods['10Y'].atHome.change > 5)
 })
 

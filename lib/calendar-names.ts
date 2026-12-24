@@ -5,7 +5,7 @@ import { fetchBackendJson } from '@/lib/backend'
 import { listingsOnly, normalizeTickerIndexPayload, tickerEntityDisplayName, type TickerIndexPayload } from '@/lib/ticker-search'
 
 const loadNames = cache(async (): Promise<Map<string, string>> => {
-  return fetchBackendJson<TickerIndexPayload>('/v1/tickers/index', {
+  return fetchBackendJson<TickerIndexPayload>('/v1/instruments/index', {
     context: 'site.calendar.names',
     timeoutMs: 4000,
     init: { cache: 'no-store' },
@@ -17,7 +17,7 @@ const loadNames = cache(async (): Promise<Map<string, string>> => {
 })
 
 /**
- * Company names for the symbols on a calendar page, from the same ticker index the
+ * Company names for the symbols on a calendar page, from the same index the
  * search uses. Fails open: without the index the calendar shows tickers alone.
  */
 export async function getCalendarNames(symbols: Iterable<string>): Promise<Record<string, string>> {

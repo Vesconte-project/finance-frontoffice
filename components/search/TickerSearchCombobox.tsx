@@ -16,6 +16,7 @@ import {
   normalizeTickerSearchQuery,
   prepareSearchSoon,
   searchIndexItems,
+  TICKER_INDEX_STORAGE_KEY,
   tickerEntityDisplayName,
   tickerEntitySiblingListings,
   type CachedTickerIndex,
@@ -66,8 +67,6 @@ type DisplaySection = {
   items: DisplayItem[]
   label: string
 }
-
-const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
 let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
@@ -226,7 +225,7 @@ function statusChipClass({ readiness, hasSignals }: TickerIndexItem): string {
 function rowParts(item: SearchIndexItem) {
   if (isListing(item)) {
     const { venue, ...mark } = tickerMark(item.symbol, item.exchange)
-    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · ') : venue
+    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue].filter(Boolean).join(' · ') : venue
     return {
       name: tickerEntityDisplayName(item),
       code: item.symbol,

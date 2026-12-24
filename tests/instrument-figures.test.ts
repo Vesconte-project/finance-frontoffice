@@ -19,8 +19,6 @@ import * as credit from '../lib/instruments/examples/credit'
 import * as crypto from '../lib/instruments/examples/crypto'
 import { EURO_CHOICES, EURO_IDENTITY } from '../lib/instruments/examples/currency'
 import { binsOf, fallsOf } from '../lib/instruments/examples/derive'
-import { QAWLD, QAWLD_CHOICES } from '../lib/instruments/examples/fund'
-import { QABND, QABND_CHOICES } from '../lib/instruments/examples/fund-bond'
 import { SP500, SP500_CHOICES } from '../lib/instruments/examples/index-fund'
 import * as macro from '../lib/instruments/examples/macro'
 import { FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
@@ -34,14 +32,14 @@ import { examplePages } from './fixtures/example-pages'
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const last = <T,>(items: readonly T[]) => items[items.length - 1]
 const IDENTITIES: Record<string, InstrumentIdentity> = {
-  'fund/qawld': QAWLD.identity, 'fund/qabnd': QABND.identity, 'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
+  'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
   'currency/euro': EURO_IDENTITY, 'commodity/crude-oil': commodity.OIL_IDENTITY, 'commodity/gold': commodity.GOLD_IDENTITY, 'commodity/wheat': commodity.WHEAT_IDENTITY, 'crypto/bitcoin': crypto.BITCOIN_IDENTITY,
   'macro/us-inflation': macro.INFLATION_IDENTITY, 'central-bank/federal-reserve': FED_IDENTITY, 'yields/united-states': YIELDS, 'credit/united-states': credit.IDENTITY,
 }
 
 /** The page-wide choices of the pages that have some. */
 const CHOICES: Record<string, TabChoices> = {
-  'fund/qawld': QAWLD_CHOICES, 'fund/qabnd': QABND_CHOICES, 'index/sp-500': SP500_CHOICES, 'country/portugal': country.countryTabChoices('portugal'), 'country/japan': country.countryTabChoices('japan'),
+  'index/sp-500': SP500_CHOICES, 'country/portugal': country.countryTabChoices('portugal'), 'country/japan': country.countryTabChoices('japan'),
   'currency/euro': EURO_CHOICES, 'commodity/crude-oil': commodity.OIL_CHOICES, 'crypto/bitcoin': crypto.BITCOIN_CHOICES, 'macro/us-inflation': macro.INFLATION_CHOICES, 'yields/united-states': YIELDS_CHOICES, 'credit/united-states': credit.CREDIT_CHOICES,
 }
 
@@ -56,12 +54,13 @@ test('a large figure is a level with its date, or a return with its basis', () =
   assert.equal(headlineOf({ headline: 'level', series, range, unit: { kind: 'percent' }, expectedFrom: '2025-12-18' })!.date, '2025-12-18')
   const huge = headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 449_000, unit: 'percent', tone: 'price' }] }, unit: { kind: 'money', currency: 'USD' } })!
   assert.equal(huge.rows[0].level, '$3.00 to $3.40')
+  // Values that count payouts were never prices.
+  assert.equal(headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 1_200, unit: 'percent', tone: 'price', basis: 'with payouts' }] }, unit: { kind: 'money', currency: 'USD' } })!.rows[0].level, null)
   // Lines that end on different days each say their own.
   const older = headlineOf({ headline: 'level', series: [...series, { key: 'core', label: 'Core', points: points.slice(0, 1) }], range: { ...range, changes: [] }, unit: { kind: 'percent' } })!
   assert.equal(older.date, null)
   assert.deepEqual(older.rows.map((row) => row.otherDate), ['2026-12-18', '2025-12-18'])
   assert.equal(headlineOf({ headline: 'none', series, range, unit: { kind: 'percent' } }), null)
-  for (const change of QAWLD.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with payouts')
   for (const change of SP500.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with dividends')
 })
 

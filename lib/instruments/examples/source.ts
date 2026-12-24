@@ -6,8 +6,7 @@ export function exampleSource(kind: PageKind, pages: InstrumentContents): Instru
   return {
     kind,
     async find(slug) {
-      const key = kind === 'fund' ? slug.toLowerCase() : slug
-      return Object.hasOwn(pages, key) ? { ...pages[key], example: true } : null
+      return Object.hasOwn(pages, slug) ? { ...pages[slug], example: true } : null
     },
   }
 }

@@ -16,10 +16,7 @@ import { euroOverview, READERS } from '../lib/instruments/examples/currency'
 import { rateOf } from '../lib/instruments/examples/markets'
 import { INFLATION_CONNECTIONS, INFLATION_KNOWN, KNOWN_DATES } from '../lib/instruments/examples/macro'
 import { PRICE_ONLY } from '../lib/instruments/examples/derive'
-import { QAWLD } from '../lib/instruments/examples/fund'
-import { QABND } from '../lib/instruments/examples/fund-bond'
 import { SP500 } from '../lib/instruments/examples/index-fund'
-import { AROUND_QABND, AROUND_QAWLD } from '../lib/instruments/examples/related-funds'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
 import { OVERVIEW as YIELDS } from '../lib/instruments/examples/yields'
 
@@ -65,15 +62,15 @@ test('oil: the readings of the first chapter hold for both grades', () => {
   for (const grade of GRADES) check(grade, oilStudy(grade), LAST_DAY)
 })
 
-test('funds and the index: the readings of the first chapter hold in every currency', () => {
-  for (const [name, study] of [['QAWLD', QAWLD.study], ['QABND', QABND.study], ['S&P 500', SP500.study]] as const) for (const [currency, view] of Object.entries(study)) check(`${name} ${currency}`, view, LAST_DAY)
+test('the index: the readings of the first chapter hold in every currency', () => {
+  for (const [currency, view] of Object.entries(SP500.study)) check(`S&P 500 ${currency}`, view, LAST_DAY)
 })
 
 const PAGES: [string, readonly Connection[]][] = [
   ['Portugal', countryOverview('portugal', own).connections], ['oil', oilOverview('WTI').connections],
   ...choicesOf('japan').map((choice): [string, readonly Connection[]] => [`Japan ${choice.currency} ${choice.known ?? 'today'}`, countryOverview('japan', choice).connections]),
   ...Object.entries(YIELDS.connections).map(([term, connections]): [string, readonly Connection[]] => [`yields ${term}`, connections]), ...Object.entries(CREDIT.connections).map(([grade, connections]): [string, readonly Connection[]] => [`credit ${grade}`, connections]),
-  ...['USD', 'EUR'].flatMap((currency): [string, readonly Connection[]][] => [[`QAWLD ${currency}`, AROUND_QAWLD[currency].connections], [`QABND ${currency}`, AROUND_QABND[currency].connections], [`S&P 500 ${currency}`, SP500.connections[currency]]]),
+  ...['USD', 'EUR'].flatMap((currency): [string, readonly Connection[]][] => [[`S&P 500 ${currency}`, SP500.connections[currency]]]),
   ...READERS.map((reader): [string, readonly Connection[]] => [`euro in ${reader}`, euroOverview(reader).connections]), ...COIN_CURRENCIES.map((code): [string, readonly Connection[]] => [`bitcoin in ${code}`, BITCOIN_CONNECTIONS[code]]),
   ['Federal Reserve', FED_CONNECTIONS], ...['today', ...KNOWN_DATES].map((day): [string, readonly Connection[]] => [`US inflation ${day}`, INFLATION_CONNECTIONS[day]]),
 ]

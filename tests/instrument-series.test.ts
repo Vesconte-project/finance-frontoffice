@@ -58,3 +58,11 @@ test('a large amount keeps four digits that count and a thousands mark', () => {
   assert.deepEqual([1207.89e12, 766.54e12, 61.4e12].map((value) => formatInstrumentValue(value, yen)), ['¥1,208T', '¥766.5T', '¥61.4T'])
   assert.deepEqual([1.234e9, 12.345e9, 100e9, -6.48e12].map((value) => formatInstrumentValue(value, dollars)), ['$1.23B', '$12.35B', '$100B', '\u2212$6.48T'])
 })
+
+test('a part too small to round to a figure is not written as none', () => {
+  const part = { kind: 'percent', part: true } as const
+  assert.deepEqual([0.04, 0.05, 0, -0.04, 12.34].map((value) => formatInstrumentValue(value, part)), ['<0.1%', '0.1%', '0.0%', '>\u22120.1%', '12.3%'])
+  assert.equal(formatInstrumentValue(0.004, { ...part, decimals: 2 }), '<0.01%')
+  assert.equal(formatInstrumentValue(0.4, { ...part, decimals: 0 }), '<1%')
+  assert.equal(formatInstrumentValue(0.04, { kind: 'percent' }), '0.0%')
+})

@@ -7,6 +7,7 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { scrollMotionTokens } from '@/components/motion/scroll-tokens'
 import { parseCompanyPanel } from '@/lib/atlas-model'
 import { PICK_READING_CONTENT, PICK_READING_KEYS } from '@/lib/picks-content'
+import { TICKER_INDEX_STORAGE_KEY } from '@/lib/ticker-search'
 import { provideUniverse, startFlight } from '@/lib/universe-flight'
 import { createHomeStory, homeStoryProgress, homeStoryScrollProgress, type StoryFieldNode } from './home-story-field'
 
@@ -894,7 +895,7 @@ export default function HeroConstellation() {
     const neighborhoodCache = new Map<string, string[]>()
     const tickerName = (ticker: string) => {
       try {
-        const raw = window.sessionStorage.getItem('spy_ticker_index_v1')
+        const raw = window.sessionStorage.getItem(TICKER_INDEX_STORAGE_KEY)
         const payload = raw ? JSON.parse(raw) as { items?: Array<{ symbol?: unknown; name?: unknown }> } : null
         const item = payload?.items?.find((entry) => String(entry.symbol ?? '').trim().toUpperCase() === ticker)
         return typeof item?.name === 'string' && item.name.trim() && item.name.trim() !== ticker ? item.name.trim() : ''

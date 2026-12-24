@@ -120,8 +120,8 @@ test('the site’s search finds a company in the list, by its other listing too,
   const second = ANSWER.companies.find(({ otherSymbols }, index) => index > 200 && otherSymbols.length > 0)!
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
     ...companyTickersFixture(),
-    { symbol: second.otherSymbols[0], name: `${second.name} Second Listing`, exchange: 'CPH', hasSignals: false },
-    { symbol: 'QZFAR', name: 'Far Company', exchange: 'NASDAQ', hasSignals: false },
+    { id: second.otherSymbols[0], kind: 'company', name: `${second.name} Second Listing`, exchange: 'CPH', hasSignals: false },
+    { id: 'QZFAR', kind: 'company', name: 'Far Company', exchange: 'NASDAQ', hasSignals: false },
   ] } }))
   await open(page)
   const search = page.locator('.site-header').getByRole('combobox')
