@@ -168,6 +168,38 @@ test('pointing at a dot names its company, and a touch reads the nearest one', a
   await context.close()
 })
 
+test('a touch that scrolls the page reads no company, and a reading ends with a touch elsewhere', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, viewport: PHONE, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  await page.goto(`/stocks/${FULL.symbol}`)
+  await ready(page)
+  const fingers = await context.newCDPSession(page)
+  const plot = dots(page, 'priceToEarnings')
+  const reading = one(page, 'priceToEarnings').locator('[data-reading]')
+  /** A finger put on the middle of the cloud and moved, in steps, before it leaves. */
+  const drag = async (byX: number, byY: number) => {
+    await plot.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const { x, y, width, height } = await box(plot)
+    const point = (step: number) => [{ x: x + width / 2 + byX * step, y: y + height / 2 + byY * step }]
+    await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(0) })
+    for (let step = 1; step <= 10; step += 1) await fingers.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point(step) })
+    await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  const top = () => page.evaluate(() => window.scrollY)
+  await plot.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  const from = await top()
+  await drag(0, -15)
+  await expect.poll(top).toBeGreaterThan(from + 50)
+  await expect(reading).toHaveCount(0)
+
+  // Moved sideways it reads, and stays read: no tap gave the cloud the focus.
+  await drag(5, 0)
+  await expect(reading).toHaveCount(1)
+  await page.getByRole('heading', { name: 'Figures', exact: true }).tap()
+  await expect(reading).toHaveCount(0)
+  await context.close()
+})
+
 test('the dots leave the line once, and with reduced motion they are in place at once', async ({ page }) => {
   const moving = () => dots(page, 'netMargin').locator('canvas').evaluate((canvas) => canvas.getAnimations().length)
   await open(page, FULL.symbol)

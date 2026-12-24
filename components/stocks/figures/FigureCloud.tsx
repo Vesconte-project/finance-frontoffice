@@ -74,6 +74,18 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
   const other = otherSeat && catalogue ? { name: catalogue.companies[pointed!]!.name, written: writeFigure(figure, values[pointed!]!) } : null
   const at = order.indexOf(pointed ?? own ?? -1)
 
+  // After a touch the cloud may not have the focus, so nothing would tell it that the reader went elsewhere.
+  const isRead = pointed !== null
+  useEffect(() => {
+    if (!isRead) return
+    const plot = canvasRef.current!.parentElement!
+    const leave = (event: Event) => {
+      if (!plot.contains(event.target as Node)) setPointed(null)
+    }
+    document.addEventListener('pointerdown', leave)
+    return () => document.removeEventListener('pointerdown', leave)
+  }, [isRead])
+
   const pointAt = (event: PointerEvent<HTMLDivElement>) => {
     if (!cloud) return
     const { left, top } = event.currentTarget.getBoundingClientRect()
@@ -98,6 +110,8 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
     onBlur: () => setPointed(null),
     onPointerMove: pointAt,
     onPointerDown: pointAt,
+    // The browser took the touch to scroll the page.
+    onPointerCancel: () => setPointed(null),
     onPointerLeave: (event: PointerEvent) => {
       if (event.pointerType === 'mouse') setPointed(null)
     },
