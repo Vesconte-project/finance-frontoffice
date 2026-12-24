@@ -4,10 +4,9 @@
  */
 import { SLOTS, type Slot } from '../companies/choice'
 import { FIGURE_KEYS, type FigureKey } from '../companies/contract'
+import { WORK_KEY } from './changes'
 import type { WatchedFigure } from './figures'
 import type { ListOrder } from './order'
-
-const WORK_KEY = 'vesconte:watchlist-work'
 
 export type WatchWork = {
   /** Null while the reader has not changed them: they are those of the ranking. */
@@ -72,14 +71,4 @@ export function keepWatchWork({ figures, order, open, list }: WatchWork, store: 
   } catch {
     // The page works the same without it.
   }
-}
-
-/** A company saved or removed after its page was left: the list this tab keeps, of that page or of a later one, has the change too. */
-export function keepListChange(act: 'save' | 'remove', ticker: string): void {
-  const work = readWatchWork()
-  if (!work.list || work.list.tickers.includes(ticker) === (act === 'save')) return
-  const { readAt } = work.list
-  const tickers = act === 'save' ? [ticker, ...work.list.tickers] : work.list.tickers.filter((kept) => kept !== ticker)
-  // A company alone on the list is open.
-  keepWatchWork({ ...work, open: tickers.length === 1 ? tickers[0]! : work.open, list: { readAt, tickers } })
 }

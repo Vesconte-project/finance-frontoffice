@@ -9,6 +9,7 @@ import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import { goToClosingPage, saysAccountClosing } from '@/lib/account/closing'
 import { stateCopy } from '@/lib/state-copy'
+import { beginChange, endChange, type ListChange } from '@/lib/watched/changes'
 
 /*
  * The dialogs' words come from the state catalog (lib/state-copy.ts). The
@@ -22,27 +23,32 @@ const REMOVED_ANNOUNCEMENT = 'Removed from watchlist.'
 
 type WatchlistButtonProps = {
   ticker: string
+  /** The company's name on its page, for the watchlist until it knows its own. */
+  name?: string | null
   initialInWatchlist: boolean
   signedIn: boolean
   unavailable?: boolean
 }
 
-async function callWatchlistApi(method: 'POST' | 'DELETE', ticker: string) {
+/** It says when the change was made. */
+async function callWatchlistApi(method: 'POST' | 'DELETE', ticker: string): Promise<number> {
   const response = await fetch('/api/watchlist', {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ticker }),
   })
 
-  const payload = (await response.json().catch(() => null)) as { error?: string } | null
+  const payload = (await response.json().catch(() => null)) as { error?: string; madeAt?: string } | null
   if (saysAccountClosing(response.status, payload)) await goToClosingPage()
   if (!response.ok) {
     throw new Error(payload?.error || 'Watchlist request failed.')
   }
+  return Date.parse(payload?.madeAt ?? '') || Date.now()
 }
 
 export default function WatchlistButton({
   ticker,
+  name = null,
   initialInWatchlist,
   signedIn,
   unavailable = false,
@@ -78,12 +84,16 @@ export default function WatchlistButton({
     setError(null)
     const nextState = !inWatchlist
     setAnnouncement(nextState ? SAVING_ANNOUNCEMENT : REMOVING_ANNOUNCEMENT)
+    // The watchlist, when the reader goes there, has what is changed here.
+    const change: ListChange = { act: nextState ? 'save' : 'remove', company: { ticker, name: null, onItsPage: name }, byStar: true }
+    beginChange(change)
 
     try {
-      await callWatchlistApi(nextState ? 'POST' : 'DELETE', ticker)
+      endChange(change, await callWatchlistApi(nextState ? 'POST' : 'DELETE', ticker))
       setInWatchlist(nextState)
       setAnnouncement(nextState ? SAVED_ANNOUNCEMENT : REMOVED_ANNOUNCEMENT)
     } catch {
+      endChange(change, null)
       // A failed request leaves the control in its true prior state, and the
       // reader sees the catalog's error, never the upstream message.
       setAnnouncement('')

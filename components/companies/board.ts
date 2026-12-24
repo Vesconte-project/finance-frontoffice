@@ -113,6 +113,8 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   const held = createHeldPress(pointed, explained)
   const drafts = createWeightDrafts(() => change((now) => now))
   let visit = ''
+  /** The page the board is on has loaded, images and all. */
+  let hasLoaded = false
   /** Where the reader was when the page was left. Used once. */
   let leftAt = readWork()?.place ?? null
 
@@ -220,12 +222,15 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   /** The open company when it is on screen, or the first one under the list's heading; none at the top of the page. */
   function placeInList(): Place | null {
     const heading = find('[data-list-heading]')
-    if (!stage || !heading || window.scrollY <= 0) return null
+    if (!stage || !heading) return null
     const under = heading.getBoundingClientRect().bottom
     const boxOf = (row: HTMLElement) => row.getBoundingClientRect()
     const isSeen = (row: HTMLElement) => boxOf(row).bottom > under && boxOf(row).top < window.innerHeight
-    const row = [find(`[${COMPANY}][data-open]`), ...stage.element.querySelectorAll<HTMLElement>(`[${COMPANY}]`)].find((one) => one && isSeen(one))
-    return row ? { visit, company: row.getAttribute(COMPANY)!, top: boxOf(row).top } : null
+    const down = Math.max(0, window.scrollY)
+    const row = down > 0 && [find(`[${COMPANY}][data-open]`), ...stage.element.querySelectorAll<HTMLElement>(`[${COMPANY}]`)].find((one) => one && isSeen(one))
+    if (row) return { visit, company: row.getAttribute(COMPANY)!, top: boxOf(row).top }
+    // Left before it has loaded, a refreshed page would open where it stood before the refresh. A loaded one the browser brings back by itself.
+    return hasLoaded ? null : { visit, company: '', top: down }
   }
 
   /** The page is being left: what was typed and not read yet counts, and a refresh or Back finds the place. */
@@ -241,8 +246,8 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   function goBackAlone() {
     if (document.readyState === 'complete') return
     const { history } = window
-    history.scrollRestoration = 'manual'
-    // ScrollTrigger hands it back at `load`, and the browser's last try comes just after `pageshow`.
+    // Only its last try is stopped, just after `pageshow`: the one before comes with the list, which is still being brought to its place.
+    // A page left on 'manual' stays so, and so does every page opened from it.
     window.addEventListener('pageshow', () => {
       history.scrollRestoration = 'manual'
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -251,15 +256,15 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     }, { once: true })
   }
 
-  /** A refresh or Back: the company stands again where it stood. */
+  /** A refresh or Back: the company stands again where it stood, or the page where no company was on screen. */
   function goBackTo({ company, top }: Place) {
     goBackAlone()
-    const row = find(`[${COMPANY}="${CSS.escape(company)}"]`)
+    const row = company ? find(`[${COMPANY}="${CSS.escape(company)}"]`) : null
     let looks = LOOKS
     const bring = () => {
-      if (!row?.isConnected) return
+      if (!stage || (company && !row?.isConnected)) return
       // Not by the smooth scrolling: for a moment it still knows the page without its list, which is short.
-      window.scrollTo(0, window.scrollY + row.getBoundingClientRect().top - top)
+      window.scrollTo(0, row ? window.scrollY + row.getBoundingClientRect().top - top : top)
       looks -= 1
       if (looks > 0) requestAnimationFrame(bring)
     }
@@ -402,6 +407,12 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     attach(next: Stage): () => void {
       stage = next
       visit = visitOf()
+      // Not asked when the page is left: `readyState` says 'complete' also of a load that was cut short.
+      hasLoaded = document.readyState === 'complete'
+      const loads = () => {
+        hasLoaded = true
+      }
+      window.addEventListener('pageshow', loads, { once: true })
       if (leftAt?.visit === visit) goBackTo(leftAt)
       leftAt = null
       const ends = [drafts.listen(), held.listen(next.element), listenToSaved()]
@@ -409,6 +420,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
       return () => {
         leave()
         window.removeEventListener('pagehide', leave)
+        window.removeEventListener('pageshow', loads)
         ends.forEach((end) => end())
         glide.stop()
         stage = null

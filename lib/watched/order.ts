@@ -8,8 +8,11 @@ import { orderCompanies, type Direction, type Rule } from '../companies/order'
 import type { WatchedFigure } from './figures'
 import type { Ranking } from './ranking'
 
-/** A company as the reader saved it: by one of its listings. The name is null when the site does not know it. */
-export type SavedCompany = { ticker: string; name: string | null }
+/**
+ * A company as the reader saved it: by one of its listings. The name is null when the list does not
+ * know it; one saved with the star of its own page has the name it goes by there.
+ */
+export type SavedCompany = { ticker: string; name: string | null; onItsPage?: string | null }
 
 export type WatchedCompany = {
   ticker: string
@@ -22,8 +25,8 @@ export type WatchedCompany = {
 export type ListOrder = { by: 'name' | 'added' | 'ranking' } | { by: 'figure'; key: FigureKey; direction: Direction }
 export type Arranged = { rows: readonly WatchedCompany[]; missing: readonly WatchedCompany[] }
 
-/** The company's own name, or its code when neither the list nor the figures know one. */
-export const nameOf = ({ ticker, name }: SavedCompany, catalogue: Catalogue | null) => name ?? catalogue?.find(ticker)?.name ?? ticker
+/** The company's own name, or its code when nothing knows one. */
+export const nameOf = ({ ticker, name, onItsPage }: SavedCompany, catalogue: Catalogue | null) => name ?? catalogue?.find(ticker)?.name ?? onItsPage ?? ticker
 
 export function withFigures(list: readonly SavedCompany[], catalogue: Catalogue | null): WatchedCompany[] {
   return list.map((saved) => {
