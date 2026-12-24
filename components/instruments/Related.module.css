@@ -46,15 +46,17 @@
   background: transparent;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .rows i {
     --zone: hsl(var(--h, 210) 38% 62%);
   }
 }
 
-:global(:root[data-theme='dark']) .rows i,
-:global(:root.dark) .rows i {
-  --zone: hsl(var(--h, 210) 38% 62%);
+@media screen {
+  :global(:root[data-theme='dark']) .rows i,
+  :global(:root.dark) .rows i {
+    --zone: hsl(var(--h, 210) 38% 62%);
+  }
 }
 
 .rows span {

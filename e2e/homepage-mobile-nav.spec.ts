@@ -13,9 +13,9 @@ async function stubBackends(page: import('@playwright/test').Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         items: [
-          { symbol: 'AAPL', name: 'Apple Inc.' },
-          { symbol: 'MSFT', name: 'Microsoft Corporation' },
-          { symbol: 'GOOGL', name: 'Alphabet Inc.' },
+          { id: 'AAPL', kind: 'company', name: 'Apple Inc.' },
+          { id: 'MSFT', kind: 'company', name: 'Microsoft Corporation' },
+          { id: 'GOOGL', kind: 'company', name: 'Alphabet Inc.' },
         ],
       }),
     })
@@ -104,6 +104,25 @@ test('Escape closes the mobile search and returns focus to its icon', async ({ p
   await page.keyboard.press('Escape')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(trigger).toBeFocused()
+})
+
+test('the search opened the moment the page is ready keeps the cursor', async ({ page }) => {
+  await stubBackends(page)
+  // The page's first render is on screen and its effects have not run yet: a tap can land there.
+  // React tells its developer tools about each render, which is the only sign of that moment.
+  await page.addInitScript(() => {
+    let tapped = false
+    const onCommitFiberRoot = () => {
+      const trigger = document.querySelector<HTMLButtonElement>('button[aria-controls="site-header-search"]')
+      if (tapped || !trigger || !Object.keys(trigger).some((key) => key.startsWith('__reactProps'))) return
+      tapped = true
+      queueMicrotask(() => trigger.click())
+    }
+    Object.assign(window, { __REACT_DEVTOOLS_GLOBAL_HOOK__: { supportsFiber: true, inject: () => 1, checkDCE() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {}, onCommitFiberRoot } })
+  })
+  await page.goto('/faq', { waitUntil: 'load' })
+  await expect(page.getByRole('button', { name: 'Search by name or code' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('#site-header-search input')).toBeFocused()
 })
 
 test('mobile header exposes the same Today menu and Correlation link as desktop, no toggle/menu icon', async ({ page }) => {

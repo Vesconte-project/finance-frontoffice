@@ -30,19 +30,34 @@ export const config = {
     '/markets(.*)',
     '/api/stocks(.*)',
     '/api/tickers(.*)',
+    '/api/instruments(.*)',
     '/api/atlas(.*)',
     '/api/calendar(.*)',
     '/api/market(.*)',
     // The ticker currency list is a market read like the others.
     '/api/currencies(.*)',
     '/dashboard(.*)',
-    // The account page: the Clerk profile and the plan, signed in only.
+    // The account page and its sections, signed in only.
     '/account(.*)',
     '/stocks(.*)',
+    // The other instrument pages, by the place of their kind (lib/instruments/kinds.ts): public, and what they
+    // read forwards an optional session, as on a ticker page.
+    '/indices(.*)',
+    '/countries(.*)',
+    '/currencies(.*)',
+    '/commodities(.*)',
+    '/crypto(.*)',
+    '/economy(.*)',
+    '/central-banks(.*)',
+    '/yields(.*)',
+    '/credit(.*)',
     // The calendar reads the viewer to decide how much of it is open.
     '/calendar(.*)',
     // These account-aware paid lists call auth() but keep their locked view public.
     '/picks(.*)',
+    // Every company with its figures follows its feature (lib/surface-access.ts).
+    '/companies(.*)',
+    '/api/companies(.*)',
     // Its way out asks whether the free weekly ranking has rows, a market read like the others.
     '/screener',
     '/sitemap.xml',

@@ -72,7 +72,7 @@
   --zone: hsl(var(--h, 210) 46% 48%);
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .shares li,
   :global(:root:not([data-theme='light']):not(.light)) .neighbours li,
   :global(:root:not([data-theme='light']):not(.light)) .fact[data-own='true'] {
@@ -80,13 +80,15 @@
   }
 }
 
-:global(:root[data-theme='dark']) .shares li,
-:global(:root[data-theme='dark']) .neighbours li,
-:global(:root[data-theme='dark']) .fact[data-own='true'],
-:global(:root.dark) .shares li,
-:global(:root.dark) .neighbours li,
-:global(:root.dark) .fact[data-own='true'] {
-  --zone: hsl(var(--h, 210) 38% 62%);
+@media screen {
+  :global(:root[data-theme='dark']) .shares li,
+  :global(:root[data-theme='dark']) .neighbours li,
+  :global(:root[data-theme='dark']) .fact[data-own='true'],
+  :global(:root.dark) .shares li,
+  :global(:root.dark) .neighbours li,
+  :global(:root.dark) .fact[data-own='true'] {
+    --zone: hsl(var(--h, 210) 38% 62%);
+  }
 }
 
 .swatch {

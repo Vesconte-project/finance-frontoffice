@@ -3,13 +3,10 @@ import test from 'node:test'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { signedStep } from '../lib/instruments/parts'
 import { treemapLayout } from '../lib/instruments/treemap'
-import { countryCompanies, marketFrame, RETURN_PERIODS } from '../lib/qa/instruments/country'
-import { QAWLD } from '../lib/qa/instruments/fund'
-import { QABND } from '../lib/qa/instruments/fund-bond'
-import { SP500 } from '../lib/qa/instruments/index-fund'
+import { countryCompanies, marketFrame, RETURN_PERIODS } from '../lib/instruments/examples/country'
+import { SP500 } from '../lib/instruments/examples/index-fund'
 
 const MAPS: [string, readonly TreemapGroup[]][] = [
-  ...[QAWLD, QABND].flatMap(({ inside, identity }) => Object.entries(inside).map(([money, { groups }]): [string, readonly TreemapGroup[]] => [`${identity.code} ${money}`, groups])),
   ...Object.entries(SP500.map).flatMap(([money, { groups }]) => Object.entries(groups).map(([key, value]): [string, readonly TreemapGroup[]] => [`S&P 500 ${money} ${key}`, value])),
 ]
 const FRAMES = (['portugal', 'japan'] as const).flatMap((slug) => countryCompanies(slug, { currency: 'EUR', beside: null, known: null }).dates.flatMap((date) => RETURN_PERIODS.map(({ key }) => ({ words: `${slug} ${date} ${key}`, ...marketFrame(slug, 'EUR', date, key) }))))
@@ -33,5 +30,4 @@ test('sectors drawn as one have their weight and return together', () => {
 
 test('the shades of a map tell a small return from a large one', () => {
   assert.notEqual(signedStep(4, 10), signedStep(10, 10))
-  for (const [money, { groups, strong }] of Object.entries(QABND.inside)) assert.ok(new Set(groups.flatMap((group) => group.members.map((member) => signedStep(member.change ?? 0, strong!)))).size > 2, money)
 })

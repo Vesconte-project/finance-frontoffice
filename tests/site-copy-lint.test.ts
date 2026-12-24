@@ -179,6 +179,13 @@ const entries = Object.entries(STATE_COPY) as Array<[StateId, StateCopy]>
 const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.description, entry.primary, entry.secondary, entry.fallback, entry.note].filter((text): text is string => Boolean(text))
 
 const DELETE_CONFIRM: ReadonlySet<string> = new Set(['lab.run.delete-confirm', 'lab.thesis.delete-confirm'])
+/** Asked before something leaves the account: nothing brings it back as it was. */
+const ACCOUNT_CONFIRM: ReadonlySet<string> = new Set([
+  'account.email.remove-confirm', 'account.email.remove-unverified-confirm', 'account.devices.others-confirm',
+  'account.google.unlink-confirm', 'account.google.unlink-unfinished-confirm', 'account.key.remove-confirm',
+])
+/** Asked before an act that can be undone, because it changes at once what an app outside this site can read. */
+const REVERSIBLE_CONFIRM: ReadonlySet<string> = new Set(['account.connection.block-confirm', 'account.connection.allow-confirm'])
 
 test('every state fits the PromptPanel budgets', () => {
   const problems: string[] = []
@@ -194,6 +201,8 @@ test('every state fits the PromptPanel budgets', () => {
       check(id, words(entry.description).length <= 14, `description "${entry.description}" is over 14 words`)
       check(id, words(entry.description).join(' ').toLowerCase() !== words(entry.title).join(' ').toLowerCase(), 'description repeats the title')
     }
+    // Every state says what to press next. The one exception starts in the reader's own AI app.
+    check(id, entry.primary !== undefined || id === 'account.connections.empty', 'no primary action')
     for (const action of [entry.primary, entry.secondary, entry.fallback].filter((text): text is string => Boolean(text))) {
       const count = words(action).length
       check(id, count >= 1 && count <= 3, `action "${action}" is ${count} words (1–3)`)
@@ -230,13 +239,18 @@ test('the catalog has one entry for every status on every surface, and no route 
     }
   }
   // A warning sits in a block that rendered: inline only, and it has entries. A dialog asks
-  // only before an act done once: opening the hold-out (2026-12-04), and proposing a model to
+  // before an act that cannot be taken back: opening the hold-out (2026-12-04), and proposing a model to
   // Vesconte with consent or withdrawing it, which is final (F5.1, 2026-12-04).
-  // Deleting a run or a thesis is final too (founder, 2026-12-07).
-  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', ...DELETE_CONFIRM])
+  // Deleting a run or a thesis is final too (founder, 2026-12-07). So is what leaves the account:
+  // an address, a way in, the other sessions, a key (2026-12-22). `REVERSIBLE_CONFIRM` names the only
+  // two questions before an act that can be undone, and says why they are asked.
+  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', ...DELETE_CONFIRM, ...ACCOUNT_CONFIRM])
   const warnings = entries.filter(([, entry]) => entry.status === 'warning')
   assert.ok(warnings.length > 0, 'inline/warning has no entry')
-  for (const [id, entry] of warnings) assert.equal(entry.surface, ONCE.has(id) ? 'dialog' : 'inline', `${id}: a warning is inline only`)
+  for (const [id, entry] of warnings) assert.equal(entry.surface, ONCE.has(id) || REVERSIBLE_CONFIRM.has(id) ? 'dialog' : 'inline', `${id}: a warning is inline only`)
+  // Each of the two is the way back from the other, and says what changes for the app.
+  assert.deepEqual([...REVERSIBLE_CONFIRM].filter((id) => ONCE.has(id)), [])
+  for (const id of REVERSIBLE_CONFIRM) assert.match(STATE_COPY[id as StateId].title, /^(Block|Allow) this app/, id)
   // An overlay pictures a block that exists but is gated: invite or locked, never an error or an empty block.
   const overlays = entries.filter(([, entry]) => entry.surface === 'overlay')
   assert.ok(overlays.some(([, entry]) => entry.status === 'locked'), 'overlay/locked has no entry')

@@ -1,0 +1,65 @@
+.contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.contents a:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 6px;
+}
+
+.contents a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Beside the plan there, so it is in sight already. */
+@media (min-width: 75rem) {
+  .contents [data-panel='appearance'] {
+    display: none;
+  }
+}
+
+/* The width of the panels under it, from one edge to the other. */
+@media (max-width: 47.99rem) {
+  .contents ul {
+    justify-content: space-between;
+    gap: 0 12px;
+  }
+
+  .contents a {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .contents li:first-child a {
+    justify-content: flex-start;
+  }
+
+  .contents li:last-child a {
+    justify-content: flex-end;
+  }
+
+  /* Before the script runs and after it, the order of the panels (HouseAccount). */
+  .contents [data-panel='security'] {
+    order: -1;
+  }
+}

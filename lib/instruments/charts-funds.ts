@@ -10,53 +10,6 @@ import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
 export type DotMeasure = { key: string; label: string; unit: InstrumentUnit; signed?: boolean; /** Both ends of its scale. */ from: number; to: number }
 export type DotItem = { key: string; name: string; code?: string; href?: string; /** One per measure. */ values: readonly (number | null)[]; missing?: string }
 
-/* ---------- TraitStrips ---------- */
-
-export type TraitStrip = {
-  key: string
-  label: string
-  /** The words at the two ends: "Small", "Large". */
-  ends: readonly [low: string, high: string]
-  /** Share of the parent market's companies in each step from low to high, in percent. */
-  spread: readonly number[]
-  /** Where the middle company stands, 0 to 1. */
-  middle: number
-  middleText: string
-  /** By fund key: its place, 0 to 1, and its figure as written. */
-  places: Readonly<Record<string, { at: number; text: string }>>
-}
-
-/* ---------- PayoutRun ---------- */
-
-export type PayoutSource = {
-  key: string
-  name: string
-  href?: string
-  /** The day it goes ex-dividend. */
-  date: InstrumentDate
-  /** What it adds to one share of the fund, in cents. */
-  cents: number
-  /** Many small ones on one day, together. */
-  rest?: boolean
-}
-
-export type PayoutQuarter = {
-  key: string
-  /** "Dec to Mar 2027". */
-  label: string
-  from: InstrumentDate
-  to: InstrumentDate
-  sources: readonly PayoutSource[]
-  /** The running total on each day one is added, in cents. */
-  running: readonly SeriesPoint[]
-  /** What they add up to, in cents. */
-  gathered: number
-  /** What the fund then paid, in cents, and when; null before it has. */
-  paid: { cents: number; date: InstrumentDate } | null
-  /** The fund's next ex-dividend day, when announced. */
-  due?: InstrumentDate
-}
-
 /* ---------- MemberChanges ---------- */
 
 export type MemberChange = {
@@ -101,8 +54,12 @@ export type OverlapPeer = {
   href?: string
   /** Weight both hold in the same companies, in percent of each. */
   shared: number
-  /** How many companies are in both. */
+  /** The day of its list, when it is far from the other's. */
+  listed?: InstrumentDate
+  /** How many holdings are in both. */
   names: number
+  /** Who issued every bond among the largest, when it is one: their names then leave it out. */
+  issuer?: string
   /** The largest of them, with the weight each side gives. */
   largest: readonly { key: string; name: string; href?: string; own: number; other: number }[]
 }
@@ -120,6 +77,8 @@ export type MemberRow = {
   key: string
   name: string
   code?: string
+  /** What else a search finds it by: who issued a bond. */
+  also?: string
   href?: string
   weight: number
   /** By column key: a number, a word, or null with its reason in `missing`. */
@@ -134,6 +93,31 @@ export type MemberColumn = {
   /** Shown only from a wide table on; a narrow one opens a row to read it. */
   unit?: InstrumentUnit
   signed?: 'price' | 'neutral'
+  /** Its values are days, written "Feb 2055" and put in order by time, the nearest first. */
+  date?: boolean
   /** The reader can keep one of its values: a sector, a country, a grade. */
   filter?: boolean
+  /** Stands right after the name, before the weight: it is part of what the row is. */
+  beside?: boolean
+}
+
+/** What a cell says when its value is not known: also one of the values a filter keeps. */
+export const NOT_KNOWN = 'Not known'
+
+/**
+ * Those a table does not list, from all of them and the ones it does: a filter's count and weight are then
+ * the group's, however many rows have arrived. `keys` are the columns with a filter.
+ */
+export function othersOf(all: readonly MemberOthers[], listed: readonly MemberRow[], keys: readonly string[]): MemberOthers[] {
+  const id = (cells: Readonly<Record<string, unknown>>) => JSON.stringify(keys.map((key) => cells[key] ?? NOT_KNOWN))
+  const left = new Map<string, { cells: Readonly<Record<string, string>>; count: number; weight: number }>()
+  for (const group of all) {
+    const held = left.get(id(group.cells))
+    left.set(id(group.cells), { cells: group.cells, count: (held?.count ?? 0) + group.count, weight: (held?.weight ?? 0) + group.weight })
+  }
+  for (const row of listed) {
+    const group = left.get(id(row.cells))
+    if (group) { group.count -= 1; group.weight -= row.weight }
+  }
+  return [...left.values()].filter((group) => group.count > 0)
 }

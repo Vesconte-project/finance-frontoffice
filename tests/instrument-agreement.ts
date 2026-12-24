@@ -4,7 +4,7 @@ import type { Connection, InstrumentChange, InstrumentIdentity, InstrumentSeries
 
 /**
  * What an example page says, checked against its own series. The sums are done again here
- * rather than with lib/qa/instruments/derive.ts, so a mistake there is caught too.
+ * rather than with lib/instruments/examples/derive.ts, so a mistake there is caught too.
  */
 export type ExamplePage = {
   identity: InstrumentIdentity

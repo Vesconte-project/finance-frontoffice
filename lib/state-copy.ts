@@ -20,9 +20,13 @@ import { HISTORY_YEARS } from './statement-period'
  * What kind of moment it is. Each status has its own glyph, colour and motion.
  * `warning` (2026-12-03): the block rendered, but a check on it does not hold, so
  * read its figures with that in mind. Ink, not red: nothing failed to load and
- * nothing is a loss. Inline, except the dialog asked before an act that can be done
- * only once: opening the hold-out (`lab.run.holdout-confirm`, 2026-12-04), proposing a
- * model with consent and withdrawing it (`lab.model.*-confirm`, F5.1).
+ * nothing is a loss. Inline, except the question asked in a dialog before an act. Most of
+ * those acts cannot be taken back: opening the hold-out (`lab.run.holdout-confirm`,
+ * 2026-12-04), proposing a model with consent and withdrawing it (`lab.model.*-confirm`,
+ * F5.1), and an address, a way in, the other sessions or a key leaving the account
+ * (`account.*-confirm`, 2026-12-22). Two can: blocking an AI app and allowing it again
+ * (`account.connection.*-confirm`). They ask because each changes at once what an app
+ * outside this site can read.
  */
 export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
@@ -46,8 +50,8 @@ export type StateCopy = {
   title: string
   /** At most one sentence of 14 words or fewer; leave it out if it adds nothing. */
   description?: string
-  /** 1–3 words, a verb that says what happens. */
-  primary: string
+  /** 1–3 words, a verb that says what happens. Left out only where there is nothing to press. */
+  primary?: string
   /** At most one secondary action, 1–3 words. Never "Close" in a dialog: its ✕ closes it. */
   secondary?: string
   /**
@@ -115,7 +119,7 @@ export const STATE_COPY = {
     title: '{ticker} wasn’t saved',
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
-    where: 'Company page: the star, when saving fails',
+    where: 'Company page: the star, when saving fails; /dashboard/watchlist: Undo, when it fails',
   },
   'watchlist.remove.failed': {
     status: 'error',
@@ -124,7 +128,7 @@ export const STATE_COPY = {
     title: '{ticker} wasn’t removed',
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
-    where: 'Company page: the filled star, when removing fails',
+    where: 'Company page: the filled star, when removing fails; /dashboard/watchlist: Remove from watchlist, when it fails',
   },
   'account.billing.failed': {
     status: 'error',
@@ -243,13 +247,30 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/alerts, when the inbox cannot be read',
   },
+  'companies.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Companies didn’t load',
+    primary: 'Try again',
+    where: '/companies, when the figures cannot be read',
+  },
+  'companies.failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Companies didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: '/companies, when the figures cannot be read and the answer says when to ask again',
+  },
   'alerts.unpublished': {
     status: 'empty',
     surface: 'inline',
     statusLabel: 'Being built',
     title: 'Alerts aren’t open yet',
     primary: 'Open theses',
-    where: '/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
+    where: '/alerts: the timeline column, when the inbox is not served (404); tested theses show beside it as quiet sources',
   },
   'alerts.new': {
     status: 'empty',
@@ -259,7 +280,7 @@ export const STATE_COPY = {
     title: 'No alerts yet',
     description: 'Watch a tested thesis to hear when its evidence moves.',
     primary: 'Test a thesis',
-    where: '/alerts, on an account with no theses and no panels',
+    where: '/alerts, on an account with no theses',
   },
 
   // Inline: one block failed or is gated; the rest of the page works.
@@ -422,64 +443,6 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/account/plan: the plan block, when the account read fails',
   },
-  'account.plan.free': {
-    status: 'invite',
-    surface: 'inline',
-    statusLabel: 'Pro plan',
-    title: 'Research, rankings and Model Lab',
-    primary: 'See plans',
-    where: '/account/plan on a Free account: what Pro opens, with one point per plan row',
-  },
-
-  // ---------- Model Lab · panels unit (panels.empty, lab.panels.*) ----------
-  // Owned by the Model Lab panels unit (2026-12-01): /lab/panels, /new and /[id].
-  // A tab whose read fails uses the home unit's lab.error.<code>.inline entries.
-  'panels.empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No panels yet',
-    description: 'Combine tested models into one panel.',
-    primary: 'Build a panel',
-    where: '/lab/panels with no panel, when the account has tested models to combine',
-  },
-  'lab.panels.empty.no-models': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No panels yet',
-    description: 'Test a thesis first, then combine the tested models.',
-    primary: 'Test a thesis',
-    where: '/lab/panels with no panel and no tested model to build one from',
-  },
-  'lab.panels.library-empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No tested models yet',
-    description: 'Test a thesis to add its model here.',
-    primary: 'Test a thesis',
-    where: '/lab/panels/new: the models block, when the library is empty',
-  },
-  'lab.panels.create.failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Panel wasn’t created',
-    description: 'Your choices are kept on this page.',
-    primary: 'Try again',
-    where: '/lab/panels/new: right after Create panel fails',
-  },
-  'lab.panels.save.failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Changes weren’t saved',
-    description: 'Your changes are kept on this page.',
-    primary: 'Try again',
-    where: '/lab/panels/[id]: right after Save rule or Save alerts fails',
-  },
-  // ---------- end of the panels unit's block ----------
 
   'company.failed': {
     status: 'error',
@@ -523,7 +486,32 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No prices for {ticker}',
     primary: 'Open fundamentals',
-    where: 'Company page: the price chart, when the company has no price history',
+    where: 'Company page: the price chart, when the company or the fund has no price history',
+  },
+  'company.figures.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figures for {ticker}',
+    primary: 'Open fundamentals',
+    where: 'Company page: the figures under the price chart, for a company that is not among those that have them',
+  },
+  'company.figures.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} figures didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the figures under the price chart, when they cannot be read',
+  },
+  'company.figures.failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} figures didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: 'Company page: the figures under the price chart, when the answer says when to ask again',
   },
   'calendar.failed': {
     status: 'error',
@@ -623,6 +611,23 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/dashboard/watchlist, when the list itself fails',
   },
+  'watchlist.figures-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Figures didn’t load',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, over the list, when the figures cannot be read',
+  },
+  'watchlist.figures-failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Figures didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, over the list, when the figures cannot be read and the answer says when to ask again',
+  },
   'watchlist.scores-failed': {
     status: 'error',
     surface: 'inline',
@@ -718,7 +723,7 @@ export const STATE_COPY = {
   // ---------- Model Lab · home unit (lab.*) ----------
   // Owned by the Model Lab home unit (foundation, 2026-12-01). Other Model Lab
   // units keep their words in their own blocks: lab.thesis.*, lab.results.*,
-  // lab.run.*, lab.panels.*, lab.composer.*.
+  // lab.run.*, lab.composer.*.
 
   // The Lab frame, when the Model Lab is not served at all.
   'lab.unpublished': {
@@ -1066,23 +1071,7 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/**: one block, any other failed read',
   },
-  // The home unit's screens: /lab and /lab/review.
-  'lab.home.filtered': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No theses match',
-    primary: 'Clear filters',
-    where: '/lab: the list, when the search, checks or status filter leaves nothing',
-  },
-  'lab.home.alerts.failed': {
-    status: 'error',
-    surface: 'inline',
-    statusLabel: 'Error',
-    title: 'Alerts didn’t load',
-    primary: 'Try again',
-    where: '/lab: the "Since you last looked" column, when the inbox read fails (not when it is not served)',
-  },
+  // The home unit's screens: /lab/review.
   'lab.admin.shared.empty': {
     status: 'empty',
     surface: 'inline',
@@ -1236,32 +1225,6 @@ export const STATE_COPY = {
     primary: 'Test again',
     secondary: 'Open run',
     where: '/lab/theses/[id], Latest run block: evidence status expired',
-  },
-  'lab.thesis.notes-empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No notes yet',
-    primary: 'Write a note',
-    where: '/lab/theses/[id], Notes block, before the first note',
-  },
-  'lab.thesis.note-failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Note didn’t save',
-    description: 'Your text is still in the box.',
-    primary: 'Try again',
-    where: '/lab/theses/[id], Notes block, right after Save note fails',
-  },
-  'lab.thesis.watch-failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Settings didn’t save',
-    description: 'The previous settings stay on.',
-    primary: 'Try again',
-    where: '/lab/theses/[id], Schedule and triggers block, right after a change fails to save',
   },
   'lab.thesis.share-failed': {
     status: 'error',
@@ -1801,13 +1764,199 @@ export const STATE_COPY = {
     where: '/lab/new, Stocks step: resolving a rule kind failed',
   },
   // ---------- end of lab.composer.* (composer unit) ----------
+
+  // ---------- Account page (account.*) ----------
+  // Its parts (components/account/parts) draw these; the page's other words are in lib/account/copy.ts.
+  // Asked before an act that ends a way in, a session or an app's access, or gives that access back.
+  'account.email.remove-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'Email',
+    title: 'Remove this email',
+    description: 'You can no longer sign in with {name}.',
+    primary: 'Remove email',
+    secondary: 'Keep it',
+    where: 'Account, emails: right after Remove is pressed on an address',
+  },
+  'account.email.remove-unverified-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'Email',
+    title: 'Remove this email',
+    description: '{name} leaves your account.',
+    primary: 'Remove email',
+    secondary: 'Keep it',
+    where: 'Account, emails: Remove on an address that was never verified',
+  },
+  'account.devices.others-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'Devices',
+    title: 'Sign out {count}',
+    description: 'This device stays signed in.',
+    primary: 'Sign out',
+    secondary: 'Cancel',
+    where: 'Account, devices: right after Sign out everywhere else is pressed',
+  },
+  'account.google.unlink-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'Google',
+    title: 'Unlink Google',
+    description: 'Your password still signs you in.',
+    primary: 'Unlink',
+    secondary: 'Keep it',
+    where: 'Account, ways in: right after Unlink is pressed, when a password is set',
+  },
+  'account.google.unlink-unfinished-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'Google',
+    title: 'Unlink Google',
+    description: 'This link was never finished.',
+    primary: 'Unlink',
+    secondary: 'Keep it',
+    where: 'Account, ways in: Unlink on a Google link that did not finish',
+  },
+  'account.connection.block-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'AI app',
+    title: 'Block this app',
+    description: '{name} stops reading Vesconte until you allow it again.',
+    primary: 'Block',
+    secondary: 'Cancel',
+    where: 'Account, AI: right after Block is pressed on a connection',
+  },
+  'account.connection.allow-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'AI app',
+    title: 'Allow this app again',
+    description: 'This accepts again every permission {name} still holds.',
+    primary: 'Allow again',
+    secondary: 'Cancel',
+    where: 'Account, AI: right after Allow again is pressed on a blocked connection',
+  },
+  'account.key.remove-confirm': {
+    status: 'warning',
+    surface: 'dialog',
+    statusLabel: 'Confirm',
+    section: 'API key',
+    title: 'Remove your {name} API key',
+    description: 'It still works at {name} until you revoke it there.',
+    primary: 'Remove key',
+    secondary: 'Keep it',
+    where: 'Account, AI: right after Remove is pressed on a saved key',
+  },
+
+  // A press that did not go through.
+  'account.google.no-password': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Password needed',
+    section: 'Google',
+    title: 'Set a password first',
+    description: 'Then you can unlink Google.',
+    primary: 'Set password',
+    where: 'Account, ways in: right after Unlink is pressed, when no password is set',
+  },
+  'account.primary.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    section: 'Email',
+    title: 'Your primary email didn’t change',
+    primary: 'Try again',
+    where: 'Account, emails: Make primary, when it fails',
+  },
+  'account.google.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    section: 'Google',
+    title: 'Google wasn’t linked',
+    primary: 'Try again',
+    where: 'Account, ways in: Link Google, when it fails',
+  },
+  'account.device.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    section: 'Devices',
+    title: 'The device is still signed in',
+    primary: 'Try again',
+    where: 'Account, devices: Sign out on one device, when it fails',
+  },
+  'account.sign-out.failed': {
+    status: 'error',
+    surface: 'dialog',
+    statusLabel: 'Error',
+    section: 'Account',
+    title: 'You are still signed in',
+    primary: 'Try again',
+    where: 'Account: Sign out, when it fails',
+  },
+
+  // A block whose read failed or holds nothing.
+  'account.devices.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Your devices didn’t load',
+    primary: 'Try again',
+    where: 'Account, devices: the list, when the read fails or comes back without this device',
+  },
+  'account.connections.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Your AI apps didn’t load',
+    primary: 'Try again',
+    where: 'Account, AI: the app block, when its read fails',
+  },
+  'account.keys.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Your API keys didn’t load',
+    primary: 'Try again',
+    where: 'Account, AI: the key block, when its read fails',
+  },
+  'account.connections.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No app has signed in',
+    where: 'Account, AI: the app block before the first connection',
+  },
+  'account.keys.empty': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No API key saved',
+    primary: 'Add API key',
+    where: 'Account, AI: the key block before the first key',
+  },
+  // ---------- end of the account page's block ----------
 } as const satisfies Record<string, StateCopy>
 
 export type StateId = keyof typeof STATE_COPY
+/** The states with something to press: every one but an account no AI app has signed in to, which starts in the app. */
+export type ActionStateId = { [Id in StateId]: (typeof STATE_COPY)[Id] extends { primary: string } ? Id : never }[StateId]
 
 export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string; sector?: string }
 
-export type ResolvedStateCopy = Omit<StateCopy, 'where'> & { id: StateId }
+export type ResolvedStateCopy = Omit<StateCopy, 'where' | 'primary'> & { id: StateId; primary: string }
+/** The same, for a state that may have nothing to press. */
+export type ResolvedAnyStateCopy = Omit<ResolvedStateCopy, 'primary'> & Pick<StateCopy, 'primary'>
 
 function fill(text: string, params: StateParams): string {
   return text.replace(/\{(ticker|count|list|name|wait|sector)\}/g, (match, key: keyof StateParams) => {
@@ -1818,7 +1967,9 @@ function fill(text: string, params: StateParams): string {
 }
 
 /** The catalog entry with its placeholders filled. A missing value throws, never prints a placeholder. */
-export function stateCopy(id: StateId, params: StateParams = {}): ResolvedStateCopy {
+export function stateCopy(id: ActionStateId, params?: StateParams): ResolvedStateCopy
+export function stateCopy(id: StateId, params?: StateParams): ResolvedAnyStateCopy
+export function stateCopy(id: StateId, params: StateParams = {}): ResolvedAnyStateCopy {
   const { where: _where, ...entry } = STATE_COPY[id] as StateCopy
   void _where
   return {
@@ -1835,15 +1986,16 @@ export const PROMPT_STATUSES: readonly PromptStatus[] = ['invite', 'locked', 'er
 export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inline', 'overlay']
 
 /* ---------- Account: deletion request (founder FV-21, 2026-12-01) ----------
- * Not a state, so no PromptPanel: the Security tab's own row, in place of
- * Clerk's self-serve delete. Deleting the Clerk user alone left a paid plan
- * billing and the account's data in place, so the reader asks support.
+ * Not a state, so no PromptPanel: the row of the account page while the backend
+ * does not delete accounts, or refuses this one. Never Clerk's self-serve delete:
+ * deleting the Clerk user alone left a paid plan billing and the account's data in
+ * place. The words of the deletion itself are in `lib/account/copy.ts`.
  * `{email}` is the support address; the subject and body name the account ID
- * only. Budgets: title and button 1–3 words, the line one sentence. */
+ * only. One month to answer is what the GDPR asks. Budgets: title and button 1–3 words, the line one sentence. */
 export const ACCOUNT_DELETION_COPY = {
   title: 'Delete account',
   action: 'Request deletion',
-  line: 'Opens an email to {email} with your account ID.',
+  line: 'Opens an email to {email}, answered within one month.',
   subject: 'Delete my Vesconte account ({id})',
   body: 'Account ID: {id}',
 } as const

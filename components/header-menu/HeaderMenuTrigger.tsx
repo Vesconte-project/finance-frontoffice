@@ -23,7 +23,7 @@ export default function HeaderMenuTrigger({
   className?: string
   /** Accessible name, when the visible content is not text. */
   label?: string
-  /** A fixed name for usage events, for a control whose accessible name holds personal data. */
+  /** The name click capture records in place of the words, for a label that holds the reader's own. */
   analyticsId?: string
   children: ReactNode
 }) {

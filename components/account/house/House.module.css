@@ -1,0 +1,111 @@
+/*
+ * One page on the living sky. The stage runs up under the site's header, as the Lab's does, and
+ * out to both edges; the panels stand on the site's 1400 px column, twelve columns wide.
+ */
+.stage {
+  --margin: 24px;
+  --picture: 112px;
+  --under-header: 72px;
+  --opening-top: 28px;
+  --opening-foot: 28px;
+  /* The space inside every panel, from its edge to its words. */
+  --room: 28px;
+  position: relative;
+  isolation: isolate;
+  margin-top: -72px;
+  padding-top: var(--under-header);
+}
+
+.house {
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 0 var(--margin) 64px;
+}
+
+/* The panels are solid and the sky runs on between them: its lines pass through every joint. */
+.courses {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+/* Five subjects, five sizes, the same for every account, so nothing changes place as the reads arrive. */
+@media (min-width: 75rem) {
+  .courses {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .plan {
+    grid-column: span 9;
+  }
+
+  .appearance {
+    grid-column: span 3;
+  }
+
+  .security {
+    grid-column: 1 / -1;
+  }
+
+  .connections {
+    grid-column: span 8;
+  }
+
+  .data {
+    grid-column: span 4;
+  }
+
+  /* Rows of an app or a key take the panel's whole width. */
+  .courses[data-course='wide'] :is(.connections, .data) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .stage {
+    --margin: 20px;
+    --picture: 84px;
+    --under-header: 66px;
+    --opening-top: 12px;
+    --opening-foot: 4px;
+    --room: 20px;
+  }
+
+  .courses {
+    gap: 12px;
+  }
+
+  .house {
+    padding-bottom: 40px;
+  }
+
+  /* Before the script runs and after it, the same order (HouseAccount). */
+  .plan {
+    order: 1;
+  }
+
+  .security {
+    order: 2;
+  }
+
+  .appearance {
+    order: 3;
+  }
+
+  .connections {
+    order: 4;
+  }
+
+  .data {
+    order: 5;
+  }
+}
+
+@media (max-width: 22rem) {
+  .stage {
+    --margin: 14px;
+    --room: 16px;
+  }
+}

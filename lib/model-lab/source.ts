@@ -7,15 +7,6 @@ import type {
   Draft,
   HoldOutOutcome,
   KeepOutcome,
-  LibraryModel,
-  Note,
-  PanelAlerts,
-  PanelDraft,
-  PanelEvidence,
-  PanelSummary,
-  PanelToday,
-  PipelineKind,
-  PipelineView,
   Quote,
   Run,
   TestResults,
@@ -24,7 +15,6 @@ import type {
   ThesisSummary,
   VariantDetail,
   Viewer,
-  WatchSettings,
 } from './contract'
 import type { LabReadModels } from './read-models'
 import type { PredictionSeries } from './confidence'
@@ -36,19 +26,6 @@ import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from '.
 import type { ModelDaily, PanelPreview } from './daily'
 import type { RemovalOutcome, RemovalTarget } from './removals'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
-
-export type PanelPatch = Readonly<{
-  name?: string
-  memberRunIds?: readonly string[]
-  rule?: PanelSummary['rule']
-  agreementNeeded?: number
-  below?: PanelSummary['below']
-  holdDays?: number
-  quietDays?: number
-  weeklyCap?: number
-  alerts?: Partial<PanelSummary['alerts']>
-  channels?: PanelSummary['channels']
-}>
 
 /**
  * Everything the Model Lab pages and routes need. The platform API implements it
@@ -75,8 +52,6 @@ export interface ModelLabSource extends LabReadModels {
   predictionSeries(testId: string, variantId: string, symbol?: string | null): Promise<PredictionSeries>
   /** Two of this account's runs: four comparability facts, the settings that differ, and A − B only when comparable. */
   compareRuns(a: CompareRef, b: CompareRef): Promise<RunComparison>
-  addNote(thesisId: string, text: string): Promise<Note>
-  updateWatch(thesisId: string, watch: WatchSettings): Promise<WatchSettings>
   /** Admins only, and only for their own thesis. */
   shareThesis(thesisId: string): Promise<ThesisSummary>
   /** Keep one variant as the thesis's standing (B2.6). A refusal is an answer with its closed reason, not an error. */
@@ -91,18 +66,10 @@ export interface ModelLabSource extends LabReadModels {
   getRun(runId: string): Promise<Run>
   cancelRun(runId: string): Promise<Run>
 
-  listPanels(): Promise<readonly PanelSummary[]>
-  getPanel(id: string): Promise<PanelSummary>
-  createPanel(draft: PanelDraft): Promise<PanelSummary>
-  updatePanel(id: string, patch: PanelPatch): Promise<PanelSummary>
-  panelToday(id: string): Promise<PanelToday>
-  panelEvidence(id: string): Promise<PanelEvidence>
-  panelAlerts(id: string): Promise<PanelAlerts>
-  libraryModels(): Promise<readonly LibraryModel[]>
   /**
    * BE-42: which of the viewer's kept models can join a panel together, and with `modelId`
-   * (member 1) which facts each one shares with it. Not served yet (flag off, or an older
-   * backend's 404) reads as `{ state: 'not_yet' }`, never an empty list.
+   * (member 1) which facts each one shares with it. Not served (an older backend's `not_yet`
+   * or 404) reads as `{ state: 'not_yet' }`, never an empty list.
    */
   panelJoin(modelId?: string | null): Promise<PanelJoin>
   /** Our ratings and their weights (Models "Our ratings"). Not served: every part null. */
@@ -132,7 +99,6 @@ export interface ModelLabSource extends LabReadModels {
   adminShared(): Promise<readonly SharedThesis[]>
   adminCandidates(): Promise<CandidateList>
   adminCandidate(candidateId: string): Promise<CandidateReview>
-  adminPipeline(kind: PipelineKind): Promise<PipelineView>
 
   /**
    * BE-40 "Used by": which of the viewer's kept models use each feature, in one read (all

@@ -101,7 +101,7 @@ test('the draft block: only while on and enabled; only narrowed settings of the 
   assert.deepEqual(searchBlock(search, state, hyper, catalogue, ['gbm']), { catalogue: 1, budget: 40, space: { 'gbm.max_depth': { min: 4, max: 6 } } })
   assert.deepEqual(searchBlock(search, ON, hyper, catalogue, ['gbm']), { catalogue: 1, budget: 20, space: {} })
   assert.equal(searchBlock(search, { ...state, on: false }, hyper, catalogue, ['gbm']), null)
-  // SEARCH_ENABLED off (today): nothing is sent, whatever the reader did.
+  // Served off (its feature closed in the backend's catalogue): nothing is sent, whatever the reader did.
   assert.equal(searchBlock(served(), state, hyper, catalogue, ['gbm']), null)
   assert.equal(searchBlock(null, state, hyper, catalogue, ['gbm']), null)
   assert.equal(searchBlock(search, state, hyper, null, ['gbm']), null)

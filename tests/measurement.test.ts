@@ -33,6 +33,6 @@ test('the only outside analytics code is the session recorder behind the same sw
 test('what a reader types and who they are never become an event', () => {
   assert.doesNotMatch(read('components/search/TickerSearchCombobox.tsx'), /trackEvent\('search_query', \{\s*query:/)
   // The account button's accessible name holds the reader's email; a fixed id names it instead.
-  assert.match(read('components/HeaderAccountControl.tsx'), /analyticsId="header_account"/)
+  assert.match(read('components/HeaderAccountControl.tsx'), /analyticsId="header_account_menu"/)
   assert.match(read('components/header-menu/HeaderMenuTrigger.tsx'), /data-analytics-id=\{analyticsId\}/)
 })

@@ -13,7 +13,7 @@ import {
   HeaderSearchTrigger,
   openSearchFromTrigger,
 } from '@/components/header-menu/HeaderSearchDisclosure'
-import { HEADER_LINKS, HEADER_MENUS, accountMenu, visitorMenus, type HeaderMenuData } from '@/components/header-menu/header-menus'
+import { HEADER_LINKS, HEADER_MENUS, accountMenu, siteMenus, type HeaderMenuData } from '@/components/header-menu/header-menus'
 import { useFeatureLinks } from '@/components/header-menu/feature-links'
 import { useHeaderDisclosure } from '@/components/header-menu/useHeaderDisclosure'
 import { cn } from '@/lib/utils'
@@ -36,30 +36,34 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
   const searchFieldRef = useRef<HTMLDivElement>(null)
 
   const menus = useMemo<HeaderMenuData[]>(() => {
-    if (!isSignedIn) return visitorMenus(links)
+    if (!isSignedIn) return siteMenus(links, false)
     const identity = user?.primaryEmailAddress?.emailAddress ?? user?.username ?? undefined
     // The same mark the account trigger draws (HeaderAccountControl).
     const initial = (user?.firstName ?? identity ?? 'Account').trim().charAt(0).toUpperCase()
     const imageUrl = user?.hasImage && user.imageUrl ? user.imageUrl : undefined
-    return [...HEADER_MENUS, accountMenu(identity, { initial, imageUrl }, links)]
+    return [...siteMenus(links, true), accountMenu(identity, { initial, imageUrl }, links)]
   }, [isSignedIn, user, links])
 
   const { openKey, stage, toggle, close } = useHeaderDisclosure({ menus, rowRef, panelRef })
   const searchOpen = openKey === SEARCH_KEY
   const menuOpen = !!openKey && !searchOpen
 
-  // The menu that lists the destinations behind a feature asks for them while it is open.
-  const linksMenu = isSignedIn ? 'account' : 'today'
+  // Both menus list destinations behind a feature. Each opening, a switch from one to the other
+  // included, asks for them until there is an answer.
   useEffect(() => {
-    if (openKey === linksMenu) askLinks()
-  }, [openKey, linksMenu, askLinks])
+    if (menuOpen) askLinks()
+  }, [openKey, menuOpen, askLinks])
 
   // Closing the search by any route (Cancel, outside tap, a menu) drops the
-  // keyboard with it.
+  // keyboard with it. Only closing: the tap that opens it gives it the cursor
+  // before this runs for the page's first render.
   useEffect(() => {
-    if (searchOpen) return
-    const active = document.activeElement
-    if (active instanceof HTMLElement && searchFieldRef.current?.contains(active)) active.blur()
+    const field = searchFieldRef.current
+    if (!searchOpen || !field) return
+    return () => {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && field.contains(active)) active.blur()
+    }
   }, [searchOpen])
 
   // A pick on the atlas or a ranking stays on the page, so no navigation closes the compact search: close it here.

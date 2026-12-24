@@ -1,22 +1,23 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
+import { useShownTabs } from '@/components/instruments/OfferedChoices'
 import { ResearchTabBar } from '@/components/stocks/StockResearchNav'
 import { ResearchTabSwipe } from '@/components/stocks/TickerTabSwipe'
 import { ResearchLoading } from '@/components/stocks/TickerResearchLoading'
 import { offersChoice } from '@/lib/choice'
-import { INSTRUMENT_KINDS, instrumentTabs, type InstrumentKind } from '@/lib/instruments/kinds'
+import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 
-/** An instrument's tab row, from `lib/instruments/kinds.ts`. Usage: through `InstrumentFrame`. */
-export default function InstrumentTabs({ kind, name, basePath, without }: { kind: InstrumentKind; name: string; basePath: string; without?: readonly string[] }) {
-  const tabs = instrumentTabs(kind, without)
+/** An instrument's tab row; a page with one tab has none. Usage: through `InstrumentFrame`. */
+export default function InstrumentTabs({ name, basePath }: { name: string; basePath: string }) {
+  const tabs = useShownTabs()
   if (!offersChoice(tabs)) return null
   return <ResearchTabBar items={tabs} basePath={basePath} analyticsSurface="instrument_nav" revealFocused aria-label={`${name} pages`} />
 }
 
 /** A sideways swipe between the same tabs, on a phone. Usage: through `InstrumentFrame`. */
-export function InstrumentTabSwipe({ kind, basePath, without }: { kind: InstrumentKind; basePath: string; without?: readonly string[] }) {
-  return <ResearchTabSwipe items={instrumentTabs(kind, without)} basePath={basePath} />
+export function InstrumentTabSwipe({ basePath }: { basePath: string }) {
+  return <ResearchTabSwipe items={useShownTabs()} basePath={basePath} />
 }
 
 /**

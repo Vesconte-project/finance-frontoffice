@@ -3,6 +3,7 @@ import ResearchViewShell from '@/components/stocks/ResearchViewShell'
 import AskQuestion from '@/components/stocks/ai/AskQuestion'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
+import { planName } from '@/lib/account/plan-model'
 import { getViewerAccess } from '@/lib/billing'
 import type { StockResearchData } from '@/lib/stock-research'
 
@@ -24,7 +25,7 @@ export default async function StockAiResearch({ data }: { data: StockResearchDat
               <BeingBuilt label="Sources">Each answer will cite the Vesconte data it uses, with its date; this is being added.</BeingBuilt>
               {/* A visitor without a session has no plan to show (Spec PRD-78, "Visitante sem sessão"). */}
               {access.isSignedIn ? (
-                <ChapterCard title="Your plan" meta={access.isPro ? 'Pro' : 'Free'}>
+                <ChapterCard title="Your plan" meta={access.lapsed ? `${planName(access.plan)}, not active` : planName(access.plan)}>
                   {access.isPro ? (
                     <p>AI research will be part of your plan when it opens.</p>
                   ) : (

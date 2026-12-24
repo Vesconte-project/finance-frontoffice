@@ -36,13 +36,12 @@ const numOrNull = (value: unknown) => value === null || isNumber(value)
 const isDay = (value: unknown) => isText(value) && /^\d{4}-\d{2}-\d{2}$/.test(value)
 const dayOrNull = (value: unknown) => value === null || isDay(value)
 
-/** The four facts served today, in the served order. */
+/** The four strict facts, in the served order. */
 export const FACTS: readonly CompareFactName[] = ['period', 'snapshot', 'benchmark', 'costs']
 /**
- * The job guard (N-decisions §1). finance-backend (BE-2) serves it as the separate
- * `job_fact` on every comparison, and as a fifth row of `facts` once its flag
- * `COMPARE_JOB_FACT_ENABLED` is on. Both are read (and `job_comparison`, an earlier
- * name); the four facts stay strict either way.
+ * The job guard (N-decisions §1). finance-backend (BE-2) serves it as a fifth row of `facts`
+ * and again as the separate `job_fact`; an older backend serves `job_fact` alone, or
+ * `job_comparison`, an earlier name. All are read; the four facts stay strict either way.
  */
 export const JOB_FACT = 'job' satisfies CompareFactName
 const ALL_FACTS: readonly CompareFactName[] = [...FACTS, JOB_FACT]
@@ -174,8 +173,8 @@ export function jobName(job: string): string {
 }
 
 /**
- * The fact rows to draw: the served rows, and the job once. It is a row of `facts` when
- * the flag is on, else the separate `jobFact`; never both.
+ * The fact rows to draw: the served rows, and the job once. It is a row of `facts`, or the
+ * separate `jobFact` from an older backend; never both.
  */
 export function factRows(comparison: RunComparison): readonly CompareFact[] | null {
   const rows = comparison.facts
@@ -245,7 +244,7 @@ export const differenceReasonText = (code: string | undefined): string => (code 
 /**
  * How the page draws the difference, read from what the backend served (finance-backend
  * `compare` and the plan gate `compare_difference`): served, it is drawn; withheld with a plan
- * reason (`internal_plan_required` today, `pro_plan_required` once `PLAN_REASONS_ENABLED`), it is
+ * reason (`pro_plan_required`; `internal_plan_required` from an older backend), it is
  * locked in that reason's words; any other reason is not evaluated in its own words. The backend
  * sets the plan reason only when the difference would otherwise have been worked out, so a Free
  * reader of two runs that differ reads why they differ, never a plan lock.

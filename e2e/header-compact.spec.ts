@@ -10,13 +10,13 @@ const INDEX = {
   version: 'header-compact',
   generatedAt: '2026-12-01T00:00:00Z',
   items: [
-    { symbol: 'QAM', name: 'Quality Assurance Micro Devices, Inc.', exchange: 'NMS', hasSignals: false },
-    { symbol: 'QANV-B.CO', name: 'Qa Nordic Pharma A/S', legal_name: 'QA NORDIC PHARMA A/S', entity_id: 'qa-e1', exchange: 'CPH', hasSignals: true },
-    { symbol: '990858.SZ', name: 'Qa Yibin Spirits Co.,Ltd.', exchange: 'SHZ', hasSignals: false },
-    { symbol: 'QAMP', name: 'QAMP', legal_name: 'Qa Meta Platforms, Inc.', entity_id: 'qa-e2', exchange: 'NMS', hasSignals: false },
-    { symbol: 'QAZ.XX', name: 'Qa Unknown Venue Ltd', exchange: 'ZZZ', hasSignals: false },
-    { symbol: 'QAK', name: 'Qa Korea Electronics Co., Ltd.', exchange: 'NMS', hasSignals: false },
-    { symbol: 'QALG.L', name: 'Qa International Consolidated Airlines Group, S.A.', exchange: 'LSE', hasSignals: false },
+    { id: 'QAM', kind: 'company', name: 'Quality Assurance Micro Devices, Inc.', exchange: 'NMS', hasSignals: false },
+    { id: 'QANV-B.CO', kind: 'company', name: 'Qa Nordic Pharma A/S', legal_name: 'QA NORDIC PHARMA A/S', entity_id: 'qa-e1', exchange: 'CPH', hasSignals: true },
+    { id: '990858.SZ', kind: 'company', name: 'Qa Yibin Spirits Co.,Ltd.', exchange: 'SHZ', hasSignals: false },
+    { id: 'QAMP', kind: 'company', name: 'QAMP', legal_name: 'Qa Meta Platforms, Inc.', entity_id: 'qa-e2', exchange: 'NMS', hasSignals: false },
+    { id: 'QAZ.XX', kind: 'company', name: 'Qa Unknown Venue Ltd', exchange: 'ZZZ', hasSignals: false },
+    { id: 'QAK', kind: 'company', name: 'Qa Korea Electronics Co., Ltd.', exchange: 'NMS', hasSignals: false },
+    { id: 'QALG.L', kind: 'company', name: 'Qa International Consolidated Airlines Group, S.A.', exchange: 'LSE', hasSignals: false },
   ],
 }
 
@@ -273,10 +273,10 @@ test.describe('compact header', () => {
     const withMarks = {
       ...INDEX,
       items: INDEX.items.map((item) =>
-        item.symbol === 'QAM' ? { ...item, logo: '/logos/qa-micro.svg' }
-          : item.symbol === 'QANV-B.CO' ? { ...item, logo: '/logos/qa-nordic.svg' }
-            : item.symbol === 'QAK' ? { ...item, logo: 'https://img.example.com/qak.png' }
-              : item.symbol === 'QAMP' ? { ...item, logo: '/logos/missing.svg' }
+        item.id === 'QAM' ? { ...item, logo: '/logos/qa-micro.svg' }
+          : item.id === 'QANV-B.CO' ? { ...item, logo: '/logos/qa-nordic.svg' }
+            : item.id === 'QAK' ? { ...item, logo: 'https://img.example.com/qak.png' }
+              : item.id === 'QAMP' ? { ...item, logo: '/logos/missing.svg' }
                 : item,
       ),
     }

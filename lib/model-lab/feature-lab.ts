@@ -3,16 +3,18 @@ import type { Capabilities, CapabilityAvailability, FeatureEntry } from './capab
 /*
  * The Feature Lab, version one (N-decisions §6): Catalogue, Dossier and Sets, read-only, at
  * `/lab/features`. Everything here is read from the capabilities payload (`features`, `jobs`,
- * the Features step), the same one the composer draws from. There is no Feature Lab route.
+ * the Features step), the same one the composer draws from. The pages also read two routes of
+ * their own: `features/used-by` (`feature-use.ts`) and `features/evidence` (`feature-stats.ts`),
+ * which is closed in production.
  *
- * What the payload serves today (finance-backend 483d953, `capabilities-v1`):
+ * What the payload serves (finance-backend `app/model_lab_capabilities.py`, `capabilities-v1`):
  * - `features.families`: each family's id, availability (with its reason) and the columns a run
  *   takes when the family is chosen;
  * - `features.base_columns`: the returns every run takes, whatever the families;
  * - `features.runnable_columns`: every column a run can use today;
  * - `features.choose_columns`: whether a run may take single features (not yet: whole families);
- * - `features.catalogue`: null. The feature-store join (definition, timing, lag, lookback) is
- *   not served yet. When it is, the same reader draws it; until then the page tags the
+ * - `features.catalogue`: one entry per feature, joined to its feature-store definition
+ *   (description, timing, lag, lookback). An older backend sends null: the page then tags the
  *   definitions "Needs data" and never writes its own.
  *
  * The catalogue's group table reads the label-free map and the evidence (`feature-catalogue.ts`,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { FEATURE_KEYS, featureReadable, featureState } from '../lib/feature-access'
+import { FEATURE_KEYS, featureReadable, featureState, OPEN_WITHOUT_ACCOUNT } from '../lib/feature-access'
 import { API_SURFACES, isFeature, PAGE_SURFACES, surfaceOf } from '../lib/surfaces'
 import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '../components/header-menu/header-menus'
 import { FOOTER_LINKS } from '../components/marketing/site-config'
@@ -44,6 +44,8 @@ test('an address takes the class of the page Next opens for it', () => {
   assert.equal(surfaceOf('/stocks/AAPL/financials/income'), PAGE_SURFACES['/stocks/[ticker]/financials/[statement]'])
   assert.equal(surfaceOf('/account'), 'account')
   assert.equal(surfaceOf('/account/security/keys'), 'account')
+  assert.equal(surfaceOf('/account/closing'), PAGE_SURFACES['/account/closing'])
+  assert.equal(PAGE_SURFACES['/account/closing'], 'account')
   assert.equal(surfaceOf('/api/model-lab/runs/abc'), API_SURFACES['/api/model-lab/[...parts]'])
   // `[...parts]` needs at least one, and nothing answers at an address with no file.
   assert.equal(surfaceOf('/api/model-lab'), null)
@@ -85,15 +87,24 @@ test('every link written in the home, the marketing pages, the header and the fo
 test('the Model Lab, its API and the alerts inbox follow one feature, and so do their links', () => {
   const lab = Object.entries({ ...PAGE_SURFACES, ...API_SURFACES })
     .filter(([path]) => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`) || path === ALERTS_PATH || path.startsWith('/api/model-lab/'))
-  assert.ok(lab.length >= 19)
+  assert.ok(lab.length >= 16)
   // It runs the Lab's jobs under the saved research address; the saved results themselves stay the reader's own.
   assert.equal(surfaceOf('/dashboard/research/synthetic'), 'research.ai')
   assert.equal(surfaceOf('/dashboard/research'), 'account')
   assert.equal(surfaceOf('/dashboard/research/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11'), 'account')
   // `labContext` asks once, for the Lab's address, on behalf of all of them.
   for (const [path, surface] of lab) assert.equal(surface, 'research.ai', path)
-  for (const link of Object.values(FEATURE_LINKS)) assert.equal(surfaceOf(link.href), 'research.ai', link.label)
+  for (const link of [FEATURE_LINKS.alerts, FEATURE_LINKS.lab]) assert.equal(surfaceOf(link.href), 'research.ai', link.label)
   for (const tile of [...ACCOUNT_MENU_TILES, ...HEADER_MENUS.flatMap((menu) => menu.tiles)]) assert.ok(!isFeature(surfaceOf(tile.href)!), tile.label)
+})
+
+test('Today lists for every reader only a destination that needs no account', () => {
+  for (const link of Object.values(FEATURE_LINKS)) {
+    const surface = surfaceOf(link.href)!
+    assert.ok(isFeature(surface), link.label)
+    assert.equal('menu' in link, OPEN_WITHOUT_ACCOUNT.has(surface), link.label)
+  }
+  assert.equal(surfaceOf(FEATURE_LINKS.companies.href), 'companies.figures')
 })
 
 test('a page behind a feature asks before giving its title, for its own address', () => {
@@ -134,7 +145,7 @@ test('no loading shape is sent above a page behind a feature before something ha
     for (const loading of app.filter((file) => file.endsWith('/loading.tsx') && inside(page, file)))
       assert.ok(asking.some((layout) => inside(loading, layout)), `${loading} answers before ${page} asks`)
   }
-  assert.ok(checked >= 19)
+  assert.ok(checked >= 16)
 })
 
 test('a page behind a feature runs under the Clerk proxy, or its access could not be read', () => {

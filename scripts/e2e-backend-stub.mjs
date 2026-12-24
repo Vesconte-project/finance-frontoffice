@@ -5,7 +5,8 @@
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
  * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
- * (E2E_STUB_WEEKLY=empty or down for its other states), synthetic ticker pages,
+ * (E2E_STUB_WEEKLY=empty or down for its other states), about 640 invented companies with
+ * their figures (E2E_STUB_COMPANIES=five, six, down or limit), synthetic ticker pages,
  * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
  * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
@@ -20,8 +21,9 @@ import {
   atlasOverviewFixture,
   atlasZoneFixture,
   MEMBERS,
-  tickerIndexFixture,
+  instrumentIndexFixture,
 } from '../e2e/fixtures/market-atlas.mjs'
+import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
   compareFixture,
   influenceFixture,
@@ -38,6 +40,7 @@ import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
+import { companyFiguresFixture, companyHistoryFixture, companyOhlcFixture, companySummaryFixture, isFixtureCompany } from '../e2e/fixtures/companies.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -56,25 +59,41 @@ import {
 } from '../e2e/fixtures/ticker-page.mjs'
 import {
   PERSONAL_ACCOUNT_ID,
+  PERSONAL_ORGANIZATION_ACCOUNT_ID,
   PERSONAL_SCENARIOS,
   PERSONAL_TICKERS,
   PERSONAL_MORE_TICKERS,
+  PERSONAL_WATCHED_TICKERS,
   PERSONAL_USER_ID,
   personalRun,
   personalScorecard,
 } from '../e2e/fixtures/personal.mjs'
+import { createRemovals, organizationOf, REMOVAL_STATES } from '../e2e/fixtures/removals.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
 
-function send(response, status, payload) {
+function send(response, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
   response.writeHead(status, {
+    ...headers,
     'content-type': 'application/json',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(body),
   })
   response.end(body)
+}
+
+async function readBody(request) {
+  const parts = []
+  for await (const part of request) parts.push(part)
+  return JSON.parse(Buffer.concat(parts).toString() || '{}')
+}
+
+/** A refusal that says when to come back. */
+function refuseFor(response, status, detail, seconds) {
+  response.setHeader('retry-after', String(seconds))
+  send(response, status, { detail })
 }
 
 /**
@@ -105,6 +124,109 @@ function sendTickerRead(response, url, kind, ticker, payload, rowCap = 500) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
+/** What the reader's list became since the scenario was chosen; null while it is as the scenario has it. */
+let personalWatchlist = null
+
+// What the signed-in account can open: `POST /__qa/account?plan=` with a key of ACCOUNT_PLANS, or
+// `down` for an access read that fails. Starts at E2E_STUB_ACCOUNT, else Pro under
+// E2E_STUB_TIER=pro, else Free.
+let accountPlan = process.env.E2E_STUB_ACCOUNT || (process.env.E2E_STUB_TIER === 'pro' ? 'pro' : 'free')
+
+/**
+ * The plans finance-backend can answer, with each feature's reason as its own decision code gives
+ * it (`AuthorizationStore._decision`): `plan` is `plan_key`, which still names a plan that ended;
+ * `source` is who granted it; `reason` is the refusal of the paid features, absent while they are
+ * open. `research.ai` is released to the internal plan only.
+ */
+const ACCOUNT_PLANS = {
+  none: { plan: null, source: null, reason: 'entitlement_required' },
+  free: { plan: 'free', source: 'admin', reason: 'entitlement_required' },
+  pro: { plan: 'pro', source: 'stripe' },
+  premium: { plan: 'premium', source: 'stripe' },
+  internal: { plan: 'internal', source: 'admin' },
+  // Paid through Stripe, never stamped with a plan name.
+  unnamed: { plan: null, source: 'stripe' },
+  // A canceled subscription, and one whose last confirmation is too old.
+  lapsed: { plan: 'pro', source: 'stripe', reason: 'subscription_ineligible' },
+  'billing-old': { plan: 'pro', source: 'stripe', reason: 'billing_stale' },
+}
+if (accountPlan !== 'down' && !Object.hasOwn(ACCOUNT_PLANS, accountPlan)) throw new Error(`E2E_STUB_ACCOUNT: unknown plan ${accountPlan}`)
+
+/** `GET /v1/accounts/{id}/access` in full, as finance-backend `app/platform_access_api.py` declares it. */
+function accountAccess(accountId, key) {
+  const { plan, source, reason } = ACCOUNT_PLANS[key]
+  const customer = source === 'stripe'
+  const at = '2026-12-01T00:00:00Z'
+  const feature = (refusal, reservation = false) => ({
+    allowed: !refusal,
+    reason: refusal ?? (customer || reservation ? 'authorized' : 'entitlement_active'),
+    policy_version: '2026-12-04.1',
+    requires_reservation: reservation,
+    usage_metric: reservation ? 'research_units' : null,
+    grant_source: source,
+    verified_at: source ? at : null,
+    plan_key: plan,
+    catalog_version: 'plans.2026-12-04.1',
+  })
+  const internal = plan === 'internal'
+  return {
+    account_id: accountId,
+    policy_version: '2026-12-04.1',
+    can_manage_billing: true,
+    features: {
+      'atlas.pro': feature(reason),
+      'rankings.read': feature(reason),
+      'research.ai': feature(internal ? undefined : 'feature_internal', true),
+    },
+    commercial_sync: customer
+      ? { status: key === 'billing-old' ? 'expired' : 'current', last_confirmed_at: at, operational_read_until: '2026-12-02T00:00:00Z' }
+      : { status: 'not_confirmed', last_confirmed_at: null, operational_read_until: null },
+    // No usage period is modelled, so the right alone never says a run would start.
+    research_actions: { can_create: false, reason: internal ? 'Research usage policy is not configured unambiguously' : 'feature_internal' },
+  }
+}
+
+// Deleting the signed-in account (e2e/fixtures/removals.mjs): `POST /__qa/removals?state=`, with an
+// optional `eraseAfter=` for a date that moved. `off`, the start, is a backend without the table, so
+// every spec that does not ask for this meets the page it was written against.
+const removals = createRemovals()
+
+/** The backend's session routes: closed with the account. Every other read answers as to a visitor then. */
+const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
+
+async function readJson(request) {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** `/v1/removals` itself, and what the rest of the backend answers while the account is closed. */
+function handleRemovals(request, response, url, path) {
+  if (path === '/__qa/removals' && request.method === 'POST') {
+    const state = url.searchParams.get('state')
+    if (!REMOVAL_STATES.includes(state)) return send(response, 422, { detail: 'unknown state' }), true
+    removals.set(state, url.searchParams.get('eraseAfter') ?? undefined)
+    return send(response, 200, { state }), true
+  }
+  const { authorization } = request.headers
+  if (path === '/v1/removals' || path.startsWith('/v1/removals/')) {
+    void readJson(request).then((body) => {
+      const { status, body: said, headers } = removals.answer({ method: request.method, path, authorization, body }) ?? { status: 404, body: { detail: 'Not Found' } }
+      send(response, status, said, headers)
+    })
+    return true
+  }
+  const refused = authorization && path !== '/v1/me' ? removals.refuses(authorization) : null
+  if (!refused) return false
+  if (SESSION_ROUTE.test(path)) return send(response, refused.status, refused.body), true
+  delete request.headers.authorization
+  return false
+}
+
 // Years of statements a reader gets, per ticker, when a QA run turns the plan window on
 // (finance-backend cuts `/financial-statements` by `event_years`): `years` signed out,
 // `signedInYears` with a session. Per ticker, so parallel specs on other tickers keep their history.
@@ -143,18 +265,39 @@ function handlePersonal(request, response, url, path) {
     const scenario = url.searchParams.get('scenario')
     if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
     personalScenario = scenario
+    personalWatchlist = null
     return send(response, 200, { scenario }), true
+  }
+  if (path === '/__qa/account' && request.method === 'POST') {
+    const plan = url.searchParams.get('plan')
+    if (plan !== 'down' && !Object.hasOwn(ACCOUNT_PLANS, plan)) return send(response, 422, { detail: 'unknown plan' }), true
+    accountPlan = plan
+    return send(response, 200, { plan }), true
   }
   const personal = path === '/v1/me' || path === '/v1/watchlist' || path.startsWith('/v1/ai-research/runs')
   if (!personal) return false
   if (!request.headers.authorization) return send(response, 401, { detail: 'not_authenticated' }), true
   if (path === '/v1/me') {
-    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [{
-      id: PERSONAL_ACCOUNT_ID, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }] }), true
+    const refused = removals.shut(request.headers.authorization)
+    if (refused) return send(response, refused.status, refused.body), true
+    const organization = organizationOf(request.headers.authorization)
+    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [organization
+      ? { id: PERSONAL_ORGANIZATION_ACCOUNT_ID, type: 'organization', status: 'active', role: 'member', clerk_organization_id: organization }
+      : { id: PERSONAL_ACCOUNT_ID, type: 'personal', status: removals.status(), role: 'owner', clerk_organization_id: null }] }), true
   }
   const scenario = PERSONAL_SCENARIOS[personalScenario]
-  if (path === '/v1/watchlist' && request.method === 'GET') {
-    return scenario.watchlist ? send(response, 200, { tickers: scenario.watchlist }) : send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+  if (path === '/v1/watchlist') {
+    const tickers = personalWatchlist ?? scenario.watchlist
+    if (!tickers) return send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+    if (request.method === 'GET') return send(response, 200, { tickers }), true
+    readBody(request).then(({ ticker }) => {
+      const others = tickers.filter((saved) => saved !== ticker)
+      if (request.method === 'DELETE') personalWatchlist = others
+      // The last one added first; one already on the list keeps its place.
+      else if (others.length === tickers.length) personalWatchlist = [ticker, ...tickers]
+      send(response, 200, { ok: true, ticker })
+    })
+    return true
   }
   if (path === '/v1/ai-research/runs' && request.method === 'GET') {
     if (!scenario.runs) return send(response, 503, { detail: 'fixture_research_unavailable' }), true
@@ -195,6 +338,7 @@ const server = createServer((request, response) => {
     return
   }
 
+  if (handleRemovals(request, response, url, path)) return
   if (handlePersonal(request, response, url, path)) return
 
   // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
@@ -228,9 +372,17 @@ const server = createServer((request, response) => {
 
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
-  if (path === '/v1/tickers/index') {
-    const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+  if (path === '/v1/instruments/index') {
+    const index = instrumentIndexFixture()
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows()] })
+    return
+  }
+
+  // Invented funds, whole (e2e/fixtures/instrument-funds.mjs).
+  const fund = instrumentFundFixture(path, url.searchParams)
+  if (fund) {
+    for (const [name, value] of Object.entries(fund.headers ?? {})) response.setHeader(name, value)
+    send(response, fund.status, fund.body)
     return
   }
 
@@ -271,6 +423,24 @@ const server = createServer((request, response) => {
     return send(response, 200, weeklyRankingFixture(process.env.E2E_STUB_WEEKLY === 'empty' ? { rows: 0 } : {}))
   }
 
+  // Every company with its figures. Like the backend, it takes no parameters.
+  if (path === '/v1/screener/figures') {
+    if (url.search) return send(response, 422, { detail: 'figures_have_no_filters' })
+    const variant = process.env.E2E_STUB_COMPANIES
+    if (variant === 'down') return refuseFor(response, 503, 'figures_unavailable', 30)
+    if (variant === 'limit') return refuseFor(response, 429, 'market_limit_reached', 60)
+    return send(response, 200, companyFiguresFixture({ figures: { five: 5, six: 6 }[variant] ?? 8 }))
+  }
+  const companyRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|history|ohlc)$/)
+  if (companyRoute && isFixtureCompany(companyRoute[1])) {
+    const [, symbol, read] = companyRoute
+    if (read === 'ohlc') {
+      response.setHeader('x-market-resolution', 'daily')
+      return send(response, 200, companyOhlcFixture(symbol, Number(url.searchParams.get('period_days')) || undefined))
+    }
+    return send(response, 200, read === 'summary' ? companySummaryFixture(symbol, tickerSummaryFixture('QAS')) : companyHistoryFixture(symbol))
+  }
+
   // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,
   // through the summary that names no company (e2e/picks-gate.spec.ts). Long term has
   // ranked companies behind the gate, income has none (no company qualified), and short
@@ -304,29 +474,15 @@ const server = createServer((request, response) => {
     return
   }
 
-  // What the signed-in account can open (the account page's plan), for the account
-  // /v1/me names (handlePersonal answers /v1/me). E2E_STUB_TIER=pro answers as a Pro
-  // account with a billing customer; E2E_STUB_ACCOUNT=down fails the access read. The
-  // billing portal is never modelled: it answers as billing that is not configured.
+  // What the signed-in account can open (`accountAccess`), for the account /v1/me names
+  // (handlePersonal answers /v1/me). The billing portal is never modelled: it answers as
+  // billing that is not configured.
   const accessRoute = path.match(/^\/v1\/accounts\/([^/]+)\/access$/)
   if (accessRoute || path === '/v1/billing/portal') {
     if (!request.headers.authorization) return send(response, 401, { detail: 'Invalid Clerk session' })
     if (path === '/v1/billing/portal') return send(response, 503, { detail: 'Billing unavailable or not configured' })
-    if (process.env.E2E_STUB_ACCOUNT === 'down') return send(response, 503, { detail: 'Platform authorization is not configured' })
-    const pro = tier === 'pro'
-    return send(response, 200, {
-      account_id: decodeURIComponent(accessRoute[1]),
-      policy_version: '2026-11-15.1',
-      can_manage_billing: true,
-      features: {
-        'rankings.read': { allowed: pro, reason: pro ? 'authorized' : 'plan_required', plan_key: pro ? 'pro' : 'free' },
-        'research.ai': { allowed: pro, reason: pro ? 'authorized' : 'plan_required', plan_key: pro ? 'pro' : 'free' },
-      },
-      commercial_sync: pro
-        ? { status: 'current', last_confirmed_at: '2026-12-01T00:00:00Z', operational_read_until: '2026-12-02T00:00:00Z' }
-        : { status: 'not_confirmed', last_confirmed_at: null, operational_read_until: null },
-      research_actions: null,
-    })
+    if (accountPlan === 'down') return send(response, 503, { detail: 'Platform authorization is not configured' })
+    return send(response, 200, accountAccess(decodeURIComponent(accessRoute[1]), accountPlan))
   }
 
   // Homepage reads all three rankings server-side. A successful empty fixture

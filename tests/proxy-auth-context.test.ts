@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 
 /**
  * proxy.ts decides two separate things, and conflating them caused a real
@@ -57,6 +58,14 @@ test('ticker pages stay public', () => {
       !route.startsWith('/stocks'),
       `/stocks must never be protected; found ${route} in isProtectedRoute`
     )
+  }
+})
+
+test('every instrument page runs clerkMiddleware and stays public', () => {
+  const source = readProxySource(), matcher = matcherRoutes(source), guarded = protectedRoutes(source)
+  for (const { basePath } of Object.values(INSTRUMENT_KINDS)) {
+    assert.ok(matcher.includes(`${basePath}(.*)`), `${basePath}: without a matcher entry auth() throws and the page's first backend read fails`)
+    assert.ok(!guarded.some((route) => route.startsWith(basePath)), basePath)
   }
 })
 

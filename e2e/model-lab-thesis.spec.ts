@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: [{ symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { symbol: 'MSFT', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }] }),
+      body: JSON.stringify({ items: [{ id: 'AAPL', kind: 'company', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true }, { id: 'MSFT', kind: 'company', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true }] }),
     })
   )
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
@@ -56,19 +56,18 @@ test('a thesis is one page: no tab row, a path, one primary action, its blocks i
   // Test again is the one primary action; New thesis is not an action here.
   await expect(page.getByRole('link', { name: 'New thesis' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Test again' })).toBeVisible()
-  // No detail switch (FV-38): one reading for every reader, and How it was calculated is on the page for everyone.
+  // No detail switch (FV-38): one reading for every reader.
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'How it was calculated' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Path' }).getByRole('link', { name: 'Model Lab' })).toHaveAttribute('href', '/lab')
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
-  const order = ['Latest run', 'Runs', 'Your notes'].map((h) => headings.findIndex((t) => t.startsWith(h)))
+  const order = ['Latest run', 'Runs', 'Versions'].map((h) => headings.findIndex((t) => t.startsWith(h)))
   expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
   // Checks are marks by family, never "0/5" or "1/5"; claim and stress are read on the run, not counted here (F2.2).
   await expect(page.locator('[data-check-strip] [data-check-family="claim"]')).toHaveCount(0)
   expect(await page.locator('main').innerText()).not.toMatch(/\d+ ?(\/|of) ?5\b|checks hold/i)
-  // The schedule block stays out while the platform serves no schedule; "Watching" is gone.
-  await expect(page.getByRole('heading', { name: 'Schedule and triggers' })).toHaveCount(0)
-  await expect(page.getByText('Watching', { exact: true })).toHaveCount(0)
+  // What no route takes or serves is not drawn: no notes form, no schedule, no lineage.
+  for (const name of [/notes/i, 'Schedule and triggers', 'How it was calculated']) await expect(page.getByRole('heading', { name })).toHaveCount(0)
+  await expect(page.locator('main textarea')).toHaveCount(0)
 })
 
 test('a thesis is the group page of its job: its job and mark, its runs from the run index with their numbers', async ({ page }) => {
@@ -154,25 +153,13 @@ test('runs: every status as a mark, a cost that is not recorded as the dashed ma
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
-test('a new thesis: no finished run, no runs and no notes are inline states', async ({ page }) => {
+test('a new thesis: no finished run and no runs are inline states', async ({ page }) => {
   await preview(page, 'thesis=new')
   await openThesis(page, /Recent strong performers/)
   await expect(page.getByRole('heading', { name: 'No finished run yet' })).toBeVisible()
   await expect(page.locator('[data-prompt-panel][data-surface="inline"]').getByRole('heading', { name: 'No runs on this thesis' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Test thesis' }).first()).toHaveAttribute('href', /\/lab\/new\?thesis=/)
   expect(await page.content()).not.toContain('NaN')
-  await expect(page.getByRole('heading', { name: 'No notes yet' })).toBeVisible()
-  await page.getByRole('button', { name: 'Write a note' }).click()
-  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeFocused()
-})
-
-test('a note lands at the top of the list with focus on it', async ({ page }) => {
-  await preview(page, 'thesis=full')
-  await openThesis(page, /Cheap, profitable/)
-  await page.getByRole('textbox', { name: 'Your note' }).fill('Waiting for one more re-test before changing anything.')
-  await page.getByRole('button', { name: 'Save note' }).click()
-  await expect(page.getByRole('heading', { name: /Your notes/ })).toBeFocused()
-  await expect(page.getByRole('region', { name: /Your notes/ }).getByRole('listitem').first()).toContainText('Waiting for one more re-test')
 })
 
 test('a set run: no colour for magnitude, the variants as a grid of cells', async ({ page }) => {
@@ -239,16 +226,11 @@ test('a single run opens at the same kind of address, with its path back to the 
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
 })
 
-test('a thesis has no detail switch: everyone reads How it was calculated, and the run report is one reading (FV-38)', async ({ page }) => {
-  // An investor: the backend serves no lineage to them, so the block stands with its missing-value mark.
+test('a thesis has no detail switch, and the run report is one reading (FV-38)', async ({ page }) => {
   await preview(page, 'role=investor')
   await openThesis(page, /Quiet, low-volatility/)
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
   await expect(page.getByRole('radio', { name: /^(Guided|Advanced|Full)$/ })).toHaveCount(0)
-  const lineage = page.getByRole('region', { name: 'How it was calculated' })
-  await expect(lineage).toBeVisible()
-  await expect(lineage.locator('[data-missing-value]')).toBeVisible()
-  await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
   // The latest run shows every served figure Full showed, with no switch to reach them.
   const latest = page.getByRole('region', { name: 'Latest run' })
   for (const label of ['Sharpe', 'Before costs', 'Cost drag']) {
@@ -259,17 +241,10 @@ test('a thesis has no detail switch: everyone reads How it was calculated, and t
     await expect(term.locator('xpath=following-sibling::dd[1]')).toHaveText(/\d/)
   }
 
-  // An admin reads the served lineage with no switch: provenance and stages, the manifest behind one fold.
+  // An admin reads the same page, with no switch.
   await preview(page, 'role=admin')
   await page.reload()
   await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  await expect(lineage).toBeVisible()
-  await expect(lineage.getByRole('heading', { name: 'Provenance' })).toBeVisible()
-  await expect(lineage.locator('[data-missing-value]')).toHaveCount(0)
-  const manifest = lineage.locator('[data-manifest]')
-  await expect(manifest).toBeHidden()
-  await lineage.getByRole('button', { name: 'Show the manifest' }).click()
-  await expect(manifest).toBeVisible()
   // No row of places for an admin either (FV-32): Review is on the Lab home.
   await expect(page.getByRole('navigation', { name: 'Model Lab' })).toHaveCount(0)
   await openByAddress(page, latest.getByRole('link', { name: 'Open run' }), RUN_ADDRESS)
@@ -291,26 +266,12 @@ test('a thesis has no detail switch: everyone reads How it was calculated, and t
   expect(await reading()).toEqual(before)
 })
 
-test('an admin on a thesis with no lineage reads the missing-value mark, with no switch to hide it', async ({ page }) => {
-  await preview(page, encodeURIComponent('role=admin;thesis=new'))
-  await openThesis(page, /Recent strong performers/)
-  const lineage = page.getByRole('region', { name: 'How it was calculated' })
-  await expect(lineage.locator('[data-missing-value]')).toBeVisible()
-  await expect(lineage.getByRole('heading', { name: 'Provenance' })).toHaveCount(0)
-  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  await expect(lineage.getByText('Details show at Full.')).toHaveCount(0)
-})
-
-test('at 320 px an admin\'s thesis, with How it was calculated open, stays inside the screen', async ({ page }) => {
+test('at 320 px an admin\'s thesis stays inside the screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await preview(page, 'role=admin')
   await openThesis(page, /Quiet, low-volatility/)
-  const lineage = page.getByRole('region', { name: 'How it was calculated' })
-  await lineage.getByRole('button', { name: 'Show the manifest' }).click()
-  for (const name of ['Latest run', 'How it was calculated']) {
-    const box = (await page.getByRole('region', { name }).boundingBox())!
-    expect(box.x + box.width, name).toBeLessThanOrEqual(320)
-  }
+  const box = (await page.getByRole('region', { name: 'Latest run' }).boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(320)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
@@ -371,12 +332,11 @@ test('a run that stops answering keeps its last progress and says when it was re
 /** The page's own content, from the top of the document to the end of the frame (the footer aside). */
 const contentBottom = (page: Page) => page.evaluate(() => Math.round(document.querySelector('main > div > div')!.getBoundingClientRect().bottom + window.scrollY))
 
-test('a thesis fits one screen plus one fold on a phone, in its one reading with How it was calculated (FV-35, FV-38)', async ({ page }) => {
+test('a thesis fits one screen plus one fold on a phone, in its one reading (FV-35, FV-38)', async ({ page }) => {
   await preview(page, 'thesis=full')
   await page.setViewportSize({ width: 390, height: 844 })
   await openThesis(page, /Cheap, profitable/)
   await expect(page.getByRole('region', { name: 'Latest run' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'How it was calculated' })).toBeVisible()
   expect(await contentBottom(page)).toBeLessThan(1700)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
@@ -400,20 +360,16 @@ test('on a phone the drivers, data and versions open from one line each; at 1440
   await expect(versions).toContainText('current')
   await versions.click()
   await expect(page.getByRole('heading', { name: 'Versions' })).toBeVisible()
-  // The note form waits behind "New note" once notes exist; opening it focuses the field.
-  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeHidden()
-  await page.getByRole('button', { name: 'New note' }).click()
-  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeFocused()
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(stocks).toBeHidden()
   await expect(page.getByRole('button', { name: /^Versions/ })).toBeHidden()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Latest run' }).locator('[data-contributions]')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Your note' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Versions' })).toBeVisible()
 })
 
-test('a busy thesis on a phone opens its first runs and newest note behind "Show N more"', async ({ page }) => {
+test('a busy thesis on a phone opens its first runs behind "Show N more"', async ({ page }) => {
   await preview(page, 'thesis=busy')
   await page.setViewportSize({ width: 390, height: 844 })
   await openThesis(page, /Recent strong performers/)

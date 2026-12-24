@@ -1,5 +1,4 @@
 import type { CheckPolicy, GuardId, PolicyCheckId, Quote, Rigor } from './contract'
-import { GUARD_WORDS } from './guards'
 
 /*
  * The composer's "Checks" section (docs/features/model-lab-checks.md §4):
@@ -82,23 +81,20 @@ export const GUARD_IDS: readonly GuardId[] = [
   'period_used_vs_asked',
   'snapshot_by_content_hash',
 ]
-export const guardQuestion = (id: GuardId) => GUARD_WORDS[id].question
 
 /**
- * Placebo checks (B4.1): on in the backend (`PLACEBO_SUITE_ENABLED`), run on a thorough
- * test of one variant; the quote warns on any other draft (K increment 0).
+ * Placebo checks (B4.1): the backend runs them on a thorough test of one variant; the
+ * quote warns on any other draft (K increment 0).
  */
 export const PLACEBO_OFFERED = true
 
 /**
- * Hold-out (B3.1, B3.2): the draft field `holdout: {months}`, on in the backend
- * (`HOLDOUT_ENABLED`, K increment 0). The section offers the months and the quote
- * prices the sealed pass on its `holdout` line.
+ * Hold-out (B3.1, B3.2): the draft field `holdout: {months}`, taken by the backend (K
+ * increment 0). The section offers the months and the quote prices the sealed pass on its
+ * `holdout` line.
  */
 export const HOLDOUT_OFFERED = true
 export const HOLDOUT_MONTHS = [12, 24, 36] as const
-/** Years of history a run with a hold-out uses by default (`HOLDOUT_DEFAULT_HISTORY`). */
-export const HOLDOUT_HISTORY_YEARS = 6
 
 const snake = (key: string) => key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -169,19 +165,4 @@ export function stressFor(rigor: Rigor, policies: LevelPolicies): readonly strin
 /** The claim checks every level judges: the first served list (chosen level first), else the fallback. */
 export function claimsFor(rigor: Rigor, policies: LevelPolicies): readonly string[] {
   return (policies[rigor] ?? RIGORS.map((level) => policies[level]).find((p) => p !== null))?.claimChecks ?? POLICY_FALLBACK.claimChecks
-}
-
-/** The quote's `checks` line (backend #160): what the checks cost at that level. */
-export function checksLine(quote: Quote | null) {
-  return quote?.lines.find((line) => line.key === 'checks') ?? null
-}
-
-/** The quote's `holdout` line, present when a hold-out was asked for. */
-export function holdoutLine(quote: Quote | null) {
-  return quote?.lines.find((line) => line.key === 'holdout') ?? null
-}
-
-/** "Criteria v1 · 3f2a9c1e": the version and the start of the hash admission keeps. */
-export function policyStamp(policy: CheckPolicy): string {
-  return `Criteria v${policy.version} · ${policy.sha256.slice(0, 8)}`
 }

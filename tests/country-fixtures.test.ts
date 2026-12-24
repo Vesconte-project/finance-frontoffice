@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-import { marketIn } from '../lib/qa/instruments/markets'
+import { marketIn } from '../lib/instruments/examples/markets'
 import { test } from 'node:test'
 import { spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
-import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/qa/instruments/countries'
+import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/instruments/examples/countries'
 import {
   biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryMap, countryOverview, countryQuote, countryStudy, dollarYears, FREE_ROWS, marketFrame, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
   type CountryChoice, type CountrySlug,
-} from '../lib/qa/instruments/country'
-import { policyOn } from '../lib/qa/instruments/banks'
+} from '../lib/instruments/examples/country'
+import { policyOn } from '../lib/instruments/examples/banks'
 import { disagreements } from './instrument-agreement'
 
 const near = (one: number, two: number, slack: number, what: string) => assert.ok(Math.abs(one - two) <= slack, `${what}: ${one} and ${two}`)
@@ -80,7 +80,7 @@ for (const slug of SLUGS) {
     for (const set of COMPANY_SETS) {
       const list = companyList(slug, choice, set, 'All', 'value')
       assert.ok(list.rows.length <= FREE_ROWS && list.total >= list.rows.length)
-      assert.ok(list.rows.every((row) => row.href.startsWith('/stocks/')))
+      assert.ok(list.rows.every((row) => /^QA[A-Z0-9]+$/.test(row.key)))
     }
     assert.ok(outsideEarners(slug, choice).rows.length > 5)
   })

@@ -1,3 +1,4 @@
+import { ACCOUNT_CLOSING } from './account/closing'
 import { retryAfterMs } from './retry-policy'
 /** Native user API. Commercial decisions belong to FastAPI, never Clerk metadata. */
 type GetToken = (options?: { skipCache?: boolean }) => Promise<string | null>
@@ -11,17 +12,37 @@ const messages: Record<number, string> = {
   503: 'This service is temporarily unavailable.',
 }
 export class PlatformError extends Error {
-  /** The JSON `detail` of a refusal, when the platform sent one (a keep's `{reason, guards}`); never shown as is. */
+  /**
+   * The JSON `detail` of a refusal, when the platform sent one (a keep's `{reason, guards}`); never
+   * shown as is. For Clerk's request to prove who is asking, the body as Clerk's window reads it.
+   */
   constructor(readonly status: number, readonly retryAfter: number | null = null, readonly detail: unknown = null) {
     super(messages[status] || 'The service could not complete this request.')
   }
 }
 
-// N-decisions §10.3 FO-0: `capabilities`, the run index (`GET runs`) and `POST universes/resolve` are read before the backend serves them.
+/** Clerk's own answer to an act that needs a recent sign-in: `useReverification` opens its window for this body alone. */
+export type ReverificationHint = Readonly<{ clerk_error: Readonly<{ type: 'forbidden'; reason: 'reverification-error' }> }>
+
+export function isReverificationHint(body: unknown): body is ReverificationHint {
+  const clerk = (body as { clerk_error?: { type?: unknown; reason?: unknown } | null } | null | undefined)?.clerk_error
+  return clerk?.type === 'forbidden' && clerk.reason === 'reverification-error'
+}
+
+/**
+ * The reader asked to delete the account, and it is closed until then. Their personal session is
+ * told by `/me` (`platformSession` throws this same refusal); one in an organization by the
+ * backend's own 403, on every route.
+ */
+export function isAccountClosing(error: unknown): boolean {
+  return error instanceof PlatformError && error.status === 403 && error.detail === ACCOUNT_CLOSING
+}
+
+// The closed allowlist: a path outside its method's list is refused here as a 404 and never sent.
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|ai-research/runs(?:/${uuid})?|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|library|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|variants/v[0-9]{3}(?:/predictions)?)|runs(?:/${uuid})?|panels(?:/who-can-join|/${uuid}(?:/(?:today|evidence|alerts))?)?|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?|pipeline/(?:thesis|reuse|panel))))$`)
-const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|removals|panels|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/(?:notes|share)))$`)
-const patches = new RegExp(`^/(?:ai-research/runs/${uuid}|model-lab/(?:panels/${uuid}|theses/${uuid}/watch))$`)
+const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|variants/v[0-9]{3}(?:/predictions)?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
+const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|removals|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
+const patches = new RegExp(`^/ai-research/runs/${uuid}$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
   let base: string
@@ -69,7 +90,10 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
         const retryAfter = milliseconds === null ? null : Math.ceil(milliseconds / 1000)
         let detail: unknown = null
         if (response.status === 403 || response.status === 409) {
-          try { detail = ((await response.json()) as { detail?: unknown })?.detail ?? null } catch { /* the status alone decides */ }
+          try {
+            const body = (await response.json()) as { detail?: unknown }
+            detail = isReverificationHint(body) ? { clerk_error: body.clerk_error } : body?.detail ?? null
+          } catch { /* the status alone decides */ }
         }
         throw new PlatformError(response.status, retryAfter, detail)
       }

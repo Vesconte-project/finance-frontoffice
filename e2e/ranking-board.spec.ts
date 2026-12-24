@@ -30,7 +30,7 @@ async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], 
   const cards: string[] = []
   await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
-    { symbol: 'QAH', name: 'Tamar Shipping' }, { symbol: 'QZFAR', name: 'Far Company' },
+    { id: 'QAH', kind: 'company', name: 'Tamar Shipping' }, { id: 'QZFAR', kind: 'company', name: 'Far Company' },
   ] } }))
   await page.route('**/api/stocks/*/card', (route) => {
     const symbol = decodeURIComponent(route.request().url().split('/').at(-2)!)
@@ -159,6 +159,15 @@ test('a company below the named places gets a row of its own with its place, and
   await expect(far.locator('[data-ranking-company="QZFAR"]')).toBeVisible()
   await expect(far.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
   await expect(page.locator('[data-ranking-row]')).toHaveCount(26)
+})
+
+test('a paused company says so in the place of its price, with no box for a year', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openBoard(page, { recent: ['QZFAR'], outside: { price: null, line: [], change: null, listingMark: { kind: 'paused', since: '2026-09-23' } } })
+  const card = page.locator('[data-ranking-company="QZFAR"]')
+  await expect(card).toContainText('Paused since Sep 23')
+  await expect(card).toContainText('$48.2B')
+  await expect(card).not.toContainText('Price history')
 })
 
 test('on a locked ranking the site search opens the company page and nothing asks for a card', async ({ page }) => {

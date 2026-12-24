@@ -4,6 +4,7 @@ import { BRAND_NAME } from '@/components/marketing/site-config'
 import chrome from '@/components/stocks/StockTickerChrome.module.css'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
+import ExampleMark from '@/components/instruments/ExampleMark'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
 import { BandChoices } from '@/components/instruments/OfferedChoices'
 import { BandDates, BandQuote } from '@/components/instruments/BandReading'
@@ -15,8 +16,8 @@ import styles from './InstrumentBand.module.css'
  * the change over a named period and one identity line, then the tabs. It shares the
  * company band's drawing (StockTickerChrome, StockTickerIdentity) and folds with it: on a
  * phone the name and the identity line leave as the page scrolls, and the line keeps only what
- * the page below does not say (`lineEnd` and `releasedOn` are left out). It carries no watchlist,
- * export or display currency, which take tickers.
+ * the page below does not say (`lineEnd` and `releasedOn` are left out). `ExampleMark` stands with
+ * the value, which stays. The band carries no watchlist, export or display currency, which take tickers.
  *
  * An instrument whose level may not be shown says what one that follows it did (`identity.through`).
  *
@@ -26,9 +27,11 @@ import styles from './InstrumentBand.module.css'
 export default function InstrumentBand({
   identity,
   basePath,
+  example = false,
 }: {
   identity: InstrumentIdentity
   basePath: string
+  example?: boolean
 }) {
   const { name, code, line, lineEnd, value, through } = identity
   return (
@@ -48,9 +51,9 @@ export default function InstrumentBand({
                 <div className={identityStyles.body} data-arrival-part="identity">
                   <h1 className={identityStyles.name} title={name} data-ticker-name="">{name}</h1>
                   <div className={identityStyles.line}>
-                    {code || value || through ? (
+                    {code || value || through || example ? (
                       <span className={identityStyles.quote} data-ticker-quote="">
-                        <BandQuote identity={identity} />
+                        <BandQuote identity={identity} mark={example ? <ExampleMark /> : null} />
                       </span>
                     ) : null}
                     <div className={styles.meta} data-instrument-line="">
@@ -68,7 +71,7 @@ export default function InstrumentBand({
           <TickerMobileControls ticker={name} />
         </div>
         <div className={chrome.navigation} data-ticker-navigation="" data-chrome-collision="">
-          <InstrumentTabs kind={identity.kind} name={name} basePath={basePath} without={identity.without} />
+          <InstrumentTabs name={name} basePath={basePath} />
         </div>
       </div>
     </section>

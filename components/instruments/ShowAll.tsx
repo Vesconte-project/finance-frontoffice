@@ -12,11 +12,13 @@ import styles from './ShowAll.module.css'
  *
  * Usage: `const late = lateRows(rows.length)`, `<ShowAll late={late}><ol>{rows.map((row, index) => <li key={row.key} data-late={late[index]}>…</li>)}</ol></ShowAll>`
  */
-export default function ShowAll({ late, onFewer, children }: {
+export default function ShowAll({ late, onFewer, more, children }: {
   /** One for each row the list may shorten, from `lateRows`; the row for the rest does not count. */
   late: readonly Late[]
   /** The list is short again: a chart moves its tab stop back to a row that is drawn. */
   onFewer?: () => void
+  /** For a list whose end is not here yet: how to read on, drawn while all that came is shown. */
+  more?: ReactNode
   children: ReactNode
 }) {
   const [all, setAll] = useState(false)
@@ -26,9 +28,10 @@ export default function ShowAll({ late, onFewer, children }: {
       {children}
       {from ? (
         <button type="button" className={styles.button} data-from={from} aria-expanded={all} onClick={() => { if (all) onFewer?.(); setAll(!all) }}>
-          {all ? 'Show fewer' : `Show all ${late.length.toLocaleString('en-US')}`}
+          {all ? 'Show fewer' : `Show ${more ? '' : 'all '}${late.length.toLocaleString('en-US')}`}
         </button>
       ) : null}
+      {all || !from ? more : null}
     </div>
   )
 }

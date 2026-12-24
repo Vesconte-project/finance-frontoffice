@@ -55,8 +55,9 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(compactChrome, /data-ticker-chrome="ready"/)
   assert.match(tickerLayout, /getStockTickerChromeData/)
   assert.match(tickerLayout, /StockTabsAuto/)
-  assert.match(tickerLayout, /params\.then/)
-  assert.doesNotMatch(tickerLayout, /export default async function|await params/)
+  // The layout asks what kind of page the ticker has and waits for nothing else: the company band streams.
+  assert.match(tickerLayout, /const chromeData = getStockTickerChromeData\(param\)/)
+  assert.deepEqual(tickerLayout.match(/await [\w.]+/g), ['await params', 'await findInstrument'])
   assert.doesNotMatch(tickerLayout, /StockTickerChromeFallback|Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
   assert.match(tickerLayoutStyles, /app-header__inner/)
@@ -540,6 +541,8 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   inOrder(ai, ['id="ask"', 'id="brief"'], 'AI Research')
   // A visitor without a session is not shown a plan.
   assert.match(ai, /access\.isSignedIn \?/)
+  // Nor is every paid plan called Pro: the name comes from the one helper, and a plan that stopped says so.
+  assert.match(ai, /meta=\{access\.lapsed \? `\$\{planName\(access\.plan\)\}, not active` : planName\(access\.plan\)\}/)
 
   const methodology = readRepoFile('components/stocks/StockMethodologyResearch.tsx')
   inOrder(methodology, ['id="evidence"', 'id="relationships"', 'id="data"', 'id="coverage"', 'id="limits"', 'id="assets"', 'id="disclosures"'], 'Methodology')

@@ -6,8 +6,14 @@
  */
 
 /** The keys of the backend's feature catalogue, as `GET /v1/accounts/{id}/access` names them. */
-export const FEATURE_KEYS = ['atlas.pro', 'rankings.read', 'research.ai'] as const
+export const FEATURE_KEYS = ['atlas.pro', 'companies.figures', 'rankings.read', 'research.ai'] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
+
+/**
+ * The features that need no account once released (`access=PUBLIC` in the catalogue; the backend's
+ * list of released features does not say which). Until then they are closed like any other.
+ */
+export const OPEN_WITHOUT_ACCOUNT: ReadonlySet<FeatureKey> = new Set<FeatureKey>(['companies.figures'])
 
 /**
  * - `open`: the account may use it.

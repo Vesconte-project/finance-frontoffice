@@ -4,12 +4,11 @@ import { reasonText, reasonWord } from './results'
 
 /*
  * The Checks tally (FV-41, FABLE-CHECKS §2.7): finance-backend serves `check_summary`
- * (`version: 1`) on the variant detail, beside `check_families`, behind
- * `CHECK_SUMMARY_ENABLED`. It is a count, not a criterion: one group per family, in the fixed
+ * (`version: 1`) on the variant detail, beside `check_families`. It is a count, not a criterion: one group per family, in the fixed
  * order claim, stress, guard and, once policy v3 serves it, placebo. No field adds two groups,
  * and neither does this page.
  *
- * The tally is drawn from this block only. When the block is absent (the flag off, an older
+ * The tally is drawn from this block only. When the block is absent (an older
  * backend), null, or does not fit the contract, the page never counts check rows in its place
  * (production never derives values): absent and unreadable draw "Being built" at full size,
  * a plan reason draws "Locked". Reading never throws: a shape that does not fit fails closed
@@ -152,7 +151,7 @@ function readSummary(x: unknown): CheckSummary {
 
 /**
  * `check_summary` as the detail serves it, camelized at the edge: `present` says whether the
- * key was sent at all (absent: the flag off or an older backend). Null carries the served
+ * key was sent at all (absent: an older backend). Null carries the served
  * reason (`unavailable.check_summary`); a null without one, or a block that does not fit, is
  * unavailable with `detail_part_unreadable`. Never throws.
  */

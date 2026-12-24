@@ -8,36 +8,39 @@ import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } f
 import { headlineOf } from '../lib/instruments/headline'
 import { identityView } from '../lib/instruments/identity-view'
 import { asKnownOn, released } from '../lib/instruments/known'
-import { INSTRUMENT_KINDS, instrumentTabs } from '../lib/instruments/kinds'
+import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { logTicks } from '../lib/instruments/series'
 import type { InstrumentIdentity, SeriesPoint } from '../lib/instruments/view'
-import { heldIn, viewDefault, type ViewChoice, type ViewParam } from '../lib/view-params'
-import { OPEN_BOARDS } from '../lib/qa/instruments/board'
-import { FED_IDENTITY } from '../lib/qa/instruments/central-bank'
-import { choicesOf } from '../lib/qa/instruments/choices'
-import * as commodity from '../lib/qa/instruments/commodity'
-import * as country from '../lib/qa/instruments/country'
-import * as credit from '../lib/qa/instruments/credit'
-import * as crypto from '../lib/qa/instruments/crypto'
-import { EURO_IDENTITY } from '../lib/qa/instruments/currency'
-import { binsOf, fallsOf } from '../lib/qa/instruments/derive'
-import { QAWLD } from '../lib/qa/instruments/fund'
-import { QABND } from '../lib/qa/instruments/fund-bond'
-import { SP500 } from '../lib/qa/instruments/index-fund'
-import * as macro from '../lib/qa/instruments/macro'
-import { FUND_PRICE, marketIn } from '../lib/qa/instruments/markets'
-import { OIL_PRICE } from '../lib/qa/instruments/prices'
-import { LAST_DAY } from '../lib/qa/instruments/seed'
-import { IDENTITY as YIELDS } from '../lib/qa/instruments/yields'
+import { heldIn, viewDefault, type TabChoices, type ViewChoice, type ViewParam } from '../lib/view-params'
+import { FED_IDENTITY } from '../lib/instruments/examples/central-bank'
+import * as commodity from '../lib/instruments/examples/commodity'
+import * as country from '../lib/instruments/examples/country'
+import * as credit from '../lib/instruments/examples/credit'
+import * as crypto from '../lib/instruments/examples/crypto'
+import { EURO_CHOICES, EURO_IDENTITY } from '../lib/instruments/examples/currency'
+import { binsOf, fallsOf } from '../lib/instruments/examples/derive'
+import { SP500, SP500_CHOICES } from '../lib/instruments/examples/index-fund'
+import * as macro from '../lib/instruments/examples/macro'
+import { FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
+import { OIL_PRICE } from '../lib/instruments/examples/prices'
+import { LAST_DAY } from '../lib/instruments/examples/seed'
+import { IDENTITY as YIELDS, YIELDS_CHOICES } from '../lib/instruments/examples/yields'
+import { examplePages } from './fixtures/example-pages'
 
 /** What a figure says, for every page at once: its name, its currency, its date, its falls. */
 
 const sum = (values: readonly number[]) => values.reduce((all, value) => all + value, 0)
 const last = <T,>(items: readonly T[]) => items[items.length - 1]
 const IDENTITIES: Record<string, InstrumentIdentity> = {
-  'fund/qawld': QAWLD.identity, 'fund/qabnd': QABND.identity, 'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
+  'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
   'currency/euro': EURO_IDENTITY, 'commodity/crude-oil': commodity.OIL_IDENTITY, 'commodity/gold': commodity.GOLD_IDENTITY, 'commodity/wheat': commodity.WHEAT_IDENTITY, 'crypto/bitcoin': crypto.BITCOIN_IDENTITY,
   'macro/us-inflation': macro.INFLATION_IDENTITY, 'central-bank/federal-reserve': FED_IDENTITY, 'yields/united-states': YIELDS, 'credit/united-states': credit.IDENTITY,
+}
+
+/** The page-wide choices of the pages that have some. */
+const CHOICES: Record<string, TabChoices> = {
+  'index/sp-500': SP500_CHOICES, 'country/portugal': country.countryTabChoices('portugal'), 'country/japan': country.countryTabChoices('japan'),
+  'currency/euro': EURO_CHOICES, 'commodity/crude-oil': commodity.OIL_CHOICES, 'crypto/bitcoin': crypto.BITCOIN_CHOICES, 'macro/us-inflation': macro.INFLATION_CHOICES, 'yields/united-states': YIELDS_CHOICES, 'credit/united-states': credit.CREDIT_CHOICES,
 }
 
 test('a large figure is a level with its date, or a return with its basis', () => {
@@ -51,12 +54,13 @@ test('a large figure is a level with its date, or a return with its basis', () =
   assert.equal(headlineOf({ headline: 'level', series, range, unit: { kind: 'percent' }, expectedFrom: '2025-12-18' })!.date, '2025-12-18')
   const huge = headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 449_000, unit: 'percent', tone: 'price' }] }, unit: { kind: 'money', currency: 'USD' } })!
   assert.equal(huge.rows[0].level, '$3.00 to $3.40')
+  // Values that count payouts were never prices.
+  assert.equal(headlineOf({ headline: 'return', series, range: { ...range, changes: [{ ...range.changes[0], value: 1_200, unit: 'percent', tone: 'price', basis: 'with payouts' }] }, unit: { kind: 'money', currency: 'USD' } })!.rows[0].level, null)
   // Lines that end on different days each say their own.
   const older = headlineOf({ headline: 'level', series: [...series, { key: 'core', label: 'Core', points: points.slice(0, 1) }], range: { ...range, changes: [] }, unit: { kind: 'percent' } })!
   assert.equal(older.date, null)
   assert.deepEqual(older.rows.map((row) => row.otherDate), ['2026-12-18', '2025-12-18'])
   assert.equal(headlineOf({ headline: 'none', series, range, unit: { kind: 'percent' } }), null)
-  for (const change of QAWLD.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with payouts')
   for (const change of SP500.study.USD.ranges.flatMap((item) => item.changes)) assert.equal(change.basis, 'with dividends')
 })
 
@@ -93,9 +97,9 @@ const NAMED: Record<string, (value: string) => RegExp> = {
 
 test('a choice held in the address is followed and named by the band on every tab of the page', () => {
   let walked = 0
-  for (const [kind, slugs] of Object.entries(OPEN_BOARDS)) for (const slug of slugs) {
-    const page = `${kind}/${slug}`, choices = choicesOf(kind, slug), identity = IDENTITIES[page], plain = identityView(identity, null)
-    const tabs = instrumentTabs(kind as keyof typeof INSTRUMENT_KINDS, identity.without).map((tab) => tab.key)
+  for (const [kind, { pages }] of Object.entries(examplePages())) for (const slug of Object.keys(pages)) {
+    const page = `${kind}/${slug}`, choices = CHOICES[page] ?? {}, identity = IDENTITIES[page], plain = identityView(identity, null)
+    const tabs = INSTRUMENT_KINDS[kind as keyof typeof INSTRUMENT_KINDS].tabs.map((tab) => tab.key)
     for (const [tab, views] of Object.entries(choices)) {
       assert.ok(tabs.includes(tab), `${page} has no tab ${tab}`)
       assert.ok(views.length <= 3 && new Set(views.map((view) => view.param)).size === views.length)
@@ -121,14 +125,14 @@ test('a choice held in the address is followed and named by the band on every ta
   }
   assert.ok(walked > 60)
   // What a page never offers says nothing on it.
-  assert.equal(heldIn(choicesOf('commodity', 'gold'), new URLSearchParams({ grade: 'Brent' })).get('grade'), null)
+  assert.equal(heldIn(CHOICES['currency/euro'], new URLSearchParams({ grade: 'Brent' })).get('grade'), null)
 })
 
 test('band and blocks read the address in one place', () => {
   const root = process.cwd(), read = (path: string) => readFileSync(join(root, path), 'utf8')
   assert.match(read('hooks/useViewValue.ts'), /heldIn\(choices, searchParams\)/)
   assert.match(read('components/instruments/BandReading.tsx'), /identityView\(identity, useViewParams\(\)\)/)
-  assert.match(read('app/(app)/qa/instruments/[kind]/[slug]/[[...tab]]/page.tsx'), /heldIn\(found\.choices/)
+  assert.match(read('components/instruments/InstrumentRoute.tsx'), /heldIn\(content\.choices/)
   // A tab's own list reaches the band's controls and nothing else.
   assert.doesNotMatch(read('hooks/useViewValue.ts') + read('components/instruments/BandReading.tsx'), /DrawnViews|usePathname/)
 })

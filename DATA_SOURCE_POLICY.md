@@ -18,7 +18,7 @@ The frontend reads ticker data from our backend-facing routes only. Do not add b
 Ticker autocomplete is intentionally narrow:
 
 - Load `/api/tickers/index` once.
-- Rank that index locally (`lib/search/rank.ts`). It is one list of everything the site can open; a row's `kind` says what it is, and a row without one is a company.
+- Rank that index locally (`lib/search/rank.ts`). It is one list of everything the site can open; a row's `kind` is the backend registry's, never a guess. An `id` without a colon is a listing; `unclassified` is a listing the registry does not describe yet, and its row shows its venue alone.
 - Read it through `listingsOnly` (`lib/ticker-search.ts`) wherever only symbols make sense (Model Lab, calendar, watchlist, sitemap).
 - Render names, codes, the quiet line, and coverage state directly from the index.
 - Do not call scorecard, per-symbol, or enrichment endpoints while typing, opening, or rendering suggestions.
@@ -52,6 +52,7 @@ The HTTP owner is not automatically the semantic owner. Record the owned gap and
 
 - Do not create public free-text ticker lookup endpoints.
 - Do not add autocomplete sources outside `/api/tickers/index`.
+- The index lists a row for each example page the backend does not list yet (`lib/instruments/examples/search.ts`). Such a row carries `example: true`, `listingsOnly` leaves it out, and the backend's own row for the same thing always wins. Never add a row that opens nothing.
 - Do not add direct-open/manual ticker suggestions that bypass the index.
 - Do not add autocomplete enrichment, scorecard, or per-symbol fetches.
 - Add or update tests when changing ticker autocomplete or data-source behavior.

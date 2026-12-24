@@ -3,6 +3,7 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useId } from 'react'
+import StoppedPrice from '@/components/companies/StoppedPrice'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import RetryButton from '@/components/ui/RetryButton'
@@ -59,6 +60,7 @@ export default function CompanyCard({
   name,
   read,
   reading,
+  href = `/stocks/${encodeURIComponent(symbol)}`,
   inline = false,
   onRetry,
 }: {
@@ -67,6 +69,8 @@ export default function CompanyCard({
   name: string | null
   read: CompanyRead
   reading: PickReadingKey
+  /** The company's page. Null when it has none: the card then has no way to open it. */
+  href?: string | null
   inline?: boolean
   onRetry: () => void
 }) {
@@ -83,9 +87,11 @@ export default function CompanyCard({
               <RetryButton feedback={false} variant="primary" size="sm" onRetry={onRetry} analyticsId="picks_card_retry">
                 {copy.primary}
               </RetryButton>
-              <Link href={`/stocks/${encodeURIComponent(symbol)}`} prefetch={false} className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="picks_card_open">
-                Open {symbol}
-              </Link>
+              {href ? (
+                <Link href={href} prefetch={false} className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="picks_card_open">
+                  Open {symbol}
+                </Link>
+              ) : null}
             </>
           )}
         />
@@ -106,10 +112,10 @@ export default function CompanyCard({
         <>
           <div className={styles.chart}>
             <p className={styles.price}>
-              <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>
+              {company.listingMark ? <StoppedPrice mark={company.listingMark} /> : <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>}
               {change ? <span className={styles.change}>{signed(change.percent)}<span>{change.span}</span></span> : null}
             </p>
-            <YearLine line={company.line} span={change?.span ?? null} />
+            {company.listingMark ? null : <YearLine line={company.line} span={change?.span ?? null} />}
           </div>
           <dl className={styles.places}>
             {PICK_READING_KEYS.map((key) => {
@@ -157,10 +163,12 @@ export default function CompanyCard({
           <Skeleton className={styles.cardLoadingLine} />
         </div>
       )}
-      <Link href={`/stocks/${encodeURIComponent(symbol)}`} prefetch={false} className={`${buttonClass({ variant: 'primary', size: 'md' })} ${styles.open}`} data-analytics-id="picks_card_open">
-        Open {inline ? 'company page' : symbol}
-        <ArrowRight className={styles.openArrow} strokeWidth={1.9} aria-hidden="true" />
-      </Link>
+      {href ? (
+        <Link href={href} prefetch={false} className={`${buttonClass({ variant: 'primary', size: 'md' })} ${styles.open}`} data-analytics-id="picks_card_open">
+          Open {inline ? 'company page' : symbol}
+          <ArrowRight className={styles.openArrow} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
+      ) : null}
     </div>
   )
 }

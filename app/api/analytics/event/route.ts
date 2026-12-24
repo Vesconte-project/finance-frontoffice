@@ -1,5 +1,6 @@
 /** Usage events from the browser. Logged in the frontend only, and never tied to an account. */
 import { NextResponse } from 'next/server'
+import { ACCOUNT_CLOSING_PATH } from '@/lib/account/closing'
 import { readEvents, toInsertRow } from '@/lib/analytics-ingest'
 import { BROWSER_MEASUREMENT } from '@/lib/measurement'
 import { logTelemetryEvent } from '@/lib/observability/vercel-log'
@@ -21,7 +22,10 @@ export async function POST(request: Request) {
   }
 
   const userAgent = request.headers.get('user-agent')
-  for (const row of events.map((event) => toInsertRow(event, userAgent))) {
+  // The page of a closed account is not recorded: the log would tell which browser's reader is deleting theirs.
+  const rows = events.map((event) => toInsertRow(event, userAgent)).filter(({ pathname }) => pathname !== ACCOUNT_CLOSING_PATH)
+
+  for (const row of rows) {
     logTelemetryEvent({
       eventName: row.event_name,
       payload: row.payload,

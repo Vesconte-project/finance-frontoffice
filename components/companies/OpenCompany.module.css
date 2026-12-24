@@ -1,0 +1,396 @@
+/* The card of a company, under its row and in its columns. */
+.open {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: start;
+  column-gap: 20px;
+  padding: 2px 0 22px;
+  animation: rise 340ms var(--motion-ease-soft);
+}
+
+.company {
+  grid-column: 1 / 3;
+  padding-right: 12px;
+}
+
+.stand {
+  margin-bottom: 12px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.stand span {
+  color: var(--text-body);
+  font-weight: 400;
+}
+
+.stand .reason {
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+/* The room of the price and the line, so the facts do not move when they come. */
+.quote {
+  min-height: 85px;
+}
+
+.price {
+  font: 500 18px / 1.3 var(--font-mono), ui-monospace, monospace;
+}
+
+.price small {
+  margin-left: 6px;
+  color: var(--text-body);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.quote svg {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 8px 0 10px;
+  overflow: visible;
+}
+
+.quote path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 14px;
+  color: var(--text-body);
+  font-size: 13px;
+}
+
+.facts dd {
+  color: var(--text);
+  text-align: right;
+}
+
+.facts dd[data-number] {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+.toPage {
+  width: 100%;
+  max-width: 250px;
+  height: 40px;
+  margin-top: 14px;
+  padding-block: 0;
+  white-space: nowrap;
+}
+
+/* ---- Why it stands there: figure by figure, then the average ---- */
+.why {
+  grid-column: 3 / -1;
+}
+
+.why > .stand,
+.whyName {
+  display: none;
+}
+
+.parts {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--many), minmax(0, 1fr));
+  column-gap: 28px;
+}
+
+:is([data-many='4'], [data-many='5']) .parts {
+  column-gap: 18px;
+}
+
+.parts > div {
+  --cloud: 72px;
+}
+
+[data-many='1'] .parts > div {
+  --cloud: 140px;
+}
+
+.parts :is([data-cloud], [data-axis]) {
+  max-width: 420px;
+}
+
+[data-many='1'] .parts :is([data-cloud], [data-axis]) {
+  max-width: none;
+}
+
+.say {
+  margin-bottom: 8px;
+  font-size: var(--say, 15px);
+  font-weight: 500;
+  line-height: var(--say-line, 22px);
+  text-wrap: balance;
+}
+
+.say small {
+  display: block;
+  color: var(--text-body);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.term {
+  margin-top: 8px;
+  color: var(--text-body);
+  font: 400 13px / 1.5 var(--font-mono), ui-monospace, monospace;
+}
+
+.term b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.source {
+  margin-top: 6px;
+  color: var(--text-body);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.average {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.average > p:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.average b {
+  font-weight: 500;
+}
+
+.average > p:first-child > span {
+  color: var(--text-body);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.average > p:first-child > span b {
+  color: var(--text);
+  font-size: 20px;
+}
+
+.stack {
+  position: relative;
+  display: flex;
+  height: 6px;
+  margin: 10px 0 9px;
+  border-radius: 3px;
+  background: var(--line-soft);
+}
+
+.stack i {
+  height: 100%;
+  border-right: 2px solid var(--surface);
+  background: color-mix(in srgb, var(--hue) 90%, var(--surface));
+}
+
+.stack i:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.stack span {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.near {
+  color: var(--text-body);
+  font-size: 13px;
+}
+
+.near span {
+  margin-right: 32px;
+  white-space: nowrap;
+}
+
+.near b {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-weight: 400;
+}
+
+/* ---- Every figure it has, before an order or without a position ---- */
+.every {
+  display: grid;
+  grid-column: 3 / -1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 26px;
+}
+
+.every > div {
+  --cloud: 50px;
+}
+
+.every dt {
+  margin-top: 7px;
+  color: var(--text-body);
+  font-size: 13px;
+}
+
+.every dd {
+  font: 400 17px / 1.4 var(--font-mono), ui-monospace, monospace;
+}
+
+.every dd small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-body);
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+@media (min-width: 700px) {
+  [data-kind='figures'] .company {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  [data-kind='figures'] .quote {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+
+  [data-kind='figures'] .quote svg {
+    min-height: 44px;
+    max-height: 170px;
+    flex: 1;
+  }
+
+  /* The row over it already says both. */
+  [data-phase='blank'] [data-kind='figures'] .facts {
+    display: none;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1365.98px) {
+  .open {
+    column-gap: 16px;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .toPage {
+    height: 44px;
+  }
+}
+
+@media (max-width: 699.98px) {
+  .open {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding: 4px 0 16px;
+  }
+
+  .company {
+    order: 2;
+    padding: 0;
+  }
+
+  .stand {
+    margin: 0;
+  }
+
+  .toPage {
+    max-width: none;
+    height: 46px;
+    font-size: 15px;
+  }
+
+  /* The words come first here: they lead the figures, not the price. */
+  [data-kind='why'] .company > .stand {
+    display: none;
+  }
+
+  .why > .stand {
+    display: block;
+    margin-bottom: 14px;
+  }
+
+  .parts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .parts > div {
+    --cloud: 60px;
+  }
+
+  [data-many='1'] .parts > div {
+    --cloud: 76px;
+  }
+
+  .parts :is([data-cloud], [data-axis]) {
+    max-width: none;
+  }
+
+  .whyName {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-body);
+    font-size: 14px;
+  }
+
+  .say {
+    margin-bottom: 6px;
+  }
+
+  .open[data-kind='figures'] {
+    gap: 16px;
+  }
+
+  [data-kind='figures'] .company {
+    order: 0;
+  }
+
+  [data-kind='figures'] .company > .stand {
+    margin-bottom: 14px;
+  }
+
+  .every {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .open {
+    animation: none;
+  }
+}

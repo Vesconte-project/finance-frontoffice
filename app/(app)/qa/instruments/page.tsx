@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { BOARDS } from '@/app/(app)/qa/instruments/boards'
 import SeriesChart from '@/components/charts/SeriesChart'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -10,11 +8,10 @@ import MiniLine from '@/components/instruments/MiniLine'
 import RangeMark from '@/components/instruments/RangeMark'
 import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
-import { boardHref } from '@/lib/qa/instruments/board'
-import { euroOverview } from '@/lib/qa/instruments/currency'
-import { FUND, HOLDINGS, INFLATION, MINI_WITH_GAP, NOT_PUBLISHED_GAP, OIL, ONE_LINE_GAP, PAIRS, RANGE_MARKS } from '@/lib/qa/instruments/shell'
+import { euroOverview } from '@/lib/instruments/examples/currency'
+import { FUND, HOLDINGS, INFLATION, MINI_WITH_GAP, NOT_PUBLISHED_GAP, OIL, ONE_LINE_GAP, PAIRS, RANGE_MARKS } from '@/lib/instruments/examples/shell'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
-import styles from './Boards.module.css'
+import styles from './Gallery.module.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,19 +29,14 @@ function Piece({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** Every shared piece of the instrument pages in its states, and a link to each board. */
+/** Every shared piece of the instrument pages in its states. The pages themselves are public. */
 export default function InstrumentGallery() {
   if (!stateGalleryEnabled()) notFound()
-  const boards = (Object.keys(BOARDS) as (keyof typeof BOARDS)[]).flatMap((kind) =>
-    Object.entries(BOARDS[kind]).map(([slug, board]) => ({ href: boardHref(kind, slug)!, name: board.identity.name })))
   const oneYear = INFLATION.ranges.slice(0, 1), euro = euroOverview('USD')
   return (
     <div className={styles.gallery}>
       <header>
         <h1 className="text-section-title">Instruments</h1>
-        <ul className={styles.links}>
-          {boards.map((board) => <li key={board.href}><Link prefetch={false} href={board.href}>{board.name}</Link></li>)}
-        </ul>
       </header>
 
       <Piece title="First chapter">

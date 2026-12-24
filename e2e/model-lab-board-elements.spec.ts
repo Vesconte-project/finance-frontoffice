@@ -221,8 +221,8 @@ async function featurePreview(page: Page, state: string) {
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent(state), url }])
 }
 
-// Production today: the evidence route is not built (404), so neither the map nor the evidence is served. Stage A: the
-// label-free map alone. The full design: the internal plan with both BE-40 flags on, the map and the raw-return evidence.
+// Production today: the evidence route is closed, so neither the map nor the evidence is served. Stage A: the
+// label-free map alone. The full design: the internal plan with the catalogue, the map and the raw-return evidence.
 const FEATURE_STATES = { production: 'plan=internal;featureStats=none', map: 'plan=internal;catalogue=on;featureStats=map', served: 'plan=internal;catalogue=on' } as const
 
 for (const [name, state] of Object.entries(FEATURE_STATES)) {

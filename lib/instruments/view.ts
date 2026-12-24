@@ -16,7 +16,7 @@ export type InstrumentUnit =
   /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
-  | { kind: 'percent'; decimals?: number }
+  | { kind: 'percent'; decimals?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
@@ -30,7 +30,7 @@ export type InstrumentDate = string
  * What a change of a price counts. A holder's return is never shown beside a price's without both being named;
  * a price turned into the reader's money says which: `price, in euros`.
  */
-export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'with payouts' | 'with interest'
+export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'with payouts' | 'with payouts as cash' | `with payouts, in ${string}` | 'with interest'
 
 export type InstrumentChange = {
   value: number
@@ -83,8 +83,6 @@ export type InstrumentIdentity = {
   line: string
   /** The end of that line, left out on a phone because the main panel's title says it: "change over 12 months". */
   lineEnd?: string
-  /** Tab keys this one leaves out, because they would have nothing to say. */
-  without?: readonly string[]
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null

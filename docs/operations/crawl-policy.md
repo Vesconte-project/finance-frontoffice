@@ -85,8 +85,8 @@ backend admission/rate budgets, and cache behind admission. robots.txt is volunt
 and never establishes confidentiality. A disallowed URL can still appear in
 search; removing already indexed URLs needs a separate noindex/removal plan.
 
-Sitemap generation makes at most one backend ticker-index request. No guessed lastModified timestamps are
-published; the index does not supply a content modification date. Failed ticker
+Sitemap generation makes at most one backend instrument-index request. No guessed lastModified timestamps are
+published; the index does not supply a content modification date. Failed
 index reads preserve the useful static entries. No authenticated response is
 cached, and the backend helper keeps its no-store policy.
 

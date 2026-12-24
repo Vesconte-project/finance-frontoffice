@@ -1,13 +1,15 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Badge from '@/components/ui/Badge'
-import Link from 'next/link'
-import { buttonClass } from '@/components/ui/Button'
 import { marketLimitWait } from '@/lib/market-limit'
+import { figuresAreOpen } from '@/lib/figures-open'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
+import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
+import MarketLimit from '@/components/stocks/MarketLimit'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
 import { lifecycleView } from '@/lib/listing-lifecycle'
@@ -199,6 +201,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const resolvedParams = await params
   const ticker = resolvedParams.ticker.toUpperCase()
+  const fund = await findInstrument(funds, tickerFromParam(ticker))
+  if (fund) return fundMetadata(fund)
   const summary = await getTickerPageSummary(ticker).catch(() => null)
   const name = summary?.quote?.name || ticker
 
@@ -227,8 +231,10 @@ export default async function TickerPage({
   }>
 }) {
   const resolvedParams = await params
-  const resolvedSearchParams = await searchParams
   const ticker = resolvedParams.ticker.toUpperCase()
+  const fund = await findInstrument(funds, tickerFromParam(ticker))
+  if (fund) return <InstrumentTab kind="fund" slug={ticker} content={fund} searchParams={searchParams} />
+  const resolvedSearchParams = await searchParams
   const requestHeaders = await headers()
   const requestLogContext: BackendRequestLogContext = {
     ticker,
@@ -242,10 +248,13 @@ export default async function TickerPage({
   const stockEntrySource = stockEntrySourceFromContext(sourceContext)
   const modelTag = sourceContext === 'model' && modelName ? `From Model: ${modelName}` : null
 
-  const summaryState = await loadStockSummaryState(
-    () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
-    viewerIsSignedIn,
-  )
+  const [summaryState, figuresOpen] = await Promise.all([
+    loadStockSummaryState(
+      () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
+      viewerIsSignedIn,
+    ),
+    figuresAreOpen(),
+  ])
 
   if (summaryState.status !== 'ok') {
     const error = summaryState.status === 'error' ? summaryState.error : null
@@ -257,43 +266,7 @@ export default async function TickerPage({
       timeout: details.timeout,
     })
     if (summaryState.status === 'limit') {
-      // A reached limit, not a fault: no retry button, which would only spend the wait.
-      const wait = marketLimitWait(summaryState.notice)
-      return summaryState.signedIn ? (
-        <div>
-          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached_signed_in' }} />
-          <StatePrompt
-            id="company.limit.plan"
-            params={{ wait }}
-            actions={(copy) => (
-              <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}
-                data-analytics-id="market_limit_plans">
-                {copy.primary}
-              </Link>
-            )}
-          />
-        </div>
-      ) : (
-        <div>
-          <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached' }} />
-          <StatePrompt
-            id="company.limit.signed-out"
-            params={{ wait }}
-            actions={(copy) => (
-              <>
-                <Link prefetch={false} href={`/sign-up?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="market_limit_sign_up">
-                  {copy.primary}
-                </Link>
-                <Link prefetch={false} href={`/sign-in?redirect_url=${encodeURIComponent(`/stocks/${ticker}`)}`}
-                  className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="market_limit_sign_in">
-                  {copy.secondary}
-                </Link>
-              </>
-            )}
-          />
-        </div>
-      )
+      return <MarketLimit wait={marketLimitWait(summaryState.notice)} signedIn={summaryState.signedIn} page={`/stocks/${ticker}`} />
     }
     return (
       <StatePrompt
@@ -321,7 +294,8 @@ export default async function TickerPage({
   // own currency, is no display currency.
   const requestedCurrency = await resolveDisplayCurrency(resolvedSearchParams.currency).catch(() => null)
   const displayCurrency = requestedCurrency && requestedCurrency !== isoCurrency(currency) ? requestedCurrency : null
-  const scorecard = scorecardFromTickerSummary(tickerSummary)
+  // Once the figures are open the score is not sent at all.
+  const scorecard = figuresOpen ? null : scorecardFromTickerSummary(tickerSummary)
   // Reported annual revenue for the Fundamentals card: the same series the
   // Fundamentals tab draws (Spec PRD-78, "Os mesmos números em todas as tabs").
   // Not awaited; the card waits for it on its own.
@@ -361,7 +335,7 @@ export default async function TickerPage({
     ohlcStatus: dailyOhlcResult.status,
     ohlcReason: dailyOhlcResult.reason,
     ohlcCacheKey: dailyOhlcResult.cacheKey,
-    scorecardReadiness: scorecard.readiness,
+    scorecardReadiness: scorecard?.readiness ?? null,
   })
   // The first paint's chart state comes from the last year; the client upgrades it with the
   // complete history when that arrives.
@@ -484,6 +458,7 @@ export default async function TickerPage({
         key={displayCurrency ?? 'listing'}
         displayCurrency={displayCurrency}
         ticker={ticker}
+        companyName={displayName}
         currency={currency}
         isFund={isEtf}
         historicalChartState={historicalChartState}

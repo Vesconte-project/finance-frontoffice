@@ -20,8 +20,8 @@ export type StudyMeasure = {
   draw?: 'line' | 'steps'
   /** The usual range: one for all dates, or one for each. */
   usual?: { low: number; high: number } | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
-  /** Where today's value stands: its lowest and highest, and the usual range of today. */
-  place: { low: number; high: number; usual: readonly [low: number, high: number] }
+  /** Where today's value stands: its lowest and highest, and the usual range of today, which a short history has not. */
+  place: { low: number; high: number; usual?: readonly [low: number, high: number] }
 }
 
 export type StudyView = {
@@ -36,6 +36,6 @@ export type StudyView = {
   next?: { label: string; date: InstrumentDate; href?: string }
   /** The first is shown first. */
   measures: readonly StudyMeasure[]
-  /** What the shaded range of every reading is: "Usual range, 20 years". */
-  usualLabel: string
+  /** What the shaded range of every reading is: "Usual range, 20 years". Left out when none has one. */
+  usualLabel?: string
 }

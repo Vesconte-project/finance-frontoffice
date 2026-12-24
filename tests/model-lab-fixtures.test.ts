@@ -46,10 +46,9 @@ test('the preview state survives a round trip and ignores anything unknown', () 
   assert.deepEqual(parseFixtureState(undefined), DEFAULT_FIXTURE_STATE)
 })
 
-test('an empty account has no theses, no panels and no alerts', async () => {
+test('an empty account has no theses and no alerts', async () => {
   const source = make({ account: 'empty' })
   assert.equal((await source.listTheses()).length, 0)
-  assert.equal((await source.listPanels()).length, 0)
   assert.equal((await source.listAlerts()).length, 0)
 })
 
@@ -64,7 +63,6 @@ test('evidence is served as the platform builds it: no checks, no count, no vari
     assert.equal(evidence.unavailable.checks, 'not_built')
     assert.equal(thesis.checksTotal, 0)
     assert.equal(evidence.change, null)
-    assert.equal(evidence.watch, null)
     assert.ok(!('strength' in thesis) && !('verdict' in evidence))
     const latest = (await source.getThesis(thesis.id)).tests.find((t) => t.status === 'completed' || t.status === 'expired')
     assert.equal(evidence.testId, latest?.id ?? null)
@@ -94,20 +92,10 @@ test('a thesis with no finished run reads untested', async () => {
   assert.equal(evidence.performance, null)
 })
 
-test('a new thesis has nothing calculated: an admin reads no lineage', async () => {
+test('ordering is not built for anyone', async () => {
   const [first] = await make().listTheses()
-  assert.ok((await make({ role: 'admin' }).getThesis(first.id)).lineage)
-  assert.equal((await make({ role: 'admin', thesis: 'new' }).getThesis(first.id)).lineage, null)
-})
-
-test('lineage is for admins only; ordering is not built for anyone', async () => {
-  const investor = make()
-  const admin = make({ role: 'admin' })
-  const [first] = await investor.listTheses()
-  assert.equal((await investor.getEvidence(first.id)).ordering, null)
-  assert.equal((await investor.getThesis(first.id)).lineage, null)
-  assert.equal((await admin.getEvidence(first.id)).ordering, null)
-  assert.ok((await admin.getThesis(first.id)).lineage)
+  assert.equal((await make().getEvidence(first.id)).ordering, null)
+  assert.equal((await make({ role: 'admin' }).getEvidence(first.id)).ordering, null)
 })
 
 test('stale and partial data show up in the evidence', async () => {
@@ -211,16 +199,6 @@ test('a set of tests produces a results grid with one variant per combination', 
   assert.deepEqual(results.dimensions.map((d) => d.id), ['model', 'conf'])
 })
 
-test('notes are kept with the checks that held when they were written', async () => {
-  const source = make()
-  const [first] = await source.listTheses()
-  const note = await source.addNote(first.id, '  Wait for the next test  ')
-  assert.equal(note.text, 'Wait for the next test')
-  assert.equal(note.checksHolding, first.checksHolding)
-  assert.equal((await source.getThesis(first.id)).notes[0].id, note.id)
-  assert.equal(await code(source.addNote(first.id, '   ')), 'invalid')
-})
-
 test('only an admin shares, and the share marks that thesis and nothing else', async () => {
   const investor = make()
   const [first, second] = await investor.listTheses()
@@ -233,35 +211,6 @@ test('only an admin shares, and the share marks that thesis and nothing else', a
   assert.equal(again[1].sharedAt, null)
   assert.equal(again[1].id, second.id)
   assert.equal((await investor.listTheses())[0].sharedAt, null)
-})
-
-test('panels validate their members and clamp the agreement needed', async () => {
-  const source = make()
-  const library = await source.libraryModels()
-  assert.equal(await code(source.createPanel({ name: 'x', memberRunIds: [library[0].runId], rule: 'agree', agreementNeeded: 1, assets: [] })), 'invalid')
-  assert.equal(await code(source.createPanel({ name: 'x', memberRunIds: [library[0].runId, 'nope'], rule: 'agree', agreementNeeded: 1, assets: [] })), 'invalid')
-  const panel = await source.createPanel({ name: '  Crisis aware ', memberRunIds: library.slice(0, 3).map((m) => m.runId), rule: 'spec', agreementNeeded: 6, assets: [] })
-  assert.equal(panel.name, 'Crisis aware')
-  assert.equal(panel.agreementNeeded, 3)
-  const updated = await source.updatePanel(panel.id, { agreementNeeded: 2, alerts: { flip: false } })
-  assert.equal(updated.agreementNeeded, 2)
-  assert.equal(updated.alerts.flip, false)
-  assert.equal(updated.alerts.reached, true)
-})
-
-test('a panel reads in flags and keeps its held-out check apart from the early months', async () => {
-  const source = make()
-  const [panel] = await source.listPanels()
-  const today = await source.panelToday(panel.id)
-  assert.equal(today.rows.length, panel.assets.length)
-  assert.ok(today.rows.every((r) => r.flagged.length === panel.members.length))
-  const evidence = await source.panelEvidence(panel.id)
-  assert.equal(evidence.heldOut.rows[0].isPanel, true)
-  assert.equal(evidence.heldOut.rows.length, panel.members.length + 1)
-  assert.equal(evidence.agreement.length, panel.members.length + 1)
-  assert.ok(evidence.independentOpinions > 0 && evidence.independentOpinions <= panel.members.length)
-  const alerts = await source.panelAlerts(panel.id)
-  assert.equal(alerts.replays.length, 5)
 })
 
 test('alerts can be marked read one at a time or all at once', async () => {
@@ -295,10 +244,10 @@ test('the alert scenarios: a few, a busy two months, none and a failed read', as
   }
   // The panel never goes past its weekly limit in any seven days.
   const source = make({ alerts: 'many' })
-  const [panel] = await source.listPanels()
+  const PANEL_WEEKLY_CAP = 3
   const days = many.filter((a) => a.kind === 'panel').map((a) => ageDays(a.at))
   for (let start = 0; start < 60; start++) {
-    assert.ok(days.filter((d) => d >= start && d <= start + 6).length <= panel.weeklyCap, `days ${start}–${start + 6}`)
+    assert.ok(days.filter((d) => d >= start && d <= start + 6).length <= PANEL_WEEKLY_CAP, `days ${start}–${start + 6}`)
   }
   // A thesis alert never carries a count of checks: checks are not built.
   for (const thesis of await source.listTheses()) {
@@ -313,7 +262,7 @@ test('the alert scenarios: a few, a busy two months, none and a failed read', as
 test('the admin tools are closed to everyone else', async () => {
   const investor = make()
   const [first] = await investor.listTheses()
-  for (const call of [() => investor.adminShared(), () => investor.adminCandidates(), () => investor.adminCandidate(first.id), () => investor.adminPipeline('panel')])
+  for (const call of [() => investor.adminShared(), () => investor.adminCandidates(), () => investor.adminCandidate(first.id)])
     assert.equal(await code(call()), 'forbidden')
 })
 

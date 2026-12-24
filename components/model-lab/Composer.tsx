@@ -176,29 +176,22 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   /** ENG-833: the benchmark ticker's symbol; kept while another benchmark is chosen, sent only with `ticker`. */
   const [benchmarkSymbol, setBenchmarkSymbol] = useState<string | null>(again?.benchmarkSymbol ?? null)
   const diagnostics = again?.diagnostics ?? DIAGNOSTICS
-  // B4.8: only while the platform takes settings (`enabled`); off, the section is left out and nothing is sent.
-  const offered = settings !== null && settings.enabled && initial.reuse === null
+  // B4.8: only when the settings catalogue was read; without it the section is left out and nothing is sent.
+  const offered = settings !== null && initial.reuse === null
   const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? (again?.hyper ? { preset: again.hyper.preset, values: again.hyper.values } : again ? { preset: '', values: {} } : initialHyper(settings)) : null))
   // BE-41 "Test again" reuses every setting: the run's own `hyper` (or none) goes back as served,
   // under the run's own catalogue version, until the reader changes a model setting here.
   const [hyperChanged, setHyperChanged] = useState(false)
+  // The run's own settings go back as run even when the catalogue could not be read here.
   const hyperAsRun = again !== null && !hyperChanged
-  // A run's model settings that cannot be sent now: the platform says it does not take them
-  // (the settings route's `enabled`, else the capabilities' `settings_catalogue.enabled`; one switch,
-  // finance-backend `MODEL_SETTINGS_ENABLED`, True on main). The run is not offered, rather than sent
-  // without them (B2). While the platform takes them, the run's own settings go back as run, even
-  // when the catalogue could not be read here.
-  const settingsOff = settings ? !settings.enabled : !capabilities.settingsCatalogue.enabled
-  const hyperHeld = again?.hyper !== undefined && again?.hyper !== null && settingsOff
   // ENG-836: "Search settings for me", off until the reader turns it on; a Test again of a searched run starts on.
   const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, draftSearch(again)))
   // The search goes in the draft only when the switch can be used: settings offered, the search served
   // enabled and its setting selectable for this viewer (the same test ModelSettings draws the switch on).
-  // A searched run that cannot search now is held like `hyperHeld`, rather than run without it.
+  // A searched run that cannot search now is held (not offered), rather than run without it.
   const searchSetting = capabilities.sections.flatMap((s) => s.settings).find((x) => x.id === 'search') ?? null
   const searchOpen = offered && !!capabilities.search?.enabled && !!searchSetting && capabilityTag(searchSetting.availability, viewer).selectable
-  const searchHeld = draftSearch(again) !== null && !searchOpen
-  const held = hyperHeld || searchHeld
+  const held = draftSearch(again) !== null && !searchOpen
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
@@ -1304,9 +1297,9 @@ function ProGate() {
 const HELD_TITLE = "This run's model settings can't be sent now"
 
 /**
- * BE-41 + B4.8: Test again reuses every setting. A run that carried its own model settings
- * (`hyper`) while the platform says it does not take them now (`enabled: false`) is not
- * offered: running it would train a different model. Said on Model, Review and This run.
+ * BE-41 + ENG-836: Test again reuses every setting. A run that searched its model settings,
+ * while the search cannot be used now, is not offered: running it would train a different
+ * model. Said on Model, Review and This run.
  */
 function HeldSettings({ againOf }: { againOf: string | null }) {
   return (

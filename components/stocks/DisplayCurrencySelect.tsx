@@ -174,11 +174,13 @@ export default function DisplayCurrencySelect({
   ticker,
   listingCurrency,
   listings,
+  hasScore,
   appearance = 'pill',
 }: {
   ticker: string
   listingCurrency: string | null
   listings: TrackedListings | null
+  hasScore: boolean
   /**
    * `pill` is the header control. `row` is a full-width line in the phone
    * menu, where the ticker's actions live on small screens (PRD-84).
@@ -254,7 +256,7 @@ export default function DisplayCurrencySelect({
                 </button>
                 <span id={footnoteId} role="tooltip" className={styles.tooltip}>
                   <span className={`${styles.code} ${styles.real}`} aria-hidden="true">{listingLabel}</span> is the traded price.{' '}
-                  <span className={styles.approx}>≈</span> is converted at each day’s rate, not a traded listing. Ratios and scores don’t change.
+                  <span className={styles.approx}>≈</span> is converted at each day’s rate, not a traded listing. {hasScore ? 'Ratios and scores' : 'Ratios'} don’t change.
                 </span>
               </span>
             </div>

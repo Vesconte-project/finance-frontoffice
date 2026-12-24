@@ -20,8 +20,7 @@ and a pointer to its evidence. It is never a verdict on the thesis and never a f
 | **Stress** | Does it survive a push? | Costs ×2; one day late; break-even cost; each third of the period; other seeds agree; skill positive per fold | The level chosen in the composer (§4) | Shown beside its chart. Blocks nothing |
 | **Placebo** | Could it be luck? | The placebo suite, served on a thorough test of one variant (`PLACEBO_OFFERED`) | The platform | Shown as one line, "Placebo N of M", under "Could it be luck?" |
 
-Triggers (alerts that name a check on new data) are not served yet: a thesis's
-"Schedule and triggers" block offers none to pick.
+Triggers (alerts that name a check on new data) are not served, and no page offers one.
 
 ## §2 States
 

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
-import { SEARCH_BOARD_ROWS, withSearchBoard } from '../lib/qa/instruments/search'
-import { searchBoardEnabled } from '../lib/qa/state-gallery'
+import { EXAMPLE_ROWS, withExamplePages } from '../lib/instruments/examples/search'
+import { instrumentHref, type PageKind } from '../lib/instruments/href'
 import { searchHref } from '../lib/search/href'
 import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
 import { KIND_WORDS, TOPICS } from '../lib/search/vocabulary'
@@ -17,6 +17,8 @@ import {
   searchIndexItems,
 } from '../lib/ticker-search'
 import { allStockResearchItems } from '../components/stocks/stock-nav-config'
+import { examplePages } from './fixtures/example-pages'
+import { OTHER_ROWS } from './fixtures/search-rows'
 
 /* Real names, because the ranking is about how real things are named. No values. */
 const REAL: Array<[string, string, string, number, string?]> = [
@@ -30,8 +32,8 @@ const REAL: Array<[string, string, string, number, string?]> = [
 
 const index = normalizeTickerIndexPayload({
   items: [
-    ...REAL.map(([symbol, name, exchange, rank, kind = 'company']) => ({ symbol, name, exchange, rank, kind, hasSignals: false })),
-    ...SEARCH_BOARD_ROWS.filter((row) => row.kind !== 'company' && row.kind !== 'fund'),
+    ...REAL.map(([symbol, name, exchange, rank, kind = 'company']) => ({ id: symbol, name, exchange, rank, kind, hasSignals: false })),
+    ...OTHER_ROWS,
   ],
 }, null)!
 
@@ -96,7 +98,7 @@ test('7. an ambiguous word shows its meanings first', () => {
 })
 
 test('8. a second word opens the tab that answers it', () => {
-  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'],
+  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'], ['spy dividends', '/stocks/SPY/income'], ['spy exposure', '/stocks/SPY/exposure'],
     ['germany inflation', '/countries/germany/economy'], ['euro companies', '/currencies/euro/companies'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
@@ -109,6 +111,10 @@ test('every tab a second word can open is a tab of that kind of page', () => {
       assert.ok(known.some(({ key }) => key === tab), `${topic}: ${kind} has no "${tab}" tab`)
     }
   }
+  // A fund's page draws only some of its kind's tabs, and the search offers no other.
+  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ !== false \? \{ )?([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
+  assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'income'])
+  for (const [topic, { tabs }] of Object.entries(TOPICS)) if (tabs.fund) assert.ok(drawn.includes(tabs.fund), topic)
 })
 
 test('9. rows opened lately rise, but not above a clearly better match', () => {
@@ -133,12 +139,12 @@ test('the score of a row can be read in parts', () => {
 test('one index holds every kind; whoever needs symbols asks for the listings', () => {
   const mixed = normalizeTickerIndexPayload({
     items: [
-      { symbol: 'QAA', name: 'Qa A' },
-      { symbol: 'QAF', name: 'Qa Fund', kind: 'fund', line: 'ETF', rank: 9 },
-      { id: 'currency:euro', kind: 'currency', code: 'EUR', name: 'Euro', line: 'Currency', aliases: ['single currency'], rank: 2 },
+      { id: 'QAA', kind: 'company', name: 'Qa A' },
+      { id: 'QAF', name: 'Qa Fund', kind: 'fund', line: 'ETF', rank: 9 },
+      { id: 'currency:euro', kind: 'currency', slug: 'euro', code: 'EUR', name: 'Euro', line: 'Currency', aliases: ['single currency'], rank: 2 },
       { id: 'country:', kind: 'country', name: 'Nowhere' },
-      { id: 'currency:euro', kind: 'country', name: 'Wrong kind' },
-      { id: 'planet:mars', kind: 'planet', name: 'Mars' },
+      { id: 'currency:euro', kind: 'country', slug: 'euro', name: 'Wrong kind' },
+      { id: 'planet:mars', kind: 'planet', slug: 'mars', name: 'Mars' },
     ],
   }, null)!
   assert.deepEqual(mixed.items.map(({ id, kind }) => [id, kind]), [['QAA', 'company'], ['QAF', 'fund'], ['currency:euro', 'currency']])
@@ -146,18 +152,49 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
   assert.deepEqual(filterTickerIndexItems(listingsOnly(mixed.items), 'euro'), [])
   // The copy kept for the session reads back the same.
   assert.deepEqual(normalizeTickerIndexPayload(JSON.parse(JSON.stringify(mixed)), null)!.items, mixed.items)
-  // Raw rows too, as the sitemap reads them.
-  assert.deepEqual(listingsOnly([{ symbol: 'QAA' }, { kind: 'country', symbol: 'QAB' }]), [{ symbol: 'QAA' }])
   assert.deepEqual(getFeaturedIndexItems(mixed.items).map(({ id }) => id), ['currency:euro', 'QAF'])
 })
 
-test('the board adds its rows to the index the backend sent, and only on the board', async () => {
-  const body = await (await withSearchBoard(Response.json({ version: 'v', items: [{ symbol: 'QAA', name: 'Qa A' }] }))).json()
+/** The index as the site sends it, over what the backend answers to the question it is asked. */
+const asSent = (answer: (asked: string | null) => Response, held?: string) =>
+  withExamplePages(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
+
+test('the search lists every example page and nothing else that is invented', async () => {
+  const body = await (await asSent(() => Response.json({ version: 'v', items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }] }))).json()
   assert.equal(body.version, 'v')
-  assert.equal(normalizeTickerIndexPayload(body, null)!.items.length, SEARCH_BOARD_ROWS.length + 1)
-  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true' }), true)
-  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true', SEARCH_BOARD: 'off' }), false)
-  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'production' }), false)
+  const { items } = normalizeTickerIndexPayload(body, null)!
+  assert.equal(items.length, EXAMPLE_ROWS.length + 1)
+  const pages = Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
+  assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
+  // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
+  const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
+  for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.example).map(({ id }) => id), EXAMPLE_ROWS.map(({ id }) => id))
+  // No example is a listing, so no list that works with symbols takes one.
+  for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['cpi', 'macro:us-inflation'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
+    assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
+})
+
+test("the backend's own row wins over an example, and an error goes through as it came", async () => {
+  const real = { id: 'commodity:gold', kind: 'commodity', slug: 'gold', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
+  const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
+  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
+  assert.equal(items.length, EXAMPLE_ROWS.length)
+  const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
+  assert.equal(await asSent(() => refused), refused)
+  assert.equal(await (await asSent(() => new Response('not json'))).text(), 'not json')
+})
+
+test('a reader who holds other example rows is sent the index again', async () => {
+  const backend = (asked: string | null) => (asked === '"v"' ? new Response(null, { status: 304, headers: { etag: '"v"' } }) : Response.json({ items: [] }, { headers: { etag: '"v"' } }))
+  const first = await asSent(backend), etag = first.headers.get('etag')!
+  assert.equal(first.status, 200)
+  assert.notEqual(etag, '"v"')
+  const again = await asSent(backend, etag)
+  assert.deepEqual([again.status, again.headers.get('etag'), await again.text()], [304, etag, ''])
+  // The backend's own etag, from before the rows were added, and one with rows that have changed since.
+  for (const held of ['"v"', '"v+00000000"']) assert.equal((await asSent(backend, held)).status, 200, held)
+  assert.equal((await asSent((asked) => { assert.equal(asked, 'W/"v"'); return new Response(null, { status: 304 }) }, `W/${etag}`)).status, 304)
 })
 
 test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () => {
@@ -189,14 +226,13 @@ test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () =>
 /* The practice list: [kind, id, code, name, exchange, rank] of 1,629 real things. */
 const NAMES = JSON.parse(readFileSync('tests/fixtures/search-names.json', 'utf8')) as Array<[string, string, string | null, string, string | null, number]>
 const LISTED = NAMES.filter(([kind]) => kind === 'company' || kind === 'fund')
-/* What the backend sends today: companies and funds by code, with no kind, rank or other names. */
+/* What the backend sends today: listings by code, with their kind and no rank or other names. */
 const today = normalizeTickerIndexPayload({
-  items: LISTED.map(([, symbol, , name, exchange]) => ({ symbol, name, exchange, hasSignals: false })).sort((a, b) => (a.symbol < b.symbol ? -1 : 1)),
+  items: LISTED.map(([kind, id, , name, exchange]) => ({ id, kind, name, exchange, hasSignals: false })).sort((a, b) => (a.id < b.id ? -1 : 1)),
 }, null)!.items
 /* Every kind, with ranks. */
 const every = normalizeTickerIndexPayload({
-  items: NAMES.map(([kind, id, code, name, exchange, rank]) =>
-    (kind === 'company' || kind === 'fund' ? { kind, symbol: id, name, exchange, rank } : { kind, id, code, name, exchange, rank })),
+  items: NAMES.map(([kind, id, code, name, exchange, rank]) => ({ kind, id, slug: id.split(':')[1], code, name, exchange, rank })),
 }, null)!.items
 const SHAPES = [['today', today], ['every kind', every]] as const
 const opens = (items: typeof today, query: string) => {
@@ -327,26 +363,51 @@ test('a code typed in full beats a weaker name and is always among the first thr
 })
 
 test('rows that score the same are listed by code', () => {
-  const { items } = normalizeTickerIndexPayload({ items: [{ symbol: 'QAB', name: 'Qa Beta' }, { symbol: 'QAC', name: 'Qa Gamma Longer' }, { symbol: 'QAA', name: 'Qa Alpha Group' }] }, null)!
+  const { items } = normalizeTickerIndexPayload({ items: [{ id: 'QAB', name: 'Qa Beta' }, { id: 'QAC', name: 'Qa Gamma Longer' }, { id: 'QAA', name: 'Qa Alpha Group' }] }, null)!
   assert.deepEqual(searchIndexItems(items, 'qa').map(({ item }) => item.id), ['QAA', 'QAB', 'QAC'])
 })
 
 test('a malformed code leaves the search working', () => {
   const { items } = normalizeTickerIndexPayload({ items: [
-    { symbol: 'AAPL', name: 'Apple Inc.' },
-    { id: 'currency:usdc', kind: 'currency', code: 'USDC', name: 'Not a currency code' },
-    { id: 'country:euro', kind: 'country', code: 'EURO', name: 'Not a country code' },
+    { id: 'AAPL', kind: 'company', name: 'Apple Inc.' },
+    { id: 'currency:usdc', kind: 'currency', slug: 'usdc', code: 'USDC', name: 'Not a currency code' },
+    { id: 'country:euro', kind: 'country', slug: 'euro', code: 'EURO', name: 'Not a country code' },
   ] }, null)!
   assert.equal(opens(items, 'apple'), '/stocks/AAPL')
   assert.equal(opens(items, 'not a currency'), '/currencies/usdc')
 })
 
-test('a kind this code does not know is dropped everywhere, and one with a hyphen is known', () => {
-  const rows = [{ symbol: 'QAA', name: 'Qa A' }, { symbol: 'QAN', name: 'Qa Null', kind: null }, { symbol: 'QAX', name: 'Qa X', kind: 'planet' }, { symbol: 'QAT', name: 'Qa T', kind: 'toString' }]
-  assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA', 'QAN'])
-  const { items } = normalizeTickerIndexPayload({ items: [...rows, { id: 'central-bank:ecb', kind: 'central-bank', code: 'ECB', name: 'European Central Bank' }] }, null)!
-  assert.deepEqual(items.map(({ id }) => id), ['QAA', 'QAN', 'central-bank:ecb'])
-  assert.deepEqual(listingsOnly(items).map(({ id }) => id), ['QAA', 'QAN'])
+test('a listing is a listing whatever its kind, and any other kind needs a page here', () => {
+  const { items } = normalizeTickerIndexPayload({ items: [
+    { id: 'QAA', kind: 'company', name: 'Qa A' },
+    { id: 'QAX', kind: 'trust', name: 'Qa X' },
+    { id: 'planet:mars', kind: 'planet', slug: 'mars', name: 'Mars' },
+    { id: 'toString:a', kind: 'toString', slug: 'a', name: 'A' },
+    { id: 'fund:a', kind: 'fund', slug: 'a', name: 'A' },
+    { id: 'central-bank:ecb', kind: 'central-bank', slug: 'ecb', code: 'ECB', name: 'European Central Bank' },
+  ] }, null)!
+  assert.deepEqual(items.map(({ id, kind }) => [id, kind]), [['QAA', 'company'], ['QAX', 'unclassified'], ['central-bank:ecb', 'central-bank']])
+  assert.deepEqual(listingsOnly(items).map(({ id }) => id), ['QAA', 'QAX'])
+})
+
+test('a listing the registry does not classify is found and opened, and its row does not say what it is', () => {
+  const { items } = normalizeTickerIndexPayload({ items: [{ id: 'QAU', kind: 'unclassified', code: 'QAU', name: 'Qa Unknown Trust', exchange: 'NYSE', hasSignals: false }] }, null)!
+  assert.deepEqual([items[0].kind, items[0].line], ['unclassified', undefined])
+  assert.equal(opens(items, 'qa unknown'), '/stocks/QAU')
+  assert.equal(opens(items, 'qau financials'), '/stocks/QAU/financials')
+})
+
+test('a registry row of another kind reaches the search and opens its page, with no code for that kind', async () => {
+  // As GET /v1/instruments/index sends them: tests/test_instrument_index.py in finance-backend has the same two rows.
+  const sent = [
+    { id: 'currency:qa-crown', kind: 'currency', slug: 'qa-crown', name: 'Qa crown', aliases: ['QAK'] },
+    { id: 'macro:qa-prices', kind: 'macro', slug: 'qa-prices', name: 'Qa prices' },
+  ]
+  const { items } = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!
+  for (const [typed, href] of [['qa crown', '/currencies/qa-crown'], ['qak', '/currencies/qa-crown'], ['qa prices', '/economy/qa-prices'], ['qa crown rates', '/currencies/qa-crown/rates']]) {
+    assert.equal(opens(items, typed), href, typed)
+  }
+  assert.ok(!listingsOnly(items).some(({ id }) => id.includes(':')))
 })
 
 test('a word names a kind or a topic, never both', () => {

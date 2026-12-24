@@ -5,7 +5,9 @@ import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import RunAuditEvidence from './RunAuditEvidence'
 import { projectAuditSummary } from '@/lib/synthetic-audit'
-import { featureReadable, featureState } from '@/lib/feature-access'
+import { featureReadable } from '@/lib/feature-access'
+import { isProAccess, rowState } from '@/lib/account/plan-model'
+import type { PlanRowState } from '@/lib/account/model'
 import { createPlatformClient, PlatformError } from '@/lib/platform-client'
 import type { PlatformAccess, PlatformAccount } from '@/lib/platform-server'
 
@@ -16,6 +18,14 @@ type Evidence = { variants: { variant: string; metrics: Record<string, number>; 
 type State = { identity: string; account: PlatformAccount; access: PlatformAccess; jobs: Job[] }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const statuses = ['queued', 'running', 'completed', 'failed', 'canceled']
+// Research has its own decision, so what keeps it closed is said, and Pro is offered only when Pro opens it (ENG-947).
+const RESEARCH: Record<PlanRowState, string> = {
+  open: 'Research access is active.',
+  plan: 'Research requires Pro access.',
+  closed: 'Research is closed until billing is confirmed.',
+  'not-open': 'Research is not released yet.',
+  unknown: 'Research access is not confirmed for now.',
+}
 const describe = (error: unknown) => error instanceof PlatformError ? error.message : 'The response could not be read. Refresh to try again.'
 
 function jobs(value: unknown): Job[] {
@@ -40,13 +50,21 @@ export default function NativeComparison() {
   const submission = useRef<{ body: string; key: string } | null>(null)
   const epoch = useRef(0)
   const current = state?.identity === identity ? state : null
-  const researchOpen = featureState(current?.access ?? null, 'research.ai') === 'open'
+  const research = current ? rowState(current.access, 'research.ai') : 'unknown'
+  const researchOpen = research === 'open'
+  // Another account, or a reload, starts clean: the message and the evidence belong to the one before. The form stays.
+  const [shownFor, setShownFor] = useState({ identity, isLoaded, reload })
+  if (shownFor.identity !== identity || shownFor.isLoaded !== isLoaded || shownFor.reload !== reload) {
+    setShownFor({ identity, isLoaded, reload })
+    setError(''); setEvidence(null)
+    if (!isLoaded || !userId) setState(null)
+  }
 
   useEffect(() => {
     const lifecycle = epoch
     const generation = ++epoch.current
-    setError(''); setEvidence(null); submission.current = null
-    if (!isLoaded || !userId) { setState(null); return }
+    submission.current = null
+    if (!isLoaded || !userId) return
     async function load() {
       try {
         const me = await (await request('/me')).json()
@@ -150,11 +168,11 @@ export default function NativeComparison() {
     {error && <div role="alert" className="space-y-2"><p>{error}</p><Button variant="secondary" disabled={busy} onClick={() => void action(refresh)}>Refresh account and history</Button></div>}
     {!current ? <p role="status">{error ? 'Account data is unavailable.' : 'Loading account and history…'}</p> : <>
       <section className="space-y-3" aria-label="Account access"><h2 className="text-lg font-semibold">{current.account.type === 'personal' ? 'Personal account' : 'Organization account'}</h2>
-        <p>{researchOpen ? 'Research access is active.' : 'Research requires Pro access.'}</p>
+        <p>{RESEARCH[research]}</p>
         {current.access.research_actions && typeof current.access.research_actions.remaining_units === 'number' &&
           <p>{current.access.research_actions.remaining_units} comparisons available in this billing period.</p>}
         {current.access.can_manage_billing && <div className="flex flex-wrap gap-3">
-          {!researchOpen && <Button disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
+          {research === 'plan' && !isProAccess(current.access) && <Button disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
           <Button variant="secondary" disabled={busy} onClick={() => void action(() => billing('portal'))}>Manage subscription</Button>
         </div>}
       </section>

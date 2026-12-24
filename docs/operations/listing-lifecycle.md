@@ -53,6 +53,8 @@ An active listing with part of its research missing (a scorecard with dimensions
 
 ## Where else a listing appears
 
-The search index, the watchlist's scorecard and the ranking responses carry no lifecycle field, so a suspended or not-tracked company is not marked there (the rankings exclude a suspended one on the backend). These are backend gaps.
+A price and its past year (`companyYear` in `lib/ranking-company.ts`) come from the summary and follow the header's rule: a suspended or not-tracked listing has no price, no change and no line of the year, and `listingWords` names its state in the price's place, with the last session of one that is not tracked. That is a row of the watchlist with the companies' figures, an open company on `/companies` and the card of a company in a ranking. A lifecycle that cannot be read has no price there either.
+
+The search index, the watchlist's scorecard, the companies' figures and the ranking responses carry no lifecycle field, so a suspended or not-tracked company is not marked there (the rankings exclude a suspended one on the backend). These are backend gaps.
 
 The shell remains synchronous and streams the lifecycle-dependent content through its own boundary. Backend request authentication, rate limits and the owned browser QA server configuration are unchanged. The screener/ranking exclusion is enforced by the backend before ranking, rather than hidden only in this UI.

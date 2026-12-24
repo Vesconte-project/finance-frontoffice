@@ -21,7 +21,7 @@ const NONE: readonly TreemapGroup[] = []
 const STEPS = [-4, -3, -2, -1, 1, 2, 3, 4] as const
 
 /** "1,043 others", so that the tile says how much it gathers. */
-const nameOf = (member: TreemapMember) => (member.kind === 'rest' && member.count ? `${member.count.toLocaleString('en-US')} others` : member.name)
+const nameOf = (member: TreemapMember) => (member.kind === 'rest' && member.count ? `${member.count.toLocaleString('en-US')} ${member.of ?? 'others'}` : member.name)
 /**
  * Groups, then their members, area by weight. With `period` each tile is shaded by its
  * return, four steps each way, and writes the figure, so the colour never speaks alone; a group's
@@ -139,6 +139,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     'data-shade': shadeOf(group),
                     'data-kind': member.kind,
                     'data-bare': label.text ? undefined : 'true',
+                    'data-thin': Math.min(box.width, box.height) < 16 ? 'true' : undefined,
                     'data-active': active === index ? 'true' : undefined,
                     style: { left: box.x, top: box.y, width: Math.max(1, box.width - 2), height: Math.max(1, box.height - 2) },
                     tabIndex: index === stop ? 0 : -1,

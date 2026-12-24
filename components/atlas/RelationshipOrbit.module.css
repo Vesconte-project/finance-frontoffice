@@ -14,7 +14,7 @@
   --zone: hsl(var(--h, 210) 46% 48%);
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .zoned,
   :global(:root:not([data-theme='light']):not(.light)) .zoneLabel,
   :global(:root:not([data-theme='light']):not(.light)) .swatch,
@@ -23,15 +23,17 @@
   }
 }
 
-:global(:root[data-theme='dark']) .zoned,
-:global(:root[data-theme='dark']) .zoneLabel,
-:global(:root[data-theme='dark']) .swatch,
-:global(:root.dark) .zoned,
-:global(:root.dark) .zoneLabel,
-:global(:root.dark) .swatch,
-:global(:root[data-theme='dark']) .readingRegion,
-:global(:root.dark) .readingRegion {
-  --zone: hsl(var(--h, 210) 38% 62%);
+@media screen {
+  :global(:root[data-theme='dark']) .zoned,
+  :global(:root[data-theme='dark']) .zoneLabel,
+  :global(:root[data-theme='dark']) .swatch,
+  :global(:root.dark) .zoned,
+  :global(:root.dark) .zoneLabel,
+  :global(:root.dark) .swatch,
+  :global(:root[data-theme='dark']) .readingRegion,
+  :global(:root.dark) .readingRegion {
+    --zone: hsl(var(--h, 210) 38% 62%);
+  }
 }
 
 /* ---------------------------------------------------------------- drawing */

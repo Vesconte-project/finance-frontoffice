@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { planFeatures } from '../lib/account-plan'
-import { isProAccess } from '../lib/billing'
+import { isProAccess, planRows } from '../lib/account/plan-model'
 
 type Features = Parameters<typeof isProAccess>[0]['features']
 
 /*
  * `GET /v1/accounts/{id}/access` as finance-backend answers it (`AccessStore._decision`): `research.ai`
  * is in every plan but open to `internal` alone, or, once released, to all of them.
+ * `companies.figures` needs no plan: open, its answer names none.
  */
 const FEATURES = ['atlas.pro', 'rankings.read', 'research.ai'] as const
 const PLANS = {
@@ -18,16 +18,15 @@ const PLANS = {
 } as const
 
 function access(plan: keyof typeof PLANS, research: 'internal' | 'released'): { features: Features } {
-  return {
-    features: Object.fromEntries(FEATURES.map((feature) => {
-      const inPlan = (PLANS[plan] as readonly string[]).includes(feature)
-      const held = feature === 'research.ai' && research === 'internal' && plan !== 'internal'
-      return [feature, { allowed: inPlan && !held, reason: held ? 'feature_internal' : inPlan ? 'authorized' : 'entitlement_required', plan_key: plan }]
-    })),
-  }
+  const planned = FEATURES.map((feature) => {
+    const inPlan = (PLANS[plan] as readonly string[]).includes(feature)
+    const held = feature === 'research.ai' && research === 'internal' && plan !== 'internal'
+    return [feature, { allowed: inPlan && !held, reason: held ? 'feature_internal' : inPlan ? 'authorized' : 'entitlement_required', plan_key: plan }]
+  })
+  return { features: { 'companies.figures': { allowed: true, reason: 'account_access', plan_key: null }, ...Object.fromEntries(planned) } }
 }
 
-const exportRow = (features: Features) => planFeatures({ features }).find((row) => row.key === 'export')?.open
+const exportRow = (features: Features) => planRows({ features }).find((row) => row.key === 'export')?.state === 'open'
 
 test('Pro is read from the plan, whether or not AI research is open to everyone', () => {
   for (const research of ['internal', 'released'] as const) {
@@ -40,10 +39,11 @@ test('Pro is read from the plan, whether or not AI research is open to everyone'
   }
 })
 
-test('the AI research and Model Lab rows still follow their own feature', () => {
-  const rows = (research: 'internal' | 'released') => planFeatures(access('pro', research)).filter((row) => ['research', 'lab'].includes(row.key)).map((row) => row.open)
-  assert.deepEqual(rows('internal'), [false, false])
-  assert.deepEqual(rows('released'), [true, true])
+test('Model Lab runs follow their own feature and the Lab’s balance; the question box answers nobody yet', () => {
+  const rows = (research: 'internal' | 'released', labRuns: boolean) => planRows(access('pro', research), { labRuns }).filter((row) => ['research', 'lab'].includes(row.key)).map((row) => row.state)
+  assert.deepEqual(rows('internal', true), ['not-open', 'not-open'])
+  assert.deepEqual(rows('released', true), ['not-open', 'open'])
+  assert.deepEqual(rows('released', false), ['not-open', 'unknown'])
 })
 
 test('a subscription with no named plan is Pro while it opens something', () => {
@@ -58,8 +58,18 @@ test('a plan that opens nothing now, and an account with no decision, are not Pr
 })
 
 test('a feature open to any account does not make it Pro', () => {
-  const open = { 'some.feature': { allowed: true, reason: 'account_access', plan_key: null } }
+  const open = { 'companies.figures': { allowed: true, reason: 'account_access', plan_key: null } }
   assert.equal(isProAccess({ features: open }), false)
   assert.equal(isProAccess({ features: { ...open, ...access('pro', 'internal').features } }), true)
   assert.equal(isProAccess({ features: { ...open, ...access('free', 'internal').features } }), false)
+})
+
+test('a plan this site has no name for is Pro by what it opens, more than Free holds', () => {
+  const named = (opens: readonly string[]) => ({
+    features: Object.fromEntries(FEATURES.map((feature) => [feature, { allowed: opens.includes(feature), reason: opens.includes(feature) ? 'authorized' : 'entitlement_required', plan_key: 'team_plus' }])),
+  })
+  assert.equal(isProAccess(named(FEATURES)), true)
+  assert.equal(isProAccess(named(['atlas.pro'])), true)
+  assert.equal(isProAccess(named(['research.ai'])), false, 'Free holds it too')
+  assert.equal(isProAccess(named([])), false)
 })

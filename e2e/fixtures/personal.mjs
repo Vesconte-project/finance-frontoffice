@@ -9,6 +9,8 @@
  */
 
 export const PERSONAL_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1'
+/** The account of an organization the reader works in, for a session that sits there. */
+export const PERSONAL_ORGANIZATION_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a2'
 export const PERSONAL_USER_ID = '00000000-0000-4000-8000-0000000000b1'
 
 /** Names the ticker index serves for the personal fixture symbols. */
@@ -30,6 +32,14 @@ export const PERSONAL_MORE_TICKERS = [
   { symbol: 'QAG', name: 'Qa Granite Industrials Inc.' },
   { symbol: 'QAH', name: 'Qa Harbor Bank Corp.' },
   { symbol: 'QAN', name: 'Qa Northwind Software Inc.' },
+]
+
+/** Watched companies that have figures (e2e/fixtures/companies.mjs); those above have none. */
+export const PERSONAL_WATCHED_TICKERS = [
+  { symbol: 'QSLS', name: 'Silverbeck Shipping' },
+  { symbol: 'QKRE', name: 'Kestrelholm Energy' },
+  { symbol: 'QBIR', name: 'Brindlow Rail' },
+  { symbol: 'QIEO', name: 'Inverlock Orchards' },
 ]
 
 const AXES = ['value', 'potential', 'health', 'income', 'momentum']
@@ -168,8 +178,8 @@ const RUNS = [
 
 /**
  * The scenarios the personal spec switches between: a full list with every
- * coverage case, a list whose scores all arrived, a longer list of twelve, a new reader with nothing
- * saved, and personal reads that fail upstream.
+ * coverage case, a list whose scores all arrived, a longer list of twelve, one with
+ * figures for all but one of its companies, a list of one, a new reader with nothing saved, and personal reads that fail upstream.
  */
 export const PERSONAL_SCENARIOS = {
   several: { watchlist: PERSONAL_TICKERS.map((ticker) => ticker.symbol), runs: RUNS },
@@ -178,6 +188,8 @@ export const PERSONAL_SCENARIOS = {
     watchlist: ['QAS', 'QAM', 'QAL', 'QAK', ...PERSONAL_MORE_TICKERS.map((ticker) => ticker.symbol), 'QANEW'],
     runs: RUNS.filter((run) => run.status === 'completed'),
   },
+  figures: { watchlist: ['QSLS', 'QAS', 'QKRE', 'QBIR', 'QIEO'], runs: RUNS },
+  one: { watchlist: ['QBIR'], runs: RUNS },
   empty: { watchlist: [], runs: [] },
   error: { watchlist: null, runs: null },
 }

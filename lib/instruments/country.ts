@@ -96,7 +96,7 @@ export type SplitRow = {
 export type ListedCompany = {
   key: string
   name: string
-  href: string
+  href?: string
   sector: string
   /** Where it is based, when that is not this country. */
   based?: string
@@ -126,7 +126,7 @@ export type CompanyList = {
 export type OutsideCompany = {
   key: string
   name: string
-  href: string
+  href?: string
   sector: string
   based: string
   /** Of all its sales, in percent. */

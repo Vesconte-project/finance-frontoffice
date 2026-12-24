@@ -11,6 +11,12 @@ const nextConfig: NextConfig = {
   // Keep the development overlay from covering the atlas's bottom-left disclosure.
   devIndicators: false,
   ...(distDir ? { distDir } : {}),
+  // Since Next 16.3 the build type-checks every file of its tsconfig, tests included. This is the
+  // project `npm run typecheck` checks; tests compile on their own in `npm test`.
+  typescript: { tsconfigPath: "tsconfig.typecheck.json" },
+  // AGENTS.md is written by people: `next dev` must not add its own blocks to it.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   allowedDevOrigins: [
     "127.0.0.1",
     "172.23.117.103",

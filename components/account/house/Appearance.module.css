@@ -1,0 +1,166 @@
+.appearance {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 20px;
+  min-width: 0;
+  margin-top: 14px;
+}
+
+/*
+ * Two sheets of one page, corner to corner, the one in force over the other. The theme is read
+ * from the page's root, as the site's colours are, so the first drawing has them the right way round.
+ */
+.sheets {
+  --light-over: 2;
+  --light-gives: 0;
+  --light-stands: 1;
+  --dark-over: 1;
+  --dark-gives: 4px;
+  --dark-stands: 0.84;
+  position: relative;
+  min-height: 17.5rem;
+}
+
+.light,
+.dark {
+  position: absolute;
+  width: 84%;
+  height: 62%;
+  cursor: pointer;
+  transition: translate var(--motion-slow) var(--motion-ease-soft);
+}
+
+.light {
+  top: 0;
+  left: 0;
+  z-index: var(--light-over);
+}
+
+.dark {
+  right: 0;
+  bottom: 0;
+  z-index: var(--dark-over);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .sheets {
+    --light-over: 1;
+    --light-gives: -4px;
+    --light-stands: 0.84;
+    --dark-over: 2;
+    --dark-gives: 0;
+    --dark-stands: 1;
+  }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .sheets,
+  :global(:root.dark) .sheets {
+    --light-over: 1;
+    --light-gives: -4px;
+    --light-stands: 0.84;
+    --dark-over: 2;
+    --dark-gives: 0;
+    --dark-stands: 1;
+  }
+}
+
+/* The one underneath gives way a little when it is pointed at. */
+@media (hover: hover) {
+  .light:hover {
+    translate: 0 var(--light-gives);
+  }
+
+  .dark:hover {
+    translate: 0 var(--dark-gives);
+  }
+}
+
+.choice {
+  display: grid;
+  gap: 10px;
+}
+
+/* The place of both lines is kept, so choosing moves nothing. */
+.choice p {
+  display: grid;
+  align-content: start;
+  min-height: 2.5rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.choice p[data-pending] {
+  visibility: hidden;
+}
+
+.control {
+  display: flex;
+  width: 100%;
+  --segmented-option-height: 36px;
+  --segmented-option-font-size: 13px;
+}
+
+.control > * {
+  flex: 1;
+}
+
+.control :is(button, span[class*='option']) {
+  flex: 1;
+}
+
+/* Across the whole column the sheets lie side by side, cut to the top of the page, and the choice stands by them. */
+@media (max-width: 74.99rem) {
+  .appearance {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 40px;
+    align-items: end;
+  }
+
+  .sheets {
+    min-height: 0;
+    aspect-ratio: 310 / 115;
+  }
+
+  .light,
+  .dark {
+    top: auto;
+    bottom: 0;
+    width: 56%;
+    height: 100%;
+    transform-origin: left bottom;
+    scale: var(--light-stands);
+  }
+
+  .dark {
+    transform-origin: right bottom;
+    scale: var(--dark-stands);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .appearance {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 8px;
+  }
+
+  .choice > .control {
+    --segmented-option-height: 44px;
+  }
+
+  .choice p {
+    display: block;
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light,
+  .dark {
+    transition: none;
+  }
+}

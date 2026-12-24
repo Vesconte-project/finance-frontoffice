@@ -4,23 +4,37 @@ import { backendOriginHeaders } from './backend-origin'
 import { auth } from '@clerk/nextjs/server'
 import { headers } from 'next/headers'
 import { unstable_rethrow } from 'next/navigation'
+import { ACCOUNT_CLOSING } from './account/closing'
 import { createPlatformClient, PlatformError } from './platform-client'
 import { reportPlatformSessionFailure, type PlatformSessionPhase } from './platform-session-diagnostics'
+import type { PlanKey } from './account/model'
 
 export type PlatformAccount = {
-  id: string; type: 'personal' | 'organization'; status: 'active' | 'suspended' | 'closed'
+  id: string; type: 'personal' | 'organization'; status: 'active' | 'suspended' | 'closing' | 'closed'
   role: 'owner' | 'admin' | 'member' | 'unmapped'; clerk_organization_id: string | null
+}
+export type PlatformFeature = {
+  allowed: boolean; reason: string
+  /**
+   * The account's plan, the same on every feature that names one. Null when none is selected, and for a
+   * subscription with no named plan. The backend can name a plan this site does not know yet.
+   */
+  plan_key: PlanKey | null
+  grant_source: 'stripe' | 'admin' | null
+  verified_at: string | null
 }
 export type PlatformAccess = {
   account_id: string; policy_version: string; can_manage_billing: boolean
-  /** `plan_key`: the account's plan, the same on every feature; null for a subscription with no named plan. */
-  features: Record<string, { allowed: boolean; reason: string; plan_key?: string | null }>
+  features: Record<string, PlatformFeature>
   commercial_sync: { status: string; last_confirmed_at: string | null; operational_read_until: string | null }
   research_actions: Record<string, unknown> | null
 }
 export type PlatformSession = Awaited<ReturnType<typeof platformSession>>
 
-/** There is no account to ask about: signed out, an organization the Backend does not know, or an account that is not active. */
+/**
+ * There is no account to ask about: signed out, an organization the Backend does not know, or an
+ * account that is not active. One that waits to be deleted says so in its detail (`isAccountClosing`).
+ */
 export class NoActiveAccount extends PlatformError {}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -43,8 +57,12 @@ async function sessionLapsed() {
   return LAPSED.test((await headers()).get('x-clerk-auth-reason') ?? '')
 }
 
-/** Resolve the active Clerk organization to an account verified by the Backend. */
-export async function platformSession() {
+/**
+ * Resolve the active Clerk organization to an account verified by the Backend, whatever its status:
+ * for the page of an account that waits to be deleted. Everything else asks `platformSession`.
+ * Read once per rendered request.
+ */
+export const platformIdentity = cache(async () => {
   let phase: PlatformSessionPhase = 'identity'
   try {
     const session = await auth()
@@ -69,13 +87,20 @@ export async function platformSession() {
       : row.type === 'personal')
     // Do not silently switch an unverified organization request to a personal account.
     if (!account || !uuid.test(account.id)) throw new NoActiveAccount(404)
-    if (account.status !== 'active') throw new NoActiveAccount(403)
     return { request, account, clerkUserId: session.userId, userId: me.user.id }
   } catch (error) {
     unstable_rethrow(error)
     reportPlatformSessionFailure(phase, error)
     throw error
   }
+})
+
+/** The same, for an active account only. */
+export async function platformSession() {
+  const identity = await platformIdentity()
+  const { status } = identity.account
+  if (status !== 'active') throw new NoActiveAccount(403, null, status === 'closing' ? ACCOUNT_CLOSING : null)
+  return identity
 }
 
 /** The account's access answer, read once per rendered request: a page, its layout and its data ask for the same one. */
@@ -90,9 +115,27 @@ export const platformAccess = cache(async () => {
       throw new PlatformError(502)
     for (const feature of Object.values(access.features))
       if (!feature || typeof feature.allowed !== 'boolean' || typeof feature.reason !== 'string') throw new PlatformError(502)
-    return { ...session, access }
+    return { ...session, access: { ...access, features: planFacts(access.features) } }
   } catch (error) {
     reportPlatformSessionFailure(phase, error)
     throw error
   }
 })
+
+/**
+ * The features with their plan facts checked. An account has one plan (finance-backend
+ * `active_plan`), so two different names are refused; which names exist is the backend's to say. A
+ * feature without a name is not a disagreement: an older backend does not send `plan_key`,
+ * and an expired grant names the plan only on the features it held. The source and the date
+ * decide nothing, so an unreadable one reads as not served.
+ */
+function planFacts(features: PlatformAccess['features']): PlatformAccess['features'] {
+  const named = new Set<unknown>(Object.values(features).map((feature) => feature.plan_key ?? null).filter((key) => key !== null))
+  if (named.size > 1 || [...named].some((key) => typeof key !== 'string')) throw new PlatformError(502)
+  return Object.fromEntries(Object.entries(features).map(([key, feature]) => [key, {
+    ...feature,
+    plan_key: feature.plan_key ?? null,
+    grant_source: feature.grant_source === 'stripe' || feature.grant_source === 'admin' ? feature.grant_source : null,
+    verified_at: typeof feature.verified_at === 'string' && Number.isFinite(Date.parse(feature.verified_at)) ? feature.verified_at : null,
+  }]))
+}

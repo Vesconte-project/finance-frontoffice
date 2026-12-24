@@ -65,7 +65,7 @@ export const SAME_WORD: readonly (readonly string[])[] = [
 export type Topic = { words: readonly string[]; tabs: Partial<Record<InstrumentKind, string>> }
 
 export const TOPICS: Readonly<Record<string, Topic>> = {
-  dividends: { words: ['dividend', 'dividends', 'dividendo', 'dividendos', 'payout', 'pays', 'paga', 'distribution', 'distributions'], tabs: { company: 'fundamentals', fund: 'income', index: 'history' } },
+  dividends: { words: ['dividend', 'dividends', 'dividendo', 'dividendos', 'payout', 'pays', 'paga', 'distribution', 'distributions'], tabs: { company: 'fundamentals', index: 'history', fund: 'income' } },
   income: { words: ['income'], tabs: { company: 'financials', fund: 'income' } },
   results: { words: ['earnings', 'results', 'result', 'report', 'reports', 'resultados', 'resultado', 'eps'], tabs: { company: 'events', index: 'value' } },
   calendar: { words: ['calendar', 'calendario', 'events', 'eventos', 'splits', 'dates', 'schedule'], tabs: { company: 'events', country: 'calendar', macro: 'releases', 'central-bank': 'decisions' } },
@@ -79,8 +79,8 @@ export const TOPICS: Readonly<Record<string, Topic>> = {
   signals: { words: ['signals', 'technicals'], tabs: { company: 'signals' } },
   members: { words: ['holdings', 'constituents', 'members', 'composition', 'composicao', 'weights'], tabs: { fund: 'holdings', index: 'members', macro: 'inside' } },
   exposure: { words: ['exposure', 'sectors', 'setores'], tabs: { fund: 'exposure', country: 'market' } },
-  returns: { words: ['returns', 'return', 'performance', 'history', 'historico', 'rentabilidade'], tabs: { fund: 'returns', index: 'history' } },
-  cost: { words: ['cost', 'costs', 'fee', 'fees', 'expense', 'custo', 'custos', 'comissao'], tabs: { fund: 'cost' } },
+  returns: { words: ['returns', 'return', 'performance', 'history', 'historico', 'rentabilidade'], tabs: { index: 'history' } },
+  cost: { words: ['cost', 'costs', 'fee', 'fees', 'expense', 'custo', 'custos', 'comissao'], tabs: {} },
   breadth: { words: ['breadth', 'mood'], tabs: { index: 'breadth' } },
   economy: { words: ['inflation', 'inflacao', 'economy', 'economia', 'gdp', 'pib', 'unemployment', 'desemprego', 'growth', 'cpi', 'jobs'], tabs: { country: 'economy', commodity: 'economy' } },
   rates: { words: ['rates', 'rate', 'juros', 'interest'], tabs: { country: 'rates-currency', currency: 'rates', 'central-bank': 'path' } },

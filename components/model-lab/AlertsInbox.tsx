@@ -9,7 +9,7 @@ import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
 import SegmentedControl from '@/components/ui/SegmentedControl'
 import { stateCopy } from '@/lib/state-copy'
-import type { AlertItem, AlertTone, PanelSummary, ThesisSummary } from '@/lib/model-lab/contract'
+import type { AlertItem, AlertTone, ThesisSummary } from '@/lib/model-lab/contract'
 import {
   applyFilter,
   byDay,
@@ -24,7 +24,6 @@ import {
 } from '@/lib/model-lab/alerts-view'
 import { labFetch } from '@/lib/model-lab/client'
 import { cn } from '@/lib/utils'
-import { alertHref } from './AlertsFeed'
 import AlertsPulse from './alerts/AlertsPulse'
 import SourceCard from './alerts/SourceCard'
 import { CountDots, SourceIcon, ToneMark, toneLabel } from './alerts/marks'
@@ -40,9 +39,8 @@ type Props = {
   alerts: readonly AlertItem[]
   /** Today's UTC date, `YYYY-MM-DD`, read once on the server. */
   todayDay: string
-  /** The reader's theses and panels; null when they could not be read. */
+  /** The reader's theses; null when they could not be read. */
   theses: readonly ThesisSummary[] | null
-  panels: readonly PanelSummary[] | null
   /** The server's unread count for the whole inbox, from the viewer. */
   unreadTotal: number | null
   /** The inbox is not served yet (404): the timeline says so and the sources show as quiet. */
@@ -94,10 +92,13 @@ function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boole
           ) : null}
         </div>
         <div className={styles.actions}>
-          <Link href={alertHref(alert)} className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'gap-1.5 !px-2 text-[var(--text)]')}>
-            {alert.kind === 'panel' ? 'Open panel' : 'Open thesis'}
-            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-          </Link>
+          {/* A panel has no page of its own: only a thesis alert opens something. */}
+          {alert.kind === 'thesis' ? (
+            <Link href={labHref.thesis(alert.sourceId)} className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'gap-1.5 !px-2 text-[var(--text)]')}>
+              Open thesis
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </Link>
+          ) : null}
           {alert.read ? null : (
             <Button
               variant="ghost"
@@ -118,16 +119,16 @@ function AlertRow({ alert, pending, onRead }: { alert: AlertItem; pending: boole
   )
 }
 
-export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTotal, notOpen = false, initialFilter = 'all', initialSource = null }: Props) {
+export default function AlertsInbox({ alerts, todayDay, theses, unreadTotal, notOpen = false, initialFilter = 'all', initialSource = null }: Props) {
   const router = useRouter()
-  // The Lab links in filtered (`/alerts?source=thesis:{id}`, `?show=unread`): the inbox opens on that filter.
+  // The address can ask for a filter (see `app/(app)/alerts/page.tsx`); no page links to one today.
   const [filter, setFilter] = useState<InboxFilter>(initialFilter)
   const [source, setSource] = useState<string | null>(initialSource)
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set(alerts.filter((a) => a.read).map((a) => a.id)))
   const [pending, setPending] = useState<readonly string[] | 'all' | null>(null)
   const [failed, setFailed] = useState<readonly string[] | 'all' | null>(null)
   const [older, setOlder] = useState(false)
-  // After a row is marked read its button goes: focus moves to the next row.
+  // After a row is marked read its button goes: focus moves to the next row, once per mark (each sets a new object).
   const [focusAfter, setFocusAfter] = useState<{ next: string | null } | null>(null)
   const timelineRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -141,7 +142,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   // The server counts the whole inbox; take away what this page marked before the refresh lands.
   const markedHere = alerts.filter((a) => !a.read && read.has(a.id)).length
   const unread = unreadTotal === null ? live.filter((a) => !a.read).length : Math.max(0, unreadTotal - markedHere)
-  const sources = useMemo(() => sourcesOf(recent, todayDay, theses, panels), [recent, todayDay, theses, panels])
+  const sources = useMemo(() => sourcesOf(recent, theses), [recent, theses])
   const activeSource = source ? sources.find((s) => s.key === source) ?? null : null
   const shown = applyFilter(live, filter, source, read)
   const shownRecent = withinDays(shown, todayDay)
@@ -153,7 +154,6 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
 
   useEffect(() => {
     if (!focusAfter) return
-    setFocusAfter(null)
     const row = focusAfter.next ? timelineRef.current?.querySelector<HTMLElement>(`[data-alert-id="${CSS.escape(focusAfter.next)}"]`) : null
     const target = row?.querySelector<HTMLElement>('[data-mark-read]') ?? row?.querySelector<HTMLElement>('a') ?? titleRef.current
     target?.focus()

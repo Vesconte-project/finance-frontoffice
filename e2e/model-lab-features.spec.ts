@@ -3,10 +3,10 @@ import { streamed } from './fixtures/streaming'
 
 /*
  * The Feature Lab (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) on the fixture
- * server, over BE-40: the capabilities catalogue (`features.catalogue`, off in production) and
- * "Used by" (`/features/used-by`, 403 below the internal plan, `not_yet` with its flag off).
- * Statistics have no platform route: with `featureStats=none` (production) they are "Being
- * built" in place; the fixture's made-up statistics only draw the full design.
+ * server, over BE-40: the capabilities catalogue (`features.catalogue`) and "Used by"
+ * (`/features/used-by`, 403 below the internal plan, `not_yet` from an older backend).
+ * The evidence route is closed in production: with `featureStats=none` the statistics are
+ * "Being built" in place; the fixture's made-up statistics only draw the full design.
  */
 
 async function preview(page: Page, state: string) {

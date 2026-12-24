@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createSign, generateKeyPairSync, randomUUID, randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
@@ -11,17 +12,21 @@ import * as React from 'react'
 import * as JSXRuntime from 'react/jsx-runtime'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-function load(file, imports, env, fetch) {
+function load(file, imports, env, fetch, globals = {}) {
   const code = ts.transpileModule(readFileSync(file, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 },
   }).outputText
   const exports = {}
   runInNewContext(code, { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
-    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError,
+    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, setTimeout, clearTimeout, ...globals,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
   return exports
 }
+
+// Compiled by `npm test` before this file runs.
+const built = createRequire(import.meta.url)
+const { standingRemoval } = built('../.test-build/lib/account/removals.js')
 
 function setup(options = {}) {
   const account = randomUUID(), user = randomUUID(), runId = randomUUID()
@@ -48,11 +53,19 @@ function setup(options = {}) {
     assert.equal(init.headers['x-backend-shared-secret'], undefined)
     assert.equal(init.cache, 'no-store')
     assert.equal(init.redirect, 'error')
+    // An account the team locked, or that is gone: no session route answers, and none says which.
+    if (['suspended', 'closed'].includes(options.status)) return Response.json({ detail: 'Account access is unavailable' }, { status: 403 })
+    // A closed account (`app/platform_authorization.py`): /v1/me still names it to its own session,
+    // and refuses a session in an organization, as every other session route refuses both.
+    const closing = options.status === 'closing' || options.status === 'erasing'
+    if (closing && (options.org || !['/v1/me', '/v1/removals'].includes(parsed.pathname) && !parsed.pathname.startsWith('/v1/removals/')))
+      return Response.json({ detail: 'account_closing' }, { status: 403 })
+    if (parsed.pathname.startsWith('/v1/removals')) return options.removals()
     if (parsed.pathname === '/v1/me' && options.meReject) return new Response('private-provider-body', { status: options.meReject })
     if (parsed.pathname === '/v1/me' && options.malformedMe) return new Response('private-invalid-json')
     if (parsed.pathname === '/v1/me' && options.invalidMe) return Response.json({ user: {}, accounts: [] })
     if (parsed.pathname === '/v1/me') return Response.json({ user: { id: user }, accounts: [{
-      id: account, type: options.org ? 'organization' : 'personal', status: 'active', role: 'member',
+      id: account, type: options.org ? 'organization' : 'personal', status: options.status ?? 'active', role: 'member',
       clerk_organization_id: options.wrongOrg ? 'org_wrong0001' : options.org || null }] })
     if (parsed.pathname === `/v1/accounts/${account}/access`) {
       if (options.accessReject) return new Response(null, { status: options.accessReject, headers: { 'Retry-After': '17' } })
@@ -66,10 +79,12 @@ function setup(options = {}) {
       for (const key of ['userId', 'user_id', 'owner_user_id', 'anonymous_id', 'session_id']) assert.equal(body[key], undefined)
     }
     if (parsed.pathname === '/v1/ai-research/runs') return Response.json(init.method === 'GET' ? { runs: [] } : { runId })
-    return Response.json(parsed.pathname === '/v1/watchlist' && init.method === 'GET' ? { tickers: ['SYNTH'] } : { ok: true })
+    if (parsed.pathname === '/v1/watchlist' && init.method === 'GET') return Response.json('watchlist' in options ? options.watchlist : { tickers: ['SYNTH'] })
+    return Response.json({ ok: true })
   }
   const retryPolicy = load('lib/retry-policy.ts', {}, env, fetch)
-  const platform = load('lib/platform-client.ts', { './retry-policy': retryPolicy }, env, fetch)
+  const closing = load('lib/account/closing.ts', {}, env, fetch)
+  const platform = load('lib/platform-client.ts', { './retry-policy': retryPolicy, './account/closing': closing }, env, fetch)
   const diagnostics = load('lib/platform-session-diagnostics.ts', { './platform-client': platform,
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
   const clerk = { auth: async () => {
@@ -78,7 +93,7 @@ function setup(options = {}) {
       orgId: options.org, getToken: async () => options.anonymous ? null : token }) } }
   const sent = { headers: async () => new Headers({ 'x-clerk-auth-reason': options.authReason ?? '',
     'x-clerk-clerk-url': options.address ?? 'https://example.invalid/gated' }) }
-  const session = load('lib/platform-server.ts', { 'server-only': {}, react: React, './platform-client': platform, './backend-origin': {backendOriginHeaders:async()=>({})},
+  const session = load('lib/platform-server.ts', { 'server-only': {}, react: React, './platform-client': platform, './account/closing': closing, './backend-origin': {backendOriginHeaders:async()=>({})},
     './platform-session-diagnostics': diagnostics, 'next/navigation': { unstable_rethrow },
     'next/headers': sent, '@clerk/nextjs/server': clerk }, env, fetch)
   const backend = load('lib/backend.ts', { 'server-only': {}, './backend-origin': { backendOriginHeaders: async () => ({}) },
@@ -88,15 +103,15 @@ function setup(options = {}) {
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
   // The real rule over a small table, so the cases do not depend on which page follows a feature today.
   const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai',
-    '/api/model-lab/[...parts]': 'research.ai' },
-    isFeature: surface => surface === 'research.ai' }
-  const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform,
+    '/api/model-lab/[...parts]': 'research.ai', '/companies': 'companies.figures', '/api/companies/figures': 'companies.figures' },
+    isFeature: surface => ['companies.figures', 'research.ai'].includes(surface) }
+  const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform, './account/closing': closing,
     './feature-access': load('lib/feature-access.ts', {}, env, fetch), './surfaces': surfaces,
     './released-features': released, 'next/headers': sent,
     './model-lab/mode': { modelLabMode: () => 'backend' }, 'next/navigation': { notFound, redirect, unstable_rethrow } }, env, fetch)
   const personal = load('lib/personal-server.ts', { 'server-only': {}, './platform-server': session,
     './platform-client': platform }, env, fetch)
-  const watchlist = load('lib/watchlist.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
+  const watchlist = load('lib/watchlist.ts', { 'server-only': {}, react: React, './personal-server': personal }, env, fetch)
   const research = load('lib/ai-research.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
   const next = { NextResponse: class extends Response { static json(body, init) { return Response.json(body, init) } } }
   const auth = { getViewerUserId: async () => options.anonymous ? null : 'user_synthetic001' }
@@ -105,22 +120,51 @@ function setup(options = {}) {
   const ai = load('app/api/ai-analyst/route.ts', { ...imports, '@/lib/ai-research': research }, env, fetch)
   const feedback = load('app/api/ai-analyst/feedback/route.ts', { ...imports, '@/lib/ai-research': research }, env, fetch)
   const ingest = load('lib/analytics-ingest.ts', {}, env, fetch)
-  const analytics = load('app/api/analytics/event/route.ts', { 'next/server': next, '@/lib/analytics-ingest': ingest,
+  const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/account/closing': closing, '@/lib/analytics-ingest': ingest,
     '@/lib/measurement': { BROWSER_MEASUREMENT: options.measured ?? false },
     '@/lib/observability/vercel-log': { logTelemetryEvent: event => logs.push(event) } }, env, fetch)
   const opened = []
-  const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface,
+  const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing,
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
     '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
     '@/lib/model-lab/bff': { handleModelLabRequest: async () => ({ status: 200, body: { ok: true } }) } }, env, fetch)
+  const companies = load('app/api/companies/figures/route.ts', { ...imports, '@/lib/surface-access': surface,
+    '@/lib/company-figures-proxy': { proxyCompanyFigures: async () => Response.json({ figures: [] }) } }, env, fetch)
+  const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
+    '@/components/companies/Companies': { default: () => null }, '@/components/header-menu/HeaderPlace': { default: () => null },
+    '@/lib/navigation': { FEATURE_LINKS: {} }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
+  // The two versions of the watchlist, each as one word, over the reads each one makes.
+  const scorecards = [], shown = [], named = []
+  const names = { getCalendarNames: async tickers => {
+    named.push(Array.from(tickers))
+    await options.names
+    return Object.fromEntries(tickers.map(ticker => [ticker, `${ticker} Inc.`]))
+  } }
+  const drawn = word => ({ __esModule: true, default: props => { shown.push(props); return word } })
+  const lists = { 'server-only': {}, '@/lib/watchlist': watchlist, './watchlist': watchlist, '@/lib/calendar-names': names, './calendar-names': names }
+  const watchlistImports = { 'react/jsx-runtime': JSXRuntime, 'next/link': drawn('link'), '@/components/ui/Button': { buttonClass: () => '' },
+    '@/components/ui/RetryButton': drawn('retry'), '@/components/ui/HeaderSearchButton': drawn('search'),
+    '@/components/dashboard/CatalogPrompt': { __esModule: true, default: ({ id }) => id }, '@/components/dashboard/PersonalHead': drawn('scores '),
+    '@/components/dashboard/WatchlistProfiles': drawn('roses'), '@/components/watched/Watchlist': drawn('figures'),
+    '@/components/dashboard/Personal.module.css': { default: {} }, '@/lib/auth': auth,
+    '@/lib/figures-open': load('lib/figures-open.ts', { 'server-only': {}, './surface-access': surface }, env, fetch),
+    '@/lib/surface-access': surface, '@/lib/state-copy': { stateCopy: () => ({}) }, '@/lib/saved-companies': load('lib/saved-companies.ts', lists, env, fetch),
+    '@/lib/watchlist-workspace': load('lib/watchlist-workspace.ts', { ...lists, '@/lib/scorecard-types': { normalizeScorecard: () => null },
+      '@/lib/backend': { BackendDataError: Error, fetchBackendJson: async path => { scorecards.push(path) } } }, env, fetch) }
+  const { default: watchlistPage } = load('app/(app)/dashboard/watchlist/page.tsx', watchlistImports, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
-  const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform,
+  const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform, '@/lib/account/closing': closing,
     '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
     '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, navigation, relay, released }
+  const removals = load('lib/account-removals.ts', { 'server-only': {}, '@clerk/nextjs/server': clerk, 'next/navigation': { redirect, unstable_rethrow },
+    './account/closing': closing, './platform-client': platform, './platform-server': session,
+    // The one function it takes from there, which reads a list and nothing else.
+    './account/removals': { standingRemoval } }, env, fetch)
+  return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
+    watchlistPage, scorecards, shown, named }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -129,6 +173,43 @@ test('watchlist BFF uses the verified active account and sends no owner', async 
   assert.equal((await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).status, 200)
   assert.deepEqual(Array.from(await c.watchlist.getUserWatchlistTickers()), ['SYNTH'])
   assert.equal(c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length, 3)
+})
+
+test('a list of the watchlist is never dated after a change it can have missed', async () => {
+  const c = setup()
+  const { madeAt } = await (await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).json()
+  let answer
+  const names = { getCalendarNames: async () => ({}) }
+  const { getSavedTickers } = load('lib/saved-companies.ts', { 'server-only': {}, './calendar-names': names,
+    './watchlist': { getUserWatchlistTickers: () => new Promise((resolve) => { answer = resolve }) } })
+  const read = getSavedTickers()
+  // A change made while the list is on its way: it may have it or not.
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const later = await (await c.watch.POST(c.request({ ticker: 'SYNTH' }))).json()
+  answer([' synth ', 'SYNTH', ''])
+  const { tickers, readAt } = await read
+  assert.deepEqual([...tickers], ['SYNTH'])
+  assert.ok(madeAt <= readAt && readAt < later.madeAt, [madeAt, readAt, later.madeAt].join())
+})
+
+test('a watchlist answer without a list is a failed read, never an empty or missing one', async () => {
+  for (const watchlist of [null, {}, { tickers: null }, { tickers: 'SYNTH' }, { tickers: ['SYNTH', null] }]) {
+    await assert.rejects(setup({ watchlist }).watchlist.getUserWatchlistTickers(), /no list of tickers/, JSON.stringify(watchlist))
+  }
+  assert.equal((await setup({ watchlist: { tickers: [] } }).watchlist.getUserWatchlistTickers()).length, 0)
+})
+
+test('the header’s account button is recorded by a name of its own, never by the reader’s address', () => {
+  const email = 'ada.marlow@example.com'
+  const jsx = { 'react/jsx-runtime': JSXRuntime }
+  const control = load('components/HeaderAccountControl.tsx', { ...jsx, 'next/link': () => null, 'lucide-react': { ChevronDown: () => null },
+    '@clerk/nextjs': { useAuth: () => ({ isLoaded: true, isSignedIn: true }), useUser: () => ({ user: { primaryEmailAddress: { emailAddress: email }, firstName: 'Ada' } }) },
+    '@/components/header-menu/HeaderMenuTrigger': load('components/header-menu/HeaderMenuTrigger.tsx', jsx) })
+  const button = renderToStaticMarkup(React.createElement(control.default, { accountOpen: false, controls: 'menu', onToggleAccount: () => {} }))
+  // A screen reader still hears whose menu it is; click capture takes this name first (lib/analytics.ts, `elementLabel`).
+  assert.match(button, new RegExp(`aria-label="Account menu for ${email}"`))
+  assert.match(button, /data-analytics-id="header_account_menu"/)
+  assert.match(readFileSync(new URL('../lib/analytics.ts', import.meta.url), 'utf8'), /function elementLabel\(element: Element\): string \{\n  const explicit = element\.getAttribute\('data-analytics-id'\)\n  if \(explicit\) return/)
 })
 
 test('signed out, supplied owner and wrong organization cannot mutate watchlist', async () => {
@@ -210,25 +291,28 @@ test('usage events are never tied to an account or sent to the backend, signed i
   }
 })
 
+/** The company page's header without its watchlist read. */
+const CHROME = { 'server-only': {},
+  '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', { './format-date': load('lib/format-date.ts', {}), './missing-value': load('lib/missing-value.ts', {}) }),
+  '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' },
+  '@/lib/currency': { currencyForTicker: () => 'USD' },
+  '@/lib/display-currency': { parseTrackedListings: () => null },
+  '@/lib/figures-open': { figuresAreOpen: async () => false },
+  '@/lib/stock-asset-kind': { resolveStockAsset: () => ({ badge: 'Equity' }) },
+  '@/lib/ticker-data': { getTickerPageSummary: async () => null },
+  '@/lib/ticker-identity-color': { tickerIdentityColor: () => '#000000' } }
+
 test('failed watchlist read renders an explicit unavailable state, without guessing membership', async () => {
   const c = setup({ reject: 503 })
-  const chrome = load('lib/stock-ticker-chrome.ts', { 'server-only': {},
-    '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', {}),
-    '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' },
-    '@/lib/currency': { currencyForTicker: () => 'USD' },
-    '@/lib/display-currency': { parseTrackedListings: () => null },
-    '@/lib/stock-asset-kind': { resolveStockAsset: () => ({ badge: 'Equity' }) },
-    '@/lib/ticker-data': { getTickerPageSummary: async () => null },
-    '@/lib/ticker-identity-color': { tickerIdentityColor: () => '#000000' },
-    '@/lib/watchlist': c.watchlist,
-  }, {}, () => { throw Error('Unexpected request') })
+  const chrome = load('lib/stock-ticker-chrome.ts', { ...CHROME, '@/lib/watchlist': c.watchlist, '@/lib/platform-client': c.platform }, {},
+    () => { throw Error('Unexpected request') })
   const data = await chrome.getStockTickerChromeData('SYNTH')
   assert.equal(data.watchlist.unavailable, true)
   const button = load('components/WatchlistButton.tsx', {
     'react': React, 'react/jsx-runtime': JSXRuntime, 'next/link': () => null,
     'lucide-react': { Loader2: () => null, RotateCcw: () => null, Star: () => null },
     '@/components/ui/Button': { buttonClass: () => '' }, '@/lib/utils': { cn: (...args) => args.join(' ') },
-    '@/components/ui/Dialog': () => null, '@/components/ui/PromptPanel': () => null,
+    '@/components/ui/Dialog': () => null, '@/components/ui/PromptPanel': () => null, '@/lib/account/closing': c.closing,
     '@/lib/state-copy': load('lib/state-copy.ts', { './statement-period': load('lib/statement-period.ts', {}) }),
   }, {}, () => { throw Error('Unavailable state must not mutate') })
   const html = renderToStaticMarkup(React.createElement(button.default,
@@ -557,6 +641,11 @@ test('links behind a feature are listed only when open, with one read for all of
   for (const authReason of LAPSED)
     assert.equal(await setup({ anonymous: true, authReason }).surface.openLinks(links), 'signed-out', authReason)
   assert.equal(await setup({ accessReject: 503 }).surface.openLinks(links), 'unavailable')
+  // What needs no account is listed even for an account whose own answer opens nothing.
+  const companies = { href: '/companies', label: 'companies' }
+  for (const options of [{}, { org: 'org_known0001', wrongOrg: true }])
+    assert.deepEqual(labels(await setup({ ...options, released: releases('companies.figures') }).surface.openLinks([...links, companies])), ['own', 'companies'])
+  assert.deepEqual(labels(await setup().surface.openLinks([...links, companies])), ['own'])
   const ordinary = setup()
   assert.deepEqual(labels(await ordinary.surface.openLinks([links[1]])), ['own'])
   assert.equal(ordinary.calls.length, 0)
@@ -613,6 +702,133 @@ test('the Model Lab route answers 404 outside its feature, before it reads the r
   assert.equal(open.calls.length, 2)
 })
 
+/** The access answer of an account the figures are open to before they are released. */
+const figuresOpen = { features: { 'companies.figures': { allowed: true, reason: 'account_access' } } }
+
+test('the figures of the companies are a 404 while closed, to a visitor as to an account', async () => {
+  const read = async options => {
+    const response = await setup(options).companies.GET()
+    return [response.status, await response.text(), response.headers.get('Retry-After')]
+  }
+  for (const options of [{}, { anonymous: true }, { anonymous: true, released: releases('atlas.pro') }, { released: releases('research.ai') }]) {
+    assert.deepEqual(await read(options), [404, '', null], JSON.stringify(options))
+  }
+  const signIn = [401, '{"error":"unauthenticated"}', null]
+  for (const options of [...LAPSED.map(authReason => ({ anonymous: true, authReason })), { meReject: 401 }]) assert.deepEqual(await read(options), signIn)
+  assert.deepEqual(await read({ accessReject: 503 }), [503, '{"error":"unavailable"}', '17'])
+  assert.deepEqual(await read(figuresOpen), [200, '{"figures":[]}', null])
+})
+
+test('released, the companies are open to every reader, and nothing is asked about the reader', async () => {
+  const released = releases('companies.figures', 'rankings.read')
+  for (const options of [{}, figuresOpen, { anonymous: true }, { accessReject: 503 }, { meReject: 401 },
+    ...LAPSED.map(authReason => ({ anonymous: true, authReason }))]) {
+    const c = setup({ ...options, released })
+    assert.deepEqual({ ...await c.surface.surfaceAccess('/companies') }, { state: 'open', session: null }, JSON.stringify(options))
+    assert.equal((await c.companies.GET()).status, 200)
+    assert.equal(await digest(c.surface.surfaceMetadata('/companies', { title: 'Companies' })), 'open')
+    assert.ok(await c.companiesPage.default())
+    assert.deepEqual(c.calls.map(call => new URL(call.url).pathname), ['/v1/features'], JSON.stringify(options))
+  }
+  // Every other feature still needs an account.
+  assert.equal((await setup({ anonymous: true, released: releases('companies.figures', 'research.ai') }).surface.surfaceAccess('/gated')).state, 'sign-in')
+})
+
+test('when the released features cannot be read, a visitor is told so and not that the companies do not exist', async () => {
+  const c = setup({ anonymous: true, released: () => new Response(null, { status: 500 }) })
+  assert.deepEqual({ ...await c.surface.surfaceAccess('/companies') }, { state: 'unavailable', signedOut: false, retryAfter: null })
+  assert.ok(await c.companiesPage.default())
+  assert.equal((await c.companies.GET()).status, 503)
+  assert.equal((await c.surface.surfaceAccess('/gated')).state, 'closed')
+})
+
+test('the page of the companies opens on its own failed state only when the access could not be read', async () => {
+  const open = options => setup(options).companiesPage.default()
+  assert.ok(await open(figuresOpen))
+  assert.ok(await open({ accessReject: 503 }))
+  await assert.rejects(open({}), error => error.digest === 'NEXT_HTTP_ERROR_FALLBACK;404')
+  class SurfaceUnavailable extends Error {}
+  const broken = { SurfaceUnavailable, surfaceMetadata: async () => ({}), requireSurface: async () => { throw new TypeError('a fault of ours') } }
+  await assert.rejects(open({ surface: broken }), TypeError)
+})
+
+test('the answer that opens the companies opens their figures on the watchlist, and nothing of the scores is read or drawn', async () => {
+  const words = async options => {
+    const c = setup(options)
+    return { ...c, page: renderToStaticMarkup(await c.watchlistPage()) }
+  }
+  const released = releases('companies.figures')
+  for (const options of [figuresOpen, { released }, { released, accessReject: 503 }]) {
+    const open = await words(options)
+    assert.equal(open.page, 'figures', JSON.stringify(options))
+    assert.deepEqual(open.scorecards, [])
+    const [{ list, readAt }] = open.shown
+    assert.deepEqual(JSON.parse(JSON.stringify(list)), [{ ticker: 'SYNTH', name: 'SYNTH Inc.' }])
+    assert.ok(Number.isFinite(Date.parse(readAt)))
+  }
+  // Closed, or an answer that cannot be read: the list with its scores, as before.
+  const unreadable = [{ accessReject: 503 }, { accessReject: 429 }]
+  for (const options of [{}, { released: releases('rankings.read') }, { released: () => new Response(null, { status: 500 }) }, ...unreadable]) {
+    const closed = await words(options)
+    assert.match(closed.page, /^scores .*roses/, JSON.stringify(options))
+    assert.doesNotMatch(closed.page, /figures/)
+    assert.deepEqual(closed.scorecards, ['/v1/tickers/SYNTH/scorecard'])
+  }
+})
+
+test('the answer about the figures is asked for beside the list, and one that takes too long was not read', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const c = setup({ released: () => new Promise(() => {}) })
+  let page = null
+  const done = c.watchlistPage().then(drawn => { page = drawn })
+  for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(c.calls.some(call => new URL(call.url).pathname === '/v1/watchlist'))
+  assert.equal(page, null)
+  t.mock.timers.tick(1_499)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page, null)
+  t.mock.timers.tick(1)
+  await done
+  assert.match(renderToStaticMarkup(page), /^scores .*roses/)
+  // What stands there meanwhile waits for no answer, and is the same for both.
+  const { default: shape } = load('app/(app)/dashboard/watchlist/loading.tsx', { 'react/jsx-runtime': JSXRuntime,
+    '@/components/ui/Skeleton': { __esModule: true, default: () => 'part ' }, '@/components/dashboard/Personal.module.css': { default: {} } }, {})
+  assert.match(renderToStaticMarkup(shape()), /aria-busy="true".*part/)
+})
+
+test('beside the answer about the figures only the list is read, and the scores do not wait for the names', async () => {
+  const turns = async () => { for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve)) }
+  const lists = c => c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length
+  let answer, bring
+  const c = setup({ released: () => new Promise(resolve => { answer = resolve }), names: new Promise(resolve => { bring = resolve }) })
+  const done = c.watchlistPage()
+  await turns()
+  assert.deepEqual([lists(c), c.named, c.scorecards], [1, [], []])
+  answer(Response.json({ detail: 'Not Found' }, { status: 404 }))
+  await turns()
+  assert.deepEqual([lists(c), c.named, c.scorecards], [1, [['SYNTH']], ['/v1/tickers/SYNTH/scorecard']], 'together, while the names are still to come')
+  bring()
+  assert.match(renderToStaticMarkup(await done), /^scores .*roses/)
+  assert.deepEqual([lists(c), c.named.length], [1, 1])
+
+  const open = setup(figuresOpen)
+  assert.equal(renderToStaticMarkup(await open.watchlistPage()), 'figures')
+  assert.deepEqual([lists(open), open.named, open.scorecards], [1, [['SYNTH']], []])
+})
+
+test('a watchlist that cannot be read says so in both versions, and an empty one is not a failed one', async () => {
+  const read = async options => renderToStaticMarkup(await setup(options).watchlistPage())
+  for (const options of [{}, figuresOpen]) {
+    assert.equal(await read({ ...options, reject: 503 }), 'watchlist.failed')
+    assert.equal(await read({ ...options, anonymous: true }), 'watchlist.signed-out')
+  }
+  assert.equal(await read({ watchlist: { tickers: [] } }), 'watchlist.empty')
+  assert.equal(await read({ ...figuresOpen, watchlist: { tickers: [] } }), 'figures')
+  const repeated = setup({ ...figuresOpen, watchlist: { tickers: ['synth', 'SYNTH ', 'NEXT', ''] } })
+  renderToStaticMarkup(await repeated.watchlistPage())
+  assert.deepEqual(Array.from(repeated.shown[0].list, ({ ticker }) => ticker), ['SYNTH', 'NEXT'])
+})
+
 test('the platform relay is not a way around the Model Lab route', async () => {
   const c = setup({ features: authorized })
   const request = { method: 'GET', headers: new Headers(), nextUrl: new URL('https://example.invalid/') }
@@ -620,4 +836,308 @@ test('the platform relay is not a way around the Model Lab route', async () => {
   assert.equal((await relay(['model-lab', 'viewer'])).status, 404)
   assert.equal(c.calls.length, 0)
   assert.equal((await relay(['me'])).status, 200)
+})
+
+/* ---------- An account that waits to be deleted ---------- */
+
+const CLOSING = 'NEXT_REDIRECT;replace;/account/closing;307;'
+const inOrganization = { org: 'org_synthetic001', status: 'closing' }
+/** The reader's own session, told by `/v1/me`, and one in an organization, told by every route's own 403. */
+const closedSessions = [{ status: 'closing' }, inOrganization]
+
+test('every page behind the session leads a closed account to where it can be kept, and no other', async () => {
+  for (const options of closedSessions) {
+    const c = setup({ ...options, features: authorized })
+    assert.equal(await digest(c.surface.requireSurface('/gated')), CLOSING, JSON.stringify(options))
+    assert.equal(await digest(c.surface.surfaceMetadata('/gated', { title: 'Gated' })), CLOSING)
+    // The watchlist and the saved research read their own list, and leave in the same way.
+    const refused = await c.watchlist.getUserWatchlistTickers().catch(error => error)
+    assert.equal(await digest((async () => c.surface.leaveIfClosing(refused))()), CLOSING)
+    // Not a fault of the platform: there is nothing to report.
+    if (!options.org) assert.equal(c.logs.length, 0)
+  }
+  // Locked by the team: the backend refuses the session itself, so the page did not load. A failed read is not a closed account.
+  const locked = setup({ status: 'suspended', features: authorized })
+  await assert.rejects(locked.surface.requireSurface('/gated'), error => error instanceof locked.surface.SurfaceUnavailable)
+  const c = setup({ reject: 503 })
+  const failure = await c.watchlist.getUserWatchlistTickers().catch(error => error)
+  assert.equal(await digest((async () => c.surface.leaveIfClosing(failure))()), 'open')
+})
+
+test('the menu of a closed account names nothing behind a feature, and the routes say why they refuse', async () => {
+  for (const options of closedSessions) {
+    const c = setup({ ...options, features: authorized })
+    assert.equal(await (await c.navigation.GET()).text(), '{"links":[]}')
+    const context = { params: Promise.resolve({ parts: ['viewer'] }) }
+    for (const answer of [
+      await c.lab.GET({ method: 'GET', headers: new Headers(), nextUrl: new URL('https://example.invalid/api/model-lab/viewer') }, context),
+      await c.watch.POST(c.request({ ticker: 'SYNTH' })),
+      await c.ai.POST(c.request(aiBody)),
+    ]) {
+      const body = await answer.json()
+      assert.equal(answer.status, 403)
+      // What the open page tests before it leaves.
+      assert.equal(c.closing.saysAccountClosing(answer.status, body), true, JSON.stringify(body))
+    }
+    assert.equal(c.opened.length, 0)
+  }
+  // Any other refusal keeps its plain sentence, with nothing of the backend's text.
+  const refused = await setup({ reject: 403 }).watch.POST(new Request('https://example.invalid/api/test', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: '{"ticker":"SYNTH"}' }))
+  assert.deepEqual(Object.keys(await refused.json()), ['error'])
+})
+
+test('the market pages meet a closed account as a visitor', async () => {
+  for (const options of closedSessions) {
+    const c = setup({ ...options, features: authorized })
+    const signedIn = { auth: async () => ({ userId: 'user_synthetic001' }) }
+    const billing = load('lib/billing.ts', { 'server-only': {}, './account/plan-model': { isProAccess: () => true, planLapsed: () => false, planOf: () => ({ key: 'pro' }) },
+      './platform-client': c.platform, './platform-server': c.session, '@clerk/nextjs/server': signedIn }, {})
+    assert.deepEqual({ ...await billing.getViewerAccess() }, { userId: null, isSignedIn: false, plan: 'free', lapsed: false, isPro: false })
+    const calendar = load('lib/calendar-focus.ts', { 'server-only': {}, '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' }, '@/lib/atlas': {},
+      '@/lib/platform-client': c.platform, '@/lib/watchlist': c.watchlist }, {})
+    assert.equal((await calendar.resolveCalendarFocus({ list: 'watchlist' }, true)).status, 'signed-out')
+    // The star invites; it neither shows a company as unsaved nor says that a read failed.
+    const chrome = load('lib/stock-ticker-chrome.ts', { ...CHROME, '@/lib/watchlist': c.watchlist, '@/lib/platform-client': c.platform }, {})
+    assert.deepEqual({ ...(await chrome.getStockTickerChromeData('SYNTH')).watchlist }, { signedIn: false, initialInWatchlist: false, unavailable: false })
+  }
+  // Only a closed account: another refusal is still a failed read.
+  const c = setup({ accessReject: 503 })
+  const billing = load('lib/billing.ts', { 'server-only': {}, './account/plan-model': {}, './platform-client': c.platform, './platform-server': c.session,
+    '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001' }) } }, {})
+  await assert.rejects(billing.getViewerAccess(), error => error.status === 503)
+})
+
+test('the picks of a closed account are a visitor’s, never "your plan does not have it"', async () => {
+  const picks = c => load('lib/picks-access.ts', { 'server-only': {}, react: React, 'next/navigation': { unstable_rethrow }, './billing': {}, './picks': {},
+    './platform-server': c.session, './platform-client': c.platform, './picks-access-rules': {}, './picks-resolution': {} }, {})
+  for (const options of closedSessions) {
+    const [longTerm] = await picks(setup(options)).resolveVisiblePicks(['longTerm'])
+    assert.deepEqual([longTerm.status, longTerm.tier], ['locked', 'anonymous'], JSON.stringify(options))
+  }
+})
+
+test('a visit to the page of a closed account is never logged', async () => {
+  const c = setup({ measured: true })
+  assert.equal((await c.analytics.POST(c.request({ event_name: 'page_view', pathname: '/account/closing' }))).status, 204)
+  assert.deepEqual(c.logs, [])
+})
+
+test('the relay passes on only what the page acts on, and flattens the rest', async () => {
+  const id = randomUUID()
+  const hint = { clerk_error: { type: 'forbidden', reason: 'reverification-error', metadata: { reverification: 'strict' } } }
+  const FLAT = { error: 'Platform request refused or unavailable' }
+  const relay = async (status, body, parts = ['removals'], headers = {}) => {
+    const closing = load('lib/account/closing.ts', {})
+    const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing }, {},
+      async () => Response.json(body, { status, headers }))
+    const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
+      '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
+    { BACKEND_BASE_URL: 'https://backend.example.invalid' })
+    const request = { method: 'POST', headers: new Headers(), nextUrl: new URL('https://example.invalid/'), body: null }
+    const answer = await route.POST(request, { params: Promise.resolve({ parts }) })
+    assert.equal(answer.headers.get('Cache-Control'), 'private, no-store')
+    return [answer.status, await answer.json(), answer.headers.get('Retry-After')]
+  }
+  // At the top level and with nothing taken out: Clerk's window reads this body, not ours.
+  assert.deepEqual(await relay(403, hint), [403, hint, null])
+  for (const reason of ['team_member', 'organization', 'billing_record']) assert.deepEqual(await relay(409, { detail: { reason, note: 'private' } }), [409, { detail: { reason } }, null])
+  assert.deepEqual(await relay(409, { detail: { reason: 'erasing' } }, ['removals', id, 'undo']), [409, { detail: { reason: 'erasing' } }, null])
+  for (const detail of ['Account access is unavailable', 'User is unavailable']) assert.deepEqual(await relay(403, { detail }), [403, { detail }, null])
+  assert.deepEqual(await relay(201, { id, state: 'waiting' }), [201, { id, state: 'waiting' }, null])
+  for (const parts of [['removals'], ['watchlist'], ['removals', id, 'undo']])
+    assert.deepEqual(await relay(403, { detail: 'account_closing' }, parts), [403, { detail: 'account_closing' }, null])
+
+  assert.deepEqual(await relay(429, { detail: 'Too Many Requests' }, ['removals'], { 'Retry-After': '86400' }), [429, FLAT, '86400'])
+  for (const [status, body, parts] of [
+    [409, { detail: { reason: 'something_new' } }], [409, { detail: 'private upstream text' }], [403, { detail: 'private upstream text' }],
+    [403, { clerk_error: { type: 'forbidden', reason: 'another' } }], [503, { detail: 'private upstream text' }], [404, { detail: 'No such request' }],
+    // Every other route answers as it did.
+    [403, hint, ['watchlist']], [409, { detail: { reason: 'erasing' } }, ['watchlist']], [403, { detail: 'User is unavailable' }, ['watchlist']],
+  ]) assert.deepEqual(await relay(status, body, parts), [status, FLAT, null], JSON.stringify([status, body, parts]))
+})
+
+test('the relay changes nothing for a page of another origin', async () => {
+  const c = setup()
+  const send = (method, site) => c.relay[method]({ method, headers: new Headers(site ? { 'sec-fetch-site': site } : {}), nextUrl: new URL('https://example.invalid/'), body: null },
+    { params: Promise.resolve({ parts: ['me'] }) })
+  // A page on another host of our own domain sends the reader's cookies with it.
+  for (const site of ['same-site', 'cross-site', 'none']) assert.equal((await send('POST', site)).status, 403, site)
+  assert.equal(c.calls.length, 0)
+  assert.equal((await send('GET', 'none')).status, 200)
+  for (const site of ['same-origin', undefined]) {
+    c.calls.length = 0
+    await send('POST', site)
+    assert.notEqual((await send('POST', site)).status, 403, site)
+  }
+})
+
+const standing = state => ({ removals: [{ id: '00000000-0000-4000-8000-000000000002', kind: 'account', asked_at: '2026-12-24T08:00:00Z', erase_after: '2027-01-23T08:00:00Z', state }] })
+const plain = async promise => ({ ...await promise })
+
+test('the page offers the button only when the backend deletes accounts', async () => {
+  const deletion = (removals, options = {}) => plain(setup({ removals, ...options }).removals.readDeletion())
+  const HERE = { status: 'ready', value: 'here' }, SUPPORT = { status: 'ready', value: 'support' }, FAILED = { status: 'failed' }
+  assert.deepEqual(await deletion(() => Response.json({ removals: [] })), HERE)
+  // Before the database has the table, and before the backend has the route: the email, as today.
+  assert.deepEqual(await deletion(() => Response.json({ detail: 'Deleting an account is not available yet' }, { status: 503 })), SUPPORT)
+  assert.deepEqual(await deletion(() => Response.json({ detail: 'Not Found' }, { status: 404 })), SUPPORT)
+  assert.deepEqual(await deletion(() => Response.json({ detail: 'Account access is unavailable' }, { status: 403 })), SUPPORT)
+  assert.deepEqual(await deletion(undefined, { env: { NEXT_PUBLIC_PLATFORM_API_ENABLED: 'false' } }), SUPPORT)
+  // Anything else did not load, and says so: never a state nobody read.
+  for (const read of [() => new Response(null, { status: 500 }), () => new Response(null, { status: 429 }), () => Response.json({}), () => new Response('<html>'), () => { throw new TypeError('fetch failed') }])
+    assert.deepEqual(await deletion(read), FAILED)
+  for (const options of [{ meReject: 500 }, { status: 'closing', org: 'org_synthetic001' }, { org: 'org_synthetic001', wrongOrg: true }])
+    assert.deepEqual(await deletion(() => Response.json({ removals: [] }), options), FAILED, JSON.stringify(options))
+})
+
+test('the closed account’s page shows what the account’s own status says, with the backend’s date', async () => {
+  const closing = (options, removals) => setup({ removals, ...options }).removals.readClosing()
+  const waiting = () => Response.json(standing('waiting'))
+  assert.deepEqual(await plain(closing({ status: 'closing' }, waiting)), { state: 'waiting', id: '00000000-0000-4000-8000-000000000002', eraseAfter: '2027-01-23T08:00:00Z' })
+  assert.deepEqual(await plain(closing({ status: 'closing' }, () => Response.json(standing('erasing')))), { state: 'erasing' })
+  // Past its date and not deleted yet: it can still be kept, and the sentence with the date would be false.
+  const passed = { removals: [{ ...standing('waiting').removals[0], erase_after: '2026-01-23T08:00:00Z' }] }
+  assert.deepEqual(await plain(closing({ status: 'closing' }, () => Response.json(passed))), { state: 'waiting', id: passed.removals[0].id, eraseAfter: null })
+  assert.deepEqual(await plain(closing({ status: 'suspended' })), { state: 'locked' })
+  // In an organization the backend says nothing about the reader's own account: the page changes session first.
+  assert.deepEqual(await plain(closing(inOrganization, waiting)), { state: 'elsewhere' })
+  // An open account has no such page, whatever still stands in its list, and an open organization neither.
+  for (const options of [{}, { org: 'org_synthetic001' }])
+    assert.equal(await digest(closing(options, waiting)), 'NEXT_REDIRECT;replace;/account;307;', JSON.stringify(options))
+  // Closed, and the date cannot be read: no date is made up.
+  for (const read of [() => new Response(null, { status: 503 }), () => Response.json({ removals: [] }), () => Response.json({})])
+    assert.deepEqual(await plain(closing({ status: 'closing' }, read)), { state: 'failed' })
+  assert.deepEqual(await plain(closing({ meReject: 500 })), { state: 'failed' })
+})
+
+/* The wiring: which page, press and answer leads a closed account to its own page. */
+
+/** React's hooks for one drawing: a component is called, and its presses are made on what it returned. */
+const once = { ...React, useState: value => [typeof value === 'function' ? value() : value, () => {}], useRef: current => ({ current }),
+  useId: () => 'id', useMemo: make => make(), useCallback: act => act, useEffect: run => { run() } }
+/** Every import of a file as nothing at all, except the ones that matter here. */
+const inert = (file, real) => ({ ...Object.fromEntries([...readFileSync(file, 'utf8').matchAll(/ from '([^']+)'/g)]
+  .map(([, name]) => [name, new Proxy({ __esModule: true }, { get: (target, key) => (key in target ? target[key] : () => null) })])),
+react: once, 'react/jsx-runtime': JSXRuntime, ...real })
+function find(node, matches) {
+  if (Array.isArray(node)) return node.map(each => find(each, matches)).find(Boolean)
+  if (!node?.props) return undefined
+  return matches(node) ? node : find(node.props.children, matches)
+}
+const settled = () => new Promise(done => setTimeout(done, 5))
+/** A browser window that writes down where it is sent. */
+function browser(pathname = '/', marks = {}) {
+  const went = []
+  const window = { location: { pathname, assign: to => went.push(to) }, navigator: { onLine: true }, setTimeout: () => 0, clearTimeout: () => {},
+    sessionStorage: { getItem: key => marks[key] ?? null, setItem: (key, value) => { marks[key] = value }, removeItem: key => { delete marks[key] } } }
+  return { went, marks, window }
+}
+const SHUT = () => Response.json({ detail: 'account_closing' }, { status: 403 })
+
+test('the account page, the watchlist and the saved research all lead a closed account to its own page', async () => {
+  for (const options of closedSessions) {
+    const c = setup(options)
+    const seen = { '@/lib/surface-access': c.surface, '@/lib/platform-client': c.platform, '@/lib/platform-server': c.session,
+      '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' }, 'next/navigation': { notFound }, '@/lib/ai-research': c.research,
+      '@/lib/account-plan': { loadAccountPlan: async () => ({ ok: false }) }, '@/lib/watchlist': { getUserWatchlistTickers: async () => [] } }
+    const page = file => load(file, inert(file, seen), {}).default
+    const label = JSON.stringify(options)
+    // With its scores and with its figures.
+    assert.equal(await digest(c.watchlistPage()), CLOSING, label)
+    assert.equal(await digest(setup({ ...options, released: releases('companies.figures') }).watchlistPage()), CLOSING, label)
+    assert.equal(await digest(page('app/(app)/dashboard/research/(saved)/page.tsx')()), CLOSING, label)
+    assert.equal(await digest(page('app/(app)/dashboard/research/[id]/page.tsx')({ params: Promise.resolve({ id: c.runId }) })), CLOSING, label)
+    const leaves = find(page('app/(app)/account/(house)/layout.tsx')({ children: null }), ({ type }) => type.name === 'LeaveIfClosing')
+    assert.equal(await digest(leaves.type()), CLOSING, label)
+  }
+})
+
+test('the first page after a sign-in asks once whether the account is closed, and no other page asks', async () => {
+  const MARK = 'vesconte:after-sign-in'
+  const me = status => () => Response.json({ accounts: [{ type: 'personal', status }] })
+  for (const [pathname, marked, isSignedIn, answer, asks, goes] of [
+    ['/markets', true, true, me('closing'), 1, true], ['/markets', true, true, SHUT, 1, true], ['/markets', true, true, me('active'), 1, false],
+    ['/markets', true, true, () => new Response(null, { status: 503 }), 1, false],
+    ['/markets', false, true, me('closing'), 0, false], ['/markets', true, false, me('closing'), 0, false], ['/account/closing', true, true, me('closing'), 0, false],
+  ]) {
+    const { window, went, marks } = browser(pathname, marked ? { [MARK]: '1' } : {})
+    const asked = []
+    const fetch = async path => { asked.push(path); return answer() }
+    const file = 'components/auth/AfterSignIn.tsx'
+    load(file, inert(file, { '@clerk/nextjs': { useAuth: () => ({ isSignedIn }) }, '@/lib/account/closing': load('lib/account/closing.ts', {}, {}, fetch, { window }) }), {}, fetch, { window }).AfterSignIn()
+    await settled()
+    const label = JSON.stringify([pathname, marked, isSignedIn, asks, goes])
+    assert.deepEqual(asked, Array(asks).fill('/api/platform/me'), label)
+    assert.deepEqual(went, goes ? ['/account/closing'] : [], label)
+    // Gone before the question, so it never goes round.
+    if (isSignedIn) assert.equal(marks[MARK], undefined, label)
+  }
+})
+
+test('a press on a page opened before the account closed leaves for its own page: the star, the watchlist and the Model Lab', async () => {
+  const { window, went } = browser()
+  const closing = load('lib/account/closing.ts', {}, {}, null, { window })
+  const file = 'components/WatchlistButton.tsx'
+  const star = load(file, inert(file, { '@/lib/account/closing': closing, '@/lib/state-copy': { stateCopy: () => ({}) } }), {}, async () => SHUT()).default
+  find(star({ ticker: 'SYNTH', initialInWatchlist: false, signedIn: true }), ({ type }) => type === 'button').props.onClick()
+  await settled()
+  assert.deepEqual(went, ['/account/closing'])
+
+  const lab = load('lib/model-lab/client.ts', { '../account/closing': closing, './contract': load('lib/model-lab/contract.ts', {}) }, {}, async () => SHUT())
+  void lab.labFetch('viewer')
+  await settled()
+  assert.deepEqual(went, ['/account/closing', '/account/closing'])
+
+  const list = answer => load('components/watched/watch-api.ts', { '@/lib/account/closing': closing, '@/lib/retry-policy': {} }, {}, async () => answer).changeWatchlist('remove', 'SYNTH')
+  void list(SHUT())
+  await settled()
+  assert.equal(went.length, 3)
+  assert.equal(await list(new Response(null, { status: 503 })), null)
+  assert.equal(await list(Response.json({ ok: true, madeAt: '2026-12-18T09:00:00.000Z' })), Date.UTC(2026, 11, 18, 9))
+  const before = Date.now()
+  assert.ok((await list(Response.json({ ok: true }))) >= before)
+  assert.equal(went.length, 3)
+})
+
+test('the closed account’s page is read again each time it is drawn, and leaves an organization first', async () => {
+  const draw = async answer => {
+    const calls = []
+    const router = { refresh: () => { calls.push('refresh') }, replace: to => calls.push(to) }
+    const file = 'components/account/AccountContainer.tsx'
+    load(file, inert(file, { 'next/navigation': { useRouter: () => router },
+      '@clerk/nextjs': { useUser: () => ({ isLoaded: true, user: {} }), useClerk: () => ({ setActive: async to => { calls.push(to) } }) } }), {}, null, browser('/account/closing')).ClosingContainer({ answer })
+    await settled()
+    return calls
+  }
+  // Back draws the page as the browser kept it: only a new read knows that the account was kept.
+  assert.deepEqual(await draw({ state: 'waiting', id: 'r', eraseAfter: null }), ['refresh'])
+  const [read, left, again] = await draw({ state: 'elsewhere' })
+  assert.deepEqual([read, { ...left }, again], ['refresh', { organization: null }, 'refresh'])
+})
+
+test('Keep my account asks nothing offline, and says that it did not go through', async () => {
+  const file = 'components/account/AccountContainer.tsx'
+  for (const [onLine, said, asks] of [[true, 'kept', 1], [false, 'failed', 0]]) {
+    let asked = 0
+    const { window } = browser('/account/closing')
+    window.navigator = { onLine }
+    const drawn = load(file, inert(file, { 'next/navigation': { useRouter: () => ({ refresh: () => {} }) }, '@clerk/nextjs': { useUser: () => ({ isLoaded: true, user: {} }), useClerk: () => ({}) },
+      '@/lib/account/removals': { keepAccount: async () => { asked += 1; return 'kept' } } }), {}, null, { window }).ClosingContainer({ answer: { state: 'waiting', id: 'r', eraseAfter: null } })
+    assert.equal(await find(drawn, ({ props }) => props.actions).props.actions.keep('r'), said)
+    assert.equal(asked, asks)
+  }
+})
+
+test('Keep my account asks once however often it is pressed, and an old page is read again', async () => {
+  const asked = [], readAgain = []
+  const file = 'components/account/closing/ClosingPage.tsx'
+  const page = load(file, inert(file, { '@/lib/account/copy': built('../.test-build/lib/account/copy.js') }), {}).default({ home: '/account', answer: { state: 'waiting', id: 'r1', eraseAfter: null },
+    actions: { keep: async id => { asked.push(id); return 'stale' }, readAgain: () => readAgain.push(true) } })
+  const keep = find(page, ({ props }) => props.part === 'keep-account')
+  keep.props.onPress()
+  keep.props.onPress()
+  await settled()
+  assert.deepEqual([asked, readAgain], [['r1'], [true]])
 })

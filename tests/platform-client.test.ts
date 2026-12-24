@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {randomBytes} from 'node:crypto'
-import { createPlatformClient, PlatformError } from '../lib/platform-client'
+import { createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
 
 test('native requests contain only a fresh session token and omit cookies', async () => {
   let count = 0
@@ -88,26 +88,23 @@ test('the Model Lab routes are a closed list and runs need an idempotency key', 
   const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
     fetcher: async (url, options) => { seen.push(`${options?.method} ${url}`); return new Response('{}') } })
   for (const path of ['/model-lab/viewer', '/model-lab/theses', `/model-lab/theses/${id}`, `/model-lab/theses/${id}/evidence`,
-    `/model-lab/tests/${id}/results`, `/model-lab/tests/${id}/variants/v001`, `/model-lab/runs/${id}`, '/model-lab/panels', `/model-lab/panels/${id}/today`,
-    `/model-lab/panels/${id}/evidence`, `/model-lab/panels/${id}/alerts`, '/model-lab/panels/who-can-join', '/model-lab/features/used-by', '/model-lab/features/evidence', '/model-lab/library', '/model-lab/alerts',
-    '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/admin/pipeline/panel', '/model-lab/settings',
+    `/model-lab/tests/${id}/results`, `/model-lab/tests/${id}/variants/v001`, `/model-lab/runs/${id}`,
+    '/model-lab/panels/who-can-join', '/model-lab/features/used-by', '/model-lab/features/evidence', '/model-lab/alerts',
+    '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/settings',
     // Phase 5 (finance-backend #178, #187): models, cards, the consent text, one candidate.
     '/model-lab/models', `/model-lab/models/${id}-v002`, '/model-lab/consents/propose', `/model-lab/admin/candidates/${id}`])
     await client(`${path}?account_id=${id}`)
-  assert.equal(seen.length, 24)
+  assert.equal(seen.length, 18)
   // Compare two runs (finance-backend #156): its sides travel in the query string.
   await client(`/model-lab/compare?account_id=${id}&a=${id}&b=${id}&a_variant=v001&b_variant=v002`)
-  assert.equal(seen.length, 25)
-  assert.match(seen[24], /^GET https:\/\/api\.example\.com\/v1\/model-lab\/compare\?account_id=.*&a_variant=v001&b_variant=v002$/)
+  assert.equal(seen.length, 19)
+  assert.match(seen[18], /^GET https:\/\/api\.example\.com\/v1\/model-lab\/compare\?account_id=.*&a_variant=v001&b_variant=v002$/)
   await client('/model-lab/quotes', { method: 'POST', body: {} })
   await client('/model-lab/runs', { method: 'POST', body: {}, idempotencyKey: 'run-fixture-1' })
   await client(`/model-lab/runs/${id}/cancel`, { method: 'POST', body: {} })
-  await client(`/model-lab/theses/${id}/notes`, { method: 'POST', body: {} })
   await client(`/model-lab/theses/${id}/share`, { method: 'POST', body: {} })
   await client(`/model-lab/models/${id}-v002/propose`, { method: 'POST', body: {} })
   await client(`/model-lab/models/${id}-v002/withdraw`, { method: 'POST', body: {} })
-  await client(`/model-lab/panels/${id}`, { method: 'PATCH', body: {} })
-  await client(`/model-lab/theses/${id}/watch`, { method: 'PATCH', body: {} })
   await assert.rejects(client('/model-lab/runs', { method: 'POST', body: {} }), PlatformError)
 })
 
@@ -121,6 +118,12 @@ test('Model Lab paths outside the closed list never fetch', async () => {
     await assert.rejects(client(path), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'DELETE' }), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'PATCH', body: {} }), PlatformError)
+  // Thesis notes and the re-test schedule, the saved panels with their model library, and the admin pipeline: the platform never served them.
+  for (const path of ['/model-lab/panels', `/model-lab/panels/${id}`, `/model-lab/panels/${id}/today`, '/model-lab/library', '/model-lab/admin/pipeline/panel'])
+    await assert.rejects(client(path), PlatformError)
+  await assert.rejects(client('/model-lab/panels', { method: 'POST', body: {} }), PlatformError)
+  await assert.rejects(client(`/model-lab/theses/${id}/notes`, { method: 'POST', body: {} }), PlatformError)
+  for (const path of [`/model-lab/theses/${id}/watch`, `/model-lab/panels/${id}`]) await assert.rejects(client(path, { method: 'PATCH', body: {} }), PlatformError)
   await assert.rejects(client('/model-lab/settings', { method: 'POST', body: {} }), PlatformError)
   // Retired on 04/12 (410 owner_must_propose): an admin no longer puts a model forward.
   await assert.rejects(client('/model-lab/admin/candidates', { method: 'POST', body: {} }), PlatformError)
@@ -165,4 +168,30 @@ test('opening a hold-out is one closed write, and a refusal carries its detail',
   for (const [path, method] of [[`/model-lab/tests/${id}/variants/v001/holdout/open`, 'GET'], [`/model-lab/tests/${id}/variants/v001/holdout/open`, 'PATCH'], [`/model-lab/tests/${id}/variants/best/holdout/open`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout/close`, 'POST']] as const)
     await assert.rejects(client(path, { method, ...(method === 'GET' ? {} : { body: {} }) }), (error: unknown) => error instanceof PlatformError && error.status === 404)
   assert.equal(seen.length, 2)
+})
+
+test('deleting the account is a closed list of one read and two writes, and Clerk’s hint is kept whole', async () => {
+  const id = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
+  const seen: string[] = []
+  let answer = new Response('{}')
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async (url, options) => { seen.push(`${options?.method} ${new URL(String(url)).pathname}`); return answer } })
+  await client('/removals')
+  await client('/removals', { method: 'POST', body: { kind: 'account' } })
+  await client(`/removals/${id}/undo`, { method: 'POST' })
+  assert.deepEqual(seen, ['GET /v1/removals', 'POST /v1/removals', `POST /v1/removals/${id}/undo`])
+  for (const [path, method] of [[`/removals/${id}`, 'GET'], [`/removals/${id}`, 'DELETE'], ['/removals', 'DELETE'], [`/removals/${id}/undo`, 'GET'], ['/removals/all/undo', 'POST'], [`/removals/${id}/erase`, 'POST']] as const)
+    await assert.rejects(client(path, { method }), (error: unknown) => error instanceof PlatformError && error.status === 404, `${method} ${path}`)
+  assert.equal(seen.length, 3)
+
+  const hint = { clerk_error: { type: 'forbidden', reason: 'reverification-error', metadata: { reverification: 'strict' } } }
+  answer = Response.json(hint, { status: 403 })
+  await assert.rejects(client('/removals', { method: 'POST', body: { kind: 'account' } }), (error: unknown) => {
+    assert.ok(error instanceof PlatformError && isReverificationHint(error.detail) && !isAccountClosing(error))
+    assert.deepEqual(error.detail, hint)
+    return true
+  })
+  answer = Response.json({ detail: 'account_closing' }, { status: 403 })
+  await assert.rejects(client('/watchlist'), isAccountClosing)
+  for (const body of [null, {}, { clerk_error: null }, { clerk_error: { type: 'forbidden' } }, { clerk_error: { type: 'other', reason: 'reverification-error' } }]) assert.equal(isReverificationHint(body), false)
 })
