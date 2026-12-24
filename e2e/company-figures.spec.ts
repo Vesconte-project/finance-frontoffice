@@ -200,6 +200,15 @@ test('a touch that scrolls the page reads no company, and a reading ends with a 
   await context.close()
 })
 
+test('with the reader’s own colours the key still shows the two dots it explains', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  await open(page, FULL.symbol)
+  await ready(page)
+  const [lower, others, paper] = await block(page).evaluate((element) =>
+    [...element.querySelectorAll('[data-dot]'), document.body].map((part) => getComputedStyle(part).backgroundColor))
+  expect(new Set([lower, others, paper]).size).toBe(3)
+})
+
 test('the dots leave the line once, and with reduced motion they are in place at once', async ({ page }) => {
   const moving = () => dots(page, 'netMargin').locator('canvas').evaluate((canvas) => canvas.getAnimations().length)
   await open(page, FULL.symbol)

@@ -441,4 +441,9 @@
   .stem {
     border-color: Highlight;
   }
+
+  /* As the canvas does, the dots of the key keep the colours they explain. */
+  .key [data-dot] {
+    forced-color-adjust: none;
+  }
 }
