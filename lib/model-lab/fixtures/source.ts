@@ -94,8 +94,11 @@ import type { RemovalOutcome, RemovalTarget } from '../removals'
 import { parsePredictionSeries, type PredictionSeries } from '../confidence'
 import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
+import { laterFailure, sealedPeriods, trainingFailure, withFailureReasons, withPeriodCounts, type PeriodsFixture } from './test-periods'
 
 export type FixtureState = Readonly<{
+  /** The access answer: features open to the account, closed to it (404), released and read with no session (sign in), or an answer that cannot be read. Read by `fixtures/access.ts`, which reads `plan` too: on Free the features are open and the account has no right to them. */
+  access: 'open' | 'closed' | 'signed-out' | 'unreadable'
   role: Role
   plan: Plan
   /**
@@ -190,14 +193,17 @@ export type FixtureState = Readonly<{
   remove: 'ok' | 'busy' | 'proposed' | 'fail' | 'signed-out'
   /** Run page (ENG-600): the warnings the receipt stores, as the fixture quote gave them, none, the survivorship notice, or several. */
   warnings: WarningsFixture
+  /** ENG-1570: the count of test periods and its reasons on results, detail, hold-out and failed runs: not served (an older backend), all scored, some left out, or null with a reason. */
+  periods: PeriodsFixture
 }>
 
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
 
 const CHOICES = {
+  access: ['open', 'closed', 'signed-out', 'unreadable'],
   role: ['investor', 'admin'],
   plan: ['pro', 'free', 'internal'],
   account: ['full', 'many', 'board', 'empty'],
@@ -235,6 +241,7 @@ const CHOICES = {
   daily: ['drawn', 'off'],
   remove: ['ok', 'busy', 'proposed', 'fail', 'signed-out'],
   warnings: ['as-run', 'none', 'survivorship', 'several'],
+  periods: ['absent', 'all', 'left-out', 'missing'],
 } as const
 
 export const FIXTURE_STATE_COOKIE = 'model_lab_preview'
@@ -256,6 +263,8 @@ export function serializeFixtureState(state: FixtureState): string {
 
 const RUN_SECONDS = 8
 const FAIL_AT = 50
+/** In the training's own stage. */
+const FAIL_IN_TRAINING_AT = 30
 export const WATCHLIST_SAMPLE = ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY']
 const STAGES: readonly (readonly [string, string, string])[] = [
   ['Preparing your assets and data', 'feature-store', 'Snapshot snap-2026-10-14 attached'],
@@ -592,7 +601,7 @@ export class FixtureSource implements ModelLabSource {
     // FO-5: the states a page reading the index must survive.
     const failure = RUN_INDEX_FAILURE[this.state.runIndex]
     if (failure) throw new ModelLabError(failure)
-    const rows = this.state.scale === 'heavy' ? heavyRunRows(this.now()) : this.accountRunRows()
+    const rows = this.state.scale === 'heavy' ? withFailureReasons(heavyRunRows(this.now()), this.state.periods) : this.accountRunRows()
     return parseRunIndex(runIndexPage(rows, this.state.runIndex === 'paged' && query.limit === undefined ? { ...query, limit: 2 } : query))
   }
 
@@ -908,7 +917,7 @@ export class FixtureSource implements ModelLabSource {
     const served = withEnvelope(found, this.world.tests.get(found.thesisId) ?? [], spec ? spec.assets.length : null, { signalExecution: this.state.detail !== 'v1', familyExtra: this.state.checks === 'family' ? FAMILY_EXTRA_TRIALS : 0 })
     const kept = this.keptFrom(served)
     const out: TestResults = served.status === 'completed' ? { ...served, failedVariants: [], ...(kept ? { kept } : {}) } : served
-    const set = this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial')
+    const set = withPeriodCounts(this.state.set === 'plain' ? out : withKeep(out, this.state.set === 'partial'), this.state.periods)
     const runResults = withGuards(withRunJob(this.withHoldOut(this.state.set === 'honest' ? withHonestSet(set) : set), spec ? JOB_OF_DOES[spec.sentence.does] ?? null : null), this.state.guards)
     return this.state.search === 'on' ? withSearchTrials(runResults) : runResults
   }
@@ -929,7 +938,7 @@ export class FixtureSource implements ModelLabSource {
     const base = { applied: true, months: null, from, to, seenBefore }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
-      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedNumbers(results, opening.variantId) : null }
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
     return { ...results, kept, holdOut }
   }
@@ -1087,7 +1096,7 @@ export class FixtureSource implements ModelLabSource {
     const variant = results.variants.find((v) => v.id === variantId)
     if (!variant) throw new ModelLabError('not-found')
     if (id === signalTestId()) return signalDetail(results, variant.id)
-    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail }), results.job ?? null, variant.netReturn)
+    const detail = this.withContext(variantDetailOf(results, variant, { bundle: this.state.detail, periods: this.state.periods }), results.job ?? null, variant.netReturn)
     if (this.state.checks === 'absent') return detail
     // Stress members come with bundle v2 (B2.4); the plan gate (`plan-gate.ts`) withholds the checks below Pro.
     const stress = this.state.detail === 'v1' ? null : stressOf(results, variant)
@@ -1210,7 +1219,7 @@ export class FixtureSource implements ModelLabSource {
     const id = fixtureId(`run:${this.world.counter++}`)
     const record: RunRecord = {
       id, draft, quote, startedAt: this.now(),
-      failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? FAIL_AT : null,
+      failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? (trainingFailure(this.state.periods, false) ? FAIL_IN_TRAINING_AT : FAIL_AT) : null,
       finalized: false, cancelled: false,
       thesisId: draft.thesisId, testId: null,
       isSet: isSetOfTests(draft.values), key, reads: 0,
@@ -1276,7 +1285,7 @@ export class FixtureSource implements ModelLabSource {
       const refunded = this.state.run !== 'fail-kept'
       state = 'failed'
       progress = rec.failAt
-      failure = { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded }
+      failure = trainingFailure(this.state.periods, refunded) ?? { stage: 'Turning predictions into positions', message: 'The model trained fine, but no signals were produced. The thresholds may be too strict for this period.', refunded, ...laterFailure(this.state.periods) }
       if (!rec.finalized) {
         rec.finalized = true
         if (refunded) this.world.credits = round1(this.world.credits + rec.quote.total)
@@ -1498,7 +1507,8 @@ export class FixtureSource implements ModelLabSource {
     if (this.modelGone({ testId: spec.test, thesisId: spec.thesis })) throw new ModelLabError('not-found')
     const card = cardOf(modelId, spec.owner === 'viewer' ? this.proposalOf(modelId) : othersCandidates().find((c) => c.modelId === modelId) ?? null)
     if (!card) throw new ModelLabError('not-found')
-    return card
+    const line = card.lines.holdOut
+    return line.value ? { ...card, lines: { ...card.lines, holdOut: { value: { ...line.value, results: sealedPeriods(line.value.results, this.state.periods) }, source: line.source, reason: null } } } : card
   }
 
   async proposeConsent(): Promise<ConsentText> {

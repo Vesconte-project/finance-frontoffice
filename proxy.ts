@@ -51,13 +51,18 @@ export const config = {
     '/api/platform(.*)',
     // The Model Lab resolves the platform session with auth() on every page and
     // BFF call. Unmatched, auth() throws before /v1/model-lab/* is ever sent and
-    // the viewer sees the generic upstream error. Each page shows its own
-    // signed-out state, so these entries establish context without protecting.
+    // the viewer sees the generic upstream error. The pages follow
+    // their feature (lib/surface-access.ts): signed out is their 404, or /sign-in
+    // once the feature is released, so these entries establish context without
+    // protecting.
     // `/lab` since the IA shell (lib/model-lab/ia.ts); `/models` only redirects there.
     // `/alerts` is the site inbox, read through the same Model Lab session.
     '/lab(.*)',
     '/alerts(.*)',
     '/models(.*)',
     '/api/model-lab(.*)',
+    // The menu entries behind a feature: read from the access answer of the account, or for a
+    // visitor from the released features.
+    '/api/navigation',
   ],
 }

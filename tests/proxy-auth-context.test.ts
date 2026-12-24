@@ -114,10 +114,11 @@ test('the Model Lab pages and BFF establish auth context without being protected
   // platformSession() calls auth(); unmatched, it throws a non-platform error before
   // any /v1/model-lab request, and every page shows "Something went wrong on our side".
   // `/lab` since the IA shell, `/alerts` the site inbox; `/models` stays while it redirects.
-  for (const route of ['/lab(.*)', '/alerts(.*)', '/models(.*)', '/api/model-lab(.*)'])
+  // `/api/navigation` reads the same access answer for the account menu.
+  for (const route of ['/lab(.*)', '/alerts(.*)', '/models(.*)', '/api/model-lab(.*)', '/api/navigation'])
     assert.ok(matcherRoutes(source).includes(route), `${route} must run clerkMiddleware`)
   assert.ok(!protectedRoutes(source).some(route => ['/lab', '/alerts', '/models', '/api/model-lab'].some(prefix => route.startsWith(prefix))),
-    'signed-out readers get the Model Lab sign-in state, not a Clerk redirect')
+    'signed-out readers get the 404 of a page closed to them, not a Clerk redirect')
 })
 
 test('the display-currency list establishes auth context and stays public', () => {

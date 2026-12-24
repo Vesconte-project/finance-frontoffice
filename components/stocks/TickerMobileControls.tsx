@@ -7,7 +7,8 @@ import { useAuth } from '@clerk/nextjs'
 import { Menu, Search } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import HeaderSearch from '@/components/HeaderSearch'
-import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS } from '@/components/header-menu/header-menus'
+import { useFeatureLinks } from '@/components/header-menu/feature-links'
+import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS, visitorMenus } from '@/components/header-menu/header-menus'
 import { buttonClass } from '@/components/ui/Button'
 import styles from './TickerMobileControls.module.css'
 
@@ -40,6 +41,12 @@ export default function TickerMobileControls({
   const setSearchOpen = (open: boolean) => setOpened(open ? { kind: 'search', at: address } : null)
   const setMenuOpen = (open: boolean) => setOpened(open ? { kind: 'menu', at: address } : null)
   const { isLoaded, isSignedIn } = useAuth()
+  const { links, askLinks } = useFeatureLinks()
+
+  // The destinations behind a feature are asked for while the menu is open.
+  useEffect(() => {
+    if (menuOpen) askLinks()
+  }, [menuOpen, askLinks])
 
   // The search field takes the keyboard as soon as the dialog opens.
   useEffect(() => {
@@ -113,7 +120,7 @@ export default function TickerMobileControls({
           ) : null}
 
           <nav className={styles.group} aria-label="Site">
-            {HEADER_MENUS.map((menu) => (
+            {(isSignedIn ? HEADER_MENUS : visitorMenus(links)).map((menu) => (
               <div key={menu.key} className={styles.section}>
                 <Link prefetch={false} href={menu.href} className={styles.sectionLink}>{menu.label}</Link>
                 <ul className={styles.tiles}>
@@ -137,7 +144,7 @@ export default function TickerMobileControls({
               <nav className={styles.group} aria-label="Account">
                 <p className={styles.groupLabel}>Account</p>
                 <ul className={styles.tiles}>
-                  {ACCOUNT_MENU_TILES.map((tile) => (
+                  {[...ACCOUNT_MENU_TILES, ...links].map((tile) => (
                     <li key={tile.href}>
                       <Link prefetch={false} href={tile.href} className={styles.tile}>{tile.label}</Link>
                     </li>

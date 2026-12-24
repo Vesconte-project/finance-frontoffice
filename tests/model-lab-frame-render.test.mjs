@@ -237,3 +237,55 @@ test('the wait-over sentence comes from the copy catalog', () => {
   const source = readFileSync('lib/state-copy.ts', 'utf8')
   assert.match(source, /COMPOSER_WAIT_COPY = \{\n {2}over: 'You can try again now\.',\n\} as const/)
 })
+
+/* ---------- the periods of a run (ENG-1570) ---------- */
+
+const missingValue = load('lib/missing-value.ts', {})
+const Missing = ({ reason, detail, subject }) => React.createElement('b', { 'data-mark': subject }, `${reason}. ${detail ?? ''}`)
+const { FoldPairs, FoldTable, BaseRates } = load('components/model-lab/run/Prediction.tsx', {
+  ...react, '@/components/ui/MissingValue': { default: Missing, __esModule: true }, '@/lib/format-date': { formatDayRange: (a, b) => `${a} to ${b}` }, '@/lib/missing-value': missingValue,
+  '@/lib/model-lab/results-view': {}, '@/lib/model-lab/test-periods': load('lib/model-lab/test-periods.ts', { '../missing-value': missingValue }), '@/lib/utils': { cn },
+  './charts': { INK_BAR: null, OUTLINE_BAR: null, Legend: () => null },
+})
+const pair = (metricName, inSample, outOfSample) => ({ metricName, inSample, outOfSample, gap: outOfSample === null ? null : inSample - outOfSample })
+const fold = (foldIndex, patch) => ({
+  foldIndex, trainStart: '2024-01-02', trainEnd: '2024-12-20', testStart: '2025-01-02', testEnd: '2025-01-31', status: 'completed', reason: null, trainRows: 900, testRows: 60,
+  baseRateInSample: 0.541, baseRateOutOfSample: 0.512, metrics: [pair('accuracy', 0.561, 0.523), pair('roc_auc', 0.611, 0.529)], ...patch,
+})
+const SCORED = fold(0, {})
+const marks = (html) => [...html.matchAll(/<b data-mark="([^"]*)">([^<]*)<\/b>/g)].map((m) => [m[1], m[2]])
+
+test('a period that failed after it was scored is not drawn as a scored one', () => {
+  const failed = fold(1, { status: 'failed', reason: 'step_after_learning_failed', metrics: [pair('accuracy', 0.991, 0.111), pair('roc_auc', 0.997, 0.113)], baseRateInSample: 0.777, baseRateOutOfSample: 0.222 })
+  const why = 'Not scored. A step after the learning failed.'
+  const alone = render(FoldPairs, { folds: [SCORED] })
+  const chart = render(FoldPairs, { folds: [SCORED, failed] })
+  assert.deepEqual(marks(chart), [['Fold 2 score', why]])
+  // It has no part in the scale: the scored period is drawn where it was without it.
+  const score = (html) => html.slice(html.indexOf('aria-label="Fold 1: 0.'), html.indexOf('data-gap'))
+  assert.ok(score(alone).includes('left:'))
+  assert.equal(score(chart), score(alone))
+  const table = render(FoldTable, { folds: [SCORED, failed] })
+  assert.deepEqual(marks(table), [['Fold 2 scores', why]])
+  assert.equal(table.match(/data-fold-not-scored="1"/g)?.length, 1)
+  assert.equal(table.match(/<tr/g)?.length, 1 + 3 + 1)
+  assert.deepEqual(marks(render(BaseRates, { folds: [SCORED, failed] })), [['Fold 2 base rate', why]])
+  for (const html of [chart, table, render(BaseRates, { folds: [SCORED, failed] })]) assert.doesNotMatch(html, /0\.99|0\.11|0\.78|0\.777|0\.22/)
+})
+
+test('a period whose outcomes are still to come keeps its numbers in sample and says why the others are missing', () => {
+  // As the engine stores it: every in-sample number, and none out of sample.
+  const pending = fold(1, { reason: 'no_outcomes_yet', testRows: 0, metrics: [pair('accuracy', 0.562, null), pair('roc_auc', 0.602, null)], baseRateOutOfSample: null })
+  const why = 'Not calculated. No outcome has happened yet on its test days.'
+  assert.deepEqual(marks(render(FoldPairs, { folds: [SCORED, pending] })), [['Fold 2 score', why]])
+  const table = render(FoldTable, { folds: [SCORED, pending] })
+  assert.deepEqual(marks(table), [['Fold 2 scores out of sample', why]])
+  assert.match(table, /<td rowSpan="3" colSpan="2"[^>]*data-fold-pending="1"/)
+  for (const kept of ['0.562', '0.602', '0.541', '900 / 0']) assert.ok(table.includes(kept), kept)
+  const rates = render(BaseRates, { folds: [SCORED, pending] })
+  assert.deepEqual(marks(rates), [['Fold 2 base rate out of sample', why]])
+  assert.match(rates, /0\.54 → <b/)
+  // An older backend gives no reason: each missing number says it was not recorded, as before.
+  const older = render(FoldTable, { folds: [{ ...pending, reason: undefined }] })
+  assert.deepEqual(marks(older).map(([, word]) => word), ['Not recorded. ', 'Not calculated. ', 'Not recorded. ', 'Not calculated. ', 'Not recorded. '])
+})

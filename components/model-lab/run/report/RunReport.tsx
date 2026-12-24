@@ -10,6 +10,7 @@ import { Tag, signed } from '../../ui'
 import { Term } from '../../Glossary'
 import KeepVariant from '../KeepVariant'
 import RunWarnings from '../RunWarnings'
+import { FailedVariants, PeriodCount, PeriodsLeftOut } from '../TestPeriods'
 import DeleteAction from '../../DeleteAction'
 import { GenericTableView, runParts } from '../RunBlocks'
 import RunRail from '../../results/RunRail'
@@ -23,7 +24,8 @@ import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '
 import { KeptRing } from '../../results/marks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import type { RunIndexItem } from '@/lib/model-lab/run-index'
-import { baseRateView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
+import { baseRateView, periodsView, unscoredTailLine, costBar, headlineBars, holdUpLines, luckLines, servedFall, settingGrid, settingText, stressBars } from '@/lib/model-lab/results-view'
+import { variantFailedWhy } from '@/lib/model-lab/test-periods'
 import { optionText, UNIVERSE_OPTIONS } from '@/lib/model-lab/thesis-sentence'
 import type { Loaded } from '@/lib/model-lab/context'
 import type { Capabilities } from '@/lib/model-lab/capabilities'
@@ -379,20 +381,25 @@ export default function RunReport(props: Props) {
   ]
   const costRow: PanelRow = { key: 'cost', label: 'Cost', value: <span className="font-mono">{runCost === null ? missingFact('Cost') : `${runCost.toFixed(2)} coins`}</span> }
   const tail = unscoredTailLine(d?.unscoredTail)
+  const periods = periodsView(v)
   const runRows: PanelRow[] = [
     { key: 'job', label: 'Job', value: entry?.name ?? missingFact('Job') },
     { key: 'stocks', label: 'Stocks', value: universe ?? missingFact('Stocks'), below: assets.length ? <TickerChips tickers={assets} /> : undefined },
     ...sharedRows,
     { key: 'variants', label: 'Variants', value: isSet ? `${n}${keptHere ? ` · ${short(keptId!)} kept` : ''}` : '1', below: isSet ? <p className="text-right text-caption text-content-secondary" data-run-kind="">{`Set of ${r.variants.length} variants · ${basisLabel(r.variants[0]?.returnBasis)}`}</p> : undefined },
     { key: 'days', label: 'Test days', value: <span className="whitespace-nowrap font-mono">{dates.length ? `${formatMonth(dates[0])} – ${formatMonth(dates[dates.length - 1])}` : missingFact('Test days')}</span> },
+    // ENG-1570: how many test periods were scored, and why the others were left out; no row from an older backend.
+    ...(periods ? [{ key: 'periods', label: 'Test periods', value: <PeriodCount view={periods} />, below: periods.kind === 'value' && periods.periods.leftOut ? <PeriodsLeftOut periods={periods.periods} /> : undefined }] : []),
     // ENG-667, ENG-616: the last sessions left without a return, a label or a prediction, and why; no row when none is.
     ...(tail ? [{ key: 'tail', label: 'Last sessions', value: tail.value, below: <p className="text-right text-caption text-content-secondary" data-unscored-tail="">{tail.why}</p> }] : []),
     costRow,
   ]
+  // Named only when a training stopped and the backend says why (ENG-1570); otherwise the count alone.
+  const failedTraining = r.failedVariants?.some(variantFailedWhy) ? r.failedVariants : null
   const setRows: PanelRow[] = [
     ...r.dimensions.map((dim) => ({ key: `dim-${dim.id}`, label: dim.label, value: <span className="font-mono">{dim.labels.join(' · ')}</span> })),
     ...sharedRows.filter((row) => !r.dimensions.some((dim) => dim.id === row.key)),
-    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span> },
+    { key: 'finished', label: 'Finished', value: <span className="font-mono">{`${n} of ${n + failed}`}</span>, below: failedTraining ? <FailedVariants variants={failedTraining} /> : undefined },
     costRow,
   ]
   const panelActions = (setPage: boolean) => (

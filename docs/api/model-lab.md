@@ -7,7 +7,33 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 | Variable | Effect |
 |---|---|
 | `MODEL_LAB_FIXTURES=true` | Synthetic in-memory data. Never active when `VERCEL_ENV=production`. The browser QA server sets it. |
-| not set | Platform API under `/v1/model-lab`. While the platform API is off, or answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
+| not set | Platform API under `/v1/model-lab`. When it answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
+
+## Who it opens for
+
+`/lab/**`, `/alerts`, `/dashboard/research/synthetic` (the Lab's own jobs on example data) and `/api/model-lab/**` follow the state of `research.ai` in the backend's catalogue (`lib/surfaces.ts`, `lib/surface-access.ts`). For an account the site reads `GET /v1/accounts/{account_id}/access`; for a reader with no session, `GET /v1/features` (`lib/released-features.ts`). Releasing the feature in the backend changes every row below with no change on the site:
+
+| Answer | Pages | `/api/model-lab/*` | Menu |
+|---|---|---|---|
+| Allowed | as described below | as described below | Alerts and Model Lab |
+| Refused for the account's plan, billing or quota (`allowed: false`, any reason but the two below) | The same pages, which say what the plan leaves out | as described below; the backend refuses what the plan does not include | Alerts and Model Lab |
+| Closed: `feature_internal`, `feature_qa`, or no such feature in the answer | 404 | 404, no body | neither |
+| Signed out, `research.ai` not among the released features, or that list not read | 404 | 401 | neither |
+| Signed out, `research.ai` released | Sign in, then back to the address asked for | 401 | Alerts and Model Lab, at the end of Today |
+| Not read: platform API off, timeout, upstream error | Not opened, with a retry (below) | 503 | neither |
+| Session token lapsed in an open page (a page load renews it) | Not opened, with a retry (below) | 401 | neither |
+
+Not opened, a page says "Model Lab didn’t respond" when it is loaded or reached from outside the Lab. On a move between two Lab pages the layout stays and does not run again, so the page shows the site's general "This page didn’t load". Both have "Try again". A page asks before it returns anything, or its first markup would be sent inside the 404.
+
+The backend decides the state of a feature before the account's plan, so a refusal for any other reason means that the feature is open and the account has no right to it now. The Lab is drawn for that reader too: "Free plan" with "See plans" on the home, the Pro prompt in place of Your run in the composer, the locked checks in a run. So a visitor who signs in from a link and has no plan finds the page they asked for. Before the release no ordinary account gets that answer.
+
+`/dashboard/research` and `/dashboard/research/{id}` are saved AI research, the reader's own results: they need an account and stay readable after the feature closes. Every address under `/dashboard` sends a signed-out reader to sign in before the feature is asked about (`proxy.ts`), whether or not there is a page.
+
+`GET /v1/features` names the released features and nothing about the others. A closed page has the status, the title and the drawn page of an address with no page. The raw response is not the same: Next's data in it still names the route and its script files, so a reader who looks at the source can tell that the address exists.
+
+The server asks for the list with no session, keeps the answer for one minute (the backend's `max-age`) for all visitors, and waits ten seconds after a failed one. A backend without the route (404) has nothing released. An error, a timeout (three seconds) or a body that is not a list of names is a failed read: the pages stay closed and `/api/navigation` answers 503. Both are logged as `released_features_failed` with the status. The list does not say which released feature needs no account, so a visitor always signs in first.
+
+The menu that lists the entries asks `/api/navigation` when it opens; the entries are not in the page or its scripts, so static pages stay static. The account menu asks for an account; for a visitor, Today does, and the menu of a company page on a phone. It keeps a 200, which is about this reader; after a 401 or a 503 the next opening asks again. The footer, the home and the marketing pages carry no link to a page behind a feature, because they would need a request on each page view. The sitemap lists only pages that need no account. The generic relay `/api/platform/*` answers 404 to `model-lab/*`. An access answer that fails is logged as `platform_session_failed` with its step (`access_request`, `access_response`) and status.
 
 ## Boundary
 
@@ -63,6 +89,8 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 - 409 means the run has not completed (queued, running, failed or cancelled). 404 is a test that is not the caller's, or a platform without this route yet.
 - In the thesis detail a test's `status` can be `expired`, and its `cost` is null when what was charged is not recorded.
 - In a variant's detail, `unscored_tail` feeds the run panel's "Last sessions" row: the sessions without a return, without a label and, when `sessions_without_prediction` is above 0, without a prediction, with the reason under it. `run_end_session`, `sessions_without_prediction` and `without_prediction_reason` are optional: absent or null, the row reads as before and the last scored session dates the end of the data; served, `run_end_session` dates it. With `unavailable["unscored_tail.coverage"]` (`coverage_mismatch`, `export_invalid`) no count is shown. Read by `readUnscoredTail` in `lib/model-lab/results.ts`; a new field that does not fit drops the three, not the row.
+- `test_periods` says how many of a run's test periods were scored and why the others were left out: `{ version: 1, planned, scored, left_out, reasons: [{ reason, count }] }`, on each result variant, on a variant's detail and on the opened hold-out's `results` (there, the periods whose test days meet the hold-out's dates). It feeds "Test periods" in the run panel, the count in the set's cells ("8/12" where the cells are narrow, named once in the grid's caption), and "Hold-out periods" in the hold-out and the model card. Every part is optional: absent is an older backend and shows nothing; null shows the mark with `unavailable.test_periods`; a shape that does not fit, or counts that do not add up, is null with `detail_part_unreadable`. An older backend may leave the hold-out's counts among its `metrics`; they are not shown as metrics.
+- The same reason codes come as `reason` on each of `folds[]` and `prediction.folds[]` (a period whose `status` is not `completed` was left out, and none of its numbers is shown even when the run kept some; `no_outcomes_yet` marks a scored one whose outcomes are still to come, which has numbers in sample only), as `failure.reason` on a failed run, as `failure_reason` on `failed_variants[]` and on a run index row. `lib/model-lab/test-periods.ts` reads them and holds their words; a code it does not know reads as "The reason was not recorded.", never as the code. A failed run or variant whose null reason is `not_a_training_failure` or `no_model_trained` says nothing: no reason is missing there.
 
 ## Errors
 
@@ -77,7 +105,7 @@ Status: **partly served by the backend.** `finance-backend` serves the viewer, t
 - A run is a research job. The backend compiles a draft into its existing research job (`/v1/research/jobs` compiler, `claim-next` worker, the `internal_research` queue for admin runs) and does not add a second way to run models (ENG-208).
 - The platform returns numbers and thresholds ("3 of 5 checks hold"), never a verdict label about a thesis, and never a forecast.
 - The quota `unit` is named by the API (`{ one, many }`); the UI renders whatever it names (unit still undecided, Linear PRD-80).
-- A failed run refunds its cost and says so (`failure.refunded`).
+- A failed run refunds its cost and says so (`failure.refunded`). When every test period of its training was left out for one reason, `failure.reason` says which; otherwise it is null with `failure.unavailable.reason`.
 - A draft's sentence, `values.horizon`, `values.label`, `values.gain`, `values.loss`, `values.regime` and `values.bench` must agree; `validate.ts` rejects a draft that does not.
 
 ## Engine pieces this relies on

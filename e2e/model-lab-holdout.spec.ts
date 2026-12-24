@@ -114,7 +114,7 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await open(later, WINNERS_SET_KEPT, 'role=investor;plan=internal;holdout=kept')
   await expect(part(later).locator('[data-open-holdout]')).toBeVisible()
 
-  await open(page, WINNERS, 'role=investor;plan=internal;holdout=kept')
+  await open(page, WINNERS, 'role=investor;plan=internal;holdout=kept;periods=left-out')
   const h = part(page)
   await h.locator('[data-open-holdout]').click()
   await page.locator('[data-holdout-confirm-open]').click()
@@ -132,6 +132,9 @@ test('it opens once: the mark and the log change, claims are judged twice, a lat
   await expect(h.locator('[data-holdout-claim="sharpe_above_chance"] [data-holdout-value]')).toBeVisible()
   await expect(h.locator('[data-holdout-claim="deflated_sharpe"]')).toHaveAttribute('data-holdout-state', 'not_evaluated')
   await expect(h.locator('[data-holdout-sealed]')).toContainText('Sharpe')
+  // ENG-1570: its own periods, under a name the block does not already give to the public stretch.
+  await expect(h.locator('[data-holdout-periods]')).toHaveText('Hold-out periods2 of 3')
+  await expect(h.locator('[data-periods-left-out="1"]')).toContainText('One outcome happened only once in the learning days.')
 
   // The second opening, from the later run of the same family, is refused inline with its reason.
   await part(later).locator('[data-open-holdout]').click()

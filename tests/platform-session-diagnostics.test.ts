@@ -73,6 +73,19 @@ test('expected auth refusals stay quiet and unknown exceptions never log their f
   } finally { logs.restore() }
 })
 
+test('a refused access answer is reported with its step and status; a refused session is not', () => {
+  const logs = capture()
+  try {
+    for (const phase of ['access_request', 'access_response'] as const) reportPlatformSessionFailure(phase, new PlatformError(401))
+    assert.equal(logs.lines.length, 0)
+    for (const status of [403, 404, 429, 503]) {
+      reportPlatformSessionFailure('access_request', new PlatformError(status))
+      const line = JSON.parse(logs.lines.pop()!)
+      assert.deepEqual([line.event, line.phase, line.status, line.failure], ['platform_session_failed', 'access_request', status, 'platform_error'])
+    }
+  } finally { logs.restore() }
+})
+
 test('logging failure cannot replace the original product failure', () => {
   const original = console.error
   console.error = () => { throw new Error('logging unavailable') }

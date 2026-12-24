@@ -59,7 +59,7 @@ import { parseRunIndex, type RunIndexPage } from './run-index'
 import { parsePredictionSeries, type PredictionSeries } from './confidence'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
-import { platformSession } from '../platform-server'
+import type { PlatformSession } from '../platform-server'
 import { removalRefusal, type RemovalOutcome, type RemovalTarget } from './removals'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
@@ -69,8 +69,6 @@ import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
 import type { ModelLabSource, PanelPatch } from './source'
-
-type Session = Awaited<ReturnType<typeof platformSession>>
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -83,14 +81,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * that state instead of inventing data.
  */
 export class BackendSource implements ModelLabSource {
-  private constructor(private readonly session: Session) {}
+  private constructor(private readonly session: PlatformSession) {}
 
-  static async open(): Promise<BackendSource> {
-    try {
-      return new BackendSource(await platformSession())
-    } catch (error) {
-      throw toModelLabError(error)
-    }
+  static open(session: PlatformSession): BackendSource {
+    return new BackendSource(session)
   }
 
   private scoped(path: string): string {

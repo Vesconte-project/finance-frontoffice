@@ -1,6 +1,8 @@
 import 'server-only'
+import { cache } from 'react'
 import { backendOriginHeaders } from './backend-origin'
 import { auth } from '@clerk/nextjs/server'
+import { headers } from 'next/headers'
 import { unstable_rethrow } from 'next/navigation'
 import { createPlatformClient, PlatformError } from './platform-client'
 import { reportPlatformSessionFailure, type PlatformSessionPhase } from './platform-session-diagnostics'
@@ -11,10 +13,16 @@ export type PlatformAccount = {
 }
 export type PlatformAccess = {
   account_id: string; policy_version: string; can_manage_billing: boolean
-  features: Record<string, { allowed: boolean; reason: string }>
+  /** `plan_key`: the account's plan, the same on every feature; null for a subscription with no named plan. */
+  features: Record<string, { allowed: boolean; reason: string; plan_key?: string | null }>
   commercial_sync: { status: string; last_confirmed_at: string | null; operational_read_until: string | null }
   research_actions: Record<string, unknown> | null
 }
+export type PlatformSession = Awaited<ReturnType<typeof platformSession>>
+
+/** There is no account to ask about: signed out, an organization the Backend does not know, or an account that is not active. */
+export class NoActiveAccount extends PlatformError {}
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 export function platformEnabled() {
@@ -24,12 +32,24 @@ export function platformEnabled() {
   return true
 }
 
+/**
+ * Clerk's reasons for calling a request signed out while the browser still holds its session. The
+ * session token lives about a minute; a page load renews it at Clerk, but a request made by an
+ * open page just goes without a reader until the browser has the next token.
+ */
+const LAPSED = /^(?:session-token-expired|session-token-iat-before-client-uat|client-uat-but-no-session-token)/
+
+async function sessionLapsed() {
+  return LAPSED.test((await headers()).get('x-clerk-auth-reason') ?? '')
+}
+
 /** Resolve the active Clerk organization to an account verified by the Backend. */
 export async function platformSession() {
   let phase: PlatformSessionPhase = 'identity'
   try {
     const session = await auth()
-    if (!session.userId) throw new PlatformError(401)
+    // A lapsed token is not an absent reader: the same 401, but nothing is known about the account.
+    if (!session.userId) throw await sessionLapsed() ? new PlatformError(401) : new NoActiveAccount(401)
     phase = 'client'
     const request = createPlatformClient({ baseUrl: process.env.BACKEND_BASE_URL || '',
       originHeaders: backendOriginHeaders,
@@ -48,8 +68,8 @@ export async function platformSession() {
       ? row.type === 'organization' && row.clerk_organization_id === session.orgId
       : row.type === 'personal')
     // Do not silently switch an unverified organization request to a personal account.
-    if (!account || !uuid.test(account.id)) throw new PlatformError(404)
-    if (account.status !== 'active') throw new PlatformError(403)
+    if (!account || !uuid.test(account.id)) throw new NoActiveAccount(404)
+    if (account.status !== 'active') throw new NoActiveAccount(403)
     return { request, account, clerkUserId: session.userId, userId: me.user.id }
   } catch (error) {
     unstable_rethrow(error)
@@ -58,12 +78,21 @@ export async function platformSession() {
   }
 }
 
-export async function platformAccess() {
+/** The account's access answer, read once per rendered request: a page, its layout and its data ask for the same one. */
+export const platformAccess = cache(async () => {
   const session = await platformSession()
-  const access = await (await session.request(`/accounts/${session.account.id}/access`)).json() as PlatformAccess
-  if (access.account_id !== session.account.id || !access.features || typeof access.policy_version !== 'string')
-    throw new PlatformError(502)
-  for (const feature of Object.values(access.features))
-    if (!feature || typeof feature.allowed !== 'boolean' || typeof feature.reason !== 'string') throw new PlatformError(502)
-  return { ...session, access }
-}
+  let phase: PlatformSessionPhase = 'access_request'
+  try {
+    const response = await session.request(`/accounts/${session.account.id}/access`)
+    phase = 'access_response'
+    const access = await response.json() as PlatformAccess
+    if (access.account_id !== session.account.id || !access.features || typeof access.policy_version !== 'string')
+      throw new PlatformError(502)
+    for (const feature of Object.values(access.features))
+      if (!feature || typeof feature.allowed !== 'boolean' || typeof feature.reason !== 'string') throw new PlatformError(502)
+    return { ...session, access }
+  } catch (error) {
+    reportPlatformSessionFailure(phase, error)
+    throw error
+  }
+})

@@ -60,10 +60,20 @@
   inset: -0.5rem -0.25rem;
 }
 
+/* With its word a mark is almost that high: the target adds only what is missing, so it
+   stays off the mark of the next row. */
+.labelTrigger::before {
+  inset: -0.0625rem -0.25rem;
+}
+
 /* A finger needs more: 44 px high, over the row it stands in. */
 @media (pointer: coarse) {
   .trigger::before {
     inset: -1.0625rem -0.75rem;
+  }
+
+  .labelTrigger::before {
+    inset: -0.6875rem -0.75rem;
   }
 }
 
@@ -80,14 +90,15 @@
   border-color: var(--text-small);
 }
 
+/* In the top layer (`popover`), placed by the component: no container cuts it. */
 .tip {
-  position: absolute;
-  bottom: calc(100% + 0.5rem);
-  left: 50%;
-  z-index: 30;
+  position: fixed;
+  inset: 0 auto auto 0;
   display: grid;
   gap: 0.125rem;
   width: max-content;
+  height: auto;
+  margin: 0;
   max-width: min(16rem, calc(100vw - 1rem));
   padding: 0.375rem 0.5rem;
   border: 1px solid var(--line);
@@ -102,7 +113,7 @@
   text-align: left;
   text-transform: none;
   white-space: normal;
-  transform: translateX(-50%);
+  overflow: visible;
   pointer-events: none;
 }
 

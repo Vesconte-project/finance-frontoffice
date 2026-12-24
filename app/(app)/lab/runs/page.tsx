@@ -26,8 +26,11 @@ import PricesStamp from '@/components/model-lab/frame/PricesStamp'
 import { stampOfRead } from '@/lib/model-lab/dataset'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { latestPair, totalRuns } from '@/lib/model-lab/run-strip'
+import { requireSurface, surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Runs' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/runs', { title: 'Runs' })
+}
 export const dynamic = 'force-dynamic'
 
 const KIND_WORD: Readonly<Record<RunFilterKind, string>> = {
@@ -52,6 +55,8 @@ const OTHER_KIND_REASON = 'Runs don’t store this rule yet.'
  */
 export default async function RunsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const view = parseRunsView(await searchParams)
+  // The frame below is drawn before the runs are read, so the page asks for itself first.
+  await requireSurface('/lab/runs')
   return (
     <PageFrame
       title={LAB_NAV.runs}
