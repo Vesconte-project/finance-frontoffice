@@ -253,7 +253,19 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     await row.scrollIntoViewIfNeeded()
     await row.getByRole('button').click()
     const stood = await settled()
-    await page.reload()
+    // The browser scrolls a page back by itself too, and tries last when everything has loaded: here, after the list is back.
+    const image = Promise.withResolvers<void>()
+    await page.route('**/late.png', async (route) => {
+      await image.promise
+      await route.abort()
+    })
+    await page.addInitScript(() => {
+      new Image().src = '/late.png'
+    })
+    await page.reload({ waitUntil: 'commit' })
+    await settled()
+    image.resolve()
+    await page.waitForLoadState()
     expect(Math.abs((await settled()) - stood), 'after a refresh').toBeLessThanOrEqual(2)
 
     const kept = await symbols(page, 5)
