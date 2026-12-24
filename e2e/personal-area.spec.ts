@@ -33,7 +33,7 @@ const RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d01'
 const FAILED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d03'
 const STARTED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d04'
 
-type Scenario = 'several' | 'scored' | 'many' | 'empty' | 'error'
+type Scenario = 'several' | 'scored' | 'many' | 'figures' | 'empty' | 'error'
 
 async function scenario(name: Scenario) {
   const response = await fetch(`${stub}/__qa/personal?scenario=${name}`, { method: 'POST' })
@@ -128,10 +128,65 @@ test.describe('personal area, signed in', () => {
     await clerk.signIn({ page, emailAddress: email })
   }
 
+  /** The answer about /companies, which opens its figures on the watchlist too; open unless a test says otherwise. */
+  async function companiesPage(page: Page, access: 'closed' | 'unreadable') {
+    await page.context().addCookies([{ name: 'model_lab_preview', value: `access=${access}`, url: new URL(page.url()).origin }])
+  }
+
+  test('watchlist: open with /companies, the reader’s companies among all the others, and a change is the account’s', async ({ page }) => {
+    const errors = collectConsoleErrors(page)
+    await scenario('figures')
+    await signIn(page)
+    await fetch(`${stub}/__qa/calls?ticker=QBIR`)
+    await page.setViewportSize(VIEWPORTS.desktop)
+    await page.goto('/dashboard/watchlist')
+    const table = page.getByRole('table', { name: 'Your companies' })
+    const names = () => table.locator('[data-company] [role="rowheader"] button').evaluateAll((all) => all.map((one) => one.querySelector('span span')!.textContent))
+    const order = (by: string) => page.getByRole('radiogroup', { name: 'Order', exact: true }).getByRole('radio', { name: by })
+    await expect(page.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show Net margin' })).toBeVisible()
+    expect(await names()).toEqual(['Brindlow Rail', 'Broad Market Fund', 'Inverlock Orchards', 'Kestrelholm Energy', 'Silverbeck Shipping'])
+    await page.getByRole('button', { name: 'Show Net margin' }).click()
+    await expect(table.locator('[data-company="QFND"]')).toContainText('Figures not available')
+    await expect(table.locator('[data-company="QBIR"]')).toContainText('12.6%')
+    await expect(table.locator('[data-company="QBIR"]')).toContainText('$')
+    // Nothing of the scores, and no request for them.
+    await expect(page.locator('main')).not.toContainText(/score|0–100|method/i)
+    const reads = await (await fetch(`${stub}/__qa/calls?ticker=QBIR`)).json() as string[]
+    expect(reads.length).toBeGreaterThan(0)
+    expect(reads.filter((read) => read.includes('scorecard'))).toEqual([])
+
+    await order('Last added').click()
+    expect(await names()).toEqual(['Silverbeck Shipping', 'Broad Market Fund', 'Kestrelholm Energy', 'Brindlow Rail', 'Inverlock Orchards'])
+    const company = table.locator('[data-company="QKRE"]')
+    await company.getByRole('button', { name: /^Kestrelholm Energy/ }).click()
+    await company.getByRole('button', { name: 'Remove from watchlist: Kestrelholm Energy' }).click()
+    await expect(table.getByText('Kestrelholm Energy removed')).toBeVisible()
+    await page.getByRole('button', { name: 'Undo' }).click()
+    await expect(company).toBeVisible()
+    await page.reload()
+    await expect(company).toBeVisible()
+    expect(await names(), 'the account has it again, as the last one added').toEqual(['Kestrelholm Energy', 'Silverbeck Shipping', 'Broad Market Fund', 'Brindlow Rail', 'Inverlock Orchards'])
+    expect(errors).toEqual([])
+  })
+
+  test('watchlist: with /companies closed, or its answer unreadable, the scores stay', async ({ page }) => {
+    await scenario('several')
+    await signIn(page)
+    for (const access of ['closed', 'unreadable'] as const) {
+      await companiesPage(page, access)
+      await page.goto('/dashboard/watchlist')
+      await expect(page.locator('[data-score-scale]')).toHaveText('Scores 0–100')
+      await expect(page.getByRole('table', { name: 'Watchlist' }).locator('[data-watchlist-row]')).toHaveCount(6)
+      await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+    }
+  })
+
   test('watchlist: five dimensions with their date, sortable, linked to the list strips, coverage explicit', async ({ page }) => {
     const errors = collectConsoleErrors(page)
     await scenario('several')
     await signIn(page)
+    await companiesPage(page, 'closed')
     await page.setViewportSize(VIEWPORTS.desktop)
     await page.goto('/dashboard/watchlist')
 
@@ -256,6 +311,7 @@ test.describe('personal area, signed in', () => {
       const errors = collectConsoleErrors(page)
       await scenario('many')
       await signIn(page)
+      await companiesPage(page, 'closed')
       await page.goto('/dashboard/watchlist')
       const table = page.getByRole('table', { name: 'Watchlist' })
       const panel = page.locator('[data-watchlist-strips]')
@@ -325,6 +381,7 @@ test.describe('personal area, signed in', () => {
         const errors = collectConsoleErrors(page)
         await scenario('many')
         await signIn(page)
+        await companiesPage(page, 'closed')
         await page.setViewportSize(size)
         await page.goto('/dashboard/watchlist')
         const table = page.getByRole('table', { name: 'Watchlist' })
@@ -367,9 +424,10 @@ test.describe('personal area, signed in', () => {
     }
   })
 
-  test('watchlist: empty and failed', async ({ page }) => {
+  for (const access of ['open', 'closed'] as const) test(`watchlist: empty and failed, with /companies ${access}`, async ({ page }) => {
     await scenario('empty')
     await signIn(page)
+    if (access === 'closed') await companiesPage(page, access)
     await page.goto('/dashboard/watchlist')
     await expect(page.getByRole('heading', { level: 1, name: 'No companies saved yet' })).toBeVisible()
     await expectFindCompanyOpensSearch(page)
@@ -510,6 +568,7 @@ test.describe('personal area, signed in', () => {
       const context = await browser.newContext({ baseURL, viewport: size, hasTouch: touch, isMobile: touch })
       const signedIn = await context.newPage()
       await signIn(signedIn)
+      await companiesPage(signedIn, 'closed')
       await signedIn.close()
       let page = signedIn
       // A mouse click in a touch context switches Chromium to a fine pointer, so touch taps.
@@ -588,6 +647,7 @@ test.describe('personal area, signed in', () => {
       const context = await browser.newContext({ baseURL, viewport: size, hasTouch: true, isMobile: true, deviceScaleFactor: 3 })
       const signedIn = await context.newPage()
       await signIn(signedIn)
+      await companiesPage(signedIn, 'closed')
       await signedIn.close()
       for (const colorScheme of ['light', 'dark'] as const) {
         const page = await context.newPage()

@@ -1,0 +1,357 @@
+import { expect, test, type Page } from '@playwright/test'
+import { writeFigure } from '../lib/companies/format'
+import { ANSWER, PHONE, orderOf, sideways } from './fixtures/companies-page'
+import { KEPT, NAMES, RANKING, SAVED, columns, companyOf, list, names, openWatchlist, order, row, show, valueOf } from './fixtures/watchlist-page'
+
+/*
+ * The watchlist among all the companies, over invented companies: at /qa/watchlist, because the
+ * page itself needs a session. The page behind it is in personal-area.spec.ts and
+ * tests/personal-routes.test.mjs.
+ */
+
+const button = (page: Page, name: string | RegExp) => page.locator('[data-watchlist-stage]').getByRole('button', { name, exact: typeof name === 'string' })
+const said = (page: Page) => page.locator('[data-watchlist-stage] [aria-live="polite"]').first()
+/** The order among all the companies, for those on the list. */
+const inRanking = (picks: Parameters<typeof orderOf>[0]) => orderOf(picks).flatMap((symbol) => SAVED.find(({ ticker }) => ticker === symbol)?.name ?? [])
+
+test('the first visit has the figures of the ranking this browser keeps, A to Z, and nothing chosen leaves it', async ({ page }) => {
+  const asked: string[] = []
+  const measured: string[] = []
+  page.on('request', (request) => {
+    const { pathname, search } = new URL(request.url())
+    if (pathname === '/api/analytics/event') measured.push(request.postData() ?? '')
+    else if (pathname.startsWith('/api/')) asked.push(`${request.method()} ${pathname}${search}`)
+  })
+  await openWatchlist(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeVisible()
+  await expect(order(page, 'A to Z')).toBeChecked()
+  expect(await names(page)).toEqual(NAMES)
+  expect(await columns(page)).toEqual(RANKING.map(({ key }) => key))
+  // A real table: every value of every company in its column, or why there is none.
+  await expect(list(page).getByRole('columnheader')).toHaveText(['Company', 'Price · 1Y', 'Net margin', 'P/E', 'Revenue growth'])
+  for (const { ticker } of SAVED) {
+    const cells = row(page, ticker).getByRole('cell')
+    await expect(cells).toHaveCount(4)
+    for (const [index, { key }] of RANKING.entries()) {
+      const value = valueOf(ticker, key)
+      await expect(cells.nth(index + 1)).toHaveText(value === null ? /Loss/ : writeFigure(key, value))
+    }
+  }
+  await expect(page.getByText('You chose the figures. We own shares in at least one company shown on this site.')).toBeVisible()
+  // Nothing of the scores.
+  await expect(page.locator('main')).not.toContainText(/score|grade|0–100|method/i)
+
+  const stage = page.locator('[data-watchlist-stage]')
+  await expect(stage).toHaveAttribute('data-analytics-ignore', '')
+  await expect(stage).toHaveClass(/(^| )ph-no-capture( |$)/)
+  await show(page, 'Market cap').click()
+  await order(page, 'Your ranking').click()
+  await button(page, 'Remove P/E').click()
+  expect(new Set(asked.filter((request) => request.includes('/api/companies')))).toEqual(new Set(['GET /api/companies/figures']))
+  expect(asked.filter((request) => /POST|DELETE|scorecard|netMargin|marketCap|weight/.test(request))).toEqual([])
+  expect(new URL(page.url()).search).toBe('?list=many')
+  // The ranking itself is as /companies left it.
+  expect(await page.evaluate((key) => localStorage.getItem(key), KEPT)).toBe(JSON.stringify(RANKING))
+  await page.locator('.site-header .site-nav__trigger').first().click()
+  await expect.poll(() => measured.join()).toContain('button_click')
+  expect(measured.join().match(/button_click/g)).toHaveLength(1)
+  expect(measured.join()).not.toMatch(/margin|p\/e|priceTo|market cap|higher|lower|weight|brindlow/i)
+})
+
+test('"Your ranking" is the order among all the companies; a figure alone and the day added order it too', async ({ page }) => {
+  await openWatchlist(page)
+  await order(page, 'Your ranking').click()
+  const whole = inRanking([['netMargin', 1, 5], ['priceToEarnings', -1, 3], ['revenueGrowth', 1, 2]])
+  const missing = NAMES.filter((name) => !whole.includes(name))
+  expect(missing.length).toBeGreaterThan(0)
+  expect(await names(page)).toEqual([...whole, ...missing])
+  await expect(list(page).getByRole('heading', { name: 'Missing a figure' })).toBeVisible()
+  await expect(said(page)).toHaveText('In the order of your ranking')
+  await expect(page.locator('[data-column="netMargin"]')).toContainText(/Higher first\s*50%/)
+  await expect(page.locator('[data-column="priceToEarnings"]')).toContainText(/Lower first\s*30%/)
+
+  // A figure off the list still counts, and says so.
+  await button(page, 'Remove P/E').click()
+  expect(await names(page)).toEqual([...whole, ...missing])
+  await expect(page.getByText('Also counts P/E 30%')).toBeVisible()
+  await expect(row(page, 'QKRE')).toContainText('P/E: Loss')
+  // One the ranking does not count says that.
+  await show(page, 'Market cap').click()
+  await expect(page.locator('[data-column="marketCap"]')).toContainText('Not counted')
+  expect(await names(page)).toEqual([...whole, ...missing])
+
+  // Its own order, behind its name while the ranking orders the list.
+  await button(page, 'Order by Market cap').click()
+  await page.getByRole('radiogroup', { name: 'Order by Market cap' }).getByRole('radio', { name: 'Lower' }).click()
+  expect(await names(page)).toEqual([...SAVED].sort((a, b) => valueOf(a.ticker, 'marketCap')! - valueOf(b.ticker, 'marketCap')!).map(({ name }) => name))
+  await expect(page.getByRole('radiogroup', { name: 'Order', exact: true }).getByRole('radio', { checked: true })).toHaveCount(0)
+  await order(page, 'Last added').click()
+  expect(await names(page)).toEqual(SAVED.map(({ name }) => name))
+  await order(page, 'A to Z').click()
+  expect(await names(page)).toEqual(NAMES)
+})
+
+test('without a ranking the reader chooses here, up to five, and Clear and Undo do what they say', async ({ page }) => {
+  await openWatchlist(page, { ranking: null })
+  await expect(list(page).getByRole('columnheader')).toHaveText(['Company', 'Price · 1Y', 'Sector', 'Listed in'])
+  await expect(row(page, 'QBIR')).toContainText(companyOf('QBIR').name)
+  await expect(order(page, 'Your ranking')).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Figures' }).getByRole('button', { name: /^Show / })).toHaveCount(8)
+
+  for (const figure of ['Dividend yield', 'Earnings growth', 'Market cap', 'Net margin', 'P/E']) await show(page, figure).press('Enter')
+  await expect(page.getByText('Five figures at most. Remove one to add another.').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Build your ranking' })).toHaveAttribute('href', '/companies')
+  expect(await columns(page)).toHaveLength(5)
+  await button(page, 'Remove Market cap').click()
+  await expect(show(page, 'Market cap')).toBeFocused()
+  expect(await columns(page)).toHaveLength(4)
+
+  // A refresh finds the figures and their colours.
+  const colours = () => page.locator('[data-column]').evaluateAll((all) => all.map((one) => one.getAttribute('style')))
+  const before = await colours()
+  await page.reload()
+  await expect(page.locator('[data-column]')).toHaveCount(4)
+  expect(await colours()).toEqual(before)
+
+  await button(page, 'Clear').click()
+  await expect(page.locator('[data-column]')).toHaveCount(0)
+  await expect(button(page, 'Undo')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-column]')).toHaveCount(4)
+  expect(await colours()).toEqual(before)
+})
+
+test('a company leaves the list once it has left the account, and Undo brings it back as the last added', async ({ page }) => {
+  const sent: string[] = []
+  let refuses = true
+  await page.route('**/api/watchlist', async (route) => {
+    sent.push(`${route.request().method()} ${route.request().postData()}`)
+    await route.fulfill(refuses ? { status: 503, json: { error: 'unavailable' } } : { json: { ok: true } })
+  })
+  await openWatchlist(page)
+  const taken = row(page, 'QBIR')
+  await taken.getByRole('button').first().click()
+  await taken.getByRole('button', { name: 'Remove from watchlist: Brindlow Rail' }).click()
+
+  // Refused: it is still here, and the reader can try again.
+  const failure = page.getByRole('dialog', { name: 'QBIR wasn’t removed' })
+  await expect(failure).toContainText('Your watchlist didn’t change.')
+  await expect(taken).toBeVisible()
+  refuses = false
+  await failure.getByRole('button', { name: 'Try again' }).click()
+  await expect(taken).toHaveCount(0)
+  await expect(list(page).getByText('Brindlow Rail removed')).toBeVisible()
+  await expect(page.getByText('10 companies')).toBeVisible()
+  await expect(button(page, 'Undo')).toBeFocused()
+
+  // The way back can fail as well.
+  refuses = true
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'QBIR wasn’t saved' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button(page, 'Undo')).toBeFocused()
+  refuses = false
+  await page.keyboard.press('Enter')
+  await expect(taken.getByRole('button').first()).toBeFocused()
+  expect(await names(page)).toEqual(NAMES)
+  await order(page, 'Last added').click()
+  expect((await names(page))[0]).toBe('Brindlow Rail')
+  expect(sent).toEqual([...Array<string>(2).fill('DELETE {"ticker":"QBIR"}'), ...Array<string>(2).fill('POST {"ticker":"QBIR"}')])
+})
+
+test('prices are asked for near the screen, a few at a time, and not while the answer is to wait', async ({ page }) => {
+  await page.clock.install()
+  const asked: string[] = []
+  let [running, most, refuses] = [0, 0, true]
+  await page.route('**/api/stocks/*/year', async (route) => {
+    const ticker = new URL(route.request().url()).pathname.split('/')[3]!
+    asked.push(ticker)
+    most = Math.max(most, (running += 1))
+    if (refuses && asked.length > 3) await route.fulfill({ status: 429, headers: { 'retry-after': '40' }, json: {} })
+    else await route.continue()
+    running -= 1
+  })
+  await openWatchlist(page, { viewport: { width: 1440, height: 420 } })
+  await expect(list(page).getByText('Not loaded').first()).toBeVisible()
+  await expect.poll(() => running).toBe(0)
+  const before = asked.length
+  expect(before, 'only the companies near the screen').toBeLessThan(SAVED.length)
+  const last = SAVED.find(({ name }) => name === NAMES.at(-1))!
+  await row(page, last.ticker).scrollIntoViewIfNeeded()
+  await expect(row(page, last.ticker)).toContainText('Not loaded')
+  expect(most).toBeLessThanOrEqual(3)
+  expect(asked, 'nothing is asked for while the answer is to wait').toHaveLength(before)
+  // The rest of the row is there.
+  await expect(row(page, last.ticker)).toContainText(writeFigure('netMargin', valueOf(last.ticker, 'netMargin')!))
+
+  refuses = false
+  await page.clock.fastForward(41_000)
+  await expect(row(page, last.ticker)).toContainText('$')
+  await expect(list(page).getByText('Not loaded')).toHaveCount(0)
+})
+
+test('without the figures the list, its names and its prices stay, and Try again brings them', async ({ page }) => {
+  let answer: 'down' | 'limit' | 'ready' = 'down'
+  await page.route('**/api/companies/figures', (route) => (
+    answer === 'ready' ? route.fulfill({ json: ANSWER })
+      : answer === 'down' ? route.fulfill({ status: 503, json: {} })
+        : route.fulfill({ status: 429, headers: { 'retry-after': '120' }, json: {} })
+  ))
+  await openWatchlist(page)
+  const failed = page.locator('[data-figures-failed]')
+  await expect(failed.getByRole('heading', { name: 'Figures didn’t load' })).toBeVisible()
+  expect(await names(page)).toEqual(NAMES)
+  await expect(row(page, 'QBIR')).toContainText('$')
+  await expect(page.locator('[data-column]')).toHaveCount(0)
+  await expect(order(page, 'A to Z')).toBeChecked()
+  await expect(order(page, 'Your ranking')).toHaveCount(0)
+  await order(page, 'Last added').click()
+  expect(await names(page)).toEqual(SAVED.map(({ name }) => name))
+
+  answer = 'limit'
+  await failed.getByRole('button', { name: 'Try again' }).click()
+  await expect(failed).toContainText('2 minutes')
+  await expect(failed.getByRole('button', { name: 'Try again' })).toBeDisabled()
+  answer = 'ready'
+  await page.reload()
+  await expect(page.locator('[data-column]')).toHaveCount(3)
+  await expect(order(page, 'Last added'), 'the order the reader asked for is kept').toBeChecked()
+})
+
+test('a company the site has no figures for keeps its row and says so', async ({ page }) => {
+  await openWatchlist(page, { sample: 'unusual' })
+  const fund = row(page, 'QAFND')
+  await expect(fund).toContainText('Qa Broad Market Fund')
+  await expect(fund).toContainText('Figures not available')
+  await order(page, 'Your ranking').click()
+  await expect(fund).toContainText('Figures not available')
+  expect((await names(page)).slice(-2)).toContain('Qa Broad Market Fund')
+  await fund.getByRole('button').first().click()
+  await expect(fund).toContainText('We have no figures for this company')
+  await expect(fund.getByRole('link')).toHaveText(['Open company page'])
+  // Saved by another of its listings: the figures are those of the company.
+  await expect(row(page, 'QANI.CO')).toContainText('Abernale Insurance')
+  await expect(row(page, 'QANI.CO')).toContainText(writeFigure('netMargin', valueOf('QANI', 'netMargin')!))
+})
+
+test('the whole page works from the keyboard', async ({ page }) => {
+  await openWatchlist(page, { ranking: null })
+  await show(page, 'Net margin').focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Remove Net margin')).toBeFocused()
+  await expect(said(page)).toHaveText('Net margin shown for 11 companies')
+  await order(page, 'A to Z').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(order(page, 'Last added')).toBeChecked()
+  const company = row(page, 'QBIR').getByRole('button').first()
+  await company.focus()
+  await page.keyboard.press('Enter')
+  await expect(company).toHaveAttribute('aria-expanded', 'true')
+  await expect(row(page, 'QBIR').getByText(/^Higher than \d+ of \d+/)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(row(page, 'QBIR').getByRole('link', { name: 'Open company page' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(company).toBeFocused()
+  await expect(company).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('a list of one opens its company, and nothing saved asks for nothing', async ({ page }) => {
+  await openWatchlist(page, { sample: 'one' })
+  await expect(row(page, 'QBIR').getByRole('link', { name: 'Open company page' })).toHaveAttribute('href', '/stocks/QBIR')
+  await expect(page.locator('main').getByRole('radiogroup')).toHaveCount(0)
+  const asked: string[] = []
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname))
+  await openWatchlist(page, { sample: 'none' })
+  await expect(page.getByRole('heading', { name: 'No companies saved yet' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Find a company' })).toBeVisible()
+  expect(asked.filter((path) => path.startsWith('/api/companies') || path.startsWith('/api/stocks'))).toEqual([])
+})
+
+test('with movement, everything ends in its place', async ({ page }) => {
+  await openWatchlist(page, { still: false })
+  await order(page, 'Your ranking').click()
+  await show(page, 'Market cap').click()
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((one) => one.playState === 'running' && (one.effect as KeyframeEffect).target?.closest('[data-list]')).length)).toBe(0)
+  const settled = () => list(page).locator('[data-company]').evaluateAll((rows) => rows.map((one) => {
+    const { top, left } = one.getBoundingClientRect()
+    return [Math.round(top + window.scrollY), Math.round(left)]
+  }))
+  const places = await settled()
+  expect(places.every(([top], index) => index === 0 || top! > places[index - 1]![0]!), 'the rows follow each other').toBe(true)
+  expect(new Set(places.map(([, left]) => left)).size).toBe(1)
+})
+
+/** What is cut or runs into the next column: the numbers, the names and the crowds of every figure. */
+const cut = (page: Page) => page.evaluate(() => {
+  const right = document.documentElement.clientWidth
+  const faults: string[] = []
+  const check = (parts: Iterable<Element>, what: string) => {
+    for (const part of parts) {
+      const box = part.getBoundingClientRect()
+      if (box.width > 0 && (box.right > right + 0.5 || box.left < -0.5)) faults.push(`${what} ${part.textContent} at ${Math.round(box.left)}–${Math.round(box.right)}`)
+    }
+  }
+  const stage = document.querySelector('[data-watchlist-stage]')!
+  check(stage.querySelectorAll('[data-column], [data-crowd], [data-column] button'), 'column')
+  for (const row of stage.querySelectorAll('[data-row]')) {
+    const values = [...row.querySelectorAll('[role="cell"] > span')].filter((one) => one.textContent && one.getClientRects().length > 0)
+    check(values, 'value')
+    const boxes = values.map((one) => one.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+    boxes.forEach((box, index) => {
+      const next = boxes[index + 1]
+      if (next && next.left < box.right - 0.5 && next.top < box.bottom - 0.5 && box.top < next.bottom - 0.5) faults.push(`${row.textContent} overlaps`)
+    })
+  }
+  return faults
+})
+
+test('no width from 320 to 1920 cuts a column or scrolls sideways, with one to five figures', async ({ page }) => {
+  test.slow()
+  await openWatchlist(page, { ranking: null, viewport: { width: 1280, height: 900 } })
+  const figures = ['Market cap', 'Net margin', 'Revenue growth', 'P/E', 'Earnings growth']
+  for (const [index, figure] of figures.entries()) {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await show(page, figure).click()
+    for (const width of [320, 360, 390, 430, 540, 640, 699, 700, 720, 768, 820, 900, 1024, 1199, 1200, 1280, 1366, 1440, 1680, 1920]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(page.locator('[data-crowd] canvas').first()).toBeVisible()
+      expect.soft(await sideways(page), `${index + 1} figures at ${width}px`).toBeLessThanOrEqual(0)
+      expect.soft(await cut(page), `${index + 1} figures at ${width}px`).toEqual([])
+    }
+  }
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+
+  test('the figures fold behind one line, every control answers to 44 px, and the names stay on screen', async ({ page }) => {
+    await openWatchlist(page, { viewport: PHONE, ranking: null })
+    await button(page, /^Choose figures/).tap()
+    await show(page, 'Net margin').tap()
+    await show(page, 'P/E').tap()
+    await expect(button(page, /^Choose figures/)).toContainText('2 of 5')
+    await button(page, 'Show 11 companies').tap()
+    await expect(page.locator('[data-column]')).toHaveCount(2)
+    await button(page, 'Order by P/E').tap()
+    await page.getByRole('radiogroup', { name: 'Order by P/E' }).getByRole('radio', { name: 'Lower first' }).tap()
+    expect((await names(page)).at(-1)).toBe('Kestrelholm Energy')
+    await row(page, 'QBIR').getByRole('button').first().tap()
+
+    // Pressed a little outside its words, each control still answers.
+    const short = await page.locator('[data-watchlist-stage]').evaluate((stage) => [...stage.querySelectorAll<HTMLElement>('button, a, [role="radio"]')].flatMap((control) => {
+      control.scrollIntoView({ block: 'center' })
+      const { left, right, top, bottom, width } = control.getBoundingClientRect()
+      if (width === 0) return []
+      const [x, middle] = [(left + right) / 2, (top + bottom) / 2]
+      const answers = [-21.5, 21.5].every((down) => {
+        const hit = document.elementFromPoint(x, middle + down)
+        return hit && (control.contains(hit) || hit.contains(control) && hit.closest('button, a, label') !== null)
+      })
+      return answers ? [] : [`${control.textContent} ${Math.round(bottom - top)}`]
+    }))
+    expect(short).toEqual([])
+
+    await row(page, 'QSLS').scrollIntoViewIfNeeded()
+    await expect(page.locator('[data-column="priceToEarnings"]')).toBeInViewport()
+  })
+})

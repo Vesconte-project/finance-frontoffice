@@ -61,6 +61,7 @@ import {
   PERSONAL_SCENARIOS,
   PERSONAL_TICKERS,
   PERSONAL_MORE_TICKERS,
+  PERSONAL_WATCHED_TICKERS,
   PERSONAL_USER_ID,
   personalRun,
   personalScorecard,
@@ -77,6 +78,12 @@ function send(response, status, payload) {
     'content-length': Buffer.byteLength(body),
   })
   response.end(body)
+}
+
+async function readBody(request) {
+  const parts = []
+  for await (const part of request) parts.push(part)
+  return JSON.parse(Buffer.concat(parts).toString() || '{}')
 }
 
 /** A refusal that says when to come back. */
@@ -113,6 +120,8 @@ function sendTickerRead(response, url, kind, ticker, payload, rowCap = 500) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
+/** What the reader's list became since the scenario was chosen; null while it is as the scenario has it. */
+let personalWatchlist = null
 
 // What the signed-in account can open: `POST /__qa/account?plan=` with a key of ACCOUNT_PLANS, or
 // `down` for an access read that fails. Starts at E2E_STUB_ACCOUNT, else Pro under
@@ -211,6 +220,7 @@ function handlePersonal(request, response, url, path) {
     const scenario = url.searchParams.get('scenario')
     if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
     personalScenario = scenario
+    personalWatchlist = null
     return send(response, 200, { scenario }), true
   }
   if (path === '/__qa/account' && request.method === 'POST') {
@@ -227,8 +237,18 @@ function handlePersonal(request, response, url, path) {
       id: PERSONAL_ACCOUNT_ID, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }] }), true
   }
   const scenario = PERSONAL_SCENARIOS[personalScenario]
-  if (path === '/v1/watchlist' && request.method === 'GET') {
-    return scenario.watchlist ? send(response, 200, { tickers: scenario.watchlist }) : send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+  if (path === '/v1/watchlist') {
+    const tickers = personalWatchlist ?? scenario.watchlist
+    if (!tickers) return send(response, 503, { detail: 'fixture_watchlist_unavailable' }), true
+    if (request.method === 'GET') return send(response, 200, { tickers }), true
+    readBody(request).then(({ ticker }) => {
+      const others = tickers.filter((saved) => saved !== ticker)
+      if (request.method === 'DELETE') personalWatchlist = others
+      // The last one added first; one already on the list keeps its place.
+      else if (others.length === tickers.length) personalWatchlist = [ticker, ...tickers]
+      send(response, 200, { ok: true, ticker })
+    })
+    return true
   }
   if (path === '/v1/ai-research/runs' && request.method === 'GET') {
     if (!scenario.runs) return send(response, 503, { detail: 'fixture_research_unavailable' }), true
@@ -304,7 +324,7 @@ const server = createServer((request, response) => {
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/tickers/index') {
     const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
     return
   }
 

@@ -118,6 +118,7 @@ function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { o
       <button
         type="button"
         className={styles.takeOut}
+        aria-label={`${TAKE_OUT}: ${name}`}
         data-at={`take-out:${ticker}`}
         data-once=""
         aria-busy={isGoing || undefined}
@@ -125,7 +126,7 @@ function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { o
         onClick={() => actions.takeOut(saved.find((company) => company.ticker === ticker)!)}
       >
         <Star aria-hidden="true" />
-        {TAKE_OUT}<span className="sr-only">: {name}</span>
+        {TAKE_OUT}
       </button>
     </div>
   )

@@ -32,6 +32,15 @@ export const PERSONAL_MORE_TICKERS = [
   { symbol: 'QAN', name: 'Qa Northwind Software Inc.' },
 ]
 
+/** Companies the companies page has figures for (e2e/fixtures/companies.mjs), and a fund it has none for. */
+export const PERSONAL_WATCHED_TICKERS = [
+  { symbol: 'QSLS', name: 'Silverbeck Shipping' },
+  { symbol: 'QFND', name: 'Broad Market Fund' },
+  { symbol: 'QKRE', name: 'Kestrelholm Energy' },
+  { symbol: 'QBIR', name: 'Brindlow Rail' },
+  { symbol: 'QIEO', name: 'Inverlock Orchards' },
+]
+
 const AXES = ['value', 'potential', 'health', 'income', 'momentum']
 const LABELS = { value: 'Value', potential: 'Potential', health: 'Health', income: 'Income', momentum: 'Momentum' }
 
@@ -168,8 +177,8 @@ const RUNS = [
 
 /**
  * The scenarios the personal spec switches between: a full list with every
- * coverage case, a list whose scores all arrived, a longer list of twelve, a new reader with nothing
- * saved, and personal reads that fail upstream.
+ * coverage case, a list whose scores all arrived, a longer list of twelve, one of the companies that
+ * have figures, a new reader with nothing saved, and personal reads that fail upstream.
  */
 export const PERSONAL_SCENARIOS = {
   several: { watchlist: PERSONAL_TICKERS.map((ticker) => ticker.symbol), runs: RUNS },
@@ -178,6 +187,7 @@ export const PERSONAL_SCENARIOS = {
     watchlist: ['QAS', 'QAM', 'QAL', 'QAK', ...PERSONAL_MORE_TICKERS.map((ticker) => ticker.symbol), 'QANEW'],
     runs: RUNS.filter((run) => run.status === 'completed'),
   },
+  figures: { watchlist: PERSONAL_WATCHED_TICKERS.map((ticker) => ticker.symbol), runs: RUNS },
   empty: { watchlist: [], runs: [] },
   error: { watchlist: null, runs: null },
 }
