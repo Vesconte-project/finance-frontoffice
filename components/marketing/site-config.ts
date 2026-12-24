@@ -8,7 +8,7 @@ export const CONTACT_EMAIL = 'support@vesconte.com'
 
 export const MARKETING_NAV_ITEMS = [
   { label: 'Product', href: '/product' },
-  { label: 'Pricing', href: '/pricing' },
+  { label: 'Plans', href: '/pricing' },
   { label: 'FAQ', href: '/faq' },
 ] as const
 

@@ -292,12 +292,12 @@ export default function ProductPage() {
               Explore first. Decide what you need next.
             </h2>
             <p className="mt-4 text-base leading-7 text-content-secondary">
-              Public exploration is available now. Pro and Premium are planned and do not yet have checkout or live entitlements; pricing shows the current state.
+              Public exploration is available now. Pro and Premium are planned and do not yet have checkout or live entitlements. The plans page shows the current state.
             </p>
           </div>
           <div className="flex flex-wrap gap-4 text-sm font-semibold">
             <Link href="/pricing" className="inline-flex items-center gap-2 text-brand-spark transition hover:gap-3">
-              View pricing <ArrowRight className="size-4" aria-hidden="true" />
+              View plans <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
             <Link href="/faq" className="inline-flex items-center gap-2 text-content-secondary transition hover:text-brand-spark">
               Read the FAQ <ArrowUpRight className="size-4" aria-hidden="true" />
