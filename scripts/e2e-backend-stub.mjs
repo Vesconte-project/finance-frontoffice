@@ -5,7 +5,8 @@
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
  * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
- * (E2E_STUB_WEEKLY=empty or down for its other states), synthetic ticker pages,
+ * (E2E_STUB_WEEKLY=empty or down for its other states), about 640 invented companies with
+ * their figures (E2E_STUB_COMPANIES=five, six, down or limit), synthetic ticker pages,
  * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
  * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
@@ -38,6 +39,7 @@ import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
+import { companyFiguresFixture, companyHistoryFixture, companySummaryFixture, isFixtureCompany } from '../e2e/fixtures/companies.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -75,6 +77,12 @@ function send(response, status, payload) {
     'content-length': Buffer.byteLength(body),
   })
   response.end(body)
+}
+
+/** A refusal that says when to come back. */
+function refuseFor(response, status, detail, seconds) {
+  response.setHeader('retry-after', String(seconds))
+  send(response, status, { detail })
 }
 
 /**
@@ -335,6 +343,20 @@ const server = createServer((request, response) => {
     if (url.search) return send(response, 422, { detail: 'weekly_ranking_has_no_filters' })
     if (process.env.E2E_STUB_WEEKLY === 'down') return send(response, 503, { detail: 'weekly_ranking_unavailable' })
     return send(response, 200, weeklyRankingFixture(process.env.E2E_STUB_WEEKLY === 'empty' ? { rows: 0 } : {}))
+  }
+
+  // Every company with its figures. Like the backend, it takes no parameters.
+  if (path === '/v1/screener/figures') {
+    if (url.search) return send(response, 422, { detail: 'figures_have_no_filters' })
+    const variant = process.env.E2E_STUB_COMPANIES
+    if (variant === 'down') return refuseFor(response, 503, 'figures_unavailable', 30)
+    if (variant === 'limit') return refuseFor(response, 429, 'market_limit_reached', 60)
+    return send(response, 200, companyFiguresFixture({ figures: { five: 5, six: 6 }[variant] ?? 8 }))
+  }
+  const companyRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|history)$/)
+  if (companyRoute && isFixtureCompany(companyRoute[1])) {
+    const [, symbol, read] = companyRoute
+    return send(response, 200, read === 'summary' ? companySummaryFixture(symbol, tickerSummaryFixture('QAS')) : companyHistoryFixture(symbol))
   }
 
   // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,
