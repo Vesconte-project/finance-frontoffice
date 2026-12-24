@@ -670,15 +670,26 @@ test('a failure says so and asks again only when the reader does; a limit says h
   await expect(page.getByRole('heading', { name: 'Companies didn’t load' })).toBeVisible()
   await expect(page.getByText('We own shares in at least one company shown on this site.')).toBeVisible()
   expect(answers).toBe(1)
+  await button(page, 'Try again').focus()
+  await page.keyboard.press('Enter')
+  await expect.poll(() => answers).toBe(2)
+  await expect(button(page, 'Try again'), 'failed again, the focus is back on the button').toBeFocused()
+  await expect(page.getByRole('status').filter({ hasText: 'Companies didn’t load' })).toHaveCount(1)
+
   answer = { status: 429, headers: { 'retry-after': '1500' } }
-  await button(page, 'Try again').click()
+  await page.keyboard.press('Enter')
   await expect(page.getByText('You can try again in about 25 minutes.')).toBeVisible()
   await expect(button(page, 'Try again')).toBeDisabled()
-  expect(answers).toBe(2)
+  await expect(title(page), 'a button that waits cannot have the focus').toBeFocused()
+  expect(answers).toBe(3)
 
-  answer = { status: 200 }
+  answer = { status: 503 }
   await page.reload()
+  await button(page, 'Try again').focus()
+  answer = { status: 200 }
+  await page.keyboard.press('Enter')
   await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
+  await expect(title(page), 'the figures came').toBeFocused()
 })
 
 test('closed, the page and its figures are a 404 and nothing names them', async ({ page, context, baseURL }) => {
