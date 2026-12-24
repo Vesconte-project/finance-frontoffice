@@ -55,6 +55,12 @@
   white-space: nowrap;
 }
 
+/* As wide as the longest day: "Dec 18, 2026". */
+.date {
+  min-width: 12ch;
+  text-align: right;
+}
+
 .board p:has(> .keys) {
   display: flex;
   flex-wrap: wrap;
@@ -145,9 +151,14 @@
 /* The room of the figures, so the list does not move when they come. */
 .waiting {
   display: grid;
-  height: 197px;
+  height: 181px;
   place-items: center;
   margin-top: 22px;
+}
+
+/* Alone on the list, the company's values stand in it too. */
+[data-alone] .waiting {
+  height: 242px;
 }
 
 [data-phase='ordered'] .waiting {
@@ -236,17 +247,29 @@
     --parts-left: calc(var(--id) + var(--number) + 2 * var(--col-gap));
   }
 
-  .waiting {
-    height: 242px;
+  .waiting,
+  [data-phase='ordered'] .waiting {
+    height: 254px;
     margin-top: 12px;
   }
 
-  [data-phase='ordered'] .waiting {
+  [data-phase='blank'][data-alone] .waiting {
+    height: 376px;
+  }
+
+  [data-phase='ordered']:not([data-panel]) .waiting {
     display: none;
   }
 
   .method summary {
     line-height: 44px;
+  }
+}
+
+/* The longest of the sources takes two lines. */
+@media (min-width: 700px) and (max-width: 849.98px) {
+  [data-phase='blank'][data-alone] .waiting {
+    height: 392px;
   }
 }
 
@@ -306,7 +329,12 @@
     font-size: 13px;
   }
 
-  .waiting {
+  [data-phase][data-panel] .waiting {
+    height: 425px;
+    margin-top: 0;
+  }
+
+  [data-phase]:not([data-panel]) .waiting {
     display: none;
   }
 

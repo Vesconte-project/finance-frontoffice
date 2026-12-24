@@ -7,6 +7,7 @@ import { hue } from '@/components/companies/FigureTile'
 import { AheadCloud, AheadWords, EveryFigure, Source } from '@/components/companies/OpenCompany'
 import YearLine, { yearLabel } from '@/components/companies/YearLine'
 import { buttonClass } from '@/components/ui/Button'
+import LoadingPulse from '@/components/ui/LoadingPulse'
 import type { Size } from '@/components/companies/useSize'
 import { valueOf, type Company } from '@/lib/companies/contract'
 import { FIGURE_WORDS, whyMissing } from '@/lib/companies/figures'
@@ -15,7 +16,7 @@ import { cn } from '@/lib/utils'
 import type { WatchedFigure } from '@/lib/watched/figures'
 import { missingUnseen, placeKnown, type WatchedCompany } from '@/lib/watched/order'
 import type { WatchView } from '@/lib/watched/view'
-import { MISSING_HEADING, NO_FIGURES_WHY, sideOf, TAKE_OUT } from '@/lib/watched/words'
+import { LOADING, MISSING_HEADING, NO_FIGURES_WHY, sideOf, TAKE_OUT } from '@/lib/watched/words'
 import type { WatchState } from './board'
 import { useWatch, useYear, type FiguresHere } from './shared'
 import styles from './OpenCompany.module.css'
@@ -40,7 +41,7 @@ export default function OpenCompany({ one, view, state, chosen, size, read, span
   const facts = company && <Facts company={placeKnown(one)!} withMarketCap={chosen > 0 && !view.figures.some(({ key }) => key === 'marketCap')} />
   return (
     <div role="row">
-      <div role="cell" aria-colspan={span} className={styles.open} data-kind={chosen > 0 ? 'why' : 'figures'}>
+      <div role="cell" aria-colspan={span} className={styles.open} data-kind={chosen > 0 ? 'why' : 'figures'} aria-busy={read === 'loading' || undefined}>
         <div className={styles.company}>
           <Year ticker={ticker} />
           {company && !isAlone ? <Unseen company={company} view={view} state={state} /> : null}
@@ -55,6 +56,8 @@ export default function OpenCompany({ one, view, state, chosen, size, read, span
             {isAlone ? <div className={styles.below}>{facts}</div> : null}
           </>
         ) : null}
+        {/* On a phone the figures over the list, and that they are on their way, are behind one line. */}
+        {read === 'loading' && size === 'phone' ? <div className={styles.waiting}><LoadingPulse label={LOADING} /></div> : null}
         {/* Alone on the list, the figures over it already say this. */}
         {company && chosen === 0 && !(isAlone && size !== 'phone') ? <div className={styles.every}><EveryFigure company={company} place={one.place!} /></div> : null}
         <Ways one={one} state={state} withTabs={!isUnknown} />

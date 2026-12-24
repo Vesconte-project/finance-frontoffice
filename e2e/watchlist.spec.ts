@@ -437,6 +437,45 @@ test('a list of one opens its company, and nothing saved asks for nothing', asyn
   expect(asked.filter((path) => path.startsWith('/api/companies') || path.startsWith('/api/stocks'))).toEqual([])
 })
 
+test('nothing the reader can press moves when the figures come', async ({ page }) => {
+  await openWatchlist(page)
+  await row(page, 'QMIF').getByRole('button').first().click()
+  let come = () => {}
+  await page.route('**/api/companies/figures', async (route) => {
+    await new Promise<void>((resolve) => { come = resolve })
+    await route.fulfill({ json: ANSWER })
+  })
+  // The prices come on their own.
+  await page.route('**/api/stocks/*/year', () => {})
+  const stage = page.locator('[data-watchlist-stage]')
+  for (const many of [3, 0]) {
+    for (const viewport of [PHONE, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport)
+      await page.reload()
+      await expect(stage.locator('[data-figures="loading"]')).toBeVisible()
+      await expect(row(page, 'QMIF').getByRole('link', { name: 'Open company page' })).toBeVisible()
+      const placed = await stage.evaluateHandle((all) => [...all.querySelectorAll('button, a, [role="radio"]')].flatMap((one) => {
+        const { left, top, width } = one.getBoundingClientRect()
+        return width > 0 ? [{ one, left, top: top + window.scrollY }] : []
+      }))
+      come()
+      await expect(stage.locator('[data-figures="ready"]')).toBeVisible()
+      const [stayed, moved] = await placed.evaluate((all) => {
+        const here = all.filter(({ one }) => one.isConnected)
+        return [here.length, here.flatMap(({ one, left, top }) => {
+          const now = one.getBoundingClientRect()
+          const by = [now.left - left, now.top + window.scrollY - top].map(Math.round)
+          return by.some(Boolean) ? [`${one.getAttribute('aria-label') ?? one.textContent} by ${by}`] : []
+        })] as const
+      })
+      expect(moved, `${many} figures at ${viewport.width}px`).toEqual([])
+      expect(stayed).toBeGreaterThan(SAVED.length)
+    }
+    // At its widest the page has Clear at hand.
+    if (many > 0) await button(page, 'Clear').click()
+  }
+})
+
 test('with movement, everything ends in its place', async ({ page }) => {
   await openWatchlist(page, { still: false })
   await order(page, 'Your ranking').click()

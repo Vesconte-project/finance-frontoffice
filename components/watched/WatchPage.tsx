@@ -120,7 +120,7 @@ export default function WatchPage({ list, readAt, drawing, failed }: {
                   ? <div className={styles.failed} data-figures-failed=""><FiguresFailed state="watchlist.figures-failed" {...failed} /></div>
                   : drawing
                     ? <Rail view={view} state={state} size={size} places={places} />
-                    : <div className={styles.waiting}>{chosen > 0 ? null : <LoadingPulse label={LOADING} />}</div>}
+                    : <div className={styles.waiting}>{chosen > 0 && !footed ? null : <LoadingPulse label={LOADING} />}</div>}
                 <section className={styles.tree} data-list-columns="" aria-label={YOUR_COMPANIES}>
                   <List state={state} view={view} chosen={chosen} size={size} catalogue={catalogue} places={places} read={read} />
                 </section>
