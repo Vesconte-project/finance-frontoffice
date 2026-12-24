@@ -22,7 +22,7 @@ boundary. Stale, unavailable, invalid or unknown-basis overlays draw nothing and
 the control reports the unavailable state. Nothing is calculated as an indicator
 fallback in the chart. Null warm-up points break lines. RSI has its own 0–100 pane.
 Raw quote/day-change paths and historical volume are not adjusted by this PR.
-The pre-existing client technical summary continues to read the same now-adjusted
+The technical readings on the Overview are calculated from the same adjusted
 OHLC; this change does not introduce a second source/provider.
 
 Backend 409 adjusted_price_input_invalid remains unavailable to the chart.

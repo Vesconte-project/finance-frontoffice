@@ -12,14 +12,14 @@ const productPath = [
 ] as const
 
 const tickerAreas = [
-  { label: 'Market view', body: 'Price, daily move, historical chart, key stats, and technical summaries.' },
+  { label: 'Market view', body: 'Price, daily move, historical chart, key stats, and technical readings.' },
   { label: 'Signal view', body: 'Direction, conviction, prediction horizon, signal date, and signal history.' },
   { label: 'Scorecard', body: 'Overall score plus Value, Potential, Health, Income, and Momentum axes when available.' },
   { label: 'Research context', body: 'Fundamentals, related assets, relationships, and the AI research copilot.' },
 ] as const
 
 const signalReading = [
-  { label: 'Direction', body: 'Bullish, bearish, or neutral describes the current model stance.' },
+  { label: 'Direction', body: 'Which way the model leans for one company.' },
   { label: 'Conviction', body: 'A percentage-like probability field showing how strongly the model leans.' },
   { label: 'Horizon', body: 'The prediction horizon tells you the intended window for interpreting the signal.' },
   { label: 'Scorecard', body: 'A separate company-oriented view; missing inputs are shown instead of hidden.' },

@@ -1,0 +1,114 @@
+.panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0.75rem 0.875rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px 10px 0 0;
+  background: var(--surface);
+}
+
+.head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+
+.head h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.head p {
+  grid-area: 2 / 1 / 3 / -1;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+}
+
+.head ul {
+  grid-area: 1 / 2;
+}
+
+.head button {
+  display: grid;
+  grid-area: 1 / 3;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.375rem -0.75rem -0.375rem 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-small);
+  cursor: pointer;
+}
+
+.head button:hover {
+  color: var(--text);
+}
+
+.head button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.head svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.5;
+}
+
+.panes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+.main {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 6px;
+  outline-offset: 2px;
+}
+
+.main:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.lower {
+  position: relative;
+  flex: 0 0 42%;
+  min-width: 0;
+}
+
+.canvas {
+  position: absolute !important;
+  inset: 0;
+  touch-action: pan-y;
+}
+
+/* The names go under the title, which keeps its line with the way out. */
+@media (max-width: 767.98px) {
+  .head ul {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .head p {
+    grid-row: 3;
+  }
+
+  .panes {
+    gap: 0.5rem;
+  }
+}

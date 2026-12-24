@@ -157,7 +157,7 @@ test('the expanded chart draws no indicator series and uses no chart library', (
     'components/stocks/ExpandedChartDialog.tsx',
   ].map(readRepoFile).join('\n')
   // Indicators answer with an error until ENG-152; nothing computes them here.
-  assert.doesNotMatch(sources, /technicalSignals|function\s+(sma|ema|rsi|bollinger)/i)
+  assert.doesNotMatch(sources, /technical-readings|function\s+(sma|ema|rsi|bollinger)/i)
   assert.match(sources, /ENG-152/)
   assert.match(sources, /ENG-153/)
   assert.doesNotMatch(sources, /lightweight-charts|recharts|from 'd3/)

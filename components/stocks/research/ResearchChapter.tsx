@@ -17,6 +17,8 @@ export default function ResearchChapter({
   label,
   lead,
   aside,
+  dock,
+  drawing,
   band = false,
   actions,
   measure,
@@ -30,6 +32,13 @@ export default function ResearchChapter({
   lead?: ReactNode
   /** Detail shown beside the chart: cards with the "why". */
   aside?: ReactNode
+  /**
+   * What a press in the chapter opens, as tall as `--chapter-dock`. It rests at the chapter's end
+   * and, until the reader gets there, keeps to the foot of the window: nothing above it moves.
+   */
+  dock?: ReactNode
+  /** `wide`: the drawing keeps the whole width until there is room for it and for the detail beside it. */
+  drawing?: 'wide'
   band?: boolean
   /** Chapter-level controls, such as a period or unit selector. */
   actions?: ReactNode
@@ -57,12 +66,13 @@ export default function ResearchChapter({
           <h2 id={headingId} className={styles.label}>{label}</h2>
           {actions ? <div className={styles.actions} data-chapter-actions>{actions}</div> : null}
         </header>
-        <div className={styles.grid} data-has-aside={aside ? 'true' : undefined}>
+        <div className={styles.grid} data-has-aside={aside ? 'true' : undefined} data-has-dock={dock ? 'true' : undefined} data-drawing={drawing}>
           <div className={styles.main} data-chapter-main>
             {lead}
             {children}
           </div>
           {aside ? <aside className={styles.aside} data-chapter-aside aria-label={`${label}: detail`}>{aside}</aside> : null}
+          {dock ? <div className={styles.dock} data-chapter-dock>{dock}</div> : null}
         </div>
       </div>
     </section>

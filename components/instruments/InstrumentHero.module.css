@@ -86,6 +86,11 @@
   stroke-width: 1.6;
 }
 
+/* What an average leaves out. */
+.line[data-faded] {
+  opacity: 0.38;
+}
+
 .usual {
   fill: color-mix(in srgb, var(--accent) 17%, transparent);
 }
