@@ -77,6 +77,32 @@
   min-width: 0;
 }
 
+/* The dock spans every row, so it can stay at the foot of the window beside any of them; the
+   last row is the room it rests in. It reaches past the column, where a row's wash does. */
+.grid[data-has-dock='true'] {
+  --chapter-dock: clamp(13rem, 36svh, 23rem);
+  grid-template-rows: auto auto var(--chapter-dock);
+}
+
+.grid[data-has-dock='true'] > .main {
+  grid-area: 1 / 1;
+}
+
+.grid[data-has-dock='true'] > .aside {
+  grid-area: 2 / 1;
+}
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  grid-area: 1 / 1 / -1 / 2;
+  align-self: end;
+  height: var(--chapter-dock);
+  min-width: 0;
+  margin-inline: -0.875rem;
+}
+
 /* A chapter with a measure colour writes its heading in it. Headings are
    large text, so every measure colour keeps 3:1 contrast in both themes. */
 .chapter[data-measure='true'] .label {
@@ -107,6 +133,41 @@
     position: sticky;
     top: calc(var(--ticker-header-offset, 72px) + 1rem);
     align-self: start;
+  }
+
+  .grid[data-has-aside='true'][data-has-dock='true'] {
+    grid-template-rows: auto var(--chapter-dock);
+  }
+
+  .grid[data-has-dock='true'] > .aside {
+    grid-area: 1 / 2 / -1 / 3;
+  }
+}
+
+/* Beside a dock the detail stays where it is: an opening dock gives a sticky one room to slide
+   away from under the pointer. */
+@container research-chapter (width >= 56rem) {
+  .grid[data-drawing='wide'] > .aside {
+    position: static;
+  }
+}
+
+/* A wide drawing keeps the whole width until both fit. */
+@container research-chapter (56rem <= width < 72rem) {
+  .grid[data-drawing='wide'][data-has-aside='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grid[data-drawing='wide'] > .aside {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid[data-drawing='wide'][data-has-dock='true'] {
+    grid-template-rows: auto auto var(--chapter-dock);
+  }
+
+  .grid[data-drawing='wide'][data-has-dock='true'] > .aside {
+    grid-area: 2 / 1;
   }
 }
 

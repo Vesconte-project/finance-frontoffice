@@ -645,7 +645,7 @@ export async function getClosesIn(ticker: string, periodDays: number, currency: 
  * Available bars for the requested window in the display currency (the backend's conversion of
  * each price at its day's rate), for the charts only: candles and the expanded
  * chart. Days without a converted close are left out. Empty when the currency
- * is no longer listed. The technical summary keeps reading reported bars.
+ * is no longer listed. The technical readings use the reported bars.
  */
 export const getConvertedOhlc = cache(async (tickerRaw: string, currency: string, periodDays = 0): Promise<ConvertedBar[]> => {
   const ticker = normalizeTicker(tickerRaw)

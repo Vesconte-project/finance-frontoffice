@@ -14,11 +14,11 @@ export default function StockMethodologyResearch({ data }: { data: StockResearch
   return (
     <ResearchViewShell data={data} title="Methodology" showHeader={false}>
       <div className={styles.methodology}>
-        <ResearchChapter id="evidence" label={isFund ? 'Signal and technical read' : 'Score, signal and technical read'}>
+        <ResearchChapter id="evidence" label={isFund ? 'Signal and technical readings' : 'Score, signal and technical readings'}>
           <div className={styles.definitionList}>
             {isFund ? null : <div><strong>Score</strong><p>The Vesconte scorecard summary, built from its defined evidence axes.</p></div>}
             <div><strong>Signal</strong><p>A model state reported for an asset, with the date and horizon supplied by the product data.</p></div>
-            <div><strong>Technical read</strong><p>Market evidence derived from available price history, including Summary, Oscillators and Moving averages.</p></div>
+            <div><strong>Technical readings</strong><p>Calculated from the price history, each with its period.</p></div>
           </div>
         </ResearchChapter>
 
@@ -55,7 +55,7 @@ export default function StockMethodologyResearch({ data }: { data: StockResearch
         <ResearchChapter id="limits" label="Limitations">
           <ul className={styles.limitList}>
             <li>Coverage varies by asset, field and reporting period.</li>
-            <li>Signals and technical evidence are research context, not financial advice.</li>
+            <li>Signals and technical readings are research context, not financial advice.</li>
             <li>Missing history is not replaced with external data or inferred values.</li>
             <li>Historical performance or event impact is not implied without an approved methodology.</li>
           </ul>

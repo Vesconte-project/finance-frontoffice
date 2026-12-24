@@ -445,187 +445,6 @@
   text-overflow: ellipsis;
 }
 
-.gaugeStack {
-  display: flex;
-  flex-direction: column;
-}
-
-.gaugeItem {
-  display: grid;
-  grid-template-columns: 88px minmax(0, 1fr) auto;
-  gap: 18px;
-  align-items: center;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--color-border-light);
-}
-
-.gaugeItem:last-child {
-  border-bottom: 0;
-  padding-bottom: 2px;
-}
-
-.gaugeItem:first-child {
-  padding-top: 2px;
-}
-
-.gaugeRight {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-}
-
-.gaugeScore {
-  font-size: 27px;
-  line-height: 1;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-primary);
-}
-
-.gaugePanelBuy {
-  --gauge-tone: var(--color-positive);
-  --gauge-glow: color-mix(in srgb, var(--bg) 26%, transparent);
-}
-
-.gaugePanelSell {
-  --gauge-tone: var(--color-negative);
-  --gauge-glow: color-mix(in srgb, var(--bg) 24%, transparent);
-}
-
-.gaugePanelNeutral {
-  --gauge-tone: var(--color-neutral);
-  --gauge-glow: color-mix(in srgb, var(--bg) 20%, transparent);
-}
-
-.gaugeDial {
-  display: block;
-  width: 88px;
-}
-
-.gaugeArcTrack {
-  fill: none;
-  stroke: var(--color-border-light);
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-
-.gaugeArcSell,
-.gaugeArcNeutral,
-.gaugeArcBuy {
-  fill: none;
-  stroke-width: 8;
-  stroke-linecap: round;
-}
-
-.gaugeArcSell {
-  stroke: var(--color-negative);
-  opacity: 0.9;
-}
-
-.gaugeArcNeutral {
-  stroke: var(--line);
-  opacity: 0.9;
-}
-
-.gaugeArcBuy {
-  stroke: var(--color-positive);
-  opacity: 0.9;
-}
-
-.gaugeNeedle {
-  transform-box: view-box;
-  transform-origin: 60px 62px;
-  transition: transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.gaugeNeedle path {
-  fill: var(--surface);
-  filter: none;
-}
-
-.gaugeHub {
-  fill: var(--gauge-tone);
-  stroke: color-mix(in srgb, var(--line) 40%, transparent);
-  stroke-width: 1.4;
-}
-
-.gaugeHubCore {
-  fill: var(--surface);
-}
-
-.gaugeInfo {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.gaugeLabel {
-  font-size: 10px;
-  color: var(--color-text-hint);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.2;
-}
-
-.gaugeVerdict {
-  font-size: 17px;
-  line-height: 1.2;
-  font-weight: 500;
-}
-
-.gaugeCounts {
-  display: flex;
-  gap: 10px;
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.gaugeCounts span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.gaugeCountValue {
-  color: var(--color-text-primary);
-  font-weight: 500;
-}
-
-.gaugeCountDotSell,
-.gaugeCountDotNeutral,
-.gaugeCountDotBuy {
-  width: 6px;
-  height: 6px;
-  border-radius: 6px;
-}
-
-.gaugeCountDotSell {
-  background: var(--color-negative);
-}
-
-.gaugeCountDotNeutral {
-  background: var(--text-muted);
-}
-
-.gaugeCountDotBuy {
-  background: var(--color-positive);
-}
-
-.positiveText {
-  color: var(--up-ink);
-}
-
-.negativeText {
-  color: var(--color-negative);
-}
-
-.neutralText {
-  color: var(--color-neutral);
-}
-
 .signalTableCard {
   border: 1px solid var(--color-border);
   border-radius: 6px;
@@ -1671,7 +1490,6 @@
     opacity: 1;
   }
 
-  .gaugeNeedle,
   .relatedChip,
   .actionLink,
   .inlineArrow,
@@ -1798,19 +1616,6 @@
     padding: 16px;
   }
 
-  .gaugeItem {
-    grid-template-columns: 62px minmax(0, 1fr) auto;
-    gap: 8px;
-  }
-
-  .gaugeDial {
-    width: 62px;
-  }
-
-  .gaugeCounts {
-    display: none;
-  }
-
   .adPlacement {
     align-items: flex-start;
     flex-direction: column;
@@ -1829,7 +1634,7 @@
   font-size: 13px;
 }
 
-/* Phones and tablets: the score and the verdicts below the chart, side by side
+/* Phones and tablets: the score and the reading below the chart, side by side
    when there is room for both (Spec PRD-78 "tablet vertical"). */
 .snapshotEditorial {
   display: grid;
@@ -1846,7 +1651,7 @@
   }
 }
 
-/* Beside the chart: the disc on top with its text centred below, then the verdicts. */
+/* Beside the chart: the disc on top with its text centred below, then one technical reading. */
 @container overview-lead (min-width: 56rem) {
   .snapshotEditorial {
     grid-template-columns: minmax(0, 1fr);
@@ -1905,71 +1710,6 @@
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.4;
-}
-
-/* "Model signal" and "Technical · {period}": label left, verdict right. */
-.snapshotVerdicts {
-  display: grid;
-  width: 100%;
-  margin: 0;
-}
-
-.snapshotVerdict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  min-width: 0;
-  padding: 12px 0;
-}
-
-.snapshotVerdict + .snapshotVerdict {
-  border-top: 1px solid var(--line);
-}
-
-.snapshotVerdict dt {
-  color: var(--text);
-  font-size: 15px;
-}
-
-.snapshotVerdict dd {
-  margin: 0;
-  color: var(--text);
-  font-size: 15px;
-  text-align: right;
-}
-
-.snapshotVerdict dd strong {
-  font-weight: 600;
-}
-
-.snapshotVerdict dd span {
-  color: var(--text-muted);
-  font-family: var(--font-mono), monospace;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* The value cell clips overflow for ellipsis; a linked value needs its focus ring. */
-.snapshotVerdict dd:has(.snapshotVerdictLink) {
-  overflow: visible;
-}
-
-.snapshotVerdictLink {
-  border-radius: 6px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.snapshotVerdictLink:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.snapshotVerdictLink:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
 }
 
 .snapshotAxes {
@@ -2135,11 +1875,6 @@
   margin-top: 30px;
 }
 
-.technicalGaugeGrid {
-  display: grid;
-}
-
-.gaugeDataPending,
 .inlineDataState {
   display: flex;
   align-items: center;
@@ -2151,12 +1886,10 @@
   font-size: 10px;
 }
 
-.gaugeDataPending:first-child,
 .inlineDataState:first-child {
   border-top: 1px solid var(--color-border-light);
 }
 
-.gaugeDataPending strong,
 .inlineDataState strong {
   color: var(--color-text-muted);
   font-size: 9px;
@@ -2173,31 +1906,8 @@
   text-transform: uppercase;
 }
 
-.technicalRead,
 .modelContextEditorial {
   min-width: 0;
-}
-
-.technicalEvidenceRows {
-  display: grid;
-  gap: 10px;
-  margin: 15px 0 17px;
-}
-
-.technicalEvidenceRows > div {
-  display: grid;
-  grid-template-columns: 106px minmax(70px, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  font-size: 10px;
-}
-
-.technicalEvidenceRows > div > span:first-child {
-  color: var(--color-text-muted);
-}
-
-.technicalEvidenceRows strong {
-  font-size: 10px;
 }
 
 .evidenceTrack {
@@ -2434,10 +2144,6 @@
   .modelSignalInline {
     grid-template-columns: 1fr 1fr;
   }
-
-  .technicalEvidenceRows > div {
-    grid-template-columns: 94px minmax(50px, 1fr) auto;
-  }
 }
 
 /* ---- Research score: picked axis (PRD-78) ---- */
@@ -2496,210 +2202,6 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-
-/* ---- Technicals (PRD-78) ---- */
-
-.technicalBoard {
-  display: grid;
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-}
-
-.technicalSummary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.dialFrame {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: space-between;
-  width: 168px;
-  max-width: 100%;
-  flex: none;
-}
-
-.technicalDial {
-  grid-column: 1 / -1;
-  width: 100%;
-  height: auto;
-}
-
-.dialEnd {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.dialEnd[data-end='buy'] {
-  text-align: right;
-}
-
-.technicalVerdict {
-  display: grid;
-  gap: 6px;
-  min-width: min(100%, 15rem);
-  flex: 1 1 15rem;
-}
-
-.technicalCaption {
-  font-size: 0.8125rem;
-  color: var(--text-body);
-}
-
-.technicalVerdict > p {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 10px;
-  margin: 0;
-}
-
-.technicalVerdict > p strong {
-  font-family: var(--font-display);
-  font-size: clamp(1.625rem, 1.3rem + 1vw, 2rem);
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-.technicalVerdict > p span {
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  color: var(--text-body);
-}
-
-.technicalSplit {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-}
-
-.technicalSplit span {
-  min-width: 0;
-  height: 100%;
-}
-
-.technicalSplit [data-vote='sell'] { background: var(--down); }
-.technicalSplit [data-vote='neutral'] { background: var(--line-strong); }
-.technicalSplit [data-vote='buy'] { background: var(--up); }
-/* Indicators the bars cannot give: the dashed language of the missing-value mark, not a vote. */
-.technicalSplit [data-vote='none'] {
-  background: repeating-linear-gradient(90deg, var(--line-strong) 0 3px, transparent 3px 6px);
-  opacity: 0.7;
-}
-
-.technicalCounts {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  color: var(--text-body);
-}
-
-.technicalRowNone {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--text-muted, var(--text-body));
-  text-align: right;
-}
-
-.technicalRow {
-  display: grid;
-  grid-template-columns: minmax(7.5rem, auto) minmax(4rem, 1fr) auto auto;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.technicalRow:last-child {
-  border-bottom: 0;
-}
-
-.technicalRowLabel {
-  font-size: 0.9375rem;
-  color: var(--text);
-}
-
-.technicalTrack {
-  position: relative;
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--down) 0 33%, var(--line-strong) 33% 67%, var(--up) 67% 100%);
-}
-
-.technicalMarker {
-  position: absolute;
-  top: 50%;
-  width: 4px;
-  height: 16px;
-  border-radius: 2px;
-  background: var(--text);
-  transform: translate(-50%, -50%);
-}
-
-.technicalRowVerdict {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.technicalRowCounts {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  color: var(--text-body);
-  white-space: nowrap;
-}
-
-@container research-chapter (width < 30rem) {
-  .technicalRow {
-    grid-template-columns: 1fr auto;
-  }
-
-  .technicalTrack {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-}
-
-.keyReadings {
-  display: grid;
-  margin: 0;
-}
-
-.keyReadings > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-
-.keyReadings dt {
-  font-size: 0.875rem;
-  color: var(--text);
-}
-
-.keyReadings dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  color: var(--text-body);
-  text-align: right;
-}
-
-.keyReadings dd[data-tone='up'] { color: var(--up-ink, var(--up)); }
-.keyReadings dd[data-tone='down'] { color: var(--down); }
 
 /* ---- Fundamentals summary (PRD-78) ---- */
 

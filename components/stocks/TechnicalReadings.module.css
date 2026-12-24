@@ -1,0 +1,794 @@
+/* ---- The averages: one ring, and a line to each of them ---- */
+
+.board {
+  --ground: var(--bg);
+  --row: 2.75rem;
+  container: technical-board / inline-size;
+  display: grid;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.title h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.title p {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3, max-content);
+  column-gap: 1.75rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.table :is(thead, tbody, tr) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.table :is(th, td) {
+  grid-row: 1;
+  min-width: 0;
+  padding: 0;
+  font-weight: 400;
+  text-align: right;
+}
+
+.table :is(th, td):nth-child(2) {
+  grid-column: 2;
+}
+
+.table :is(th, td):nth-child(3) {
+  grid-column: 3;
+}
+
+.table :is(th, td):nth-child(4) {
+  grid-column: 4;
+}
+
+.table :is(th:first-child, .strip, .head) {
+  grid-column: 1;
+}
+
+.table thead tr {
+  align-items: end;
+}
+
+.table thead th {
+  padding-bottom: 0.375rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+/* Each name stands in the drawing, so its column needs no heading to the eye. */
+.table thead th:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.table tbody tr {
+  position: relative;
+  align-items: center;
+  min-height: var(--row);
+}
+
+.table tbody tr::before {
+  position: absolute;
+  inset: 0 -0.625rem;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--ground);
+  content: '';
+  transition: background-color var(--motion-fast) ease;
+}
+
+.table tbody tr:has(button:hover:not([aria-pressed='true'])) {
+  --ground: color-mix(in srgb, var(--accent) 4%, var(--bg));
+}
+
+.table tbody tr:has([aria-pressed='true']) {
+  --ground: color-mix(in srgb, var(--accent) 9%, var(--bg));
+}
+
+.table tbody td {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A name stands where its line stops. */
+.table tbody th {
+  z-index: 1;
+  color: var(--text-body);
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: padding var(--motion-slow) var(--motion-ease-standard);
+}
+
+.table th[data-side='higher'] {
+  padding-left: calc(var(--x) + 0.875rem);
+  text-align: left;
+}
+
+.table th[data-side='lower'] {
+  padding-right: calc(100% - var(--x) + 0.875rem);
+}
+
+/* What a level is, where the averages have their other numbers. */
+.table td.about {
+  grid-column: 3 / 5;
+  color: var(--text-small);
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.75rem;
+}
+
+/* The whole row is its button. */
+.table button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: inherit;
+  cursor: pointer;
+  /* Reached by the keyboard, a row stops clear of the page's bar and of the history. */
+  scroll-margin-block: 7.5rem calc(var(--chapter-dock, 0rem) + 1rem);
+}
+
+.table button::after {
+  position: absolute;
+  inset: 0 -0.625rem;
+  border-radius: 8px;
+  content: '';
+}
+
+.table button:focus-visible {
+  outline: none;
+}
+
+.table button:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.table tr:has(button:hover) th,
+.table button[aria-pressed='true'] {
+  color: var(--text);
+}
+
+/* A missing value keeps its own press, over the row's. */
+.table [data-missing-value] {
+  z-index: 1;
+}
+
+.table tbody [data-group] {
+  min-height: 2.5rem;
+}
+
+.table [data-group] th {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+/* ---- The drawing ---- */
+
+/* From the lower end of the scale to its higher, with room past each for the names that stand there. */
+.board :is(th, i) {
+  --x: calc(var(--before) + var(--at) * (100% - var(--before) - var(--after)));
+}
+
+/* The drawing's own width is what the price is placed in. */
+.head {
+  container-type: inline-size;
+}
+
+/* Over the ring in large type, and held inside the drawing: near an end the ring still hangs from its digits. */
+.close {
+  --stem: calc(var(--before) + var(--close) * (100cqi - var(--before) - var(--after)));
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  margin: 0 0 0.75rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.close > * {
+  translate: clamp(0px, var(--stem) - 50%, 100cqi - 100%);
+  transition: translate var(--motion-slow) var(--motion-ease-standard);
+}
+
+.close strong {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 2.375rem;
+  font-weight: 500;
+  font-variant-numeric: proportional-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.axis {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 1.375rem 0 0.375rem;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+/* The stem passes behind what is written over it. */
+.axis span,
+.table thead th {
+  position: relative;
+  z-index: 1;
+  background: var(--bg);
+}
+
+/* The scale itself, from its lower end to its higher. */
+.axis::before {
+  position: absolute;
+  inset: 0.5rem 0 auto;
+  border-top: 1px solid var(--line-strong);
+  content: '';
+}
+
+.strip {
+  --height: 50%;
+  position: relative;
+  align-self: stretch;
+}
+
+.board i[data-mark] {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.table th > i[data-mark] {
+  margin-right: 0.375rem;
+}
+
+.board i[data-mark='simple'] {
+  background: var(--text);
+}
+
+.board i[data-mark='exponential'] {
+  border: 1.5px solid var(--text);
+  background: var(--ground);
+}
+
+.board i[data-mark='other'] {
+  border: 1.5px solid var(--text);
+  background: var(--text);
+  box-shadow: inset 0 0 0 1.75px var(--ground);
+}
+
+.board :is(.strip, .axis) i {
+  position: absolute;
+  top: var(--height);
+  left: var(--x);
+  translate: -50% -50%;
+  transition: left var(--motion-slow) var(--motion-ease-standard), width var(--motion-slow) var(--motion-ease-standard);
+}
+
+.board i:is([data-mark='stem'], [data-mark='close'], [data-mark='lower'], [data-mark='higher']) {
+  --stem: calc(var(--before) + var(--close) * (100% - var(--before) - var(--after)));
+  --thread: color-mix(in srgb, var(--accent) 78%, var(--bg));
+}
+
+/* On whole pixels, so that no length of the stem steps aside from the others and every line meets it. */
+@supports (left: round(1.4px, 1px)) {
+  .board i {
+    --x: round(calc(var(--before) + var(--at) * (100% - var(--before) - var(--after))), 1px);
+  }
+
+  .board i:is([data-mark='stem'], [data-mark='close'], [data-mark='lower'], [data-mark='higher']) {
+    --stem: round(calc(var(--before) + var(--close) * (100% - var(--before) - var(--after))), 1px);
+  }
+}
+
+.axis i[data-mark='close'] {
+  top: 0.5rem;
+  left: calc(var(--stem) + 0.75px);
+  width: 17px;
+  height: 17px;
+  border: 2.5px solid var(--accent);
+  background: var(--bg);
+}
+
+.board i[data-mark='stem'] {
+  top: 0;
+  bottom: 0;
+  left: var(--stem);
+  width: 0;
+  height: auto;
+  border-left: 1.5px solid var(--thread);
+  border-radius: 0;
+  translate: none;
+}
+
+.axis i[data-mark='stem'] {
+  top: 0.5rem;
+}
+
+/* The last line leaves the stem and ends it. */
+.table tbody:last-child tr:last-child i[data-mark='stem'] {
+  bottom: calc(100% - var(--height) + 9px);
+}
+
+/* A line leaves the stem in a curve and stops at its last point; the side with no point has none. */
+.board i:is([data-mark='lower'], [data-mark='higher']) {
+  top: auto;
+  bottom: calc(100% - var(--height));
+  /* Its stroke comes on top of its width, whatever the screen makes of it, and so covers the stem. */
+  box-sizing: content-box;
+  height: 9.5px;
+  border: 0 solid var(--thread);
+  border-bottom-width: 1.5px;
+  border-radius: 0;
+  margin-bottom: -0.75px;
+  translate: none;
+}
+
+.board i[data-mark='lower'] {
+  left: min(var(--x), var(--stem));
+  opacity: calc((var(--close) - var(--at)) * 10000);
+  width: max(0px, var(--stem) - var(--x));
+  border-right-width: 1.5px;
+  border-bottom-right-radius: 11px;
+}
+
+.board i[data-mark='higher'] {
+  left: var(--stem);
+  opacity: calc((var(--at) - var(--close)) * 10000);
+  width: max(0px, var(--x) - var(--stem));
+  border-left-width: 1.5px;
+  border-bottom-left-radius: 11px;
+}
+
+.table tr:has([aria-pressed='true']) i:is([data-mark='lower'], [data-mark='higher']) {
+  --thread: var(--accent);
+}
+
+.note {
+  margin: 1rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+/* The lines leave the stem once, over time: a line that is not at its length would say a wrong price. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .board[data-entrance] .strip i:not([data-mark='stem']) {
+    animation: appear 0.8s var(--motion-ease-standard) both;
+  }
+
+  .board[data-entrance] .strip i:is([data-mark='lower'], [data-mark='higher']) {
+    animation-name: leave;
+  }
+
+  .board[data-entrance='waits'] .strip i:not([data-mark='stem']) {
+    animation-play-state: paused;
+  }
+
+  .strip i[data-mark='lower'] {
+    transform-origin: right;
+  }
+
+  .strip i[data-mark='higher'] {
+    transform-origin: left;
+  }
+}
+
+@keyframes leave {
+  from {
+    scale: 0 1;
+  }
+}
+
+@keyframes appear {
+  from,
+  60% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board :is(th, i, .close > *) {
+    transition: none;
+  }
+}
+
+/* Beside the cards the rows are as tall together as the cards are. */
+@container research-chapter (width >= 72rem) {
+  .board {
+    --row: 3.75rem;
+  }
+
+  .board:has(tbody tr:nth-child(6)) {
+    --row: 3rem;
+  }
+}
+
+/* Each line takes the whole width, under its name and its numbers, and the stem falls behind them. */
+@container technical-board (width < 44rem) {
+  .board > :is(.title, .table) {
+    --before: 0.5rem;
+    --after: 0.5rem;
+  }
+
+  .table {
+    --headings: 2.375rem;
+    grid-template-columns: minmax(3.25rem, 1fr) repeat(3, max-content);
+    column-gap: clamp(0.5rem, 4cqi, 1rem);
+  }
+
+  .table thead tr {
+    grid-template-rows: auto var(--headings);
+  }
+
+  .table :is(td.head, [data-group] th:first-child) {
+    grid-column: 1 / -1;
+  }
+
+  .table thead th,
+  .table thead th:first-child {
+    position: relative;
+    grid-row: 2;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    padding-block: 0.125rem;
+    clip-path: none;
+    font-size: 0.75rem;
+  }
+
+  .table thead th:first-child {
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .table thead th:nth-child(4) {
+    max-width: 3.125rem;
+    justify-self: end;
+  }
+
+  /* From the ring to the first row, behind the headings. */
+  .axis i[data-mark='stem'] {
+    bottom: calc(-1 * var(--headings));
+  }
+
+  .table tbody tr {
+    grid-template-rows: 1.75rem auto 1.75rem;
+    align-items: center;
+  }
+
+  .table td.strip {
+    --height: calc(100% - 1.25rem);
+    grid-area: 1 / 1 / -1 / -1;
+  }
+
+  .table tbody :is(th, td):not(.strip) {
+    z-index: 1;
+    margin-inline: -0.1875rem;
+    padding-inline: 0.1875rem;
+    background: var(--ground);
+    font-size: 0.8125rem;
+    line-height: 1.0625rem;
+  }
+
+  .table tbody td:not(.strip, .about) {
+    justify-self: end;
+  }
+
+  /* Two prices, a name and a percentage on one line, however many digits the prices have. */
+  .table tbody td:not(.strip, .about) {
+    font-size: min(0.8125rem, (100cqi - 10rem) / (1.2 * var(--digits)));
+  }
+
+  .table tbody th:first-child {
+    justify-self: start;
+  }
+
+  /* Its line is under its name. */
+  .table button {
+    scroll-margin-bottom: calc(var(--chapter-dock, 0rem) + 4rem);
+  }
+
+  .table [data-level] th {
+    grid-column: 1 / 3;
+  }
+
+  .table [data-level] td:nth-child(2) {
+    grid-column: 3 / -1;
+  }
+
+  .table tbody td.about:not(.strip) {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: start;
+    font-size: 0.75rem;
+  }
+
+  .table tbody [data-group] {
+    grid-template-rows: 1fr;
+  }
+
+  .close strong {
+    font-size: 2rem;
+  }
+}
+
+/* ---- One reading beside the price chart ---- */
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding-block: 0.75rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+
+.line dd {
+  margin: 0;
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.line small {
+  display: block;
+  color: var(--text-small);
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.8125rem;
+}
+
+/* ---- The readings: the rows of the instrument card, each with its line of meaning ---- */
+
+.readings {
+  display: grid;
+  /* A long value takes its room from the track. */
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  column-gap: 0.75rem;
+  margin: -0.25rem -0.625rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readings li,
+.reading {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.reading {
+  align-items: center;
+  width: 100%;
+  padding: 0.5rem 0.625rem 0.625rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  text-align: left;
+  transition: color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+
+button.reading {
+  cursor: pointer;
+  scroll-margin-block: 7.5rem calc(var(--chapter-dock, 0rem) + 1rem);
+}
+
+button.reading:hover {
+  color: var(--text);
+}
+
+.reading[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+}
+
+.reading:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.reading strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+.reading small {
+  grid-column: 1 / -1;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+/* A small phone gives each track a line of its own. */
+@container research-chapter (width < 21.25rem) {
+  .reading .track {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .readings li.ends {
+    grid-column: 1 / -1;
+    padding-inline: 0.625rem;
+  }
+}
+
+.value {
+  grid-area: 1 / 3;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.reading[aria-pressed='true'] .value {
+  color: var(--accent);
+}
+
+.track {
+  position: relative;
+  grid-area: 1 / 2;
+  height: 12px;
+}
+
+.track::before {
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  content: '';
+}
+
+/* Placed a little in from each end, so neither the range nor the dot leaves the track. */
+.track > span[aria-hidden] {
+  position: absolute;
+  inset: 0 5px;
+}
+
+.track i {
+  position: absolute;
+  inset: 0 calc(100% - var(--to)) 0 var(--from);
+  min-width: 12px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+
+.track b {
+  position: absolute;
+  top: 50%;
+  left: var(--at);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+  translate: -50% -50%;
+  transition: background-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+
+.reading[aria-pressed='true'] .track b {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+/* The ends of the scale, written once under every track. Beside long values the track is shorter
+   than the two of them, and they reach past it into the empty places at its sides. */
+.readings .ends {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  justify-self: center;
+  gap: 0.375rem;
+  width: 100%;
+  min-width: max-content;
+  padding-bottom: 0.5rem;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+.key i {
+  flex: none;
+  width: 22px;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+}
+
+/* Side by side, the shorter card keeps its rows at the top. */
+.side {
+  display: grid;
+  min-width: 0;
+}
+
+.side.side > * {
+  align-content: start;
+}
+
+.through {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+/* ---- The history a press opens ---- */
+
+.dock {
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock {
+    animation: rise var(--motion-normal) var(--motion-ease-standard);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .board i[data-mark='simple'],
+  .board i[data-mark='other'],
+  .track b {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .track i,
+  .key i {
+    border: 1px solid CanvasText;
+  }
+}
