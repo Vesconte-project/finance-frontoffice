@@ -16,14 +16,18 @@ export type CompanyStanding =
   /** Why it has no place, in the words the company page uses. */
   | { status: 'absent'; reason: string }
 
-export type RankingCompany = {
-  symbol: string
-  name: string | null
+/** A price and its past year, for a row or a card. */
+export type CompanyYear = {
   price: string | null
   /** The past year of closes, thinned, oldest first; empty with no history, null when it could not be read. */
   line: number[] | null
   /** The change over `line`, and what it covers: "1Y", or since when for a shorter history. */
   change: { percent: number; span: string } | null
+}
+
+export type RankingCompany = CompanyYear & {
+  symbol: string
+  name: string | null
   /** Null when the standings could not be read. */
   standings: Record<PickReadingKey, CompanyStanding> | null
   marketCap: string | null
@@ -84,9 +88,20 @@ function changeOver(history: NonNullable<CompanyCardSources['history']>): Rankin
   return { percent, span: days >= YEAR_DAYS ? '1Y' : `since ${formatMonthYearTick(from)}` }
 }
 
-export function rankingCompany(symbol: string, { summary, readings, history }: CompanyCardSources): RankingCompany {
+const currencyOf = (symbol: string, summary: CompanyCardSources['summary']) =>
+  summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? currencyForTicker(symbol)
+
+export function companyYear(symbol: string, { summary, history }: Pick<CompanyCardSources, 'summary' | 'history'>): CompanyYear {
   const closes = history?.filter((point) => Number.isFinite(point.close))
-  const currency = summary.asset?.currency ?? summary.fundamentalsSummary?.currency ?? currencyForTicker(symbol)
+  return {
+    price: formatMoney(summary.quote?.price ?? summary.marketStats?.lastPrice, currencyOf(symbol, summary)),
+    line: closes ? thinned(closes, CARD_LINE_POINTS).map((point) => point.close) : null,
+    change: closes ? changeOver(closes) : null,
+  }
+}
+
+export function rankingCompany(symbol: string, { summary, readings, history }: CompanyCardSources): RankingCompany {
+  const currency = currencyOf(symbol, summary)
   const standings = standingsOf(readings)
   const dividendYield = summary.profile?.dividendYield
   const { trailingPe } = canonicalTickerStats({
@@ -100,11 +115,9 @@ export function rankingCompany(symbol: string, { summary, readings, history }: C
   const paysNone = (readings as { readings?: { reading?: unknown; absenceReason?: unknown }[] } | null)?.readings
     ?.some?.((item) => item?.reading === 'income' && item.absenceReason === 'pays_no_dividend')
   return {
+    ...companyYear(symbol, { summary, history }),
     symbol,
     name: summary.quote?.name?.trim() || null,
-    price: formatMoney(summary.quote?.price ?? summary.marketStats?.lastPrice, currency),
-    line: closes ? thinned(closes, CARD_LINE_POINTS).map((point) => point.close) : null,
-    change: closes ? changeOver(closes) : null,
     standings,
     marketCap: formatCompactMoney(tickerMarketCap(summary), currency),
     trailingPe: trailingPe === null ? null : trailingPe.toFixed(1),
