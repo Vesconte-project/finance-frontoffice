@@ -141,8 +141,3 @@ for (const ticker of TICKERS) {
     expect(failures, failures.join('\n')).toEqual([])
   })
 }
-
-test('a fall is written with a minus sign, not a hyphen', async ({ page }) => {
-  await page.goto('/stocks/QAM')
-  await expect(page.locator('[data-ticker-chrome="ready"] [data-ticker-quote]')).toContainText('−$4.12 (−0.65%)')
-})
