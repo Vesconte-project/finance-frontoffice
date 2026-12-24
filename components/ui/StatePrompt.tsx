@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import PromptPanel, { type PromptMeasure } from '@/components/ui/PromptPanel'
-import { stateCopy, type ResolvedStateCopy, type StateId, type StateParams } from '@/lib/state-copy'
+import { stateCopy, type ActionStateId, type ResolvedStateCopy, type StateParams } from '@/lib/state-copy'
 
 type StatePromptProps = {
   /** The catalog entry: it decides the status, the surface and every word. */
-  id: StateId
+  id: ActionStateId
   params?: StateParams
   /** The behaviour behind the catalog's buttons; the words come in `copy`. */
   actions: (copy: ResolvedStateCopy) => ReactNode

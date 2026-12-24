@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { accountDeleteRequest } from '../lib/account/requests'
 import { accountDeletionRequest } from '../lib/account-deletion'
 import { ACCOUNT_DELETION_COPY } from '../lib/state-copy'
 import { CONTACT_EMAIL } from '../components/marketing/site-config'
@@ -9,7 +10,7 @@ import { CONTACT_EMAIL } from '../components/marketing/site-config'
 /*
  * Delete account is a request to support (founder FV-21, 2026-12-01): Clerk's
  * self-serve delete left a paid plan billing and the account's data in place.
- * Browser QA holds the rendered tab (e2e/account-page.spec.ts, opt-in signed in).
+ * Browser QA holds the rendered row (e2e/account-page.spec.ts, opt-in signed in).
  */
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length
@@ -42,21 +43,31 @@ test('the words fit the budgets: title and button 1–3 words, the line one shor
   assert.equal(line.split(/[.!?](\s|$)/).filter((part) => part.trim()).length, 1)
 })
 
-test("Clerk's delete section is hidden on the account page and on every Clerk surface", () => {
-  const root = path.resolve(__dirname, '..', '..')
-  const view = fs.readFileSync(path.join(root, 'components/account/AccountView.tsx'), 'utf8')
-  assert.match(view, /profileSection__danger:\s*styles\.clerkHidden/)
-  assert.match(view, /section === 'security' \? <AccountDeletion \/>/)
-  const appearance = fs.readFileSync(path.join(root, 'lib/clerk-appearance.ts'), 'utf8')
-  assert.match(appearance, /profileSection__danger:\s*\{\s*display:\s*'none'\s*\}/)
-  // No code path deletes a user from the browser.
-  for (const dir of ['app', 'components', 'lib']) {
-    for (const file of walk(path.join(root, dir))) {
-      const text = fs.readFileSync(file, 'utf8')
-      assert.doesNotMatch(text, /\buser\??\.delete\(|deleteUser\(|<UserButton\b|openUserProfile\(/, path.relative(root, file))
-    }
-  }
+test('the account page asks support, with the same request as the rest of the site', () => {
+  const id = 'user_3MsWg4kVAkB2Ra53zPq1ToKDiVL'
+  assert.deepEqual(accountDeleteRequest(id), accountDeletionRequest(id))
+  assert.match(accountDeleteRequest(id).href, /^mailto:/)
+  // The page draws it as a link to that request.
+  const users = files().filter(({ text }) => /accountDeleteRequest\(/.test(text)).map(({ file }) => file)
+  assert.ok(users.some((file) => file.startsWith('components/account/')), users.join(', '))
+  // And nothing in the page's contract could do more than that.
+  assert.doesNotMatch(read('lib/account/model.ts'), /\b(delete|close|erase)(Account|User)\b/i)
 })
+
+test('no surface offers self-serve deletion', () => {
+  // Clerk's profile, which has a delete section, is mounted nowhere, and nothing opens it.
+  // No code path deletes a user from the browser.
+  for (const { file, text } of files()) {
+    assert.doesNotMatch(text, /<UserProfile\b|<UserButton\b|openUserProfile\(|mountUserProfile\(/, file)
+    assert.doesNotMatch(text, /\buser\??\.delete\(|deleteUser\(|deleteSelf\b/, file)
+  }
+  // And the section stays hidden on whatever Clerk may still open.
+  assert.match(read('lib/clerk-appearance.ts'), /profileSection__danger:\s*\{\s*display:\s*'none'\s*\}/)
+})
+
+const root = path.resolve(__dirname, '..', '..')
+const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8')
+const files = () => ['app', 'components', 'lib'].flatMap((dir) => [...walk(path.join(root, dir))].map((full) => ({ file: path.relative(root, full), text: fs.readFileSync(full, 'utf8') })))
 
 function* walk(dir: string): Generator<string> {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

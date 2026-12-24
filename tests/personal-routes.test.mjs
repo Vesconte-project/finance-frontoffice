@@ -66,7 +66,8 @@ function setup(options = {}) {
       for (const key of ['userId', 'user_id', 'owner_user_id', 'anonymous_id', 'session_id']) assert.equal(body[key], undefined)
     }
     if (parsed.pathname === '/v1/ai-research/runs') return Response.json(init.method === 'GET' ? { runs: [] } : { runId })
-    return Response.json(parsed.pathname === '/v1/watchlist' && init.method === 'GET' ? { tickers: ['SYNTH'] } : { ok: true })
+    if (parsed.pathname === '/v1/watchlist' && init.method === 'GET') return Response.json('watchlist' in options ? options.watchlist : { tickers: ['SYNTH'] })
+    return Response.json({ ok: true })
   }
   const retryPolicy = load('lib/retry-policy.ts', {}, env, fetch)
   const platform = load('lib/platform-client.ts', { './retry-policy': retryPolicy }, env, fetch)
@@ -128,6 +129,26 @@ test('watchlist BFF uses the verified active account and sends no owner', async 
   assert.equal((await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).status, 200)
   assert.deepEqual(Array.from(await c.watchlist.getUserWatchlistTickers()), ['SYNTH'])
   assert.equal(c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length, 3)
+})
+
+test('a watchlist answer without a list is a failed read, never an empty or missing one', async () => {
+  for (const watchlist of [null, {}, { tickers: null }, { tickers: 'SYNTH' }, { tickers: ['SYNTH', null] }]) {
+    await assert.rejects(setup({ watchlist }).watchlist.getUserWatchlistTickers(), /no list of tickers/, JSON.stringify(watchlist))
+  }
+  assert.equal((await setup({ watchlist: { tickers: [] } }).watchlist.getUserWatchlistTickers()).length, 0)
+})
+
+test('the header’s account button is recorded by a name of its own, never by the reader’s address', () => {
+  const email = 'ada.marlow@example.com'
+  const jsx = { 'react/jsx-runtime': JSXRuntime }
+  const control = load('components/HeaderAccountControl.tsx', { ...jsx, 'next/link': () => null, 'lucide-react': { ChevronDown: () => null },
+    '@clerk/nextjs': { useAuth: () => ({ isLoaded: true, isSignedIn: true }), useUser: () => ({ user: { primaryEmailAddress: { emailAddress: email }, firstName: 'Ada' } }) },
+    '@/components/header-menu/HeaderMenuTrigger': load('components/header-menu/HeaderMenuTrigger.tsx', jsx) })
+  const button = renderToStaticMarkup(React.createElement(control.default, { accountOpen: false, controls: 'menu', onToggleAccount: () => {} }))
+  // A screen reader still hears whose menu it is; click capture takes this name first (lib/analytics.ts, `elementLabel`).
+  assert.match(button, new RegExp(`aria-label="Account menu for ${email}"`))
+  assert.match(button, /data-analytics-id="header_account_menu"/)
+  assert.match(readFileSync(new URL('../lib/analytics.ts', import.meta.url), 'utf8'), /function elementLabel\(element: Element\): string \{\n  const explicit = element\.getAttribute\('data-analytics-id'\)\n  if \(explicit\) return/)
 })
 
 test('signed out, supplied owner and wrong organization cannot mutate watchlist', async () => {

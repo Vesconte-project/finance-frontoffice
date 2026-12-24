@@ -1,0 +1,578 @@
+/*
+ * One ring, five lines through the years, and the rows the ring's stem turns down to. On the
+ * ground it stands on: no box, nothing behind it. Two forms, by the width it is given: the lines
+ * peel off an upright stem (under 34rem), or they fan out of the ring (from 34rem).
+ *
+ * Everything is placed from the body's left edge, where the lines start; the limb is the strip
+ * before it, with the ring and the stem.
+ */
+.root {
+  container: plan-lines / inline-size;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+
+.sheet {
+  --bleed: var(--plan-lines-bleed, 0px);
+  --ground: var(--plan-lines-ground, var(--bg));
+  --ink: 2px;
+  --limb: 2rem;
+  --stem-x: 7px;
+  --pitch: 2.25rem;
+  --head: 2.75rem;
+  --foot: 1.5rem;
+  --body: calc(100cqi - var(--limb));
+  /* "Today", then a step for each year. "Pro and Premium" keeps the end. */
+  --x0: var(--plan-lines-narrow-x0, clamp(2.5rem, var(--body) - 14.625rem, 7rem));
+  --step: var(--plan-lines-narrow-step, calc((var(--body) - var(--x0) - 7.625rem) / 5));
+  --sweep: calc(var(--motion-xslow) * 2);
+  display: grid;
+  grid-template-columns: [limb] var(--limb) [body] minmax(0, 1fr) [end];
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+/* ---------- The picture ---------- */
+
+.figure {
+  grid-column: limb / end;
+  min-width: 0;
+  margin: 0;
+  padding-left: var(--limb);
+}
+
+.sheet[data-stem] .figure {
+  padding-bottom: var(--foot);
+}
+
+.picture {
+  position: relative;
+}
+
+.scale {
+  position: relative;
+  height: var(--head);
+}
+
+.today,
+.stop {
+  position: absolute;
+  bottom: 0.375rem;
+  left: calc(var(--x0) + var(--n, 0) * var(--step));
+  display: grid;
+  grid-template-columns: 0;
+  justify-items: center;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+.stop b {
+  font-weight: 500;
+}
+
+.stop[data-years='all'] {
+  right: 0;
+  left: auto;
+  justify-items: end;
+}
+
+.stop[data-mine] {
+  color: var(--text);
+}
+
+/* The upright of a stop, behind every line; over it, in the accent, the one this plan reaches. */
+.stop:not([data-years='all'])::before,
+.stop:not([data-years='all'])::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: -0.5px;
+  width: 1px;
+  height: calc(var(--pitch) * 5 + 0.625rem);
+  background: var(--line);
+}
+
+.stop:not([data-years='all'])::after {
+  background: var(--accent);
+  opacity: 0;
+}
+
+.stop[data-mine]::after {
+  opacity: 1;
+}
+
+.lines {
+  position: relative;
+}
+
+.line {
+  position: relative;
+  height: var(--pitch);
+}
+
+.lineName {
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  padding-right: 0.375rem;
+  background: var(--ground);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+/* The open line is as long as the track and slides in from its start, so only a transform moves. */
+.track,
+.beyond {
+  position: absolute;
+  right: calc(-1 * var(--bleed));
+  left: 0;
+}
+
+.track {
+  bottom: calc(var(--ink) / -2);
+  height: var(--ink);
+  overflow: clip;
+}
+
+.open {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  transform: translateX(calc(-100% + var(--x0) + var(--reach) * var(--step)));
+}
+
+.figure[data-reach='all'] .open {
+  transform: translateX(0);
+}
+
+/* The plan is not known yet: the years, and no reach. */
+.figure[data-reach='waiting'] .open {
+  transform: translateX(-100%);
+}
+
+.beyond {
+  bottom: -0.5px;
+  height: 1px;
+  background: repeating-linear-gradient(to right, var(--line-strong) 0 5px, transparent 5px 10px);
+}
+
+.year {
+  --size: 10px;
+  position: absolute;
+  bottom: calc(var(--size) / -2);
+  left: calc(var(--x0) + var(--n) * var(--step) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 999px;
+  background: var(--tone);
+  opacity: 0;
+}
+
+.year[data-mark='square'] {
+  border-radius: 2px;
+}
+
+.year[data-open] {
+  opacity: 1;
+}
+
+/* From the ring: strands side by side that open into a fan. */
+.fan {
+  position: absolute;
+  top: 0;
+  left: calc(8px - var(--limb));
+  display: none;
+  width: 88px;
+  height: 220px;
+  overflow: visible;
+}
+
+.fan path,
+.peel path {
+  fill: none;
+  stroke-width: 2;
+}
+
+/* Without room for a fan, each line peels off the stem. */
+.peel {
+  position: absolute;
+  bottom: -1px;
+  left: calc(var(--stem-x) - var(--limb));
+  width: 25px;
+  height: 18px;
+}
+
+.peel path {
+  stroke: var(--tone);
+}
+
+.ring,
+.upright,
+.descent {
+  position: absolute;
+}
+
+.ring {
+  top: 0.375rem;
+  left: calc(-1 * var(--limb));
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--ground);
+}
+
+/* The stem: from the ring past the lines that peel off it, and on to the rows. */
+.upright,
+.descent {
+  left: calc(var(--stem-x) - var(--limb));
+  width: var(--ink);
+  background: var(--text);
+}
+
+.upright {
+  top: calc(0.375rem + 16px);
+  bottom: 17px;
+}
+
+.descent {
+  top: calc(100% - 17px);
+  bottom: calc(-1 * var(--foot));
+}
+
+.sheet:not([data-stem]) .descent {
+  display: none;
+}
+
+.figure[data-reach='waiting'] :is(.fan, .peel, .upright) {
+  opacity: 0;
+}
+
+/* ---------- The rows ---------- */
+
+.rows {
+  grid-column: body / end;
+  display: grid;
+  grid-template-columns: [label value] minmax(0, 1fr) [action] auto [end];
+  min-width: 0;
+  margin: 0;
+}
+
+.row {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: 1fr auto auto 1fr;
+  align-items: center;
+  min-height: 3rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.sheet:not([data-stem]) .rows {
+  margin-top: var(--foot);
+}
+
+.rowLabel {
+  grid-column: label;
+  grid-row: 2;
+  color: var(--text-small);
+}
+
+.value {
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+}
+
+.row:not([data-state='open'], :not([data-state])) .value {
+  color: var(--text-body);
+}
+
+.action {
+  grid-column: action;
+  grid-row: 1 / -1;
+  margin: 0;
+  padding-left: 1rem;
+}
+
+.limb {
+  --mark-y: 50%;
+  position: absolute;
+  top: -1px;
+  bottom: 0;
+  left: calc(-1 * var(--limb));
+  width: var(--limb);
+}
+
+/* The stem beside a row, in two pieces: down to where a branch leaves it, and past it. */
+.stem,
+.past {
+  position: absolute;
+  left: var(--stem-x);
+  width: var(--ink);
+  background: var(--text);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+}
+
+.stem {
+  top: 0;
+  height: calc(var(--mark-y) - 13px);
+}
+
+.past {
+  top: calc(var(--mark-y) - 13px);
+  bottom: 0;
+}
+
+:is(.stem, .past)[data-on] {
+  transform: none;
+}
+
+.branch {
+  position: absolute;
+  top: calc(var(--mark-y) - 14px);
+  right: 18px;
+  left: var(--stem-x);
+  height: 15px;
+  border: solid var(--text);
+  border-width: 0 0 var(--ink) var(--ink);
+  border-bottom-left-radius: 14px;
+  opacity: 0;
+}
+
+.branch[data-on] {
+  opacity: 1;
+}
+
+/* Open is full, closed is hollow, open to nobody yet is dotted. */
+.bud {
+  position: absolute;
+  top: calc(var(--mark-y) - 5px);
+  right: 10px;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--text-small);
+  border-radius: 999px;
+  background: var(--ground);
+}
+
+.bud[data-state='open'] {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.bud[data-state='not-open'],
+.bud[data-state='unknown'] {
+  border-style: dotted;
+}
+
+/* Nothing is open: a broken stem goes to what a plan above opens. */
+.sheet[data-stem='plan'] :is(.descent, .stem, .past) {
+  background: repeating-linear-gradient(to bottom, var(--line-strong) 0 5px, transparent 5px 10px);
+}
+
+.sheet[data-stem='plan'] .branch {
+  border-color: var(--line-strong);
+  border-style: dashed;
+}
+
+/* ---------- The narrowest: a panel on a small phone ---------- */
+
+@container plan-lines (width < 19rem) {
+  .sheet {
+    --x0: var(--plan-lines-narrow-x0, 1.125rem);
+    --step: var(--plan-lines-narrow-step, calc((var(--body) - var(--x0) - 7.5rem) / 5));
+  }
+
+  .today {
+    display: none;
+  }
+
+  .year {
+    --size: 9px;
+  }
+}
+
+/* "Pro and Premium" takes two lines, and the years keep their distance. */
+@container plan-lines (width < 16rem) {
+  .sheet {
+    --head: 3.875rem;
+    --x0: 1.125rem;
+    --step: calc((var(--body) - var(--x0) - 5.25rem) / 5);
+  }
+
+  .stop[data-years='all'] > span {
+    width: min-content;
+    text-align: right;
+    white-space: normal;
+  }
+}
+
+/* Twice the usual text on a phone: "All years" stands over the other two stops. */
+@container plan-lines (width < 12.5rem) {
+  .sheet {
+    --head: 6.5rem;
+    --step: calc((var(--body) - var(--x0) - 2.5rem) / 5);
+  }
+
+  .stop[data-years='all'] {
+    bottom: 3.125rem;
+  }
+
+  .stop[data-years='all'] > span {
+    width: auto;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- The fan ---------- */
+
+@container plan-lines (width >= 34rem) {
+  .sheet {
+    /* The fan is drawn in pixels, so its strip is too. */
+    --limb: 96px;
+    --pitch: 44px;
+    --foot: 1.75rem;
+    --x0: 9rem;
+    --step: min(5.5rem, (var(--body) - var(--x0) - 8.5rem) / 5);
+  }
+
+  .fan {
+    display: block;
+  }
+
+  .peel,
+  .upright {
+    display: none;
+  }
+
+  /* Half-way between the second line and the third: none of the five goes on from the stem. */
+  .ring {
+    top: calc(var(--head) + var(--pitch) * 2.5 - 8px);
+  }
+
+  .descent {
+    top: calc(var(--head) + var(--pitch) * 2.5 + 8px);
+  }
+
+  .rows {
+    grid-template-columns: [label] var(--x0) [value] minmax(0, 1fr) [action] auto [end];
+  }
+
+  .row {
+    grid-template-rows: none;
+    padding-block: 0.75rem;
+  }
+
+  .rowLabel,
+  .value,
+  .action {
+    grid-row: 1;
+  }
+
+  .value {
+    grid-column: value;
+  }
+
+  .action {
+    margin-block: -0.75rem;
+  }
+}
+
+/* ---------- Drawn once from the ring outwards, then moved from one reach to another ---------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .fan path,
+  .peel path {
+    stroke-dasharray: 1;
+    animation: draw var(--motion-xslow) var(--motion-ease-soft) backwards;
+  }
+
+  .open {
+    transition: transform var(--sweep) var(--motion-ease-soft) calc(var(--i) * 40ms);
+    animation: reach var(--sweep) var(--motion-ease-soft) calc(var(--motion-normal) + var(--i) * 50ms) backwards;
+  }
+
+  .year {
+    transition: opacity var(--motion-normal) ease;
+    animation: arrive var(--motion-slow) var(--motion-ease-soft) calc(var(--motion-slow) + var(--n) * 70ms + var(--i) * 50ms) backwards;
+  }
+
+  /* A mark comes after its line has passed; leaving, it goes at once. */
+  .year[data-open] {
+    transition-delay: calc(var(--n) * 50ms + var(--i) * 40ms);
+  }
+
+  .stop::after,
+  .fan,
+  .peel,
+  .upright {
+    transition: opacity var(--motion-slow) ease;
+  }
+
+  .stem,
+  .past {
+    transition: transform var(--motion-normal) linear;
+  }
+
+  :is(.stem, .past)[data-on] {
+    transition-delay: calc(var(--i) * 60ms);
+  }
+
+  .branch,
+  .bud {
+    transition: opacity var(--motion-normal) ease;
+  }
+
+  .branch[data-on] {
+    transition-delay: calc(var(--i) * 60ms + 90ms);
+  }
+
+  .bud {
+    animation: arrive var(--motion-slow) var(--motion-ease-soft) calc(var(--motion-xslow) + var(--i) * 60ms) backwards;
+  }
+}
+
+@keyframes draw {
+  from { stroke-dashoffset: 1; }
+}
+
+@keyframes reach {
+  from { transform: translateX(-100%); }
+}
+
+@keyframes arrive {
+  from { opacity: 0; }
+}
+
+/* The reader's own palette: the shapes stay, the colours are theirs. */
+@media (forced-colors: active) {
+  .picture,
+  .limb {
+    forced-color-adjust: none;
+    --ground: Canvas;
+    --text: CanvasText;
+    --text-small: CanvasText;
+    --line: GrayText;
+    --line-strong: GrayText;
+    --accent: Highlight;
+    color: CanvasText;
+  }
+
+  .line {
+    --tone: CanvasText !important;
+  }
+
+  .fan path {
+    stroke: CanvasText !important;
+  }
+}

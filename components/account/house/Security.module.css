@@ -1,0 +1,173 @@
+.box {
+  container: record / inline-size;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.record {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.ways,
+.devices {
+  min-width: 0;
+}
+
+/* The height of its button, on the side that has none too, so both rules are one line. */
+.box .head {
+  min-height: 47px;
+  padding-bottom: 10px;
+}
+
+/* Name and place, thirty days, the day, the verb: the caption stands on the same four. */
+.row,
+.caption {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) 6.5rem 4rem;
+  column-gap: 20px;
+}
+
+.others {
+  grid-column: 3 / -1;
+  justify-self: end;
+}
+
+.scale {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+/* The days, the same thirty through every row, with a line at each ten of them. */
+.track {
+  position: relative;
+  align-self: stretch;
+  margin-block: -9px;
+  background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / calc(100% / 3) 100%;
+  border-right: 1px solid var(--line);
+}
+
+.since {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  height: 1.5px;
+  background: var(--text-muted);
+}
+
+.since::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  background: var(--text);
+  translate: -50% -50%;
+}
+
+/* This device: the ring that stands for the reader everywhere on the page. */
+.since[data-current]::before {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+}
+
+/* Longer ago than the line reaches. */
+.since[data-older]::before {
+  background: var(--surface);
+}
+
+.when {
+  color: var(--text-body);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.when[data-current] {
+  color: var(--text);
+  font-family: inherit;
+  font-weight: 500;
+}
+
+.verb {
+  justify-self: end;
+}
+
+/* Side by side when the panel has the whole course. */
+@container record (width >= 60rem) {
+  .record {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 56px;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .box {
+    margin-top: 0;
+  }
+
+  .box .head {
+    min-height: 55px;
+  }
+
+  .record {
+    gap: 12px;
+  }
+
+  .caption {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .others {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  /* The scale stands under the title, over the first row's days. */
+  .scale {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-bottom: 6px;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    padding-block: 10px 14px;
+  }
+
+  .verb {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .when[data-current] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .when:not([data-current]) {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    height: 16px;
+    margin: 6px 8px 0 0;
+  }
+}

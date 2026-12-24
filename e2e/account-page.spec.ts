@@ -5,10 +5,10 @@ import { randomBytes } from 'node:crypto'
 
 /**
  * The account page lives behind sign-in. A signed-out request for any of its
- * sections is turned away before the page renders: no profile frame, no plan
- * read.
+ * addresses, one that Clerk's own profile used included, is turned away before
+ * the page renders: no account, no plan read.
  */
-for (const path of ['/account', '/account/security', '/account/plan']) {
+for (const path of ['/account', '/account/security', '/account/connections', '/account/plan', '/account/billing', '/account/nothing']) {
   test(`signed out, ${path} sends the reader to sign in`, async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0 })
     expect([302, 303, 307, 308]).toContain(response.status())
@@ -24,6 +24,9 @@ for (const path of ['/account', '/account/security', '/account/plan']) {
  * Development keys, and a run that creates (and, if cancelled, leaves) a Clerk
  * user each time is not wanted there. Run with E2E_ACCOUNT_SIGNED_IN=1 and
  * Development keys; Production keys are never accepted.
+ *
+ * It names the page by its parts (`components/account/parts`), never by its layout, so
+ * redrawing the page changes nothing here.
  */
 const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? ''
 const secretKey = process.env.CLERK_SECRET_KEY?.trim() ?? ''
@@ -53,6 +56,15 @@ test.describe('signed in', () => {
     await clerk.signIn({ page, emailAddress: email })
   }
 
+  /** The page once Clerk has said who is reading. */
+  async function open(page: Page, path = '/account') {
+    await page.goto(path)
+    await account(page).waitFor({ timeout: 30_000 })
+  }
+  const account = (page: Page) => page.locator('[data-account-root] [data-account-version]')
+  const part = (page: Page, name: string) => page.locator(`[data-account-part="${name}"]:visible`).first()
+  const dialog = (page: Page, name: string) => page.locator(`dialog[open] [data-account-dialog="${name}"]`)
+
   test('Manage account in the header menu opens /account', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signIn(page)
@@ -60,16 +72,7 @@ test.describe('signed in', () => {
     await page.locator('button[aria-label^="Account menu"]').first().click()
     await page.getByRole('link', { name: 'Manage account' }).click()
     await expect(page).toHaveURL(/\/account$/)
-    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toHaveCount(1)
-  })
-
-  test('Sign out is on the account page, and ends the session', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await signIn(page)
-    await page.goto('/account')
-    await page.locator('[data-account-sign-out]').click()
-    await expect(page).toHaveURL(/\/$/)
-    await expect(page.locator('.site-header').getByRole('link', { name: /Join|Create free account/ }).first()).toBeVisible({ timeout: 15_000 })
+    await expect(account(page)).toBeVisible({ timeout: 30_000 })
   })
 
   test('Manage account in the phone ticker menu opens /account', async ({ page }) => {
@@ -81,80 +84,105 @@ test.describe('signed in', () => {
     await expect(page).toHaveURL(/\/account$/)
   })
 
-  test('a Free plan page invites to Pro with one point per gated row', async ({ page }) => {
+  test('every address answers, the ones of Clerk’s profile move, and the rest is not found', async ({ page }) => {
+    await signIn(page)
+    for (const path of ['/account', '/account/security', '/account/connections', '/account/plan']) {
+      const response = await page.goto(path)
+      expect(response?.status(), path).toBe(200)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    }
+    for (const [old, now] of [['/account/billing', '/account/plan'], ['/account/billing/plans', '/account/plan'], ['/account/api-keys', '/account/connections']]) {
+      await page.goto(old)
+      expect(new URL(page.url()).pathname, old).toBe(now)
+    }
+    expect((await page.goto('/account/nothing'))?.status()).toBe(404)
+  })
+
+  test('the page is out of click capture and session replay from the first byte, with one heading and no Clerk profile', async ({ page }) => {
+    await signIn(page)
+    const html = await (await page.request.get('/account')).text()
+    expect(html).toMatch(/<div class="ph-no-capture" data-account-root="" data-analytics-ignore="">/)
+    expect(html).not.toContain(email)
+    await open(page)
+    await expect(page.locator('.ph-no-capture[data-account-root][data-analytics-ignore]')).toHaveCount(1)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+    await expect(page.locator('[class*="cl-userProfile"], [class*="cl-profileSection"]')).toHaveCount(0)
+  })
+
+  test('a name is saved to Clerk and drawn', async ({ page }) => {
+    await signIn(page)
+    await open(page)
+    await part(page, 'name').click()
+    const form = dialog(page, 'name')
+    await form.getByLabel('First name').fill('Grace')
+    await form.getByRole('button', { name: 'Save name' }).click()
+    await expect(form).toHaveCount(0)
+    await expect(account(page).getByText('Grace Marlow').first()).toBeVisible()
+    if (!userId) throw new Error('No reader was created')
+    expect((await createClerkClient({ secretKey }).users.getUser(userId)).firstName).toBe('Grace')
+  })
+
+  test('going from one section to another keeps the page and a half-typed form', async ({ page }) => {
+    await signIn(page)
+    await open(page)
+    await part(page, 'name').click()
+    const first = dialog(page, 'name').getByLabel('First name')
+    await first.fill('Half typed')
+    const move = (path: string) => page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path)
+    await move('/account/plan')
+    await expect(page).toHaveURL(/\/account\/plan$/)
+    await expect(first).toHaveValue('Half typed')
+    await page.goBack()
+    await expect(page).toHaveURL(/\/account$/)
+    await expect(first).toHaveValue('Half typed')
+  })
+
+  test('a Free plan says what Pro opens, and offers no Lab balance', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signIn(page)
-    await page.goto('/account/plan')
-    const invite = page.locator('[data-account-invite] [data-prompt-panel]')
-    await expect(invite).toHaveAttribute('data-status', 'invite')
-    await expect(invite.locator('[data-prompt-visual]')).toBeVisible()
-    await expect(invite.locator('li')).toHaveText(['AI research', 'Model Lab runs', 'Picks in rank order', 'Spreadsheet export'].map((label) => new RegExp(label)))
-    await expect(invite.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/pricing')
-
-    // The invite has no sentence of its own: the points say what Pro opens.
-    await expect(invite.locator('[data-prompt-description]')).toHaveCount(0)
-    // The Model Lab is one of Pro's points here, so its balance is not shown to a Free account.
+    await open(page, '/account/plan')
+    await expect(account(page).getByText('Your plan didn’t load')).toHaveCount(0)
+    await expect(account(page).getByRole('link', { name: 'See plans' }).first()).toHaveAttribute('href', '/pricing')
     await expect(page.locator('[data-account-allowance]')).toHaveCount(0)
   })
 
   // Founder FV-21, 2026-12-01: Clerk's self-serve delete left a paid plan billing
-  // and the account's data, so Security asks support instead.
-  test("Security has no Clerk delete control, and Request deletion emails support", async ({ page }) => {
+  // and the account's data, so the page asks support instead.
+  test('no control deletes the account, and Request deletion emails support', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signIn(page)
-    await page.goto('/account/security')
-    await page.locator('.cl-userProfile-root').first().waitFor()
-    await page.locator('.cl-profileSection__password, .cl-profileSection__activeDevices').first().waitFor()
-
-    await expect(page.locator('.cl-profileSection__danger')).toBeHidden()
-    await expect(page.locator('.cl-profileSectionPrimaryButton__danger')).toBeHidden()
-    await expect(page.getByRole('button', { name: /delete account/i })).toHaveCount(0)
-
-    const row = page.locator('[data-account-deletion]')
-    await expect(row.getByRole('heading', { name: 'Delete account' })).toBeVisible()
-    const link = row.getByRole('link', { name: 'Request deletion' })
-    await expect(link).toBeVisible()
-    await expect(link).toHaveAccessibleDescription(/support@vesconte\.com/)
+    for (const path of ['/account', '/account/security', '/account/connections', '/account/plan']) {
+      await open(page, path)
+      await expect(page.getByRole('button', { name: /delet/i })).toHaveCount(0)
+    }
+    await open(page)
+    const link = account(page).getByRole('link', { name: /Request deletion/ }).first()
     const href = new URL((await link.getAttribute('href')) ?? '')
     expect(href.protocol).toBe('mailto:')
     expect(href.pathname).toBe('support@vesconte.com')
     expect(href.searchParams.get('subject')).toBe(`Delete my Vesconte account (${userId})`)
     expect(href.searchParams.get('body')).toBe(`Account ID: ${userId}`)
-
-    // Only on Security: Profile and Plan keep their own content.
-    await page.goto('/account')
-    await page.locator('.cl-userProfile-root').first().waitFor()
-    await expect(page.locator('[data-account-deletion]')).toHaveCount(0)
   })
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
-    test(`at ${viewport.width}px one Account heading and our own section row`, async ({ page }) => {
+    test(`at ${viewport.width}px no section is wider than the screen`, async ({ page }) => {
       await page.setViewportSize(viewport)
       await signIn(page)
-      await page.goto('/account')
-      await page.locator('.cl-userProfile-root').first().waitFor()
-      await expect(page.getByRole('heading', { name: 'Account', exact: true })).toHaveCount(1)
-
-      const sections = page.getByRole('navigation', { name: 'Account sections' })
-      await expect(sections.getByRole('link')).toHaveText(['Profile', 'Security', 'Plan'])
-      await expect(sections.getByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
-      // Clerk's own rail and phone menu row are not drawn.
-      await expect(page.locator('.cl-navbar')).toBeHidden()
-      await expect(page.locator('.cl-navbarMobileMenuRow')).toBeHidden()
-      // The photo and name show once, in the identity band; the Profile row keeps its action.
-      await expect(page.locator('.cl-userPreview')).toBeHidden()
-      await expect(page.locator('.cl-profileSectionPrimaryButton__profile')).toBeVisible()
-
-      await sections.getByRole('link', { name: 'Security' }).click()
-      await expect(page).toHaveURL(/\/account\/security$/)
-      await expect(sections.getByRole('link', { name: 'Security' })).toHaveAttribute('aria-current', 'page')
-
-      await sections.getByRole('link', { name: 'Plan' }).click()
-      await expect(page).toHaveURL(/\/account\/plan$/)
-      await expect(page.getByRole('heading', { name: 'Plan', exact: true })).toBeVisible()
-
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-      expect(overflow).toBeLessThanOrEqual(0)
+      for (const path of ['/account', '/account/security', '/account/connections', '/account/plan']) {
+        await open(page, path)
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+        expect(overflow, path).toBeLessThanOrEqual(0)
+      }
     })
   }
+
+  // Last: it ends the session this run signed in with.
+  test('Sign out is on the account page, and ends the session', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await signIn(page)
+    await open(page)
+    await part(page, 'sign-out').click()
+    await expect(page).toHaveURL(/\/$/, { timeout: 20_000 })
+    await expect(page.locator('.site-header').getByRole('link', { name: /Join|Create free account/ }).first()).toBeVisible({ timeout: 15_000 })
+  })
 })

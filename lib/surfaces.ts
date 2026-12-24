@@ -122,6 +122,8 @@ export const PAGE_SURFACES = {
   '/lab/theses/[id]': 'research.ai',
 
   // Design review.
+  '/qa/account': 'preview',
+  '/qa/account/house/[[...section]]': 'preview',
   '/qa/instruments': 'preview',
   '/qa/instruments/charts-a': 'preview',
   '/qa/instruments/charts-b': 'preview',

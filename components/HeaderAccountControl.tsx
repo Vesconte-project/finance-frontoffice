@@ -69,6 +69,8 @@ export default function HeaderAccountControl({
       expanded={accountOpen}
       controls={controls}
       label={`Account menu for ${label}`}
+      // The label holds the reader's address, which click capture must never record.
+      analyticsId="header_account_menu"
       onToggle={onToggleAccount}
       className="site-header__account"
     >

@@ -1,0 +1,83 @@
+.sheet {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The site's own drawing of the name, in the theme's version. Placed by width, so a sheet cut short keeps it. */
+.logo {
+  position: absolute;
+  top: 0;
+  left: 4%;
+  width: 25%;
+  margin-top: 3%;
+  aspect-ratio: 2561 / 528;
+  background: var(--vesconte-logo) left center / contain no-repeat;
+}
+
+.sky {
+  fill: var(--network-node);
+  opacity: 0.45;
+}
+
+.sky path {
+  fill: none;
+  stroke: var(--network-node);
+  stroke-width: 0.7;
+  opacity: 0.7;
+}
+
+.field {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+}
+
+.panel {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+
+.press {
+  fill: var(--btn-primary-bg);
+}
+
+.quiet {
+  fill: var(--text-muted);
+  opacity: 0.75;
+}
+
+.ink {
+  fill: var(--text);
+}
+
+.node {
+  fill: var(--bg);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.rule {
+  stroke: var(--line);
+}
+
+.area {
+  fill: color-mix(in srgb, var(--accent) 13%, var(--bg));
+}
+
+.curve {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+}

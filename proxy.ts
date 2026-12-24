@@ -44,7 +44,7 @@ export const config = {
     // The ticker currency list is a market read like the others.
     '/api/currencies(.*)',
     '/dashboard(.*)',
-    // The account page: the Clerk profile and the plan, signed in only.
+    // The account page and its sections, signed in only.
     '/account(.*)',
     '/stocks(.*)',
     // The other instrument pages, by the place of their kind (lib/instruments/kinds.ts): public, and what they

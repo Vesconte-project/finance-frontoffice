@@ -1,0 +1,157 @@
+/* A panel of the site: solid, 10 px corners, one line around it. Every panel has the same room
+   inside, so the words of all of them start on one edge. */
+.room {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  padding: 24px var(--room) 28px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  scroll-margin-top: 88px;
+}
+
+/* What it holds is not there yet: its edge is not whole, and it stands back from the others. */
+.room[data-coming] {
+  border-style: dashed;
+  border-color: var(--line-strong);
+  background: var(--surface-soft);
+}
+
+/* The lit edge of the site's chart panels, on the one panel the reader came for. */
+.room[data-here]::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 10px;
+  border-top: 2px solid var(--accent);
+  border-radius: 10px 10px 0 0;
+  mask-image: linear-gradient(90deg, black, color-mix(in srgb, black 35%, transparent) 45%, transparent 85%);
+  pointer-events: none;
+}
+
+.head {
+  display: flex;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.5rem;
+}
+
+/* A panel's address starts reading here. The lit edge says so; a ring would read as a button. */
+.title:focus-visible {
+  outline: none;
+}
+
+.aside {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.body {
+  display: grid;
+  min-width: 0;
+}
+
+.latch {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .room {
+    padding-block: 18px 20px;
+    scroll-margin-top: 72px;
+  }
+
+  .room[data-fold] {
+    padding-block: 0;
+  }
+
+  .room[data-fold] .name {
+    display: none;
+  }
+
+  .room[data-fold] .title {
+    flex: 1 1 7.5rem;
+  }
+
+  .latch {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    width: 100%;
+    min-height: 64px;
+    align-items: center;
+    gap: 16px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .latch:focus-visible {
+    border-radius: 6px;
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+
+  .line {
+    overflow: hidden;
+    color: var(--text-small);
+    font-family: var(--font-body), sans-serif;
+    font-size: 0.875rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.25rem;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Open, the panel says it itself. */
+  .latch[aria-expanded='true'] .line {
+    visibility: hidden;
+  }
+
+  .latch svg {
+    color: var(--text-muted);
+    transition: rotate var(--motion-normal) var(--motion-ease-standard);
+  }
+
+  .latch[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+
+  .room[data-fold='shut'] .body,
+  .room[data-fold='shut'] .aside {
+    display: none;
+  }
+
+  .room[data-fold='open'] {
+    padding-bottom: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .latch svg {
+    transition: none;
+  }
+}

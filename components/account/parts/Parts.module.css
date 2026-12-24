@@ -1,0 +1,634 @@
+/*
+ * The account page's shared controls and dialogs. A dialog keeps the site's panel
+ * (`components/ui/Dialog.module.css`: solid surface, 10 px corners, one line around it) and adds
+ * the lit top edge of the site's chart panels. Nothing here is red: an act that closes a way in is
+ * asked in ink, and red stays with what failed.
+ *
+ * The controls' own looks sit in `@layer components`, so a design's class, module or utility, wins
+ * without a fight.
+ */
+
+/* ---------- Controls in the page ---------- */
+
+@layer components {
+  .trigger {
+    position: relative;
+    gap: 0.5rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* A quiet verb in a row: the site's underlined action. */
+  .text {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 4px;
+    cursor: pointer;
+    transition: text-decoration-color var(--motion-fast) ease;
+  }
+
+  .text:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .text[aria-disabled='true'] {
+    color: var(--text-muted);
+    text-decoration-color: transparent;
+    cursor: default;
+  }
+
+  .text:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .group:has(> [data-look='text']) {
+    column-gap: 1.25rem;
+  }
+
+  /* A finger needs 44 px, whatever the look. */
+  @media (max-width: 47.99rem), (pointer: coarse) {
+    .trigger,
+    .text,
+    .billing > button {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+}
+
+/* While it is answered a control keeps its size and its place: the words give way to a turning mark. */
+.trigger[data-pending] {
+  color: transparent;
+  text-decoration-color: transparent;
+}
+
+.trigger[data-pending] > :not([data-spinner]) {
+  visibility: hidden;
+}
+
+.spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: var(--text);
+  animation: parts-turn 900ms linear infinite;
+}
+
+.trigger[data-look='primary'] > .spinner {
+  color: var(--btn-primary-fg);
+}
+
+.turning {
+  flex: none;
+  animation: parts-turn 900ms linear infinite;
+}
+
+@keyframes parts-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.billing {
+  display: inline-flex;
+}
+
+/* ---------- The reader's picture ---------- */
+
+.avatar {
+  --side: var(--avatar-size, 64px);
+  display: inline-flex;
+  flex: none;
+  width: var(--side);
+  height: var(--side);
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-size: calc(var(--side) * 0.4);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---------- An address, and a change just saved ---------- */
+
+/* Its own breaks first (`addressPieces`). `break-word`, not `anywhere`: a narrow column is
+   sized by the longest piece, so a piece is cut only where it alone is too wide. */
+.pieces {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.changing {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Still read, and still the size of its place. */
+.changing[data-just-saved] > .usual {
+  opacity: 0;
+}
+
+.justSaved {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: parts-saved var(--motion-normal) ease both;
+}
+
+.justSaved svg {
+  flex: none;
+  color: var(--accent);
+}
+
+@keyframes parts-saved {
+  from {
+    opacity: 0;
+  }
+}
+
+/* What a locked panel's main action wears (`PromptPanel.module.css`, FV-91). */
+.plans {
+  --btn-primary-bg: var(--accent);
+}
+
+/* ---------- Dialogs ---------- */
+
+/* No last word alone on its line. */
+.dialog p {
+  text-wrap: pretty;
+}
+
+.sheet {
+  position: relative;
+  padding: 28px;
+}
+
+/* The panel's lit top edge, fading from the left (as the chart panels'). */
+.sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 35%, transparent) 45%, transparent 85%);
+  pointer-events: none;
+}
+
+.head {
+  display: grid;
+  gap: 6px;
+  /* Clear of the dialog's own close control. */
+  padding-right: 32px;
+}
+
+.title {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.375rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.subject {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+
+.address {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+}
+
+.control {
+  position: relative;
+  display: grid;
+}
+
+.input {
+  color: var(--text);
+}
+
+/* 16 px on a phone: anything smaller makes the browser zoom into the field. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .input {
+    font-size: 1rem;
+  }
+}
+
+.mono {
+  font-family: var(--font-mono), monospace;
+}
+
+.withEnd {
+  padding-right: 4.5rem;
+}
+
+.reveal {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 4rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: right;
+  cursor: pointer;
+}
+
+.reveal:hover {
+  color: var(--text);
+}
+
+.reveal:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.help {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.finding {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.finding svg {
+  margin-top: 2.5px;
+  color: var(--down);
+}
+
+.said:empty {
+  display: none;
+}
+
+.measure {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.figure {
+  color: var(--text-muted);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure[data-fits] .figure {
+  color: var(--text);
+}
+
+.tick {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  cursor: pointer;
+}
+
+.tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--text);
+  cursor: pointer;
+}
+
+.tick input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .tick {
+    min-height: 44px;
+    margin-block: -10px;
+  }
+}
+
+.submit {
+  gap: 8px;
+}
+
+.form > .submit {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.answers {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.answers > .said {
+  flex: 1 1 100%;
+  margin-bottom: 4px;
+}
+
+.answers > button {
+  flex: 1 1 8rem;
+}
+
+/* ---------- Photo ---------- */
+
+.photo {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.photoWords {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ---------- The added address: two joined nodes ---------- */
+
+.steps {
+  display: flex;
+  height: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.steps i {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.steps i + i {
+  margin-left: 28px;
+}
+
+.steps i + i::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  width: 28px;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.steps[data-now='1'] i:first-child,
+.steps[data-now='2'] i {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.steps[data-now='2'] i + i::before {
+  background: var(--accent);
+}
+
+/* ---------- The code: six places over one field ---------- */
+
+.code {
+  position: relative;
+  max-width: 19.5rem;
+}
+
+.codeInput {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  /* 16 px, so a phone does not zoom; the digits drawn are the places'. */
+  font-size: 1rem;
+  cursor: text;
+}
+
+/* One ring, on the place the next digit goes to. */
+.code .codeInput:focus-visible {
+  outline: none;
+}
+
+.codeInput::selection {
+  background: transparent;
+}
+
+.places {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.place {
+  display: flex;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--motion-fast) ease;
+}
+
+.place:not(:empty) {
+  border-color: var(--text);
+}
+
+.codeInput:focus ~ .places .place[data-next] {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.code[data-wrong] .place {
+  border-color: var(--down);
+}
+
+.again {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-block: -6px -8px;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .again {
+    margin-block: -8px -12px;
+  }
+}
+
+.sentAgain {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- The key: what the reader should know, in three rows ---------- */
+
+.providers {
+  --segmented-option-height: 36px;
+  --segmented-option-font-size: 13px;
+}
+
+@media (max-width: 47.99rem), (pointer: coarse) {
+  .providers {
+    --segmented-option-height: 44px;
+  }
+}
+
+.facts {
+  margin: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 9px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+@media (max-width: 30rem) {
+  .sheet {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 22rem) {
+  .sheet {
+    padding: 22px 18px 20px;
+  }
+
+  .places {
+    gap: 6px;
+  }
+
+  .facts > div {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .justSaved {
+    animation: none;
+  }
+
+  .spinner,
+  .turning {
+    animation-duration: 2.4s;
+  }
+
+  .place,
+  .text {
+    transition: none;
+  }
+}

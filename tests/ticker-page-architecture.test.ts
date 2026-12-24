@@ -541,6 +541,8 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   inOrder(ai, ['id="ask"', 'id="brief"'], 'AI Research')
   // A visitor without a session is not shown a plan.
   assert.match(ai, /access\.isSignedIn \?/)
+  // Nor is every paid plan called Pro: the name comes from the one helper, and a plan that stopped says so.
+  assert.match(ai, /meta=\{access\.lapsed \? `\$\{planName\(access\.plan\)\}, not active` : planName\(access\.plan\)\}/)
 
   const methodology = readRepoFile('components/stocks/StockMethodologyResearch.tsx')
   inOrder(methodology, ['id="evidence"', 'id="relationships"', 'id="data"', 'id="coverage"', 'id="limits"', 'id="assets"', 'id="disclosures"'], 'Methodology')

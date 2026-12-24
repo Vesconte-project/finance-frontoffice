@@ -25,9 +25,10 @@ type DialogProps = {
  * Modal dialog on the native `<dialog>` element.
  *
  * `showModal()` gives the browser's own focus containment, inert background,
- * top-layer stacking and Escape handling. On top of that: a click on the
- * backdrop closes, the shared scroll runtime is locked so the page behind
- * stays still and focus returns to the control that opened the dialog.
+ * top-layer stacking and Escape handling. On top of that: a press that begins
+ * and ends on the backdrop closes, the shared scroll runtime is locked so the
+ * page behind stays still and focus returns to the control that opened the
+ * dialog.
  *
  * Closing is immediate: the page behind stops being inert and gets focus back
  * at once, so the next key (a second Escape, a Tab) reaches it. The exit is a
@@ -46,6 +47,8 @@ export default function Dialog({
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  /** The press now being made began on the backdrop, and has not come up inside the panel. */
+  const onBackdrop = useRef(false)
   const { runtime } = useScrollRuntime()
 
   const requestClose = useCallback(() => {
@@ -95,9 +98,14 @@ export default function Dialog({
         if (event.target !== event.currentTarget) return
         handleClose()
       }}
+      // Only the backdrop reports the dialog itself as the target. A click does too when
+      // text is selected from a field to outside the panel, or the other way round: the
+      // browser gives it to what both ends share. So both ends are asked for.
+      onPointerDown={(event) => { onBackdrop.current = event.target === event.currentTarget }}
+      onPointerUp={(event) => { if (event.target !== event.currentTarget) onBackdrop.current = false }}
       onClick={(event) => {
-        // Only the backdrop reports the dialog itself as the target.
-        if (event.target === event.currentTarget) requestClose()
+        if (event.target === event.currentTarget && onBackdrop.current) requestClose()
+        onBackdrop.current = false
       }}
     >
       <div className={styles.panel}>

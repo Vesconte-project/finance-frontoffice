@@ -278,6 +278,12 @@ export function trackState(
 const INTERACTIVE_SELECTOR =
   'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="menuitem"], summary, input[type="submit"], input[type="button"]'
 
+/**
+ * What is never captured: a control that reports itself, and what is written in the reader's own
+ * words. The class is for what takes nothing else: the site's Dialog and what Clerk draws.
+ */
+const UNCAPTURED = '[data-analytics-ignore], .analytics-ignore'
+
 function elementLabel(element: Element): string {
   const explicit = element.getAttribute('data-analytics-id')
   if (explicit) return truncate(explicit, 80)
@@ -361,8 +367,7 @@ function handleDelegatedClick(event: MouseEvent): void {
 
     const control = target.closest(INTERACTIVE_SELECTOR)
     if (!control) return
-    if (control.getAttribute('data-analytics-ignore') !== null) return
-    if (control.closest('[data-analytics-ignore]')) return
+    if (control.closest(UNCAPTURED)) return
 
     const href = control.getAttribute('href')
     const isLink = control.tagName === 'A' && Boolean(href)
@@ -396,7 +401,7 @@ function handleSubmit(event: Event): void {
   try {
     const form = event.target
     if (!(form instanceof HTMLFormElement)) return
-    if (form.closest('[data-analytics-ignore]')) return
+    if (form.closest(UNCAPTURED)) return
 
     trackEvent('form_submit', {
       control: form.getAttribute('data-analytics-id') || form.getAttribute('name') || form.id || 'form',

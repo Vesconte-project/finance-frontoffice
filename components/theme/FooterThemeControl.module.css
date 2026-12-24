@@ -1,0 +1,6 @@
+/* Paper has no theme to choose. */
+@media print {
+  .footer {
+    display: none;
+  }
+}
