@@ -16,15 +16,17 @@ type PressButtonProps = TriggerProps & Readonly<{
   /** The dialog a failure opens. */
   failed: NoticeState
   about?: string
+  /** Where the focus goes when the press takes the button away: a selector (`useFocusAfterRemoval`). */
+  successor?: string
   children: ReactNode
 }>
 
 /** One press, one action, no question. A failure opens the site's error dialog, with the same press in it. */
-export default function PressButton({ part, act, said, saved, failed, about, children, ...trigger }: PressButtonProps) {
+export default function PressButton({ part, act, said, saved, failed, about, successor, children, ...trigger }: PressButtonProps) {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const action = useAccountAction()
   const sheet = useSheet()
-  const place = useFocusAfterRemoval(buttonRef)
+  const place = useFocusAfterRemoval(buttonRef, successor)
 
   async function press() {
     place.hold()

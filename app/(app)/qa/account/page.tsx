@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { ACCOUNT_SECTIONS, sectionHref } from '@/lib/account/model'
 import { ACCOUNT_STATE_NOTES, ACCOUNT_STATES } from '@/lib/qa/account-sample'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
-import { SAMPLE_CODE, TAKEN_EMAIL } from './fake-account'
+import { SAMPLE_CODE, SLOW_EMAIL, TAKEN_EMAIL } from './fake-account'
 import styles from './Gallery.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -49,7 +49,7 @@ export default function AccountGallery() {
       </ul>
       <ul className={styles.note}>
         <li>Made-up accounts. A reload starts again.</li>
-        <li>Code <code>{SAMPLE_CODE}</code> verifies an email. <code>{TAKEN_EMAIL}</code> is refused.</li>
+        <li>Code <code>{SAMPLE_CODE}</code> verifies an email. <code>{TAKEN_EMAIL}</code> is refused. <code>{SLOW_EMAIL}</code> becomes primary at the second try.</li>
         <li>An API key ending in <code>refused</code> is refused. One ending in <code>no-credit</code> has no credit.</li>
       </ul>
     </div>

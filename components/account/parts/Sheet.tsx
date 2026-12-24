@@ -49,9 +49,9 @@ export function useSheet(): SheetControl {
   return useMemo(() => ({ ...state, show, close, back, begin }), [state, show, close, back, begin])
 }
 
-/** The account action of a dialog: until it is answered, the control that opens the dialog opens this same one. */
-export function useSheetAction({ begin }: Pick<SheetControl, 'begin'>): ReturnType<typeof useAccountAction> {
-  const action = useAccountAction()
+/** The account action of a dialog: until it is answered, the control that opens the dialog opens this same one. `carried`: see `useAccountAction`. */
+export function useSheetAction({ begin }: Pick<SheetControl, 'begin'>, carried?: Parameters<typeof useAccountAction>[0]): ReturnType<typeof useAccountAction> {
+  const action = useAccountAction(carried)
   const { run } = action
   const runHere = useCallback<typeof run>(async (...args) => {
     const end = begin()
@@ -221,9 +221,10 @@ export function Said({ children }: { children?: ReactNode }) {
   )
 }
 
-export function SubmitButton({ pending, busyLabel, children }: { pending: boolean; busyLabel: string; children: ReactNode }) {
+export function SubmitButton({ ref, pending, busyLabel, children }: { ref?: Ref<HTMLButtonElement>; pending: boolean; busyLabel: string; children: ReactNode }) {
   return (
     <button
+      ref={ref}
       type="submit"
       className={cn(buttonClass({ variant: 'primary', size: 'md' }), styles.submit)}
       aria-disabled={pending || undefined}

@@ -70,8 +70,11 @@ export const ACCOUNT_COPY = {
   email: {
     add: 'Add email',
     addTitle: 'Add an email',
+    change: 'Change email',
+    changeTitle: 'Change your email',
     address: 'Email address',
     addressHelp: 'A 6-digit code goes to this address.',
+    noCode: 'Already verified. No code needed.',
     sendCode: 'Send code',
     sending: 'Sending',
     invalid: 'Write a full email address.',
@@ -91,6 +94,7 @@ export const ACCOUNT_COPY = {
     notSent: 'The code wasn’t sent. Send it again.',
     verified: 'Email verified',
     makePrimary: 'Make primary',
+    makingPrimary: 'Changing',
     madePrimary: 'Primary email changed',
     remove: 'Remove',
     removed: 'Email removed',
@@ -216,7 +220,7 @@ export const ACCOUNT_COPY = {
 export const ACCOUNT_DATA_COPY = {
   title: 'A copy of my data',
   action: 'Request my data',
-  line: 'Opens an email to {email} with your account ID.',
+  line: 'Opens an email to {email}, answered within one month.',
   subject: 'Send me my Vesconte data ({id})',
   body: 'Account ID: {id}',
 } as const

@@ -66,9 +66,9 @@ export function emailLabel(email: AccountEmail): string | null {
   return email.linked ? fromGoogle : null
 }
 
-/** What can be done to an address. A primary one stays until another takes its place; a linked one leaves with Google. */
-export function emailOptions(email: AccountEmail): Readonly<{ verify: boolean; makePrimary: boolean; remove: boolean }> {
-  return { verify: !email.verified, makePrimary: email.verified && !email.primary, remove: !email.primary && !email.linked }
+/** What can be done to an address. A primary one stays until another takes its place (`change`); a linked one leaves with Google. */
+export function emailOptions(email: AccountEmail): Readonly<{ verify: boolean; change: boolean; makePrimary: boolean; remove: boolean }> {
+  return { verify: !email.verified, change: email.primary, makePrimary: email.verified && !email.primary, remove: !email.primary && !email.linked }
 }
 
 /* ---------- Ways in ---------- */

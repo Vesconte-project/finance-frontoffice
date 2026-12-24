@@ -2023,11 +2023,11 @@ export const PROMPT_SURFACES: readonly PromptSurface[] = ['dialog', 'page', 'inl
  * Clerk's self-serve delete. Deleting the Clerk user alone left a paid plan
  * billing and the account's data in place, so the reader asks support.
  * `{email}` is the support address; the subject and body name the account ID
- * only. Budgets: title and button 1–3 words, the line one sentence. */
+ * only. One month to answer is what the GDPR asks. Budgets: title and button 1–3 words, the line one sentence. */
 export const ACCOUNT_DELETION_COPY = {
   title: 'Delete account',
   action: 'Request deletion',
-  line: 'Opens an email to {email} with your account ID.',
+  line: 'Opens an email to {email}, answered within one month.',
   subject: 'Delete my Vesconte account ({id})',
   body: 'Account ID: {id}',
 } as const

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import type { AccountActions, AccountEmail, AccountPerson, ActionResult } from '@/lib/account/model'
+import type { AccountActions, AccountEmail, AccountPerson, ActionRefusal, ActionResult } from '@/lib/account/model'
 import { ACCOUNT_COPY, fillCopy } from '@/lib/account/copy'
 import { CODE_LENGTH, codeDigits, emailOptions, emailProblem, findEmail } from '@/lib/account/facts'
 import CodeField from './CodeField'
@@ -10,6 +10,7 @@ import { useFocusAfterRemoval } from './focus'
 import PressButton from './PressButton'
 import { ConfirmSheet, Field, FormSheet, Said, SubmitButton, useSheet, useSheetAction, type SheetControl } from './Sheet'
 import Trigger, { type TriggerLook, type TriggerProps } from './Trigger'
+import { refusalError } from './useAccountAction'
 import styles from './Parts.module.css'
 
 const copy = ACCOUNT_COPY.email
@@ -40,7 +41,7 @@ type SentTo = Readonly<{ id: string; address: string }>
 
 function EmailAddSheet({ sheet, returnFocusRef, person, actions }: Opened & Pick<EmailAddDialogProps, 'person' | 'actions'>) {
   const [sentTo, setSentTo] = useState<SentTo | null>(null)
-  if (sentTo === null) return <AddressStep sheet={sheet} returnFocusRef={returnFocusRef} person={person} actions={actions} onSent={setSentTo} />
+  if (sentTo === null) return <AddressStep sheet={sheet} returnFocusRef={returnFocusRef} person={person} actions={actions} name="email-add" title={copy.addTitle} onSent={setSentTo} />
   return (
     <CodeStep
       sheet={sheet}
@@ -55,13 +56,110 @@ function EmailAddSheet({ sheet, returnFocusRef, person, actions }: Opened & Pick
   )
 }
 
-function AddressStep({ sheet, returnFocusRef, person, actions, onSent }: Opened & Pick<EmailAddDialogProps, 'person' | 'actions'> & { onSent: (sentTo: SentTo) => void }) {
+/* ---------- Change: the address, its code, and it takes the primary one's place ---------- */
+
+type EmailChangeDialogProps = TriggerProps & Readonly<{
+  person: Pick<AccountPerson, 'emails'>
+  actions: Pick<AccountActions, 'addEmail' | 'sendCode' | 'verifyEmail' | 'makePrimary'>
+}>
+
+/** The address before it stays on the account, with its own verbs: a change never closes a way in. */
+function EmailChangeDialog({ person, actions, ...trigger }: EmailChangeDialogProps) {
+  const sheet = useSheet()
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <Trigger ref={buttonRef} part="email-change" opens onPress={sheet.show} {...trigger}>{copy.change}</Trigger>
+      {sheet.session > 0 ? <EmailChangeSheet key={sheet.session} sheet={sheet} returnFocusRef={buttonRef} person={person} actions={actions} /> : null}
+    </>
+  )
+}
+
+function EmailChangeSheet({ sheet, returnFocusRef, person, actions }: Opened & Pick<EmailChangeDialogProps, 'person' | 'actions'>) {
+  const [sentTo, setSentTo] = useState<SentTo | null>(null)
+  // The code was right and only the change was refused: the code is spent, so the change is asked for alone.
+  const [refused, setRefused] = useState<ActionRefusal | null>(null)
+  if (sentTo === null) {
+    return <AddressStep sheet={sheet} returnFocusRef={returnFocusRef} person={person} actions={actions} name="email-change" title={copy.changeTitle} use={actions.makePrimary} onSent={setSentTo} />
+  }
+  if (refused) return <PrimaryStep sheet={sheet} returnFocusRef={returnFocusRef} sentTo={sentTo} refused={refused} actions={actions} />
+  return (
+    <CodeStep
+      sheet={sheet}
+      returnFocusRef={returnFocusRef}
+      title={copy.codeTitle}
+      step={2}
+      address={sentTo.address}
+      id={sentTo.id}
+      send={() => actions.sendCode(sentTo.id)}
+      verify={async (code) => {
+        const checked = await actions.verifyEmail(sentTo.id, code)
+        if (!checked.ok) return checked
+        const made = await actions.makePrimary(sentTo.id)
+        if (!made.ok) setRefused(made)
+        return made
+      }}
+      said={copy.madePrimary}
+    />
+  )
+}
+
+/** The address is verified and on the account; it only has to take the primary one's place. */
+function PrimaryStep({ sheet, returnFocusRef, sentTo, refused, actions }: Opened & Readonly<{ sentTo: SentTo; refused: ActionRefusal; actions: Pick<AccountActions, 'makePrimary'> }>) {
+  const action = useSheetAction(sheet, refusalError(refused))
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
+  // The code's field had the focus and is gone.
+  useEffect(() => {
+    buttonRef.current?.focus()
+  }, [])
+
+  async function submit() {
+    const outcome = await action.run(() => actions.makePrimary(sentTo.id), { said: copy.madePrimary, saved: { topic: 'email', id: sentTo.id } })
+    if (outcome === 'done') sheet.close()
+    if (outcome === 'error') sheet.back()
+  }
+
+  return (
+    <FormSheet name="email-primary" sheet={sheet} attempt={action.attempt} returnFocusRef={returnFocusRef} initialFocusRef={buttonRef} title={copy.verified} mark={<Steps now={2} />} subject={<span className={styles.address}>{sentTo.address}</span>} onSubmit={() => void submit()}>
+      <Said>{action.error?.message}</Said>
+      <SubmitButton ref={buttonRef} pending={action.pending} busyLabel={copy.makingPrimary}>{copy.makePrimary}</SubmitButton>
+    </FormSheet>
+  )
+}
+
+type AddressStepProps = Opened & Pick<EmailAddDialogProps, 'person' | 'actions'> & Readonly<{
+  name: string
+  title: string
+  /** What to do with an address the account already has and verified. Without it, that address is refused. */
+  use?: (emailId: string) => Promise<ActionResult>
+  onSent: (sentTo: SentTo) => void
+}>
+
+function AddressStep({ sheet, returnFocusRef, person, actions, name, title, use, onSent }: AddressStepProps) {
   const action = useSheetAction(sheet)
   const addressRef = useRef<HTMLInputElement>(null)
   const wrong = action.error?.field === 'email' ? action.error.message : null
+  // The address typed so far is one of the account's own and needs no code: the button and the line say so.
+  const [ready, setReady] = useState(false)
+  const verifiedAs = (address: string) => {
+    const known = findEmail(person, address)
+    return known?.verified && !known.primary ? known.id : null
+  }
 
   async function send() {
     const address = addressRef.current?.value.trim() ?? ''
+    const known = findEmail(person, address)
+    const usable = use ? verifiedAs(address) : null
+    if (use && usable) {
+      const outcome = await action.run(() => use(usable), { said: copy.madePrimary, saved: { topic: 'email', id: usable } })
+      if (outcome === 'done') sheet.close()
+      if (outcome === 'error') {
+        sheet.back()
+        addressRef.current?.focus()
+      }
+      return
+    }
     const problem = emailProblem(address, person)
     if (problem) {
       action.refuse('email', problem)
@@ -69,7 +167,7 @@ function AddressStep({ sheet, returnFocusRef, person, actions, onSent }: Opened 
       return
     }
     // Added before and never verified: only the code is missing, and one sent a moment ago still counts.
-    let id = findEmail(person, address)?.id ?? null
+    let id = known?.id ?? null
     if (id && secondsToWait(address) > 0) return onSent({ id, address })
     const outcome = await action.run(async () => {
       if (id) return actions.sendCode(id)
@@ -88,10 +186,10 @@ function AddressStep({ sheet, returnFocusRef, person, actions, onSent }: Opened 
   }
 
   return (
-    <FormSheet name="email-add" sheet={sheet} attempt={action.attempt} returnFocusRef={returnFocusRef} initialFocusRef={addressRef} title={copy.addTitle} mark={<Steps now={1} />} onSubmit={() => void send()}>
-      <Field ref={addressRef} label={copy.address} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required busy={action.pending} error={wrong} help={copy.addressHelp} onChange={() => { if (action.error) action.reset() }} />
+    <FormSheet name={name} sheet={sheet} attempt={action.attempt} returnFocusRef={returnFocusRef} initialFocusRef={addressRef} title={title} mark={<Steps now={1} />} onSubmit={() => void send()}>
+      <Field ref={addressRef} label={copy.address} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required busy={action.pending} error={wrong} help={ready ? copy.noCode : copy.addressHelp} onChange={(event) => { setReady(Boolean(use && verifiedAs(event.target.value))); if (action.error) action.reset() }} />
       <Said>{wrong ? null : action.error?.message}</Said>
-      <SubmitButton pending={action.pending} busyLabel={copy.sending}>{copy.sendCode}</SubmitButton>
+      <SubmitButton pending={action.pending} busyLabel={ready ? copy.makingPrimary : copy.sending}>{ready ? copy.makePrimary : copy.sendCode}</SubmitButton>
     </FormSheet>
   )
 }
@@ -126,7 +224,7 @@ function EmailVerifyDialog({ email, actions, ...trigger }: EmailVerifyDialogProp
           key={sheet.session}
           sheet={sheet}
           returnFocusRef={buttonRef}
-              title={copy.verifyTitle}
+          title={copy.verifyTitle}
           address={email.address}
           id={email.id}
           send={() => actions.sendCode(email.id)}
@@ -137,13 +235,15 @@ function EmailVerifyDialog({ email, actions, ...trigger }: EmailVerifyDialogProp
   )
 }
 
-function CodeStep({ sheet, returnFocusRef, title, step, id, address, send, verify }: Opened & Readonly<{
+function CodeStep({ sheet, returnFocusRef, title, step, id, address, send, verify, said = copy.verified }: Opened & Readonly<{
   title: string
   step?: 2
   id: string
   address: string
   send: () => Promise<ActionResult>
   verify: (code: string) => Promise<ActionResult>
+  /** Said when it goes through. */
+  said?: string
 }>) {
   const check = useSheetAction(sheet)
   const sending = useSheetAction(sheet)
@@ -194,7 +294,7 @@ function CodeStep({ sheet, returnFocusRef, title, step, id, address, send, verif
       return
     }
     place.hold()
-    const outcome = await check.run(() => verify(code), { said: copy.verified, saved: { topic: 'email', id } })
+    const outcome = await check.run(() => verify(code), { said, saved: { topic: 'email', id } })
     if (outcome === 'done') sheet.close()
     else if (outcome !== 'ignored') place.release()
     if (outcome === 'error') {
@@ -243,19 +343,20 @@ function CodeStep({ sheet, returnFocusRef, title, step, id, address, send, verif
 
 type EmailActionsProps = Readonly<{
   email: AccountEmail
-  actions: Pick<AccountActions, 'sendCode' | 'verifyEmail' | 'makePrimary' | 'removeEmail'>
+  person: Pick<AccountPerson, 'emails'>
+  actions: Pick<AccountActions, 'addEmail' | 'sendCode' | 'verifyEmail' | 'makePrimary' | 'removeEmail'>
   look?: TriggerLook
 }>
 
-/** The verbs an address has now, in one group: Verify, Make primary, Remove. Nothing when it has none. */
-export function EmailActions({ email, actions, look = 'ghost' }: EmailActionsProps) {
+/** The verbs an address has now, in one group: Verify, Change email, Make primary, Remove. Every address has one or more. */
+export function EmailActions({ email, person, actions, look = 'ghost' }: EmailActionsProps) {
   const can = emailOptions(email)
-  if (!can.verify && !can.makePrimary && !can.remove) return null
   return (
     <span className={styles.group} data-account-part="email-actions">
       {can.verify ? <EmailVerifyDialog email={email} actions={actions} look={look} /> : null}
+      {can.change ? <EmailChangeDialog person={person} actions={actions} look={look} /> : null}
       {can.makePrimary ? (
-        <PressButton part="email-primary" about={email.address} act={() => actions.makePrimary(email.id)} said={copy.madePrimary} saved={{ topic: 'email', id: email.id }} failed="account.primary.failed" look={look}>
+        <PressButton part="email-primary" about={email.address} successor='[data-account-part="email-change"]' act={() => actions.makePrimary(email.id)} said={copy.madePrimary} saved={{ topic: 'email', id: email.id }} failed="account.primary.failed" look={look}>
           {copy.makePrimary}
         </PressButton>
       ) : null}

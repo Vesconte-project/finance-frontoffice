@@ -31,6 +31,8 @@ const field = (name: ActionField, message: string): ActionRefusal => ({ ok: fals
 /** Passwords and an address that only a server can refuse. */
 const LEAKED_PASSWORDS = new Set(['password', 'password1', '12345678', 'qwertyuiop'])
 export const TAKEN_EMAIL = 'taken@example.com'
+/** It verifies, and the first try to make it primary is refused. */
+export const SLOW_EMAIL = 'second-try@example.com'
 const KEY_PREFIX = { anthropic: 'sk-ant-', openai: 'sk-', xai: 'xai-' } as const
 
 const values = <T>(read: Read<readonly T[]>): readonly T[] => (read.status === 'ready' ? read.value : [])
@@ -40,6 +42,7 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
   const listeners = new Set<() => void>()
   let model = accountSample(state)
   let added = 0
+  let refusedOnce = false
 
   const change = (next: Partial<AccountModel>): ActionResult => {
     model = { ...model, ...next }
@@ -111,8 +114,14 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
     sendCode: (id) => onEmail(id, (email) => (email.verified ? FAILED : OK)),
     verifyEmail: (id, code) => onEmail(id, () =>
       code.replace(/\s/g, '') === SAMPLE_CODE ? verify(id) : field('code', 'That code is not right. Check the newest email.')),
-    makePrimary: (id) => onEmail(id, (email) =>
-      email.verified ? setEmails(model.person.emails.map((other) => ({ ...other, primary: other.id === id }))) : field('email', 'Verify this address first.')),
+    makePrimary: (id) => onEmail(id, (email) => {
+      if (!email.verified) return field('email', 'Verify this address first.')
+      if (email.address === SLOW_EMAIL && !refusedOnce) {
+        refusedOnce = true
+        return FAILED
+      }
+      return setEmails(model.person.emails.map((other) => ({ ...other, primary: other.id === id })))
+    }),
     removeEmail: (id) => onEmail(id, (email) => {
       if (email.primary) return field('email', 'Make another address primary first.')
       if (email.linked) return field('email', 'This address leaves when you unlink Google.')

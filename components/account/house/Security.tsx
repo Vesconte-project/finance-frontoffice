@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
 import Skeleton from '@/components/ui/Skeleton'
 import { AccountPrompt, Address, DeviceSignOut, EmailActions, EmailAddDialog, GoogleActions, JustSaved, PasswordDialog, SignOutOthers, useRetry } from '@/components/account/parts'
-import { day, deviceFacts, emailLabel, emailOptions, orderDevices, primaryEmail, signInFacts } from '@/lib/account/facts'
+import { day, deviceFacts, emailLabel, orderDevices, primaryEmail, signInFacts } from '@/lib/account/facts'
 import { ACCOUNT_COPY } from '@/lib/account/copy'
 import type { AccountActions, AccountDevice, AccountModel } from '@/lib/account/model'
 import { MISSING_REASON } from '@/lib/missing-value'
@@ -77,14 +77,14 @@ function WaysIn({ person, signIn, options, facts, actions }: Pick<AccountModel, 
       <ul className={rows.rows} aria-label="Email addresses">
         {person.emails.map((address) => {
           const label = emailLabel(address)
-          const can = emailOptions(address)
           return (
-            <li key={address.id} className={rows.row} data-verbs={can.verify || can.makePrimary || can.remove ? 'under' : undefined}>
+            // The primary address keeps its row, and with it the dialog that changes it while it is open.
+            <li key={address.primary ? 'primary' : address.id} className={rows.row} data-verbs="under">
               <div className={rows.words}>
                 <span className={rows.code}><Address address={address.address} /></span>
                 <span className={cn(rows.note, !address.verified && rows.waits)}><JustSaved topic="email" id={address.id}>{label ?? 'Verified'}</JustSaved></span>
               </div>
-              <EmailActions email={address} actions={actions} look="text" />
+              <EmailActions email={address} person={person} actions={actions} look="text" />
             </li>
           )
         })}

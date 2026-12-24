@@ -23,7 +23,7 @@ test('the request is an email to support naming the account ID and nothing else'
   assert.deepEqual([...url.searchParams.keys()], ['subject', 'body'])
   assert.equal(url.searchParams.get('subject'), 'Delete my Vesconte account (user_3MsWg4kVAkB2Ra53zPq1ToKDiVL)')
   assert.equal(url.searchParams.get('body'), 'Account ID: user_3MsWg4kVAkB2Ra53zPq1ToKDiVL')
-  assert.equal(request.line, `Opens an email to ${CONTACT_EMAIL} with your account ID.`)
+  assert.equal(request.line, `Opens an email to ${CONTACT_EMAIL}, answered within one month.`)
 })
 
 test('an ID that is not a Clerk user ID is left out, never written into the email', () => {

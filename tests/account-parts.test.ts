@@ -43,7 +43,7 @@ test('every dialog that acts binds its action to its opening', () => {
   for (const [file, source] of acting) {
     assert.match(source, /useSheetAction\(sheet\)/, file)
     // Only `useSheetAction` itself runs one that no opening knows of.
-    assert.equal(source.match(/= useAccountAction\(\)/g)?.length ?? 0, file.endsWith('/Sheet.tsx') ? 1 : 0, file)
+    assert.equal(source.match(/= useAccountAction\(/g)?.length ?? 0, file.endsWith('/Sheet.tsx') ? 1 : 0, file)
   }
 })
 

@@ -114,9 +114,9 @@ test('an address carries one mark and only the verbs it can answer', () => {
   assert.equal(emailLabel(email('a@example.com', { linked: true })), 'From Google')
   assert.equal(emailLabel(email('a@example.com', { verified: false })), 'Not verified')
   assert.equal(emailLabel(email('a@example.com', { primary: true, verified: false })), 'Primary, not verified')
-  assert.deepEqual(emailOptions(email('a@example.com', { primary: true })), { verify: false, makePrimary: false, remove: false })
-  assert.deepEqual(emailOptions(email('a@example.com', { linked: true })), { verify: false, makePrimary: true, remove: false })
-  assert.deepEqual(emailOptions(email('a@example.com', { verified: false })), { verify: true, makePrimary: false, remove: true })
+  assert.deepEqual(emailOptions(email('a@example.com', { primary: true })), { verify: false, change: true, makePrimary: false, remove: false })
+  assert.deepEqual(emailOptions(email('a@example.com', { linked: true })), { verify: false, change: false, makePrimary: true, remove: false })
+  assert.deepEqual(emailOptions(email('a@example.com', { verified: false })), { verify: true, change: false, makePrimary: false, remove: true })
 })
 
 test('the ways in say what signs the reader in', () => {
@@ -195,7 +195,7 @@ test('both requests are an email to support with the account ID and nothing else
   assert.equal(url.pathname, CONTACT_EMAIL)
   assert.deepEqual([...url.searchParams.entries()], [['subject', `Send me my Vesconte data (${id})`], ['body', `Account ID: ${id}`]])
   assert.equal(data.title, 'A copy of my data')
-  assert.equal(data.line, `Opens an email to ${CONTACT_EMAIL} with your account ID.`)
+  assert.equal(data.line, `Opens an email to ${CONTACT_EMAIL}, answered within one month.`)
   for (const wrong of [null, undefined, '', 'user_', 'user_abc&cc=x@y.z', 'sess_1']) {
     assert.equal(accountDataRequest(wrong).href, `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Send me my Vesconte data')}`)
   }

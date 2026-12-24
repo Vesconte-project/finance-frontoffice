@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ActionField, ActionResult } from '@/lib/account/model'
+import type { ActionField, ActionRefusal, ActionResult } from '@/lib/account/model'
 import { ACCOUNT_COPY } from '@/lib/account/copy'
 import { announce, prepareAnnouncements } from './announce'
 import { markSaved, type SavedAbout } from './saved'
@@ -36,20 +36,28 @@ type AccountActionWords = Readonly<{
 
 const IDLE: AccountActionState = { pending: false, error: null, done: false, attempt: null }
 
+/** What a refusal says to the reader; nothing when they closed the identity check themselves. */
+export function refusalError(refusal: ActionRefusal, failedText: string = ACCOUNT_COPY.failed): AccountActionError | null {
+  if (refusal.reason === 'cancelled') return null
+  if (refusal.reason === 'field') return { field: refusal.field, reason: 'field', message: refusal.message }
+  return { field: null, reason: refusal.reason, message: refusal.reason === 'limited' ? ACCOUNT_COPY.limited : failedText }
+}
+
 /** One count for every action of the page: a dialog with two of them can tell their presses apart. */
 let presses = 0
 
 /**
  * Runs one account action at a time. A second press while the first is pending does nothing;
  * `cancelled` leaves no trace; everything else is said once, politely, to a screen reader.
+ * `carried` is a refusal from the step before, shown until the next press.
  */
-export function useAccountAction(): AccountActionState & Readonly<{
+export function useAccountAction(carried: AccountActionError | null = null): AccountActionState & Readonly<{
   run(action: () => Promise<ActionResult>, words?: AccountActionWords): Promise<AccountActionOutcome>
   /** A finding of the form's own, shown where the server's answer would be. */
   refuse(field: ActionField, message: string): void
   reset(): void
 }> {
-  const [state, setState] = useState<AccountActionState>(IDLE)
+  const [state, setState] = useState<AccountActionState>({ ...IDLE, error: carried })
   const busy = useRef(false)
 
   useEffect(prepareAnnouncements, [])
@@ -75,15 +83,9 @@ export function useAccountAction(): AccountActionState & Readonly<{
       }
       return 'done'
     }
-    if (result.reason === 'cancelled') {
-      setState(IDLE)
-      return 'cancelled'
-    }
-    const error: AccountActionError = result.reason === 'field'
-      ? { field: result.field, reason: 'field', message: result.message }
-      : { field: null, reason: result.reason, message: result.reason === 'limited' ? ACCOUNT_COPY.limited : words.failedText ?? ACCOUNT_COPY.failed }
+    const error = refusalError(result, words.failedText)
     setState({ ...IDLE, error })
-    return 'error'
+    return error ? 'error' : 'cancelled'
   }, [])
 
   const refuse = useCallback((field: ActionField, message: string) => setState({ ...IDLE, error: { field, reason: 'field', message } }), [])

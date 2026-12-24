@@ -126,19 +126,21 @@
     gap: 12px;
   }
 
+  /* The verb stands beside the title while both fit, and under it with larger text. */
   .caption {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
   }
 
-  .others {
-    grid-row: 1;
-    grid-column: 2;
+  .others.others {
+    text-align: left;
+    white-space: normal;
   }
 
   /* The scale stands under the title, over the first row's days. */
   .scale {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    flex: 1 0 100%;
+    order: 1;
     padding-bottom: 6px;
   }
 
