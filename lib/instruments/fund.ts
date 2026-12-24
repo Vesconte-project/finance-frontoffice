@@ -1,6 +1,6 @@
 import type { ColumnItem, ColumnSeries } from './charts-rows'
 import type { DatedFrame, RiverFlow, RiverNode, RiverStage, StreamPart, StreamPoint, TreemapGroup } from './charts'
-import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanPeriod, SpanStop, TraitStrip } from './charts-funds'
+import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, SpanGrouping, SpanPeriod, SpanStop } from './charts-funds'
 import type { EventLane, LaneEvent, ScatterAxis } from './charts-time'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
@@ -111,40 +111,59 @@ export type FundThrough = {
 /** `data` is null when no other fund shares enough to be called close. */
 export type FundOverlap = { data: OverlapData | null; /** How many were compared. */ compared: number; /** What counts as close, in percent. */ floor: number }
 
+/** Where each $100 in the fund goes: to its largest companies, their sectors and the countries of the filing; for bonds, to their kinds and countries. */
+export type FundRiver = {
+  list: FundList
+  stages: readonly RiverStage[]
+  nodes: readonly RiverNode[]
+  flows: readonly RiverFlow[]
+  /** The name followed when the page opens. */
+  start: string
+  /** How much of the fund has a sector, in percent, and whether that is enough to draw them. Null for bonds, which have none. */
+  sectors: { share: number; drawn: boolean } | null
+  owed: FundMap['owed']
+}
+
 export type Factor = {
   key: string
   name: string
-  href?: string
+  /** The fund it is measured by. */
+  code: string
+  href: string
   axis: ScatterAxis
-  /** Its move in each week, in the order of `weeks`. */
-  moves: readonly number[]
-  /** How closely they moved together, −1 to 1, by window. */
-  link: Readonly<Record<string, number>>
+  /** How closely the two moved together, −1 to 1, and over how many weeks, by window. A window its prices do not cover is left out. */
+  link: Readonly<Record<string, { tie: number; weeks: number }>>
+  /** The moves of both in every week they have in common. */
+  weeks: { dates: readonly InstrumentDate[]; own: readonly number[]; other: readonly number[] }
   /** The same link over the year before each date, with the range it could lie in. */
   through: { series: InstrumentSeries; range: readonly { date: InstrumentDate; low: number; high: number }[] }
 }
 
-export type FundExposure = {
-  /** "Earns in" and "Based in"; `start` is the name followed when the page opens. */
-  start: string
-  paths: readonly { key: string; label: string; stages: readonly RiverStage[]; nodes: readonly RiverNode[]; flows: readonly RiverFlow[] }[]
-  link: { weeks: readonly InstrumentDate[]; own: readonly number[]; ownAxis: ScatterAxis; windows: readonly { key: string; label: string; weeks: number }[]; factors: readonly Factor[] }
-  /** By currency, then share class. */
-  currency: Readonly<Record<string, readonly { key: string; label: string; series: readonly ColumnSeries[]; columns: readonly ColumnItem[] }[]>>
-  traits: { strips: readonly TraitStrip[]; own: { key: string; name: string }; others: readonly { key: string; name: string }[] }
+export type FundLinks = { ownAxis: ScatterAxis; windows: readonly { key: string; label: string }[]; factors: readonly Factor[]; /** What the weekly moves count: "with payouts, in euros". */ basis: string }
+
+/** What moves it, from prices. Each part is null when nothing of it is known. */
+export type FundMoves = {
+  link: FundLinks | null
+  /** Its return by year and what the exchange rate added, by currency, the reader's first. */
+  currency: { series: readonly ColumnSeries[]; /** The year still running, and the last day it counts. */ open: { year: number; to: InstrumentDate } | null; views: readonly { key: string; label: string; totalLabel: string; columns: readonly ColumnItem[] }[] } | null
 }
 
 export type FundIncome = {
-  /** What it paid in the last year, and that beside its price today. */
-  lead: { share: number; year: number; ofPrice: number }
   currency: string
-  /** Where the money came from in the last full year. A fund whose mix varies needs a chart in its place. */
-  dividends: { share: number; year: number }
-  /** Per share, and in percent of the year's average price. */
-  yearly: readonly { key: string; label: string; unit: InstrumentUnit; series: readonly ColumnSeries[]; columns: readonly ColumnItem[]; lineLabel: string }[]
-  /** One range for each first year. */
-  capital: HistoryView
-  next: { quarters: readonly PayoutQuarter[]; today: InstrumentDate }
+  /** Null when no year of it is known. */
+  yearly: {
+    /** What it paid in the last whole year. */
+    lead: { share: number; year: number } | null
+    /** Per share, and per 100. */
+    sizes: readonly { key: string; label: string; columns: readonly ColumnItem[] }[]
+    series: readonly ColumnSeries[]
+    /** The year still running, and the last day it counts. */
+    open: { year: number; to: InstrumentDate } | null
+    /** Years whose payouts could not be confirmed. */
+    unsaid: readonly number[]
+  } | null
+  /** The value of one share, with and without what it paid. */
+  capital: HistoryView | null
 }
 
 /* ---------- An index ---------- */

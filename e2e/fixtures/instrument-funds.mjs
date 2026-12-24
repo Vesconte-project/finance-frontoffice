@@ -3,14 +3,14 @@
  * fund page. This is not production data and must never be imported by application code.
  *
  * The shapes follow finance-backend's `/v1/instruments/{id}/members`, `/members/history`, `/overlap`,
- * `/related` and `/study` (`docs/api-contract.json`), read by `lib/instruments/fund-reader.ts`.
+ * `/related`, `/study`, `/exposure` and `/income` (`docs/api-contract.json`), read by `lib/instruments/fund-reader.ts`.
  *
  * QAFLC  shares: 1,230 holdings over two pages, two contracts, one of them of unknown size, prices of 12 years.
- * QAFLB  bonds: 24 of them on four dates, and a cash fund.
+ * QAFLB  bonds: 24 of them on four dates, and a cash fund, all of one country. It pays once a year, and what it paid in 2022 cannot be confirmed.
  * QAFNP  QAFLC's holdings; its prices are refused (409).
  * QAFNL  a fund with no list: it keeps the company page.
  * QAFLM  its holdings came once; from the second read on, the reader is over the limit (429).
- * QAFOW  owes more than it owns in one country and in cash, stands by country, and has prices in dollars only (422).
+ * QAFOW  never paid; owes more than it owns in one country and in cash, stands by country, and has prices in dollars only (422).
  * QAFUN  a fund of the search list whose holdings do not come (500).
  * QAFMI  its holdings are here and its prices are missing.
  * QAFIS  bonds of 60 issuers in three kinds, two issuers with one name, and a cash fund.
@@ -184,13 +184,50 @@ function study(id, currency) {
   } }
 }
 
+/** Weeks to the last day, oldest first. */
+const weeksOf = (count) => Array.from({ length: count }, (_, index) => dayBefore(LAST, (count - 1 - index) * 7))
+/** How it moved with others and what the exchange rate did. QAFXC's prices are of two years, so it has no longer window. */
+function exposure(id, currency) {
+  const others = [['SPY', 'Qa Tracker of 500', 0.9, 520], ['TLT', 'Qa Tracker of Bonds', -0.4, 520], ['QAFXC', nameOf('QAFXC'), 0.2, 104]].filter(([other]) => other !== id)
+  const effect = (code, turn) => ({ currency: code, years: Array.from({ length: 10 }, (_, index) => { const own = round(8 + Math.sin(index) * 14, 1), rate = round(Math.cos(index + turn) * 5, 1); return { year: 2017 + index, own, effect: rate, total: round(own + rate, 1), to: index === 9 ? LAST : null } }) })
+  return { status: 200, body: {
+    instrument: instrument(id), traded: 'USD', currency, missing: null,
+    others: others.map(([other, name, tie, count]) => {
+      const dates = weeksOf(count), own = dates.map((_, index) => round(Math.sin(index * 1.7) * 2, 2))
+      return {
+        instrument: { id: other, kind: 'fund', name },
+        windows: [['1Y', 52], ['3Y', 156], ['10Y', 520]].filter(([, weeks]) => weeks <= count).map(([key, weeks], index) => ({ key, tie: round(tie - index * 0.05, 3), weeks })),
+        through: dates.filter((_, index) => index >= 51 && (count - 1 - index) % 4 === 0).map((date, index) => { const at = round(tie * (0.8 + 0.2 * Math.sin(index / 9)), 3); return { date, tie: at, low: round(at - 0.12, 3), high: round(Math.min(1, at + 0.09), 3) } }),
+        weeks: { dates, own, other: own.map((move, index) => round(move * tie + Math.cos(index * 2.3), 2)) },
+      }
+    }),
+    effects: [effect('EUR', 0), effect('GBP', 1), effect('JPY', 2)].sort((a, b) => Number(b.currency === currency) - Number(a.currency === currency)),
+  } }
+}
+
+/** What one share was paid: each quarter, or each December for the bonds. */
+function income(id, currency) {
+  const rate = RATE[currency], none = { instrument: instrument(id), currency, missing: null, years: [], ranges: [] }
+  if (id === 'QAFOW') return { status: 200, body: none }
+  const paid = (year, quarter) => (id === 'QAFLB' ? (quarter === 3 ? 1.2 : null) : year === 2026 && quarter === 3 ? null : round((0.4 + (year - 2017) * 0.03 + quarter * 0.01) * rate, 4))
+  const years = Array.from({ length: 10 }, (_, index) => 2017 + index).map((year) => {
+    const quarters = [0, 1, 2, 3].map((quarter) => paid(year, quarter)), unsaid = id === 'QAFLB' && year === 2022
+    return { year, quarters: unsaid ? [null, null, null, null] : quarters, total: unsaid ? null : round(add(quarters.filter((amount) => amount !== null)), 4), to: year === 2026 ? LAST : null }
+  })
+  return { status: 200, body: { ...none, years, ranges: [['1Y', 365], ['5Y', 1826], ['10Y', 3652], ['All', 4380]].filter(([key]) => id !== 'QAFLB' || key === '1Y' || key === 'All').map(([key, ago]) => {
+    const all = id === 'QAFLB' && key === 'All' ? 1200 : ago, points = Array.from({ length: 120 }, (_, index) => { const price = (60 + index * 0.3 + Math.sin(index / 6) * 4) * rate; return { date: dayBefore(LAST, Math.round((all * (119 - index)) / 119)), price: round(price, 4), collected: round(price + (index / 119) * (all / 365) * 1.8 * rate, 4) } })
+    const change = (name) => round((points.at(-1)[name] / points[0][name] - 1) * 100, 2)
+    return { key, from: points[0].date, to: LAST, changes: { price: change('price'), collected: change('collected') }, points }
+  }) } }
+}
+
 /** The rows of the search list for these funds, in the registry's shape. */
 export const instrumentFundRows = () => FUNDS.map(({ id, name, line }) => ({ id, kind: 'fund', name, line, exchange: 'FIXTURE', currency: 'USD', hasSignals: false }))
 
 let busyReads = 0
 /** The answer to `/v1/instruments/{id}/…`, or null for a path that is not one of a fund's. */
 export function instrumentFundFixture(path, search = new URLSearchParams()) {
-  const [, asked, end] = /^\/v1\/instruments\/([^/]+)\/(members|members\/history|overlap|related|study)$/.exec(path) ?? []
+  const [, asked, end] = /^\/v1\/instruments\/([^/]+)\/(members|members\/history|overlap|related|study|exposure|income)$/.exec(path) ?? []
   if (!asked) return null
   const id = decodeURIComponent(asked).toUpperCase(), currency = search.get('currency') ?? 'USD'
   if (id === 'QAFNL' && end === 'members') return { status: 200, body: { instrument: instrument(id), dates: [], list: null } }
@@ -201,7 +238,9 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   if (end === 'members/history') return history(id)
   if (end === 'overlap') return overlap(id)
   if (id === 'QAFNP') return { status: 409, body: { detail: 'prices_refused' } }
+  if (id === 'QAFMI' && end === 'exposure') return { status: 200, body: { instrument: instrument(id), traded: 'USD', currency, missing: null, others: [], effects: [] } }
+  if (id === 'QAFMI' && end === 'income') return { status: 200, body: { instrument: instrument(id), currency, missing: null, years: [], ranges: [] } }
   if (id === 'QAFMI') return { status: 200, body: end === 'study' ? { ...study(id, currency).body, value: null, missing: 'no_prices', change: null, unit: null, series: [], ranges: [], measures: [] } : { ...related(id, currency).body, own: null, peers: [] } }
   if (!RATE[currency] || (id === 'QAFOW' && currency !== 'USD')) return { status: 422, body: { detail: 'unsupported_currency' } }
-  return end === 'related' ? related(id, currency) : study(id, currency)
+  return { related, study, exposure, income }[end](id, currency)
 }

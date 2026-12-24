@@ -45,7 +45,7 @@ function load(file) {
 
 const { Exposure, Holdings, Income, Overview } = load('components/instruments/pages/fund-tabs.tsx')
 const read = load('lib/instruments/fund-reader.ts')
-const { EXPOSURE, INCOME, SIMILAR } = load('tests/fixtures/fund-tabs.ts')
+const { SIMILAR } = load('tests/fixtures/fund-tabs.ts')
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), REFUSED = settled({ state: 'refused' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
@@ -120,11 +120,46 @@ test('a fund without prices says so where its growth stands, and one fund compar
   assert.match(textOf(one), /The one other fund compared shares less than 5% with QAFLB\./)
 })
 
-test('the parts that wait for figures still draw them', () => {
+test('the part that waits for figures still draws them', () => {
   const cost = textOf(draw(Overview, overviewOf('QAFLC', { similar: SIMILAR })))
   for (const words of ['Cost and size', 'Yearly cost', 'Qa World Leaders']) assert.ok(cost.includes(words), words)
-  const exposure = textOf(draw(Exposure, { exposure: EXPOSURE }))
-  for (const words of ['Exposure per $100', 'Qa Technology', 'Correlation', 'Qa Oil', 'Fund profile', 'Company size', 'Currency effect']) assert.ok(exposure.includes(words), words)
-  const income = textOf(draw(Income, { income: INCOME }))
-  for (const words of ['Payouts by year', '$2.40', '91% came from dividends in 2025', 'Value and payouts', 'Next payout', 'Paid 29.0¢ on Dec 15, 2026']) assert.ok(income.includes(words), words)
+})
+
+const exposureOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, river: ready(read.readMembers(answer(id, 'members'), id, today).river), moves: ready(read.readMoves(answer(id, 'exposure'), id)), ...other })
+const incomeOf = (id) => ({ code: id, page: `/stocks/${id}`, income: ready(read.readIncome(answer(id, 'income'), id).income) })
+
+test('exposure says how much of the fund has a sector, and draws only what is known', () => {
+  const shares = draw(Exposure, exposureOf('QAFLC')), text = textOf(shares)
+  assert.deepEqual(headings(shares), ['Exposure per $100', 'Correlation', 'Currency effect'])
+  assert.match(text, /Sectors are known for \d\d\.\d% of the fund\. As of Sep 30, 2026 , from the fund’s filing \. Countries are those in the filing/)
+  assert.match(text, /Weekly moves, with payouts, in US dollars/)
+  assert.match(text, /2026 goes to Dec 18, 2026 \. Only the currency the fund trades in is counted/)
+  // One country and no sector: the first block is what it moved with.
+  assert.deepEqual(headings(draw(Exposure, exposureOf('QAFLB'))), ['Correlation', 'Currency effect'])
+  assert.deepEqual(headings(draw(Exposure, exposureOf('QAFMI'))), ['Exposure per $100'])
+  const few = exposureOf('QAFLC'), known = few.river.settled.data
+  known.sectors = { share: 12, drawn: false }
+  assert.match(textOf(draw(Exposure, few)), /Sectors are known for only 12\.0% of the fund, so they are left out\./)
+  known.sectors = { share: 0.01, drawn: false }
+  assert.match(textOf(draw(Exposure, few)), /Sectors are not known\. As of/)
+})
+
+test('income leads with the last whole year, and says how far the open one goes', () => {
+  const page = draw(Income, incomeOf('QAFLC')), text = textOf(page)
+  assert.deepEqual(headings(page), ['Payouts by year', 'Value and payouts'])
+  assert.match(text, /\$2\.62 a share in 2025/)
+  assert.match(text, /2026 goes to Dec 18, 2026 \. A payout counts on the first day the share trades without it\./)
+  assert.match(text, /With payouts as cash \+/)
+  assert.doesNotMatch(text, /Next payout|[Yy]ield|came from dividends/)
+  assert.match(textOf(draw(Income, incomeOf('QAFLB'))), /Payouts of 2022 are not confirmed\./)
+  assert.match(textOf(draw(Income, incomeOf('QAFOW'))), /No payouts of QAFOW are known\./)
+})
+
+test('both tabs say each way an answer can fail once, and keep what came', () => {
+  for (const page of [draw(Exposure, exposureOf('QAFLC', { river: LIMIT, moves: LIMIT })), draw(Income, { ...incomeOf('QAFLC'), income: LIMIT })]) assert.equal(textOf(page).match(/in about 4 minutes/g).length, 1)
+  for (const state of [FAILED, REFUSED]) {
+    const exposure = draw(Exposure, exposureOf('QAFLC', { moves: state })), income = textOf(draw(Income, { ...incomeOf('QAFLC'), income: state }))
+    assert.deepEqual(headings(exposure), ['Exposure per $100', 'Correlation'])
+    for (const text of [textOf(exposure), income]) assert.equal(text.match(/Try again/g).length, 1)
+  }
 })

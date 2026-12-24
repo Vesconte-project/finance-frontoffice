@@ -26,14 +26,18 @@ const WAIT_MS = 1_500
 /** The read itself has the time of any other. */
 const READ_MS = 9_000
 const PAUSE_MS = 30_000
-/** That a fund has no list of holdings is asked again after this: one answer may have been a mistake. */
-const NO_LIST_MS = 60_000
+/** What a fund did not have is asked for again after this: one answer may have been a mistake. */
+const NOTHING_MS = 60_000
 
 let held: { funds: Funds; at: number } | null = null
 let pausedUntil = 0
 let reading: Promise<Funds> | null = null
-/** Funds with a list of holdings (true) or without one (false), as last seen. */
-const withList = new Map<string, { has: boolean; at: number }>()
+/**
+ * What a fund had when it was last read: a list of holdings; more than one country or sector in it; prices to
+ * measure its moves by; payouts. Which tabs it shows rests on them.
+ */
+export type FundPart = 'list' | 'spread' | 'moves' | 'payouts'
+const parts = new Map<string, { has: boolean; at: number }>()
 
 const word = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
 
@@ -104,13 +108,14 @@ export async function listedFund(symbol: string, { hold = finishLater }: { hold?
   }
 }
 
-/** Whether a fund had a list of holdings when it was last asked for; undefined when nobody has asked lately. */
-export function hadList(symbol: string): boolean | undefined {
-  const seen = withList.get(symbol.toUpperCase())
-  return seen && Date.now() - seen.at <= (seen.has ? FRESH_MS : NO_LIST_MS) ? seen.has : undefined
+const partKey = (symbol: string, part: FundPart) => `${symbol.toUpperCase()}:${part}`
+/** Whether a fund had this when it was last read; undefined when nobody has read it lately. */
+export function hadPart(symbol: string, part: FundPart): boolean | undefined {
+  const seen = parts.get(partKey(symbol, part))
+  return seen && Date.now() - seen.at <= (seen.has ? FRESH_MS : NOTHING_MS) ? seen.has : undefined
 }
-export function sawList(symbol: string, has: boolean) {
-  withList.set(symbol.toUpperCase(), { has, at: Date.now() })
+export function sawPart(symbol: string, part: FundPart, has: boolean) {
+  parts.set(partKey(symbol, part), { has, at: Date.now() })
 }
 
 /** For tests: a server that has just started. */
@@ -118,5 +123,5 @@ export function forgetListedFunds() {
   held = null
   reading = null
   pausedUntil = 0
-  withList.clear()
+  parts.clear()
 }

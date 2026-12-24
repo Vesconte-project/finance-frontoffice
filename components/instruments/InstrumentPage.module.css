@@ -27,6 +27,11 @@
   display: grid;
 }
 
+/* A tab whose main chart has nothing to say starts with its first chapter. */
+.lead:empty {
+  display: none;
+}
+
 /* A block beside the main chart, which grows to its height. */
 @container instrument-page (width >= 60rem) {
   .grid[data-has-rail='true'] {

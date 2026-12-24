@@ -1,9 +1,9 @@
 import { isoCurrency } from '@/lib/display-currency'
 import { mapAnswer, ready } from '@/lib/instruments/answer'
-import { findFund, fundMap, fundMembers, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
+import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentSource, TabView } from '@/lib/instruments/page'
-import { Holdings, Overview } from './fund-lazy'
+import { Exposure, Holdings, Income, Overview } from './fund-lazy'
 
 /** One fund, by its ticker and the currency it trades in. */
 type Fund = { code: string; page: string; traded: string | null }
@@ -34,21 +34,38 @@ function FundHoldingsTab({ code, page }: Fund) {
   )
 }
 
-/** Funds, from the backend. The tabs a fund has are those whose figures are held: the other two of its kind wait for theirs. */
+function FundExposureTab({ code, page, traded, view }: Fund & { view: TabView }) {
+  return (
+    <Exposure
+      code={code} page={page}
+      river={fundMembers(code).then((answer) => (answer.state !== 'ready' ? answer : answer.data ? ready(answer.data.river) : { state: 'failed' }))}
+      moves={moneyAsked(view.currency, traded).then((asked) => fundMoves(code, asked, traded))}
+    />
+  )
+}
+
+function FundIncomeTab({ code, page, traded, view }: Fund & { view: TabView }) {
+  return <Income code={code} page={page} income={moneyAsked(view.currency, traded).then((asked) => fundIncome(code, asked))} />
+}
+
+/** Funds, from the backend. A fund that never paid has no Income; the tabs of its kind that no fund has wait for their figures. */
 const source: InstrumentSource = {
   kind: 'fund',
   async find(slug) {
     const found = await findFund(slug)
     if (!found) return null
-    const { fund, band } = found, code = fund.symbol, page = instrumentHref('fund', code)
+    const { fund, band, has } = found, code = fund.symbol, page = instrumentHref('fund', code)
     const traded = isoCurrency(fund.currency ?? (band.value && 'currency' in band.value.unit ? band.value.unit.currency : null))
-    const own: Fund = { code, page, traded }
+    const own: Fund = { code, page, traded }, money = traded ? [{ param: 'currency' as const, own: traded, note: 'Traded price' }] : null
     return {
       identity: { kind: 'fund', name: fund.name, code, line: fund.line ?? 'Fund', ...band },
-      ...(traded ? { choices: { overview: [{ param: 'currency' as const, own: traded, note: 'Traded price' }] } } : {}),
+      // On Exposure the main chart is of weights: the block that a currency changes has the choice, and starts from this one.
+      ...(money ? { choices: { overview: money, ...(has.income ? { income: money } : {}) } } : {}),
       tabs: {
         overview: (view) => <FundOverviewTab {...own} view={view} />,
         holdings: () => <FundHoldingsTab {...own} />,
+        ...(has.exposure ? { exposure: (view) => <FundExposureTab {...own} view={view} /> } : {}),
+        ...(has.income ? { income: (view) => <FundIncomeTab {...own} view={view} /> } : {}),
       },
     }
   },

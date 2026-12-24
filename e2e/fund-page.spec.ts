@@ -21,16 +21,18 @@ const find = (page: Page, name: string) => expect(async () => {
 }).toPass()
 
 for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
-  for (const path of ['/stocks/QAFLC', '/stocks/QAFLC/holdings', '/stocks/QAFLB', '/stocks/QAFLB/holdings']) {
+  for (const path of ['/stocks/QAFLC', '/stocks/QAFLC/holdings', '/stocks/QAFLB', '/stocks/QAFLB/holdings', '/stocks/QAFLC/exposure', '/stocks/QAFLC/income', '/stocks/QAFLB/exposure', '/stocks/QAFLB/income']) {
     test(`${path} opens and fits ${width} px`, async ({ page }) => {
       const seen = troubles(page)
       await page.setViewportSize({ width, height })
       expect((await page.goto(path))!.status()).toBe(200)
-      await expect(chapter(page, path.endsWith('holdings') ? 'Fund overlap' : 'Growth')).toBeVisible()
-      await expect(main(page).getByText('from the fund’s filing').first()).toBeAttached()
+      await expect(chapter(page, { holdings: 'Fund overlap', exposure: 'Currency effect', income: 'Value and payouts' }[path.split('/')[3]] ?? 'Growth')).toBeVisible()
+      // The bonds are all of one country: nothing on their Exposure comes from the list.
+      if (!path.endsWith('income') && path !== '/stocks/QAFLB/exposure') await expect(main(page).getByText('from the fund’s filing').first()).toBeAttached()
       await expect(page.locator('[data-example]')).toHaveCount(0)
       // Only the tabs that have figures.
-      await expect(page.getByRole('navigation').getByRole('link', { name: /^(Exposure|Returns|Income|Cost)$/ })).toHaveCount(0)
+      await expect(page.getByRole('navigation').getByRole('link', { name: /^(Returns|Cost.*)$/ })).toHaveCount(0)
+      await expect(page.getByRole('navigation').getByRole('link', { name: /^(Exposure|Income)$/ })).toHaveCount(2)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
       expect(seen).toEqual([])
     })
@@ -249,6 +251,96 @@ test('the search opens the tab a fund has', async ({ page }) => {
   await expect(page.getByRole('option').first()).toContainText('Qa Large Companies ETF')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/stocks\/QAFLC\/holdings$/)
+  await page.goto('/')
+  await page.getByRole('combobox').first().fill('QAFLC dividends')
+  await expect(page.getByRole('option').first()).toContainText('Qa Large Companies ETF')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/stocks\/QAFLC\/income$/)
+})
+
+test('a fund that never paid has no Income, and its address opens the fund', async ({ page }) => {
+  await page.goto('/stocks/QAFOW')
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Exposure', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Income', exact: true })).toHaveCount(0)
+  await page.goto('/stocks/QAFOW/income')
+  await expect(page).toHaveURL(/\/stocks\/QAFOW$/)
+})
+
+for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
+  test.describe(touch ? 'the fund’s money by touch' : 'the fund’s money by keyboard', () => {
+    test.use({ hasTouch: touch, viewport: { width, height: 900 } })
+    /** Chosen by a finger, or by the keyboard alone. */
+    const choose = async (page: Page, name: string | RegExp, role: 'button' | 'radio' = 'button') => {
+      const control = main(page).getByRole(role, { name }).filter({ visible: true }).first()
+      await control.scrollIntoViewIfNeeded()
+      if (touch) await control.tap()
+      else { await control.focus(); await page.keyboard.press('Enter') }
+    }
+    test('a country lights what of each $100 goes there', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/stocks/QAFLC/exposure')
+      const river = page.locator('main [data-river]')
+      await expect(river).toHaveAttribute('data-river', /^of:/)
+      await expect(async () => {
+        if (await river.getAttribute('data-river') !== '') await choose(page, 'Clear')
+        await expect(river).toHaveAttribute('data-river', '', { timeout: 500 })
+      }).toPass()
+      await choose(page, /^Japan,? \$/)
+      await expect(river).toHaveAttribute('data-river', 'in:JP')
+      await expect(river.getByRole('status')).toContainText('Japan$')
+    })
+    test('a name opens how the link held, and its weeks', async ({ page }) => {
+      const seen = troubles(page)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/stocks/QAFLC/exposure')
+      const opened = main(page).getByRole('region', { name: 'Large US companies' })
+      await expect(async () => { if (!await opened.count()) await choose(page, /Large US companies/); await expect(opened).toBeVisible({ timeout: 500 }) }).toPass()
+      await expect(opened.getByText('Margin of error')).toBeVisible()
+      await expect(opened.getByText('+0.85 over 3 years')).toBeVisible()
+      await expect(opened.getByRole('link', { name: 'Large US companies' })).toHaveAttribute('href', '/stocks/SPY')
+      const week = opened.getByRole('radio', { name: 'By week' })
+      if (touch) await week.tap()
+      else { await week.focus(); await page.keyboard.press('Enter') }
+      await expect(opened.getByLabel('Weeks of the fund and of Large US companies').first()).toBeVisible()
+      // Two years of prices have no three: that fund is only in the shortest window.
+      await expect(main(page).getByText('Qa Neighbour 3 ETF')).toHaveCount(0)
+      await choose(page, '1 year', 'radio')
+      await expect(main(page).getByText('Qa Neighbour 3 ETF')).toBeVisible()
+      expect(seen).toEqual([])
+    })
+    test('a hundred shares are paid a hundred times one', async ({ page }) => {
+      await page.goto('/stocks/QAFLC/income')
+      const table = main(page).getByRole('table').first()
+      await expect(async () => { if (!await table.isVisible()) await main(page).getByText('Table', { exact: true }).first().click(); await expect(table).toBeVisible({ timeout: 500 }) }).toPass()
+      await expect(table).toContainText('$2.62')
+      await choose(page, '100 shares', 'radio')
+      await expect(async () => { if (!await table.isVisible()) await main(page).getByText('Table', { exact: true }).first().click(); await expect(table).toContainText('$262.00', { timeout: 500 }) }).toPass()
+    })
+  })
+}
+
+test('the reader’s currency changes the money and never the weights', async ({ page }) => {
+  await page.goto('/stocks/QAFLC/exposure')
+  // The drawing comes after the page has its width.
+  const drawn = page.locator('main [data-river] [role=group] button')
+  await expect(drawn.first()).toBeVisible()
+  const before = await drawn.allTextContents()
+  await page.goto('/stocks/QAFLC/exposure?currency=EUR')
+  await expect(main(page).getByText('Weekly moves, with payouts, in euros')).toBeVisible()
+  await expect(main(page).getByText('Return in euros, with payouts').first()).toBeVisible()
+  expect(before.length).toBeGreaterThan(5)
+  await expect(drawn.first()).toBeVisible()
+  expect(await drawn.allTextContents()).toEqual(before)
+  await page.goto('/stocks/QAFLC/income?currency=EUR')
+  await expect(main(page).getByText(/^€2\.36$/).first()).toBeVisible()
+})
+
+test('prices being checked leave where the money goes on the page', async ({ page }) => {
+  await page.goto('/stocks/QAFNP/exposure')
+  await expect(chapter(page, 'Exposure per $100')).toBeVisible()
+  await expect(main(page).getByText('Correlation prices didn’t load')).toBeVisible()
+  await page.goto('/stocks/QAFNP/income')
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1)
 })
 
 test('a fund is drawn and styled before any script file arrives', async ({ page }) => {

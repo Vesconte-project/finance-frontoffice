@@ -4,8 +4,8 @@ import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
-import { AROUND, CLOSE_FROM, FundAnswerError, readMembers, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
-import { findFund, fundMap, fundMembers, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
+import { AROUND, CLOSE_FROM, FundAnswerError, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
+import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
 import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */
@@ -103,6 +103,98 @@ test('the ladder starts at the first year any list has a bond in', () => {
   const answer = sent('QAFLB', 'members/history'), empty = answer.dates.map(() => null), first = answer.maturities[0].year
   answer.maturities.unshift({ year: first - 9, weights: empty }, { year: first - 2, weights: [0.01, ...empty.slice(1)] })
   assert.equal(readThrough(answer, 'QAFLB').ladder!.frames.at(-1)!.columns[0].key, String(first - 2))
+})
+
+const through = (river: { flows: readonly { path: readonly string[]; value: number }[] }, key: string) => sum(river.flows.filter((flow) => flow.path.includes(key)).map((flow) => flow.value))
+
+test('each $100 is followed whole, from the holdings to the countries of the filing', () => {
+  const answer = sent('QAFLC', 'members'), river = readMembers(answer, 'QAFLC', TODAY)!.river!
+  assert.deepEqual(river.stages.map((stage) => stage.name), ['Fund', 'Holdings', 'Sectors', 'Country in filing'])
+  for (const stage of river.stages) close(sum(river.nodes.filter((node) => node.stage === stage.key).map((node) => node.value)), answer.holdings.weight * 100, 0.02, stage.name)
+  for (const node of river.nodes) close(through(river, node.key), node.value, 1e-9, node.name)
+  // Every country and every sector weighs what the backend's groups say.
+  const weightBy = (key: string, value: string) => sum(answer.holdings.groups.filter((item: Json) => item[key] === value).map((item: Json) => item.weight * 100))
+  for (const [code, name] of [['US', 'US'], ['IE', 'Ireland'], ['GB', 'UK'], ['JP', 'Japan']]) close(river.nodes.find((node) => node.name === name)!.value, weightBy('country', code), 1e-9, code)
+  for (const sector of ['Technology', 'Energy']) close(river.nodes.find((node) => node.name === sector)!.value, weightBy('sector', sector), 1e-9, sector)
+  // The six largest have a name, and what is left of a sector is without them.
+  assert.deepEqual(river.nodes.filter((node) => node.stage === 'company' && !node.kind).map((node) => node.name).sort(), [1, 2, 3, 4, 5, 6].map((order) => `Qa Company ${order}`))
+  const known = sum(answer.holdings.groups.filter((item: Json) => item.sector).map((item: Json) => item.weight * 100))
+  close(river.sectors!.share, known, 1e-9, 'sectors')
+  assert.ok(river.sectors!.drawn && river.nodes.some((node) => node.name === 'Sector not known' && node.kind === 'unknown'))
+})
+
+test('sectors that few holdings have are left out of what is followed, with how few', () => {
+  const answer = sent('QAFLC', 'members'), { groups } = answer.holdings
+  for (const item of [...groups, ...answer.holdings.rows]) if (item.sector !== 'Energy') delete item.sector
+  // One group for each kind, country and sector, as the backend sends them.
+  answer.holdings.groups = groups.filter((item: Json, index: number) => { const first = groups.findIndex((one: Json) => one.country === item.country && one.sector === item.sector); if (first < index) { groups[first].weight += item.weight; groups[first].count += item.count } return first === index })
+  const river = readMembers(answer, 'QAFLC', TODAY)!.river!
+  assert.deepEqual(river.stages.map((stage) => stage.key), ['fund', 'company', 'country'])
+  assert.ok(!river.sectors!.drawn && river.sectors!.share > 0 && river.sectors!.share < 50)
+  close(sum(river.flows.map((flow) => flow.value)), answer.holdings.weight * 100, 0.02, 'whole')
+})
+
+test('a fund of one country and no sector has nothing to follow, and small countries stand together', () => {
+  assert.equal(readMembers(sent('QAFLB', 'members'), 'QAFLB', TODAY)!.river, null)
+  const answer = sent('QAFLB', 'members'), codes = ['US', 'GB', 'FR', 'DE', 'IT', 'ES', 'JP', 'CA', 'AU', 'SE', 'NO', null]
+  const cash = answer.holdings.groups.find((item: Json) => item.kind === 'Cash fund'), bonds = answer.holdings.groups.find((item: Json) => item.kind === 'Bond')
+  answer.holdings.groups = [cash, ...codes.map((country, index) => ({ ...bonds, country, count: index ? 1 : bonds.count - codes.length + 1, weight: index ? 0.01 * (codes.length - index) : bonds.weight - 0.66 }))]
+  const river = readMembers(answer, 'QAFLB', TODAY)!.river!
+  assert.deepEqual(river.stages.map((stage) => stage.name), ['Fund', 'Kinds', 'Country in filing'])
+  const places = river.nodes.filter((node) => node.stage === 'country').map((node) => [node.name, Number(node.value.toFixed(6))])
+  assert.equal(places.length, 10)
+  assert.deepEqual(places.slice(-2), [['Other countries', 9], ['Country not known', 1]])
+  assert.equal(river.sectors, null)
+})
+
+test('what a fund owes is not followed, and is said', () => {
+  const river = readMembers(sent('QAFOW', 'members'), 'QAFOW', TODAY)!.river!
+  assert.ok(river.nodes.every((node) => node.value > 0) && river.owed! > 70)
+})
+
+test('what moves a fund: the figures of the answer, under the site’s names', () => {
+  const answer = sent('QAFLC', 'exposure', 'currency=EUR'), { link, currency } = readMoves(answer, 'QAFLC')
+  assert.deepEqual(link!.factors.map((factor) => [factor.name, factor.code, factor.href]), [['Large US companies', 'SPY', '/stocks/SPY'], ['Long US government bonds', 'TLT', '/stocks/TLT'], ['Qa Neighbour 3 ETF', 'QAFXC', '/stocks/QAFXC']])
+  assert.deepEqual(link!.factors.map((factor) => Object.keys(factor.link)), [['1Y', '3Y', '10Y'], ['1Y', '3Y', '10Y'], ['1Y']])
+  assert.equal(link!.basis, 'with payouts, in euros')
+  assert.deepEqual([link!.factors[1].link['3Y'].tie, link!.factors[1].weeks.other], [answer.others[1].windows[1].tie, answer.others[1].weeks.other])
+  assert.deepEqual(currency!.views.map((view) => view.key), ['EUR', 'GBP', 'JPY'])
+  assert.deepEqual(currency!.series, [{ key: 'own', name: 'In US dollars' }, { key: 'rate', name: 'Exchange rate' }])
+  const last = currency!.views[0].columns.at(-1)!, year = answer.effects[0].years.at(-1)
+  assert.deepEqual([last.values, last.total, last.open, currency!.open], [[year.own, year.effect], year.total, 'to Dec 18', { year: 2026, to: '2026-12-18' }])
+  assert.equal(currency!.views[0].columns[0].open, undefined)
+  const none = readMoves(sent('QAFMI', 'exposure'), 'QAFMI')
+  assert.deepEqual([none.link, none.currency], [null, null])
+})
+
+test('what a fund paid: by quarter and year, the open year said, a year in doubt without a figure', () => {
+  const answer = sent('QAFLC', 'income'), { yearly, capital, currency } = readIncome(answer, 'QAFLC').income!
+  assert.equal(currency, 'USD')
+  assert.deepEqual(yearly!.lead, { share: answer.years.at(-2).total, year: 2025 })
+  assert.deepEqual(yearly!.open, { year: 2026, to: '2026-12-18' })
+  assert.deepEqual(yearly!.sizes[0].columns.map((column) => [column.values, column.total, column.open]), answer.years.map((year: Json) => [year.quarters, year.total, year.to ? 'to Dec 18' : undefined]))
+  close(yearly!.sizes[1].columns[3].total!, answer.years[3].total * 100, 1e-9, '100 shares')
+  yearly!.sizes[1].columns[3].values.forEach((value, quarter) => close(value!, answer.years[3].quarters[quarter] * 100, 1e-9, '100 shares, by quarter'))
+  assert.deepEqual(capital!.ranges.map((range) => [range.key, range.changes[0].period]), [['1Y', 'in 1 year'], ['5Y', 'in 5 years'], ['10Y', 'in 10 years'], ['All', 'since 2014']])
+  assert.deepEqual(capital!.ranges[1].changes.map((change) => change.value), [answer.ranges[1].changes.collected, answer.ranges[1].changes.price])
+  assert.deepEqual(capital!.ranges[1].series!.map((line) => line.points.at(-1)!.value), [answer.ranges[1].points.at(-1).collected, answer.ranges[1].points.at(-1).price])
+
+  // Paid once a year: the quarters that never pay have no colour of their own.
+  const bonds = readIncome(sent('QAFLB', 'income'), 'QAFLB').income!.yearly!, doubt = bonds.sizes[0].columns.find((column) => column.key === '2022')!
+  assert.deepEqual(bonds.series.map((item) => (item as { name: string }).name), ['October to December'])
+  assert.deepEqual([doubt.values, doubt.total, doubt.missing, bonds.unsaid], [[null], undefined, 'Not confirmed', [2022]])
+  assert.equal(readIncome(sent('QAFOW', 'income'), 'QAFOW').income, null)
+})
+
+test('answers on moves and payouts that are not the contract’s are refused', () => {
+  const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), FundAnswerError) }
+  broken('exposure', readMoves, (answer) => { answer.others[0].weeks.own.pop() })
+  broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].weeks = 9999 })
+  broken('exposure', readMoves, (answer) => { answer.instrument.id = 'QAX' })
+  broken('exposure', readMoves, (answer) => { delete answer.effects[0].years[0].to })
+  broken('income', readIncome, (answer) => { answer.years[0].quarters.pop() })
+  broken('income', readIncome, (answer) => { delete answer.years[0].total })
+  broken('income', readIncome, (answer) => { answer.ranges[0].points = [] })
 })
 
 test('two kinds of shares of one company are told apart', () => {
@@ -345,6 +437,42 @@ test('a fund with holdings has the page; a company, a fund without them and an u
   // Neither asks for anything: the list is remembered, and so is the fund without one.
   for (const ticker of ['QAA', 'QAZZ', 'QAFNL']) assert.equal(await findFund(ticker), null)
   assert.deepEqual(asked, [])
+}))
+
+test('a fund shows the tabs it has something for, and asks once', () => withBackend((path, search) => {
+  // Prices that nothing can be measured by.
+  if (path === '/v1/instruments/QAFLB/exposure') return { status: 200, body: { ...sent('QAFLB', 'exposure'), others: [], effects: [] } }
+  return whole(path, search)
+}, async (asked) => {
+  for (const [code, exposure, income] of [['QAFLC', true, true], ['QAFOW', true, false], ['QAFMI', true, false], ['QAFLB', false, true]] as const) assert.deepEqual((await findFund(code))!.has, { exposure, income }, code)
+  // The list already says that it has more than one country.
+  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLB/exposure?currency=USD'])
+  asked.length = 0
+  await findFund('QAFLC')
+  await findFund('QAFLB')
+  assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [])
+}))
+
+test('a tab is there while nobody knows that it has nothing', async () => {
+  for (const reply of [down(500), down(409), down(429, { 'retry-after': '60' })]) {
+    await withBackend((path, search) => (/\/(exposure|income)$/.test(path) ? reply : whole(path, search)), async () => {
+      assert.deepEqual((await findFund('QAFLB'))!.has, { exposure: true, income: true })
+      const states = [(await fundMoves('QAFLB', null, 'USD')).state, (await fundIncome('QAFLB', null)).state]
+      assert.deepEqual(states, reply.status === 409 ? ['refused', 'refused'] : reply.status === 429 ? ['limit', 'limit'] : ['failed', 'failed'])
+    })
+  }
+})
+
+test('moves and payouts follow the reader’s currency, and stay in the fund’s own without a rate', () => withBackend((path, search) => {
+  if (!/\/(exposure|income)$/.test(path) || search.get('currency') !== 'GBP') return whole(path, search)
+  const body = { ...sent('QAFLC', path.split('/').at(-1)!), missing: 'no_rate', others: [], effects: [], years: [], ranges: [] }
+  return { status: 200, body }
+}, async () => {
+  for (const [asked, moves, paid] of [['EUR', 'with payouts, in euros', 'EUR'], ['JPY', 'with payouts, in US dollars', 'USD'], ['GBP', 'with payouts, in US dollars', 'USD']]) {
+    const link = await fundMoves('QAFLC', asked, 'USD'), income = await fundIncome('QAFLC', asked)
+    assert.ok(link.state === 'ready' && link.data.link!.basis === moves, asked)
+    assert.ok(income.state === 'ready' && income.data!.currency === paid, asked)
+  }
 }))
 
 test('a list that cannot be read leaves every ticker its company page, and is not asked for again at once', () => withBackend((path) => (path === INDEX ? down(503) : whole(path, new URLSearchParams())), async (asked) => {
