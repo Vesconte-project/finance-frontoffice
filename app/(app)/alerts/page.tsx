@@ -14,18 +14,21 @@ export async function generateMetadata() {
 }
 export const dynamic = 'force-dynamic'
 
-/** `?source=thesis:{id}` or `panel:{id}` opens on one source; `?show=unread` on what is unread. */
+/**
+ * `?source=thesis:{id}` or `panel:{id}` opens on one source; `?show=unread` on what is unread.
+ * No page links to a filtered address today. The filters apply only to an inbox that is served.
+ */
 export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ source?: string; show?: string }> }) {
   const query = await searchParams
   const initialSource = typeof query.source === 'string' && /^(thesis|panel):[0-9a-f-]{36}$/i.test(query.source) ? query.source : null
   const initialFilter = query.show === 'unread' ? 'unread' : 'all'
   const { source, viewer } = await labContext()
-  // The theses and panels add their current state beside the alerts; the inbox stands without them.
-  const [alerts, theses, panels] = await Promise.all([load(() => source.listAlerts()), load(() => source.listTheses()), load(() => source.listPanels())])
+  // The theses add their current state beside the alerts; the inbox stands without them.
+  const [alerts, theses] = await Promise.all([load(() => source.listAlerts()), load(() => source.listTheses())])
 
   if (!alerts.ok) {
     // An inbox that is not served yet is not a failure: the page keeps its frame, the
-    // timeline holds the state and the theses and panels being watched show beside it.
+    // timeline holds the state and the tested theses show beside it.
     if (alerts.error.code === 'not-found') {
       return (
         <AlertsInbox
@@ -33,7 +36,6 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
           notOpen
           todayDay={new Date(currentTimeMs()).toISOString().slice(0, 10)}
           theses={theses.ok ? theses.data : null}
-          panels={panels.ok ? panels.data : null}
           unreadTotal={null}
         />
       )
@@ -51,8 +53,8 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
     )
   }
 
-  // Nothing to watch yet: no thesis and no panel. A list that failed to load is not "nothing".
-  const nothingWatched = theses.ok && theses.data.length === 0 && (!panels.ok || panels.data.length === 0)
+  // Nothing to watch yet: no thesis. A list that failed to load is not "nothing".
+  const nothingWatched = theses.ok && theses.data.length === 0
   if (alerts.data.length === 0 && nothingWatched) {
     const copy = stateCopy('alerts.new')
     return (
@@ -73,7 +75,6 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
       alerts={alerts.data}
       todayDay={new Date(currentTimeMs()).toISOString().slice(0, 10)}
       theses={theses.ok ? theses.data : null}
-      panels={panels.ok ? panels.data : null}
       unreadTotal={Number.isFinite(viewer.unreadAlerts) ? viewer.unreadAlerts : null}
       initialFilter={initialFilter}
       initialSource={initialSource}

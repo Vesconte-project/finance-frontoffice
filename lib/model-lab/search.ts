@@ -17,7 +17,7 @@ import { settingKey, type HyperState, type Setting, type SettingsCatalogue } fro
 export type SearchRange = Readonly<{ min: number; max: number }>
 export type SearchDefault = Readonly<{ min: number; max: number; scale: 'linear' | 'log' }> | Readonly<{ fixed: true }>
 export type SearchCapability = Readonly<{
-  /** `SEARCH_ENABLED`: off, a draft with `search` is refused, so the switch stays on its served tag. */
+  /** Whether the search's feature is open in the backend's feature catalogue. Closed, a draft with `search` is refused, so the switch stays on its served tag. */
   enabled: boolean
   catalogue: number
   budgets: readonly number[]

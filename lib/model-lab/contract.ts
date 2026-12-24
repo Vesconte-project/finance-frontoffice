@@ -6,8 +6,9 @@ import type { ThesisContext } from './theses'
 
 /**
  * The Model Lab data contract: what the frontoffice reads from and sends to the
- * platform API under `/v1/model-lab`. The backend serves part of it; a route it
- * does not serve ends in `not-found` or `unavailable` and the page says so.
+ * platform API under `/v1/model-lab`. The backend does not serve the alerts
+ * inbox; a route it does not serve ends in `not-found` or `unavailable` and the
+ * page says so.
  *
  * Rules the shapes follow:
  * - The platform shows numbers and the facts about them. No field carries a
@@ -150,14 +151,6 @@ export type OrderingMeasures = Readonly<{
   permutationP: number
 }>
 
-export type WatchSettings = Readonly<{
-  retest: 'weekly' | 'monthly' | 'quarterly' | 'off'
-  alertOnWeaker: boolean
-  alertOnBetter: boolean
-  email: boolean
-  inApp: boolean
-}>
-
 /**
  * How a return was measured (finance-backend PR #133, `return_basis`): `price_return`
  * is the closing price alone, dividends not added back; `total_return` adds them.
@@ -242,14 +235,11 @@ export type ThesisEvidence = Readonly<{
   /** Admins only, and not built yet. */
   ordering: OrderingMeasures | null
   history: readonly unknown[]
-  /** Null while `PATCH /watch` is not served: the schedule block stays hidden. */
-  watch: WatchSettings | null
   fading: boolean | null
   /** Field → reason code, words in `lib/model-lab/results.ts`. */
   unavailable: Readonly<Record<string, string>>
 }>
 
-export type Note = Readonly<{ id: string; at: string; text: string; checksHolding: number }>
 export type Version = Readonly<{ id: string; label: string; at: string; summary: string; current: boolean }>
 
 export type TestKind = 'single' | 'set' | 'reuse'
@@ -267,29 +257,10 @@ export type TestSummary = Readonly<{
   job?: Job | null
 }>
 
-export type LineageStage = Readonly<{
-  stage: string
-  owner: string
-  id: string
-  detail: string
-  reused: boolean
-}>
-export type Lineage = Readonly<{
-  configHash: string
-  executionHash: string
-  codeSha: string
-  dataSnapshot: string
-  stages: readonly LineageStage[]
-  manifest: Readonly<Record<string, unknown>>
-}>
-
 export type ThesisDetail = Readonly<{
   summary: ThesisSummary
-  notes: readonly Note[]
   versions: readonly Version[]
   tests: readonly TestSummary[]
-  /** Present only for admins. */
-  lineage: Lineage | null
   /** The thesis's latest keep (finance-backend #155), or null when nothing was kept. Absent from older backends. */
   standing?: KeepRecord | null
   /** ENG-367: what was tried and where the next run lands (`theses.ts`, `parseThesisContext`); every field null with `not_served` on an older backend. */
@@ -1300,8 +1271,8 @@ export type VariantDetail = Readonly<{
   /** Claim and stress check families (finance-backend B2.5, #163). Absent from older backends; null with `unavailable.checkFamilies`. */
   checkFamilies?: CheckFamilies | null
   /**
-   * The Checks tally (FV-41, `check_summary` behind `CHECK_SUMMARY_ENABLED`), read by
-   * `lib/model-lab/check-summary.ts`: served, unavailable with its reason, or absent. Never thrown.
+   * The Checks tally (FV-41, `check_summary`), read by `lib/model-lab/check-summary.ts`: served,
+   * unavailable with its reason, or absent (an older backend). Never thrown.
    */
   checkSummary?: CheckSummaryRead
   /** The last sessions with signals without a return and predictions without a label, and why (ENG-667). Absent from older backends; null with `unavailable.unscoredTail`. */
@@ -1315,102 +1286,6 @@ export type VariantDetail = Readonly<{
   benchmarks?: BenchmarkBlock | null
   unavailable: Readonly<Record<string, string>>
 }>
-
-/* ---------- panels ---------- */
-
-export type PanelRule = 'agree' | 'spec' | 'blend'
-export type PanelBelow = 'flat' | 'half'
-export type ConditionKey = string
-
-export type ModelSkill = Readonly<Record<ConditionKey, number>>
-export type PanelMember = Readonly<{
-  id: string
-  name: string
-  how: string
-  skill: ModelSkill
-  runId: string
-}>
-export type ConditionInfo = Readonly<{ key: ConditionKey; label: string; days: number }>
-
-export type PanelAlertKey = 'reached' | 'flip' | 'collapse' | 'spec' | 'blind'
-export type PanelSummary = Readonly<{
-  id: string
-  name: string
-  members: readonly PanelMember[]
-  rule: PanelRule
-  agreementNeeded: number
-  below: PanelBelow
-  holdDays: number
-  quietDays: number
-  weeklyCap: number
-  alerts: Readonly<Record<PanelAlertKey, boolean>>
-  channels: readonly ('email' | 'push' | 'app')[]
-  assets: readonly string[]
-  status: 'watching' | 'paused'
-}>
-
-export type TodayRow = Readonly<{
-  ticker: string
-  flagged: readonly boolean[]
-  scores: readonly number[]
-  fits: readonly boolean[]
-  votes: number
-  previousVotes: number
-  exposure: number
-  changed: boolean
-}>
-export type TodayCondition = Readonly<{ label: string; value: string; detail: string }>
-export type PanelToday = Readonly<{
-  panelId: string
-  asOf: string
-  conditions: readonly TodayCondition[]
-  activeConditions: readonly ConditionKey[]
-  rows: readonly TodayRow[]
-}>
-
-export type AgreementBucket = Readonly<{ votes: number; days: number; averageMove: number | null; hitRate: number | null }>
-export type PanelRow = Readonly<{ name: string; returnAfterCosts: number; worstFall: number; invested: number; positionChanges: number }>
-export type HeldOutRow = Readonly<{
-  name: string
-  chosenOnReturn: number
-  chosenOnPlace: number
-  heldOutReturn: number
-  heldOutPlace: number
-  heldOutWorstFall: number
-  isPanel: boolean
-}>
-export type ConditionFit = Readonly<{ name: string; pointsPerMonth: readonly number[] }>
-export type PanelEvidence = Readonly<{
-  panelId: string
-  series: Readonly<{ dates: readonly string[]; panel: readonly number[]; best: readonly number[]; benchmark: readonly number[] }>
-  rows: readonly PanelRow[]
-  heldOut: Readonly<{ chosenOnFrom: string; chosenOnTo: string; days: number; rows: readonly HeldOutRow[]; agreementHitRate: number | null; agreementDays: number }>
-  agreement: readonly AgreementBucket[]
-  conditions: readonly ConditionInfo[]
-  fit: Readonly<{ panel: readonly number[]; models: readonly ConditionFit[] }>
-  independentOpinions: number
-  correlations: readonly (readonly number[])[]
-}>
-
-export type AlertReplay = Readonly<{
-  key: PanelAlertKey
-  dates: readonly string[]
-  market: readonly number[]
-  events: readonly Readonly<{ index: number; moveAfter: number }>[]
-  perMonth: number
-  droppedByCap: number
-}>
-export type PanelAlerts = Readonly<{ panelId: string; replays: readonly AlertReplay[] }>
-
-export type PanelDraft = Readonly<{
-  name: string
-  memberRunIds: readonly string[]
-  rule: PanelRule
-  agreementNeeded: number
-  assets: readonly string[]
-}>
-
-export type LibraryModel = Readonly<{ id: string; name: string; how: string; skill: ModelSkill; runId: string }>
 
 /* ---------- alerts ---------- */
 
@@ -1430,19 +1305,10 @@ export type AlertItem = Readonly<{
   read: boolean
 }>
 
-/* ---------- admins ---------- */
-
-// Shared theses and candidates (Phase 5, F5.1) live in `./models.ts`, with their parsers.
-export type PipelineStep = Readonly<{ index: number; title: string; owner: string; ids: string; lines: readonly string[]; reused: boolean; cost: number | null; members?: readonly { name: string; id: string; how: string; note: string }[] }>
-export type PipelineKind = 'thesis' | 'reuse' | 'panel'
-export type PipelineView = Readonly<{ kind: PipelineKind; title: string; steps: readonly PipelineStep[]; note: string | null }>
-
-export type DepthAccess = Readonly<{ advanced: boolean; lab: boolean }>
-
 /* ---------- compare two runs (finance-backend #156, B2.9) ---------- */
 
 /** The four comparability facts, always in this order. */
-/** The four facts served today, and `job` (N-decisions §1), the fifth once the backend serves it. */
+/** Those four, and `job` (N-decisions §1), the fifth; an older backend sends it only as `job_fact`. */
 export type CompareFactName = 'period' | 'snapshot' | 'benchmark' | 'costs' | 'job'
 export type CompareFactState = 'same' | 'differs' | 'unknown'
 export type PeriodFactValue = Readonly<{ start: string | null; end: string | null }>
@@ -1651,7 +1517,7 @@ export type ModelLabErrorCode =
 
 /**
  * One line per error code, for the places that say it inline right after a
- * reader's action (saving a note, a watch setting, a quote, a run, a candidate).
+ * reader's action (a quote, a run, a candidate).
  * The reader's words: no "we", no apology, no internal terms. Page and block
  * states use the PromptPanel catalog instead (`lib/state-copy.ts`, `lab.error.*`).
  */

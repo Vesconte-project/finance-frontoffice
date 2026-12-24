@@ -18,9 +18,8 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'alerts', label: 'Alerts', options: [['some', 'Some'], ['many', 'Many'], ['none', 'None'], ['fail', 'Fails'], ['closed', 'Not served']] },
   // composer unit
   { key: 'composer', label: 'Composer', options: [['ok', 'Works'], ['long-list', 'Long list'], ['quote-fail', 'Price fails'], ['refuse-quota', 'Run: allowance'], ['refuse-forbidden', 'Run: no access'], ['refuse-unavailable', 'Run: not ready']] },
-  // B4.8: the model settings route served and on, served with its flag off, or not served (an older backend).
-  { key: 'settings', label: 'Model settings', options: [['on', 'On'], ['off', 'Flag off'], ['absent', 'Not served']] },
-  // Panels unit.
+  // B4.8: the model settings route served, or not (an older backend).
+  { key: 'settings', label: 'Model settings', options: [['on', 'Served'], ['absent', 'Not served']] },
   { key: 'detail', label: 'Run bundle', options: [['v1', 'As today'], ['v2', 'With engine exports']] },
   { key: 'set', label: 'Set', options: [['plain', 'Nothing kept'], ['kept', 'One kept'], ['partial', 'Kept, one failed']] },
   { key: 'periods', label: 'Test periods', options: [['absent', 'Not served'], ['all', 'All scored'], ['left-out', 'Some left out'], ['missing', 'Not recorded']] },
@@ -33,7 +32,6 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'runIndex', label: 'Runs list', options: [['served', 'Served'], ['paged', 'Paged by two'], ['absent', 'Not installed'], ['fail', 'Fails'], ['timeout', 'Times out'], ['unauthorized', 'Signed out']] },
   // Delete a run or a thesis: as served, refused (a run running, a model proposed), failing, signed out.
   { key: 'remove', label: 'Delete', options: [['ok', 'Works'], ['busy', 'Refused: running'], ['proposed', 'Refused: proposed'], ['fail', 'Fails'], ['signed-out', 'Signed out']] },
-  { key: 'panels', label: 'Panels', options: [['some', 'Some'], ['many', 'Many'], ['long', 'Long names'], ['none', 'None'], ['empty-library', 'No models'], ['fail', 'Fails'], ['tabs-fail', 'Blocks fail'], ['few-days', 'Few days']] },
 ]
 
 /** Only rendered on fixture data: lets a reviewer put the whole Model Lab into any state. */

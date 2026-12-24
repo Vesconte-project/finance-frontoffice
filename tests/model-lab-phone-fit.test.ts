@@ -17,7 +17,7 @@ import {
 import { MAX_HUES_PER_SCREEN, heldHue, screenHues } from '../lib/model-lab/frame'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
 import { cn } from '../lib/utils'
-import { PHONE_OPEN_NOTES, PHONE_OPEN_RUNS, phoneFoldAttr, phoneFoldCount } from '../lib/model-lab/phone-fold'
+import { PHONE_OPEN_RUNS, phoneFoldAttr, phoneFoldCount } from '../lib/model-lab/phone-fold'
 import { TICK_LABEL_GAP, visibleTickLabels } from '../lib/model-lab/value-track'
 
 /*
@@ -205,8 +205,8 @@ test('a thesis list opens its first items on a phone and marks the rest', () => 
   assert.deepEqual(phoneFoldAttr(true), { 'data-phone-fold': '' })
   assert.deepEqual(phoneFoldAttr(false), {})
   assert.equal(phoneFoldCount(12, PHONE_OPEN_RUNS), 12 - PHONE_OPEN_RUNS)
-  assert.equal(phoneFoldCount(1, PHONE_OPEN_NOTES), 0)
-  assert.ok(PHONE_OPEN_RUNS >= 1 && PHONE_OPEN_NOTES >= 1)
+  assert.equal(phoneFoldCount(1, PHONE_OPEN_RUNS), 0)
+  assert.ok(PHONE_OPEN_RUNS >= 1)
 })
 
 test('the phone folds are below md only, keep focus in place, and drop nothing', () => {
@@ -220,10 +220,10 @@ test('the phone folds are below md only, keep focus in place, and drop nothing',
   assert.match(fold, /\{open \? 'Show fewer' : `Show \$\{folded\} more`\}/)
 })
 
-test('the thesis page folds on a phone: drivers, extra runs, notes, the note form and versions', () => {
+test('the thesis page folds on a phone: drivers, extra runs and versions', () => {
   const latest = read('components/model-lab/thesis/LatestRun.tsx')
   const runs = read('components/model-lab/thesis/RunsBlock.tsx')
-  const notes = read('components/model-lab/thesis/NotesBlock.tsx')
+  const versions = read('components/model-lab/thesis/VersionsBlock.tsx')
   const page = read('app/(app)/lab/theses/[id]/page.tsx')
   // Which stocks drove it opens from one line that keeps its count in view.
   assert.match(latest, /<PhoneGroup label="Stocks and data" summary=\{dataSummary\(e\)\} data="stocks-data">/)
@@ -247,19 +247,14 @@ test('the thesis page folds on a phone: drivers, extra runs, notes, the note for
   assert.match(latest, /<PhoneFolded first className="md:-mt-1">\s*<BenchmarkDays perf=\{perf\} \/>/)
   assert.match(table, /folded=\{phoneOpen !== undefined && before\[g\] \+ i >= phoneOpen\}/)
   assert.match(table, /data-run-row=\{item\.testId\} \{\.\.\.phoneFoldAttr\(folded\)\}/)
-  // Notes: the newest open, the form behind "New note" once notes exist, versions on one line.
-  assert.match(notes, /<PhoneMoreList folded=\{phoneFoldCount\(list\.length, PHONE_OPEN_NOTES\)\}>/)
-  assert.match(notes, /\{\.\.\.phoneFoldAttr\(index >= PHONE_OPEN_NOTES\)\}/)
-  assert.match(notes, /const formFolded = notes\.length > 0 && !phoneForm/)
-  assert.match(notes, /className=\{formFolded \? 'max-md:hidden' : undefined\} data-note-form=""/)
-  assert.match(notes, /'md:hidden'\)\}\s*data-note-toggle=""/)
-  assert.match(notes, /<PhoneLine label="Versions" summary=\{currentVersion\(versions\)\} data="versions">/)
+  // The versions open from one line.
+  assert.match(versions, /<PhoneLine label="Versions" summary=\{currentVersion\(versions\)\} data="versions">/)
   // A phone-only rhythm; md and up keep the desktop spacing.
   assert.match(page, /<div className="space-y-4 md:space-y-5">/)
 })
 
 test('the versions line names how many and the current one', () => {
-  const src = read('components/model-lab/thesis/NotesBlock.tsx')
+  const src = read('components/model-lab/thesis/VersionsBlock.tsx')
   assert.match(src, /return current \? `\$\{versions\.length\} · \$\{current\.label\} current` : `\$\{versions\.length\}`/)
 })
 

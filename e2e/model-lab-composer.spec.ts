@@ -1144,8 +1144,7 @@ for (const [name, state, hyper] of [
   })
 }
 
-test('Test again: while the platform takes settings, a run whose settings list was not read sends its own settings unchanged, never held', async ({ page }) => {
-  // finance-backend main has MODEL_SETTINGS_ENABLED = True: the capabilities say enabled even when the settings route was not read.
+test('Test again: a run whose settings list was not read sends its own settings unchanged, never held', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const state = 'role=investor;composer=again-hyper;settings=absent'
   await preview(page, state)
@@ -1163,30 +1162,6 @@ test('Test again: while the platform takes settings, a run whose settings list w
   for (const body of bodies) expect({ ...body, rigor: served.rigor }).toEqual(served)
   await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeEnabled()
 })
-
-// Only the platform saying it does not take settings (`enabled: false`) holds the run.
-for (const settings of ['off'] as const) {
-  test(`Test again: a run's model settings that cannot be sent (catalogue ${settings}) hold the run, and say so`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 })
-    const state = `role=investor;composer=again-hyper;settings=${settings}`
-    await preview(page, state)
-    const id = await againId(page)
-    const bodies = quoteBodies(page)
-    await page.goto(`/lab/new?again=${id}&step=model`)
-    await expect(page.getByRole('heading', { name: 'Test again', level: 1 })).toBeVisible()
-    const held = page.locator('[data-composer-step="model"] [data-again-held]')
-    await expect(held).toContainText("This run's model settings can't be sent now")
-    await expect(held.getByRole('link', { name: 'Open the run' })).toHaveAttribute('href', `/lab/runs/${id}`)
-    await expect(summary(page).locator('[data-composer-status="settings-held"]')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
-    await rail(page).getByRole('button', { name: /Review/ }).click()
-    await expect(page.locator('[data-composer-step="review"] [data-again-held]')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
-    // Nothing is priced or sent without them.
-    await page.waitForTimeout(1500)
-    expect(bodies).toHaveLength(0)
-  })
-}
 
 test('Test again: a run the platform will not repeat (409) says so, with the way back', async ({ page }) => {
   await preview(page, 'role=investor')

@@ -74,4 +74,4 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
   }
 }
 
-export { route as GET, route as POST, route as PATCH }
+export { route as GET, route as POST }

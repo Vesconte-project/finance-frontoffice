@@ -3,7 +3,6 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { MIN_CHOICES, offersChoice, stepChoice } from '../lib/choice'
-import { ADMIN_REVIEW_SERVED, labEntries } from '../lib/model-lab/ia'
 
 // Compiled into .test-build/tests, so the sources are two levels up.
 const source = (path: string) => readFileSync(join(__dirname, '..', '..', path), 'utf8')
@@ -19,11 +18,8 @@ test('a control with fewer than two options offers no choice (design-system.md, 
 test('the Model Lab has no places row: each place is reached from where the boards link it (FV-32)', () => {
   // The row that listed Lab home, Runs, New thesis, Feature Lab and Models is gone (round-3 HomeMap).
   assert.doesNotMatch(source('app/(app)/lab/layout.tsx'), /LabNav|<nav\b/)
-  const reader = labEntries(false)
-  assert.deepEqual(reader.map((e) => e.from), [['header'], ['lab-home'], ['lab-home'], ['lab-home'], ['lab-home', 'composer']])
-  // Review is an admin's link on the Lab home, once served; a reader never sees it.
-  assert.equal(reader.some((e) => e.place === 'review'), false)
-  assert.equal(labEntries(true).some((e) => e.place === 'review' && e.adminOnly === true && e.from.includes('lab-home')), ADMIN_REVIEW_SERVED)
+  // Review is an admin's link on the Lab home; a reader never sees it.
+  assert.match(source('app/(app)/lab/page.tsx'), /\{admin \? \(\s*<Link href=\{labHref\.review\(\)\}/)
 })
 
 test('a key selects the option it reaches, round the ends and past the disabled ones', () => {
@@ -77,7 +73,7 @@ test('no depth modes anywhere in the Model Lab: no Guided / Advanced / Full swit
   }
   for (const dir of ['app/(app)/lab', 'components/model-lab', 'lib/model-lab']) walk(dir)
   // The scan must have read the pages that carried the switch, or it proves nothing.
-  for (const page of ['app/(app)/lab/theses/[id]/page.tsx', 'app/(app)/lab/panels/[id]/page.tsx', 'app/(app)/lab/runs/[id]/page.tsx', 'components/model-lab/thesis/LatestRun.tsx', 'lib/model-lab/context.ts']) {
+  for (const page of ['app/(app)/lab/theses/[id]/page.tsx', 'app/(app)/lab/runs/[id]/page.tsx', 'components/model-lab/thesis/LatestRun.tsx', 'lib/model-lab/context.ts']) {
     assert.ok(files.includes(page), `scanned ${page}`)
   }
   assert.ok(files.length > 100, `scanned ${files.length} files`)

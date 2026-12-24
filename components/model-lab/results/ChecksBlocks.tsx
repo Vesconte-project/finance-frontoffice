@@ -1,39 +1,17 @@
 import BeingBuilt, { BeingBuiltBadge, BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
-import { checkAnchor } from '@/lib/model-lab/checks'
-import type { GuardCheck, HoldOut } from '@/lib/model-lab/contract'
-import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
-import { StateMark } from '@/components/model-lab/run/Checks'
+import type { HoldOut } from '@/lib/model-lab/contract'
 import { holdOutPhase } from '@/lib/model-lab/holdout'
-import { pointsText, shareText, signTone, symmetricScale, type BaseRateView, type CheckLine, type StressBar } from '@/lib/model-lab/results-view'
+import { pointsText, shareText, signTone, symmetricScale, type BaseRateView, type StressBar } from '@/lib/model-lab/results-view'
 import { cn } from '@/lib/utils'
-import { GlyphMark, SignedBar, toneClass } from './marks'
+import { SignedBar, toneClass } from './marks'
 
 /*
  * The round-3 RunReport-Checks parts: the rows of "Does it hold up?" and "Could it be luck?"
  * (a glyph, the check's name, its served value) and "Under stress" (signed bars of points
  * ahead on one symmetric scale). Values are served; a row the platform did not run says so.
  */
-
-/** Check rows: glyph, name, value (or the reason there is none). */
-export function CheckList({ lines, label }: { lines: readonly CheckLine[]; label: string }) {
-  return (
-    <ul aria-label={label} className="divide-y divide-[var(--line)]" data-check-list="">
-      {lines.map((l) => (
-        <li key={l.id} id={l.state ? checkAnchor(l.id) : undefined} className="flex min-h-9 scroll-mt-24 items-center gap-3 py-1.5 text-body-sm" data-check-line={l.id} data-check-glyph={l.glyph} data-family-check={l.state ? l.id : undefined} data-check-family={l.family ?? undefined} data-check-state={l.state ?? undefined}>
-          <GlyphMark glyph={l.glyph} />
-          <span className="min-w-0 flex-1 text-content-primary">{l.name}</span>
-          {l.value !== null ? (
-            <span className="shrink-0 font-mono text-[13px] tabular-nums text-content-secondary">{l.value}</span>
-          ) : (
-            <span className="shrink-0 font-mono text-[13px] text-content-muted">{l.missing ? <MissingValue variant="label" reason={l.missing} detail={l.missingDetail ?? undefined} subject={l.name} /> : null}</span>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 /**
  * The base-rate line under "Does it hold up?": how often the target was hit on all test days
@@ -96,12 +74,6 @@ export function StressView({ bars, benchmark, bare = false }: { bars: readonly S
   )
 }
 
-/**
- * The board's hold-out: the tested and sealed stretches on one line, whether this run used it,
- * and "Test with hold-out". Where the platform serves a sealed or opened hold-out, its own bar,
- * log and opening stand in the line's place (`served`); otherwise the line is "Being built" at
- * its size. Starting a run with a hold-out is not served yet, so its button is "Being built".
- */
 /** Whether the platform's own hold-out (sealed or opened) stands in the board's line. */
 export function holdOutDrawn(holdOut: HoldOut, served: React.ReactNode | null): boolean {
   const phase = holdOutPhase(holdOut)
@@ -117,36 +89,5 @@ export function TestWithHoldOut() {
       </span>
       <BeingBuiltBadge />
     </span>
-  )
-}
-
-export function HoldOutBoard({ holdOut, served }: { holdOut: HoldOut; served: React.ReactNode | null }) {
-  const drawn = holdOutDrawn(holdOut, served)
-  return (
-    <div className={drawn ? 'space-y-3' : 'space-y-4'} data-holdout-board={drawn ? 'served' : 'being-built'}>
-      {drawn ? served : <BeingBuiltCell subject="Tested and sealed stretches" height={40} element="checks.holdout-timeline" className="w-full" />}
-      {!holdOut.applied ? <p className="text-body-sm text-content-secondary" data-holdout-unused="">Not used in this run</p> : null}
-      <TestWithHoldOut />
-    </div>
-  )
-}
-
-/**
- * The six guards that gate a keep, one short row each in two columns: the question and its
- * state. Each row is the target of the thesis page's guard marks (`#check-<guard>`).
- */
-export function GuardList({ guards }: { guards: readonly GuardCheck[] }) {
-  return (
-    <ul aria-label="Guards" className="grid gap-x-6 md:grid-cols-2" data-checks="">
-      {guards.map((g) => (
-        <li key={g.id} id={guardAnchor(g.id)} className="flex min-h-8 scroll-mt-24 items-center gap-3 border-t border-[var(--line)] py-1 text-body-sm md:min-h-9 md:py-1.5" data-check-row={g.id} data-check-state={g.state}>
-          <span className="min-w-0 flex-1 text-content-primary">{GUARD_WORDS[g.id].question}</span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-caption text-content-secondary">
-            <StateMark state={g.state} />
-            {GUARD_STATE_WORD[g.state]}
-          </span>
-        </li>
-      ))}
-    </ul>
   )
 }

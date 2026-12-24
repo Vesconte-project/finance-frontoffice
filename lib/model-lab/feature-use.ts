@@ -2,8 +2,8 @@ import { ModelLabError } from './contract'
 import { parseModels, type ModelSummary } from './models'
 
 /*
- * "Used by" (finance-backend BE-40, ENG-353): `GET /v1/model-lab/features/used-by`, behind
- * `FEATURE_USE_ENABLED` (docs/model-lab-api.md, «Feature Lab: usado por»). One read over the
+ * "Used by" (finance-backend BE-40, ENG-353): `GET /v1/model-lab/features/used-by`
+ * (docs/model-lab-api.md, «Feature Lab: usado por»). One read over the
  * viewer's own kept models, never one request per model: per model, what its run's bundle
  * reported; per feature, which models use it, with their rank and share.
  *
@@ -13,20 +13,12 @@ import { parseModels, type ModelSummary } from './models'
  *
  * Read from the camelized body (`camelizeKeys`: keys only; feature names are values and keep
  * their spelling). Strict on what it reads, new fields ignored, a broken shape is `upstream`.
- * Off, the backend sends `availability: not_yet` and nulls, never empty lists: that is "not
- * served", never "no model uses it".
+ * An older backend that did not read it yet sends `availability: not_yet` and nulls, never empty
+ * lists: that is "not served", never "no model uses it".
  *
  * Reusable: the Feature Lab reads it for the catalogue's Models column and the dossier's
  * "Used by"; the composer may read the same call through `source.featureUse(null)`.
  */
-
-/** The closed reasons a model was not read (`ImportanceReason`), and why its shares are null (`ShareReason`). */
-export const IMPORTANCE_REASONS = [
-  'results_expired', 'bundle_v1', 'not_exported', 'export_invalid', 'no_importance', 'importance_sources_differ',
-  'bundle_not_published', 'variant_failed', 'stored_results_invalid', 'storage_unavailable', 'not_read_in_list',
-  'run_not_completed', 'results_temporarily_unavailable',
-] as const
-export const SHARE_REASONS = ['importance_all_zero', 'importance_negative'] as const
 
 /** Each closed reason in the reader's words (1–3 words; `lib/missing-value.ts` style). An unknown word reads "Not read". */
 const REASON_WORDS: Readonly<Record<string, string>> = {
@@ -161,7 +153,7 @@ export function parseFeatureUse(body: unknown): FeatureUse {
 
 /* ---------- what a page draws from it ---------- */
 
-/** What a page reads: served, not served (flag off or an older platform's 404), locked to a plan (403), or failed. */
+/** What a page reads: served, not served (an older platform's `not_yet` or 404), locked to a plan (403), or failed. */
 export type FeatureUseRead =
   | Readonly<{ kind: 'served'; use: FeatureUse }>
   | Readonly<{ kind: 'not-served' }>

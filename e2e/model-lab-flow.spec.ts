@@ -180,30 +180,6 @@ test('an expired run has its own state and shows no numbers', async ({ page }) =
   await expect(page.getByRole('img', { name: /Pinned variants/ })).toHaveCount(0)
 })
 
-test('panels list, build and open as one page with its blocks in order', async ({ page }) => {
-  await page.goto('/lab/panels')
-  await expect(page.getByRole('heading', { name: 'Panels', level: 1 })).toBeVisible()
-  await page.getByRole('link', { name: 'New panel' }).click()
-  await expect(page).toHaveURL(/\/lab\/panels\/new/, { timeout: 30_000 })
-  const create = page.getByRole('button', { name: 'Create panel' })
-  await expect(create).toBeDisabled()
-  await page.getByLabel('Panel name').fill('E2E panel')
-  const models = page.getByRole('button', { pressed: false }).filter({ hasText: 'Logistic regression' })
-  await models.nth(0).click()
-  await models.nth(0).click()
-  await expect(page.getByText('What these models cover')).toBeVisible()
-  await create.click()
-  await expect(page).toHaveURL(/\/lab\/panels\/[0-9a-f-]{36}/, { timeout: 30_000 })
-  await expect(page.getByRole('heading', { name: 'E2E panel', level: 1 })).toBeVisible()
-  // No depth modes anywhere (FV-38), so there is no switch here.
-  await expect(page.getByRole('radiogroup', { name: 'Detail' })).toHaveCount(0)
-  // No tab row: the former tabs are blocks, and "Alerts" is not one of them.
-  await expect(page.locator('[href*="?tab="]')).toHaveCount(0)
-  const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
-  const order = ['Flags today', 'Members and rule', 'Replay', 'Schedule and triggers'].map((h) => headings.indexOf(h))
-  expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true)
-})
-
 test('admin tools are closed to customers; admins review read-only, with no way to put a model forward', async ({ page }) => {
   await page.goto('/lab/review')
   await expect(page.getByRole('heading', { name: 'Not open to your account' })).toBeVisible()
@@ -216,7 +192,7 @@ test('admin tools are closed to customers; admins review read-only, with no way 
 
   await preview(page, 'role=admin')
   await page.reload()
-  // ADMIN_REVIEW_SERVED since F5.1: Share shows; Select as candidate is gone (410 owner_must_propose).
+  // Since F5.1: Share shows; Select as candidate is gone (410 owner_must_propose).
   await expect(page.getByRole('button', { name: 'Share with admins' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Select as candidate' })).toHaveCount(0)
   // Review is reached from the Lab home (no row of places, FV-32).
@@ -312,7 +288,7 @@ for (const width of [320, 390, 768, 1200, 1265, 1280]) {
     // The run report and compare hold the densest xl: grids, narrowest between 1200 and 1279 px.
     const run = `/lab/runs/${fixtureId('test:one-2')}`
     const compare = `/lab/compare?runs=${fixtureId('test:one-1')},${fixtureId('test:one-4')}`
-    for (const path of ['/lab', '/lab/new', '/lab/panels', '/alerts', '/lab/review', '/lab/models', run, compare]) {
+    for (const path of ['/lab', '/lab/new', '/alerts', '/lab/review', '/lab/models', run, compare]) {
       await page.goto(path)
       await streamed(page)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

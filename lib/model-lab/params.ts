@@ -162,18 +162,6 @@ export function trackSpecOf(p: NumParam): TrackSpec {
   return { min: p.min, max: p.max, step: p.step, scale: p.scale, presets: p.presets }
 }
 
-const DEPTH_ORDER: Readonly<Record<Depth, number>> = { guided: 0, advanced: 1, lab: 2 }
-
-/** Whether a setting is shown at the reader's depth, and applies to what they chose. */
-export function isParamShown(p: ParamDef, depth: Depth, values: ParamValues): boolean {
-  if ((p.id === 'gain' || p.id === 'loss') && !(values.label ?? []).includes('barrier')) return false
-  return DEPTH_ORDER[p.depth] <= DEPTH_ORDER[depth]
-}
-
-export function shownParams(layer: Layer, depth: Depth, values: ParamValues): ParamDef[] {
-  return PARAMS.filter((p) => p.layer === layer && isParamShown(p, depth, values))
-}
-
 /** Every setting a draft names: the ones listed here, then any served one it carries (ENG-890 U2). */
 function settingIds(values: ParamValues): string[] {
   const listed = PARAMS.map((p) => p.id)

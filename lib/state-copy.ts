@@ -270,7 +270,7 @@ export const STATE_COPY = {
     statusLabel: 'Being built',
     title: 'Alerts aren’t open yet',
     primary: 'Open theses',
-    where: '/alerts: the timeline column, when the inbox is not served (404); watched theses and panels show beside it as quiet sources',
+    where: '/alerts: the timeline column, when the inbox is not served (404); tested theses show beside it as quiet sources',
   },
   'alerts.new': {
     status: 'empty',
@@ -280,7 +280,7 @@ export const STATE_COPY = {
     title: 'No alerts yet',
     description: 'Watch a tested thesis to hear when its evidence moves.',
     primary: 'Test a thesis',
-    where: '/alerts, on an account with no theses and no panels',
+    where: '/alerts, on an account with no theses',
   },
 
   // Inline: one block failed or is gated; the rest of the page works.
@@ -443,56 +443,6 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/account/plan: the plan block, when the account read fails',
   },
-
-  // ---------- Model Lab · panels unit (panels.empty, lab.panels.*) ----------
-  // Owned by the Model Lab panels unit (2026-12-01): /lab/panels, /new and /[id].
-  // A tab whose read fails uses the home unit's lab.error.<code>.inline entries.
-  'panels.empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No panels yet',
-    description: 'Combine tested models into one panel.',
-    primary: 'Build a panel',
-    where: '/lab/panels with no panel, when the account has tested models to combine',
-  },
-  'lab.panels.empty.no-models': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No panels yet',
-    description: 'Test a thesis first, then combine the tested models.',
-    primary: 'Test a thesis',
-    where: '/lab/panels with no panel and no tested model to build one from',
-  },
-  'lab.panels.library-empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No tested models yet',
-    description: 'Test a thesis to add its model here.',
-    primary: 'Test a thesis',
-    where: '/lab/panels/new: the models block, when the library is empty',
-  },
-  'lab.panels.create.failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Panel wasn’t created',
-    description: 'Your choices are kept on this page.',
-    primary: 'Try again',
-    where: '/lab/panels/new: right after Create panel fails',
-  },
-  'lab.panels.save.failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Changes weren’t saved',
-    description: 'Your changes are kept on this page.',
-    primary: 'Try again',
-    where: '/lab/panels/[id]: right after Save rule or Save alerts fails',
-  },
-  // ---------- end of the panels unit's block ----------
 
   'company.failed': {
     status: 'error',
@@ -731,7 +681,7 @@ export const STATE_COPY = {
   // ---------- Model Lab · home unit (lab.*) ----------
   // Owned by the Model Lab home unit (foundation, 2026-12-01). Other Model Lab
   // units keep their words in their own blocks: lab.thesis.*, lab.results.*,
-  // lab.run.*, lab.panels.*, lab.composer.*.
+  // lab.run.*, lab.composer.*.
 
   // The Lab frame, when the Model Lab is not served at all.
   'lab.unpublished': {
@@ -1079,23 +1029,7 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/lab/**: one block, any other failed read',
   },
-  // The home unit's screens: /lab and /lab/review.
-  'lab.home.filtered': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No theses match',
-    primary: 'Clear filters',
-    where: '/lab: the list, when the search, checks or status filter leaves nothing',
-  },
-  'lab.home.alerts.failed': {
-    status: 'error',
-    surface: 'inline',
-    statusLabel: 'Error',
-    title: 'Alerts didn’t load',
-    primary: 'Try again',
-    where: '/lab: the "Since you last looked" column, when the inbox read fails (not when it is not served)',
-  },
+  // The home unit's screens: /lab/review.
   'lab.admin.shared.empty': {
     status: 'empty',
     surface: 'inline',
@@ -1249,32 +1183,6 @@ export const STATE_COPY = {
     primary: 'Test again',
     secondary: 'Open run',
     where: '/lab/theses/[id], Latest run block: evidence status expired',
-  },
-  'lab.thesis.notes-empty': {
-    status: 'empty',
-    surface: 'inline',
-    statusLabel: 'Empty',
-    title: 'No notes yet',
-    primary: 'Write a note',
-    where: '/lab/theses/[id], Notes block, before the first note',
-  },
-  'lab.thesis.note-failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Note didn’t save',
-    description: 'Your text is still in the box.',
-    primary: 'Try again',
-    where: '/lab/theses/[id], Notes block, right after Save note fails',
-  },
-  'lab.thesis.watch-failed': {
-    status: 'error',
-    surface: 'dialog',
-    statusLabel: 'Error',
-    title: 'Settings didn’t save',
-    description: 'The previous settings stay on.',
-    primary: 'Try again',
-    where: '/lab/theses/[id], Schedule and triggers block, right after a change fails to save',
   },
   'lab.thesis.share-failed': {
     status: 'error',

@@ -1,27 +1,26 @@
 # Model Lab
 
-Status: built against a target contract the backend does not serve yet (`docs/api/model-lab.md`). It runs on synthetic fixtures for Preview and browser QA (`MODEL_LAB_FIXTURES=true`), and otherwise on the platform API; until the backend serves it, `/lab` shows "The Model Lab is not open yet".
+Status: runs on the platform API (`docs/api/model-lab.md`), and on synthetic fixtures for Preview and browser QA (`MODEL_LAB_FIXTURES=true`). Against a backend without the routes, `/lab` shows "The Model Lab is not open yet".
 
 One Model Lab for a self-directed investor, replacing the three older labs. Depth is Guided, Advanced or Full in the same product; admins use the same product (role `admin`, permission `research.internal.run`) and also see the Full depth and the Review page. Platform control lives in the backoffice. Founder direction is in the Decisões database in Notion.
 
 ## Pages
 
-Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; final since 2026-12-02). Every `/models/*` address redirects permanently (308), query string kept. There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row, and for admins How it was calculated on a thesis and a panel. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
+Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; final since 2026-12-02). Every `/models/*` address redirects permanently (308), query string kept. There is no Lab bar (FV-29): the tab row shows only with a choice (admins: Theses · Review); New thesis and the allowance sit in the home's title row; the detail switch (Guided, Advanced, Full) sits in the header of each block it changes: Latest run, a single run's Outcome, the composer's title row. Objects are single pages with a path, never a second tab row (IA shell, 2026-12-02).
 
 | Route | What |
 |---|---|
-| `/lab` | Your theses; one link into `/alerts` for what is unread; first-use example |
+| `/lab` | Your theses; first-use example |
 | `/lab/new` | Composer: the thesis as a sentence, stock picker (ticker index loaded once, filtered locally), rigor, settings by depth (Detail switch in the title row) with a value line for every number, "compare several values"; beside it "Your run": what it makes, price by step, the checks, and the allowance right above Start run (FV-29); states on PromptPanel (`lab.composer.*`) |
-| `/lab/theses/[id]` | One page: Latest run (evidence per finance-backend #129), Runs, Schedule and triggers (only when served), Notes and versions, How it was calculated (Full) |
+| `/lab/theses/[id]` | One page: Latest run (evidence per finance-backend #129), Runs, Versions |
 | `/lab/runs/[id]` | One run: progress while it runs (job id), results once it has them (test id): a set opens on its set view, a single run on its outcome and cost |
-| `/lab/panels`, `/new`, `/[id]` | Not in the tab row until served. A panel is one page: Flags today, Members and rule, Replay, Schedule and triggers, How it was calculated (Full) |
 | `/lab/review` | Admins: shared theses, then candidates. Approval is in the backoffice |
-| `/alerts` | The site inbox (account menu), `?source=thesis:{id}` or `?show=unread` to open filtered: the server's unread count and the last 30 days, a pulse per day, a timeline by day with tone in the contract's words (OK, Warning, Problem), source, rule and a one-line reason; one card per thesis or panel; filters, a removable source chip, mark as read |
+| `/alerts` | The site inbox (account menu). `?source=thesis:{id}` or `?show=unread` opens it filtered; no page links to either today. The server's unread count and the last 30 days, a pulse per day, a timeline by day with tone in the contract's words (OK, Warning, Problem), source, rule and a one-line reason; one card per thesis or panel; filters, a removable source chip, mark as read |
 
 ## Where it lives
 
 - `lib/model-lab/`: `contract.ts` (types), `source.ts` (interface), `backend-source.ts` and `fixtures/` (two implementations), `bff.ts` + `validate.ts` (route logic), `params.ts` (settings by layer and depth), `thesis-sentence.ts`, `value-track.ts`, `mode.ts`.
-- `components/model-lab/`: composer (`Composer`, `SentenceBuilder`, `ParamEditor`, `ValueTrack`, `StockPicker`), run and results, thesis blocks (`thesis/`), panel blocks, alerts, admin sharing and candidates.
+- `components/model-lab/`: composer (`Composer`, `SentenceBuilder`, `ParamEditor`, `ValueTrack`, `StockPicker`), run and results, thesis blocks (`thesis/`), alerts, admin sharing and candidates.
 - `app/(app)/lab/**` and `app/(app)/alerts` pages and `app/api/model-lab/[...parts]/route.ts`.
 
 ## Behaviour to preserve

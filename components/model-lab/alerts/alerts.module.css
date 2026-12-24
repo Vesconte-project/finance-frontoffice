@@ -123,25 +123,6 @@
   border: 1px dashed var(--text-muted);
 }
 
-/* A panel's rule: square slots, the ones it needs hatched. Never dots, never filled. */
-.needs {
-  display: inline-flex;
-  gap: 3px;
-}
-
-.needs > i {
-  display: block;
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: 1px;
-}
-
-.needs > i[data-needed] {
-  border-color: var(--text-muted);
-  background: repeating-linear-gradient(135deg, var(--text-muted) 0 1px, transparent 1px 3px);
-}
-
 .countText {
   color: var(--text);
   font-family: var(--font-mono), monospace;
@@ -535,25 +516,6 @@
   font-family: var(--font-mono), monospace;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-.settings {
-  display: inline-flex;
-  min-height: 24px;
-  align-items: center;
-  justify-self: start;
-  margin: -2px 0 -4px;
-  padding: 0 2px;
-  color: var(--accent);
-  font-size: 12px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.settings:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 /* A quiet card: the inbox is not served yet, so the name heads it without a filter. */

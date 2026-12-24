@@ -88,26 +88,23 @@ test('the Model Lab routes are a closed list and runs need an idempotency key', 
   const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
     fetcher: async (url, options) => { seen.push(`${options?.method} ${url}`); return new Response('{}') } })
   for (const path of ['/model-lab/viewer', '/model-lab/theses', `/model-lab/theses/${id}`, `/model-lab/theses/${id}/evidence`,
-    `/model-lab/tests/${id}/results`, `/model-lab/tests/${id}/variants/v001`, `/model-lab/runs/${id}`, '/model-lab/panels', `/model-lab/panels/${id}/today`,
-    `/model-lab/panels/${id}/evidence`, `/model-lab/panels/${id}/alerts`, '/model-lab/panels/who-can-join', '/model-lab/features/used-by', '/model-lab/features/evidence', '/model-lab/library', '/model-lab/alerts',
-    '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/admin/pipeline/panel', '/model-lab/settings',
+    `/model-lab/tests/${id}/results`, `/model-lab/tests/${id}/variants/v001`, `/model-lab/runs/${id}`,
+    '/model-lab/panels/who-can-join', '/model-lab/features/used-by', '/model-lab/features/evidence', '/model-lab/alerts',
+    '/model-lab/admin/shared', '/model-lab/admin/candidates', '/model-lab/settings',
     // Phase 5 (finance-backend #178, #187): models, cards, the consent text, one candidate.
     '/model-lab/models', `/model-lab/models/${id}-v002`, '/model-lab/consents/propose', `/model-lab/admin/candidates/${id}`])
     await client(`${path}?account_id=${id}`)
-  assert.equal(seen.length, 24)
+  assert.equal(seen.length, 18)
   // Compare two runs (finance-backend #156): its sides travel in the query string.
   await client(`/model-lab/compare?account_id=${id}&a=${id}&b=${id}&a_variant=v001&b_variant=v002`)
-  assert.equal(seen.length, 25)
-  assert.match(seen[24], /^GET https:\/\/api\.example\.com\/v1\/model-lab\/compare\?account_id=.*&a_variant=v001&b_variant=v002$/)
+  assert.equal(seen.length, 19)
+  assert.match(seen[18], /^GET https:\/\/api\.example\.com\/v1\/model-lab\/compare\?account_id=.*&a_variant=v001&b_variant=v002$/)
   await client('/model-lab/quotes', { method: 'POST', body: {} })
   await client('/model-lab/runs', { method: 'POST', body: {}, idempotencyKey: 'run-fixture-1' })
   await client(`/model-lab/runs/${id}/cancel`, { method: 'POST', body: {} })
-  await client(`/model-lab/theses/${id}/notes`, { method: 'POST', body: {} })
   await client(`/model-lab/theses/${id}/share`, { method: 'POST', body: {} })
   await client(`/model-lab/models/${id}-v002/propose`, { method: 'POST', body: {} })
   await client(`/model-lab/models/${id}-v002/withdraw`, { method: 'POST', body: {} })
-  await client(`/model-lab/panels/${id}`, { method: 'PATCH', body: {} })
-  await client(`/model-lab/theses/${id}/watch`, { method: 'PATCH', body: {} })
   await assert.rejects(client('/model-lab/runs', { method: 'POST', body: {} }), PlatformError)
 })
 
@@ -121,6 +118,12 @@ test('Model Lab paths outside the closed list never fetch', async () => {
     await assert.rejects(client(path), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'DELETE' }), PlatformError)
   await assert.rejects(client(`/model-lab/theses/${id}`, { method: 'PATCH', body: {} }), PlatformError)
+  // Thesis notes and the re-test schedule, the saved panels with their model library, and the admin pipeline: the platform never served them.
+  for (const path of ['/model-lab/panels', `/model-lab/panels/${id}`, `/model-lab/panels/${id}/today`, '/model-lab/library', '/model-lab/admin/pipeline/panel'])
+    await assert.rejects(client(path), PlatformError)
+  await assert.rejects(client('/model-lab/panels', { method: 'POST', body: {} }), PlatformError)
+  await assert.rejects(client(`/model-lab/theses/${id}/notes`, { method: 'POST', body: {} }), PlatformError)
+  for (const path of [`/model-lab/theses/${id}/watch`, `/model-lab/panels/${id}`]) await assert.rejects(client(path, { method: 'PATCH', body: {} }), PlatformError)
   await assert.rejects(client('/model-lab/settings', { method: 'POST', body: {} }), PlatformError)
   // Retired on 04/12 (410 owner_must_propose): an admin no longer puts a model forward.
   await assert.rejects(client('/model-lab/admin/candidates', { method: 'POST', body: {} }), PlatformError)

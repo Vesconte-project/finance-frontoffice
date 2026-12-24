@@ -9,9 +9,9 @@ import { expect, test } from '@playwright/test'
  */
 const LAB_PAGES = [
   '/lab', '/lab/new', '/lab/runs', '/lab/runs/3f0e0f3c-6f0b-4b52-9c37-5d6b0e6a1c11', '/lab/compare', '/lab/features', '/lab/features/sets',
-  '/lab/models', '/lab/models/panel', '/lab/models/ratings', '/lab/panels', '/lab/panels/new', '/lab/review', '/alerts',
+  '/lab/models', '/lab/models/panel', '/lab/models/ratings', '/lab/review', '/alerts',
   // An address the page itself refuses is closed like the others, before the page says anything.
-  '/lab/theses/not-an-id', '/lab/runs/not-an-id', '/lab/panels/not-an-id', '/lab/models/not-an-id', '/lab/features/!!', '/lab/review/not-an-id',
+  '/lab/theses/not-an-id', '/lab/runs/not-an-id', '/lab/models/not-an-id', '/lab/features/!!', '/lab/review/not-an-id',
 ]
 /** The Lab's name, or a link into it as written in the page or in the data inside its scripts. */
 const LAB_TRACE = /Model Lab|href(?:\\?":\\?"|=")\/(?:lab|alerts)/

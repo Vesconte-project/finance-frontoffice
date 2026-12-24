@@ -1,7 +1,7 @@
 import { goToClosingPage, saysAccountClosing } from '../account/closing'
 import { ModelLabError, errorFromStatus, MODEL_LAB_ERROR_MESSAGES, type ModelLabErrorCode } from './contract'
 
-type Options = { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; idempotencyKey?: string; signal?: AbortSignal }
+type Options = { method?: 'GET' | 'POST'; body?: unknown; idempotencyKey?: string; signal?: AbortSignal }
 
 const CODES = Object.keys(MODEL_LAB_ERROR_MESSAGES) as ModelLabErrorCode[]
 

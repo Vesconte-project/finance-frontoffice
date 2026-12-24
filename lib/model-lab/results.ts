@@ -197,18 +197,6 @@ export function keptVariantId(results: TestResults): string | null {
   return results.variants.some((v) => v.id === kept.variantId) ? kept.variantId : null
 }
 
-/**
- * The set's trial count in words: variants with results against the set size counted at
- * admission (the ledger), and how many of those have no result.
- */
-export function setTrials(results: TestResults): Readonly<{ done: number; of: number | null; failed: number }> {
-  const done = results.variants.length
-  const of = results.envelope?.ledger.setSize ?? null
-  // B2.3 names the failed variants; an older backend leaves only the ledger's difference.
-  const named = results.failedVariants?.length ?? 0
-  return { done, of, failed: Math.max(named, of === null ? 0 : of - done) }
-}
-
 const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
 
 /** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. */
@@ -904,10 +892,9 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   untested: { word: MISSING_REASON.notTested, detail: 'No run has finished yet.' },
   // The run envelope and its receipt (finance-backend #145, app/model_lab_envelope.py).
   envelope_not_served: { word: MISSING_REASON.notReported, detail: 'Not served for this run yet.' },
-  // A part the viewer's plan does not see. While finance-backend `PLAN_REASONS_ENABLED` is off, main
-  // sends `internal_plan_required` for a part withheld from Free (served from Pro up) as well as for
-  // the luck parts (internal only), so the words name no plan. The per-plan words below are read
-  // ahead of that switch (readers first).
+  // A part the viewer's plan does not see: the backend names the minimum plan of the part. An older
+  // backend sends `internal_plan_required` for a part withheld from Free (served from Pro up) as well
+  // as for the luck parts (internal only), so the words of that one name no plan.
   internal_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Not shown on your plan.' },
   pro_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Pro plan and above.' },
   premium_plan_required: { word: PLAN_LOCKED_WORD, detail: 'Shown on the Premium plan and above.' },
@@ -1061,50 +1048,8 @@ export function reasonWord(reason: string | undefined): string {
   return ((reason && REASONS[reason]) || UNKNOWN).word
 }
 
-/** Why no line of this result has a benchmark, or null when at least one has it. */
-export function noBenchmarkAtAll(results: TestResults): string | null {
-  if (results.benchmarkSeries || results.variants.some((v) => v.benchmarkSeries)) return null
-  const own = new Set(results.variants.map((v) => v.unavailable.benchmarkSeries))
-  const shared = own.size === 1 ? results.variants[0]?.unavailable.benchmarkSeries : undefined
-  // One reason shared by every variant says more than the set's "missing for some".
-  if (!shared) return reasonText(results.unavailable.benchmarkSeries)
-  const worded = new Set(results.variants.map((v) => reasonText(shared, v)))
-  // Counts that differ between variants are left to the general sentence.
-  return worded.size === 1 ? [...worded][0] : reasonText(shared)
-}
-
-export type DrawnLine = Readonly<{ name: string; series: readonly number[]; variantId: string | null }>
-export type ChartGroup = Readonly<{ dates: readonly string[]; benchmarks: readonly DrawnLine[]; variants: readonly DrawnLine[] }>
-
-const sameValues = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
-
 export function benchmarkName(symbol: string | null): string {
   return symbol ? `Benchmark (${symbol})` : 'Benchmark'
-}
-
-/**
- * The chosen variants split by the dates they really cover. Lines over different
- * periods are never put on one axis, re-aligned or re-based.
- */
-export function chartGroups(results: TestResults, chosen: readonly Variant[], name: (v: Variant) => string): ChartGroup[] {
-  const groups: { dates: readonly string[]; benchmarks: DrawnLine[]; variants: DrawnLine[] }[] = []
-  for (const v of chosen) {
-    const dates = v.dates ?? results.dates
-    if (!v.series || !dates) continue
-    let group = groups.find((g) => sameValues(g.dates, dates))
-    if (!group) {
-      group = { dates, benchmarks: [], variants: [] }
-      groups.push(group)
-    }
-    group.variants.push({ name: name(v), series: v.series, variantId: v.id })
-    const benchmark = v.benchmarkSeries ?? results.benchmarkSeries
-    if (benchmark && !group.benchmarks.some((line) => sameValues(line.series, benchmark))) {
-      const base = benchmarkName(v.benchmarkSymbol)
-      const taken = group.benchmarks.filter((line) => line.name.startsWith(base)).length
-      group.benchmarks.push({ name: taken ? `${base} ${taken + 1}` : base, series: benchmark, variantId: null })
-    }
-  }
-  return groups
 }
 
 /**

@@ -93,19 +93,3 @@ export function CountDots({
     </span>
   )
 }
-
-/**
- * A panel's rule, not a count of anything: one square slot per model, the slots
- * the rule needs hatched, so it never reads as models that agree.
- */
-export function NeededMark({ needed, of }: { needed: number; of: number }) {
-  const slots = Math.min(of, 10)
-  return (
-    <span className={styles.count}>
-      <span role="img" aria-label={`${needed} of ${of} models needed`} className={styles.needs}>
-        {Array.from({ length: slots }, (_, i) => <i key={i} data-needed={i < Math.round((needed / of) * slots) ? '' : undefined} />)}
-      </span>
-      <span aria-hidden="true" className={styles.countText}>{needed} of {of}</span>
-    </span>
-  )
-}

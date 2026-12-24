@@ -87,7 +87,7 @@ test('every link written in the home, the marketing pages, the header and the fo
 test('the Model Lab, its API and the alerts inbox follow one feature, and so do their links', () => {
   const lab = Object.entries({ ...PAGE_SURFACES, ...API_SURFACES })
     .filter(([path]) => path === LAB_BASE || path.startsWith(`${LAB_BASE}/`) || path === ALERTS_PATH || path.startsWith('/api/model-lab/'))
-  assert.ok(lab.length >= 19)
+  assert.ok(lab.length >= 16)
   // It runs the Lab's jobs under the saved research address; the saved results themselves stay the reader's own.
   assert.equal(surfaceOf('/dashboard/research/synthetic'), 'research.ai')
   assert.equal(surfaceOf('/dashboard/research'), 'account')
@@ -145,7 +145,7 @@ test('no loading shape is sent above a page behind a feature before something ha
     for (const loading of app.filter((file) => file.endsWith('/loading.tsx') && inside(page, file)))
       assert.ok(asking.some((layout) => inside(loading, layout)), `${loading} answers before ${page} asks`)
   }
-  assert.ok(checked >= 19)
+  assert.ok(checked >= 16)
 })
 
 test('a page behind a feature runs under the Clerk proxy, or its access could not be read', () => {

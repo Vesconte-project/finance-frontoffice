@@ -1,13 +1,13 @@
-# Model Lab API (target contract)
+# Model Lab API
 
-Status: **partly served by the backend.** `finance-backend` serves the viewer, theses, sharing, quotes and runs; its `docs/model-lab-api.md` and `docs/api-contract.json` are the source of truth for what it serves. This document is the frontoffice's consumption note: `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. A route that is not served ends in `unavailable` or `not-found` and the page says so instead of inventing data.
+Status: **served by the backend**, except the alerts inbox. The `docs/model-lab-api.md` and `docs/api-contract.json` of `finance-backend` are the source of truth for what it serves. This document is the frontoffice's consumption note: `lib/model-lab/contract.ts` holds the TypeScript types, `lib/model-lab/backend-source.ts` the client, and `lib/model-lab/fixtures/` a synthetic implementation of the same interface for design review and browser QA. A route that is not served ends in `unavailable` or `not-found` and the page says so instead of inventing data.
 
 ## Modes
 
 | Variable | Effect |
 |---|---|
 | `MODEL_LAB_FIXTURES=true` | Synthetic in-memory data. Never active when `VERCEL_ENV=production`. The browser QA server sets it. |
-| not set | Platform API under `/v1/model-lab`. When it answers 404 to `GET /model-lab/viewer` because the routes are not served yet, `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
+| not set | Platform API under `/v1/model-lab`. When it answers 404 to `GET /model-lab/viewer` (a backend without the routes), `/lab` (formerly `/models`) shows "The Model Lab is not open yet". |
 
 ## Who it opens for
 
@@ -38,7 +38,7 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 ## Boundary
 
 - The browser calls only `/api/model-lab/*` (one catch-all route, `app/api/model-lab/[...parts]/route.ts`). The route validates the request body (`lib/model-lab/validate.ts`) and calls the source. Browser code never reaches the backend or a provider directly.
-- Server helpers call `/v1/model-lab/*` through `lib/platform-client.ts`, whose allowlist is closed: reads, writes and PATCH are listed per path; `POST /model-lab/runs` requires an `Idempotency-Key`.
+- Server helpers call `/v1/model-lab/*` through `lib/platform-client.ts`, whose allowlist is closed: reads and writes are listed per path; `POST /model-lab/runs` requires an `Idempotency-Key`.
 - JSON is snake_case on the platform and camelCase in the frontoffice; `lib/model-lab/case.ts` converts at the edge.
 - Every list is wrapped (`{ theses: [...] }`), never a bare array.
 
@@ -47,25 +47,20 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 | Method and path | Purpose | Who |
 |---|---|---|
 | `GET /model-lab/viewer` | Role (`investor` or `admin`), plan, quota (`kind`, `unit`, `remaining`, `limit`, `period_ends_at`, `status`, `reason`; `status` is `available`, `exhausted` or `unavailable`, and `remaining` and `limit` are null when the balance cannot be read, with the cause in `reason`; parsed by `lib/model-lab/quota.ts`, where an unknown status reads as `unavailable`), unread alerts | signed in |
-| `GET /model-lab/theses` · `GET /model-lab/theses/{id}` | Summaries; one thesis with notes, versions, tests and (admins only) lineage | owner |
-| `GET /model-lab/theses/{id}/evidence` | Checks, performance, contributions, limits, history, watch settings; `ordering` only for admins | owner |
-| `POST /model-lab/theses/{id}/notes` | Add a note (≤ 4000 chars) | owner |
-| `PATCH /model-lab/theses/{id}/watch` | Re-test cadence and alert settings | owner |
+| `GET /model-lab/theses` · `GET /model-lab/theses/{id}` | Summaries; one thesis with versions, tests, its latest keep and its context | owner |
+| `GET /model-lab/theses/{id}/evidence` | The latest completed run's performance, contributions and coverage. Checks, limits, history and (admins) `ordering` are not built: empty or null, with `not_built` in `unavailable` | owner |
 | `POST /model-lab/theses/{id}/share` | Share the thesis with the other admins (read-only for them) | admin, owner |
 | `GET /model-lab/tests/{id}/results` | Variants of a test, dimensions, series (see Test results) | owner |
 | `POST /model-lab/quotes` | Price and preflight findings for a draft; no side effects | Pro |
 | `POST /model-lab/runs` | Start a run from a draft (202). Requires `Idempotency-Key`; the same key returns the same run | Pro |
 | `GET /model-lab/runs/{id}` · `POST /model-lab/runs/{id}/cancel` | Progress, stages, failure and refund; cancel | owner |
 | `POST /model-lab/removals` `{account_id, kind: "run" \| "thesis", id}` | Delete a run (its test id) or a thesis with all its runs, for good: gone from every list and read; its trials still count toward the luck hurdle; no refund, no archive, no undo. Any 2xx is a removal (body not read); a 409 with `detail.reason` is a refusal (a run queued or running, or whose model is proposed; a thesis with a queued or running run, or with a proposed model); a 404 reads as already removed. A failed or cancelled run is named by the run (job) id its progress page reads it by. Hidden outside fixtures until `REMOVALS_SERVED`. Agreed 2026-12-07, built reader-first before the backend serves it: the reason codes in `lib/model-lab/removals.ts` are provisional, and an unknown one reads a generic sentence | owner |
-| `GET /model-lab/library` | Tested models that can join a panel | owner |
-| `GET/POST /model-lab/panels` · `GET/PATCH /model-lab/panels/{id}` | Panels; PATCH changes rule, hold, alerts and delivery | owner |
-| `GET /model-lab/panels/{id}/today` · `/evidence` · `/alerts` | Today's flags, evidence, alert replays | owner |
-| `GET /model-lab/alerts` · `POST /model-lab/alerts/read` | Inbox; mark ids or `all` | owner |
+| `GET /model-lab/alerts` · `POST /model-lab/alerts/read` | Inbox; mark ids or `all`. Not served yet: `/alerts` says so (see Errors) | owner |
+| `GET /model-lab/panels/who-can-join[?model_id=…]` | The viewer's kept models with the three facts a panel needs to share, and the groups that share all three (BE-42). No panel is stored. Read raw by `lib/model-lab/panel-join.ts` | owner |
 | `GET /model-lab/models` · `GET /model-lab/models/{test_id}-vNNN` | The viewer's models (every kept variant) and one model's card: each line `{value, source, reason}`, no score (B5.1, B5.3; finance-backend #178, #183). Parsed strictly by `lib/model-lab/models.ts` | owner; an admin reads a card once shared or proposed |
 | `GET /model-lab/consents/propose` · `POST /model-lab/models/{id}/propose` `{account_id, consent_text_version, consent_text_sha256}` · `POST /model-lab/models/{id}/withdraw` `{account_id}` | The owner proposes a model to Vesconte with the consent text shown (201, 200 when already proposed, 409 with a closed `reason`), and withdraws it once, for good (409 `not_proposed`) (B5.2; finance-backend #187) | owner only (404 for anyone else) |
 | `GET /model-lab/admin/shared` | Theses the admins shared, each with the model that stands for it (`model_id`, returns in percent) | admin |
 | `GET /model-lab/admin/candidates` · `GET /model-lab/admin/candidates/{id}` | Models their owners proposed (read-only) with platform counts, and one candidate with its card and `vs_active` (null, `no_active_model`). `POST /admin/candidates` answers 410 `owner_must_propose` and is not in the client's route list | admin |
-| `GET /model-lab/admin/pipeline/{thesis,reuse,panel}` | How a run moves through the engine (Lab depth) | admin |
 | `GET /model-lab/capabilities` | What the Lab offers, version 1: jobs, universe kinds, composer steps with every setting, feature families, result blocks, limits, each with its availability (finance-backend `docs/model-lab-capabilities.md`). Read raw by `lib/model-lab/capabilities.ts`: an unknown state reads as Not yet, a `retired` entry is not shown, an unknown universe kind is left out. `whenHolds` evaluates a constraint's `when`, with the pseudo-settings `variants_above` and `exitgap_below_conf` | owner |
 | `GET /model-lab/runs?job=…[&universe_kind&kept&q&thesis_id&cursor&limit]` | The run index (BE-4): one job's runs, newest first, keyset cursor, `counts.by_job`. `universe_kind` is `one` or `list` only until runs store their rule (BE-6; any other kind is 422). A run with no assets serves `universe: {kind: null, count: 0}` and `unavailable.universe = "no_assets"`. Read raw by `lib/model-lab/run-index.ts` | owner |
 | `POST /model-lab/universes/resolve` `{rule:{kind, ref, cap}, tickers?, draft?}` | A universe rule resolved to tickers (BE-5; a 404 reads as "not open"). `tickers` carries a chosen list (`one`, `list`). `draft?` is the composer's draft (sent with `assets: []`): a rule's members are then admitted by their prices in that test's period, a member without a year of them is in `dropped` as `thin_history`, the limit is `test_period_members` (its text is shown as served), and a list cut to the largest carries `resolved.cap_basis = "today"`. Without `draft` the limit is `current_members` and the page says "Today's members only". A 422 for a request with `draft` is asked once more without it (`resolveForDraft`). The composer asks again when the test's period moves (`lib/model-lab/universe-follow.ts`). Read by `lib/model-lab/universes.ts` | owner |
@@ -84,7 +79,7 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 - Excess points can be present while the benchmark series is not: a series that does not match the recorded total is withheld as `benchmark_series_invalid`.
 - `hit_rate` is the share of held position-days with a positive contribution. It is not model accuracy.
 - `variants[].id` is the engine's variant name (`v001`, ...); `benchmark_symbol` is null for cash and for benchmarks that are not one symbol.
-- `hold_out` and `grids` are `{ status: "not_available", reason: "not_built" }` (`hold_out.applied: false`): nothing is held back and there are no precomputed settings.
+- `hold_out.status` is `sealed` (`not_opened`) or `opened` (`opened_once`) on a run that reserved a stretch, and `not_available` with `applied: false` on one that did not (`not_requested`; `not_built` from an older backend). `grids` is `{ status: "not_available", reason: "not_built" }`: there are no precomputed settings.
 - 500 means the stored results failed verification or a stored object no longer exists. It is permanent: the frontoffice reads it as `failed-verification` on this route only and offers no retry. 503 is temporary and keeps the retry.
 - 409 means the run has not completed (queued, running, failed or cancelled). 404 is a test that is not the caller's, or a platform without this route yet.
 - In the thesis detail a test's `status` can be `expired`, and its `cost` is null when what was charged is not recorded.
@@ -94,7 +89,7 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 
 ## Errors
 
-`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/alerts` (moved from `/models/alerts` on 2026-12-02), a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses and panels to show each source's latest run, its agreement needed and its weekly limit; the inbox stands without them.
+`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/alerts` (moved from `/models/alerts` on 2026-12-02), a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses to show each source's latest run; the inbox stands without them.
 
 ## Rules the backend must keep
 
@@ -112,4 +107,3 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 
 - `finance-strategy-lab`: panel consensus routing (`strategy_lab/routing/panel_consensus.py`).
 - `finance-ml-lab`: `label.reference_price_column` for benchmark-relative labels.
-- Not yet built: feature-store "falling market" flag, orchestrator wiring that loads a panel from stored runs, the `/v1/model-lab` routes themselves.

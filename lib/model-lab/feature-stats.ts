@@ -15,8 +15,7 @@
  * Keys are read as served (snake_case) and mapped field by field: feature names, group ids
  * (`group:ret_20d`) and family names are values and keys of the artifact, and stay as they are.
  *
- * The route (B1) is not built. What it will answer is recorded in ENG-590 and in the Feature Lab goal
- * check (station `scripts/goals/feature_lab/README.md`): the artifact under `artifact`, beside
+ * The route (B1, finance-backend `app/feature_evidence_routes.py`) answers the artifact under `artifact`, beside
  * response-level fields such as `exposure` (the exposure event the read wrote); with `target=` the
  * evidence for that target, without it the label-free map (`ml_lab.feature_map`, stage A), which has its
  * own reader at the end of this file (`parseMapResponse`): a map is never read as evidence, nor evidence as a map.
@@ -25,7 +24,7 @@
 import { ModelLabError } from './contract'
 import { USE_LOCKED_REASON } from './feature-use'
 
-/** The platform route that serves the artifact (finance-backend B1, ENG-590; not served yet). The one place the path lives. */
+/** The platform route that serves the artifact (finance-backend B1, ENG-590). The one place the path lives. */
 export const FEATURE_EVIDENCE_ROUTE = '/model-lab/features/evidence'
 
 /** The evidence read for one target: the engine writes one artifact per target, and without a target the route serves the map. */

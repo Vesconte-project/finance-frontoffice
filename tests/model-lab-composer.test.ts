@@ -191,7 +191,7 @@ test('the run preview is built in the browser from constants alone, never from a
 /* ---------- Checks section (F2.3): the quote's check_policy (finance-backend B2.5) ---------- */
 
 import { camelizeKeys } from '../lib/model-lab/case'
-import { POLICY_FALLBACK, RIGORS, checksLine, claimsFor, levelPolicy, parseCheckPolicy, policyStamp, stressFor, thresholdText, type LevelPolicies } from '../lib/model-lab/check-policy'
+import { POLICY_FALLBACK, RIGORS, claimsFor, levelPolicy, parseCheckPolicy, stressFor, thresholdText, type LevelPolicies } from '../lib/model-lab/check-policy'
 import { fixturePolicy } from '../lib/model-lab/fixtures/quote'
 
 /** finance-backend's `check_policy(rigor)` for each level (policy v2), snake_case as the quote serves it. */
@@ -224,9 +224,9 @@ test('the served policy reads back with every id, its thresholds and hash', () =
   assert.equal(policy.thresholds.deflated_sharpe, 0.95)
   assert.equal(policy.thresholds.calibrated, 0.05)
   assert.equal(policy.thresholds.skill_positive_per_fold, 0.75)
-  assert.equal(policyStamp(policy), 'Criteria v2 · abababab')
-  const v1 = parseCheckPolicy(camelizeKeys({ ...served, version: 1 }))
-  assert.equal(v1 && policyStamp(v1), 'Criteria v1 · abababab')
+  assert.equal(policy.version, 2)
+  assert.equal(policy.sha256, 'ab'.repeat(32))
+  assert.equal(parseCheckPolicy(camelizeKeys({ ...served, version: 1 }))?.version, 1)
 })
 
 test('thresholds print as numbers with their scale, never as a verdict', () => {
@@ -281,15 +281,13 @@ test('each level reads its own served list; a level with no served policy reads 
   assert.equal(levelPolicy('quick', null), null)
 })
 
-test('the fixture quote carries a policy the parser accepts, and its checks line by key', () => {
+test('the fixture quote carries a policy the parser accepts', () => {
   for (const rigor of ['quick', 'standard', 'thorough'] as const) {
     const policy = parseCheckPolicy(fixturePolicy(rigor))
     assert.ok(policy)
     assert.deepEqual(policy.stressChecks, BACKEND_V2.levels[rigor].stress_checks)
     assert.deepEqual(policy.claimChecks, BACKEND_V2.levels[rigor].claim_checks)
   }
-  assert.equal(checksLine(quote({ lines: [{ key: 'checks', label: 'Checks', amount: 0.12, note: null }] }))?.amount, 0.12)
-  assert.equal(checksLine(quote()), null)
 })
 
 test('the stage counts drive what runs, and the copies refusal is drawn by its own panel (R5 D5)', () => {

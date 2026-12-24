@@ -15,9 +15,9 @@ import type { ModelLabSource } from '../lib/model-lab/source'
 import { createPlatformClient } from '../lib/platform-client'
 
 /*
- * BE-42 `GET /v1/model-lab/panels/who-can-join` (flag `PANEL_JOIN_ENABLED`, off in production)
- * read by the site. The three payloads in tests/fixtures/be42/ are the bodies finance-backend
- * served in the BE-42 proofs (flag off, flag on, flag on with member 1). A reader that accepts
+ * BE-42 `GET /v1/model-lab/panels/who-can-join` read by the site. The three payloads in
+ * tests/fixtures/be42/ are the bodies finance-backend served in the BE-42 proofs (`not_yet`, as
+ * an older backend answers; served; served with member 1). A reader that accepts
  * a shape the site does not know (a served `today`, an unknown reason, a `joins` that disagrees
  * with the backend rule, an "off" body with lists) fails here.
  */
@@ -28,13 +28,13 @@ const payload = (name: string): Record<string, unknown> =>
 const upstream = (e: unknown) => e instanceof ModelLabError && e.code === 'upstream'
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 
-test('flag off: not_yet with the served reason, never an empty list', () => {
+test('an older backend: not_yet with the served reason, never an empty list', () => {
   const read = parsePanelJoin(payload('flag-off'))
   assert.equal(read.state, 'not_yet')
   assert.match((read as Extract<PanelJoin, { state: 'not_yet' }>).reason ?? '', /not served yet/)
 })
 
-test('flag on: every model, group and reason as served; today and history stay null', () => {
+test('served: every model, group and reason as served; today and history stay null', () => {
   const body = payload('flag-on')
   const read = parsePanelJoin(body)
   assert.equal(read.state, 'available')
@@ -55,7 +55,7 @@ test('flag on: every model, group and reason as served; today and history stay n
   for (const g of read.groups) assert.equal(g.size, g.modelIds.length)
 })
 
-test('flag on with member 1: the anchor rows keep the backend rule and its refusals', () => {
+test('served with member 1: the anchor rows keep the backend rule and its refusals', () => {
   const read = parsePanelJoin(payload('flag-on.anchor'))
   assert.equal(read.state, 'available')
   if (read.state !== 'available' || !read.anchor) return assert.fail('anchor expected')
@@ -73,7 +73,7 @@ test('flag on with member 1: the anchor rows keep the backend rule and its refus
   assert.equal(refusalWords(stocks, models.get(stocks.modelId)), 'Other stock')
 })
 
-test('flag on with member 1 whose own horizon is unknown: member 1 does not join itself, and the page still reads', () => {
+test('served with member 1 whose own horizon is unknown: member 1 does not join itself, and the page still reads', () => {
   // Body produced by finance-backend's own panels code (an unknown fact never matches, not even itself,
   // test_an_unknown_fact_never_matches_not_even_another_unknown). Every row is refused by the horizon.
   const read = parsePanelJoin(payload('flag-on.unknown-anchor'))
@@ -150,7 +150,7 @@ test('BackendSource reads who-can-join through the reader, with member 1 as mode
   assert.match(urls[0], new RegExp(`model_id=${member}`))
 })
 
-test('BackendSource: the flag off reads not_yet; an older backend (404) reads the same; 403 stays forbidden', async () => {
+test('BackendSource: not_yet from an older backend, and one without the route (404), read the same; 403 stays forbidden', async () => {
   assert.equal((await backend(() => json(payload('flag-off'))).src.panelJoin()).state, 'not_yet')
   assert.deepEqual(await backend(() => json({ detail: 'Not Found' }, 404)).src.panelJoin(), JOIN_NOT_SERVED)
   await assert.rejects(backend(() => json({ detail: 'internal_plan_required' }, 403)).src.panelJoin(), (e: unknown) => e instanceof ModelLabError && e.code === 'forbidden')

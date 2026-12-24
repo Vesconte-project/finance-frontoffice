@@ -1,14 +1,13 @@
-import type { AlertItem, AlertTone, PanelSummary, ThesisSummary } from '../contract'
-import { panelToday } from './panels'
+import type { AlertItem, AlertTone, ThesisSummary } from '../contract'
 import { fixtureId, rng } from './random'
 import { daysAgoIso } from './world'
 
 /**
  * Synthetic alerts for design review and browser QA. Nothing here is market data.
  *
- * They are drawn from the fixture world itself, so an alert never contradicts the
- * page it opens: a panel's alerts of today are the rows its Today tab marks as
- * changed, and a thesis's alerts name what moved in its re-tests, never a check count.
+ * A thesis's alerts are drawn from the fixture world itself, so an alert never contradicts
+ * the page it opens: they name what moved in its re-tests, never a check count. A panel's
+ * alerts come from the one made-up panel below; the site has no page for a panel.
  *
  * - `some`: about ten alerts over two weeks, the default.
  * - `many`: two months of a busy inbox. The panel fires up to its weekly limit, with
@@ -20,41 +19,53 @@ export type AlertsScenario = 'some' | 'many'
 type Draft = Omit<AlertItem, 'read'>
 
 type Sources = Readonly<{
-  panel: PanelSummary | null
   theses: readonly (ThesisSummary & { name: string })[]
   /** Variants of the latest set of tests on the first thesis that stayed ahead after costs. */
   aheadOf27: number
 }>
 
+/** The panel the panel alerts name: how many of its models must agree, its limits, and the stocks that moved today. */
+const PANEL = {
+  id: fixtureId('panel:core'),
+  name: 'Core panel',
+  models: 4,
+  agreementNeeded: 3,
+  holdDays: 2,
+  quietDays: 3,
+  weeklyCap: 3,
+  assets: ['AAPL', 'MSFT', 'NVDA', 'COST', 'V', 'LLY'],
+  movedToday: [{ ticker: 'AAPL', before: 1, after: 3 }, { ticker: 'NVDA', before: 3, after: 2 }, { ticker: 'COST', before: 1, after: 2 }],
+} as const
+
 const state = (flag: boolean) => (flag ? 'flagged' : 'not flagged')
 
-function panelMove(panel: PanelSummary, key: string, ticker: string, before: number, after: number, days: number, hour: number): Draft {
-  const n = panel.members.length
-  const nowFlag = after >= panel.agreementNeeded
-  const wasFlag = before >= panel.agreementNeeded
+function panelMove(key: string, ticker: string, before: number, after: number, days: number, hour: number): Draft {
+  const n = PANEL.models
+  const nowFlag = after >= PANEL.agreementNeeded
+  const wasFlag = before >= PANEL.agreementNeeded
   const tone: AlertTone = nowFlag && !wasFlag ? 'ok' : !nowFlag && wasFlag ? 'warn' : after > before ? 'ok' : 'warn'
   return {
-    id: fixtureId(`alert:p:${panel.id}:${key}`),
+    id: fixtureId(`alert:p:${PANEL.id}:${key}`),
     kind: 'panel',
-    source: panel.name,
-    sourceId: panel.id,
+    source: PANEL.name,
+    sourceId: PANEL.id,
     tone,
     at: daysAgoIso(days, hour),
     title: nowFlag === wasFlag ? `${ticker} is still ${state(nowFlag)}, but agreement moved` : `${ticker} went from ${state(wasFlag)} to ${state(nowFlag)}`,
     why: `${after} of ${n} models now flag it, against ${before} the day before.`,
-    rule: `Agreement needed: ${panel.agreementNeeded} of ${n}, held ${panel.holdDays} days`,
+    rule: `Agreement needed: ${PANEL.agreementNeeded} of ${n}, held ${PANEL.holdDays} days`,
     before: { count: before, of: n },
     after: { count: after, of: n },
   }
 }
 
-function panelConditions(panel: PanelSummary, key: string, label: string, days: number, hour: number, covered: boolean): Draft {
-  const n = panel.members.length
+function panelConditions(key: string, label: string, days: number, hour: number, covered: boolean): Draft {
+  const n = PANEL.models
   return {
-    id: fixtureId(`alert:p:${panel.id}:cond:${key}`),
+    id: fixtureId(`alert:p:${PANEL.id}:cond:${key}`),
     kind: 'panel',
-    source: panel.name,
-    sourceId: panel.id,
+    source: PANEL.name,
+    sourceId: PANEL.id,
     tone: covered ? 'ok' : 'bad',
     at: daysAgoIso(days, hour),
     title: covered ? `Conditions changed: ${label}` : `Conditions nobody covers: ${label}`,
@@ -127,18 +138,16 @@ function checksChain(t: Sources['theses'][number], seed: number, steps: number):
   return chain
 }
 
-function some({ panel, theses, aheadOf27 }: Sources): Draft[] {
+function some({ theses, aheadOf27 }: Sources): Draft[] {
   const items: Draft[] = []
   const [winners, quiet, cheap] = theses
-  if (panel) {
-    panelToday(panel).rows.filter((r) => r.changed).slice(0, 2).forEach((row, i) => {
-      items.push(panelMove(panel, `today:${row.ticker}`, row.ticker, row.previousVotes, row.votes, 0, 7 - i))
-    })
-    items.push(panelConditions(panel, 'highvol', 'high volatility', 0, 6, true))
-    const [a, b] = panel.assets
-    if (a) items.push(panelMove(panel, `d8:${a}`, a, 4, 3, 8, 8))
-    if (b) items.push(panelMove(panel, `d12:${b}`, b, 3, 1, 12, 7))
-  }
+  PANEL.movedToday.slice(0, 2).forEach((row, i) => {
+    items.push(panelMove(`today:${row.ticker}`, row.ticker, row.before, row.after, 0, 7 - i))
+  })
+  items.push(panelConditions('highvol', 'high volatility', 0, 6, true))
+  const [a, b] = PANEL.assets
+  items.push(panelMove(`d8:${a}`, a, 4, 3, 8, 8))
+  items.push(panelMove(`d12:${b}`, b, 3, 1, 12, 7))
   if (quiet) items.push(checksMove(quiet, 'd1', Math.min(quiet.checksTotal, quiet.checksHolding + 1), quiet.checksHolding, 1, 18, 'Monthly'))
   if (winners) {
     items.push(retest(winners, 'd2', 27, aheadOf27, 2, 9, 'Monthly'))
@@ -148,44 +157,42 @@ function some({ panel, theses, aheadOf27 }: Sources): Draft[] {
   return items
 }
 
-function many({ panel, theses, aheadOf27 }: Sources): Draft[] {
+function many({ theses, aheadOf27 }: Sources): Draft[] {
   const items: Draft[] = []
   const DAYS = 60
-  if (panel) {
-    const r = rng(9031)
-    const n = panel.members.length
-    const placed: number[] = []
-    // At most the weekly limit in any seven days.
-    const fits = (days: number) => {
-      for (let start = days - 6; start <= days; start++) {
-        if (placed.filter((d) => d >= start && d <= start + 6).length >= panel.weeklyCap) return false
-      }
-      return true
+  const r = rng(9031)
+  const n = PANEL.models
+  const placed: number[] = []
+  // At most the weekly limit in any seven days.
+  const fits = (days: number) => {
+    for (let start = days - 6; start <= days; start++) {
+      if (placed.filter((d) => d >= start && d <= start + 6).length >= PANEL.weeklyCap) return false
     }
-    panelToday(panel).rows.filter((row) => row.changed).slice(0, panel.weeklyCap).forEach((row, i) => {
-      placed.push(0)
-      items.push(panelMove(panel, `today:${row.ticker}`, row.ticker, row.previousVotes, row.votes, 0, 7 - i))
-    })
-    // A quiet spell after an alert about the same stock.
-    const lastAbout = new Map<string, number>()
-    for (let days = 1; days < DAYS; days++) {
-      const busy = (days >= 8 && days <= 20) || (days >= 35 && days <= 41)
-      if (r() > (busy ? 0.75 : 0.3) || !fits(days)) continue
-      if (r() < 0.18) {
-        placed.push(days)
-        items.push(panelConditions(panel, `d${days}`, r() < 0.5 ? 'falling market' : 'high volatility', days, 6, r() < 0.6))
-        continue
-      }
-      const ticker = panel.assets[Math.floor(r() * panel.assets.length)]
-      const last = lastAbout.get(ticker)
-      if (last !== undefined && days - last <= panel.quietDays) continue
-      lastAbout.set(ticker, days)
+    return true
+  }
+  PANEL.movedToday.slice(0, PANEL.weeklyCap).forEach((row, i) => {
+    placed.push(0)
+    items.push(panelMove(`today:${row.ticker}`, row.ticker, row.before, row.after, 0, 7 - i))
+  })
+  // A quiet spell after an alert about the same stock.
+  const lastAbout = new Map<string, number>()
+  for (let days = 1; days < DAYS; days++) {
+    const busy = (days >= 8 && days <= 20) || (days >= 35 && days <= 41)
+    if (r() > (busy ? 0.75 : 0.3) || !fits(days)) continue
+    if (r() < 0.18) {
       placed.push(days)
-      const before = Math.floor(r() * (n + 1))
-      let after = Math.max(0, Math.min(n, before + (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 2))))
-      if (after === before) after = before === n ? n - 1 : before + 1
-      items.push(panelMove(panel, `d${days}:${ticker}`, ticker, before, after, days, 7 + Math.floor(r() * 3)))
+      items.push(panelConditions(`d${days}`, r() < 0.5 ? 'falling market' : 'high volatility', days, 6, r() < 0.6))
+      continue
     }
+    const ticker = PANEL.assets[Math.floor(r() * PANEL.assets.length)]
+    const last = lastAbout.get(ticker)
+    if (last !== undefined && days - last <= PANEL.quietDays) continue
+    lastAbout.set(ticker, days)
+    placed.push(days)
+    const before = Math.floor(r() * (n + 1))
+    let after = Math.max(0, Math.min(n, before + (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 2))))
+    if (after === before) after = before === n ? n - 1 : before + 1
+    items.push(panelMove(`d${days}:${ticker}`, ticker, before, after, days, 7 + Math.floor(r() * 3)))
   }
   theses.forEach((t, index) => {
     // The first two theses re-test weekly, the rest monthly (the platform serves no schedule yet).

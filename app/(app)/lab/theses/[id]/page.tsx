@@ -1,12 +1,9 @@
 import Link from 'next/link'
-import { Bell } from 'lucide-react'
 import LabPath from '@/components/model-lab/LabPath'
 import LatestRun, { type LatestGuards } from '@/components/model-lab/thesis/LatestRun'
-import LineageBlock from '@/components/model-lab/thesis/LineageBlock'
-import NotesBlock from '@/components/model-lab/thesis/NotesBlock'
 import RunsBlock from '@/components/model-lab/thesis/RunsBlock'
-import ScheduleTriggers from '@/components/model-lab/thesis/ScheduleTriggers'
 import ShareWithAdmins from '@/components/model-lab/thesis/ShareWithAdmins'
+import VersionsBlock from '@/components/model-lab/thesis/VersionsBlock'
 import Glossary from '@/components/model-lab/Glossary'
 import Problem from '@/components/model-lab/Problem'
 import DeleteAction from '@/components/model-lab/DeleteAction'
@@ -19,7 +16,7 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { isUuid } from '@/lib/model-lab/validate'
 import { ModelLabError, type TestResults, type ThesisStatus } from '@/lib/model-lab/contract'
 import type { Loaded } from '@/lib/model-lab/context'
-import { ADMIN_REVIEW_SERVED, RUN, alertsHref, labHref } from '@/lib/model-lab/ia'
+import { RUN, labHref } from '@/lib/model-lab/ia'
 import { formatDay } from '@/lib/format-date'
 import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import { ComparePickProvider, PickTray } from '@/components/model-lab/runs/ComparePick'
@@ -35,14 +32,13 @@ export async function generateMetadata() {
   return surfaceMetadata('/lab/theses/[id]', { title: 'Thesis' })
 }
 
-// The platform serves draft and tested; a schedule is its own block, never a status word.
+// The platform serves draft and tested.
 const STATUS: Readonly<Record<ThesisStatus, string>> = { watching: 'Tested', tested: 'Tested', draft: 'Draft' }
 const SHOWN_STOCKS = 10
 
 /**
- * A thesis is one scrolling page (IA 2.2): its latest run, its runs, its schedule
- * when the platform serves one, its notes, and how it was calculated, in one reading for
- * every reader (FV-38: no depth modes).
+ * A thesis is one scrolling page (IA 2.2): its latest run, its runs and its versions, in
+ * one reading for every reader (FV-38: no depth modes).
  * No tab row of its own and no New thesis: Test again is its one primary action
  * (FV-29). A path replaces the back link.
  */
@@ -54,14 +50,13 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const detail = await load(() => source.getThesis(id))
   if (!detail.ok) return <Problem error={detail.error} back={back} />
 
-  const { summary, tests, notes, versions, lineage } = detail.data
+  const { summary, tests, versions } = detail.data
   // The thesis's standing (finance-backend #155): its latest keep. A record the page cannot read is no standing.
   const standing = detail.data.standing && typeof detail.data.standing.variantId === 'string' && typeof detail.data.standing.testId === 'string' ? detail.data.standing : null
   const admin = viewer.role === 'admin'
   const job = summary.job ?? null
-  const [evidence, alerts, caps, runIndex] = await Promise.all([
+  const [evidence, caps, runIndex] = await Promise.all([
     load(() => source.getEvidence(id)),
-    load(() => source.listAlerts()),
     load(() => source.capabilities()),
     // The thesis's runs from the run index (one job, filtered on the thesis), with their numbers.
     // A thesis with no recorded job, or a platform without the index, lists them from the thesis.
@@ -71,7 +66,6 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const info = jobInfo(job, catalogue)
   // The index only when its counts account for every run of the thesis (review C7).
   const runsFrom = thesisRunsSource(runIndex?.ok ? runIndex.data : null, tests.length)
-  const alertCount = alerts.ok ? alerts.data.filter((a) => a.kind === 'thesis' && a.sourceId === id).length : 0
   const latest = evidence.ok && evidence.data.testId ? tests.find((t) => t.id === evidence.data.testId) ?? null : null
   // The latest single run's guards live on its results (finance-backend #145); the evidence does not carry them.
   const latestTest = evidence.ok && evidence.data.status === 'available' && evidence.data.performance ? evidence.data.testId : null
@@ -139,23 +133,12 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
                 </ul>
               </dd>
             </div>
-            {alertCount > 0 ? (
-              <div className="space-y-1">
-                <dt className="text-content-muted">Alerts</dt>
-                <dd>
-                  <Link href={alertsHref({ source: { kind: 'thesis', id } })} className="inline-flex min-h-6 items-center gap-1.5 text-[var(--color-accent)] underline underline-offset-2" data-thesis-alerts="">
-                    <Bell aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    <span className="font-mono tabular-nums">{alertCount}</span> in Alerts
-                  </Link>
-                </dd>
-              </div>
-            ) : null}
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
           {/* Quiet, first and furthest from Test again; whether it can go now is the platform's answer, in the dialog. */}
           {removalsShown(mode) ? <DeleteAction kind="thesis" id={id} after={labHref.home()} /> : null}
-          {admin && ADMIN_REVIEW_SERVED ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
+          {admin ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
           {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
           {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
@@ -202,11 +185,7 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
       ) : (
         <RunsBlock thesisId={id} tests={tests} unit={viewer.quota.unit} />
       )}
-      {evidence.ok && evidence.data.watch ? <ScheduleTriggers thesisId={id} initial={evidence.data.watch} /> : null}
-      <section id="notes" aria-label="Notes" className="scroll-mt-24">
-        <NotesBlock thesisId={id} notes={notes} versions={versions} />
-      </section>
-      <LineageBlock lineage={lineage} />
+      <VersionsBlock versions={versions} />
       <Glossary />
       <PastDataNote />
     </div>
