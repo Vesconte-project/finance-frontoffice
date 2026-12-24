@@ -20,10 +20,14 @@ const SHAPES: Record<FigureKey, Shape> = {
 
 const SMALLEST = 0.005
 
+/** A half goes up as the number is written: the computer holds a little less than 0.95, and 0.95 still reads "1.0". */
+const rounded = (size: number, decimals: number) => Math.round(Number((size * 10 ** decimals).toPrecision(12))) / 10 ** decimals
+
 function digits(size: number, decimals: number): string {
   if (size === 0) return '0'
-  if (Number(size.toFixed(decimals)) === 0) return size < SMALLEST ? '0.01' : size.toFixed(size < 0.05 || decimals ? 2 : 1)
-  return size >= 99.95 ? Math.round(size).toLocaleString('en-US') : size.toFixed(decimals)
+  const near = rounded(size, decimals)
+  if (near === 0) return size < SMALLEST ? '0.01' : size.toFixed(size < 0.05 || decimals ? 2 : 1)
+  return near >= 100 ? rounded(size, 0).toLocaleString('en-US') : near.toFixed(decimals)
 }
 
 /** The number to write, its unit, and the decimals that unit takes. Money moves up a unit where it would round to 1,000. */

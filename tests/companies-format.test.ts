@@ -11,6 +11,13 @@ test('a figure is written with the decimals its size needs', () => {
   assert.deepEqual([21.3333, 132.4, 1043.2].map((value) => writeFigure('priceToEarnings', value)), ['21.3', '132', '1,043'])
 })
 
+test('a half goes up as the number is written, not as the computer holds it', () => {
+  assert.deepEqual([0.95, 1.05, 2.45, 8.15, 99.95, 100.5].map((value) => writeFigure('priceToSales', value)), ['1.0', '1.1', '2.5', '8.2', '100', '101'])
+  assert.deepEqual([0.0285, -0.0285, 0.0115, 0.9995].map((value) => writeFigure('netMargin', value)), ['2.9%', '−2.9%', '1.2%', '100%'])
+  assert.deepEqual([2.55e9, 1.15e12, 812.5e6].map((value) => writeFigure('marketCap', value)), ['$2.6B', '$1.2T', '$813M'])
+  assert.deepEqual([0.285, 0.005].map((value) => writeFigure('payoutRatio', value)), ['29%', '1%'])
+})
+
 test('growth carries its sign', () => {
   assert.deepEqual([0.0638298, -0.1, 0, 123.45].map((value) => writeFigure('revenueGrowth', value)), ['+6.4%', '−10.0%', '0%', '+12,345%'])
   assert.equal(writeFigure('earningsGrowth', -0.298246), '−29.8%')
