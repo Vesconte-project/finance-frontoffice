@@ -2,7 +2,7 @@ import 'server-only'
 import { surfaceAccess } from './surface-access'
 
 /** An answer that takes longer is one that could not be read: a page does not wait for it. */
-const LONGEST_WAIT_MS = 3_000
+const LONGEST_WAIT_MS = 1_500
 
 /**
  * Whether the companies' figures are open to the current reader: the answer that opens

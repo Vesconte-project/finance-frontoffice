@@ -120,7 +120,7 @@ test('the switch is asked beside the summary, and an answer that takes too long 
   await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(asked.toSorted(), ['/companies', 'summary'])
   assert.equal(tree, null)
-  t.mock.timers.tick(3_000)
+  t.mock.timers.tick(1_500)
   await done
   assert.ok(React.Children.toArray(tree.props.children).some(({ props }) => props.scorecard?.overall.label === 'Solid mix'))
 })

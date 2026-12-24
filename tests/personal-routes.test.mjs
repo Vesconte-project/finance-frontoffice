@@ -133,8 +133,12 @@ function setup(options = {}) {
     '@/components/companies/Companies': { default: () => null }, '@/components/header-menu/HeaderPlace': { default: () => null },
     '@/lib/navigation': { FEATURE_LINKS: {} }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
   // The two versions of the watchlist, each as one word, over the reads each one makes.
-  const names = { getCalendarNames: async tickers => Object.fromEntries(tickers.map(ticker => [ticker, `${ticker} Inc.`])) }
-  const scorecards = [], shown = []
+  const scorecards = [], shown = [], named = []
+  const names = { getCalendarNames: async tickers => {
+    named.push(Array.from(tickers))
+    await options.names
+    return Object.fromEntries(tickers.map(ticker => [ticker, `${ticker} Inc.`]))
+  } }
   const drawn = word => ({ __esModule: true, default: props => { shown.push(props); return word } })
   const lists = { 'server-only': {}, '@/lib/watchlist': watchlist, './watchlist': watchlist, '@/lib/calendar-names': names, './calendar-names': names }
   const watchlistImports = { 'react/jsx-runtime': JSXRuntime, 'next/link': drawn('link'), '@/components/ui/Button': { buttonClass: () => '' },
@@ -159,7 +163,7 @@ function setup(options = {}) {
     // The one function it takes from there, which reads a list and nothing else.
     './account/removals': { standingRemoval } }, env, fetch)
   return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
-    watchlistPage, scorecards, shown }
+    watchlistPage, scorecards, shown, named }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -793,13 +797,36 @@ test('the answer about the figures is asked for beside the list, and one that ta
   for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve))
   assert.ok(c.calls.some(call => new URL(call.url).pathname === '/v1/watchlist'))
   assert.equal(page, null)
-  t.mock.timers.tick(3_000)
+  t.mock.timers.tick(1_499)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page, null)
+  t.mock.timers.tick(1)
   await done
   assert.match(renderToStaticMarkup(page), /^scores .*roses/)
   // What stands there meanwhile waits for no answer, and is the same for both.
   const { default: shape } = load('app/(app)/dashboard/watchlist/loading.tsx', { 'react/jsx-runtime': JSXRuntime,
     '@/components/ui/Skeleton': { __esModule: true, default: () => 'part ' }, '@/components/dashboard/Personal.module.css': { default: {} } }, {})
   assert.match(renderToStaticMarkup(shape()), /aria-busy="true".*part/)
+})
+
+test('beside the answer about the figures only the list is read, and the scores do not wait for the names', async () => {
+  const turns = async () => { for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve)) }
+  const lists = c => c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length
+  let answer, bring
+  const c = setup({ released: () => new Promise(resolve => { answer = resolve }), names: new Promise(resolve => { bring = resolve }) })
+  const done = c.watchlistPage()
+  await turns()
+  assert.deepEqual([lists(c), c.named, c.scorecards], [1, [], []])
+  answer(Response.json({ detail: 'Not Found' }, { status: 404 }))
+  await turns()
+  assert.deepEqual([lists(c), c.named, c.scorecards], [1, [['SYNTH']], ['/v1/tickers/SYNTH/scorecard']], 'together, while the names are still to come')
+  bring()
+  assert.match(renderToStaticMarkup(await done), /^scores .*roses/)
+  assert.deepEqual([lists(c), c.named.length], [1, 1])
+
+  const open = setup(figuresOpen)
+  assert.equal(renderToStaticMarkup(await open.watchlistPage()), 'figures')
+  assert.deepEqual([lists(open), open.named, open.scorecards], [1, [['SYNTH']], []])
 })
 
 test('a watchlist that cannot be read says so in both versions, and an empty one is not a failed one', async () => {

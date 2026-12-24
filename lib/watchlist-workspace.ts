@@ -2,7 +2,6 @@ import 'server-only'
 import { BackendDataError, fetchBackendJson } from '@/lib/backend'
 import { getCalendarNames } from '@/lib/calendar-names'
 import { normalizeScorecard, type Scorecard } from '@/lib/scorecard-types'
-import { getUserWatchlistTickers } from '@/lib/watchlist'
 
 /**
  * How much of a watched company's scorecard the backend served:
@@ -55,12 +54,11 @@ async function readScorecard(ticker: string): Promise<Pick<WatchlistCompany, 'sc
 }
 
 /**
- * The reader's watchlist with each company's name and scorecard. The watchlist
- * read itself must succeed (it throws otherwise); names and scorecards fail
- * open, company by company, so one missing scorecard never hides the list.
+ * The companies of the reader's watchlist with their names and scorecards, read
+ * together. Both fail open, company by company, so one missing scorecard never
+ * hides the list.
  */
-export async function getWatchlistWorkspace(): Promise<WatchlistWorkspace> {
-  const tickers = [...new Set((await getUserWatchlistTickers()).map((ticker) => ticker.trim().toUpperCase()).filter(Boolean))]
+export async function getWatchlistWorkspace(tickers: readonly string[]): Promise<WatchlistWorkspace> {
   if (tickers.length === 0) return { companies: [] }
   const [names, scorecards] = await Promise.all([
     getCalendarNames(tickers),
