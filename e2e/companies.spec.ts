@@ -571,6 +571,23 @@ test('beside the site’s header, scrolled a little, Save and a plus answer to t
   await expect(page.locator('.site-header .site-nav__trigger').first()).toHaveAttribute('aria-expanded', 'true')
 })
 
+test('a long name is read whole once the company is open', async ({ page }) => {
+  const long = ANSWER.companies.reduce((one, other) => (other.name.length > one.name.length ? other : one))
+  await open(page)
+  for (const state of ['A to Z', 'in an order']) {
+    if (state !== 'A to Z') await build(page, TWO)
+    const row = company(page, long.symbol)
+    if ((await row.getAttribute('data-open')) === null) await row.getByRole('button').first().click()
+    for (const width of [1440, 1200, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      const name = row.getByRole('button', { name: long.name }).locator('span').first()
+      await expect.poll(() => name.evaluate((words) => words.scrollWidth - words.clientWidth), `${state} at ${width}`).toBeLessThanOrEqual(0)
+      expect(await sideways(page), `${state} at ${width}`).toBe(0)
+    }
+    await page.setViewportSize(DESK)
+  }
+})
+
 test('no width scrolls sideways, blank, ordered or with a company open', async ({ page }) => {
   await open(page)
   const widths = [320, 390, 700, 820, 1199, 1200, 1440, 1920]

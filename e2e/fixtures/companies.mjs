@@ -14,6 +14,11 @@ const KINDS = [
   ['Paper', 'Materials'], ['Insurance', 'Financials'], ['Software', 'Technology'], ['Tools', 'Industrials'],
   ['Orchards', 'Consumer staples'], ['Air', 'Industrials'], ['Devices', 'Technology'], ['Homes', 'Consumer discretionary'],
 ]
+/** Registered names are often longer than a column. */
+const LONG = {
+  'Glaswater Insurance': 'and Reinsurance Holdings', 'Harrowdene Devices': 'International Corporation',
+  'Larkvane Software': 'and Services Incorporated', 'Orrinford Homes': 'and Communities Corporation',
+}
 const NEW_YORK = ['NYSE', 'XNYS']
 const NASDAQ = ['NASDAQ', 'XNAS']
 const EXCHANGES = [NEW_YORK, NASDAQ, NEW_YORK, NASDAQ, ['ELI', 'XLIS'], ['CPH', 'XCSE'], ['LSE', 'XLON'], ['HKG', 'XHKG']]
@@ -71,7 +76,8 @@ function invented() {
     const [exchange, exchangeMic] = EXCHANGES[Math.floor(random() * EXCHANGES.length)]
     const halfYearly = HALF_YEARLY.has(exchangeMic) && other() < 0.14
     if (halfYearly) figures.netMargin = figures.priceToSales = null
-    companies.push({ symbol, name: `${name} ${kind}`, sector, exchange, exchangeMic, halfYearly, figures, price: spread(0.8, 3.8) })
+    const short = `${name} ${kind}`
+    companies.push({ symbol, name: LONG[short] ? `${short} ${LONG[short]}` : short, sector, exchange, exchangeMic, halfYearly, figures, price: spread(0.8, 3.8) })
   }))
   return companies.sort((a, b) => (a.name < b.name ? -1 : 1))
 }
