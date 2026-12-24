@@ -145,9 +145,11 @@ test.describe('personal area, signed in', () => {
     const order = (by: string) => page.getByRole('radiogroup', { name: 'Order', exact: true }).getByRole('radio', { name: by })
     await expect(page.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Show Net margin' })).toBeVisible()
-    expect(await names()).toEqual(['Brindlow Rail', 'Broad Market Fund', 'Inverlock Orchards', 'Kestrelholm Energy', 'Silverbeck Shipping'])
+    expect(await names()).toEqual(['Brindlow Rail', 'Inverlock Orchards', 'Kestrelholm Energy', 'Qa Short Inc.', 'Silverbeck Shipping'])
     await page.getByRole('button', { name: 'Show Net margin' }).click()
-    await expect(table.locator('[data-company="QFND"]')).toContainText('Figures not available')
+    // A company the answer does not have keeps its row, with its price.
+    await expect(table.locator('[data-company="QAS"]')).toContainText('Figures not available')
+    await expect(table.locator('[data-company="QAS"]')).toContainText('$')
     await expect(table.locator('[data-company="QBIR"]')).toContainText('12.6%')
     await expect(table.locator('[data-company="QBIR"]')).toContainText('$')
     // Nothing of the scores, and no request for them.
@@ -157,7 +159,7 @@ test.describe('personal area, signed in', () => {
     expect(reads.filter((read) => read.includes('scorecard'))).toEqual([])
 
     await order('Last added').click()
-    expect(await names()).toEqual(['Silverbeck Shipping', 'Broad Market Fund', 'Kestrelholm Energy', 'Brindlow Rail', 'Inverlock Orchards'])
+    expect(await names()).toEqual(['Silverbeck Shipping', 'Qa Short Inc.', 'Kestrelholm Energy', 'Brindlow Rail', 'Inverlock Orchards'])
     const company = table.locator('[data-company="QKRE"]')
     await company.getByRole('button', { name: /^Kestrelholm Energy/ }).click()
     await company.getByRole('button', { name: 'Remove from watchlist: Kestrelholm Energy' }).click()
@@ -166,7 +168,7 @@ test.describe('personal area, signed in', () => {
     await expect(company).toBeVisible()
     await page.reload()
     await expect(company).toBeVisible()
-    expect(await names(), 'the account has it again, as the last one added').toEqual(['Kestrelholm Energy', 'Silverbeck Shipping', 'Broad Market Fund', 'Brindlow Rail', 'Inverlock Orchards'])
+    expect(await names(), 'the account has it again, as the last one added').toEqual(['Kestrelholm Energy', 'Silverbeck Shipping', 'Qa Short Inc.', 'Brindlow Rail', 'Inverlock Orchards'])
     expect(errors).toEqual([])
   })
 
