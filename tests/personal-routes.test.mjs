@@ -89,7 +89,7 @@ function setup(options = {}) {
     './observability/vercel-log': { logServerEvent: (...args) => logs.push(args) } }, env, fetch)
   // The real rule over a small table, so the cases do not depend on which page follows a feature today.
   const surfaces = { SURFACES: { '/open': 'public', '/own': 'account', '/admins': 'admin', '/gated': 'research.ai',
-    '/api/model-lab/[...parts]': 'research.ai' },
+    '/api/model-lab/[...parts]': 'research.ai', '/companies': 'research.ai', '/api/companies/figures': 'research.ai' },
     isFeature: surface => surface === 'research.ai' }
   const surface = load('lib/surface-access.ts', { 'server-only': {}, './platform-server': session, './platform-client': platform,
     './feature-access': load('lib/feature-access.ts', {}, env, fetch), './surfaces': surfaces,
@@ -113,6 +113,10 @@ function setup(options = {}) {
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
     '@/lib/model-lab/server': { openModelLab: async session => { opened.push(session); return { source: {} } } },
     '@/lib/model-lab/bff': { handleModelLabRequest: async () => ({ status: 200, body: { ok: true } }) } }, env, fetch)
+  const companies = load('app/api/companies/figures/route.ts', { ...imports, '@/lib/surface-access': surface,
+    '@/lib/company-figures-proxy': { proxyCompanyFigures: async () => Response.json({ figures: [] }) } }, env, fetch)
+  const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
+    '@/components/companies/Companies': { default: () => null }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
   const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform,
@@ -120,7 +124,7 @@ function setup(options = {}) {
     '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, navigation, relay, released }
+  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -662,6 +666,31 @@ test('the Model Lab route answers 404 outside its feature, before it reads the r
   // The Lab reads on the session the access answer came from: no second account read.
   assert.equal(open.opened[0].account.id, open.account)
   assert.equal(open.calls.length, 2)
+})
+
+test('the figures of the companies are a 404 while closed, to a visitor as to an account', async () => {
+  const read = async options => {
+    const response = await setup(options).companies.GET()
+    return [response.status, await response.text(), response.headers.get('Retry-After')]
+  }
+  for (const options of [{}, { anonymous: true }, { anonymous: true, released: releases('atlas.pro') }]) {
+    assert.deepEqual(await read(options), [404, '', null], JSON.stringify(options))
+  }
+  const signIn = [401, '{"error":"unauthenticated"}', null]
+  assert.deepEqual(await read({ anonymous: true, released: releases('research.ai') }), signIn)
+  for (const options of [...LAPSED.map(authReason => ({ anonymous: true, authReason })), { meReject: 401 }]) assert.deepEqual(await read(options), signIn)
+  assert.deepEqual(await read({ accessReject: 503 }), [503, '{"error":"unavailable"}', '17'])
+  assert.deepEqual(await read({ features: authorized }), [200, '{"figures":[]}', null])
+})
+
+test('the page of the companies opens on its own failed state only when the access could not be read', async () => {
+  const open = options => setup(options).companiesPage.default()
+  assert.ok(await open({ features: authorized }))
+  assert.ok(await open({ accessReject: 503 }))
+  await assert.rejects(open({}), error => error.digest === 'NEXT_HTTP_ERROR_FALLBACK;404')
+  class SurfaceUnavailable extends Error {}
+  const broken = { SurfaceUnavailable, surfaceMetadata: async () => ({}), requireSurface: async () => { throw new TypeError('a fault of ours') } }
+  await assert.rejects(open({ surface: broken }), TypeError)
 })
 
 test('the platform relay is not a way around the Model Lab route', async () => {

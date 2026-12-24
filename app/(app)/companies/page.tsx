@@ -1,6 +1,6 @@
 import { unstable_rethrow } from 'next/navigation'
 import Companies from '@/components/companies/Companies'
-import { requireSurface, surfaceMetadata } from '@/lib/surface-access'
+import { requireSurface, surfaceMetadata, SurfaceUnavailable } from '@/lib/surface-access'
 
 export const generateMetadata = () => surfaceMetadata('/companies', {
   title: 'Build your ranking',
@@ -17,6 +17,7 @@ export default async function CompaniesPage() {
     // Closed or signed out: decided before anything is sent. An access that cannot be read is not
     // a closed page: the figures' own route answers for it, with the page's failed state.
     unstable_rethrow(error)
+    if (!(error instanceof SurfaceUnavailable)) throw error
   }
   return <Companies />
 }
