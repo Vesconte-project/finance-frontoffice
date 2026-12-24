@@ -315,8 +315,8 @@ test('no width from 320 to 1920 cuts a column or scrolls sideways, with one to f
     for (const width of [320, 360, 390, 430, 540, 640, 699, 700, 720, 768, 820, 900, 1024, 1199, 1200, 1280, 1366, 1440, 1680, 1920]) {
       await page.setViewportSize({ width, height: 900 })
       await expect(page.locator('[data-crowd] canvas').first()).toBeVisible()
-      expect.soft(await sideways(page), `${index + 1} figures at ${width}px`).toBeLessThanOrEqual(0)
-      expect.soft(await cut(page), `${index + 1} figures at ${width}px`).toEqual([])
+      // The columns are measured once the page has its new width.
+      await expect.poll(async () => [Math.max(0, await sideways(page)), ...await cut(page)], `${index + 1} figures at ${width}px`).toEqual([0])
     }
   }
 })
