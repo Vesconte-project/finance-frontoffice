@@ -9,7 +9,7 @@ import { marketLimitNotice, marketLimitWait } from '../market-limit'
 import { retryAfterMs } from '../retry-policy'
 import { ready, type Answer } from './answer'
 import { FundAnswerError, isPending, readMembers, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
-import type { FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
+import type { FundMapSoon, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
 import { hadList, listedFund, sawList, type ListedFund } from './listed-funds'
 
 /** Reads what a fund's page draws, one request for each answer however many blocks use it. */
@@ -68,6 +68,16 @@ export const fundMembers = cache(async (symbol: string): Promise<Answer<FundMemb
     sawList(symbol, false)
     return ready(null)
   }
+})
+
+/** Its map: from what came, and again when the issuers of its bonds have been added up. The first one stays when they do not come. */
+export const fundMap = cache(async (symbol: string): Promise<Answer<FundMapSoon>> => {
+  const members = await fundMembers(symbol)
+  // A list that was here when the page was found and is not any more did not load.
+  if (members.state !== 'ready' || !members.data) return members.state === 'ready' ? { state: 'failed' } : members
+  const { map, later: more } = members.data
+  const read = async () => { await later(PENDING_MS); return readMembers(await fetched(symbol, 'members', 'members'), symbol, today())?.map ?? map }
+  return ready({ map, next: more ? read().catch(() => map) : null })
 })
 
 const answer = async <T>(read: () => Promise<T>): Promise<Answer<T>> => { try { return ready(await read()) } catch (error) { return failure(error) } }

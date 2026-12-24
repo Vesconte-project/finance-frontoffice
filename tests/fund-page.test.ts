@@ -5,7 +5,7 @@ import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { AROUND, CLOSE_FROM, FundAnswerError, readMembers, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
-import { findFund, fundMembers, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
+import { findFund, fundMap, fundMembers, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
 import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */
@@ -163,29 +163,54 @@ test('contracts are said when they matter or cannot be measured, and an old list
 test('what a fund owes takes no area, and its total is said', () => {
   const answer = sent('QAFOW', 'members'), { map, holdings } = readMembers(answer, 'QAFOW', TODAY)!
   assert.deepEqual(map.groups.map((group) => [group.name, Math.round(group.weight), group.members.map((member) => member.name)]), [['US', 90, ['Qa Alpha']], ['Japan', 40, ['Qa Beta']], ['Cash funds', 5, ['Qa Treasury']]])
-  close(map.owed!.share, 75, 1e-9, 'owed')
-  assert.equal(map.owed!.least, false)
+  close(map.owed!, 75, 1e-9, 'owed')
   // Drawn less owed is the fund.
-  close(sum(map.groups.map((group) => group.weight)) - map.owed!.share, answer.holdings.weight * 100, 1e-9, 'whole')
+  close(sum(map.groups.map((group) => group.weight)) - map.owed!, answer.holdings.weight * 100, 1e-9, 'whole')
   // The table keeps every holding, the ones below zero too.
   assert.equal(holdings.table.rows.at(-1)!.weight, -45)
-  assert.equal(readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.map.owed, null)
+  const owing = (owed: Json | undefined) => { const one = sent('QAFOW', 'members'); if (owed) one.holdings.owed = owed; else delete one.holdings.owed; return readMembers(one, 'QAFOW', TODAY)!.map.owed }
+  // Too little to say, or not known.
+  assert.deepEqual([owing({ count: 1, weight: -0.0009 }), owing({ count: 1, weight: -0.001 }), owing(undefined)], [null, 0.1, null])
   // One too small for a tile is among the others, whatever stands below zero beside it.
   const small = sent('QAFOW', 'members')
   small.holdings.rows.splice(3, 0, { key: 'qa-owing-small', name: 'Qa Small', country: 'JP', kind: 'Shares', weight: 0.002 })
   Object.assign(small.holdings, { count: 6, weight: small.holdings.weight + 0.002 })
+  delete small.holdings.issuers
   Object.assign(small.holdings.groups.find((group: Json) => group.country === 'JP'), { count: 3, weight: -0.048 })
   const japan = readMembers(small, 'QAFOW', TODAY)!.map.groups.find((group) => group.name === 'Japan')!
   close(japan.weight, 40.2, 1e-9, 'with the small one')
   assert.deepEqual([japan.members[1].kind, japan.members[1].count], ['rest', 1])
-  // With more pages, what is owed comes on the last: a group below zero still says that there is some.
-  const long = sent('QAFLC', 'members')
-  long.holdings.groups.push({ kind: 'Cash fund', country: 'US', count: 1, weight: -0.2 })
-  long.holdings.count += 1
-  long.holdings.weight -= 0.2
-  const { owed, groups } = readMembers(long, 'QAFLC', TODAY)!.map
-  close(owed!.share, 20, 1e-6, 'owed at least')
-  assert.ok(owed!.least && groups.every((group) => group.weight > 0))
+})
+
+test('bonds of several issuers have a tile for each issuer, by kind, over the whole list', () => {
+  const answer = sent('QAFIS', 'members'), { map, holdings, later } = readMembers(answer, 'QAFIS', TODAY)!, of = (name: string) => map.groups.find((group) => group.name === name)!
+  assert.deepEqual([map.ariaLabel, map.itemName, later, holdings.itemName], ['Issuers by kind of bond', 'Issuer', false, 'Bond'])
+  assert.deepEqual(map.groups.map((group) => group.name), ['Bonds', 'Mortgage bonds', 'Cash funds', 'Asset-backed bonds'])
+  close(sum(map.groups.map((group) => group.weight)), answer.holdings.weight * 100, 1e-6, 'whole')
+  // An issuer is there once in each kind it sold, at the weight of that kind.
+  assert.deepEqual([of('Bonds').members[0].name, of('Mortgage bonds').members[0].name], ['Qa Treasury', 'Qa Homes'])
+  close(of('Bonds').members[0].weight, 40, 1e-6, 'treasury')
+  close(of('Mortgage bonds').members[0].weight, 10, 1e-6, 'homes')
+  // Two issuers with one name are two tiles.
+  const twins = of('Bonds').members.filter((member) => member.name === 'Qa Twin')
+  assert.equal(new Set(twins.map((member) => member.key)).size, 2)
+  // What has no tile is counted in holdings, which is known of each kind, and in issuers for the whole map.
+  const rest = of('Bonds').members.at(-1)!, bonds = answer.holdings.groups.find((group: Json) => group.kind === 'Bond')
+  assert.deepEqual([rest.kind, rest.of, rest.count], ['rest', 'other bonds', bonds.count - 6 * (of('Bonds').members.length - 1)])
+  assert.deepEqual([of('Asset-backed bonds').members[0].count, of('Asset-backed bonds').members[0].of], [1, 'other asset-backed bond'])
+  assert.equal(new Set(map.groups.flatMap((group) => group.members.filter((member) => member.kind !== 'rest')).map((member) => member.key.split(':')[1])).size + map.smaller, 62)
+
+  // Issuers not added up yet: the same fund from its rows, and a later answer has them.
+  const early = sent('QAFIS', 'members')
+  early.pending = ['issuers']
+  delete early.holdings.issuers
+  const first = readMembers(early, 'QAFIS', TODAY)!
+  assert.deepEqual([first.later, first.map.itemName, first.map.smaller], [true, 'Bond', 0])
+  // One issuer with nearly all of the bonds keeps a tile for each bond; shares keep one for each company.
+  assert.deepEqual([readMembers(sent('QAFLB', 'members'), 'QAFLB', TODAY)!.map.itemName, readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.map.itemName], ['Bond', 'Holding'])
+  const shares = sent('QAFLC', 'members')
+  shares.pending = ['issuers']
+  assert.equal(readMembers(shares, 'QAFLC', TODAY)!.later, false)
 })
 
 test('the years are titled by what falls due', () => {
@@ -246,7 +271,7 @@ test('an answer that is not what the contract says is refused whole', () => {
   const members = (spoil: (answer: Json) => void) => () => readMembers(broken('QAFLC', 'members', spoil), 'QAFLC', TODAY)
   for (const read of [
     members((answer) => { answer.instrument.id = 'QAFLB' }), members((answer) => { answer.holdings.rows[4].weight = '0.01' }), members((answer) => { answer.holdings.rows.pop() }), members((answer) => { answer.holdings.count += 1 }),
-    members((answer) => { answer.holdings.groups.pop() }), members((answer) => { delete answer.derivatives.amountShare }), members((answer) => { answer.list = null }), members((answer) => { answer.list.date = '30/09/2026' }), members((answer) => { answer.page = 1 }),
+    members((answer) => { answer.holdings.groups.pop() }), members((answer) => { delete answer.derivatives.amountShare }), members((answer) => { answer.holdings.issuers.others.count += 1 }), members((answer) => { answer.holdings.issuers.rows[0].weight += 0.01 }), members((answer) => { answer.holdings.owed.weight = 0.1 }), members((answer) => { answer.list = null }), members((answer) => { answer.list.date = '30/09/2026' }), members((answer) => { answer.page = 1 }),
     () => readThrough(broken('QAFLC', 'members/history', (answer) => { answer.members[0].weights.pop() }), 'QAFLC'), () => readThrough(broken('QAFLC', 'members/history', (answer) => { answer.dates = [] }), 'QAFLC'),
     () => readOverlap(broken('QAFLC', 'overlap', (answer) => { answer.pairs[0].shared = null }), 'QAFLC'), () => readRelated(broken('QAFLC', 'related', (answer) => { answer.peers[0].basis.code = 'another' }), 'QAFLC', false),
     () => readStudy(broken('QAFLC', 'study', (answer) => { answer.measures[0].key = 'another' }), 'QAFLC', false), () => readStudy(broken('QAFLC', 'study', (answer) => { answer.series[0].points.reverse() }), 'QAFLC', false),
@@ -383,6 +408,30 @@ test('a fund seen before keeps its page when its holdings do not come, and says 
     assert.deepEqual((await findFund('QAFLC'))!.band, { value: null, change: null })
     assert.deepEqual(await fundMembers('QAFLC'), { state: 'failed' })
   })
+})
+
+test('issuers still being added up do not hold back the page or the map, and take its place when they come', async () => {
+  let turns = 0, broken = false
+  const half = (path: string, search: URLSearchParams): Reply => {
+    if (path !== '/v1/instruments/QAFIS/members') return whole(path, search)
+    turns += 1
+    if (turns > 1) return broken ? down(500) : whole(path, search)
+    const body = structuredClone((whole(path, search) as Sent).body) as Json
+    body.pending = ['issuers']
+    delete body.holdings.issuers
+    return { status: 200, body }
+  }
+  for (broken of [false, true]) {
+    turns = 0
+    await withBackend(half, async () => {
+      const start = Date.now(), came = await fundMap('QAFIS')
+      assert.ok(came.state === 'ready' && came.data.map.itemName === 'Bond' && Date.now() - start < 1_000)
+      assert.equal((await came.data.next!).itemName, broken ? 'Bond' : 'Issuer')
+      assert.equal(turns, 2)
+      const known = await fundMap('QAFLB')
+      assert.ok(known.state === 'ready' && known.data.next === null)
+    })
+  }
 })
 
 test('a fund whose holdings do not come has its page at once, and one without a list is asked for again after a minute', async () => {

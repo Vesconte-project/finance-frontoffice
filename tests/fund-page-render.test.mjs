@@ -54,7 +54,7 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 
 const today = '2026-12-19'
-const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready(read.readMembers(answer(id, 'members'), id, today).map), related: ready(read.readRelated(answer(id, 'related'), id, false)), ...other })
+const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false)), ...other })
 const holdingsOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready(read.readOverlap(answer(id, 'overlap'), id)), ...other })
 
 test('a real fund draws the blocks it has figures for, and no empty one', () => {
@@ -103,8 +103,9 @@ test('what stands under a list says what the list does not', () => {
   assert.equal(note({}), start)
   assert.equal(note({ list: { ...list, old: true } }), 'No newer list than Sep 30, 2026, from the fund’s filing.')
   assert.equal(note({ countries: true }), `${start} Countries are those in the filing, not always where a company does business.`)
-  assert.equal(note({ owed: { share: 75, least: false } }), `${start} Not drawn: what the fund owes, 75.0% of its size.`)
-  assert.equal(note({ owed: { share: 20, least: true } }), `${start} Not drawn: what the fund owes, at least 20.0% of its size.`)
+  assert.equal(note({ owed: 75 }), `${start} Not drawn: what the fund owes, 75.0% of its size.`)
+  assert.equal(note({ smaller: 1331 }), `${start} 1,331 smaller issuers are drawn with the others.`)
+  assert.equal(note({ smaller: 1 }), `${start} 1 smaller issuer is drawn with the others.`)
   assert.equal(contracts({ count: 28, exchange: 25, unsized: 3 }), 'Not shown: 28 contracts, 25 of them to exchange currencies. The filing gives no size in US dollars for 3.')
   assert.equal(contracts({ count: 1, unsized: 1 }), 'Not shown: 1 contract. The filing gives no size in US dollars for it.')
   assert.equal(contracts({ count: 4, exchange: 4, unsized: 4, currency: null }), 'Not shown: 4 contracts to exchange currencies. The filing gives no size for them.')

@@ -31,16 +31,21 @@ export type FundList = {
   contracts: { count: number; exchange: number; share: number | null; unsized: number; /** The fund's currency: "US dollars". */ currency: string | null } | null
 }
 
-/** What it holds, as a map: shares by sector, or by country when few have a sector; bonds by kind. */
+/** What it holds, as a map: shares by sector, or by country when few have a sector; bonds by kind, with a tile for each issuer when there are several. */
 export type FundMap = {
   list: FundList; ariaLabel: string; itemName: string
   /** Sized by what the fund owns. */
   groups: readonly TreemapGroup[]
   /** They stand by the country the filing gives. */
   countries: boolean
-  /** What it owes, in percent of the fund, when that matters: it has no area. `least` when there may be more. */
-  owed: { share: number; least: boolean } | null
+  /** What it owes, in percent of the fund, when that matters: it has no area. */
+  owed: number | null
+  /** On a map of issuers, how many have no tile of their own. */
+  smaller: number
 }
+
+/** A map that can be drawn now, and the one that takes its place when more of it is known. */
+export type FundMapSoon = { map: FundMap; next: Promise<FundMap> | null }
 
 export type FundOverview = {
   /** The first chapter: its return, and the readings it is studied by. */

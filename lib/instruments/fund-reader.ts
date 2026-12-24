@@ -77,6 +77,7 @@ const through = (dates: number): Read<(number | null)[]> => (value, where) => {
   const read = each(orNull(number))(value, where)
   return read.length === dates ? read : refuse(where)
 }
+const pendingOf = (raw: Raw) => each(words)(raw.pending, 'pending')
 const near = (one: number, two: number, where: string) => (Math.abs(one - two) < 1e-6 ? undefined : refuse(where))
 
 const head: Read<{ id: string; name: string | null }> = (value, where) => {
@@ -129,6 +130,17 @@ const group = (value: unknown, where: string) => {
 }
 type Group = ReturnType<typeof group>
 
+const kinds = each((value, where) => { const raw = object(value, where); return { ...total(raw, where), kind: maybe(words)(raw.kind, `${where}.kind`) } })
+/** All the holdings by who issued them: the largest issuers, and the others together. */
+const issuersOf = (value: unknown, where: string) => {
+  const raw = object(value, where), others = object(raw.others, `${where}.others`)
+  return {
+    rows: each((item, at) => { const one = object(item, at); return { ...total(one, at), name: words(one.name, `${at}.name`), kinds: kinds(one.kinds, `${at}.kinds`) } })(raw.rows, `${where}.rows`),
+    others: { ...total(others, `${where}.others`), issuers: count(others.issuers, `${where}.others.issuers`) },
+  }
+}
+type Issuers = ReturnType<typeof issuersOf>
+
 /** `/members`. Null when no list of the fund is held. */
 function membersOf(payload: unknown, symbol: string, page = 0) {
   const raw = object(payload, 'answer')
@@ -137,11 +149,18 @@ function membersOf(payload: unknown, symbol: string, page = 0) {
   if (raw.list === null) return dates.length ? refuse('list') : null
   const holdings = object(raw.holdings, 'holdings'), pageRows = count(raw.pageRows, 'pageRows'), pages = count(raw.pages, 'pages')
   const all = { ...total(holdings, 'holdings'), groups: each(group)(holdings.groups, 'holdings.groups'), rows: toldApart(each(position)(holdings.rows, 'holdings.rows')) }
+  const issuers = maybe(issuersOf)(holdings.issuers, 'holdings.issuers'), owed = maybe(total)(holdings.owed, 'holdings.owed')
+  if (owed && owed.weight > 0) refuse('holdings.owed')
+  if (issuers) {
+    const parts = [...issuers.rows, issuers.others]
+    if (parts.reduce((sum, item) => sum + item.count, 0) !== all.count) refuse('holdings.issuers')
+    near(parts.reduce((sum, item) => sum + item.weight, 0), all.weight, 'holdings.issuers')
+  }
   if (count(raw.page, 'page') !== page) refuse('page')
   if (all.rows.length !== Math.max(0, Math.min(pageRows, all.count - page * pageRows))) refuse('holdings.rows')
   if (all.groups.reduce((sum, item) => sum + item.count, 0) !== all.count) refuse('holdings.groups')
   near(all.groups.reduce((sum, item) => sum + item.weight, 0), all.weight, 'holdings.groups')
-  return { list: list(raw.list, 'list'), pages, holdings: all, contracts: contracts(raw.derivatives, 'derivatives') }
+  return { list: list(raw.list, 'list'), pages, holdings: { ...all, issuers, owed }, pending: pendingOf(raw), contracts: contracts(raw.derivatives, 'derivatives') }
 }
 type Members = NonNullable<ReturnType<typeof membersOf>>
 
@@ -229,46 +248,73 @@ function soleIssuer(rows: readonly Position[]): string | null {
   return issuer !== null && weightOf(above.filter((row) => row.name === issuer)) >= weightOf(above) * ISSUER_FROM ? issuer : null
 }
 
-/** What stands together on the map, whatever it is grouped by: all its weight and count, of which `rows` came. */
-type Place = { name: string; weight: number; count: number; rows: readonly Position[]; nameOf: (row: Position) => string }
+/** One tile's worth: a holding, or an issuer with all its holdings of one kind. */
+type Tile = { key: string; name: string; code?: string; href?: string; weight: number; count: number }
+/** What stands together on the map, whatever it is grouped by: all its weight and count, of which `tiles` are known one by one. */
+type Place = { name: string; weight: number; count: number; tiles: readonly Tile[]; /** What the others are, when the tiles beside them are something else: "bonds". */ others?: { one: string; many: string } }
 
-/** A place as it is drawn, at the size of what is owned: what is owed has no area. `net` less than `weight` is what was left out. */
-function drawn({ name, weight, count, rows, nameOf }: Place): { group: TreemapGroup; net: number } {
-  const below = rows.filter((row) => row.weight < 0), named = rows.filter((row) => percent(row.weight) >= NAMED_FROM)
-  const rest = Math.max(0, weight - weightOf(below) - weightOf(named)), others = count - below.length - named.length
-  const members: TreemapMember[] = named.map((row) => ({ key: row.key, name: nameOf(row), code: shortName(row), href: pageOf(row), weight: percent(row.weight) }))
+const tilesOf = (rows: readonly Position[], nameOf: (row: Position) => string) => rows.map((row): Tile => ({ key: row.key, name: nameOf(row), code: shortName(row), href: pageOf(row), weight: row.weight, count: 1 }))
+const isNamed = (tile: { weight: number }) => percent(tile.weight) >= NAMED_FROM
+
+/** A place as it is drawn, at the size of what is owned: what is owed has no area. */
+function drawn({ name, weight, count, tiles, others }: Place): TreemapGroup {
+  const below = tiles.filter((tile) => tile.weight < 0), named = tiles.filter(isNamed)
+  const add = (items: readonly Tile[], key: 'weight' | 'count') => items.reduce((sum, item) => sum + item[key], 0)
+  const rest = Math.max(0, weight - add(below, 'weight') - add(named, 'weight')), left = count - add(below, 'count') - add(named, 'count')
+  const members: TreemapMember[] = named.map((tile) => ({ key: tile.key, name: tile.name, code: tile.code, href: tile.href, weight: percent(tile.weight) }))
   // Below a hundredth of a percent there is nothing to draw.
-  if (others > 0 && percent(rest) >= 0.01) members.push({ key: `rest:${name}`, name: 'Others', kind: 'rest', count: others, weight: percent(rest) })
-  return { group: { key: name, name, weight: percent(weightOf(named) + rest), members }, net: percent(weight) }
+  if (left > 0 && percent(rest) >= 0.01) members.push({ key: `rest:${name}`, name: 'Others', kind: 'rest', count: left, ...(others ? { of: `other ${left === 1 ? others.one : others.many}` } : {}), weight: percent(rest) })
+  return { key: name, name, weight: percent(add(named, 'weight') + rest), members }
 }
 
+/**
+ * How a map is grouped and what its tiles are, from what the fund holds:
+ * - shares: a tile for each company, by sector, or by country when few have a sector;
+ * - bonds of several issuers: a tile for each issuer, by kind;
+ * - bonds nearly all of one issuer (`ISSUER_FROM`): a tile for each bond, under who issued them. So are those of
+ *   issuers that are still being added up.
+ */
 function mapOf(members: Members, today: string): FundMap {
-  const { holdings } = members, bonds = ofBonds(holdings), sectors = !bonds && sectorsKnown(holdings)
+  const { holdings } = members, bonds = ofBonds(holdings), sectors = !bonds && sectorsKnown(holdings), issuers = bonds ? severalIssuers(holdings) : null
   const placeOf = (item: Pick<Group, 'kind' | 'country' | 'sector'>) => (
     bonds || (item.kind && !SHARES.has(item.kind)) ? several(item.kind) : sectors ? item.sector ?? NO_SECTOR : countryName(item.country))
-  const groups = new Map<string, { weight: number; count: number; rows: Position[] }>()
+  const groups = new Map<string, { kind: string | null; weight: number; count: number; rows: Position[] }>()
   for (const item of holdings.groups) {
-    const group = groups.get(placeOf(item)) ?? { weight: 0, count: 0, rows: [] }
+    const group = groups.get(placeOf(item)) ?? { kind: item.kind, weight: 0, count: 0, rows: [] }
     groups.set(placeOf(item), { ...group, weight: group.weight + item.weight, count: group.count + item.count })
   }
   for (const row of holdings.rows) groups.get(placeOf(row))?.rows.push(row)
-  const issuers = new Set<string>(), whole = members.pages === 1
-  const places = [...groups].flatMap(([name, group]): Place[] => {
-    // Who issued them is known of the rows that came: only a list that came whole can say it of a group.
-    const issuer = whole ? soleIssuer(group.rows) : null
-    if (issuer === null || issuers.has(issuer)) return [{ name, ...group, nameOf: fullName }]
-    issuers.add(issuer)
-    const own = group.rows.filter((row) => row.name === issuer), left = group.rows.filter((row) => row.name !== issuer)
-    return [{ name: issuer, weight: weightOf(own), count: own.length, rows: own, nameOf: bondName }, { name: `Other ${name.toLowerCase()}`, weight: weightOf(left), count: left.length, rows: left, nameOf: fullName }]
-  })
-  const drawing = places.map(drawn), owed = drawing.reduce((sum, { group, net }) => sum + group.weight - net, 0), countries = !bonds && !sectors
+  const places = issuers ? [...groups].map(([name, { kind, weight, count }]) => ({ name, weight, count, tiles: issuerTiles(issuers.rows, kind), others: othersOfKind(kind) })) : placesByHolding(groups, members.pages === 1)
+  const owed = -percent(holdings.owed?.weight ?? 0), countries = !bonds && !sectors
   return {
-    list: listOf(members.list, members.contracts, today), itemName: bonds ? 'Bond' : 'Holding', countries,
-    ariaLabel: bonds ? 'Bonds by kind' : sectors ? 'Holdings by sector' : 'Holdings by country in the filing',
-    groups: drawing.map(({ group }) => group).filter((group) => group.members.length).sort((a, b) => b.weight - a.weight),
-    // The smallest holdings come last: a list that has more pages can owe more than what came says.
-    owed: owed >= OWED_FROM ? { share: owed, least: !whole } : null,
+    list: listOf(members.list, members.contracts, today), itemName: issuers ? 'Issuer' : bonds ? 'Bond' : 'Holding', countries,
+    ariaLabel: issuers ? 'Issuers by kind of bond' : bonds ? 'Bonds by kind' : sectors ? 'Holdings by sector' : 'Holdings by country in the filing',
+    groups: places.map(drawn).filter((group) => group.members.length).sort((a, b) => b.weight - a.weight),
+    owed: owed >= OWED_FROM ? owed : null,
+    smaller: issuers ? issuers.others.issuers + issuers.rows.filter((issuer) => !issuer.kinds.some(isNamed)).length : 0,
   }
+}
+
+/** Who issued the bonds of a fund, unless one issuer has nearly all of them or they are not added up yet. */
+function severalIssuers(holdings: Members['holdings']): Issuers | null {
+  const { issuers } = holdings, inBonds = (kinds: readonly { kind: string | null; weight: number }[]) => kinds.reduce((sum, item) => sum + (BONDS.has(item.kind ?? '') && item.weight > 0 ? item.weight : 0), 0)
+  return issuers && Math.max(0, ...issuers.rows.map((issuer) => inBonds(issuer.kinds))) < inBonds(owned(holdings)) * ISSUER_FROM ? issuers : null
+}
+/** Two issuers can have one name: their places in the list tell them apart. */
+const issuerTiles = (rows: Issuers['rows'], kind: string | null) => rows.flatMap(({ name, kinds }, index): Tile[] => kinds.filter((item) => item.kind === kind).map(({ weight, count }) => ({ key: `issuer:${index}:${kind}`, name, weight, count })))
+/** How many issuers the others of one kind have is not known, only how many holdings. */
+const othersOfKind = (kind: string | null) => (kind && SEVERAL[kind] ? { one: kind.toLowerCase(), many: SEVERAL[kind].toLowerCase() } : { one: 'holding', many: 'holdings' })
+
+/** Who issued them is known of the rows that came: only a list that came `whole` can say it of a group. */
+function placesByHolding(groups: ReadonlyMap<string, { weight: number; count: number; rows: readonly Position[] }>, whole: boolean): Place[] {
+  const titled = new Set<string>()
+  return [...groups].flatMap(([name, { weight, count, rows }]): Place[] => {
+    const issuer = whole ? soleIssuer(rows) : null
+    if (issuer === null || titled.has(issuer)) return [{ name, weight, count, tiles: tilesOf(rows, fullName) }]
+    titled.add(issuer)
+    const own = rows.filter((row) => row.name === issuer), left = rows.filter((row) => row.name !== issuer)
+    return [{ name: issuer, weight: weightOf(own), count: own.length, tiles: tilesOf(own, bondName) }, { name: `Other ${name.toLowerCase()}`, weight: weightOf(left), count: left.length, tiles: tilesOf(left, fullName) }]
+  })
 }
 
 /** The country a filing gives is not always where a company does business: wherever it stands, it is said to be the filing's. */
@@ -303,12 +349,12 @@ const referenceOf = (list: Members['list']) => list.reference ?? list.date
 
 /* ---------- The answers ---------- */
 
-export type FundMembers = { map: FundMap; holdings: FundHoldings }
+export type FundMembers = { map: FundMap; holdings: FundHoldings; later: boolean }
 
-/** `/members`: what it holds now. Null when no list of the fund is held: it then has no page of its own. */
+/** `/members`: what it holds now. `later` when the map waits for issuers that are still being added up. Null when no list of the fund is held: it then has no page of its own. */
 export function readMembers(payload: unknown, symbol: string, today: string): FundMembers | null {
   const members = membersOf(payload, symbol)
-  return members && members.holdings.count > 0 ? { map: mapOf(members, today), holdings: holdingsOf(members, symbol, today) } : null
+  return members && members.holdings.count > 0 ? { map: mapOf(members, today), holdings: holdingsOf(members, symbol, today), later: ofBonds(members.holdings) && members.pending.includes('issuers') } : null
 }
 
 /** `/members?page=`: more rows of the same list. */
@@ -469,7 +515,7 @@ export type FundValue = Pick<InstrumentIdentity, 'value' | 'change'>
 export type FundStudy = FundOverview & { band: FundValue }
 
 /** Whether part of `/study` or `/related` is still being worked out: a later answer has it. */
-export const isPending = (payload: unknown) => each(words)(object(payload, 'answer').pending, 'pending').length > 0
+export const isPending = (payload: unknown) => pendingOf(object(payload, 'answer')).length > 0
 
 /** `/study`: its return through time and its readings. `named` as in `readRelated`. */
 export function readStudy(payload: unknown, symbol: string, named: boolean): FundStudy {

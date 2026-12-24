@@ -1,4 +1,4 @@
-import { Fragment, type ComponentProps, type ReactNode } from 'react'
+import { Fragment, Suspense, use, type ComponentProps, type ReactNode } from 'react'
 import Answered from '@/components/instruments/Answered'
 import PayoutRun from '@/components/charts/PayoutRun'
 import River from '@/components/charts/River'
@@ -25,7 +25,7 @@ import ResearchChapter, { LeadStat } from '@/components/stocks/research/Research
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
-import type { FundExposure, FundHoldings, FundIncome, FundMap, FundOverlap, FundOverview, FundSimilar, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
+import type { FundExposure, FundHoldings, FundIncome, FundMap, FundMapSoon, FundOverlap, FundOverview, FundSimilar, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
 
 const PERCENT = { kind: 'percent' } as const
 
@@ -35,7 +35,7 @@ const chapter = (props: Omit<ComponentProps<typeof ResearchChapter>, 'children'>
 /** What each block of a fund's tab is drawn from, as it comes. The blocks without `Answer` are drawn when their figures are held. */
 type From = { /** The ticker. */ code: string; /** Its own address. */ page: string }
 
-export function Overview({ code, page, study, inside, related, similar }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMap>>; related: Promise<Answer<RelatedFunds | null>>; similar?: FundSimilar }) {
+export function Overview({ code, page, study, inside, related, similar }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>>; similar?: FundSimilar }) {
   const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
   return (
     <InstrumentPage lead={(
@@ -46,9 +46,9 @@ export function Overview({ code, page, study, inside, related, similar }: From &
       </Answered>
     )}>
       <Answered answer={inside} name={map.label} page={page} first={study} minHeight="26rem" around={chapter(map)}>
-        {({ list, groups, countries, owed, ariaLabel, itemName }) => (
+        {({ map: now, next }) => (
           <ResearchChapter {...map}>
-            <InstrumentPanel note={<ListNote list={list} countries={countries} owed={owed} contracts />}><Treemap groups={groups} date={list.date} ariaLabel={ariaLabel} memberName={itemName} /></InstrumentPanel>
+            {next ? <Suspense fallback={<HoldingsMap map={now} />}><NextMap next={next} /></Suspense> : <HoldingsMap map={now} />}
           </ResearchChapter>
         )}
       </Answered>
@@ -63,6 +63,11 @@ export function Overview({ code, page, study, inside, related, similar }: From &
     </InstrumentPage>
   )
 }
+
+function HoldingsMap({ map: { list, groups, countries, owed, smaller, ariaLabel, itemName } }: { map: FundMap }) {
+  return <InstrumentPanel note={<ListNote list={list} countries={countries} owed={owed} smaller={smaller} contracts />}><Treemap groups={groups} date={list.date} ariaLabel={ariaLabel} memberName={itemName} /></InstrumentPanel>
+}
+const NextMap = ({ next }: { next: Promise<FundMap> }) => <HoldingsMap map={use(next)} />
 
 export function Holdings({ code, page, holdings, through, overlap }: From & { holdings: Promise<Answer<FundHoldings>>; through: Promise<Answer<FundThrough>>; overlap: Promise<Answer<FundOverlap | null>> }) {
   const spread = { id: 'concentration', label: 'Concentration', measure: MEASURE.revenue }, all = { id: 'all', label: 'All holdings', measure: MEASURE.revenue }, shared = { id: 'overlap', label: 'Fund overlap', measure: MEASURE.dividends }

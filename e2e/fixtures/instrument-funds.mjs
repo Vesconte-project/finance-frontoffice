@@ -13,6 +13,8 @@
  * QAFOW  owes more than it owns in one country and in cash, stands by country, and has prices in dollars only (422).
  * QAFUN  a fund of the search list whose holdings do not come (500).
  * QAFMI  its holdings are here and its prices are missing.
+ * QAFIS  bonds of 60 issuers in three kinds, two issuers with one name, and a cash fund.
+ * QAFIP  QAFIS's holdings; its issuers are still being added up in every other answer.
  */
 
 const LAST = '2026-12-18'
@@ -24,6 +26,7 @@ export const FUNDS = [
   { id: 'QAFLC', name: 'Qa Large Companies ETF', line: 'ETF' }, { id: 'QAFLB', name: 'Qa Long Bonds ETF', line: 'Bond ETF' },
   { id: 'QAFNP', name: 'Qa Checked Prices ETF', line: 'ETF' }, { id: 'QAFNL', name: 'Qa Unlisted Holdings ETF', line: 'ETF' }, { id: 'QAFLM', name: 'Qa Busy Hours ETF', line: 'ETF' },
   { id: 'QAFOW', name: 'Qa Long and Short ETF', line: 'ETF' }, { id: 'QAFUN', name: 'Qa Silent Holdings ETF', line: 'ETF' }, { id: 'QAFMI', name: 'Qa Missing Prices ETF', line: 'ETF' },
+  { id: 'QAFIS', name: 'Qa Whole Bond Market ETF', line: 'Bond ETF' }, { id: 'QAFIP', name: 'Qa New Bond List ETF', line: 'Bond ETF' },
 ]
 /** Funds around them, known by their prices only. */
 const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fromCharCode(65 + index)}`, name: `Qa Neighbour ${index + 1} ETF` }))
@@ -51,7 +54,16 @@ const BONDS = [
 const OWING = [['Alpha', 'US', 0.9], ['Beta', 'JP', 0.4], ['Treasury', 'US', 0.05], ['Cash', 'US', -0.3], ['Delta', 'JP', -0.45]].map(([name, country, weight]) => ({
   key: `qa-owing-${name}`, name: `Qa ${name}`, country, kind: name === 'Cash' || name === 'Treasury' ? 'Cash fund' : 'Shares', weight,
 }))
-const HELD = { QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFOW: OWING, QAFMI: SHARES }
+/** What issuer `index` sold: the first two much more than the others, the second mostly mortgage bonds. */
+const ISSUED = [['Qa Treasury', 0.4, 0], ['Qa Homes', 0.004, 0.1], ...Array.from({ length: 58 }, (_, index) => [index < 2 ? 'Qa Twin' : `Qa Issuer ${index + 1}`, 0.016 / (1 + index / 4), index % 9 ? 0 : 0.002])]
+const MARKET = [
+  ...ISSUED.flatMap(([name, bonds, mortgages], issuer) => [['Bond', bonds], ['Mortgage bond', mortgages]].flatMap(([kind, weight]) => (weight ? Array.from({ length: 6 }, (_, index) => ({
+    key: `qa-market-${issuer}-${kind}-${index}`, name, issuer, country: 'US', kind, maturity: `${2030 + index * 3}-06-15`, coupon: 3 + index * 0.25, couponKind: 'Fixed', weight: round(weight / 6),
+  })) : []))),
+  { key: 'qa-market-cars', name: 'Qa Car Loans', issuer: 'cars', country: 'US', kind: 'Asset-backed bond', maturity: '2029-01-15', coupon: 5, couponKind: 'Fixed', weight: 0.002 },
+  { key: 'qa-market-cash', name: 'Qa Cash Fund', issuer: 'cash', country: 'US', kind: 'Cash fund', weight: 0.03 },
+].sort((a, b) => b.weight - a.weight)
+const HELD = { QAFIS: MARKET, QAFIP: MARKET, QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFOW: OWING, QAFMI: SHARES }
 const DATES = ['2025-12-31', '2026-03-31', '2026-06-30', '2026-09-30']
 
 const listOf = (id, date) => ({
@@ -74,12 +86,25 @@ function groupsOf(rows) {
   return [...groups.values()].map((group) => ({ ...group, weight: round(group.weight) })).sort((a, b) => b.weight - a.weight)
 }
 
+const byKind = (rows) => ({ ...totals(rows), kinds: [...new Set(rows.map((row) => row.kind))].map((kind) => ({ kind, ...totals(rows.filter((row) => row.kind === kind)) })).sort((a, b) => b.weight - a.weight) })
+/** The 50 largest issuers and the others together. */
+function issuersOf(rows) {
+  const by = new Map()
+  for (const row of rows) by.set(row.issuer ?? row.name, [...(by.get(row.issuer ?? row.name) ?? []), row])
+  const all = [...by.values()].map((held) => ({ name: held[0].name, ...byKind(held), held })).sort((a, b) => b.weight - a.weight), others = all.slice(50)
+  return { rows: all.slice(0, 50).map(({ name, count, weight, kinds }) => ({ name, count, weight, kinds })), others: { issuers: others.length, ...byKind(others.flatMap(({ held }) => held)) } }
+}
+const ISSUERS = Object.fromEntries(Object.entries(HELD).map(([id, rows]) => [id, issuersOf(rows)]))
+const sentRow = (row) => ({ ...row, issuer: undefined })
+
+let newLists = 0
 function members(id, page) {
   const rows = HELD[id], pages = Math.ceil(rows.length / PAGE_ROWS)
   if (page >= pages) return { status: 404, body: { detail: 'no_such_page' } }
+  const pending = id === 'QAFIP' && page === 0 && (newLists += 1) % 2 === 1
   return { status: 200, body: {
-    instrument: instrument(id), dates: DATES, list: listOf(id, DATES.at(-1)), page, pages, pageRows: PAGE_ROWS,
-    holdings: { ...totals(rows), groups: groupsOf(rows), rows: rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS) },
+    instrument: instrument(id), dates: DATES, pending: pending ? ['issuers'] : [], list: listOf(id, DATES.at(-1)), page, pages, pageRows: PAGE_ROWS,
+    holdings: { ...totals(rows), groups: groupsOf(rows), ...(pending ? {} : { issuers: ISSUERS[id] }), owed: totals(rows.filter((row) => row.weight < 0)), rows: rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS).map(sentRow) },
     derivatives: { ...derivatives(id), rows: page === 0 && derivatives(id).count ? CONTRACTS : [] }, collateral: { count: 0, weight: 0, rows: [] },
   } }
 }
@@ -126,7 +151,7 @@ function related(id, currency) {
   const extra = currency === 'EUR' ? -4 : 0
   return { status: 200, body: {
     instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [],
-    peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFMI', 'QAFOW', 'QAFUN'].includes(fund.id)), ...AROUND].map((fund, index) => ({
+    peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
       ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), tie: round(0.96 - index * 0.055, 3), weeks: 52,
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
     })),

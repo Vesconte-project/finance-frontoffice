@@ -148,6 +148,25 @@ for (const width of [390, 1440]) {
   })
 }
 
+for (const width of [390, 1440]) {
+  test(`bonds of many issuers have a tile for each at ${width} px`, async ({ page }) => {
+    const seen = troubles(page)
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/stocks/QAFIS')
+    const map = page.getByLabel('Issuers by kind of bond').filter({ visible: true })
+    for (const words of ['Qa Treasury', 'Qa Homes', 'Mortgage bonds']) await expect(map.getByText(words, { exact: true }).filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByText(/ smaller issuers are drawn with the others\./)).toBeVisible()
+    expect(seen).toEqual([])
+  })
+}
+
+test('a map whose issuers are still being added up is drawn, then drawn by issuer', async ({ page }) => {
+  await page.goto('/stocks/QAFIP', { waitUntil: 'commit' })
+  await expect(page.getByRole('group', { name: 'Bonds by kind' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Issuers by kind of bond' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Bonds by kind' })).toHaveCount(0)
+})
+
 test('a fund whose holdings do not come keeps its own page and title', async ({ page }) => {
   await page.goto('/stocks/QAFUN/holdings')
   await expect(page).toHaveURL(/\/stocks\/QAFUN\/holdings$/)

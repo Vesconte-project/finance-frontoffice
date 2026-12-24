@@ -25,6 +25,8 @@ export type TreemapMember = Part & {
   change?: number | null
   /** How many the rest gathers. */
   count?: number
+  /** What they are, where the tiles beside them are something else: "other bonds". "others" without it. */
+  of?: string
 }
 
 export type TreemapGroup = {

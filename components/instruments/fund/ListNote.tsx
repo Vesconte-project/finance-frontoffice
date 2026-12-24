@@ -15,7 +15,7 @@ function contractsNote({ count, exchange, share: part, unsized, currency }: NonN
  * The day a list of holdings describes, with the filing it comes from, and what it leaves out when that
  * matters. For the foot of every block drawn from it.
  */
-export default function ListNote({ list, contracts = false, issuer, countries = false, owed = null }: {
+export default function ListNote({ list, contracts = false, issuer, countries = false, owed = null, smaller = 0 }: {
   list: FundList
   /** Who issued every bond of it, where the names leave it out. */
   issuer?: string
@@ -24,6 +24,7 @@ export default function ListNote({ list, contracts = false, issuer, countries = 
   /** The block stands by country, with no other word that says whose countries they are. */
   countries?: boolean
   owed?: FundMap['owed']
+  smaller?: FundMap['smaller']
 }) {
   const { date, source, url, old, contracts: left } = list
   return (
@@ -31,7 +32,8 @@ export default function ListNote({ list, contracts = false, issuer, countries = 
       {old ? 'No newer list than' : 'As of'} <time dateTime={date}>{formatInstrumentDate(date)}</time>, from {url ? <a href={url} target="_blank" rel="noreferrer">{source}</a> : source}.
       {countries ? ' Countries are those in the filing, not always where a company does business.' : null}
       {issuer ? ` Bond issuer: ${issuer}.` : null}
-      {owed ? ` Not drawn: what the fund owes, ${owed.least ? 'at least ' : ''}${share(owed.share)} of its size.` : null}
+      {smaller ? ` ${smaller.toLocaleString('en-US')} smaller ${smaller === 1 ? 'issuer is' : 'issuers are'} drawn with the others.` : null}
+      {owed ? ` Not drawn: what the fund owes, ${share(owed)} of its size.` : null}
       {contracts && left ? ` ${contractsNote(left)}` : null}
     </>
   )
