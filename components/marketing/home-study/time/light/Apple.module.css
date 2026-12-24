@@ -1,0 +1,262 @@
+/*
+ * One unit is one pixel from a 1400 screen to a 1920 one. Narrower, the 1352 units between the margins shrink with the
+ * column; wider, the 1920 of the whole picture grow with the screen. --d is the plan's own: the same, or less on a low
+ * screen, so that the ring is seen whole with its years.
+ */
+.section {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+}
+
+.section > * {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --d: min(var(--u), max(0.8px, calc(100cqw / 1920), calc((100svh - 44px) / 832)));
+  --plan: calc(1920 * var(--d));
+  --column: calc(1352 * var(--u));
+  /* The filed page, in its own points: as wide as the column, and where its first year is. */
+  --page: var(--column);
+  --points: 612;
+  --older: 187.5;
+  --newest: 65.25;
+  --point: calc(var(--page) / var(--points));
+}
+
+.run { position: relative; }
+
+/* ---- The plate ---- */
+
+.plan {
+  position: relative;
+  left: 50%;
+  width: var(--plan);
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+
+.desk {
+  --level: calc(372 * var(--d));
+  --under: calc(484 * var(--d));
+  height: calc(832 * var(--d));
+}
+
+.phone {
+  --level: calc(188 * var(--u));
+  --under: calc(314 * var(--u));
+  display: none;
+  height: calc(502 * var(--u));
+}
+
+.place,
+.drawing,
+.south,
+.figures {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  max-width: none;
+}
+
+.place { top: 0; height: var(--level); }
+.drawing, .south { top: var(--level); height: var(--under); }
+.figures { top: 0; height: 100%; }
+.edge { left: calc(676 * (var(--u) - var(--d))); }
+
+.south { display: none; overflow: hidden; }
+.south > div { height: 100%; }
+.south .place { height: 100%; }
+
+.figures {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures line { stroke: var(--text); }
+.year { fill: var(--text-muted); color: var(--text-muted); }
+
+.great {
+  fill: var(--accent);
+  font-family: var(--font-display);
+  font-size: 65px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.what { font-size: 14.4px; }
+.inTwo, .under, .section > .below { display: none; }
+
+/* ---- The filed page: its own words, sides and spaces, cut above its first line and under the marked row ---- */
+
+.paper {
+  display: block;
+  width: var(--page);
+  margin: 40px auto 0;
+  background: #FFFFFF;
+}
+
+.paper:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.paper img { display: none; width: 100%; height: auto; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .paper { background: #ECE6DA; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .paper { background: #ECE6DA; }
+
+/* ---- The line: level through the ring, down the column's edge, back past the older years, full under the newest ---- */
+
+.line {
+  --pen: var(--accent);
+  --back: calc((var(--column) - var(--page)) / 2 + var(--older) * var(--point));
+  position: absolute;
+  top: calc(372 * var(--d) - 1px);
+  /* The foot of the marked row is 9 points above the cut; the line lies under it, clear of the figures. */
+  bottom: calc(9 * var(--point) - 3px);
+  left: 0;
+  width: calc(50% + var(--column) / 2);
+  pointer-events: none;
+}
+
+.line i {
+  position: absolute;
+  background: var(--pen);
+  transition: background-color 160ms;
+}
+
+.level {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+}
+
+.level i {
+  left: calc(50cqw - var(--plan) / 2);
+  width: var(--plan);
+  height: 100%;
+}
+
+.down { top: 0; right: 0; width: 2px; height: 100%; transform-origin: top; }
+.back { right: 0; bottom: 0; width: var(--back); height: 2px; transform-origin: right; }
+.mark { right: var(--back); bottom: 0; width: calc(var(--newest) * var(--point)); height: 4px; transform-origin: right; }
+
+/* The page is a link: the line that leads to it answers. */
+.paper:is(:hover, :focus-visible) ~ .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
+
+/* ---- The motion. It is only ever on a section that was still below the view, and never on paper ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-motion] .south { display: block; }
+  .section[data-motion] .level i { transform: translateX(-100%); }
+  .section[data-motion] :is(.port, .last) { opacity: 0; }
+
+  /* The level line first. Then the place goes down from it, and the drawing is under it. The two boxes move against
+     each other, so the picture stays where it is and only its edge travels. */
+  .section:is([data-motion='run'], [data-motion='follow']) .level i { transform: none; transition: transform 400ms linear; }
+  .section:is([data-motion='run'], [data-motion='follow']) :is(.south, .south > div) { transition: transform 420ms linear 380ms; }
+  .section:is([data-motion='run'], [data-motion='follow']) .south { transform: translateY(100%); }
+  .section:is([data-motion='run'], [data-motion='follow']) .south > div { transform: translateY(-100%); }
+
+  .section:is([data-motion='run'], [data-motion='follow']) :is(.port, .last) {
+    opacity: 1;
+    transition: opacity 140ms linear calc(520ms + 480ms * var(--at, 1.12));
+  }
+
+  .section[data-motion='follow'] .south { display: none; }
+}
+
+@media print {
+  .line i { transform: none !important; }
+}
+
+@media (min-width: 960px) {
+  .section .close, .paper img:nth-child(1) ~ img { display: none; }
+  .paper img:nth-child(1) { display: block; }
+}
+
+/* The plan at less than nine tenths: its letters grow, so they stay at 12px or more. */
+@media (min-width: 960px) and (max-width: 1179px), (min-width: 960px) and (max-width: 1560px) and (max-height: 740px) {
+  .figures, .what { font-size: 17.8px; }
+  .inOne { display: none; }
+  .inTwo { display: inline; }
+}
+
+/* ---- Phones and small tablets: 350 units of plan between the margins, one thing under the other ---- */
+
+@media (max-width: 959px) {
+  .section > * {
+    --u: max(min(1.45px, calc((100cqw - 40px) / 350)), calc(100cqw / 640));
+    --d: var(--u);
+    --plan: calc(640 * var(--d));
+    --column: calc(100cqw - 48px);
+    --page: var(--column);
+    --points: 372;
+    --older: 156;
+  }
+
+  .section .wide, .desk { display: none; }
+  .phone { display: block; }
+  .phone .figures { font-size: 13.2px; }
+  .paper { margin-top: 32px; }
+  .paper img:nth-child(2) { display: block; }
+
+  .line { top: calc(188 * var(--u) - 1px); }
+
+  .above { display: none; }
+  .section > .below { display: block; margin-top: 24px; }
+
+  .under::before {
+    position: absolute;
+    top: calc(502 * var(--u));
+    left: 0;
+    width: 100%;
+    border-top: 1px solid var(--line);
+    content: '';
+  }
+
+  .under {
+    display: block;
+    width: var(--column);
+    margin: 0 auto;
+    padding: 18px 16px 0 0;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  .under .year { display: block; font-size: 14px; line-height: 20px; }
+
+  .under strong {
+    display: block;
+    margin-left: -3px;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 64px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 66px;
+  }
+}
+
+@media (max-width: 767px) {
+  .section > * { --column: calc(100cqw - 40px); }
+}
+
+/* On a phone the files stop at 420 units: what is wider would never be seen. */
+@media (max-width: 599px) {
+  .section > * { --points: 233; --older: 67.2; --newest: 57; }
+  .paper img:nth-child(2) { display: none; }
+  .paper img:nth-child(3) { display: block; }
+
+  .phone :is(.place, .drawing) {
+    left: 50%;
+    width: calc(420 * var(--u));
+    transform: translateX(-50%);
+  }
+}

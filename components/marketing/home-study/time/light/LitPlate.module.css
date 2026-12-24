@@ -1,0 +1,13 @@
+.lit {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lit[data-lit] { opacity: 1; }
+
+/* On paper the plate itself is printed. */
+@media print {
+  .lit { display: none; }
+}
