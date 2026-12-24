@@ -171,6 +171,15 @@
   color: var(--text);
 }
 
+/* As wide with "Saved" as with "Replace saved": a typed number changes the word, and Clear stays under the pointer. */
+.tools [data-widest]::after {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  content: attr(data-widest);
+  visibility: hidden;
+}
+
 .tools [aria-disabled='true'] {
   opacity: 0.5;
 }

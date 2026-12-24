@@ -81,13 +81,15 @@ function Tools({ board, phase, size }: { board: BoardState; phase: Phase; size: 
   const ordered = phase === 'ordered'
   const reading = ordered && folded && size !== 'desk'
   const saved = kept !== null && isComplete(choice) && sameRanking(choice.chosen, kept)
-  const save = saved ? 'Saved' : !kept ? 'Save' : size === 'phone' ? 'Replace' : 'Replace saved'
+  const replace = size === 'phone' ? 'Replace' : 'Replace saved'
+  const save = saved ? 'Saved' : kept ? replace : 'Save'
   const saveTool = (
     <button
       type="button"
       className={reading ? styles.tool : styles.mainTool}
       aria-disabled={!isComplete(choice) || undefined}
       aria-label={save === 'Replace' ? 'Replace saved' : undefined}
+      data-widest={kept ? replace : undefined}
       onClick={actions.save}
     >
       {save}

@@ -200,10 +200,13 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
 
   await button(page, 'Save').click()
   await expect(button(page, 'Saved')).toBeVisible()
+  const clear = await button(page, 'Clear').boundingBox()
   await direction(page, 'P/E', 'Higher').click()
   const other = await symbols(page)
   expect(other).not.toEqual(order)
   await expect(button(page, 'Replace saved')).toBeVisible()
+  // A typed number changes that word by itself: a press on its way to Clear would replace the saved ranking.
+  expect(await button(page, 'Clear').boundingBox()).toEqual(clear)
 
   await button(page, 'Clear').click()
   await expect(title(page)).toHaveText('Build your ranking')
