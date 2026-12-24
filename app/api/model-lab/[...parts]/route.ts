@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
@@ -49,6 +50,8 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
     if (access.state !== 'open') {
       // A session that ended or lapsed keeps its own answer, so an open Lab page can ask to sign in again.
       if (access.signedOut) return NextResponse.json({ error: 'unauthenticated' }, { status: 401, headers: HEADERS })
+      // An open Lab page of an account closed since goes where it can still be kept.
+      if (access.state === 'closed' && access.closing) return NextResponse.json({ detail: ACCOUNT_CLOSING }, { status: 403, headers: HEADERS })
       if (access.state === 'closed') return new NextResponse(null, { status: 404, headers: HEADERS })
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }

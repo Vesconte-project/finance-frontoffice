@@ -1,3 +1,4 @@
+import { goToClosingPage, saysAccountClosing } from '@/lib/account/closing'
 import type { CompanyYear } from '@/lib/ranking-company'
 import { retryAfterMs } from '@/lib/retry-policy'
 import type { YearAnswer } from '@/lib/watched/years'
@@ -8,12 +9,14 @@ const WAIT_MS = 60_000
 /** Adds a company to the reader's list or takes it out, as the star on its page does. */
 export async function changeWatchlist(act: 'save' | 'remove', ticker: string): Promise<boolean> {
   try {
-    const { ok } = await fetch('/api/watchlist', {
+    const response = await fetch('/api/watchlist', {
       method: act === 'save' ? 'POST' : 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticker }),
     })
-    return ok
+    if (response.ok) return true
+    if (saysAccountClosing(response.status, await response.json().catch(() => null))) await goToClosingPage()
+    return false
   } catch {
     return false
   }

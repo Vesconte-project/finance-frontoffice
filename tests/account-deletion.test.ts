@@ -8,9 +8,11 @@ import { ACCOUNT_DELETION_COPY } from '../lib/state-copy'
 import { CONTACT_EMAIL } from '../components/marketing/site-config'
 
 /*
- * Delete account is a request to support (founder FV-21, 2026-12-01): Clerk's
- * self-serve delete left a paid plan billing and the account's data in place.
- * Browser QA holds the rendered row (e2e/account-page.spec.ts, opt-in signed in).
+ * The account is deleted by the backend, after 30 days in which its reader can keep it (founder
+ * FV-126; tests/account-removals.test.ts). Never by Clerk's own delete, which left a paid plan
+ * billing and the account's data in place (FV-21). The email to support stays for a backend that
+ * does not delete accounts yet, and for whoever it refuses.
+ * Browser QA holds the rendered row (e2e/account-gallery.spec.ts, e2e/account-page.spec.ts).
  */
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length
@@ -43,18 +45,23 @@ test('the words fit the budgets: title and button 1–3 words, the line one shor
   assert.equal(line.split(/[.!?](\s|$)/).filter((part) => part.trim()).length, 1)
 })
 
-test('the account page asks support, with the same request as the rest of the site', () => {
+test('the email of the account page is the same request as the rest of the site’s', () => {
   const id = 'user_3MsWg4kVAkB2Ra53zPq1ToKDiVL'
   assert.deepEqual(accountDeleteRequest(id), accountDeletionRequest(id))
   assert.match(accountDeleteRequest(id).href, /^mailto:/)
   // The page draws it as a link to that request.
   const users = files().filter(({ text }) => /accountDeleteRequest\(/.test(text)).map(({ file }) => file)
   assert.ok(users.some((file) => file.startsWith('components/account/')), users.join(', '))
-  // And nothing in the page's contract could do more than that.
-  assert.doesNotMatch(read('lib/account/model.ts'), /\b(delete|close|erase)(Account|User)\b/i)
 })
 
-test('no surface offers self-serve deletion', () => {
+test('one act ends the account, and one file asks the backend for it', () => {
+  const acts = [...read('lib/account/model.ts').matchAll(/\b(?:delete|close|erase)(?:Account|User)\b/gi)].map(([act]) => act)
+  assert.deepEqual(acts, ['deleteAccount'])
+  const asks = files().filter(({ text }) => /platform\/removals\b/.test(text)).map(({ file }) => file)
+  assert.deepEqual(asks, ['lib/account/removals.ts'])
+})
+
+test('no code deletes the Clerk user', () => {
   // Clerk's profile, which has a delete section, is mounted nowhere, and nothing opens it.
   // No code path deletes a user from the browser.
   for (const { file, text } of files()) {

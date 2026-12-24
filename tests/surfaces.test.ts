@@ -44,6 +44,8 @@ test('an address takes the class of the page Next opens for it', () => {
   assert.equal(surfaceOf('/stocks/AAPL/financials/income'), PAGE_SURFACES['/stocks/[ticker]/financials/[statement]'])
   assert.equal(surfaceOf('/account'), 'account')
   assert.equal(surfaceOf('/account/security/keys'), 'account')
+  assert.equal(surfaceOf('/account/closing'), PAGE_SURFACES['/account/closing'])
+  assert.equal(PAGE_SURFACES['/account/closing'], 'account')
   assert.equal(surfaceOf('/api/model-lab/runs/abc'), API_SURFACES['/api/model-lab/[...parts]'])
   // `[...parts]` needs at least one, and nothing answers at an address with no file.
   assert.equal(surfaceOf('/api/model-lab'), null)

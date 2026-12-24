@@ -1,18 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type RefObject } from 'react'
-import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useClerk, useReverification, useUser } from '@clerk/nextjs'
 import AccountPage from '@/components/account/AccountPage'
+import ClosingPage from '@/components/account/closing/ClosingPage'
 import { HouseWaiting } from '@/components/account/house/HouseAccount'
-import { buttonClass } from '@/components/ui/Button'
-import RetryButton from '@/components/ui/RetryButton'
-import StatePrompt from '@/components/ui/StatePrompt'
+import NotLoaded from '@/components/account/NotLoaded'
 import { sectionOfPath } from '@/lib/account/address'
-import { clerkAccount } from '@/lib/account/clerk-actions'
+import { clerkAccount, signOut } from '@/lib/account/clerk-actions'
 import { accountPerson, accountSignIn } from '@/lib/account/clerk-model'
-import type { AccountDevice, AccountModel, AccountPlanModel, AccountSection, Read } from '@/lib/account/model'
+import { ACCOUNT_CLOSING_PATH } from '@/lib/account/closing'
+import type { AccountDeletion, AccountDevice, AccountModel, AccountPlanModel, AccountSection, Read } from '@/lib/account/model'
+import { keepAccount, type ClosingAnswer, type Fetcher, type Kept } from '@/lib/account/removals'
 
 /**
  * Whether a reader can link Google here. Off until both are true: Clerk's production instance
@@ -52,15 +52,16 @@ const LOADING = { status: 'loading' } as const
 type ClerkUserResource = NonNullable<ReturnType<typeof useUser>['user']>
 
 type AccountContainerProps = Readonly<{
-  /** Streamed by the server (`app/(app)/account/layout.tsx`); neither ever rejects. */
+  /** Streamed by the server (`app/(app)/account/(house)/layout.tsx`); none ever rejects. */
   plan: Promise<Read<AccountPlanModel>>
   watchlist: Promise<Read<readonly string[]>>
+  deletion: Promise<Read<AccountDeletion>>
 }>
 
 /**
  * The account page, signed in: Clerk and the platform turned into `AccountModel`. The reader comes
- * first, from Clerk in the browser; the devices, the plan and the watchlist are read each on its
- * own, so a slow or failed one holds nothing else.
+ * first, from Clerk in the browser; the devices, the plan, the watchlist and how the account is
+ * deleted are read each on its own, so a slow or failed one holds nothing else.
  *
  * It lives in the layout, not in the page, so going from one section to another keeps it mounted:
  * nothing is read again and a half-typed form stays.
@@ -69,8 +70,8 @@ type AccountContainerProps = Readonly<{
  * capture, whose labels would carry an address ("Remove ada@…") or a device, and `ph-no-capture`
  * out of session replay.
  */
-export default function AccountContainer({ plan, watchlist }: AccountContainerProps) {
-  const { isLoaded, user } = useUser()
+export default function AccountContainer({ plan, watchlist, deletion }: AccountContainerProps) {
+  const { user } = useUser()
   const clerk = useClerk()
   const router = useRouter()
   const section = sectionOfPath(usePathname() ?? BASE)
@@ -87,12 +88,7 @@ export default function AccountContainer({ plan, watchlist }: AccountContainerPr
   const [drawn, setDrawn] = useState<ClerkUserResource | null>(null)
   if (user && user !== drawn) setDrawn(user)
 
-  const leavingRef = useRef(false)
-  const signedOut = isLoaded && !user
-  useEffect(() => {
-    // Signed out in another tab or by another device.
-    if (signedOut && !leavingRef.current) router.replace(`/sign-in?redirect_url=${encodeURIComponent(window.location.pathname)}`)
-  }, [signedOut, router])
+  const leavingRef = useSignedOutElsewhere()
 
   const [asking, startAsking] = useTransition()
   const readServer = useCallback(() => startAsking(async () => {
@@ -102,6 +98,7 @@ export default function AccountContainer({ plan, watchlist }: AccountContainerPr
   }), [router])
   const planRead = useStreamed(plan, asking)
   const watchlistRead = useStreamed(watchlist, asking)
+  const deletionRead = useStreamed(deletion, asking)
 
   const shown = user ?? drawn
   const failed = shown ? accountPerson(shown) === null : status === 'error'
@@ -110,10 +107,43 @@ export default function AccountContainer({ plan, watchlist }: AccountContainerPr
       {failed ? <NotLoaded /> : null}
       {!failed && !shown ? <HouseWaiting /> : null}
       {!failed && shown ? (
-        <SignedIn key={shown.id} user={shown} section={section} plan={planRead} watchlist={watchlistRead} readServer={readServer} leavingRef={leavingRef} />
+        <SignedIn key={shown.id} user={shown} section={section} plan={planRead} watchlist={watchlistRead} deletion={deletionRead} readServer={readServer} leavingRef={leavingRef} />
       ) : null}
     </div>
   )
+}
+
+type Clerk = ReturnType<typeof useClerk>
+
+const FETCH: Fetcher = (path, init) => window.fetch(path, init)
+
+/** Signed out in another tab or by another device: to sign in, and back. The ref says this page's own sign-out is under way. */
+function useSignedOutElsewhere(): RefObject<boolean> {
+  const { isLoaded, user } = useUser()
+  const router = useRouter()
+  const leavingRef = useRef(false)
+  const signedOut = isLoaded && !user
+  useEffect(() => {
+    if (signedOut && !leavingRef.current) router.replace(`/sign-in?redirect_url=${encodeURIComponent(window.location.pathname)}`)
+  }, [signedOut, router])
+  return leavingRef
+}
+
+async function signOutHere(clerk: Clerk, leavingRef: RefObject<boolean>): Promise<void> {
+  leavingRef.current = true
+  const leaving = clerk.signOut({ redirectUrl: '/' }).catch((error: unknown) => {
+    leavingRef.current = false
+    throw error
+  })
+  let limit: number | undefined
+  const late = new Promise<never>((_, reject) => {
+    limit = window.setTimeout(() => reject(new Error('Signing out took too long')), SIGN_OUT_LIMIT_MS)
+  })
+  try {
+    await Promise.race([leaving, late])
+  } finally {
+    window.clearTimeout(limit)
+  }
 }
 
 type SignedInProps = Readonly<{
@@ -121,12 +151,13 @@ type SignedInProps = Readonly<{
   section: AccountSection
   plan: Read<AccountPlanModel>
   watchlist: Read<readonly string[]>
+  deletion: Read<AccountDeletion>
   readServer: () => void
   /** True while this page's own sign-out is under way. */
   leavingRef: RefObject<boolean>
 }>
 
-function SignedIn({ user, section, plan, watchlist, readServer, leavingRef }: SignedInProps) {
+function SignedIn({ user, section, plan, watchlist, deletion, readServer, leavingRef }: SignedInProps) {
   const clerk = useClerk()
   const checked = useReverification((change: () => Promise<unknown>) => change())
   const [devices, setDevices] = useState<Read<readonly AccountDevice[]>>(LOADING)
@@ -134,27 +165,21 @@ function SignedIn({ user, section, plan, watchlist, readServer, leavingRef }: Si
   const account = useMemo(() => clerkAccount({
     user: () => clerk.user ?? null,
     sessionId: () => clerk.session?.id ?? null,
-    signOut: async () => {
-      leavingRef.current = true
-      const leaving = clerk.signOut({ redirectUrl: '/' }).catch((error: unknown) => {
-        leavingRef.current = false
-        throw error
-      })
-      let limit: number | undefined
-      const late = new Promise<never>((_, reject) => {
-        limit = window.setTimeout(() => reject(new Error('Signing out took too long')), SIGN_OUT_LIMIT_MS)
-      })
-      try {
-        await Promise.race([leaving, late])
-      } finally {
-        window.clearTimeout(limit)
-      }
-    },
+    signOut: () => signOutHere(clerk, leavingRef),
     recheck: <Result,>(change: () => Promise<Result>) => checked(change) as Promise<Result>,
     online: () => window.navigator.onLine,
     showDevices: setDevices,
     readServer,
     google: { open: GOOGLE_LINKING, back: () => window.location.href, go: (url) => window.location.assign(url) },
+    deletion: {
+      fetcher: FETCH,
+      ownAccount: async () => {
+        if (clerk.organization) await clerk.setActive({ organization: null })
+      },
+      freshToken: async () => clerk.session?.getToken({ skipCache: true }),
+      // A full load: the header and this page hold what an open account may see. Replaced, so Back does not lead to a closed one.
+      leave: () => window.location.replace(ACCOUNT_CLOSING_PATH),
+    },
   }), [clerk, checked, readServer, leavingRef])
 
   useEffect(() => {
@@ -171,9 +196,10 @@ function SignedIn({ user, section, plan, watchlist, readServer, leavingRef }: Si
       // No route stores a key or lists an AI app yet, so there is nothing to fill in or to read.
       ai: { status: 'being-built' },
       work: { watchlist },
+      deletion,
       options: { google: GOOGLE_LINKING },
     }
-  }, [user, devices, plan, watchlist])
+  }, [user, devices, plan, watchlist, deletion])
 
   return model ? <AccountPage model={model} actions={account.actions} section={section} base={BASE} /> : null
 }
@@ -196,19 +222,50 @@ function useStreamed<Value>(answer: Promise<Read<Value>>, asking: boolean): Read
   return held.read.status !== 'ready' && (asking || held.of !== answer) ? LOADING : held.read
 }
 
-/** Clerk did not load, or answered without the account. Only a new load asks it again. */
-function NotLoaded() {
+/** How long the session may take to leave an organization before the page says it did not load. */
+const OWN_ACCOUNT_LIMIT_MS = 10_000
+
+/**
+ * The page of an account that is closed and waits to be deleted. The server read it, so its date is
+ * there before any script; Clerk is needed only to sign out, and to leave an organization, whose
+ * session the backend answers nothing about the reader's own account.
+ */
+export function ClosingContainer({ answer }: Readonly<{ answer: ClosingAnswer }>) {
+  const clerk = useClerk()
+  const { isLoaded } = useUser()
+  const router = useRouter()
+  const leavingRef = useSignedOutElsewhere()
+  const [stuck, setStuck] = useState(false)
+  const elsewhere = answer.state === 'elsewhere'
+
+  // Back draws this page as the browser kept it, closed, also after the account was kept: it is read
+  // again each time it is drawn, and an open account goes to its own page.
+  useEffect(() => router.refresh(), [router])
+
+  useEffect(() => {
+    if (!elsewhere) return
+    const limit = window.setTimeout(() => setStuck(true), OWN_ACCOUNT_LIMIT_MS)
+    return () => window.clearTimeout(limit)
+  }, [elsewhere])
+
+  // Once, whatever it answers: a session that stays where it is is a page that did not load.
+  const switched = useRef(false)
+  useEffect(() => {
+    if (!elsewhere || !isLoaded || switched.current) return
+    switched.current = true
+    clerk.setActive({ organization: null }).then(() => router.refresh(), () => setStuck(true))
+  }, [elsewhere, isLoaded, clerk, router])
+
+  const actions = useMemo(() => ({
+    // Offline nothing leaves the browser, so nothing may have gone through.
+    keep: async (id: string): Promise<Kept> => (window.navigator.onLine ? keepAccount(id, FETCH) : 'failed'),
+    signOut: () => signOut({ online: () => window.navigator.onLine, signOut: () => signOutHere(clerk, leavingRef) }),
+    readAgain: () => window.location.reload(),
+  }), [clerk, leavingRef])
+
   return (
-    <StatePrompt
-      id="route.failed"
-      actions={(copy) => (
-        <>
-          <RetryButton feedback={false} variant="primary" analyticsId="account_retry" retryKey="account" onRetry={() => window.location.reload()}>
-            {copy.primary}
-          </RetryButton>
-          <Link href="/" className={buttonClass({ variant: 'ghost' })}>{copy.secondary}</Link>
-        </>
-      )}
-    />
+    <div className="ph-no-capture" data-account-root="" data-analytics-ignore="">
+      <ClosingPage answer={elsewhere && stuck ? { state: 'failed' } : answer} actions={actions} home={BASE} />
+    </div>
   )
 }

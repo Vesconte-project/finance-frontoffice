@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {randomBytes} from 'node:crypto'
-import { createPlatformClient, PlatformError } from '../lib/platform-client'
+import { createPlatformClient, isAccountClosing, isReverificationHint, PlatformError } from '../lib/platform-client'
 
 test('native requests contain only a fresh session token and omit cookies', async () => {
   let count = 0
@@ -165,4 +165,30 @@ test('opening a hold-out is one closed write, and a refusal carries its detail',
   for (const [path, method] of [[`/model-lab/tests/${id}/variants/v001/holdout/open`, 'GET'], [`/model-lab/tests/${id}/variants/v001/holdout/open`, 'PATCH'], [`/model-lab/tests/${id}/variants/best/holdout/open`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout`, 'POST'], [`/model-lab/tests/${id}/variants/v001/holdout/close`, 'POST']] as const)
     await assert.rejects(client(path, { method, ...(method === 'GET' ? {} : { body: {} }) }), (error: unknown) => error instanceof PlatformError && error.status === 404)
   assert.equal(seen.length, 2)
+})
+
+test('deleting the account is a closed list of one read and two writes, and Clerk’s hint is kept whole', async () => {
+  const id = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
+  const seen: string[] = []
+  let answer = new Response('{}')
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async (url, options) => { seen.push(`${options?.method} ${new URL(String(url)).pathname}`); return answer } })
+  await client('/removals')
+  await client('/removals', { method: 'POST', body: { kind: 'account' } })
+  await client(`/removals/${id}/undo`, { method: 'POST' })
+  assert.deepEqual(seen, ['GET /v1/removals', 'POST /v1/removals', `POST /v1/removals/${id}/undo`])
+  for (const [path, method] of [[`/removals/${id}`, 'GET'], [`/removals/${id}`, 'DELETE'], ['/removals', 'DELETE'], [`/removals/${id}/undo`, 'GET'], ['/removals/all/undo', 'POST'], [`/removals/${id}/erase`, 'POST']] as const)
+    await assert.rejects(client(path, { method }), (error: unknown) => error instanceof PlatformError && error.status === 404, `${method} ${path}`)
+  assert.equal(seen.length, 3)
+
+  const hint = { clerk_error: { type: 'forbidden', reason: 'reverification-error', metadata: { reverification: 'strict' } } }
+  answer = Response.json(hint, { status: 403 })
+  await assert.rejects(client('/removals', { method: 'POST', body: { kind: 'account' } }), (error: unknown) => {
+    assert.ok(error instanceof PlatformError && isReverificationHint(error.detail) && !isAccountClosing(error))
+    assert.deepEqual(error.detail, hint)
+    return true
+  })
+  answer = Response.json({ detail: 'account_closing' }, { status: 403 })
+  await assert.rejects(client('/watchlist'), isAccountClosing)
+  for (const body of [null, {}, { clerk_error: null }, { clerk_error: { type: 'forbidden' } }, { clerk_error: { type: 'other', reason: 'reverification-error' } }]) assert.equal(isReverificationHint(body), false)
 })

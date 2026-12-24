@@ -9,6 +9,8 @@
  */
 
 export const PERSONAL_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a1'
+/** The account of an organization the reader works in, for a session that sits there. */
+export const PERSONAL_ORGANIZATION_ACCOUNT_ID = '00000000-0000-4000-8000-0000000000a2'
 export const PERSONAL_USER_ID = '00000000-0000-4000-8000-0000000000b1'
 
 /** Names the ticker index serves for the personal fixture symbols. */

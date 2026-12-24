@@ -5,6 +5,7 @@ import { getViewerUserId } from '@/lib/auth'
 import { currencyForTicker } from '@/lib/currency'
 import { parseTrackedListings, type TrackedListings } from '@/lib/display-currency'
 import { figuresAreOpen } from '@/lib/figures-open'
+import { isAccountClosing } from '@/lib/platform-client'
 import { resolveStockAsset, type StockAssetBadge } from '@/lib/stock-asset-kind'
 import { getTickerPageSummary } from '@/lib/ticker-data'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
@@ -38,16 +39,22 @@ export type StockTickerChromeData = {
   }
 }
 
+/** Whether the company is on the reader's watchlist; null when that could not be read. */
+async function readSaved(ticker: string): Promise<boolean | 'visitor' | null> {
+  if (!(await getViewerUserId())) return 'visitor'
+  try {
+    return await isTickerInWatchlist(ticker)
+  } catch (error) {
+    // The star of a closed account invites, as a visitor's does: there is no list to keep it on.
+    return isAccountClosing(error) ? 'visitor' : null
+  }
+}
+
 export async function getStockTickerChromeData(tickerRaw: string): Promise<StockTickerChromeData> {
   const ticker = tickerRaw.trim().toUpperCase()
-  const viewerUserIdPromise = getViewerUserId()
-  const watchlistPromise = viewerUserIdPromise.then((userId) =>
-    userId ? isTickerInWatchlist(ticker).catch(() => null) : false
-  )
-  const [summary, viewerUserId, initialInWatchlist, figuresOpen] = await Promise.all([
+  const [summary, saved, figuresOpen] = await Promise.all([
     getTickerPageSummary(ticker).catch(() => null),
-    viewerUserIdPromise,
-    watchlistPromise,
+    readSaved(ticker),
     figuresAreOpen(),
   ])
 
@@ -77,9 +84,9 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     listings: parseTrackedListings(summary?.listings),
     hasScore: !figuresOpen,
     watchlist: {
-      signedIn: Boolean(viewerUserId),
-      initialInWatchlist: initialInWatchlist === true,
-      unavailable: Boolean(viewerUserId) && initialInWatchlist === null,
+      signedIn: saved !== 'visitor',
+      initialInWatchlist: saved === true,
+      unavailable: saved === null,
     },
   }
 }

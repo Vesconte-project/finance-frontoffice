@@ -15,6 +15,7 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Ranking completo | `/v1/rankings` | BFF, sessão + `rankings.read` |
 | Atlas semanal | `/v1/atlas`, `/v1/atlas/zones/{id}`, `/v1/atlas/companies/{ticker}` (`/weeks` e `/movement` só Pro) | SSR e BFF `/api/atlas*`, sessão opcional: sem sessão a projeção da regra 7 do backend; com sessão o mapa real da semana mais recente |
 | Conta/research/artefactos/billing | `/v1/me`, `/v1/accounts/*`, `/v1/research/*`, `/v1/artifacts/*`, `/v1/billing/*` | `/api/platform/*` ou SSR, sessão obrigatória |
+| Apagar a conta | `/v1/removals`, `/v1/removals/{id}/undo` | SSR (lista e estado) e `/api/platform/removals*`, sessão da conta pessoal; o pedido exige início de sessão recente (Clerk). Ao browser chegam tal e qual os sucessos, o pedido de novo início de sessão do Clerk, `account_closing`, as duas frases de conta bloqueada e as razões dos 409 conhecidas; qualquer outra recusa mantém o código e leva uma frase geral. O que aconteceu a um pedido sem resposta lê-se em `/v1/me`. 503 antes da tabela existir: a página pede por email |
 | Funcionalidades lançadas | `/v1/features` | SSR e BFF `/api/navigation`, sem sessão, um minuto em memória no servidor; ver `model-lab.md` |
 | Watchlist | `/v1/watchlist` | BFF, GET/POST/DELETE, owner da sessão. O GET responde da última empresa adicionada para a primeira |
 | AI e feedback | `/v1/ai-research/*` | BFF, sessão; geração também `research.ai` |

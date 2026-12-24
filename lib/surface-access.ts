@@ -2,9 +2,10 @@ import 'server-only'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound, redirect, unstable_rethrow } from 'next/navigation'
+import { ACCOUNT_CLOSING_PATH } from './account/closing'
 import { featureState, OPEN_WITHOUT_ACCOUNT, type AccessFeatures, type FeatureKey } from './feature-access'
 import { modelLabMode } from './model-lab/mode'
-import { PlatformError } from './platform-client'
+import { isAccountClosing, PlatformError } from './platform-client'
 import { NoActiveAccount, platformAccess, platformEnabled, type PlatformSession } from './platform-server'
 import { releasedFeatures, type ReleasedFeatures } from './released-features'
 import { isFeature, SURFACES, type SurfacePath } from './surfaces'
@@ -22,7 +23,8 @@ import { isFeature, SURFACES, type SurfacePath } from './surfaces'
  *   in `lib/feature-access.ts`) gets the page too, and the page says what its plan leaves out.
  * - `sign-in`: the feature is released and there is no reader yet, so the page is one that needs
  *   an account.
- * - `closed`: the page does not exist for this reader.
+ * - `closed`: the page does not exist for this reader. With `closing`, their account is closed and
+ *   waits to be deleted: a page sends them where they can still keep it, an API says so.
  * - `unavailable`: the answer could not be read. The page says so and opens nothing.
  *
  * `signedOut` says the request came without a session that counts, so an API answers 401. When
@@ -32,7 +34,7 @@ import { isFeature, SURFACES, type SurfacePath } from './surfaces'
 export type SurfaceAccess =
   | Readonly<{ state: 'open'; session: PlatformSession | null }>
   | Readonly<{ state: 'sign-in'; signedOut: true }>
-  | Readonly<{ state: 'closed'; signedOut: boolean }>
+  | Readonly<{ state: 'closed'; signedOut: boolean; closing?: true }>
   | Readonly<{ state: 'unavailable'; signedOut: boolean; retryAfter: number | null }>
 
 type AccountRead = Readonly<{ features: AccessFeatures; session: PlatformSession | null }>
@@ -48,6 +50,11 @@ export class SurfaceUnavailable extends Error {
   }
 }
 
+/** First in the `catch` of a signed-in page: a closed account is not a failed read. It throws Next's redirect, or does nothing. */
+export function leaveIfClosing(error: unknown): void {
+  if (isAccountClosing(error)) redirect(ACCOUNT_CLOSING_PATH)
+}
+
 async function readAccess(): Promise<AccessRead> {
   if (modelLabMode() === 'fixtures') {
     // Design review and browser QA have no account: the preview cookie stands in for the answer.
@@ -60,6 +67,7 @@ async function readAccess(): Promise<AccessRead> {
     return { features: access.features, session }
   } catch (error) {
     unstable_rethrow(error)
+    if (isAccountClosing(error)) return { state: 'closed', signedOut: false, closing: true }
     const signedOut = error instanceof PlatformError && error.status === 401
     if (error instanceof NoActiveAccount) return signedOut ? { released: await releasedFeatures() } : { state: 'closed', signedOut }
     return { state: 'unavailable', signedOut, retryAfter: error instanceof PlatformError ? error.retryAfter : null }
@@ -111,15 +119,21 @@ async function toSignIn(): Promise<never> {
   redirect(`/sign-in?redirect_url=${encodeURIComponent(pathname + search)}`)
 }
 
+function noPage({ closing }: Extract<SurfaceAccess, { state: 'closed' }>): never {
+  if (closing) redirect(ACCOUNT_CLOSING_PATH)
+  notFound()
+}
+
 /**
  * The one call a page or layout behind a feature makes before it reads anything. Closed ends in
  * the site's 404, as an address with no page does; call it above any `loading.tsx`, so the
- * status is a real 404 and not a 200 already sent. A released page with no reader goes to sign
- * in, as every page that needs an account does. Unreadable throws `SurfaceUnavailable`.
+ * status is a real 404 and not a 200 already sent. An account that waits to be deleted goes to its
+ * own page instead. A released page with no reader goes to sign in, as every page that needs an
+ * account does. Unreadable throws `SurfaceUnavailable`.
  */
 export async function requireSurface(path: SurfacePath): Promise<PlatformSession | null> {
   const access = await surfaceAccess(path)
-  if (access.state === 'closed') notFound()
+  if (access.state === 'closed') return noPage(access)
   if (access.state === 'sign-in') return toSignIn()
   if (access.state === 'unavailable') throw new SurfaceUnavailable(access.retryAfter)
   return access.session
@@ -130,9 +144,9 @@ export async function requireSurface(path: SurfacePath): Promise<PlatformSession
  * without asking here too, the 404 of a closed page would carry the closed page's title.
  */
 export async function surfaceMetadata(path: SurfacePath, metadata: Metadata): Promise<Metadata> {
-  const { state } = await surfaceAccess(path)
-  if (state === 'closed') notFound()
-  if (state === 'sign-in') return toSignIn()
+  const access = await surfaceAccess(path)
+  if (access.state === 'closed') return noPage(access)
+  if (access.state === 'sign-in') return toSignIn()
   return metadata
 }
 

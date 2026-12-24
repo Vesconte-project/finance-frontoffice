@@ -2,8 +2,7 @@ import CurrencyNotice, { keptAsReported } from '@/components/stocks/CurrencyNoti
 import StockFundamentalsResearch from '@/components/stocks/StockFundamentalsResearch'
 import ResearchFailed from '@/components/stocks/ResearchFailed'
 import { periodViews } from '@/components/stocks/fundamentals/fundamentals-periods'
-import { isProAccess } from '@/lib/billing'
-import { platformAccess } from '@/lib/platform-server'
+import { getViewerAccess } from '@/lib/billing'
 import { getTickerCorporateActions, getTickerFinancialStatements } from '@/lib/canonical-research'
 import { capitalHistory } from '@/lib/capital-statements'
 import { cashForOwners } from '@/lib/cash-for-owners'
@@ -17,7 +16,7 @@ export const metadata = { title: 'Fundamentals' }
 
 /**
  * The reader's history tier, as the backend picks it from the same session: signed out
- * without a session, free when the plan cannot be read. It only chooses the lock's prompt;
+ * without a session or with a closed account, free when the plan cannot be read. It only chooses the lock's prompt;
  * the history itself is cut by the backend.
  */
 async function readerTier(): Promise<HistoryTier> {
@@ -29,7 +28,7 @@ async function readerTier(): Promise<HistoryTier> {
     return 'anonymous'
   }
   try {
-    return historyTier({ isSignedIn: true, isPro: isProAccess((await platformAccess()).access) })
+    return historyTier(await getViewerAccess())
   } catch {
     return 'free'
   }

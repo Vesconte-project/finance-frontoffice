@@ -11,6 +11,7 @@ import { getViewerUserId } from '@/lib/auth'
 import { figuresAreOpen } from '@/lib/figures-open'
 import { getSavedCompanies } from '@/lib/saved-companies'
 import { stateCopy } from '@/lib/state-copy'
+import { leaveIfClosing } from '@/lib/surface-access'
 import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-workspace'
 
 export const metadata = { title: 'Watchlist' }
@@ -22,6 +23,16 @@ const ListFailed = () => (
     actions={<RetryButton variant="primary" analyticsId="watchlist_retry">{stateCopy('watchlist.failed').primary}</RetryButton>}
   />
 )
+
+/** The saved companies; null when they could not be read. */
+async function readSaved() {
+  try {
+    return await getSavedCompanies()
+  } catch (error) {
+    leaveIfClosing(error)
+    return null
+  }
+}
 
 export default async function WatchlistPage() {
   if (!(await getViewerUserId())) {
@@ -40,13 +51,14 @@ export default async function WatchlistPage() {
   }
 
   // What opens /companies opens its figures here too; until then the list below stays.
-  const [isOpen, saved] = await Promise.all([figuresAreOpen(), getSavedCompanies().catch(() => null)])
+  const [isOpen, saved] = await Promise.all([figuresAreOpen(), readSaved()])
   if (isOpen) return saved ? <Watchlist {...saved} /> : <ListFailed />
 
   let workspace: WatchlistWorkspace
   try {
     workspace = await getWatchlistWorkspace()
-  } catch {
+  } catch (error) {
+    leaveIfClosing(error)
     return <ListFailed />
   }
 

@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /*
  * One route for every section of the account page, which the layout above draws
- * (`app/(app)/account/layout.tsx`); this decides only whether the address is one. The proxy
+ * (`app/(app)/account/(house)/layout.tsx`); this decides only whether the address is one. The proxy
  * protects the route; a signed-out reader is sent to sign in.
  */
 export default async function AccountRoute({ params }: Props) {

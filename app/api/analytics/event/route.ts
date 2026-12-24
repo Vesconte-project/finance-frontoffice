@@ -1,6 +1,8 @@
 /** Anonymous telemetry stays in the frontend; only verified sessions may persist in /v1. */
 import { NextResponse } from 'next/server'
+import { ACCOUNT_CLOSING_PATH } from '@/lib/account/closing'
 import { personalRequest } from '@/lib/personal-server'
+import { isAccountClosing } from '@/lib/platform-client'
 import { getViewerUserId } from '@/lib/auth'
 import { readEvents, toInsertRow, type AnalyticsInsertRow } from '@/lib/analytics-ingest'
 import { logServerEvent, logTelemetryEvent } from '@/lib/observability/vercel-log'
@@ -35,7 +37,8 @@ export async function POST(request: Request) {
   const userAgent = request.headers.get('user-agent')
   // Optional session. Anonymous events are logged locally and never forwarded.
   const viewerId = await getViewerUserId()
-  const rows = events.map((event) => toInsertRow(event, userAgent))
+  // The page of a closed account is not recorded: beside the reader's id, the log would list who is deleting theirs.
+  const rows = events.map((event) => toInsertRow(event, userAgent)).filter(({ pathname }) => pathname !== ACCOUNT_CLOSING_PATH)
 
   // The Vercel log is written first and unconditionally.
   for (const row of rows) {
@@ -56,7 +59,8 @@ export async function POST(request: Request) {
   try {
     if (viewerId) await forwardToBackend(rows)
   } catch (error) {
-    logServerEvent('analytics_forward_failed', { error: errorMessage(error) }, 'error')
+    // A closed account keeps nothing new: the backend refuses each event, which is no fault.
+    if (!isAccountClosing(error)) logServerEvent('analytics_forward_failed', { error: errorMessage(error) }, 'error')
   }
 
   return new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'private, no-store' } })

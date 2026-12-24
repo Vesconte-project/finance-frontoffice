@@ -1,6 +1,10 @@
+import { Suspense } from 'react'
 import AccountContainer from '@/components/account/AccountContainer'
 import { loadAccountPlan } from '@/lib/account-plan'
+import { readDeletion } from '@/lib/account-removals'
 import type { AccountPlanModel, Read } from '@/lib/account/model'
+import { platformEnabled, platformSession } from '@/lib/platform-server'
+import { leaveIfClosing } from '@/lib/surface-access'
 import { getUserWatchlistTickers } from '@/lib/watchlist'
 
 /*
@@ -8,16 +12,29 @@ import { getUserWatchlistTickers } from '@/lib/watchlist'
  * section to the next, while a page under `[[...rest]]` is a new one at every address and would
  * lose what the reader has open.
  *
- * Neither read is awaited: each is a promise the container waits for on its own, so the page's
- * first paint waits for neither. `router.refresh()` runs this again, which is how both are retried.
+ * No read is awaited: each is a promise the container waits for on its own, so the page's first
+ * paint waits for none. `router.refresh()` runs this again, which is how they are retried.
+ *
+ * The route group keeps it off `/account/closing`, the page of an account that waits to be deleted.
  */
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <AccountContainer plan={readPlan()} watchlist={readWatchlist()} />
+      <Suspense fallback={null}><LeaveIfClosing /></Suspense>
+      <AccountContainer plan={readPlan()} watchlist={readWatchlist()} deletion={readDeletion()} />
       {children}
     </>
   )
+}
+
+/** Draws nothing. Any other refusal is each read's own to say. */
+async function LeaveIfClosing() {
+  try {
+    if (platformEnabled()) await platformSession()
+  } catch (error) {
+    leaveIfClosing(error)
+  }
+  return null
 }
 
 async function readPlan(): Promise<Read<AccountPlanModel>> {

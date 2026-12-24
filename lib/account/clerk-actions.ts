@@ -14,6 +14,7 @@
 import { ACCOUNT_COPY } from './copy'
 import { accountDevices, actionRefusal, googleAccount, isOpenSession, refusalCode, type ClerkDevice, type ClerkEmail, type ClerkExternalAccount, type ClerkPerson } from './clerk-model'
 import type { AccountActions, AccountDevice, ActionField, ActionRefusal, ActionResult, AddEmailResult, Read } from './model'
+import { askToDelete, type Fetcher } from './removals'
 
 export type ClerkSession = ClerkDevice & { revoke(): Promise<unknown> }
 
@@ -48,14 +49,33 @@ export type AccountService = Readonly<{
   recheck<Result>(change: () => Promise<Result>): Promise<Result>
   online(): boolean
   showDevices(devices: Read<readonly AccountDevice[]>): void
-  /** Reads again what the server reads: the plan and the watchlist. */
+  /** Reads again what the server reads: the plan, the watchlist and how the account is deleted. */
   readServer(): void
   /** Whether Google can be linked, and the way to its page and back. */
   google: Readonly<{ open: boolean; back(): string; go(url: string): void }>
+  deletion: Readonly<{
+    fetcher: Fetcher
+    /** Puts the session on the reader's own account: in an organization the backend refuses the ask. */
+    ownAccount(): Promise<unknown>
+    freshToken(): Promise<unknown>
+    /** Leaves for the closed account's page. */
+    leave(): void
+  }>
 }>
 
 const OK: ActionResult = { ok: true }
 const FAILED: ActionRefusal = { ok: false, reason: 'failed' }
+
+/** Signs out this device. Offline, Clerk would forget the session in this browser and leave it open on its side. */
+export async function signOut({ online, signOut: leave }: Pick<AccountService, 'online' | 'signOut'>): Promise<ActionResult> {
+  if (!online()) return FAILED
+  try {
+    await leave()
+    return OK
+  } catch (error) {
+    return actionRefusal(error)
+  }
+}
 
 /**
  * One re-checked change at a time. Clerk has a single window to ask who the reader is, and a second
@@ -251,6 +271,21 @@ export function clerkAccount(service: AccountService): ClerkAccount {
     await google.destroy()
   }))
 
+  /* ---------- The end of the account ---------- */
+
+  async function deleteAccount(): Promise<ActionResult> {
+    const { fetcher, ownAccount, freshToken, leave } = service.deletion
+    if (!service.user() || !service.online()) return FAILED
+    try {
+      await ownAccount()
+    } catch {
+      return FAILED
+    }
+    const result = await askToDelete({ fetcher, recheck, freshToken })
+    if (result.ok) leave()
+    return result
+  }
+
   /** Nothing in production reaches these: `ai` is `being-built`, with no field and no list. */
   const notBuilt = async (): Promise<ActionResult> => FAILED
 
@@ -283,26 +318,20 @@ export function clerkAccount(service: AccountService): ClerkAccount {
     },
 
     retryDevices: () => void readDevices(true),
-    // One request brings both. The one that already answered stays on the page meanwhile.
+    // One request brings them all. What already answered stays on the page meanwhile.
     retryPlan: () => service.readServer(),
     retryWatchlist: () => service.readServer(),
+    retryDeletion: () => service.readServer(),
     retryAi: () => {},
 
-    signOut: async () => {
-      // Offline, Clerk would forget the session in this browser and leave it open on its side.
-      if (!service.online()) return FAILED
-      try {
-        await service.signOut()
-        return OK
-      } catch (error) {
-        return actionRefusal(error)
-      }
-    },
+    signOut: () => signOut(service),
 
     blockConnection: notBuilt,
     allowConnection: notBuilt,
     saveKey: notBuilt,
     removeKey: notBuilt,
+
+    deleteAccount,
   }
 
   return { actions, readDevices }
