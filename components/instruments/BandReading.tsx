@@ -12,7 +12,7 @@ import { viewDefault, viewValue } from '@/lib/view-params'
 import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
-type Said = Pick<InstrumentIdentity, 'value' | 'change' | 'through'>
+type Said = Pick<InstrumentIdentity, 'value' | 'change' | 'through'> & { line?: string }
 
 /** What the band says under the page-wide choices of the address (`identity.views`). */
 function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said: Said) => ReactNode }) {
@@ -66,6 +66,9 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
     </>
   ))
 }
+
+/** What the figures are. Usage: through `InstrumentBand`. */
+export const BandLine = ({ identity }: { identity: InstrumentIdentity }) => reading(identity, ({ line }) => line ?? identity.line)
 
 /** What day the main value belongs to. Usage: through `InstrumentBand`. */
 export function BandDates({ identity }: { identity: InstrumentIdentity }) {

@@ -492,6 +492,14 @@ export const STATE_COPY = {
     primary: 'See plans',
     where: 'Indicator page: the plan’s limit, reached signed in (429)',
   },
+  'instrument.day.unkept': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figures kept from {day}',
+    primary: 'See today',
+    where: 'Indicator page: read on a past day the backend has nothing of',
+  },
   'company.prices.failed': {
     status: 'error',
     surface: 'inline',
@@ -1972,14 +1980,14 @@ export type StateId = keyof typeof STATE_COPY
 /** The states with something to press: every one but an account no AI app has signed in to, which starts in the app. */
 export type ActionStateId = { [Id in StateId]: (typeof STATE_COPY)[Id] extends { primary: string } ? Id : never }[StateId]
 
-export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string; sector?: string }
+export type StateParams = { ticker?: string; count?: number | string; list?: string; name?: string; wait?: string; sector?: string; day?: string }
 
 export type ResolvedStateCopy = Omit<StateCopy, 'where' | 'primary'> & { id: StateId; primary: string }
 /** The same, for a state that may have nothing to press. */
 export type ResolvedAnyStateCopy = Omit<ResolvedStateCopy, 'primary'> & Pick<StateCopy, 'primary'>
 
 function fill(text: string, params: StateParams): string {
-  return text.replace(/\{(ticker|count|list|name|wait|sector)\}/g, (match, key: keyof StateParams) => {
+  return text.replace(/\{(ticker|count|list|name|wait|sector|day)\}/g, (match, key: keyof StateParams) => {
     const value = params[key]
     if (value === undefined || value === '') throw new Error(`State copy needs {${key}}`)
     return String(value)

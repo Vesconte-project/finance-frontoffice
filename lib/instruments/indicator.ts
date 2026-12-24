@@ -10,6 +10,8 @@ export type IndicatorStudy = {
   name: string
   /** What its figures are, under its name. */
   line: string
+  /** The rate's own name: "Inflation rate". */
+  label: string
   value: InstrumentIdentity['value']
   change: InstrumentChange | null
   view: StudyView
@@ -23,7 +25,7 @@ export type ReleaseFigure = { value: number; early: boolean }
 /** One month: what came out first, and what it is now. A figure that is missing says why. */
 export type ReleaseRow = {
   period: InstrumentDate
-  /** The day it was first due. */
+  /** The day of the first figure, or the one it was due. Null when nobody knows it. */
   date: InstrumentDate | null
   first: ReleaseFigure | { missing: string; detail?: string }
   now: ReleaseFigure | { missing: string; detail?: string }

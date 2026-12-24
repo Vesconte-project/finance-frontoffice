@@ -5,7 +5,7 @@ import { findIndicator, indicatorReleases, indicatorStudy } from '../lib/instrum
 import { readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
 import { pastDays } from '../lib/instruments/indicator'
 import { AnswerError } from '../lib/instruments/contract'
-import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { forgetListedFunds, indicatorsOf } from '../lib/instruments/listed-funds'
 import { runsOf, timed } from '../lib/instruments/series'
 // The answers of the stub backend.
 const { instrumentIndicatorFixture, instrumentIndicatorRows } = require('../../e2e/fixtures/instrument-indicators.mjs') as { instrumentIndicatorFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentIndicatorRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
@@ -37,7 +37,7 @@ test('a month never published stops the line and says which figure is missing', 
 test('each release says its first figure and what it is now', () => {
   const [row] = releases('qa-prices').rows
   assert.deepEqual([row.period, row.date, row.full], ['2026-11', '2026-12-01', '2026-12-17'])
-  assert.deepEqual(row.first, { missing: 'Not recorded', detail: 'Published before we saw it' })
+  assert.deepEqual(row.first, { missing: 'Not recorded', detail: 'We did not see it come out' })
   assert.ok('value' in row.now && !row.now.early)
   const year = releases('qa-year')
   assert.equal(year.rows.length, 13)
@@ -51,6 +51,43 @@ test('each release says its first figure and what it is now', () => {
   assert.equal(readIndicatorReleases(other, 'macro:qa-prices')!.rows[0].full, null)
   only.now.early = false
   assert.equal(readIndicatorReleases(other, 'macro:qa-prices')!.rows[0].full, null)
+})
+
+test('a date that moved is the day of the first figure, and brings no full figures apart', () => {
+  const answer = sent('qa-prices', 'releases'), [only] = answer.releases, row = () => { const { date, full } = readIndicatorReleases(answer, 'macro:qa-prices')!.rows[0]; return [date, full] }
+  // Due on the 10th, moved to the 18th, out on the 18th.
+  Object.assign(only, { date: '2026-12-10', seen: '2026-12-18', first: { value: 2, early: false }, now: { value: 2, early: false }, later: { date: '2026-12-18', seen: '2026-12-18' } })
+  assert.deepEqual(row(), ['2026-12-18', null])
+  // Read after both dates, so not seen coming out: nobody knows which of them brought it.
+  Object.assign(only, { first: null, seen: '2026-12-20', later: { date: '2026-12-18', seen: '2026-12-20' } })
+  assert.deepEqual(row(), [null, '2026-12-18'])
+})
+
+test('full figures have the day they came, also before the one planned', () => {
+  const answer = sent('qa-year', 'releases')
+  answer.releases[0].later = { date: '2026-12-17', seen: '2026-12-15' }
+  answer.releases[1].later = { date: '2026-11-17', seen: '2026-11-19' }
+  assert.deepEqual(readIndicatorReleases(answer, 'macro:qa-year')!.rows.slice(0, 2).map((row) => row.full), ['2026-12-15', '2026-11-17'])
+})
+
+test('the rate has a name of its own, and a reading of another month says which', () => {
+  assert.equal(study('qa-prices').label, 'Inflation rate')
+  assert.equal(study('qa-gap').view.measures[0].of, undefined)
+  const answer = sent('qa-gap', 'study')
+  answer.measures[0].place.date = '2026-10-01'
+  assert.equal(readIndicatorStudy(answer, 'macro:qa-gap')!.view.measures[0].of, '2026-10')
+})
+
+test('a reading nobody here knows is left out and logged; the chart stays', () => {
+  const answer = sent('qa-gap', 'study'), keep = console.error, said: string[] = []
+  answer.measures.push({ ...answer.measures[0], key: 'pace_6m' })
+  answer.sources.push({ provider: 'qa', attribution: 'Other', figures: ['pace_6m'] })
+  console.error = (...words) => { said.push(words.join(' ')) }
+  try {
+    const read = readIndicatorStudy(answer, 'macro:qa-gap')!
+    assert.deepEqual([read.view.measures.map((item) => item.key), read.sources.length, read.view.series.length], [['pace_3m'], 2, 1])
+  } finally { console.error = keep }
+  assert.ok(said.some((line) => line.includes('pace_6m')))
 })
 
 test('the hour of the next release is the one where the agency is', () => {
@@ -108,7 +145,6 @@ test('an answer that breaks the contract is refused whole', () => {
     ['next.time', 'releases', (answer) => { answer.next.time = '9 o’clock' }],
     ['releases', 'releases', (answer) => { answer.releases.reverse() }],
     ['value.early', 'study', (answer) => { delete answer.value.early }],
-    ['sources', 'study', (answer) => { answer.sources[0].figures = ['other'] }],
     ['now.early', 'releases', (answer) => { delete answer.releases[0].now.early }],
   ]
   for (const [name, end, change] of wrong) {
@@ -186,11 +222,29 @@ test('slow releases hold back neither the band nor the page', () => withBackend(
   assert.equal(await found!.tab, true)
 }))
 
-test('a past day is asked of both reads, and one that is not kept did not load', () => withBackend(whole, async (asked) => {
+test('a list that does not load leaves its tab, which says so', () => withBackend((path, search) => (path.endsWith('/releases') ? { status: 500, body: {} } : whole(path, search)), async () => {
+  const found = await findIndicator('qa-prices')
+  assert.ok(found!.study)
+  assert.deepEqual([found!.tab, found!.days], [true, []])
+}))
+
+test('an answer still being prepared is asked for once more', async () => {
+  let asked = 0
+  await withBackend((path, search) => (path.endsWith('/study') && ++asked === 1 ? { status: 503, body: {}, headers: { 'retry-after': '1' } } : whole(path, search)), async () => {
+    assert.equal((await indicatorStudy('macro:qa-prices', null)).state, 'ready')
+    assert.equal(asked, 2)
+  })
+})
+
+test('of the search list only indicators give a name to an indicator’s page', () => {
+  assert.deepEqual([...indicatorsOf({ items: [{ kind: 'macro', id: 'macro:qa', name: 'Qa' }, { kind: 'country', id: 'country:qa', name: 'Qa Land' }, { kind: 'macro', id: 'macro:other' }] })], [['macro:qa', 'Qa']])
+})
+
+test('a past day is asked of both reads, and one that is not kept is said to be so', () => withBackend(whole, async (asked) => {
   const [then, list] = await Promise.all([indicatorStudy('macro:qa-year', '2026-12-01'), indicatorReleases('macro:qa-year', '2026-12-01')])
   assert.ok(then.state === 'ready' && list.state === 'ready')
   assert.deepEqual(asked, ['/v1/instruments/macro:qa-year/study?known_on=2026-12-01', '/v1/instruments/macro:qa-year/releases?known_on=2026-12-01'])
   assert.equal(then.data.value!.dateLabel, 'Early estimate')
   assert.ok(typeof list.data.next === 'object' && list.data.next!.again)
-  assert.equal((await indicatorStudy('macro:qa-year', '2020-01-01')).state, 'failed')
+  assert.deepEqual(await indicatorStudy('macro:qa-year', '2020-01-01'), { state: 'unkept', day: '2020-01-01' })
 }))

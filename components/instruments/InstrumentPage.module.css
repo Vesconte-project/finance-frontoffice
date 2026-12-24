@@ -32,6 +32,16 @@
   display: none;
 }
 
+/* It draws nothing until there is something to say. */
+.foot {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.foot:empty {
+  display: none;
+}
+
 /* A block beside the main chart, which grows to its height. */
 @container instrument-page (width >= 60rem) {
   .grid[data-has-rail='true'] {

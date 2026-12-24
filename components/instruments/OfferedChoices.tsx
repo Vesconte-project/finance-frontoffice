@@ -12,7 +12,7 @@ import styles from './InstrumentBand.module.css'
 const NONE: PageViews = []
 const DrawnViews = createContext<PageViews>(NONE)
 /** What the tab told the band, and the option of the choice it holds for. */
-type TabSaid = { option: string } & Pick<InstrumentIdentity, 'value' | 'change'>
+type TabSaid = { option: string } & Pick<InstrumentIdentity, 'line' | 'value' | 'change'>
 const Said = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
 const ShownTabs = createContext<readonly ResearchTab[]>([])
 
@@ -51,9 +51,9 @@ export default function OfferedChoices({ choices, tabs, unsure, basePath, childr
 export const useTabSaid = () => useContext(Said).said
 
 /** A tab whose figures follow a page-wide choice tells the band what they are (`identity.follows`). Draws nothing. */
-export function BandSays({ option, value, change }: TabSaid) {
+export function BandSays({ option, line, value, change }: TabSaid) {
   const { say } = useContext(Said)
-  useEffect(() => say({ option, value, change }), [say, option, value, change])
+  useEffect(() => say({ option, line, value, change }), [say, option, line, value, change])
   return null
 }
 

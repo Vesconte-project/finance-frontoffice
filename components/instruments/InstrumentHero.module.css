@@ -5,6 +5,12 @@
   --line-quiet: var(--text-muted);
 }
 
+/* The change of the period, on its own line under the value. */
+.moved {
+  display: block;
+  color: var(--text);
+}
+
 .root {
   display: grid;
   gap: 0.5rem;
@@ -293,6 +299,13 @@
 .reading[aria-pressed='true'] {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   color: var(--text);
+}
+
+.reading small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 .reading:focus-visible {

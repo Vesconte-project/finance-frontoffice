@@ -11,11 +11,12 @@ import type { InstrumentChange, InstrumentDate, SeriesGap, SeriesPoint, SeriesRa
  * are written here. Its figures are of whole months, sent by their first day.
  */
 
-/** What each kind of rate is, under the page's name. */
-const SAYS = { change_12m: 'Change in prices over 12 months' } as const
+/** What each kind of rate is, under the page's name, and what the rate itself is called. */
+const SAYS = { change_12m: { line: 'Change in prices over 12 months', label: 'Inflation rate' } } as const
 const READING = { pace_3m: { label: 'Last 3 months', name: 'Prices over the last 3 months, as a yearly rate, without seasonal swings' } } as const
 /** The names of its figures, beside who published each. */
-const FIGURE = { change_12m: 'Rate', pace_3m: READING.pace_3m.label } as const
+const FIGURE = { change_12m: SAYS.change_12m.label, pace_3m: READING.pace_3m.label } as const
+const isReading = (key: string): key is keyof typeof READING => Object.hasOwn(READING, key)
 const NOT_PUBLISHED = 'Not published'
 const DECIMALS = 1
 
@@ -34,7 +35,7 @@ function headOf(payload: unknown, id: string): { raw: Raw; name: string } {
   oneOf('macro')(head.kind, 'instrument.kind')
   return { raw, name: words(head.name, 'instrument.name') }
 }
-const sourcesOf = (raw: Raw) => each((item, at) => { const source = object(item, at); return { words: words(source.attribution, `${at}.attribution`), figures: each(oneOf('change_12m', 'pace_3m'))(source.figures, `${at}.figures`).map((key) => FIGURE[key]) } })(raw.sources, 'sources')
+const sourcesOf = (raw: Raw) => each((item, at) => { const source = object(item, at); return { words: words(source.attribution, `${at}.attribution`), figures: each(words)(source.figures, `${at}.figures`).flatMap((key) => (Object.hasOwn(FIGURE, key) ? [FIGURE[key as keyof typeof FIGURE]] : [])) } })(raw.sources, 'sources').filter(({ figures }) => figures.length)
 const percentOf = (value: unknown, where: string) => { const unit = unitOf(value, where); return unit?.kind === 'percent' ? unit : refuse(where) }
 
 function changeOf(value: unknown, where: string, key?: string): InstrumentChange {
@@ -58,14 +59,18 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
   const years = new Set<number>()
-  const measures = each((item, where): StudyMeasure => {
-    const one = object(item, where), key = oneOf('pace_3m')(one.key, `${where}.key`), { points: held, place, usual, draw, years: over } = readingOf(one, where)
+  const now = month(said.date, 'value.date')
+  const measures = each((item, where): StudyMeasure[] => {
+    const one = object(item, where), key = words(one.key, `${where}.key`)
+    // The backend can have a reading before the page has words for it.
+    if (!isReading(key)) { console.error('[indicator]', `A reading without words here is left out: ${key}`); return [] }
+    const { points: held, place, usual, draw, of, years: over } = readingOf(one, where), last = month(of, `${where}.place.date`)
     if (usual) years.add(over)
-    return { key, ...READING[key], unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), place, ...(usual ? { usual } : {}) }
-  })(raw.measures, 'measures')
+    return [{ key, ...READING[key], ...(last === now ? {} : { of: last }), unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), place, ...(usual ? { usual } : {}) }]
+  })(raw.measures, 'measures').flat()
   return {
-    name, line: SAYS[says], from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesOf(raw),
-    value: { value: number(said.value, 'value.value'), unit: percentOf(said.unit, 'value.unit'), dateLabel: flag(said.early, 'value.early') ? EARLY : 'Month', date: month(said.date, 'value.date') },
+    name, ...SAYS[says], from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesOf(raw),
+    value: { value: number(said.value, 'value.value'), unit: percentOf(said.unit, 'value.unit'), dateLabel: flag(said.early, 'value.early') ? EARLY : 'Month', date: now },
     change: orNull((value, where) => changeOf(value, where))(raw.change, 'change'),
     view: { series, unit, ranges, measures, gaps, ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
   }
@@ -90,12 +95,15 @@ export function readIndicatorReleases(payload: unknown, id: string): IndicatorRe
     const one = object(item, where), first = orNull(figure)(one.first, `${where}.first`), now = orNull(figure)(one.now, `${where}.now`)
     const here = orNull(day)(one.seen, `${where}.seen`), later = orNull(object)(one.later, `${where}.later`)
     const again = later && { date: day(later.date, `${where}.later.date`), seen: orNull(day)(later.seen, `${where}.later.seen`) }
+    // Nothing of this month came before its last date: that one brought the first figure, whatever day was due before.
+    const due = orNull(day)(one.date, `${where}.date`)
+    const moved = here && again && here >= again.date
     for (const at of [here, again?.seen]) if (at) seen.add(at)
     return {
-      period: month(one.period, `${where}.period`), date: orNull(day)(one.date, `${where}.date`),
-      first: first ?? (!here ? { missing: NOT_PUBLISHED } : now ? { missing: 'Not recorded', detail: 'Published before we saw it' } : { missing: 'Not calculated' }),
+      period: month(one.period, `${where}.period`), date: moved ? (first && again.date) : due,
+      first: first ?? (!here ? { missing: NOT_PUBLISHED } : now ? { missing: 'Not recorded', detail: 'We did not see it come out' } : { missing: 'Not calculated' }),
       now: now ?? { missing: here ? 'Not calculated' : NOT_PUBLISHED },
-      full: again?.seen && now && !now.early ? again.date : null,
+      full: again?.seen && now && !now.early && !(moved && first) ? (again.seen < again.date ? again.seen : again.date) : null,
     }
   })(raw.releases, 'releases')
   const next = orNull(nextOf)(raw.next, 'next'), planned = orNull(day)(raw.calendarFrom, 'calendarFrom'), on = orNull(day)(raw.knownOn, 'knownOn')

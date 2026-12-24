@@ -12,6 +12,7 @@ import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } f
 import { headlineOf } from '@/lib/instruments/headline'
 import { evened, gapsOf, stopsOf, timed, timeOf, valueAt, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
+import type { InstrumentChange } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
 
 /**
@@ -24,10 +25,12 @@ import styles from './InstrumentHero.module.css'
  *
  * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
  */
-export default function InstrumentHero({ label, view, context, defaultRange, onRange }: {
+export default function InstrumentHero({ label, view, level, context, defaultRange, onRange }: {
   /** The chapter's name: "Price", "Stock market". */
   label: string
   view: StudyView
+  /** For a subject that is read by its value: that leads, and the change of the period is said of this, "The rate". */
+  level?: string
   /** What the change counts, after its period: "with dividends, in euros". */
   context?: string
   defaultRange?: string
@@ -56,7 +59,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
   const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = valueAt(lines[line], at.time); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
 
-  const change = range.changes[0] ?? null, head = headlineOf({ headline: 'return', series: view.series, range, unit: view.unit })
+  const change = range.changes[0] ?? null, head = headlineOf({ headline: level ? 'level' : 'return', series: view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
   return (
     <ResearchChapter
@@ -64,6 +67,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
       label={label}
       lead={view.series.length > 1
         ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
+        : level && head ? <LeadStat value={head.rows[0].level} context={<>{head.date ? formatInstrumentDate(head.date) : null}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}</>} />
         : change ? <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={[change.period, context].filter(Boolean).join(', ')} /> : null}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings">
@@ -71,7 +75,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
             {view.measures.map((item) => (
               <li key={item.key}>
                 <button type="button" className={styles.reading} aria-pressed={item === measure} onClick={() => choose(item.key)} data-analytics-id="instrument_reading">
-                  <strong>{item.label}</strong>
+                  <strong>{item.label}{item.of ? <small> {formatInstrumentDate(item.of)}</small> : null}</strong>
                   <Place measure={item} />
                   <span className={styles.value}>{formatInstrumentValue(item.points[item.points.length - 1].value, item.unit)}</span>
                 </button>
@@ -85,7 +89,7 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
       <div ref={root} className={styles.root} data-instrument-hero="">
         <div className={styles.main} data-alone={!measure || undefined} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? rest} aria-valuetext={`${spoken(reading ?? stops[rest])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
           <ChartContainer className={styles.canvas} loadingText="">
-            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (head?.rows[0]?.level ?? null) !== null} dated={!measure} {...panes} />}
+            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (!level && (head?.rows[0]?.level ?? null) !== null)} dated={!measure} {...panes} />}
           </ChartContainer>
         </div>
         {measure ? (
@@ -108,6 +112,12 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
       </div>
     </ResearchChapter>
   )
+}
+
+/** "The rate rose 3.1 pts in 10 years". */
+function moved(subject: string, { value, unit, decimals, period }: InstrumentChange): string {
+  const [text] = formatInstrumentChange({ value: Math.abs(value), unit, decimals }).match(/[\d.].*/) ?? ['']
+  return `${subject} ${/[1-9]/.test(text) ? `${value > 0 ? 'rose' : 'fell'} ${text}` : 'is unchanged'} ${period}`
 }
 
 /** Where today's value stands: the whole reach as a line, the usual range on it, today as a dot. */

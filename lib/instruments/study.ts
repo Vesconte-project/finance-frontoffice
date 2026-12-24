@@ -14,6 +14,8 @@ export type StudyMeasure = {
   /** What is counted, over the lower pane: "Price to expected profit". */
   name: string
   href?: string
+  /** The date of its last value, where that is not the subject's own. */
+  of?: InstrumentDate
   unit: InstrumentUnit
   points: readonly SeriesPoint[]
   /** Dates without a value: the line stops there. */

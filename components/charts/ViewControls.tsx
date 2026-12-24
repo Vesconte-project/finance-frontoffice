@@ -9,8 +9,9 @@ import currency from '@/components/stocks/DisplayCurrencySelect.module.css'
 import Dialog from '@/components/ui/Dialog'
 import { useDisplayCurrencies, useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { offersChoice } from '@/lib/choice'
+import { formatInstrumentDate } from '@/lib/instruments/format'
 import { cn } from '@/lib/utils'
-import { viewDefault, viewValue, withViewParam, type CurrencyView, type PageView as View, type PageViews } from '@/lib/view-params'
+import { viewDefault, viewValue, withViewParam, type CurrencyView, type PageView as View, type PageViews, type ViewChoice } from '@/lib/view-params'
 import styles from './ViewControls.module.css'
 
 const isCurrency = (view: View): view is CurrencyView => view.param === 'currency'
@@ -31,7 +32,7 @@ const drawn = (view: View) => (isCurrency(view) ? !view.codes || view.codes.some
  * A new choice is first named in `lib/view-params.ts`. The page reads it with `viewValue`.
  */
 export default function ViewControls({ views }: { views: PageViews }) {
-  const shown = views.filter(drawn)
+  const shown = views.filter((view) => drawn(view) || (!isCurrency(view) && view.days))
   if (shown.length === 0) return null
   return (
     // Reading the address needs a boundary where a page is built ahead of time.
@@ -41,10 +42,19 @@ export default function ViewControls({ views }: { views: PageViews }) {
   )
 }
 
-function Controls({ views }: { views: readonly View[] }) {
+/** A day of the address stands among the options, newest first, so that the reader sees it and can leave it. */
+function withAsked(view: ViewChoice, raw: string | null | undefined): ViewChoice {
+  const value = viewValue(view, raw)
+  if (view.options.some((option) => option.value === value)) return view
+  const [first, ...days] = view.options
+  return { ...view, options: [first, ...[...days, { value, label: formatInstrumentDate(value) }].sort((a, b) => (a.value < b.value ? 1 : -1))] }
+}
+
+function Controls({ views: given }: { views: readonly View[] }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const asked = useDisplayCurrencyParam()
+  const views = given.flatMap<View>((view) => (isCurrency(view) ? [view] : [withAsked(view, searchParams?.get(view.param))].filter(drawn)))
   // Which list is open: one choice's, or `all` for the phone's sheet.
   const [open, setOpen] = useState<string | null>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
@@ -80,6 +90,7 @@ function Controls({ views }: { views: readonly View[] }) {
   // One capsule for all: the first choice, as on a page with one, then whatever the reader changed.
   const held = views.filter((view, index) => index === 0 || changed(view)).map(labelOf).join(', ')
 
+  if (!views.length) return null
   const list = (view: View) => (isCurrency(view) ? (
     <CurrencyList
       listing={view.own}

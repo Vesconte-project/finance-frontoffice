@@ -24,17 +24,20 @@ const reading = <T,>(end: 'study' | 'releases', read: (payload: unknown, id: str
 const study = reading<IndicatorStudy>('study', readIndicatorStudy)
 const releases = reading<IndicatorReleases>('releases', readIndicatorReleases)
 
-/** A page that was found and whose block is not there any more: the block did not load. */
-const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> => { const came = await answer; return came.state === 'ready' && came.data === null ? { state: 'failed' } : came as Answer<T> }
-export const indicatorStudy = (id: string, on: string | null): Promise<Answer<IndicatorStudy>> => held(study(id, on))
-export const indicatorReleases = (id: string, on: string | null): Promise<Answer<IndicatorReleases>> => held(releases(id, on))
+/** A block of a page that was found. The backend having none of it is about the past day asked for; without one, it did not load. */
+const held = async <T,>(read: (id: string, on: string | null) => Promise<Answer<T | null>>, id: string, on: string | null): Promise<Answer<T>> => {
+  const came = await read(id, on)
+  return came.state === 'ready' && came.data === null ? (on ? { state: 'unkept', day: on } : { state: 'failed' }) : came as Answer<T>
+}
+export const indicatorStudy = (id: string, on: string | null): Promise<Answer<IndicatorStudy>> => held(study, id, on)
+export const indicatorReleases = (id: string, on: string | null): Promise<Answer<IndicatorReleases>> => held(releases, id, on)
 
 export type FoundIndicator = {
   id: string
   name: string
   /** What the band says; null while its figures have not come. */
   study: IndicatorStudy | null
-  /** The past days its page can be read on. */
+  /** The past days its page offers. None while they are not known: a day in the address holds all the same. */
   days: readonly string[]
   /** Whether its releases fill a tab of their own. Not known until they come: the tab is there when they do not load. */
   tab: boolean | Promise<boolean>

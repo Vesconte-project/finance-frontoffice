@@ -383,7 +383,7 @@ const server = createServer((request, response) => {
   const invented = instrumentIndicatorFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
   if (invented) {
     for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
-    send(response, invented.status, invented.body)
+    setTimeout(() => send(response, invented.status, invented.body), invented.delayMs ?? 0)
     return
   }
 

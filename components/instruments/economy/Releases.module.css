@@ -1,4 +1,9 @@
 /* What an indicator published, a row for each month. */
+.releases {
+  container: releases / inline-size;
+  min-width: 0;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -39,13 +44,28 @@
   font-weight: 500;
 }
 
-/* Under a missing figure as under a figure. */
+/* The words of a column, and the day of a figure: under it where the list is narrow. */
 .table small {
   display: block;
-  margin-top: 0.125rem;
   color: var(--text-small);
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+.figure {
+  display: grid;
+  justify-items: end;
+  gap: 0.125rem;
+}
+
+/* With room, a month is one line: the figures stand under each other at its end, each with its day before it. */
+@container releases (width >= 26rem) {
+  .figure {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: 0.625rem;
+  }
 }
 
 .when {
