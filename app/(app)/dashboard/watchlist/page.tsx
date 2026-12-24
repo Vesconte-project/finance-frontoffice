@@ -5,13 +5,23 @@ import CatalogPrompt from '@/components/dashboard/CatalogPrompt'
 import HeaderSearchButton from '@/components/ui/HeaderSearchButton'
 import PersonalHead from '@/components/dashboard/PersonalHead'
 import WatchlistProfiles from '@/components/dashboard/WatchlistProfiles'
+import Watchlist from '@/components/watched/Watchlist'
 import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
+import { getSavedCompanies } from '@/lib/saved-companies'
 import { stateCopy } from '@/lib/state-copy'
+import { surfaceAccess } from '@/lib/surface-access'
 import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-workspace'
 
 export const metadata = { title: 'Watchlist' }
 export const dynamic = 'force-dynamic'
+
+const ListFailed = () => (
+  <CatalogPrompt
+    id="watchlist.failed"
+    actions={<RetryButton variant="primary" analyticsId="watchlist_retry">{stateCopy('watchlist.failed').primary}</RetryButton>}
+  />
+)
 
 export default async function WatchlistPage() {
   if (!(await getViewerUserId())) {
@@ -29,16 +39,15 @@ export default async function WatchlistPage() {
     )
   }
 
+  // What opens /companies opens its figures here too. Closed, or an answer that cannot be read, keeps the list below.
+  const [figures, saved] = await Promise.all([surfaceAccess('/companies'), getSavedCompanies().catch(() => null)])
+  if (figures.state === 'open') return saved ? <Watchlist {...saved} /> : <ListFailed />
+
   let workspace: WatchlistWorkspace
   try {
     workspace = await getWatchlistWorkspace()
   } catch {
-    return (
-      <CatalogPrompt
-        id="watchlist.failed"
-        actions={<RetryButton variant="primary" analyticsId="watchlist_retry">{stateCopy('watchlist.failed').primary}</RetryButton>}
-      />
-    )
+    return <ListFailed />
   }
 
   const { companies } = workspace

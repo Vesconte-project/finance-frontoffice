@@ -1,9 +1,13 @@
 import Skeleton from '@/components/ui/Skeleton'
+import WatchlistSkeleton from '@/components/watched/WatchlistSkeleton'
 import personal from '@/components/dashboard/Personal.module.css'
 import styles from '@/components/dashboard/Watchlist.module.css'
+import { surfaceAccess } from '@/lib/surface-access'
 
 /** The watchlist's shape while it loads: heading, the sort, then rows with their roses beside the panel. */
-export default function WatchlistLoading() {
+export default async function WatchlistLoading() {
+  // The page's own question (page.tsx): what stands here has the shape of what comes.
+  if ((await surfaceAccess('/companies')).state === 'open') return <WatchlistSkeleton />
   return (
     <div aria-busy="true" data-watchlist-loading="">
       <div className={personal.head}>

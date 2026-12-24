@@ -97,7 +97,7 @@ function setup(options = {}) {
     './model-lab/mode': { modelLabMode: () => 'backend' }, 'next/navigation': { notFound, redirect, unstable_rethrow } }, env, fetch)
   const personal = load('lib/personal-server.ts', { 'server-only': {}, './platform-server': session,
     './platform-client': platform }, env, fetch)
-  const watchlist = load('lib/watchlist.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
+  const watchlist = load('lib/watchlist.ts', { 'server-only': {}, react: React, './personal-server': personal }, env, fetch)
   const research = load('lib/ai-research.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
   const next = { NextResponse: class extends Response { static json(body, init) { return Response.json(body, init) } } }
   const auth = { getViewerUserId: async () => options.anonymous ? null : 'user_synthetic001' }
@@ -118,6 +118,21 @@ function setup(options = {}) {
   const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
     '@/components/companies/Companies': { default: () => null }, '@/components/header-menu/HeaderPlace': { default: () => null },
     '@/lib/navigation': { FEATURE_LINKS: {} }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
+  // The two versions of the watchlist, each as one word, over the reads each one makes.
+  const names = { getCalendarNames: async tickers => Object.fromEntries(tickers.map(ticker => [ticker, `${ticker} Inc.`])) }
+  const scorecards = [], shown = []
+  const drawn = word => ({ __esModule: true, default: props => { shown.push(props); return word } })
+  const lists = { 'server-only': {}, '@/lib/watchlist': watchlist, './watchlist': watchlist, '@/lib/calendar-names': names, './calendar-names': names }
+  const watchlistImports = { 'react/jsx-runtime': JSXRuntime, 'next/link': drawn('link'), '@/components/ui/Button': { buttonClass: () => '' },
+    '@/components/ui/RetryButton': drawn('retry'), '@/components/ui/HeaderSearchButton': drawn('search'), '@/components/ui/Skeleton': drawn('old shape'),
+    '@/components/dashboard/CatalogPrompt': { __esModule: true, default: ({ id }) => id }, '@/components/dashboard/PersonalHead': drawn('scores '),
+    '@/components/dashboard/WatchlistProfiles': drawn('roses'), '@/components/watched/Watchlist': drawn('figures'),
+    '@/components/watched/WatchlistSkeleton': drawn('new shape'), '@/components/dashboard/Personal.module.css': { default: {} },
+    '@/components/dashboard/Watchlist.module.css': { default: {} }, '@/lib/auth': auth, '@/lib/surface-access': surface,
+    '@/lib/state-copy': { stateCopy: () => ({}) }, '@/lib/saved-companies': load('lib/saved-companies.ts', lists, env, fetch),
+    '@/lib/watchlist-workspace': load('lib/watchlist-workspace.ts', { ...lists, '@/lib/scorecard-types': { normalizeScorecard: () => null },
+      '@/lib/backend': { BackendDataError: Error, fetchBackendJson: async path => { scorecards.push(path) } } }, env, fetch) }
+  const [watchlistPage, watchlistLoading] = ['page', 'loading'].map(name => load(`app/(app)/dashboard/watchlist/${name}.tsx`, watchlistImports, env, fetch).default)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
   const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform,
@@ -125,7 +140,8 @@ function setup(options = {}) {
     '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released }
+  return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
+    watchlistPage, watchlistLoading, scorecards, shown }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -722,6 +738,46 @@ test('the page of the companies opens on its own failed state only when the acce
   class SurfaceUnavailable extends Error {}
   const broken = { SurfaceUnavailable, surfaceMetadata: async () => ({}), requireSurface: async () => { throw new TypeError('a fault of ours') } }
   await assert.rejects(open({ surface: broken }), TypeError)
+})
+
+test('the answer that opens the companies opens their figures on the watchlist, and nothing of the scores is read or drawn', async () => {
+  const words = async (options, part = 'watchlistPage') => {
+    const c = setup(options)
+    const page = await c[part]()
+    return { ...c, page: renderToStaticMarkup(page) }
+  }
+  const released = releases('companies.figures')
+  for (const options of [figuresOpen, { released }, { released, accessReject: 503 }]) {
+    const open = await words(options)
+    assert.equal(open.page, 'figures', JSON.stringify(options))
+    assert.deepEqual(open.scorecards, [])
+    const [{ list, readAt }] = open.shown
+    assert.deepEqual(JSON.parse(JSON.stringify(list)), [{ ticker: 'SYNTH', name: 'SYNTH Inc.' }])
+    assert.ok(Number.isFinite(Date.parse(readAt)))
+    assert.equal((await words(options, 'watchlistLoading')).page, 'new shape')
+  }
+  // Closed, or an answer that cannot be read: the list with its scores, as before.
+  const unreadable = [{ accessReject: 503 }, { accessReject: 429 }]
+  for (const options of [{}, { released: releases('rankings.read') }, { released: () => new Response(null, { status: 500 }) }, ...unreadable]) {
+    const closed = await words(options)
+    assert.match(closed.page, /^scores .*roses/, JSON.stringify(options))
+    assert.doesNotMatch(closed.page, /figures/)
+    assert.deepEqual(closed.scorecards, ['/v1/tickers/SYNTH/scorecard'])
+    assert.match((await words(options, 'watchlistLoading')).page, /old shape/)
+  }
+})
+
+test('a watchlist that cannot be read says so in both versions, and an empty one is not a failed one', async () => {
+  const read = async options => renderToStaticMarkup(await setup(options).watchlistPage())
+  for (const options of [{}, figuresOpen]) {
+    assert.equal(await read({ ...options, reject: 503 }), 'watchlist.failed')
+    assert.equal(await read({ ...options, anonymous: true }), 'watchlist.signed-out')
+  }
+  assert.equal(await read({ watchlist: { tickers: [] } }), 'watchlist.empty')
+  assert.equal(await read({ ...figuresOpen, watchlist: { tickers: [] } }), 'figures')
+  const repeated = setup({ ...figuresOpen, watchlist: { tickers: ['synth', 'SYNTH ', 'NEXT', ''] } })
+  renderToStaticMarkup(await repeated.watchlistPage())
+  assert.deepEqual(Array.from(repeated.shown[0].list, ({ ticker }) => ticker), ['SYNTH', 'NEXT'])
 })
 
 test('the platform relay is not a way around the Model Lab route', async () => {
