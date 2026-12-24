@@ -24,7 +24,7 @@
 }
 
 .table thead th:first-child {
-  width: 26%;
+  width: 30%;
 }
 
 .table tbody tr {
@@ -32,12 +32,20 @@
 }
 
 .table tbody th > * {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
+  display: block;
+  padding: 0.25rem 1rem 0.25rem 0;
+  line-height: 1.35;
 }
 
+.table small {
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+/* The padding of a link in a line of text moves nothing: it is there for the finger. */
 .table a {
+  padding-block: 0.75rem;
   text-decoration: underline;
   text-decoration-color: var(--line-strong);
   text-underline-offset: 3px;
@@ -125,7 +133,7 @@ tr[data-own='true'] .dot {
   }
 
   .table tbody th > * {
-    min-height: 44px;
+    padding: 0.75rem 0;
     font-weight: 500;
   }
 

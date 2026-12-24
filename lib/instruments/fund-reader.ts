@@ -2,7 +2,7 @@ import 'server-only'
 import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapMember } from './charts'
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
-import type { Factor, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds } from './fund'
+import type { Factor, FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
 import type { StudyMeasure } from './study'
@@ -529,8 +529,38 @@ export function readOverlap(payload: unknown, symbol: string): FundOverlap | nul
 
 const SHARING = 'Shared holdings', OTHERS = 'Other funds'
 
-/** `/related`: other funds by how closely they moved with this one over a year. With `named`, the changes say what currency they are counted in. */
-export function readRelated(payload: unknown, symbol: string, named: boolean): RelatedFunds & { /** Its own prices cannot be counted in that currency. */ missing: boolean } {
+const COST = { key: 'cost', label: 'Yearly cost', unit: { kind: 'percent', decimals: 2 } } as const
+/** What one fund costs a year and its net assets, each left out of the answer when there is none. */
+const figuresOf = (raw: Raw, where: string) => ({
+  cost: maybe((value, at) => { const one = object(value, at); day(one.prospectus, `${at}.prospectus`); return { value: percent(number(one.value, `${at}.value`)), waived: flag(one.afterWaivers, `${at}.afterWaivers`) } })(raw.cost, `${where}.cost`),
+  size: maybe((value, at) => { const one = object(value, at); return { value: orNull(number)(one.value, `${at}.value`), currency: orNull(words)(one.currency, `${at}.currency`), date: day(one.date, `${at}.date`) } })(raw.netAssets, `${where}.netAssets`),
+})
+type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof figuresOf>
+
+/** The fund's cost and size beside those of the others. An amount in another currency than the fund's own is not put on one scale with it. */
+function costOf(raw: Raw, mine: Figures, peers: readonly Figures[], today: string): FundCost | null {
+  const money = mine.size?.value != null ? mine.size.currency : null
+  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: 'Net assets', unit: { kind: 'money-compact', currency: money } } as const] : [])]
+  const sized = ({ fund, cost, size }: Figures): SizedFund => {
+    const amount = size && size.currency === money ? size.value : null
+    return {
+      key: fund.id, code: fund.id, name: fund.name ?? fund.id, href: instrumentHref('fund', fund.id), waived: cost?.waived ?? false, sized: amount === null ? null : size!.date,
+      values: measures.map(({ key }) => (key === 'cost' ? cost?.value ?? null : amount)),
+    }
+  }
+  const changes = maybe(each((item, at) => { const one = object(item, at); return { date: day(one.since, `${at}.since`), value: percent(number(one.value, `${at}.value`)) } }))(raw.costs, 'costs') ?? []
+  const alike = maybe(each(words))(raw.alike, 'alike') ?? []
+  if (!measures.length) return null
+  const others = peers.map(sized).filter((item) => item.values.some((value) => value !== null)).sort((a, b) => a.key.localeCompare(b.key)), last = changes.at(-1)
+  return {
+    measures, own: sized(mine), others,
+    alike: alike.map((id) => id.toUpperCase()).filter((id) => others.some((item) => item.key === id)),
+    history: mine.cost && changes.length > 1 ? { key: 'cost', label: COST.label, draw: 'steps', points: last!.date < today ? [...changes, { date: today, value: last!.value }] : changes } : null,
+  }
+}
+
+/** `/related`: other funds by how closely they moved with this one over a year, and what each costs. With `named`, the changes say what currency they are counted in. */
+export function readRelated(payload: unknown, symbol: string, named: boolean, today: string): RelatedFunds & { /** Its own prices cannot be counted in that currency. */ missing: boolean } {
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
   const year = (value: unknown, where: string) => {
@@ -541,7 +571,7 @@ export function readRelated(payload: unknown, symbol: string, named: boolean): R
   const peers = each((item, where) => {
     const one = object(item, where), basis = orNull(object)(one.basis, `${where}.basis`)
     if (basis) oneOf('shared_weight')(basis.code, `${where}.basis.code`)
-    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), tie: orNull(number)(one.tie, `${where}.tie`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
+    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), ...figuresOf(one, where), tie: orNull(number)(one.tie, `${where}.tie`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
   })(raw.peers, 'peers')
   const basis = basisIn(named ? mine?.currency ?? null : null)
   const tied = peers.filter((peer) => peer.tie !== null && Math.abs(peer.tie) >= TIED_FROM).sort((a, b) => Math.abs(b.tie!) - Math.abs(a.tie!))
@@ -553,7 +583,8 @@ export function readRelated(payload: unknown, symbol: string, named: boolean): R
     ...(line ? { mini: line } : {}),
     ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', tone: 'price', basis } } : {}),
   }))
-  return { connections, lastYear: mine?.line ?? undefined, missing: mine?.missing ?? false }
+  const cost = costOf(raw, { fund: head(raw.instrument, 'instrument'), ...figuresOf(raw, 'answer') }, peers, today)
+  return { connections, lastYear: mine?.line ?? undefined, cost, missing: mine?.missing ?? false }
 }
 
 const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const

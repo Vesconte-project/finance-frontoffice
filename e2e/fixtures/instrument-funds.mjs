@@ -16,6 +16,9 @@
  * QAFMI  its holdings are here and its prices are missing.
  * QAFIS  its newest payout has not come: what it paid ends the day before. Bonds of 60 issuers in three kinds, two issuers with one name, and a cash fund.
  * QAFIP  QAFIS's holdings; its issuers are still being added up in every other answer.
+ *
+ * Cost and size in `/related`: QAFLC has both, a cost that changed and three funds like it, one of them without a cost. QAFLB has both and none
+ * like it. QAFIS has a size and no cost. QAFIP has neither. QAFOW's answer is of a backend that does not send them yet.
  */
 
 const LAST = '2026-12-18'
@@ -148,12 +151,25 @@ function overlap(id) {
 const RATE = { USD: 1, EUR: 0.9 }
 const yearIn = (currency, value) => ({ currency, missing: null, change: { value, unit: 'percent', from: '2025-12-18', to: LAST, basis: 'payouts' }, line: { from: '2025-12-18', to: LAST, values: Array.from({ length: 40 }, (_, index) => round(100 + (value * index) / 39 + Math.sin(index / 3) * 1.5, 2)) } })
 
+const costing = (value, afterWaivers = false) => ({ cost: { value, afterWaivers, prospectus: '2026-04-28' } })
+const sized = (value, currency, date = '2026-09-30') => ({ netAssets: { value: round(value * RATE[currency], 2), currency, date, missing: null } })
+/** What a fund costs and its size, as `/related` says them of the fund asked for. */
+const ownFigures = (id, currency) => ({
+  QAFLC: { ...costing(0.0009, true), ...sized(4.1e10, currency), costs: [['2012-05-11', 0.002, false], ['2016-05-12', 0.0014, false], ['2021-05-14', 0.0009, true]].map(([since, value, waived]) => ({ since, ...costing(value, waived).cost })), alike: ['QAFXB', 'QAFXA', 'QAFXC'] },
+  QAFLB: { ...costing(0.0015), ...sized(9e9, currency), costs: [{ since: '2012-05-11', ...costing(0.0015).cost }], alike: [] },
+  QAFIS: { ...sized(9e10, currency), alike: ['QAFXC'] },
+  QAFIP: { alike: [] },
+}[id])
+/** The third around them has no cost, the fourth neither. */
+const peerFigures = (index, currency) => (index === 3 ? {} : { ...(index === 2 ? {} : costing(round(0.0004 + index * 0.0008, 6), index === 1)), ...sized(8e10 / (index + 1), currency, index === 0 ? '2026-08-31' : undefined) })
+
 function related(id, currency) {
-  const extra = currency === 'EUR' ? -4 : 0
+  const extra = currency === 'EUR' ? -4 : 0, mine = ownFigures(id, currency)
   return { status: 200, body: {
-    instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [],
+    instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [], ...mine,
     peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
       ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), tie: round(0.96 - index * 0.055, 3), weeks: 52,
+      ...(mine && AROUND.includes(fund) ? peerFigures(AROUND.indexOf(fund), currency) : {}),
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
     })),
   } }

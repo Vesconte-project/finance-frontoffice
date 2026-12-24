@@ -12,10 +12,10 @@ import styles from './MeasureDots.module.css'
  *
  * Narrow: each one's name above its measures.
  *
- * Usage: `<MeasureDots ariaLabel="Similar funds" measures={measures} own={fund} others={shown} />`
+ * Usage: `<MeasureDots ariaLabel="Cost and size" measures={measures} own={fund} others={shown} />`
  */
 export default function MeasureDots({ measures, own, others, ariaLabel }: {
-  /** Two to four. */
+  /** One to four. */
   measures: readonly DotMeasure[]
   own: DotItem
   others: readonly DotItem[]
@@ -32,7 +32,7 @@ export default function MeasureDots({ measures, own, others, ariaLabel }: {
         <tbody>
           {[own, ...others].map((item) => (
             <tr key={item.key} data-own={item.key === own.key ? 'true' : undefined}>
-              <th scope="row">{item.href && item.key !== own.key ? <Link prefetch={false} href={item.href}>{item.name}</Link> : <span>{item.name}</span>}</th>
+              <th scope="row"><span>{item.href && item.key !== own.key ? <Link prefetch={false} href={item.href}>{item.name}</Link> : item.name}{item.code && item.code !== item.name ? <> <small>{item.code}</small></> : null}</span></th>
               {measures.map((measure, index) => {
                 const value = item.values[index], reference = own.values[index]
                 return (

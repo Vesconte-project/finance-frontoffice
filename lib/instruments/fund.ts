@@ -51,11 +51,30 @@ export type FundOverview = {
   context?: string
 }
 
-/** What it costs a year beside other funds that follow the same market. For the part of its page on costs. */
-export type FundSimilar = { measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }
+/** A fund by what it costs a year and its size. */
+export type SizedFund = DotItem & {
+  code: string
+  /** Its cost is what is left after the manager waives a part. */
+  waived: boolean
+  /** The day its size was counted, when its size is here. */
+  sized: InstrumentDate | null
+}
 
-/** Other funds by how closely they move with this one, and its own last 12 months. */
-export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini'] }
+/** What the fund costs a year and its size, whichever is known, beside others. */
+export type FundCost = {
+  /** The measures the fund itself has a figure for. */
+  measures: readonly Omit<DotMeasure, 'from' | 'to'>[]
+  own: SizedFund
+  /** Every other one with a figure for one of them, by ticker. */
+  others: readonly SizedFund[]
+  /** Those of `others` that hold much the same, the most alike first. Often none. */
+  alike: readonly string[]
+  /** Its cost each time it changed, drawn as steps. Null when it is not known to have changed. */
+  history: InstrumentSeries | null
+}
+
+/** Other funds: how closely they move with this one, beside its own last 12 months, and what they cost. */
+export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini']; /** Null when neither its cost nor its size is known. */ cost: FundCost | null }
 
 /** The largest holdings on past dates, by company, sector or country. */
 export type DatedGrouping = { key: string; label: string; frames: readonly DatedFrame[] }

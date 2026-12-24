@@ -72,7 +72,8 @@ export function formatAxisValue(value: number, unit: InstrumentUnit): string {
   const upTo = (min: number, max: number) => size.toLocaleString('en-US', { minimumFractionDigits: min, maximumFractionDigits: max })
   switch (unit.kind) {
     case 'rate': return `${sign}${size >= 100 ? upTo(0, 1) : upTo(2, 4)}`
-    case 'percent': return `${sign}${upTo(0, 2)}%`
+    // Under a tenth, two decimals would name a line that is not there: 0.025% is not 0.03%.
+    case 'percent': return `${sign}${upTo(0, size < 0.1 ? 3 : 2)}%`
     case 'points':
     case 'index': return `${sign}${upTo(0, 2)}`
     default: {
