@@ -1,4 +1,3 @@
-import examples from '@/components/instruments/pages/macro-example'
 import { Overview, Releases } from '@/components/instruments/pages/indicator-tabs'
 import { instrumentHref } from '@/lib/instruments/href'
 import { TODAY } from '@/lib/instruments/indicator'
@@ -7,7 +6,8 @@ import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instrum
 import { knownOnChoice } from '@/lib/instruments/view-choices'
 import { viewValue } from '@/lib/view-params'
 
-async function indicator(slug: string): Promise<InstrumentContent | null> {
+/** Every figure is the backend's: an indicator it does not know has no page. */
+async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findIndicator(slug)
   if (!found) return null
   const { id, name, study, days, tab } = found, known = { ...knownOnChoice(days), days: true as const }, page = instrumentHref('macro', slug)
@@ -27,5 +27,5 @@ async function indicator(slug: string): Promise<InstrumentContent | null> {
   }
 }
 
-const source: InstrumentSource = { kind: 'macro', find: async (slug) => await examples.find(slug) ?? indicator(slug) }
+const source: InstrumentSource = { kind: 'macro', find }
 export default source

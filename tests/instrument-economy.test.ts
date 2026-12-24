@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { BITCOIN_CONNECTIONS, BITCOIN_FUNDS, BITCOIN_IDENTITY, BITCOIN_OVERVIEW } from '../lib/instruments/examples/crypto'
 import { FED_CONNECTIONS, FED_IDENTITY, FED_OVERVIEW, FED_PATH } from '../lib/instruments/examples/central-bank'
-import { INFLATION_CONNECTIONS, INFLATION_IDENTITY, INFLATION_KNOWN, INFLATION_MARKETS, INFLATION_OVERVIEW, INFLATION_RELEASES, INFLATION_SHARES, INFLATION_CLIMATES, KNOWN_DATES, LEAST_RELEASES } from '../lib/instruments/examples/macro'
+import { INFLATION_12M } from '../lib/instruments/examples/economy'
 import type { StudyView } from '../lib/instruments/study'
 import { countryFigures } from '../lib/instruments/examples/countries'
 import { fallsOf } from '../lib/instruments/examples/derive'
@@ -14,64 +14,6 @@ const last = <T,>(items: readonly T[]) => items[items.length - 1]
 /** The history of one of the first chapter's readings, and what it says today. */
 const history = (study: StudyView, key: string) => study.measures.find((measure) => measure.key === key)!.points
 const reading = (study: StudyView, key: string) => last(history(study, key)).value
-
-test('US inflation agrees with itself today and on every past date', () => {
-  for (const [key, view] of Object.entries(INFLATION_KNOWN)) {
-    const said = { ...INFLATION_IDENTITY, ...identityView(INFLATION_IDENTITY, new URLSearchParams({ known: key })) }
-    const { series, ranges } = view.study
-    // The whole line is written with its last year, which is not the change over it.
-    assert.deepEqual(disagreements({ identity: said, series, ranges: ranges.filter((range) => range.key !== 'All'), connections: INFLATION_CONNECTIONS[key] }), [])
-    const { releases, counts } = INFLATION_RELEASES[key]
-    assert.equal(releases[0].period, view.until)
-    assert.equal(releases[0].now, last(series[0].points).value)
-    assert.equal(view.next.forecasts.spread.reduce((sum, item) => sum + item.count, 0), view.next.forecasts.count)
-    assert.equal(view.study.next!.date, view.next.date)
-    for (const release of releases) near(release.first - release.expected, release.surprise, 1e-6, `surprise of ${release.period}`)
-    for (const [size, count] of Object.entries(counts)) assert.equal(count.above + count.asExpected + count.below, Math.min(Number(size), releases.length))
-    // The releases that moved markets are the ones listed.
-    assert.equal(last(INFLATION_MARKETS[key].assets.two.sameDay['5'].dots).period, view.until)
-    // One limit for a sector and for a company, on each side; a company counts its own releases.
-    const seen = { higher: releases.filter((release) => release.surprise > 0).length, lower: releases.filter((release) => release.surprise < 0).length }
-    for (const { above, below, releases: own } of INFLATION_MARKETS[key].sectors['1']) for (const value of [above, below]) assert.equal(value === null, Math.min(own.above, own.below) < LEAST_RELEASES)
-    for (const [list, sides] of Object.entries(INFLATION_MARKETS[key].companies)) for (const side of ['higher', 'lower'] as const) {
-      assert.ok(sides[side].length > 0, `${list} ${side} on ${key}`)
-      for (const row of sides[side]) {
-        const count = Number(/(\d+) releases$/.exec(row.basis!)![1])
-        assert.ok(count >= LEAST_RELEASES && count <= seen[side], `${row.name}, ${side} on ${key}: ${count} of ${seen[side]}`)
-        if (key !== 'today') { const now = INFLATION_MARKETS.today.companies[list][side].find((item) => item.key === row.key); if (now) assert.ok(Number(/(\d+) releases$/.exec(now.basis!)![1]) > count, `${row.name} has more releases today`) }
-      }
-    }
-  }
-})
-
-test('a revised figure never takes the place of the first one', () => {
-  const { releases, editions } = INFLATION_RELEASES.today
-  assert.ok(releases.some((release) => release.first !== release.now))
-  for (const edition of editions) {
-    const release = releases.find((item) => item.releasedOn === edition.date)!
-    assert.equal(last(edition.points).value, release.first)
-  }
-  for (const date of KNOWN_DATES) assert.ok(INFLATION_RELEASES[date].releases.every((release) => release.releasedOn <= date))
-})
-
-test('the pace over 3 months and the change over 12 are one series', () => {
-  for (const [key, { study }] of Object.entries(INFLATION_KNOWN)) {
-    const quarters = history(study, 'three').slice(-10).filter((_, index) => index % 3 === 0)
-    near((quarters.reduce((product, point) => product * (1 + point.value / 100), 1) ** 0.25 - 1) * 100, last(study.series[0].points).value, 0.12, key)
-    assert.equal(last(quarters).date, last(study.series[0].points).date)
-  }
-  assert.equal(last(INFLATION_OVERVIEW.countries.find((country) => country.key === 'us')!.points).value, INFLATION_IDENTITY.value!.value)
-})
-
-test('what shares did is what Markets and the past periods say', () => {
-  for (const [key, shares] of Object.entries(INFLATION_SHARES)) {
-    const fund = INFLATION_MARKETS[key].assets.fund
-    for (const { days, higher, lower } of shares.after) assert.deepEqual([higher, lower], [fund.middle.above[days], fund.middle.below[days]])
-    for (const { level, value } of shares.nextYear.levels) assert.equal(value, INFLATION_CLIMATES[key].rows.all.find((row) => row.asset === 'Shares' && row.level === level)!.middle)
-    for (const release of shares.recent) assert.equal(release.move, fund.sameDay['10'].dots.find((dot) => dot.period === release.period)!.move)
-    assert.ok(shares.usualMove > 0)
-  }
-})
 
 test('a turn of the policy rate starts in the month it moved', () => {
   for (const [side, { rate, shares }] of Object.entries(FED_OVERVIEW.cycles)) {
@@ -86,7 +28,7 @@ test('the Federal Reserve agrees with itself and with inflation', () => {
   const middle = (FED_IDENTITY.value!.value! + FED_IDENTITY.value!.to!) / 2
   const identity = { ...FED_IDENTITY, value: { ...FED_IDENTITY.value!, value: middle, date: last(series[0].points).date } }
   assert.deepEqual(disagreements({ identity, series, ranges: ranges.filter((range) => range.key !== 'All'), connections: FED_CONNECTIONS }), [])
-  assert.equal(reading(study, 'inflation'), INFLATION_IDENTITY.value!.value)
+  assert.equal(reading(study, 'inflation'), last(INFLATION_12M).value)
   near(reading(study, 'real'), middle - reading(study, 'inflation'), 0.006, 'rate after inflation')
   assert.equal(reading(study, 'unemployment'), countryFigures('united-states').unemployment)
   assert.equal(meeting.outcomes.reduce((sum, item) => sum + item.now, 0), 100)

@@ -84,10 +84,6 @@ export type OverlayLine = {
   path: readonly { step: number; value: number }[]
   /** Still running: drawn as the subject. */
   current?: boolean
-  /** Which of two named groups it belongs to: 0 or 1. */
-  group?: 0 | 1
-  /** The middle of its group, as sent: drawn strong over the cases. */
-  middle?: boolean
 }
 
 export type Fall = {
@@ -161,12 +157,6 @@ export type ScatterItem = {
 }
 
 /** A line through the dots and the usual distance from it, as sent: two ends of a straight line, or more. */
-export type ScatterFit = {
-  /** "Usual move". */
-  label: string
-  points: readonly { x: number; y: number; low: number; high: number }[]
-}
-
 /* ---------- ExpectedPath ---------- */
 
 /**

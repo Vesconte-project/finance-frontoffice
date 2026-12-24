@@ -21,7 +21,6 @@ let address = '', found = null
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/components/instruments/pages/macro-example': { default: { find: async () => null } },
   '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }) },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -231,4 +230,12 @@ test('the lower pane has no figure in a month its reading lacks', () => {
   const tip = (month) => textOf(draw(MainPane, { ...at(month), view: { ...view, gaps: [] }, lines: [line], marks: [], mark: null, log: false }))
   assert.match(tip('2026-09'), /Last 3 months/)
   assert.doesNotMatch(tip('2026-10'), /Last 3 months/)
+})
+
+test('an indicator the backend does not know has no page, and one it knows is never an example', async () => {
+  found = null
+  for (const slug of ['us-inflation', 'euro-area-inflation']) assert.equal(await macro.find(slug), null, slug)
+  const { identity, example } = await contentOf()
+  assert.equal(identity.name, here.name)
+  assert.equal(example, undefined)
 })

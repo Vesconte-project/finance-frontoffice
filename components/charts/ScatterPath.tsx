@@ -7,7 +7,7 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
 import { ChartLegend, Reading, ReadingBody, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
-import type { ScatterAxis, ScatterFit, ScatterItem } from '@/lib/instruments/charts-time'
+import type { ScatterAxis, ScatterItem } from '@/lib/instruments/charts-time'
 import { domainOf, namesBeside, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -30,7 +30,7 @@ const written = (value: number, axis: ScatterAxis) => (axis.signed ? formatSigne
  *
  * Usage: `<ScatterPath ariaLabel="Growth and inflation by country" x={growth} y={inflation} items={countries} chosen="pt" />`
  */
-export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, fit, corners, sizeLabel, sizeUnit }: {
+export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, itemName = 'Name', chosen = null, filledLabel, plainLabel, corners, sizeLabel, sizeUnit }: {
   items: readonly ScatterItem[]
   x: ScatterAxis
   y: ScatterAxis
@@ -42,8 +42,6 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   /** What a filled and an open dot mean; needs both. */
   filledLabel?: string
   plainLabel?: string
-  /** The usual relation between the two, drawn behind the dots with its spread. */
-  fit?: ScatterFit
   /** What each quarter of the plot holds, around zero or the middles. Both axes then include zero. */
   corners?: { topLeft?: string; topRight?: string; bottomLeft?: string; bottomRight?: string }
   /** What a larger dot means: "Bonds outstanding". */
@@ -65,7 +63,6 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
   const legend: { key: string; label: string; look: MarkLook }[] = [
     ...(kinds ? [{ key: 'filled', label: filledLabel!, look: 'dot' as const }, { key: 'plain', label: plainLabel!, look: 'ring' as const }] : []),
     ...(sizeLabel ? [{ key: 'size', label: `Larger dot, ${sizeLabel}`, look: 'measureDot' as const }] : []),
-    ...(fit ? [{ key: 'fit', label: fit.label, look: 'band' as const }] : []),
   ]
 
   const lit = active ?? chosen
@@ -185,8 +182,6 @@ export default function ScatterPath({ items, x: xAxis, y: yAxis, ariaLabel, item
                         <text x={Math.max(18, Math.min(box.right - 12, x(tick)))} y={height - 5} textAnchor="middle" className={temporal.axisLabel}>{formatAxisValue(tick, xAxis.unit)}</text>
                       </g>
                     ))}
-                    {fit ? <path d={`${pathOf(fit.points.map((point) => ({ x: x(point.x), y: y(point.high) })))}${pathOf([...fit.points].reverse().map((point) => ({ x: x(point.x), y: y(point.low) }))).replace('M', 'L')}Z`} className={styles.spread} /> : null}
-                    {fit ? <path d={pathOf(fit.points.map((point) => ({ x: x(point.x), y: y(point.y) })))} className={styles.fit} /> : null}
                     {xAxis.middle ? <line x1={x(xAxis.middle.value)} x2={x(xAxis.middle.value)} y1={box.top} y2={box.bottom} className={styles.middle} /> : null}
                     {yAxis.middle ? <line x1={box.left} x2={box.right} y1={y(yAxis.middle.value)} y2={y(yAxis.middle.value)} className={styles.middle} /> : null}
                     {trail ? <path d={pathOf(trail)} className={styles.trail} /> : null}

@@ -28,7 +28,6 @@ export const EXAMPLE_ROWS: readonly ExampleRow[] = [
   row('commodity', 'gold', 'Gold', null, ['XAU']),
   row('commodity', 'wheat', 'Wheat'),
   row('crypto', 'bitcoin', 'Bitcoin', 'BTC'),
-  row('macro', 'us-inflation', 'US inflation', null, ['CPI', 'consumer prices'], 'Indicator · monthly'),
   row('central-bank', 'federal-reserve', 'Federal Reserve', null, ['Fed', 'FOMC', 'US interest rates']),
   row('yields', 'united-states', 'US government bonds', null, ['US government yields', 'treasuries', '10 year', 'US 10-year Treasury yield']),
   row('credit', 'united-states', 'US corporate bonds', null, ['corporate debt', 'high yield']),

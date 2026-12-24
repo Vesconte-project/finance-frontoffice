@@ -10,7 +10,7 @@ import { COMPANIES, earnsOf, FUND_NAMES, NOT_LISTED, REST, REST_HOMES, returnBet
 import { SHORT_NAMES, countriesView, countryFigures } from './countries'
 import { dollarYears, OWN_MARKETS } from './country'
 import { beside as movesWith, changeOver, latest, PRICE_CHANGE, PRICE_ONLY, standing, trendOver } from './derive'
-import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
+import { expectedInflation, INFLATION_12M } from './economy'
 import { actsLike, begunTogether, byCurrency, daysBefore, happened, inCurrency, paidThrough, returnIn } from './index-views'
 import { inMoney } from './reader-money'
 import { besideMarket, MARKETS, marketIn, REGION_PRICES } from './markets'
@@ -126,7 +126,7 @@ const beside = (currency: string): CompareSeries[] => REGIONS.map(({ key, label,
   })),
 }))
 
-const [PRICES_EXPECTED, PRICES_BEFORE] = [EXPECTED_INFLATION, latest(INFLATION_12M).value].map((value) => formatInstrumentValue(value, { kind: 'percent' }))
+const [PRICES_EXPECTED, PRICES_BEFORE] = [expectedInflation('2026-12'), latest(INFLATION_12M).value].map((value) => formatInstrumentValue(value, { kind: 'percent' }))
 const EVENTS: LaneEvent[] = ([
   ['results', '2026-12-21', 'Qa Rail', 'QAR', [['Expected a share', '$2.14'], ['Expected swing', '±4.1%']]],
   ['results', '2026-12-22', 'Qa Drinks', 'QADR', [['Expected a share', '$0.88'], ['Expected swing', '±3.2%']]],
@@ -140,7 +140,7 @@ const EVENTS: LaneEvent[] = ([
   ['economy', '2027-01-13', 'US inflation', null, [['Expected', PRICES_EXPECTED], ['Before', PRICES_BEFORE]]],
   ['results', '2027-01-15', 'Qa Diagnostics', 'QADX', [['Expected a share', '$1.96'], ['Expected swing', '±5.0%']]],
 ] as const).filter((event) => event[2] !== 'Qa Memory Stores').map(([lane, date, title, , facts]): LaneEvent => ({
-  key: `${lane}-${date}-${title}`, lane, date, title, ...(title === 'US inflation' ? { href: pageHref('macro', 'us-inflation') } : {}),
+  key: `${lane}-${date}-${title}`, lane, date, title,
   major: ['US jobs report', 'US inflation', 'Quarterly change of members'].includes(title), facts: facts.map(([label, value]) => ({ label, value })),
 })).sort((a, b) => a.date.localeCompare(b.date))
 
