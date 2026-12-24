@@ -537,6 +537,40 @@ test.describe('on a phone', () => {
   })
 })
 
+test('beside the site’s header, scrolled a little, Save and a plus answer to the press', async ({ page }) => {
+  await open(page)
+  await build(page, THREE)
+  const scrollTo = async (top: number) => {
+    await page.evaluate((to) => window.scrollTo(0, to), top)
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(top)
+    // The header takes its plate, and folds it, in a third of a second.
+    await page.waitForTimeout(400)
+  }
+  const pressAt = async (target: Locator) => {
+    const box = (await target.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  }
+  let next: Direction = 'Higher'
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: 1000 })
+    for (const top of [36, 60, 80]) {
+      await direction(page, 'P/E', next).click()
+      next = next === 'Higher' ? 'Lower' : 'Higher'
+      await scrollTo(top)
+      await pressAt(page.getByRole('button', { name: /^(Save|Replace saved)$/ }))
+      await expect(button(page, 'Saved'), `Save at ${width}, scrolled ${top}`).toBeVisible()
+    }
+    await scrollTo(90)
+    await pressAt(figure(page, 'Dividend yield'))
+    await expect(remove(page, 'Dividend yield'), `a plus at ${width}`).toBeVisible()
+    await remove(page, 'Dividend yield').click()
+  }
+  await page.locator('.site-header').getByRole('combobox').click()
+  await expect(page.locator('.site-header').getByRole('combobox'), 'the header still answers').toBeFocused()
+  await page.locator('.site-header .site-nav__trigger').first().click()
+  await expect(page.locator('.site-header .site-nav__trigger').first()).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('no width scrolls sideways, blank, ordered or with a company open', async ({ page }) => {
   await open(page)
   const widths = [320, 390, 700, 820, 1199, 1200, 1440, 1920]
