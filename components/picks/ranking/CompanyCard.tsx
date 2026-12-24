@@ -3,6 +3,7 @@
 import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useId } from 'react'
+import StoppedPrice from '@/components/companies/StoppedPrice'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import RetryButton from '@/components/ui/RetryButton'
@@ -111,7 +112,7 @@ export default function CompanyCard({
         <>
           <div className={styles.chart}>
             <p className={styles.price}>
-              <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>
+              {company.listingMark ? <StoppedPrice mark={company.listingMark} /> : <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>}
               {change ? <span className={styles.change}>{signed(change.percent)}<span>{change.span}</span></span> : null}
             </p>
             <YearLine line={company.line} span={change?.span ?? null} />

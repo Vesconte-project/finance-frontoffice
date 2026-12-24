@@ -189,6 +189,16 @@ test('past the limit of company reads the card keeps its figures and says the pr
   await expect(row.getByRole('link', { name: 'Open company page' })).toBeVisible()
 })
 
+test('the card of a company no longer tracked says so in the place of its price', async ({ page }) => {
+  await page.route('**/api/stocks/*/card', async (route) => route.fulfill({ response: await route.fetch({ url: new URL('/api/stocks/QAENDED/card', route.request().url()).href }) }))
+  await open(page)
+  const row = rows(page).nth(1)
+  await row.getByRole('button').first().click()
+  await expect(row).toContainText('Price: Not trackedLast session Jul 31')
+  await expect(row.getByText('$18.40')).toHaveCount(0)
+  await expect(row.getByRole('img', { name: /^Price/ })).toHaveCount(0)
+})
+
 test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they say', async ({ page }) => {
   await open(page)
   await build(page, TWO)

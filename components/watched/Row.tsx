@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { Size } from '@/components/companies/useSize'
+import StoppedPrice from '@/components/companies/StoppedPrice'
 import YearLine from '@/components/companies/YearLine'
 import MissingValue from '@/components/ui/MissingValue'
 import Skeleton from '@/components/ui/Skeleton'
@@ -7,6 +8,7 @@ import { FIGURE_WORDS, MISSING_WORD } from '@/lib/companies/figures'
 import { writeChange } from '@/lib/companies/format'
 import { placeOfListing } from '@/lib/exchange-names'
 import { MISSING_REASON } from '@/lib/missing-value'
+import { cn } from '@/lib/utils'
 import { isFlat } from '@/lib/watched/columns'
 import { missingUnseen, placeKnown, type WatchedCompany } from '@/lib/watched/order'
 import type { WatchView } from '@/lib/watched/view'
@@ -98,8 +100,9 @@ export default function Row({ one, view, state, columns, chosen, size, turn, rea
 
 /** The past year as a small line, the price and its change. */
 function Price({ read, open }: { read: YearRead; open: boolean }) {
+  const isStopped = read.status === 'ready' && Boolean(read.year.listingMark)
   return (
-    <div role="cell" className={styles.quote} aria-busy={read.status === 'loading' || undefined}>
+    <div role="cell" className={styles.quote} aria-busy={read.status === 'loading' || undefined} data-stopped={isStopped ? '' : undefined}>
       <span className={styles.spark}>
         {read.status === 'ready' && !open && read.year.line && read.year.line.length > 1 ? <YearLine line={read.year.line} /> : null}
       </span>
@@ -122,7 +125,8 @@ const LONG_PRICE = 10
 /** It breaks in one place: "+24% since" over "Sep 2026". */
 const sinceWhen = (span: string) => `\u00a0${span.replace(/ (?=\d)/, '\u00a0')}`
 
-function Quote({ price, change, line, open }: Extract<YearRead, { status: 'ready' }>['year'] & { open: boolean }) {
+function Quote({ price, listingMark, change, line, open }: Extract<YearRead, { status: 'ready' }>['year'] & { open: boolean }) {
+  if (listingMark) return <StoppedPrice mark={listingMark} className={cn(styles.reason, styles.stopped)} />
   return (
     <>
       {price ? <b data-long={price.length >= LONG_PRICE ? '' : undefined}><span className="sr-only">Price </span>{price}</b> : <MissingValue variant="label" subject="Price" reason={MISSING_REASON.notAvailableNow} className={styles.reason} />}

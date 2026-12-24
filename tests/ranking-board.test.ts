@@ -89,6 +89,7 @@ const history = (days: number, first: number, last: number) =>
   Array.from({ length: days + 1 }, (_, index) => ({ date: day(days - index), close: first + ((last - first) * index) / days }))
 const sources = (over: Partial<CompanyCardSources> = {}): CompanyCardSources => ({
   summary: {
+    lifecycle_state: 'active',
     asset: { currency: 'USD' },
     quote: { name: 'Sample', price: 120, marketCapText: null },
     marketStats: null,
@@ -133,6 +134,14 @@ test('the card says since when for a short history, and leaves out what it could
   assert.match(readRepoFile('app/api/stocks/[ticker]/card/route.ts'), /companyIsWhole\(company\) \? 'private, max-age=300' : 'no-store'/)
   assert.equal(rankingCompany('QAA', sources({ history: history(10, 0, 5) })).change, null, 'no change from a zero close')
   assert.deepEqual(thinned([1, 2, 3, 4, 5], 3), [1, 3, 5])
+})
+
+test('the card of a paused company has no price of today, and is a whole answer', () => {
+  const { summary } = sources()
+  const card = rankingCompany('QAA', sources({ summary: { ...summary, lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', lifecycle_revision: 'synthetic' } }))
+  assert.deepEqual([card.price, card.change, card.line], [null, null, []])
+  assert.deepEqual(card.listingMark, { kind: 'paused', since: '2026-09-23' })
+  assert.equal(companyIsWhole(card), true)
 })
 
 test('the site search asks the board only where a list can answer, and never while suggesting', () => {

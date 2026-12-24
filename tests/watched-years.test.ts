@@ -3,7 +3,7 @@ import test from 'node:test'
 import { companyYear } from '../lib/ranking-company'
 import { createYears, type YearAnswer } from '../lib/watched/years'
 
-const YEAR = { price: '$10.00', line: [1, 2], change: { percent: 100, span: '1Y' } }
+const YEAR = { price: '$10.00', listingMark: null, line: [1, 2], change: { percent: 100, span: '1Y' } }
 
 /** A backend that answers when the test says so, and a clock that goes on when it says so. */
 function setup() {
@@ -107,13 +107,28 @@ test('one that failed says so and is asked for again when the reader comes back 
   stop()
 })
 
+const summary = { lifecycle_state: 'active', quote: { name: 'One', price: 12.5, marketCapText: null }, marketStats: { lastPrice: 12.5 }, asset: { currency: 'USD' }, coverage: { lastPriceDate: '2026-07-31' } }
+const history = Array.from({ length: 260 }, (_, index) => ({ date: new Date(Date.UTC(2025, 11, 20) + index * 1.45 * 86_400_000).toISOString().slice(0, 10), close: 10 + index / 100 }))
+
 test('a price that could not be read is missing, and a history that could not be read is no empty year', () => {
-  const summary = { quote: { name: 'One', price: 12.5, marketCapText: null }, marketStats: null, asset: { currency: 'USD' } }
-  const history = Array.from({ length: 260 }, (_, index) => ({ date: new Date(Date.UTC(2025, 11, 20) + index * 1.45 * 86_400_000).toISOString().slice(0, 10), close: 10 + index / 100 }))
   const year = companyYear('QAA', { summary, history })
   assert.equal(year.price, '$12.50')
   assert.equal(year.change?.span, '1Y')
   assert.ok(year.line!.length > 2 && year.line!.length < 60)
-  assert.deepEqual(companyYear('QAA', { summary, history: null }), { price: '$12.50', line: null, change: null })
-  assert.equal(companyYear('QAA', { summary: { ...summary, quote: null }, history: [] }).price, null)
+  assert.deepEqual(companyYear('QAA', { summary, history: null }), { price: '$12.50', listingMark: null, line: null, change: null })
+  assert.equal(companyYear('QAA', { summary: { ...summary, quote: null, marketStats: null }, history: [] }).price, null)
+})
+
+test('a paused or ended listing has its mark in the place of its last price, its change and its line', () => {
+  const none = { price: null, line: [], change: null }
+  const suspended = { ...summary, lifecycle_state: 'suspended', suspension_reason: 'invalid_source_data', suspended_at: '2026-09-23T12:00:00Z', lifecycle_revision: 'synthetic' }
+  assert.deepEqual(companyYear('QAA', { summary: suspended, history }), { ...none, listingMark: { kind: 'paused', since: '2026-09-23' } })
+  for (const lifecycle_state of ['inactive', 'removed', 'rejected']) {
+    assert.deepEqual(companyYear('QAA', { summary: { ...summary, lifecycle_state }, history }), { ...none, listingMark: { kind: 'ended', lastSession: '2026-07-31' } }, lifecycle_state)
+  }
+  assert.deepEqual(companyYear('QAA', { summary: { ...summary, lifecycle_state: 'inactive', coverage: null }, history: null }).listingMark, { kind: 'ended', lastSession: null })
+  // A state that cannot be read shows no price either, as in the header of its page.
+  for (const unread of [{ ...suspended, suspended_at: null }, { ...summary, lifecycle_state: 'unheard-of' }, { ...summary, lifecycle_state: undefined }]) {
+    assert.deepEqual(companyYear('QAA', { summary: unread, history }), { ...none, listingMark: null })
+  }
 })

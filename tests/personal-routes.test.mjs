@@ -273,7 +273,7 @@ test('authenticated analytics use /v1 and fail open only for frontend telemetry'
 
 /** The company page's header without its watchlist read. */
 const CHROME = { 'server-only': {},
-  '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', {}),
+  '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', { './format-date': load('lib/format-date.ts', {}), './missing-value': load('lib/missing-value.ts', {}) }),
   '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' },
   '@/lib/currency': { currencyForTicker: () => 'USD' },
   '@/lib/display-currency': { parseTrackedListings: () => null },

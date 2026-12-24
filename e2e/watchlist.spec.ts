@@ -346,11 +346,34 @@ test('with movement, everything ends in its place', async ({ page }) => {
 })
 
 /** Prices with five digits and more, and companies on the market for less than a year. */
+test('a paused company and one no longer tracked say so in the place of their price, with no year', async ({ page }) => {
+  // The site's own answer for a listing of each kind; the backend still has a last price for both.
+  for (const [ticker, listing] of [['QBIR', 'QASUSP'], ['QMIF', 'QAENDED']] as const) {
+    await page.route(`**/api/stocks/${ticker}/year`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(ticker, listing) }) }))
+  }
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 820, height: 1180 }, PHONE]) {
+    await openWatchlist(page, { viewport })
+    const price = (ticker: string) => row(page, ticker).getByRole('cell').first()
+    await expect(price('QBIR')).toHaveText('Price: Paused since Sep 23')
+    await expect(price('QMIF')).toHaveText('Price: Not trackedLast session Jul 31')
+    for (const ticker of ['QBIR', 'QMIF']) {
+      await expect(price(ticker)).not.toContainText(/[$%]/)
+      // Opened, its year is not drawn either.
+      await row(page, ticker).getByRole('button').first().click()
+      await expect(row(page, ticker).getByRole('link', { name: 'Open company page' })).toBeVisible()
+      await expect(row(page, ticker).getByRole('img', { name: /price/i })).toHaveCount(0)
+      await expect(price(ticker).locator('svg')).toHaveCount(0)
+    }
+  }
+})
+
 const LONG_YEARS: Record<string, object> = {
   QBIR: { price: '$18.40', change: { percent: 24, span: 'since Sep 2026' } },
   QAAE: { price: '$5123.45', change: { percent: 12, span: '1Y' } },
   QCAG: { price: '10250.00 IDR', change: { percent: -4, span: 'since Mar 2026' } },
   QESS: { price: '$712345.00', change: { percent: 1148, span: 'since May 2026' } },
+  QMIF: { price: null, change: null, line: [], listingMark: { kind: 'ended', lastSession: '2026-07-30' } },
+  QSLS: { price: null, change: null, line: [], listingMark: { kind: 'paused', since: '2026-09-23' } },
 }
 
 /** What is cut or runs into the next column: every word and number of a row, the names of the columns and the crowds. */

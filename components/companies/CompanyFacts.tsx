@@ -10,6 +10,7 @@ import type { RankingCompany } from '@/lib/ranking-company'
 import { cn } from '@/lib/utils'
 import { useCompanyCard } from './company-cards'
 import { useShared } from './shared'
+import StoppedPrice from './StoppedPrice'
 import YearLine, { yearLabel } from './YearLine'
 import styles from './OpenCompany.module.css'
 
@@ -41,6 +42,7 @@ export function Facts({ company, withMarketCap }: { company: Company; withMarket
 }
 
 function Quote({ card }: { card: RankingCompany | null }) {
+  if (card?.listingMark) return <p className={styles.price}><StoppedPrice mark={card.listingMark} /></p>
   if (!card?.price) return <p className={styles.price}><MissingValue variant="label" reason={`Price ${MISSING_REASON.notAvailableNow.toLowerCase()}`} /></p>
   const { price, change, line } = card
   return (

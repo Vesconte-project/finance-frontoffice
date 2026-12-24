@@ -562,6 +562,12 @@
   white-space: normal;
 }
 
+/* A listing that is paused or not tracked any more: words, in the place of a price. */
+.price .stopped + small {
+  width: auto;
+  font: 400 12px / 1.4 var(--font-body), sans-serif;
+}
+
 .what {
   overflow: hidden;
   color: var(--text-body);
@@ -710,11 +716,12 @@
   background: var(--surface);
 }
 
-.item[data-open] .price {
+/* A stopped listing has no line of the year: its words have that room too. */
+:is(.item[data-open], .quote[data-stopped]) .price {
   grid-column: 1 / 3;
 }
 
-.item[data-open] .spark {
+:is(.item[data-open], .quote[data-stopped]) .spark {
   display: none;
 }
 
@@ -865,7 +872,7 @@
     display: none;
   }
 
-  [data-phase='ordered'] .item[data-open] .price {
+  [data-phase='ordered'] :is(.item[data-open], .quote[data-stopped]) .price {
     grid-column: 1;
   }
 
@@ -898,6 +905,11 @@
 }
 
 @media (min-width: 700px) and (max-width: 1199.98px) {
+  /* The name keeps its room: the day goes under the words. */
+  [data-phase='ordered'] .price :is(.stopped, .stopped + small) {
+    width: min-content;
+  }
+
   [data-phase='ordered'][data-stuck] .stuckPrice {
     display: block;
     grid-row: 1;
@@ -1068,6 +1080,10 @@
   [data-phase='ordered'] .price small {
     min-width: auto;
     white-space: nowrap;
+  }
+
+  [data-phase='ordered'] .price:has(> .stopped) {
+    display: grid;
   }
 
   .item[data-open] :is(.words, .quote) {
