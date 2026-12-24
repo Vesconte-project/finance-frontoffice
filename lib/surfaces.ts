@@ -47,6 +47,8 @@ export const PAGE_SURFACES = {
   '/picks/short-term': 'public',
   '/picks/weekly': 'public',
   '/screener': 'public',
+  // Every company with its figures, in the order the reader makes.
+  '/companies': 'companies.figures',
 
   // One company.
   '/stocks': 'redirect',
@@ -148,6 +150,7 @@ export const API_SURFACES = {
   '/api/atlas/themes/[themeId]': 'public',
   '/api/atlas/weeks': 'public',
   '/api/atlas/zones/[zoneId]': 'public',
+  '/api/companies/figures': 'companies.figures',
   '/api/currencies': 'public',
   '/api/model-lab/[...parts]': 'research.ai',
   // The menu entries that follow a feature, as they are for this account or for a visitor.
