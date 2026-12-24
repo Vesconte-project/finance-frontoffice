@@ -201,7 +201,6 @@ const SHOTS: Shot[] = [
   ...[
     'atlas-place.signed-out',
     'research.failed',
-    'panels.empty',
     'company.failed',
     'company.limit.signed-out',
     'company.prices.failed',

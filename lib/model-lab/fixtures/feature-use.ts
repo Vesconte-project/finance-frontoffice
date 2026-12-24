@@ -11,14 +11,14 @@ import { hash, rng } from './random'
 type Json = Record<string, unknown>
 const isRecord = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v)
 
-/** Swaps in the catalogue and its sources as `build()` serves them with `FEATURE_CATALOGUE_ENABLED` on. */
+/** Swaps in the catalogue and its sources as the backend's `build()` serves them. */
 export function withBe40Catalogue(body: Json): void {
   if (!isRecord(body.features)) return
   body.features.catalogue = structuredClone(BE40_CATALOGUE) as unknown as Json[]
   body.features.catalogue_sources = structuredClone(BE40_CATALOGUE_SOURCES) as unknown as Json[]
 }
 
-/** The backend's shape with `FEATURE_CATALOGUE_ENABLED` off: `catalogue: null` and no `catalogue_sources`. */
+/** An older backend's shape: `catalogue: null` and no `catalogue_sources`. */
 export function withoutCatalogue(body: Json): void {
   if (!isRecord(body.features)) return
   body.features.catalogue = null

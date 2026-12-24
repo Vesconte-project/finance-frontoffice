@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { ArrowRight, Plus } from 'lucide-react'
 import { Suspense } from 'react'
-import AlertsFeed from '@/components/model-lab/AlertsFeed'
 import Allowance from '@/components/model-lab/Allowance'
 import { buttonClass } from '@/components/ui/Button'
-import { ADMIN_REVIEW_SERVED, LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import FirstUse from '@/components/model-lab/FirstUse'
 import Problem from '@/components/model-lab/Problem'
 import LabStage, { LabPivot } from '@/components/model-lab/home/LabStage'
@@ -17,13 +16,10 @@ import { jobsToRead, rangeKey, rangeRows, totalRuns } from '@/lib/model-lab/run-
 import type { Measure } from '@/lib/model-lab/run-strip'
 import { PastDataNote } from '@/components/model-lab/ui'
 import { stampOfRead } from '@/lib/model-lab/dataset'
-import PromptPanel from '@/components/ui/PromptPanel'
-import RetryButton from '@/components/ui/RetryButton'
 import Skeleton from '@/components/ui/Skeleton'
 import { labContext, load } from '@/lib/model-lab/context'
 import { screenHues } from '@/lib/model-lab/frame'
 import { THESES_SHOWN, modelsByJob, thesesByJob, thesisFamily } from '@/lib/model-lab/lab-home'
-import { stateCopy } from '@/lib/state-copy'
 import type { Viewer } from '@/lib/model-lab/contract'
 import { cn } from '@/lib/utils'
 import { surfaceMetadata } from '@/lib/surface-access'
@@ -63,9 +59,8 @@ function HomeSkeleton() {
 
 async function HomeBody() {
   const { source, viewer } = await labContext()
-  const [theses, alerts, models, caps] = await Promise.all([
+  const [theses, models, caps] = await Promise.all([
     load(() => source.listTheses()),
-    load(() => source.listAlerts()),
     load(() => source.listModels()),
     load(() => source.capabilities()),
   ])
@@ -74,7 +69,7 @@ async function HomeBody() {
   // Start by job: a job is a link when it is served available and a draft can say it; one served available without that reads "Not yet" with its reason, as in the composer.
   const startJobs = catalogue?.map((j) => ({ ...j, availability: jobAvailability(j) })) ?? null
   const startable = new Set(catalogue?.filter(jobSelectable).map((j) => j.id) ?? [])
-  const admin = viewer.role === 'admin' && ADMIN_REVIEW_SERVED
+  const admin = viewer.role === 'admin'
 
   if (theses.data.length === 0) {
     return (
@@ -121,24 +116,6 @@ async function HomeBody() {
   // The day the research data a new run would use ends (capabilities `dataset`), why not, or Being built.
   const dataset = stampOfRead(caps)
 
-  // What changed since the reader last looked, as a link into the site inbox. An inbox
-  // that is not served (404) has nothing to say and draws nothing; one that failed says so.
-  let aside: React.ReactNode = null
-  // Unread alerts are a bell with its count beside the coins, at the head of the rail.
-  const bell = alerts.ok && alerts.data.some((a) => !a.read) ? <AlertsFeed alerts={alerts.data} unread={viewer.unreadAlerts} /> : null
-  if (!alerts.ok && alerts.error.code !== 'not-found') {
-    const copy = stateCopy('lab.home.alerts.failed')
-    aside = (
-      <PromptPanel
-        surface={copy.surface}
-        status={copy.status}
-        statusLabel={copy.statusLabel}
-        title={copy.title}
-        actions={<RetryButton feedback={false} variant="primary" size="sm" analyticsId="model_lab_home_alerts_retry">{copy.primary}</RetryButton>}
-      />
-    )
-  }
-
   const first = groups.slice(0, PHONE_JOBS)
   const rest = groups.slice(PHONE_JOBS)
   const block = (g: (typeof groups)[number], i: number) => <JobGroupBlock key={g.job ?? 'none'} group={g} viewer={viewer} held={held} read={readOf.get(g.job) ?? null} open={i === 0} rows={i === 0 ? THESES_SHOWN : LATER_ROWS} legend={i === 0 && range.state !== 'none' ? <HomeLegend range={range} /> : undefined} />
@@ -146,7 +123,7 @@ async function HomeBody() {
     <LabStage>
       {/*
         Round-3 Home, with the Lab's name where its opening line starts (FV, 2026-12-08, after FV-44 had removed the title) and without counts above the work (FV, 2026-12-08):
-        one quiet line (the Lab's name and New; the bell and the coins ring), then the theses by
+        one quiet line (the Lab's name and New; the coins ring), then the theses by
         job beside the rail, both starting level. The price date is the theses' foot and Start by job
         follows them in their column. Narrower than 1200 px (`xl`) the rail stacks under the theses.
         The universe turns behind the opening line; each job and each rail block is a solid panel.
@@ -154,17 +131,16 @@ async function HomeBody() {
       <div className="grid gap-x-6 gap-y-4 sm:gap-y-6 xl:grid-cols-[minmax(0,1fr)_21rem] xl:grid-rows-[auto_auto_1fr]">
         {/* The heading stays for screen readers and the compact header; the Lab's name is written in the opening line. */}
         <h1 className="sr-only" data-lab-home-title="">Your theses</h1>
-        {/* One line opens the page: the Lab’s name, then New, then the chance range key when there is one; the coins ring and the bell end it on the right. Both columns start level under it. */}
+        {/* One line opens the page: the Lab’s name, then New, then the chance range key when there is one; the coins ring ends it on the right. Both columns start level under it. */}
         <div className="relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-3 sm:gap-x-6 xl:col-span-2 xl:row-start-1" data-home-coins="" data-rankings-band="">
           <LabPivot />
-          {/* The page says where the reader is, at the start of its opening line (FV, 2026-12-08, replacing FV-44's no title); on a phone New, the ring and the bell end the line. */}
+          {/* The page says where the reader is, at the start of its opening line (FV, 2026-12-08, replacing FV-44's no title); on a phone New and the ring end the line. */}
           <p className="text-[18px] font-medium leading-none text-content-primary max-sm:mr-auto min-[360px]:text-[20px] sm:text-[22px]" data-lab-home-name="">{LAB_NAME}</p>
           <Link href={labHref.newThesis()} className={cn(buttonClass({ size: 'sm' }), 'gap-1.5 max-sm:min-h-11 shrink-0')}><Plus aria-hidden="true" className="h-4 w-4" strokeWidth={2} />New<span className="sr-only"> thesis</span></Link>
           {/* The chance range's key, only when a strip draws, locks or awaits one; on a phone it sits inside the first job's panel. */}
           <div className="max-sm:hidden"><HomeLegend range={range} /></div>
-          <div className="flex items-center gap-x-2 sm:ml-auto sm:gap-x-3" {...boardElement('home.coins')}>
+          <div className="flex items-center sm:ml-auto" {...boardElement('home.coins')}>
             <Allowance viewer={viewer} />
-            {bell}
           </div>
         </div>
         <section aria-label="Theses" className="min-w-0 space-y-2 sm:space-y-5 xl:col-start-1 xl:row-start-2" data-home-theses="">
@@ -182,7 +158,6 @@ async function HomeBody() {
         {catalogue ? <div className="min-w-0 xl:col-start-1 xl:row-start-3 max-xl:order-last"><StartByJob jobs={startJobs!} startable={startable} counts={jobCounts} viewer={viewer} /></div> : null}
         {/* Beside the theses from 1200 px (`xl`); under them, where there is room (640 px up), Recent runs and Kept models stand side by side, not one long panel over another. */}
         <div className="flex min-w-0 flex-col gap-2 sm:gap-4 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:items-start xl:col-start-2 xl:row-span-2 xl:row-start-2">
-          {aside ? <div className="order-first sm:max-xl:col-span-2">{aside}</div> : null}
           <RailSwitch
             kept={kept !== null ? (
               <KeptModels groups={keptGroups} total={kept.length} families={families} held={held} reads={readOf} measures={measures} />

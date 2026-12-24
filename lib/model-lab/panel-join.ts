@@ -8,10 +8,9 @@ import { MODEL_ID, type ModelKept } from './models'
  *
  * The viewer's own kept models, each with the three facts a panel needs to share (same job,
  * same stocks, same horizon), the groups of models that share all three, and, with a member 1
- * (`model_id`), one row per model saying which facts match it. Behind `PANEL_JOIN_ENABLED`
- * (off in production): off, the route answers `availability.state = "not_yet"` with every
- * list null, never an empty list. An older backend without the route answers 404, which
- * reads the same way here. The backend owns the rule ("an unknown fact never matches"): this
+ * (`model_id`), one row per model saying which facts match it. An older backend answers
+ * `availability.state = "not_yet"` with every list null, never an empty list; one without the
+ * route answers 404, which reads the same way here. The backend owns the rule ("an unknown fact never matches"): this
  * reader never re-derives a match.
  *
  * `today` and `history` are typed null on the backend with a closed reason
@@ -92,7 +91,7 @@ export type JoinRow = Readonly<{
 
 export type JoinAnchor = Readonly<{ modelId: string; rows: readonly JoinRow[] }>
 
-/** The read: served, or not served yet (the flag is off, or the route is absent) with its reason. */
+/** The read: served, or not served (an older backend: `not_yet`, or no route) with its reason. */
 export type PanelJoin =
   | Readonly<{
       state: 'available'

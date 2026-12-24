@@ -1,7 +1,5 @@
-import Link from 'next/link'
 import { Equal, EqualNot, Minus } from 'lucide-react'
 import EquityChart, { type ChartItem } from '@/components/model-lab/EquityChart'
-import FamilyMark from '@/components/model-lab/frame/FamilyMark'
 import MissingValue from '@/components/ui/MissingValue'
 import type { CompareFact, CompareFactState, ConfigDifference, DifferenceYear, IntervalEstimate, PairedDifference, RunComparison, VariantDetail } from '@/lib/model-lab/contract'
 import { type JobGuard, FACT_LABEL, STATE_LABEL, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName } from '@/lib/model-lab/compare'
@@ -401,29 +399,5 @@ export function JobGuardLine({ guard }: { guard: JobGuard }) {
     <p role="status" className="border-l-2 border-[var(--text)] py-1 pl-4 text-body-md text-content-primary" data-job-guard={guard.state}>
       <span className="font-medium">{guard.line.lead}</span> <span className="text-content-secondary">{guard.line.reason}</span>
     </p>
-  )
-}
-
-/* ---------- the two sides named ---------- */
-
-export function Sides({ a, b, change }: { a: CompareSideView; b: CompareSideView; change: string }) {
-  return (
-    <ol className="grid gap-3 md:grid-cols-2" aria-label="Runs compared">
-      {[a, b].map((side) => (
-        <li key={side.tag} className="flex min-w-0 items-start gap-3 rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3" data-compare-side={side.tag} data-side-job={side.job ?? ''}>
-          <div className="min-w-0 flex-1 space-y-1">
-            {/* A named pair: A is ink, B the accent (FV-35); the job is named for assistive technology, never by the hue alone. */}
-            <FamilyMark family={side.job ?? 'Job not recorded'} tone={side.tag === 'A' ? 'ink' : 'accent'} className="w-full text-body-sm font-medium">
-              <Link href={side.href} className="underline-offset-2 hover:underline">
-                <span className="font-mono">{side.tag}</span> · {side.name}
-              </Link>
-            </FamilyMark>
-            <p className="text-caption text-content-secondary" data-side-job-name="">Job · {side.job ?? 'not recorded'}</p>
-            <p className="truncate text-caption text-content-muted" title={side.statement}>{side.statement}</p>
-          </div>
-          {side.tag === 'B' ? <Link href={change} className="shrink-0 text-caption text-[var(--color-accent)] underline underline-offset-2">Change</Link> : null}
-        </li>
-      ))}
-    </ol>
   )
 }

@@ -20,15 +20,6 @@ import {
   type HoldOutRefusalReason,
   type KeepOutcome,
   type KeepRecord,
-  type LibraryModel,
-  type Note,
-  type PanelAlerts,
-  type PanelDraft,
-  type PanelEvidence,
-  type PanelSummary,
-  type PanelToday,
-  type PipelineKind,
-  type PipelineView,
   type Quote,
   type Run,
   type TestResults,
@@ -36,7 +27,6 @@ import {
   type ThesisEvidence,
   type ThesisSummary,
   type VariantDetail,
-  type WatchSettings,
 } from './contract'
 import { PlatformError } from '../platform-client'
 import {
@@ -68,7 +58,7 @@ import { featureEvidencePath, featureMapPath, parseEvidenceResponse, parseMapRes
 import { JOIN_NOT_SERVED, parsePanelJoin, type PanelJoin } from './panel-join'
 import { COMPARISON_NOT_SERVED, RATINGS_NOT_SERVED, type RatingsComparison, type RatingsRead } from './ratings'
 import { DAILY_NOT_SERVED, PREVIEW_NOT_SERVED, type ModelDaily, type PanelPreview } from './daily'
-import type { ModelLabSource, PanelPatch } from './source'
+import type { ModelLabSource } from './source'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
@@ -76,9 +66,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The real source: the platform API under `/v1/model-lab`, scoped to the signed-in
- * account. The API is described in `docs/api/model-lab.md`. Until the backend
- * serves it, every call ends in `unavailable` or `not-found`, and the pages show
- * that state instead of inventing data.
+ * account. The API is described in `docs/api/model-lab.md`. A route the backend
+ * does not serve ends in `unavailable` or `not-found`, and the pages show that
+ * state instead of inventing data.
  */
 export class BackendSource implements ModelLabSource {
   private constructor(private readonly session: PlatformSession) {}
@@ -100,11 +90,11 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  private async send<T>(method: 'POST' | 'PATCH', path: string, body: unknown, idempotencyKey?: string): Promise<T> {
+  private async send<T>(path: string, body: unknown, idempotencyKey?: string): Promise<T> {
     try {
       // B4.8: a draft's `hyper` block keeps the catalogue's keys (`platformBody`).
       const payload = platformBody({ accountId: this.session.account.id, ...(isRecord(body) ? body : { value: body }) })
-      const response = await this.session.request(path, { method, body: payload, idempotencyKey })
+      const response = await this.session.request(path, { method: 'POST', body: payload, idempotencyKey })
       return camelizeKeys<T>(await response.json())
     } catch (error) {
       throw toModelLabError(error)
@@ -148,8 +138,8 @@ export class BackendSource implements ModelLabSource {
     }
   }
   /**
-   * BE-5 is not served yet: a 404 is the honest "not open" answer, as the panels read a 404,
-   * never a list invented in its place. The body is the one the BFF checked, rebuilt. `draft`
+   * A 404 (an older backend without BE-5) is the honest "not open" answer, never a list invented
+   * in its place. The body is the one the BFF checked, rebuilt. `draft`
    * (ENG-707) goes as the quote sends it, so the list is resolved for that test's period.
    */
   async resolveUniverse(rule: UniverseRule, tickers: readonly string[] | null = null, draft: Draft | null = null): Promise<UniverseResolution> {
@@ -209,8 +199,6 @@ export class BackendSource implements ModelLabSource {
     if (b.variantId) query.set('b_variant', b.variantId)
     return parseComparison(await this.read(`/model-lab/compare?${query}`, toResultsError))
   }
-  addNote = (thesisId: string, text: string) => this.send<Note>('POST', `/model-lab/theses/${thesisId}/notes`, { text })
-  updateWatch = (thesisId: string, watch: WatchSettings) => this.send<WatchSettings>('PATCH', `/model-lab/theses/${thesisId}/watch`, watch)
   async shareThesis(thesisId: string): Promise<ThesisSummary> {
     try {
       const response = await this.session.request(`/model-lab/theses/${thesisId}/share`, { method: 'POST', body: { account_id: this.session.account.id } })
@@ -269,24 +257,15 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  quote = (draft: Draft) => this.send<Quote>('POST', '/model-lab/quotes', draft)
-  submitRun = (draft: Draft, key: string) => this.send<Run>('POST', '/model-lab/runs', draft, key)
+  quote = (draft: Draft) => this.send<Quote>('/model-lab/quotes', draft)
+  submitRun = (draft: Draft, key: string) => this.send<Run>('/model-lab/runs', draft, key)
   getRun = (id: string) => this.read<Run>(`/model-lab/runs/${id}`)
-  cancelRun = (id: string) => this.send<Run>('POST', `/model-lab/runs/${id}/cancel`, {})
+  cancelRun = (id: string) => this.send<Run>(`/model-lab/runs/${id}/cancel`, {})
 
-  async listPanels() { return this.list<PanelSummary>(await this.read('/model-lab/panels'), 'panels') }
-  getPanel = (id: string) => this.read<PanelSummary>(`/model-lab/panels/${id}`)
-  createPanel = (draft: PanelDraft) => this.send<PanelSummary>('POST', '/model-lab/panels', draft)
-  updatePanel = (id: string, patch: PanelPatch) => this.send<PanelSummary>('PATCH', `/model-lab/panels/${id}`, patch)
-  panelToday = (id: string) => this.read<PanelToday>(`/model-lab/panels/${id}/today`)
-  panelEvidence = (id: string) => this.read<PanelEvidence>(`/model-lab/panels/${id}/evidence`)
-  panelAlerts = (id: string) => this.read<PanelAlerts>(`/model-lab/panels/${id}/alerts`)
-  async libraryModels() { return this.list<LibraryModel>(await this.read('/model-lab/library'), 'models') }
   /**
-   * BE-42 (`GET /panels/who-can-join`, `PANEL_JOIN_ENABLED`). Read raw and strict
-   * (`panel-join.ts`). An older backend without the route answers 404: read as not served yet,
-   * like the flag's own `not_yet` body. A 403 (`internal_plan_required`) and a 404 for a member 1
-   * that is not the viewer's stay errors.
+   * BE-42 (`GET /panels/who-can-join`). Read raw and strict (`panel-join.ts`). An older
+   * backend without the route answers 404: read as not served yet, like a `not_yet` body. A 403
+   * (`internal_plan_required`) and a 404 for a member 1 that is not the viewer's stay errors.
    */
   async panelJoin(modelId: string | null = null): Promise<PanelJoin> {
     const query = modelId ? `?model_id=${encodeURIComponent(modelId)}` : ''
@@ -306,7 +285,7 @@ export class BackendSource implements ModelLabSource {
   panelPreview = async (): Promise<PanelPreview> => PREVIEW_NOT_SERVED
 
   async listAlerts() { return this.list<AlertItem>(await this.read('/model-lab/alerts'), 'alerts') }
-  async markAlertsRead(ids: readonly string[] | 'all') { await this.send('POST', '/model-lab/alerts/read', { ids }) }
+  async markAlertsRead(ids: readonly string[] | 'all') { await this.send('/model-lab/alerts/read', { ids }) }
 
   listModels = async () => parseModels(await this.read('/model-lab/models'))
   getModel = async (modelId: string) => parseModelCard(await this.read(`/model-lab/models/${modelId}`))
@@ -345,16 +324,16 @@ export class BackendSource implements ModelLabSource {
   /** The round-3 boards' pictures have no route: nothing is requested, nothing is drawn but "Being built". */
   featureBoard = async (): Promise<FeatureBoard | null> => null
   /**
-   * B1 (ENG-590, not served yet): the engine's evidence artifact for one target, wrapped as `{artifact, exposure}`,
-   * read raw and strict (`feature-stats.ts`):
-   * group ids and family names are keys of the artifact that `camelizeKeys` would change. A 404 (no route
-   * yet) is "not served", never an error; a 403 (`internal_plan_required`) stays `forbidden`, the lock.
+   * B1 (ENG-590): the engine's evidence artifact for one target, wrapped as `{artifact, exposure}`,
+   * read raw and strict (`feature-stats.ts`): group ids and family names are keys of the artifact that
+   * `camelizeKeys` would change. A 404 (closed for this account, or an older backend) is "not served",
+   * never an error; a 403 (`internal_plan_required`) stays `forbidden`, the lock.
    */
   async featureStatistics(target: EvidenceTarget): Promise<FeatureEvidence | null> {
     return this.readEvidenceRoute(featureEvidencePath(target), (body) => parseEvidenceResponse(body, target))
   }
   /**
-   * B1 (ENG-590, not served yet): the same route without `target`, the engine's label-free map (stage A), wrapped as
+   * B1 (ENG-590): the same route without `target`, the engine's label-free map (stage A), wrapped as
    * `{artifact, exposure}` and read raw and strict (`feature-stats.ts`, `parseMapResponse`); 404 and 403 as above.
    */
   async featureMap(): Promise<FeatureMap | null> {
@@ -373,7 +352,6 @@ export class BackendSource implements ModelLabSource {
     if (!read) throw new ModelLabError('upstream')
     return read
   }
-  adminPipeline = (kind: PipelineKind) => this.read<PipelineView>(`/model-lab/admin/pipeline/${kind}`)
 }
 
 /** A keep refused with one of its closed reasons (finance-backend `KeepRefusal`); anything else is not a refusal. */

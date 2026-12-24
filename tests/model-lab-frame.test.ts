@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { availability, AVAILABILITY_TAGS } from '../lib/model-lab/availability'
 import { AVAIL_SHAPE, BLOCK_STATE_WORD, BLOCK_STATES, FAMILY_HUES, LOCKED_STRUCTURE, familyColor, familyHue, planName } from '../lib/model-lab/frame'
-import { ADMIN_REVIEW_SERVED, LAB_BASE, LAB_NAV, LAB_TITLE, PLACE_BUILT, labEntries, labHref, type LabPlace } from '../lib/model-lab/ia'
+import { LAB_BASE, LAB_NAV, LAB_REDIRECTS, LAB_TITLE, labHref } from '../lib/model-lab/ia'
 import { readRepoFile } from './copy-scan'
 
 /* ---------- availability: one mapping (N-decisions §9) ---------- */
@@ -78,28 +78,27 @@ test('a block has four states, and locked never renders its content or an upgrad
 
 /* ---------- information architecture (round-3 HomeMap: no Lab-wide tab row, FV-32) ---------- */
 
-test('every built Lab place has a way in, without a Lab-wide row; Review only for an admin', () => {
-  // Runs (FO-5) and the Feature Lab (FO-8) are built.
-  assert.equal(PLACE_BUILT.runs, true)
-  assert.equal(PLACE_BUILT.features, true)
-  const reader = labEntries(false)
-  assert.deepEqual(reader.map((e) => [e.place, e.href, e.from]), [
-    ['home', LAB_BASE, ['header']],
-    ['runs', '/lab/runs', ['lab-home']],
-    ['newThesis', '/lab/new', ['lab-home']],
-    ['models', '/lab/models', ['lab-home']],
-    // HomeMap lists the Feature Lab among the home's destinations; the composer's Features step links it too.
-    ['features', '/lab/features', ['lab-home', 'composer']],
-  ])
-  const admin = labEntries(true)
-  assert.deepEqual(admin.map((e) => e.place), ADMIN_REVIEW_SERVED ? [...reader.map((e) => e.place), 'review'] : reader.map((e) => e.place))
-  // Every built place has exactly one way in for an admin; none is listed twice.
-  const built = (Object.keys(PLACE_BUILT) as LabPlace[]).filter((p) => PLACE_BUILT[p] && (p !== 'review' || ADMIN_REVIEW_SERVED))
-  assert.deepEqual([...admin.map((e) => e.place)].sort(), [...built].sort())
+test('every Lab place has one address; the home links Models, the Feature Lab, New thesis and, for an admin, Review', () => {
+  assert.equal(LAB_TITLE, 'Model Lab')
+  assert.deepEqual(
+    [labHref.home(), labHref.runs(), labHref.newThesis(), labHref.models(), labHref.features(), labHref.review()],
+    [LAB_BASE, '/lab/runs', '/lab/new', '/lab/models', '/lab/features', '/lab/review']
+  )
+  const home = readRepoFile('app/(app)/lab/page.tsx')
+  for (const place of ['newThesis', 'models', 'features']) assert.match(home, new RegExp(`labHref\\.${place}\\(`), place)
+  assert.match(home, /\{admin \? \(\s*<Link href=\{labHref\.review\(\)\}/)
   // Place names fit the title budget (four words), as page titles and breadcrumb steps.
   for (const label of Object.values(LAB_NAV)) assert.ok(label.split(/\s+/).length <= 4, label)
-  assert.equal(LAB_TITLE, 'Model Lab')
-  assert.equal(labHref.review(), '/lab/review')
+})
+
+test('a retired Lab address opens its new place in one permanent step; the saved panels open the panel of round 3', () => {
+  const at = (source: string) => LAB_REDIRECTS.findIndex((r) => r.source === source)
+  for (const base of ['/lab', '/models']) {
+    const panels = LAB_REDIRECTS[at(`${base}/panels/:path*`)]
+    assert.deepEqual(panels, { source: `${base}/panels/:path*`, destination: '/lab/models/panel', permanent: true })
+  }
+  // The first match wins: the panels come before the rule that moves every other /models address.
+  assert.ok(at('/models/panels/:path*') < at('/models/:path*'))
 })
 
 test('the Lab layout draws no row of places: each page opens with its eyebrow or breadcrumb', () => {

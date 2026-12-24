@@ -7,7 +7,7 @@ import { FAMILY_EXTRA_TRIALS } from '../lib/model-lab/fixtures/checks'
 import { CHANCE_HURDLE_CHECKS, hurdleScopeOf, markedHurdleScope, servedHurdleScope, whyLine } from '../lib/model-lab/checks'
 import { resultsId } from '../lib/model-lab/fixtures/sets'
 import { specId, testId } from '../lib/model-lab/fixtures/theses'
-import { chartGroups, noBenchmarkAtAll, parseTestResults, parseVariantDetail, reasonText, reasonWord, sameExposureWithheld, storedWarnings } from '../lib/model-lab/results'
+import { parseTestResults, parseVariantDetail, reasonText, reasonWord, sameExposureWithheld, storedWarnings } from '../lib/model-lab/results'
 import { SEVERAL_WARNINGS, SURVIVORSHIP_WARNING } from '../lib/model-lab/fixtures/warnings'
 import { isSignalProgress, isSignalRun, methodFacts, notExercised, notExercisedWords, priceBasisWords, signalDataFacts, signalKeys, signalTickers, signalWhy, stairScale, icScale } from '../lib/model-lab/signal-view'
 import { servedSignalBlock, signalTestId } from '../lib/model-lab/fixtures/signal'
@@ -107,44 +107,6 @@ test('an answer that does not fit the contract is refused instead of drawn', () 
   refused(payload({ benchmark_series: [1] }))
 })
 
-test('variants over different periods are drawn apart, each against its own benchmark', () => {
-  const results = parse(payload({
-    dates: null, benchmark_series: null,
-    unavailable: { dates: 'variants_use_different_periods', benchmark_series: 'variants_use_different_benchmarks_or_periods' },
-    variants: [
-      variant({ dates: ['2026-01-02', '2026-01-05'], benchmark_series: [1, 1.1] }),
-      variant({ id: 'v002', dates: ['2026-02-02', '2026-02-03'], benchmark_series: [1, 1.2] }),
-      variant({ id: 'v003', dates: ['2026-01-02', '2026-01-05'], benchmark_series: [1, 1.3], benchmark_symbol: 'QQQ' }),
-      variant({ id: 'v004', series: null, dates: null, benchmark_symbol: null, unavailable: { series: 'daily_series_not_exported' } }),
-    ],
-  }))
-  const groups = chartGroups(results, results.variants, (v) => v.id)
-  assert.deepEqual(groups.map((g) => g.variants.map((line) => line.variantId)), [['v001', 'v003'], ['v002']])
-  assert.deepEqual(groups[0].benchmarks.map((line) => line.name), ['Benchmark (SPY)', 'Benchmark (QQQ)'])
-  assert.deepEqual(groups[1].benchmarks[0].series, [1, 1.2])
-})
-
-test('variants on a shared axis share one chart and one benchmark line', () => {
-  const results = parse(payload({ variants: [variant(), variant({ id: 'v002' })] }))
-  const groups = chartGroups(results, results.variants, (v) => v.id)
-  assert.equal(groups.length, 1)
-  assert.equal(groups[0].variants.length, 2)
-  assert.deepEqual(groups[0].benchmarks.map((line) => line.series), [[1.005, 1.025]])
-})
-
-test('a result with no benchmark series anywhere says why and keeps its points against it', () => {
-  const missing = { benchmark_series: null, unavailable: { benchmark_series: 'benchmark_series_invalid' } }
-  const results = parse(payload({
-    benchmark_series: null,
-    unavailable: { benchmark_series: 'benchmark_incomplete' },
-    variants: [variant(missing), variant({ ...missing, id: 'v002' })],
-  }))
-  assert.equal(noBenchmarkAtAll(results), reasonText('benchmark_series_invalid'))
-  assert.equal(results.variants[0].excessPoints, 7.5)
-  assert.deepEqual(chartGroups(results, results.variants, (v) => v.id)[0].benchmarks, [])
-  assert.equal(noBenchmarkAtAll(parse(payload())), null)
-})
-
 test('every reason code of the platform has words, and an unknown code is not printed', () => {
   // The reason table of finance-backend docs/model-lab-api.md at the head above.
   const codes = [
@@ -163,14 +125,6 @@ test('missing benchmark days are said with their count', () => {
   assert.match(reasonText('benchmark_days_missing', days), /no price on 3 of 250 days/)
   assert.equal(reasonText('benchmark_days_missing', { benchmarkDaysMissing: null, benchmarkDaysTotal: null }), reasonText('benchmark_days_missing'))
   assert.equal(reasonText('not_recorded', days), reasonText('not_recorded'))
-
-  const gone = (id: string, missing: number) => variant({
-    id, excess_points: null, benchmark_days_missing: missing, benchmark_days_total: 250,
-    unavailable: { benchmark_series: 'benchmark_days_missing', excess_points: 'benchmark_days_missing' },
-  })
-  const none = (...variants: unknown[]) => noBenchmarkAtAll(parse(payload({ benchmark_series: null, unavailable: { benchmark_series: 'benchmark_incomplete' }, variants })))
-  assert.match(none(gone('v001', 3), gone('v002', 3))!, /3 of 250 days/)
-  assert.equal(none(gone('v001', 3), gone('v002', 4)), reasonText('benchmark_days_missing'))
 })
 
 test('a 500 on results is permanent, while a 503 and other failures can be tried again', () => {
@@ -197,14 +151,14 @@ test('the fixtures cover the real cases and satisfy the same check as the platfo
   assert.equal(gaps.benchmarkSeries, null)
   for (const reason of ['benchmark_is_cash', 'daily_series_not_exported', 'not_recorded', 'no_active_positions', 'no_activity', 'undefined_no_volatility', 'benchmark_days_missing', 'symbol_summary_invalid'])
     assert.ok(gaps.variants.some((v) => Object.values(v.unavailable).includes(reason)), reason)
-  assert.equal(chartGroups(gaps, gaps.variants, (v) => v.id).length, 2)
+  assert.equal(new Set(gaps.variants.flatMap((v) => (v.dates ? [v.dates.join()] : []))).size, 2, 'two periods')
 
   const plain = await read('set-no-benchmark')
-  assert.ok(plain.dates && noBenchmarkAtAll(plain))
+  assert.ok(plain.dates && plain.benchmarkSeries === null && plain.variants.every((v) => v.benchmarkSeries === null))
 
   const unproven = await read('set-unproven')
   assert.ok(unproven.variants.every((v) => v.excessPoints === null && v.netReturn !== null))
-  assert.equal(noBenchmarkAtAll(unproven), reasonText('benchmark_completeness_unknown'))
+  assert.ok(unproven.variants.every((v) => v.unavailable.benchmarkSeries === 'benchmark_completeness_unknown'))
 
   await assert.rejects(source.getTestResults(resultsId('set-unverifiable')), (error: unknown) => error instanceof ModelLabError && error.code === 'failed-verification')
 
@@ -1498,7 +1452,7 @@ test('a claim is judged a second time on the sealed numbers, one point against t
   assert.ok(bar.holdShare > 0.13 && bar.holdShare < 0.15 && Math.abs(bar.publicShare + bar.holdShare - 1) < 1e-9)
   assert.equal(periodBar(h, '2026-01-01'), null)
   assert.equal(holdOutShown('fixtures'), true)
-  // On in the backend (HOLDOUT_ENABLED, K increment 0): the run page shows it on the platform too.
+  // The backend takes a hold-out (K increment 0): the run page shows it on the platform too.
   assert.equal(holdOutShown('backend'), true)
 })
 

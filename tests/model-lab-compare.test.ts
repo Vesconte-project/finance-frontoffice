@@ -186,7 +186,7 @@ test('the fixtures serve the guard: the same job passes, another job or none wit
 test('the difference reads the served reason: a plan reason locks it in its words, any other says why, on every plan', () => {
   // finance-backend sets the plan reason only when the difference would otherwise be worked out.
   assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'internal_plan_required' } }), { state: 'locked', reason: 'Not shown on your plan.' })
-  // Once PLAN_REASONS_ENABLED is on, Free reads the Pro plan reason.
+  // Free reads the Pro plan reason, the block's minimum plan.
   assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'pro_plan_required' } }), { state: 'locked', reason: 'Shown on the Pro plan and above.' })
   // A Free reader of runs that differ reads why they differ, never a plan lock (no local plan word).
   assert.deepEqual(differenceView({ difference: null, unavailable: { difference: 'not_comparable' } }), { state: 'not_evaluated', reason: 'The runs differ on a fact above.' })

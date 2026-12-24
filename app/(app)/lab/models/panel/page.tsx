@@ -22,7 +22,7 @@ export async function generateMetadata() {
   return surfaceMetadata('/lab/models/panel', { title: 'Unsaved panel' })
 }
 
-/** No panel can be saved yet: the title says so, and stays apart from the legacy builder's "New panel". */
+/** No panel can be saved yet: the title says so. */
 const TITLE = 'Unsaved panel'
 export const dynamic = 'force-dynamic'
 

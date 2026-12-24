@@ -12,15 +12,6 @@ import {
   type HoldOutResults,
   type KeepOutcome,
   type KeepRecord,
-  type LibraryModel,
-  type Note,
-  type PanelAlerts,
-  type PanelDraft,
-  type PanelEvidence,
-  type PanelSummary,
-  type PanelToday,
-  type PipelineKind,
-  type PipelineView,
   type Plan,
   type Quote,
   type Role,
@@ -39,12 +30,10 @@ import {
   type VariantDetail,
   type Version,
   type Viewer,
-  type WatchSettings,
 } from '../contract'
 import { defaultValues, isSetOfTests, type ParamValues } from '../params'
-import type { ModelLabSource, PanelPatch } from '../source'
+import type { ModelLabSource } from '../source'
 import { describeThesis } from '../thesis-sentence'
-import { memberFor, memberKeyOfRun, initialPanels, panelAlerts, panelEvidence, panelToday, scenarioLibrary, scenarioPanels, withFewAgreementDays, type PanelsScenario } from './panels'
 import { CREDIT_UNIT, quoteDraft } from './quote'
 import { parseSettings, type SettingsCatalogue } from '../settings'
 import { SETTINGS_V1 } from './settings-v1'
@@ -56,7 +45,6 @@ import { draftSearch } from '../search'
 import { chanceLineOf, intervalsOf } from './intervals'
 import { FAMILY_EXTRA_TRIALS, checkFamiliesOf, stressOf, type ChecksFixture } from './checks'
 import { comparisonOf, withNonfiniteYear, type FixtureSide } from './compare'
-import { lineageOf, pipelineOf } from './admin'
 import { CONSENT, candidateOf, cardOf, fixtureSpec, othersCandidates, othersShared, ownModels, ownModelFacts, type Lineup } from './models'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from '../models'
 import { BOARD_THESIS_SPECS, MANY_THESIS_SPECS, MODELS_BOARD_SPECS, THESIS_SPECS, evidenceOf, specId, summaryOf, testId, type ThesisSpec } from './theses'
@@ -115,26 +103,22 @@ export type FixtureState = Readonly<{
   /** The alerts inbox: a few, a busy two months, none, a failed read, or not served (404, as in production today). */
   alerts: AlertsScenario | 'none' | 'fail' | 'closed'
   // thesis unit: begin
-  /** One thesis's detail: as built, brand new (no tests, notes or history), busy (many of each, long names), or its evidence read failing. */
+  /** One thesis's detail: as built, brand new (no tests, one version), busy (many of each, long names), or its evidence read failing. */
   thesis: ThesisDetailScenario
   // thesis unit: end
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
   /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
   composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
   /**
-   * B4.8: the settings catalogue served and on (production: finance-backend main has
-   * `MODEL_SETTINGS_ENABLED = True`), served with `enabled: false` (the platform switched off:
-   * capabilities say so too and the compiler refuses `hyper`), or the route not read (404 or a
-   * failed read) while the platform takes settings.
+   * B4.8: the settings catalogue served (production), or the route not read (404 or a failed
+   * read) while the platform takes settings.
    */
-  settings: 'on' | 'off' | 'absent'
+  settings: 'on' | 'absent'
   /**
-   * ENG-828: "Search settings for me" as served today (`off`: finance-backend `SEARCH_ENABLED = False`,
-   * the setting "Not yet" and a draft with `search` refused) or once the platform turns it on (`on`).
+   * ENG-828: "Search settings for me" with its feature closed in the backend's feature catalogue
+   * (`off`: the setting "Not yet" and a draft with `search` refused) or open (`on`).
    */
   search: 'off' | 'on'
-  /** Panels unit: the panels screens (`fixtures/panels.ts`, "review scenarios"). */
-  panels: PanelsScenario
   /** Run page: what a variant's bundle holds; `v2` adds the optional engine exports (folds, drivers, cost grid…), `audit` the leakage audit of a thorough run, `no-lag` a v1 bundle whose feature lag was not recorded. */
   detail: DetailFixture
   /** Run page, a set: `kept` keeps its middle variant (B2.6); `partial` also loses one variant, as B2.3 will publish a set with a failed member. */
@@ -144,7 +128,7 @@ export type FixtureState = Readonly<{
   review: 'some' | 'closed'
   /** Run page: claim and stress checks served (B2.5), served on a thesis whose trials raised the bar, served where the same stocks and rule have more trials than the thesis (they set the bar, founder decision 2026-12-07), or absent (an older backend). */
   checks: ChecksFixture
-  /** Run page: the Checks tally (`check_summary`, FV-41) served, absent (the flag off), malformed, or null with a reason. */
+  /** Run page: the Checks tally (`check_summary`, FV-41) served, absent (an older backend), malformed, or null with a reason. */
   summary: SummaryFixture
   /** Run page: the guards as the run judged them, one that does not hold, the served sample (one does not hold, two not run), or two not run and none failing. */
   guards: 'as-run' | 'one-fails' | 'sample' | 'not-run'
@@ -160,12 +144,12 @@ export type FixtureState = Readonly<{
   capabilities: CapabilitiesFixture
   /** FO-1: the run index on this account's runs (`normal`) or on the 486-run account of the design data (`heavy`). */
   scale: 'normal' | 'heavy'
-  /** FO-1: universe kinds as served today, with no resolver (`today`), or as once BE-5 resolves watchlist, sector, ETFs and country (`wired`). */
+  /** FO-1: how the universe resolver (BE-5) answers: `served` as today, or one of the other states of `UniversesFixture`. */
   universes: UniversesFixture
   /** FO-5: the run index as served (`served`), not installed (404, before finance-backend#199), failing, timing out, or refusing the session. */
   runIndex: RunIndexFixture
   // Feature Lab unit: begin
-  /** BE-40: the capabilities catalogue off (`catalogue: null`, the backend flag off) or on (151 entries with `source` and `in_runs`, the served export). */
+  /** BE-40: the capabilities catalogue off (`catalogue: null`, an older backend) or on (151 entries with `source` and `in_runs`, the served export). */
   catalogue: 'off' | 'on'
   /** BE-40 "Used by": served, served with a model not read, off (`not_yet`), not installed (404) or failing. Below the internal plan it answers 403, as the backend does. */
   featureUse: 'served' | 'partial' | 'off' | 'absent' | 'fail'
@@ -173,7 +157,7 @@ export type FixtureState = Readonly<{
   /** `made-up`: board statistics, the map and the raw-return evidence; `map`: the label-free map only (stage A); `none`: nothing served. */
   featureStats: 'made-up' | 'map' | 'none'
   // Feature Lab unit: end
-  /** Models unit, BE-42: who can join a panel served (`on`), the flag off (`off`, production today), the route absent (404), or failing. */
+  /** Models unit, BE-42: who can join a panel served (`on`), `not_yet` from an older backend (`off`), the route absent (404), or failing. */
   join: 'on' | 'off' | 'absent' | 'fail'
   /** Models unit: models served, or refused as main refuses them below the internal plan (403 `internal_plan_required`). */
   models: 'served' | 'locked'
@@ -200,7 +184,7 @@ export type FixtureState = Readonly<{
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', panels: 'some', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
@@ -213,10 +197,8 @@ const CHOICES = {
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
-  settings: ['on', 'off', 'absent'],
+  settings: ['on', 'absent'],
   search: ['off', 'on'],
-  // Panels unit.
-  panels: ['some', 'many', 'long', 'none', 'empty-library', 'fail', 'tabs-fail', 'few-days'],
   detail: ['v1', 'v2', 'audit', 'no-lag'],
   set: ['plain', 'kept', 'partial', 'honest'],
   review: ['some', 'closed'],
@@ -294,13 +276,10 @@ type World = {
   specs: ThesisSpec[]
   /** Thesis id to when the admin shared it. */
   shared: Map<string, string>
-  notes: Map<string, Note[]>
-  watch: Map<string, WatchSettings>
   tests: Map<string, TestSummary[]>
   results: Map<string, TestResults>
   runs: Map<string, RunRecord>
   idempotency: Map<string, { body: string; runId: string }>
-  panels: PanelSummary[]
   read: Set<string>
   /** The viewer's proposals by model id: when proposed, and when withdrawn (append-only). */
   proposals: Map<string, { at: string; withdrawnAt: string | null }>
@@ -398,13 +377,10 @@ function createWorld(): World {
   return {
     specs,
     shared: new Map(),
-    notes: new Map(),
-    watch: new Map(),
     tests,
     results,
     runs: new Map(),
     idempotency: new Map(),
-    panels: initialPanels(),
     read: new Set(),
     proposals: new Map(),
     keeps: new Map(),
@@ -577,12 +553,9 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.capabilities === 'absent') throw new ModelLabError('not-found')
     if (this.state.capabilities === 'fail') throw new ModelLabError('upstream')
     const body = fixtureCapabilities(this.state.capabilities, this.state.plan)
-    // One switch serves both (backend `compiler.MODEL_SETTINGS_ENABLED`): the route's `enabled` and the catalogue entry's.
-    const catalogue = body.settings_catalogue
-    if (this.state.settings === 'off' && catalogue && typeof catalogue === 'object' && !Array.isArray(catalogue)) body.settings_catalogue = { ...catalogue, enabled: false }
     if (this.state.search === 'on') withSearchOn(body)
-    // BE-40 with `FEATURE_CATALOGUE_ENABLED` on: the catalogue and its sources, as the backend builds them
-    // (the served export carries them since the flag went on); off, the backend's null and no sources.
+    // BE-40: the catalogue and its sources, as the backend builds them (the served export carries
+    // them); off, an older backend's null and no sources.
     if (this.state.capabilities === 'v1') (this.state.catalogue === 'on' ? withBe40Catalogue : withoutCatalogue)(body)
     // The research dataset a new run would use (additive top-level `dataset`): the same one the
     // resolver names, so the home's price stamp and the composer's agree. `pre-dataset` is a
@@ -784,7 +757,7 @@ export class FixtureSource implements ModelLabSource {
     const horizon = typeof only.values.horizon === 'number' ? only.values.horizon : null
     const estimate = (only.intervals ?? (results ? intervalsOf(results, only, horizon) : null))?.excessPoints
     const range = estimate?.interval90 ?? null
-    // Below Pro the plan's reason, as `plan_gate.reason('intervals')` with `PLAN_REASONS_ENABLED` on.
+    // Below Pro the plan's reason, as the backend's `plan_gate.reason('intervals')`.
     const rangeWhy = excess === null ? 'not_recorded' : this.state.plan === 'free' ? 'pro_plan_required' : range ? null : estimate?.intervalUnavailable ?? 'too_few_trading_days'
     const lineFields = {
       excessPoints: excess,
@@ -819,17 +792,14 @@ export class FixtureSource implements ModelLabSource {
     const spec = this.spec(id)
     const summary = withJob(summaryOf(spec, this.sharedAt(id)), spec)
     const job = summary.job ?? null
-    const notes = this.world.notes.get(id) ?? [{ id: fixtureId(`note:${id}:seed`), at: isoDaysAgo(21), text: 'Started this after reading the Q2 reports. I will add more stocks only if the recent-months check holds.', checksHolding: summary.checksHolding }]
     const versions: Version[] = [
       { id: fixtureId(`version:${id}:1`), label: 'v1', at: isoDaysAgo(21), summary: 'First version', current: false },
       { id: fixtureId(`version:${id}:2`), label: 'v2', at: isoDaysAgo(9), summary: `Horizon changed from 5 days to ${spec.sentence.horizons[0]} days. Two stocks added.`, current: true },
     ]
     const detail = thesisDetailVariant(this.state.thesis, {
       summary,
-      notes,
       versions,
       tests: (this.world.tests.get(id) ?? []).map((t) => ({ ...t, job })),
-      lineage: this.isAdmin() ? lineageOf(spec) : null,
       standing: (this.world.keeps.get(id) ?? []).at(-1) ?? null,
     })
     // ENG-367: `context` in the platform's snake_case, through the reader `BackendSource` uses.
@@ -1139,26 +1109,11 @@ export class FixtureSource implements ModelLabSource {
     // The difference is served from the Pro plan up (`MINIMUM_PLAN.compare_difference`).
     const compared = comparisonOf(sides[0] as FixtureSide, sides[1] as FixtureSide, allows(this.state.plan, 'compare_difference'))
     const comparison = this.state.data === 'partial' ? withNonfiniteYear(compared) : compared
-    // The job guard, as the separate `job_fact` the backend serves while its fact-row flag is off (FO-6).
+    // The job guard, as the separate `job_fact` an older backend serves with no row for it in `facts` (FO-6).
     const jobOf = (thesisId: string) => JOB_OF_DOES[this.spec(thesisId).sentence.does] ?? null
     const ja = jobOf(comparison.a.thesisId)
     const jb = jobOf(comparison.b.thesisId)
     return { ...comparison, jobFact: { fact: 'job', state: ja === null || jb === null ? 'unknown' : ja === jb ? 'same' : 'differs', a: { job: ja }, b: { job: jb } } }
-  }
-
-  async addNote(thesisId: string, text: string): Promise<Note> {
-    const detail = await this.getThesis(thesisId)
-    const clean = text.trim()
-    if (!clean || clean.length > 4000) throw new ModelLabError('invalid')
-    const note: Note = { id: fixtureId(`note:${thesisId}:${this.world.counter++}`), at: new Date(this.now()).toISOString(), text: clean, checksHolding: detail.summary.checksHolding }
-    this.world.notes.set(thesisId, [note, ...detail.notes])
-    return note
-  }
-
-  async updateWatch(thesisId: string, watch: WatchSettings): Promise<WatchSettings> {
-    this.spec(thesisId)
-    this.world.watch.set(thesisId, watch)
-    return watch
   }
 
   async shareThesis(thesisId: string): Promise<ThesisSummary> {
@@ -1171,12 +1126,10 @@ export class FixtureSource implements ModelLabSource {
   async settings(): Promise<SettingsCatalogue | null> {
     if (this.state.settings === 'absent') return null
     // The platform's v1 catalogue, as the route serves it (finance-backend `configs/model-lab-settings/v1.json`).
-    return parseSettings({ enabled: this.state.settings === 'on', version: SETTINGS_V1.version, sha256: '4d'.repeat(32), catalogue: SETTINGS_V1 })
+    return parseSettings({ enabled: true, version: SETTINGS_V1.version, sha256: '4d'.repeat(32), catalogue: SETTINGS_V1 })
   }
 
   async quote(draft: Draft): Promise<Quote> {
-    // B4.8: as the platform does while its flag is off.
-    if (draft.hyper && this.state.settings === 'off') throw new ModelLabError('invalid')
     // ENG-828: the composer never sends `search` while the platform serves it off.
     if (draftSearch(draft) && this.state.search === 'off') throw new ModelLabError('invalid')
     // composer unit: the quote failing; the renewal day month first (FV-20).
@@ -1322,94 +1275,6 @@ export class FixtureSource implements ModelLabSource {
     return this.getRun(runId)
   }
 
-  async listPanels(): Promise<readonly PanelSummary[]> {
-    // Panels unit: a failed list and the review scenarios.
-    if (this.state.panels === 'fail') throw new ModelLabError('upstream')
-    // A panel combines tested theses: an account with none has no panel either.
-    if (this.state.account === 'empty') return []
-    return scenarioPanels(this.state.panels, this.world.panels)
-  }
-
-  /** Panels unit: the tabs' reads fail in the `tabs-fail` scenario; the panel itself still reads. */
-  private panelTab(): void {
-    if (this.state.panels === 'tabs-fail') throw new ModelLabError('upstream')
-  }
-
-  private panel(id: string): PanelSummary {
-    const found = scenarioPanels(this.state.panels === 'many' || this.state.panels === 'long' ? this.state.panels : 'some', this.world.panels).find((p) => p.id === id)
-    if (!found) throw new ModelLabError('not-found')
-    return found
-  }
-
-  async getPanel(id: string): Promise<PanelSummary> {
-    return this.panel(id)
-  }
-
-  private membersOf(runIds: readonly string[]) {
-    const members = runIds.map((r) => memberKeyOfRun(r)).map((k) => (k ? memberFor(k) : null))
-    if (members.some((m) => m === null) || new Set(runIds).size !== runIds.length) throw new ModelLabError('invalid')
-    return members as ReturnType<typeof memberFor>[]
-  }
-
-  async createPanel(draft: PanelDraft): Promise<PanelSummary> {
-    const name = draft.name.trim() || 'New panel'
-    if (draft.memberRunIds.length < 2 || draft.memberRunIds.length > 6 || name.length > 80) throw new ModelLabError('invalid')
-    const members = this.membersOf(draft.memberRunIds)
-    const panel: PanelSummary = {
-      id: fixtureId(`panel:${this.world.counter++}`), name, members, rule: draft.rule,
-      agreementNeeded: Math.min(Math.max(1, draft.agreementNeeded), members.length), below: 'flat',
-      holdDays: 2, quietDays: 3, weeklyCap: 3,
-      alerts: { reached: true, flip: true, collapse: false, spec: false, blind: true }, channels: ['email', 'app'],
-      assets: draft.assets.length ? draft.assets : WATCHLIST_SAMPLE, status: 'watching',
-    }
-    this.world.panels.push(panel)
-    return panel
-  }
-
-  async updatePanel(id: string, patch: PanelPatch): Promise<PanelSummary> {
-    const current = this.panel(id)
-    const members = patch.memberRunIds ? this.membersOf(patch.memberRunIds) : current.members
-    if (members.length < 2) throw new ModelLabError('invalid')
-    const next: PanelSummary = {
-      ...current,
-      name: patch.name?.trim() || current.name,
-      members,
-      rule: patch.rule ?? current.rule,
-      agreementNeeded: Math.min(Math.max(1, patch.agreementNeeded ?? current.agreementNeeded), members.length),
-      below: patch.below ?? current.below,
-      holdDays: patch.holdDays ?? current.holdDays,
-      quietDays: patch.quietDays ?? current.quietDays,
-      weeklyCap: patch.weeklyCap ?? current.weeklyCap,
-      alerts: { ...current.alerts, ...patch.alerts },
-      channels: patch.channels ?? current.channels,
-    }
-    this.world.panels = this.world.panels.map((p) => (p.id === id ? next : p))
-    return next
-  }
-
-  async panelToday(id: string): Promise<PanelToday> {
-    const panel = this.panel(id)
-    this.panelTab()
-    return panelToday(panel)
-  }
-
-  async panelEvidence(id: string): Promise<PanelEvidence> {
-    const panel = this.panel(id)
-    this.panelTab()
-    const evidence = panelEvidence(panel)
-    return this.state.panels === 'few-days' ? withFewAgreementDays(evidence) : evidence
-  }
-
-  async panelAlerts(id: string): Promise<PanelAlerts> {
-    const panel = this.panel(id)
-    this.panelTab()
-    return panelAlerts(panel)
-  }
-
-  async libraryModels(): Promise<readonly LibraryModel[]> {
-    return scenarioLibrary(this.state.panels, this.state.account === 'empty')
-  }
-
   async listAlerts(): Promise<readonly AlertItem[]> {
     if (this.state.alerts === 'fail') throw new ModelLabError('upstream')
     if (this.state.alerts === 'closed') throw new ModelLabError('not-found')
@@ -1417,7 +1282,7 @@ export class FixtureSource implements ModelLabSource {
     // An alert names its thesis by its statement, the name the Lab uses (critic r2, N3).
     const theses = (await this.listTheses()).filter((t) => this.world.specs.some((s) => specId(s.key) === t.id)).map((t) => ({ ...t, name: t.statement }))
     const aheadOf27 = this.world.results.get(resultsId('set-1'))?.variants.filter((v) => v.excessPoints !== null && v.excessPoints > 0).length ?? 0
-    return fixtureAlerts(this.state.alerts, { panel: this.world.panels[0] ?? null, theses, aheadOf27 }, this.world.read)
+    return fixtureAlerts(this.state.alerts, { theses, aheadOf27 }, this.world.read)
   }
 
   /** The viewer's unread count; a failed or unserved inbox leaves it at zero. */
@@ -1586,18 +1451,12 @@ export class FixtureSource implements ModelLabSource {
     return { candidate, model, vsActive: { value: null, source: 'registry.deployment_heads', reason: 'no_active_model' }, platform }
   }
 
-  async adminPipeline(kind: PipelineKind): Promise<PipelineView> {
-    this.requireAdmin()
-    const p = this.world.panels[0]
-    return pipelineOf(kind, p?.agreementNeeded ?? 3, p?.holdDays ?? 2)
-  }
-
   /* ---------- Feature Lab unit: BE-40 "Used by" and the made-up statistics ---------- */
 
   async featureUse(feature: string | null): Promise<FeatureUse> {
     if (this.state.featureUse === 'absent') throw new ModelLabError('not-found')
     if (this.state.featureUse === 'fail') throw new ModelLabError('upstream')
-    // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan, flag on or off.
+    // The backend's `_lab_context`: 403 `internal_plan_required` below the internal plan.
     if (this.state.plan !== 'internal') throw new ModelLabError('forbidden')
     const models = this.state.account === 'empty' ? [] : this.ownModelsLeft()
     const raw = fixtureFeatureUse(models, feature, this.state.featureUse)
@@ -1759,7 +1618,7 @@ function withGuards(results: TestResults, mode: FixtureState['guards']): TestRes
 }
 
 /**
- * ENG-828 with `SEARCH_ENABLED` on: the capabilities' `search.enabled` and the Model step's `search`
+ * ENG-828 with the search's feature open: the capabilities' `search.enabled` and the Model step's `search`
  * setting served available, as the backend serves them once the worker rebuilds the block.
  */
 function withSearchOn(body: Record<string, unknown>): void {

@@ -114,7 +114,7 @@ test('404 (not this viewer\'s run, or unknown) is not-found; another 409 is a co
 })
 
 test('a draft this site cannot send back unchanged reads as refused', () => {
-  // A signal test's body (served while SIGNAL_TEST_ENABLED is on) has no sentence.
+  // A signal test's body has no sentence.
   const signal = { test_id: TEST, thesis_id: THESIS, job: 'signal', draft: { kind: 'signal_test', assets: ['AAPL'], signal: 'rsi_14', horizons: [10], lag: 1, history: 3, thesis_id: THESIS } }
   assert.equal(parseRunSettings(signal).outcome, 'refused')
   // A setting value this site does not know.

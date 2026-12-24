@@ -103,7 +103,7 @@ const SourceCard = load('components/model-lab/alerts/SourceCard.tsx', {
   '@/lib/model-lab/alerts-view': alertsView,
   '../Sparkline': Leaf,
   './AlertsPulse': Leaf,
-  './marks': { NeededMark: Leaf, SourceIcon: Leaf },
+  './marks': { SourceIcon: Leaf },
   './alerts.module.css': styles,
 }).default
 
@@ -191,7 +191,7 @@ test('the thesis list row and the alerts source card print the served percent to
   const row = text(render(List.ThesisRow, { thesis: t }))
   assert.match(row, /After costs \+51\.1% vs \+39\.4%/)
   assert.doesNotMatch(row, /5112|3936/)
-  const card = text(render(SourceCard, { source: { key: 'thesis:x', kind: 'thesis', id: THESIS, name: 'Winners', total: 0, unread: 0, lastSevenDays: 0, lastAt: null, thesis: t, panel: null }, days: [], active: false, onToggle: () => {}, quiet: true }))
+  const card = text(render(SourceCard, { source: { key: 'thesis:x', kind: 'thesis', id: THESIS, name: 'Winners', total: 0, unread: 0, lastAt: null, thesis: t }, days: [], active: false, onToggle: () => {}, quiet: true }))
   assert.match(card, /\+51\.1% vs benchmark \+39\.4%/)
   assert.doesNotMatch(card, /5112|3936/)
 })

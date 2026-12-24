@@ -192,7 +192,7 @@ test('compare reads the job as a fifth fact row', () => {
   upstream(() => parseCompare(comparison({ facts: [...FOUR, job] })))
 })
 
-test('flag off: four facts comparable, the job in job_fact, and the difference withheld with a worded reason', () => {
+test('an older backend: four facts comparable, the job in job_fact, and the difference withheld with a worded reason', () => {
   const body = comparison({ difference: null, unavailable: { difference: 'jobs_differ' }, job_fact: { fact: 'job', state: 'differs', a: { job: 'rise' }, b: { job: 'barrier' } } })
   const c = parseCompare(body)
   assert.equal(c.comparable, true)
@@ -210,7 +210,7 @@ test('flag off: four facts comparable, the job in job_fact, and the difference w
 
 test('the facts header never claims a match while the job differs or is unknown', () => {
   const differs = { fact: 'job', state: 'differs', a: { job: 'rise' }, b: { job: 'beat' } }
-  // Flag off: four facts same and comparable, the job apart. It is drawn as a fifth line, once.
+  // An older backend: four facts same and comparable, the job apart. It is drawn as a fifth line, once.
   const off = parseCompare(comparison({ difference: null, unavailable: { difference: 'jobs_differ' }, job_fact: differs }))
   assert.equal(off.comparable, true)
   assert.equal(factRows(off)?.length, 5)
@@ -218,7 +218,7 @@ test('the facts header never claims a match while the job differs or is unknown'
   assert.equal(factsClaim(off), null)
   const unknown = parseCompare(comparison({ difference: null, unavailable: { difference: 'job_not_recorded' }, job_fact: { fact: 'job', state: 'unknown', a: { job: null }, b: { job: 'beat' } } }))
   assert.equal(factsClaim(unknown), null)
-  // Flag on: the job is a fifth row of facts and is not added again.
+  // Today: the job is a fifth row of facts and is not added again.
   const on = parseCompare(comparison({ facts: [...FOUR, differs], comparable: false, facts_differ: ['job'] }))
   assert.equal(factRows(on)?.length, 5)
   assert.equal(factsClaim(on), null)
@@ -264,11 +264,11 @@ test('the five tags map from the backend states, with the plan lock and no upgra
   assert.deepEqual([...AVAILABILITY_TAGS], ['Available', 'Not yet', 'Needs data', 'Needs a decision', 'Locked · plan'])
 })
 
-/* ---------- per-plan reasons (finance-backend `PLAN_REASONS_ENABLED`) ---------- */
+/* ---------- per-plan reasons (finance-backend `model_lab_plan_gate.reason()`) ---------- */
 
 test('a block withheld by the plan reads its minimum plan once the backend names it, and stays locked', () => {
-  // finance-backend `model_lab_plan_gate.reason()`: `<minimum plan>_plan_required` with the flag on,
-  // `internal_plan_required` for every withheld block with it off.
+  // finance-backend `model_lab_plan_gate.reason()`: `<minimum plan>_plan_required`; an older backend
+  // sends `internal_plan_required` for every withheld block.
   const free = { plan: 'free' as const }
   for (const code of ['internal_plan_required', 'pro_plan_required', 'premium_plan_required']) {
     assert.equal(availability({ state: code, reason: 'One line.' }, free)?.tag, 'Locked · plan', code)

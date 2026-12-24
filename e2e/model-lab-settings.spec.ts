@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test'
 const BASE = process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100'
 const SHOTS = process.env.MODEL_LAB_SHOTS?.trim()
 
-async function open(page: Page, settings: 'on' | 'off' | 'absent', extra = '') {
+async function open(page: Page, settings: 'on' | 'absent', extra = '') {
   await page.context().addCookies([
     { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}${extra}`), url: BASE },
   ])
@@ -79,17 +79,15 @@ test('a setting that does not apply stays in place as Off for this setup: svm de
   await shot(page, 'settings-svm-poly')
 })
 
-for (const state of ['off', 'absent'] as const) {
-  test(`with the settings route ${state}, the section is left out and the quote still prices`, async ({ page }) => {
-    await open(page, state)
-    await expect(page.locator('[data-model-settings]')).toHaveCount(0)
-    await expect(summary(page)).toContainText('1 variant')
-  })
-}
+test('with the settings route not served, the section is left out and the quote still prices', async ({ page }) => {
+  await open(page, 'absent')
+  await expect(page.locator('[data-model-settings]')).toHaveCount(0)
+  await expect(summary(page)).toContainText('1 variant')
+})
 
 /*
- * ENG-836: "Search settings for me". Served as today (finance-backend `SEARCH_ENABLED` off) it keeps its
- * served tag and reason; served on (`search=on`) the switch draws, the quote gains its `search` line and
+ * ENG-836: "Search settings for me". With its feature closed in the backend's feature catalogue it keeps
+ * its served tag and reason; served on (`search=on`) the switch draws, the quote gains its `search` line and
  * the draft sends `search`.
  */
 const quoteBody = (page: Page, match: (body: Record<string, unknown>) => boolean) =>

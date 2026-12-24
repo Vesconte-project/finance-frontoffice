@@ -5,12 +5,12 @@ import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
 import { boardElement } from '@/lib/model-lab/board-elements'
 import { familyColor } from '@/lib/model-lab/frame'
-import { fallText, percentText, pointsText, signTone, why, type CheckLine, type CostBar, type HeadlineBars } from '@/lib/model-lab/results-view'
+import { fallText, percentText, why, type CheckLine, type CostBar, type HeadlineBars } from '@/lib/model-lab/results-view'
 import { PICKED_AFTER_RESULTS } from '@/lib/model-lab/checks'
 import { tallyOf, type CheckSummaryRead } from '@/lib/model-lab/check-summary'
 import { reasonText } from '@/lib/model-lab/results'
 import { cn } from '@/lib/utils'
-import { GlyphMark, ZeroBar, toneClass } from './marks'
+import { GlyphMark, ZeroBar } from './marks'
 
 /*
  * The Overview of round-3 RunReport: the headline with the run and its benchmark as two bars,
@@ -132,7 +132,7 @@ export function ChecksCard({ summary, lines, locked, luck, luckLocked, href, pic
       ) : (
         <>
           {tally.kind === 'being-built' ? (
-            // The counts are not served (the flag off, an older backend, unreadable): Being built at the figures' size, with the served reason.
+            // The counts are not served (an older backend, or unreadable): Being built at the figures' size, with the served reason.
             <div className="space-y-1" data-overview-checks="being-built">
               <BeingBuiltCell subject="Checks counted" height={72} className="w-full" />
               {tally.reason ? <p className="text-caption text-content-muted" data-overview-checks-reason="">{reasonText(tally.reason)}</p> : !lines?.length ? <p className="text-caption text-content-muted"><MissingValue variant="label" reason={none.word} detail={none.detail} subject="Checks" /></p> : null}
@@ -159,6 +159,3 @@ export function ChecksCard({ summary, lines, locked, luck, luckLocked, href, pic
     </Card>
   )
 }
-
-export const headlineTone = (value: number | null) => cn(toneClass(signTone(value)))
-export { pointsText }

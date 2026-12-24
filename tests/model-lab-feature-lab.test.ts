@@ -20,7 +20,7 @@ import {
 import { FEATURE_EVIDENCE_SYNTHETIC } from '../lib/model-lab/fixtures/feature-evidence'
 import { FEATURE_MAP_SYNTHETIC } from '../lib/model-lab/fixtures/feature-map'
 import { USE_LOCKED_REASON, modelCount, ordinal, parseFeatureUse, readFeatureUse, usedBy } from '../lib/model-lab/feature-use'
-import { LAB_NAV, PLACE_BUILT, labEntries, labHref } from '../lib/model-lab/ia'
+import { LAB_NAV, labHref } from '../lib/model-lab/ia'
 import { createPlatformClient } from '../lib/platform-client'
 import { STATE_COPY } from '../lib/state-copy'
 import { readRepoFile } from './copy-scan'
@@ -28,8 +28,7 @@ import { readRepoFile } from './copy-scan'
 /*
  * The Feature Lab (round-3 FeaturesCatalogue, FeaturesDossier, FeaturesSets) over BE-40:
  * the capabilities catalogue (`features.catalogue`, 151 entries with `source` and `in_runs`,
- * plus `catalogue_sources`; `FEATURE_CATALOGUE_ENABLED`) and "Used by"
- * (`GET /v1/model-lab/features/used-by`; `FEATURE_USE_ENABLED`). The payloads below are the
+ * plus `catalogue_sources`) and "Used by" (`GET /v1/model-lab/features/used-by`). The payloads below are the
  * backend's own (BE-40 report, finance-backend example bodies), snake_case as served.
  * Statistics have no platform route: production draws them "Being built".
  */
@@ -38,24 +37,24 @@ beforeEach(() => resetFixtureWorld())
 
 type Json = Record<string, unknown>
 const v1 = () => parseCapabilities(structuredClone(CAPABILITIES_V1))
-/** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` off: `catalogue: null`, no `catalogue_sources`. */
+/** `GET /capabilities` from an older backend: `catalogue: null`, no `catalogue_sources`. */
 const off = () => {
   const body = structuredClone(CAPABILITIES_V1) as Json
   withoutCatalogue(body)
   return parseCapabilities(body)
 }
 const rich = () => parseCapabilities(structuredClone(CAPABILITIES_RICH))
-/** `GET /capabilities` with `FEATURE_CATALOGUE_ENABLED` on (BE-40-capabilities-catalogue-on.json). */
+/** `GET /capabilities` with the catalogue (BE-40-capabilities-catalogue-on.json). */
 const catalogueOn = () => {
   const body = structuredClone(CAPABILITIES_V1) as Json
   withBe40Catalogue(body)
   return parseCapabilities(body)
 }
 
-/** finance-backend `GET /features/used-by`, flag on, as BE-40 recorded it (all features, then `?feature=ret_20d`). */
+/** finance-backend `GET /features/used-by`, as BE-40 recorded it (all features, then `?feature=ret_20d`). */
 const USED_BY_ALL = {"availability": {"reason": null, "state": "available"}, "counts": {"models": 2, "read": 2, "unread": 0}, "feature": null, "features": [{"feature": "ret_20d", "used_by": [{"folds_reported": 2, "median": 0.4, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 1, "share_percent": 80.0}, {"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 1, "share_percent": 50.0}]}, {"feature": "rolling_vol_20", "used_by": [{"folds_reported": 2, "median": 0.1, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 2, "share_percent": 20.0}]}, {"feature": "rsi_14", "used_by": [{"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 2, "share_percent": 50.0}]}], "models": [{"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "importance": {"features": 2, "folds": 1, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 2, "kept_at": "2026-12-05T13:05:24.548461Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": true, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v002"}, {"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "importance": {"features": 2, "folds": 2, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 1, "kept_at": "2026-12-05T13:05:24.511284Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": false, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v001"}], "version": 1} as const
 const USED_BY_ONE = {"availability": {"reason": null, "state": "available"}, "counts": {"models": 2, "read": 2, "unread": 0}, "feature": "ret_20d", "features": [{"feature": "ret_20d", "used_by": [{"folds_reported": 2, "median": 0.4, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "of": 2, "rank": 1, "share_percent": 80.0}, {"folds_reported": 1, "median": 0.2, "model_id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "of": 2, "rank": 1, "share_percent": 50.0}]}], "models": [{"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v002", "importance": {"features": 2, "folds": 1, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 2, "kept_at": "2026-12-05T13:05:24.548461Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": true, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v002"}, {"id": "54af36bc-f647-49c5-9604-daa20cb833c8-v001", "importance": {"features": 2, "folds": 2, "source": "feature_importances_"}, "job": "rise", "kept": {"keep_index": 1, "kept_at": "2026-12-05T13:05:24.511284Z", "kept_by": "1fa8e211-954c-4b2a-9c05-1c745d601761"}, "mine": true, "model": "logit", "standing": false, "statement": "Among my stocks, recent winners will go up over two weeks", "test_id": "54af36bc-f647-49c5-9604-daa20cb833c8", "thesis_id": "3d18a76a-5298-46e8-9698-a0e226aef027", "unavailable": {}, "variant_id": "v001"}], "version": 1} as const
-/** The same route with the flag off. */
+/** The same route on an older backend. */
 const USED_BY_OFF = { version: 1, availability: { state: 'not_yet', reason: 'Which kept models use each feature is not served yet.' }, feature: null, models: null, features: null, counts: null }
 
 const use = (raw: unknown) => parseFeatureUse(camelizeKeys(structuredClone(raw)))
@@ -79,12 +78,12 @@ function backend(routes: Record<string, [number, unknown]>) {
 
 /* ---------- the catalogue (capabilities) ---------- */
 
-test('the served export carries the catalogue (backend flag on): the same payload as the BE-40 body', () => {
+test('the served export carries the catalogue: the same payload as the BE-40 body', () => {
   assert.deepEqual(v1(), catalogueOn())
   assert.equal(v1().features.catalogue?.length, 151)
 })
 
-test('catalogue off (the backend flag off): the families’ columns, 14 in runs, no definition invented', () => {
+test('no catalogue (an older backend): the families’ columns, 14 in runs, no definition invented', () => {
   const view = catalogueView(off())
   assert.deepEqual(view.groups.map((g) => g.id), [ALWAYS_IN, 'Momentum', 'Quality', 'Value', 'Volatility', 'Liquidity', 'Growth'])
   assert.deepEqual(view.groups.map((g) => g.features.length), [2, 6, 0, 0, 4, 2, 0])
@@ -722,9 +721,8 @@ test('feature ids are column names; anything else is not a dossier address', () 
   assert.equal(labHref.featureSets(), '/lab/features/sets')
 })
 
-test('Feature Lab is a built place: the nav lists it', () => {
-  assert.equal(PLACE_BUILT.features, true)
-  assert.ok(labEntries(false).some((e) => e.place === 'features' && e.href === '/lab/features' && e.from.includes('lab-home') && e.from.includes('composer')))
+test('the Feature Lab has its address and its name', () => {
+  assert.equal(labHref.features(), '/lab/features')
   assert.equal(LAB_NAV.features, 'Feature Lab')
 })
 

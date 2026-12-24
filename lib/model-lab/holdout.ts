@@ -8,8 +8,8 @@ import { isPeriodCountName } from './test-periods'
  * The hold-out on the run page (finance-backend #162, B3.1;
  * docs/features/model-lab-checks.md §5): the period bar with the reserved stretch hatched, a mark for each
  * opening, "Open hold-out" on the kept variant only, and the claims judged a second time
- * on the sealed numbers. Shown only where the platform offers it: `HOLDOUT_OFFERED` turns
- * on with the backend's `HOLDOUT_ENABLED`; the fixtures show it so it can be reviewed now.
+ * on the sealed numbers. Shown where the platform offers it (`HOLDOUT_OFFERED`), and on the
+ * fixtures.
  */
 
 /** One flag for every hold-out surface on the run page. */

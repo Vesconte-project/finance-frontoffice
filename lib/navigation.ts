@@ -14,8 +14,8 @@ import { openLinks } from './surface-access'
  * the marketing pages are written once for everyone, so a link there would need a request on each
  * page view; the sitemap lists only pages that need no account.
  *
- * Alerts are a site place, `/alerts`, listed only there; the Model Lab produces them and links
- * into it filtered. No counts: no contract serves one.
+ * Alerts are a site place, `/alerts`, listed only there; the Model Lab produces them and no Lab
+ * page links to them. No counts: no contract serves one.
  */
 export const FEATURE_LINKS = {
   companies: { label: 'Companies', href: '/companies', description: 'Your figures, your order', glyph: 'companies', menu: 'today' },

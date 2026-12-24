@@ -10,12 +10,11 @@ import { LOCKED_REASONS, resolveBlock, type BlockData } from '../lib/model-lab/r
 import { parseThesisSummary } from '../lib/model-lab/theses'
 
 /*
- * Reader first for `PLAN_REASONS_ENABLED` (finance-backend `app/model_lab_plan_gate.py`, 40a2bf7).
- * With the flag on, a block the plan withholds reads `<minimum plan>_plan_required` instead of
+ * The plan reasons of finance-backend (`app/model_lab_plan_gate.py`, 40a2bf7): a block the plan
+ * withholds reads `<minimum plan>_plan_required`, where an older backend sent
  * `internal_plan_required`. The bodies in tests/fixtures/plan-reasons/ are what the backend's own
- * route code sent with the flag on (the PostgreSQL route tests of tests/test_model_lab_plan_gate.py,
- * flag monkeypatched on, Free and Pro viewers; signal results from `signal_results(allowed=False)`),
- * stored compact. Every surface that carries a plan reason is read here, and the words checked.
+ * route code sent (the PostgreSQL route tests of tests/test_model_lab_plan_gate.py, Free and Pro
+ * viewers; signal results from `signal_results(allowed=False)`), stored compact. Every surface that carries a plan reason is read here, and the words checked.
  *
  * Reasons the backend can send, from `MINIMUM_PLAN` through the call sites of `reason(block)`:
  *   pro_plan_required       envelope, checks, intervals, robustness, set_results, compare_difference

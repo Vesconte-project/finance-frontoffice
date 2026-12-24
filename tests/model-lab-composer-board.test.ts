@@ -15,12 +15,12 @@ import type { Quote } from '../lib/model-lab/contract'
 /*
  * The round-3 composer boards' pure part (lib/model-lab/composer-board.ts), fed the
  * capabilities payload in the backend's raw snake_case shape through the real reader:
- * v1 (catalogue null, as production serves it today) and with BE-40's full catalogue
- * (`FEATURE_CATALOGUE_ENABLED` on, copied from the backend's flag-on export).
+ * without the catalogue (null, as an older backend serves it) and with BE-40's full catalogue
+ * (copied from the backend's export).
  */
 
 const v1 = (): Capabilities => parseCapabilities(structuredClone(CAPABILITIES_V1))
-/** The served payload as the backend sends it with `FEATURE_CATALOGUE_ENABLED` off. */
+/** The served payload as an older backend sends it, without the catalogue. */
 const catalogueOff = (): Capabilities => {
   const raw = structuredClone(CAPABILITIES_V1) as Record<string, unknown>
   withoutCatalogue(raw)

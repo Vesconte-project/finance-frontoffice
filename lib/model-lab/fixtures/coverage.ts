@@ -174,7 +174,7 @@ function datasetMembers(chosen: readonly string[], asOf: string, mode: 'served' 
 }
 
 /**
- * A rule resolved over the fixture coverage, as BE-5 is planned to answer. Every rule kind is
+ * A rule resolved over the fixture coverage, as the backend's resolver (BE-5) answers. Every rule kind is
  * today's members ("Today's members only"); over the cap, the largest by market value stay and
  * the rest are dropped `over_cap`. Sector v1 is US-listed names only (N-decisions §2: one calendar).
  */
