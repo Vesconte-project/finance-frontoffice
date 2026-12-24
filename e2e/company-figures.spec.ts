@@ -18,6 +18,8 @@ const TWICE = ANSWER.companies.find((company) => company.otherSymbols.length > 0
 const block = (page: Page) => page.locator('[data-company-figures]:visible')
 const one = (page: Page, key: string) => block(page).locator(`[data-figure="${key}"]`)
 const dots = (page: Page, key: string) => one(page, key).getByRole('slider')
+const chart = (page: Page) => page.locator('[data-temporal-line-chart]:visible')
+const facts = (page: Page) => page.locator('[data-chart-facts]:visible')
 const oldScore = (page: Page) => page.locator('[data-overview-grade]')
 const answerWith = (context: BrowserContext, access: string, url: string) =>
   context.addCookies([{ name: 'model_lab_preview', value: `access=${access}`, url }])
@@ -33,6 +35,17 @@ async function open(page: Page, symbol: string, { viewport = DESK } = {}) {
   await page.setViewportSize(viewport)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/stocks/${symbol}`)
+}
+
+/** Keeps the figures back; the function it gives lets them through. */
+async function holdAnswer(page: Page): Promise<() => void> {
+  let letThrough = () => {}
+  const held = new Promise<void>((resolve) => { letThrough = resolve })
+  await page.route('**/api/companies/figures', async (route) => {
+    await held
+    await route.fulfill({ json: ANSWER })
+  })
+  return letThrough
 }
 
 /** Drawn: every figure has the dots it can be read by. */
@@ -51,7 +64,7 @@ function standing(company: Company, key: string): RegExp {
   return new RegExp(`^Higher than ${many}${same ? `Same as ${same}` : ''}$`)
 }
 
-const box = async (part: Locator) => (await part.boundingBox())!
+const box = async (part: Locator) => (await part.filter({ visible: true }).boundingBox())!
 
 for (const [device, viewport, across] of [['computer', DESK, 4], ['phone', PHONE, 2]] as const) {
   test(`on a ${device} the figures stand under the chart, A to Z, each with where the company stands`, async ({ page }) => {
@@ -66,11 +79,11 @@ for (const [device, viewport, across] of [['computer', DESK, 4], ['phone', PHONE
       await expect(one(page, key).locator('[class*="ring"]')).toBeVisible()
       await expect(one(page, key).locator('[class*="source"]')).toHaveText(/\w{3} \d{1,2}, 20\d\d(Yahoo Finance|Company filings)/)
     }
-    await expect(page.locator('[data-chart-facts]')).not.toContainText('Market cap')
+    await expect(facts(page)).not.toContainText('Market cap')
 
-    const chart = await box(page.locator('[data-temporal-line-chart]'))
+    const above = await box(chart(page))
     const figures = await box(block(page))
-    expect(figures.y).toBeGreaterThan(chart.y + chart.height)
+    expect(figures.y).toBeGreaterThan(above.y + above.height)
     const places = await Promise.all(KEYS.map((key) => box(one(page, key))))
     expect(new Set(places.map(({ x }) => Math.round(x))).size).toBe(across)
     expect(places.slice(0, across).every(({ y }) => Math.abs(y - places[0]!.y) < 1)).toBe(true)
@@ -161,23 +174,20 @@ test('the dots leave the line once, and with reduced motion they are in place at
   await ready(page)
   expect(await moving()).toBe(0)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const letThrough = await holdAnswer(page)
   await page.goto(`/stocks/${FULL.symbol}`)
-  await page.locator('[data-figure="netMargin"] canvas').first().evaluate((canvas) => new Promise((resolve) => {
-    if (canvas.getAnimations().length) resolve(null)
-    canvas.addEventListener('animationstart', resolve)
-  }))
+  const canvas = one(page, 'netMargin').locator('canvas')
+  await canvas.evaluate((element) => element.addEventListener('animationstart', () => { element.dataset.left = '' }))
+  letThrough()
+  await expect(canvas).toHaveAttribute('data-left', '')
   await expect.poll(moving).toBe(0)
   await page.setViewportSize({ width: 1300, height: 900 })
   expect(await moving(), 'another size does not raise them again').toBe(0)
 })
 
 test('the block keeps its place while the answer is on its way', async ({ page }) => {
-  let answer = () => {}
-  await page.route('**/api/companies/figures', async (route) => {
-    await new Promise<void>((resolve) => { answer = resolve })
-    await route.fulfill({ json: ANSWER })
-  })
   for (const viewport of [DESK, PHONE]) {
+    const letThrough = await holdAnswer(page)
     await open(page, FULL.symbol, { viewport })
     await expect(block(page)).toHaveAttribute('data-company-figures', 'loading')
     await expect(block(page).getByRole('heading', { level: 3 })).toHaveText(NAMES)
@@ -191,7 +201,7 @@ test('the block keeps its place while the answer is on its way', async ({ page }
       })
     })
     const before = await places()
-    answer()
+    letThrough()
     await ready(page)
     expect(await places()).toEqual(before)
   }
@@ -226,7 +236,7 @@ test('a failure says so and asks again only when the reader does; a limit says h
   const asked = reads(page)
   await open(page, FULL.symbol)
   await expect(block(page)).toContainText(`${FULL.symbol} figures didn’t load`)
-  await expect(page.locator('[data-temporal-line-chart] svg')).toBeVisible()
+  await expect(chart(page).locator('svg')).toBeVisible()
   expect(asked()).toBe(1)
 
   answer = { status: 429, headers: { 'retry-after': '240' }, json: {} }
@@ -268,12 +278,12 @@ test('figures that are not offered leave no hole', async ({ page }) => {
 test('a fund has no figures and no score, and its chart takes the width', async ({ page }) => {
   const asked = reads(page)
   await open(page, 'QAFUND')
-  await expect(page.locator('[data-temporal-line-chart] svg')).toBeVisible()
+  await expect(chart(page).locator('svg')).toBeVisible()
   await expect(block(page)).toHaveCount(0)
   await expect(oldScore(page)).toHaveCount(0)
   await expect(page.locator('main')).not.toContainText(/not scored/i)
-  await expect(page.locator('[data-chart-facts]')).toContainText('Market cap')
-  expect((await box(page.locator('[data-temporal-line-chart]'))).width).toBeGreaterThan(1200)
+  await expect(facts(page)).toContainText('Market cap')
+  expect((await box(chart(page))).width).toBeGreaterThan(1200)
   expect(asked()).toBe(0)
 })
 
@@ -282,10 +292,10 @@ for (const access of ['closed', 'unreadable'] as const) {
     await answerWith(context, access, baseURL!)
     const asked = reads(page)
     await open(page, FULL.symbol)
-    await expect(oldScore(page)).toContainText('Research score')
-    await expect(page.locator('[data-chart-facts]')).toContainText('Market cap')
+    await expect(oldScore(page).filter({ visible: true })).toContainText('Research score')
+    await expect(facts(page)).toContainText('Market cap')
     await expect(block(page)).toHaveCount(0)
-    expect((await box(oldScore(page))).x).toBeGreaterThan((await box(page.locator('[data-temporal-line-chart]'))).x + 600)
+    expect((await box(oldScore(page))).x).toBeGreaterThan((await box(chart(page))).x + 600)
     expect(asked()).toBe(0)
   })
 }
