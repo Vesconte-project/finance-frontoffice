@@ -1,0 +1,421 @@
+/* The figures of a company. The block lays itself out from its own width. */
+.block {
+  --lower: color-mix(in srgb, var(--accent) 80%, var(--bg));
+  --rest: color-mix(in srgb, var(--text) 30%, var(--bg));
+  container: company-figures / inline-size;
+  min-width: 0;
+  color: var(--text);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.875rem;
+}
+
+.head h2 {
+  margin: 0 auto 0 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.75rem;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.875rem;
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+  line-height: 1.375rem;
+}
+
+.key span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+/* A long company name takes a second line; it never pushes the page wide. */
+.key [data-name] {
+  min-width: 0;
+  white-space: normal;
+}
+
+.key i {
+  flex: none;
+  align-self: center;
+  border-radius: 50%;
+}
+
+.key [data-dot] {
+  width: 5px;
+  height: 5px;
+  background: var(--rest);
+}
+
+.key [data-dot='lower'] {
+  background: var(--lower);
+}
+
+.key [data-ring] {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+}
+
+/* Each figure lends its lines to the row, so neighbours stay level when one of them needs more. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.figure {
+  position: relative;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'name about' 'cloud cloud' 'says says';
+  align-items: baseline;
+  min-width: 0;
+  padding-top: 0.875rem;
+}
+
+.figure p,
+.name {
+  margin: 0;
+}
+
+.name {
+  grid-area: name;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.375rem;
+  white-space: nowrap;
+}
+
+.about {
+  grid-area: about;
+  overflow: hidden;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.375rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---- The drawing ---- */
+.cloud {
+  position: relative;
+  grid-area: cloud;
+  min-width: 0;
+  padding-top: 1.5rem;
+}
+
+.value {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-family: var(--font-mono), monospace;
+  font-size: 1.25rem;
+  line-height: 1.375rem;
+  white-space: nowrap;
+}
+
+.plot {
+  position: relative;
+  height: 54px;
+  cursor: crosshair;
+  outline: none;
+  touch-action: pan-y;
+}
+
+/* The figure takes the focus ring whole: round the dots alone it would cut the stem and the name under them. */
+.plot.plot:focus-visible {
+  outline: none !important;
+}
+
+.figure:has(.plot:focus-visible)::after {
+  position: absolute;
+  inset: 0.375rem -0.5625rem -0.4375rem;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  content: '';
+  pointer-events: none;
+}
+
+.plot canvas {
+  display: block;
+  max-width: none;
+}
+
+.marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.marks i {
+  position: absolute;
+}
+
+.ring,
+.seen {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.stem,
+.drop {
+  margin-left: -0.5px;
+  border-left: 1px solid var(--accent);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+
+.stem {
+  top: -4px;
+}
+
+.seen {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-width: 2px;
+  border-color: var(--text);
+}
+
+.drop {
+  border-color: var(--text);
+}
+
+.axis {
+  position: relative;
+  height: 17px;
+  color: var(--text-small);
+  font: 400 11px/16px var(--font-mono), monospace;
+  letter-spacing: -0.02em;
+}
+
+.axis > span {
+  position: absolute;
+  top: 1px;
+  white-space: nowrap;
+}
+
+.axis > span > i {
+  position: absolute;
+  top: -1px;
+  height: 3px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.axis[data-reading] > span:not(.reading) {
+  visibility: hidden;
+}
+
+.reading {
+  display: flex;
+  gap: 0.375rem;
+  max-width: 100%;
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.reading span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.reading b {
+  flex: none;
+  font-family: var(--font-mono), monospace;
+  font-weight: 400;
+}
+
+/* ---- What it says ---- */
+.says {
+  grid-area: says;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.stand {
+  padding-top: 0.125rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  text-wrap: balance;
+}
+
+/* Where it stands is said in the weight the ranking and the watchlist say it in; "Same as" and a reason stay lighter. */
+.stand > span > span:first-child {
+  font-weight: 500;
+}
+
+/* Two things said together share a line or take one each; the dot between them never starts or ends one. */
+.stand > span,
+.source > span {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -0.75rem;
+}
+
+.stand > span > span,
+.source > span > span {
+  position: relative;
+  padding-left: 0.75rem;
+}
+
+.stand > span > span::before,
+.source > span > span::before {
+  position: absolute;
+  left: 0.25rem;
+  content: '·';
+}
+
+.source {
+  color: var(--text-body);
+  font-size: 0.75rem;
+  letter-spacing: -0.01em;
+  line-height: 1.0625rem;
+}
+
+.none {
+  display: inline-block;
+  width: 1.75em;
+  height: 0.8em;
+  border: 1px dashed var(--line-strong);
+  border-radius: 3px;
+  background: var(--surface-soft);
+}
+
+/* ---- Loading: the scale is there, the companies are not ---- */
+.wait {
+  display: inline-block;
+  width: 9.5rem;
+  max-width: 100%;
+  height: 0.6em;
+  border-radius: 3px;
+  background: var(--line);
+  animation: wait 1.6s ease-in-out infinite;
+}
+
+.stand .wait::before {
+  content: none;
+}
+
+.cloud[data-waiting] .plot {
+  cursor: default;
+}
+
+.cloud[data-waiting] .plot::before {
+  position: absolute;
+  inset: 50% 0 auto;
+  border-top: 1px solid var(--line);
+  content: '';
+}
+
+@keyframes wait {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wait {
+    animation: none;
+  }
+}
+
+.failed {
+  margin-top: 0.75rem;
+}
+
+/* ---- Four in a row ---- */
+@container company-figures (min-width: 44rem) {
+  .list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 1.75rem;
+  }
+}
+
+/* A computer: wider clouds stand taller, so their dots are larger too. */
+@container company-figures (min-width: 70rem) {
+  .list {
+    column-gap: 2.25rem;
+  }
+
+  .figure:nth-child(n + 5) {
+    padding-top: 1.875rem;
+  }
+
+  .cloud {
+    margin-top: 0.125rem;
+  }
+
+  .plot {
+    height: 64px;
+  }
+
+  .stand {
+    padding-top: 0.25rem;
+  }
+}
+
+@container company-figures (max-width: 29.99rem) {
+  .list {
+    column-gap: 1.75rem;
+  }
+}
+
+/* A column too narrow for the name and what it is made of on one line: one under the other. */
+@container company-figures (max-width: 29.99rem) or ((min-width: 44rem) and (max-width: 69.99rem)) {
+  .figure {
+    grid-row: span 4;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'name' 'about' 'cloud' 'says';
+    padding-top: 1.25rem;
+  }
+
+  .about {
+    line-height: 1.0625rem;
+    text-align: left;
+  }
+
+  .cloud {
+    margin-top: 0.25rem;
+  }
+
+  .source {
+    min-height: 2.125rem;
+  }
+}
+
+@container company-figures (max-width: 20.99rem) {
+  .list {
+    column-gap: 1.25rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .ring,
+  .stem {
+    border-color: Highlight;
+  }
+}

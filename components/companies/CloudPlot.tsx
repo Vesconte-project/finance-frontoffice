@@ -1,21 +1,17 @@
 'use client'
 
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import { axisLabels } from '@/lib/companies/cloud'
 import type { FigureKey } from '@/lib/companies/contract'
 import { cn } from '@/lib/utils'
-import { drawCloud, type Box, type Tone } from './draw-cloud'
+import { drawCloud, type Tone } from './draw-cloud'
 import type { DrawnCloud } from './fly-clouds'
 import { useShared } from './shared'
+import { useBox } from './useBox'
 import styles from './CloudPlot.module.css'
 
 /** The width of one character of a scale, in the size it is written on a small and on a large cloud. */
 const CHARACTER = { small: 6.1, large: 6.4 } as const
-
-const boxOf = (element: HTMLElement): Box => {
-  const { width, height } = element.getBoundingClientRect()
-  return { width: Math.floor(width), height: Math.floor(height) }
-}
 
 /**
  * One figure as a cloud: a dot for each company that has it, at its value, with the scale under it.
@@ -49,24 +45,11 @@ export default function CloudPlot({
   const { catalogue, ink, still } = useShared()
   const plotRef = useRef<HTMLSpanElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [box, setBox] = useState<Box | null>(null)
+  const box = useBox(plotRef)
   const wornRef = useRef<{ tone: Tone; lit: Tone | null } | null>(null)
 
-  useLayoutEffect(() => {
-    const plot = plotRef.current
-    if (!plot) return
-    const measure = () => {
-      const next = boxOf(plot)
-      setBox((known) => (known?.width === next.width && known.height === next.height ? known : next))
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(plot)
-    return () => observer.disconnect()
-  }, [])
-
   const cloud = useMemo(
-    () => (box && box.width > 0 && box.height > 0 ? catalogue.clouds.cloud(figure, box.width, box.height, together) : null),
+    () => (box ? catalogue.clouds.cloud(figure, box.width, box.height, together) : null),
     [box, catalogue, figure, together],
   )
 
