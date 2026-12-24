@@ -538,9 +538,11 @@ const figuresOf = (raw: Raw, where: string) => ({
 type Figures = { fund: ReturnType<typeof head> } & ReturnType<typeof figuresOf>
 
 /** The fund's cost and size beside those of the others. An amount in another currency than the fund's own is not put on one scale with it. */
-function costOf(raw: Raw, mine: Figures, peers: readonly Figures[], today: string): FundCost | null {
+function costOf(raw: Raw, today: string): FundCost | null {
+  const figures = (one: Raw, where: string): Figures => ({ fund: head(one.instrument, `${where}.instrument`), ...figuresOf(one, where) })
+  const mine = figures(raw, 'answer'), compared = maybe(each((item, where) => figures(object(item, where), where)))(raw.compared, 'compared')
   const money = mine.size?.value != null ? mine.size.currency : null
-  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: 'Net assets', unit: { kind: 'money-compact', currency: money } } as const] : [])]
+  const measures: FundCost['measures'] = [...(mine.cost ? [COST] : []), ...(money ? [{ key: 'size', label: READING.net_assets.label, unit: { kind: 'money-compact', currency: money } } as const] : [])]
   const sized = ({ fund, cost, size }: Figures): SizedFund => {
     const amount = size && size.currency === money ? size.value : null
     return {
@@ -550,10 +552,11 @@ function costOf(raw: Raw, mine: Figures, peers: readonly Figures[], today: strin
   }
   const changes = maybe(each((item, at) => { const one = object(item, at); return { date: day(one.since, `${at}.since`), value: percent(number(one.value, `${at}.value`)) } }))(raw.costs, 'costs') ?? []
   const alike = maybe(each(words))(raw.alike, 'alike') ?? []
-  if (!measures.length) return null
-  const others = peers.map(sized).filter((item) => item.values.some((value) => value !== null)).sort((a, b) => a.key.localeCompare(b.key)), last = changes.at(-1)
+  // A backend of before does not say who it can be compared with.
+  if (!compared || !measures.length) return null
+  const others = compared.map(sized).filter((item) => item.values.some((value) => value !== null)).sort((a, b) => a.key.localeCompare(b.key)), last = changes.at(-1)
   return {
-    measures, own: sized(mine), others,
+    name: !mine.cost ? 'Size' : money ? 'Cost and size' : COST.label, measures, own: sized(mine), others,
     alike: alike.map((id) => id.toUpperCase()).filter((id) => others.some((item) => item.key === id)),
     history: mine.cost && changes.length > 1 ? { key: 'cost', label: COST.label, draw: 'steps', points: last!.date < today ? [...changes, { date: today, value: last!.value }] : changes } : null,
   }
@@ -571,7 +574,7 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
   const peers = each((item, where) => {
     const one = object(item, where), basis = orNull(object)(one.basis, `${where}.basis`)
     if (basis) oneOf('shared_weight')(basis.code, `${where}.basis.code`)
-    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), ...figuresOf(one, where), tie: orNull(number)(one.tie, `${where}.tie`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
+    return { fund: head(one.instrument, `${where}.instrument`), ...year(one, where), tie: orNull(number)(one.tie, `${where}.tie`), shared: basis ? percent(number(basis.value, `${where}.basis.value`)) : null }
   })(raw.peers, 'peers')
   const basis = basisIn(named ? mine?.currency ?? null : null)
   const tied = peers.filter((peer) => peer.tie !== null && Math.abs(peer.tie) >= TIED_FROM).sort((a, b) => Math.abs(b.tie!) - Math.abs(a.tie!))
@@ -583,8 +586,7 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
     ...(line ? { mini: line } : {}),
     ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', tone: 'price', basis } } : {}),
   }))
-  const cost = costOf(raw, { fund: head(raw.instrument, 'instrument'), ...figuresOf(raw, 'answer') }, peers, today)
-  return { connections, lastYear: mine?.line ?? undefined, cost, missing: mine?.missing ?? false }
+  return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false }
 }
 
 const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const

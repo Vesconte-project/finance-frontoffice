@@ -352,7 +352,7 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
 }
 
 const costs = (page: Page) => page.locator('main section#cost')
-const beside = (page: Page) => costs(page).getByRole('table', { name: 'Cost and size' }).locator('tbody tr')
+const beside = (page: Page) => costs(page).getByRole('table', { name: /size$/i }).locator('tbody tr')
 
 for (const [touch, width] of [[false, 1440], [true, 390], [true, 320]] as const) {
   test.describe(`cost and size ${touch ? 'by touch' : 'by keyboard'} at ${width} px`, () => {
@@ -389,7 +389,10 @@ for (const [touch, width] of [[false, 1440], [true, 390], [true, 320]] as const)
       await expect(async () => { await search.fill(''); await search.fill('neighbour'); await expect(costs(page).getByRole('status')).toHaveText('6 of 11', { timeout: 500 }) }).toPass()
       // The one without a figure is not among them.
       await search.fill('neighbour 4')
-      await expect(costs(page).getByRole('status')).toHaveText('No fund matches.')
+      await expect(costs(page).getByRole('status')).toHaveText('No fund with a known cost or size matches.')
+      // Nobody's neighbour, and still found.
+      await search.fill('far away')
+      await expect(costs(page).getByRole('button', { name: 'QAFZZ Qa Far Away ETF', exact: true })).toHaveAttribute('aria-pressed', 'false')
       await search.fill('etf neighbour 5')
       await press(page, 'QAFXE Qa Neighbour 5 ETF')
       await expect(beside(page)).toHaveCount(2)
@@ -418,7 +421,8 @@ test('no more than six stand beside a fund: the one chosen first gives way', asy
 test('a fund without a cost has its size alone, and one without either has no block', async ({ page }) => {
   await page.goto('/stocks/QAFIS')
   await expect(beside(page)).toHaveCount(2)
-  await expect(costs(page).getByRole('columnheader', { name: 'Net assets' })).toBeAttached()
+  await expect(costs(page).getByRole('heading', { name: 'Size', exact: true })).toBeVisible()
+  await expect(costs(page).getByRole('columnheader', { name: 'Size', exact: true })).toBeAttached()
   await expect(costs(page).getByRole('columnheader', { name: 'Yearly cost' })).toHaveCount(0)
   // Neither figure, and a backend that does not send them yet: the rest of the page is as it was.
   for (const code of ['QAFIP', 'QAFOW']) {
@@ -431,7 +435,7 @@ test('a fund without a cost has its size alone, and one without either has no bl
   }
 })
 
-test('the reader’s currency changes the net assets and not the cost', async ({ page }) => {
+test('the reader’s currency changes the size and not the cost', async ({ page }) => {
   await page.goto('/stocks/QAFLC?currency=EUR')
   await expect(beside(page).first()).toContainText('€36.9B')
   await expect(beside(page).first()).toContainText('0.09%')

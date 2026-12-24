@@ -39,7 +39,7 @@ test('a yield moves in points and a minus stands before the currency', () => {
   assert.equal(formatAxisValue(1_400, { kind: 'money', currency: 'SEK' }), '1,400 kr')
   assert.equal(formatAxisValue(1.5, { kind: 'money', currency: 'USD' }), '$1.50')
   // A low price is written with its own decimals, down to the last one that counts.
-  assert.deepEqual([0.025, 0.05, 0.25, 12].map((value) => formatAxisValue(value, { kind: 'percent' })), ['0.025%', '0.05%', '0.25%', '12%'])
+  assert.deepEqual([0.025, 0.05, 0.125, 0.25, 1.25, 12].map((value) => formatAxisValue(value, { kind: 'percent' })), ['0.025%', '0.05%', '0.125%', '0.25%', '1.25%', '12%'])
   assert.deepEqual([0.0325, 0.03, 0, -0.001, 100].map((value) => formatAxisValue(value, { kind: 'money', currency: 'USD', decimals: 4 })), ['$0.0325', '$0.03', '$0', '−$0.001', '$100'])
 })
 

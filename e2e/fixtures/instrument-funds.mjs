@@ -19,6 +19,7 @@
  *
  * Cost and size in `/related`: QAFLC has both, a cost that changed and three funds like it, one of them without a cost. QAFLB has both and none
  * like it. QAFIS has a size and no cost. QAFIP has neither. QAFOW's answer is of a backend that does not send them yet.
+ * `compared` has every other fund with a figure, QAFZZ too, which is in nobody's `peers`.
  */
 
 const LAST = '2026-12-18'
@@ -34,7 +35,9 @@ export const FUNDS = [
 ]
 /** Funds around them, known by their prices only. */
 const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fromCharCode(65 + index)}`, name: `Qa Neighbour ${index + 1} ETF` }))
-const nameOf = (id) => [...FUNDS, ...AROUND].find((fund) => fund.id === id)?.name ?? null
+/** One no other is close to: its cost and size are known, and it is among nobody's `peers`. */
+const FAR = { id: 'QAFZZ', name: 'Qa Far Away ETF' }
+const nameOf = (id) => [...FUNDS, ...AROUND, FAR].find((fund) => fund.id === id)?.name ?? null
 const instrument = (id) => ({ id, kind: 'fund', name: nameOf(id) })
 
 const SECTORS = ['Technology', 'Health Care', 'Financials', 'Energy', null], COUNTRIES = ['US', 'US', 'US', 'IE', 'GB', 'JP']
@@ -162,14 +165,18 @@ const ownFigures = (id, currency) => ({
 }[id])
 /** The third around them has no cost, the fourth neither. */
 const peerFigures = (index, currency) => (index === 3 ? {} : { ...(index === 2 ? {} : costing(round(0.0004 + index * 0.0008, 6), index === 1)), ...sized(8e10 / (index + 1), currency, index === 0 ? '2026-08-31' : undefined) })
+const comparedWith = (id, currency) => [...FUNDS, ...AROUND, FAR].flatMap((fund) => {
+  const { cost, netAssets } = (fund === FAR ? { ...costing(0.005), ...sized(2e9, currency) } : AROUND.includes(fund) ? peerFigures(AROUND.indexOf(fund), currency) : ownFigures(fund.id, currency)) ?? {}
+  return fund.id !== id && (cost || netAssets) ? [{ instrument: instrument(fund.id), ...(cost ? { cost } : {}), ...(netAssets ? { netAssets } : {}) }] : []
+}).sort((a, b) => a.instrument.id.localeCompare(b.instrument.id))
 
 function related(id, currency) {
   const extra = currency === 'EUR' ? -4 : 0, mine = ownFigures(id, currency)
   return { status: 200, body: {
     instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [], ...mine,
+    ...(mine ? { compared: comparedWith(id, currency) } : {}),
     peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFNB', 'QAFMI', 'QAFOW', 'QAFUN', 'QAFIS', 'QAFIP'].includes(fund.id)), ...AROUND].map((fund, index) => ({
       ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), tie: round(0.96 - index * 0.055, 3), weeks: 52,
-      ...(mine && AROUND.includes(fund) ? peerFigures(AROUND.indexOf(fund), currency) : {}),
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
     })),
   } }

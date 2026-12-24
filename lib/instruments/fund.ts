@@ -62,6 +62,8 @@ export type SizedFund = DotItem & {
 
 /** What the fund costs a year and its size, whichever is known, beside others. */
 export type FundCost = {
+  /** What the chapter is called: only what it has. */
+  name: string
   /** The measures the fund itself has a figure for. */
   measures: readonly Omit<DotMeasure, 'from' | 'to'>[]
   own: SizedFund

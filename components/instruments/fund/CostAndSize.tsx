@@ -21,8 +21,8 @@ const FOUND = 6
 function noteOf(measures: FundCost['measures'], funds: readonly SizedFund[]) {
   const days = funds.flatMap((fund) => fund.sized ?? []).sort(), waived = !measures.some((measure) => measure.key === 'cost') ? [] : funds.flatMap((fund) => (fund.waived ? fund.code : [])), [first, last] = [days[0], days.at(-1)!]
   return [
-    first ? `Net assets count every share class, ${first === last ? 'as of' : 'on each fund’s date:'} ${formatInstrumentDate(first)}${first === last ? '' : ` to ${formatInstrumentDate(last)}`}. ` : null,
-    waived.length ? `The ${waived.length > 1 ? 'costs' : 'cost'} of ${new Intl.ListFormat('en').format(waived)} ${waived.length > 1 ? 'are after fee waivers' : 'is after a fee waiver'}, which can end.` : null,
+    first ? `Size is the net assets of every share class, ${first === last ? 'as of' : 'on each fund’s date:'} ${formatInstrumentDate(first)}${first === last ? '' : ` to ${formatInstrumentDate(last)}`}. ` : null,
+    !waived.length ? null : waived.length > 1 ? `The costs of ${new Intl.ListFormat('en').format(waived)} are after fee waivers that can end.` : `The cost of ${waived[0]} is after a fee waiver that can end.`,
   ]
 }
 
@@ -30,7 +30,7 @@ function noteOf(measures: FundCost['measures'], funds: readonly SizedFund[]) {
  * What the fund costs a year and its size, beside the funds that hold much the same. A press takes one
  * out or puts it back; any other is found by name. Its own cost through the years stands beside, when it changed.
  */
-export default function CostAndSize({ measures, own, others, alike, history }: FundCost) {
+export default function CostAndSize({ name, measures, own, others, alike, history }: FundCost) {
   const [keys, setKeys] = useState<readonly string[]>(alike.slice(0, MOST))
   /** Those with a name in the row at rest: one put in stays there, so that it can be taken out again. */
   const [kept, setKept] = useState(keys)
@@ -57,10 +57,10 @@ export default function CostAndSize({ measures, own, others, alike, history }: F
             {(found?.slice(0, FOUND) ?? named(kept)).map((item) => (
               <FilterChip key={item.key} label={item.code} title={item.name} trailing={found ? <span className="min-w-0 truncate">{item.name}</span> : undefined} active={keys.includes(item.key)} onClick={() => toggle(item.key)} analyticsId="fund_cost" />
             ))}
-            <span className="text-caption text-content-muted" role="status">{!found ? null : !found.length ? 'No fund matches.' : found.length > FOUND ? `${FOUND} of ${found.length}` : null}</span>
+            <span className="text-caption text-content-muted" role="status">{!found ? null : !found.length ? 'No fund with a known cost or size matches.' : found.length > FOUND ? `${FOUND} of ${found.length}` : null}</span>
           </ChoiceRow>
         ) : null}
-        <MeasureDots ariaLabel="Cost and size" measures={scales} own={own} others={shown} />
+        <MeasureDots ariaLabel={name} measures={scales} own={own} others={shown} />
       </div>
     </InstrumentPanel>
   )
