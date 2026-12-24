@@ -69,6 +69,16 @@ test('a missing value stays missing: no key, no number or an unknown reason read
   assert.equal(valueOf(read, 'dividendYield'), 0.01875)
 })
 
+test('a number that comes with a reason not to use it is missing, with that reason', () => {
+  const payload = raw()
+  const [company] = payload.companies
+  company!.values.netMargin = { value: 0.9, asOf: null, periodEnd: '2024-09-30', source: 'filings', reason: 'out-of-date' }
+  company!.values.marketCap = { ...company!.values.marketCap, reason: 'not-a-reason-yet' }
+  const read = parse(payload).companies[0]!
+  assert.deepEqual(read.values.netMargin, { value: null, asOf: null, periodEnd: null, source: null, reason: 'out-of-date' })
+  assert.deepEqual([valueOf(read, 'marketCap'), read.values.marketCap!.reason], [null, 'unavailable'])
+})
+
 test('an answer without companies, or that is no answer, is not read', () => {
   for (const payload of [null, 'figures', [], {}, { ...raw(), companies: [] }, { ...raw(), companies: undefined }, { ...raw(), asOf: null }]) {
     assert.equal(parseCompanyFigures(payload), null)

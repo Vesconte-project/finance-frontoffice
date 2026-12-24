@@ -109,9 +109,12 @@ function parseFigure(raw: unknown): Figure | null {
   return { ...shape, key: raw.key, low: raw.low, high: raw.high }
 }
 
-/** A reason the page has no words for reads as "not available now", never as a value. */
+/**
+ * A reason the page has no words for reads as "not available now", never as a value. A number that
+ * comes with a reason is one that is not to be used.
+ */
 function parseValue(raw: unknown): FigureValue {
-  if (!isFields(raw) || !finite(raw.value)) {
+  if (!isFields(raw) || !finite(raw.value) || (raw.reason ?? null) !== null) {
     const reason = isFields(raw) && isOneOf(MISSING_CODES, raw.reason) ? raw.reason : 'unavailable'
     return { value: null, asOf: null, periodEnd: null, source: null, reason }
   }
