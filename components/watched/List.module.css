@@ -375,6 +375,23 @@
   --line-foot: 0px;
 }
 
+/*
+ * A long price is wider than its column, and by how much depends on how the system draws digits.
+ * What stands before it gives way: the line of the year, or below 1200px the name. The figures
+ * stay under their crowds.
+ */
+@media (min-width: 700px) {
+  [data-phase='ordered'] .row {
+    grid-template-columns: var(--id) minmax(0, 1fr) minmax(var(--number), max-content) calc(100% - var(--parts-left));
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  [data-phase='ordered'] .row {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--number), max-content) calc(100% - var(--parts-left));
+  }
+}
+
 /* The lines of a row reach from its top to its foot, with the room around an open company. */
 .item,
 .gap,
