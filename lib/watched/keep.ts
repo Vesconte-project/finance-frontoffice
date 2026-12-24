@@ -74,12 +74,12 @@ export function keepWatchWork({ figures, order, open, list }: WatchWork, store: 
   }
 }
 
-/** A company saved or removed after its page was left. It changes the list that page kept, and nothing of a later one. */
-export function keepListChange(readAt: string, act: 'save' | 'remove', ticker: string): void {
+/** A company saved or removed after its page was left: the list this tab keeps, of that page or of a later one, has the change too. */
+export function keepListChange(act: 'save' | 'remove', ticker: string): void {
   const work = readWatchWork()
-  if (work.list?.readAt !== readAt) return
-  const others = work.list.tickers.filter((kept) => kept !== ticker)
-  const tickers = act === 'save' ? [ticker, ...others] : others
+  if (!work.list || work.list.tickers.includes(ticker) === (act === 'save')) return
+  const { readAt } = work.list
+  const tickers = act === 'save' ? [ticker, ...work.list.tickers] : work.list.tickers.filter((kept) => kept !== ticker)
   // A company alone on the list is open.
   keepWatchWork({ ...work, open: tickers.length === 1 ? tickers[0]! : work.open, list: { readAt, tickers } })
 }

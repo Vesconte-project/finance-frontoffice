@@ -72,6 +72,22 @@ const AIR_PX = 12
 /** From the foot of the screen to what is said about a company just removed. */
 const FOOT_PX = 160
 
+/** A list can come this long after the server read it. */
+const READ_MS = 2_000
+
+/*
+ * A change goes on when the reader leaves the page that sent it, and the page on screen when it
+ * ends shows it: so these belong to the tab, and there is one change at a time.
+ */
+let underway: Moving | null = null
+/** The last change that was made: a list that comes just after it can have been read before it. */
+let made: { change: Moving; at: number } | null = null
+let onScreen: ((change: Moving, isMade: boolean, wasPressedHere: boolean) => void) | null = null
+
+const justMade = () => (made && performance.now() - made.at < READ_MS ? made.change : null)
+/** A list that comes empty is about to have its company back. */
+export const isComingBack = () => (underway ?? justMade())?.act === 'save'
+
 const isSmall = () => readSize() !== 'desk'
 const isPhone = () => readSize() === 'phone'
 const alone = (saved: readonly SavedCompany[]) => (saved.length === 1 ? saved[0]!.ticker : null)
@@ -98,12 +114,14 @@ function arrived(sent: readonly SavedCompany[], readAt: string): WatchState {
   const { figures, order, open, list } = readWatchWork()
   const ranking = keptRanking(FIGURE_KEYS)
   const bySent = new Map(sent.map((company) => [company.ticker, company]))
-  const saved = list?.readAt === readAt ? list.tickers.flatMap((ticker) => bySent.get(ticker) ?? []) : sent
+  // A company that came back after this answer was read is not in it.
+  const saved = list?.readAt === readAt ? list.tickers.map((ticker) => bySent.get(ticker) ?? { ticker, name: null }) : sent
   return {
     ...arriving(saved),
     figures: figures && inRankingColours(figures, ranking ?? []),
     order,
     ranking,
+    moving: underway,
     open: list ? (saved.find(({ ticker }) => ticker === open)?.ticker ?? null) : alone(saved),
   }
 }
@@ -158,7 +176,9 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     // A figure that changes place is drawn anew there: the focus goes with it.
     const target = focus ?? (nameOfFocus(element) === focused ? null : focused)
     if (target) focusPart(element, target)
-    if (keep) scrollBy(topOf(keep.part) - (keep.clear ? Math.max(keptAt, underNames()) : keptAt))
+    const by = keep ? topOf(keep.part) - (keep.clear ? Math.max(keptAt, underNames()) : keptAt) : 0
+    // Even a scroll of nothing would stop the one a wheel has begun.
+    if (by !== 0) scrollBy(by)
     arrive?.({ canvas: sky, order: moved ? { symbols: linesOf(now).map(({ ticker }) => ticker), wasOrdered: true } : null })
   }
 
@@ -177,42 +197,91 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     held.hold()
   }
 
-  const leavesOne = (saved: readonly SavedCompany[]) => ({ saved, open: alone(saved) })
+  const isSeen = (part: Element) => {
+    const { top, bottom } = part.getBoundingClientRect()
+    return bottom > 0 && top < window.innerHeight
+  }
 
-  function takeOut(company: SavedCompany) {
+  /**
+   * What stays where it is while a company goes or comes back: another one the reader has open by
+   * now, or else its own place, or else, when that is not on the screen, the first company that is.
+   */
+  function steady(from: { element: Element | null; part: string }, to: string): How['keep'] {
+    const { open } = board.get()
+    const rows = [...(stage?.element.querySelectorAll(`[${COMPANY}]`) ?? [])]
+    const steadiest = [rows.find((row) => row.getAttribute(COMPANY) === open), from.element, ...rows].find((one) => one && isSeen(one))
+    if (!steadiest) return undefined
+    if (steadiest !== from.element) return { part: `company:${steadiest.getAttribute(COMPANY)}` }
+    return { part: to, at: Math.min(topOf(from.part), window.innerHeight - FOOT_PX), clear: true }
+  }
+
+  /** The focus goes from what leaves the page to what takes its place, and stays wherever else the reader took it. */
+  function goesWith(element: Element | null, wasPressedHere: boolean): boolean {
+    const focused = document.activeElement
+    return element?.contains(focused) || (wasPressedHere && (focused === null || focused === document.body))
+  }
+
+  function takeOut(company: SavedCompany, wasPressedHere: boolean) {
+    const { ticker } = company
     const { rows, missing } = view()
-    const [inRows, inMissing] = [rows, missing].map((group) => group.findIndex(({ ticker }) => ticker === company.ticker)) as [number, number]
-    const at = Math.min(topOf(`company:${company.ticker}`), window.innerHeight - FOOT_PX)
+    const [inRows, inMissing] = [rows, missing].map((group) => group.findIndex((one) => one.ticker === ticker)) as [number, number]
+    const from = { element: find(`[${COMPANY}="${ticker}"]`), part: `company:${ticker}` }
     const isLast = board.get().saved.length === 1
     const name = nameOf(company, catalogue)
-    change((now) => ({
-      ...now,
-      ...leavesOne(now.saved.filter(({ ticker }) => ticker !== company.ticker)),
-      moving: null,
-      undone: { what: 'company', company, name, index: Math.max(inRows, inMissing), missing: inRows < 0 },
-    }), { keep: isLast ? undefined : { part: 'removed', at, clear: true }, atOnce: true, focus: 'undo', aloud: removedAloud(name) })
+    change((now) => {
+      const saved = now.saved.filter((one) => one.ticker !== ticker)
+      return {
+        ...now,
+        saved,
+        open: alone(saved) ?? (now.open === ticker ? null : now.open),
+        moving: null,
+        undone: { what: 'company', company, name, index: Math.max(inRows, inMissing), missing: inRows < 0 },
+      }
+    }, { keep: isLast ? undefined : steady(from, 'removed'), atOnce: true, focus: goesWith(from.element, wasPressedHere) ? 'undo' : undefined, aloud: removedAloud(name) })
     if (isLast) toTop()
   }
 
-  function putBack(company: SavedCompany) {
-    const [part, at] = [`company:${company.ticker}`, find('[data-at="removed"]') && topOf('removed')]
+  function putBack(company: SavedCompany, wasPressedHere: boolean) {
+    const part = `company:${company.ticker}`
+    const from = { element: find('[data-at="removed"]'), part: 'removed' }
     change((now) => {
       // The list has it again as the last one added.
       const saved = [company, ...now.saved]
-      return { ...now, saved, open: alone(saved), moving: null, undone: null }
-    }, { keep: at !== null && board.get().saved.length > 0 ? { part, at, clear: true } : undefined, atOnce: true, focus: part, aloud: backAloud(nameOf(company, catalogue)) })
+      const { undone } = now
+      return {
+        ...now,
+        saved,
+        // One that was open because it was alone closes.
+        open: alone(saved) ?? (now.saved.length === 1 ? null : now.open),
+        moving: null,
+        undone: undone?.what === 'company' && undone.company.ticker === company.ticker ? null : undone,
+      }
+    }, { keep: board.get().saved.length > 0 ? steady(from, part) : undefined, atOnce: true, focus: goesWith(from.element, wasPressedHere) ? part : undefined, aloud: backAloud(nameOf(company, catalogue)) })
+  }
+
+  /** How a change ended, on the page that is on the screen by then. */
+  function settle({ act, company }: Moving, isMade: boolean, wasPressedHere: boolean) {
+    const { saved, moving } = board.get()
+    // A list the server read after the change has it already.
+    if (saved.some(({ ticker }) => ticker === company.ticker) === (act === 'save')) {
+      if (moving) change((now) => ({ ...now, moving: null }), { atOnce: true })
+    } else if (!isMade) change((now) => ({ ...now, moving: { act, company, failed: true } }), { atOnce: true })
+    else if (act === 'remove') takeOut(company, wasPressedHere)
+    else putBack(company, wasPressedHere)
   }
 
   /** The list changes here when it has changed for the account, and not before. */
   async function send(act: Moving['act'], company: SavedCompany) {
     if (board.get().moving?.failed === false) return
-    change((now) => ({ ...now, moving: { act, company, failed: false } }), { atOnce: true, aloud: act === 'remove' ? REMOVING : SAVING })
-    const done = await changeWatchlist(act, company.ticker)
-    // The reader has left the page: Back finds the list as the account has it.
-    if (!stage) return done ? keepListChange(readAt, act, company.ticker) : undefined
-    if (!done) change((now) => ({ ...now, moving: { act, company, failed: true } }), { atOnce: true })
-    else if (act === 'remove') takeOut(company)
-    else putBack(company)
+    const sent: Moving = { act, company, failed: false }
+    ;[underway, made] = [sent, null]
+    change((now) => ({ ...now, moving: sent }), { atOnce: true, aloud: act === 'remove' ? REMOVING : SAVING })
+    const isMade = await changeWatchlist(act, company.ticker)
+    underway = null
+    if (isMade) made = { change: sent, at: performance.now() }
+    // The reader has left this page: Back finds the list as the account has it.
+    if (isMade && !stage) keepListChange(act, company.ticker)
+    onScreen?.(sent, isMade, stage !== null)
   }
 
   /** Another tab saves and deletes the ranking too, and a page that comes back with Back has not heard of it. */
@@ -348,12 +417,17 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     /** The page is drawn: from here on the board can change it, and what this browser keeps can be read. */
     attach(next: Stage): () => void {
       stage = next
+      onScreen = settle
       if (!board.get().touched) board.set(arrived(sent, readAt))
+      const late = justMade()
+      // Once React is done with the page.
+      if (late) queueMicrotask(() => settle(late, true, false))
       const ends = [held.listen(next.element), listenToRanking()]
       return () => {
         ends.forEach((end) => end())
         glide.stop()
         stage = null
+        if (onScreen === settle) onScreen = null
       }
     },
   }

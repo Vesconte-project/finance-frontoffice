@@ -17,9 +17,11 @@ const isSample = (name: unknown): name is keyof typeof SAMPLE_WATCHLISTS => type
 export default async function WatchlistSamplePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   if (!stateGalleryEnabled()) notFound()
   const { list } = await searchParams
+  const sample = isSample(list) ? list : 'many'
   return (
     <div className="container-md">
-      <Watchlist list={SAMPLE_WATCHLISTS[isSample(list) ? list : 'many']} readAt="2026-12-18T09:00:00.000Z" />
+      {/* Each list is an answer of its own: what the reader did on one does not show on another. */}
+      <Watchlist list={SAMPLE_WATCHLISTS[sample]} readAt={`2026-12-18T09:00:00.000Z ${sample}`} />
     </div>
   )
 }

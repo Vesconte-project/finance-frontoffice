@@ -10,6 +10,20 @@ import { KEPT, NAMES, RANKING, SAVED, columns, companyOf, list, names, openWatch
  */
 
 const button = (page: Page, name: string | RegExp) => page.locator('[data-watchlist-stage]').getByRole('button', { name, exact: typeof name === 'string' })
+/** To another page of the site, as a link of it goes there. */
+const goTo = (page: Page, path: string) => page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path)
+const keptTickers = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('vesconte:watchlist-work')!).list.tickers as string[])
+/** The changes of the list wait, one after the other, until each is let go. */
+async function holdChanges(page: Page) {
+  const held: (() => void)[] = []
+  const sent: string[] = []
+  await page.route('**/api/watchlist', async (route) => {
+    sent.push(`${route.request().method()} ${JSON.parse(route.request().postData()!).ticker}`)
+    await new Promise<void>((resolve) => held.push(resolve))
+    await route.fulfill({ json: { ok: true } })
+  })
+  return { sent, end: () => held.shift()!() }
+}
 const said = (page: Page) => page.locator('[data-watchlist-stage] [aria-live="polite"]').first()
 /** The order among all the companies, for those on the list. */
 const inRanking = (picks: Parameters<typeof orderOf>[0]) => orderOf(picks).flatMap((symbol) => SAVED.find(({ ticker }) => ticker === symbol)?.name ?? [])
@@ -177,6 +191,67 @@ test('a company removed after its page was left is gone when the reader comes ba
   await page.goBack()
   await expect(row(page, 'QAAE')).toBeVisible()
   await expect(row(page, 'QBIR')).toHaveCount(0)
+})
+
+test('a change of the list that ends after the reader came back is made on the page that is there', async ({ page }) => {
+  const { sent, end } = await holdChanges(page)
+  await openWatchlist(page)
+  const taken = row(page, 'QBIR')
+  const takeOut = button(page, 'Remove from watchlist: Brindlow Rail')
+  await taken.getByRole('button').first().click()
+  await takeOut.click()
+  await taken.getByRole('link', { name: 'Open company page' }).click()
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+  await page.goBack()
+  await expect(takeOut).toHaveAttribute('aria-busy', 'true')
+  end()
+  await expect(taken).toHaveCount(0)
+  await expect(page.getByText('10 companies')).toBeVisible()
+  // What the page keeps at the next press is the list without it.
+  await order(page, 'Last added').click()
+  const others = SAVED.filter(({ ticker }) => ticker !== 'QBIR')
+  expect(await names(page)).toEqual(others.map(({ name }) => name))
+  expect(await keptTickers(page)).toEqual(others.map(({ ticker }) => ticker))
+
+  // The way back, the same: once, as the last added.
+  await row(page, 'QMIF').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Meridew Foods').click()
+  end()
+  await button(page, 'Undo').click()
+  await goTo(page, '/faq')
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByText('9 companies')).toBeVisible()
+  end()
+  await expect(page.getByText('10 companies')).toBeVisible()
+  const back = ['QMIF', ...others.map(({ ticker }) => ticker).filter((ticker) => ticker !== 'QMIF')]
+  expect(await keptTickers(page)).toEqual(back)
+  await expect(list(page).locator('[data-company]')).toHaveCount(10)
+  expect(sent).toEqual(['DELETE QBIR', 'DELETE QMIF', 'POST QMIF'])
+})
+
+test('a list read again while a change of it is on its way ends with the change, whether or not it had it', async ({ page }) => {
+  const { end } = await holdChanges(page)
+  await openWatchlist(page)
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Brindlow Rail').click()
+  // Read before the change: the company is still on it.
+  await goTo(page, '/qa/watchlist?list=one')
+  await expect(page.getByText('1 company', { exact: true })).toBeVisible()
+  await expect(button(page, 'Remove from watchlist: Brindlow Rail')).toHaveAttribute('aria-busy', 'true')
+  end()
+  await expect(said(page)).toHaveText('Brindlow Rail removed')
+  await expect(row(page, 'QBIR')).toHaveCount(0)
+  expect(await keptTickers(page)).toEqual([])
+
+  // Read after it: nothing more is to be done.
+  await button(page, 'Undo').click()
+  await goTo(page, '/qa/watchlist?list=many')
+  await expect(page.getByText('11 companies')).toBeVisible()
+  end()
+  await row(page, 'QMIF').getByRole('button').first().click()
+  await expect(button(page, 'Remove from watchlist: Meridew Foods')).not.toHaveAttribute('aria-disabled')
+  expect(await names(page)).toEqual(NAMES)
 })
 
 test('prices are asked for near the screen, a few at a time, and not while the answer is to wait', async ({ page }) => {
