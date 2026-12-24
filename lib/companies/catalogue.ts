@@ -7,7 +7,7 @@ import { rulesOf } from './choice'
 import { cloudsOf } from './cloud'
 import { valueOf, type CompanyFigures, type FigureKey } from './contract'
 import { writeFigure } from './format'
-import { orderCompanies, spreadsOf, type Order } from './order'
+import { middleOf, orderCompanies, spreadsOf, type Order } from './order'
 
 export type Catalogue = ReturnType<typeof catalogueOf>
 
@@ -27,6 +27,8 @@ export function catalogueOf({ figures, companies, asOf }: CompanyFigures) {
     companies,
     keys,
     spreads,
+    /** The value with as many companies above it as below, or null when no company has the figure. */
+    middle: (key: FigureKey) => (spreads[key]?.length ? middleOf(spreads[key]) : null),
     asOf,
     clouds: cloudsOf(figures, values),
     /** The characters of a figure's longest number: a column gives every number that room, so its bars share one length. */

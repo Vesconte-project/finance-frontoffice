@@ -58,6 +58,20 @@
   content: '';
 }
 
+/* The middle value has a line falling through its label instead of a mark. */
+.axis i[data-middle] {
+  z-index: 3;
+  margin: 0 -3px;
+  padding: 0 3px;
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.axis i[data-middle]::before {
+  display: none;
+}
+
 @media (max-width: 699.98px) {
   [data-figure] .axis {
     height: 14px;
