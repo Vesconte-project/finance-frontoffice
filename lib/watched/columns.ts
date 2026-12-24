@@ -1,0 +1,26 @@
+/** The measures of a figure's column that the drawings and the style sheets share, by the shape of the page. */
+export type Shape = 'desk' | 'tablet' | 'phone'
+
+/** Four or five figures on a phone leave no room for a falling line: each number has its own short scale. */
+export const isFlat = (shape: Shape, figures: number) => shape === 'phone' && figures > 3
+
+/** The crowds stand taller when almost nothing stands under them. */
+export function crowdHeight(shape: Shape, { figures, companies, open }: { figures: number; companies: number; open: boolean }): number {
+  if (shape === 'phone') return companies === 1 ? 100 : isFlat(shape, figures) ? 88 : 66
+  return companies === 1 || (companies === 2 && !open) ? 120 : 76
+}
+
+/** The radius of the reader's own dots in a crowd this wide. */
+export const ownRadius = (width: number) => (width < 80 ? 2 : width < 130 ? 2.5 : width < 200 ? 3 : 3.5)
+/** The radius of the ring on the middle value. */
+export const ringRadius = (width: number) => (width < 80 ? 5 : 6.5)
+/** The radius that the ring of a company alone on the list keeps free. */
+export const LONE_ROOM = 6.5
+
+export const isTight = (shape: Shape, width: number) => shape !== 'phone' && width < 100
+/** The width of one character of a number in a row. */
+export const numberCharacter = (shape: Shape, width: number) => (shape === 'phone' ? 6.97 : isTight(shape, width) ? 7.21 : 7.81)
+
+/** How far down its cell a company's branch runs, and the radius of the dot at its end. */
+export const BRANCH_Y: Record<Shape, number> = { desk: 38.5, tablet: 37.5, phone: 31 }
+export const DOT: Record<Shape, number> = { desk: 4.5, tablet: 4.5, phone: 4 }
