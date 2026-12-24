@@ -1,4 +1,4 @@
-import type { ViewParam } from '../view-params'
+import type { ViewChoice, ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -93,6 +93,11 @@ export type InstrumentIdentity = {
    * currency, on a past date, or both at once. The first one is `identity` itself.
    */
   views?: readonly InstrumentView[]
+  /**
+   * The choice whose figures come with the tab: the tab tells the band what they are (`BandSays`), and
+   * the band has no value until it does. `value` and `change` are those of the default.
+   */
+  follows?: ViewChoice
 }
 
 export type InstrumentRange = {

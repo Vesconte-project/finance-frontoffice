@@ -5,6 +5,12 @@
   --line-quiet: var(--text-muted);
 }
 
+/* The change of the period, on its own line under the value. */
+.moved {
+  display: block;
+  color: var(--text);
+}
+
 .root {
   display: grid;
   gap: 0.5rem;
@@ -18,6 +24,11 @@
   min-width: 0;
   border-radius: 6px;
   outline-offset: 4px;
+}
+
+/* Without a reading under it, it takes that room and has the dates. */
+.main[data-alone] {
+  height: clamp(16rem, 100svh - 27rem, 30rem);
 }
 
 .main:focus-visible {
@@ -290,6 +301,13 @@
   color: var(--text);
 }
 
+.reading small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .reading:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -369,6 +387,10 @@
 @media (max-width: 767.98px) {
   .main {
     height: 14rem;
+  }
+
+  .main[data-alone] {
+    height: 17rem;
   }
 
   .lower {
