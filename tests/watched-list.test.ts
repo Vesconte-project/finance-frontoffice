@@ -7,7 +7,7 @@ import { FIGURE_WORDS, MISSING_WORD, whyMissing } from '../lib/companies/figures
 import { keepWork, saveRanking } from '../lib/companies/keep'
 import type { Direction } from '../lib/companies/order'
 import { inRankingColours, withFigure, withoutFigure, type WatchedFigure } from '../lib/watched/figures'
-import { keepWatchWork, NO_WORK, readWatchWork, type WatchWork } from '../lib/watched/keep'
+import { keepListChange, keepWatchWork, NO_WORK, readWatchWork, type WatchWork } from '../lib/watched/keep'
 import { arrange, isSameOrder, missingUnseen, nameOf, onceEach, withFigures, type ListOrder } from '../lib/watched/order'
 import { keptRanking, type Ranking } from '../lib/watched/ranking'
 import { alsoCounts, crowdAloud, orderAloud, ownChoice } from '../lib/watched/words'
@@ -227,6 +227,21 @@ test('the tab finds again what the reader chose on the list, and never writes in
   }
   assert.deepEqual(readWatchWork(blocked), NO_WORK)
   keepWatchWork(work, blocked)
+})
+
+test('a company removed or brought back after the page was left is so when the reader comes back', () => {
+  const work: WatchWork = { figures: null, order: { by: 'added' }, open: 'Q05', list: { readAt: 'x', tickers: ['Q05', 'FUND'] } }
+  inBrowser(() => {
+    keepListChange('x', 'remove', 'Q05')
+    assert.deepEqual(readWatchWork(), NO_WORK, 'no page has kept a list')
+    keepWatchWork(work)
+    keepListChange('x', 'remove', 'Q05')
+    assert.deepEqual(readWatchWork(), { ...work, open: 'FUND', list: { readAt: 'x', tickers: ['FUND'] } })
+    keepListChange('x', 'save', 'Q05')
+    assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'])
+    keepListChange('another answer', 'remove', 'Q05')
+    assert.deepEqual(readWatchWork().list?.tickers, ['Q05', 'FUND'])
+  })
 })
 
 test('two orders are the same only with the same figure and direction', () => {

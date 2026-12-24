@@ -159,6 +159,26 @@ test('a company leaves the list once it has left the account, and Undo brings it
   expect(sent).toEqual([...Array<string>(2).fill('DELETE {"ticker":"QBIR"}'), ...Array<string>(2).fill('POST {"ticker":"QBIR"}')])
 })
 
+test('a company removed after its page was left is gone when the reader comes back', async ({ page }) => {
+  let answer = () => {}
+  await page.route('**/api/watchlist', async (route) => {
+    await new Promise<void>((resolve) => { answer = resolve })
+    await route.fulfill({ json: { ok: true } })
+  })
+  await openWatchlist(page)
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Brindlow Rail').click()
+  await row(page, 'QBIR').getByRole('link', { name: 'Open company page' }).click()
+  await expect(page).toHaveURL(/\/stocks\/QBIR$/)
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+  const changed = page.waitForResponse('**/api/watchlist')
+  answer()
+  await changed
+  await page.goBack()
+  await expect(row(page, 'QAAE')).toBeVisible()
+  await expect(row(page, 'QBIR')).toHaveCount(0)
+})
+
 test('prices are asked for near the screen, a few at a time, and not while the answer is to wait', async ({ page }) => {
   await page.clock.install()
   const asked: string[] = []

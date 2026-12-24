@@ -11,7 +11,7 @@ import { FIGURE_KEYS, type FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { FIVE_AT_MOST } from '@/lib/companies/words'
 import { inRankingColours, withFigure, withoutFigure } from '@/lib/watched/figures'
-import { keepWatchWork, readWatchWork } from '@/lib/watched/keep'
+import { keepListChange, keepWatchWork, readWatchWork } from '@/lib/watched/keep'
 import { isSameOrder, nameOf, type ListOrder, type SavedCompany } from '@/lib/watched/order'
 import { keptRanking } from '@/lib/watched/ranking'
 import { hasSameLines, linesOf, viewOf, type Watched } from '@/lib/watched/view'
@@ -208,6 +208,8 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     if (board.get().moving?.failed === false) return
     change((now) => ({ ...now, moving: { act, company, failed: false } }), { atOnce: true, aloud: act === 'remove' ? REMOVING : SAVING })
     const done = await changeWatchlist(act, company.ticker)
+    // The reader has left the page: Back finds the list as the account has it.
+    if (!stage) return done ? keepListChange(readAt, act, company.ticker) : undefined
     if (!done) change((now) => ({ ...now, moving: { act, company, failed: true } }), { atOnce: true })
     else if (act === 'remove') takeOut(company)
     else putBack(company)
