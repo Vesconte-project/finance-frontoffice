@@ -115,7 +115,7 @@ export default function CompanyCard({
               {company.listingMark ? <StoppedPrice mark={company.listingMark} /> : <strong>{company.price ?? <MissingValue reason={MISSING_REASON.notAvailableNow} subject={`${symbol} price`} />}</strong>}
               {change ? <span className={styles.change}>{signed(change.percent)}<span>{change.span}</span></span> : null}
             </p>
-            <YearLine line={company.line} span={change?.span ?? null} />
+            {company.listingMark ? null : <YearLine line={company.line} span={change?.span ?? null} />}
           </div>
           <dl className={styles.places}>
             {PICK_READING_KEYS.map((key) => {

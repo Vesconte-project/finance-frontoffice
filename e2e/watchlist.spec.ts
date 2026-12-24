@@ -345,7 +345,6 @@ test('with movement, everything ends in its place', async ({ page }) => {
   expect(new Set(places.map(([, left]) => left)).size).toBe(1)
 })
 
-/** Prices with five digits and more, and companies on the market for less than a year. */
 test('a paused company and one no longer tracked say so in the place of their price, with no year', async ({ page }) => {
   // The site's own answer for a listing of each kind; the backend still has a last price for both.
   for (const [ticker, listing] of [['QBIR', 'QASUSP'], ['QMIF', 'QAENDED']] as const) {
@@ -367,6 +366,7 @@ test('a paused company and one no longer tracked say so in the place of their pr
   }
 })
 
+/** Prices with five digits and more, companies on the market for less than a year, and listings with no current price. */
 const LONG_YEARS: Record<string, object> = {
   QBIR: { price: '$18.40', change: { percent: 24, span: 'since Sep 2026' } },
   QAAE: { price: '$5123.45', change: { percent: 12, span: '1Y' } },
