@@ -306,7 +306,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
       show(find(`[${COMPANY}="${CSS.escape(symbol)}"]`), isSmall() ? 'start' : 'middle')
     },
     toLetter(letter: string) {
-      show(find(`[data-letter="${letter}"]`), 'start')
+      show(find(`[data-letter="${CSS.escape(letter)}"]`), 'start')
     },
     toMissing() {
       change((now) => now)

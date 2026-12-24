@@ -434,6 +434,17 @@ test('when the order changes the page stays where it is, and a first order start
   await expect(rows(page).first().getByText('01', { exact: true })).toBeInViewport({ ratio: 1 })
 })
 
+test('a letter that is a mark of the style sheets is still a place in the list', async ({ page }) => {
+  const [first, ...others] = ANSWER.companies
+  const quoted = { ...first!, name: `"${first!.name}"` }
+  await page.route('**/api/companies/figures', (route) => route.fulfill({ json: { ...ANSWER, companies: [quoted, ...others] } }))
+  await open(page, { viewport: { width: 820, height: 900 } })
+  await page.evaluate(() => window.scrollTo(0, 3000))
+  await page.getByRole('combobox', { name: 'Go to letter' }).selectOption('"')
+  await expect(company(page, quoted.symbol).getByRole('button')).toBeFocused()
+  await expect(company(page, quoted.symbol).locator('[data-row]')).toBeInViewport()
+})
+
 test('the site’s search finds a company in the list, by its other listing too, and opens it there', async ({ page }) => {
   const second = ANSWER.companies.find(({ otherSymbols }, index) => index > 200 && otherSymbols.length > 0)!
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
