@@ -191,6 +191,18 @@ export default function TickerUniverse({ node }: { node?: string }) {
     const onVisibility = () => { if (!document.hidden) schedule() }
     const stopMenuWatch = onHeaderMenuChange((open) => { if (!open) schedule() })
     const onResize = () => { remembered = false; if (!rafId) frame(performance.now()) }
+    // The band changes size on its own too: the company's name takes a second line, or the page's band
+    // replaces the loading one. Taken out of the page an element has no size, so the watch hears of it.
+    let watched: HTMLElement | null = null
+    const watchBand = () => {
+      const band = bandOf()
+      if (band === watched) return
+      if (watched) bandObserver.unobserve(watched)
+      if (band) bandObserver.observe(band)
+      watched = band
+    }
+    const bandObserver = new ResizeObserver(() => { watchBand(); onResize() })
+    watchBand()
     // A reduced-motion page has no idle frames to repaint a theme change.
     const refreshTheme = () => {
       const next = readPalette(g)
@@ -211,6 +223,7 @@ export default function TickerUniverse({ node }: { node?: string }) {
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
+      bandObserver.disconnect()
       themeObserver.disconnect()
       scheme.removeEventListener('change', refreshTheme)
       stopMenuWatch()
