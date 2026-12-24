@@ -1,0 +1,383 @@
+/*
+ * One drawing over two screens. The chart is drawn in CSS pixels at any width; Apple Park stands on --spine, and the
+ * line that leaves it falls on the same --spine through the next screen, between the report and the page.
+ */
+.sea {
+  /* The chart's own inks, the site's dark ones, in both themes. */
+  --sea: #0f1620;
+  --ink: #ece6da;
+  --gold: #d9a84f;
+  --quiet: #a9b0bb;
+  /* The site's column: 1400px with 24px margins inside it. */
+  --side: max(24px, calc((100vw - 1400px) / 2 + 24px));
+  --gap: 50px;
+  --window: 476px;
+  --spine: calc(100vw - var(--side) - var(--window) - var(--gap));
+  position: relative;
+  overflow: hidden;
+  background: var(--sea);
+  color: var(--ink);
+}
+
+.phone,
+.phone.phone { display: none; }
+
+/* ---- The chart ---- */
+
+/* It ends on a ruled edge, as a chart does. */
+.bay {
+  position: relative;
+  height: 900px;
+  overflow: hidden;
+  border-bottom: 1px solid #55472f;
+}
+
+.bay > svg {
+  position: absolute;
+  top: 0;
+}
+
+/* Apple Park is 870px into the drawing, which runs 1000px further on either side. */
+.bay > .desk { left: calc(var(--spine) - 1870px); }
+
+/* The name stands on the line that runs level from Apple Park, on a clear piece of sea. */
+.title {
+  position: absolute;
+  z-index: 1;
+  top: 754px;
+  left: calc(var(--spine) + var(--gap));
+  width: max-content;
+  background: var(--sea);
+  pointer-events: none;
+}
+
+.title h2 {
+  height: 57px;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 48px;
+  white-space: nowrap;
+}
+
+.title p {
+  margin: 0;
+  padding: 10px 0 8px;
+  border-top: 1px solid #7d6238;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---- Apple: the report at the left of the line, the page at its right, one number on one level ---- */
+
+.port {
+  --top: 84px;
+  /* From the window's top to the rule under its great number. */
+  --mark: 406px;
+  --paper: calc(var(--spine) - var(--gap) - var(--side));
+  position: relative;
+  height: 900px;
+}
+
+.fall {
+  position: absolute;
+  top: 0;
+  left: calc(var(--spine) - 1px);
+  width: 2px;
+  height: calc(var(--top) + var(--mark));
+  background: var(--gold);
+}
+
+.paper {
+  position: absolute;
+  top: var(--top);
+  left: var(--side);
+  width: var(--paper);
+  height: 734px;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* The marked row ends 39.15% down the print; the print is cut after "Total operating expenses", 76% down. */
+.paper .desk {
+  position: absolute;
+  top: calc(var(--mark) - var(--paper) * 1.0512 * 0.3915);
+  left: 0;
+  width: 100%;
+  height: auto;
+  clip-path: polygon(0 0, 100% 0, 100% 76.1%, 46.2% 76.1%, 46.2% 75.9%, 0 75.9%);
+}
+
+/* The row's own tint, under the print. */
+.paper > img { z-index: 1; }
+
+.paper::before {
+  position: absolute;
+  top: calc(var(--mark) - var(--paper) * 1.0512 * 0.0336);
+  left: 3.47%;
+  width: 93.06%;
+  height: calc(var(--paper) * 1.0512 * 0.0336);
+  background: #f6e4bd;
+  content: '';
+}
+
+.page {
+  position: absolute;
+  top: var(--top);
+  right: var(--side);
+  width: var(--window);
+}
+
+/* One rule under both: the row in the report and the number on the page. */
+.level {
+  position: absolute;
+  top: calc(var(--top) + var(--mark) - 1px);
+  left: calc(var(--side) + var(--paper) * 0.0347);
+  width: calc(var(--paper) * 0.9653 + var(--gap) * 2 + 188px);
+  height: 2px;
+  background: var(--gold);
+  pointer-events: none;
+}
+
+.source,
+.open {
+  position: absolute;
+  top: calc(var(--top) + 734px + 14px);
+}
+
+.source {
+  left: var(--side);
+  margin: 0;
+  color: var(--quiet);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.open {
+  left: calc(var(--spine) + var(--gap));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  text-decoration: underline;
+  text-decoration-color: #5a6577;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+
+.open:hover { text-decoration-color: var(--gold); }
+
+.paper:focus-visible,
+.open:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+
+/* In the dark the paper is a warm sheet, still the brightest thing on the page. */
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .paper { background: #ece6da; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .paper { background: #ece6da; }
+
+/* ---- The reader's turn ---- */
+
+.end {
+  --side: max(24px, calc((100vw - 1400px) / 2 + 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  height: 320px;
+  padding-inline: var(--side);
+  background: var(--bg);
+}
+
+.end h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 48px;
+}
+
+.search {
+  width: 476px;
+  height: 56px;
+}
+
+.search :global(.dock-search__field) { --dock-search-input-height: 56px; }
+
+/* The shared field leaves when the page scrolls, for the header's own. This one is where the page has scrolled to. */
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---- Below a desktop: chart, then page, then report, on the one line ---- */
+
+@media (max-width: 1199px) {
+  .sea { --spine: max(590px, calc(50vw + 150px)); }
+
+  .bay { height: 1084px; }
+  .bay > svg { top: 184px; }
+
+  .title {
+    top: 88px;
+    left: var(--side);
+    width: auto;
+  }
+
+  .title h2 { height: auto; }
+  .title p { border: 0; }
+
+  .port {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: auto;
+    padding-bottom: 72px;
+  }
+
+  .port > * {
+    position: relative;
+    inset: auto;
+  }
+
+  .fall {
+    align-self: flex-start;
+    left: calc(var(--spine) - 1px);
+    height: 64px;
+  }
+
+  .page { order: 1; }
+  .open { order: 2; margin: 14px 0 48px; }
+
+  .paper {
+    --paper: min(640px, 100vw - 2 * var(--side));
+    order: 3;
+    height: auto;
+  }
+
+  .paper > img,
+  .paper .desk {
+    position: relative;
+    top: 0;
+  }
+
+  .paper .desk { margin-bottom: -21%; }
+
+  .source { order: 4; margin-top: 14px; }
+  .level { display: none; }
+
+  /* The report stands alone here: tint and rule are its own. */
+  .paper::before {
+    top: 44.7%;
+    height: 4.2%;
+    border-bottom: 2px solid var(--gold);
+  }
+}
+
+@media (max-width: 899px) {
+  .end {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .search { width: 100%; }
+}
+
+@media (max-width: 767px) {
+  .sea,
+  .end { --side: 20px; }
+
+  .wide,
+  .desk,
+  .desk.desk { display: none; }
+
+  .phone.phone { display: block; }
+
+  /* Apple Park is 205px into the drawing, which runs 200px further on either side. */
+  .sea { --spine: calc(50vw + 10px); }
+
+  .bay {
+    height: 772px;
+  }
+
+  .bay > svg { top: 108px; }
+  .bay > .phone { left: calc(var(--spine) - 405px); }
+
+  .title {
+    top: 64px;
+    right: 0;
+    left: 0;
+    width: auto;
+    padding-inline: var(--side);
+  }
+
+  .title h2 {
+    width: auto;
+    font-size: min(28px, 7.4vw);
+    line-height: 36px;
+  }
+
+  .title p {
+    width: auto;
+    margin: 0;
+    padding: 4px 0 14px;
+    text-wrap: balance;
+  }
+
+  .fall { height: 40px; }
+
+  .page,
+  .paper {
+    width: 350px;
+    max-width: calc(100vw - 8px);
+  }
+
+  .port { padding-bottom: 56px; }
+  .open { margin: 14px 0 40px; }
+
+  .open,
+  .source {
+    align-self: flex-start;
+    margin-inline: var(--side);
+  }
+
+  .source {
+    font-size: 13px;
+    line-height: 20px;
+    text-wrap: balance;
+  }
+
+  .paper::before {
+    top: 57.66%;
+    left: 2.58%;
+    width: 94.84%;
+    height: 5.4%;
+  }
+
+  .end { height: 264px; }
+
+  .end h2 {
+    font-size: min(28px, 7.4vw);
+    line-height: 36px;
+  }
+
+  .search { height: 52px; }
+  .search :global(.dock-search__field) { --dock-search-input-height: 52px; }
+}

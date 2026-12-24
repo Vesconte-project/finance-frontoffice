@@ -1,0 +1,265 @@
+.apple {
+  position: relative;
+  container-type: inline-size;
+  background: var(--bg);
+}
+
+/*
+ * The report and our page, below the drawing. One unit is one pixel of a 1440 screen, as in the drawing above, so the
+ * line that comes down from the great number lands beside the same number in the report at every width.
+ */
+.proof {
+  --u: calc(100cqw / 1440);
+  --top: 112px;
+  /* Where the ruled line runs: under the number in the window, whose bar keeps its own height. */
+  --rule: calc(var(--top) + 37px + 392 * var(--u));
+  /* The report hangs so that its row of net sales ends on that line. */
+  --hang: calc(var(--rule) - 257.7 * var(--u));
+  position: relative;
+  height: calc(var(--top) + 39px + 851 * var(--u) + 112px);
+  border-top: 1px solid var(--line-strong);
+}
+
+.credit,
+.source,
+.chartCredit {
+  margin-block: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.credit {
+  position: absolute;
+  top: 14px;
+  left: calc(44 * var(--u));
+}
+
+.proof > .window {
+  position: absolute;
+  top: var(--top);
+  left: calc(44 * var(--u));
+  width: calc(653 * var(--u));
+  max-width: none;
+}
+
+.paper {
+  position: absolute;
+  top: var(--hang);
+  left: calc(770 * var(--u));
+  width: calc(626 * var(--u));
+  background: #FFFFFF;
+}
+
+.paper img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sounding,
+.level {
+  position: absolute;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.sounding {
+  top: 0;
+  left: calc(1104 * var(--u) - 0.75 * var(--u));
+  width: calc(1.5 * var(--u));
+  height: var(--hang);
+}
+
+.level {
+  top: var(--rule);
+  left: calc(67 * var(--u));
+  width: calc(1307 * var(--u));
+  height: calc(1.5 * var(--u));
+}
+
+.source {
+  position: absolute;
+  top: calc(var(--hang) + 658 * var(--u) + 16px);
+  left: calc(770 * var(--u));
+}
+
+.apple .onPhone { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .paper { background: #ECE6DA; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .paper { background: #ECE6DA; }
+
+/* ---- The older chart: dark in both themes, as it was drawn again ---- */
+
+.ancestor {
+  --bg: #0F1620;
+  --surface: #172130;
+  --text: #ECE6DA;
+  --text-muted: #A9B0BB;
+  --line: #2A3444;
+  --line-strong: #4A566A;
+  --accent: #C99A48;
+  --content-primary: var(--text);
+  --content-secondary: var(--text-muted);
+  --content-muted: var(--text-muted);
+  --brand-spark: var(--accent);
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The shared field reads its icon colour from the page's own theme; this section is always dark. */
+.ancestor :global(.ticker-search__icon) { color: var(--text-muted); }
+
+/* Between two of the points the lines leave from. */
+.turn {
+  position: absolute;
+  top: 65%;
+  left: max(24px, calc((100vw - 1400px) / 2 + 24px));
+  width: 520px;
+  transform: translateY(-50%);
+}
+
+.turn h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 48px;
+  white-space: nowrap;
+}
+
+.search {
+  height: 56px;
+  margin-top: 24px;
+}
+
+.search :global(.dock-search__field) { --dock-search-input-height: 56px; }
+
+/* The shared field leaves when the page scrolls, for the header's own. This one is where the page has scrolled to. */
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.chartCredit {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 14px 24px 16px;
+}
+
+/* ---- Below a desktop: place, number, report and page one under the other ---- */
+
+@media (max-width: 1079px) {
+  .proof {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    padding: 12px 20px 64px;
+  }
+
+  .apple .onDesk { display: none; }
+  .apple .onPhone { display: block; }
+
+  .credit,
+  .proof > .window,
+  .paper,
+  .source {
+    position: relative;
+    top: auto;
+    left: auto;
+  }
+
+  .paper {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .source { margin-top: 12px; }
+  .proof > .window { order: 1; width: 100%; max-width: 560px; margin-top: 56px; }
+
+  .sounding,
+  .level { display: none; }
+
+  /* The same rule, once under the row and once under the number. */
+  .paper::after,
+  .proof > .window::after {
+    position: absolute;
+    height: 2px;
+    background: var(--accent);
+    content: '';
+    pointer-events: none;
+  }
+
+  .paper::after {
+    top: 63.06%;
+    right: 2.58%;
+    left: 2.58%;
+  }
+
+  .proof > .window::after {
+    top: calc(37px + (100% - 38px) * 0.576);
+    right: 5.6%;
+    left: 5.9%;
+  }
+
+  .great {
+    margin: 44px 0 0;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  .great strong {
+    display: block;
+    margin-left: -3px;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 64px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 68px;
+  }
+
+  .paper { margin-top: 24px; }
+
+  .ancestor {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .turn {
+    position: relative;
+    top: auto;
+    left: auto;
+    order: -1;
+    width: auto;
+    max-width: 600px;
+    padding: 56px 20px 28px;
+    transform: none;
+  }
+
+  .turn h2 {
+    font-size: 30px;
+    line-height: 36px;
+  }
+
+  .search { height: 52px; margin-top: 20px; }
+  .search :global(.dock-search__field) { --dock-search-input-height: 52px; }
+
+  .chartCredit { padding: 12px 20px 20px; }
+}

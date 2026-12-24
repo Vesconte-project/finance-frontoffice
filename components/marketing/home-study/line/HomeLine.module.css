@@ -1,0 +1,462 @@
+.scene,
+.end {
+  /* The site's column: 1400px with 24px margins inside it. */
+  --side: max(24px, calc((100vw - 1400px) / 2 + 24px));
+  --rule: 2px;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.column {
+  position: absolute;
+  inset: 0 var(--side);
+}
+
+.scene h2,
+.end h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 48px;
+  white-space: nowrap;
+}
+
+.scene i { display: block; }
+
+.paper {
+  display: block;
+  position: relative;
+  outline-offset: 3px;
+}
+
+/* The row the number comes from. */
+.row {
+  position: absolute;
+  background: var(--accent);
+  opacity: 0.24;
+  mix-blend-mode: multiply;
+}
+
+.half,
+.roofPhone,
+.narrow,
+.toNumber,
+.nvidia .line { display: none; }
+
+.paper img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.credits {
+  position: absolute;
+  bottom: 20px;
+  left: var(--side);
+  right: var(--side);
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.credits p { margin: 0; }
+
+/* ---- Apple: a chart on near-black in both themes. The line is level, through the centre of the ring ---- */
+
+.apple {
+  --bg: #0f1620;
+  --surface: #172130;
+  --line: #2a3444;
+  --line-strong: #48525f;
+  --text: #ece6da;
+  --text-muted: #a9b0bb;
+  --accent: #c99a48;
+
+  --ring: calc(100vw - 2 * var(--side) - 792px);
+  --level: calc(max(100svh, 900px) / 2 + 82px);
+  height: max(100svh, 900px);
+}
+
+/* The name stands on clear ground, north of the first road of the map. */
+.apple h2 {
+  position: absolute;
+  top: calc(var(--level) - 446px);
+  left: 0;
+}
+
+.ring {
+  position: absolute;
+  top: calc(var(--level) - var(--ring) / 2);
+  left: 0;
+  width: var(--ring);
+  height: var(--ring);
+}
+
+/* The streets round it, at the ring's own scale: one unit is half a metre and the ring is 475.66 m across. */
+.map {
+  --unit: calc(var(--ring) / 951.32);
+  position: absolute;
+  top: calc(var(--level) - 940 * var(--unit));
+  left: calc(var(--side) + var(--ring) / 2 - 1540 * var(--unit));
+  width: calc(4400 * var(--unit));
+  max-width: none;
+  height: auto;
+}
+
+.apple .page {
+  position: absolute;
+  top: calc(var(--level) - 362px);
+  right: 404px;
+  width: 348px;
+}
+
+.apple .page > * { border-radius: 8px 0 0 8px; }
+
+.apple .paper {
+  position: absolute;
+  top: calc(var(--level) - 362px);
+  right: 0;
+  width: 404px;
+  height: 604px;
+  overflow: hidden;
+  background: #ece6da;
+}
+
+.apple .line {
+  position: absolute;
+  top: calc(var(--level) - var(--rule) / 2);
+  right: 20px;
+  left: calc(var(--ring) / 2);
+  height: var(--rule);
+  background: var(--accent);
+}
+
+/* The surveyor's mark at the ring's centre, where the line leaves. */
+.apple .line::before {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: var(--rule);
+  height: 14px;
+  background: inherit;
+  content: '';
+}
+
+.apple .row {
+  inset: 55.12% 4.95% auto;
+  height: 4.72%;
+}
+
+.apple .credits {
+  top: calc(var(--level) + 328px);
+  bottom: auto;
+}
+
+/* ---- Nvidia: the line is a seam of the roof, 30 degrees, carried on ---- */
+
+.nvidia { height: 1332px; }
+
+.nvidia h2 {
+  position: absolute;
+  top: 88px;
+  left: 0;
+}
+
+/* Everything hangs from the column's right edge. On a narrower screen the photograph slides down its own seam by the
+   width that is missing, so the roof stays whole and the line stays where it is. */
+.stage {
+  --slide: max(0px, 1400px - 100vw);
+  position: absolute;
+  top: 88px;
+  right: 0;
+  width: 1352px;
+  height: 1190px;
+}
+
+.roof,
+.west {
+  position: absolute;
+  overflow: hidden;
+}
+
+.roof img,
+.west img {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+
+.roof img { transform: translate(var(--slide), calc(0.58455 * var(--slide))); }
+
+.roof {
+  top: 198px;
+  left: -44px;
+  width: 1016px;
+  height: 986px;
+  clip-path: polygon(0 2.66px, 100% 596.57px, 100% 100%, 0 100%);
+}
+
+.west {
+  top: -130px;
+  left: -604px;
+  width: 561px;
+  height: 1314px;
+  clip-path: polygon(0 3.32px, 100% 331.25px, 100% 100%, 0 100%);
+}
+
+.nvidia .page {
+  position: absolute;
+  top: 597px;
+  left: 1004px;
+  width: 348px;
+}
+
+.nvidia .paper {
+  position: absolute;
+  top: 0;
+  left: 512px;
+  width: 840px;
+}
+
+.seam {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  clip-path: inset(0 0 0 calc(231px + var(--slide)));
+  pointer-events: none;
+}
+
+.seam line {
+  stroke: var(--accent);
+  stroke-width: var(--rule);
+}
+
+.nvidia .row {
+  inset: 89.98% 3.17% auto;
+  height: 4.72%;
+}
+
+/* ---- The end ---- */
+
+.end { height: 336px; }
+
+.end h2 {
+  position: absolute;
+  top: 112px;
+  left: 0;
+}
+
+.search {
+  position: absolute;
+  top: 108px;
+  right: 0;
+  width: 560px;
+  height: 56px;
+}
+
+.search :global(.dock-search__field) { --dock-search-input-height: 56px; }
+
+/* The shared field leaves when the page scrolls, for the header's own. This one is where the page has scrolled to. */
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---- A phone: the line turns upright. It runs down the margin of the page and of the paper, and turns in to the
+   number and to the row ---- */
+
+@media (max-width: 1179px) {
+  .scene h2,
+  .end h2 {
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  .scene,
+  .end { --side: clamp(4px, calc((100vw - 348px) / 2), 20px); }
+
+  .scene { height: auto; }
+
+  .column {
+    position: relative;
+    inset: auto;
+    margin-inline: var(--side);
+    padding-top: 72px;
+  }
+
+  .scene h2,
+  .end h2 { position: static; }
+
+  .credits {
+    position: static;
+    display: block;
+    margin: 16px var(--side) 56px;
+  }
+
+  .ring,
+  .roof,
+  .west,
+  .seam,
+  .wide { display: none; }
+
+  .toNumber,
+  .narrow,
+  .nvidia .line { display: block; }
+
+  .toNumber {
+    position: absolute;
+    height: var(--rule);
+    background: var(--accent);
+  }
+
+  .scene .page,
+  .scene .paper {
+    position: relative;
+    inset: auto;
+    width: 348px;
+    max-width: none;
+  }
+
+  /* The ring's centre stands 30px in, where the line starts. */
+  .apple {
+    --ring: 660px;
+    --level: 462px;
+  }
+
+  .half {
+    display: block;
+    width: 361px;
+    max-width: none;
+    height: 660px;
+    margin: 24px 0 0 -20px;
+  }
+
+  .map {
+    left: calc(var(--side) + 10px - 1540 * var(--unit));
+    clip-path: inset(calc(940 * var(--unit) - 330px) 0 0);
+  }
+
+  .apple .page { margin-top: 28px; }
+  .apple .page > *:first-child { border-radius: 8px 8px 0 0; }
+
+  .apple .paper {
+    height: auto;
+    overflow: visible;
+  }
+
+  .apple .line {
+    top: var(--level);
+    right: auto;
+    bottom: 210px;
+    left: 9px;
+    width: var(--rule);
+    height: auto;
+  }
+
+  .apple .line::before {
+    top: 0;
+    left: -6px;
+    width: 14px;
+    height: var(--rule);
+  }
+
+  .apple .toNumber {
+    top: 361px;
+    left: 9px;
+    width: 152px;
+  }
+
+  .paper::after {
+    position: absolute;
+    height: var(--rule);
+    background: var(--accent);
+    content: '';
+  }
+
+  .apple .paper::after {
+    top: calc(59.83% - 1px);
+    right: 4.95%;
+    left: 9px;
+  }
+
+  /* The other side: the cut is the roof's own right-hand seam. */
+  .stage {
+    position: relative;
+    inset: auto;
+    width: auto;
+    height: auto;
+    margin-top: 24px;
+  }
+
+  .roofPhone {
+    display: block;
+    width: 362px;
+    height: 520px;
+    margin-left: -20px;
+  }
+
+  .roofPhone img {
+    width: 362px;
+    max-width: none;
+    height: 520px;
+  }
+
+  .nvidia .page { margin-top: 28px; }
+  .nvidia .paper { margin-top: 28px; }
+
+  .nvidia .line {
+    position: absolute;
+    top: 202px;
+    bottom: 19px;
+    left: 341px;
+    width: var(--rule);
+    background: var(--accent);
+  }
+
+  .nvidia .toNumber {
+    top: 236px;
+    right: 7px;
+    width: 160px;
+  }
+
+  .nvidia .row {
+    inset: 90.07% 4.24% auto;
+    height: 4.73%;
+  }
+
+  .nvidia .paper::after {
+    top: calc(94.8% - 1px);
+    right: 7px;
+    left: 4.24%;
+  }
+
+  .end { height: 320px; }
+
+  .search {
+    position: static;
+    width: 100%;
+    margin-top: 20px;
+  }
+}
+
+/* ---- The site's theme: the system's, unless the reader has set one ---- */
+
+.dark.dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .light.light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .dark.dark { display: block; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .light.light { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .dark.dark { display: block; }

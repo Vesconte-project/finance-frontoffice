@@ -1,0 +1,61 @@
+.plan {
+  position: relative;
+  overflow: hidden;
+}
+
+.desk {
+  --level: calc(100% * 372 / 894);
+  aspect-ratio: 1440 / 894;
+}
+
+.phone {
+  --level: calc(100% * 214 / 478);
+  display: none;
+  aspect-ratio: 390 / 478;
+}
+
+.plan > * {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  max-width: none;
+}
+
+.plan > .photograph { top: 0; height: var(--level); }
+.plan > .drawing { bottom: 0; height: calc(100% - var(--level)); }
+.plan > .figures { top: 0; height: 100%; }
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.shore {
+  fill: var(--text);
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.shore line { stroke: var(--text); }
+.year { fill: var(--text-muted); }
+
+.great {
+  fill: var(--accent);
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.what {
+  fill: var(--text);
+  font-size: 14px;
+}
+
+@media (max-width: 1079px) {
+  .desk { display: none; }
+  .phone { display: block; }
+  .shore { font-size: 12px; }
+}

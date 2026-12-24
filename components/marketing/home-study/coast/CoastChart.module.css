@@ -1,0 +1,61 @@
+/* One pen for each kind of line. The colours are the section's own: the chart is dark in both themes. */
+.chart {
+  display: block;
+  max-width: none;
+  overflow: hidden;
+}
+
+.half { stroke: #3b4045; }
+.quarter { stroke: #55472f; }
+.rays { stroke: #7d6238; }
+
+.coast {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.islands { fill: var(--gold); }
+
+.lead {
+  stroke: var(--gold);
+  stroke-width: 2;
+}
+
+/* ---- Names: the lines stop short of the letters ---- */
+
+.name text {
+  fill: var(--ink);
+  stroke: var(--sea);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--font-body), sans-serif;
+  font-size: 15px;
+}
+
+.name[data-great] text {
+  fill: var(--gold);
+  font-weight: 500;
+}
+
+.name[data-open] text { font-size: 21px; }
+
+.name:hover text,
+.name:focus-visible text {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.name:focus-visible { outline: none; }
+
+.name:focus-visible text {
+  fill: var(--sea);
+  stroke: var(--gold);
+}
+
+@media (max-width: 767px) {
+  .name text { font-size: 14px; }
+  .name[data-open] text { font-size: 20px; }
+}
