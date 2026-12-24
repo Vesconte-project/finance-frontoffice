@@ -496,6 +496,49 @@ test.describe('on a phone', () => {
     await expect.poll(ground).toBe('rgba(0, 0, 0, 0)')
   })
 
+  for (const width of [390, 320]) {
+    test(`at ${width} px a letter, a search and the missing companies stop under the heading`, async ({ page }) => {
+      // Three searches and a ranking of five figures.
+      test.slow()
+      await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: companyTickersFixture() } }))
+      await open(page, { viewport: { width, height: 844 }, still: false })
+      // Smooth scrolling learns the height of the list a moment after it is drawn.
+      await page.waitForTimeout(400)
+      const seen = async (part: Locator, what: string) => {
+        await expect(part, what).toBeInViewport()
+        await page.waitForTimeout(500)
+        const gap = await part.evaluate((element) => element.getBoundingClientRect().top - document.querySelector('[data-list-heading]')!.getBoundingClientRect().bottom)
+        expect(gap, `${what} is clear of the heading`).toBeGreaterThanOrEqual(0)
+        expect(gap, `${what} is just under the heading`).toBeLessThan(80)
+      }
+      const find = async (symbol: string) => {
+        // The site's header leaves on the way down.
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.locator('.site-header__search-trigger').tap()
+        await page.locator('.site-header').getByRole('combobox').filter({ visible: true }).fill(symbol)
+        await page.getByRole('option').filter({ hasText: symbol }).first().tap()
+        await expect(company(page, symbol)).toHaveAttribute('data-open', '')
+        await seen(company(page, symbol).locator('[data-row]'), `${symbol} from the search`)
+      }
+      for (const letter of ['M', 'C']) {
+        await page.getByRole('combobox', { name: 'Go to letter' }).selectOption(letter)
+        await seen(page.locator(`[data-letter="${letter}"] [data-row]`), `the letter ${letter}`)
+      }
+      await find(ANSWER.companies[400]!.symbol)
+
+      const five: Pick[] = [...THREE, ['Dividend yield', 'Higher', 2], ['Payout ratio', 'Lower', 1]]
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await build(page, five)
+      await page.getByRole('button', { name: /^Show \d+ companies$/ }).tap()
+      const order = await symbols(page, Infinity)
+      await find(order[200]!)
+      await find(ANSWER.companies.find(({ symbol }) => !order.includes(symbol))!.symbol)
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.getByRole('link', { name: /missing a figure/ }).tap()
+      await seen(page.locator('#missing small'), 'the missing companies')
+    })
+  }
+
   test('the figures fold away, the heading stays, and every control answers to 44 px', async ({ page }) => {
     await open(page, { viewport: PHONE })
     for (const name of ['Net margin', 'P/E']) await figure(page, name).tap()

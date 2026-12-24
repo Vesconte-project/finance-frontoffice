@@ -663,7 +663,6 @@
 
   .item {
     contain-intrinsic-size: auto 80px;
-    scroll-margin-top: 76px;
   }
 
   :is([data-many='4'], [data-many='5']) .value {
