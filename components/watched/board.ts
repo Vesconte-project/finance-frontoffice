@@ -16,7 +16,7 @@ import { keepWatchWork, readWatchWork } from '@/lib/watched/keep'
 import { isSameOrder, nameOf, type ListOrder, type SavedCompany } from '@/lib/watched/order'
 import { keptRanking } from '@/lib/watched/ranking'
 import { hasSameLines, linesOf, viewOf, type Watched } from '@/lib/watched/view'
-import { backAloud, CLEARED, orderAloud, removedAloud, REMOVING, SAVING, shownAloud } from '@/lib/watched/words'
+import { addedAloud, backAloud, CLEARED, orderAloud, removedAloud, REMOVING, SAVING, shownAloud } from '@/lib/watched/words'
 import { changeWatchlist } from './watch-api'
 
 /** What the next press of "Undo" brings back. */
@@ -79,6 +79,10 @@ function stillMoving(): Moving | null {
   return change ? { ...change, failed: false } : null
 }
 
+/** Once the change of a company has ended: what is still on its way, unless another one did not get there, which stays until the reader answers it. */
+const movingAfter = ({ moving }: WatchState, ticker: string): Moving | null =>
+  moving?.failed && moving.company.ticker !== ticker ? moving : stillMoving()
+
 const isSmall = () => readSize() !== 'desk'
 const isPhone = () => readSize() === 'phone'
 const alone = (saved: readonly SavedCompany[]) => (saved.length === 1 ? saved[0]!.ticker : null)
@@ -107,13 +111,13 @@ const lateOn = (readAt: string) => missedBy(readAt).findLast(({ byStar }) => !by
 function arrived(sent: readonly SavedCompany[], readAt: string): WatchState {
   const { figures, order, open, list } = readWatchWork()
   const ranking = keptRanking(FIGURE_KEYS)
-  const bySent = new Map(sent.map((company) => [company.ticker, company]))
   const late = lateOn(readAt)
   const missed = missedBy(readAt).filter((change) => change !== late)
+  // A company saved after this answer was read is not in it.
+  const known = new Map([...missed.map(({ company }) => company), ...sent].map((company) => [company.ticker, company]))
   // The list this tab kept has every change since.
   const tickers = list?.readAt === readAt ? list.tickers : missed.reduce(withChange, sent.map(({ ticker }) => ticker))
-  // A company saved after this answer was read is not in it.
-  const saved = tickers.map((ticker) => bySent.get(ticker) ?? { ticker, name: null })
+  const saved = tickers.map((ticker) => known.get(ticker) ?? { ticker, name: null })
   const isAsLeft = list?.tickers.join() === saved.map(({ ticker }) => ticker).join()
   return {
     ...arriving(saved),
@@ -234,7 +238,7 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
         ...now,
         saved,
         open: alone(saved) ?? (now.open === ticker ? null : now.open),
-        moving: stillMoving(),
+        moving: movingAfter(now, ticker),
         undone: { what: 'company', company, name, index: Math.max(inRows, inMissing), missing: inRows < 0 },
       }
     }, { keep: isLast ? undefined : steady(from, 'removed'), atOnce: true, focus: goesWith(from.element, wasPressedHere) ? 'undo' : undefined, aloud: removedAloud(name) })
@@ -244,19 +248,21 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
   function putBack(company: SavedCompany, wasPressedHere: boolean) {
     const part = `company:${company.ticker}`
     const from = { element: find('[data-at="removed"]'), part: 'removed' }
+    const { undone: wasUndone } = board.get()
+    const isBack = wasUndone?.what === 'company' && wasUndone.company.ticker === company.ticker
+    const name = nameOf(company, catalogue)
     change((now) => {
       // The list has it again as the last one added.
       const saved = [company, ...now.saved]
-      const { undone } = now
       return {
         ...now,
         saved,
         // One that was open because it was alone closes.
         open: alone(saved) ?? (now.saved.length === 1 ? null : now.open),
-        moving: stillMoving(),
-        undone: undone?.what === 'company' && undone.company.ticker === company.ticker ? null : undone,
+        moving: movingAfter(now, company.ticker),
+        undone: isBack ? null : now.undone,
       }
-    }, { keep: board.get().saved.length > 0 ? steady(from, part) : undefined, atOnce: true, focus: goesWith(from.element, wasPressedHere) ? part : undefined, aloud: backAloud(nameOf(company, catalogue)) })
+    }, { keep: board.get().saved.length > 0 ? steady(from, part) : undefined, atOnce: true, focus: goesWith(from.element, wasPressedHere) ? part : undefined, aloud: isBack ? backAloud(name) : addedAloud(name) })
   }
 
   /** How a change ended, on the page that is on the screen by then. */
@@ -265,7 +271,7 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     const listed = saved.find(({ ticker }) => ticker === company.ticker)
     // A list the server read after the change has it already.
     if ((listed !== undefined) === (act === 'save')) {
-      if (moving) change((now) => ({ ...now, moving: stillMoving() }), { atOnce: true })
+      if (moving) change((now) => ({ ...now, moving: movingAfter(now, company.ticker) }), { atOnce: true })
     } else if (!isMade) change((now) => ({ ...now, moving: { act, company, failed: true } }), { atOnce: true })
     // The star does not know the company's name.
     else if (act === 'remove') takeOut(listed ?? company, wasPressedHere)

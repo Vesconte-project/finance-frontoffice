@@ -23,6 +23,8 @@ const REMOVED_ANNOUNCEMENT = 'Removed from watchlist.'
 
 type WatchlistButtonProps = {
   ticker: string
+  /** The company's name on its page, for the watchlist until it knows its own. */
+  name?: string | null
   initialInWatchlist: boolean
   signedIn: boolean
   unavailable?: boolean
@@ -46,6 +48,7 @@ async function callWatchlistApi(method: 'POST' | 'DELETE', ticker: string): Prom
 
 export default function WatchlistButton({
   ticker,
+  name = null,
   initialInWatchlist,
   signedIn,
   unavailable = false,
@@ -82,7 +85,7 @@ export default function WatchlistButton({
     const nextState = !inWatchlist
     setAnnouncement(nextState ? SAVING_ANNOUNCEMENT : REMOVING_ANNOUNCEMENT)
     // The watchlist, when the reader goes there, has what is changed here.
-    const change: ListChange = { act: nextState ? 'save' : 'remove', company: { ticker, name: null }, byStar: true }
+    const change: ListChange = { act: nextState ? 'save' : 'remove', company: { ticker, name: null, onItsPage: name }, byStar: true }
     beginChange(change)
 
     try {

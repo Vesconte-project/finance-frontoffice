@@ -13,16 +13,16 @@ const button = (page: Page, name: string | RegExp) => page.locator('[data-watchl
 /** To another page of the site, as a link of it goes there. */
 const goTo = (page: Page, path: string) => page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path)
 const keptTickers = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('vesconte:watchlist-work')!).list.tickers as string[])
-/** The changes of the list wait, one after the other, until each is let go: made then, after every list here was read, or at the time given. */
+/** The changes of the list wait, one after the other, until each is let go: made then, after every list here was read, or at the time given, or refused. */
 async function holdChanges(page: Page) {
-  const held: ((madeAt?: string) => void)[] = []
+  const held: ((answer?: string) => void)[] = []
   const sent: string[] = []
   await page.route('**/api/watchlist', async (route) => {
     sent.push(`${route.request().method()} ${JSON.parse(route.request().postData()!).ticker}`)
     const madeAt = await new Promise<string | undefined>((resolve) => held.push(resolve))
-    await route.fulfill({ json: { ok: true, madeAt } })
+    await route.fulfill(madeAt === 'refused' ? { status: 503, json: {} } : { json: { ok: true, madeAt } })
   })
-  return { sent, end: (madeAt?: string) => held.shift()!(madeAt) }
+  return { sent, end: (answer?: string) => held.shift()!(answer) }
 }
 const star = (page: Page, act: 'Add to' | 'Remove from') => page.locator('[data-ticker-chrome="ready"]').getByRole('button', { name: `${act} watchlist`, exact: true })
 /** The star of a reader who has saved these: a session needs Clerk, so what the page says of the reader is changed on its way. */
@@ -399,7 +399,68 @@ test('a star pressed just before the reader came back changes the list once it i
   await expect(page.getByRole('heading', { name: 'No companies saved yet' })).toBeVisible()
   end()
   await expect(page.getByText('1 company', { exact: true })).toBeVisible()
+  // It was never on the list: it is not "back".
+  await expect(said(page)).toHaveText(/ added$/)
   expect(sent).toEqual(['DELETE QBIR', 'POST QBIR'])
+
+  // One the site has no figures for goes by the name the list has.
+  saved.add('QAFND')
+  await openWatchlist(page, { sample: 'unusual' })
+  await goTo(page, '/stocks/QAFND')
+  await star(page, 'Remove from').click()
+  await page.goBack()
+  await expect(row(page, 'QAFND')).toBeVisible()
+  end()
+  await expect(said(page)).toHaveText('Qa Broad Market Fund removed')
+})
+
+test('of two stars pressed before the reader came back, each ends by itself and a refusal stays until it is read', async ({ page }) => {
+  await withStar(page, new Set(SAVED.map(({ ticker }) => ticker)))
+  const { end } = await holdChanges(page)
+  await openWatchlist(page)
+  const pressBoth = async (tickers: readonly string[]) => {
+    for (const ticker of tickers) {
+      await goTo(page, `/stocks/${ticker}`)
+      await expect(page.locator(`[data-ticker-chrome="ready"][aria-label="${ticker} research"]`)).toBeVisible()
+      await star(page, 'Remove from').click()
+    }
+    await page.goBack()
+    await expect(page.locator(`[data-ticker-chrome="ready"][aria-label="${tickers[0]} research"]`)).toBeVisible()
+    await page.goBack()
+  }
+  await pressBoth(['QKRE', 'QBIR'])
+  await expect(page.getByText('11 companies')).toBeVisible()
+  await row(page, 'QBIR').getByRole('button').first().click()
+  const second = button(page, 'Remove from watchlist: Brindlow Rail')
+  await expect(second).toHaveAttribute('aria-busy', 'true')
+  end()
+  await expect(page.getByText('10 companies')).toBeVisible()
+  await expect(second).toHaveAttribute('aria-busy', 'true')
+  end()
+  await expect(page.getByText('9 companies')).toBeVisible()
+
+  await pressBoth(['QSLS', 'QHOH'])
+  await expect(page.getByText('9 companies')).toBeVisible()
+  end('refused')
+  const refusal = page.getByRole('dialog', { name: 'QSLS wasn’t removed' })
+  await expect(refusal).toBeVisible()
+  end()
+  await expect(said(page)).toHaveText('Harrowdene Health removed')
+  await expect(page.getByText('8 companies')).toBeVisible()
+  await expect(refusal).toBeVisible()
+})
+
+test('a company saved with the star goes by the name of its page where the list and the figures know none', async ({ page }) => {
+  await withStar(page, new Set())
+  await openWatchlist(page)
+  await goTo(page, '/stocks/QAS')
+  const name = (await page.locator('[data-ticker-name]').first().textContent())!
+  expect(name).not.toBe('QAS')
+  await star(page, 'Add to').click()
+  await expect(star(page, 'Remove from')).toBeEnabled()
+  await page.goBack()
+  await expect(page.getByText('12 companies')).toBeVisible()
+  expect(await names(page)).toEqual([...NAMES, name].sort((a, b) => a.localeCompare(b, 'en')))
 })
 
 test('an empty list ends when an answer of the same page has a company', async ({ page }) => {

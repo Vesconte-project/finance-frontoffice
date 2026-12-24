@@ -176,15 +176,18 @@ test('watchlist BFF uses the verified active account and sends no owner', async 
 })
 
 test('a list of the watchlist is never dated after a change it can have missed', async () => {
-  let letGo
-  const c = setup({ held: new Promise((resolve) => { letGo = resolve }) })
-  const change = c.watch.DELETE(c.request({ ticker: 'SYNTH' }))
-  // Until the backend answers, a list can still be read without the change.
-  await new Promise((resolve) => setTimeout(resolve, 5))
-  const answered = new Date().toISOString()
-  letGo()
-  const { madeAt } = await (await change).json()
-  assert.ok(answered <= madeAt, [answered, madeAt].join())
+  let c, madeAt
+  for (const act of ['POST', 'DELETE']) {
+    let letGo
+    c = setup({ held: new Promise((resolve) => { letGo = resolve }) })
+    const change = c.watch[act](c.request({ ticker: 'SYNTH' }))
+    // Until the backend answers, a list can still be read without the change.
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    const answered = new Date().toISOString()
+    letGo()
+    madeAt = (await (await change).json()).madeAt
+    assert.ok(answered <= madeAt, [act, answered, madeAt].join())
+  }
   let answer
   const names = { getCalendarNames: async () => ({}) }
   const { getSavedTickers } = load('lib/saved-companies.ts', { 'server-only': {}, './calendar-names': names,

@@ -142,6 +142,7 @@ export default function StockTickerChrome({
                   </span>
                   <WatchlistButton
                     ticker={resolved.ticker}
+                    name={resolved.displayName}
                     initialInWatchlist={resolved.watchlist.initialInWatchlist}
                     signedIn={resolved.watchlist.signedIn}
                     unavailable={resolved.watchlist.unavailable}
