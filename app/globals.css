@@ -4173,6 +4173,14 @@ html.chrome-scrolled .dock-search {
   --rank-1: #4467AD;
   --rank-2: #2F7F6B;
   --rank-3: #8A5E9E;
+  /* The figures a reader picks on /companies (scoped exception, design-system.md): the dots,
+     bars and icon of one figure, always with its name. The first free colour goes to the next
+     figure. Away from loss, gain and the accent, and apart from each other. */
+  --figure-1: #13748D;
+  --figure-2: #8B83BF;
+  --figure-3: #804061;
+  --figure-4: #6B6632;
+  --figure-5: #9D7F68;
 }
 
 @media screen and (prefers-color-scheme: dark) {
@@ -4210,6 +4218,11 @@ html.chrome-scrolled .dock-search {
     --rank-1: #6B8FD0;
     --rank-2: #5CAA95;
     --rank-3: #B189C2;
+    --figure-1: #46A0B5;
+    --figure-2: #B1ACEB;
+    --figure-3: #9A6187;
+    --figure-4: #827F4B;
+    --figure-5: #D4C0AD;
     color-scheme: dark;
   }
 }
@@ -4249,6 +4262,11 @@ html.chrome-scrolled .dock-search {
     --rank-1: #6B8FD0;
     --rank-2: #5CAA95;
     --rank-3: #B189C2;
+    --figure-1: #46A0B5;
+    --figure-2: #B1ACEB;
+    --figure-3: #9A6187;
+    --figure-4: #827F4B;
+    --figure-5: #D4C0AD;
     color-scheme: dark;
   }
 }
