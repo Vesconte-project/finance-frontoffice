@@ -72,8 +72,9 @@ const SIDESTEPS = 40
 /**
  * The seats of one figure at one size. `pitch` is the room a dot takes, `values` the figure of each company or null.
  * The company `first` sits before the others: on the line at its value, or in the middle of its group.
+ * With more than `mostMoved` beside their value the dot is too large to be used, and the rest are left out.
  */
-export function seatCloud(figure: Figure, values: readonly (number | null)[], width: number, height: number, pitch: number, first: number | null = null): Cloud {
+export function seatCloud(figure: Figure, values: readonly (number | null)[], width: number, height: number, pitch: number, first: number | null = null, mostMoved = Infinity): Cloud {
   const { key, low, high } = figure
   const firstToFront = (group: readonly Point[]) => [...group].sort((a, b) => Number(b.index === first) - Number(a.index === first))
   const points = firstToFront(values.flatMap((value, index) => (value === null ? [] : [{ index, value }])))
@@ -111,6 +112,7 @@ export function seatCloud(figure: Figure, values: readonly (number | null)[], wi
     let x = at
     let y = heightAt(x)
     if (y === undefined) moved += 1
+    if (moved > mostMoved) break
     for (let step = 1; y === undefined && step < SIDESTEPS; step += 1) {
       for (const side of [1, -1]) {
         const beside = at + side * step * pitch * 0.5
@@ -242,11 +244,12 @@ export function cloudsOf(figures: readonly Figure[], values: Readonly<Record<str
     return size
   }
 
-  const seated = ({ clouds }: Sized, key: FigureKey, width: number, height: number, pitch: number): Cloud => {
+  /** Tried with `mostMoved`, only a size that fits is asked for again. */
+  const seated = ({ clouds }: Sized, key: FigureKey, width: number, height: number, pitch: number, mostMoved?: number): Cloud => {
     const id = [key, pitch].join()
     const known = clouds.get(id)
     if (known) return known
-    const cloud = seatCloud(byKey.get(key)!, values[key]!, width, height, pitch, first)
+    const cloud = seatCloud(byKey.get(key)!, values[key]!, width, height, pitch, first, mostMoved)
     clouds.set(id, cloud)
     return cloud
   }
@@ -267,7 +270,7 @@ export function cloudsOf(figures: readonly Figure[], values: Readonly<Record<str
       const middle = (low + high) >> 1
       let fits = true
       for (const key of keys) {
-        fits = seated(size, key, width, height, pitchAt(middle)).moved <= MOST_MOVED
+        fits = seated(size, key, width, height, pitchAt(middle), MOST_MOVED).moved <= MOST_MOVED
         if (!fits) break
         yield
       }
