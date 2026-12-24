@@ -55,11 +55,15 @@ export default function HeaderBar({ isHome }: { isHome: boolean }) {
   }, [openKey, linksMenu, askLinks])
 
   // Closing the search by any route (Cancel, outside tap, a menu) drops the
-  // keyboard with it.
+  // keyboard with it. Only closing: the tap that opens it gives it the cursor
+  // before this runs for the page's first render.
   useEffect(() => {
-    if (searchOpen) return
-    const active = document.activeElement
-    if (active instanceof HTMLElement && searchFieldRef.current?.contains(active)) active.blur()
+    const field = searchFieldRef.current
+    if (!searchOpen || !field) return
+    return () => {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && field.contains(active)) active.blur()
+    }
   }, [searchOpen])
 
   // A pick on the atlas or a ranking stays on the page, so no navigation closes the compact search: close it here.
