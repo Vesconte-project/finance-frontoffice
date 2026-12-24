@@ -106,11 +106,10 @@ const total: Read<{ count: number; weight: number }> = (value, where) => {
   const raw = object(value, where)
   return { count: count(raw.count, `${where}.count`), weight: number(raw.weight, `${where}.weight`) }
 }
-/** Contracts: how many, how much of the fund they stand for, how many have a size in the fund's currency and how many exchange one currency for another. */
+/** Contracts: how many, and how much of the fund they stand for, null while some have no size. */
 const contracts = (value: unknown, where: string) => {
-  const raw = object(value, where), all = count(raw.count, `${where}.count`)
-  const swapped = each((item, at) => { const one = object(item, at); return maybe(words)(one.boughtCurrency, `${at}.boughtCurrency`) !== null && maybe(words)(one.soldCurrency, `${at}.soldCurrency`) !== null })(raw.rows, `${where}.rows`)
-  return { count: all, share: orNull(number)(raw.amountShare, `${where}.amountShare`), sized: count(raw.amountCount, `${where}.amountCount`), exchange: swapped.filter(Boolean).length }
+  const raw = object(value, where)
+  return { count: count(raw.count, `${where}.count`), share: orNull(number)(raw.amountShare, `${where}.amountShare`) }
 }
 const held = (value: unknown, where: string) => {
   const raw = object(value, where)
@@ -232,7 +231,7 @@ function listOf(raw: Members['list'], held: Members['contracts'], today: string)
     date: raw.date, source: raw.source.code === 'sec_nport' ? 'the fund’s filing' : raw.source.name, url: raw.url?.startsWith('https://') ? raw.url : null,
     old: age > OLD_AFTER_DAYS,
     contracts: held.count > 0 && (held.share === null || held.share >= CONTRACTS_FROM)
-      ? { count: held.count, exchange: held.exchange, share: held.share === null ? null : percent(held.share), unsized: held.count - held.sized, currency: raw.currency ? moneyWords(raw.currency) : null } : null,
+      ? { count: held.count, share: held.share === null ? null : percent(held.share) } : null,
   }
 }
 
@@ -671,17 +670,17 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
   return {
     missing: orNull(words)(raw.missing, 'missing') !== null,
     link: factors.length ? { ownAxis: { label: symbol.toUpperCase(), unit: WEEKLY, signed: true }, windows, factors, basis: basisIn(counted) } : null,
-    currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects[0].open, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
+    currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects.find((effect) => effect.open)?.open ?? null, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
   }
 }
 
 const QUARTERS = ['January to March', 'April to June', 'July to September', 'October to December'] as const
 
-/** `/income`: what one share was paid, and its value with and without that. Null when it never paid, or when what it paid cannot be confirmed. */
-export function readIncome(payload: unknown, symbol: string): { income: FundIncome | null; /** Its prices or payouts cannot be counted in that currency, or cannot be confirmed. */ missing: boolean } {
+/** `/income`: what one share was paid, and its value with and without that. Null when it never paid, and when what it paid cannot be confirmed or cannot be counted in that currency. */
+export function readIncome(payload: unknown, symbol: string): FundIncome | null {
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
-  const missing = orNull(words)(raw.missing, 'missing') !== null, currency = orNull(words)(raw.currency, 'currency')
+  const currency = orNull(words)(raw.currency, 'currency')
   const years = each((value, where) => {
     const one = object(value, where), quarters = each(orNull(number))(one.quarters, `${where}.quarters`)
     if (quarters.length !== QUARTERS.length) refuse(`${where}.quarters`)
@@ -699,23 +698,20 @@ export function readIncome(payload: unknown, symbol: string): { income: FundInco
     }
   })(raw.ranges, 'ranges')
   // An amount in a currency nobody knows says nothing.
-  if (!currency || (!years.length && !ranges.length)) return { income: null, missing }
-  const paidIn = QUARTERS.map((_, quarter) => years.some((year) => year.quarters[quarter] !== null)), whole = years.filter((year) => year.to === null && year.total !== null).at(-1), open = years.find((year) => year.to !== null)
+  if (!currency || (!years.length && !ranges.length)) return null
+  const paidIn = QUARTERS.map((_, quarter) => years.some((year) => year.quarters[quarter] !== null)), whole = years.filter((year) => year.to === null && year.total !== null).at(-1), open = years.find((year) => year.to !== null && year.total !== null)
   const columns = (shares: number) => years.map(({ year, quarters, total, to }): ColumnItem => ({
     key: String(year), label: String(year), values: quarters.filter((_, quarter) => paidIn[quarter]).map((amount) => (amount === null ? null : amount * shares)),
     missing: total === null ? 'Not confirmed' : 'Nothing paid', ...(total === null ? {} : { total: total * shares }), ...(to ? { open: toDay(to) } : {}),
   }))
   return {
-    missing,
-    income: {
-      currency,
-      yearly: years.length ? {
-        lead: whole ? { share: whole.total!, year: whole.year } : null,
-        sizes: [{ key: 'share', label: '1 share', columns: columns(1) }, { key: 'hundred', label: '100 shares', columns: columns(100) }],
-        series: QUARTERS.map((name) => ({ key: name, name })).filter((_, quarter) => paidIn[quarter]),
-        open: open ? { year: open.year, to: open.to! } : null, unsaid: years.filter((year) => year.total === null).map((year) => year.year),
-      } : null,
-      capital: ranges.length ? { series: ranges.at(-1)!.series, ranges } : null,
-    },
+    currency, until: orNull(day)(raw.until, 'until'),
+    yearly: years.length ? {
+      lead: whole ? { share: whole.total!, year: whole.year } : null,
+      sizes: [{ key: 'share', label: '1 share', columns: columns(1) }, { key: 'hundred', label: '100 shares', columns: columns(100) }],
+      series: QUARTERS.map((name) => ({ key: name, name })).filter((_, quarter) => paidIn[quarter]),
+      open: open ? { year: open.year, to: open.to! } : null, unsaid: years.filter((year) => year.total === null).map((year) => year.year),
+    } : null,
+    capital: ranges.length ? { series: ranges.at(-1)!.series, ranges } : null,
   }
 }

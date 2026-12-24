@@ -266,6 +266,38 @@ test('a fund that never paid has no Income, and its address opens the fund', asy
   await expect(page).toHaveURL(/\/stocks\/QAFOW$/)
 })
 
+test('the row of tabs only ever grows at its end', async ({ page }) => {
+  await page.addInitScript(() => {
+    const rows: string[] = []
+    Object.assign(window, { rows })
+    new MutationObserver(() => {
+      const now = [...document.querySelectorAll('main nav a, nav a')].map((link) => link.getAttribute('href') ?? '').filter((href) => /^\/stocks\/QAF/.test(href)).join(' ')
+      if (now && now !== rows.at(-1)) rows.push(now)
+    }).observe(document, { childList: true, subtree: true })
+  })
+  for (const [code, last] of [['QAFNB', 'Income'], ['QAFIS', 'Income'], ['QAFOW', 'Exposure']]) {
+    await page.goto(`/stocks/${code}`)
+    await expect(page.getByRole('navigation').getByRole('link', { name: last, exact: true })).toBeVisible()
+    await page.waitForLoadState('load')
+    const rows = await page.evaluate(() => (window as unknown as { rows: string[] }).rows)
+    expect(rows.length).toBeGreaterThan(0)
+    for (const [index, row] of rows.entries()) expect(rows[index + 1] ?? row).toMatch(new RegExp(`^${row}`))
+  }
+})
+
+test('the line under the reader’s tab follows it when another joins before it', async ({ page }) => {
+  await page.goto('/stocks/QAFNB/income')
+  const row = page.locator('[data-stock-research-nav]'), here = row.locator('[data-active="true"]'), line = row.locator('[data-ready="true"]')
+  await expect(row.getByRole('link', { name: 'Exposure', exact: true })).toBeVisible()
+  await expect(here).toHaveText('Income')
+  await expect(async () => expect(Math.abs((await line.boundingBox())!.x - (await here.boundingBox())!.x)).toBeLessThan(2)).toPass({ timeout: 5_000 })
+})
+
+test('figures that end before a payout still to come say so', async ({ page }) => {
+  await page.goto('/stocks/QAFIS/income')
+  await expect(main(page).getByText(/These figures end on Dec 16, 2026, before a payout that is not confirmed yet\./)).toHaveCount(1)
+})
+
 for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
   test.describe(touch ? 'the fund’s money by touch' : 'the fund’s money by keyboard', () => {
     test.use({ hasTouch: touch, viewport: { width, height: 900 } })
@@ -338,8 +370,9 @@ test('the reader’s currency changes the money and never the weights', async ({
 test('prices being checked leave where the money goes on the page', async ({ page }) => {
   await page.goto('/stocks/QAFNP/exposure')
   await expect(chapter(page, 'Exposure per $100')).toBeVisible()
-  await expect(main(page).getByText('Correlation prices didn’t load')).toBeVisible()
+  await expect(main(page).getByText('QAFNP prices didn’t load')).toBeVisible()
   await page.goto('/stocks/QAFNP/income')
+  await expect(main(page).getByText('QAFNP prices didn’t load')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1)
 })
 

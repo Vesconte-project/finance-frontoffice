@@ -112,7 +112,7 @@ test('every tab a second word can open is a tab of that kind of page', () => {
     }
   }
   // A fund's page draws only some of its kind's tabs, and the search offers no other.
-  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ \? \{ )?([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
+  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ !== false \? \{ )?([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
   assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'income'])
   for (const [topic, { tabs }] of Object.entries(TOPICS)) if (tabs.fund) assert.ok(drawn.includes(tabs.fund), topic)
 })

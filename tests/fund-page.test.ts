@@ -168,7 +168,7 @@ test('what moves a fund: the figures of the answer, under the site’s names', (
 })
 
 test('what a fund paid: by quarter and year, the open year said, a year in doubt without a figure', () => {
-  const answer = sent('QAFLC', 'income'), { yearly, capital, currency } = readIncome(answer, 'QAFLC').income!
+  const answer = sent('QAFLC', 'income'), { yearly, capital, currency } = readIncome(answer, 'QAFLC')!
   assert.equal(currency, 'USD')
   assert.deepEqual(yearly!.lead, { share: answer.years.at(-2).total, year: 2025 })
   assert.deepEqual(yearly!.open, { year: 2026, to: '2026-12-18' })
@@ -180,10 +180,23 @@ test('what a fund paid: by quarter and year, the open year said, a year in doubt
   assert.deepEqual(capital!.ranges[1].series!.map((line) => line.points.at(-1)!.value), [answer.ranges[1].points.at(-1).collected, answer.ranges[1].points.at(-1).price])
 
   // Paid once a year: the quarters that never pay have no colour of their own.
-  const bonds = readIncome(sent('QAFLB', 'income'), 'QAFLB').income!.yearly!, doubt = bonds.sizes[0].columns.find((column) => column.key === '2022')!
+  const bonds = readIncome(sent('QAFLB', 'income'), 'QAFLB')!.yearly!, doubt = bonds.sizes[0].columns.find((column) => column.key === '2022')!
   assert.deepEqual(bonds.series.map((item) => (item as { name: string }).name), ['October to December'])
   assert.deepEqual([doubt.values, doubt.total, doubt.missing, bonds.unsaid], [[null], undefined, 'Not confirmed', [2022]])
-  assert.equal(readIncome(sent('QAFOW', 'income'), 'QAFOW').income, null)
+  assert.equal(readIncome(sent('QAFOW', 'income'), 'QAFOW'), null)
+})
+
+test('a year that cannot be measured leaves the note of the open one, and a year without a total is not said to be open', () => {
+  const answer = sent('QAFLC', 'exposure')
+  // The first currency has no rate this year; the others do.
+  answer.effects[0].years.pop()
+  assert.deepEqual(readMoves(answer, 'QAFLC').currency!.open, { year: 2026, to: '2026-12-18' })
+  const paid = sent('QAFLC', 'income'), last = paid.years.at(-1)
+  Object.assign(last, { total: null, quarters: [null, null, null, null] })
+  const { yearly, until } = readIncome(paid, 'QAFLC')!
+  assert.deepEqual([yearly!.open, yearly!.unsaid, until], [null, [2026], null])
+  // The figures end before a payout that has not come: the day is the answer's.
+  assert.equal(readIncome(sent('QAFIS', 'income'), 'QAFIS')!.until, '2026-12-16')
 })
 
 test('answers on moves and payouts that are not the contract’s are refused', () => {
@@ -194,6 +207,7 @@ test('answers on moves and payouts that are not the contract’s are refused', (
   broken('exposure', readMoves, (answer) => { delete answer.effects[0].years[0].to })
   broken('income', readIncome, (answer) => { answer.years[0].quarters.pop() })
   broken('income', readIncome, (answer) => { delete answer.years[0].total })
+  broken('income', readIncome, (answer) => { delete answer.until })
   broken('income', readIncome, (answer) => { answer.ranges[0].points = [] })
 })
 
@@ -243,7 +257,7 @@ test('what it held through time ends at what it holds, and says who came and lef
 
 test('contracts are said when they matter or cannot be measured, and an old list is said to be old', () => {
   const noted = (derivatives: Json, today = TODAY) => readMembers({ ...sent('QAFLC', 'members'), derivatives: { amountCount: 0, rows: [], ...derivatives } }, 'QAFLC', today)!.holdings.list
-  assert.deepEqual(readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.holdings.list.contracts, { count: 2, exchange: 1, share: null, unsized: 1, currency: 'US dollars' })
+  assert.deepEqual(readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.holdings.list.contracts, { count: 2, share: null })
   assert.equal(noted({ count: 3, amountShare: 0.4, amountCount: 3 }).contracts!.share, 40)
   assert.equal(noted({ count: 3, amountShare: 0.049, amountCount: 3 }).contracts, null)
   assert.equal(noted({ count: 0, amountShare: null }).contracts, null)
@@ -439,24 +453,63 @@ test('a fund with holdings has the page; a company, a fund without them and an u
   assert.deepEqual(asked, [])
 }))
 
+/** Its tabs that only some funds have, once every answer has come. */
+const tabsHad = async (ticker: string) => { const { has } = (await findFund(ticker))!; return { exposure: await has.exposure, income: await has.income } }
+
 test('a fund shows the tabs it has something for, and asks once', () => withBackend((path, search) => {
   // Prices that nothing can be measured by.
   if (path === '/v1/instruments/QAFLB/exposure') return { status: 200, body: { ...sent('QAFLB', 'exposure'), others: [], effects: [] } }
   return whole(path, search)
 }, async (asked) => {
-  for (const [code, exposure, income] of [['QAFLC', true, true], ['QAFOW', true, false], ['QAFMI', true, false], ['QAFLB', false, true]] as const) assert.deepEqual((await findFund(code))!.has, { exposure, income }, code)
-  // The list already says that it has more than one country.
-  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLB/exposure?currency=USD'])
+  for (const [code, exposure, income] of [['QAFLC', true, true], ['QAFOW', true, false], ['QAFMI', true, false], ['QAFLB', false, true]] as const) assert.deepEqual(await tabsHad(code), { exposure, income }, code)
+  // Once the backend is known to have the read, a list with more than one country is enough.
+  assert.deepEqual(asked.filter((path) => path.includes('/exposure')), ['/v1/instruments/QAFLC/exposure?currency=USD', '/v1/instruments/QAFLB/exposure?currency=USD'])
   asked.length = 0
-  await findFund('QAFLC')
-  await findFund('QAFLB')
+  // What a fund never had is not asked again either, an hour long.
+  const now = Date.now
+  Date.now = () => now() + 59 * 60_000
+  try { for (const code of ['QAFLC', 'QAFLB', 'QAFOW']) await tabsHad(code) } finally { Date.now = now }
   assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [])
+}))
+
+test('a backend without the two new reads leaves their tabs out, and they come with it', async () => {
+  let here = false
+  await withBackend((path, search) => (!here && /\/(exposure|income)$/.test(path) ? down(404) : whole(path, search)), async (asked) => {
+    // QAFLC's list alone could draw the first block of Exposure.
+    assert.deepEqual(await tabsHad('QAFLC'), { exposure: false, income: false })
+    // No error: what the tab would draw is nothing.
+    assert.deepEqual(await fundIncome('QAFLC', 'EUR'), { state: 'ready', data: null })
+    assert.deepEqual(await fundMoves('QAFLC', 'EUR', 'USD'), { state: 'ready', data: { missing: false, link: null, currency: null } })
+    asked.length = 0
+    assert.deepEqual((await findFund('QAFLB'))!.has, { exposure: false, income: false })
+    assert.deepEqual(asked.filter((path) => /exposure|income/.test(path)), [], 'one fund’s answer is enough for all')
+    here = true
+    const now = Date.now
+    Date.now = () => now() + 61_000
+    try { assert.deepEqual([await tabsHad('QAFLC'), await tabsHad('QAFLB')], [{ exposure: true, income: true }, { exposure: true, income: true }]) } finally { Date.now = now }
+  })
+})
+
+test('a page does not wait for what moves the fund, nor for what it paid', () => withBackend(whole, async (asked) => {
+  const quick = globalThis.fetch, held: (() => void)[] = []
+  globalThis.fetch = (input, init) => (/\/(exposure|income)/.test(String(input)) ? new Promise<Response>((resolve, reject) => { held.push(() => { quick(input, init).then(resolve, reject) }) }) : quick(input, init))
+  const found = await Promise.race([findFund('QAFLC'), new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('the page waited')), 1_500).unref() })])
+  assert.ok(found!.band.value && found!.has.exposure instanceof Promise && found!.has.income instanceof Promise)
+  assert.equal(held.length, 2)
+  for (const send of held) send()
+  assert.deepEqual([await found!.has.exposure, await found!.has.income], [true, true])
+  // A fund without a list is known before either is asked for.
+  held.length = 0
+  asked.length = 0
+  forgetListedFunds()
+  assert.equal(await findFund('QAFNL'), null)
+  assert.deepEqual([held.length, asked.filter((path) => /exposure|income/.test(path))], [0, []])
 }))
 
 test('a tab is there while nobody knows that it has nothing', async () => {
   for (const reply of [down(500), down(409), down(429, { 'retry-after': '60' })]) {
     await withBackend((path, search) => (/\/(exposure|income)$/.test(path) ? reply : whole(path, search)), async () => {
-      assert.deepEqual((await findFund('QAFLB'))!.has, { exposure: true, income: true })
+      assert.deepEqual(await tabsHad('QAFLB'), { exposure: true, income: true })
       const states = [(await fundMoves('QAFLB', null, 'USD')).state, (await fundIncome('QAFLB', null)).state]
       assert.deepEqual(states, reply.status === 409 ? ['refused', 'refused'] : reply.status === 429 ? ['limit', 'limit'] : ['failed', 'failed'])
     })

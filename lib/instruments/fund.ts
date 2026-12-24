@@ -24,11 +24,8 @@ export type FundList = {
   url: string | null
   /** The fund has published nothing newer for longer than it should have. */
   old: boolean
-  /**
-   * Contracts the list of holdings leaves out, when they matter: how many exchange currencies, and how much of the
-   * fund all stand for. That is null while the filing gives no size in the fund's currency for some, `unsized`.
-   */
-  contracts: { count: number; exchange: number; share: number | null; unsized: number; /** The fund's currency: "US dollars". */ currency: string | null } | null
+  /** Contracts the list of holdings leaves out, when they matter, and how much of the fund they stand for: null while the filing does not size them all. */
+  contracts: { count: number; share: number | null } | null
 }
 
 /** What it holds, as a map: shares by sector, or by country when few have a sector; bonds by kind, with a tile for each issuer when there are several. */
@@ -150,6 +147,8 @@ export type FundMoves = {
 
 export type FundIncome = {
   currency: string
+  /** Where the figures end, when that is before the last price: the next day has a payout that is not confirmed yet. */
+  until: InstrumentDate | null
   /** Null when no year of it is known. */
   yearly: {
     /** What it paid in the last whole year. */
@@ -157,7 +156,7 @@ export type FundIncome = {
     /** Per share, and per 100. */
     sizes: readonly { key: string; label: string; columns: readonly ColumnItem[] }[]
     series: readonly ColumnSeries[]
-    /** The year still running, and the last day it counts. */
+    /** The year still running, and the last day it counts. Null too when nothing of it is said. */
     open: { year: number; to: InstrumentDate } | null
     /** Years whose payouts could not be confirmed. */
     unsaid: readonly number[]

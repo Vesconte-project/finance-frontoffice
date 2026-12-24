@@ -26,7 +26,7 @@ const WAIT_MS = 1_500
 /** The read itself has the time of any other. */
 const READ_MS = 9_000
 const PAUSE_MS = 30_000
-/** What a fund did not have is asked for again after this: one answer may have been a mistake. */
+/** A fund without a list, and a read the backend does not have, are asked for again after this. */
 const NOTHING_MS = 60_000
 
 let held: { funds: Funds; at: number } | null = null
@@ -37,7 +37,9 @@ let reading: Promise<Funds> | null = null
  * measure its moves by; payouts. Which tabs it shows rests on them.
  */
 export type FundPart = 'list' | 'spread' | 'moves' | 'payouts'
-const parts = new Map<string, { has: boolean; at: number }>()
+/** The reads that the backend may not have yet, because the site can be live before it. Their tabs come with them. */
+export type FundRead = 'exposure' | 'income'
+const seen = new Map<string, { has: boolean; at: number }>()
 
 const word = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null)
 
@@ -108,14 +110,26 @@ export async function listedFund(symbol: string, { hold = finishLater }: { hold?
   }
 }
 
-const partKey = (symbol: string, part: FundPart) => `${symbol.toUpperCase()}:${part}`
-/** Whether a fund had this when it was last read; undefined when nobody has read it lately. */
-export function hadPart(symbol: string, part: FundPart): boolean | undefined {
-  const seen = parts.get(partKey(symbol, part))
-  return seen && Date.now() - seen.at <= (seen.has ? FRESH_MS : NOTHING_MS) ? seen.has : undefined
+/** What was seen, undefined when nobody has asked lately. */
+function lately(key: string, nothingMs: number): boolean | undefined {
+  const last = seen.get(key)
+  return last && Date.now() - last.at <= (last.has ? FRESH_MS : nothingMs) ? last.has : undefined
 }
+const partKey = (symbol: string, part: FundPart) => `${symbol.toUpperCase()}:${part}`
+
+/**
+ * Whether a fund had this when it was last read. Without a list it has no page of its own, so one mistaken answer
+ * is not kept for long; one that never paid is not asked again on every page.
+ */
+export const hadPart = (symbol: string, part: FundPart) => lately(partKey(symbol, part), part === 'list' ? NOTHING_MS : FRESH_MS)
 export function sawPart(symbol: string, part: FundPart, has: boolean) {
-  parts.set(partKey(symbol, part), { has, at: Date.now() })
+  seen.set(partKey(symbol, part), { has, at: Date.now() })
+}
+
+/** Whether the backend had this read, for any fund. */
+export const hadRead = (read: FundRead) => lately(read, NOTHING_MS)
+export function sawRead(read: FundRead, has: boolean) {
+  seen.set(read, { has, at: Date.now() })
 }
 
 /** For tests: a server that has just started. */
@@ -123,5 +137,5 @@ export function forgetListedFunds() {
   held = null
   reading = null
   pausedUntil = 0
-  parts.clear()
+  seen.clear()
 }

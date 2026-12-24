@@ -2,6 +2,7 @@ import { isoCurrency } from '@/lib/display-currency'
 import { mapAnswer, ready } from '@/lib/instruments/answer'
 import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundStudy, fundThrough, moneyAsked } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
+import { hadPart } from '@/lib/instruments/listed-funds'
 import type { InstrumentSource, TabView } from '@/lib/instruments/page'
 import { Exposure, Holdings, Income, Overview } from './fund-lazy'
 
@@ -38,8 +39,9 @@ function FundExposureTab({ code, page, traded, view }: Fund & { view: TabView })
   return (
     <Exposure
       code={code} page={page}
-      river={fundMembers(code).then((answer) => (answer.state !== 'ready' ? answer : answer.data ? ready(answer.data.river) : { state: 'failed' }))}
-      moves={moneyAsked(view.currency, traded).then((asked) => fundMoves(code, asked, traded))}
+      // What the fund is known not to have is neither asked for nor given a place.
+      river={hadPart(code, 'spread') === false ? null : fundMembers(code).then((answer) => (answer.state !== 'ready' ? answer : answer.data ? ready(answer.data.river) : { state: 'failed' }))}
+      moves={hadPart(code, 'moves') === false ? null : moneyAsked(view.currency, traded).then((asked) => fundMoves(code, asked, traded))}
     />
   )
 }
@@ -56,17 +58,19 @@ const source: InstrumentSource = {
     if (!found) return null
     const { fund, band, has } = found, code = fund.symbol, page = instrumentHref('fund', code)
     const traded = isoCurrency(fund.currency ?? (band.value && 'currency' in band.value.unit ? band.value.unit.currency : null))
+    const unsure = Object.fromEntries(Object.entries(has).flatMap(([key, answer]) => (typeof answer === 'boolean' ? [] : [[key, answer]])))
     const own: Fund = { code, page, traded }, money = traded ? [{ param: 'currency' as const, own: traded, note: 'Traded price' }] : null
     return {
       identity: { kind: 'fund', name: fund.name, code, line: fund.line ?? 'Fund', ...band },
       // On Exposure the main chart is of weights: the block that a currency changes has the choice, and starts from this one.
-      ...(money ? { choices: { overview: money, ...(has.income ? { income: money } : {}) } } : {}),
+      ...(money ? { choices: { overview: money, income: money } } : {}),
       tabs: {
         overview: (view) => <FundOverviewTab {...own} view={view} />,
         holdings: () => <FundHoldingsTab {...own} />,
-        ...(has.exposure ? { exposure: (view) => <FundExposureTab {...own} view={view} /> } : {}),
-        ...(has.income ? { income: (view) => <FundIncomeTab {...own} view={view} /> } : {}),
+        ...(has.exposure !== false ? { exposure: (view) => <FundExposureTab {...own} view={view} /> } : {}),
+        ...(has.income !== false ? { income: (view) => <FundIncomeTab {...own} view={view} /> } : {}),
       },
+      unsure,
     }
   },
 }

@@ -14,3 +14,13 @@ export function tabKeyFromPath(items: readonly ResearchTab[], basePath: string, 
   const segment = pathname.toLowerCase().startsWith(`${basePath.toLowerCase()}/`) ? pathname.slice(basePath.length + 1).split('/')[0] : ''
   return (items.find((item) => item.key === segment) ?? items[0])?.key ?? ''
 }
+
+/**
+ * The tabs in the row while some may still turn out to have nothing (`said` is undefined for those). One of them, and those
+ * after it, wait for its answer: a tab only ever joins the end, so none goes away, and none moves
+ * but the one the reader is on, which is there from the start.
+ */
+export function tabsInRow<T extends ResearchTab>(items: readonly T[], said: (key: string) => boolean | undefined, here: string): readonly T[] {
+  const waiting = items.findIndex(({ key }) => key !== here && said(key) === undefined)
+  return items.filter(({ key }, place) => key === here || (said(key) && (waiting < 0 || place < waiting)))
+}

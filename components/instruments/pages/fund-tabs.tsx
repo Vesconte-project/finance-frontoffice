@@ -37,13 +37,13 @@ export function Overview({ code, page, study, inside, related, similar }: From &
   const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
   return (
     <InstrumentPage lead={(
-      <Answered answer={study} name={code} page={page} minHeight="30rem" around={chapter(growth)}>
+      <Answered answer={study} name={code} ticker={code} page={page} minHeight="30rem" around={chapter(growth)}>
         {(data) => (data.study
           ? <InstrumentHero label={growth.label} view={data.study} context={data.context} defaultRange="10Y" />
           : <ResearchChapter {...growth}><InstrumentPanel><StatePrompt id="company.prices.empty" params={{ ticker: code }} actions={() => null} /></InstrumentPanel></ResearchChapter>)}
       </Answered>
     )}>
-      <Answered answer={inside} name={map.label} page={page} first={study} minHeight="26rem" around={chapter(map)}>
+      <Answered answer={inside} name={map.label} ticker={code} page={page} first={study} minHeight="26rem" around={chapter(map)}>
         {({ map: now, next }) => (
           <ResearchChapter {...map}>
             {next ? <Suspense fallback={<HoldingsMap map={now} />}><NextMap next={next} /></Suspense> : <HoldingsMap map={now} />}
@@ -55,7 +55,7 @@ export function Overview({ code, page, study, inside, related, similar }: From &
           <InstrumentPanel><SimilarFunds {...similar} /></InstrumentPanel>
         </ResearchChapter>
       ) : null}
-      <Answered answer={related} name="Related funds" page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
+      <Answered answer={related} name="Related funds" ticker={code} page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
         {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} /> : null)}
       </Answered>
     </InstrumentPage>
@@ -72,28 +72,28 @@ export function Holdings({ code, page, holdings, through, overlap }: From & { ho
   return (
     <InstrumentPage
       lead={(
-        <Answered answer={through} name={`${code} holdings`} page={page} minHeight="26rem">
+        <Answered answer={through} name={`${code} holdings`} ticker={code} page={page} minHeight="26rem">
           {({ past, ladder, only }) => (ladder
             ? <InstrumentPanel title={ladder.title} meta={ladder.series.length > 1 ? 'Weight by year and grade' : 'Weight by year'} note={only && <DayOf date={only} />}><BondLadder {...ladder} /></InstrumentPanel>
             : past ? <InstrumentPanel title="Largest holdings" note={only && <DayOf date={only} />}><PastHoldings groupings={past} /></InstrumentPanel> : null)}
         </Answered>
       )}
     >
-      <Answered answer={through} name={spread.label} page={page} first={through} around={() => null}>
+      <Answered answer={through} name={spread.label} ticker={code} page={page} first={through} around={() => null}>
         {({ concentration }) => (concentration ? (
           <ResearchChapter {...spread} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
             <InstrumentPanel note={concentration.actsLike === null ? undefined : `As spread as ${concentration.actsLike.toLocaleString('en-US')} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} /></InstrumentPanel>
           </ResearchChapter>
         ) : null)}
       </Answered>
-      <Answered answer={holdings} name={all.label} page={page} first={through} minHeight="30rem" around={chapter(all)}>
+      <Answered answer={holdings} name={all.label} ticker={code} page={page} first={through} minHeight="30rem" around={chapter(all)}>
         {({ list, table, itemName, issuer }) => (
           <ResearchChapter {...all}>
             <InstrumentPanel note={<ListNote list={list} issuer={issuer} contracts />}><AllHoldings key={table.reference} table={table} itemName={itemName} /></InstrumentPanel>
           </ResearchChapter>
         )}
       </Answered>
-      <Answered answer={overlap} name={shared.label} page={page} first={through} minHeight="26rem" around={chapter(shared)}>
+      <Answered answer={overlap} name={shared.label} ticker={code} page={page} first={through} minHeight="26rem" around={chapter(shared)}>
         {(data) => (data ? (
           <ResearchChapter {...shared}>
             <InstrumentPanel>{data.data ? <OverlapPanel data={data.data} itemName="holdings" /> : <p>{data.compared === 1 ? `The one other fund compared shares less than ${data.floor}% with ${code}.` : `None of the ${data.compared.toLocaleString('en-US')} other funds compared shares ${data.floor}% or more with ${code}.`}</p>}</InstrumentPanel>
@@ -106,35 +106,37 @@ export function Holdings({ code, page, holdings, through, overlap }: From & { ho
 
 const DayOf = ({ date }: { date: string }) => <>As of <time dateTime={date}>{formatInstrumentDate(date)}</time></>
 
-/** How much of the fund the sectors speak for. */
+/** How much of the fund the sectors speak for, before the note of its list. */
 const sectorNote = ({ share, drawn }: NonNullable<FundRiver['sectors']>) => {
-  if (share < 1) return 'Sectors are not known.'
+  if (share < 1) return null
   const part = formatInstrumentValue(share, { kind: 'percent', part: true })
-  return drawn ? `Sectors are known for ${part} of the fund.` : `Sectors are known for only ${part} of the fund, so they are left out.`
+  return drawn ? `Sectors are known for ${part} of the fund. ` : `Sectors are known for only ${part} of the fund, so they are left out. `
 }
 
-export function Exposure({ code, page, river, moves }: From & { river: Promise<Answer<FundRiver | null>>; moves: Promise<Answer<FundMoves>> }) {
+export function Exposure({ code, page, river, moves }: From & { /** Null for a fund known to have none of it, as `moves`. */ river: Promise<Answer<FundRiver | null>> | null; moves: Promise<Answer<FundMoves>> | null }) {
   const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }
   return (
     <InstrumentPage
-      lead={(
-        <Answered answer={river} name={`${code} holdings`} page={page} minHeight="34rem">
+      lead={river && (
+        <Answered answer={river} name={`${code} holdings`} ticker={code} page={page} minHeight="34rem">
           {(data) => (data ? (
-            <InstrumentPanel title="Exposure per $100" note={<>{data.sectors ? `${sectorNote(data.sectors)} ` : null}<ListNote list={data.list} countries owed={data.owed} contracts /></>}>
+            <InstrumentPanel title="Exposure per $100" note={<>{data.sectors && sectorNote(data.sectors)}<ListNote list={data.list} countries owed={data.owed} contracts /></>}>
               <River ariaLabel="Exposure per $100 invested" unit={{ kind: 'money', currency: 'USD' }} stages={data.stages} nodes={data.nodes} flows={data.flows} start={data.start} />
             </InstrumentPanel>
           ) : null)}
         </Answered>
       )}
     >
-      <Answered answer={moves} name={link.label} page={page} first={river} minHeight="26rem" around={chapter(link)}>
-        {(data) => (
-          <>
-            {data.link ? <ResearchChapter {...link}><InstrumentPanel note={`Weekly moves, ${data.link.basis}`}><MovedWith {...data.link} /></InstrumentPanel></ResearchChapter> : null}
-            {data.currency ? <ResearchChapter {...effect}><CurrencyEffect {...data.currency} /></ResearchChapter> : null}
-          </>
-        )}
-      </Answered>
+      {moves && (
+        <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight="26rem" around={chapter(link)}>
+          {(data) => (
+            <>
+              {data.link ? <ResearchChapter {...link}><InstrumentPanel note={`Weekly moves, ${data.link.basis}`}><MovedWith {...data.link} /></InstrumentPanel></ResearchChapter> : null}
+              {data.currency ? <ResearchChapter {...effect}><CurrencyEffect {...data.currency} /></ResearchChapter> : null}
+            </>
+          )}
+        </Answered>
+      )}
     </InstrumentPage>
   )
 }
@@ -159,14 +161,14 @@ export function Income({ code, page, income }: From & { income: Promise<Answer<F
   return (
     <InstrumentPage
       lead={(
-        <Answered answer={income} name={`${code} payouts`} page={page} minHeight="28rem">
+        <Answered answer={income} name={`${code} payouts`} ticker={code} page={page} minHeight="28rem">
           {(data) => (!data ? <InstrumentPanel title="Payouts by year"><p>No payouts of {code} are known.</p></InstrumentPanel>
-            : data.yearly ? <PayoutsByYear currency={data.currency} yearly={data.yearly} />
-              : <InstrumentPanel title={value.label}>{capitalOf(data)}</InstrumentPanel>)}
+            : data.yearly ? <PayoutsByYear {...data} yearly={data.yearly} />
+              : <InstrumentPanel title={value.label} note={data.until && <Until date={data.until} />}>{capitalOf(data)}</InstrumentPanel>)}
         </Answered>
       )}
     >
-      <Answered answer={income} name={value.label} page={page} first={income} around={() => null}>
+      <Answered answer={income} name={value.label} ticker={code} page={page} first={income} around={() => null}>
         {(data) => (data?.yearly && data.capital ? <ResearchChapter {...value}><InstrumentPanel>{capitalOf(data)}</InstrumentPanel></ResearchChapter> : null)}
       </Answered>
     </InstrumentPage>
@@ -176,10 +178,13 @@ export function Income({ code, page, income }: From & { income: Promise<Answer<F
 /** The year still running is not a whole one. */
 const OpenYear = ({ year, to }: { year: number; to: string }) => <>{year} goes to <time dateTime={to}>{formatInstrumentDate(to)}</time>. </>
 
-function PayoutsByYear({ currency, yearly: { lead, sizes, series, open, unsaid } }: { currency: string; yearly: NonNullable<FundIncome['yearly']> }) {
+/** The prices of the next day show a payout that has not come yet. */
+const Until = ({ date }: { date: string }) => <>These figures end on <time dateTime={date}>{formatInstrumentDate(date)}</time>, before a payout that is not confirmed yet. </>
+
+function PayoutsByYear({ currency, until, yearly: { lead, sizes, series, open, unsaid } }: Pick<FundIncome, 'currency' | 'until'> & { yearly: NonNullable<FundIncome['yearly']> }) {
   const unit = { kind: 'money', currency } as const
   const note = [
-    open ? <OpenYear key="open" {...open} /> : null,
+    until ? <Until key="until" date={until} /> : open ? <OpenYear key="open" {...open} /> : null,
     unsaid.length ? `Payouts of ${new Intl.ListFormat('en').format(unsaid.map(String))} are not confirmed. ` : null,
     'A payout counts on the first day the share trades without it.',
   ]
