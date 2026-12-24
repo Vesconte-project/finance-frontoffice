@@ -240,6 +240,19 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
   expect(await visit.evaluate(() => window.localStorage.getItem('vesconte:companies-saved'))).toBeNull()
 })
 
+/** From the next load on, a page has not loaded until this is let go. */
+async function holdLoad(page: Page): Promise<() => void> {
+  const image = Promise.withResolvers<void>()
+  await page.route('**/late.png', async (route) => {
+    await image.promise
+    await route.abort()
+  })
+  await page.addInitScript(() => {
+    new Image().src = '/late.png'
+  })
+  return image.resolve
+}
+
 for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const) {
   test(`on a ${device} a refresh and Back find the place in the list and the number just typed`, async ({ page }) => {
     // The page is opened four times.
@@ -264,17 +277,10 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     await row.getByRole('button').click()
     const stood = await settled()
     // The browser scrolls a page back by itself too, and tries last when everything has loaded: here, after the list is back.
-    const image = Promise.withResolvers<void>()
-    await page.route('**/late.png', async (route) => {
-      await image.promise
-      await route.abort()
-    })
-    await page.addInitScript(() => {
-      new Image().src = '/late.png'
-    })
+    const letGo = await holdLoad(page)
     await page.reload({ waitUntil: 'commit' })
     await settled()
-    image.resolve()
+    letGo()
     await page.waitForLoadState()
     expect(Math.abs((await settled()) - stood), 'after a refresh').toBeLessThanOrEqual(2)
 
@@ -304,6 +310,73 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 }
+
+test('a refresh cut short costs neither the list nor the pages opened after it their place', async ({ page }) => {
+  // The list is opened nine times.
+  test.slow()
+  const place = () => page.evaluate(() => window.scrollY)
+  const goTo = async (top: number) => {
+    await page.evaluate((to) => window.scrollTo(0, to), top)
+    await expect.poll(place).toBe(top)
+  }
+  const refresh = async () => {
+    await page.reload({ waitUntil: 'commit' })
+    await expect(rows(page).first()).toBeAttached()
+    await expect.poll(place).toBeGreaterThan(8900)
+    // The page holds its place for its first frames.
+    await page.waitForTimeout(300)
+  }
+  /** By a link of the foot of the page, without going there. */
+  const follow = async (name: string) => {
+    await page.locator('footer').getByRole('link', { name, exact: true }).dispatchEvent('click')
+    await expect(page).toHaveURL(`/${name.toLowerCase()}`)
+  }
+  const backFindsThePlace = async () => {
+    await follow('FAQ')
+    await goTo(500)
+    await follow('Pricing')
+    await page.goBack()
+    await expect.poll(place).toBe(500)
+    await page.goBack()
+    await expect.poll(place).toBeGreaterThan(8900)
+  }
+  await open(page, { still: false })
+  await goTo(9000)
+
+  await test.step('by another refresh', async () => {
+    const letGo = await holdLoad(page)
+    await refresh()
+    await refresh()
+    letGo()
+    await page.waitForLoadState()
+    // At each new size of the window ScrollTrigger sets again what it found when the page opened, a moment later.
+    await page.setViewportSize({ ...DESK, height: 900 })
+    await page.waitForTimeout(500)
+    await backFindsThePlace()
+  })
+  await test.step('by a page opened from it', async () => {
+    const letGo = await holdLoad(page)
+    await refresh()
+    await follow('FAQ')
+    letGo()
+    await page.waitForLoadState()
+    await page.goBack()
+    await expect.poll(place).toBeGreaterThan(8900)
+    await backFindsThePlace()
+  })
+  await test.step('by a page opened from its top', async () => {
+    const letGo = await holdLoad(page)
+    await refresh()
+    await goTo(0)
+    await follow('FAQ')
+    letGo()
+    await page.waitForLoadState()
+    await goTo(500)
+    await page.goBack()
+    await expect(rows(page).first()).toBeAttached()
+    await expect.poll(place).toBe(0)
+  })
+})
 
 test('"Saved" is said of the ranking this browser has saved, also when another tab changes it', async ({ page }) => {
   // Two tabs, each opened twice.

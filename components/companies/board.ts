@@ -217,10 +217,12 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     ;(part.querySelector('button') ?? part).focus({ preventScroll: true })
   }
 
-  /** The open company when it is on screen, or the first one under the list's heading; none at the top of the page. */
+  /** The open company when it is on screen, or the first one under the list's heading; no company at the top of the page. */
   function placeInList(): Place | null {
     const heading = find('[data-list-heading]')
-    if (!stage || !heading || window.scrollY <= 0) return null
+    if (!stage || !heading) return null
+    // Kept too: when a refreshed page is left before it has loaded, the browser by itself goes back to where it stood before the refresh.
+    if (window.scrollY <= 0) return { visit, company: '', top: 0 }
     const under = heading.getBoundingClientRect().bottom
     const boxOf = (row: HTMLElement) => row.getBoundingClientRect()
     const isSeen = (row: HTMLElement) => boxOf(row).bottom > under && boxOf(row).top < window.innerHeight
@@ -241,8 +243,8 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   function goBackAlone() {
     if (document.readyState === 'complete') return
     const { history } = window
-    history.scrollRestoration = 'manual'
-    // ScrollTrigger hands it back at `load`, and the browser's last try comes just after `pageshow`.
+    // Only its last try is stopped, just after `pageshow`: the one before comes with the list, which is still being brought to its place.
+    // A page left on 'manual' stays so, and so does every page opened from it.
     window.addEventListener('pageshow', () => {
       history.scrollRestoration = 'manual'
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -251,15 +253,15 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     }, { once: true })
   }
 
-  /** A refresh or Back: the company stands again where it stood. */
+  /** A refresh or Back: the company stands again where it stood, or the page at its top. */
   function goBackTo({ company, top }: Place) {
     goBackAlone()
-    const row = find(`[${COMPANY}="${CSS.escape(company)}"]`)
+    const row = company ? find(`[${COMPANY}="${CSS.escape(company)}"]`) : null
     let looks = LOOKS
     const bring = () => {
-      if (!row?.isConnected) return
+      if (!stage || (company && !row?.isConnected)) return
       // Not by the smooth scrolling: for a moment it still knows the page without its list, which is short.
-      window.scrollTo(0, window.scrollY + row.getBoundingClientRect().top - top)
+      window.scrollTo(0, row ? window.scrollY + row.getBoundingClientRect().top - top : 0)
       looks -= 1
       if (looks > 0) requestAnimationFrame(bring)
     }
