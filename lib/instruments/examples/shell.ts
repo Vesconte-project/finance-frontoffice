@@ -1,4 +1,3 @@
-import { stockHref } from './open'
 import { formatInstrumentValue } from '../format'
 import type { InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint } from '../view'
 import { FUND_NAMES, weightOfCompany } from './companies'
@@ -28,7 +27,7 @@ export const NOT_PUBLISHED_GAP: SeriesGap = { from: '2025-10', to: '2025-10', re
 
 const HELD: RankedRow[] = [
   { key: 'qano', name: 'Qa Northern Oil plc', value: weightOfCompany('QANO'), basis: 'Energy · United Kingdom' },
-  { key: 'qaq', name: 'Qa Fifteen Years of Quarters Inc.', href: stockHref('QAQ'), value: weightOfCompany('QAQ'), basis: 'Technology · Ireland' },
+  { key: 'qaq', name: 'Qa Fifteen Years of Quarters Inc.', value: weightOfCompany('QAQ'), basis: 'Technology · Ireland' },
   { key: 'qazb', name: 'Qa Zenith Bank and Trust Company of the Northern and Western Territories, N.A.', value: weightOfCompany('QAZB'), basis: 'Banks · United States' },
   { key: 'qam', name: 'Qa Medical', value: weightOfCompany('QAM'), basis: 'Health care · Denmark' },
   { key: 'qar', name: 'Qa Rail', value: weightOfCompany('QAR') },

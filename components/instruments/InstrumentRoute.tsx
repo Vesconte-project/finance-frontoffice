@@ -76,16 +76,19 @@ export async function instrumentMetadata(source: InstrumentSource, params: TabPa
 
 export type FundProps = { params: Promise<{ ticker: string }>; searchParams: Asked }
 
-/** The title of a fund's overview leads with its ticker, as a company's does: "QAWLD · Qa World Equity ETF". */
-export function fundMetadata({ identity, example }: InstrumentContent): Metadata {
-  return { title: companyTitle({ ticker: identity.code ?? identity.name, name: identity.name }), ...(example ? NOT_INDEXED : {}) }
+/** The title of a fund's overview leads with its ticker, as a company's does: "SPY · SPDR S&P 500 ETF Trust". */
+export function fundMetadata({ identity }: InstrumentContent): Metadata {
+  return { title: companyTitle({ ticker: identity.code ?? identity.name, name: identity.name }) }
 }
 
-/** `app/(app)/stocks/[ticker]/<tab>/page.tsx`, for a tab that only funds have. The ticker layout draws the frame. */
+/**
+ * `app/(app)/stocks/[ticker]/<tab>/page.tsx`, for a tab that only funds have. The ticker layout draws the frame.
+ * A ticker without a fund page of its own has none of these tabs, so its address leads to the page it has.
+ */
 export function fundTabPage(source: InstrumentSource, tab: string) {
   return async function FundTabPage({ params, searchParams }: FundProps) {
     const ticker = tickerFromParam((await params).ticker), content = await findInstrument(source, ticker)
-    if (!content) notFound()
+    if (!content) redirect(instrumentHref('fund', ticker))
     return <InstrumentTab kind="fund" slug={ticker} content={content} tab={tab} searchParams={searchParams} />
   }
 }
@@ -94,5 +97,5 @@ export function fundTabPage(source: InstrumentSource, tab: string) {
 export async function fundTabMetadata(source: InstrumentSource, tab: string, params: FundProps['params']): Promise<Metadata> {
   const content = await findInstrument(source, tickerFromParam((await params).ticker))
   if (!content) return { title: 'Not found', ...NOT_INDEXED }
-  return { title: INSTRUMENT_KINDS.fund.tabs.find(({ key }) => key === tab)?.label, ...(content.example ? NOT_INDEXED : {}) }
+  return { title: INSTRUMENT_KINDS.fund.tabs.find(({ key }) => key === tab)?.label }
 }

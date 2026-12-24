@@ -220,7 +220,7 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   {totalled ? items.map((item, order) => (item.total === undefined ? null : <circle key={item.key} cx={middle(order)} cy={y(item.total)} r={bar > 16 ? 4.5 : 3} className={styles.total} />)) : null}
                   {over.length > 1 ? <><path d={pathOf(over)} className={styles.halo} /><path d={pathOf(over)} className={styles.over} /></> : null}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
-                  {writes ? items.map((item, order) => <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>) : null}
+                  {writes ? items.map((item, order) => (item.values.every((value) => value === null) ? null : <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>)) : null}
                   {writesEach ? items.flatMap((item, order) => item.values.map((value, part) => (value === null ? null : (
                     <text key={`${item.key}-${part}`} x={middle(order) - bar / 2 + each * (part + 0.5) - 1} y={value < 0 ? y(value) + 15 : y(value) - 7} textAnchor="middle" className={styles.value}>{brief(value)}</text>
                   )))) : null}

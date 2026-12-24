@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 
 const suggestions = [
-  { symbol: 'AAPL', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'AMZN', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'AMD', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: false },
+  { id: 'AAPL', kind: 'company', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AMZN', kind: 'company', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AMD', kind: 'company', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: false },
 ]
 
 for (const colorScheme of ['light', 'dark'] as const) {

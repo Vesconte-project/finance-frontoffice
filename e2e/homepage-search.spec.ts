@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const tickerItems = [
-  { symbol: 'AAPL', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'AMZN', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'AMD', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'ABNB', name: 'Alpha Four', exchange: 'NASDAQ', hasSignals: false },
-  { symbol: 'ADBE', name: 'Alpha Five', exchange: 'NASDAQ', hasSignals: false },
-  { symbol: 'ARM', name: 'Alpha Six', exchange: 'NASDAQ', hasSignals: false },
+  { id: 'AAPL', kind: 'company', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AMZN', kind: 'company', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AMD', kind: 'company', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'ABNB', kind: 'company', name: 'Alpha Four', exchange: 'NASDAQ', hasSignals: false },
+  { id: 'ADBE', kind: 'company', name: 'Alpha Five', exchange: 'NASDAQ', hasSignals: false },
+  { id: 'ARM', kind: 'company', name: 'Alpha Six', exchange: 'NASDAQ', hasSignals: false },
 ]
 
 const GEOMETRY_TOLERANCE_PX = 0.75
@@ -258,6 +258,17 @@ for (const viewport of [
     })
   })
 }
+
+test('a list saved by the previous version of the site is not taken for the current one', async ({ page }) => {
+  // What a page opened before the rows changed leaves behind: the current tag, and no listing.
+  await page.addInitScript(() => sessionStorage.setItem('spy_ticker_index_v1', JSON.stringify({ items: [], etag: '"current"' })))
+  await page.route('**/api/tickers/index', (route) =>
+    route.request().headers()['if-none-match'] === '"current"'
+      ? route.fulfill({ status: 304 })
+      : route.fulfill({ status: 200, contentType: 'application/json', headers: { etag: '"current"' }, body: JSON.stringify({ items: tickerItems }) }))
+  await page.goto('/', { waitUntil: 'load' })
+  await openResults(page)
+})
 
 test('homepage search removes transitions and row animation for reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -4,7 +4,7 @@ import type { StudyMeasure, StudyView } from '../study'
 import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
 import type { ViewChoice, TabChoices } from '../../view-params'
 import { nextDecision } from './banks'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { companyYield, type GradeKey, MATCHED, SPREADS, US, yieldBeside } from './bonds'
 import { COMPANIES, FUND_NAMES, returnBetween, seedOf, SECTORS, type SectorKey } from './companies'
 import { binsOf, changeOver, latest, rangesFor, RATE_CHANGE, standing, trendOver } from './derive'
@@ -78,7 +78,7 @@ const ISSUERS: Issuer[] = COMPANIES.filter((company): company is (typeof COMPANI
     const back = (dates.length - 1 - index) / 5, owes = Math.min(8.4, ratio * (1 + away * back + turn * Math.sin(back * 3)))
     return { date, owed: round(owes, 1), covers: round((covers * ratio * (0.75 + ((seedOf(code) % 50) / 100))) / owes, 1) }
   })
-  return { key: code, code, name, href: stockHref(code), sector: SECTORS[sector], sectorKey: sector, grade: gradeKey, gradeKey, debt: debt * 1e9, size: 0, moves, spread: wide, rating, carry, due, loans, coupons, profit }
+  return { key: code, code, name, sector: SECTORS[sector], sectorKey: sector, grade: gradeKey, gradeKey, debt: debt * 1e9, size: 0, moves, spread: wide, rating, carry, due, loans, coupons, profit }
 })
 const largest = Math.max(...ISSUERS.map((issuer) => issuer.debt))
 for (const issuer of ISSUERS) issuer.size = round(issuer.debt / largest, 3)
@@ -257,7 +257,7 @@ export const OVERVIEW: CreditOverview = {
 const middle = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
 const QUALITIES = ['AA and higher', 'A', 'BBB', 'BB', 'B and lower'] as const
 const fund = (code: string, name: string, band: 'mixed' | 'investment' | 'high-yield', average: number, cost: number, held: number, mix: readonly number[]): BondFund => ({
-  key: code, name, href: stockHref(code), from: 0, to: 0, band, average, cost, mix, yield: held,
+  key: code, name, from: 0, to: 0, band, average, cost, mix, yield: held,
 })
 const FUNDS: BondFund[] = [
   fund('QACRP', 'Qa Company Bond ETF', 'investment', 10.6, 0.14, 5.05, [9, 42, 49, 0, 0]), fund('QASCB', 'Qa Short Company Bond ETF', 'investment', 2.8, 0.04, 4.58, [12, 46, 42, 0, 0]), fund('QALCB', 'Qa Long Company Bond ETF', 'investment', 22.4, 0.08, 5.62, [11, 41, 48, 0, 0]),

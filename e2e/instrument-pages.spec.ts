@@ -39,20 +39,7 @@ test('the example mark stays when the band folds on a phone', async ({ page }) =
   await expect(page.locator('[data-example]').first()).toBeInViewport()
 })
 
-test("a company's tab asked of a fund opens the fund", async ({ page }) => {
-  await page.goto('/stocks/QAWLD/valuation')
-  await expect(page).toHaveURL(/\/stocks\/QAWLD$/)
-  await expect(page.locator('[data-example]').first()).toBeVisible()
-})
-
-test('a fund is drawn and styled before any script file arrives', async ({ page }) => {
-  await page.goto('/stocks/QAWLD')
-  const styled = () => page.locator('main h2').evaluateAll((heads) => heads.map((head) => `${head.textContent} ${getComputedStyle(head).fontSize}`))
-  await expect(page.locator('main h2', { hasText: 'Cost and size' })).toBeVisible()
-  const whole = await styled()
-  // What draws a fund is fetched on its own (components/instruments/pages/fund-lazy.tsx): its styles must come with the page.
-  await page.route('**/*.js', (route) => route.abort())
-  await page.goto('/stocks/QAWLD', { waitUntil: 'domcontentloaded' })
-  await expect(page.locator('main h2', { hasText: 'Cost and size' })).toBeVisible()
-  expect(await styled()).toEqual(whole)
+test("a fund's tab asked of a ticker that has no fund page opens the ticker", async ({ page }) => {
+  await page.goto('/stocks/QAS/holdings')
+  await expect(page).toHaveURL(/\/stocks\/QAS$/)
 })

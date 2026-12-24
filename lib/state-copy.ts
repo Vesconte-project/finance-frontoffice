@@ -536,7 +536,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'No prices for {ticker}',
     primary: 'Open fundamentals',
-    where: 'Company page: the price chart, when the company has no price history',
+    where: 'Company page: the price chart, when the company or the fund has no price history',
   },
   'calendar.failed': {
     status: 'error',

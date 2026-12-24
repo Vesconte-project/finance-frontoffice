@@ -11,10 +11,10 @@ import { asKnownOn, released } from '../known'
 import { timeOf } from '../series'
 import type { Connection, InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesPoint } from '../view'
 import { bankOf, POLICY_RATE, policyMonths, policyOn, stepsOf } from './banks'
-import { pageHref, stockHref } from './open'
+import { pageHref } from './open'
 import { SHORT_NAMES, countriesView, countryFigures, countryHref, inflationPath, type DollarYears, type OwnMarket } from './countries'
 import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRICE_ONLY, rangesFor, standing, trendOver as trend, WITH_DIVIDENDS } from './derive'
-import { inMoney as ofMoney } from './fund-views'
+import { inMoney as ofMoney } from './reader-money'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
 import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
@@ -278,7 +278,7 @@ export const marketFrame = remember((slug: CountrySlug, currency: string, date: 
     const members = alive.filter((item) => item.sector === sector).map((item) => ({
       key: item.code, name: item.name, weight: round(share(item), 2),
       change: gain([item]),
-      ...(item.kind ? { kind: item.kind, count: item.count } : { code: item.code, href: item.until ? undefined : stockHref(item.code) }),
+      ...(item.kind ? { kind: item.kind, count: item.count } : { code: item.code }),
     })).sort((a, b) => b.weight - a.weight)
     return { key: sector, name: sector, weight: round(members.reduce((sum, member) => sum + member.weight, 0), 2), change: gain(alive.filter((item) => item.sector === sector)), members }
   }).sort((a, b) => b.weight - a.weight)
@@ -374,7 +374,7 @@ export const outsideEarners = remember((slug: CountrySlug, choice: CountryChoice
   const all = outsideOn(slug, choice.known), rate = rateOf('USD', choice.currency)[lastDay(choice)]
   const largest = Math.max(...all.map((row) => row[6]))
   const rows = all.map(([code, name, kind, based, share, money, value]): OutsideCompany => ({
-    key: code, name, href: stockHref(code), sector: kind, based, share, money: Math.round(money * 1e9 * rate), value: Math.round(value * 1e9 * rate), size: round(value / largest, 4),
+    key: code, name, sector: kind, based, share, money: Math.round(money * 1e9 * rate), value: Math.round(value * 1e9 * rate), size: round(value / largest, 4),
   })).sort((a, b) => b.money - a.money)
   return { rows, sectors: [...new Set(all.map((row) => row[2]))].sort() }
 })
@@ -385,10 +385,10 @@ export const FREE_ROWS = 20
 export const companyList = remember((slug: CountrySlug, choice: CountryChoice, set: CompanySet, sector: string, sort: CompanySort): CompanyList => {
   const whole = marketValue(slug, choice.currency, choice.known), today = lastDay(choice), rate = rateOf('USD', choice.currency)[today]
   const based: ListedCompany[] = listedOn(slug, choice.known).map(([code, name, kind, weight, home, paid]) => ({
-    key: code, name, href: stockHref(code), sector: kind, value: (whole * weight) / 100, salesHere: home, dividendYield: paid, nextResults: resultsDay(slug, code, today),
+    key: code, name, sector: kind, value: (whole * weight) / 100, salesHere: home, dividendYield: paid, nextResults: resultsDay(slug, code, today),
   }))
   const outside: ListedCompany[] = outsideOn(slug, choice.known).map(([code, name, kind, country, share, , value, paid], index) => ({
-    key: code, name, href: stockHref(code), sector: kind, based: country, value: value * 1e9 * rate, salesHere: share, dividendYield: paid,
+    key: code, name, sector: kind, based: country, value: value * 1e9 * rate, salesHere: share, dividendYield: paid,
     nextResults: index % 6 === 5 ? null : weekdayOn(Number(today.slice(0, 4)) + 1, 2, 2 + ((index * 5) % 24)),
   }))
   // Two of them are listed elsewhere, and two from outside are listed here.
@@ -447,7 +447,7 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
     dates, regions: REGIONS, salesYear: known ? '2023' : '2025',
     earned: [
       { key: 'whole', name: slug === 'japan' ? 'These companies' : 'All companies', shares: whole, money: all, amounts: amountsOf(whole, all), whole: true },
-      ...sales.slice(0, 20).map((item): SplitRow => ({ key: item.code, name: item.name, href: stockHref(item.code), basis: item.sector, shares: item.shares, money: item.money, amounts: amountsOf(item.shares, item.money) })),
+      ...sales.slice(0, 20).map((item): SplitRow => ({ key: item.code, name: item.name, basis: item.sector, shares: item.shares, money: item.money, amounts: amountsOf(item.shares, item.money) })),
     ],
     concentration: { series: lines, ranges: rangesFor(lines, ['5Y', '10Y', 'All'], { unit: 'points', tone: 'neutral', decimals: 1 }) },
     owners: {
@@ -455,7 +455,7 @@ export const countryCompanies = remember((slug: CountrySlug, choice: CountryChoi
       rows: [
         { key: slug, name: 'Whole market', shares: heldOn(slug, known), whole: true },
         ...(beside ? [{ key: beside, name: BESIDE[beside].name, shares: heldOn(beside, known), whole: true }] : []),
-        ...named.slice(0, 5).map(([code, name]): SplitRow => ({ key: code, name, href: stockHref(code), shares: heldOn(code, known) })),
+        ...named.slice(0, 5).map(([code, name]): SplitRow => ({ key: code, name, shares: heldOn(code, known) })),
       ],
     },
   }
@@ -532,7 +532,7 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
     now: [
       { date: '2026-10-09', title: 'Credit rating raised', figure: 'A to A+' },
       { date: '2026-10-29', title: 'Policy rate cut', figure: rateMove('EUR', '2026-10-29'), href: pageHref('central-bank', 'european-central-bank') },
-      { date: '2026-11-16', title: 'Qa Hotéis do Algarve split', figure: '4 shares for 1', href: stockHref('QAHA') },
+      { date: '2026-11-16', title: 'Qa Hotéis do Algarve split', figure: '4 shares for 1' },
       { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027', href: pageHref('macro', 'portugal-public-debt') },
     ],
     before: [
@@ -542,7 +542,7 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
   },
   japan: {
     now: [
-      { date: '2026-09-28', title: 'Qa Test Systems moved up', figure: '1.2% to 1.6% of the market', href: stockHref('QATE') },
+      { date: '2026-09-28', title: 'Qa Test Systems moved up', figure: '1.2% to 1.6% of the market' },
       { date: '2026-10-30', title: 'Policy rate raised', figure: rateMove('JPY', '2026-10-30'), href: pageHref('central-bank', 'bank-of-japan') },
       { date: '2026-11-30', title: 'Spending package agreed', figure: '2.4% of output' },
       { date: '2026-12-14', title: 'Rating outlook raised', figure: 'Stable to positive' },
@@ -745,7 +745,7 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
     if (date >= from && date <= to) events.push({ key: `debt-${date}`, lane: 'debt', date, title: month % 2 ? '10-year bonds' : '5 and 15-year bonds', facts: [{ label: 'Up to', value: slug === 'portugal' ? '€1.25B' : '¥2.6T' }, { label: 'Last yield', value: last('tenYear') }], source: slug === 'portugal' ? 'Portuguese debt agency' : 'Ministry of Finance' })
   }
   for (const [date, title] of VOTES[slug][known ? 'before' : 'now']) events.push({ key: `vote-${date}`, lane: 'votes', date, title })
-  for (const [index, [code, name, , weight]] of listedOn(slug, known).slice(0, slug === 'japan' ? 12 : 9).entries()) events.push({ key: `results-${code}`, lane: 'results', date: resultsDay(slug, code, today), title: name, href: stockHref(code), major: index < 4, facts: [{ label: 'Share of the market', value: text(weight) }] })
+  for (const [index, [code, name, , weight]] of listedOn(slug, known).slice(0, slug === 'japan' ? 12 : 9).entries()) events.push({ key: `results-${code}`, lane: 'results', date: resultsDay(slug, code, today), title: name, major: index < 4, facts: [{ label: 'Share of the market', value: text(weight) }] })
   for (const [day, title] of CLOSED[slug]) {
     const date = `${day.startsWith('12') ? year : year + 1}-${day}`
     if (date >= from && date <= to) events.push({ key: `closed-${date}`, lane: 'closed', date, title })

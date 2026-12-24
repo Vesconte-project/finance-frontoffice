@@ -7,9 +7,9 @@ import { mount, serveComponent } from './fixtures/mount'
  */
 
 const items = [
-  { symbol: 'AAPL', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'AMZN', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
-  { symbol: 'AMD', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AAPL', kind: 'company', name: 'Alpha One', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AMZN', kind: 'company', name: 'Alpha Two', exchange: 'NASDAQ', hasSignals: true },
+  { id: 'AMD', kind: 'company', name: 'Alpha Three', exchange: 'NASDAQ', hasSignals: true },
 ]
 const PLACEHOLDER = 'Search a ticker or company…'
 

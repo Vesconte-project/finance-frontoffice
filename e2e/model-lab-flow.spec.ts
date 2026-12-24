@@ -15,8 +15,8 @@ test.beforeEach(async ({ page }) => {
       contentType: 'application/json',
       body: JSON.stringify({
         items: [
-          { symbol: 'AAPL', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true },
-          { symbol: 'MSFT', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true },
+          { id: 'AAPL', kind: 'company', name: 'Apple Inc.', exchange: 'NASDAQ', hasSignals: true },
+          { id: 'MSFT', kind: 'company', name: 'Microsoft Corp.', exchange: 'NASDAQ', hasSignals: true },
         ],
       }),
     })

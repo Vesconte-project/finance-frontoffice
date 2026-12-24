@@ -142,7 +142,7 @@ export function companyFiguresFixture({ figures: offered = 8 } = {}) {
 
 /** The companies as the site search lists them. */
 export const companyTickersFixture = () =>
-  COMPANIES.map(({ symbol, name, exchange }) => ({ symbol, name, exchange, hasSignals: false }))
+  COMPANIES.map(({ symbol, name, exchange }) => ({ id: symbol, kind: 'company', name, exchange, hasSignals: false }))
 
 export const isFixtureCompany = (symbol) => COMPANIES.some((company) => company.symbol === symbol)
 

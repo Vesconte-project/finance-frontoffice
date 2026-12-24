@@ -26,11 +26,8 @@ export const PRICE_CHANGE = { unit: 'percent', tone: 'price' } as const satisfie
 /** The same, where a holder is also paid: a change then says whether that is counted. */
 export const PRICE_ONLY = { ...PRICE_CHANGE, basis: 'price' } as const satisfies ChangeStyle
 export const WITH_DIVIDENDS = { ...PRICE_CHANGE, basis: 'with dividends' } as const satisfies ChangeStyle
-export const WITH_PAYOUTS = { ...PRICE_CHANGE, basis: 'with payouts' } as const satisfies ChangeStyle
 /** A yield or a policy rate: percentage points, no colour. */
 export const RATE_CHANGE = { unit: 'points', tone: 'neutral' } as const satisfies ChangeStyle
-/** A ratio such as price to earnings: the difference, with no unit. */
-export const RATIO_CHANGE = { unit: 'number', tone: 'neutral', decimals: 1 } as const satisfies ChangeStyle
 /** A statistic published to one decimal (inflation, unemployment). */
 export const STATISTIC_CHANGE = { unit: 'points', tone: 'neutral', decimals: 1 } as const satisfies ChangeStyle
 

@@ -52,6 +52,10 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
 /** A value in its unit, with a real minus sign ahead of any currency symbol. */
 export function formatInstrumentValue(value: number, unit: InstrumentUnit, short = false): string {
   const text = magnitude(Math.abs(value), unit, short)
+  if (unit.kind === 'percent' && unit.part && value !== 0 && !/[1-9]/.test(text)) {
+    const least = `${decimals(10 ** -(unit.decimals ?? 1), unit.decimals ?? 1)}%`
+    return value > 0 ? `<${least}` : `>${MINUS}${least}`
+  }
   return value < 0 && /[1-9]/.test(text) ? `${MINUS}${text}` : text
 }
 

@@ -21,8 +21,9 @@ import {
   atlasOverviewFixture,
   atlasZoneFixture,
   MEMBERS,
-  tickerIndexFixture,
+  instrumentIndexFixture,
 } from '../e2e/fixtures/market-atlas.mjs'
+import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
   compareFixture,
   influenceFixture,
@@ -351,9 +352,17 @@ const server = createServer((request, response) => {
 
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
-  if (path === '/v1/tickers/index') {
-    const index = tickerIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map((item) => ({ ...item, exchange: 'FIXTURE', hasSignals: false }))] })
+  if (path === '/v1/instruments/index') {
+    const index = instrumentIndexFixture()
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows()] })
+    return
+  }
+
+  // Invented funds, whole (e2e/fixtures/instrument-funds.mjs).
+  const fund = instrumentFundFixture(path, url.searchParams)
+  if (fund) {
+    for (const [name, value] of Object.entries(fund.headers ?? {})) response.setHeader(name, value)
+    send(response, fund.status, fund.body)
     return
   }
 

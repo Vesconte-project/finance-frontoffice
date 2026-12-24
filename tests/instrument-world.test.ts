@@ -9,8 +9,6 @@ import { countriesView, countryFigures } from '../lib/instruments/examples/count
 import * as credit from '../lib/instruments/examples/credit'
 import * as crypto from '../lib/instruments/examples/crypto'
 import * as currency from '../lib/instruments/examples/currency'
-import * as fund from '../lib/instruments/examples/fund'
-import * as bondFund from '../lib/instruments/examples/fund-bond'
 import * as indexFund from '../lib/instruments/examples/index-fund'
 import { besideMarket, FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
 import * as macro from '../lib/instruments/examples/macro'
@@ -18,7 +16,6 @@ import { OPEN_PAGES } from '../lib/instruments/examples/open'
 import * as gallery from '../lib/instruments/examples/shell'
 import { EXAMPLE_ROWS } from '../lib/instruments/examples/search'
 import * as yields from '../lib/instruments/examples/yields'
-import type { PageKind } from '../lib/instruments/href'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { surfaceOf } from '../lib/surfaces'
 import { examplePages } from './fixtures/example-pages'
@@ -37,7 +34,7 @@ const countryPages = (slug: 'portugal' | 'japan', money: string) => {
 }
 const euro = currency.euroOverview('USD'), rates = currency.euroRates('USD'), oil = commodity.oilOverview('WTI')
 const PAGES: Record<string, object> = {
-  fund: { ...fund }, 'bond fund': { ...bondFund }, index: { ...indexFund }, inflation: { ...macro }, 'central bank': { ...centralBank }, bitcoin: { ...crypto }, yields: { ...yields }, credit: { ...credit }, gallery: { ...gallery },
+  index: { ...indexFund }, inflation: { ...macro }, 'central bank': { ...centralBank }, bitcoin: { ...crypto }, yields: { ...yields }, credit: { ...credit }, gallery: { ...gallery },
   euro: { ...currency, euro, rates }, commodity: { ...commodity, oil }, portugal: countryPages('portugal', 'EUR'), japan: countryPages('japan', 'JPY'),
   countries: countriesView('USD', country.OWN_MARKETS, country.dollarYears('USD')),
 }
@@ -56,15 +53,16 @@ for (const [page, value] of Object.entries(PAGES)) {
   walk(value)
 }
 
-/** The instrument an address opens. A fund stands at its ticker, which companies share: the caller asks whether it is one. */
-function instrumentAt(href: string): { kind: PageKind; slug: string; tab?: string } | null {
+type Kind = keyof typeof OPEN_PAGES
+/** The instrument an address opens; a company's or a fund's is none, for both are real and these pages are invented. */
+function instrumentAt(href: string): { kind: Kind; slug: string; tab?: string } | null {
   const [place, slug, tab] = new URL(href, 'https://example.com').pathname.slice(1).split('/')
-  const kind = (Object.keys(OPEN_PAGES) as PageKind[]).find((key) => INSTRUMENT_KINDS[key].basePath === `/${place}`)
-  return kind && slug ? { kind, slug: kind === 'fund' ? slug.toLowerCase() : slug, tab } : null
+  const kind = (Object.keys(OPEN_PAGES) as Kind[]).find((key) => INSTRUMENT_KINDS[key].basePath === `/${place}`)
+  return kind && slug ? { kind, slug, tab } : null
 }
 
 test('a link on an example page opens a page that exists, on a tab it draws', () => {
-  const drawn = examplePages(), kinds = Object.keys(OPEN_PAGES) as PageKind[]
+  const drawn = examplePages(), kinds = Object.keys(OPEN_PAGES) as Kind[]
   for (const kind of kinds) {
     const { pages = {}, onlyExamples = false } = drawn[kind] ?? {}
     // Every example page can be linked to. A page in the list that is no example is a real one, so its kind reads more than its examples.
@@ -77,8 +75,9 @@ test('a link on an example page opens a page that exists, on a tab it draws', ()
     links += 1
     assert.equal(surfaceOf(node.href), 'public', `${page}: ${node.href}`)
     const at = instrumentAt(node.href)
+    // An invented company or fund has no page, so its name is never a link.
+    assert.doesNotMatch(node.href, /^\/stocks\//, page)
     if (!at) continue
-    // An invented company has no page, so its name is never a link.
     assert.ok(OPEN_PAGES[at.kind].includes(at.slug), `${page} links to ${node.href}, which does not exist`)
     const tabs = drawn[at.kind]?.pages[at.slug] ?? INSTRUMENT_KINDS[at.kind].tabs.map(({ key }) => key)
     if (at.tab) assert.ok(tabs.includes(at.tab), `${page} links to ${node.href}, a tab that does not open`)
@@ -156,9 +155,9 @@ test('the search and the pages call one thing by one name', () => {
     if (found) say(found.code, found.name, page)
     if (typeof node.name !== 'string') continue
     const at = typeof node.href === 'string' ? instrumentAt(node.href) : null
-    if (at && !at.tab && at.kind === node.kind && at.kind !== 'fund') say(`${at.kind}:${at.slug}`, node.name, page)
+    if (at && !at.tab && at.kind === node.kind) say(`${at.kind}:${at.slug}`, node.name, page)
   }
-  for (const [id, identity] of [['macro:us-inflation', macro.INFLATION_IDENTITY], ['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY], ['fund', fund.QAWLD.identity]] as const) say(id === 'fund' ? 'QAWLD' : id, identity.name, 'its page')
+  for (const [id, identity] of [['macro:us-inflation', macro.INFLATION_IDENTITY], ['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY]] as const) say(id, identity.name, 'its page')
   for (const { kind, id } of [...EXAMPLE_ROWS, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
   let compared = 0
   const wrong: string[] = []
@@ -241,9 +240,9 @@ test('a market has one return on every page, and the world lies between its part
     for (const [key, own] of [['japan', marketIn('japan', money)], ['us', besideMarket('united-states', money)], ['world', besideMarket('world', money)]] as const) assert.ok(Math.abs(end(key) - since(own, from)) < 0.02, `${key} ${money} ${range}: ${end(key)}, ${since(own, from)}`)
   }
   for (const from of ['2007-03-01', '2016-12-19', '2021-12-20', '2025-12-18']) assert.ok(Math.abs(since(FUND_PRICE, from) - since(besideMarket('world', 'USD'), from)) < 0.001)
-  // Beside a country, with dividends, the world is what the fund returned.
+  // Beside a country, with dividends, the world is what the fund of the gallery returned.
   const from = '2025-12-18', window = country.returnWindow('japan', { currency: 'USD', beside: 'world', known: null }, from, '2026-12-18')
-  const fundYear = fund.QAWLD.study.USD.ranges.find((range) => range.key === '1Y')!.changes.find((change) => change.series === 'return')!.value
+  const fundYear = since(gallery.FUND.series.find((line) => line.key === 'return')!.points, from)
   assert.ok(Math.abs(window.range.changes.find((change) => change.series === 'beside')!.value - fundYear) < 0.03)
 })
 
@@ -259,8 +258,7 @@ test('prices agree', () => {
   const euroDay = currency.EURO_IDENTITY.value!, galleryEuro = gallery.EURO.identity.value
   agree('the euro', [['euro', euroDay.date, euroDay.value], ['gallery', galleryEuro.date, galleryEuro.value], ...every('gallery', gallery.EURO.series[0].points)])
   agree('oil', [['commodity', commodity.OIL_IDENTITY.value!.date, commodity.OIL_IDENTITY.value!.value], ...every('gallery', gallery.OIL.series[0].points), ...every('drivers', oil.drivers.price.series[0].points)])
-  agree('the fund', [['fund', fund.QAWLD.identity.value!.date, fund.QAWLD.identity.value!.value], ...every('gallery', gallery.FUND.series.find((line) => line.key === 'price')!.points)])
-  agree('its change on the day', [['fund', '2026-12-18', fund.QAWLD.identity.change!.value], ['gallery', '2026-12-18', gallery.FUND.identity.change!.value]])
+  agree('the fund', [['band', gallery.FUND.identity.value!.date, gallery.FUND.identity.value!.value], ...every('gallery', gallery.FUND.series.find((line) => line.key === 'price')!.points)])
 })
 
 test('the same day has the same date and the same forecast', () => {

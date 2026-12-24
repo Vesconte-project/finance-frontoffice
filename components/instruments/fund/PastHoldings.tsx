@@ -13,7 +13,7 @@ export default function PastHoldings({ groupings }: { groupings: readonly DatedG
   const shown = groupings.find((item) => item.key === by)!
   return (
     <div className={styles.root}>
-      <DatedBars key={by} ariaLabel="Largest holdings" unit={{ kind: 'percent', decimals: 2 }} frames={shown.frames} dateLabel="Date" date={date} onDateChange={setDate} />
+      <DatedBars key={by} ariaLabel="Largest holdings" unit={{ kind: 'percent', decimals: 2, part: true }} frames={shown.frames} dateLabel="Date" date={date} onDateChange={setDate} />
       <ChoiceRow><ChoiceControl options={groupings} value={by} onChange={setBy} label="By" analyticsId="fund_past_by" /></ChoiceRow>
     </div>
   )
