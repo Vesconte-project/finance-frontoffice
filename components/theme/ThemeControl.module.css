@@ -19,6 +19,13 @@
   font-size: 12px;
 }
 
+/* The three words say what it is, and the group keeps its name for a screen reader. */
+@media (max-width: 47.99rem) {
+  .compact .label {
+    display: none;
+  }
+}
+
 /* The option before the choice is known: the control's own box, with nothing to press. */
 .pending {
   display: inline-flex;

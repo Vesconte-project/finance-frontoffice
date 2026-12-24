@@ -208,9 +208,9 @@ export function Finding({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** What happened to the whole form, read politely inside the dialog: outside it nothing is read while it is open. */
-export function Said({ children }: { children?: ReactNode }) {
+export function Said({ id, children }: { id?: string; children?: ReactNode }) {
   return (
-    <div role="status" aria-live="polite" className={styles.said} data-account-said-here="">
+    <div id={id} role="status" aria-live="polite" className={styles.said} data-account-said-here="">
       {children ? (
         <p className={styles.finding}>
           <CircleAlert size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -221,12 +221,13 @@ export function Said({ children }: { children?: ReactNode }) {
   )
 }
 
-export function SubmitButton({ ref, pending, busyLabel, children }: { ref?: Ref<HTMLButtonElement>; pending: boolean; busyLabel: string; children: ReactNode }) {
+export function SubmitButton({ ref, describedBy, pending, busyLabel, children }: { ref?: Ref<HTMLButtonElement>; describedBy?: string; pending: boolean; busyLabel: string; children: ReactNode }) {
   return (
     <button
       ref={ref}
       type="submit"
       className={cn(buttonClass({ variant: 'primary', size: 'md' }), styles.submit)}
+      aria-describedby={describedBy}
       aria-disabled={pending || undefined}
       aria-busy={pending || undefined}
     >

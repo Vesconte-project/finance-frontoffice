@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react'
 import type { AccountActions, AccountEmail, AccountPerson, ActionRefusal, ActionResult } from '@/lib/account/model'
 import { ACCOUNT_COPY, fillCopy } from '@/lib/account/copy'
 import { CODE_LENGTH, codeDigits, emailOptions, emailProblem, findEmail } from '@/lib/account/facts'
@@ -108,8 +108,9 @@ function EmailChangeSheet({ sheet, returnFocusRef, person, actions }: Opened & P
 function PrimaryStep({ sheet, returnFocusRef, sentTo, refused, actions }: Opened & Readonly<{ sentTo: SentTo; refused: ActionRefusal; actions: Pick<AccountActions, 'makePrimary'> }>) {
   const action = useSheetAction(sheet, refusalError(refused))
   const buttonRef = useRef<HTMLButtonElement>(null)
+  const saidId = useId()
 
-  // The code's field had the focus and is gone.
+  // The code's field had the focus and is gone. The button is described by what was refused: a line born with its words is not always read.
   useEffect(() => {
     buttonRef.current?.focus()
   }, [])
@@ -122,8 +123,8 @@ function PrimaryStep({ sheet, returnFocusRef, sentTo, refused, actions }: Opened
 
   return (
     <FormSheet name="email-primary" sheet={sheet} attempt={action.attempt} returnFocusRef={returnFocusRef} initialFocusRef={buttonRef} title={copy.verified} mark={<Steps now={2} />} subject={<span className={styles.address}>{sentTo.address}</span>} onSubmit={() => void submit()}>
-      <Said>{action.error?.message}</Said>
-      <SubmitButton ref={buttonRef} pending={action.pending} busyLabel={copy.makingPrimary}>{copy.makePrimary}</SubmitButton>
+      <Said id={saidId}>{action.error?.message}</Said>
+      <SubmitButton ref={buttonRef} describedBy={action.error ? saidId : undefined} pending={action.pending} busyLabel={copy.makingPrimary}>{copy.makePrimary}</SubmitButton>
     </FormSheet>
   )
 }
@@ -141,16 +142,17 @@ function AddressStep({ sheet, returnFocusRef, person, actions, name, title, use,
   const addressRef = useRef<HTMLInputElement>(null)
   const wrong = action.error?.field === 'email' ? action.error.message : null
   // The address typed so far is one of the account's own and needs no code: the button and the line say so.
-  const [ready, setReady] = useState(false)
+  const [typed, setTyped] = useState('')
   const verifiedAs = (address: string) => {
     const known = findEmail(person, address)
-    return known?.verified && !known.primary ? known.id : null
+    return use && known?.verified && !known.primary ? known.id : null
   }
+  const ready = verifiedAs(typed) !== null
 
   async function send() {
     const address = addressRef.current?.value.trim() ?? ''
     const known = findEmail(person, address)
-    const usable = use ? verifiedAs(address) : null
+    const usable = verifiedAs(address)
     if (use && usable) {
       const outcome = await action.run(() => use(usable), { said: copy.madePrimary, saved: { topic: 'email', id: usable } })
       if (outcome === 'done') sheet.close()
@@ -160,7 +162,8 @@ function AddressStep({ sheet, returnFocusRef, person, actions, name, title, use,
       }
       return
     }
-    const problem = emailProblem(address, person)
+    // The primary address itself is no change, verified or not.
+    const problem = use && known?.primary ? copy.alreadyYours : emailProblem(address, person)
     if (problem) {
       action.refuse('email', problem)
       addressRef.current?.focus()
@@ -187,7 +190,7 @@ function AddressStep({ sheet, returnFocusRef, person, actions, name, title, use,
 
   return (
     <FormSheet name={name} sheet={sheet} attempt={action.attempt} returnFocusRef={returnFocusRef} initialFocusRef={addressRef} title={title} mark={<Steps now={1} />} onSubmit={() => void send()}>
-      <Field ref={addressRef} label={copy.address} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required busy={action.pending} error={wrong} help={ready ? copy.noCode : copy.addressHelp} onChange={(event) => { setReady(Boolean(use && verifiedAs(event.target.value))); if (action.error) action.reset() }} />
+      <Field ref={addressRef} label={copy.address} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} required busy={action.pending} error={wrong} help={ready ? copy.noCode : copy.addressHelp} onChange={(event) => { setTyped(event.target.value); if (action.error) action.reset() }} />
       <Said>{wrong ? null : action.error?.message}</Said>
       <SubmitButton pending={action.pending} busyLabel={ready ? copy.makingPrimary : copy.sending}>{ready ? copy.makePrimary : copy.sendCode}</SubmitButton>
     </FormSheet>
@@ -324,10 +327,10 @@ function CodeStep({ sheet, returnFocusRef, title, step, id, address, send, verif
         <button
           type="button"
           className={styles.text}
-          aria-disabled={sending.pending || waiting || undefined}
+          aria-disabled={sending.pending || check.pending || waiting || undefined}
           aria-busy={sending.pending || undefined}
           onClick={() => {
-            if (!sending.pending && !waiting) void sendCode(true)
+            if (!sending.pending && !check.pending && !waiting) void sendCode(true)
           }}
         >
           {copy.again}

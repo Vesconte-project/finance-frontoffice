@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { ACCOUNT_COPY } from '../lib/account/copy'
 import { clerkAccount, type AccountService, type ClerkAddress, type ClerkSession, type ClerkUser } from '../lib/account/clerk-actions'
 import type { AccountDevice, Read } from '../lib/account/model'
 
@@ -252,6 +253,18 @@ test('an address is added, sent a code and verified; one still waiting is not ad
   // Verified in another window: what the reader wanted.
   now.refuse.verify = refusal('verification_already_verified', 400)
   assert.deepEqual(await actions.verifyEmail('idn_2', '424242'), OK)
+})
+
+test('a code asked for an address verified meanwhile says so, and the account is read again', async () => {
+  const { now, actions } = stand()
+  now.rows.push({ id: 'idn_2', address: 'new@example.com', verified: false })
+  await now.user!.reload()
+  now.rows[1].verified = true
+  now.calls.length = 0
+  now.refuse.code = refusal('verification_already_verified', 400)
+  assert.deepEqual(await actions.sendCode('idn_2'), { ok: false, reason: 'field', field: 'email', message: ACCOUNT_COPY.email.noCode })
+  assert.deepEqual(now.calls, ['code idn_2', 'reload'])
+  assert.equal(now.user!.emailAddresses[1].verification?.status, 'verified')
 })
 
 test('the password honours the choice about the other devices, and the list is read again', async () => {

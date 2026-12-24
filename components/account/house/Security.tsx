@@ -91,7 +91,7 @@ function WaysIn({ person, signIn, options, facts, actions }: Pick<AccountModel, 
       </ul>
       <dl className={cn(rows.rows, rows.last)}>
         {facts.map((fact) => (
-          <div key={fact.key} className={rows.row}>
+          <div key={fact.key} className={rows.row} data-verbs="beside">
             <div className={rows.words}>
               <dt className={rows.name}>{fact.label}</dt>
               <dd className={cn(rows.note, fact.key === 'google' && fact.active && rows.address, fact.key === 'google' && signIn.google && !fact.active && rows.waits)}>

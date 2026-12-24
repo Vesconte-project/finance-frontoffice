@@ -230,3 +230,17 @@ test('no control in the footer where the account page has its own', async ({ pag
   await expect(page.locator('.site-footer')).toBeVisible()
   await expect(page.locator('.site-footer [data-theme-control]')).toHaveCount(0)
 })
+
+test('the footer is no taller for having the control: every page keeps its length', async ({ page }) => {
+  await page.goto('/faq', { waitUntil: 'load' })
+  await expect(footerControl(page)).toBeVisible()
+  const control = page.locator('.site-footer [data-theme-control]')
+  for (const width of [360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    const height = () => page.locator('.site-footer').evaluate((footer) => footer.getBoundingClientRect().height)
+    await control.evaluate((node: HTMLElement) => { node.style.display = 'none' })
+    const without = await height()
+    await control.evaluate((node: HTMLElement) => { node.style.display = '' })
+    expect(await height(), `${width} px`).toBeCloseTo(without, 0)
+  }
+})

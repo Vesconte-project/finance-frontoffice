@@ -11,6 +11,7 @@
  * - Without a connection it answers a change as if it had been made (it only logs a warning), so
  *   the connection is checked on both sides of every change.
  */
+import { ACCOUNT_COPY } from './copy'
 import { accountDevices, actionRefusal, googleAccount, isOpenSession, refusalCode, type ClerkDevice, type ClerkEmail, type ClerkExternalAccount, type ClerkPerson } from './clerk-model'
 import type { AccountActions, AccountDevice, ActionField, ActionRefusal, ActionResult, AddEmailResult, Read } from './model'
 
@@ -187,7 +188,19 @@ export function clerkAccount(service: AccountService): ClerkAccount {
 
   /* ---------- Emails ---------- */
 
-  const sendCode = (emailId: string) => change(() => address(emailId).prepareVerification({ strategy: 'email_code' }), 'code')
+  async function sendCode(emailId: string): Promise<ActionResult> {
+    let verified = false
+    const result = await change(async () => {
+      try {
+        await address(emailId).prepareVerification({ strategy: 'email_code' })
+      } catch (error) {
+        // Verified already, and the page did not know: the read that follows tells it.
+        if (refusalCode(error) !== 'verification_already_verified') throw error
+        verified = true
+      }
+    }, 'code')
+    return result.ok && verified ? { ok: false, reason: 'field', field: 'email', message: ACCOUNT_COPY.email.noCode } : result
+  }
 
   async function addEmail(typed: string): Promise<AddEmailResult> {
     const wanted = typed.trim()

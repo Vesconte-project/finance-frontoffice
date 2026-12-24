@@ -158,6 +158,12 @@ test('Change email puts a new address in the primary one’s place, and keeps th
   await emails.filter({ hasText: 'ada.new@example.com' }).getByRole('button', { name: /^Make primary/ }).click()
   await expect(emails.filter({ has: change })).toContainText('ada.new@example.com')
   await expect(change).toBeFocused()
+
+  // The primary address itself is no change.
+  await change.click()
+  await dialog.getByLabel('Email address').fill('ada.new@example.com')
+  await dialog.getByRole('button', { name: 'Send code' }).click()
+  await expect(dialog).toContainText('This address is already on your account.')
 })
 
 test('an address that verified and was refused as primary asks for that alone, with no second code', async ({ page }) => {
@@ -177,6 +183,7 @@ test('an address that verified and was refused as primary asks for that alone, w
   await expect(dialog.getByRole('button', { name: 'Send again' })).toHaveCount(0)
   const again = dialog.getByRole('button', { name: 'Make primary' })
   await expect(again).toBeFocused()
+  await expect(again).toHaveAccessibleDescription('It didn’t go through. Try again.')
 
   await again.click()
   await expect(dialog).toHaveCount(0)

@@ -124,4 +124,14 @@
   .row[data-verbs='under'] [data-look='text'] {
     justify-content: flex-start;
   }
+
+  /* A verb stays beside its words while both fit, and goes under them with larger text. */
+  .row[data-verbs='beside'] {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .row[data-verbs='beside'] > .words {
+    flex: 1 1 6.5rem;
+  }
 }
