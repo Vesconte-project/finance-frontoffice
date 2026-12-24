@@ -379,12 +379,14 @@ function finish<T>(work: Generator<void, T>): T {
 /** The radius a dot is drawn with in the room it has. */
 export const dotRadius = (pitch: number) => pitch * (pitch < 1.9 ? 0.47 : 0.4)
 
-/** The company, by its place in the list, whose dot is nearest a point and no further than `reach`. */
-export function seatNear({ seats }: Pick<Cloud, 'seats'>, x: number, y: number, reach: number): number | null {
+/** The company, by its place in the list, whose dot is nearest a point and no further than `reach`: any of them, or one of `among`. */
+export function seatNear({ seats }: Pick<Cloud, 'seats'>, x: number, y: number, reach: number, among: Iterable<number> = seats.keys()): number | null {
   let nearest: number | null = null
   let least = reach * reach
-  for (const [place, [seatX, seatY]] of seats) {
-    const far = (seatX - x) ** 2 + (seatY - y) ** 2
+  for (const place of among) {
+    const seat = seats.get(place)
+    if (!seat) continue
+    const far = (seat[0] - x) ** 2 + (seat[1] - y) ** 2
     if (far >= least) continue
     least = far
     nearest = place

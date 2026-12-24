@@ -93,6 +93,9 @@ test('a point reads the nearest company, and none beyond its reach', () => {
   assert.equal(seatNear({ seats }, 12, 10, 9), 4)
   assert.equal(seatNear({ seats }, 14, 10, 9), 7)
   assert.equal(seatNear({ seats }, 40, 10, 9), null)
+  // Among some companies only, and one of them without the figure.
+  assert.equal(seatNear({ seats }, 12, 10, 9, [7, 8]), 7)
+  assert.equal(seatNear({ seats }, 12, 10, 9, []), null)
 })
 
 test('labels of a narrow scale keep more air where they can, and zero its place', () => {

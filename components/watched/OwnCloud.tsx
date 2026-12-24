@@ -4,7 +4,7 @@ import type { DrawnCloud } from '@/components/companies/fly-clouds'
 import type { Tone } from '@/components/companies/draw-cloud'
 import { useDrawing } from '@/components/companies/shared'
 import { useSignal } from '@/components/companies/signal'
-import type { Cloud, OwnDots } from '@/lib/companies/cloud'
+import { seatNear, type Cloud, type OwnDots } from '@/lib/companies/cloud'
 import { valueOf, type FigureKey } from '@/lib/companies/contract'
 import { writeFigure } from '@/lib/companies/format'
 import type { StemLabel } from '@/lib/watched/scale'
@@ -13,17 +13,6 @@ import styles from './OwnCloud.module.css'
 
 /** How near the pointer has to come to one of the reader's dots. */
 const NEAR_PX = 14
-
-/** The reader's company nearest the pointer in a cloud, by its place. */
-function dotAt({ plot, cloud, own }: DrawnCloud, { clientX, clientY }: PointerEvent): number | null {
-  const { left, top } = plot.getBoundingClientRect()
-  const away = (own?.places ?? []).flatMap((place) => {
-    const seat = cloud.seats.get(place)
-    return seat ? [{ place, by: Math.hypot(left + seat[0] - clientX, top + seat[1] - clientY) }] : []
-  })
-  const nearest = away.sort((a, b) => a.by - b.by)[0]
-  return nearest && nearest.by < NEAR_PX ? nearest.place : null
-}
 
 type Over = { place: number; seat: readonly [number, number]; width: number }
 
@@ -43,12 +32,13 @@ export function usePointing(figure: FigureKey, { registers }: { /** This cloud i
     onDrawn,
     handlers: {
       onPointerMove(event: PointerEvent) {
-        const cloud = here.current
-        if (event.pointerType === 'touch' || isHeld() || !cloud) return
-        const place = dotAt(cloud, event)
+        if (event.pointerType === 'touch' || isHeld() || !here.current) return
+        const { cloud, own, plot } = here.current
+        const { left, top } = plot.getBoundingClientRect()
+        const place = seatNear(cloud, event.clientX - left, event.clientY - top, NEAR_PX, own?.places ?? [])
         if (place === (over?.place ?? null)) return
         pointed.set(place)
-        setOver(place === null ? null : { place, seat: cloud.cloud.seats.get(place)!, width: cloud.plot.clientWidth })
+        setOver(place === null ? null : { place, seat: cloud.seats.get(place)!, width: plot.clientWidth })
       },
       onPointerLeave() {
         if (over) pointed.set(null)
