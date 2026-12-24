@@ -557,4 +557,18 @@ test.describe('on a phone', () => {
     await row(page, 'QSLS').scrollIntoViewIfNeeded()
     await expect(page.locator('[data-column="priceToEarnings"]')).toBeInViewport()
   })
+
+  test('the names of the columns are drawn as fixed at the top as soon as they are, without another scroll', async ({ page }) => {
+    await page.route('**/api/watchlist', (route) => route.fulfill({ json: { ok: true } }))
+    await openWatchlist(page, { viewport: PHONE, still: false })
+    await order(page, 'Your ranking').tap()
+    await row(page, 'QNTH').getByRole('button').first().tap()
+    await button(page, 'Remove from watchlist: Netherquay Homes').tap()
+    await button(page, 'Undo').tap()
+    await expect(row(page, 'QNTH')).toBeVisible()
+    const heading = page.locator('[data-list-heading]')
+    await expect.poll(() => heading.evaluate((one) => one.getBoundingClientRect().top)).toBe(0)
+    await expect(page.locator('[data-watchlist-stage] [data-stuck]')).toHaveCount(1)
+    await expect(heading).not.toHaveCSS('box-shadow', 'none')
+  })
 })
