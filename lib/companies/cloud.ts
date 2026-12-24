@@ -206,14 +206,28 @@ const MOST_MOVED = 2
 
 export type Clouds = ReturnType<typeof cloudsOf>
 
-/** The clouds of one answer, each worked out once for each size asked. */
+/** More sizes than the page draws at once; a window being resized asks for a new one at every pixel. */
+const SIZES_KEPT = 12
+
+type Sized = { clouds: Map<string, Cloud>; pitches: Map<string, number> }
+
+/** The clouds of one answer, each worked out once for each size in use. */
 export function cloudsOf(figures: readonly Figure[], values: Readonly<Record<string, readonly (number | null)[]>>) {
-  const clouds = new Map<string, Cloud>()
-  const pitches = new Map<string, number>()
+  /** By size, the one asked for last at the end. */
+  const sizes = new Map<string, Sized>()
   const byKey = new Map(figures.map((figure) => [figure.key, figure]))
 
-  const seated = (key: FigureKey, width: number, height: number, pitch: number): Cloud => {
-    const id = [key, width, height, pitch].join()
+  function sized(width: number, height: number): Sized {
+    const id = [width, height].join()
+    const size = sizes.get(id) ?? { clouds: new Map(), pitches: new Map() }
+    sizes.delete(id)
+    sizes.set(id, size)
+    if (sizes.size > SIZES_KEPT) sizes.delete(sizes.keys().next().value!)
+    return size
+  }
+
+  const seated = ({ clouds }: Sized, key: FigureKey, width: number, height: number, pitch: number): Cloud => {
+    const id = [key, pitch].join()
     const known = clouds.get(id)
     if (known) return known
     const cloud = seatCloud(byKey.get(key)!, values[key]!, width, height, pitch)
@@ -222,33 +236,29 @@ export function cloudsOf(figures: readonly Figure[], values: Readonly<Record<str
   }
 
   /** The largest dot with which every cloud drawn together keeps its companies at their values. */
-  const pitchFor = (keys: readonly FigureKey[], width: number, height: number): number => {
-    const id = [...keys, width, height].join()
-    const known = pitches.get(id)
+  const pitchFor = (size: Sized, keys: readonly FigureKey[], width: number, height: number): number => {
+    const id = keys.join()
+    const known = size.pitches.get(id)
     if (known) return known
     const top = width > WIDE ? LARGEST_PITCH.wide : LARGEST_PITCH.narrow
-    const size = (step: number) => Number((top - step * 0.1).toFixed(1))
+    const pitchAt = (step: number) => Number((top - step * 0.1).toFixed(1))
     let low = 0
     let high = Math.round((top - SMALLEST_PITCH) * 10)
     while (low < high) {
       const middle = (low + high) >> 1
-      if (keys.every((key) => seated(key, width, height, size(middle)).moved <= MOST_MOVED)) high = middle
+      if (keys.every((key) => seated(size, key, width, height, pitchAt(middle)).moved <= MOST_MOVED)) high = middle
       else low = middle + 1
     }
-    pitches.set(id, size(low))
-    return size(low)
+    size.pitches.set(id, pitchAt(low))
+    return pitchAt(low)
   }
 
   return {
     /** One cloud, with the size of dot that `together` can share. */
     cloud(key: FigureKey, width: number, height: number, together: readonly FigureKey[] = [key]) {
-      const pitch = pitchFor(together, width, height)
-      return { ...seated(key, width, height, pitch), pitch }
-    },
-    /** After a change of width the old sizes are not asked again. */
-    forget() {
-      clouds.clear()
-      pitches.clear()
+      const size = sized(width, height)
+      const pitch = pitchFor(size, together, width, height)
+      return { ...seated(size, key, width, height, pitch), pitch }
     },
   }
 }

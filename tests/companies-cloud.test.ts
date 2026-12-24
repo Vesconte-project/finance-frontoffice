@@ -34,6 +34,17 @@ test('one dot for each company that has the figure, inside the drawing, and none
   }
 })
 
+test('a size in use is worked out once, and those a resize left behind are forgotten', () => {
+  const clouds = cloudsOf([figure('netMargin', -0.15, 0.3)], { netMargin: spread(0.05, 0.08) })
+  const at = (width: number) => clouds.cloud('netMargin', width, 40).seats
+  const [first, column] = [at(100), at(300)]
+  for (let width = 101; width < 140; width += 1) {
+    at(width)
+    assert.equal(at(300), column, 'the size still drawn stays')
+  }
+  assert.notEqual(at(100), first, 'one that nobody asked for again is worked out anew')
+})
+
 test('dots do not cover each other, and stand at their value', () => {
   const values = spread(0.05, 0.08)
   const scale = figure('netMargin', -0.15, 0.3)
