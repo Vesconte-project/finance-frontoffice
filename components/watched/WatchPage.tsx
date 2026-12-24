@@ -76,6 +76,7 @@ export default function WatchPage({ list, readAt, drawing, failed }: {
     })
   }, [page, runtime, still])
   useLayoutEffect(() => page.meet(catalogue), [catalogue, page])
+  useEffect(() => years.stop, [years])
   useEffect(() => pointed.subscribe(() => boardRef.current?.toggleAttribute('data-pointing', pointed.get() !== null)), [pointed])
   useListPosition(boardRef)
 
