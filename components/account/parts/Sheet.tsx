@@ -119,22 +119,28 @@ type FormSheetProps = Omit<FrameProps, 'labelledBy' | 'describedBy'> & Readonly<
   title: string
   /** What the form is about, in the reader's own words: the address, the provider. */
   subject?: ReactNode
+  /** What the reader must know before they answer. It is the dialog's own words, so it is read with the title. */
+  lead?: string
   /** Drawn before the title: the two-step mark of an added email. */
   mark?: ReactNode
+  /** A dialog with more to read than to fill in starts at its title: a phone scrolls to whatever has the focus. */
+  startsAtTitle?: boolean
   onSubmit: () => void
 }>
 
 /** A form in a dialog: title, fields, one action the width of the form. The dialog's own ✕ closes it. */
-export function FormSheet({ title, subject, mark, onSubmit, children, ...frame }: FormSheetProps) {
+export function FormSheet({ title, subject, lead, mark, startsAtTitle = false, initialFocusRef, onSubmit, children, ...frame }: FormSheetProps) {
   const id = useId()
+  const titleRef = useRef<HTMLHeadingElement>(null)
   return (
-    <Frame {...frame} labelledBy={`${id}-title`} describedBy={subject ? `${id}-subject` : undefined}>
+    <Frame {...frame} initialFocusRef={startsAtTitle ? titleRef : initialFocusRef} labelledBy={`${id}-title`} describedBy={lead ? `${id}-lead` : subject ? `${id}-subject` : undefined}>
       <div className={styles.sheet}>
         <header className={styles.head}>
           {mark}
-          <h2 id={`${id}-title`} className={styles.title}>{title}</h2>
+          <h2 ref={titleRef} id={`${id}-title`} className={styles.title} tabIndex={startsAtTitle ? -1 : undefined}>{title}</h2>
           {subject ? <p id={`${id}-subject`} className={styles.subject}>{subject}</p> : null}
         </header>
+        {lead ? <p id={`${id}-lead`} className={styles.lead}>{lead}</p> : null}
         <form
           className={styles.form}
           noValidate

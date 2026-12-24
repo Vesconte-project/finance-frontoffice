@@ -6,7 +6,8 @@ const ACCOUNT_ID = /^user_[A-Za-z0-9]+$/
 
 /*
  * The account page's "Request deletion": an email to support naming the
- * account, in place of Clerk's self-serve delete (founder FV-21, 2026-12-01).
+ * account, for a backend that does not delete accounts yet and for whoever it
+ * refuses (founder FV-21, FV-126). Everyone else asks on the page itself.
  * Only the account ID goes in it; the sender's address names the reader.
  */
 export function accountDeletionRequest(accountId: string | null | undefined) {

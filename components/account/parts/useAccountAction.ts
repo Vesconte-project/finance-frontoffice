@@ -9,7 +9,7 @@ import { markSaved, type SavedAbout } from './saved'
 type AccountActionError = Readonly<{
   /** The field the answer is about; null when it is about the whole action. */
   field: ActionField | null
-  reason: 'field' | 'limited' | 'failed'
+  reason: 'field' | 'refused' | 'limited' | 'failed'
   message: string
 }>
 
@@ -40,6 +40,7 @@ const IDLE: AccountActionState = { pending: false, error: null, done: false, att
 export function refusalError(refusal: ActionRefusal, failedText: string = ACCOUNT_COPY.failed): AccountActionError | null {
   if (refusal.reason === 'cancelled') return null
   if (refusal.reason === 'field') return { field: refusal.field, reason: 'field', message: refusal.message }
+  if (refusal.reason === 'refused') return { field: null, reason: 'refused', message: refusal.message }
   return { field: null, reason: refusal.reason, message: refusal.reason === 'limited' ? ACCOUNT_COPY.limited : failedText }
 }
 

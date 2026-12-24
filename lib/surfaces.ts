@@ -47,6 +47,8 @@ export const PAGE_SURFACES = {
   '/picks/short-term': 'public',
   '/picks/weekly': 'public',
   '/screener': 'public',
+  // Every company with its figures, in the order the reader makes.
+  '/companies': 'companies.figures',
 
   // One company.
   '/stocks': 'redirect',
@@ -90,6 +92,7 @@ export const PAGE_SURFACES = {
 
   // The reader's own pages.
   '/account/[[...rest]]': 'account',
+  '/account/closing': 'account',
   '/dashboard': 'redirect',
   '/dashboard/ai-research/[id]': 'redirect',
   '/dashboard/alerts': 'redirect',
@@ -123,6 +126,7 @@ export const PAGE_SURFACES = {
 
   // Design review.
   '/qa/account': 'preview',
+  '/qa/account/closing': 'preview',
   '/qa/account/house/[[...section]]': 'preview',
   '/qa/instruments': 'preview',
   '/qa/instruments/charts-a': 'preview',
@@ -148,6 +152,7 @@ export const API_SURFACES = {
   '/api/atlas/themes/[themeId]': 'public',
   '/api/atlas/weeks': 'public',
   '/api/atlas/zones/[zoneId]': 'public',
+  '/api/companies/figures': 'companies.figures',
   '/api/currencies': 'public',
   '/api/instruments/[id]/members': 'public',
   '/api/model-lab/[...parts]': 'research.ai',

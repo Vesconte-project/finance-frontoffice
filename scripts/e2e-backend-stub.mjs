@@ -5,7 +5,8 @@
  * page.route() mock cannot reach it. This serves the weekly atlas endpoints
  * from repository-owned synthetic data, a homepage briefing, an empty Picks
  * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
- * (E2E_STUB_WEEKLY=empty or down for its other states), synthetic ticker pages,
+ * (E2E_STUB_WEEKLY=empty or down for its other states), about 640 invented companies with
+ * their figures (E2E_STUB_COMPANIES=five, six, down or limit), synthetic ticker pages,
  * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
  * and a synthetic public calendar.
  * Browser QA needs no external backend infrastructure or credentials.
@@ -39,6 +40,7 @@ import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
+import { companyFiguresFixture, companyHistoryFixture, companySummaryFixture, isFixtureCompany } from '../e2e/fixtures/companies.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -57,6 +59,7 @@ import {
 } from '../e2e/fixtures/ticker-page.mjs'
 import {
   PERSONAL_ACCOUNT_ID,
+  PERSONAL_ORGANIZATION_ACCOUNT_ID,
   PERSONAL_SCENARIOS,
   PERSONAL_TICKERS,
   PERSONAL_MORE_TICKERS,
@@ -64,18 +67,26 @@ import {
   personalRun,
   personalScorecard,
 } from '../e2e/fixtures/personal.mjs'
+import { createRemovals, organizationOf, REMOVAL_STATES } from '../e2e/fixtures/removals.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
 
-function send(response, status, payload) {
+function send(response, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
   response.writeHead(status, {
+    ...headers,
     'content-type': 'application/json',
     'cache-control': 'no-store',
     'content-length': Buffer.byteLength(body),
   })
   response.end(body)
+}
+
+/** A refusal that says when to come back. */
+function refuseFor(response, status, detail, seconds) {
+  response.setHeader('retry-after', String(seconds))
+  send(response, status, { detail })
 }
 
 /**
@@ -166,6 +177,47 @@ function accountAccess(accountId, key) {
   }
 }
 
+// Deleting the signed-in account (e2e/fixtures/removals.mjs): `POST /__qa/removals?state=`, with an
+// optional `eraseAfter=` for a date that moved. `off`, the start, is a backend without the table, so
+// every spec that does not ask for this meets the page it was written against.
+const removals = createRemovals()
+
+/** The backend's session routes: closed with the account. Every other read answers as to a visitor then. */
+const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
+
+async function readJson(request) {
+  const chunks = []
+  for await (const chunk of request) chunks.push(chunk)
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** `/v1/removals` itself, and what the rest of the backend answers while the account is closed. */
+function handleRemovals(request, response, url, path) {
+  if (path === '/__qa/removals' && request.method === 'POST') {
+    const state = url.searchParams.get('state')
+    if (!REMOVAL_STATES.includes(state)) return send(response, 422, { detail: 'unknown state' }), true
+    removals.set(state, url.searchParams.get('eraseAfter') ?? undefined)
+    return send(response, 200, { state }), true
+  }
+  const { authorization } = request.headers
+  if (path === '/v1/removals' || path.startsWith('/v1/removals/')) {
+    void readJson(request).then((body) => {
+      const { status, body: said, headers } = removals.answer({ method: request.method, path, authorization, body }) ?? { status: 404, body: { detail: 'Not Found' } }
+      send(response, status, said, headers)
+    })
+    return true
+  }
+  const refused = authorization && path !== '/v1/me' ? removals.refuses(authorization) : null
+  if (!refused) return false
+  if (SESSION_ROUTE.test(path)) return send(response, refused.status, refused.body), true
+  delete request.headers.authorization
+  return false
+}
+
 // Years of statements a reader gets, per ticker, when a QA run turns the plan window on
 // (finance-backend cuts `/financial-statements` by `event_years`): `years` signed out,
 // `signedInYears` with a session. Per ticker, so parallel specs on other tickers keep their history.
@@ -216,8 +268,12 @@ function handlePersonal(request, response, url, path) {
   if (!personal) return false
   if (!request.headers.authorization) return send(response, 401, { detail: 'not_authenticated' }), true
   if (path === '/v1/me') {
-    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [{
-      id: PERSONAL_ACCOUNT_ID, type: 'personal', status: 'active', role: 'owner', clerk_organization_id: null }] }), true
+    const refused = removals.shut(request.headers.authorization)
+    if (refused) return send(response, refused.status, refused.body), true
+    const organization = organizationOf(request.headers.authorization)
+    return send(response, 200, { user: { id: PERSONAL_USER_ID }, accounts: [organization
+      ? { id: PERSONAL_ORGANIZATION_ACCOUNT_ID, type: 'organization', status: 'active', role: 'member', clerk_organization_id: organization }
+      : { id: PERSONAL_ACCOUNT_ID, type: 'personal', status: removals.status(), role: 'owner', clerk_organization_id: null }] }), true
   }
   const scenario = PERSONAL_SCENARIOS[personalScenario]
   if (path === '/v1/watchlist' && request.method === 'GET') {
@@ -262,6 +318,7 @@ const server = createServer((request, response) => {
     return
   }
 
+  if (handleRemovals(request, response, url, path)) return
   if (handlePersonal(request, response, url, path)) return
 
   // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
@@ -344,6 +401,20 @@ const server = createServer((request, response) => {
     if (url.search) return send(response, 422, { detail: 'weekly_ranking_has_no_filters' })
     if (process.env.E2E_STUB_WEEKLY === 'down') return send(response, 503, { detail: 'weekly_ranking_unavailable' })
     return send(response, 200, weeklyRankingFixture(process.env.E2E_STUB_WEEKLY === 'empty' ? { rows: 0 } : {}))
+  }
+
+  // Every company with its figures. Like the backend, it takes no parameters.
+  if (path === '/v1/screener/figures') {
+    if (url.search) return send(response, 422, { detail: 'figures_have_no_filters' })
+    const variant = process.env.E2E_STUB_COMPANIES
+    if (variant === 'down') return refuseFor(response, 503, 'figures_unavailable', 30)
+    if (variant === 'limit') return refuseFor(response, 429, 'market_limit_reached', 60)
+    return send(response, 200, companyFiguresFixture({ figures: { five: 5, six: 6 }[variant] ?? 8 }))
+  }
+  const companyRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|history)$/)
+  if (companyRoute && isFixtureCompany(companyRoute[1])) {
+    const [, symbol, read] = companyRoute
+    return send(response, 200, read === 'summary' ? companySummaryFixture(symbol, tickerSummaryFixture('QAS')) : companyHistoryFixture(symbol))
   }
 
   // E2E_STUB_PICKS=ranked: a published snapshot as an anonymous or free reader meets it,

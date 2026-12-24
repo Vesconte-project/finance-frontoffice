@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { fakeAccount, forcedAnswer, SAMPLE_CODE, TAKEN_EMAIL } from '../app/(app)/qa/account/fake-account'
+import { fakeAccount, forcedAnswer, SAMPLE_CODE, type ForcedAnswer, TAKEN_EMAIL } from '../app/(app)/qa/account/fake-account'
 import type { AccountModel, ActionResult } from '../lib/account/model'
-import { accountSample, ACCOUNT_STATES, SAMPLE_NOW, type AccountState } from '../lib/qa/account-sample'
+import { ACCOUNT_COPY } from '../lib/account/copy'
+import { accountSample, ACCOUNT_STATES, CLOSING_SAMPLES, closingSample, SAMPLE_NOW, type AccountState } from '../lib/qa/account-sample'
 import { stateGalleryEnabled } from '../lib/qa/state-gallery'
 import { readRepoFile } from './copy-scan'
 
-const PAGES = ['app/(app)/qa/account/page.tsx', 'app/(app)/qa/account/house/[[...section]]/page.tsx']
+const PAGES = ['app/(app)/qa/account/page.tsx', 'app/(app)/qa/account/closing/page.tsx', 'app/(app)/qa/account/house/[[...section]]/page.tsx']
 const samples = ACCOUNT_STATES.map((state) => [state, accountSample(state)] as const)
 
 /** Every string of a sample, with where it is. The photo is a picture written as text. */
@@ -29,7 +30,7 @@ const planOf = (state: AccountState) => {
 }
 const rowStates = (state: AccountState) => planOf(state).rows.map((row) => row.state)
 const fieldOf = (result: ActionResult) => (result.ok === false && result.reason === 'field' ? result.field : null)
-const account = (state: AccountState, forced: 'failed' | 'limited' | 'cancelled' | null = null) => fakeAccount(state, { forced, delayMs: 0 })
+const account = (state: AccountState, forced: ForcedAnswer | null = null) => fakeAccount(state, { forced, delayMs: 0 })
 
 test('the account gallery is refused on Vercel production, whatever the variable says', () => {
   assert.equal(stateGalleryEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'production' }), false)
@@ -47,6 +48,9 @@ test('the gallery draws the page the product draws', () => {
   const page = /import AccountPage from '@\/components\/account\/AccountPage'/
   assert.match(readRepoFile('app/(app)/qa/account/AccountStage.tsx'), page)
   assert.match(readRepoFile('components/account/AccountContainer.tsx'), page)
+  const closing = /import ClosingPage from '@\/components\/account\/closing\/ClosingPage'/
+  assert.match(readRepoFile('app/(app)/qa/account/closing/ClosingStage.tsx'), closing)
+  assert.match(readRepoFile('components/account/AccountContainer.tsx'), closing)
 })
 
 test('every sample is one consistent account', () => {
@@ -135,8 +139,11 @@ test('each state shows what its name says', () => {
   assert.equal(accountSample('plan-failed').plan.status, 'failed')
   assert.equal(accountSample('devices-failed').devices.status, 'failed')
   assert.ok((accountSample('long').person.name ?? '').replace(/[^\p{L}]/gu, '').length >= 40)
-  const { devices, plan, work } = accountSample('loading')
-  assert.deepEqual([devices.status, plan.status, work.watchlist.status], ['loading', 'loading', 'loading'])
+  const { devices, plan, work, deletion } = accountSample('loading')
+  assert.deepEqual([devices.status, plan.status, work.watchlist.status, deletion.status], ['loading', 'loading', 'loading', 'loading'])
+  // Everywhere else the reader deletes the account on the page itself.
+  const special: Partial<Record<AccountState, unknown>> = { loading: { status: 'loading' }, 'delete-failed': { status: 'failed' }, 'delete-by-email': { status: 'ready', value: 'support' } }
+  for (const [state, model] of samples) assert.deepEqual(model.deletion, special[state] ?? { status: 'ready', value: 'here' }, state)
   // The AI section is in its full state only where the name says so: production has one state.
   for (const [state, model] of samples) assert.equal(model.ai.status, state.startsWith('ai-') ? 'ready' : 'being-built', state)
   const { ai } = accountSample('ai-connected')
@@ -250,6 +257,31 @@ test('a forced answer changes nothing', async () => {
   }
 })
 
+test('deleting the account answers what the product would answer', async () => {
+  const { actions, read } = account('pro')
+  const before = read()
+  assert.deepEqual(await actions.deleteAccount(), { ok: true })
+  assert.equal(read(), before, 'the closed account has a page of its own')
+  const { refusals, locked, tooOften, unknown } = ACCOUNT_COPY.deletion
+  const start = (text: string) => text.split('{email}')[0]
+  for (const [forced, message] of [['team', refusals.team_member], ['organization', refusals.organization], ['billing', refusals.billing_record],
+    ['locked', locked], ['five', tooOften], ['unknown', unknown]] as const) {
+    assert.equal(forcedAnswer(forced), forced)
+    const result = await account('pro', forced).actions.deleteAccount()
+    assert.ok(result.ok === false && result.reason === 'refused', forced)
+    assert.ok(result.message.startsWith(start(message)), `${forced}: ${result.message}`)
+  }
+  for (const reason of ['failed', 'limited', 'cancelled'] as const) assert.deepEqual(await account('pro', reason).actions.deleteAccount(), { ok: false, reason })
+  // These answer the one question; every other action still works.
+  assert.deepEqual(await account('pro', 'team').actions.saveName({ firstName: 'A', lastName: 'B' }), { ok: true })
+})
+
+test('the closed account has a sample of every state, and its date is the backend’s kind', () => {
+  assert.deepEqual([...CLOSING_SAMPLES].sort(), ['due', 'erasing', 'failed', 'locked', 'switching', 'waiting'])
+  const waiting = closingSample('waiting')
+  assert.ok(waiting.state === 'waiting' && Date.parse(waiting.eraseAfter ?? '') > Date.parse(SAMPLE_NOW))
+})
+
 test('a retry loads and then answers', async () => {
   const settled = () => new Promise((done) => setTimeout(done, 5))
   const failed = account('plan-failed')
@@ -266,6 +298,12 @@ test('a retry loads and then answers', async () => {
   list.actions.retryPlan()
   list.actions.retryWatchlist()
   assert.equal(list.read(), whole)
+
+  const deletion = account('delete-failed')
+  deletion.actions.retryDeletion()
+  assert.equal(deletion.read().deletion.status, 'loading')
+  await settled()
+  assert.deepEqual(deletion.read().deletion, { status: 'ready', value: 'here' })
 
   const devices = account('devices-failed')
   devices.actions.retryDevices()

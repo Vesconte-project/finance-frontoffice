@@ -63,6 +63,9 @@ export const config = {
     '/calendar(.*)',
     // These account-aware paid lists call auth() but keep their locked view public.
     '/picks(.*)',
+    // Every company with its figures follows its feature (lib/surface-access.ts).
+    '/companies(.*)',
+    '/api/companies(.*)',
     // Its way out asks whether the free weekly ranking has rows, a market read like the others.
     '/screener',
     '/sitemap.xml',

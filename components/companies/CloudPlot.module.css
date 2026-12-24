@@ -1,0 +1,81 @@
+/* A cloud of dots on its line, and the scale under it. */
+.plot {
+  position: relative;
+  display: block;
+  height: var(--cloud);
+}
+
+/* While its dots travel to a new place they are drawn over the page, not here. */
+.plot[data-away] .canvas {
+  visibility: hidden;
+}
+
+.canvas {
+  display: block;
+  max-width: none;
+}
+
+.mark {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border: 2px solid var(--mark-ring, var(--accent));
+  border-radius: 50%;
+  background: var(--mark-ground, var(--bg));
+  box-shadow: 0 0 0 2px var(--mark-ground, var(--bg));
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+
+.mark[data-on] {
+  opacity: 1;
+}
+
+.axis {
+  position: relative;
+  display: block;
+  height: 17px;
+  color: var(--text-small);
+  font: 400 11px / 16px var(--font-mono), ui-monospace, monospace;
+  letter-spacing: -0.02em;
+}
+
+.axis i {
+  position: absolute;
+  top: 2px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+/* Its mark stays at the value, also where the label had to step aside. */
+.axis i::before {
+  position: absolute;
+  top: -2px;
+  left: var(--mark);
+  height: 3px;
+  border-left: 1px solid var(--line-strong);
+  content: '';
+}
+
+@media (max-width: 699.98px) {
+  [data-figure] .axis {
+    height: 14px;
+    font-size: 10.5px;
+    line-height: 14px;
+  }
+
+  [data-figure] .axis i {
+    top: 0;
+  }
+
+  [data-figure] .axis i::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark {
+    transition: none;
+  }
+}

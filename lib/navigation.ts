@@ -7,7 +7,8 @@ import { openLinks } from './surface-access'
  * The menu destinations behind a feature. They stay on the server: a browser gets one only when
  * its page is open to the account, whatever its plan, or, with no session, released
  * (`GET /api/navigation`), so no other page carries a link to a closed one. The account menu lists them after its own
- * destinations; a visitor, who has no account menu, finds them at the end of Today.
+ * destinations; a visitor, who has no account menu, finds them at the end of Today. A destination that needs no
+ * account (`menu: 'today'`) is there for every reader.
  *
  * They are only in menus, which ask when they open. The footer is on every page and the home and
  * the marketing pages are written once for everyone, so a link there would need a request on each
@@ -17,6 +18,7 @@ import { openLinks } from './surface-access'
  * into it filtered. No counts: no contract serves one.
  */
 export const FEATURE_LINKS = {
+  companies: { label: 'Companies', href: '/companies', description: 'Your figures, your order', glyph: 'companies', menu: 'today' },
   alerts: { label: 'Alerts', href: ALERTS_PATH, description: 'Thesis and panel changes', glyph: 'alerts' },
   lab: { label: LAB_TITLE, href: LAB_BASE, description: 'Test ideas on history', glyph: 'lab' },
 } as const satisfies Record<string, HeaderMenuTileData>

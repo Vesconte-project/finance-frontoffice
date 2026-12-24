@@ -31,7 +31,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tic
       headers: { 'Cache-Control': companyIsWhole(company) ? 'private, max-age=300' : 'no-store' },
     })
   } catch (error) {
-    const status = error instanceof BackendDataError && (error.status === 404 || error.status === 429) ? error.status : 502
-    return NextResponse.json({ error: 'The company is temporarily unavailable.' }, { status })
+    const refusal = error instanceof BackendDataError && (error.status === 404 || error.status === 429) ? error : null
+    return NextResponse.json({ error: 'The company is temporarily unavailable.' }, {
+      status: refusal?.status ?? 502,
+      headers: refusal?.retryAfter ? { 'Retry-After': refusal.retryAfter } : undefined,
+    })
   }
 }
