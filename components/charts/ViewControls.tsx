@@ -66,8 +66,8 @@ function Controls({ views }: { views: readonly View[] }) {
   const sheet = open === 'all'
   // One list closes on a choice; the sheet stays, since the reader may set two.
   const chosen = () => { if (!sheet) setOpen(null) }
-  const show = (what: string) => (event: { currentTarget: HTMLButtonElement }) => {
-    opener.current = event.currentTarget
+  const show = (what: string, button: HTMLButtonElement) => {
+    opener.current = button
     setOpen(what)
   }
   const valueOf = (view: View) => (isCurrency(view) ? selected ?? view.own : viewValue(view, searchParams?.get(view.param)))
@@ -126,7 +126,7 @@ function Controls({ views }: { views: readonly View[] }) {
           aria-haspopup="dialog"
           aria-expanded={open === view.param}
           aria-label={`${nameOf(view)}: ${labelOf(view)}`}
-          onClick={show(view.param)}
+          onClick={(event) => show(view.param, event.currentTarget)}
         >
           <span className={styles.name} aria-hidden="true">{nameOf(view)}</span>
           {face(view)}
@@ -134,7 +134,7 @@ function Controls({ views }: { views: readonly View[] }) {
       ))}
       {refused ? <span className={styles.refused}>{refused} not offered</span> : null}
       {views.length > 1 ? (
-        <button type="button" className={cn(currency.face, styles.all)} aria-haspopup="dialog" aria-expanded={sheet} aria-label={`View: ${views.map((view) => `${nameOf(view)} ${labelOf(view)}`).join(', ')}`} onClick={show('all')}>
+        <button type="button" className={cn(currency.face, styles.all)} aria-haspopup="dialog" aria-expanded={sheet} aria-label={`View: ${views.map((view) => `${nameOf(view)} ${labelOf(view)}`).join(', ')}`} onClick={(event) => show('all', event.currentTarget)}>
           <span className={styles.name} aria-hidden="true">View</span>
           <span className={cn(currency.facePill, styles.pill, styles.held)} data-changed={changes ? '' : undefined} aria-hidden="true">{held}</span>
         </button>

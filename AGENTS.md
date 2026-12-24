@@ -52,7 +52,7 @@ Specialists are conditional, not gates or a mandatory team. Use the smallest set
 
 ## Sources of truth
 
-- Stack: Next.js 16.2 App Router, React 19, strict TypeScript, Tailwind CSS 4, Clerk, and server-side access to `finance-backend`.
+- Stack: Next.js 16.5 App Router, React 19, strict TypeScript, Tailwind CSS 4, Clerk, and server-side access to `finance-backend`.
 - Runtime UI truth is `app/globals.css` and rendered components. `design/` is reference only. Preserve the homepage structure, copy, motion, and identity unless homepage work is explicit.
 - GitHub is durable implementation and technical evidence. Vercel Preview is the frontend human-review surface; deployment ownership is routed by `docs/agents/system-topology.md`.
 - Before visual work, follow `docs/design/playbook.md` and study `docs/design/visual-references.md`. Tokens alone are not a brief.

@@ -381,3 +381,70 @@ test('a link to a region signed out (?z=) opens its panel from the page, with no
   expect(reads).toEqual([])
   expect(errors).toEqual([])
 })
+
+test('a searched company lights its region on the map, and a sign-up from there comes back to it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const drawn: string[] = []
+    ;(window as unknown as { drawnText: string[] }).drawnText = drawn
+    const fillText = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, text: string, ...rest: [number, number, number?]) {
+      drawn.push(text)
+      return fillText.call(this, text, ...rest)
+    } as typeof fillText
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network')
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
+  await search.fill('fxa3')
+  await page.getByRole('option', { name: /FXA3/ }).first().click()
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => page.evaluate(() => (window as unknown as { drawnText: string[] }).drawnText.join(''))).toContain('FXA3 is in FIXTURE ALPHA')
+  // the map went there: with nothing selected, what a sign-up reopens is the region in view
+  await page.getByRole('button', { name: 'Close details' }).click()
+  await page.getByRole('button', { name: 'Earlier weeks: Pro' }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', /z%3Dfx-zone-alpha$/)
+})
+
+test('the invite follows the map as it moves: its link lets go of a region left behind', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network')
+  const map = page.getByRole('application', { name: /Relationship atlas/ })
+  await expect(map).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('toolbar', { name: /^Regions, sized by/ }).getByRole('button', { name: /^Fixture Alpha,/ }).press('Enter')
+  await page.getByRole('button', { name: 'Close details' }).click()
+  for (let step = 0; step < 4; step += 1) await page.getByRole('button', { name: 'Zoom in' }).click()
+  const link = page.locator('[data-atlas-density-invite]').getByRole('link', { name: 'Create account' })
+  await expect(link).toHaveAttribute('href', /z%3Dfx-zone-alpha$/)
+  await map.focus()
+  await expect(async () => {
+    await page.keyboard.press('ArrowRight')
+    await expect(link).not.toHaveAttribute('href', /fx-zone-alpha/, { timeout: 100 })
+  }).toPass({ timeout: 20_000 })
+})
+
+test('while a company is read its panel says so, and an answer that comes late is not shown for another', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/markets/network?c=FXA3')
+  const panel = page.getByRole('complementary', { name: 'Details' })
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toBeVisible({ timeout: 30_000 })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/atlas/companies/FXB3', async (route) => {
+    await held
+    await route.continue().catch(() => {})
+  })
+  const search = page.getByRole('combobox', { name: 'Search by name or code' }).first()
+  await search.fill('fxb3')
+  await page.getByRole('option', { name: /FXB3/ }).first().click()
+  await expect(panel.getByRole('heading', { name: /Fixture Alpha Holding 3/ })).toHaveCount(0)
+  await expect(panel.getByRole('status')).toBeVisible()
+  await page.getByRole('toolbar', { name: /^Regions, sized by/ }).getByRole('button', { name: /^Fixture Gamma,/ }).press('Enter')
+  await expect(panel.getByRole('heading', { name: 'Fixture Gamma' })).toBeVisible()
+  release()
+  await page.waitForTimeout(500)
+  await expect(panel.getByRole('heading', { name: 'Fixture Gamma' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: /Fixture Beta Holding 3/ })).toHaveCount(0)
+})
