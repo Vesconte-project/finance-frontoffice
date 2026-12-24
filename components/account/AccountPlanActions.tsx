@@ -1,7 +1,7 @@
 'use client'
 
-import { useId, useRef, useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ExternalLink, Loader2, RotateCcw } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
@@ -19,7 +19,8 @@ const BILLING_HOSTS = new Set(['billing.stripe.com'])
  */
 export function ManageBillingButton({ accountId }: { accountId: string }) {
   const [pending, setPending] = useState(false)
-  const [failed, setFailed] = useState(false)
+  /** Null until the first failure: the dialog stands in the page's body, which the server has not. */
+  const [failed, setFailed] = useState<boolean | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const retryRef = useRef<HTMLButtonElement>(null)
   const titleId = useId()
@@ -61,58 +62,44 @@ export function ManageBillingButton({ accountId }: { accountId: string }) {
         Manage billing
         {pending ? null : <ExternalLink size={14} strokeWidth={1.5} aria-hidden="true" />}
       </button>
-      <Dialog
-        open={failed}
-        onClose={() => setFailed(false)}
-        labelledBy={titleId}
-        describedBy={descriptionId}
-        initialFocusRef={retryRef}
-        returnFocusRef={buttonRef}
-      >
-        <div data-account-billing-error="">
-          <PromptPanel
-            section="Billing"
-            status={failure.status}
-            statusLabel={failure.statusLabel}
-            title={failure.title}
-            titleId={titleId}
-            description={failure.description}
-            descriptionId={descriptionId}
-            actions={
-              <button
-                ref={retryRef}
-                type="button"
-                onClick={() => {
-                  setFailed(false)
-                  void open()
-                }}
-                className={cn(buttonClass({ variant: 'primary', size: 'md' }), 'gap-2')}
-              >
-                <RotateCcw size={15} aria-hidden="true" />
-                {failure.primary}
-              </button>
-            }
-          />
-        </div>
-      </Dialog>
+      {failed === null ? null : createPortal(
+        <Dialog
+          open={failed}
+          onClose={() => setFailed(false)}
+          labelledBy={titleId}
+          describedBy={descriptionId}
+          initialFocusRef={retryRef}
+          returnFocusRef={buttonRef}
+          className="analytics-ignore ph-no-capture"
+        >
+          <div data-account-billing-error="">
+            <PromptPanel
+              section="Billing"
+              status={failure.status}
+              statusLabel={failure.statusLabel}
+              title={failure.title}
+              titleId={titleId}
+              description={failure.description}
+              descriptionId={descriptionId}
+              actions={
+                <button
+                  ref={retryRef}
+                  type="button"
+                  onClick={() => {
+                    setFailed(false)
+                    void open()
+                  }}
+                  className={cn(buttonClass({ variant: 'primary', size: 'md' }), 'gap-2')}
+                >
+                  <RotateCcw size={15} aria-hidden="true" />
+                  {failure.primary}
+                </button>
+              }
+            />
+          </div>
+        </Dialog>,
+        document.body,
+      )}
     </>
-  )
-}
-
-/** Reads the page again on the server: the inline error's one action. */
-export function AccountRetry({ label }: { label: string }) {
-  const router = useRouter()
-  const [pending, startTransition] = useTransition()
-  return (
-    <button
-      type="button"
-      onClick={() => startTransition(() => router.refresh())}
-      disabled={pending}
-      aria-busy={pending}
-      className={cn(buttonClass({ variant: 'primary', size: 'md' }), 'gap-2')}
-    >
-      {pending ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <RotateCcw size={15} aria-hidden="true" />}
-      {label}
-    </button>
   )
 }

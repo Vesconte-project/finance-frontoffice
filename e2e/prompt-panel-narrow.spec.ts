@@ -5,6 +5,9 @@ import { expect, test } from '@playwright/test'
  * locked stretch: the PromptPanel's small form is chosen inside the component by container
  * width. A panel with a short line shows it; one without keeps its description visible.
  */
+/** The one state with nothing to press, here as in tests/site-copy-lint.test.ts: it starts in the reader's own AI app. */
+const NO_ACTION = 'account.connections.empty'
+
 test('every PromptPanel keeps its words and its action in a 260 px column', async ({ page }, info) => {
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -32,10 +35,12 @@ test('every PromptPanel keeps its words and its action in a 260 px column', asyn
   // The narrow-column summary, for review: how many panels show a short line, a description, or neither.
   console.log(`prompt-panel-260 ${JSON.stringify({ panels: report.length, short: report.filter((p) => p.short).length, description: report.filter((p) => p.description).length })}`)
   expect(report.length).toBeGreaterThan(10)
+  expect(report.filter((panel) => panel.id === NO_ACTION)).toHaveLength(1)
   for (const panel of report) {
     expect.soft(panel.width, panel.id).toBe(260)
     expect.soft(panel.overflow, `${panel.id}: nothing runs past the column`).toBe(false)
-    expect.soft(panel.action, `${panel.id}: the primary action stays`).toBe(true)
+    if (panel.id === NO_ACTION) expect.soft(panel.action, `${panel.id}: nothing to press`).toBeNull()
+    else expect.soft(panel.action, `${panel.id}: the primary action stays`).toBe(true)
     if (panel.short) expect.soft(panel.description, `${panel.id}: the short line replaces the description`).toBe(false)
     else if (panel.description !== null) expect.soft(panel.description, `${panel.id}: without a short line the description stays`).toBe(true)
   }

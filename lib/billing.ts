@@ -1,12 +1,22 @@
 import 'server-only'
-import { platformAccess, type PlatformAccess } from './platform-server'
+import { isProAccess, planLapsed, planOf } from './account/plan-model'
+import type { PlanKey } from './account/model'
+import { platformAccess } from './platform-server'
 
-export type BillingPlan = 'free' | 'pro'
+// One reading of "Pro" for the server and the browser: lib/account/plan-model.ts.
+export { isProAccess } from './account/plan-model'
+
+/** The plan the account page names. Null: paid, and no name for it is served. */
+export type BillingPlan = PlanKey | null
 
 export type ViewerAccess = {
   userId: string | null
   isSignedIn: boolean
+  /** A name to show. It outlives the subscription, so nothing opens on it: read `isPro`. */
   plan: BillingPlan
+  /** A paid plan that opens nothing now. */
+  lapsed: boolean
+  /** Paid features are open now. */
   isPro: boolean
 }
 
@@ -14,6 +24,7 @@ const DEFAULT_ACCESS: ViewerAccess = {
   userId: null,
   isSignedIn: false,
   plan: 'free',
+  lapsed: false,
   isPro: false,
 }
 
@@ -24,22 +35,6 @@ export async function getViewerAccess(options: { publicPage?: boolean } = {}): P
   const state = await auth()
   if (!state.userId) return DEFAULT_ACCESS
   const { access } = await platformAccess()
-  const isPro = isProAccess(access)
-  return { userId: state.userId, isSignedIn: true, plan: isPro ? 'pro' : 'free', isPro }
-}
-
-/** The plans finance-backend marks `pro` (`app/platform_plans.py`). */
-const PRO_PLANS: ReadonlySet<string> = new Set(['pro', 'premium', 'internal'])
-
-/**
- * The site's one reading of "Pro" from the account's access, shared with the account page. It is the
- * platform's own (`market_reader` in finance-backend `app/platform_authorization.py`): the account can
- * use something its plan can hold, and its plan is not Free. An account with no plan holds what it can
- * use from a Stripe subscription, so it is Pro too. No single feature says it: `research.ai` is in every
- * plan. A feature open to any account (`account_access`) says nothing about the plan, so it never counts.
- */
-export function isProAccess(access: Pick<PlatformAccess, 'features'>): boolean {
-  const decisions = Object.values(access.features).filter((decision) => decision.reason !== 'account_access')
-  const plan = decisions.find((decision) => decision.plan_key)?.plan_key
-  return decisions.some((decision) => decision.allowed) && (!plan || PRO_PLANS.has(plan))
+  const plan = planOf(access)
+  return { userId: state.userId, isSignedIn: true, plan: plan.key, lapsed: planLapsed(plan), isPro: isProAccess(access) }
 }

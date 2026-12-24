@@ -238,7 +238,7 @@
 
 
 /* On dark ground the plots stay deep enough for the names on them. */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .map {
     --light: 0.07;
   }
@@ -248,14 +248,16 @@
   }
 }
 
-:global(:root[data-theme='dark']) .map,
-:global(:root.dark) .map {
-  --light: 0.07;
-}
+@media screen {
+  :global(:root[data-theme='dark']) .map,
+  :global(:root.dark) .map {
+    --light: 0.07;
+  }
 
-:global(:root[data-theme='dark']) .parcel:not([data-others]),
-:global(:root.dark) .parcel:not([data-others]) {
-  fill: color-mix(in srgb, var(--zone) var(--tint-dark), var(--bg));
+  :global(:root[data-theme='dark']) .parcel:not([data-others]),
+  :global(:root.dark) .parcel:not([data-others]) {
+    fill: color-mix(in srgb, var(--zone) var(--tint-dark), var(--bg));
+  }
 }
 
 @media (forced-colors: active) {

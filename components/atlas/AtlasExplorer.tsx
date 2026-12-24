@@ -97,7 +97,9 @@ import {
 import { STRIP_MEASURE_LABEL, cohesionDots, nameSourceLine, regionChanges, regionStrip, stripMeasures, topLinks, type StripMeasure } from '@/lib/atlas-panels'
 import { DENSITY_INVITE_ZOOM, atlasAuthHref, densityAt, densityLabelAt, densityText, ghostStrands, readAtlasView, signedOutZonePanel, squaresInView, withoutAtlasView, type AtlasView } from '@/lib/atlas-signed-out'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { useThemeInForce } from '@/components/theme/useThemeChoice'
 import { buttonClass } from '@/components/ui/Button'
+import { onThemeChange } from '@/lib/theme-store'
 import { drawAtlas, edgeKey, parseColor, type InfluenceLine, type Overlay, type Palette, type PathLine } from './atlas-canvas'
 import { formatDate } from './atlas-format'
 import { InfluenceCard, ThemeCard } from './AtlasCards'
@@ -173,6 +175,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const lassoRef = useRef<AtlasPoint[] | null>(null)
   const frameRequest = useRef<number | null>(null)
   const paletteRef = useRef<Palette | null>(null)
+  // The region chips around the map are HTML coloured in the render, so they take the theme from React, not from the canvas palette.
+  const dark = useThemeInForce() === 'dark'
   const sheetButtons = useRef(new Map<Exclude<Sheet, null>, HTMLButtonElement | null>())
   const upsellAnchor = useRef<HTMLElement | null>(null)
   const measureRef = useRef<HTMLSpanElement>(null)
@@ -655,18 +659,13 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     const observer = new ResizeObserver(resize)
     observer.observe(frame)
     frame.querySelectorAll<HTMLElement>('[data-atlas-controls], [data-atlas-bottom], [data-atlas-band]').forEach((element) => observer.observe(element))
-    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
-    const theme = () => {
+    const stopThemeWatch = onThemeChange(() => {
       paletteRef.current = null
       schedule()
-    }
-    scheme.addEventListener('change', theme)
-    const themeObserver = new MutationObserver(theme)
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] })
+    })
     return () => {
       observer.disconnect()
-      scheme.removeEventListener('change', theme)
-      themeObserver.disconnect()
+      stopThemeWatch()
     }
   }, [atlas, bounds, pitch, schedule])
 
@@ -1455,7 +1454,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             strongLinks={showStrongLinks}
             onStrongLinks={setShowStrongLinks}
             linksList={(
-              <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={paletteRef.current?.dark ?? false} limit={15} onZone={selectZone}
+              <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={dark} limit={15} onZone={selectZone}
                 onHoverZone={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))} />
             )}
             influence={influenceRemote}
@@ -1541,7 +1540,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     </ul>
   ) : null
   const strip = regionStrip(atlas.zones, stripBy === 'changed' && !pro ? 'companies' : stripBy, changes)
-  const dark = paletteRef.current?.dark ?? false
   // Size by: every measure the week carries for this reader; Pro's changes are locked for the others.
   const sizeBy = measures.length > 1 ? (
     <span ref={measureRef} style={{ display: 'contents' }}>
@@ -1811,7 +1809,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
                 if (zone) selectZone(zone)
               }}
               hues={hues}
-              dark={paletteRef.current?.dark ?? false}
+              dark={dark}
               maxReach={atlas.reachMax ?? maxReach}
               regionFacts={(zoneId) => ({ dots: dots.get(zoneId) ?? null, change: changes?.get(zoneId) ?? (changes ? { joined: 0, left: 0 } : null) })}
             />

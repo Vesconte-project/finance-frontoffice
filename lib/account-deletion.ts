@@ -5,7 +5,7 @@ import { ACCOUNT_DELETION_COPY } from './state-copy'
 const ACCOUNT_ID = /^user_[A-Za-z0-9]+$/
 
 /*
- * The Security tab's "Request deletion": an email to support naming the
+ * The account page's "Request deletion": an email to support naming the
  * account, in place of Clerk's self-serve delete (founder FV-21, 2026-12-01).
  * Only the account ID goes in it; the sender's address names the reader.
  */

@@ -80,12 +80,17 @@ only when the automatic capture is not enough.
 5. **Something that is not a click** — a completed request, a stream that
    finished, a gate that rendered. Call `trackFeature`, `trackState`, or
    `trackEvent` directly.
-6. **Opting out.** `data-analytics-ignore` on the element or an ancestor.
+6. **Opting out.** `data-analytics-ignore` on the element or an ancestor, or the
+   class `analytics-ignore` where only a class can be given (`Dialog`, Clerk).
    Components that report a click themselves set this so it is not counted
    twice; `TrackedLink`, `TrackedButton`, and `RetryButton` already do.
+7. **The reader's own words.** The account page opts out whole, with its dialogs
+   and the ones Clerk opens over it (`lib/clerk-appearance.ts`): their labels
+   would carry an address or a device. A control anywhere else whose name holds
+   them takes a `data-analytics-id`, as the header's account button does.
 
 Shared primitives take an `analyticsId` prop: `EmptyState`, `FilterChip`,
-`SegmentedControl`, `RetryButton`, `HeaderSearchButton`.
+`SegmentedControl`, `RetryButton`, `HeaderSearchButton`, `HeaderMenuTrigger`.
 
 Every event name lives in `lib/analytics-events.ts` and carries a category
 (`page`, `navigation`, `interaction`, `feature`, `state`, `performance`) so logs

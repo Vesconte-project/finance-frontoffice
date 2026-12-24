@@ -2,8 +2,11 @@ import 'server-only'
 import { personalRequest } from './personal-server'
 
 export async function getUserWatchlistTickers(): Promise<string[]> {
-  const payload = await (await personalRequest('/watchlist')).json() as { tickers: string[] }
-  return payload.tickers
+  const payload = await (await personalRequest('/watchlist')).json() as { tickers?: unknown } | null
+  const tickers = payload?.tickers
+  // A list that is not there is a failed read, never an empty watchlist.
+  if (!Array.isArray(tickers) || !tickers.every((ticker) => typeof ticker === 'string')) throw new Error('The watchlist answer holds no list of tickers')
+  return tickers
 }
 
 export async function isTickerInWatchlist(ticker: string): Promise<boolean> {
