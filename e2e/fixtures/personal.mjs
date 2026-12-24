@@ -177,7 +177,7 @@ const RUNS = [
 /**
  * The scenarios the personal spec switches between: a full list with every
  * coverage case, a list whose scores all arrived, a longer list of twelve, one with
- * figures for all but one of its companies, a new reader with nothing saved, and personal reads that fail upstream.
+ * figures for all but one of its companies, a list of one, a new reader with nothing saved, and personal reads that fail upstream.
  */
 export const PERSONAL_SCENARIOS = {
   several: { watchlist: PERSONAL_TICKERS.map((ticker) => ticker.symbol), runs: RUNS },
@@ -187,6 +187,7 @@ export const PERSONAL_SCENARIOS = {
     runs: RUNS.filter((run) => run.status === 'completed'),
   },
   figures: { watchlist: ['QSLS', 'QAS', 'QKRE', 'QBIR', 'QIEO'], runs: RUNS },
+  one: { watchlist: ['QBIR'], runs: RUNS },
   empty: { watchlist: [], runs: [] },
   error: { watchlist: null, runs: null },
 }

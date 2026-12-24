@@ -33,7 +33,7 @@ const RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d01'
 const FAILED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d03'
 const STARTED_RUN_ID = '7a1d2c3e-1f2a-4b3c-8d4e-5f6a7b8c9d04'
 
-type Scenario = 'several' | 'scored' | 'many' | 'figures' | 'empty' | 'error'
+type Scenario = 'several' | 'scored' | 'many' | 'figures' | 'one' | 'empty' | 'error'
 
 async function scenario(name: Scenario) {
   const response = await fetch(`${stub}/__qa/personal?scenario=${name}`, { method: 'POST' })
@@ -170,6 +170,19 @@ test.describe('personal area, signed in', () => {
     await expect(company).toBeVisible()
     expect(await names(), 'the account has it again, as the last one added').toEqual(['Kestrelholm Energy', 'Silverbeck Shipping', 'Qa Short Inc.', 'Brindlow Rail', 'Inverlock Orchards'])
     expect(errors).toEqual([])
+  })
+
+  test('watchlist: a list of one opens its company, and its facts keep their side when the page is the first one loaded', async ({ page }) => {
+    await scenario('one')
+    await signIn(page)
+    await page.evaluate(() => window.localStorage.setItem('vesconte:companies-saved', JSON.stringify([{ key: 'netMargin', slot: 1, direction: 'high', typed: '5' }])))
+    for (const [viewport, side] of [[VIEWPORTS.desktop, 'left'], [VIEWPORTS.mobile, 'right']] as const) {
+      await page.setViewportSize(viewport)
+      await page.goto('/dashboard/watchlist')
+      const facts = page.locator('[data-company="QBIR"] dl dd')
+      await expect(facts.first()).toBeVisible()
+      expect(await facts.evaluateAll((all) => all.map((fact) => getComputedStyle(fact).textAlign))).toEqual(Array(await facts.count()).fill(side))
+    }
   })
 
   test('watchlist: with /companies closed, or its answer unreadable, the scores stay', async ({ page }) => {
