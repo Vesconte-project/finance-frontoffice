@@ -270,7 +270,7 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     else putBack(company, wasPressedHere)
   }
 
-  /** The list changes here when it has changed for the account, and not before. */
+  /** The list changes here when it has changed for the account, and not before. Meanwhile no other change can be pressed. */
   async function send(act: Moving['act'], company: SavedCompany) {
     if (board.get().moving?.failed === false) return
     const sent: Moving = { act, company, failed: false }

@@ -254,6 +254,30 @@ test('a list read again while a change of it is on its way ends with the change,
   expect(await names(page)).toEqual(NAMES)
 })
 
+test('while a company is on its way off the list no other can be removed, and the one opened meanwhile stays open', async ({ page }) => {
+  const { sent, end } = await holdChanges(page)
+  await openWatchlist(page)
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Brindlow Rail').click()
+  const other = button(page, 'Remove from watchlist: Meridew Foods')
+  await row(page, 'QMIF').getByRole('button').first().click()
+  await expect(other).toHaveAttribute('aria-disabled', 'true')
+  await expect(other).toHaveCSS('opacity', '0.5')
+  await other.click({ force: true })
+  expect(sent).toEqual(['DELETE QBIR'])
+  const top = () => row(page, 'QMIF').evaluate((one) => Math.round(one.getBoundingClientRect().top))
+  const place = await top()
+  end()
+  await expect(row(page, 'QBIR')).toHaveCount(0)
+  expect(await top()).toBe(place)
+  await expect(other).toBeFocused()
+  await other.click()
+  end()
+  await expect(row(page, 'QMIF')).toHaveCount(0)
+  await expect(page.getByText('9 companies')).toBeVisible()
+  expect(sent).toEqual(['DELETE QBIR', 'DELETE QMIF'])
+})
+
 test('prices are asked for near the screen, a few at a time, and not while the answer is to wait', async ({ page }) => {
   await page.clock.install()
   const asked: string[] = []

@@ -106,11 +106,11 @@ function Figure({ one, company, figure, view, state }: { one: WatchedCompany; co
 
 const TABS = [['Fundamentals', 'fundamentals'], ['Financials', 'financials'], ['Valuation', 'valuation']] as const
 
-/** The company's page, its tabs, and the star that takes it off the list. */
+/** The company's page, its tabs, and the star that takes it off the list: not while another change of the list is on its way. */
 function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { one: WatchedCompany; state: WatchState; /** Only a company has them all. */ withTabs: boolean }): ReactNode {
   const { actions } = useWatch()
   const page = `/stocks/${encodeURIComponent(ticker)}`
-  const isGoing = moving?.failed === false && moving.company.ticker === ticker
+  const isChanging = moving?.failed === false
   return (
     <div className={styles.ways}>
       <Link prefetch={false} className={cn(buttonClass(), styles.toPage)} href={page}>Open company page</Link>
@@ -121,8 +121,8 @@ function Ways({ one: { ticker, name }, state: { saved, moving }, withTabs }: { o
         aria-label={`${TAKE_OUT}: ${name}`}
         data-at={`take-out:${ticker}`}
         data-once=""
-        aria-busy={isGoing || undefined}
-        aria-disabled={isGoing || undefined}
+        aria-busy={(isChanging && moving.company.ticker === ticker) || undefined}
+        aria-disabled={isChanging || undefined}
         onClick={() => actions.takeOut(saved.find((company) => company.ticker === ticker)!)}
       >
         <Star aria-hidden="true" />
