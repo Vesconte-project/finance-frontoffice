@@ -182,8 +182,9 @@ export const ACCOUNT_COPY = {
       { key: 'models', label: 'Models', line: 'How many you kept, without your name, so our count stays right.', lab: true },
       { key: 'team', label: 'Our team', line: 'What it did on your account, by date and account number, as a record of its work.' },
       { key: 'request', label: 'This request', line: 'Its dates, your account number and the day you opened the account, as proof that it was done.' },
-      { key: 'backups', label: 'Backups', line: 'A copy for up to 12 months. If an old backup is ever restored, your account is deleted again.' },
-      { key: 'browser', label: 'This browser', line: 'Your theme, recent searches and Atlas notes. Clear this site’s data in your browser to remove them.' },
+      { key: 'emails', label: 'Emails and logs', line: 'Emails between us and technical records of your visits, for a limited time.' },
+      { key: 'backups', label: 'Backups', line: 'Most copies are replaced within about 12 months, and a few recovery copies stay longer. If an old backup is ever restored, your account is deleted again.' },
+      { key: 'browser', label: 'This browser', line: 'Your theme, recent searches, the order you saved on Companies, and your Correlation groups and notes. Clear this site’s data in your browser to remove them.' },
     ] as ReadonlyArray<Readonly<{ key: string; label: string; line: string; lab?: true }>>,
     go: 'Delete account',
     /** The account closes now and is deleted later, so "Deleting" would be false. */

@@ -48,10 +48,10 @@ export const notice: LegalDocument = {
             ],
           },
           {
-            id: 'research',
-            title: 'Quem responde pela análise',
+            id: 'figures',
+            title: 'Quem responde pelos números',
             blocks: [
-              { kind: 'text', text: 'A pessoa ou empresa indicada acima é responsável pelas classificações, pontuações e leituras técnicas deste site. A [Informação sobre a análise](/pt/legal/disclosures) explica como são feitas e que interesses temos.' },
+              { kind: 'text', text: 'A pessoa ou empresa indicada acima é responsável pela forma como este site escolhe, calcula e mostra os números. A página [Sobre os números](/pt/legal/disclosures) explica o que são, o que depende de escolhas nossas e que interesses temos.' },
             ],
           },
           {
@@ -138,10 +138,10 @@ export const notice: LegalDocument = {
           ],
         },
         {
-          id: 'research',
-          title: 'Who answers for the research',
+          id: 'figures',
+          title: 'Who answers for the figures',
           blocks: [
-            { kind: 'text', text: 'The operator named above is responsible for the rankings, scores and technical readings on this site. [Research disclosures](/legal/disclosures) explains how they are made and which interests we have.' },
+            { kind: 'text', text: 'The person or company named above is responsible for how this site chooses, calculates and shows its figures. [About the figures](/legal/disclosures) explains what they are, what is our judgement and which interests we have.' },
           ],
         },
         {
@@ -189,7 +189,7 @@ export const notice: LegalDocument = {
           id: 'documents',
           title: 'Other documents',
           blocks: [
-            { kind: 'text', text: 'All legal documents are listed on the [Legal page](/legal).' },
+            { kind: 'text', text: 'All the other documents are on the [Legal page](/legal).' },
           ],
         },
       ],
