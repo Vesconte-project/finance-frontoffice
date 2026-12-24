@@ -12,6 +12,7 @@ import styles from '@/components/dashboard/Personal.module.css'
 import { getRecentAiResearchRuns, type AiResearchRun } from '@/lib/ai-research'
 import { getViewerUserId } from '@/lib/auth'
 import { stateCopy } from '@/lib/state-copy'
+import { leaveIfClosing } from '@/lib/surface-access'
 
 export const metadata = { title: 'Saved research' }
 export const dynamic = 'force-dynamic'
@@ -44,7 +45,8 @@ export default async function SavedResearchPage() {
   let runs: AiResearchRun[]
   try {
     runs = await getRecentAiResearchRuns({ limit: RUN_LIMIT })
-  } catch {
+  } catch (error) {
+    leaveIfClosing(error)
     return (
       <CatalogPrompt
         id="research.saved.failed"

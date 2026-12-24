@@ -205,6 +205,7 @@ test('no new dependency or design token is introduced; the modal is the shared p
     '@/components/ui/Button',
     '@/components/ui/Dialog',
     '@/components/ui/PromptPanel',
+    '@/lib/account/closing',
     '@/lib/state-copy',
     '@/lib/utils',
     'lucide-react',

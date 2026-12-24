@@ -2,6 +2,7 @@ import 'server-only'
 
 import { getViewerUserId } from '@/lib/auth'
 import { getAtlasCompany } from '@/lib/atlas'
+import { isAccountClosing } from '@/lib/platform-client'
 import { getUserWatchlistTickers } from '@/lib/watchlist'
 import type { CalendarFocusQuery } from '@/lib/calendar-model'
 
@@ -29,6 +30,7 @@ export async function resolveCalendarFocus(focus: CalendarFocusQuery, signedIn: 
     try {
       return { kind: 'watchlist', status: 'ok', symbols: await getUserWatchlistTickers() }
     } catch (error) {
+      if (isAccountClosing(error)) return { kind: 'watchlist', status: 'signed-out', symbols: [] }
       console.error('[calendar] watchlist unavailable', { message: error instanceof Error ? error.message : String(error) })
       return { kind: 'watchlist', status: 'unavailable', symbols: [] }
     }

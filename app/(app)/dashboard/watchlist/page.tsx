@@ -8,6 +8,7 @@ import WatchlistProfiles from '@/components/dashboard/WatchlistProfiles'
 import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
 import { stateCopy } from '@/lib/state-copy'
+import { leaveIfClosing } from '@/lib/surface-access'
 import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-workspace'
 
 export const metadata = { title: 'Watchlist' }
@@ -32,7 +33,8 @@ export default async function WatchlistPage() {
   let workspace: WatchlistWorkspace
   try {
     workspace = await getWatchlistWorkspace()
-  } catch {
+  } catch (error) {
+    leaveIfClosing(error)
     return (
       <CatalogPrompt
         id="watchlist.failed"

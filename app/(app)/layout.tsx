@@ -1,3 +1,4 @@
+import { AfterSignIn } from '@/components/auth/AfterSignIn'
 import NavRouteAware from '@/components/NavRouteAware'
 import { sharedHeaderOffsetClass } from '@/components/marketing/site-chrome'
 import { ScrollExperience } from '@/components/motion/ScrollRuntime'
@@ -17,6 +18,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
           aria-hidden="true"
           className="app-shell__atmosphere pointer-events-none absolute inset-0"
         />
+        <AfterSignIn />
         <NavRouteAware />
         <main className={`relative z-10 ${sharedHeaderOffsetClass} pb-8 section-gap`}>{children}</main>
       </div>

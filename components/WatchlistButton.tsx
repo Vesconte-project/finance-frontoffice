@@ -7,6 +7,7 @@ import { buttonClass } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import Dialog from '@/components/ui/Dialog'
 import PromptPanel from '@/components/ui/PromptPanel'
+import { goToClosingPage, saysAccountClosing } from '@/lib/account/closing'
 import { stateCopy } from '@/lib/state-copy'
 
 /*
@@ -34,6 +35,7 @@ async function callWatchlistApi(method: 'POST' | 'DELETE', ticker: string) {
   })
 
   const payload = (await response.json().catch(() => null)) as { error?: string } | null
+  if (saysAccountClosing(response.status, payload)) await goToClosingPage()
   if (!response.ok) {
     throw new Error(payload?.error || 'Watchlist request failed.')
   }

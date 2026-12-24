@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { MarkSignIn } from '@/components/auth/AfterSignIn'
 import VesconteMark from '@/components/brand/VesconteMark'
 import { ArrowLeft } from 'lucide-react'
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/components/marketing/site-config'
@@ -11,6 +12,7 @@ type AuthLayoutProps = {
 export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
     <div className="auth-page">
+      <MarkSignIn />
       <main className="auth-page__shell">
         <nav className="auth-page__nav" aria-label="Account navigation">
           <Link href="/" className="auth-page__brand" aria-label={`${BRAND_NAME} home`}>

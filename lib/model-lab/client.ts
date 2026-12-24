@@ -1,3 +1,4 @@
+import { goToClosingPage, saysAccountClosing } from '../account/closing'
 import { ModelLabError, errorFromStatus, MODEL_LAB_ERROR_MESSAGES, type ModelLabErrorCode } from './contract'
 
 type Options = { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown; idempotencyKey?: string; signal?: AbortSignal }
@@ -32,6 +33,7 @@ export async function labFetch<T>(path: string, options: Options = {}): Promise<
     let code: ModelLabErrorCode | null = null
     try {
       const json = (await response.json()) as { error?: unknown }
+      if (saysAccountClosing(response.status, json)) return await goToClosingPage()
       if (typeof json.error === 'string' && (CODES as string[]).includes(json.error)) code = json.error as ModelLabErrorCode
     } catch {
       /* the status alone decides */

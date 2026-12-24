@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowRight, RotateCcw } from 'lucide-react'
-import { useRetry } from '@/components/account/parts'
+import { DeleteAccount, useRetry } from '@/components/account/parts'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import Skeleton from '@/components/ui/Skeleton'
 import { ACCOUNT_COPY } from '@/lib/account/copy'
 import { day } from '@/lib/account/facts'
-import type { AccountModel, AccountPerson } from '@/lib/account/model'
+import type { AccountActions, AccountModel, AccountPerson } from '@/lib/account/model'
 import { accountDataRequest, accountDeleteRequest } from '@/lib/account/requests'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { cn } from '@/lib/utils'
@@ -23,12 +23,24 @@ const SHOWN = 14
 
 type Watchlist = AccountModel['work']['watchlist']
 type RoomPlace = Readonly<{ reached: Reached; className?: string }>
-type Props = RoomPlace & Readonly<{ person: AccountPerson; watchlist: Watchlist; onRetry: () => void }>
+type Props = RoomPlace & Readonly<{
+  person: AccountPerson
+  watchlist: Watchlist
+  deletion: AccountModel['deletion']
+  /** What `DeleteAccount` names of the Model Lab. */
+  lab: boolean
+  actions: Pick<AccountActions, 'retryWatchlist' | 'deleteAccount' | 'retryDeletion'>
+}>
 
-/** What the reader keeps here, and the two things they can ask for about it. */
-export default function Data({ person, watchlist, onRetry, ...place }: Props) {
-  const retry = useRetry(watchlist.status, onRetry, { ready: ACCOUNT_COPY.loaded.watchlist, failed: copy.failed })
-  const requests = [accountDataRequest(person.id), accountDeleteRequest(person.id)]
+/** What the reader keeps here, and the two things they can do about it: have a copy, or end the account. */
+export default function Data({ person, watchlist, deletion, lab, actions, ...place }: Props) {
+  const retry = useRetry(watchlist.status, actions.retryWatchlist, { ready: ACCOUNT_COPY.loaded.watchlist, failed: copy.failed })
+  const data = accountDataRequest(person.id)
+  const end = accountDeleteRequest(person.id)
+  const retryDeletion = useRetry(deletion.status, actions.retryDeletion, { ready: ACCOUNT_COPY.loaded.deletion, failed: ACCOUNT_COPY.deletion.notLoaded })
+  // Until the backend deletes accounts the reader writes for this too, and one line covers both.
+  const byEmail = deletion.status === 'ready' && deletion.value === 'support'
+  const mail = ({ action, href, line }: typeof data) => <a href={href} title={line} className={styles.link}>{action}</a>
   const opened = day(person.openedAt)
   return (
     <Kept
@@ -38,23 +50,39 @@ export default function Data({ person, watchlist, onRetry, ...place }: Props) {
       short={watchlist.status === 'ready' && watchlist.value.length === 0}
       companies={<Companies watchlist={watchlist} onRetry={retry} />}
       opened={opened ?? <MissingValue variant="label" subject={ACCOUNT_COPY.opened} reason={MISSING_REASON.notKnown} />}
-      requests={requests.map(({ title, action, href, line }) => ({ title, link: <a href={href} title={line} className={styles.link}>{action}</a> }))}
-      line={requests[0].line}
+      requests={[
+        { title: data.title, link: mail(data), line: byEmail ? undefined : data.line },
+        { title: end.title, link: byEmail ? mail(end) : <Deletion person={person} deletion={deletion} lab={lab} actions={actions} onRetry={retryDeletion} /> },
+      ]}
+      line={byEmail ? data.line : undefined}
     />
   )
 }
 
+/** The end of the account, at the end of its row: the verb, its wait, or that it did not load. */
+function Deletion({ person, deletion, lab, actions, onRetry }: Pick<Props, 'person' | 'deletion' | 'lab' | 'actions'> & Readonly<{ onRetry: () => void }>) {
+  if (deletion.status === 'loading') return <Wait />
+  if (deletion.status === 'ready') return <DeleteAccount person={person} lab={lab} actions={actions} look="text" />
+  return (
+    <span className={styles.failed} data-failed="">
+      <MissingValue variant="label" subject={accountDeleteRequest(null).title} reason={MISSING_REASON.notLoaded} />
+      <button type="button" className={styles.link} onClick={askAgain('data', onRetry)}>Try again</button>
+    </span>
+  )
+}
+
+const Wait = () => <span className={styles.waitLink} aria-hidden="true"><Skeleton /></span>
+
 /** Before the reader is known: the same rows, with nothing in them to press. */
 export function DataWaiting(place: RoomPlace) {
-  const wait = <span className={styles.waitLink} aria-hidden="true"><Skeleton /></span>
+  const data = accountDataRequest(null)
   return (
     <Kept
       {...place}
       count={null}
       companies={<Companies watchlist={{ status: 'loading' }} onRetry={() => {}} />}
-      opened={wait}
-      requests={[accountDataRequest(null).title, accountDeleteRequest(null).title].map((title) => ({ title, link: wait }))}
-      line={accountDataRequest(null).line}
+      opened={<Wait />}
+      requests={[{ title: data.title, link: <Wait />, line: data.line }, { title: accountDeleteRequest(null).title, link: <Wait /> }]}
     />
   )
 }
@@ -64,8 +92,9 @@ type KeptProps = RoomPlace & Readonly<{
   short?: boolean
   companies: ReactNode
   opened: ReactNode
-  requests: ReadonlyArray<Readonly<{ title: string; link: ReactNode }>>
-  line: string
+  requests: ReadonlyArray<Readonly<{ title: string; link: ReactNode; line?: string }>>
+  /** Under the rows, when it is true of both. */
+  line?: string
 }>
 
 function Kept({ count, short = false, companies: list, opened, requests, line, className, reached }: KeptProps) {
@@ -90,16 +119,17 @@ function Kept({ count, short = false, companies: list, opened, requests, line, c
             {short ? <dl className={rows.rows}>{date}</dl> : null}
           </div>
           <div>
-            <dl className={rows.rows}>
+            <dl className={cn(rows.rows, !line && rows.last)}>
               {short ? null : date}
-              {requests.map(({ title, link }) => (
+              {requests.map(({ title, link, line: about }) => (
                 <div key={title} className={cn(rows.row, styles.request)}>
                   <dt className={rows.name}>{title}</dt>
                   <dd className={styles.ask}>{link}</dd>
+                  {about ? <dd className={cn(rows.note, styles.about)}>{about}</dd> : null}
                 </div>
               ))}
             </dl>
-            <p className={styles.line}>{line}</p>
+            {line ? <p className={styles.line}>{line}</p> : null}
           </div>
         </div>
       </div>

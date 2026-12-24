@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto'
  * addresses, one that Clerk's own profile used included, is turned away before
  * the page renders: no account, no plan read.
  */
-for (const path of ['/account', '/account/security', '/account/connections', '/account/plan', '/account/billing', '/account/nothing']) {
+for (const path of ['/account', '/account/security', '/account/connections', '/account/plan', '/account/billing', '/account/closing', '/account/nothing']) {
   test(`signed out, ${path} sends the reader to sign in`, async ({ request }) => {
     const response = await request.get(path, { maxRedirects: 0 })
     expect([302, 303, 307, 308]).toContain(response.status())
@@ -18,12 +18,23 @@ for (const path of ['/account', '/account/security', '/account/connections', '/a
   })
 }
 
+test('a visitor who passed by sign-in and turned back is never asked about an account', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => { if (new URL(request.url()).pathname.startsWith('/api/platform')) asked.push(request.url()) })
+  await page.goto('/sign-in')
+  await expect.poll(() => page.evaluate(() => window.sessionStorage.length)).toBeGreaterThan(0)
+  await page.goto('/markets', { waitUntil: 'load' })
+  await expect(page.locator('main')).toBeVisible()
+  expect(asked).toEqual([])
+})
+
 /*
  * Signed in, with a synthetic `+clerk_test` user created on the Clerk
  * Development instance for this run and deleted after it. Opt-in: CI holds
  * Development keys, and a run that creates (and, if cancelled, leaves) a Clerk
  * user each time is not wanted there. Run with E2E_ACCOUNT_SIGNED_IN=1 and
- * Development keys; Production keys are never accepted.
+ * Development keys; Production keys are never accepted. Deleting the account also
+ * needs E2E_PLATFORM=1: without it the site asks the backend about no account.
  *
  * It names the page by its parts (`components/account/parts`), never by its layout, so
  * redrawing the page changes nothing here.
@@ -62,6 +73,11 @@ test.describe('signed in', () => {
     await account(page).waitFor({ timeout: 30_000 })
   }
   const account = (page: Page) => page.locator('[data-account-root] [data-account-version]')
+  /** What the fixture backend says about deleting the account (e2e/fixtures/removals.mjs). `off` is where it starts. */
+  async function removals(state: string) {
+    const response = await fetch(`http://127.0.0.1:${process.env.E2E_BACKEND_STUB_PORT || 3101}/__qa/removals?state=${state}`, { method: 'POST' })
+    expect(response.status).toBe(200)
+  }
   const part = (page: Page, name: string) => page.locator(`[data-account-part="${name}"]:visible`).first()
   const dialog = (page: Page, name: string) => page.locator(`dialog[open] [data-account-dialog="${name}"]`)
 
@@ -146,9 +162,9 @@ test.describe('signed in', () => {
     await expect(page.locator('[data-account-allowance]')).toHaveCount(0)
   })
 
-  // Founder FV-21, 2026-12-01: Clerk's self-serve delete left a paid plan billing
-  // and the account's data, so the page asks support instead.
-  test('no control deletes the account, and Request deletion emails support', async ({ page }) => {
+  // Clerk's self-serve delete left a paid plan billing and the account's data (founder FV-21), so
+  // while the backend does not delete accounts the page asks support instead.
+  test('while the backend deletes no account no control does, and Request deletion emails support', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await signIn(page)
     for (const path of ['/account', '/account/security', '/account/connections', '/account/plan']) {
@@ -162,6 +178,46 @@ test.describe('signed in', () => {
     expect(href.pathname).toBe('support@vesconte.com')
     expect(href.searchParams.get('subject')).toBe(`Delete my Vesconte account (${userId})`)
     expect(href.searchParams.get('body')).toBe(`Account ID: ${userId}`)
+  })
+
+  test('deleting the account closes it, every page of the reader leads to the way back, and keeping it opens it again', async ({ page }) => {
+    test.skip(process.env.E2E_PLATFORM !== '1', 'Needs E2E_PLATFORM=1')
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await signIn(page)
+    await removals('open')
+    try {
+      await open(page)
+      await part(page, 'delete-account').click()
+      await dialog(page, 'delete-account').getByRole('button', { name: 'Delete account' }).click()
+      await expect(page).toHaveURL(/\/account\/closing$/, { timeout: 30_000 })
+      const title = page.getByRole('heading', { level: 1 })
+      await expect(title).toHaveText('Your account is closed')
+      for (const path of ['/account', '/dashboard/watchlist', '/dashboard/research']) {
+        await page.goto(path)
+        await expect(page, path).toHaveURL(/\/account\/closing$/)
+      }
+      // The market stays open, as to a visitor, and is left once: on the way in from sign-in.
+      for (const path of ['/markets', '/stocks/QAS']) {
+        await page.goto(path)
+        await expect(page.locator('main')).toBeVisible()
+        expect(new URL(page.url()).pathname, path).toBe(path)
+      }
+      await page.evaluate(() => window.sessionStorage.setItem('vesconte:after-sign-in', '1'))
+      await page.goto('/picks/long-term')
+      await expect(page).toHaveURL(/\/account\/closing$/, { timeout: 30_000 })
+      await page.goBack()
+      await expect(page).toHaveURL(/\/picks\/long-term$/)
+
+      await page.goto('/account/closing')
+      await part(page, 'keep-account').click()
+      await expect(title).toHaveText('Your account is back')
+      await page.goto('/account/closing')
+      await expect(page).toHaveURL(/\/account$/)
+      await expect(part(page, 'delete-account')).toBeVisible({ timeout: 30_000 })
+    } finally {
+      await removals('off')
+    }
   })
 
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
