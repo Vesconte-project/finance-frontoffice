@@ -77,6 +77,18 @@ test('5. names in other languages work', () => {
   }
 })
 
+test('a name the index gives a row counts more than the same name lent by our vocabulary', () => {
+  // As wanted as each other, and the alphabet would put the euro area first.
+  const rows = [
+    { id: 'macro:euro-area-inflation', kind: 'macro', name: 'Euro area inflation', aliases: ['HICP'] },
+    { id: 'macro:us-inflation', kind: 'macro', name: 'US inflation', aliases: ['CPI', 'consumer prices'] },
+  ], order = (typed: string) => rankRows(prepare(rows), typed).map(({ row }) => row.id)
+  for (const typed of ['cpi', 'consumer prices']) assert.deepEqual(order(typed), ['macro:us-inflation', 'macro:euro-area-inflation'], typed)
+  // Lent to both, it says nothing of either; and the euro area's own name is its own.
+  assert.deepEqual(order('inflacao'), ['macro:euro-area-inflation', 'macro:us-inflation'])
+  assert.equal(order('hicp')[0], 'macro:euro-area-inflation')
+})
+
 test('6. things that are not companies, and pairs of currencies', () => {
   assert.equal(first('cpi'), 'macro:us-inflation')
   assert.equal(first('us 10y'), 'yields:united-states')

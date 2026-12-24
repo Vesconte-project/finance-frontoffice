@@ -34,6 +34,8 @@ export const WEIGHTS = {
     otherCode: { alone: 0.88, beside: 0.9 },
     name: { alone: 1, beside: 0.95 },
     alias: { alone: 0.97, beside: 0.95 },
+    /** A name our own vocabulary lends the row, under one that the index itself gives. */
+    lent: { alone: 0.95, beside: 0.95 },
     /** What a fund is about, or the index it follows: its subject, not its name. */
     subject: { alone: 0.88, beside: 0.95 },
     adjective: { alone: 0.72, beside: 0.9 },
