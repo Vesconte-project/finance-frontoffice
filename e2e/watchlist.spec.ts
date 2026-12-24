@@ -281,7 +281,15 @@ test('with movement, everything ends in its place', async ({ page }) => {
   expect(new Set(places.map(([, left]) => left)).size).toBe(1)
 })
 
-/** What is cut or runs into the next column: the numbers, the names and the crowds of every figure. */
+/** Prices with five digits and more, and companies on the market for less than a year. */
+const LONG_YEARS: Record<string, object> = {
+  QBIR: { price: '$18.40', change: { percent: 24, span: 'since Sep 2026' } },
+  QAAE: { price: '$5123.45', change: { percent: 12, span: '1Y' } },
+  QCAG: { price: '10250.00 IDR', change: { percent: -4, span: 'since Mar 2026' } },
+  QESS: { price: '$712345.00', change: { percent: 1148, span: 'since May 2026' } },
+}
+
+/** What is cut or runs into the next column: every word and number of a row, the names of the columns and the crowds. */
 const cut = (page: Page) => page.evaluate(() => {
   const right = document.documentElement.clientWidth
   const faults: string[] = []
@@ -294,30 +302,55 @@ const cut = (page: Page) => page.evaluate(() => {
   const stage = document.querySelector('[data-watchlist-stage]')!
   check(stage.querySelectorAll('[data-column], [data-crowd], [data-column] button'), 'column')
   for (const row of stage.querySelectorAll('[data-row]')) {
-    const values = [...row.querySelectorAll('[role="cell"] > span')].filter((one) => one.textContent && one.getClientRects().length > 0)
-    check(values, 'value')
-    const boxes = values.map((one) => one.getBoundingClientRect()).sort((a, b) => a.left - b.left)
-    boxes.forEach((box, index) => {
-      const next = boxes[index + 1]
-      if (next && next.left < box.right - 0.5 && next.top < box.bottom - 0.5 && box.top < next.bottom - 0.5) faults.push(`${row.textContent} overlaps`)
+    const parts = [...row.querySelectorAll('[role="rowheader"] button span span, [role="cell"] > span > svg')]
+      .map((part) => ({ text: part.textContent || 'the line', box: part.getBoundingClientRect() }))
+    const words = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+    for (let word = words.nextNode(); word; word = words.nextNode()) {
+      if (!word.parentElement!.closest('[role="cell"]') || word.parentElement!.closest('.sr-only')) continue
+      const range = document.createRange()
+      range.selectNodeContents(word)
+      for (const box of range.getClientRects()) parts.push({ text: word.textContent!, box })
+    }
+    const shown = parts.filter(({ box }) => box.width > 0 && box.height > 0)
+    shown.forEach(({ text, box }, index) => {
+      if (box.right > right + 0.5 || box.left < -0.5) faults.push(`${text} at ${Math.round(box.left)}–${Math.round(box.right)}`)
+      for (const other of shown.slice(index + 1)) {
+        const [across, down] = [Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left), Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top)]
+        if (across > 0.5 && down > 3) faults.push(`${text} over ${other.text}`)
+      }
     })
   }
   return faults
 })
 
-test('no width from 320 to 1920 cuts a column or scrolls sideways, with one to five figures', async ({ page }) => {
+test('no width from 320 to 1920 cuts a column or scrolls sideways, with none to five figures and the longest prices', async ({ page }) => {
   test.slow()
-  await openWatchlist(page, { ranking: null, viewport: { width: 1280, height: 900 } })
-  const figures = ['Market cap', 'Net margin', 'Revenue growth', 'P/E', 'Earnings growth']
-  for (const [index, figure] of figures.entries()) {
-    await page.setViewportSize({ width: 1280, height: 900 })
-    await show(page, figure).click()
+  let answers = false
+  await page.route('**/api/companies/figures', (route) => (answers ? route.continue() : route.fulfill({ status: 503, json: {} })))
+  await page.route('**/api/stocks/*/year', (route) => {
+    const year = LONG_YEARS[new URL(route.request().url()).pathname.split('/')[3]!]
+    return year ? route.fulfill({ json: { line: [10, 11, 12, 11, 13], ...year } }) : route.continue()
+  })
+  const everyWidth = async (what: string) => {
     for (const width of [320, 360, 390, 430, 540, 640, 699, 700, 720, 768, 820, 900, 1024, 1199, 1200, 1280, 1366, 1440, 1680, 1920]) {
       await page.setViewportSize({ width, height: 900 })
-      await expect(page.locator('[data-crowd] canvas').first()).toBeVisible()
       // The columns are measured once the page has its new width.
-      await expect.poll(async () => [Math.max(0, await sideways(page)), ...await cut(page)], `${index + 1} figures at ${width}px`).toEqual([0])
+      await expect.poll(async () => [Math.max(0, await sideways(page)), ...await cut(page)], `${what} at ${width}px`).toEqual([0])
     }
+    await page.setViewportSize({ width: 1280, height: 900 })
+  }
+  const wide = { ranking: null, viewport: { width: 1280, height: 900 } }
+  await openWatchlist(page, wide)
+  await expect(row(page, 'QESS')).toContainText('$712345.00')
+  await everyWidth('without the figures')
+  answers = true
+  await openWatchlist(page, wide)
+  await row(page, 'QCAG').getByRole('button').first().click()
+  await everyWidth('no figure')
+  for (const [index, figure] of ['Market cap', 'Net margin', 'Revenue growth', 'P/E', 'Earnings growth'].entries()) {
+    await show(page, figure).click()
+    await expect(page.locator('[data-crowd] canvas')).toHaveCount(index + 1)
+    await everyWidth(`${index + 1} figures`)
   }
 })
 

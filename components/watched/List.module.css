@@ -518,8 +518,11 @@
   stroke-width: 1.25;
 }
 
+/* What is wider than the column goes on to the left, over the gap, and never into the next one. */
 .price {
   display: grid;
+  grid-template-columns: minmax(100%, max-content);
+  justify-content: end;
   justify-items: end;
   gap: 1px;
   text-align: right;
@@ -530,9 +533,16 @@
   font: 400 14px / 1.5 var(--font-mono), ui-monospace, monospace;
 }
 
+.price b[data-long] {
+  font-size: 12.5px;
+}
+
 .price small {
+  width: min-content;
+  min-width: 100%;
   color: var(--text-body);
   font: 400 12.5px / 1.45 var(--font-mono), ui-monospace, monospace;
+  white-space: normal;
 }
 
 .what {
@@ -914,6 +924,10 @@
     margin-left: auto;
   }
 
+  [data-phase='blank'] .item[data-open] .price small {
+    white-space: nowrap;
+  }
+
   [data-phase='blank'] :is(.heading, .what) {
     display: none;
   }
@@ -1032,6 +1046,11 @@
     align-items: baseline;
     justify-content: flex-end;
     gap: 8px;
+  }
+
+  [data-phase='ordered'] .price small {
+    min-width: auto;
+    white-space: nowrap;
   }
 
   .item[data-open] :is(.words, .quote) {

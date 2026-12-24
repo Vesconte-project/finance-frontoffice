@@ -117,14 +117,19 @@ const Loading = () => (
   </>
 )
 
+/** From here on a price is written smaller, to stay clear of what stands before it: "$712345.00". */
+const LONG_PRICE = 10
+/** It breaks in one place: "+24% since" over "Sep 2026". */
+const sinceWhen = (span: string) => `\u00a0${span.replace(/ (?=\d)/, '\u00a0')}`
+
 function Quote({ price, change, line, open }: Extract<YearRead, { status: 'ready' }>['year'] & { open: boolean }) {
   return (
     <>
-      {price ? <b><span className="sr-only">Price </span>{price}</b> : <MissingValue variant="label" subject="Price" reason={MISSING_REASON.notAvailableNow} className={styles.reason} />}
+      {price ? <b data-long={price.length >= LONG_PRICE ? '' : undefined}><span className="sr-only">Price </span>{price}</b> : <MissingValue variant="label" subject="Price" reason={MISSING_REASON.notAvailableNow} className={styles.reason} />}
       {change ? (
         <small>
           <span className="sr-only">{change.span === '1Y' ? 'one year ' : ''}</span>{writeChange(change.percent)}
-          {change.span === '1Y' ? (open ? <span aria-hidden="true"> · 1Y</span> : null) : <span> {change.span}</span>}
+          {change.span === '1Y' ? (open ? <span aria-hidden="true">{'\u00a0·\u00a01Y'}</span> : null) : sinceWhen(change.span)}
         </small>
       ) : <MissingValue variant="label" subject="One year" reason={line ? MISSING_REASON.notAvailableNow : MISSING_REASON.notLoaded} className={styles.reason} />}
     </>

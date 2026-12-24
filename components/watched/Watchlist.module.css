@@ -295,9 +295,10 @@
     --gap: 9px;
   }
 
+  /* A long price takes its room from the name, not from the line of the year. */
   [data-phase='blank'] .tree,
   [data-phase='blank'][data-figures='failed'] .tree {
-    --cols: minmax(0, 1fr) 72px 62px;
+    --cols: minmax(0, 1fr) 72px minmax(62px, max-content);
   }
 
   .count {
