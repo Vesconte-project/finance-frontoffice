@@ -49,11 +49,13 @@ export function usePointing(figure: FigureKey, { registers }: { /** This cloud i
 }
 
 /** Every company with a figure as dots, and the reader's own on top. */
-export default function OwnCloud({ figure, pointing: { over, onDrawn }, dots, radius, colour, tone, together, rises, scale, labelsOf, children }: {
+export default function OwnCloud({ figure, pointing: { over, onDrawn }, dots, radius, alone, colour, tone, together, rises, scale, labelsOf, children }: {
   figure: FigureKey
   pointing: Pick<ReturnType<typeof usePointing>, 'over' | 'onDrawn'>
   dots: OwnDots
   radius: number
+  /** The only company of the list: its dot has a ring, whatever is under the pointer. */
+  alone: boolean
   colour: string
   tone: Tone
   together?: readonly FigureKey[]
@@ -71,7 +73,7 @@ export default function OwnCloud({ figure, pointing: { over, onDrawn }, dots, ra
       figure={figure}
       together={together}
       tone={tone}
-      mark={dots.places.length === 1 ? dots.places[0] : marked}
+      mark={alone ? dots.places[0] : marked}
       rises={rises}
       scale={scale}
       own={own}

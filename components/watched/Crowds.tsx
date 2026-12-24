@@ -9,13 +9,13 @@ import type { Catalogue } from '@/lib/companies/catalogue'
 import { axisLabels, type Cloud } from '@/lib/companies/cloud'
 import type { Company } from '@/lib/companies/contract'
 import { writeFigure } from '@/lib/companies/format'
-import { isFlat, ownRadius, ringRadius } from '@/lib/watched/columns'
+import { isFlat, ownDots, ownRadius, ringRadius } from '@/lib/watched/columns'
 import type { ListOrder, WatchedCompany } from '@/lib/watched/order'
 import { stemLabels } from '@/lib/watched/scale'
 import type { WatchView } from '@/lib/watched/view'
 import { crowdAloud, LOADING, PRICE_YEAR, sideOf } from '@/lib/watched/words'
 import type { WatchState } from './board'
-import { ownDots, type Column } from './columns'
+import type { Column } from './columns'
 import OwnCloud, { usePointing } from './OwnCloud'
 import { crowdPaint } from './shared'
 import { Keys } from './WatchLead'
@@ -105,7 +105,8 @@ function CrowdOfMany(props: CrowdProps) {
 function CrowdPlot({ column: { key, width, stem, nudge }, companies, places, rises, isFlat, size, tone, colour }: CrowdProps & { tone: Tone; colour: string }) {
   const { catalogue } = useDrawing()
   const pointing = usePointing(key, { registers: true })
-  const dots = useMemo(() => ownDots(places, width, true), [places, width])
+  const alone = companies.length === 1
+  const dots = useMemo(() => ownDots(places, width, alone), [alone, places, width])
   const middle = catalogue.middle(key)
   const labelsOf = useCallback((cloud: Cloud, room: number, character: number) => (
     middle === null
@@ -120,6 +121,7 @@ function CrowdPlot({ column: { key, width, stem, nudge }, companies, places, ris
         pointing={pointing}
         dots={dots}
         radius={ownRadius(width)}
+        alone={alone}
         colour={colour}
         tone={tone}
         rises={rises}

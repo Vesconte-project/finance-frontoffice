@@ -3,7 +3,7 @@ import type { Catalogue } from '@/lib/companies/catalogue'
 import type { Cloud } from '@/lib/companies/cloud'
 import type { Slot } from '@/lib/companies/choice'
 import type { FigureKey } from '@/lib/companies/contract'
-import { LONE_ROOM, ownRadius, ringRadius } from '@/lib/watched/columns'
+import { ownDots } from '@/lib/watched/columns'
 import type { WatchedFigure } from '@/lib/watched/figures'
 
 /** One figure's column, as its crowd and every row under it draw it. */
@@ -48,19 +48,13 @@ function useMeasured(partsRef: RefObject<HTMLElement | null>, figures: number, i
   return measured?.nudges.length === figures && measured.width > 0 ? measured : null
 }
 
-/** What the reader's own companies need in a crowd this wide. Alone on the list, the company has a ring instead of a dot. */
-export const ownDots = (places: readonly number[], width: number, middle: boolean) => ({
-  places,
-  room: places.length === 1 ? LONE_ROOM : ownRadius(width),
-  middle: middle ? ringRadius(width) + 1 : null,
-})
-
 /** Null until the crowds have their place on the page. */
-export function useColumns({ catalogue, partsRef, figures, places, height }: {
+export function useColumns({ catalogue, partsRef, figures, places, alone, height }: {
   catalogue: Catalogue | null
   partsRef: RefObject<HTMLElement | null>
   figures: readonly WatchedFigure[]
   places: readonly number[]
+  alone: boolean
   height: number
 }): readonly Column[] | null {
   const measured = useMeasured(partsRef, figures.length, catalogue !== null)
@@ -68,9 +62,9 @@ export function useColumns({ catalogue, partsRef, figures, places, height }: {
     if (!catalogue || !measured) return null
     const { width, nudges } = measured
     return figures.map(({ key, slot }, index) => {
-      const cloud = catalogue.clouds.cloud(key, width, height, [key], ownDots(places, width, true))
+      const cloud = catalogue.clouds.cloud(key, width, height, [key], ownDots(places, width, alone))
       const middle = catalogue.middle(key)
       return { key, slot, cloud, width, middle, nudge: nudges[index]!, stem: middle === null ? 0.5 : Math.round(cloud.xOf(middle)) + 0.5 }
     })
-  }, [catalogue, figures, height, measured, places])
+  }, [alone, catalogue, figures, height, measured, places])
 }

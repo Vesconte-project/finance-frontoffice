@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { catalogueOf } from '../lib/companies/catalogue'
-import { seatCloud, type OwnDots, type Tick } from '../lib/companies/cloud'
+import { seatCloud, type Tick } from '../lib/companies/cloud'
 import { FIGURE_KEYS, parseCompanyFigures, valueOf, type FigureKey } from '../lib/companies/contract'
 import { writeFigure } from '../lib/companies/format'
 import { middleOf } from '../lib/companies/order'
 import { branchOf, leavesAt, shortScaleOf, stemsOf } from '../lib/watched/branch'
-import { crowdHeight, isFlat, numberCharacter, ownRadius, ringRadius } from '../lib/watched/columns'
+import { crowdHeight, isFlat, numberCharacter, ownDots, ownRadius } from '../lib/watched/columns'
 import { stemLabels } from '../lib/watched/scale'
 
 /** About 640 invented companies: round a middle, with some far away, some at zero and some without the figure. */
@@ -60,7 +60,7 @@ test('the reader’s companies stand at their exact value, and no other dot unde
     const values = valuesOf(key)
     const middle = middleOf(values.filter((value) => value !== null))
     for (const width of [111, 260, 520]) {
-      const own: OwnDots = { places: PLACES, room: ownRadius(width), middle: ringRadius(width) + 1 }
+      const own = ownDots(PLACES, width, false)
       const pitch = 2.2
       const cloud = seatCloud(catalogue.figures.find((figure) => figure.key === key)!, values, width, 76, pitch, own)
       assert.equal(cloud.seats.size, values.filter((value) => value !== null).length)
@@ -146,7 +146,7 @@ test('the short scale of a phone breaks where the company stands apart from it',
   assert.equal(at(30, { ...none, zeros: 9 }), 'M0 31H9.0M14.0 31H72.0')
 })
 
-const cloudAt = (key: FigureKey, width: number, height = 76) => catalogue.clouds.cloud(key, width, height, [key], { places: PLACES, room: ownRadius(width), middle: ringRadius(width) + 1 })
+const cloudAt = (key: FigureKey, width: number, height = 76) => catalogue.clouds.cloud(key, width, height, [key], ownDots(PLACES, width, false))
 
 test('under a crowd the middle’s number is always there, and no two labels touch', () => {
   for (const key of FIGURE_KEYS) {
@@ -186,6 +186,8 @@ test('a column has its shape from the screen and how many figures stand beside i
   assert.equal(crowdHeight('desk', { ...many, companies: 2 }), 120)
   assert.equal(crowdHeight('desk', { ...many, companies: 2, open: true }), 76)
   assert.equal(crowdHeight('phone', { ...many, companies: 1 }), 120)
+  // The ring is for the only company of the list, not for the only one with figures.
+  assert.deepEqual([true, false].map((alone) => ownDots([4], 240, alone).room), [6.5, ownRadius(240)])
   // A dot of the reader's grows with its column and never gets smaller in a wider one.
   WIDTHS.reduce((before, width) => {
     assert.ok(ownRadius(width) >= before)

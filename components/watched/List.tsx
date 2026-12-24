@@ -55,7 +55,7 @@ export default function List({ state, view, chosen, size, catalogue, places, rea
   /** The columns after the price. */
   const others = isShown ? figures.map(({ key }) => FIGURE_WORDS[key].name) : read === 'failed' ? [] : [SECTOR, LISTED_IN]
   const height = crowdHeight(size, { figures: chosen, companies: state.saved.length, open: state.open !== null })
-  const columns = useColumns({ catalogue: isShown ? catalogue : null, partsRef, figures, places, height })
+  const columns = useColumns({ catalogue: isShown ? catalogue : null, partsRef, figures, places, alone: isAlone, height })
   const lines = useMemo(() => linesIn(view, state.undone), [state.undone, view])
   const stems = useMemo(() => figures.map(({ key }) => stemsOf(lines.map((line) => meets(line, key)))), [figures, lines])
   const stemsAt = (index: number): Stem[] => stems.map((stem) => stem[index]!)

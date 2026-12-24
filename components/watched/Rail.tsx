@@ -9,7 +9,7 @@ import { valueOf, type Company, type FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS, MISSING_WORD, provenance, whyMissing } from '@/lib/companies/figures'
 import { writeFigure } from '@/lib/companies/format'
 import { FIVE_AT_MOST } from '@/lib/companies/words'
-import { LONE_ROOM } from '@/lib/watched/columns'
+import { ownDots, ownRadius } from '@/lib/watched/columns'
 import type { WatchedFigure } from '@/lib/watched/figures'
 import type { WatchedCompany } from '@/lib/watched/order'
 import type { WatchView } from '@/lib/watched/view'
@@ -18,6 +18,9 @@ import type { WatchState } from './board'
 import OwnCloud, { usePointing } from './OwnCloud'
 import { quietPaint, railPaint, useWatch } from './shared'
 import styles from './Watchlist.module.css'
+
+/** About how wide a cloud is here: every tile's dots have one size. */
+const TILE_WIDTH: Record<Size, number> = { desk: 150, tablet: 150, phone: 120 }
 
 /**
  * Every figure the reader can show, each with the reader's companies in its cloud. Once one is
@@ -50,14 +53,14 @@ export default function Rail({ view, state, size, places }: { view: WatchView; s
           places={places}
           size={size}
           rises={!state.touched || size !== 'desk'}
-          alone={figures.length === 0 && companies.length === 1 && size !== 'phone' ? companies[0]!.company : null}
+          written={figures.length === 0 && companies.length === 1 && size !== 'phone' ? companies[0]!.company : null}
         />
       ))}
     </div>
   )
 }
 
-function Tile({ figure: key, chosen, isFull, companies, places, size, rises, alone }: {
+function Tile({ figure: key, chosen, isFull, companies, places, size, rises, written }: {
   figure: FigureKey
   chosen: WatchedFigure | undefined
   isFull: boolean
@@ -66,13 +69,14 @@ function Tile({ figure: key, chosen, isFull, companies, places, size, rises, alo
   size: Size
   rises: boolean
   /** The only company of the list: its value stands under each cloud. */
-  alone: Company | null
+  written: Company | null
 }) {
   const { catalogue, ink } = useDrawing()
   const { actions } = useWatch()
   const pointing = usePointing(key, { registers: !chosen })
-  const radius = size === 'phone' ? 2.5 : 3
-  const dots = useMemo(() => ({ places, room: places.length === 1 ? LONE_ROOM : radius, middle: null }), [places, radius])
+  const width = TILE_WIDTH[size]
+  const alone = companies.length === 1
+  const dots = useMemo(() => ({ ...ownDots(places, width, alone), middle: null }), [alone, places, width])
   const slot = chosen?.slot
   const tone = useMemo(() => {
     const paint = slot ? railPaint(ink, slot) : quietPaint(ink)
@@ -95,15 +99,16 @@ function Tile({ figure: key, chosen, isFull, companies, places, size, rises, alo
         full={isFull && !chosen}
         onChoose={actions.choose}
         onRemove={actions.remove}
-        value={alone ? <Value company={alone} figure={key} /> : null}
-        source={alone ? <Source company={alone} figure={key} /> : null}
+        value={written ? <Value company={written} figure={key} /> : null}
+        source={written ? <Source company={written} figure={key} /> : null}
       >
         <OwnCloud
           figure={key}
           pointing={pointing}
           dots={dots}
-          radius={radius}
-          colour={slot && companies.length > 1 ? ink.figure[slot] : ink.accent}
+          radius={ownRadius(width)}
+          alone={alone}
+          colour={slot && !alone ? ink.figure[slot] : ink.accent}
           tone={tone}
           together={catalogue.keys}
           rises={rises}

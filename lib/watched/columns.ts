@@ -1,3 +1,5 @@
+import type { OwnDots } from '../companies/cloud'
+
 /** The measures of a figure's column that the drawings and the style sheets share, by the shape of the page. */
 export type Shape = 'desk' | 'tablet' | 'phone'
 
@@ -16,7 +18,14 @@ export const ownRadius = (width: number) => (width < 80 ? 2 : width < 130 ? 2.5 
 /** The radius of the ring on the middle value. */
 export const ringRadius = (width: number) => (width < 80 ? 5 : 6.5)
 /** The radius that the ring of a company alone on the list keeps free. */
-export const LONE_ROOM = 6.5
+const LONE_ROOM = 6.5
+
+/** What the reader's own companies need in a crowd this wide. `alone`: the only company of the list, which has a ring around its dot. */
+export const ownDots = (places: readonly number[], width: number, alone: boolean): OwnDots => ({
+  places,
+  room: alone ? LONE_ROOM : ownRadius(width),
+  middle: ringRadius(width) + 1,
+})
 
 export const isTight = (shape: Shape, width: number) => shape !== 'phone' && width < 100
 /** The width of one character of a number in a row. */
