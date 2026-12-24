@@ -234,8 +234,26 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     keepWork(withChoice(now, readWeights(now.choice, drafts.pending())), placeInList())
   }
 
+  /**
+   * Until a page has loaded the browser goes back by itself too, to the pixel where the page was
+   * left: the rows on the way do not have their real height yet, and another company stands there.
+   */
+  function goBackAlone() {
+    if (document.readyState === 'complete') return
+    const { history } = window
+    history.scrollRestoration = 'manual'
+    // ScrollTrigger hands it back at `load`, and the browser's last try comes just after `pageshow`.
+    window.addEventListener('pageshow', () => {
+      history.scrollRestoration = 'manual'
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        history.scrollRestoration = 'auto'
+      }))
+    }, { once: true })
+  }
+
   /** A refresh or Back: the company stands again where it stood. */
   function goBackTo({ company, top }: Place) {
+    goBackAlone()
     const row = find(`[${COMPANY}="${CSS.escape(company)}"]`)
     let looks = LOOKS
     const bring = () => {

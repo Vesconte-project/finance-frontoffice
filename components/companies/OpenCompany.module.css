@@ -128,9 +128,9 @@
 
 .say {
   margin-bottom: 8px;
-  font-size: 15px;
+  font-size: var(--say, 15px);
   font-weight: 500;
-  line-height: 22px;
+  line-height: var(--say-line, 22px);
   text-wrap: balance;
 }
 

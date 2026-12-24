@@ -79,6 +79,27 @@ test('exact zeros of yield and payout stand together, outside the scale', () => 
   assert.equal(only.seats.size, 3)
 })
 
+test('beyond an end, the companies around the one with the ring stay in sight', () => {
+  // The ring is 11 px wide with 2 px of ground around it (`CompanyFigures.module.css`).
+  const ring = 11 / 2 + 2
+  const values = [...Array.from({ length: 15 }, (_, index) => -0.3 - index / 100), 0, 0, 0, ...spread(0.05, 0.02)]
+  const zeros = values.map((value) => (value === null ? null : Math.max(0, value)))
+  for (const [scale, all, first, group] of [
+    [figure('netMargin', -0.2, 0.3), values, 4, values.filter((value) => value !== null && value < -0.2).length],
+    [figure('dividendYield', 0, 0.1), zeros, 16, zeros.filter((value) => value === 0).length],
+  ] as const) {
+    const clouds = cloudsOf([scale], { [scale.key]: all }, first)
+    for (const [width, height] of [[160, 104], [330, 60], [420, 72]] as const) {
+      const { seats, line, pitch } = clouds.cloud(scale.key, width, height)
+      const [x, y] = seats.get(first)!
+      const apart = [...seats].filter(([index, seat]) => index !== first && seat[0] < line[0])
+      assert.equal(apart.length, group - 1)
+      for (const [, seat] of apart) assert.ok(Math.hypot(seat[0] - x, seat[1] - y) >= ring + pitch / 2 - 0.01, `${scale.key} at ${width}`)
+      assert.ok(x >= ring && y >= ring && y <= height - ring, 'the ring is whole inside the drawing')
+    }
+  }
+})
+
 test('market cap, P/E and price to sales take equal room for equal ratios', () => {
   const { seats } = seatCloud(figure('priceToEarnings', 10, 40), [10, 20, 40], 200, 60, 3)
   assert.ok(Math.abs(seats.get(1)![0] - seats.get(0)![0] - (seats.get(2)![0] - seats.get(1)![0])) < 1e-9)

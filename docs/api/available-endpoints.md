@@ -13,13 +13,13 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Calendário | `/v1/calendar` | SSR, público, mesmos tetos nos três níveis |
 | Rankings reduzidos | `/v1/screener/rankings` | SSR, top 10: posição/ticker/score |
 | Ranking semanal gratuito | `/v1/screener/rankings/weekly` | SSR, público e sem parâmetros: a data escolhe leitura e setor, e a resposta diz quais (`weekStart`, `reading`, `sector`, `asOf`) |
-| Valores das empresas para o ranking do leitor | `/v1/screener/figures` | BFF `/api/companies/figures`, sessão opcional; segue `companies.figures` e não aceita parâmetros. As escolhas do leitor nunca saem do browser |
+| Valores das empresas para o ranking do leitor | `/v1/screener/figures` | BFF `/api/companies/figures`, sessão opcional; segue `companies.figures` e não aceita parâmetros. Um 200 é `private, max-age=600`: só o browser do leitor o guarda, dez minutos; recusas e falhas são `private, no-store`. Dentro de uma visita, `/companies` e as páginas de empresa partilham a mesma leitura (`lib/companies/shared-read.ts`). As escolhas do leitor nunca saem do browser |
 | Ranking completo | `/v1/rankings` | BFF, sessão + `rankings.read` |
 | Atlas semanal | `/v1/atlas`, `/v1/atlas/zones/{id}`, `/v1/atlas/companies/{ticker}` (`/weeks` e `/movement` só Pro) | SSR e BFF `/api/atlas*`, sessão opcional: sem sessão a projeção da regra 7 do backend; com sessão o mapa real da semana mais recente |
 | Conta/research/artefactos/billing | `/v1/me`, `/v1/accounts/*`, `/v1/research/*`, `/v1/artifacts/*`, `/v1/billing/*` | `/api/platform/*` ou SSR, sessão obrigatória |
 | Apagar a conta | `/v1/removals`, `/v1/removals/{id}/undo` | SSR (lista e estado) e `/api/platform/removals*`, sessão da conta pessoal; o pedido exige início de sessão recente (Clerk). Ao browser chegam tal e qual os sucessos, o pedido de novo início de sessão do Clerk, `account_closing`, as duas frases de conta bloqueada e as razões dos 409 conhecidas; qualquer outra recusa mantém o código e leva uma frase geral. O que aconteceu a um pedido sem resposta lê-se em `/v1/me`. 503 antes da tabela existir: a página pede por email |
 | Funcionalidades lançadas | `/v1/features` | SSR e BFF `/api/navigation`, sem sessão, um minuto em memória no servidor; ver `model-lab.md` |
-| Watchlist | `/v1/watchlist` | BFF, GET/POST/DELETE, owner da sessão |
+| Watchlist | `/v1/watchlist` | BFF, GET/POST/DELETE, owner da sessão. O GET responde da última empresa adicionada para a primeira |
 | AI e feedback | `/v1/ai-research/*` | BFF, sessão; geração também `research.ai` |
 | Model Lab (alvo, ainda não servido) | `/v1/model-lab/*` | BFF `/api/model-lab/*`, sessão; equipa com `research.internal.run`. Ver `docs/api/model-lab.md` |
 | Analytics | `/v1/analytics/events` | BFF, só sessão; telemetria anónima fica no frontoffice |

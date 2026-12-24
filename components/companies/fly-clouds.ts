@@ -1,5 +1,6 @@
 import { dotRadius, type Cloud, type Seat } from '@/lib/companies/cloud'
 import type { FigureKey } from '@/lib/companies/contract'
+import type { OwnPaint } from './draw-cloud'
 import type { Paint } from './ink'
 
 /*
@@ -8,9 +9,9 @@ import type { Paint } from './ink'
  */
 export const TRIP_MS = 420
 
-export type DrawnCloud = { plot: HTMLElement; cloud: Cloud & { pitch: number }; paint: Paint }
+export type DrawnCloud = { plot: HTMLElement; cloud: Cloud & { pitch: number }; paint: Paint; own?: OwnPaint | null }
 
-type Spot = { x: number; y: number; width: number; height: number; seats: ReadonlyMap<number, Seat>; radius: number; paint: Paint; plot: HTMLElement }
+type Spot = { x: number; y: number; width: number; height: number; seats: ReadonlyMap<number, Seat>; radius: number; paint: Paint; own?: OwnPaint | null; plot: HTMLElement }
 type Trip = { from: Spot | undefined; to: Spot | undefined }
 export type Spots = ReadonlyMap<FigureKey, Spot>
 
@@ -20,10 +21,10 @@ const LARGEST_RATIO = 2
 /** Where each cloud stands on the page now. */
 export function spotsOf(drawn: ReadonlyMap<FigureKey, DrawnCloud>): Spots {
   const spots = new Map<FigureKey, Spot>()
-  for (const [key, { plot, cloud, paint }] of drawn) {
+  for (const [key, { plot, cloud, paint, own }] of drawn) {
     const { left, top, width, height } = plot.getBoundingClientRect()
     if (!width || !height) continue
-    spots.set(key, { x: left + window.scrollX, y: top + window.scrollY, width, height, seats: cloud.seats, radius: dotRadius(cloud.pitch), paint, plot })
+    spots.set(key, { x: left + window.scrollX, y: top + window.scrollY, width, height, seats: cloud.seats, radius: dotRadius(cloud.pitch), paint, own, plot })
   }
   return spots
 }
@@ -42,19 +43,25 @@ function paintTrip(g: CanvasRenderingContext2D, trip: Trip, at: number) {
   const end = (to ?? from)!
   const along = 1 - (1 - at) ** 3
   const between = (one: number, other: number) => one + (other - one) * along
-  const radius = from && to ? between(from.radius, to.radius) : end.radius
-  g.globalAlpha = end.paint.strength * presence(trip, at)
-  if (g.globalAlpha === 0) return
-  g.fillStyle = end.paint.colour
-  g.beginPath()
-  for (const [index, [seatX, seatY]] of end.seats) {
-    const start = from && to ? from.seats.get(index) : undefined
-    const x = start ? between(from!.x + start[0], end.x + seatX) : end.x + seatX
-    const y = start ? between(from!.y + start[1], end.y + seatY) : end.y + seatY
-    g.moveTo(x + radius, y)
-    g.arc(x, y, radius, 0, Math.PI * 2)
+  const isOwn = (index: number) => end.own?.places.includes(index) ?? false
+  const layer = (places: Iterable<number>, radius: number, { colour, strength }: Paint) => {
+    g.globalAlpha = strength * presence(trip, at)
+    if (g.globalAlpha === 0) return
+    g.fillStyle = colour
+    g.beginPath()
+    for (const index of places) {
+      const seat = end.seats.get(index)
+      if (!seat) continue
+      const start = from && to ? from.seats.get(index) : undefined
+      const x = start ? between(from!.x + start[0], end.x + seat[0]) : end.x + seat[0]
+      const y = start ? between(from!.y + start[1], end.y + seat[1]) : end.y + seat[1]
+      g.moveTo(x + radius, y)
+      g.arc(x, y, radius, 0, Math.PI * 2)
+    }
+    g.fill()
   }
-  g.fill()
+  layer([...end.seats.keys()].filter((index) => !isOwn(index)), from && to ? between(from.radius, to.radius) : end.radius, end.paint)
+  if (end.own) layer(end.own.places, end.own.radius, { colour: end.own.colour, strength: 1 })
 }
 
 /** Plays the trip from one arrangement to the other; returns what ends it at once. */

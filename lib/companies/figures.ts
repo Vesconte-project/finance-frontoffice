@@ -103,12 +103,13 @@ const SOURCE: Record<FigureSource, string> = {
  * The time a value speaks for, and who says it: "Four quarters to Sep 30, 2026" and "Company
  * filings". Where the answer gives no end of period, the day of the price inside the value stands.
  */
-export function provenance(period: FigurePeriod, value: FigureValue): { when: string | null; who: string | null } {
-  if (value.value === null) return { when: null, who: null }
+export function provenance(period: FigurePeriod, value: FigureValue): { when: string | null; day: string | null; who: string | null } {
+  if (value.value === null) return { when: null, day: null, who: null }
   const end = period === 'latest' ? null : formatFullDay(value.periodEnd)
   const price = formatFullDay(value.asOf)
   return {
     when: end && period !== 'latest' ? `${UP_TO[period]} ${end}` : price ? `Price of ${price}` : null,
+    day: end ?? price,
     who: value.source ? SOURCE[value.source] : null,
   }
 }

@@ -1,0 +1,1180 @@
+/*
+ * The list and the crowds over it. A row has the company, its price and one cell for each figure,
+ * all as wide as the crowd over them. Three shapes: from 1200px everything stands on one line;
+ * from 700px the small line of the price goes; below that the figures go under the name, over the
+ * whole width.
+ *
+ * `data-phase` (blank, ordered), `data-many` (figures shown), `data-alone` (one company) and
+ * `data-flat` (no room for a falling line) are on the board.
+ */
+.names,
+.band,
+.row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  column-gap: var(--col-gap);
+}
+
+.parts,
+.stems {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--many), minmax(0, 1fr));
+  column-gap: var(--gap);
+  padding-left: var(--in);
+}
+
+.parts {
+  grid-column: 4;
+}
+
+/* ---- The heading stays on screen, under the site's header while that one is there ---- */
+.heading {
+  position: sticky;
+  z-index: 5;
+  top: var(--under);
+  margin-top: -8px;
+  padding: 8px 0 9px;
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 20px;
+  transition: top 0.3s ease;
+}
+
+/* An open company is wider than the list: its sides pass under the heading too. */
+.heading::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 -20px;
+  background: inherit;
+  content: '';
+}
+
+[data-stuck] .heading {
+  box-shadow: 0 1px 0 var(--line);
+}
+
+/* When the site's header comes back over the list, nothing of the list shows between the two. */
+[data-stuck] .heading::before {
+  top: calc(var(--under) * -1);
+}
+
+[data-phase='ordered'] .names {
+  align-items: end;
+}
+
+[data-phase='blank'] .heading {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+[data-phase='blank'] .names {
+  min-height: 31px;
+}
+
+.names > .order {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+[data-phase='ordered'] .names > .order {
+  grid-column: 1 / 4;
+}
+
+.names .parts {
+  grid-row: 1;
+}
+
+.priceHead,
+.whatHead {
+  color: var(--text-body);
+}
+
+.priceHead {
+  grid-column: 2 / 4;
+}
+
+.stuckPrice {
+  display: none;
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.order {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.orderNote {
+  color: var(--text-body);
+  font-size: 12.5px;
+  line-height: 20px;
+}
+
+.orderNote a {
+  position: relative;
+  color: var(--text-body);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.orderNote a:hover {
+  color: var(--accent);
+}
+
+.orderNote a::before {
+  position: absolute;
+  inset: -14px -6px -4px;
+  content: '';
+}
+
+/* The shared control, as a figure of `/companies` wears it. */
+.pill {
+  composes: direction from '../companies/Figures.module.css';
+}
+
+.pill.pill {
+  --segmented-option-height: 24px;
+  --segmented-option-padding: 10px;
+  --segmented-option-font-size: 12.5px;
+}
+
+/* ---- The names of the columns ---- */
+.column {
+  position: relative;
+  min-width: 0;
+  container: watched-column / inline-size;
+}
+
+.columnName {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.columnName > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--hue);
+}
+
+.columnName b {
+  font-weight: 500;
+}
+
+.ask {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 500;
+  text-align: left;
+}
+
+.ask::before {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.lastWord {
+  white-space: nowrap;
+}
+
+.lastWord svg {
+  display: inline;
+  width: 13px;
+  height: 13px;
+  margin-left: 4px;
+  vertical-align: -2px;
+  transition: transform var(--motion-normal) ease;
+}
+
+.ask[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.remove {
+  position: relative;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1.5px solid var(--hue);
+  border-radius: 50%;
+  background: var(--hue);
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.remove::before {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.remove svg {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.4;
+}
+
+.columnOrder {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  margin-top: 5px;
+}
+
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.said [data-share] {
+  color: var(--text);
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+@media (hover: hover) {
+  .ask:hover svg {
+    color: var(--accent);
+  }
+
+  .remove:hover {
+    border-color: var(--text);
+    background: var(--text);
+  }
+}
+
+/* Below 1200px the order of one figure opens under the names. */
+.own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 14px 0 6px;
+  color: var(--text-body);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---- The crowds ---- */
+.band {
+  position: relative;
+  align-items: end;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.band > [data-keys] {
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: end;
+  gap: 2px;
+}
+
+.bandPrice {
+  grid-column: 2 / 4;
+  align-self: end;
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.crowd {
+  position: relative;
+  min-width: 0;
+}
+
+.room {
+  display: block;
+  height: calc(var(--cloud) + 17px);
+}
+
+.pulse {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: var(--parts-left);
+  display: grid;
+  place-items: center;
+}
+
+/* The middle value: a ring, and the line that falls from it to the foot of the crowds. */
+.ring,
+.fall {
+  position: absolute;
+  z-index: 2;
+}
+
+.ring {
+  z-index: 3;
+  top: 50%;
+  width: calc(2 * var(--ring));
+  height: calc(2 * var(--ring));
+  margin: calc(-1 * var(--ring)) 0 0 calc(-1 * var(--ring));
+  border: 1.5px solid var(--hue);
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.fall {
+  /* The scale, the air under it and the rule. */
+  --drop: 25px;
+  top: calc(50% + var(--ring) - 1px);
+  width: 1px;
+  height: calc(50% - var(--ring) + 1px + var(--drop));
+}
+
+.fall,
+.stems svg,
+.branch {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.fall line,
+.stems line,
+.branch path {
+  fill: none;
+  stroke: var(--hue);
+  stroke-width: 1.25;
+}
+
+[data-alone] .crowd {
+  --mark-size: 11px;
+  --mark-line: 2.5px;
+}
+
+[data-alone] .crowd [data-cloud] > i:not(.ring) {
+  z-index: 4;
+}
+
+/* ---- Rows ---- */
+.rows {
+  --line-foot: 0px;
+}
+
+/*
+ * A long price is wider than its column, and by how much depends on how the system draws digits.
+ * What stands before it gives way: the line of the year, or below 1200px the name. The figures
+ * stay under their crowds.
+ */
+@media (min-width: 700px) {
+  [data-phase='ordered'] .row {
+    grid-template-columns: var(--id) minmax(0, 1fr) minmax(var(--number), max-content) calc(100% - var(--parts-left));
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  [data-phase='ordered'] .row {
+    grid-template-columns: minmax(0, 1fr) minmax(var(--number), max-content) calc(100% - var(--parts-left));
+  }
+}
+
+/* The lines of a row reach from its top to its foot, with the room around an open company. */
+.item,
+.gap,
+.gone {
+  position: relative;
+  display: flow-root;
+}
+
+.item {
+  scroll-margin-top: calc(var(--under) + 112px);
+}
+
+.stems {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 0 var(--parts-left);
+  pointer-events: none;
+}
+
+.stems > span {
+  position: relative;
+  min-width: 0;
+}
+
+.stems svg {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 100%;
+}
+
+.stems svg[data-ends] {
+  height: var(--end);
+}
+
+.row {
+  position: relative;
+  min-height: 66px;
+  border-bottom: 1px solid var(--line-soft);
+  transition: background-color var(--motion-fast) ease;
+}
+
+@media (hover: hover) {
+  [data-phase]:not([data-held]) .item:not([data-open]) .row:hover {
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+  }
+}
+
+.id {
+  min-width: 0;
+}
+
+.id > button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  scroll-margin: 170px 0 90px;
+  text-align: left;
+}
+
+/* The whole row opens the company. */
+.id > button::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: '';
+}
+
+.id > button:focus-visible {
+  outline: none;
+}
+
+.id > button:focus-visible::after {
+  inset: 0 -9px;
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.words {
+  display: grid;
+  gap: 1px;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.code {
+  color: var(--text-body);
+  font: 400 13px / 1.45 var(--font-mono), ui-monospace, monospace;
+}
+
+/* A reason may take two or three lines where a value would stand. */
+.reason.reason > span {
+  padding: 2px 7px;
+  background: var(--bg);
+  line-height: 1.4;
+  white-space: normal;
+}
+
+/* A figure the ranking counts and the list does not show. */
+.item[data-unseen] .words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px 9px;
+}
+
+.item[data-unseen] .name {
+  flex: 0 0 100%;
+}
+
+.quote {
+  display: grid;
+  grid-column: 2 / 4;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.spark svg {
+  display: block;
+  width: 100%;
+  height: 30px;
+  overflow: visible;
+}
+
+.spark path {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+
+/* What is wider than the column goes on to the left, over the gap, and never into the next one. */
+.price {
+  display: grid;
+  grid-template-columns: minmax(100%, max-content);
+  justify-content: end;
+  justify-items: end;
+  gap: 1px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.price b {
+  font: 400 14px / 1.5 var(--font-mono), ui-monospace, monospace;
+}
+
+.price b[data-long] {
+  font-size: 12.5px;
+}
+
+.price small {
+  width: min-content;
+  min-width: 100%;
+  color: var(--text-body);
+  font: 400 12.5px / 1.45 var(--font-mono), ui-monospace, monospace;
+  white-space: normal;
+}
+
+/* A listing that is paused or not tracked any more: words, in the place of a price. */
+.price .stopped + small {
+  width: auto;
+  font: 400 12px / 1.4 var(--font-body), sans-serif;
+}
+
+.what {
+  overflow: hidden;
+  color: var(--text-body);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- A figure of a company: the branch to its value, and the number over its end ---- */
+.row .parts {
+  align-self: stretch;
+}
+
+.cell {
+  position: relative;
+  min-width: 0;
+}
+
+.branch {
+  position: absolute;
+  top: 0;
+  display: block;
+  height: 100%;
+  transition: opacity var(--motion-fast) ease;
+}
+
+.branch circle {
+  fill: var(--hue);
+}
+
+.branch .scale {
+  stroke: color-mix(in srgb, var(--line-strong) 60%, var(--line));
+  stroke-width: 1.5;
+}
+
+.branch .middle {
+  stroke-width: 1.5;
+}
+
+.value {
+  position: absolute;
+  top: 12px;
+  color: var(--text);
+  font: 400 13px / 18px var(--font-mono), ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.value[data-tight] {
+  font-size: 12px;
+}
+
+/* In a narrow column the line passes behind the number it would cross. */
+.value[data-crosses] {
+  z-index: 3;
+  margin: 0 -2px;
+  padding: 0 2px;
+  background: var(--bg);
+}
+
+.missing {
+  position: absolute;
+  z-index: 3;
+  top: 21px;
+  display: flex;
+  max-width: 100%;
+}
+
+.missing[data-long] {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.none {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+}
+
+/* A company pointed at keeps its colour; the others step back. */
+[data-pointing] .item:not([data-lit]):not([data-open]) .branch {
+  opacity: 0.38;
+}
+
+.item[data-lit]:not([data-open]) .branch path:not(.scale) {
+  stroke-width: 2;
+}
+
+[data-grows] .branch path {
+  stroke-dasharray: 1;
+  animation: draw 620ms var(--motion-ease-soft) calc(var(--turn, 0) * 34ms) both;
+}
+
+[data-grows] :is(.branch circle, .value) {
+  animation: show 240ms ease calc(var(--turn, 0) * 34ms + 300ms) both;
+}
+
+.gap {
+  padding: 26px 0 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.gap h2 {
+  position: relative;
+  z-index: 3;
+  display: inline-block;
+  padding-right: 12px;
+  background: var(--bg);
+  font-family: var(--font-body), sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 20px;
+}
+
+.gone {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+/* ---- A company open: its row goes on downwards, in the same columns ---- */
+.item[data-open] .card {
+  --mark-ground: var(--surface);
+  position: relative;
+  z-index: 3;
+  margin: 10px -20px 12px;
+  padding: 0 19px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.item[data-open]:last-child .card {
+  margin-bottom: 0;
+}
+
+.item[data-open] .row {
+  border-bottom: 0;
+}
+
+/* A long name is cut in the list and read whole here. */
+.item[data-open] .name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.item[data-open] :is(.value[data-crosses], .reason > span) {
+  background: var(--surface);
+}
+
+/* A stopped listing has no line of the year: its words have that room too. */
+:is(.item[data-open], .quote[data-stopped]) .price {
+  grid-column: 1 / 3;
+}
+
+:is(.item[data-open], .quote[data-stopped]) .spark {
+  display: none;
+}
+
+.slot {
+  display: contents;
+}
+
+.priceOver {
+  color: var(--text-body);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  [data-phase='ordered'][data-alone] .slot {
+    margin-bottom: 29px;
+  }
+}
+
+@media (min-width: 700px) {
+  .item[data-unseen] .row {
+    padding-block: 6px;
+  }
+
+  .item[data-unseen] .stems svg[data-ends] {
+    height: calc(6px + var(--end));
+  }
+}
+
+@media (min-width: 1200px) {
+  [data-phase='ordered'][data-stuck] .stuckPrice {
+    display: block;
+    grid-row: 1;
+    grid-column: 2 / 4;
+    justify-self: end;
+    margin-bottom: 6px;
+  }
+
+  /* Without a price the place of the line is empty too. */
+  .price .reason.reason > span {
+    white-space: nowrap;
+  }
+}
+
+/* A long name and a small column: the icon goes first, then the size. */
+@media (min-width: 1200px) {
+  @container watched-column (max-width: 172px) {
+    .columnName > svg {
+      display: none;
+    }
+  }
+}
+
+@container watched-column (max-width: 144px) {
+  .columnName > svg {
+    display: none;
+  }
+}
+
+@container watched-column (max-width: 150px) {
+  .columnName {
+    gap: 4px;
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .column .pill.pill {
+    --segmented-option-padding: 8px;
+  }
+}
+
+@container watched-column (max-width: 118px) {
+  .said {
+    gap: 0 6px;
+  }
+
+  .column .pill.pill {
+    --segmented-option-padding: 6px;
+    --segmented-option-font-size: 12px;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .slot {
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  [data-phase='blank'] .slot {
+    margin-bottom: 0;
+  }
+
+  [data-phase='blank'] .heading {
+    margin-top: 0;
+  }
+
+  .order {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+
+  .orderNote {
+    order: 2;
+  }
+
+  .orderNote a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+
+  :is(.order, .own, .column) .pill.pill {
+    --segmented-option-height: 38px;
+    --segmented-option-padding: 14px;
+    --segmented-option-font-size: 14px;
+  }
+
+  [data-phase='ordered'] .heading {
+    padding: 10px 0 6px;
+  }
+
+  .parts {
+    grid-column: 3;
+  }
+
+  .band > [data-keys] {
+    grid-row: 1;
+    grid-column: 1 / 3;
+  }
+
+  .bandPrice {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    justify-self: end;
+  }
+
+  .band .parts {
+    grid-row: 1;
+  }
+
+  [data-phase='ordered'] .quote {
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-phase='ordered'] .spark {
+    display: none;
+  }
+
+  [data-phase='ordered'] :is(.item[data-open], .quote[data-stopped]) .price {
+    grid-column: 1;
+  }
+
+  .columnName {
+    min-height: 44px;
+  }
+
+  .ask {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ask::before {
+    display: none;
+  }
+
+  .columnOrder {
+    min-height: 18px;
+    margin-top: -8px;
+  }
+
+  .said {
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .fall {
+    --drop: 25px;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1199.98px) {
+  /* The name keeps its room: the day goes under the words. */
+  [data-phase='ordered'] .price :is(.stopped, .stopped + small) {
+    width: min-content;
+  }
+
+  [data-phase='ordered'][data-stuck] .stuckPrice {
+    display: block;
+    grid-row: 1;
+    grid-column: 1 / 3;
+    align-self: end;
+    justify-self: end;
+  }
+
+  [data-phase='blank'] .names > .order {
+    display: none;
+  }
+
+  [data-many='5'] .ask {
+    font-size: 13px;
+    line-height: 16px;
+  }
+}
+
+/* ---- On a phone: the company on one line, its figures under it on the whole width ---- */
+@media (max-width: 699.98px) {
+  .slot > [data-keys] {
+    gap: 2px 20px;
+    margin-top: 12px;
+  }
+
+  [data-phase='blank'] .slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  [data-phase='blank'][data-alone] .slot {
+    padding-bottom: 2px;
+    border-bottom: 0;
+  }
+
+  [data-phase='blank'] .slot .priceOver {
+    margin-left: auto;
+  }
+
+  [data-phase='blank'] .item[data-open] .price small {
+    white-space: nowrap;
+  }
+
+  [data-phase='blank'] :is(.heading, .what) {
+    display: none;
+  }
+
+  .parts,
+  .names .parts,
+  .band .parts {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .columnName > svg {
+    display: none;
+  }
+
+  .ask {
+    font-size: 13px;
+    line-height: 15px;
+  }
+
+  [data-flat] .ask {
+    font-size: 12px;
+  }
+
+  .lastWord svg {
+    width: 11px;
+    height: 11px;
+    margin-left: 1px;
+    vertical-align: -1.5px;
+  }
+
+  :is([data-many='1'], [data-many='2']) .lastWord svg {
+    margin-left: 4px;
+  }
+
+  .said {
+    gap: 0 6px;
+    font-size: 12px;
+  }
+
+  .own {
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 13px;
+  }
+
+  /* The word over the prices stands between the crowds and the rows: the line goes on behind it. */
+  .crowds .priceOver {
+    padding-top: 6px;
+    margin-bottom: -6px;
+    text-align: right;
+  }
+
+  .crowds .priceOver span {
+    position: relative;
+    z-index: 3;
+    display: inline-block;
+    padding: 0 0 14px 8px;
+    margin-bottom: -14px;
+    background: var(--bg);
+  }
+
+  .fall {
+    --drop: 43px;
+  }
+
+  /* No line falls through the rows: it ends with the crowd. */
+  .fall[data-flat] {
+    --drop: 0px;
+  }
+
+  [data-phase='ordered'] .row {
+    grid-template-rows: auto 48px;
+    gap: 2px 0;
+    padding: 12px 0 2px;
+  }
+
+  [data-flat] .row {
+    grid-template-rows: auto 46px;
+  }
+
+  /* A line ends so far down the cells, which stand at the foot of the row. */
+  .item:not([data-open]) .stems svg[data-ends] {
+    height: calc(100% - 51px + var(--end));
+  }
+
+  .card .stems svg[data-ends] {
+    height: calc(100% - 50px + var(--end));
+  }
+
+  /* The falling lines pause at every company's line of words. */
+  [data-phase='ordered'] :is(.id, .quote) {
+    align-self: baseline;
+  }
+
+  [data-phase='ordered'] .words {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    background: var(--bg);
+  }
+
+  [data-phase='ordered'] .quote {
+    position: relative;
+    z-index: 3;
+    padding-left: 14px;
+    background: var(--bg);
+    pointer-events: none;
+  }
+
+  [data-phase='ordered'] .price {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  [data-phase='ordered'] .price small {
+    min-width: auto;
+    white-space: nowrap;
+  }
+
+  [data-phase='ordered'] .price:has(> .stopped) {
+    display: grid;
+  }
+
+  .item[data-open] :is(.words, .quote) {
+    background: var(--surface);
+  }
+
+  .item[data-unseen] .words {
+    align-items: baseline;
+    gap: 0 8px;
+  }
+
+  .item[data-unseen] .name {
+    flex: 0 1 auto;
+  }
+
+  .item[data-unseen] .words > .reason {
+    margin: 4px 0 2px;
+  }
+
+  .code {
+    font-size: 12.5px;
+  }
+
+  .value {
+    top: 4px;
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+
+  .missing {
+    top: 12px;
+  }
+
+  [data-flat] .missing[data-long] .reason.reason > span {
+    line-height: 1.2;
+  }
+
+  [data-flat] .cell .reason.reason > span {
+    padding: 2px 3px;
+    font-size: 11px;
+  }
+
+  .item[data-open] .card {
+    margin-inline: -11px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 359.98px) {
+  [data-phase='blank'] .name {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  [data-phase='ordered'] :is(.words, .price) {
+    display: grid;
+  }
+
+  :is(.order, .own) .pill.pill {
+    --segmented-option-padding: 10px;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heading,
+  .row,
+  .branch,
+  .lastWord svg {
+    transition: none;
+  }
+
+  [data-grows] :is(.branch path, .branch circle, .value) {
+    animation: none;
+  }
+}
+
+/* Three figures on a phone: a long name keeps its one line, a hair past its column. */
+@media (min-width: 375px) and (max-width: 699.98px) {
+  [data-phase='ordered']:not([data-flat]) .ask {
+    white-space: nowrap;
+  }
+}

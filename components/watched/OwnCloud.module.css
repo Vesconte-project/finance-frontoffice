@@ -1,0 +1,21 @@
+/* The name and value of one of the reader's companies, over its dot. */
+.tip {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 8px;
+  margin-top: -38px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 16px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tip b {
+  font: 500 12.5px / 16px var(--font-mono), ui-monospace, monospace;
+}

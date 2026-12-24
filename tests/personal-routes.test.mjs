@@ -18,7 +18,7 @@ function load(file, imports, env, fetch, globals = {}) {
   }).outputText
   const exports = {}
   runInNewContext(code, { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
-    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, ...globals,
+    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, setTimeout, clearTimeout, ...globals,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
   return exports
@@ -111,7 +111,7 @@ function setup(options = {}) {
     './model-lab/mode': { modelLabMode: () => 'backend' }, 'next/navigation': { notFound, redirect, unstable_rethrow } }, env, fetch)
   const personal = load('lib/personal-server.ts', { 'server-only': {}, './platform-server': session,
     './platform-client': platform }, env, fetch)
-  const watchlist = load('lib/watchlist.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
+  const watchlist = load('lib/watchlist.ts', { 'server-only': {}, react: React, './personal-server': personal }, env, fetch)
   const research = load('lib/ai-research.ts', { 'server-only': {}, './personal-server': personal }, env, fetch)
   const next = { NextResponse: class extends Response { static json(body, init) { return Response.json(body, init) } } }
   const auth = { getViewerUserId: async () => options.anonymous ? null : 'user_synthetic001' }
@@ -132,6 +132,25 @@ function setup(options = {}) {
   const companiesPage = load('app/(app)/companies/page.tsx', { 'react/jsx-runtime': JSXRuntime, 'next/navigation': { unstable_rethrow },
     '@/components/companies/Companies': { default: () => null }, '@/components/header-menu/HeaderPlace': { default: () => null },
     '@/lib/navigation': { FEATURE_LINKS: {} }, '@/lib/surface-access': options.surface ?? surface }, env, fetch)
+  // The two versions of the watchlist, each as one word, over the reads each one makes.
+  const scorecards = [], shown = [], named = []
+  const names = { getCalendarNames: async tickers => {
+    named.push(Array.from(tickers))
+    await options.names
+    return Object.fromEntries(tickers.map(ticker => [ticker, `${ticker} Inc.`]))
+  } }
+  const drawn = word => ({ __esModule: true, default: props => { shown.push(props); return word } })
+  const lists = { 'server-only': {}, '@/lib/watchlist': watchlist, './watchlist': watchlist, '@/lib/calendar-names': names, './calendar-names': names }
+  const watchlistImports = { 'react/jsx-runtime': JSXRuntime, 'next/link': drawn('link'), '@/components/ui/Button': { buttonClass: () => '' },
+    '@/components/ui/RetryButton': drawn('retry'), '@/components/ui/HeaderSearchButton': drawn('search'),
+    '@/components/dashboard/CatalogPrompt': { __esModule: true, default: ({ id }) => id }, '@/components/dashboard/PersonalHead': drawn('scores '),
+    '@/components/dashboard/WatchlistProfiles': drawn('roses'), '@/components/watched/Watchlist': drawn('figures'),
+    '@/components/dashboard/Personal.module.css': { default: {} }, '@/lib/auth': auth,
+    '@/lib/figures-open': load('lib/figures-open.ts', { 'server-only': {}, './surface-access': surface }, env, fetch),
+    '@/lib/surface-access': surface, '@/lib/state-copy': { stateCopy: () => ({}) }, '@/lib/saved-companies': load('lib/saved-companies.ts', lists, env, fetch),
+    '@/lib/watchlist-workspace': load('lib/watchlist-workspace.ts', { ...lists, '@/lib/scorecard-types': { normalizeScorecard: () => null },
+      '@/lib/backend': { BackendDataError: Error, fetchBackendJson: async path => { scorecards.push(path) } } }, env, fetch) }
+  const { default: watchlistPage } = load('app/(app)/dashboard/watchlist/page.tsx', watchlistImports, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
   const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform, '@/lib/account/closing': closing,
@@ -143,7 +162,8 @@ function setup(options = {}) {
     './account/closing': closing, './platform-client': platform, './platform-server': session,
     // The one function it takes from there, which reads a list and nothing else.
     './account/removals': { standingRemoval } }, env, fetch)
-  return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released }
+  return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
+    watchlistPage, scorecards, shown, named }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -152,6 +172,23 @@ test('watchlist BFF uses the verified active account and sends no owner', async 
   assert.equal((await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).status, 200)
   assert.deepEqual(Array.from(await c.watchlist.getUserWatchlistTickers()), ['SYNTH'])
   assert.equal(c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length, 3)
+})
+
+test('a list of the watchlist is never dated after a change it can have missed', async () => {
+  const c = setup()
+  const { madeAt } = await (await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).json()
+  let answer
+  const names = { getCalendarNames: async () => ({}) }
+  const { getSavedTickers } = load('lib/saved-companies.ts', { 'server-only': {}, './calendar-names': names,
+    './watchlist': { getUserWatchlistTickers: () => new Promise((resolve) => { answer = resolve }) } })
+  const read = getSavedTickers()
+  // A change made while the list is on its way: it may have it or not.
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const later = await (await c.watch.POST(c.request({ ticker: 'SYNTH' }))).json()
+  answer([' synth ', 'SYNTH', ''])
+  const { tickers, readAt } = await read
+  assert.deepEqual([...tickers], ['SYNTH'])
+  assert.ok(madeAt <= readAt && readAt < later.madeAt, [madeAt, readAt, later.madeAt].join())
 })
 
 test('a watchlist answer without a list is a failed read, never an empty or missing one', async () => {
@@ -257,10 +294,11 @@ test('authenticated analytics use /v1 and fail open only for frontend telemetry'
 
 /** The company page's header without its watchlist read. */
 const CHROME = { 'server-only': {},
-  '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', {}),
+  '@/lib/listing-lifecycle': load('lib/listing-lifecycle.ts', { './format-date': load('lib/format-date.ts', {}), './missing-value': load('lib/missing-value.ts', {}) }),
   '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' },
   '@/lib/currency': { currencyForTicker: () => 'USD' },
   '@/lib/display-currency': { parseTrackedListings: () => null },
+  '@/lib/figures-open': { figuresAreOpen: async () => false },
   '@/lib/stock-asset-kind': { resolveStockAsset: () => ({ badge: 'Equity' }) },
   '@/lib/ticker-data': { getTickerPageSummary: async () => null },
   '@/lib/ticker-identity-color': { tickerIdentityColor: () => '#000000' } }
@@ -744,6 +782,83 @@ test('the page of the companies opens on its own failed state only when the acce
   await assert.rejects(open({ surface: broken }), TypeError)
 })
 
+test('the answer that opens the companies opens their figures on the watchlist, and nothing of the scores is read or drawn', async () => {
+  const words = async options => {
+    const c = setup(options)
+    return { ...c, page: renderToStaticMarkup(await c.watchlistPage()) }
+  }
+  const released = releases('companies.figures')
+  for (const options of [figuresOpen, { released }, { released, accessReject: 503 }]) {
+    const open = await words(options)
+    assert.equal(open.page, 'figures', JSON.stringify(options))
+    assert.deepEqual(open.scorecards, [])
+    const [{ list, readAt }] = open.shown
+    assert.deepEqual(JSON.parse(JSON.stringify(list)), [{ ticker: 'SYNTH', name: 'SYNTH Inc.' }])
+    assert.ok(Number.isFinite(Date.parse(readAt)))
+  }
+  // Closed, or an answer that cannot be read: the list with its scores, as before.
+  const unreadable = [{ accessReject: 503 }, { accessReject: 429 }]
+  for (const options of [{}, { released: releases('rankings.read') }, { released: () => new Response(null, { status: 500 }) }, ...unreadable]) {
+    const closed = await words(options)
+    assert.match(closed.page, /^scores .*roses/, JSON.stringify(options))
+    assert.doesNotMatch(closed.page, /figures/)
+    assert.deepEqual(closed.scorecards, ['/v1/tickers/SYNTH/scorecard'])
+  }
+})
+
+test('the answer about the figures is asked for beside the list, and one that takes too long was not read', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const c = setup({ released: () => new Promise(() => {}) })
+  let page = null
+  const done = c.watchlistPage().then(drawn => { page = drawn })
+  for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(c.calls.some(call => new URL(call.url).pathname === '/v1/watchlist'))
+  assert.equal(page, null)
+  t.mock.timers.tick(1_499)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page, null)
+  t.mock.timers.tick(1)
+  await done
+  assert.match(renderToStaticMarkup(page), /^scores .*roses/)
+  // What stands there meanwhile waits for no answer, and is the same for both.
+  const { default: shape } = load('app/(app)/dashboard/watchlist/loading.tsx', { 'react/jsx-runtime': JSXRuntime,
+    '@/components/ui/Skeleton': { __esModule: true, default: () => 'part ' }, '@/components/dashboard/Personal.module.css': { default: {} } }, {})
+  assert.match(renderToStaticMarkup(shape()), /aria-busy="true".*part/)
+})
+
+test('beside the answer about the figures only the list is read, and the scores do not wait for the names', async () => {
+  const turns = async () => { for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve)) }
+  const lists = c => c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length
+  let answer, bring
+  const c = setup({ released: () => new Promise(resolve => { answer = resolve }), names: new Promise(resolve => { bring = resolve }) })
+  const done = c.watchlistPage()
+  await turns()
+  assert.deepEqual([lists(c), c.named, c.scorecards], [1, [], []])
+  answer(Response.json({ detail: 'Not Found' }, { status: 404 }))
+  await turns()
+  assert.deepEqual([lists(c), c.named, c.scorecards], [1, [['SYNTH']], ['/v1/tickers/SYNTH/scorecard']], 'together, while the names are still to come')
+  bring()
+  assert.match(renderToStaticMarkup(await done), /^scores .*roses/)
+  assert.deepEqual([lists(c), c.named.length], [1, 1])
+
+  const open = setup(figuresOpen)
+  assert.equal(renderToStaticMarkup(await open.watchlistPage()), 'figures')
+  assert.deepEqual([lists(open), open.named, open.scorecards], [1, [['SYNTH']], []])
+})
+
+test('a watchlist that cannot be read says so in both versions, and an empty one is not a failed one', async () => {
+  const read = async options => renderToStaticMarkup(await setup(options).watchlistPage())
+  for (const options of [{}, figuresOpen]) {
+    assert.equal(await read({ ...options, reject: 503 }), 'watchlist.failed')
+    assert.equal(await read({ ...options, anonymous: true }), 'watchlist.signed-out')
+  }
+  assert.equal(await read({ watchlist: { tickers: [] } }), 'watchlist.empty')
+  assert.equal(await read({ ...figuresOpen, watchlist: { tickers: [] } }), 'figures')
+  const repeated = setup({ ...figuresOpen, watchlist: { tickers: ['synth', 'SYNTH ', 'NEXT', ''] } })
+  renderToStaticMarkup(await repeated.watchlistPage())
+  assert.deepEqual(Array.from(repeated.shown[0].list, ({ ticker }) => ticker), ['SYNTH', 'NEXT'])
+})
+
 test('the platform relay is not a way around the Model Lab route', async () => {
   const c = setup({ features: authorized })
   const request = { method: 'GET', headers: new Headers(), nextUrl: new URL('https://example.invalid/') }
@@ -965,11 +1080,12 @@ test('the account page, the watchlist and the saved research all lead a closed a
     const c = setup(options)
     const seen = { '@/lib/surface-access': c.surface, '@/lib/platform-client': c.platform, '@/lib/platform-server': c.session,
       '@/lib/auth': { getViewerUserId: async () => 'user_synthetic001' }, 'next/navigation': { notFound }, '@/lib/ai-research': c.research,
-      '@/lib/watchlist-workspace': { getWatchlistWorkspace: () => c.watchlist.getUserWatchlistTickers() },
       '@/lib/account-plan': { loadAccountPlan: async () => ({ ok: false }) }, '@/lib/watchlist': { getUserWatchlistTickers: async () => [] } }
     const page = file => load(file, inert(file, seen), {}).default
     const label = JSON.stringify(options)
-    assert.equal(await digest(page('app/(app)/dashboard/watchlist/page.tsx')()), CLOSING, label)
+    // With its scores and with its figures.
+    assert.equal(await digest(c.watchlistPage()), CLOSING, label)
+    assert.equal(await digest(setup({ ...options, released: releases('companies.figures') }).watchlistPage()), CLOSING, label)
     assert.equal(await digest(page('app/(app)/dashboard/research/(saved)/page.tsx')()), CLOSING, label)
     assert.equal(await digest(page('app/(app)/dashboard/research/[id]/page.tsx')({ params: Promise.resolve({ id: c.runId }) })), CLOSING, label)
     const leaves = find(page('app/(app)/account/(house)/layout.tsx')({ children: null }), ({ type }) => type.name === 'LeaveIfClosing')
@@ -999,7 +1115,7 @@ test('the first page after a sign-in asks once whether the account is closed, an
   }
 })
 
-test('a press on a page opened before the account closed leaves for its own page: the star, and the Model Lab', async () => {
+test('a press on a page opened before the account closed leaves for its own page: the star, the watchlist and the Model Lab', async () => {
   const { window, went } = browser()
   const closing = load('lib/account/closing.ts', {}, {}, null, { window })
   const file = 'components/WatchlistButton.tsx'
@@ -1012,6 +1128,16 @@ test('a press on a page opened before the account closed leaves for its own page
   void lab.labFetch('viewer')
   await settled()
   assert.deepEqual(went, ['/account/closing', '/account/closing'])
+
+  const list = answer => load('components/watched/watch-api.ts', { '@/lib/account/closing': closing, '@/lib/retry-policy': {} }, {}, async () => answer).changeWatchlist('remove', 'SYNTH')
+  void list(SHUT())
+  await settled()
+  assert.equal(went.length, 3)
+  assert.equal(await list(new Response(null, { status: 503 })), null)
+  assert.equal(await list(Response.json({ ok: true, madeAt: '2026-12-18T09:00:00.000Z' })), Date.UTC(2026, 11, 18, 9))
+  const before = Date.now()
+  assert.ok((await list(Response.json({ ok: true }))) >= before)
+  assert.equal(went.length, 3)
 })
 
 test('the closed account’s page is read again each time it is drawn, and leaves an organization first', async () => {

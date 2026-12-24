@@ -48,6 +48,8 @@ const FIXTURE_TICKERS = {
     // The longest exchange label the site renders.
     exchange: 'NYQ',
   },
+  // A fund on the company pages' own route, by the registry's type.
+  QAFUND: { name: 'Qa World Shares', price: 128.4, change: -0.62, changePercent: -0.48, marketCapText: '$14.2B', assetType: 'etf' },
   // A won-listed company for the display-currency checks (lib/display-currency.ts).
   QAK: {
     name: 'Qa Korea Electronics Co., Ltd.',
@@ -240,7 +242,7 @@ export function tickerSummaryFixture(ticker) {
     ticker, analystConsensus,
     ...suspensionFields(ticker),
     lifecycle_revision: 'synthetic-lifecycle-revision',
-    asset: { assetType: 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
+    asset: { assetType: fixture.assetType ?? 'equity', currency: fixtureCurrency(ticker), exchange: fixture.exchange ?? 'NASDAQ', exchangeMic: null, region: fixture.currency === 'KRW' ? 'KR' : 'US' },
     quote: {
       price_basis: 'raw',
       ticker,

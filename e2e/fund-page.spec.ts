@@ -406,7 +406,7 @@ for (const [touch, width] of [[false, 1440], [true, 390], [true, 320]] as const)
   })
 }
 
-test('no more than six stand beside a fund: the one chosen first gives way', async ({ page }) => {
+test('no more than six stand beside a fund: the least like it gives way', async ({ page }) => {
   await page.goto('/stocks/QAFLC')
   const search = costs(page).getByRole('searchbox')
   await expect(async () => { await search.fill(''); await search.fill('neighbour'); await expect(costs(page).getByRole('status')).toHaveText('6 of 11', { timeout: 500 }) }).toPass()
@@ -415,7 +415,10 @@ test('no more than six stand beside a fund: the one chosen first gives way', asy
   await search.fill('neighbour 12')
   await costs(page).getByRole('button', { name: /^QAFXL / }).click()
   await expect(beside(page)).toHaveCount(7)
-  await expect(beside(page).filter({ hasText: 'Qa Neighbour 2 ETF' })).toHaveCount(0)
+  await expect(beside(page).nth(1)).toContainText('Qa Neighbour 2 ETF')
+  await expect(beside(page).nth(2)).toContainText('Qa Neighbour 1 ETF')
+  await expect(beside(page).nth(3)).toContainText('Qa Neighbour 5 ETF')
+  await expect(beside(page).last()).toContainText('Qa Neighbour 12 ETF')
 })
 
 test('a fund without a cost has its size alone, and one without either has no block', async ({ page }) => {

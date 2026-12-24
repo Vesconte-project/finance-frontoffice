@@ -40,11 +40,11 @@ export default function CostAndSize({ name, measures, own, others, alike, histor
   const named = (some: readonly string[]) => some.flatMap((key) => others.find((item) => item.key === key) ?? [])
   const found = term.trim() ? others.filter((item) => words.every((word) => `${item.code} ${item.name}`.toLowerCase().includes(word))) : null
   const toggle = (key: string) => {
-    // Past the most, the one chosen first gives way.
-    setKeys((now) => (now.includes(key) ? now.filter((item) => item !== key) : [...now, key].slice(-MOST)))
+    // Past the most the last gives way: the least like it, and of those put in, the first.
+    setKeys((now) => (now.includes(key) ? now.filter((item) => item !== key) : [key, ...now].slice(0, MOST)))
     setKept((now) => (now.includes(key) ? now : [...now, key]))
   }
-  const shown = named(keys)
+  const shown = named(kept.filter((key) => keys.includes(key)))
   // A cost is cheap or dear among all of them, whichever stand here. Sizes are too far apart for that: the largest drawn ends the line, or the largest of all beside a fund alone.
   const scales = measures.map((measure, index) => ({ ...measure, from: 0, to: Math.max(...[own, ...(measure.key === 'cost' || !shown.length ? others : shown)].map((item) => item.values[index] ?? 0)) || 1 }))
   const costs = others.length ? scales.find((scale) => scale.key === 'cost') : undefined
