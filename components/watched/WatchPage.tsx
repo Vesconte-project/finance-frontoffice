@@ -13,7 +13,7 @@ import { countCompanies } from '@/lib/companies/words'
 import { stateCopy } from '@/lib/state-copy'
 import { cn } from '@/lib/utils'
 import { isFlat } from '@/lib/watched/columns'
-import type { SavedCompany } from '@/lib/watched/order'
+import { onceEach, type SavedCompany } from '@/lib/watched/order'
 import { viewOf } from '@/lib/watched/view'
 import { LOADING, SHOW_ONE, YOUR_COMPANIES } from '@/lib/watched/words'
 import { createYears } from '@/lib/watched/years'
@@ -57,7 +57,7 @@ export default function WatchPage({ list, readAt, drawing, failed }: {
   const isEmpty = state.saved.length === 0
   const read = failed ? 'failed' : catalogue ? 'ready' : 'loading'
   /** Where the reader's companies stand in every cloud; the same list until a company comes or goes. */
-  const placed = view.companies.flatMap(({ place }) => (place === null ? [] : [place])).join()
+  const placed = onceEach(view.companies).map(({ place }) => place).join()
   const places = useMemo(() => (placed ? placed.split(',').map(Number) : []), [placed])
 
   const shared = useMemo<WatchShared>(

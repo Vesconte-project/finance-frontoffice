@@ -8,7 +8,7 @@ import { keepWork, saveRanking } from '../lib/companies/keep'
 import type { Direction } from '../lib/companies/order'
 import { inRankingColours, withFigure, withoutFigure, type WatchedFigure } from '../lib/watched/figures'
 import { keepWatchWork, NO_WORK, readWatchWork, type WatchWork } from '../lib/watched/keep'
-import { arrange, isSameOrder, missingUnseen, withFigures, type ListOrder } from '../lib/watched/order'
+import { arrange, isSameOrder, missingUnseen, onceEach, withFigures, type ListOrder } from '../lib/watched/order'
 import { keptRanking, type Ranking } from '../lib/watched/ranking'
 import { alsoCounts, crowdAloud, orderAloud, ownChoice } from '../lib/watched/words'
 
@@ -264,6 +264,10 @@ test('what is heard names the order and the reader’s companies, and never a be
   const aloud = crowdAloud(catalogue, 'netMargin', list)
   assert.match(aloud, /^Net margin, 54 companies, middle [−\d.]+%\. Yours from .+, Company \d\d( and \d more)?, to .+, Company \d\d( and \d more)?$/)
   assert.equal(crowdAloud(catalogue, 'netMargin', [list[3]!]).split('. ')[1], 'None of yours has this figure')
+  // Saved by two of its listings, it is one company of the crowd.
+  const twice = withFigures([{ ticker: 'Q13.CO', name: 'Company 13' }, { ticker: 'Q13', name: 'Company 13' }], catalogue)
+  assert.deepEqual(onceEach(twice), [twice[0]])
+  assert.equal(crowdAloud(catalogue, 'netMargin', twice), crowdAloud(catalogue, 'netMargin', [twice[0]!]))
   const words = [aloud, ...Object.values(FIGURE_WORDS).map(({ name }) => name)].join(' ')
   assert.doesNotMatch(words, /better|worse|best|worst|strong|weak|score/i)
 })

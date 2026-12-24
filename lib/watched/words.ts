@@ -10,7 +10,7 @@ import { writeFigure, writeShare } from '../companies/format'
 import { middleOf, shareOf, type Direction } from '../companies/order'
 import { countCompanies, directionFirst } from '../companies/words'
 import type { WatchedFigure } from './figures'
-import type { ListOrder, WatchedCompany } from './order'
+import { onceEach, type ListOrder, type WatchedCompany } from './order'
 import type { Ranking } from './ranking'
 
 export const TITLE = 'Watchlist'
@@ -80,7 +80,7 @@ export function alsoCounts(ranking: Ranking, figures: readonly WatchedFigure[]):
 /** A crowd in one sentence: how many companies, the middle value, and the lowest and highest of the reader's own, by name. */
 export function crowdAloud(catalogue: Catalogue, key: FigureKey, list: readonly WatchedCompany[]): string {
   const spread = catalogue.spreads[key]!
-  const own = list
+  const own = onceEach(list)
     .flatMap(({ name, company }) => {
       const value = company && valueOf(company, key)
       return value === null ? [] : [{ name, value }]

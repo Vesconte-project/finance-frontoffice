@@ -29,6 +29,10 @@ export function withFigures(list: readonly SavedCompany[], catalogue: Catalogue 
   })
 }
 
+/** Each company with figures once: two of its listings can be on the list. */
+export const onceEach = (list: readonly WatchedCompany[]) =>
+  list.filter(({ place }, index) => place !== null && list.findIndex((other) => other.place === place) === index)
+
 /** The place that comes with a company is that of its main listing: for one saved by another, it is not known. */
 export const placeKnown = ({ ticker, company }: WatchedCompany): Company | null =>
   company && ticker !== company.symbol ? { ...company, exchange: null, exchangeMic: null } : company
