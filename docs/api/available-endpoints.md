@@ -11,7 +11,7 @@ Inventário método/caminho, ficheiro, autenticação e origem:
 | Calendário | `/v1/calendar` | SSR, público, mesmos tetos nos três níveis |
 | Rankings reduzidos | `/v1/screener/rankings` | SSR, top 10: posição/ticker/score |
 | Ranking semanal gratuito | `/v1/screener/rankings/weekly` | SSR, público e sem parâmetros: a data escolhe leitura e setor, e a resposta diz quais (`weekStart`, `reading`, `sector`, `asOf`) |
-| Valores das empresas para o ranking do leitor | `/v1/screener/figures` | BFF `/api/companies/figures`, sessão opcional; segue `companies.figures` e não aceita parâmetros. As escolhas do leitor nunca saem do browser |
+| Valores das empresas para o ranking do leitor | `/v1/screener/figures` | BFF `/api/companies/figures`, sessão opcional; segue `companies.figures` e não aceita parâmetros. Um 200 é `private, max-age=600`: só o browser do leitor o guarda, dez minutos; recusas e falhas são `private, no-store`. Dentro de uma visita, `/companies` e as páginas de empresa partilham a mesma leitura (`lib/companies/shared-read.ts`). As escolhas do leitor nunca saem do browser |
 | Ranking completo | `/v1/rankings` | BFF, sessão + `rankings.read` |
 | Atlas semanal | `/v1/atlas`, `/v1/atlas/zones/{id}`, `/v1/atlas/companies/{ticker}` (`/weeks` e `/movement` só Pro) | SSR e BFF `/api/atlas*`, sessão opcional: sem sessão a projeção da regra 7 do backend; com sessão o mapa real da semana mais recente |
 | Conta/research/artefactos/billing | `/v1/me`, `/v1/accounts/*`, `/v1/research/*`, `/v1/artifacts/*`, `/v1/billing/*` | `/api/platform/*` ou SSR, sessão obrigatória |

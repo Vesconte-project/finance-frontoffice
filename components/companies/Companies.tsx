@@ -1,21 +1,22 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import RankingsUniverse from '@/components/picks/RankingsUniverse'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
+import type { FiguresRead } from '@/lib/companies/shared-read'
 import { LEDE, LEDE_PHONE, OWN_SHARES } from '@/lib/companies/words'
-import { marketLimitWait } from '@/lib/market-limit'
 import { stateCopy } from '@/lib/state-copy'
 import Board from './Board'
 import { useInk } from './ink'
 import Lead from './Lead'
 import { focusPart } from './parts'
-import { useCompanyFigures, type FiguresRead } from './useCompanyFigures'
+import { useCompanyFigures } from './useCompanyFigures'
 import { useSize } from './useSize'
+import { useWait } from './useWait'
 import styles from './Companies.module.css'
 
 /**
@@ -75,7 +76,7 @@ function Waiting({ read, onRetry }: { read: FiguresRead; onRetry: () => void }) 
         <Lead>{size === 'phone' ? LEDE_PHONE : LEDE}</Lead>
         <p className="sr-only" role="status">{read.status === 'failed' ? stateCopy('companies.failed').title : null}</p>
         <div className={styles.waiting}>
-          {read.status === 'failed' ? <Failed waitMs={read.waitMs} onRetry={onRetry} /> : <LoadingPulse label="Loading companies" />}
+          {read.status === 'failed' ? <Failed againAt={read.againAt} onRetry={onRetry} /> : <LoadingPulse label="Loading companies" />}
         </div>
         <p className={styles.ownShares}>{OWN_SHARES}</p>
       </div>
@@ -83,14 +84,8 @@ function Waiting({ read, onRetry }: { read: FiguresRead; onRetry: () => void }) 
   )
 }
 
-function Failed({ waitMs, onRetry }: { waitMs: number | null; onRetry: () => void }) {
-  const [waits, setWaits] = useState(waitMs !== null && waitMs > 0)
-  useEffect(() => {
-    if (!waits || waitMs === null) return
-    const over = window.setTimeout(() => setWaits(false), waitMs)
-    return () => window.clearTimeout(over)
-  }, [waitMs, waits])
-  const wait = waits && waitMs !== null ? marketLimitWait({ minutes: Math.max(1, Math.ceil(waitMs / 60_000)) }) : null
+function Failed({ againAt, onRetry }: { againAt: number | null; onRetry: () => void }) {
+  const wait = useWait(againAt)
   return (
     <StatePrompt
       id={wait ? 'companies.failed.wait' : 'companies.failed'}

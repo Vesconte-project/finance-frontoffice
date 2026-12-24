@@ -2,6 +2,8 @@ import { BackendDataError, fetchBackendResponse } from './backend'
 
 const CONTEXT = 'backend.screener.figures'
 const HEADERS = { 'content-type': 'application/json', 'cache-control': 'private, no-store' }
+/** The reader's own browser keeps an answer until the backend prepares the next; no server in between does. */
+const KEPT_BY_THE_BROWSER = { ...HEADERS, 'cache-control': 'private, max-age=600' }
 
 /** Refusals the page can act on keep their status; anything else is a failure of the source. */
 const PASSED_ON = [401, 403, 404, 429, 503]
@@ -19,7 +21,7 @@ export async function proxyCompanyFigures(timeoutMs = 9000): Promise<Response> {
   try {
     const upstream = await fetchBackendResponse('/v1/screener/figures', { context: CONTEXT, timeoutMs })
     if (!upstream.ok) return refusal(upstream.status, upstream.headers.get('retry-after'))
-    return new Response(await upstream.text(), { headers: HEADERS })
+    return new Response(await upstream.text(), { headers: KEPT_BY_THE_BROWSER })
   } catch (error) {
     return error instanceof BackendDataError ? refusal(error.status, error.retryAfter) : refusal(null, null)
   }
