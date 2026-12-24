@@ -422,6 +422,13 @@ test('a list of one opens its company, and nothing saved asks for nothing', asyn
   await openWatchlist(page, { sample: 'one' })
   await expect(row(page, 'QBIR').getByRole('link', { name: 'Open company page' })).toHaveAttribute('href', '/stocks/QBIR')
   await expect(page.locator('main').getByRole('radiogroup')).toHaveCount(0)
+  // Closed, it stays so on a refresh. What the tab kept of a longer list does not close it.
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await page.reload()
+  await expect(row(page, 'QBIR').getByRole('button').first()).toHaveAttribute('aria-expanded', 'false')
+  await page.evaluate(() => sessionStorage.setItem('vesconte:watchlist-work', JSON.stringify({ figures: null, order: { by: 'name' }, open: null, list: { readAt: 'before', tickers: ['QMIF', 'QBIR'] } })))
+  await page.reload()
+  await expect(row(page, 'QBIR').getByRole('button').first()).toHaveAttribute('aria-expanded', 'true')
   const asked: string[] = []
   page.on('request', (request) => asked.push(new URL(request.url()).pathname))
   await openWatchlist(page, { sample: 'none' })

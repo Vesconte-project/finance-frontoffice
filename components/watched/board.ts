@@ -116,13 +116,15 @@ function arrived(sent: readonly SavedCompany[], readAt: string): WatchState {
   const bySent = new Map(sent.map((company) => [company.ticker, company]))
   // A company that came back after this answer was read is not in it.
   const saved = list?.readAt === readAt ? list.tickers.map((ticker) => bySent.get(ticker) ?? { ticker, name: null }) : sent
+  const isAsLeft = list?.tickers.join() === saved.map(({ ticker }) => ticker).join()
   return {
     ...arriving(saved),
     figures: figures && inRankingColours(figures, ranking ?? []),
     order,
     ranking,
     moving: underway,
-    open: list ? (saved.find(({ ticker }) => ticker === open)?.ticker ?? null) : alone(saved),
+    // Closed counts only for the list it was closed on: on any other, a company alone is open.
+    open: saved.find(({ ticker }) => ticker === open)?.ticker ?? (isAsLeft ? null : alone(saved)),
   }
 }
 
