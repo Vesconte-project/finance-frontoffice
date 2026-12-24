@@ -486,6 +486,16 @@ test('the site’s search finds a company in the list, by its other listing too,
 test.describe('on a phone', () => {
   test.use({ viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
 
+  test('the site’s header has its ground as soon as the page moves under it', async ({ page }) => {
+    await open(page, { viewport: PHONE })
+    const ground = () => page.locator('.site-header__row').evaluate((row) => getComputedStyle(row, '::before').backgroundColor)
+    expect(await ground()).toBe('rgba(0, 0, 0, 0)')
+    await page.evaluate(() => window.scrollTo(0, 8))
+    await expect.poll(ground).not.toBe('rgba(0, 0, 0, 0)')
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(ground).toBe('rgba(0, 0, 0, 0)')
+  })
+
   test('the figures fold away, the heading stays, and every control answers to 44 px', async ({ page }) => {
     await open(page, { viewport: PHONE })
     for (const name of ['Net margin', 'P/E']) await figure(page, name).tap()

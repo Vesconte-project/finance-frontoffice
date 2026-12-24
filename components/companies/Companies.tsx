@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useRouter } from 'next/navigation'
+import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import RankingsUniverse from '@/components/picks/RankingsUniverse'
 import LoadingPulse from '@/components/ui/LoadingPulse'
 import RetryButton from '@/components/ui/RetryButton'
@@ -24,14 +25,27 @@ export default function Companies() {
   const { read, retry } = useCompanyFigures()
   const router = useRouter()
   const ink = useInk()
+  const stageRef = useRef<HTMLDivElement>(null)
+  useScrolled(stageRef)
   const openPage = useCallback((symbol: string) => router.push(`/stocks/${encodeURIComponent(symbol)}`), [router])
   return (
-    <div className={`${styles.stage} ph-no-capture`} data-analytics-ignore="" data-companies-stage="">
+    <div ref={stageRef} className={`${styles.stage} ph-no-capture`} data-analytics-ignore="" data-companies-stage="">
       {read.status === 'ready' && ink
         ? <Board key={read.answer.version} answer={read.answer} ink={ink} onOpenPage={openPage} />
         : <Waiting read={read} onRetry={retry} />}
     </div>
   )
+}
+
+/** `data-scrolled` once the page left its top: from there on it passes under the site's header. */
+function useScrolled(stageRef: RefObject<HTMLElement | null>) {
+  const { runtime } = useScrollRuntime()
+  useEffect(() => {
+    const stop = runtime.subscribeScroll(({ scroll }) => stageRef.current?.toggleAttribute('data-scrolled', scroll > 0))
+    return () => {
+      stop()
+    }
+  }, [runtime, stageRef])
 }
 
 /** The page's own frame while the figures are on their way, and when they did not come. */

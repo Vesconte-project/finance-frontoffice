@@ -19,8 +19,8 @@
   line-height: normal;
 }
 
-/* On a phone the header keeps only its line at rest, so the sky starts at the top there too. */
-:global(html:not(.chrome-scrolled) .app-shell:has([data-companies-stage]) .site-header__row:not([data-menu-open]):not([data-search-open])::before) {
+/* On a phone the header keeps only its line at rest, so the sky starts at the top there too. The title is under it a few pixels down. */
+:global(.app-shell:has([data-companies-stage]:not([data-scrolled])) .site-header__row:not([data-menu-open]):not([data-search-open])::before) {
   background: transparent;
 }
 
