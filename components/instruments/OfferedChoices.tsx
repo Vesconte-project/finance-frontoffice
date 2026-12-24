@@ -5,11 +5,15 @@ import { usePathname } from 'next/navigation'
 import ViewControls from '@/components/charts/ViewControls'
 import { PageChoices } from '@/hooks/useViewValue'
 import { tabKeyFromPath, tabsInRow, type ResearchTab } from '@/lib/research-tabs'
+import type { InstrumentIdentity } from '@/lib/instruments/view'
 import type { PageViews, TabChoices } from '@/lib/view-params'
 import styles from './InstrumentBand.module.css'
 
 const NONE: PageViews = []
 const DrawnViews = createContext<PageViews>(NONE)
+/** What the tab told the band, and the option of the choice it holds for. */
+type TabSaid = { option: string } & Pick<InstrumentIdentity, 'value' | 'change'>
+const Said = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
 const ShownTabs = createContext<readonly ResearchTab[]>([])
 
 type Unsure = Readonly<Record<string, Promise<boolean>>>
@@ -35,11 +39,22 @@ export const useShownTabs = () => useContext(ShownTabs)
  */
 export default function OfferedChoices({ choices, tabs, unsure, basePath, children }: { choices: TabChoices; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; basePath: string; children: ReactNode }) {
   const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useTabs(tabs, unsure, tab)
+  const [said, say] = useState<TabSaid | null>(null), told = useMemo(() => ({ said, say }), [said])
   return (
     <PageChoices.Provider value={choices}>
-      <DrawnViews.Provider value={Object.hasOwn(choices, tab) ? choices[tab] : NONE}><ShownTabs.Provider value={shown}>{children}</ShownTabs.Provider></DrawnViews.Provider>
+      <DrawnViews.Provider value={Object.hasOwn(choices, tab) ? choices[tab] : NONE}><ShownTabs.Provider value={shown}><Said.Provider value={told}>{children}</Said.Provider></ShownTabs.Provider></DrawnViews.Provider>
     </PageChoices.Provider>
   )
+}
+
+/** What the tab told the band. Usage: through `BandReading`. */
+export const useTabSaid = () => useContext(Said).said
+
+/** A tab whose figures follow a page-wide choice tells the band what they are (`identity.follows`). Draws nothing. */
+export function BandSays({ option, value, change }: TabSaid) {
+  const { say } = useContext(Said)
+  useEffect(() => say({ option, value, change }), [say, option, value, change])
+  return null
 }
 
 /** The choices of this tab in the band. Usage: through `InstrumentBand`. */

@@ -4,8 +4,9 @@ import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
 import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
-import { AROUND, CLOSE_FROM, FundAnswerError, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
+import { AROUND, CLOSE_FROM, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
 import { findFund, fundIncome, fundMap, fundMembers, fundMoves, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
+import { AnswerError } from '../lib/instruments/contract'
 import { forgetListedFunds, fundsOf, listedFund } from '../lib/instruments/listed-funds'
 
 /** The page of a real fund: what the reader makes of the backend's answers, and which tickers get the page. */
@@ -200,7 +201,7 @@ test('a year that cannot be measured leaves the note of the open one, and a year
 })
 
 test('answers on moves and payouts that are not the contract’s are refused', () => {
-  const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), FundAnswerError) }
+  const broken = (end: string, read: (payload: unknown, symbol: string) => unknown, change: (answer: Json) => void) => { const answer = sent('QAFLC', end); change(answer); assert.throws(() => read(answer, 'QAFLC'), AnswerError) }
   broken('exposure', readMoves, (answer) => { answer.others[0].weeks.own.pop() })
   broken('exposure', readMoves, (answer) => { answer.others[0].windows[0].weeks = 9999 })
   broken('exposure', readMoves, (answer) => { answer.instrument.id = 'QAX' })
@@ -385,7 +386,7 @@ test('what a fund costs and its size, beside those of the others', () => {
   // Neither figure; and a backend that does not send them yet, whose related funds are there as before.
   assert.deepEqual([cost('QAFIP'), cost('QAFOW')], [null, null])
   assert.ok(readRelated(sent('QAFOW', 'related'), 'QAFOW', false, TODAY).connections.length > 0)
-  for (const spoil of [(answer: Json) => { answer.cost.value = '0.09%' }, (answer: Json) => { delete answer.compared.find((peer: Json) => peer.cost).cost.afterWaivers }, (answer: Json) => { answer.netAssets.date = null }]) assert.throws(() => cost('QAFLC', spoil), FundAnswerError)
+  for (const spoil of [(answer: Json) => { answer.cost.value = '0.09%' }, (answer: Json) => { delete answer.compared.find((peer: Json) => peer.cost).cost.afterWaivers }, (answer: Json) => { answer.netAssets.date = null }]) assert.throws(() => cost('QAFLC', spoil), AnswerError)
 })
 
 test('the first chapter: the line, its changes and its readings as they came', () => {
@@ -418,7 +419,7 @@ test('an answer that is not what the contract says is refused whole', () => {
     () => readOverlap(broken('QAFLC', 'overlap', (answer) => { answer.pairs[0].shared = null }), 'QAFLC'), () => readRelated(broken('QAFLC', 'related', (answer) => { answer.peers[0].basis.code = 'another' }), 'QAFLC', false, TODAY),
     () => readStudy(broken('QAFLC', 'study', (answer) => { answer.measures[0].key = 'another' }), 'QAFLC', false), () => readStudy(broken('QAFLC', 'study', (answer) => { answer.series[0].points.reverse() }), 'QAFLC', false),
     () => readStudy(broken('QAFLC', 'study', (answer) => { answer.ranges[0].changes[0].unit = 'points' }), 'QAFLC', false), () => readRows(sent('QAFLC', 'members'), 'QAFLC', 1),
-  ]) assert.throws(read, FundAnswerError, String(read))
+  ]) assert.throws(read, AnswerError, String(read))
   // No list is an answer: the ticker then has no fund page.
   assert.equal(readMembers(sent('QAFNL', 'members'), 'QAFNL', TODAY), null)
 })

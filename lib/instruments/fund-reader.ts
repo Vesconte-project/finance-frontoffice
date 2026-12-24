@@ -3,10 +3,11 @@ import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapM
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
 import type { Factor, FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
+import { count, day, each, flag, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
 import type { StudyMeasure } from './study'
-import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity, InstrumentUnit, SeriesPoint } from './view'
+import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity } from './view'
 
 /**
  * The one place that knows the shape of the backend's answers on a fund, and turns them into what its page
@@ -52,31 +53,6 @@ const LADDER_YEARS = 30
 
 /* ---------- The contract ---------- */
 
-export class FundAnswerError extends Error {
-  constructor(where: string) {
-    super(`The answer on a fund is not what the contract says: ${where}`)
-    this.name = 'FundAnswerError'
-  }
-}
-
-type Raw = Readonly<Record<string, unknown>>
-type Read<T> = (value: unknown, where: string) => T
-
-const refuse = (where: string): never => { throw new FundAnswerError(where) }
-const DAY = /^\d{4}-\d{2}-\d{2}$/
-
-const object: Read<Raw> = (value, where) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Raw : refuse(where))
-const number: Read<number> = (value, where) => (typeof value === 'number' && Number.isFinite(value) ? value : refuse(where))
-const count: Read<number> = (value, where) => (Number.isInteger(value) && (value as number) >= 0 ? value as number : refuse(where))
-const words: Read<string> = (value, where) => (typeof value === 'string' && value.trim() ? value.trim() : refuse(where))
-const day: Read<string> = (value, where) => (typeof value === 'string' && DAY.test(value) ? value : refuse(where))
-const flag: Read<boolean> = (value, where) => (typeof value === 'boolean' ? value : refuse(where))
-const oneOf = <T extends string>(...known: readonly T[]): Read<T> => (value, where) => (known.includes(value as T) ? value as T : refuse(where))
-/** Null as null; a field left out is not null. */
-const orNull = <T,>(read: Read<T>): Read<T | null> => (value, where) => (value === null ? null : read(value, where))
-/** A field the source may leave out. */
-const maybe = <T,>(read: Read<T>): Read<T | null> => (value, where) => (value === undefined || value === null ? null : read(value, where))
-const each = <T,>(read: Read<T>): Read<T[]> => (value, where) => (Array.isArray(value) ? value.map((item, index) => read(item, `${where}[${index}]`)) : refuse(where))
 /** One for each date, in their order. */
 const through = (dates: number): Read<(number | null)[]> => (value, where) => {
   const read = each(orNull(number))(value, where)
@@ -172,10 +148,6 @@ const change = (value: unknown, where: string) => {
   const raw = object(value, where)
   oneOf('percent')(raw.unit, `${where}.unit`)
   return { value: number(raw.value, `${where}.value`), from: day(raw.from, `${where}.from`), to: day(raw.to, `${where}.to`), payouts: orNull(oneOf('payouts'))(raw.basis, `${where}.basis`) !== null }
-}
-const points: Read<SeriesPoint[]> = (value, where) => {
-  const read = each((item, at): SeriesPoint => { const raw = object(item, at); return { date: day(raw.date, `${at}.date`), value: number(raw.value, `${at}.value`) } })(value, where)
-  return read.length && read.every((point, index) => index === 0 || point.date > read[index - 1].date) ? read : refuse(where)
 }
 
 /* ---------- Words ---------- */
@@ -589,7 +561,6 @@ export function readRelated(payload: unknown, symbol: string, named: boolean, to
   return { connections, lastYear: mine?.line ?? undefined, cost: costOf(raw, today), missing: mine?.missing ?? false }
 }
 
-const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const
 /** What each reading is, on its row and over its history. Those of the return count payouts, as the line does. */
 const READING: Readonly<Record<'below_high' | 'usual_day' | 'year_return' | 'net_assets' | 'largest_10', { label: string; name: string }>> = {
   below_high: { label: 'Below high', name: 'Below the last high, with payouts' },
@@ -598,14 +569,6 @@ const READING: Readonly<Record<'below_high' | 'usual_day' | 'year_return' | 'net
   net_assets: { label: 'Size', name: 'Size of the fund' },
   largest_10: { label: 'Largest 10', name: 'Weight of the 10 largest holdings' },
 }
-const unitOf = (value: unknown, where: string): InstrumentUnit | null => {
-  const raw = object(value, where), kind = oneOf('money', 'money-compact', 'percent')(raw.kind, `${where}.kind`), currency = orNull(words)(raw.currency, `${where}.currency`)
-  // An amount in a currency nobody knows is written without one.
-  return kind === 'percent' ? { kind } : currency ? { kind, currency } : kind === 'money' ? { kind: 'index', decimals: 2 } : null
-}
-
-/** The readings do not all go back as far: "Usual range, up to 20 years". */
-const usualWords = (years: readonly number[]) => { const most = Math.max(...years); return `Usual range, ${years.length > 1 ? 'up to ' : ''}${most} ${most === 1 ? 'year' : 'years'}` }
 
 /** What the band says: the last price as traded, and its change from the day before. */
 export type FundValue = Pick<InstrumentIdentity, 'value' | 'change'>
@@ -640,17 +603,12 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
   const years = new Set<number>()
   const measures = each((item, where): StudyMeasure[] => {
     const one = object(item, where), key = oneOf('below_high', 'usual_day', 'year_return', 'net_assets', 'largest_10')(one.key, `${where}.key`), unit = unitOf(one.unit, `${where}.unit`)
-    const place = object(one.place, `${where}.place`), usual = orNull(object)(place.usual, `${where}.place.usual`), whole = orNull(oneOf('whole_fund'))(one.covers, `${where}.covers`) !== null
-    const range = usual ? { low: number(usual.low, `${where}.place.usual.low`), high: number(usual.high, `${where}.place.usual.high`) } : null, over = number(place.years, `${where}.place.years`)
-    const draw = oneOf('line', 'steps')(one.draw, `${where}.draw`), of = day(place.date, `${where}.place.date`)
+    const whole = orNull(oneOf('whole_fund'))(one.covers, `${where}.covers`) !== null, { of, years: over, ...drawn } = readingOf(one, where)
     // A figure of the holdings list says the day of that list: the line beside it goes on to today.
-    const name = [READING[key].name, whole ? 'all share classes' : null, draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', ')
-    const measure: Omit<StudyMeasure, 'unit'> = {
-      key, label: READING[key].label, name, draw, points: points(one.points, `${where}.points`),
-      place: { low: number(place.low, `${where}.place.low`), high: number(place.high, `${where}.place.high`), ...(range ? { usual: [range.low, range.high] as const } : {}) }, ...(range ? { usual: range } : {}),
-    }
+    const name = [READING[key].name, whole ? 'all share classes' : null, drawn.draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', ')
+    const measure: Omit<StudyMeasure, 'unit'> = { key, label: READING[key].label, name, ...drawn }
     if (!unit) return []
-    if (range) years.add(Math.max(1, Math.round(over)))
+    if (drawn.usual) years.add(over)
     return [{ ...measure, unit }]
   })(raw.measures, 'measures').flat()
   if (!series.length || !ranges.length || !unit) return { band, study: null }

@@ -18,6 +18,8 @@ type Props<T> = {
   page: string
   /** The tab's first block: when both reached the limit it says so once, for the page. */
   first?: Promise<Answer<unknown>>
+  /** What the reader's limit counts, for its words. */
+  limit?: 'company' | 'instrument'
   minHeight?: string
   /** What stands around the block in every state: its chapter, its panel's heading. */
   around?: (inside: ReactNode) => ReactNode
@@ -40,10 +42,10 @@ export default function Answered<T>(props: Props<T>) {
   )
 }
 
-function Came<T>({ answer, name, ticker, page, first, minHeight, around = (inside) => inside, children }: Props<T>) {
+function Came<T>({ answer, name, ticker, page, first, limit, minHeight, around = (inside) => inside, children }: Props<T>) {
   const came = use(answer)
   if (came.state === 'ready') return children(came.data)
-  if (came.state === 'limit') return first && use(first).state === 'limit' ? null : <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} />
+  if (came.state === 'limit') return first && use(first).state === 'limit' ? null : <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} />
   return around(
     <InstrumentPanel minHeight={minHeight}>
       <StatePrompt

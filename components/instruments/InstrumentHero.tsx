@@ -10,7 +10,7 @@ import { LowerPane, MainPane, useStudyReading, written } from '@/components/inst
 import ResearchChapter, { ChapterCard, LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { headlineOf } from '@/lib/instruments/headline'
-import { evened, timed, timeOf, valueAt, type SeriesStop } from '@/lib/instruments/series'
+import { evened, gapsOf, stopsOf, timed, timeOf, valueAt, type SeriesStop } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
 import styles from './InstrumentHero.module.css'
 
@@ -47,13 +47,14 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
 
   const drawn = useMemo(() => {
     const series = view.series.map((item) => range.series?.find((own) => own.key === item.key) ?? item)
-    const from = timeOf(range.from), lines = series.map((item) => evened(timed(item.points, from))), to = lines[0][lines[0].length - 1].time
-    return { from, to, lines, stops: lines[0].map(({ time, date }): SeriesStop => ({ time, date, gap: null })) }
+    const from = timeOf(range.from), lines = series.map((item) => evened(timed(item.points, from)))
+    const stops = stopsOf([lines[0]], gapsOf(view.gaps ?? [], series[0].key), from)
+    return { from, to: stops[stops.length - 1].time, lines, stops }
   }, [view, range])
-  const { from, to, lines, stops } = drawn, last = stops.length - 1
+  const { from, to, lines, stops } = drawn, last = stops.length - 1, rest = stops.findLastIndex((at) => !at.gap)
   const marks = useMemo(() => (view.marks ?? []).map((item) => ({ ...item, time: timeOf(item.date) })).filter((item) => item.time >= from && item.time <= to), [view, from, to])
   const { root, stop, mark, reading, clear, read, onKeyDown } = useStudyReading(stops, from, to, marks)
-  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${view.series.flatMap((item, line) => { const point = valueAt(lines[line], at.time); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
+  const spoken = (at: SeriesStop) => `${formatInstrumentDate(at.date)}: ${at.gap ? at.gap.reason : view.series.flatMap((item, line) => { const point = valueAt(lines[line], at.time); return point ? [`${view.series.length > 1 ? `${item.label} ` : ''}${written(point.value, view.unit)}`] : [] }).join(', ')}`
 
   const change = range.changes[0] ?? null, head = headlineOf({ headline: 'return', series: view.series, range, unit: view.unit })
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
@@ -82,9 +83,9 @@ export default function InstrumentHero({ label, view, context, defaultRange, onR
       ) : null}
     >
       <div ref={root} className={styles.root} data-instrument-hero="">
-        <div className={styles.main} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? last} aria-valuetext={`${spoken(reading ?? stops[last])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
+        <div className={styles.main} data-alone={!measure || undefined} role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={last} aria-valuenow={stop ?? rest} aria-valuetext={`${spoken(reading ?? stops[rest])}${mark ? `. ${mark.label}` : ''}`} onKeyDown={onKeyDown} onBlur={clear} data-swipe-ignore="">
           <ChartContainer className={styles.canvas} loadingText="">
-            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (head?.rows[0]?.level ?? null) !== null} {...panes} />}
+            {({ width, height }) => <MainPane width={width} height={height} view={view} lines={lines} marks={marks} mark={mark} log={range.log === true || (head?.rows[0]?.level ?? null) !== null} dated={!measure} {...panes} />}
           </ChartContainer>
         </div>
         {measure ? (

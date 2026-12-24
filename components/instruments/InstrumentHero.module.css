@@ -20,6 +20,11 @@
   outline-offset: 4px;
 }
 
+/* Without a reading under it, it takes that room and has the dates. */
+.main[data-alone] {
+  height: clamp(16rem, 100svh - 27rem, 30rem);
+}
+
 .main:focus-visible {
   outline: 2px solid var(--accent);
 }
@@ -369,6 +374,10 @@
 @media (max-width: 767.98px) {
   .main {
     height: 14rem;
+  }
+
+  .main[data-alone] {
+    height: 17rem;
   }
 
   .lower {
