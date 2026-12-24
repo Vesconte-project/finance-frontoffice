@@ -434,3 +434,14 @@ test('closed, the page and its figures are a 404 and nothing names them', async 
   expect(html).not.toContain('Build your ranking')
   expect((await page.request.get('/api/companies/figures')).status()).toBe(404)
 })
+
+test('released, a visitor goes from Today to the companies without signing in', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'model_lab_preview', value: 'access=signed-out', url: baseURL! }])
+  await page.goto('/pricing')
+  await expect(page.locator('.site-header').getByRole('link', { name: 'Join' })).toBeVisible({ timeout: 15_000 })
+  await page.locator('.site-header').getByRole('button', { name: 'Today' }).click()
+  await page.locator('#site-header-menu').getByRole('link', { name: 'Companies', exact: true }).click()
+  await expect(page).toHaveURL(/\/companies$/)
+  await expect(page).toHaveTitle('Build your ranking · Vesconte')
+  await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
+})

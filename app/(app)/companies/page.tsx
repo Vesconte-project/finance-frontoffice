@@ -1,5 +1,7 @@
 import { unstable_rethrow } from 'next/navigation'
 import Companies from '@/components/companies/Companies'
+import HeaderPlace from '@/components/header-menu/HeaderPlace'
+import { FEATURE_LINKS } from '@/lib/navigation'
 import { requireSurface, surfaceMetadata, SurfaceUnavailable } from '@/lib/surface-access'
 
 export const generateMetadata = () => surfaceMetadata('/companies', {
@@ -9,7 +11,7 @@ export const generateMetadata = () => surfaceMetadata('/companies', {
 })
 export const dynamic = 'force-dynamic'
 
-/** The ranking the reader builds. Closed, it is the site's 404 (lib/surfaces.ts). */
+/** The ranking the reader builds. Closed, it is the site's 404 (lib/surfaces.ts); released, it needs no account. */
 export default async function CompaniesPage() {
   try {
     await requireSurface('/companies')
@@ -19,5 +21,10 @@ export default async function CompaniesPage() {
     unstable_rethrow(error)
     if (!(error instanceof SurfaceUnavailable)) throw error
   }
-  return <Companies />
+  return (
+    <>
+      <HeaderPlace place={FEATURE_LINKS.companies} />
+      <Companies />
+    </>
+  )
 }

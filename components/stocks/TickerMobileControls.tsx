@@ -8,7 +8,7 @@ import { Menu, Search } from 'lucide-react'
 import Dialog from '@/components/ui/Dialog'
 import HeaderSearch from '@/components/HeaderSearch'
 import { useFeatureLinks } from '@/components/header-menu/feature-links'
-import { ACCOUNT_MENU_TILES, HEADER_LINKS, HEADER_MENUS, visitorMenus } from '@/components/header-menu/header-menus'
+import { HEADER_LINKS, accountTiles, siteMenus } from '@/components/header-menu/header-menus'
 import { buttonClass } from '@/components/ui/Button'
 import styles from './TickerMobileControls.module.css'
 
@@ -120,7 +120,7 @@ export default function TickerMobileControls({
           ) : null}
 
           <nav className={styles.group} aria-label="Site">
-            {(isSignedIn ? HEADER_MENUS : visitorMenus(links)).map((menu) => (
+            {siteMenus(links, !!isSignedIn).map((menu) => (
               <div key={menu.key} className={styles.section}>
                 <Link prefetch={false} href={menu.href} className={styles.sectionLink}>{menu.label}</Link>
                 <ul className={styles.tiles}>
@@ -144,7 +144,7 @@ export default function TickerMobileControls({
               <nav className={styles.group} aria-label="Account">
                 <p className={styles.groupLabel}>Account</p>
                 <ul className={styles.tiles}>
-                  {[...ACCOUNT_MENU_TILES, ...links].map((tile) => (
+                  {accountTiles(links).map((tile) => (
                     <li key={tile.href}>
                       <Link prefetch={false} href={tile.href} className={styles.tile}>{tile.label}</Link>
                     </li>
