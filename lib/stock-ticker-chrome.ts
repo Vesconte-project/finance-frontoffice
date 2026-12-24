@@ -4,6 +4,7 @@ import { calendarDay, lifecycleView, listingMark, type ListingMark } from '@/lib
 import { getViewerUserId } from '@/lib/auth'
 import { currencyForTicker } from '@/lib/currency'
 import { parseTrackedListings, type TrackedListings } from '@/lib/display-currency'
+import { figuresAreOpen } from '@/lib/figures-open'
 import { resolveStockAsset, type StockAssetBadge } from '@/lib/stock-asset-kind'
 import { getTickerPageSummary } from '@/lib/ticker-data'
 import { tickerIdentityColor } from '@/lib/ticker-identity-color'
@@ -28,6 +29,8 @@ export type StockTickerChromeData = {
   listingMark: ListingMark | null
   /** The listings of the same company we track; null when the backend sends none. */
   listings: TrackedListings | null
+  /** Whether the Overview still shows our score: until the companies' figures are open. */
+  hasScore: boolean
   watchlist: {
     signedIn: boolean
     initialInWatchlist: boolean
@@ -41,10 +44,11 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
   const watchlistPromise = viewerUserIdPromise.then((userId) =>
     userId ? isTickerInWatchlist(ticker).catch(() => null) : false
   )
-  const [summary, viewerUserId, initialInWatchlist] = await Promise.all([
+  const [summary, viewerUserId, initialInWatchlist, figuresOpen] = await Promise.all([
     getTickerPageSummary(ticker).catch(() => null),
     viewerUserIdPromise,
     watchlistPromise,
+    figuresAreOpen(),
   ])
 
   const quote = summary?.quote
@@ -71,6 +75,7 @@ export async function getStockTickerChromeData(tickerRaw: string): Promise<Stock
     identityColor: tickerIdentityColor(ticker),
     listingMark: listingMark(lifecycle, calendarDay(summary?.coverage?.lastPriceDate)),
     listings: parseTrackedListings(summary?.listings),
+    hasScore: !figuresOpen,
     watchlist: {
       signedIn: Boolean(viewerUserId),
       initialInWatchlist: initialInWatchlist === true,
