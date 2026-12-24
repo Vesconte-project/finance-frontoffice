@@ -28,8 +28,10 @@ export default function Watchlist({ list, readAt }: {
   readAt: string
 }) {
   // What a reader with no company sees asks for nothing; one who removes the last company here still has the way back.
-  const [wasEmpty] = useState(() => list.length === 0 && !isComingBack(readAt))
-  return wasEmpty ? <Nothing /> : <Filled list={list} readAt={readAt} />
+  const [isEmpty, setEmpty] = useState(() => list.length === 0 && !isComingBack(readAt))
+  // The page stays when its link is pressed again, and a company can have been saved in another tab.
+  if (isEmpty && list.length > 0) setEmpty(false)
+  return isEmpty ? <Nothing /> : <Filled list={list} readAt={readAt} />
 }
 
 function Filled({ list, readAt }: { list: readonly SavedCompany[]; readAt: string }) {

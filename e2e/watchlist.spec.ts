@@ -402,6 +402,14 @@ test('a star pressed just before the reader came back changes the list once it i
   expect(sent).toEqual(['DELETE QBIR', 'POST QBIR'])
 })
 
+test('an empty list ends when an answer of the same page has a company', async ({ page }) => {
+  await openWatchlist(page, { sample: 'none' })
+  await expect(page.getByRole('heading', { name: 'No companies saved yet' })).toBeVisible()
+  await goTo(page, '/qa/watchlist?list=one')
+  await expect(row(page, 'QBIR')).toBeVisible()
+  await expect(page.getByText('1 company', { exact: true })).toBeVisible()
+})
+
 test('a change refused after the reader came back says so there, with the way to try again', async ({ page }) => {
   await withStar(page, new Set(['QBIR']))
   let answer = () => {}
