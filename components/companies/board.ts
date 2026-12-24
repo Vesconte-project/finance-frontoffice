@@ -113,6 +113,8 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   const held = createHeldPress(pointed, explained)
   const drafts = createWeightDrafts(() => change((now) => now))
   let visit = ''
+  /** The page the board is on has loaded, images and all. */
+  let hasLoaded = false
   /** Where the reader was when the page was left. Used once. */
   let leftAt = readWork()?.place ?? null
 
@@ -217,17 +219,18 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     ;(part.querySelector('button') ?? part).focus({ preventScroll: true })
   }
 
-  /** The open company when it is on screen, or the first one under the list's heading; no company at the top of the page. */
+  /** The open company when it is on screen, or the first one under the list's heading; none at the top of the page. */
   function placeInList(): Place | null {
     const heading = find('[data-list-heading]')
     if (!stage || !heading) return null
-    // Kept too: when a refreshed page is left before it has loaded, the browser by itself goes back to where it stood before the refresh.
-    if (window.scrollY <= 0) return { visit, company: '', top: 0 }
     const under = heading.getBoundingClientRect().bottom
     const boxOf = (row: HTMLElement) => row.getBoundingClientRect()
     const isSeen = (row: HTMLElement) => boxOf(row).bottom > under && boxOf(row).top < window.innerHeight
-    const row = [find(`[${COMPANY}][data-open]`), ...stage.element.querySelectorAll<HTMLElement>(`[${COMPANY}]`)].find((one) => one && isSeen(one))
-    return row ? { visit, company: row.getAttribute(COMPANY)!, top: boxOf(row).top } : null
+    const down = Math.max(0, window.scrollY)
+    const row = down > 0 && [find(`[${COMPANY}][data-open]`), ...stage.element.querySelectorAll<HTMLElement>(`[${COMPANY}]`)].find((one) => one && isSeen(one))
+    if (row) return { visit, company: row.getAttribute(COMPANY)!, top: boxOf(row).top }
+    // Left before it has loaded, a refreshed page would open where it stood before the refresh. A loaded one the browser brings back by itself.
+    return hasLoaded ? null : { visit, company: '', top: down }
   }
 
   /** The page is being left: what was typed and not read yet counts, and a refresh or Back finds the place. */
@@ -253,7 +256,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     }, { once: true })
   }
 
-  /** A refresh or Back: the company stands again where it stood, or the page at its top. */
+  /** A refresh or Back: the company stands again where it stood, or the page where no company was on screen. */
   function goBackTo({ company, top }: Place) {
     goBackAlone()
     const row = company ? find(`[${COMPANY}="${CSS.escape(company)}"]`) : null
@@ -261,7 +264,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     const bring = () => {
       if (!stage || (company && !row?.isConnected)) return
       // Not by the smooth scrolling: for a moment it still knows the page without its list, which is short.
-      window.scrollTo(0, row ? window.scrollY + row.getBoundingClientRect().top - top : 0)
+      window.scrollTo(0, row ? window.scrollY + row.getBoundingClientRect().top - top : top)
       looks -= 1
       if (looks > 0) requestAnimationFrame(bring)
     }
@@ -404,6 +407,12 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     attach(next: Stage): () => void {
       stage = next
       visit = visitOf()
+      // Not asked when the page is left: `readyState` says 'complete' also of a load that was cut short.
+      hasLoaded = document.readyState === 'complete'
+      const loads = () => {
+        hasLoaded = true
+      }
+      window.addEventListener('pageshow', loads, { once: true })
       if (leftAt?.visit === visit) goBackTo(leftAt)
       leftAt = null
       const ends = [drafts.listen(), held.listen(next.element), listenToSaved()]
@@ -411,6 +420,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
       return () => {
         leave()
         window.removeEventListener('pagehide', leave)
+        window.removeEventListener('pageshow', loads)
         ends.forEach((end) => end())
         glide.stop()
         stage = null

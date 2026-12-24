@@ -378,6 +378,60 @@ test('a refresh cut short costs neither the list nor the pages opened after it t
   })
 })
 
+test('a refresh at the top leaves the reader where they go before the list is there', async ({ page }) => {
+  const place = () => page.evaluate(() => window.scrollY)
+  await open(page, { still: false, viewport: PHONE })
+  const list = Promise.withResolvers<void>()
+  await page.route('**/api/companies/figures', async (route) => {
+    await list.promise
+    await route.continue()
+  })
+  await page.reload()
+  await expect(rows(page)).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, 150))
+  await expect.poll(place).toBe(150)
+  list.resolve()
+  await expect(rows(page).first()).toBeAttached()
+  // The page holds its place for its first frames.
+  await page.waitForTimeout(300)
+  expect(await place()).toBe(150)
+})
+
+test('a refresh cut short on a phone, where no company is on screen, opens there again', async ({ page }) => {
+  // The list is opened five times.
+  test.slow()
+  const place = () => page.evaluate(() => window.scrollY)
+  const goTo = async (top: number) => {
+    await page.evaluate((to) => window.scrollTo(0, to), top)
+    await expect.poll(place).toBe(top)
+  }
+  await open(page, { still: false, viewport: PHONE })
+  // Five figures without a direction: their controls fill the first screen.
+  for (const name of ['P/E', 'Dividend yield', 'Net margin', 'Revenue growth', 'Market cap']) await figure(page, name).click()
+  // The last choice still brings its controls into view for a moment.
+  await page.waitForTimeout(500)
+  await page.evaluate(() => window.scrollTo(0, 9000))
+  await expect.poll(place).toBeGreaterThan(8900)
+  const letGo = await holdLoad(page)
+  const refresh = async () => {
+    await page.reload({ waitUntil: 'commit' })
+    await expect(rows(page).first()).toBeAttached()
+    await page.waitForTimeout(300)
+  }
+  await refresh()
+  await expect.poll(place).toBeGreaterThan(8900)
+  for (const top of [60, 200]) {
+    await goTo(top)
+    await expect(rows(page).first()).not.toBeInViewport()
+    await refresh()
+    expect(await place()).toBe(top)
+  }
+  letGo()
+  await page.waitForLoadState()
+  await page.waitForTimeout(300)
+  expect(await place()).toBe(200)
+})
+
 test('"Saved" is said of the ranking this browser has saved, also when another tab changes it', async ({ page }) => {
   // Two tabs, each opened twice.
   test.slow()

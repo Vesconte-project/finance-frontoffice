@@ -20,9 +20,9 @@ export type Work = {
 export type Place = {
   /** The entry of the browser's history it belongs to: a new visit starts at the top. */
   visit: string
-  /** Empty at the top of the page. */
+  /** Empty when none was on screen. */
   company: string
-  /** How far down the screen its row stood. */
+  /** How far down the screen its row stood; without a company, how far down the page the reader was. */
   top: number
 }
 
