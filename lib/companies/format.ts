@@ -58,3 +58,6 @@ export function writeShare(share: number): string {
   const whole = Math.round(share)
   return `${Math.abs(share - whole) < 1e-9 ? whole : share.toFixed(1)}%`
 }
+
+/** A change of a price in whole percent, always with its sign: "+12%", "−3%", "0%". */
+export const writeChange = (percent: number) => `${percent > 0 ? '+' : percent < 0 ? '−' : ''}${Math.abs(percent)}%`
