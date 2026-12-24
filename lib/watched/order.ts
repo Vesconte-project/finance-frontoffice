@@ -40,6 +40,9 @@ export const placeKnown = ({ ticker, company }: WatchedCompany): Company | null 
 export const isSameOrder = (one: ListOrder, other: ListOrder) =>
   one.by === other.by && (one.by !== 'figure' || (other.by === 'figure' && one.key === other.key && one.direction === other.direction))
 
+/** An order that is known without the figures. */
+export const isPlain = ({ by }: ListOrder) => by === 'name' || by === 'added'
+
 const BY_NAME: ListOrder = { by: 'name' }
 
 /** What was asked for, while it still holds: a figure orders the list only from its own column, and a ranking while there is one. */

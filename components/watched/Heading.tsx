@@ -12,6 +12,7 @@ import { writeShare } from '@/lib/companies/format'
 import { shareOf, type Direction } from '@/lib/companies/order'
 import { directionFirst } from '@/lib/companies/words'
 import type { WatchedFigure } from '@/lib/watched/figures'
+import { isPlain } from '@/lib/watched/order'
 import type { WatchView } from '@/lib/watched/view'
 import { alsoCounts, BUILD_RANKING, LISTED_IN, NOT_COUNTED, ORDER_NAME, PRICE_YEAR, SECTOR } from '@/lib/watched/words'
 import type { WatchState } from './board'
@@ -59,7 +60,6 @@ export function OrderChoice({ state, view, read }: Listed & { read: FiguresHere 
   const isShown = read !== 'failed' && figures.length > 0
   const options = isShown && ranking ? (['name', 'added', 'ranking'] as const) : (['name', 'added'] as const)
   const also = order.by === 'ranking' && ranking ? alsoCounts(ranking, figures) : null
-  const isPlain = order.by === 'name' || order.by === 'added'
   if (state.saved.length === 1) return null
   return (
     <div className={styles.order}>
@@ -69,7 +69,7 @@ export function OrderChoice({ state, view, read }: Listed & { read: FiguresHere 
           ariaLabel="Order"
           options={options}
           optionDetails={ORDER_NAME}
-          value={read === 'failed' && !isPlain ? 'name' : order.by === 'figure' ? null : order.by}
+          value={read === 'failed' && !isPlain(order) ? 'name' : order.by === 'figure' ? null : order.by}
           onChange={(by) => actions.orderBy({ by })}
         />
       </div>

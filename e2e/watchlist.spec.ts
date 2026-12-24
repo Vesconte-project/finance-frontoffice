@@ -190,6 +190,43 @@ test('prices are asked for near the screen, a few at a time, and not while the a
   await expect(list(page).getByText('Not loaded')).toHaveCount(0)
 })
 
+test('in an order that needs the figures no company stands in a place, and no price is asked for, before they come', async ({ page }) => {
+  await openWatchlist(page, { viewport: { width: 1440, height: 420 } })
+  await order(page, 'Your ranking').click()
+  const ranked = await names(page)
+  const height = () => list(page).locator('[data-row]').first().evaluate((one) => one.getBoundingClientRect().height)
+  const [whole, asked] = [await height(), [] as string[]]
+  let come = () => {}
+  await page.route('**/api/companies/figures', async (route) => {
+    await new Promise<void>((resolve) => { come = resolve })
+    await route.fulfill({ json: ANSWER })
+  })
+  page.on('request', (request) => {
+    const year = new URL(request.url()).pathname.match(/^\/api\/stocks\/([^/]+)\/year$/)
+    if (year) asked.push(year[1]!)
+  })
+  await page.reload()
+  await expect(order(page, 'Your ranking')).toBeChecked()
+  await expect(list(page)).toHaveAttribute('aria-busy', 'true')
+  await expect(list(page).locator('[data-company]')).toHaveCount(0)
+  expect(await height(), 'its room is there').toBe(whole)
+  expect(asked).toEqual([])
+  // An order that needs no figures shows the companies at once.
+  await order(page, 'A to Z').click()
+  expect(await names(page)).toEqual(NAMES)
+  await order(page, 'Your ranking').click()
+  await expect(list(page).locator('[data-company]')).toHaveCount(0)
+  await page.reload()
+  await expect(list(page)).toHaveAttribute('aria-busy', 'true')
+  asked.length = 0
+  come()
+  await expect(list(page).locator('[data-company]')).toHaveCount(SAVED.length)
+  expect(await names(page)).toEqual(ranked)
+  await expect(row(page, SAVED.find(({ name }) => name === ranked[0])!.ticker)).toContainText('$')
+  expect(asked.length).toBeLessThan(SAVED.length)
+  expect(asked.map((ticker) => SAVED.find((saved) => saved.ticker === ticker)!.name).toSorted()).toEqual(ranked.slice(0, asked.length).toSorted())
+})
+
 test('without the figures the list, its names and its prices stay, and Try again brings them', async ({ page }) => {
   let answer: 'down' | 'limit' | 'ready' = 'down'
   await page.route('**/api/companies/figures', (route) => (

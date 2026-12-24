@@ -1,12 +1,13 @@
 import { useMemo, useRef, type CSSProperties } from 'react'
 import { COMPANY } from '@/components/companies/glide'
 import type { Size } from '@/components/companies/useSize'
+import Skeleton from '@/components/ui/Skeleton'
 import type { Catalogue } from '@/lib/companies/catalogue'
 import { valueOf } from '@/lib/companies/contract'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { stemsOf, type Meets, type Stem } from '@/lib/watched/branch'
 import { crowdHeight, isFlat } from '@/lib/watched/columns'
-import type { WatchedCompany } from '@/lib/watched/order'
+import { isPlain, type WatchedCompany } from '@/lib/watched/order'
 import type { WatchView } from '@/lib/watched/view'
 import { LISTED_IN, MISSING_HEADING, PRICE_YEAR, SECTOR, YOUR_COMPANIES } from '@/lib/watched/words'
 import { useColumns } from './columns'
@@ -52,6 +53,8 @@ export default function List({ state, view, chosen, size, catalogue, places, rea
   const { figures } = view
   const isAlone = state.saved.length === 1
   const isShown = chosen > 0
+  /** No company has its place before the figures come, and no price is asked for one it would leave. */
+  const isWaiting = read === 'loading' && !isAlone && !isPlain(view.order)
   /** The columns after the price. */
   const others = isShown ? figures.map(({ key }) => FIGURE_WORDS[key].name) : read === 'failed' ? [] : [SECTOR, LISTED_IN]
   const height = crowdHeight(size, { figures: chosen, companies: state.saved.length, open: state.open !== null })
@@ -80,6 +83,7 @@ export default function List({ state, view, chosen, size, catalogue, places, rea
         <div
           role="table"
           aria-label={YOUR_COMPANIES}
+          aria-busy={isWaiting || undefined}
           className={styles.rows}
           onPointerOver={(event) => {
             if (event.pointerType !== 'touch' && !isHeld()) pointed.set(placeAt(event.target))
@@ -97,7 +101,7 @@ export default function List({ state, view, chosen, size, catalogue, places, rea
               ))}
             </div>
           </div>
-          {lines.map((line, index) => {
+          {isWaiting ? state.saved.map(({ ticker }) => <Waiting key={ticker} />) : lines.map((line, index) => {
             const company = line.is === 'company' ? line.one : null
             const falling = columns && !isFlat(size, chosen)
               ? <Stems columns={columns} stems={stemsAt(index)} shape={size} company={company?.company ?? null} open={company !== null && company.ticker === state.open} />
@@ -135,6 +139,15 @@ export default function List({ state, view, chosen, size, catalogue, places, rea
     </>
   )
 }
+
+/** The room of a company whose place is not known yet. */
+const Waiting = () => (
+  <div className={styles.item} aria-hidden="true">
+    <div className={styles.row} data-row="">
+      <div className={styles.id}><Skeleton className="my-[3px] h-4 w-32 max-w-full" /></div>
+    </div>
+  </div>
+)
 
 function placeAt(target: EventTarget | null): number | null {
   const row = target instanceof Element ? target.closest(`[${COMPANY}]`) : null
