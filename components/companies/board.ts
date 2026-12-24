@@ -56,6 +56,8 @@ export type Stage = {
 }
 
 const NO_WORK: Work = { choice: NO_CHOICE, folded: false, open: null }
+/** The site's header and the button at the foot, at their tallest. */
+const HEADER_PX = 72
 const FOOT_PX = 70
 const AIR_PX = 12
 /** As many rows as the order can bring on screen at once. */
@@ -174,13 +176,26 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     if (over < 0) scrollBy(over)
   }
 
+  /** How far the page goes so that a part stands between the site's header and the button at the foot: 0 when it does. */
+  function wayTo(name: string): number {
+    const part = find(`[data-at="${name}"]`)
+    // The list's heading stays on screen, and that button too.
+    if (!part || !stage || part.closest('[data-list-heading], [data-at="show"]')) return 0
+    const { top, bottom } = part.getBoundingClientRect()
+    const foot = stage.element.hasAttribute('data-footed') ? FOOT_PX : 0
+    return Math.min(Math.max(0, bottom + AIR_PX - (window.innerHeight - foot)), top - AIR_PX - HEADER_PX)
+  }
+
+  /** The focus went to a part of the page: the page goes just far enough to show it. */
+  function reveal(name: string) {
+    const way = wayTo(name)
+    if (way !== 0) scrollBy(way, !stage?.still)
+  }
+
   /** On a small screen the controls a press opened never stay under the button at the foot. */
   function showControls(key: FigureKey) {
-    const controls = find(`[data-at="controls:${key}"]`)
-    if (!controls || !stage || !isSmall()) return
-    const foot = stage.element.hasAttribute('data-footed') ? FOOT_PX : 0
-    const over = controls.getBoundingClientRect().bottom + AIR_PX - (window.innerHeight - foot)
-    if (over > 0) scrollBy(over, !stage.still)
+    const way = wayTo(`controls:${key}`)
+    if (isSmall() && way > 0) scrollBy(way, !stage?.still)
   }
 
   /**
@@ -230,7 +245,16 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
       held.hold()
     },
     remove(key: FigureKey) {
-      change((now) => withChoice(now, removeFigure(now.choice, key)), { focus: `choose:${key}`, grows: true })
+      const place = choice().chosen.findIndex((figure) => figure.key === key)
+      change((now) => withChoice(now, removeFigure(now.choice, key)), { grows: true })
+      const [plus, left] = [`choose:${key}`, choice().chosen]
+      // From down the list its plus is out of sight, and the figure that took its place is not.
+      const next = wayTo(plus) === 0 ? null : find(`[data-list-heading] [data-at="remove:${(left[place] ?? left.at(-1))?.key}"]`)
+      if (next) next.focus({ preventScroll: true })
+      else {
+        focusOn(plus)
+        if (held.byKeyboard()) reveal(plus)
+      }
       held.hold()
     },
     direct(key: FigureKey, direction: Direction) {
@@ -248,8 +272,9 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     enterWeight() {
       change((now) => now)
       const empty = choice().chosen.find((figure) => figure.direction && figure.weight === null)
-      if (empty) focusOn(`weight:${empty.key}`)
-      else focusOn(!isSmall() ? 'count' : find('[data-at="show"]') ? 'show' : 'title')
+      const next = empty ? `weight:${empty.key}` : !isSmall() ? 'count' : find('[data-at="show"]') ? 'show' : 'title'
+      focusOn(next)
+      reveal(next)
     },
     clear() {
       toTop()
@@ -266,7 +291,8 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
       const need = nextNeed(choice())
       if (need) {
         if (board.get().folded) change((now) => ({ ...now, folded: false }))
-        return focusOn(`${need.need === 'direction' ? 'direction' : 'weight'}:${need.figure.key}`)
+        focusOn(`${need.need === 'direction' ? 'direction' : 'weight'}:${need.figure.key}`)
+        return reveal(`controls:${need.figure.key}`)
       }
       if (!isComplete(choice())) return
       if (saveRanking(choice().chosen)) note({ kept: choice().chosen }, 'Saved in this browser')

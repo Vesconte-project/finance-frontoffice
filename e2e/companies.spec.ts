@@ -348,6 +348,56 @@ test('while a step is missing Save goes to it, and a browser that blocks saving 
   await expect(button(page, 'Saved')).toHaveCount(0)
 })
 
+test.describe('the focus never goes to a control that is out of sight', () => {
+  /** The control with the focus stands between the site's header and what is at the foot. */
+  const seen = (page: Page, what: string) => expect.poll(() => page.evaluate(() => {
+    const part = document.activeElement!.closest('[data-at]') ?? document.activeElement!
+    const { top, bottom } = part.getBoundingClientRect()
+    const header = document.querySelector('.site-header__row')!.getBoundingClientRect().bottom
+    const foot = document.querySelector('[data-footed]') && !part.closest('[data-at="show"]') ? 70 : 0
+    return Math.round(Math.min(top - Math.max(0, header), window.innerHeight - foot - bottom))
+  }), what).toBeGreaterThanOrEqual(0)
+
+  for (const viewport of [PHONE, { width: 390, height: 700 }, { width: 320, height: 640 }]) {
+    test(`on a phone ${viewport.width} x ${viewport.height}, the dimmed Save shows the step that is missing`, async ({ page }) => {
+      await open(page, { viewport })
+      await build(page, TWO)
+      await figure(page, 'Revenue growth').click()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await button(page, 'Save').click({ force: true })
+      await expect(direction(page, 'Revenue growth', 'Higher')).toBeFocused()
+      await seen(page, 'the direction still missing')
+    })
+  }
+
+  test('Enter in the last figure shows the weight missing in the first', async ({ page }) => {
+    await open(page, { viewport: { width: 320, height: 640 } })
+    for (const [name, to] of THREE) {
+      await figure(page, name).click()
+      await direction(page, name, to).click()
+    }
+    await weight(page, 'Revenue growth').fill('2')
+    await weight(page, 'Revenue growth').press('Enter')
+    await expect(weight(page, 'Net margin')).toBeFocused()
+    await seen(page, 'the empty weight')
+  })
+
+  test('a figure removed by keyboard from down the list leaves the focus on the next one', async ({ page }) => {
+    await open(page)
+    await build(page, THREE)
+    await page.evaluate(() => window.scrollTo(0, 900))
+    await remove(page, 'P/E').focus()
+    await page.keyboard.press('Enter')
+    await expect(remove(page, 'Revenue growth'), 'the figure that took its place').toBeFocused()
+    await seen(page, 'the next figure')
+    await page.keyboard.press('Enter')
+    await expect(remove(page, 'Net margin'), 'the last one left').toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(figure(page, 'Net margin')).toBeFocused()
+    await seen(page, 'the plus of the last one removed')
+  })
+})
+
 test.describe('a press that ends the typing also does its own job', () => {
   /** Each press is held across the moment the typed number would be read by itself. */
   const PRESSES: Record<string, { at: (page: Page) => Locator; done: (page: Page) => Promise<void> }> = {

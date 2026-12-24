@@ -45,6 +45,7 @@ export function createHeldPress(pointed: Signal<number | null>, explained: Signa
     isHeld: () => held !== null,
     /** The last press came from a mouse, not from a finger or the keyboard. */
     byMouse: () => last.byPointer && hovers(),
+    byKeyboard: () => !last.byPointer,
     /** Called with every click before the page answers it; false when it is not to be answered. */
     admits(event: MouseEvent): boolean {
       // A click from the keyboard has no count.
