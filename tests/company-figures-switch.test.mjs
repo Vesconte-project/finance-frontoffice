@@ -44,6 +44,9 @@ function site(access, summary) {
     '@/components/charts/TemporalLineChart': { default: () => null },
     '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
     '@/lib/read-client': { browserRead: () => new Promise(() => {}) },
+    '@/lib/auth': { getViewerUserId: nothing },
+    '@/lib/watchlist': { isTickerInWatchlist: nothing },
+    '@/lib/platform-client': { isAccountClosing: () => false },
   }
   const load = (file) => {
     if (loaded.has(file)) return loaded.get(file)
@@ -63,7 +66,7 @@ function site(access, summary) {
       console: { info() {}, warn() {}, error() {}, log() {} }, process: { env: { NODE_ENV: 'production' } } }, { filename: file })
     return exports
   }
-  return { asked, page: load('app/(app)/stocks/[ticker]/page.tsx') }
+  return { asked, load, page: load('app/(app)/stocks/[ticker]/page.tsx') }
 }
 
 const summaryOf = (ticker) => ({ ...tickerSummaryFixture(ticker), scorecard: SCORE })
@@ -101,6 +104,13 @@ test('closed, not for this reader or unreadable, the Overview stays as it is, sc
   assert.match(known.html, MARKET_CAP)
   assert.doesNotMatch(known.html, NEW)
   for (const state of ['unavailable', 'sign-in']) assert.equal((await overview(answers(state))).html, known.html, state)
+})
+
+test('the header knows of the score as long as the Overview shows it', async () => {
+  for (const [state, hasScore] of [['open', false], ['closed', true], ['sign-in', true], ['unavailable', true]]) {
+    const { getStockTickerChromeData } = site(answers(state), summaryOf('QAS')).load('lib/stock-ticker-chrome.ts')
+    assert.equal((await getStockTickerChromeData('QAS')).hasScore, hasScore, state)
+  }
 })
 
 test('a fund has no figures and no score once open, and what it has today until then', async () => {
