@@ -22,6 +22,8 @@ const LONG = {
 const NEW_YORK = ['NYSE', 'XNYS']
 const NASDAQ = ['NASDAQ', 'XNAS']
 const EXCHANGES = [NEW_YORK, NASDAQ, NEW_YORK, NASDAQ, ['ELI', 'XLIS'], ['CPH', 'XCSE'], ['LSE', 'XLON'], ['HKG', 'XHKG']]
+/** Codes that real listings have: the invented companies pass over them. */
+const REAL_CODES = 'QARP QBTS QCRH QGRO QLVA QSEA QTAP QUBT'.split(' ')
 /** Places where some companies report every six months. */
 const HALF_YEARLY = new Set(['XLIS', 'XLON', 'XHKG'])
 
@@ -54,7 +56,7 @@ function invented() {
   const spread = (width, middle) => Math.exp(normal() * width + middle)
 
   const companies = []
-  const used = new Set()
+  const used = new Set(REAL_CODES)
   FIRST.forEach((name, turn) => KINDS.forEach(([kind, sector]) => {
     if (companies.length >= SIZE || (random() < 0.045 && companies.length + (FIRST.length - turn) * KINDS.length > SIZE + 18)) return
     let symbol = `Q${name[0]}${name[Math.floor(random() * 3) + 2].toUpperCase()}${kind[0]}`
