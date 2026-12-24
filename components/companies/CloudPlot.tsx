@@ -43,9 +43,8 @@ export default function CloudPlot({
   className?: string
 }) {
   const { catalogue, ink, still } = useShared()
-  const plotRef = useRef<HTMLSpanElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const box = useBox(plotRef)
+  const [plotRef, box] = useBox()
   const wornRef = useRef<{ tone: Tone; lit: Tone | null } | null>(null)
 
   const cloud = useMemo(
@@ -55,7 +54,7 @@ export default function CloudPlot({
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current
-    const plot = plotRef.current
+    const plot = canvas?.parentElement
     if (!cloud || !box || !canvas || !plot) return
     const wore = wornRef.current
     wornRef.current = { tone, lit }

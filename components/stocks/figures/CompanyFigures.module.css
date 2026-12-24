@@ -153,9 +153,17 @@
   pointer-events: none;
 }
 
+/* The dots leave the line. The browser moves the drawing it has: the page is free meanwhile. */
 .plot canvas {
   display: block;
   max-width: none;
+  animation: rise 640ms var(--motion-ease-soft);
+}
+
+@keyframes rise {
+  from {
+    scale: 1 0;
+  }
 }
 
 .marks {
@@ -268,6 +276,11 @@
   font-weight: 500;
 }
 
+/* It takes a price and the sales, so it often has two sources: their line is kept while they load. */
+.figure[data-figure='priceToSales'] .source {
+  min-height: 2.125rem;
+}
+
 /* Two things said together share a line or take one each; the dot between them never starts or ends one. */
 .stand > span,
 .source > span {
@@ -324,6 +337,11 @@
   cursor: default;
 }
 
+/* Before it is drawn a canvas has a size of its own, wider than a phone's column. */
+.cloud[data-waiting] canvas {
+  display: none;
+}
+
 .cloud[data-waiting] .plot::before {
   position: absolute;
   inset: 50% 0 auto;
@@ -338,7 +356,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wait {
+  .wait,
+  .plot canvas {
     animation: none;
   }
 }
@@ -404,6 +423,10 @@
 
   .source {
     min-height: 2.125rem;
+  }
+
+  .figure[data-figure='priceToSales'] .source {
+    min-height: 3.1875rem;
   }
 }
 

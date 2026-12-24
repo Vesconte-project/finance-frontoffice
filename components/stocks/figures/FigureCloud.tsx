@@ -1,9 +1,8 @@
 'use client'
 
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefCallback } from 'react'
 import { drawCloud } from '@/components/companies/draw-cloud'
 import { higherPaint, lowerPaint, unplacedPaint, useInk } from '@/components/companies/ink'
-import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import type { Catalogue } from '@/lib/companies/catalogue'
 import { axisLabels, seatNear } from '@/lib/companies/cloud'
 import { placesByValue, type CompanyFigure } from '@/lib/companies/company'
@@ -43,32 +42,31 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
   catalogue: Catalogue | null
   company: Company | null
   drawn: DrawnClouds | null
-  plotRef?: RefObject<HTMLDivElement | null>
+  plotRef?: RefCallback<HTMLElement>
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const marksRef = useRef<HTMLDivElement>(null)
-  const roseRef = useRef(false)
   const [pointed, setPointed] = useState<number | null>(null)
   const ink = useInk()
-  const { reducedMotion } = useScrollRuntime()
   const box = drawn?.box ?? null
   const cloud = drawn?.clouds.get(figure) ?? null
   const values = catalogue?.valuesOf(figure) ?? NONE
   const value = said?.value ?? null
   const order = useMemo(() => placesByValue(values), [values])
 
-  useLayoutEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas || !marksRef.current || !ink || !cloud || !box) return
+  useEffect(() => {
+    if (!ink || !cloud || !box) return
     const [lower, others] = [lowerPaint(ink), value === null ? unplacedPaint(ink) : higherPaint(ink)]
     const tone = (place: number) => (value !== null && values[place]! < value ? lower : others)
-    const motion = roseRef.current || reducedMotion ? null : { kind: 'rise' as const }
-    roseRef.current = true
-    const stop = drawCloud(canvas, { cloud, box, ink, tone, motion })
-    // The marks take the same step to a whole pixel as the dots, so a ring stands on its line.
-    marksRef.current.style.transform = canvas.style.transform
-    return stop
-  }, [box, cloud, ink, reducedMotion, value, values])
+    // Each cloud in a turn of its own: eight at once would keep a slow phone from answering.
+    const turn = window.setTimeout(() => {
+      const canvas = canvasRef.current!
+      drawCloud(canvas, { cloud, box, ink, tone, motion: null })
+      // The marks take the same step to a whole pixel as the dots, so a ring stands on its line.
+      marksRef.current!.style.transform = canvas.style.transform
+    })
+    return () => window.clearTimeout(turn)
+  }, [box, cloud, ink, value, values])
 
   const own = catalogue && company && value !== null ? catalogue.placeOf(company.symbol) : null
   const ownSeat = own === null ? undefined : cloud?.seats.get(own)

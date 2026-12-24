@@ -1,11 +1,10 @@
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import { useCallback, useState } from 'react'
 import type { Box } from './draw-cloud'
 
-/** The size of an element in whole pixels, as it is now; null while it has none. */
-export function useBox(ref: RefObject<HTMLElement | null>): Box | null {
+/** The size in whole pixels, as it is now, of the element the ref is on; null while it has none. */
+export function useBox() {
   const [box, setBox] = useState<Box | null>(null)
-  useLayoutEffect(() => {
-    const element = ref.current
+  const ref = useCallback((element: HTMLElement | null) => {
     if (!element) return
     const measure = () => {
       const { width, height } = element.getBoundingClientRect()
@@ -19,6 +18,6 @@ export function useBox(ref: RefObject<HTMLElement | null>): Box | null {
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [ref])
-  return box
+  }, [])
+  return [ref, box] as const
 }
