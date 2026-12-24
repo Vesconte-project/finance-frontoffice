@@ -39,7 +39,7 @@ import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
-import { companyFiguresFixture, companyHistoryFixture, companySummaryFixture, isFixtureCompany } from '../e2e/fixtures/companies.mjs'
+import { companyFiguresFixture, companyHistoryFixture, companyOhlcFixture, companySummaryFixture, isFixtureCompany } from '../e2e/fixtures/companies.mjs'
 import { annotateFixture, currenciesFixture, isListedCurrency, unsupportedCurrencyFixture } from '../e2e/fixtures/display-currency.mjs'
 import {
   fixtureCurrency,
@@ -353,9 +353,13 @@ const server = createServer((request, response) => {
     if (variant === 'limit') return refuseFor(response, 429, 'market_limit_reached', 60)
     return send(response, 200, companyFiguresFixture({ figures: { five: 5, six: 6 }[variant] ?? 8 }))
   }
-  const companyRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|history)$/)
+  const companyRoute = path.match(/^\/v1\/tickers\/([^/]+)\/(summary|history|ohlc)$/)
   if (companyRoute && isFixtureCompany(companyRoute[1])) {
     const [, symbol, read] = companyRoute
+    if (read === 'ohlc') {
+      response.setHeader('x-market-resolution', 'daily')
+      return send(response, 200, companyOhlcFixture(symbol, Number(url.searchParams.get('period_days')) || undefined))
+    }
     return send(response, 200, read === 'summary' ? companySummaryFixture(symbol, tickerSummaryFixture('QAS')) : companyHistoryFixture(symbol))
   }
 
