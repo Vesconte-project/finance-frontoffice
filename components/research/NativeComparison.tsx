@@ -52,12 +52,19 @@ export default function NativeComparison() {
   const current = state?.identity === identity ? state : null
   const research = current ? rowState(current.access, 'research.ai') : 'unknown'
   const researchOpen = research === 'open'
+  // Another account, or a reload, starts clean: the message and the evidence belong to the one before. The form stays.
+  const [shownFor, setShownFor] = useState({ identity, isLoaded, reload })
+  if (shownFor.identity !== identity || shownFor.isLoaded !== isLoaded || shownFor.reload !== reload) {
+    setShownFor({ identity, isLoaded, reload })
+    setError(''); setEvidence(null)
+    if (!isLoaded || !userId) setState(null)
+  }
 
   useEffect(() => {
     const lifecycle = epoch
     const generation = ++epoch.current
-    setError(''); setEvidence(null); submission.current = null
-    if (!isLoaded || !userId) { setState(null); return }
+    submission.current = null
+    if (!isLoaded || !userId) return
     async function load() {
       try {
         const me = await (await request('/me')).json()

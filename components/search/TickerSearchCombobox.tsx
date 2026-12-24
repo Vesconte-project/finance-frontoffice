@@ -60,6 +60,8 @@ type DisplayItem = SearchMatch & {
   displaySource: DisplaySource
 }
 
+const NO_RECENT: string[] = []
+
 type DisplaySection = {
   items: DisplayItem[]
   label: string
@@ -68,6 +70,8 @@ type DisplaySection = {
 const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v1'
 
 let memoryTickerIndex: CachedTickerIndex | null = null
+let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
+const tickerIndexListeners = new Set<() => void>()
 
 /* Paths compared as the reader would read them (`%5EGSPC` is `^GSPC`). */
 function readablePath(path: string): string {
@@ -78,15 +82,17 @@ function readablePath(path: string): string {
     return bare
   }
 }
-let memoryTickerIndexPromise: Promise<CachedTickerIndex | null> | null = null
-const tickerIndexListeners = new Set<() => void>()
+
+function announceTickerIndex() {
+  for (const listener of tickerIndexListeners) listener()
+}
 
 /* Every search on the page shares one copy of the index; the compact header
    reads the current company's name from the same copy (`useIndexedTicker`). */
 function keepTickerIndex(next: CachedTickerIndex) {
   if (memoryTickerIndex === next) return
   memoryTickerIndex = next
-  for (const listener of tickerIndexListeners) listener()
+  announceTickerIndex()
 }
 
 function subscribeTickerIndex(listener: () => void) {
@@ -96,13 +102,18 @@ function subscribeTickerIndex(listener: () => void) {
   }
 }
 
+const heldTickerIndex = () => memoryTickerIndex
+const tickerIndexIsLoading = () => memoryTickerIndexPromise !== null
+const noTickerIndex = () => null
+const never = () => () => undefined
+
 /**
  * The index entry for a symbol, from the copy the header search already loaded
  * (it is fetched once and filtered locally; this makes no request of its own).
  * A sibling listing (SAP.DE for the collapsed SAP row) finds its entity's row.
  */
 export function useIndexedTicker(symbol: string | null): TickerIndexItem | null {
-  const index = useSyncExternalStore(subscribeTickerIndex, () => memoryTickerIndex, () => null)
+  const index = useSyncExternalStore(subscribeTickerIndex, heldTickerIndex, noTickerIndex)
   return useMemo(() => {
     if (!symbol || !index) return null
     const listings = listingsOnly(index.items)
@@ -187,7 +198,9 @@ async function loadTickerIndex(): Promise<CachedTickerIndex | null> {
     })
     .finally(() => {
       memoryTickerIndexPromise = null
+      announceTickerIndex()
     })
+  announceTickerIndex()
 
   return memoryTickerIndexPromise
 }
@@ -279,17 +292,31 @@ export default function TickerSearchCombobox({
     runtime.scrollTo(0, { smooth: false })
   }, [pathname, runtime])
   const [search, setSearch] = useState(initialValue)
+  const [highlightedIndex, setHighlightedIndex] = useState(-1)
+  // A new starting value replaces what the field holds.
+  const [startedFrom, setStartedFrom] = useState(initialValue)
+  if (startedFrom !== initialValue) {
+    setStartedFrom(initialValue)
+    setSearch(initialValue)
+    setHighlightedIndex(-1)
+  }
   const [typedHint, setTypedHint] = useState<string | null>(null)
   const [caretOn, setCaretOn] = useState(true)
   const lastKeystrokeAt = useRef(0)
-  const [tickerIndex, setTickerIndex] = useState<CachedTickerIndex | null>(memoryTickerIndex)
-  const [recentTickers, setRecentTickers] = useState<string[]>([])
+  const tickerIndex = useSyncExternalStore(subscribeTickerIndex, heldTickerIndex, noTickerIndex)
+  const indexLoading = useSyncExternalStore(subscribeTickerIndex, tickerIndexIsLoading, () => false)
+  // This browser's recent picks, read once per field, and only after hydration: the server has none.
+  const inBrowser = useSyncExternalStore(never, () => true, () => false)
+  const [storedRecent, setRecentTickers] = useState<string[] | null>(null)
+  if (inBrowser && storedRecent === null) setRecentTickers(readRecentTickers())
+  const recentTickers = storedRecent ?? NO_RECENT
   const [isOpen, setIsOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [hasLoadedIndexOnce, setHasLoadedIndexOnce] = useState(Boolean(memoryTickerIndex?.items.length))
-  const [loadAttemptToken, setLoadAttemptToken] = useState(0)
-  const [highlightedIndex, setHighlightedIndex] = useState(-1)
+  // Each field asks for the index when it mounts, then again when it is used while there is none.
+  const [attempt, setAttempt] = useState(0)
+  const [settled, setSettled] = useState<{ attempt: number; error: string | null } | null>(null)
+  const hasUsableIndex = Boolean(tickerIndex?.items.length)
+  const isLoading = indexLoading && settled?.attempt !== attempt
+  const loadError = !hasUsableIndex && settled?.attempt === attempt ? settled.error : null
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [maxPanelHeight, setMaxPanelHeight] = useState<number | null>(null)
@@ -298,11 +325,10 @@ export default function TickerSearchCombobox({
   const normalizedSearch = normalizeTickerSearchQuery(search)
 
   const hintsActive = !!typingHints?.length && !isOpen && !search
+  // Used, the field shows its real placeholder again, and the next round of hints starts from it.
+  if (!hintsActive && typedHint !== null) setTypedHint(null)
   useEffect(() => {
-    if (!hintsActive || !typingHints?.length) {
-      setTypedHint(null)
-      return
-    }
+    if (!hintsActive || !typingHints?.length) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     let cancelled = false
@@ -366,79 +392,30 @@ export default function TickerSearchCombobox({
   }, [hintsActive])
 
   useEffect(() => {
-    setSearch(initialValue)
-  }, [initialValue])
-
-  useEffect(() => {
-    if (memoryTickerIndex) {
-      setTickerIndex(memoryTickerIndex)
-      setHasLoadedIndexOnce(memoryTickerIndex.items.length > 0)
-    }
-
-    const cached = readSessionTickerIndex()
-    if (!memoryTickerIndex && cached) {
-      keepTickerIndex(cached)
-      setTickerIndex(cached)
-      if (cached.items.length > 0) {
-        setHasLoadedIndexOnce(true)
-      }
-    }
-
-    setLoadAttemptToken((value) => value + 1)
-  }, [])
-
-  useEffect(() => {
-    setRecentTickers(readRecentTickers())
-  }, [])
-
-  useEffect(() => {
-    if (loadAttemptToken === 0) return
+    // The copy this tab already holds serves without a request.
+    const cached = memoryTickerIndex ?? readSessionTickerIndex()
+    if (cached) keepTickerIndex(cached)
+    if (cached?.items.length && !memoryTickerIndexPromise) return
 
     let isCurrent = true
-    const cached = memoryTickerIndex ?? readSessionTickerIndex()
-    if (cached) {
-      keepTickerIndex(cached)
-      setTickerIndex(cached)
-    }
-
-    if (cached?.items.length && hasLoadedIndexOnce && !memoryTickerIndexPromise) return
-
-    setIsLoading(true)
-    setLoadError(null)
-
     void (async () => {
+      let error: string | null = null
       try {
-        const next = await loadTickerIndex()
+        await loadTickerIndex()
+      } catch (problem) {
         if (!isCurrent) return
-
-        if (next) {
-          setTickerIndex(next)
-          setHasLoadedIndexOnce(next.items.length > 0)
-          return
-        }
-
-        setHasLoadedIndexOnce(Boolean(cached?.items.length))
-      } catch (error) {
-        if (!isCurrent) return
-        if (!cached) setTickerIndex(null)
-        setHasLoadedIndexOnce(Boolean(cached?.items.length))
-        setLoadError('Search isn’t working right now.')
+        error = 'Search isn’t working right now.'
         console.warn('[TickerSearchCombobox] ticker index unavailable; autocomplete suggestions may be limited.', {
-          message: error instanceof Error ? error.message : 'Unknown ticker index error',
+          message: problem instanceof Error ? problem.message : 'Unknown ticker index error',
         })
-      } finally {
-        if (isCurrent) setIsLoading(false)
       }
+      if (isCurrent) setSettled({ attempt, error })
     })()
 
     return () => {
       isCurrent = false
     }
-  }, [hasLoadedIndexOnce, loadAttemptToken])
-
-  useEffect(() => {
-    setHighlightedIndex(-1)
-  }, [normalizedSearch])
+  }, [attempt])
 
   useEffect(() => {
     return () => {
@@ -595,27 +572,15 @@ export default function TickerSearchCombobox({
     : undefined
 
   function queueTickerIndexLoad() {
-    const cached = memoryTickerIndex ?? tickerIndex ?? readSessionTickerIndex()
-    if (cached && cached !== tickerIndex) {
-      keepTickerIndex(cached)
-      setTickerIndex(cached)
-      if (cached.items.length > 0) {
-        setHasLoadedIndexOnce(true)
-      }
-    }
-
-    const hasUsableIndex = Boolean(cached?.items.length)
-
-    if (hasUsableIndex && hasLoadedIndexOnce) return
-    if (isLoading) return
-
-    setLoadError(null)
-    setLoadAttemptToken((value) => value + 1)
+    const cached = memoryTickerIndex ?? readSessionTickerIndex()
+    if (cached) keepTickerIndex(cached)
+    if (cached?.items.length || isLoading) return
+    setAttempt((value) => value + 1)
   }
 
   function pushRecent(id: string) {
     setRecentTickers((prev) => {
-      const next = [id, ...prev.filter((value) => value !== id)].slice(0, RECENT_TICKERS_KEPT)
+      const next = [id, ...(prev ?? NO_RECENT).filter((value) => value !== id)].slice(0, RECENT_TICKERS_KEPT)
       try {
         window.localStorage.setItem(RECENT_TICKERS_STORAGE_KEY, JSON.stringify(next))
       } catch {
@@ -627,6 +592,8 @@ export default function TickerSearchCombobox({
 
   function handleSearchChange(nextValue: string) {
     setSearch(nextValue)
+    // Other results: the row marked among the old ones is not chosen in the new ones.
+    if (normalizeTickerSearchQuery(nextValue) !== normalizedSearch) setHighlightedIndex(-1)
     setIsOpen(true)
 
     if (nextValue.trim().length > 0) {

@@ -103,6 +103,42 @@ test('the time bar loads earlier weeks, shows paths, and plays', async ({ page }
   expect(errors).toEqual([])
 })
 
+test('a week that arrives late still joins the path drawn over it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route((url) => url.pathname === '/api/atlas' && url.searchParams.get('asOf') === weeksAgo(20), async (route) => {
+    // that week FXA2 stood off the straight way between its regions, so the path bends through it
+    const response = await route.fetch()
+    const atlas = await response.json() as { nodes: { symbol: string; y: number }[] }
+    for (const node of atlas.nodes) if (node.symbol === 'FXA2') node.y += 1.5
+    await held
+    await route.fulfill({ response, json: atlas })
+  })
+  await openAtlas(page, 1440)
+  const range = page.getByRole('slider', { name: 'Weeks before today' })
+  await expect(range).toBeEnabled({ timeout: 30_000 })
+  await range.fill('-30')
+  const panel = await pick(page, 'FXA2')
+  await expect(panel.getByText('vs 30 weeks ago')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Loading earlier weeks · 51 of 52')).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Show the whole map' }).click()
+  const drawing = async () => {
+    await page.waitForTimeout(500)
+    return page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  }
+  const without = await drawing()
+  release()
+  await expect(page.getByText(/^Loading earlier weeks/)).toHaveCount(0)
+  const landed = await drawing()
+  expect(landed === without).toBe(false)
+  // and it is already the path the map draws when it comes back to this week with every week read
+  await range.fill('-31')
+  expect(await drawing() === landed).toBe(false)
+  await range.fill('-30')
+  expect(await drawing() === landed).toBe(true)
+})
+
 test('a mover reads "Then and now" with tie trends, against six months ago or the week the bar shows', async ({ page }) => {
   const errors = watchConsole(page)
   await openAtlas(page, 1440)
