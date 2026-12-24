@@ -94,9 +94,9 @@ export function Holdings({ code, page, holdings, through, overlap, price }: From
         }}
       </Answered>
       <Answered answer={holdings} name={all.label} page={page} first={through} minHeight="30rem" around={chapter(all)}>
-        {({ list, table, itemName }) => (
+        {({ list, table, itemName, issuer }) => (
           <ResearchChapter {...all}>
-            <InstrumentPanel note={<ListNote list={list} contracts />}><AllHoldings key={table.reference} table={table} itemName={itemName} /></InstrumentPanel>
+            <InstrumentPanel note={<ListNote list={list} issuer={issuer} contracts />}><AllHoldings key={table.reference} table={table} itemName={itemName} /></InstrumentPanel>
           </ResearchChapter>
         )}
       </Answered>

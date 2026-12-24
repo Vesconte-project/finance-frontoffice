@@ -4,7 +4,7 @@ import { squarify, wrappedLines, type Rect } from './parts'
 
 /** The geometry of `Treemap`: where each group's heading and each member's tile stand, in pixels. */
 
-const PERCENT = { kind: 'percent' } as const
+const PERCENT = { kind: 'percent', part: true } as const
 export const HEAD = 24
 const LINE = 16
 

@@ -22,6 +22,8 @@ import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity, Ins
 export const SECTOR_UNKNOWN_MAX = 0.5
 /** A holding this large has a tile of its own on the map, in percent. */
 export const NAMED_FROM = 0.3
+/** From this part of a group of bonds on, the one who issued them is the group's title. */
+export const ISSUER_FROM = 0.95
 /** Contracts from this part of the fund on: its holdings are then not all of it. */
 export const CONTRACTS_FROM = 0.05
 /** Funds that share less than this are not close: with it, half the funds would be close to every other. In percent. */
@@ -174,8 +176,15 @@ const NO_SECTOR = 'Sector not known'
 const monthOf = (date: string) => formatInstrumentDate(date.slice(0, 7))
 const isBond = (item: Held) => item.maturity !== null && !SHARES.has(item.kind ?? '')
 const couponOf = (item: Held) => (item.coupon === null ? null : `${Number(item.coupon.toFixed(3))}%`)
-/** Bonds of one borrower are told apart by what they pay and when they fall due: "United States Treasury 4.25% Nov 2034". */
-const fullName = (item: Held) => (isBond(item) ? [item.name ?? 'Bond', couponOf(item), monthOf(item.maturity!)].filter(Boolean).join(' ') : item.name ?? 'Not named')
+/** Bonds of one issuer are told apart by what they pay and when they fall due: "4.25% Nov 2034". */
+const bondName = (item: Held) => [couponOf(item), monthOf(item.maturity!)].filter(Boolean).join(' ')
+/** With the issuer, where nothing beside it says who that is: "United States Treasury 4.25% Nov 2034". */
+const fullName = (item: Held) => (isBond(item) ? `${item.name ?? 'Bond'} ${bondName(item)}` : item.name ?? 'Not named')
+/** Who issued every bond among these, when it is one. */
+function issuerOf(items: readonly Held[]): string | null {
+  const issuers = new Set(items.filter(isBond).map((item) => item.name))
+  return issuers.size === 1 ? [...issuers][0] : null
+}
 /** A company with two kinds of shares is there twice: its tickers tell them apart. */
 function toldApart<Item extends Held>(items: readonly Item[]): Item[] {
   const times = new Map<string, number>()
@@ -202,47 +211,66 @@ const sumOf = (groups: readonly Group[], keep: (item: Group) => boolean) => grou
 const ofBonds = ({ groups, weight }: Members['holdings']) => sumOf(groups, (item) => BONDS.has(item.kind ?? '')) > weight / 2
 const sectorsKnown = ({ groups, weight }: Members['holdings']) => sumOf(groups, (item) => item.sector === null) <= weight * SECTOR_UNKNOWN_MAX
 
+const weightOf = (rows: readonly Position[]) => rows.reduce((sum, row) => sum + row.weight, 0)
+/** Who issued nearly all of a group of bonds: its title then says it once, for every tile. */
+function soleIssuer({ weight, rows }: { weight: number; rows: readonly Position[] }): string | null {
+  if (!rows.every((row) => BONDS.has(row.kind ?? '') && isBond(row))) return null
+  const issuer = rows[0]?.name ?? null
+  return issuer !== null && weightOf(rows.filter((row) => row.name === issuer)) >= weight * ISSUER_FROM ? issuer : null
+}
+
 function mapOf(members: Members, today: string): FundMap {
   const { holdings } = members, bonds = ofBonds(holdings), sectors = !bonds && sectorsKnown(holdings)
   const placeOf = (item: Pick<Group, 'kind' | 'country' | 'sector'>) => (
     bonds || (item.kind && !SHARES.has(item.kind)) ? several(item.kind) : sectors ? item.sector ?? NO_SECTOR : countryName(item.country))
-  const places = new Map<string, { weight: number; count: number; named: Position[] }>()
+  const places = new Map<string, { weight: number; count: number; rows: Position[] }>()
   for (const item of holdings.groups) {
-    const place = places.get(placeOf(item)) ?? { weight: 0, count: 0, named: [] }
+    const place = places.get(placeOf(item)) ?? { weight: 0, count: 0, rows: [] }
     places.set(placeOf(item), { ...place, weight: place.weight + item.weight, count: place.count + item.count })
   }
-  for (const row of holdings.rows) if (percent(row.weight) >= NAMED_FROM) places.get(placeOf(row))?.named.push(row)
-  const groups = [...places].flatMap(([name, place]): TreemapGroup[] => {
-    const rest = place.weight - place.named.reduce((sum, row) => sum + row.weight, 0), others = place.count - place.named.length
-    const inside: TreemapMember[] = place.named.map((row) => ({ key: row.key, name: fullName(row), code: shortName(row), href: pageOf(row), weight: percent(row.weight) }))
+  for (const row of holdings.rows) places.get(placeOf(row))?.rows.push(row)
+  const drawn = (name: string, place: { weight: number; count: number; rows: readonly Position[] }, nameOf: (row: Position) => string): TreemapGroup[] => {
+    const named = place.rows.filter((row) => percent(row.weight) >= NAMED_FROM), rest = place.weight - weightOf(named), others = place.count - named.length
+    const inside: TreemapMember[] = named.map((row) => ({ key: row.key, name: nameOf(row), code: shortName(row), href: pageOf(row), weight: percent(row.weight) }))
     // Below a hundredth of a percent there is nothing to draw, and what the fund owes has no area.
     if (others > 0 && percent(rest) >= 0.01) inside.push({ key: `rest:${name}`, name: 'Others', kind: 'rest', count: others, weight: percent(rest) })
     return inside.length ? [{ key: name, name, weight: percent(place.weight), members: inside }] : []
+  }
+  const issuers = new Set<string>()
+  const groups = [...places].flatMap(([name, place]): TreemapGroup[] => {
+    // Who issued them is known of the rows that came: only a list that came whole can say it of a group.
+    const issuer = members.pages === 1 ? soleIssuer(place) : null
+    if (issuer === null || issuers.has(issuer)) return drawn(name, place, fullName)
+    issuers.add(issuer)
+    const own = place.rows.filter((row) => row.name === issuer), left = place.rows.filter((row) => row.name !== issuer)
+    return [...drawn(issuer, { weight: weightOf(own), count: own.length, rows: own }, bondName), ...drawn(`Other ${name.toLowerCase()}`, { weight: weightOf(left), count: left.length, rows: left }, fullName)]
   }).sort((a, b) => b.weight - a.weight)
   return { list: listOf(members.list, members.contracts, today), ariaLabel: bonds ? 'Bonds by kind' : sectors ? 'Holdings by sector' : 'Holdings by country', itemName: bonds ? 'Bond' : 'Holding', groups }
 }
 
 const COLUMN = {
+  issuer: { key: 'issuer', label: 'Issuer', beside: true },
   sector: { key: 'sector', label: 'Sector', filter: true }, country: { key: 'country', label: 'Country', filter: true }, kind: { key: 'kind', label: 'Kind', filter: true },
   due: { key: 'due', label: 'Due', date: true }, coupon: { key: 'coupon', label: 'Yearly interest', unit: { kind: 'percent', decimals: 3 } },
 } as const satisfies Record<string, MemberColumn>
 
 /** Every cell a row can have: which of them are columns is the table's to say. */
 const cellsOf = (item: Pick<Group, 'kind' | 'country' | 'sector'>) => ({ sector: item.sector ?? NOT_KNOWN, country: countryName(item.country), kind: item.kind ?? NOT_KNOWN })
-const rowOf = (item: Position): MemberRow => ({
-  key: item.key, name: item.name ?? 'Not named', ...(BONDS.has(item.kind ?? '') ? {} : { missing: 'None' }), ...(item.listing ? { code: item.listing, href: pageOf(item) } : {}), weight: percent(item.weight),
-  cells: { ...cellsOf(item), ...(item.maturity ? { due: item.maturity } : {}), ...(item.coupon !== null ? { coupon: item.coupon } : {}) },
+/** `alone` names a bond without its issuer, which a column or the note beside the list says. */
+const rowOf = (alone: boolean) => (item: Position): MemberRow => ({
+  key: item.key, name: alone && isBond(item) ? bondName(item) : fullName(item), ...(isBond(item) && item.name ? { also: item.name } : {}), ...(BONDS.has(item.kind ?? '') ? {} : { missing: 'None' }), ...(item.listing ? { code: item.listing, href: pageOf(item) } : {}), weight: percent(item.weight),
+  cells: { ...cellsOf(item), ...(isBond(item) ? { issuer: item.name ?? NOT_KNOWN } : {}), ...(item.maturity ? { due: item.maturity } : {}), ...(item.coupon !== null ? { coupon: item.coupon } : {}) },
 })
 
 function holdingsOf(members: Members, symbol: string, today: string): FundHoldings {
-  const { holdings } = members, bonds = ofBonds(holdings)
-  const columns: MemberColumn[] = bonds ? [COLUMN.due, COLUMN.coupon, COLUMN.kind, COLUMN.country] : [...(sectorsKnown(holdings) ? [COLUMN.sector] : []), COLUMN.country]
+  const { holdings } = members, bonds = ofBonds(holdings), issuer = bonds && members.pages === 1 ? issuerOf(holdings.rows) : null
+  const columns: MemberColumn[] = bonds ? [...(issuer === null ? [COLUMN.issuer] : []), COLUMN.due, COLUMN.coupon, COLUMN.kind, COLUMN.country] : [...(sectorsKnown(holdings) ? [COLUMN.sector] : []), COLUMN.country]
   const table: FundTable = {
     symbol: symbol.toUpperCase(), reference: referenceOf(members.list), date: members.list.date, columns, pages: members.pages, count: holdings.count,
-    rows: holdings.rows.slice(0, ROWS_FIRST).map(rowOf),
+    rows: holdings.rows.slice(0, ROWS_FIRST).map(rowOf(bonds)),
     groups: holdings.groups.map((item): MemberOthers => ({ cells: cellsOf(item), count: item.count, weight: percent(item.weight) })),
   }
-  return { list: listOf(members.list, members.contracts, today), bonds, itemName: bonds ? 'Bond' : 'Holding', table }
+  return { list: listOf(members.list, members.contracts, today), bonds, itemName: bonds ? 'Bond' : 'Holding', ...(issuer === null ? {} : { issuer }), table }
 }
 
 /** Names one version of one day's list. A source without numbers of its own has only the day. */
@@ -261,7 +289,7 @@ export function readMembers(payload: unknown, symbol: string, today: string): Fu
 /** `/members?page=`: more rows of the same list. */
 export function readRows(payload: unknown, symbol: string, page: number): FundRows {
   const members = membersOf(payload, symbol, page) ?? refuse('list')
-  return { reference: referenceOf(members.list), page, rows: members.holdings.rows.map(rowOf) }
+  return { reference: referenceOf(members.list), page, rows: members.holdings.rows.map(rowOf(ofBonds(members.holdings))) }
 }
 
 /** `/members/history`: what it held on every date. */
@@ -286,7 +314,7 @@ export function readThrough(payload: unknown, symbol: string): FundThrough {
   const now = dates[last], line = (key: 'largest1' | 'largest10' | 'largest50', label: string) => ({ key, label, points: dates.flatMap((item) => { const value = item[key]; return value === null ? [] : [{ date: item.date, value: percent(value) }] }) })
   const lines = [line('largest50', 'Largest 50'), line('largest10', 'Largest 10'), line('largest1', 'Largest')].filter(({ key, points: known }) => known.length && dates.length > 1 && (key !== 'largest50' || now.holdings.count > 50))
   const concentration = now.holdings.count > 10 && now.largest10 !== null
-    ? { series: lines, lead: { share: percent(now.largest10), unit: { kind: 'percent' } as const, words: 'of the fund in its largest 10' }, actsLike: now.likeEqual === null ? null : Math.round(now.likeEqual), count: now.holdings.count }
+    ? { series: lines, lead: { share: percent(now.largest10), unit: { kind: 'percent', part: true } as const, words: 'of the fund in its largest 10' }, actsLike: now.likeEqual === null ? null : Math.round(now.likeEqual), count: now.holdings.count }
     : null
 
   // Several dates are chosen from, and each says its own.
@@ -314,7 +342,8 @@ export function readThrough(payload: unknown, symbol: string): FundThrough {
 
 /** One column for each year bonds fall due, the same on every date, and one for all the years after them. */
 function ladderOf(maturities: readonly { year: number; weights: readonly (number | null)[] }[], dates: readonly string[]): NonNullable<FundThrough['ladder']> {
-  const known = [...maturities].sort((a, b) => a.year - b.year), first = known[0].year, end = known[known.length - 1].year
+  // From the first year any of the lists has a bond in.
+  const known = maturities.filter((item) => item.weights.some((weight) => weight)).sort((a, b) => a.year - b.year), first = known[0].year, end = known[known.length - 1].year
   const later = first + LADDER_YEARS, single = end > later ? later - 1 : end
   const years = Array.from({ length: single - first + 1 }, (_, index) => first + index)
   /** Null for a year with no bond on the date: a column of nothing says nothing. */
@@ -348,10 +377,11 @@ export function readOverlap(payload: unknown, symbol: string): FundOverlap | nul
     compared, floor: CLOSE_FROM,
     data: {
       own: { key: id, code: id, name: head(side.instrument, 'own.instrument').name ?? id },
-      peers: close.map(({ fund, listed, shared, count: both, largest }) => ({
+      peers: close.map(({ fund, listed, shared, count: both, largest }) => { const issuer = issuerOf(largest); return {
         key: fund.id, code: fund.id, name: fund.name ?? fund.id, href: instrumentHref('fund', fund.id), shared, names: both, ...(listed ? { listed } : {}),
-        largest: toldApart(largest).map((row) => ({ key: row.key, name: fullName(row), href: pageOf(row), own: percent(row.own), other: percent(row.other) })),
-      })),
+        largest: toldApart(largest).map((row) => ({ key: row.key, name: issuer !== null && isBond(row) ? bondName(row) : fullName(row), href: pageOf(row), own: percent(row.own), other: percent(row.other) })),
+        ...(issuer === null ? {} : { issuer }),
+      } }),
       pairs: Object.fromEntries(pairs.filter(({ a, b }) => shown.has(a) && shown.has(b)).flatMap(({ a, b, shared }) => [[`${a}>${b}`, percent(shared)], [`${b}>${a}`, percent(shared)]])),
     },
   }
@@ -406,6 +436,9 @@ const usualWords = (years: readonly number[]) => { const most = Math.max(...year
 /** What the band says: the last price as traded, and its change from the day before. */
 export type FundValue = Pick<InstrumentIdentity, 'value' | 'change'>
 export type FundStudy = FundOverview & { band: FundValue }
+
+/** Whether part of `/study` or `/related` is still being worked out: a later answer has it. */
+export const isPending = (payload: unknown) => each(words)(object(payload, 'answer').pending, 'pending').length > 0
 
 /** `/study`: its return through time and its readings. `money` as in `readRelated`. */
 export function readStudy(payload: unknown, symbol: string, money: string | null): FundStudy {

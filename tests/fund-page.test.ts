@@ -55,8 +55,9 @@ test('a fund of bonds: each told apart, by kind, with the years they fall due', 
   const { map, holdings } = readMembers(sent('QAFLB', 'members'), 'QAFLB', TODAY)!
   assert.ok(holdings.bonds)
   assert.deepEqual(holdings.table.columns.map((column) => column.key), ['due', 'coupon', 'kind', 'country'])
-  assert.deepEqual(map.groups.map((group) => group.name), ['Bonds', 'Cash funds'])
-  assert.equal(map.groups[0].members[0].name, 'Qa Treasury 2% Aug 2041')
+  assert.deepEqual(map.groups.map((group) => group.name), ['Qa Treasury', 'Cash funds'])
+  assert.equal(map.groups[0].members[0].name, '2% Aug 2041')
+  assert.deepEqual([holdings.issuer, holdings.table.rows[0].name, holdings.table.rows[0].also], ['Qa Treasury', '2% Aug 2041', 'Qa Treasury'])
   assert.equal(new Set(map.groups[0].members.map((member) => member.name)).size, map.groups[0].members.length)
   // A cash fund never falls due: that is not a gap.
   assert.equal(holdings.table.rows.find((row) => row.name === 'Qa Cash Fund')!.missing, 'None')
@@ -66,6 +67,39 @@ test('a fund of bonds: each told apart, by kind, with the years they fall due', 
   assert.equal(ladder!.frames.length, answer.dates.length)
   for (const [index, frame] of ladder!.frames.entries()) close(sum(frame.columns.map((column) => column.values[0]!)), sum(answer.maturities.map((item: Json) => item.weights[index] ?? 0)) * 100, 1e-6, frame.date)
   assert.deepEqual(new Set(ladder!.frames.map((frame) => frame.columns.map((column) => column.key).join())).size, 1)
+})
+
+test('who issued a bond is beside it when the list has more than one issuer', () => {
+  // One small bond of another: the rest of the group still has one title, and its figure is its own.
+  const few = sent('QAFLB', 'members'), last = few.holdings.rows.filter((row: Json) => row.kind === 'Bond').at(-1)
+  last.name = 'Qa Agency'
+  const small = readMembers(few, 'QAFLB', TODAY)!, of = (name: string) => small.map.groups.find((group) => group.name === name)!
+  assert.deepEqual(small.map.groups.map((group) => group.name), ['Qa Treasury', 'Other bonds', 'Cash funds'])
+  close(of('Qa Treasury').weight, sum(few.holdings.rows.filter((row: Json) => row.name === 'Qa Treasury').map((row: Json) => row.weight)) * 100, 1e-6, 'issuer')
+  assert.match(of('Other bonds').members[0].name, /^Qa Agency \d/)
+  assert.deepEqual([small.holdings.issuer, small.holdings.table.columns[0].key, small.holdings.table.rows[0].cells.issuer], [undefined, 'issuer', 'Qa Treasury'])
+
+  // Many: the group is of a kind, and every tile says whose bond it is.
+  const many = sent('QAFLB', 'members')
+  many.holdings.rows.forEach((row: Json, index: number) => { if (row.kind === 'Bond' && index % 2) row.name = 'Qa Agency' })
+  const { map } = readMembers(many, 'QAFLB', TODAY)!
+  assert.equal(map.groups[0].name, 'Bonds')
+  assert.deepEqual(map.groups[0].members.slice(0, 2).map((member) => member.name.split(' ').slice(0, 2).join(' ')), ['Qa Treasury', 'Qa Agency'])
+
+  // The same in what two funds share.
+  const shared = sent('QAFLC', 'overlap'), bonds = sent('QAFLB', 'members').holdings.rows.slice(0, 2)
+  shared.peers[0].largest = bonds.map((row: Json) => ({ ...row, own: 0.01, other: 0.02 }))
+  const one = readOverlap(shared, 'QAFLC')!.data!.peers[0]
+  assert.deepEqual([one.issuer, one.largest[0].name], ['Qa Treasury', '2% Aug 2041'])
+  shared.peers[0].largest[1].name = 'Qa Agency'
+  const two = readOverlap(shared, 'QAFLC')!.data!.peers[0]
+  assert.deepEqual([two.issuer, two.largest[0].name], [undefined, 'Qa Treasury 2% Aug 2041'])
+})
+
+test('the ladder starts at the first year any list has a bond in', () => {
+  const answer = sent('QAFLB', 'members/history'), empty = answer.dates.map(() => null), first = answer.maturities[0].year
+  answer.maturities.unshift({ year: first - 9, weights: empty }, { year: first - 2, weights: [0.01, ...empty.slice(1)] })
+  assert.equal(readThrough(answer, 'QAFLB').ladder!.frames.at(-1)!.columns[0].key, String(first - 2))
 })
 
 test('two kinds of shares of one company are told apart', () => {
@@ -310,6 +344,32 @@ test('the reader’s currency reaches the prices, and one that is not offered le
   assert.ok(yen.state === 'ready' && yen.data.context === 'with payouts')
   assert.deepEqual(asked.filter((path) => path.includes('/study')), ['/v1/instruments/QAFLC/study?currency=EUR', '/v1/instruments/QAFLC/study?currency=JPY', '/v1/instruments/QAFLC/study'])
 }))
+
+test('what is still being worked out is asked for once more, and the band does not wait for it', async () => {
+  let related = 0, study = 0
+  const half = (path: string, search: URLSearchParams): Reply => {
+    const answer = whole(path, search)
+    if (!/\/(related|study)$/.test(path)) return answer
+    const body = structuredClone((answer as Sent).body) as Json
+    if (path.endsWith('/study')) { study += 1; if (study === 1) Object.assign(body, { pending: ['net_assets'], measures: body.measures.slice(0, 3) }) }
+    else { related += 1; if (related === 1) { body.pending = ['shared_weight']; for (const peer of body.peers) peer.basis = null } }
+    return { status: 200, body }
+  }
+  await withBackend(half, async () => {
+    const start = Date.now(), found = await findFund('QAFLC')
+    assert.ok(found!.band.value && Date.now() - start < 1_000)
+    study = 0
+    const [prices, near] = await Promise.all([fundStudy('QAFLC', null), fundRelated('QAFLC', null, 'USD')])
+    assert.ok(prices.state === 'ready' && prices.data.study!.measures.length === 5)
+    assert.ok(near.state === 'ready' && near.data.connections.some((item) => item.group === 'Shared holdings'))
+    assert.deepEqual([study, related], [2, 2])
+  })
+  // Still not there: what came is drawn.
+  await withBackend((path, search) => { const answer = whole(path, search); return path.endsWith('/study') ? { status: 200, body: { ...(answer as Sent).body as Json, pending: ['net_assets'] } } : answer }, async (asked) => {
+    assert.equal((await fundStudy('QAFLC', null)).state, 'ready')
+    assert.equal(asked.filter((path) => path.includes('/study')).length, 2)
+  })
+})
 
 test('a currency without a rate leaves the related funds in the fund’s own, as the prices', () => withBackend((path, search) => {
   const answer = whole(path, search)

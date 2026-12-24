@@ -139,6 +139,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     'data-shade': shadeOf(group),
                     'data-kind': member.kind,
                     'data-bare': label.text ? undefined : 'true',
+                    'data-thin': Math.min(box.width, box.height) < 16 ? 'true' : undefined,
                     'data-active': active === index ? 'true' : undefined,
                     style: { left: box.x, top: box.y, width: Math.max(1, box.width - 2), height: Math.max(1, box.height - 2) },
                     tabIndex: index === stop ? 0 : -1,

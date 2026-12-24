@@ -2,7 +2,7 @@ import type { OverlapPeer } from '@/lib/instruments/charts-funds'
 import { formatInstrumentValue } from '@/lib/instruments/format'
 import styles from './OverlapBars.module.css'
 
-const PERCENT = { kind: 'percent' } as const
+const PERCENT = { kind: 'percent', part: true } as const
 
 /**
  * Two wholes laid over each other as far as they hold the same things: each bar is 100%, and

@@ -12,7 +12,7 @@ import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedIn
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from '@/lib/instruments/charts-funds'
 import styles from './MembersTable.module.css'
 
-const WEIGHT = { kind: 'percent', decimals: 2 } as const
+const WEIGHT = { kind: 'percent', decimals: 2, part: true } as const
 const total = (items: readonly { weight: number }[]) => items.reduce((sum, item) => sum + item.weight, 0)
 
 /**
@@ -43,7 +43,7 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
   const { found, small } = useMemo(() => {
     const inside = (cells: Readonly<Record<string, unknown>>) => Object.entries(kept).every(([key, value]) => !value || (cells[key] ?? NOT_KNOWN) === value)
     return {
-      found: rows.filter((row) => (!words || `${row.name} ${row.code ?? ''}`.toLowerCase().includes(words)) && inside(row.cells)),
+      found: rows.filter((row) => (!words || `${row.name} ${row.code ?? ''} ${row.also ?? ''}`.toLowerCase().includes(words)) && inside(row.cells)),
       // Those not listed have no name to search for.
       small: words ? [] : others.filter((group) => inside(group.cells)),
     }
@@ -58,13 +58,15 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
     if (typeof value === 'string' || !column.unit) return value
     return <span data-tone={column.signed === 'price' ? changeTone(value, 'price') : undefined}>{column.signed ? formatSignedInstrumentValue(value, column.unit) : formatInstrumentValue(value, column.unit)}</span>
   }
+  const drawn = (which: readonly MemberColumn[]) => which.map((column): SortColumn<MemberRow> => ({ key: column.key, label: column.label, numeric: Boolean(column.unit || column.date), upFirst: column.date, value: (row) => row.cells[column.key] ?? null, cell: (row) => cell(row, column) }))
   const shown: SortColumn<MemberRow>[] = [
     { key: 'name', label: itemName, value: (row) => row.name, cell: (row) => (row.href ? <Link prefetch={false} href={row.href}>{row.name}</Link> : row.name) },
+    ...drawn(columns.filter((column) => column.beside)),
     {
       key: 'weight', label: 'Weight', numeric: true, value: (row) => row.weight, cell: (row) => formatInstrumentValue(row.weight, WEIGHT),
       drawing: (row) => <span data-bar="" aria-hidden="true"><i style={{ width: `${(Math.max(0, row.weight) / most) * 100}%` }} /></span>,
     },
-    ...columns.map((column): SortColumn<MemberRow> => ({ key: column.key, label: column.label, numeric: Boolean(column.unit || column.date), upFirst: column.date, value: (row) => row.cells[column.key] ?? null, cell: (row) => cell(row, column) })),
+    ...drawn(columns.filter((column) => !column.beside)),
   ]
   const values = (key: string) => [...new Set([...rows, ...others].map((row) => String(row.cells[key] ?? NOT_KNOWN)))].sort((a, b) => Number(a === NOT_KNOWN) - Number(b === NOT_KNOWN) || a.localeCompare(b))
 
@@ -86,7 +88,7 @@ export default function MembersTable({ columns, rows, others, itemName, ariaLabe
             {values(column.key).map((value) => <option key={value} value={value}>{value}</option>)}
           </Select>
         ))}
-        <p className={styles.count} aria-live="polite">{(found.length + smaller).toLocaleString('en-US')}{words ? (more ? ` found in the largest ${rows.length.toLocaleString('en-US')}` : ' found') : ' in all'} · {formatInstrumentValue(total(found) + total(small), { kind: 'percent' })} of the weight</p>
+        <p className={styles.count} aria-live="polite">{(found.length + smaller).toLocaleString('en-US')}{words ? (more ? ` found in the largest ${rows.length.toLocaleString('en-US')}` : ' found') : ' in all'} · {formatInstrumentValue(total(found) + total(small), { kind: 'percent', part: true })} of the weight</p>
       </div>
       {found.length === 0 ? (
         <>

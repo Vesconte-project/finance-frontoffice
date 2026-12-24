@@ -48,6 +48,32 @@ test('a fund reads the same with reduced motion', async ({ page }) => {
   await expect(page.getByText('None of 60 other funds shares 5% or more with QAFLB.')).toBeVisible()
 })
 
+for (const touch of [false, true]) {
+  test.describe(touch ? 'by touch' : 'by mouse and keyboard', () => {
+    test.use({ hasTouch: touch, viewport: { width: 1024, height: 900 } })
+    test('a strip too thin for a name says what it is', async ({ page }) => {
+      await page.goto('/stocks/QAFLB')
+      const map = page.getByRole('group', { name: 'Bonds by kind' }), strip = map.getByRole('img', { name: /^Qa Cash Fund, Cash funds, 1\.2%$/ })
+      await strip.scrollIntoViewIfNeeded()
+      const box = (await strip.boundingBox())!, said = map.getByText('Qa Cash Fund', { exact: true })
+      expect(box.width).toBeLessThan(14)
+      await expect(said).toHaveCount(0)
+      // Beside it, in the gap.
+      const at = [box.x - 3, box.y + box.height / 2] as const
+      if (touch) await page.touchscreen.tap(...at)
+      else await page.mouse.move(...at)
+      await expect(said).toBeVisible()
+      if (touch) return
+      await page.mouse.move(0, 0)
+      await expect(said).toHaveCount(0)
+      await map.getByRole('img').first().focus()
+      await page.keyboard.press('End')
+      await expect(strip).toBeFocused()
+      await expect(said).toBeVisible()
+    })
+  })
+}
+
 test('the holdings past the first ones come when asked for, and the total never changes', async ({ page }) => {
   const asked: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/instruments/')) asked.push(new URL(request.url()).search) })

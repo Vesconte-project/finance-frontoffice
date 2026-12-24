@@ -105,6 +105,8 @@ export type OverlapPeer = {
   listed?: InstrumentDate
   /** How many holdings are in both. */
   names: number
+  /** Who issued every bond among the largest, when it is one: their names then leave it out. */
+  issuer?: string
   /** The largest of them, with the weight each side gives. */
   largest: readonly { key: string; name: string; href?: string; own: number; other: number }[]
 }
@@ -122,6 +124,8 @@ export type MemberRow = {
   key: string
   name: string
   code?: string
+  /** What else a search finds it by: who issued a bond. */
+  also?: string
   href?: string
   weight: number
   /** By column key: a number, a word, or null with its reason in `missing`. */
@@ -140,6 +144,8 @@ export type MemberColumn = {
   date?: boolean
   /** The reader can keep one of its values: a sector, a country, a grade. */
   filter?: boolean
+  /** Stands right after the name, before the weight: it is part of what the row is. */
+  beside?: boolean
 }
 
 /** What a cell says when its value is not known: also one of the values a filter keeps. */

@@ -90,7 +90,7 @@ export type FundTable = Omit<MembersList, 'others'> & {
 /** What the route answers: one page of the same list. */
 export type FundRows = { reference: string; page: number; rows: readonly MemberRow[] }
 
-export type FundHoldings = { list: FundList; bonds: boolean; itemName: string; table: FundTable }
+export type FundHoldings = { list: FundList; bonds: boolean; itemName: string; /** Who issued every bond, when it is one: their names then leave it out. */ issuer?: string; table: FundTable }
 
 /** What it held on every date: the largest, or a bond fund's maturities in their place. */
 export type FundThrough = {

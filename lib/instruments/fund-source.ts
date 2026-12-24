@@ -8,7 +8,7 @@ import { isoCurrency } from '../display-currency'
 import { marketLimitNotice, marketLimitWait } from '../market-limit'
 import { retryAfterMs } from '../retry-policy'
 import { ready, type Answer } from './answer'
-import { FundAnswerError, readMembers, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
+import { FundAnswerError, isPending, readMembers, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
 import type { FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
 import { hadList, listedFund, sawList, type ListedFund } from './listed-funds'
 
@@ -17,6 +17,8 @@ import { hadList, listedFund, sawList, type ListedFund } from './listed-funds'
 const TIMEOUT_MS = 9_000
 /** An answer still being prepared is asked for once more, after the time it names and never later than this. */
 const PREPARED_MS = 5_000
+/** What an answer says is still being worked out is asked for once more after this. */
+const PENDING_MS = 3_000
 /** The band waits this long for the last price, and is drawn without it after that. */
 const BAND_MS = 2_500
 
@@ -33,6 +35,16 @@ async function fetched(symbol: string, end: string, context: string): Promise<un
     await later(wait)
     return read()
   }
+}
+
+/** The first answer of each read of a request: the band takes its price from it, whatever is still being worked out. */
+const first = cache((symbol: string, end: string, context: string) => fetched(symbol, end, context))
+/** With what was still being worked out, when a second answer has it; the first one otherwise. */
+async function whole(symbol: string, end: string, context: string): Promise<unknown> {
+  const answer = await first(symbol, end, context)
+  if (!isPending(answer)) return answer
+  await later(PENDING_MS)
+  return fetched(symbol, end, context).catch(() => answer)
 }
 
 /** An error as the page can say it. What is not the contract's is told to the server's log: it is ours to mend. */
@@ -68,10 +80,10 @@ export const fundOverlap = cache((symbol: string): Promise<Answer<FundOverlap | 
 
 /** In the reader's currency when one is named. One the backend cannot count it in leaves it in the fund's own, which it then says. */
 export const fundStudy = cache((symbol: string, money: string | null): Promise<Answer<FundStudy>> => answer(async () => {
-  const own = async () => readStudy(await fetched(symbol, 'study', 'study'), symbol, null)
+  const own = async () => readStudy(await whole(symbol, 'study', 'study'), symbol, null)
   if (!money) return own()
   try {
-    const study = readStudy(await fetched(symbol, withCurrencyQuery('study', money), 'study'), symbol, money)
+    const study = readStudy(await whole(symbol, withCurrencyQuery('study', money), 'study'), symbol, money)
     return study.study ? study : own()
   } catch (error) {
     if (error instanceof BackendDataError && error.status === 422) return own()
@@ -81,7 +93,7 @@ export const fundStudy = cache((symbol: string, money: string | null): Promise<A
 
 /** Every fund's year in one currency: the reader's, or the one this fund trades in, as when the first has no rate. */
 export const fundRelated = cache((symbol: string, money: string | null, traded: string | null): Promise<Answer<RelatedFunds>> => answer(async () => {
-  const read = async (count: string | null, asked: string | null) => readRelated(await fetched(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, asked)
+  const read = async (count: string | null, asked: string | null) => readRelated(await whole(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, asked)
   const related = await read(money ?? traded, money)
   return money && related.missing ? read(traded, null) : related
 }))
@@ -107,7 +119,7 @@ export type FoundFund = { fund: ListedFund; band: FundStudy['band'] }
 export async function findFund(symbol: string): Promise<FoundFund | null> {
   const fund = await listedFund(symbol)
   if (!fund || hadList(fund.symbol) === false) return null
-  const study = fundStudy(fund.symbol, null)
+  const study = answer(async () => readStudy(await first(fund.symbol, 'study', 'study'), fund.symbol, null))
   // A fund seen with its holdings before is drawn at once; its blocks then say what did not come.
   if (hadList(fund.symbol) === undefined) {
     const members = await fundMembers(fund.symbol)

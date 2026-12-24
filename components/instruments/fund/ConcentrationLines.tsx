@@ -9,7 +9,7 @@ import { formatInstrumentValue } from '@/lib/instruments/format'
 import type { Concentration } from '@/lib/instruments/fund'
 import type { InstrumentSeries } from '@/lib/instruments/view'
 
-const SHARE = { kind: 'percent' } as const
+const SHARE = { kind: 'percent', part: true } as const
 
 /** The share the largest carry, as a hundred cells, and how it got there; beside another market when there is one. */
 export default function ConcentrationLines({ series, lead, beside }: Pick<Concentration, 'series' | 'lead'> & { beside?: { key: string; label: string; series: readonly InstrumentSeries[] } }) {
