@@ -636,6 +636,23 @@ export const STATE_COPY = {
     primary: 'Try again',
     where: '/dashboard/watchlist, when the list itself fails',
   },
+  'watchlist.figures-failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Figures didn’t load',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, over the list, when the figures cannot be read',
+  },
+  'watchlist.figures-failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: 'Figures didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: '/dashboard/watchlist, over the list, when the figures cannot be read and the answer says when to ask again',
+  },
   'watchlist.scores-failed': {
     status: 'error',
     surface: 'inline',
