@@ -126,7 +126,7 @@ export type IndicatorMarkets = {
   companies: Choices<{ higher: readonly RankedRow[]; lower: readonly RankedRow[] }>
 }
 
-export type Mention = { key: string; company: string; href: string; filing: string; date: InstrumentDate; words: string }
+export type Mention = { key: string; company: string; href?: string; filing: string; date: InstrumentDate; words: string }
 
 export type IndicatorMentions = {
   years: readonly HeatColumn[]

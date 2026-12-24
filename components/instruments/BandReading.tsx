@@ -30,8 +30,8 @@ function Change({ change, basis = true }: { change: InstrumentChange; basis?: bo
   )
 }
 
-/** The code, the main value and its change. Usage: through `InstrumentBand`. */
-export function BandQuote({ identity }: { identity: InstrumentIdentity }) {
+/** The code, the main value, `mark` beside it, and its change. Usage: through `InstrumentBand`. */
+export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; mark: ReactNode }) {
   const { name, code } = identity
   return reading(identity, ({ value, change, through }) => (
     <>
@@ -50,6 +50,7 @@ export function BandQuote({ identity }: { identity: InstrumentIdentity }) {
           </span>
         ) : null}
       </span> : null}
+      {mark}
       {change ? <Change change={change} /> : null}
       {/* The basis is said once, after the last one. */}
       {through?.changes.map((item, index) => <Change key={item.period} change={item} basis={index === through.changes.length - 1} />)}

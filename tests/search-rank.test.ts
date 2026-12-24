@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
-import { SEARCH_BOARD_ROWS, withSearchBoard } from '../lib/qa/instruments/search'
-import { searchBoardEnabled } from '../lib/qa/state-gallery'
+import { EXAMPLE_ROWS, withExamplePages } from '../lib/instruments/examples/search'
+import { instrumentHref, type PageKind } from '../lib/instruments/href'
 import { searchHref } from '../lib/search/href'
 import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
 import { KIND_WORDS, TOPICS } from '../lib/search/vocabulary'
@@ -17,6 +17,8 @@ import {
   searchIndexItems,
 } from '../lib/ticker-search'
 import { allStockResearchItems } from '../components/stocks/stock-nav-config'
+import { examplePages } from './fixtures/example-pages'
+import { OTHER_ROWS } from './fixtures/search-rows'
 
 /* Real names, because the ranking is about how real things are named. No values. */
 const REAL: Array<[string, string, string, number, string?]> = [
@@ -31,7 +33,7 @@ const REAL: Array<[string, string, string, number, string?]> = [
 const index = normalizeTickerIndexPayload({
   items: [
     ...REAL.map(([symbol, name, exchange, rank, kind = 'company']) => ({ symbol, name, exchange, rank, kind, hasSignals: false })),
-    ...SEARCH_BOARD_ROWS.filter((row) => row.kind !== 'company' && row.kind !== 'fund'),
+    ...OTHER_ROWS,
   ],
 }, null)!
 
@@ -151,13 +153,46 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
   assert.deepEqual(getFeaturedIndexItems(mixed.items).map(({ id }) => id), ['currency:euro', 'QAF'])
 })
 
-test('the board adds its rows to the index the backend sent, and only on the board', async () => {
-  const body = await (await withSearchBoard(Response.json({ version: 'v', items: [{ symbol: 'QAA', name: 'Qa A' }] }))).json()
+/** The index as the site sends it, over what the backend answers to the question it is asked. */
+const asSent = (answer: (asked: string | null) => Response, held?: string) =>
+  withExamplePages(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
+
+test('the search lists every example page and nothing else that is invented', async () => {
+  const body = await (await asSent(() => Response.json({ version: 'v', items: [{ symbol: 'QAA', name: 'Qa A' }] }))).json()
   assert.equal(body.version, 'v')
-  assert.equal(normalizeTickerIndexPayload(body, null)!.items.length, SEARCH_BOARD_ROWS.length + 1)
-  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true' }), true)
-  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true', SEARCH_BOARD: 'off' }), false)
-  assert.equal(searchBoardEnabled({ STATE_GALLERY: 'true', VERCEL_ENV: 'production' }), false)
+  const { items } = normalizeTickerIndexPayload(body, null)!
+  assert.equal(items.length, EXAMPLE_ROWS.length + 1)
+  const pages = Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
+  assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
+  // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
+  const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
+  for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.example).map(({ id }) => id), EXAMPLE_ROWS.map(({ id }) => id))
+  // Nothing but a page stands behind an example fund, so no list that works with symbols takes it.
+  for (const rows of [body.items as { symbol: string }[], items, kept]) assert.deepEqual(listingsOnly<{ symbol?: string }>(rows as { symbol?: string }[]).map(({ symbol }) => symbol), ['QAA'])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['cpi', 'macro:us-inflation'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['qawld', 'QAWLD'], ['s&p 500', 'index:sp-500']])
+    assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
+})
+
+test("the backend's own row wins over an example, and an error goes through as it came", async () => {
+  const real = { id: 'commodity:gold', kind: 'commodity', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
+  const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
+  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
+  assert.equal(items.length, EXAMPLE_ROWS.length)
+  const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
+  assert.equal(await asSent(() => refused), refused)
+  assert.equal(await (await asSent(() => new Response('not json'))).text(), 'not json')
+})
+
+test('a reader who holds other example rows is sent the index again', async () => {
+  const backend = (asked: string | null) => (asked === '"v"' ? new Response(null, { status: 304, headers: { etag: '"v"' } }) : Response.json({ items: [] }, { headers: { etag: '"v"' } }))
+  const first = await asSent(backend), etag = first.headers.get('etag')!
+  assert.equal(first.status, 200)
+  assert.notEqual(etag, '"v"')
+  const again = await asSent(backend, etag)
+  assert.deepEqual([again.status, again.headers.get('etag'), await again.text()], [304, etag, ''])
+  // The backend's own etag, from before the rows were added, and one with rows that have changed since.
+  for (const held of ['"v"', '"v+00000000"']) assert.equal((await asSent(backend, held)).status, 200, held)
+  assert.equal((await asSent((asked) => { assert.equal(asked, 'W/"v"'); return new Response(null, { status: 304 }) }, `W/${etag}`)).status, 304)
 })
 
 test('5,000 rows are ranked in under 8 ms per key at the 95th percentile', () => {

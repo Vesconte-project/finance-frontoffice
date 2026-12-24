@@ -69,6 +69,25 @@ export const PAGE_SURFACES = {
   '/stocks/[ticker]/signals': 'redirect',
   '/stocks/[ticker]/valuation': 'public',
 
+  // A fund, at its ticker: the tabs a company does not have.
+  '/stocks/[ticker]/cost': 'public',
+  '/stocks/[ticker]/exposure': 'public',
+  '/stocks/[ticker]/holdings': 'public',
+  '/stocks/[ticker]/income': 'public',
+  '/stocks/[ticker]/returns': 'public',
+
+  // Everything else a reader can look up, one place for each kind (`lib/instruments/kinds.ts`).
+  '/central-banks/[slug]/[[...tab]]': 'public',
+  '/commodities/[slug]/[[...tab]]': 'public',
+  '/countries': 'public',
+  '/countries/[slug]/[[...tab]]': 'public',
+  '/credit/[slug]/[[...tab]]': 'public',
+  '/crypto/[slug]/[[...tab]]': 'public',
+  '/currencies/[slug]/[[...tab]]': 'public',
+  '/economy/[slug]/[[...tab]]': 'public',
+  '/indices/[slug]/[[...tab]]': 'public',
+  '/yields/[slug]/[[...tab]]': 'public',
+
   // The reader's own pages.
   '/account/[[...rest]]': 'account',
   '/dashboard': 'redirect',
@@ -104,11 +123,8 @@ export const PAGE_SURFACES = {
 
   // Design review.
   '/qa/instruments': 'preview',
-  '/qa/instruments/[kind]/[slug]/[[...tab]]': 'preview',
   '/qa/instruments/charts-a': 'preview',
-  '/qa/instruments/charts-a/band/[[...tab]]': 'preview',
   '/qa/instruments/charts-b': 'preview',
-  '/qa/instruments/countries': 'preview',
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
   '/qa/states': 'preview',

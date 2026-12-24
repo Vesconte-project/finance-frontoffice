@@ -19,13 +19,15 @@ const LABELS = Object.fromEntries(PICK_READING_KEYS.map((key) => [key, { label: 
  * rows, its measures and the card of the one being read. The card opens on the ranking's `first`,
  * one of the rows, never the top of the list, which would read as "buy this one" (FV-96).
  *
- * Usage: `<TopRanked label="Company rankings" rows={rows} read={cards} first={opens} />`
+ * Usage: `<TopRanked label="Company rankings" rows={rows} read={cards} first={opens} hrefOf={pageOf} />`
  */
-export default function TopRanked({ label, rows, read, first, onRetry }: {
+export default function TopRanked({ label, rows, read, first, hrefOf, onRetry }: {
   label: string
   rows: Record<PickReadingKey, readonly BoardRow[]>
   read: (symbol: string) => CompanyRead
   first: Readonly<Record<PickReadingKey, string>>
+  /** The page of a company, or undefined for one that has none. */
+  hrefOf: (symbol: string) => string | undefined
   onRetry?: (symbol: string) => void
 }) {
   const [reading, setReading] = useState<PickReadingKey>('longTerm')
@@ -38,7 +40,7 @@ export default function TopRanked({ label, rows, read, first, onRetry }: {
       id="rankings"
       label={label}
       actions={<SegmentedControl options={PICK_READING_KEYS} optionDetails={LABELS} value={reading} onChange={setReading} ariaLabel="Ranking" analyticsId="instrument_ranking" />}
-      aside={<div className={`${board.card} ${styles.card}`}><CompanyCard symbol={chosen} name={name} read={read(chosen)} reading={reading} onRetry={() => onRetry?.(chosen)} /></div>}
+      aside={<div className={`${board.card} ${styles.card}`}><CompanyCard symbol={chosen} name={name} read={read(chosen)} reading={reading} href={hrefOf(chosen) ?? null} onRetry={() => onRetry?.(chosen)} /></div>}
     >
       <div className={styles.board}>
         <div className={board.head}><HeadParts reading={reading} /><span className={board.headScore}>Score</span></div>

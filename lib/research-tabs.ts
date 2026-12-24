@@ -9,8 +9,8 @@ export function tabHref(items: readonly ResearchTab[], basePath: string, key: st
   return key === items[0]?.key ? basePath : `${basePath}/${key}`
 }
 
-/** The tab an address is on; an address that names none is on the first. */
+/** The tab an address is on; an address that names none is on the first. A ticker opens in small letters too. */
 export function tabKeyFromPath(items: readonly ResearchTab[], basePath: string, pathname: string): string {
-  const segment = pathname.startsWith(`${basePath}/`) ? pathname.slice(basePath.length + 1).split('/')[0] : ''
+  const segment = pathname.toLowerCase().startsWith(`${basePath.toLowerCase()}/`) ? pathname.slice(basePath.length + 1).split('/')[0] : ''
   return (items.find((item) => item.key === segment) ?? items[0])?.key ?? ''
 }

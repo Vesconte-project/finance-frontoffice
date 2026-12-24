@@ -7,6 +7,8 @@ import { marketLimitWait } from '@/lib/market-limit'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
+import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
@@ -199,6 +201,8 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const resolvedParams = await params
   const ticker = resolvedParams.ticker.toUpperCase()
+  const fund = await findInstrument(funds, tickerFromParam(ticker))
+  if (fund) return fundMetadata(fund)
   const summary = await getTickerPageSummary(ticker).catch(() => null)
   const name = summary?.quote?.name || ticker
 
@@ -227,8 +231,10 @@ export default async function TickerPage({
   }>
 }) {
   const resolvedParams = await params
-  const resolvedSearchParams = await searchParams
   const ticker = resolvedParams.ticker.toUpperCase()
+  const fund = await findInstrument(funds, tickerFromParam(ticker))
+  if (fund) return <InstrumentTab kind="fund" slug={ticker} content={fund} searchParams={searchParams} />
+  const resolvedSearchParams = await searchParams
   const requestHeaders = await headers()
   const requestLogContext: BackendRequestLogContext = {
     ticker,

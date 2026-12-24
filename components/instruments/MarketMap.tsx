@@ -125,15 +125,15 @@ function Land({ across, tall, industries, place, onRead }: { across: number; /**
           {territory.plots.map((plot) => {
             const next = { industry: industry.key, plot: plot.key, rest: territory.others }, company = plot.others ? undefined : industry.companies.find((item) => item.key === plot.key)!, area = areaOf(plot, box)
             const shared = { className: styles.plot, style: area.style, ...reads(next) }
+            const body = <Written plot={plot} place={area.label} />
             if (!company) return (
-              <button key={plot.key} type="button" {...shared} data-others="" data-analytics-id="market_map_others" aria-label={`Others in ${industry.name}: ${counted(territory.others!.count, 'company', 'companies')}, ${share(territory.others!.weight)} of the market`} onClick={() => onRead(next)}>
-                <Written plot={plot} place={area.label} />
-              </button>
+              <button key={plot.key} type="button" {...shared} data-others="" data-analytics-id="market_map_others" aria-label={`Others in ${industry.name}: ${counted(territory.others!.count, 'company', 'companies')}, ${share(territory.others!.weight)} of the market`} onClick={() => onRead(next)}>{body}</button>
             )
+            const named = { 'data-analytics-id': 'market_map_company', 'aria-label': `${company.name}, ${company.key}: ${share(company.weight)} of the market, ${industry.name}` }
             return (
-              <Link key={plot.key} prefetch={false} {...shared} href={company.href ?? `/stocks/${encodeURIComponent(company.key)}`} data-analytics-id="market_map_company" aria-label={`${company.name}, ${company.key}: ${share(company.weight)} of the market, ${industry.name}`} onClick={(event) => open(event, next)}>
-                <Written plot={plot} place={area.label} />
-              </Link>
+              company.href
+                ? <Link key={plot.key} prefetch={false} {...shared} href={company.href} {...named} onClick={(event) => open(event, next)}>{body}</Link>
+                : <button key={plot.key} type="button" {...shared} {...named} onClick={() => onRead(next)}>{body}</button>
             )
           })}
         </div>
@@ -225,7 +225,7 @@ function Reading({ industry, plot, rest, name, line, worth: written }: { industr
       {company || others ? <p className={atlas.readingRegion} style={hue(industry.name)}>{industry.name}</p> : null}
       <p className={styles.worth}><strong>{share(read.weight)}</strong> of the market, {written(read.weight)}</p>
       <LastYear name={company?.name ?? industry.name} change={read.change} mini={company?.mini} behind={line ? { name, mini: line } : undefined} />
-      {company ? <Link prefetch={false} className={atlas.readingLink} href={company.href ?? `/stocks/${encodeURIComponent(company.key)}`}>Open {company.key} →</Link> : null}
+      {company?.href ? <Link prefetch={false} className={atlas.readingLink} href={company.href}>Open {company.key} →</Link> : null}
     </div>
   )
 }

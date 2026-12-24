@@ -83,8 +83,6 @@ export type InstrumentIdentity = {
   line: string
   /** The end of that line, left out on a phone because the main panel's title says it: "change over 12 months". */
   lineEnd?: string
-  /** Tab keys this one leaves out, because they would have nothing to say. */
-  without?: readonly string[]
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null

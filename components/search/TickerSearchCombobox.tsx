@@ -26,6 +26,7 @@ import {
 } from '@/lib/ticker-search'
 import { trackEvent } from '@/lib/analytics'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import { EXAMPLE_WORDS } from '@/lib/instruments/page'
 import { searchHref } from '@/lib/search/href'
 import { flyToTicker } from '@/lib/universe-flight'
 import { RECENT_TICKERS_KEPT, RECENT_TICKERS_STORAGE_KEY, readRecentTickers } from '@/lib/recent-tickers'
@@ -206,12 +207,13 @@ function statusChipClass({ readiness, hasSignals }: TickerIndexItem): string {
 
 /**
  * What a row shows: the name, the code people use for it if there is one, and
- * one quiet line (a company's venue; what anything else is).
+ * one quiet line (a company's venue; what anything else is; that its figures are
+ * invented, when they are).
  */
 function rowParts(item: SearchIndexItem) {
   if (isListing(item)) {
     const { venue, ...mark } = tickerMark(item.symbol, item.exchange)
-    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue].filter(Boolean).join(' · ') : venue
+    const line = item.kind === 'fund' ? [item.line ?? INSTRUMENT_KINDS.fund.label, venue, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · ') : venue
     return {
       name: tickerEntityDisplayName(item),
       code: item.symbol,
@@ -228,7 +230,7 @@ function rowParts(item: SearchIndexItem) {
     name: item.name,
     code: item.code,
     mark: item.code ? { code: item.code, suffix: null } : null,
-    line: item.line ?? INSTRUMENT_KINDS[item.kind].label,
+    line: [item.line ?? INSTRUMENT_KINDS[item.kind].label, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · '),
     otherListings: [],
     logo: undefined,
     status: null,

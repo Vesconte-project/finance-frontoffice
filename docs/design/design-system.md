@@ -158,6 +158,13 @@ Weekdays (`Mon`, `Monday`) and ranges (`Nov 24 – 30, 2026`) come from the same
 
 ## Instrument pages
 
+Every kind has one public place, and all of them run the same code. A kind is a row in `lib/instruments/kinds.ts` (its tabs and its address), a file in `components/instruments/pages/` (its pages and where they come from) and its short route files under `app/(app)/`, which only name that file. `instrumentHref` writes every address. A new instrument is an entry in its kind's file; a new kind adds no other way to draw, address or search a page.
+
+- A page whose figures are invented says «Example data» beside its value (`ExampleMark`), and so does its row in the search. It is kept out of search engines and out of every list that works with symbols (`listingsOnly`), and links only to pages that open: an invented company is plain text. Its figures live in `lib/instruments/examples/`.
+- A kind gets real figures inside its own `find` in `components/instruments/pages/`, one instrument at a time: the real page when the backend has the instrument, else its example. The same PR deletes that example: its entry in the kind's file, the figures no other page reads and its row in `lib/instruments/examples/search.ts`. No route, link or other kind changes with it.
+- The Countries page takes its figures as props, read in `app/(app)/countries/page.tsx`. The tabs of a country still work out theirs in the browser, from the examples: they get theirs as props with the first real country (ENG-1492).
+- Pages go live for everyone when they are ready. No flag or preview address holds one back (FV-127).
+
 The Overview of a fund, index, currency, commodity, coin, bond market, indicator, central bank or country opens with `InstrumentHero`: the instrument's own chart and, beside it, at most six key readings, each with today's place in its usual range. Pressing a reading draws its history under the chart, on the same dates.
 
 - No row of facts over the page and no block of links beside the chart (FV-102). A figure worth reading is a key reading; the rest belongs to the chapter that draws it.

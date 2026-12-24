@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
-import styles from '@/app/(app)/qa/instruments/Boards.module.css'
+import styles from '@/app/(app)/qa/instruments/Gallery.module.css'
 import AgesExample from '@/app/(app)/qa/instruments/charts-a/AgesExample'
 import DatedBars from '@/components/charts/DatedBars'
 import MirrorBars from '@/components/charts/MirrorBars'
