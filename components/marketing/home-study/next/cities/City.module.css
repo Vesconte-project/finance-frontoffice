@@ -243,19 +243,30 @@
 .great { display: block; white-space: nowrap; }
 .few, .gold { display: none; }
 
-/* ---- The way to the other cities: always in one place ---- */
+/*
+ * ---- The way to the other cities: always in one place ----
+ * It begins where the words on the right do. With more names than that width holds, it grows to the left from the column's
+ * right edge, nine of them in one line; past the whole column it wraps, between names and never inside one.
+ */
 
 .others {
   position: absolute;
   z-index: 1;
+  right: calc(50cqw - var(--column) / 2);
   bottom: calc(20 * var(--d));
-  left: var(--side);
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  width: max-content;
+  min-width: max(432 * var(--u), 326px);
+  max-width: var(--column);
 }
+
+.others:has(:nth-child(6)) { column-gap: clamp(16px, 1.95cqw, 24px); }
 
 .others button {
   position: relative;
+  flex: none;
   min-width: 24px;
   height: 28px;
   padding: 0;
@@ -265,7 +276,9 @@
   font-family: var(--font-body), sans-serif;
   font-size: 16px;
   line-height: 28px;
-  text-shadow: 2px 0 var(--bg), -2px 0 var(--bg), 0 2px var(--bg), 0 -2px var(--bg);
+  white-space: nowrap;
+  /* The edge of the title: in New York the longer row passes over the end of the island. */
+  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
   cursor: pointer;
   transition: color 160ms;
 }
@@ -402,15 +415,17 @@
   .name { stroke-width: 5px; font-size: 13px; }
   .cut { stroke-width: 3.2; }
 
-  .title, .title[data-words='left'] { bottom: 58px; left: var(--side); width: auto; }
+  /* The words stand on the names of the cities: when those need a second line, the title goes up by one. */
+  .sea { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--side) 18px; }
+  .title, .title[data-words='left'] { position: relative; bottom: auto; left: auto; width: auto; margin-bottom: 12px; }
+  .others { position: relative; right: auto; bottom: auto; width: auto; min-width: 0; }
   .title h2 { max-width: none; }
   .time { margin-top: 8px; }
   .reading { max-width: none; min-height: 48px; margin-top: 0; }
   .wide { display: none; }
   .few { display: inline; }
-  .others { bottom: 18px; }
 
-  .title.hour { right: var(--side); }
+  .title.hour { position: absolute; right: var(--side); left: var(--side); margin-bottom: 0; }
   .hour .reading { width: auto; margin: 4px 0 10px; font-size: min(15px, 3.85cqw); }
   .number > span { font-size: 15px; }
   .way { --beside: calc(var(--side) - 13px); }
@@ -427,6 +442,17 @@
 @media screen and (max-width: 480px) {
   .plate { width: calc(430 * var(--d)); }
   .title h2 { max-width: 8em; font-size: min(36px, 9.4cqw); }
+  .title:not(.hour) .reading { font-size: min(16px, 4.1cqw); }
+  /* Nine cities in two lines, down to the narrowest phone. */
+  .others:has(:nth-child(6)) { column-gap: 0.8em; font-size: min(16px, 3.85cqw); }
+  .others:has(:nth-child(6)) button { font-size: inherit; }
+}
+
+/* The words keep their size as the drawing gets smaller: what is between them gives way, so that the title stays under the names. */
+@media screen and (max-width: 389px) {
+  .sea { padding-bottom: 12px; }
+  .title:not(.hour) { margin-bottom: 6px; }
+  .title:not(.hour) .time { margin-top: 4px; }
 }
 
 /*
