@@ -16,6 +16,15 @@ export type Work = {
   open: string | null
 }
 
+/** Where the reader was in the list, for a refresh and for Back. */
+export type Place = {
+  /** The entry of the browser's history it belongs to: a new visit starts at the top. */
+  visit: string
+  company: string
+  /** How far down the screen its row stood. */
+  top: number
+}
+
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 type Fields = Record<string, unknown>
 
@@ -42,6 +51,11 @@ function figuresIn(value: unknown): ChosenFigure[] {
   return figures
 }
 
+const placeIn = (value: unknown): Place | null =>
+  isFields(value) && typeof value.visit === 'string' && typeof value.company === 'string' && typeof value.top === 'number'
+    ? { visit: value.visit, company: value.company, top: value.top }
+    : null
+
 /** A browser that blocks its storage, or a text that is not ours, reads as nothing kept. */
 function read(store: () => Store, key: string): unknown {
   try {
@@ -60,18 +74,19 @@ function write(store: () => Store, key: string, value: unknown): boolean {
   }
 }
 
-export function readWork(store: () => Store = () => window.sessionStorage): Work | null {
+export function readWork(store: () => Store = () => window.sessionStorage): (Work & { place: Place | null }) | null {
   const kept = read(store, WORK_KEY)
   if (!isFields(kept)) return null
   return {
     choice: { chosen: figuresIn(kept.chosen), counted: keysIn(kept.counted) },
     folded: kept.folded === true,
     open: typeof kept.open === 'string' ? kept.open : null,
+    place: placeIn(kept.place),
   }
 }
 
-export function keepWork({ choice, folded, open }: Work, store: () => Store = () => window.sessionStorage): void {
-  write(store, WORK_KEY, { ...choice, folded, open })
+export function keepWork({ choice, folded, open }: Work, place: Place | null, store: () => Store = () => window.sessionStorage): void {
+  write(store, WORK_KEY, { ...choice, folded, open, place })
 }
 
 /** Null when nothing is saved. */

@@ -299,6 +299,57 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
   expect(await visit.evaluate(() => window.localStorage.getItem('vesconte:companies-saved'))).toBeNull()
 })
 
+for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const) {
+  test(`on a ${device} a refresh and Back find the place in the list and the number just typed`, async ({ page }) => {
+    // The page is opened four times.
+    test.slow()
+    await open(page, { still: false, viewport })
+    await build(page, THREE)
+    if (device === 'phone') await page.getByRole('button', { name: /^Show \d+ companies$/ }).click()
+    const read = (await symbols(page, 61))[60]!
+    const row = company(page, read).locator('[data-row]')
+    const place = () => row.evaluate((element) => Math.round(element.getBoundingClientRect().top))
+    const settled = async () => {
+      await expect(company(page, read)).toHaveAttribute('data-open', '')
+      let last = await place()
+      await expect(async () => {
+        const before = last
+        last = await place()
+        expect(last).toBe(before)
+      }).toPass({ intervals: [250] })
+      return last
+    }
+    await row.scrollIntoViewIfNeeded()
+    await row.getByRole('button').click()
+    const stood = await settled()
+    await page.reload()
+    expect(Math.abs((await settled()) - stood), 'after a refresh').toBeLessThanOrEqual(2)
+
+    const kept = await symbols(page, 5)
+    const link = company(page, read).getByRole('link', { name: 'Open company page' })
+    await link.scrollIntoViewIfNeeded()
+    const left = await settled()
+    if (device === 'computer') await weight(page, 'P/E').fill('30')
+    await link.click()
+    await expect(page).toHaveURL(`/stocks/${read}`)
+    await page.goBack()
+    if (device === 'computer') {
+      await expect(weight(page, 'P/E')).toHaveValue('30')
+      expect(await symbols(page, 5), 'the number typed just before leaving counts').not.toEqual(kept)
+    }
+    // The number typed moved the company to another position, and the page is still at it.
+    if (device === 'phone') expect(Math.abs((await settled()) - left), 'after Back').toBeLessThanOrEqual(2)
+    else await expect(row).toBeInViewport()
+
+    // A new visit in the same tab keeps the work and starts at the top.
+    await page.goto(`/stocks/${read}`)
+    await page.goto('/companies')
+    await expect(title(page)).toHaveText('Your ranking')
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  })
+}
+
 test('"Saved" is said of the ranking this browser has saved, also when another tab changes it', async ({ page }) => {
   await open(page)
   await build(page, TWO)
@@ -416,10 +467,11 @@ test.describe('a press that ends the typing also does its own job', () => {
     await open(page, { still: false })
     await build(page, TWO)
     const kept = await page.evaluate(() => window.sessionStorage.getItem('vesconte:companies-work')!)
+    // A page keeps its work as it is left, so each load puts back the one to start from.
+    await page.addInitScript((work) => window.sessionStorage.setItem('vesconte:companies-work', work), kept)
     const wanted = orderOf([['netMargin', 1, 1], ['priceToEarnings', -1, 90]]).slice(0, 3)
     for (const [name, { at, done }] of Object.entries(PRESSES)) {
       await test.step(name, async () => {
-        await page.evaluate((work) => window.sessionStorage.setItem('vesconte:companies-work', work), kept)
         await page.reload()
         await expect(count(page)).toHaveText(/^\d+ companies$/)
         await weight(page, 'Net margin').fill('1')

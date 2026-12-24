@@ -48,8 +48,13 @@ test('a refresh finds the work of the tab', () => {
   const store = memory()
   assert.equal(readWork(store), null)
   const work = { choice: TWO, folded: true, open: 'QA1' }
-  keepWork(work, store)
-  assert.deepEqual(readWork(store), work)
+  keepWork(work, null, store)
+  assert.deepEqual(readWork(store), { ...work, place: null })
+  const place = { visit: 'v1', company: 'QA1', top: 140.5 }
+  keepWork(work, place, store)
+  assert.deepEqual(readWork(store), { ...work, place })
+  keepWork(work, { ...place, top: Number.NaN }, store)
+  assert.equal(readWork(store)!.place, null, 'a place that does not read is none')
 })
 
 test('one ranking is saved, opened again and deleted', () => {
@@ -76,7 +81,7 @@ test('a browser that blocks its storage keeps nothing and breaks nothing', () =>
   assert.equal(readWork(blocked), null)
   assert.equal(readSaved(blocked), null)
   assert.equal(saveRanking(TWO.chosen, blocked), false)
-  assert.doesNotThrow(() => keepWork({ choice: TWO, folded: false, open: null }, blocked))
+  assert.doesNotThrow(() => keepWork({ choice: TWO, folded: false, open: null }, null, blocked))
   assert.doesNotThrow(() => forgetSaved(blocked))
 })
 

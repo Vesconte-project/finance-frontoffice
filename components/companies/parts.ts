@@ -15,6 +15,15 @@ export function nameOfFocus(stage: HTMLElement): string | null {
   return active && stage.contains(active) ? (active.closest('[data-at]')?.getAttribute('data-at') ?? null) : null
 }
 
+/** The entry of the browser's history the page is in: a refresh and Back come to the same one, a new visit to another. */
+export function visitOf(): string {
+  const { companiesVisit } = (window.history.state ?? {}) as { companiesVisit?: string }
+  if (companiesVisit) return companiesVisit
+  const visit = String(Date.now())
+  window.history.replaceState({ ...window.history.state, companiesVisit: visit }, '')
+  return visit
+}
+
 /** How far down the page goes so that a part stands under the list's heading, or in the middle of the screen. */
 export function bringIntoView(part: HTMLElement, to: 'start' | 'middle'): number {
   const { top, height } = part.getBoundingClientRect()

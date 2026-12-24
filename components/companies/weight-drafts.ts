@@ -42,6 +42,8 @@ export function createWeightDrafts(onRest: () => void) {
       if (text.trim()) rest = window.setTimeout(read, REST_MS)
     },
     read,
+    /** The same, for a page about to be left: nothing is taken, because the reader may come back to it. */
+    pending: (): Texts => texts,
     /** Everything typed since the last change, for the change about to be made. */
     take(): Texts {
       pressing = false

@@ -5,13 +5,13 @@ import {
   type Choice, type ChosenFigure,
 } from '@/lib/companies/choice'
 import type { FigureKey } from '@/lib/companies/contract'
-import { forgetSaved, keepWork, readSaved, readWork, SAVED_KEY, saveRanking, type Work } from '@/lib/companies/keep'
+import { forgetSaved, keepWork, readSaved, readWork, SAVED_KEY, saveRanking, type Place, type Work } from '@/lib/companies/keep'
 import type { Direction, Order } from '@/lib/companies/order'
 import { countCompanies, FIVE_AT_MOST, noLongerOffered, NOT_SAVED, stepsAloud } from '@/lib/companies/words'
 import type { DrawnCloud } from './fly-clouds'
 import { COMPANY, createGlide } from './glide'
 import { createHeldPress } from './held-press'
-import { bringIntoView, focusPart, nameOfFocus } from './parts'
+import { bringIntoView, focusPart, nameOfFocus, visitOf } from './parts'
 import { createSignal, type Signal } from './signal'
 import { readSize } from './useSize'
 import { createWeightDrafts } from './weight-drafts'
@@ -112,6 +112,9 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   const glide = createGlide()
   const held = createHeldPress(pointed, explained)
   const drafts = createWeightDrafts(() => change((now) => now))
+  let visit = ''
+  /** Where the reader was when the page was left. Used once. */
+  let leftAt = readWork()?.place ?? null
 
   function change(step: (state: BoardState) => BoardState, { focus, keep, grows, atOnce, aloud, notice = null }: How = {}) {
     if (!stage) return
@@ -139,7 +142,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
       orders: before.orders + (moves && moved && now ? 1 : 0),
       touched: true,
     }
-    keepWork(next)
+    keepWork(next, null)
     // At once, so the page can be measured in its new shape.
     flushSync(() => board.set(next))
 
@@ -212,6 +215,37 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     }
     bring()
     ;(part.querySelector('button') ?? part).focus({ preventScroll: true })
+  }
+
+  /** The open company when it is on screen, or the first one under the list's heading; none at the top of the page. */
+  function placeInList(): Place | null {
+    const heading = find('[data-list-heading]')
+    if (!stage || !heading || window.scrollY <= 0) return null
+    const under = heading.getBoundingClientRect().bottom
+    const boxOf = (row: HTMLElement) => row.getBoundingClientRect()
+    const isSeen = (row: HTMLElement) => boxOf(row).bottom > under && boxOf(row).top < window.innerHeight
+    const row = [find(`[${COMPANY}][data-open]`), ...stage.element.querySelectorAll<HTMLElement>(`[${COMPANY}]`)].find((one) => one && isSeen(one))
+    return row ? { visit, company: row.getAttribute(COMPANY)!, top: boxOf(row).top } : null
+  }
+
+  /** The page is being left: what was typed and not read yet counts, and a refresh or Back finds the place. */
+  function leave() {
+    const now = board.get()
+    keepWork(withChoice(now, readWeights(now.choice, drafts.pending())), placeInList())
+  }
+
+  /** A refresh or Back: the company stands again where it stood. */
+  function goBackTo({ company, top }: Place) {
+    const row = find(`[${COMPANY}="${CSS.escape(company)}"]`)
+    let looks = LOOKS
+    const bring = () => {
+      if (!row?.isConnected) return
+      // Not by the smooth scrolling: for a moment it still knows the page without its list, which is short.
+      window.scrollTo(0, window.scrollY + row.getBoundingClientRect().top - top)
+      looks -= 1
+      if (looks > 0) requestAnimationFrame(bring)
+    }
+    bring()
   }
 
   /** Says something, or changes a button: nothing on the page moves. */
@@ -349,8 +383,14 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     /** The page is drawn: from here on the board can change it. */
     attach(next: Stage): () => void {
       stage = next
+      visit = visitOf()
+      if (leftAt?.visit === visit) goBackTo(leftAt)
+      leftAt = null
       const ends = [drafts.listen(), held.listen(next.element), listenToSaved()]
+      window.addEventListener('pagehide', leave)
       return () => {
+        leave()
+        window.removeEventListener('pagehide', leave)
         ends.forEach((end) => end())
         glide.stop()
         stage = null

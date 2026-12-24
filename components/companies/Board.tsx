@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import RankingsUniverse from '@/components/picks/RankingsUniverse'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { catalogueOf } from '@/lib/companies/catalogue'
@@ -43,7 +43,8 @@ export default function Board({ answer, ink, onOpenPage }: { answer: CompanyFigu
     [cards, catalogue, explained, ink, page, pointed, still],
   )
 
-  useEffect(() => {
+  // Before the browser draws, and while the list is still there on the way out: the board keeps the place in it.
+  useLayoutEffect(() => {
     if (!stageRef.current || !skyRef.current) return
     return page.attach({
       element: stageRef.current,
