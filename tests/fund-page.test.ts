@@ -337,19 +337,55 @@ test('only funds that share enough are near, and none is an answer too', () => {
 })
 
 test('the wheel holds funds, the ones that share their holdings apart from the others', () => {
-  const { connections } = readRelated(sent('QAFLC', 'related'), 'QAFLC', false)
+  const { connections } = readRelated(sent('QAFLC', 'related'), 'QAFLC', false, TODAY)
   assert.ok(connections.length <= AROUND)
   assert.ok(connections.every((item) => Math.abs(item.tie) >= TIED_FROM))
   const loose = sent('QAFLC', 'related')
   for (const peer of loose.peers) peer.tie = 0.1
-  assert.deepEqual(readRelated(loose, 'QAFLC', false).connections, [])
+  assert.deepEqual(readRelated(loose, 'QAFLC', false, TODAY).connections, [])
   assert.deepEqual([...new Set(connections.map((item) => item.kind))], ['fund'])
   assert.deepEqual(connections.filter((item) => item.group === 'Shared holdings').map((item) => item.short), ['QAFXA', 'QAFXB'])
   assert.equal(connections.find((item) => item.short === 'QAFXA')!.basis, '62% in the same holdings')
   assert.equal(connections.find((item) => item.short === 'QAFXC')!.basis, 'less than 5% in the same holdings')
   assert.ok(connections.some((item) => item.basis === 'holdings not compared'))
   assert.equal(connections[0].change!.basis, 'with payouts')
-  assert.equal(readRelated(sent('QAFLC', 'related', 'currency=EUR'), 'QAFLC', true).connections[0].change!.basis, 'with payouts, in euros')
+  assert.equal(readRelated(sent('QAFLC', 'related', 'currency=EUR'), 'QAFLC', true, TODAY).connections[0].change!.basis, 'with payouts, in euros')
+})
+
+test('what a fund costs and its size, beside those of the others', () => {
+  const cost = (id: string, change: (answer: Json) => void = () => undefined, search = '') => { const answer = sent(id, 'related', search); change(answer); return readRelated(answer, id, false, TODAY).cost }
+  const large = cost('QAFLC')!, of = (key: string) => large.others.find((item) => item.key === key)
+  assert.deepEqual(large.measures.map((measure) => measure.label), ['Yearly cost', 'Size'])
+  close(large.own.values[0]!, 0.09, 1e-9, 'cost')
+  assert.deepEqual([large.own.values[1], large.own.waived, large.own.sized], [4.1e10, true, '2026-09-30'])
+  assert.deepEqual(large.alike, ['QAFXB', 'QAFXA', 'QAFXC'])
+  // Every one with a figure, those too that are not among the closest; nothing of it is read from `peers`.
+  assert.ok(of('QAFZZ') && !sent('QAFLC', 'related').peers.some((peer: Json) => peer.instrument.id === 'QAFZZ'))
+  assert.equal(large.others.length, sent('QAFLC', 'related').compared.length)
+  assert.deepEqual([large.name, cost('QAFIS')!.name, cost('QAFLC', (answer) => { delete answer.netAssets })!.name], ['Cost and size', 'Size', 'Yearly cost'])
+  // One with neither figure is not offered; one with one of them says the other is not known.
+  assert.equal(of('QAFXD'), undefined)
+  assert.deepEqual(of('QAFXC')!.values, [null, 26666666666.67])
+  assert.deepEqual(large.others.map((item) => item.key), large.others.map((item) => item.key).sort())
+  // Its cost through the years holds to today.
+  assert.deepEqual([large.history!.draw, large.history!.points.map((point) => point.date)], ['steps', ['2012-05-11', '2016-05-12', '2021-05-14', TODAY]])
+  assert.equal(large.history!.points.at(-1)!.value, large.history!.points.at(-2)!.value)
+  assert.equal(cost('QAFLB')!.history, null)
+  // A cost of zero is a cost.
+  assert.equal(cost('QAFLC', (answer) => { answer.cost.value = 0 })!.own.values[0], 0)
+  // The reader's currency changes the size alone.
+  const euros = cost('QAFLC', undefined, 'currency=EUR')!
+  assert.deepEqual([euros.own.values[0], euros.own.values[1], euros.measures[1].unit], [large.own.values[0], 3.69e10, { kind: 'money-compact', currency: 'EUR' }])
+  // An amount in another currency, or in none, has no place on the scale.
+  const mixed = cost('QAFLC', (answer) => { answer.compared.find((peer: Json) => peer.instrument.id === 'QAFXA').netAssets.currency = 'JPY'; Object.assign(answer.compared.find((peer: Json) => peer.instrument.id === 'QAFXB').netAssets, { value: null, missing: 'no_rate' }) })!
+  assert.deepEqual(['QAFXA', 'QAFXB'].map((key) => { const { values, sized } = mixed.others.find((item) => item.key === key)!; return [values[1], sized] }), [[null, null], [null, null]])
+  assert.deepEqual(cost('QAFLC', (answer) => { Object.assign(answer.netAssets, { value: null, missing: 'no_rate' }) })!.measures.map((measure) => measure.key), ['cost'])
+  assert.deepEqual(cost('QAFIS')!.measures.map((measure) => measure.key), ['size'])
+  assert.equal(cost('QAFLC', (answer) => { for (const peer of answer.peers) Object.assign(peer, answer.compared.find((one: Json) => one.instrument.id === peer.instrument.id)); delete answer.compared }), null)
+  // Neither figure; and a backend that does not send them yet, whose related funds are there as before.
+  assert.deepEqual([cost('QAFIP'), cost('QAFOW')], [null, null])
+  assert.ok(readRelated(sent('QAFOW', 'related'), 'QAFOW', false, TODAY).connections.length > 0)
+  for (const spoil of [(answer: Json) => { answer.cost.value = '0.09%' }, (answer: Json) => { delete answer.compared.find((peer: Json) => peer.cost).cost.afterWaivers }, (answer: Json) => { answer.netAssets.date = null }]) assert.throws(() => cost('QAFLC', spoil), FundAnswerError)
 })
 
 test('the first chapter: the line, its changes and its readings as they came', () => {
@@ -379,7 +415,7 @@ test('an answer that is not what the contract says is refused whole', () => {
     members((answer) => { answer.instrument.id = 'QAFLB' }), members((answer) => { answer.holdings.rows[4].weight = '0.01' }), members((answer) => { answer.holdings.rows.pop() }), members((answer) => { answer.holdings.count += 1 }),
     members((answer) => { answer.holdings.groups.pop() }), members((answer) => { delete answer.derivatives.amountShare }), members((answer) => { answer.holdings.issuers.others.count += 1 }), members((answer) => { answer.holdings.issuers.rows[0].weight += 0.01 }), members((answer) => { answer.holdings.owed.weight = 0.1 }), members((answer) => { answer.list = null }), members((answer) => { answer.list.date = '30/09/2026' }), members((answer) => { answer.page = 1 }),
     () => readThrough(broken('QAFLC', 'members/history', (answer) => { answer.members[0].weights.pop() }), 'QAFLC'), () => readThrough(broken('QAFLC', 'members/history', (answer) => { answer.dates = [] }), 'QAFLC'),
-    () => readOverlap(broken('QAFLC', 'overlap', (answer) => { answer.pairs[0].shared = null }), 'QAFLC'), () => readRelated(broken('QAFLC', 'related', (answer) => { answer.peers[0].basis.code = 'another' }), 'QAFLC', false),
+    () => readOverlap(broken('QAFLC', 'overlap', (answer) => { answer.pairs[0].shared = null }), 'QAFLC'), () => readRelated(broken('QAFLC', 'related', (answer) => { answer.peers[0].basis.code = 'another' }), 'QAFLC', false, TODAY),
     () => readStudy(broken('QAFLC', 'study', (answer) => { answer.measures[0].key = 'another' }), 'QAFLC', false), () => readStudy(broken('QAFLC', 'study', (answer) => { answer.series[0].points.reverse() }), 'QAFLC', false),
     () => readStudy(broken('QAFLC', 'study', (answer) => { answer.ranges[0].changes[0].unit = 'points' }), 'QAFLC', false), () => readRows(sent('QAFLC', 'members'), 'QAFLC', 1),
   ]) assert.throws(read, FundAnswerError, String(read))
@@ -406,7 +442,7 @@ test('no words of the answer’s codes reach the page', () => {
     if (typeof value === 'string') said.push(value)
     else if (value && typeof value === 'object') for (const [key, inside] of Object.entries(value)) if (!['key', 'reference', 'series', 'url', 'href'].includes(key)) walk(inside)
   }
-  for (const id of ['QAFLC', 'QAFLB']) walk([readMembers(sent(id, 'members'), id, TODAY), readThrough(sent(id, 'members/history'), id), readOverlap(sent(id, 'overlap'), id), readRelated(sent(id, 'related'), id, false), readStudy(sent(id, 'study'), id, false)])
+  for (const id of ['QAFLC', 'QAFLB']) walk([readMembers(sent(id, 'members'), id, TODAY), readThrough(sent(id, 'members/history'), id), readOverlap(sent(id, 'overlap'), id), readRelated(sent(id, 'related'), id, false, TODAY), readStudy(sent(id, 'study'), id, false)])
   assert.deepEqual(said.filter((word) => /_|undefined|null|NaN|N-PORT/.test(word)), [])
   const groups: readonly TreemapGroup[] = readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.map.groups
   assert.ok(groups.length > 3)

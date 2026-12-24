@@ -45,7 +45,7 @@ function load(file) {
 
 const { Exposure, Holdings, Income, Overview } = load('components/instruments/pages/fund-tabs.tsx')
 const read = load('lib/instruments/fund-reader.ts')
-const { SIMILAR } = load('tests/fixtures/fund-tabs.ts')
+const FilterChip = load('components/ui/FilterChip.tsx').default
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), REFUSED = settled({ state: 'refused' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
@@ -54,14 +54,14 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 
 const today = '2026-12-19'
-const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false)), ...other })
+const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready({ map: read.readMembers(answer(id, 'members'), id, today).map, next: null }), related: ready(read.readRelated(answer(id, 'related'), id, false, today)), ...other })
 const holdingsOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready(read.readOverlap(answer(id, 'overlap'), id)), ...other })
 
 test('a real fund draws the blocks it has figures for, and no empty one', () => {
   const overview = draw(Overview, overviewOf('QAFLC'))
-  assert.deepEqual(headings(overview), ['Growth', 'Holdings'])
+  assert.deepEqual(headings(overview), ['Growth', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
   assert.match(textOf(overview), /Related funds/)
-  assert.doesNotMatch(textOf(overview), /Return breakdown|Cost and size|soon/i)
+  assert.doesNotMatch(textOf(overview), /Return breakdown|soon/i)
   const holdings = draw(Holdings, holdingsOf('QAFLC'))
   assert.deepEqual(headings(holdings), ['Largest holdings', 'Concentration', 'All holdings', 'Fund overlap'])
   assert.doesNotMatch(textOf(holdings), /Valuation|Yield/)
@@ -80,7 +80,7 @@ test('a fund of bonds starts with the years they fall due, and says when no fund
 
 test('a block that did not come says so in its own place, and the others are drawn', () => {
   const page = draw(Overview, overviewOf('QAFLC', { inside: FAILED }))
-  assert.deepEqual(headings(page), ['Growth', 'Holdings'])
+  assert.deepEqual(headings(page), ['Growth', 'Holdings', 'Cost and size', 'Yearly cost of QAFLC'])
   assert.match(textOf(page), /Related funds 1\d/)
   assert.equal(textOf(page).match(/Try again/g).length, 1)
 })
@@ -119,9 +119,58 @@ test('a fund without prices says so where its growth stands, and one fund compar
   assert.match(textOf(one), /The one other fund compared shares less than 5% with QAFLB\./)
 })
 
-test('the part that waits for figures still draws them', () => {
-  const cost = textOf(draw(Overview, overviewOf('QAFLC', { similar: SIMILAR })))
-  for (const words of ['Cost and size', 'Yearly cost', 'Qa World Leaders']) assert.ok(cost.includes(words), words)
+const chapterOf = (id, other) => { const html = draw(Overview, overviewOf(id, other)), from = html.indexOf('<section id="cost"'); return from < 0 ? null : html.slice(from, html.indexOf('Related funds', from)) }
+test('the note speaks of a waiver only when a cost shown is after one', () => {
+  const sent = structuredClone(answer('QAFLC', 'related')), textFor = (waived) => {
+    sent.cost.afterWaivers = waived.includes('QAFLC')
+    for (const one of sent.compared) if (one.cost) one.cost.afterWaivers = waived.includes(one.instrument.id)
+    return textOf(chapterOf('QAFLC', { related: ready(read.readRelated(sent, 'QAFLC', false, today)) }))
+  }
+  // QAFZZ can be put in and is not here.
+  assert.doesNotMatch(textFor(['QAFZZ']), /waiver/)
+  assert.match(textFor(['QAFXA']), /The cost of QAFXA is after a fee waiver that can end\./)
+})
+
+test('a filter says on and off, and a link says neither', () => {
+  const chip = (props) => draw(FilterChip, { label: 'Loans', onClick: () => undefined, ...props })
+  assert.match(chip({ active: true }), /aria-pressed="true"/)
+  for (const props of [{ active: false }, {}]) assert.match(chip(props), /aria-pressed="false"/)
+  assert.doesNotMatch(chip({ active: true, href: '/x' }), /aria-pressed/)
+})
+
+const namesIn = (html) => [...html.matchAll(/<th scope="row">(.*?)<\/th>/g)].map((match) => textOf(match[1]).trim())
+
+test('cost and size stand beside the funds like it, and say what the figures count', () => {
+  const html = chapterOf('QAFLC'), text = textOf(html).replace(/ (?=[.,])/g, '')
+  // The most alike first, as the backend sends them.
+  assert.deepEqual(namesIn(html), ['Qa Large Companies ETF QAFLC', 'Qa Neighbour 2 ETF QAFXB', 'Qa Neighbour 1 ETF QAFXA', 'Qa Neighbour 3 ETF QAFXC'])
+  assert.match(text, /Yearly cost Size Qa Large Companies ETF QAFLC 0\.09% \$41B/)
+  assert.match(html, /aria-label="Qa Neighbour 3 ETF: Not known"/)
+  assert.match(text, /Size is the net assets of every share class, on each fund’s date: Aug 31, 2026 to Sep 30, 2026\. The costs of QAFLC and QAFXB are after fee waivers that can end\./)
+  // The size line ends at the largest drawn, $80B: not at QAFIS, which is larger and is not here.
+  assert.deepEqual([...html.matchAll(/<tr.*?<\/tr>/g)].slice(1).map(([row]) => Number([...row.matchAll(/([\d.]+)%(?=[";])/g)].at(-1)[1]).toFixed(2)), ['51.25', '50.00', '100.00', '33.33'])
+  // The highest of all of them, not of the four drawn: 0.04% + 11 × 0.08%.
+  assert.match(text, /The cost line ends at 0\.92%, the highest you can compare\./)
+})
+
+test('a fund that is like no other has its own figures and claims nothing', () => {
+  const html = chapterOf('QAFLB'), text = textOf(html)
+  assert.deepEqual(namesIn(html), ['Qa Long Bonds ETF QAFLB'])
+  assert.match(html, /aria-label="Compare with a fund"/)
+  assert.match(text, /0\.15% \$9B/)
+  // One figure ever: it has no years to draw.
+  assert.doesNotMatch(text, /Yearly cost of|waiver|alike|similar|QAFX/i)
+})
+
+test('a measure the fund has no figure for is not there, and without any there is no block', () => {
+  const size = textOf(chapterOf('QAFIS'))
+  assert.match(size, /^ ?Size .*Size Qa Whole Bond Market ETF QAFIS \$90B/)
+  assert.doesNotMatch(size, /cost|%|waiver|net assets.*net assets/i)
+  for (const id of ['QAFIP', 'QAFOW', 'QAFMI']) assert.equal(chapterOf(id), null, id)
+  // The answer that did not come is said once, where the related funds stand.
+  for (const other of [{ related: FAILED }, { related: ready(null) }, { related: settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false }) }]) assert.equal(chapterOf('QAFLC', other), null)
+  assert.equal(textOf(draw(Overview, overviewOf('QAFLC', { related: FAILED }))).match(/Try again/g).length, 1)
+  assert.equal(textOf(draw(Overview, overviewOf('QAFLC', { related: LIMIT }))).match(/in about 4 minutes/g).length, 1)
 })
 
 const exposureOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, river: ready(read.readMembers(answer(id, 'members'), id, today).river), moves: ready(read.readMoves(answer(id, 'exposure'), id)), ...other })

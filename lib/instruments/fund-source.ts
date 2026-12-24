@@ -122,7 +122,7 @@ export const fundStudy = cache((symbol: string, money: string | null): Promise<A
 
 /** Every fund's year in one currency: the reader's, or the one this fund trades in when that cannot be counted in. */
 export const fundRelated = cache((symbol: string, money: string | null, traded: string | null): Promise<Answer<RelatedFunds>> => answer(async () => {
-  const read = async (count: string | null) => readRelated(await whole(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, money !== null)
+  const read = async (count: string | null) => readRelated(await whole(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, money !== null, today())
   if (!money) return read(traded)
   try {
     const related = await read(money)

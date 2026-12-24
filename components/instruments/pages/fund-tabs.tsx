@@ -12,17 +12,17 @@ import SwitchPanel from '@/components/instruments/SwitchPanel'
 import AllHoldings from '@/components/instruments/fund/AllHoldings'
 import BondLadder from '@/components/instruments/fund/BondLadder'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
+import CostAndSize from '@/components/instruments/fund/CostAndSize'
 import ListNote from '@/components/instruments/fund/ListNote'
 import MovedWith from '@/components/instruments/fund/MovedWith'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
-import SimilarFunds from '@/components/instruments/fund/SimilarFunds'
 import StatePrompt from '@/components/ui/StatePrompt'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
-import type { FundHoldings, FundIncome, FundMap, FundMapSoon, FundMoves, FundOverlap, FundOverview, FundRiver, FundSimilar, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
+import type { FundHoldings, FundIncome, FundMap, FundMapSoon, FundMoves, FundOverlap, FundOverview, FundRiver, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
 
 const PERCENT = { kind: 'percent' } as const
 const BY_YEAR = 'clamp(15rem, 12rem + 8vw, 20rem)'
@@ -33,7 +33,7 @@ const chapter = (props: Omit<ComponentProps<typeof ResearchChapter>, 'children'>
 /** What each block of a fund's tab is drawn from, as it comes. The blocks without `Answer` are drawn when their figures are held. */
 type From = { /** The ticker. */ code: string; /** Its own address. */ page: string }
 
-export function Overview({ code, page, study, inside, related, similar }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>>; similar?: FundSimilar }) {
+export function Overview({ code, page, study, inside, related }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMapSoon>>; related: Promise<Answer<RelatedFunds | null>> }) {
   const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
   return (
     <InstrumentPage lead={(
@@ -50,11 +50,9 @@ export function Overview({ code, page, study, inside, related, similar }: From &
           </ResearchChapter>
         )}
       </Answered>
-      {similar ? (
-        <ResearchChapter id="similar" label="Cost and size" measure={MEASURE.revenue}>
-          <InstrumentPanel><SimilarFunds {...similar} /></InstrumentPanel>
-        </ResearchChapter>
-      ) : null}
+      <Answered answer={related} name="Cost and size" ticker={code} page={page} first={related} around={() => null}>
+        {(data) => (data?.cost ? <ResearchChapter id="cost" label={data.cost.name} measure={MEASURE.revenue}><CostAndSize {...data.cost} /></ResearchChapter> : null)}
+      </Answered>
       <Answered answer={related} name="Related funds" ticker={code} page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
         {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} /> : null)}
       </Answered>
