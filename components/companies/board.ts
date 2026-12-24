@@ -2,10 +2,10 @@ import { flushSync } from 'react-dom'
 import { sameOrder, type Catalogue } from '@/lib/companies/catalogue'
 import {
   chooseFigure, isComplete, MOST_FIGURES, NO_CHOICE, nextNeed, phaseOf, readWeights, removeFigure, restoreChoice, setDirection,
-  type Choice,
+  type Choice, type ChosenFigure,
 } from '@/lib/companies/choice'
 import type { FigureKey } from '@/lib/companies/contract'
-import { forgetSaved, keepWork, readSaved, readWork, saveRanking, type Work } from '@/lib/companies/keep'
+import { forgetSaved, keepWork, readSaved, readWork, SAVED_KEY, saveRanking, type Work } from '@/lib/companies/keep'
 import type { Direction, Order } from '@/lib/companies/order'
 import { countCompanies, FIVE_AT_MOST, noLongerOffered, NOT_SAVED, stepsAloud } from '@/lib/companies/words'
 import type { DrawnCloud } from './fly-clouds'
@@ -19,8 +19,8 @@ import { createWeightDrafts } from './weight-drafts'
 export type BoardState = Work & {
   /** What "Clear" took away, until the next choice. */
   undone: Work | null
-  /** A ranking is saved in this browser. */
-  kept: boolean
+  /** The ranking saved in this browser. */
+  kept: readonly ChosenFigure[] | null
   /** One line beside the title, until the next change. */
   notice: string | null
   /** What a screen reader hears. */
@@ -55,7 +55,7 @@ export type Stage = {
   still: boolean
 }
 
-const NO_WORK: Work = { choice: NO_CHOICE, folded: false, open: null, saved: false }
+const NO_WORK: Work = { choice: NO_CHOICE, folded: false, open: null }
 const FOOT_PX = 70
 const AIR_PX = 12
 /** As many rows as the order can bring on screen at once. */
@@ -73,9 +73,8 @@ function firstState(catalogue: Catalogue): BoardState {
     choice,
     folded: work.folded && isOrdered(choice),
     open: work.open && catalogue.placeOf(work.open) !== null ? work.open : null,
-    saved: work.saved && gone === 0,
     undone: null,
-    kept: readSaved() !== null,
+    kept: readSaved(),
     notice: gone > 0 ? noLongerOffered(gone) : null,
     aloud: '',
     orders: 0,
@@ -84,11 +83,11 @@ function firstState(catalogue: Catalogue): BoardState {
   }
 }
 
-const workOf = ({ choice, folded, open, saved }: Work): Work => ({ choice, folded, open, saved })
+const workOf = ({ choice, folded, open }: Work): Work => ({ choice, folded, open })
 
-/** After another choice the ranking is no longer the saved one, and without an order nothing is folded. */
+/** Without an order nothing is folded. */
 const withChoice = (state: BoardState, choice: Choice): BoardState =>
-  choice === state.choice ? state : { ...state, choice, saved: false, folded: state.folded && isOrdered(choice) }
+  choice === state.choice ? state : { ...state, choice, folded: state.folded && isOrdered(choice) }
 
 function sayChange(catalogue: Catalogue, { choice }: BoardState, order: Order | null, moved: boolean): string {
   if (order && moved) return `Order updated. ${countCompanies(order.rows.length)}, ${order.missing.length} missing a figure.`
@@ -204,6 +203,25 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
   const note = (part: Partial<BoardState>, aloud: string, notice: string | null = null) =>
     change((now) => ({ ...now, ...part }), { atOnce: true, aloud, notice })
 
+  function sayDeleted() {
+    note({ kept: null }, 'Saved order deleted')
+    focusOn('title')
+  }
+
+  /** Another tab saves and deletes too, and a page that comes back with Back has not heard of it. */
+  function listenToSaved(): () => void {
+    const look = (event: Event) => {
+      if (event instanceof StorageEvent && event.key !== null && event.key !== SAVED_KEY) return
+      board.set({ ...board.get(), kept: readSaved() })
+    }
+    window.addEventListener('storage', look)
+    window.addEventListener('pageshow', look)
+    return () => {
+      window.removeEventListener('storage', look)
+      window.removeEventListener('pageshow', look)
+    }
+  }
+
   const actions = {
     choose(key: FigureKey) {
       if (choice().chosen.length >= MOST_FIGURES) return note({}, FIVE_AT_MOST)
@@ -251,13 +269,15 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
         return focusOn(`${need.need === 'direction' ? 'direction' : 'weight'}:${need.figure.key}`)
       }
       if (!isComplete(choice())) return
-      if (saveRanking(choice().chosen)) note({ saved: true, kept: true }, 'Saved in this browser')
+      if (saveRanking(choice().chosen)) note({ kept: choice().chosen }, 'Saved in this browser')
       else note({}, NOT_SAVED, NOT_SAVED)
     },
     openSaved() {
-      const { choice: saved, gone } = restoreChoice(readSaved() ?? [], catalogue.keys)
+      const kept = readSaved()
+      if (!kept) return sayDeleted()
+      const { choice: saved, gone } = restoreChoice(kept, catalogue.keys)
       const folded = isSmall() && isOrdered(saved)
-      change((now) => ({ ...now, choice: saved, folded, saved: gone === 0, undone: null }), {
+      change((now) => ({ ...now, choice: saved, folded, kept, undone: null }), {
         focus: 'title',
         grows: true,
         notice: gone > 0 ? noLongerOffered(gone) : null,
@@ -266,8 +286,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     },
     deleteSaved() {
       forgetSaved()
-      note({ kept: false, saved: false }, 'Saved order deleted')
-      focusOn('title')
+      sayDeleted()
     },
     showList() {
       change((now) => ({ ...now, folded: true }), { atOnce: true, focus: 'title' })
@@ -304,7 +323,7 @@ export function createBoard(catalogue: Catalogue, pointed: Signal<number | null>
     /** The page is drawn: from here on the board can change it. */
     attach(next: Stage): () => void {
       stage = next
-      const ends = [drafts.listen(), held.listen(next.element)]
+      const ends = [drafts.listen(), held.listen(next.element), listenToSaved()]
       return () => {
         ends.forEach((end) => end())
         glide.stop()

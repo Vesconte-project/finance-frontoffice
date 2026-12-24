@@ -3,7 +3,7 @@ import test from 'node:test'
 import { catalogueOf, sameOrder } from '../lib/companies/catalogue'
 import { chooseFigure, NO_CHOICE, readWeights, setDirection, type Choice } from '../lib/companies/choice'
 import { parseCompanyFigures, type FigureKey } from '../lib/companies/contract'
-import { forgetSaved, keepWork, readSaved, readWork, saveRanking } from '../lib/companies/keep'
+import { forgetSaved, keepWork, readSaved, readWork, sameRanking, saveRanking } from '../lib/companies/keep'
 import { BAR_KEY, FIVE_AT_MOST, LEDE, LEDE_ORDERED, LEDE_PHONE, ledeOf, standingWords, stepsAloud, stepWords, weightLabel } from '../lib/companies/words'
 import { readRepoFile } from './copy-scan'
 
@@ -47,7 +47,7 @@ test('a company is found by its code and by the code of another listing', () => 
 test('a refresh finds the work of the tab', () => {
   const store = memory()
   assert.equal(readWork(store), null)
-  const work = { choice: TWO, folded: true, open: 'QA1', saved: true }
+  const work = { choice: TWO, folded: true, open: 'QA1' }
   keepWork(work, store)
   assert.deepEqual(readWork(store), work)
 })
@@ -61,11 +61,22 @@ test('one ranking is saved, opened again and deleted', () => {
   assert.equal(readSaved(store), null)
 })
 
+test('a ranking is the saved one by its figures, directions and weights, however the reader came to it', () => {
+  const [margin, earnings] = TWO.chosen
+  assert.ok(sameRanking(TWO.chosen, TWO.chosen.map((figure) => ({ ...figure }))))
+  assert.ok(sameRanking(TWO.chosen, [{ ...earnings!, slot: 5, lastWeight: 9 }, margin!]), 'another colour or an older weight is the same ranking')
+  assert.equal(sameRanking(TWO.chosen, readWeights(TWO, { netMargin: '6' }).chosen), false)
+  assert.equal(sameRanking(TWO.chosen, setDirection(TWO, 'netMargin', 'low').chosen), false)
+  assert.equal(sameRanking(TWO.chosen, [margin!]), false)
+  assert.equal(sameRanking([margin!], [earnings!]), false)
+  assert.ok(sameRanking([margin!], [{ ...margin!, typed: '', weight: null }]), 'one figure alone needs no weight')
+})
+
 test('a browser that blocks its storage keeps nothing and breaks nothing', () => {
   assert.equal(readWork(blocked), null)
   assert.equal(readSaved(blocked), null)
   assert.equal(saveRanking(TWO.chosen, blocked), false)
-  assert.doesNotThrow(() => keepWork({ choice: TWO, folded: false, open: null, saved: false }, blocked))
+  assert.doesNotThrow(() => keepWork({ choice: TWO, folded: false, open: null }, blocked))
   assert.doesNotThrow(() => forgetSaved(blocked))
 })
 

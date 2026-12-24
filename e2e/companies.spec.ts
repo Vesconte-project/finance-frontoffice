@@ -291,6 +291,39 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
   expect(await visit.evaluate(() => window.localStorage.getItem('vesconte:companies-saved'))).toBeNull()
 })
 
+test('"Saved" is said of the ranking this browser has saved, also when another tab changes it', async ({ page }) => {
+  await open(page)
+  await build(page, TWO)
+  await button(page, 'Save').click()
+  await direction(page, 'P/E', 'Higher').click()
+  await expect(button(page, 'Replace saved')).toBeVisible()
+  await direction(page, 'P/E', 'Lower').click()
+  await expect(button(page, 'Saved'), 'the same ranking again').toBeVisible()
+
+  const other = await page.context().newPage()
+  await open(other)
+  await build(other, [['Market cap', 'Lower']])
+  await button(other, 'Replace saved').click()
+  await expect(button(page, 'Replace saved')).toBeVisible()
+  await page.reload()
+  await expect(button(page, 'Replace saved')).toBeVisible()
+
+  await button(other, 'Clear').click()
+  await other.reload()
+  await button(other, 'Delete saved').click()
+  await expect(button(page, 'Save')).toBeVisible()
+
+  // Deleted without a word to this tab: the press says so, and nothing else changes.
+  await button(page, 'Save').click()
+  await button(page, 'Clear').click()
+  await page.evaluate(() => window.localStorage.removeItem('vesconte:companies-saved'))
+  await button(page, 'Open saved').click()
+  await expect(button(page, 'Open saved')).toHaveCount(0)
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'Saved order deleted' })).toHaveCount(1)
+  await expect(title(page)).toBeFocused()
+  await expect(button(page, 'Undo')).toBeVisible()
+})
+
 test('while a step is missing Save goes to it, and a browser that blocks saving says so', async ({ page }) => {
   await open(page)
   await build(page, [['Net margin', 'Higher']])

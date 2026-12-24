@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { isComplete, type Phase } from '@/lib/companies/choice'
 import { figureSentence } from '@/lib/companies/figures'
+import { sameRanking } from '@/lib/companies/keep'
 import type { Order } from '@/lib/companies/order'
 import { BAR_KEY, countCompanies, ledeOf, TITLE, TITLE_ORDERED } from '@/lib/companies/words'
 import { formatFullDay } from '@/lib/format-date'
@@ -75,9 +76,10 @@ export function MissingLink({ count, onGo }: { count: number; onGo: () => void }
 
 function Tools({ board, phase, size }: { board: BoardState; phase: Phase; size: Size }) {
   const { catalogue, actions } = useShared()
-  const { choice, folded, saved, kept, undone } = board
+  const { choice, folded, kept, undone } = board
   const ordered = phase === 'ordered'
   const reading = ordered && folded && size !== 'desk'
+  const saved = kept !== null && isComplete(choice) && sameRanking(choice.chosen, kept)
   const save = saved ? 'Saved' : !kept ? 'Save' : size === 'phone' ? 'Replace' : 'Replace saved'
   const saveTool = (
     <button

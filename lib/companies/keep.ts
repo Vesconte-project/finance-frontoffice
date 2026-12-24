@@ -6,7 +6,7 @@ import { readWeight, type Choice, type ChosenFigure, type Slot } from './choice'
 import { FIGURE_KEYS, type FigureKey } from './contract'
 
 const WORK_KEY = 'vesconte:companies-work'
-const SAVED_KEY = 'vesconte:companies-saved'
+export const SAVED_KEY = 'vesconte:companies-saved'
 
 export type Work = {
   choice: Choice
@@ -14,8 +14,6 @@ export type Work = {
   folded: boolean
   /** The company whose card is open. */
   open: string | null
-  /** The ranking on the page is the saved one. */
-  saved: boolean
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -69,18 +67,25 @@ export function readWork(store: () => Store = () => window.sessionStorage): Work
     choice: { chosen: figuresIn(kept.chosen), counted: keysIn(kept.counted) },
     folded: kept.folded === true,
     open: typeof kept.open === 'string' ? kept.open : null,
-    saved: kept.saved === true,
   }
 }
 
-export function keepWork({ choice, folded, open, saved }: Work, store: () => Store = () => window.sessionStorage): void {
-  write(store, WORK_KEY, { ...choice, folded, open, saved })
+export function keepWork({ choice, folded, open }: Work, store: () => Store = () => window.sessionStorage): void {
+  write(store, WORK_KEY, { ...choice, folded, open })
 }
 
 /** Null when nothing is saved. */
 export function readSaved(store: () => Store = () => window.localStorage): ChosenFigure[] | null {
   const figures = figuresIn(read(store, SAVED_KEY))
   return figures.length > 0 ? figures : null
+}
+
+/** The same figures, directions and weights. One figure alone has no weight to compare. */
+export function sameRanking(one: readonly ChosenFigure[], other: readonly ChosenFigure[]): boolean {
+  return one.length === other.length && one.every(({ key, direction, weight }) => {
+    const twin = other.find((figure) => figure.key === key)
+    return twin !== undefined && twin.direction === direction && (one.length === 1 || twin.weight === weight)
+  })
 }
 
 /** False when the browser refuses to save. */
