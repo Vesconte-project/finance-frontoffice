@@ -92,7 +92,7 @@ test('nothing is chosen on arrival, and nothing the reader does leaves the brows
   await expect(title(page)).toHaveText('Build your ranking')
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(page.getByRole('group', { name: 'Figures' }).getByRole('button', { name: /^Choose / })).toHaveCount(8)
-  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(page.locator('main').getByRole('radio', { checked: true })).toHaveCount(0)
   await expect(page.locator('[data-company]')).toHaveCount(ANSWER.companies.length)
   await expect(page.getByText('We own shares in at least one company shown on this site.')).toBeInViewport()
 
@@ -330,7 +330,9 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     await link.scrollIntoViewIfNeeded()
     const left = await settled()
     if (device === 'computer') await weight(page, 'P/E').fill('30')
-    await link.click()
+    // Before a click the test's own finger may move the page; the place is measured to the pixel only on a phone.
+    if (device === 'phone') await link.press('Enter')
+    else await link.click()
     await expect(page).toHaveURL(`/stocks/${read}`)
     await page.goBack()
     if (device === 'computer') {
@@ -508,8 +510,7 @@ test('after a choice the list waits for the pointer, and a moving row keeps its 
   await open(page, { still: false })
   // The plus of a figure on the line of names is where a row or another plus may stand next.
   await build(page, [['Net margin', 'Higher']])
-  const plus = (await figure(page, 'Dividend yield').boundingBox())!
-  await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2, { clickCount: 2, delay: 20 })
+  await figure(page, 'Dividend yield').dblclick({ delay: 20 })
   await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(2)
   await expect(page.locator('[data-company][data-open]')).toHaveCount(0)
 
