@@ -9,6 +9,7 @@ import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
+import { withViewParam } from '@/lib/view-params'
 
 type Props<T> = {
   /** Sent by the server while it is still being read. */
@@ -17,7 +18,7 @@ type Props<T> = {
   name: string
   /** Whose prices the block is drawn from: what the words name when they may not be shown. */
   ticker: string
-  /** The page a reader over the limit comes back to. */
+  /** The address the reader is at, with its choices: where one over the limit comes back to, and one on a past day finds today. */
   page: string
   /** The tab's first block: when both reached the limit, or have nothing of that day, it says so once, for the page. */
   first?: Promise<Answer<unknown>>
@@ -51,7 +52,7 @@ function Came<T>({ answer, name, ticker, page, first, limit, minHeight, around =
   if (came.state === 'limit') return first && use(first).state === 'limit' ? null : <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} />
   if (came.state === 'unkept') return first && use(first).state === 'unkept' ? null : around(
     <InstrumentPanel minHeight={minHeight}>
-      <StatePrompt id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={page} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
+      <StatePrompt id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
     </InstrumentPanel>,
   )
   return around(

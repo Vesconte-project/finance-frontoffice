@@ -4,25 +4,28 @@ import { TODAY } from '@/lib/instruments/indicator'
 import { findIndicator, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
 import { knownOnChoice } from '@/lib/instruments/view-choices'
-import { viewValue } from '@/lib/view-params'
+import { viewValue, withViewParam } from '@/lib/view-params'
 
 /** Every figure is the backend's: an indicator it does not know has no page. */
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findIndicator(slug)
   if (!found) return null
-  const { id, name, study, days, tab } = found, known = { ...knownOnChoice(days), days: true as const }, page = instrumentHref('macro', slug)
+  const { id, name, study, days, tab } = found, page = instrumentHref('macro', slug)
+  const knownOf = (offered: readonly string[]) => ({ ...knownOnChoice(offered), days: true as const }), known = knownOf(days instanceof Promise ? [] : days)
+  const choices = (choice: typeof known) => ({ overview: [choice], releases: [choice] })
   /** Both tabs read the two answers of the day in the address. */
-  const from = (view: TabView) => {
+  const from = (tab: string, view: TabView) => {
     const option = viewValue(known, view.known), on = option === TODAY ? null : option
-    return { name, label: study?.label ?? name, page, option, study: indicatorStudy(id, on), releases: indicatorReleases(id, on) }
+    return { name, label: study?.label ?? name, page, here: withViewParam(instrumentHref('macro', slug, tab), 'known', on), option, study: indicatorStudy(id, on), releases: indicatorReleases(id, on) }
   }
   return {
     identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known },
-    choices: { overview: [known], releases: [known] },
+    choices: choices(known),
+    ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
     ...(tab instanceof Promise ? { unsure: { releases: tab } } : {}),
     tabs: {
-      overview: (view) => <Overview {...from(view)} tab={tab} />,
-      ...(tab ? { releases: (view: TabView) => <Releases {...from(view)} /> } : {}),
+      overview: (view) => <Overview {...from('overview', view)} tab={tab} />,
+      ...(tab ? { releases: (view: TabView) => <Releases {...from('releases', view)} /> } : {}),
     },
   }
 }
