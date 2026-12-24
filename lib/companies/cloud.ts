@@ -72,9 +72,12 @@ function spiral(from: number, reachOf: (turn: number) => number, radius: number,
 /** The room one of the reader's companies takes from the next: its dot and a little air. */
 const withAir = (radius: number) => radius + Math.min(0.9, radius * 0.36)
 
+/** The radius the ring of the company `first` covers, with the ground around it (`CompanyFigures.module.css`). */
+const RING_ROOM = 7.5
+
 const firstToFront = (group: readonly Point[], first: number | null) => [...group].sort((a, b) => Number(b.index === first) - Number(a.index === first))
 
-/** A group apart from the scale: round, with the reader's own companies in the middle of it. */
+/** A group apart from the scale: round, with the reader's own companies in the middle of it, or the ring of the company `first`. */
 function roundGroup(points: readonly Point[], pitch: number, own: OwnDots | null, first: number | null) {
   const seats = new Map<number, Seat>()
   const taken: Taken[] = []
@@ -83,10 +86,15 @@ function roundGroup(points: readonly Point[], pitch: number, own: OwnDots | null
     taken.push([x, y, withAir(own!.room)])
     seats.set(index, [x, y])
   }
+  // Its ring would hide a small group whole.
+  if (points.some(({ index }) => index === first)) {
+    taken.push([0, 0, RING_ROOM])
+    seats.set(first!, [0, 0])
+  }
   let next = 0
-  for (const { index } of firstToFront(points.filter((point) => !isIn(own)(point)), first)) {
+  for (const { index } of points.filter(({ index }) => !seats.has(index))) {
     const { turn, x, y } = spiral(next, (step) => pitch * 0.56 * Math.sqrt(step + 0.5), pitch / 2, taken)
-    seats.set(index, index === first ? [0, 0] : [x, y])
+    seats.set(index, [x, y])
     next = turn + 1
   }
   const reach = Math.max(...[...seats.values()].map(([x, y]) => Math.hypot(x, y))) + pitch / 2
