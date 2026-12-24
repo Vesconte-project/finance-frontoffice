@@ -132,6 +132,7 @@ export const PAGE_SURFACES = {
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
   '/qa/states': 'preview',
+  '/qa/watchlist': 'preview',
 } as const satisfies SurfaceTable
 
 /** Every local API route, by its address. */
