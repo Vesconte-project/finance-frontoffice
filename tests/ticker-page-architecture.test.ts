@@ -42,7 +42,8 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(navigationStyles, /\.activeRail/)
   assert.match(navigationStyles, /prefers-reduced-motion: reduce/)
   assert.match(overview, /id="fundamentals"/)
-  assert.match(overview, /id="signals"/)
+  const technicals = readRepoFile('components/stocks/TechnicalsChapter.tsx')
+  assert.match(technicals, /id="signals"/)
   assert.match(overview, /id="relationships"/)
   assert.doesNotMatch(overview, /TickerUniverse|StockTickerIdentity|data-ticker-hero/)
   assert.match(identity, /data-selected-ticker-node/)
@@ -54,8 +55,9 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(compactChrome, /data-ticker-chrome="ready"/)
   assert.match(tickerLayout, /getStockTickerChromeData/)
   assert.match(tickerLayout, /StockTabsAuto/)
-  assert.match(tickerLayout, /params\.then/)
-  assert.doesNotMatch(tickerLayout, /export default async function|await params/)
+  // The layout asks what kind of page the ticker has and waits for nothing else: the company band streams.
+  assert.match(tickerLayout, /const chromeData = getStockTickerChromeData\(param\)/)
+  assert.deepEqual(tickerLayout.match(/await [\w.]+/g), ['await params', 'await findInstrument'])
   assert.doesNotMatch(tickerLayout, /StockTickerChromeFallback|Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
   assert.match(tickerLayoutStyles, /app-header__inner/)
@@ -76,15 +78,13 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(tickerUniverse, /data-ticker-universe/)
   assert.match(tickerUniverse, /data-selected-ticker-anchor/)
   assert.match(tickerUniverse, /reducedMotion/)
-  assert.match(overview, /label="Technicals"/)
+  assert.match(technicals, /label="Technicals"/)
   assert.match(overview, /label="Fundamentals"/)
   assert.match(overview, /label="Relationships"/)
-  assert.match(overview, /label: 'Summary'/)
-  assert.match(overview, /label: 'Oscillators'/)
-  assert.match(overview, /label: 'Moving averages'/)
+  assert.match(overview, /<TechnicalsChapter\s+history=\{technicals\}\s+readings=\{readings\}/)
   assert.match(overview, /data-overview-grade/)
   assert.match(overview, /ScorecardDisc/)
-  assert.match(overview, /Current research snapshot/)
+  assert.match(overview, /<RsiLine readings=\{readings\}/)
   // Relationships (Spec PRD-78): ticker, name, "Moves with it", strength as a bar, today's change; no confidence, no dashes.
   assert.match(overview, /Moves with it/)
   assert.match(overview, /data-strength-bar/)
@@ -276,9 +276,10 @@ test('the Overview follows the accepted ticker Spec (PRD-78): order, Being built
   assert.deepEqual([...order].sort((a, b) => a - b), order, 'chapters follow the Spec order')
   assert.match(overview, /label="Since your last visit"/)
   assert.match(overview, /label="Questions worth asking"/)
-  // Signals do not mix with Technicals; the model signal stays beside the chart.
+  // Signals do not mix with Technicals.
   assert.doesNotMatch(overview, /Signal & events|Catalysts/)
-  assert.match(overview, /Key readings · \$\{signalTimeframe\}/)
+  // The key readings say the periods they count in the chosen timeframe.
+  assert.match(readRepoFile('components/stocks/TechnicalsChapter.tsx'), /title="Key readings" meta=\{`14 \$\{unit\}s`\}/)
   // The disc's slices are its buttons (keyboard and pointer), with the axis names
   // written around it as page text; no chips duplicate them (Spec: "não duplicar
   // com chips"). Meaning waits for ENG-155 / ENG-157.
@@ -288,7 +289,7 @@ test('the Overview follows the accepted ticker Spec (PRD-78): order, Being built
   assert.match(disc, /slicesFocusable = true/)
   assert.match(disc, /onKeyDown/)
   assert.doesNotMatch(disc, />\s*–\s*</, 'no dash in a slice without a score')
-  // Only what the Spec places beside the chart: the score and the two verdict lines.
+  // Only what the Spec places beside the chart: the score and one technical reading.
   assert.doesNotMatch(overview, /readingVerdicts|How the score works|regime'/)
   // The hero lays out by its own width: a 300px detail column (340px when wide).
   const overviewStyles = readRepoFile('components/stocks/StockOverviewClient.module.css')
@@ -462,7 +463,6 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
 
 test('conformance with the accepted ticker Spec (PRD-78): the items the review found', () => {
   const overview = readRepoFile('components/stocks/StockOverviewClient.tsx')
-  const signals = readRepoFile('lib/technicalSignals.ts')
   const dialog = readRepoFile('components/stocks/ExpandedChartDialog.tsx')
   const layout = readRepoFile('app/(app)/stocks/[ticker]/StockTickerLayout.module.css')
   const chrome = readRepoFile('components/stocks/StockTickerChrome.module.css')
@@ -479,10 +479,6 @@ test('conformance with the accepted ticker Spec (PRD-78): the items the review f
   assert.doesNotMatch(overview, /fetch\([^)]*take/i)
   // The hero chart opens on 1Y.
   assert.match(overview, /useState<ChartTimeframe>\('1Y'\)/)
-  // Key readings: 50/200 days, 20/40 weeks, 10/20 months.
-  assert.match(signals, /'1D': \[50, 200\]/)
-  assert.match(signals, /'1W': \[20, 40\]/)
-  assert.match(signals, /'1M': \[10, 20\]/)
   // Events layer: the next day's move on the card, insiders being built; no guidance (ENG-121).
   assert.match(dialog, /nextSessionChange/)
   assert.match(dialog, /data-event-next-day/)
@@ -545,6 +541,8 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   inOrder(ai, ['id="ask"', 'id="brief"'], 'AI Research')
   // A visitor without a session is not shown a plan.
   assert.match(ai, /access\.isSignedIn \?/)
+  // Nor is every paid plan called Pro: the name comes from the one helper, and a plan that stopped says so.
+  assert.match(ai, /meta=\{access\.lapsed \? `\$\{planName\(access\.plan\)\}, not active` : planName\(access\.plan\)\}/)
 
   const methodology = readRepoFile('components/stocks/StockMethodologyResearch.tsx')
   inOrder(methodology, ['id="evidence"', 'id="relationships"', 'id="data"', 'id="coverage"', 'id="limits"', 'id="assets"', 'id="disclosures"'], 'Methodology')

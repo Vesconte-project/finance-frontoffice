@@ -301,7 +301,8 @@ npm run dev:local:reset -- --confirm-project=finance-local
 ```
 
 The startup command waits for PostgreSQL, synthetic bootstrap, Backend and worker
-before serving http://localhost:3000. Use `/dashboard/research/synthetic`. `FINANCE_REPOS_DIR`
+before serving http://localhost:3000. Use `/dashboard/research/synthetic`, signed in with an
+account that `research.ai` is open to; for any other it is a 404. `FINANCE_REPOS_DIR`
 selects the sibling root; `FINANCE_BACKEND_PORT` defaults to 18095;
 `FINANCE_POSTGRES_PORT` optionally publishes the DB on loopback. The launcher overrides
 Backend and research endpoints for local work and removes Cloudflare headers from

@@ -1,6 +1,7 @@
-import { CLAIM_CHECKS, ModelLabError, type GuardChecks } from './contract'
+import { CLAIM_CHECKS, ModelLabError, type GuardChecks, type HoldOutResults } from './contract'
 import { isGuardChecks } from './results'
 import { readJob, type Job } from './jobs'
+import { withTestPeriods } from './test-periods'
 
 /**
  * Models, their cards, the owner's proposal to Vesconte and the admins' review (plan
@@ -204,7 +205,7 @@ export type ModelHoldOut = Readonly<{
   status: HoldOutStatus
   opened: HoldOutAccess | null
   /** Sealed numbers, present once opened on this model. */
-  results: Readonly<{ tradingDays: number | null; metrics: Readonly<Record<string, number | null>> }> | null
+  results: Pick<HoldOutResults, 'tradingDays' | 'metrics' | 'testPeriods' | 'unavailable'> | null
   /** Only when opened on this model. */
   claims: readonly SealedClaim[] | null
 }>
@@ -232,7 +233,10 @@ function sealedResults(value: unknown): ModelHoldOut['results'] {
   if (value === null) return null
   if (!isRecord(value) || !(value.tradingDays === undefined || countOrNull(value.tradingDays)) || !isRecord(value.metrics)) fail()
   if (!Object.values(value.metrics).every(numOrNull)) fail()
-  return { tradingDays: (value.tradingDays as number | null | undefined) ?? null, metrics: value.metrics as Record<string, number | null> }
+  const { testPeriods, unavailable } = withTestPeriods(value) as Pick<HoldOutResults, 'testPeriods' | 'unavailable'>
+  // ENG-1570: absent from older backends.
+  const periods = testPeriods === undefined ? {} : { testPeriods, unavailable }
+  return { tradingDays: (value.tradingDays as number | null | undefined) ?? null, metrics: value.metrics as Record<string, number | null>, ...periods }
 }
 
 export function parseModelHoldOut(value: unknown): ModelHoldOut {

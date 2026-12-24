@@ -4,9 +4,10 @@ import { browserRead } from '@/lib/read-client'
 import AtlasHelp from './AtlasHelp'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { ATLAS_PICK_TICKER } from '@/lib/atlas-ticker-pick'
 import { CircleHelp, Info, Layers, Maximize2, Minus, Plus, Tags, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import {
   ATLAS_MAX_LEVEL,
   atlasOverviewPath,
@@ -97,7 +98,9 @@ import {
 import { STRIP_MEASURE_LABEL, cohesionDots, nameSourceLine, regionChanges, regionStrip, stripMeasures, topLinks, type StripMeasure } from '@/lib/atlas-panels'
 import { DENSITY_INVITE_ZOOM, atlasAuthHref, densityAt, densityLabelAt, densityText, ghostStrands, readAtlasView, signedOutZonePanel, squaresInView, withoutAtlasView, type AtlasView } from '@/lib/atlas-signed-out'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { useThemeInForce } from '@/components/theme/useThemeChoice'
 import { buttonClass } from '@/components/ui/Button'
+import { onThemeChange } from '@/lib/theme-store'
 import { drawAtlas, edgeKey, parseColor, type InfluenceLine, type Overlay, type Palette, type PathLine } from './atlas-canvas'
 import { formatDate } from './atlas-format'
 import { InfluenceCard, ThemeCard } from './AtlasCards'
@@ -122,6 +125,10 @@ import pro$ from './AtlasPro.module.css'
 type Selection = { kind: 'company'; symbol: string } | { kind: 'zone'; zoneId: string } | null
 
 type Detail = { level: number; lens: AtlasLens; area: Bounds; nodes: AtlasNode[]; lines: AtlasLine[] }
+
+const never = () => () => undefined
+const PANEL_IDLE: PanelState = { status: 'idle' }
+const PANEL_LOADING: PanelState = { status: 'loading' }
 
 type Sheet = 'help' | 'tools' | 'layers' | 'themes' | 'info' | 'notebook' | 'groups' | null
 
@@ -173,6 +180,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const lassoRef = useRef<AtlasPoint[] | null>(null)
   const frameRequest = useRef<number | null>(null)
   const paletteRef = useRef<Palette | null>(null)
+  // The region chips around the map are HTML coloured in the render, so they take the theme from React, not from the canvas palette.
+  const dark = useThemeInForce() === 'dark'
   const sheetButtons = useRef(new Map<Exclude<Sheet, null>, HTMLButtonElement | null>())
   const upsellAnchor = useRef<HTMLElement | null>(null)
   const measureRef = useRef<HTMLSpanElement>(null)
@@ -181,13 +190,14 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const [loadingArea, setLoadingArea] = useState(false)
   const [areaError, setAreaError] = useState(false)
   const [selection, setSelection] = useState<Selection>(null)
-  const [panel, setPanel] = useState<PanelState>({ status: 'idle' })
+  const [panelAnswer, setPanelAnswer] = useState<{ atlas: AtlasOverview; selection: Selection; path: string; attempt: number; panel: PanelState } | null>(null)
   const [panelAttempt, setPanelAttempt] = useState(0)
   const [hover, setHover] = useState<{ node: AtlasNode; x: number; y: number } | null>(null)
   const [hoverZone, setHoverZone] = useState<string | null>(null)
   const [zoneTip, setZoneTip] = useState<{ zoneId: string; x: number; y: number } | null>(null)
   // signed out: the density patch under the pointer (its band, said at the patch's centre), the searched company's region, and the invite
   const [densityTip, setDensityTip] = useState<{ zoneId: string; index: number; text: string; x: number; y: number } | null>(null)
+  const [inView, setInView] = useState<{ zoneId: string | null; patches: boolean }>({ zoneId: null, patches: false })
   const [inviteHidden, setInviteHidden] = useState(false)
   const [halo, setHalo] = useState<{ zoneId: string; symbol: string; start: number } | null>(null)
   // back from sign-up with a view: the company or region to reveal, once; `start` is null until its ball is on screen
@@ -207,7 +217,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const [week, setWeek] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [historyWanted, setHistoryWanted] = useState(false)
-  const framesRef = useRef<Array<WeekFrame | undefined>>([])
+  const [weekFrames, setWeekFrames] = useState<ReadonlyArray<WeekFrame | undefined>>([])
+  const historyRead = useRef(false)
   const [framesLoaded, setFramesLoaded] = useState(0)
   const [historyError, setHistoryError] = useState(false)
   const [movements, setMovements] = useState<Record<number, Remote<AtlasMovement>>>({})
@@ -254,6 +265,22 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   // Signed out, zooming loads nothing: the regions' density is already on the map, at every zoom.
   const hasDensity = useMemo(() => !signedIn && atlas.zones.some((zone) => zone.density.length > 0), [atlas.zones, signedIn])
 
+  // ------------------------------------------------------------ panel
+  // Signed out, a region's panel is all in the map already on the page: no call. The rest is read, by the effect below.
+  const localPanel = useMemo<PanelState | null>(() => {
+    if (!selection) return PANEL_IDLE
+    if (signedIn || selection.kind !== 'zone') return null
+    const data = signedOutZonePanel(atlas, selection.zoneId)
+    return data ? { status: 'zone', data } : { status: 'error' }
+  }, [atlas, selection, signedIn])
+  const panelPath = selection && !localPanel
+    ? `/api/atlas/${selection.kind === 'company' ? `companies/${encodeURIComponent(selection.symbol)}` : `zones/${encodeURIComponent(selection.zoneId)}`}${lens === 'total' && pro ? '?lens=total' : ''}`
+    : null
+  // An answer is shown only for what asked for it; until then the panel is loading.
+  const answered = panelAnswer !== null && panelAnswer.atlas === atlas && panelAnswer.selection === selection
+    && panelAnswer.path === panelPath && panelAnswer.attempt === panelAttempt
+  const panel = localPanel ?? (answered ? panelAnswer.panel : PANEL_LOADING)
+
   // ------------------------------------------------------------ weeks
   const [weeksRemote] = useAtlasJson(pro ? '/api/atlas/weeks' : null, parseWeeks)
   const weeks = useMemo(() => (weeksRemote.status === 'ok' ? weeksRemote.data.weeks : []), [weeksRemote])
@@ -263,10 +290,9 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
 
   // Earlier weeks load once the reader reaches for them, at full detail, each laid onto today's map.
   useEffect(() => {
-    if (!historyOn || !historyWanted || framesRef.current.length) return
+    if (!historyOn || !historyWanted || historyRead.current) return
     const controller = new AbortController()
     const signal = controller.signal
-    let complete = false
     const run = async () => {
       const today = await fetchAtlasJson(atlasOverviewPath(ATLAS_MAX_LEVEL), parseOverview, { signal })
       if (signal.aborted) return
@@ -276,7 +302,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       }
       const frames: Array<WeekFrame | undefined> = new Array(span + 1)
       frames[0] = todayFrame(weeks[0], today.data.nodes, today.data.zones)
-      framesRef.current = frames
+      setWeekFrames([...frames])
       setFramesLoaded(1)
       const reference = frames[0].positions
       const queue = Array.from({ length: span }, (_, index) => index + 1)
@@ -287,17 +313,18 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
           if (signal.aborted) return
           if (answer.status === 'ok') frames[k] = alignWeek(weeks[k], answer.data.nodes, answer.data.zones, reference) ?? undefined
           loaded += 1
+          setWeekFrames([...frames])
           setFramesLoaded(loaded)
         }
       }
       await Promise.all(Array.from({ length: WEEK_REQUESTS }, worker))
-      complete = !signal.aborted
+      if (!signal.aborted) historyRead.current = true
     }
     void run()
     return () => {
       controller.abort()
       // an interrupted load starts again from the beginning next time
-      if (!complete) framesRef.current = []
+      if (!historyRead.current) setWeekFrames([])
     }
   }, [historyOn, historyWanted, span, weeks])
 
@@ -402,10 +429,8 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   }, [bounds, loadedBySymbol, markMovement, markWeek, zonesById])
 
   const past = useMemo(() => {
-    if (shownWeek <= 0 || framesLoaded === 0) return null
-    return frameAt(framesRef.current, shownWeek)
-    // framesLoaded counts the frames as they arrive
-  }, [framesLoaded, shownWeek])
+    return shownWeek > 0 ? frameAt(weekFrames, shownWeek) : null
+  }, [shownWeek, weekFrames])
   const nodes = useMemo(() => (past
     ? past.nodes.filter((node) => node.level <= level || multi.has(node.symbol) || moverSymbols.has(node.symbol) || node.symbol === focusedSymbol)
     : todayNodes), [focusedSymbol, level, moverSymbols, multi, past, todayNodes])
@@ -478,11 +503,11 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       const paths: PathLine[] = []
       for (const symbol of movers) {
         if (symbol === selectedSymbol) continue
-        const points = pathOf(symbol, framesRef.current, shownWeek, positions.get(symbol) ?? null)
+        const points = pathOf(symbol, weekFrames, shownWeek, positions.get(symbol) ?? null)
         if (points.length) paths.push({ points, selected: false })
       }
       if (selectedSymbol) {
-        const points = pathOf(selectedSymbol, framesRef.current, shownWeek, positions.get(selectedSymbol) ?? null)
+        const points = pathOf(selectedSymbol, weekFrames, shownWeek, positions.get(selectedSymbol) ?? null)
         if (points.length) paths.push({ points, selected: true })
       }
       result.paths = paths
@@ -509,7 +534,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     return result
     // movementFor reads `movements`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [influenceRemote, loadedNodes, moverSymbols, multi, nodes, panel, panelMove, panelSpan, past, pro, residual, selectedSymbol, selectedZone, showFidelity, showInfluence, shownWeek, span, themeMembers, zonesById])
+  }, [influenceRemote, loadedNodes, moverSymbols, multi, nodes, panel, panelMove, panelSpan, past, pro, residual, selectedSymbol, selectedZone, showFidelity, showInfluence, shownWeek, span, themeMembers, weekFrames, zonesById])
 
   // Signed out: the selected company's ties as their split between regions, from its region's edge.
   const strands = useMemo(() => {
@@ -524,8 +549,16 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   const strongLinks = useMemo(() => (showStrongLinks ? topLinks(atlas.bundles) : []), [atlas.bundles, showStrongLinks])
 
   // ------------------------------------------------------------ drawing
+  // The latest drawing; listeners hold `schedule`, so they are not re-registered on every hover.
+  const drawRef = useRef<() => void>(null)
+  const schedule = useCallback(() => {
+    if (frameRequest.current !== null) return
+    frameRequest.current = requestAnimationFrame(() => {
+      frameRequest.current = null
+      drawRef.current?.()
+    })
+  }, [])
   const draw = useCallback(() => {
-    frameRequest.current = null
     const canvas = canvasRef.current
     const camera = cameraRef.current
     const viewport = viewportRef.current
@@ -597,19 +630,23 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       ghostStrands: strands,
       reveal,
     }, window.devicePixelRatio || 1)
-    if (animating && frameRequest.current === null) frameRequest.current = requestAnimationFrame(() => drawRef.current())
-  }, [atlas.bundles, atlas.marketCorrelation, bounds, densityTip, hover, hoverZone, hues, labelOf, lines, nodes, overlay, past, related, relatedEdges, selectedSymbol, selectedZone, sheet, shownHalo, showNames, signedIn, strands, strongLinks, zones])
+    if (animating) schedule()
+  }, [atlas.bundles, atlas.marketCorrelation, bounds, densityTip, hover, hoverZone, hues, labelOf, lines, nodes, overlay, past, related, relatedEdges, schedule, selectedSymbol, selectedZone, sheet, shownHalo, showNames, signedIn, strands, strongLinks, zones])
 
-  // The latest drawing; listeners hold this ref, so they are not re-registered on every hover.
-  const drawRef = useRef(draw)
-  const schedule = useCallback(() => {
-    if (frameRequest.current === null) frameRequest.current = requestAnimationFrame(() => drawRef.current())
-  }, [])
-
-  useEffect(() => {
+  // Before the resize below schedules the first frame, so that frame has something to draw.
+  useLayoutEffect(() => {
     drawRef.current = draw
     schedule()
   }, [draw, schedule])
+
+  // What the camera has in view, for a signed-out reader's invite and links. Only a change renders: a pan only draws.
+  const readView = useCallback(() => {
+    const camera = cameraRef.current
+    if (signedIn || !camera) return
+    const zoneId = zoneAt(atlas.zones, camera.cx, camera.cy)?.zoneId ?? null
+    const patches = viewportRef.current.width > 0 && squaresInView(atlas.zones, visibleBounds(camera, viewportRef.current)) > 0
+    setInView((current) => (current.zoneId === zoneId && current.patches === patches ? current : { zoneId, patches }))
+  }, [atlas.zones, signedIn])
 
   // size, fit and theme
   const fittedAtlas = useRef<AtlasOverview | null>(null)
@@ -649,37 +686,36 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
       fittedAtlas.current = atlas
       const fit = fitRef.current
       if (fit && cameraRef.current) setZoom(cameraRef.current.k / fit.k)
+      readView()
       schedule()
     }
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(frame)
     frame.querySelectorAll<HTMLElement>('[data-atlas-controls], [data-atlas-bottom], [data-atlas-band]').forEach((element) => observer.observe(element))
-    const scheme = window.matchMedia('(prefers-color-scheme: dark)')
-    const theme = () => {
+    const stopThemeWatch = onThemeChange(() => {
       paletteRef.current = null
       schedule()
-    }
-    scheme.addEventListener('change', theme)
-    const themeObserver = new MutationObserver(theme)
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] })
+    })
     return () => {
       observer.disconnect()
-      scheme.removeEventListener('change', theme)
-      themeObserver.disconnect()
+      stopThemeWatch()
     }
-  }, [atlas, bounds, pitch, schedule])
+  }, [atlas, bounds, pitch, readView, schedule])
 
   useEffect(() => () => {
     if (frameRequest.current !== null) cancelAnimationFrame(frameRequest.current)
+    // a cancelled frame is not on its way: mounted again, the map schedules a new one
+    frameRequest.current = null
   }, [])
 
   const setCamera = useCallback((camera: Camera) => {
     cameraRef.current = camera
     const fit = fitRef.current
     if (fit) setZoom(camera.k / fit.k)
+    readView()
     schedule()
-  }, [schedule])
+  }, [readView, schedule])
 
   // deeper levels, per area, signed in only
   useEffect(() => {
@@ -712,50 +748,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     }
   }, [atlas.lens, atlas.level, detail, level, signedIn, zoom])
 
-  // panel
-  useEffect(() => {
-    if (!selection) {
-      setPanel({ status: 'idle' })
-      return
-    }
-    if (!signedIn && selection.kind === 'zone') {
-      // Signed out, a region's panel is all in the map already on the page: no call.
-      const data = signedOutZonePanel(atlas, selection.zoneId)
-      setPanel(data ? { status: 'zone', data } : { status: 'error' })
-      return
-    }
-    const controller = new AbortController()
-    setPanel({ status: 'loading' })
-    const lensQuery = lens === 'total' && pro ? '?lens=total' : ''
-    const path = selection.kind === 'company'
-      ? `/api/atlas/companies/${encodeURIComponent(selection.symbol)}${lensQuery}`
-      : `/api/atlas/zones/${encodeURIComponent(selection.zoneId)}${lensQuery}`
-    browserRead(path, { signal: controller.signal })
-      .then(async (response) => {
-        const body: unknown = await response.json().catch(() => null)
-        if (response.status === 403) {
-          const reason = atlasDenial(body)
-          setPanel(reason ? { status: 'denied', reason } : { status: 'error' })
-          return
-        }
-        if (response.status === 429) {
-          setPanel({ status: 'limited', minutes: limitMinutes(response) })
-          return
-        }
-        if (selection.kind === 'company') {
-          const data = response.ok ? parseCompanyPanel(body) : null
-          setPanel(data ? { status: 'company', data } : { status: 'error' })
-        } else {
-          const data = response.ok ? parseZonePanel(body) : null
-          setPanel(data ? { status: 'zone', data } : { status: 'error' })
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPanel({ status: 'error' })
-      })
-    return () => controller.abort()
-  }, [atlas, selection, lens, pro, panelAttempt, signedIn])
-
   const focusOn = useCallback((x: number, y: number, minimumZoom: number) => {
     const camera = cameraRef.current
     const fit = fitRef.current
@@ -784,26 +776,55 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   // A company opened from search before its area loaded: once its panel answers, go there, once. Signed in
   // the panel gives its place and level; signed out only its region, which is lit whole, never a point in it.
   const travelledTo = useRef<string | null>(null)
-  useEffect(() => {
-    if (panel.status === 'idle') travelledTo.current = null
-    if (panel.status !== 'company' || travelledTo.current === panel.data.symbol) return
-    const data = panel.data
+  const travelTo = useEffectEvent((data: Extract<PanelState, { status: 'company' }>['data']) => {
+    if (travelledTo.current === data.symbol) return
     travelledTo.current = data.symbol
-    const loaded = loadedNodes.find((node) => node.symbol === data.symbol)
-    const place: AtlasPoint | null = loaded ? [loaded.x, loaded.y] : typeof data.x === 'number' && typeof data.y === 'number' ? [data.x, data.y] : null
-    if (loaded) return
-    if (signedIn && place) {
-      focusOn(place[0], place[1], LEVEL_ZOOM[Math.min(ATLAS_MAX_LEVEL, data.level ?? ATLAS_MAX_LEVEL)] + 0.2)
+    if (loadedNodes.some((node) => node.symbol === data.symbol)) return
+    if (signedIn) {
+      if (typeof data.x === 'number' && typeof data.y === 'number') focusOn(data.x, data.y, LEVEL_ZOOM[Math.min(ATLAS_MAX_LEVEL, data.level ?? ATLAS_MAX_LEVEL)] + 0.2)
       return
     }
-    if (signedIn) return
     // Signed out: fly to the whole region and light it. A region with no centre (too few companies to
     // draw) is not on the map: the panel answers alone.
     const zone = zonesById.get(data.zoneId)
     if (!zone || zone.x === null || zone.y === null) return
     focusOn(zone.x, zone.y, regionZoom(zone))
     setHalo({ zoneId: data.zoneId, symbol: data.symbol, start: performance.now() })
-  }, [focusOn, loadedNodes, panel, regionZoom, signedIn, zonesById])
+  })
+
+  // The details panel's read.
+  useEffect(() => {
+    if (!selection) travelledTo.current = null
+    if (!selection || panelPath === null) return
+    const controller = new AbortController()
+    const answer = (next: PanelState) => {
+      if (controller.signal.aborted) return
+      setPanelAnswer({ atlas, selection, path: panelPath, attempt: panelAttempt, panel: next })
+      if (next.status === 'company') travelTo(next.data)
+    }
+    browserRead(panelPath, { signal: controller.signal })
+      .then(async (response) => {
+        const body: unknown = await response.json().catch(() => null)
+        if (response.status === 403) {
+          const reason = atlasDenial(body)
+          answer(reason ? { status: 'denied', reason } : { status: 'error' })
+          return
+        }
+        if (response.status === 429) {
+          answer({ status: 'limited', minutes: limitMinutes(response) })
+          return
+        }
+        if (selection.kind === 'company') {
+          const data = response.ok ? parseCompanyPanel(body) : null
+          answer(data ? { status: 'company', data } : { status: 'error' })
+        } else {
+          const data = response.ok ? parseZonePanel(body) : null
+          answer(data ? { status: 'zone', data } : { status: 'error' })
+        }
+      })
+      .catch(() => answer({ status: 'error' }))
+    return () => controller.abort()
+  }, [atlas, panelAttempt, panelPath, selection])
 
   // Back from sign-up on a company: the reveal starts once its ball is on screen (its level's area loaded).
   useEffect(() => {
@@ -1150,38 +1171,45 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
   // Back from sign-up (or a shared link) with `?c=` or `?z=`: open the same company or region, once. Signed
   // in, the reveal plays: the patches the reader saw condense into the real balls, then its ties draw out. Reduced
   // motion shows the result. The view leaves the address, so a reload does not play it again.
-  const viewRead = useRef(false)
-  const openView = useRef<(view: { company: string | null; zone: string | null }) => void>(() => undefined)
-  openView.current = (view) => {
-    const animate = signedIn && !reducedMotion()
-    if (view.company) {
-      revealRef.current = animate ? { symbol: view.company, start: null, asked: performance.now() } : null
-      selectSymbol(view.company)
-      schedule()
-      return
-    }
-    const zone = view.zone ? zonesById.get(view.zone) : undefined
-    if (!zone) return
-    revealRef.current = animate ? { symbol: null, start: performance.now(), asked: performance.now() } : null
-    selectZone(zone)
-    schedule()
+  // The server does not read the view, so it is read here, after hydration: the selection while rendering, the
+  // move once the map has its size.
+  const searchParams = useSearchParams()
+  const inBrowser = useSyncExternalStore(never, () => true, () => false)
+  const [viewAsked, setViewAsked] = useState<ReturnType<typeof readAtlasView> | null>(null)
+  if (inBrowser && viewAsked === null) {
+    // the router's address: arriving by a link, the window's own is still the last page's during this render
+    const view = readAtlasView(searchParams?.toString() ?? '')
+    setViewAsked(view)
+    if (view.company) setSelection({ kind: 'company', symbol: view.company })
+    else if (view.zone && zonesById.has(view.zone)) setSelection({ kind: 'zone', zoneId: view.zone })
   }
+  const goToView = useEffectEvent((view: ReturnType<typeof readAtlasView>) => {
+    const node = view.company ? loadedBySymbol.get(view.company) : undefined
+    const zone = !view.company && view.zone ? zonesById.get(view.zone) : undefined
+    if (!view.company && !zone) return
+    const now = performance.now()
+    if (signedIn && !reducedMotion()) revealRef.current = { symbol: view.company, start: view.company ? null : now, asked: now }
+    if (node) focusOn(node.x, node.y, LEVEL_ZOOM[node.level] + 0.2)
+    else if (zone && zone.x !== null && zone.y !== null) focusOn(zone.x, zone.y, 1)
+    schedule()
+  })
+  const viewRead = useRef(false)
   useEffect(() => {
     if (viewRead.current) return
     viewRead.current = true
-    const { search, pathname, hash } = window.location
-    const view = readAtlasView(search)
-    if (!view.company && !view.zone) return
-    window.history.replaceState(window.history.state, '', `${pathname}${withoutAtlasView(search)}${hash}`)
-    openView.current(view)
+    goToView(readAtlasView(window.location.search))
   }, [])
+  useEffect(() => {
+    if (!viewAsked?.company && !viewAsked?.zone) return
+    const { search, pathname, hash } = window.location
+    window.history.replaceState(window.history.state, '', `${pathname}${withoutAtlasView(search)}${hash}`)
+  }, [viewAsked])
 
   // The site search picks a company here instead of opening its page (lib/atlas-ticker-pick).
-  const pickRef = useRef(selectSymbol)
-  pickRef.current = selectSymbol
+  const pickSymbol = useEffectEvent(selectSymbol)
   useEffect(() => {
     const onPick = (event: Event) => {
-      if (event instanceof CustomEvent && typeof event.detail === 'string') pickRef.current(event.detail)
+      if (event instanceof CustomEvent && typeof event.detail === 'string') pickSymbol(event.detail)
     }
     window.addEventListener(ATLAS_PICK_TICKER, onPick)
     return () => window.removeEventListener(ATLAS_PICK_TICKER, onPick)
@@ -1455,7 +1483,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
             strongLinks={showStrongLinks}
             onStrongLinks={setShowStrongLinks}
             linksList={(
-              <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={paletteRef.current?.dark ?? false} limit={15} onZone={selectZone}
+              <StrongestLinks bundles={atlas.bundles} zones={atlas.zones} hues={hues} dark={dark} limit={15} onZone={selectZone}
                 onHoverZone={(zoneId) => setHoverZone((current) => (current === zoneId ? current : zoneId))} />
             )}
             influence={influenceRemote}
@@ -1541,7 +1569,6 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     </ul>
   ) : null
   const strip = regionStrip(atlas.zones, stripBy === 'changed' && !pro ? 'companies' : stripBy, changes)
-  const dark = paletteRef.current?.dark ?? false
   // Size by: every measure the week carries for this reader; Pro's changes are locked for the others.
   const sizeBy = measures.length > 1 ? (
     <span ref={measureRef} style={{ display: 'contents' }}>
@@ -1579,12 +1606,10 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
     />
   )
   // What a sign-up from here reopens: the company or region in focus, else the patch or region in view.
-  const camera = cameraRef.current
-  const viewZone = densityTip?.zoneId ?? (camera ? zoneAt(zones, camera.cx, camera.cy)?.zoneId : undefined) ?? null
+  const viewZone = densityTip?.zoneId ?? inView.zoneId
   const authView: AtlasView = selectedSymbol ? { company: selectedSymbol } : { zone: selectedZone ?? viewZone }
   // Signed out, zoomed in where a free account would show more companies, with density patches in view.
-  const patchesInView = hasDensity && camera && viewportRef.current.width ? squaresInView(zones, visibleBounds(camera, viewportRef.current)) : 0
-  const invite = hasDensity && zoom >= DENSITY_INVITE_ZOOM - 0.25 && patchesInView > 0 && !inviteHidden
+  const invite = hasDensity && zoom >= DENSITY_INVITE_ZOOM - 0.25 && inView.patches && !inviteHidden
 
   return (
     <div className={styles.shell} data-atlas-root="">
@@ -1811,7 +1836,7 @@ export default function AtlasExplorer({ initial }: { initial: AtlasOverview }) {
                 if (zone) selectZone(zone)
               }}
               hues={hues}
-              dark={paletteRef.current?.dark ?? false}
+              dark={dark}
               maxReach={atlas.reachMax ?? maxReach}
               regionFacts={(zoneId) => ({ dots: dots.get(zoneId) ?? null, change: changes?.get(zoneId) ?? (changes ? { joined: 0, left: 0 } : null) })}
             />

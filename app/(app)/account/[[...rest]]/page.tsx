@@ -1,22 +1,28 @@
 import type { Metadata } from 'next'
-import AccountPlanPage from '@/components/account/AccountPlanPage'
-import AccountView from '@/components/account/AccountView'
-import { loadAccountPlan } from '@/lib/account-plan'
+import { notFound, redirect } from 'next/navigation'
+import { accountAddress, accountTitle } from '@/lib/account/address'
+import { sectionHref } from '@/lib/account/model'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Account',
-  robots: { index: false, follow: false },
+type Props = { params: Promise<{ rest?: string[] }> }
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const section = accountAddress((await params).rest)?.section ?? 'overview'
+  return {
+    title: accountTitle(section),
+    robots: { index: false, follow: false },
+  }
 }
 
 /*
- * One route for every account page. Clerk's <UserProfile /> is mounted here with
- * path routing, so /account is the profile, /account/security its security page,
- * and /account/plan the Vesconte plan page added as a custom page. The proxy
+ * One route for every section of the account page, which the layout above draws
+ * (`app/(app)/account/layout.tsx`); this decides only whether the address is one. The proxy
  * protects the route; a signed-out reader is sent to sign in.
  */
-export default async function AccountPage() {
-  const plan = await loadAccountPlan()
-  return <AccountView plan={plan.ok ? plan.plan : null} planPage={<AccountPlanPage plan={plan} />} />
+export default async function AccountRoute({ params }: Props) {
+  const address = accountAddress((await params).rest)
+  if (!address) notFound()
+  if (address.moved) redirect(sectionHref('/account', address.section))
+  return null
 }

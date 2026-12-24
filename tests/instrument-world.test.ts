@@ -1,26 +1,28 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import test from 'node:test'
-import ts from 'typescript'
-import { expectedPath } from '../lib/qa/instruments/banks'
-import * as centralBank from '../lib/qa/instruments/central-bank'
-import * as commodity from '../lib/qa/instruments/commodity'
-import { COMPANIES, PLACES, SECTORS } from '../lib/qa/instruments/companies'
-import * as country from '../lib/qa/instruments/country'
-import { countriesView, countryFigures } from '../lib/qa/instruments/countries'
-import * as credit from '../lib/qa/instruments/credit'
-import * as crypto from '../lib/qa/instruments/crypto'
-import * as currency from '../lib/qa/instruments/currency'
-import * as fund from '../lib/qa/instruments/fund'
-import * as bondFund from '../lib/qa/instruments/fund-bond'
-import * as indexFund from '../lib/qa/instruments/index-fund'
-import { besideMarket, FUND_PRICE, marketIn } from '../lib/qa/instruments/markets'
-import * as macro from '../lib/qa/instruments/macro'
-import { OPEN_BOARDS } from '../lib/qa/instruments/board'
-import * as gallery from '../lib/qa/instruments/shell'
-import { SEARCH_BOARD_ROWS } from '../lib/qa/instruments/search'
-import * as yields from '../lib/qa/instruments/yields'
+import { expectedPath } from '../lib/instruments/examples/banks'
+import * as centralBank from '../lib/instruments/examples/central-bank'
+import * as commodity from '../lib/instruments/examples/commodity'
+import { COMPANIES, PLACES, SECTORS } from '../lib/instruments/examples/companies'
+import * as country from '../lib/instruments/examples/country'
+import { countriesView, countryFigures } from '../lib/instruments/examples/countries'
+import * as credit from '../lib/instruments/examples/credit'
+import * as crypto from '../lib/instruments/examples/crypto'
+import * as currency from '../lib/instruments/examples/currency'
+import * as fund from '../lib/instruments/examples/fund'
+import * as bondFund from '../lib/instruments/examples/fund-bond'
+import * as indexFund from '../lib/instruments/examples/index-fund'
+import { besideMarket, FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
+import * as macro from '../lib/instruments/examples/macro'
+import { OPEN_PAGES } from '../lib/instruments/examples/open'
+import * as gallery from '../lib/instruments/examples/shell'
+import { EXAMPLE_ROWS } from '../lib/instruments/examples/search'
+import * as yields from '../lib/instruments/examples/yields'
+import type { PageKind } from '../lib/instruments/href'
+import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
+import { surfaceOf } from '../lib/surfaces'
+import { examplePages } from './fixtures/example-pages'
+import { OTHER_ROWS } from './fixtures/search-rows'
 
 /** The example pages describe one world: what two of them say about the same thing must agree. */
 
@@ -54,43 +56,34 @@ for (const [page, value] of Object.entries(PAGES)) {
   walk(value)
 }
 
-/** The boards in the files that draw them, by kind and slug, with their tabs. */
-function boardsDrawn(): Record<string, Record<string, readonly string[]>> {
-  const folder = path.join(process.cwd(), 'app/(app)/qa/instruments/boards')
-  const parse = (file: string) => ts.createSourceFile(file, readFileSync(path.join(folder, file), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  const nameOf = (node: ts.ObjectLiteralElementLike) => (node.name && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) ? node.name.text : '')
-  const objectIn = (source: ts.Node, wanted: (parent: ts.Node) => boolean): ts.ObjectLiteralExpression[] => {
-    const found: ts.ObjectLiteralExpression[] = []
-    const visit = (node: ts.Node) => { if (ts.isObjectLiteralExpression(node) && wanted(node.parent)) found.push(node); ts.forEachChild(node, visit) }
-    visit(source)
-    return found
-  }
-  const isNamed = (name: string) => (parent: ts.Node) => (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) && parent.name.getText().replace(/'/g, '') === name
-  const index = parse('index.ts'), files = new Map<string, string>()
-  index.forEachChild((node) => { if (ts.isImportDeclaration(node) && node.importClause?.name) files.set(node.importClause.name.text, `${(node.moduleSpecifier as ts.StringLiteral).text.slice(2)}.tsx`) })
-  return Object.fromEntries(objectIn(index, isNamed('BOARDS'))[0].properties.map((kind) => {
-    const source = parse(files.get(ts.isPropertyAssignment(kind) ? kind.initializer.getText() : nameOf(kind))!)
-    return [nameOf(kind), Object.fromEntries(objectIn(source, isNamed('boards'))[0].properties.map((board) => {
-      const own = objectIn(board, isNamed('tabs')), tabs = own.length ? own : objectIn(source, isNamed('tabs'))
-      return [nameOf(board), tabs.flatMap((list) => list.properties.map(nameOf))]
-    }))]
-  }))
+/** The instrument an address opens. A fund stands at its ticker, which companies share: the caller asks whether it is one. */
+function instrumentAt(href: string): { kind: PageKind; slug: string; tab?: string } | null {
+  const [place, slug, tab] = new URL(href, 'https://example.com').pathname.slice(1).split('/')
+  const kind = (Object.keys(OPEN_PAGES) as PageKind[]).find((key) => INSTRUMENT_KINDS[key].basePath === `/${place}`)
+  return kind && slug ? { kind, slug: kind === 'fund' ? slug.toLowerCase() : slug, tab } : null
 }
 
-test('the list of boards is the boards that exist, and every link between them opens', () => {
-  const drawn = boardsDrawn()
-  assert.deepEqual(Object.fromEntries(Object.entries(drawn).map(([kind, boards]) => [kind, Object.keys(boards).sort()])), Object.fromEntries(Object.entries(OPEN_BOARDS).map(([kind, slugs]) => [kind, [...slugs].sort()])))
+test('a link on an example page opens a page that exists, on a tab it draws', () => {
+  const drawn = examplePages(), kinds = Object.keys(OPEN_PAGES) as PageKind[]
+  for (const kind of kinds) {
+    const { pages = {}, onlyExamples = false } = drawn[kind] ?? {}
+    // Every example page can be linked to. A page in the list that is no example is a real one, so its kind reads more than its examples.
+    for (const slug of Object.keys(pages)) assert.ok(OPEN_PAGES[kind].includes(slug), `${kind}/${slug} is drawn and no page links to it`)
+    if (onlyExamples) assert.deepEqual([...OPEN_PAGES[kind]].sort(), Object.keys(pages).sort(), kind)
+  }
   let links = 0
   for (const { page, node } of NODES) {
-    if (typeof node.href !== 'string' || !node.href.startsWith('/qa/')) continue
+    if (typeof node.href !== 'string') continue
     links += 1
-    const [, , place, kind, slug, tab] = new URL(node.href, 'https://example.com').pathname.split('/')
-    assert.equal(place, 'instruments', `${page}: ${node.href}`)
-    if (kind === 'countries') continue
-    assert.ok(drawn[kind]?.[slug], `${page} links to ${node.href}, which does not exist`)
-    if (tab) assert.ok(drawn[kind][slug].includes(tab), `${page} links to ${node.href}, a tab that does not open`)
+    assert.equal(surfaceOf(node.href), 'public', `${page}: ${node.href}`)
+    const at = instrumentAt(node.href)
+    if (!at) continue
+    // An invented company has no page, so its name is never a link.
+    assert.ok(OPEN_PAGES[at.kind].includes(at.slug), `${page} links to ${node.href}, which does not exist`)
+    const tabs = drawn[at.kind]?.pages[at.slug] ?? INSTRUMENT_KINDS[at.kind].tabs.map(({ key }) => key)
+    if (at.tab) assert.ok(tabs.includes(at.tab), `${page} links to ${node.href}, a tab that does not open`)
   }
-  assert.ok(links > 100)
+  assert.ok(links > 100, String(links))
 })
 
 /* ---------- Companies and funds ---------- */
@@ -106,8 +99,7 @@ for (const word of ['Norway', 'Australia', 'Chile']) COUNTRY_WORDS[word] = word
 
 /** The company or fund a node names. A bond, a mine or a payment is named after one, and is not one. */
 function companyIn({ node }: { node: Entry }): { code: string; name: string } | null {
-  const href = typeof node.href === 'string' ? /^\/stocks\/([A-Z0-9]+)/.exec(node.href)?.[1] : undefined
-  const code = href ?? (typeof node.code === 'string' && /^QA[A-Z0-9]*$/.test(node.code) ? node.code : undefined)
+  const code = [node.code, node.key].find((word): word is string => typeof word === 'string' && /^QA[A-Z0-9]*$/.test(word))
   const name = typeof node.name === 'string' ? node.name : typeof node.company === 'string' ? node.company : undefined
   if (!code || !name?.startsWith('Qa ') || / \d[\d.]*%/.test(name)) return null
   if (typeof node.basis === 'string' && /being built|planned/.test(node.basis)) return null
@@ -163,15 +155,15 @@ test('the search and the pages call one thing by one name', () => {
     const found = companyIn(entry), { node, page } = entry
     if (found) say(found.code, found.name, page)
     if (typeof node.name !== 'string') continue
-    const [, kind, slug] = typeof node.href === 'string' ? /^\/qa\/instruments\/([a-z-]+)\/([a-z0-9-]+)$/.exec(node.href) ?? [] : []
-    if (kind && kind === node.kind && kind !== 'fund') say(`${kind}:${slug}`, node.name, page)
+    const at = typeof node.href === 'string' ? instrumentAt(node.href) : null
+    if (at && !at.tab && at.kind === node.kind && at.kind !== 'fund') say(`${at.kind}:${at.slug}`, node.name, page)
   }
   for (const [id, identity] of [['macro:us-inflation', macro.INFLATION_IDENTITY], ['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY], ['fund', fund.QAWLD.identity]] as const) say(id === 'fund' ? 'QAWLD' : id, identity.name, 'its page')
-  for (const { kind, id } of SEARCH_BOARD_ROWS) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
+  for (const { kind, id } of [...EXAMPLE_ROWS, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
   let compared = 0
   const wrong: string[] = []
-  for (const row of SEARCH_BOARD_ROWS) {
-    for (const [name, page] of pageNames.get(row.symbol?.split('.')[0] ?? row.id) ?? []) { compared += 1; if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`) }
+  for (const row of [...EXAMPLE_ROWS, ...OTHER_ROWS]) {
+    for (const [name, page] of pageNames.get(row.id) ?? []) { compared += 1; if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`) }
   }
   assert.ok(compared > 20, String(compared))
   assert.deepEqual(wrong, [])
@@ -277,7 +269,7 @@ test('the same day has the same date and the same forecast', () => {
   const next = new Map<string, Set<string>>(), forecast = new Map<string, Set<string>>()
   for (const { node } of NODES) {
     if (typeof node.date !== 'string' || typeof node.href !== 'string' || node.date <= '2026-12-18' || node.date > '2027-02-10' || node.date.length !== 10) continue
-    const what = /macro\/us-inflation|central-bank\/federal-reserve/.exec(node.href)?.[0]
+    const what = /economy\/us-inflation|central-banks\/federal-reserve/.exec(node.href)?.[0]
     if (!what) continue
     next.set(what, (next.get(what) ?? new Set()).add(node.date))
     for (const fact of (node.facts ?? []) as { label: string; value: string }[]) forecast.set(`${what} ${fact.label}`, (forecast.get(`${what} ${fact.label}`) ?? new Set()).add(fact.value))

@@ -12,8 +12,11 @@ import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import type { Candidate } from '@/lib/model-lab/models'
 import { isUuid } from '@/lib/model-lab/validate'
 import { cn } from '@/lib/utils'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Candidate' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/review/[id]', { title: 'Candidate' })
+}
 export const dynamic = 'force-dynamic'
 
 const n = (x: number) => x.toLocaleString('en-US')
@@ -62,8 +65,8 @@ function Panel({ title, children, aside }: { title: string; children: React.Reac
 export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const back = { href: labHref.review(), label: LAB_NAV.review }
-  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   const { source, viewer } = await labContext()
+  if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
   if (viewer.role !== 'admin') return <Problem error={new ModelLabError('forbidden')} />
   const review = await load(() => source.adminCandidate(id))
   if (!review.ok) return <Problem error={review.error} back={back} />

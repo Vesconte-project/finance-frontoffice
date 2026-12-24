@@ -83,7 +83,9 @@ import {
   stepIndex,
   stepOfCompared,
   stepSearch,
+  trainedFamilies,
   universePhrase,
+  whoOfFamilies,
   type ComposerStep,
   type SentenceField,
 } from '@/lib/model-lab/composer-steps'
@@ -156,7 +158,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const step = parseStep(search.get('step'))
   const viewer = useMemo(() => ({ plan }), [plan])
   // The worker runs a list of tickers (`picks`); every universe kind resolves to one.
-  const [sentence, setSentence] = useState<ThesisSentence>(() => ({ ...initial.sentence, universe: 'picks' }))
+  const [picked, setSentence] = useState<ThesisSentence>(() => ({ ...initial.sentence, universe: 'picks' }))
   const [assets, setAssets] = useState<string[]>([...initial.assets])
   const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
   const [ruleRef, setRuleRef] = useState('')
@@ -167,7 +169,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [rigor, setRigor] = useState<Rigor>(again?.rigor ?? 'standard')
   const [values, setValues] = useState<Record<string, ParamValue[]>>(() => (again ? copyValues(again.values) : initialValues(capabilities)))
   const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(again ? Object.keys(again.values).filter((id) => (again.values[id]?.length ?? 0) > 1) : []))
-  const [families, setFamilies] = useState<string[]>(() => (again ? [...again.families] : initialFamilies(capabilities)))
+  const [families, setFamilies] = useState<string[]>(() => trainedFamilies(initial.sentence.who, again ? again.families : initialFamilies(capabilities)))
+  // The platform trains on the family of `who` whatever the draft's families say: a family removed here leaves both.
+  const sentence = useMemo<ThesisSentence>(() => ({ ...picked, who: whoOfFamilies(initial.sentence.who, families) }), [picked, initial.sentence.who, families])
   const [holdout, setHoldout] = useState<number | null>(again?.holdout?.months ?? null)
   /** ENG-833: the benchmark ticker's symbol; kept while another benchmark is chosen, sent only with `ticker`. */
   const [benchmarkSymbol, setBenchmarkSymbol] = useState<string | null>(again?.benchmarkSymbol ?? null)
@@ -244,7 +248,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   useShareResolvedDataset(resolved?.dataset ?? null)
   // "A ticker" with no symbol yet: the platform refuses the draft, so nothing is priced until one is picked.
   const symbolNeeded = sentence.benchmark === 'ticker' && benchmarkSymbol === null
-  const quoteNeeded = !free && !noStocks && !held && !symbolNeeded
+  // With no family chosen there is no draft to send: the platform would train on the family of `who`.
+  const familyNeeded = reuse === null && families.length === 0
+  const quoteNeeded = !free && !noStocks && !held && !symbolNeeded && !familyNeeded
 
   const draft: SearchDraft = useMemo(
     () => ({
@@ -499,6 +505,11 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       input.scrollIntoView({ block: 'center', behavior: 'smooth' })
       focusWhenEnabled(input)
     })
+  }
+
+  /** "Add a family": the Features step, on the first family that can be picked. */
+  function focusFamilies() {
+    go('features', () => document.querySelector<HTMLButtonElement>('[data-families] button[data-family]')?.focus())
   }
 
   function focusStocks() {
@@ -1093,6 +1104,12 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 Pick the benchmark ticker
                 <button type="button" onClick={focusSymbol} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Pick a ticker</button>
               </p>
+            ) : familyNeeded ? (
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" id={statusId} data-composer-status="family-needed">
+                <FindingMark severity="block" size="sm" />
+                Features needed
+                <button type="button" onClick={focusFamilies} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a family</button>
+              </p>
             ) : shownState === 'failed' ? (
               <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
             ) : (
@@ -1207,10 +1224,10 @@ const MODEL_WORD: Readonly<Record<string, string>> = {
   gbm: 'gradient-boosting',
 }
 
-/** "momentum, volatility and liquidity"; with no family the run reads its base columns only. */
+/** "momentum, volatility and liquidity"; "my" features until a family is chosen, as the stocks read "my stocks". */
 function familiesText(families: readonly string[]): string {
   const words = families.map((f) => f.toLowerCase())
-  if (words.length === 0) return 'price-only'
+  if (words.length === 0) return 'my'
   return words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 }
 

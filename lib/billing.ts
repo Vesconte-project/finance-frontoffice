@@ -1,12 +1,22 @@
 import 'server-only'
-import { platformAccess, type PlatformAccess } from './platform-server'
+import { isProAccess, planLapsed, planOf } from './account/plan-model'
+import type { PlanKey } from './account/model'
+import { platformAccess } from './platform-server'
 
-export type BillingPlan = 'free' | 'pro'
+// One reading of "Pro" for the server and the browser: lib/account/plan-model.ts.
+export { isProAccess } from './account/plan-model'
+
+/** The plan the account page names. Null: paid, and no name for it is served. */
+export type BillingPlan = PlanKey | null
 
 export type ViewerAccess = {
   userId: string | null
   isSignedIn: boolean
+  /** A name to show. It outlives the subscription, so nothing opens on it: read `isPro`. */
   plan: BillingPlan
+  /** A paid plan that opens nothing now. */
+  lapsed: boolean
+  /** Paid features are open now. */
   isPro: boolean
 }
 
@@ -14,6 +24,7 @@ const DEFAULT_ACCESS: ViewerAccess = {
   userId: null,
   isSignedIn: false,
   plan: 'free',
+  lapsed: false,
   isPro: false,
 }
 
@@ -24,11 +35,6 @@ export async function getViewerAccess(options: { publicPage?: boolean } = {}): P
   const state = await auth()
   if (!state.userId) return DEFAULT_ACCESS
   const { access } = await platformAccess()
-  const isPro = isProAccess(access)
-  return { userId: state.userId, isSignedIn: true, plan: isPro ? 'pro' : 'free', isPro }
-}
-
-/** The site's one reading of "Pro" from the account's access, shared with the account page. */
-export function isProAccess(access: Pick<PlatformAccess, 'features'>): boolean {
-  return access.features['research.ai']?.allowed === true
+  const plan = planOf(access)
+  return { userId: state.userId, isSignedIn: true, plan: plan.key, lapsed: planLapsed(plan), isPro: isProAccess(access) }
 }

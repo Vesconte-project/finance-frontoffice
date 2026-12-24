@@ -71,8 +71,10 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
 
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'private, no-store')
-    assert.equal(response.headers.get('etag'), '"ticker-index-v1"')
-    assert.deepEqual(payload.items.map((item: { symbol: string }) => item.symbol), ['GME'])
+    // The backend's etag, marked with the example rows the site added (lib/instruments/examples/search.ts).
+    const etag = response.headers.get('etag')
+    assert.match(etag ?? '', /^"ticker-index-v1\+[0-9a-f]{8}"$/)
+    assert.deepEqual(payload.items.filter((item: { example?: true }) => !item.example).map((item: { symbol: string }) => item.symbol), ['GME'])
     assert.equal(requestedUrl, 'https://backend.example.test/v1/tickers/index')
     assert.ok(requestedHeaders)
     assert.equal(requestedHeaders.get('accept'), 'application/json')
@@ -80,7 +82,9 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
     assert.equal(requestedHeaders.get('Authorization'), null)
     assert.equal(requestedHeaders.get('CF-Access-Client-Id'), 'cf-client-id')
     assert.equal(requestedHeaders.get('CF-Access-Client-Secret'), 'cf-client-secret')
-    assert.equal(requestedHeaders.get('If-None-Match'), '"previous"')
+    assert.equal(requestedHeaders.get('If-None-Match'), null, 'a copy without these rows is not one to confirm')
+    await GET(new Request('https://site.example.test/api/tickers/index', { headers: { 'if-none-match': etag! } }))
+    assert.equal(requestedHeaders.get('If-None-Match'), '"ticker-index-v1"')
   } finally {
     globalThis.fetch = originalFetch
     restoreEnv()
@@ -168,7 +172,7 @@ test('ticker index revalidation cannot make a public cached response bypass admi
         headers: { 'if-none-match': '"catalogue"' },
       }))
       assert.equal(response.status, 304)
-      assert.equal(response.headers.get('etag'), '"catalogue"')
+      assert.match(response.headers.get('etag') ?? '', /^"catalogue\+[0-9a-f]{8}"$/)
       assert.equal(response.headers.get('cache-control'), 'private, no-store')
     }
     assert.equal(requests, 2)

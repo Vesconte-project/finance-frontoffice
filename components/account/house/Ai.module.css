@@ -1,0 +1,593 @@
+/*
+ * One wire, and Vesconte in the middle of it. On a wide panel it runs across, with each side's words
+ * over its own end; on a phone it runs down, and its ends peel off it as the plan's lines do.
+ */
+/* The width where it stops running across is written in this box's own letters, and a wire that
+   holds rows needs a wider one. */
+.wire {
+  container: wire / inline-size;
+  min-width: 0;
+  font-size: 1rem;
+}
+
+.wire[data-ready] {
+  font-size: 1.75rem;
+}
+
+.ai {
+  --end: 60px;
+  --hub: 92px;
+  display: grid;
+  height: 100%;
+  grid-template-columns: auto minmax(5rem, 1fr) var(--hub) minmax(5rem, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.wire[data-ready] .ai {
+  --end: 68px;
+  --hub: 64px;
+  --right: 25.5rem;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: var(--right) minmax(6rem, 1fr) var(--hub) minmax(6rem, 1fr) var(--right);
+}
+
+/* Before there is a row to read, the wire is what the panel shows and the words stand under it. */
+.head {
+  grid-row: 2;
+  min-width: 0;
+}
+
+.wire[data-ready] .head {
+  grid-row: 1;
+}
+
+.appHead {
+  grid-column: 1 / 3;
+  max-width: 23rem;
+}
+
+.keyHead {
+  grid-column: 4 / 6;
+  max-width: 25rem;
+}
+
+.wire[data-ready] .keyHead {
+  grid-column: 5;
+}
+
+.head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.375rem;
+}
+
+.head p {
+  margin: 4px 0 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  text-wrap: pretty;
+}
+
+.add {
+  margin-top: 12px;
+}
+
+/* ---------- The ends ---------- */
+
+.side {
+  grid-row: 1;
+  align-self: center;
+  min-width: 0;
+  margin: 18px 0 26px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Before there is a row to read, the drawing opens to the height the panel has beside its neighbour. */
+.wire:not([data-ready]) :is(.side, .strands) {
+  height: min(100% - 44px, 17.5rem);
+}
+
+.wire:not([data-ready]) .side {
+  display: grid;
+  grid-auto-rows: minmax(var(--end), 1fr);
+}
+
+.apps {
+  grid-column: 1;
+}
+
+.keys {
+  grid-column: 5;
+}
+
+.end {
+  position: relative;
+  display: flex;
+  min-height: var(--end);
+  align-items: center;
+  gap: 12px;
+}
+
+.wire[data-ready] .end {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.named {
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.wire[data-ready] .keyHead,
+.keys .end {
+  padding-left: 18px;
+}
+
+.apps .end {
+  padding-right: 14px;
+}
+
+.wire[data-ready] .apps .end {
+  padding-right: 20px;
+}
+
+.peel {
+  display: none;
+}
+
+.apart::before {
+  content: '';
+  display: inline-block;
+  width: 1px;
+  height: 0.75em;
+  margin: 0 8px;
+  background: var(--line-strong);
+}
+
+.provider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.verbs {
+  display: inline-flex;
+  gap: 16px;
+}
+
+/* ---------- The wire ---------- */
+
+.strands {
+  position: relative;
+  grid-row: 1;
+  align-self: center;
+  height: calc(var(--ends) * var(--end));
+  min-height: calc(var(--ends) * var(--end));
+  margin: 18px 0 26px;
+}
+
+.strands[data-side='app'] {
+  grid-column: 2;
+}
+
+.strands[data-side='key'] {
+  grid-column: 4;
+}
+
+.strands > svg:first-child {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.strands path,
+.peel path {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-dasharray: 0.1 5;
+  stroke-linecap: round;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.strands [data-wire='on'],
+.end[data-wire='on'] .peel path {
+  stroke: var(--text);
+  stroke-dasharray: none;
+}
+
+.strands [data-wire='off'],
+.end[data-wire='off'] .peel path {
+  stroke-dasharray: 6 6;
+  stroke-linecap: butt;
+}
+
+/* The way the asking goes: into Vesconte, then out to each provider. */
+.arrow {
+  position: absolute;
+  top: calc(50% - 7px);
+  width: 9px;
+  height: 14px;
+  fill: none;
+  stroke: var(--text);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.hub > .arrow {
+  right: calc(100% + 2px);
+}
+
+.keys .arrow {
+  left: 0;
+}
+
+.apps .arrow {
+  display: none;
+}
+
+/* ---------- Vesconte, and what goes each way ---------- */
+
+.hub {
+  position: relative;
+  grid-row: 1;
+  grid-column: 3;
+  align-self: center;
+  height: var(--hub);
+  margin: 18px 0 26px;
+}
+
+.wire[data-ready] :is(.side, .strands, .hub) {
+  grid-row: 2;
+}
+
+/* The page's node, once more: ring, ground, and the site's symbol in it. */
+.symbol {
+  display: grid;
+  width: var(--hub);
+  height: var(--hub);
+  place-items: center;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.mark {
+  width: calc(var(--hub) * 0.45);
+  height: calc(var(--hub) * 0.45);
+  background: var(--vesconte-symbol) center / contain no-repeat;
+}
+
+.reads,
+.asks,
+.bills {
+  position: absolute;
+  color: var(--text-body);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+.reads {
+  right: calc(100% + 14px);
+  bottom: calc(50% + 14px);
+}
+
+.asks {
+  bottom: calc(50% + 14px);
+  left: calc(100% + 14px);
+}
+
+.bills {
+  top: calc(50% + 14px);
+  left: calc(100% + 14px);
+}
+
+/* The two ends of the short wire, on a phone. */
+.from,
+.to {
+  display: none;
+}
+
+/* ---------- Down the panel, on one stem ---------- */
+
+@container wire (width < 40em) {
+  .ai,
+  .wire[data-ready] .ai {
+    --end: 44px;
+    --limb: 58px;
+    --hub: 40px;
+    /* The middle of the symbol, and of the stem through it. */
+    --stem: 20px;
+    --dots: radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px) center top / 2px 5px repeat-y;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .wire.wire .ai > * {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .head,
+  .keyHead {
+    justify-self: auto;
+    width: auto;
+    max-width: 34rem;
+    padding: 0 0 14px;
+  }
+
+  .side {
+    align-self: auto;
+    margin: 0;
+  }
+
+  .strands {
+    display: none;
+  }
+
+  .wire .ai .end.end {
+    padding: 0 0 0 var(--limb);
+  }
+
+  .peel {
+    position: absolute;
+    left: calc(var(--stem) - 1px);
+    display: block;
+    width: 28px;
+    height: 24px;
+  }
+
+  .apps .peel {
+    top: calc(50% - 1px);
+    scale: 1 -1;
+  }
+
+  .keys .peel {
+    bottom: calc(50% - 1px);
+  }
+
+  .end::before,
+  .hub::before,
+  .hub::after,
+  .wire[data-ready] .keyHead::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--stem) - 1px);
+    z-index: 1;
+    width: 2px;
+    background: var(--dots);
+  }
+
+  .ai[data-apps='on'] .apps .end::before,
+  .ai[data-apps='on'] .hub::before,
+  .ai[data-keys='on'] .keys .end::before,
+  .ai[data-keys='on'] .hub::after,
+  .wire[data-ready] .ai[data-keys='on'] .keyHead::before {
+    background: var(--text);
+  }
+
+  /* A pixel into its neighbour: rows of text end between two pixels, and the stem showed the seam. */
+  .apps .end::before {
+    top: 0;
+    bottom: -1px;
+  }
+
+  .apps .end:first-child::before {
+    top: calc(50% + 23px);
+  }
+
+  .keys .end::before {
+    top: -1px;
+    bottom: 0;
+  }
+
+  .keys .end:last-child::before {
+    bottom: calc(50% + 23px);
+  }
+
+  .keys .arrow {
+    top: calc(50% - 6px);
+    left: calc(var(--stem) + 21px);
+    width: 8px;
+    height: 12px;
+  }
+
+  .hub {
+    display: grid;
+    height: auto;
+    align-self: auto;
+    grid-template-rows: 40px 40px auto auto;
+    margin: 0;
+    padding-left: var(--limb);
+  }
+
+  .hub::before {
+    top: -1px;
+    height: 39px;
+  }
+
+  .hub::after {
+    top: 80px;
+    bottom: 0;
+  }
+
+  .symbol {
+    position: absolute;
+    top: 40px;
+    left: 0;
+  }
+
+  .hub > .arrow {
+    top: 27px;
+    right: auto;
+    left: calc(var(--stem) - 4.5px);
+    rotate: 90deg;
+  }
+
+  .reads,
+  .asks,
+  .bills {
+    position: static;
+  }
+
+  .reads {
+    align-self: center;
+  }
+
+  .asks {
+    grid-row: 3;
+    padding-top: 8px;
+  }
+
+  .bills {
+    grid-row: 4;
+    padding-bottom: 12px;
+  }
+
+  .wire[data-ready] .end {
+    min-height: 72px;
+  }
+
+  .wire[data-ready] :is(.appHead, .keyHead) {
+    position: relative;
+    padding-left: var(--limb);
+  }
+
+  .wire[data-ready] .keyHead::before {
+    top: 0;
+    bottom: 0;
+  }
+}
+
+/* Nothing to press yet: the wire is one line across the panel, then what each side of it is. */
+@container wire (width < 40em) {
+  .wire:not([data-ready]) .ai {
+    --hub: 48px;
+    row-gap: 0;
+  }
+
+  .wire:not([data-ready]) .side {
+    display: none;
+  }
+
+  .wire:not([data-ready]) .hub {
+    display: block;
+    order: -1;
+    height: var(--hub);
+    margin: 10px 0 30px;
+    padding: 0;
+  }
+
+  .wire:not([data-ready]) .symbol {
+    top: 0;
+    left: calc(50% - var(--hub) / 2);
+  }
+
+  .wire:not([data-ready]) .hub::before,
+  .wire:not([data-ready]) .hub::after {
+    top: calc(50% - 1px);
+    bottom: auto;
+    width: auto;
+    height: 2px;
+    background: radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px) left center / 5px 2px repeat-x;
+  }
+
+  .wire:not([data-ready]) .hub::before {
+    right: calc(50% + var(--hub) / 2 + 8px);
+    left: 0;
+  }
+
+  .wire:not([data-ready]) .hub::after {
+    right: 6px;
+    left: calc(50% + var(--hub) / 2 + 4px);
+  }
+
+  .wire:not([data-ready]) .hub .arrow {
+    width: 8px;
+    height: 12px;
+  }
+
+  .wire:not([data-ready]) .hub > .arrow {
+    top: calc(50% - 6px);
+    right: calc(50% + var(--hub) / 2 + 2px);
+    left: auto;
+    rotate: none;
+  }
+
+  /* Over the wire, who is at that end; under it, what goes along it. */
+  .wire:not([data-ready]) :is(.from, .to, .reads, .bills) {
+    position: absolute;
+    display: block;
+    padding: 0;
+  }
+
+  .wire:not([data-ready]) :is(.from, .to) {
+    bottom: calc(50% + 8px);
+    color: var(--text);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+
+  .wire:not([data-ready]) :is(.reads, .bills) {
+    top: calc(50% + 8px);
+    bottom: auto;
+  }
+
+  .wire:not([data-ready]) :is(.from, .reads) {
+    right: auto;
+    left: 0;
+  }
+
+  .wire:not([data-ready]) :is(.to, .bills) {
+    right: 0;
+    left: auto;
+  }
+
+  .wire:not([data-ready]) .to .arrow {
+    top: calc(100% + 2px);
+    right: 0;
+    left: auto;
+  }
+
+  .wire:not([data-ready]) .asks {
+    display: none;
+  }
+
+  .wire:not([data-ready]) .keyHead {
+    padding-bottom: 0;
+  }
+}
+
+/* On a phone a row's verbs stand under it. */
+@container wire (width < 17em) {
+  .wire[data-ready] .end {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 0;
+    padding-block: 8px 0;
+  }
+
+  .end:not([data-wire='none']) button {
+    justify-content: flex-start;
+  }
+}

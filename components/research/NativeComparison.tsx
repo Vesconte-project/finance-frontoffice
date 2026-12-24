@@ -5,6 +5,9 @@ import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import RunAuditEvidence from './RunAuditEvidence'
 import { projectAuditSummary } from '@/lib/synthetic-audit'
+import { featureReadable } from '@/lib/feature-access'
+import { isProAccess, rowState } from '@/lib/account/plan-model'
+import type { PlanRowState } from '@/lib/account/model'
 import { createPlatformClient, PlatformError } from '@/lib/platform-client'
 import type { PlatformAccess, PlatformAccount } from '@/lib/platform-server'
 
@@ -15,6 +18,14 @@ type Evidence = { variants: { variant: string; metrics: Record<string, number>; 
 type State = { identity: string; account: PlatformAccount; access: PlatformAccess; jobs: Job[] }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const statuses = ['queued', 'running', 'completed', 'failed', 'canceled']
+// Research has its own decision, so what keeps it closed is said, and Pro is offered only when Pro opens it (ENG-947).
+const RESEARCH: Record<PlanRowState, string> = {
+  open: 'Research access is active.',
+  plan: 'Research requires Pro access.',
+  closed: 'Research is closed until billing is confirmed.',
+  'not-open': 'Research is not released yet.',
+  unknown: 'Research access is not confirmed for now.',
+}
 const describe = (error: unknown) => error instanceof PlatformError ? error.message : 'The response could not be read. Refresh to try again.'
 
 function jobs(value: unknown): Job[] {
@@ -39,12 +50,21 @@ export default function NativeComparison() {
   const submission = useRef<{ body: string; key: string } | null>(null)
   const epoch = useRef(0)
   const current = state?.identity === identity ? state : null
+  const research = current ? rowState(current.access, 'research.ai') : 'unknown'
+  const researchOpen = research === 'open'
+  // Another account, or a reload, starts clean: the message and the evidence belong to the one before. The form stays.
+  const [shownFor, setShownFor] = useState({ identity, isLoaded, reload })
+  if (shownFor.identity !== identity || shownFor.isLoaded !== isLoaded || shownFor.reload !== reload) {
+    setShownFor({ identity, isLoaded, reload })
+    setError(''); setEvidence(null)
+    if (!isLoaded || !userId) setState(null)
+  }
 
   useEffect(() => {
     const lifecycle = epoch
     const generation = ++epoch.current
-    setError(''); setEvidence(null); submission.current = null
-    if (!isLoaded || !userId) { setState(null); return }
+    submission.current = null
+    if (!isLoaded || !userId) return
     async function load() {
       try {
         const me = await (await request('/me')).json()
@@ -53,7 +73,7 @@ export default function NativeComparison() {
           ? row.type === 'organization' && row.clerk_organization_id === orgId : row.type === 'personal')
         if (!account || !uuid.test(account.id)) throw new PlatformError(404)
         const access = await (await request(`/accounts/${account.id}/access`)).json()
-        if (access.account_id !== account.id || typeof access.features?.['research.ai']?.allowed !== 'boolean') throw new PlatformError(502)
+        if (access.account_id !== account.id || !featureReadable(access, 'research.ai')) throw new PlatformError(502)
         const history = jobs(await (await request(`/research/jobs?account_id=${account.id}`)).json())
         if (epoch.current === generation) setState({ identity, account, access, jobs: history })
       } catch (problem) { if (epoch.current === generation) { setState(null); setError(describe(problem)) } }
@@ -70,7 +90,7 @@ export default function NativeComparison() {
       request(`/accounts/${current.account.id}/access`).then(r => r.json()),
       request(`/research/jobs?account_id=${current.account.id}`).then(r => r.json()).then(jobs),
     ])
-    if (access.account_id !== current.account.id || typeof access.features?.['research.ai']?.allowed !== 'boolean') throw new PlatformError(502)
+    if (access.account_id !== current.account.id || !featureReadable(access, 'research.ai')) throw new PlatformError(502)
     if (epoch.current === generation) setState({ ...current, access, jobs: history })
   }
 
@@ -148,11 +168,11 @@ export default function NativeComparison() {
     {error && <div role="alert" className="space-y-2"><p>{error}</p><Button variant="secondary" disabled={busy} onClick={() => void action(refresh)}>Refresh account and history</Button></div>}
     {!current ? <p role="status">{error ? 'Account data is unavailable.' : 'Loading account and history…'}</p> : <>
       <section className="space-y-3" aria-label="Account access"><h2 className="text-lg font-semibold">{current.account.type === 'personal' ? 'Personal account' : 'Organization account'}</h2>
-        <p>{current.access.features['research.ai'].allowed ? 'Research access is active.' : 'Research requires Pro access.'}</p>
+        <p>{RESEARCH[research]}</p>
         {current.access.research_actions && typeof current.access.research_actions.remaining_units === 'number' &&
           <p>{current.access.research_actions.remaining_units} comparisons available in this billing period.</p>}
         {current.access.can_manage_billing && <div className="flex flex-wrap gap-3">
-          {!current.access.features['research.ai'].allowed && <Button disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
+          {research === 'plan' && !isProAccess(current.access) && <Button disabled={busy} onClick={() => void action(() => billing('checkout'))}>Subscribe to Pro</Button>}
           <Button variant="secondary" disabled={busy} onClick={() => void action(() => billing('portal'))}>Manage subscription</Button>
         </div>}
       </section>
@@ -166,21 +186,21 @@ export default function NativeComparison() {
             <option value={0.5}>0.5</option><option value={0.6}>0.6</option></select></label>
         </fieldset>)}
         <Button type="submit" disabled={busy || current.access.research_actions?.can_create !== true}>Submit synthetic comparison</Button>
-        {current.access.features['research.ai'].allowed && current.access.research_actions?.can_create !== true && <p role="status">New comparisons are unavailable under the current account limits. Refresh for an updated balance.</p>}
+        {researchOpen && current.access.research_actions?.can_create !== true && <p role="status">New comparisons are unavailable under the current account limits. Refresh for an updated balance.</p>}
       </form>
       <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Comparison history</h2>
         <Button variant="secondary" disabled={busy} onClick={() => void action(refresh)}>Refresh history</Button></div>
         {!current.jobs.length ? <p>No comparisons have been submitted for this account.</p> : <ul className="divide-y divide-border">{current.jobs.map(job => <li key={job.id} className="space-y-2 py-4">
           <p>{job.name} · {job.status}</p><p className="break-all text-sm text-content-secondary">{new Date(job.created_at).toLocaleString()} · {job.id}</p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" disabled={busy || job.status !== 'completed' || !current.access.features['research.ai'].allowed} onClick={() => void action(() => inspect(job.id))}>Inspect comparison</Button>
+            <Button variant="secondary" disabled={busy || job.status !== 'completed' || !researchOpen} onClick={() => void action(() => inspect(job.id))}>Inspect comparison</Button>
             {['queued', 'running'].includes(job.status) && <Button variant="ghost" disabled={busy} onClick={() => void action(async () => {
               await request(`/research/jobs/${job.id}/cancel?account_id=${current.account.id}`, { method: 'POST' }); await refresh()
             })}>Cancel comparison</Button>}
           </div>
         </li>)}</ul>}
       </section>
-      {evidence?.identity === identity && current.access.features['research.ai'].allowed && <section className="space-y-6" aria-label="Comparison evidence">
+      {evidence?.identity === identity && researchOpen && <section className="space-y-6" aria-label="Comparison evidence">
         <h2 className="text-lg font-semibold">Completed comparison</h2>
         {evidence.value.variants.map(variant => <div className="space-y-3" key={variant.variant}><h3 className="font-medium">{variant.variant}</h3>
           <dl className="grid gap-3 sm:grid-cols-2">{Object.entries(variant.metrics).map(([metric, value]) => <div key={metric}><dt className="text-sm text-content-secondary">{metric.replaceAll('_', ' ')}</dt><dd>{value.toLocaleString(undefined, { maximumFractionDigits: 4 })}</dd></div>)}</dl>

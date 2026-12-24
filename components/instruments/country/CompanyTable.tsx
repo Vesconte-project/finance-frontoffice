@@ -25,7 +25,7 @@ export default function CompanyTable({ list, sort, onSort, currency, country, sh
 }) {
   const money = { kind: 'money-compact', currency } as const
   const columns: SortColumn<CompanyList['rows'][number]>[] = [
-    { key: 'name', label: 'Company', cell: (row) => <Link prefetch={false} href={row.href}>{row.name}</Link> },
+    { key: 'name', label: 'Company', cell: (row) => (row.href ? <Link prefetch={false} href={row.href}>{row.name}</Link> : row.name) },
     { key: 'sector', label: 'Sector', cell: (row) => `${row.sector}${showBased && row.based ? ` · ${row.based}` : ''}` },
     {
       key: 'value', label: 'Market value', numeric: true, value: (row) => row.value, cell: (row) => formatInstrumentValue(row.value, money),

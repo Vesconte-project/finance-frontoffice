@@ -9,7 +9,6 @@ const HEADLINE = 'Invest smarter, not harder'
 
 const STARTING_POINTS = [
   { label: 'Dividends their cash covers', href: '/picks/income' },
-  { label: 'Strong businesses, fair prices', href: '/picks/long-term' },
   { label: 'What moves with Nvidia', href: '/stocks/NVDA/relationships' },
 ]
 

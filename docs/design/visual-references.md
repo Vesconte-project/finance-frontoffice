@@ -69,10 +69,24 @@ PRD-78 phase 2 rebuilds the Overview on the research chapters, in the Spec's ord
 - **Score disc:**
   - Each slice is a button, by pointer and by keyboard, with the whole slice as its target.
   - Picking a slice opens the axis card. Its meaning and measures wait for ENG-155 and ENG-157.
-- **Technicals:**
-  - The summary shows a dial, the verdict with its position, and the votes as a split bar and in words.
-  - Oscillators and Moving averages each take a compact row.
-  - A Key readings card shows RSI (14), the distance to the 50- and 200-period averages, and MACD against its signal. They come from the existing OHLC calculations (`readings` in `buildTechnicalSummary`); nothing new is calculated.
+- **Technicals:** (`components/stocks/TechnicalsChapter.tsx`; values and histories in `lib/technical-readings.ts`)
+  - Values only: each with its name in plain words, its periods and its scale. No verdict, score, vote or up/down colour. `tests/technical-readings-render.test.mjs` draws the section and allows only its own list of words and colours. `tests/no-verdicts.test.ts` reads the words of every page and route.
+  - **One ring is the last close** (`AveragesBoard`): the price stands over it in large type, a stem falls from it, and a fine line leaves the stem for each average. How far a line runs is the distance in price, on one scale whose ends read "Lower price" and "Higher price". The line stops at the average's name. A filled dot is the simple average, an open one the exponential, a dotted ring another price level.
+  - The numbers stand beside the drawing in their own columns. "Close vs simple" is a column, never a label at the end of a line: its sign runs against the direction of the line. The other price levels say in those columns how each is made.
+  - No hairlines between the rows: the drawing carries them. Beside the cards its rows are as tall together as the cards are. The drawing keeps the whole width of the chapter, with the cards under it, until both fit (`drawing="wide"` in `ResearchChapter`).
+  - On a phone each line takes the whole width under its name and its numbers. The stem is one line from the ring to the last row, and passes behind the numbers it crosses.
+  - The chapter does not open with a price chart: the page already has one above it.
+  - **Key readings** use the card of the instrument pages (`InstrumentHero`): four readings on one track of 0 to 100. **Differences** have no fixed scale, so their tracks run from the lowest to the highest value of the history. The two ends of a card's tracks are written once under them. Each row keeps its line of meaning.
+  - **The usual range** is where the reading stood on 8 bars in 10 of the history drawn, with the lowest and the highest tenth left out (`usualRange`). It is explained once, for both cards. The range never leaves its track, and it is left out, on the screen and read aloud, where it would take 95% of it. Under 40 values there is none.
+  - **A press draws the history** (`TechnicalHistoryPanel`) with the panes of the instrument chart (`components/instruments/StudyPanes.tsx`). A reading stands under the closes on the same dates. An average inks as many of the last closes as its period and fades the earlier ones. Every mark has its name over the chart. Nothing is open before the reader presses.
+  - The history is a card that stands in front of the page: it keeps to the foot of the window while the chapter is in view and rests at the chapter's end (`dock` in `ResearchChapter`). It takes 36% of the window. The page moves only as far as the history would cover the pressed row, and the card's edge falls between two rows, never through one.
+  - By keyboard, Tab goes from the pressed row to its chart and then to the next row. Shift and Tab go back to the row. Escape closes. A row that takes focus stops clear of the history.
+  - Histories come from the prices the page already has: a year of days, 5 years of weeks, 10 years of months. A past value counts no later price. What cannot be calculated carries the missing mark, with the reason the prices give (`missingCause`): too few of them, no volume, or a close that did not change. Where they give none, nothing is said.
+  - RSI, Stochastic RSI, ADX and MACD carry their past along, and a year of days starts in the middle of an older company's prices; so do weeks and months until the complete history is here. Their first values are left out, before the usual range is read, for as long as more than a tenth of a value still comes from that start (`settles`). The name over the chart says from when. A company listed within the year keeps them all: the complete history says when it starts (`technicalBars`).
+  - Days show no exponential average past 100 days: daily prices reach back one year (`LONGEST_DAILY_EXPONENTIAL`). Prices under 1 have four decimals, or as many as write three digits of them (`priceUnit`), and the chart makes room for its longest number.
+  - Days are read from the daily year: the complete history arrives as weekly bars, which serve weeks and months (`technicalBars`). A month older than a year is therefore made of whole weeks, which can cross into the next month, and the section says so under 1M.
+  - When the complete history did not load, 1W and 1M say so: the marks read "Not loaded", and `company.prices.failed` takes the board's place where the averages cannot be drawn.
+  - The lines leave the stem once, over time, when the reader gets to them, and always reach their full length: a length tied to the scroll would say a wrong price. They slide to their new places when the timeframe changes. With reduced motion they are drawn in place.
 - **Events layer:** a toggle in the expanded chart, off by default.
   - `lib/event-markers.ts` builds one marker per company event from the bitemporal events read model. The event id is its identity, so a revision moves the date instead of doubling it.
   - Each marker lands on the event's trading day.
@@ -127,7 +141,7 @@ A review against the accepted Spec (PRD-78) found these items, now fixed.
 - **Overview:**
   - The hero chart opens on 1Y.
   - "What do you make of it?" shows Overdone / Fair / Not sure yet. A tap answers with the Spec's message and an OK; nothing is saved.
-  - Key readings measure 50/200 days, 20/40 weeks or 10/20 months, by timeframe.
+  - The averages follow the timeframe and always hold 50/200 days, 20/40 weeks or 10/20 months (`AVERAGE_PERIODS`).
 - **Events layer:**
   - The card shows the next session's move.
   - Insider trades are marked as being built.

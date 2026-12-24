@@ -69,6 +69,9 @@ level; fading is a trigger; scouting is a run kind, not a check.
   period bar with the reserved stretch hatched and a mark for each opening. "Open
   hold-out" is offered on the kept variant only, to the run's owner; each opening is
   logged. Once opened, each claim is judged a second time on the sealed numbers, beside
-  its public row.
+  its public row. The sealed numbers also say how many of the hold-out's own periods
+  were scored and why the others were left out ("Hold-out periods").
+- An opening with no sealed numbers to show is refused before anything is revealed, and
+  the hold-out stays sealed.
 - With no hold-out kept, the dashed mark says why (not built, not asked for, too short);
   it never reads as a pass.

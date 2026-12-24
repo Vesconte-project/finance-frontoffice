@@ -1,13 +1,15 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { usePathname } from 'next/navigation'
 import HeaderMenuGlyph from '@/components/header-menu/HeaderMenuGlyph'
 import {
   ACCOUNT_MENU_TILES,
   HEADER_MENUS,
   type HeaderMenuGlyphName,
+  type HeaderMenuTileData,
 } from '@/components/header-menu/header-menus'
+import { headerPlace, subscribeHeaderPlace } from '@/components/header-menu/header-place'
 import { allStockResearchItems, stockResearchKeyFromPath } from '@/components/stocks/stock-nav-config'
 import { useIndexedTicker } from '@/components/search/TickerSearchCombobox'
 import { tickerEntityDisplayName } from '@/lib/ticker-search'
@@ -18,13 +20,13 @@ type Place =
   | { kind: 'company'; symbol: string; tab: string }
   | { kind: 'destination'; label: string; glyph: HeaderMenuGlyphName }
 
-/* The places the header menus name, longest address first so /models/alerts
-   wins over /models. The compact header uses the menus' own words and marks. */
+/* The places the header menus name, longest address first so a place inside another
+   wins over it. The compact header uses the menus' own words and marks. */
 const DESTINATIONS = [...HEADER_MENUS.flatMap((menu) => menu.tiles), ...ACCOUNT_MENU_TILES]
   .map((tile) => ({ href: tile.href, label: tile.label, glyph: tile.glyph }))
   .sort((a, b) => b.href.length - a.href.length)
 
-function placeFor(pathname: string): Place | null {
+function placeFor(pathname: string, named: HeaderMenuTileData | null): Place | null {
   const company = /^\/stocks\/([^/]+)/.exec(pathname)
   if (company) {
     let symbol = company[1]
@@ -37,7 +39,9 @@ function placeFor(pathname: string): Place | null {
     const tab = allStockResearchItems.find((item) => item.key === key)?.label ?? 'Overview'
     return { kind: 'company', symbol: symbol.toUpperCase(), tab }
   }
-  const destination = DESTINATIONS.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+  const here = (item: { href: string }) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  // A page behind a feature names itself: the menus written here do not carry it.
+  const destination = named && here(named) ? named : DESTINATIONS.find(here)
   return destination ? { kind: 'destination', label: destination.label, glyph: destination.glyph } : null
 }
 
@@ -118,7 +122,8 @@ function focusPageTop() {
  */
 export default function HeaderContext() {
   const pathname = usePathname()
-  const place = useMemo(() => placeFor(pathname), [pathname])
+  const named = useSyncExternalStore(subscribeHeaderPlace, headerPlace, () => null)
+  const place = useMemo(() => placeFor(pathname, named), [pathname, named])
   const entry = useIndexedTicker(place?.kind === 'company' ? place.symbol : null)
   const { runtime, reducedMotion } = useScrollRuntime()
   const away = useHeadingAway(pathname)

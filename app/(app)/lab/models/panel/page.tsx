@@ -16,8 +16,11 @@ import { labContext, load } from '@/lib/model-lab/context'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
 import { isModelId } from '@/lib/model-lab/models'
 import { modelRow } from '@/lib/model-lab/models-view'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Unsaved panel' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/models/panel', { title: 'Unsaved panel' })
+}
 
 /** No panel can be saved yet: the title says so, and stays apart from the legacy builder's "New panel". */
 const TITLE = 'Unsaved panel'

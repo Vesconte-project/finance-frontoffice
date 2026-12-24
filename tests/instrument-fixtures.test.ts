@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { changeOver, rangeOver, STATISTIC_CHANGE, trendOver } from '../lib/qa/instruments/derive'
-import { EURO, FUND, HOLDINGS, INFLATION, OIL, ONE_LINE_GAP, PAIRS } from '../lib/qa/instruments/shell'
+import { changeOver, rangeOver, STATISTIC_CHANGE, trendOver } from '../lib/instruments/examples/derive'
+import { EURO, FUND, HOLDINGS, INFLATION, OIL, ONE_LINE_GAP, PAIRS } from '../lib/instruments/examples/shell'
 import { disagreements, type ExamplePage } from './instrument-agreement'
 
 const PAGES: Record<string, ExamplePage> = {

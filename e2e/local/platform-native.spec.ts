@@ -110,7 +110,8 @@ test('real Clerk identities receive internal accounts; Free and cross-account re
   expect(account.role).toBe('owner')
   const access = await request(page, `/accounts/${account.id}/access`)
   expect(access.status).toBe(200)
-  for (const feature of ['rankings.read', 'research.ai']) expect(access.body.features[feature].allowed).toBe(false)
+  // Closed by name or left out of the answer: the site reads both the same (lib/feature-access.ts).
+  for (const feature of ['rankings.read', 'research.ai']) expect(access.body.features[feature]?.allowed ?? false).toBe(false)
   expect(Object.hasOwn(access.body.features,'signals.export')).toBe(false)
   expect((await request(page, '/signals/export', { account_id: account.id, ticker: 'ACME' })).status).toBe(404)
   expect((await request(page, `/rankings?account_id=${account.id}&reading=growth`)).status).toBe(403)
@@ -123,12 +124,18 @@ test('real Clerk identities receive internal accounts; Free and cross-account re
       { name: 'forest', model: 'random_forest_classifier', probability_threshold: 0.6 },
     ],
   } }, `native-${run}`)).status).toBe(403)
-  await page.goto('/dashboard/research/synthetic')
-  await expect(page.getByRole('heading', { name: 'Compare synthetic variants' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Submit synthetic comparison' })).toBeDisabled()
-  await expect(page.getByText('Research requires Pro access.')).toBeVisible()
-  await expect(page.getByText('No comparisons have been submitted for this account.')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeEnabled()
+  // The comparison follows research.ai. Closed to this account, its address has no page; released, it says that it needs Pro.
+  const comparison = await page.goto('/dashboard/research/synthetic')
+  if (['feature_internal', undefined].includes(access.body.features['research.ai']?.reason)) {
+    expect(comparison?.status()).toBe(404)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page doesn’t exist')
+  } else {
+    await expect(page.getByRole('heading', { name: 'Compare synthetic variants' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Submit synthetic comparison' })).toBeDisabled()
+    await expect(page.getByText('Research requires Pro access.')).toBeVisible()
+    await expect(page.getByText('No comparisons have been submitted for this account.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Subscribe to Pro' })).toBeEnabled()
+  }
   mkdirSync('test-results/platform', { recursive: true })
   mkdirSync(`.platform-qa/${run}`, { recursive: true, mode: 0o700 })
   for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1366, 768], [1440, 900], [1920, 1080]]) {
@@ -219,7 +226,7 @@ test('Stripe TEST checkout activates verified rights and a native comparison com
   await expect.poll(async () => {
     const access = await request(page, `/accounts/${account.id}/access`)
     expect(access.status).toBe(200)
-    return access.body.features['research.ai'].allowed && access.body.research_actions?.can_create === true
+    return access.body.features['research.ai']?.allowed === true && access.body.research_actions?.can_create === true
   }, { timeout: 120_000, intervals: [3000] }).toBe(true)
   try {
     // The UI intentionally loads only on user action. A pending snapshot does

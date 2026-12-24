@@ -105,6 +105,66 @@ function sendTickerRead(response, url, kind, ticker, payload, rowCap = 500) {
 // The personal area's scenario (e2e/fixtures/personal.mjs). The personal spec
 // switches it before each page; nothing else reads these routes.
 let personalScenario = 'several'
+
+// What the signed-in account can open: `POST /__qa/account?plan=` with a key of ACCOUNT_PLANS, or
+// `down` for an access read that fails. Starts at E2E_STUB_ACCOUNT, else Pro under
+// E2E_STUB_TIER=pro, else Free.
+let accountPlan = process.env.E2E_STUB_ACCOUNT || (process.env.E2E_STUB_TIER === 'pro' ? 'pro' : 'free')
+
+/**
+ * The plans finance-backend can answer, with each feature's reason as its own decision code gives
+ * it (`AuthorizationStore._decision`): `plan` is `plan_key`, which still names a plan that ended;
+ * `source` is who granted it; `reason` is the refusal of the paid features, absent while they are
+ * open. `research.ai` is released to the internal plan only.
+ */
+const ACCOUNT_PLANS = {
+  none: { plan: null, source: null, reason: 'entitlement_required' },
+  free: { plan: 'free', source: 'admin', reason: 'entitlement_required' },
+  pro: { plan: 'pro', source: 'stripe' },
+  premium: { plan: 'premium', source: 'stripe' },
+  internal: { plan: 'internal', source: 'admin' },
+  // Paid through Stripe, never stamped with a plan name.
+  unnamed: { plan: null, source: 'stripe' },
+  // A canceled subscription, and one whose last confirmation is too old.
+  lapsed: { plan: 'pro', source: 'stripe', reason: 'subscription_ineligible' },
+  'billing-old': { plan: 'pro', source: 'stripe', reason: 'billing_stale' },
+}
+if (accountPlan !== 'down' && !Object.hasOwn(ACCOUNT_PLANS, accountPlan)) throw new Error(`E2E_STUB_ACCOUNT: unknown plan ${accountPlan}`)
+
+/** `GET /v1/accounts/{id}/access` in full, as finance-backend `app/platform_access_api.py` declares it. */
+function accountAccess(accountId, key) {
+  const { plan, source, reason } = ACCOUNT_PLANS[key]
+  const customer = source === 'stripe'
+  const at = '2026-12-01T00:00:00Z'
+  const feature = (refusal, reservation = false) => ({
+    allowed: !refusal,
+    reason: refusal ?? (customer || reservation ? 'authorized' : 'entitlement_active'),
+    policy_version: '2026-12-04.1',
+    requires_reservation: reservation,
+    usage_metric: reservation ? 'research_units' : null,
+    grant_source: source,
+    verified_at: source ? at : null,
+    plan_key: plan,
+    catalog_version: 'plans.2026-12-04.1',
+  })
+  const internal = plan === 'internal'
+  return {
+    account_id: accountId,
+    policy_version: '2026-12-04.1',
+    can_manage_billing: true,
+    features: {
+      'atlas.pro': feature(reason),
+      'rankings.read': feature(reason),
+      'research.ai': feature(internal ? undefined : 'feature_internal', true),
+    },
+    commercial_sync: customer
+      ? { status: key === 'billing-old' ? 'expired' : 'current', last_confirmed_at: at, operational_read_until: '2026-12-02T00:00:00Z' }
+      : { status: 'not_confirmed', last_confirmed_at: null, operational_read_until: null },
+    // No usage period is modelled, so the right alone never says a run would start.
+    research_actions: { can_create: false, reason: internal ? 'Research usage policy is not configured unambiguously' : 'feature_internal' },
+  }
+}
+
 // Years of statements a reader gets, per ticker, when a QA run turns the plan window on
 // (finance-backend cuts `/financial-statements` by `event_years`): `years` signed out,
 // `signedInYears` with a session. Per ticker, so parallel specs on other tickers keep their history.
@@ -144,6 +204,12 @@ function handlePersonal(request, response, url, path) {
     if (!Object.hasOwn(PERSONAL_SCENARIOS, scenario)) return send(response, 422, { detail: 'unknown scenario' }), true
     personalScenario = scenario
     return send(response, 200, { scenario }), true
+  }
+  if (path === '/__qa/account' && request.method === 'POST') {
+    const plan = url.searchParams.get('plan')
+    if (plan !== 'down' && !Object.hasOwn(ACCOUNT_PLANS, plan)) return send(response, 422, { detail: 'unknown plan' }), true
+    accountPlan = plan
+    return send(response, 200, { plan }), true
   }
   const personal = path === '/v1/me' || path === '/v1/watchlist' || path.startsWith('/v1/ai-research/runs')
   if (!personal) return false
@@ -304,29 +370,15 @@ const server = createServer((request, response) => {
     return
   }
 
-  // What the signed-in account can open (the account page's plan), for the account
-  // /v1/me names (handlePersonal answers /v1/me). E2E_STUB_TIER=pro answers as a Pro
-  // account with a billing customer; E2E_STUB_ACCOUNT=down fails the access read. The
-  // billing portal is never modelled: it answers as billing that is not configured.
+  // What the signed-in account can open (`accountAccess`), for the account /v1/me names
+  // (handlePersonal answers /v1/me). The billing portal is never modelled: it answers as
+  // billing that is not configured.
   const accessRoute = path.match(/^\/v1\/accounts\/([^/]+)\/access$/)
   if (accessRoute || path === '/v1/billing/portal') {
     if (!request.headers.authorization) return send(response, 401, { detail: 'Invalid Clerk session' })
     if (path === '/v1/billing/portal') return send(response, 503, { detail: 'Billing unavailable or not configured' })
-    if (process.env.E2E_STUB_ACCOUNT === 'down') return send(response, 503, { detail: 'Platform authorization is not configured' })
-    const pro = tier === 'pro'
-    return send(response, 200, {
-      account_id: decodeURIComponent(accessRoute[1]),
-      policy_version: '2026-11-15.1',
-      can_manage_billing: true,
-      features: {
-        'rankings.read': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
-        'research.ai': { allowed: pro, reason: pro ? 'authorized' : 'plan_required' },
-      },
-      commercial_sync: pro
-        ? { status: 'current', last_confirmed_at: '2026-12-01T00:00:00Z', operational_read_until: '2026-12-02T00:00:00Z' }
-        : { status: 'not_confirmed', last_confirmed_at: null, operational_read_until: null },
-      research_actions: null,
-    })
+    if (accountPlan === 'down') return send(response, 503, { detail: 'Platform authorization is not configured' })
+    return send(response, 200, accountAccess(decodeURIComponent(accessRoute[1]), accountPlan))
   }
 
   // Homepage reads all three rankings server-side. A successful empty fixture

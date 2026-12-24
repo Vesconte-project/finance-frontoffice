@@ -2,6 +2,7 @@ import { HOLDOUT_OFFERED } from './check-policy'
 import { onScale } from './checks'
 import type { FamilyCheck, FamilyCheckState, HoldOut, HoldOutOpening, HoldOutRefusalReason, HoldOutResults } from './contract'
 import type { ModelLabMode } from './mode'
+import { isPeriodCountName } from './test-periods'
 
 /*
  * The hold-out on the run page (finance-backend #162, B3.1;
@@ -42,7 +43,8 @@ export const HOLDOUT_REFUSED: Readonly<Record<HoldOutRefusalReason, string>> = {
   holdout_not_kept: 'This run kept no dates aside.',
   variant_not_kept: 'Only the kept variant can open it.',
   holdout_already_opened: 'It was already opened for these stocks, rule and dates.',
-  holdout_results_missing: 'The sealed numbers did not arrive.',
+  // No sealed numbers arrived, or none of the hold-out's days could be scored: it stays sealed.
+  holdout_results_missing: 'There are no sealed numbers to open.',
 }
 
 /** Only the claims this page can judge on the sealed numbers: the metric each reads, on its scale. */
@@ -69,11 +71,11 @@ export function secondJudgment(check: FamilyCheck, results: HoldOutResults | nul
   return { value: found, state: passes ? 'holds' : 'does_not_hold', text: onScale(found, check.scale), why: null }
 }
 
-/** The sealed metrics shown as served, in a fixed order first, then the rest by name. */
+/** The sealed metrics shown as served, in a fixed order first, then the rest by name. The period counts an older backend leaves among them are not metrics. */
 export function sealedMetricRows(results: HoldOutResults): readonly Readonly<{ key: string; name: string; value: number | null }>[] {
   const names: Readonly<Record<string, string>> = { totalReturn: 'Return after costs', sharpe: 'Sharpe', excessPoints: 'Points ahead', maxDrawdown: 'Worst fall' }
   const order = Object.keys(names)
-  const keys = Object.keys(results.metrics).sort((a, b) => {
+  const keys = Object.keys(results.metrics).filter((key) => !isPeriodCountName(key)).sort((a, b) => {
     const ia = order.indexOf(a), ib = order.indexOf(b)
     return (ia < 0 ? order.length : ia) - (ib < 0 ? order.length : ib) || a.localeCompare(b)
   })

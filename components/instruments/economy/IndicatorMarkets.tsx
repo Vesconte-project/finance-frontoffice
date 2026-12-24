@@ -199,7 +199,7 @@ function Mentions({ data }: { data: IndicatorMentions }) {
             <ul className={styles.passages}>
               {passages.map((passage) => (
                 <li key={passage.key}>
-                  <Link prefetch={false} href={passage.href} className={styles.passageName}>{passage.company}</Link>
+                  {passage.href ? <Link prefetch={false} href={passage.href} className={styles.passageName}>{passage.company}</Link> : <span className={styles.passageName}>{passage.company}</span>}
                   <p>“{passage.words}”</p>
                   <small>{passage.filing}, {formatInstrumentDate(passage.date)}</small>
                 </li>

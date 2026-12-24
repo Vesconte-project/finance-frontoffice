@@ -8,6 +8,8 @@ import { formatDayRange, formatFullDay, formatFullMoment } from '@/lib/format-da
 import { StateMark } from './Checks'
 import OpenHoldOut from './OpenHoldOut'
 import { boardElement } from '@/lib/model-lab/board-elements'
+import { periodsView } from '@/lib/model-lab/results-view'
+import { PeriodCount, PeriodsLeftOut } from './TestPeriods'
 
 /*
  * The hold-out in block 3 (docs/features/model-lab-checks.md §5):
@@ -174,6 +176,7 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
   const bar = phase === 'sealed' || phase === 'opened' ? periodBar(h, publicStart) : null
   const opened = openings(h)
   const ownOpening = h.opened?.testId === runId
+  const periods = periodsView(h.results)
   return (
     <div className="min-w-0 space-y-3" data-part="Hold-out" data-holdout={phase}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -210,10 +213,18 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
                 <dt className="text-caption text-content-muted">Days</dt>
                 <dd className="font-mono text-[13px] tabular-nums text-content-primary">{h.results.tradingDays === null ? <MissingValue variant="label" reason="Not recorded" subject="Days" /> : h.results.tradingDays.toLocaleString('en-US')}</dd>
               </div>
+              {periods ? (
+                <div className="space-y-0.5" data-holdout-periods="">
+                  {/* "Test periods" is the public stretch everywhere else in this block. */}
+                  <dt className="text-caption text-content-muted">Hold-out periods</dt>
+                  <dd className="text-[13px] text-content-primary"><PeriodCount view={periods} subject="Hold-out periods" /></dd>
+                </div>
+              ) : null}
             </dl>
           ) : phase === 'opened' && ownOpening ? (
             <p className="text-caption text-content-muted">Sealed numbers not served.</p>
           ) : null}
+          {phase === 'opened' && ownOpening && periods?.kind === 'value' ? <PeriodsLeftOut periods={periods.periods} className="max-w-md" /> : null}
           </>
         )
         if (!foldRecord || !(phase === 'sealed' || phase === 'opened')) return parts

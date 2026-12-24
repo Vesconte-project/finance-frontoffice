@@ -59,6 +59,7 @@ export default function CompanyCard({
   name,
   read,
   reading,
+  href = `/stocks/${encodeURIComponent(symbol)}`,
   inline = false,
   onRetry,
 }: {
@@ -67,6 +68,8 @@ export default function CompanyCard({
   name: string | null
   read: CompanyRead
   reading: PickReadingKey
+  /** The company's page. Null when it has none: the card then has no way to open it. */
+  href?: string | null
   inline?: boolean
   onRetry: () => void
 }) {
@@ -83,9 +86,11 @@ export default function CompanyCard({
               <RetryButton feedback={false} variant="primary" size="sm" onRetry={onRetry} analyticsId="picks_card_retry">
                 {copy.primary}
               </RetryButton>
-              <Link href={`/stocks/${encodeURIComponent(symbol)}`} prefetch={false} className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="picks_card_open">
-                Open {symbol}
-              </Link>
+              {href ? (
+                <Link href={href} prefetch={false} className={buttonClass({ variant: 'ghost', size: 'sm' })} data-analytics-id="picks_card_open">
+                  Open {symbol}
+                </Link>
+              ) : null}
             </>
           )}
         />
@@ -157,10 +162,12 @@ export default function CompanyCard({
           <Skeleton className={styles.cardLoadingLine} />
         </div>
       )}
-      <Link href={`/stocks/${encodeURIComponent(symbol)}`} prefetch={false} className={`${buttonClass({ variant: 'primary', size: 'md' })} ${styles.open}`} data-analytics-id="picks_card_open">
-        Open {inline ? 'company page' : symbol}
-        <ArrowRight className={styles.openArrow} strokeWidth={1.9} aria-hidden="true" />
-      </Link>
+      {href ? (
+        <Link href={href} prefetch={false} className={`${buttonClass({ variant: 'primary', size: 'md' })} ${styles.open}`} data-analytics-id="picks_card_open">
+          Open {inline ? 'company page' : symbol}
+          <ArrowRight className={styles.openArrow} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
+      ) : null}
     </div>
   )
 }

@@ -114,10 +114,8 @@ test('a signed-out reader gets one invitation row and nothing else', () => {
   )
 })
 
-test('the Overview does not request /readings: its verdict lines are the two the ticker Spec places there', () => {
-  // Founder, 2026-10-05 (Spec PRD-78): beside the chart only the score, the
-  // model signal and the technical verdict. The reading standings left the
-  // Overview, so the page never asks for them.
+test('the Overview does not request /readings: beside the chart are the score and one technical reading', () => {
+  // The reading standings left the Overview (founder, 2026-10-05), so the page never asks for them.
   const page = readRepoFile('app/(app)/stocks/[ticker]/page.tsx')
   assert.doesNotMatch(page, /getTickerReadingsPayload|loadReadingVerdicts|readingVerdicts/)
   assert.match(page, /export const dynamic = 'force-dynamic'/)

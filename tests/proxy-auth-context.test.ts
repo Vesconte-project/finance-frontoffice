@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 
 /**
  * proxy.ts decides two separate things, and conflating them caused a real
@@ -60,6 +61,14 @@ test('ticker pages stay public', () => {
   }
 })
 
+test('every instrument page runs clerkMiddleware and stays public', () => {
+  const source = readProxySource(), matcher = matcherRoutes(source), guarded = protectedRoutes(source)
+  for (const { basePath } of Object.values(INSTRUMENT_KINDS)) {
+    assert.ok(matcher.includes(`${basePath}(.*)`), `${basePath}: without a matcher entry auth() throws and the page's first backend read fails`)
+    assert.ok(!guarded.some((route) => route.startsWith(basePath)), basePath)
+  }
+})
+
 test('paid ranking lists establish auth context without protecting marketing or weekly routes', () => {
   const source = readProxySource()
   assert.ok(matcherRoutes(source).includes('/picks(.*)'))
@@ -115,10 +124,11 @@ test('the Model Lab pages and BFF establish auth context without being protected
   // platformSession() calls auth(); unmatched, it throws a non-platform error before
   // any /v1/model-lab request, and every page shows "Something went wrong on our side".
   // `/lab` since the IA shell, `/alerts` the site inbox; `/models` stays while it redirects.
-  for (const route of ['/lab(.*)', '/alerts(.*)', '/models(.*)', '/api/model-lab(.*)'])
+  // `/api/navigation` reads the same access answer for the account menu.
+  for (const route of ['/lab(.*)', '/alerts(.*)', '/models(.*)', '/api/model-lab(.*)', '/api/navigation'])
     assert.ok(matcherRoutes(source).includes(route), `${route} must run clerkMiddleware`)
   assert.ok(!protectedRoutes(source).some(route => ['/lab', '/alerts', '/models', '/api/model-lab'].some(prefix => route.startsWith(prefix))),
-    'signed-out readers get the Model Lab sign-in state, not a Clerk redirect')
+    'signed-out readers get the 404 of a page closed to them, not a Clerk redirect')
 })
 
 test('the display-currency list establishes auth context and stays public', () => {

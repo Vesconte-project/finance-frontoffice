@@ -1,6 +1,9 @@
+import { unstable_rethrow } from 'next/navigation'
+import HeaderPlace from '@/components/header-menu/HeaderPlace'
 import LabFrameFailure from '@/components/model-lab/LabFrameFailure'
 import PreviewStates from '@/components/model-lab/PreviewStates'
 import { labContext } from '@/lib/model-lab/context'
+import { FEATURE_LINKS } from '@/lib/navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,11 +21,14 @@ export default async function LabLayout({ children }: { children: React.ReactNod
   try {
     context = await labContext()
   } catch (error) {
+    // Closed to this reader: the site's 404, or its sign-in once released, decided before anything is sent.
+    unstable_rethrow(error)
     return <LabFrameFailure error={error} />
   }
   const { fixtureState } = context
   return (
     <div className="container-lg section-gap pt-4 md:pt-10">
+      <HeaderPlace place={FEATURE_LINKS.lab} />
       <div className="space-y-6">{children}</div>
       {fixtureState ? <PreviewStates state={fixtureState} /> : null}
     </div>

@@ -16,6 +16,7 @@ import { DEFAULT_SENTENCE } from '@/lib/model-lab/thesis-sentence'
 import { isUuid } from '@/lib/model-lab/validate'
 import { labHref } from '@/lib/model-lab/ia'
 import { unreadContext } from '@/lib/model-lab/theses'
+import { surfaceMetadata } from '@/lib/surface-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,7 +31,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const { again, reuse, thesis, edit } = await searchParams
   const fromThesis = reuse !== undefined || (again === undefined && thesis !== undefined)
   const mode = fromThesis ? (edit === '1' ? 'edit' : 'again') : again !== undefined ? 'again' : 'new'
-  return { title: TITLE[mode] }
+  return surfaceMetadata('/lab/new', { title: TITLE[mode] })
 }
 
 /**

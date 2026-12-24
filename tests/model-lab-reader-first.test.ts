@@ -6,12 +6,13 @@ import { camelizeKeys } from '../lib/model-lab/case'
 import { FACTS, differenceReasonText, differenceReasonWord, factRows, factsClaim, jobName, parseComparison } from '../lib/model-lab/compare'
 import { ModelLabError, type GuardCheck, type ThesisDetail, type ThesisSummary } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld } from '../lib/model-lab/fixtures/source'
-import { guardCount, guardsHold, notApplicableLine } from '../lib/model-lab/guards'
+import { GUARD_STATE_WORD, guardCount, guardsHold, notApplicableLine } from '../lib/model-lab/guards'
 import { KNOWN_JOBS, readJob, withDetailJobs, withThesisJob } from '../lib/model-lab/jobs'
 import { parseModels } from '../lib/model-lab/models'
 import { parseRunsQuery, parseUniverseResolve, runsQueryString, type RunsQuery, type UniverseRule } from '../lib/model-lab/read-models'
 import { genericTable, readResultBlocks } from '../lib/model-lab/result-blocks'
 import { parseTestResults, parseVariantDetail, reasonText, reasonWord } from '../lib/model-lab/results'
+import { GLYPH_CHAR, GLYPH_WORD, GUARD_GLYPH } from '../lib/model-lab/results-view'
 import { LOCKED_REASONS } from '../lib/model-lab/run-report'
 import { createPlatformClient, PlatformError } from '../lib/platform-client'
 
@@ -113,6 +114,17 @@ test('a guard that does not apply is never a failure and never a pass', () => {
   assert.equal(guardCount(open), '4 of 5 that apply · 1 not evaluated')
   assert.equal(guardsHold(read([CASH])), false)
   assert.equal(guardsHold([]), false)
+})
+
+test('the mark of a guard says its state: one that does not apply was never "Measured"', () => {
+  // The mark's word is what a screen reader hears before the row; "Not run" is the site's word for not evaluated.
+  assert.deepEqual(
+    Object.entries(GUARD_GLYPH).map(([state, glyph]) => [state, GLYPH_WORD[glyph]]),
+    [['holds', 'Holds'], ['does_not_hold', 'Does not hold'], ['not_evaluated', 'Not run'], ['not_applicable', 'Does not apply']],
+  )
+  assert.equal(GLYPH_WORD[GUARD_GLYPH.not_applicable], GUARD_STATE_WORD.not_applicable)
+  // Neither a pass nor a failure to the eye: the same quiet dot as a measure without a verdict.
+  assert.equal(GLYPH_CHAR[GUARD_GLYPH.not_applicable], GLYPH_CHAR.measured)
 })
 
 /* ---------- unknown result blocks ---------- */

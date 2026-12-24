@@ -14,6 +14,7 @@ export default function HeaderMenuTrigger({
   onToggle,
   className,
   label,
+  analyticsId,
   children,
 }: {
   expanded: boolean
@@ -22,6 +23,8 @@ export default function HeaderMenuTrigger({
   className?: string
   /** Accessible name, when the visible content is not text. */
   label?: string
+  /** The name click capture records in place of the words, for a label that holds the reader's own. */
+  analyticsId?: string
   children: ReactNode
 }) {
   return (
@@ -30,6 +33,7 @@ export default function HeaderMenuTrigger({
       aria-expanded={expanded}
       aria-controls={controls}
       aria-label={label}
+      data-analytics-id={analyticsId}
       // Focus lands on mousedown, and focusing the row widens the condensed
       // pill — the trigger shifted out from under the cursor before mouseup,
       // so no click was ever emitted and the menu took two presses.

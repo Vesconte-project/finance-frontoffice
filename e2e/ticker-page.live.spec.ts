@@ -64,8 +64,8 @@ test.describe('live ticker architecture', () => {
     await expect(page.getByRole('button', { name: /Perspective/ })).toHaveCount(0)
     await expect(page.getByRole('radiogroup', { name: 'Investment perspective' })).toHaveCount(0)
 
-    // Beside the chart: the score disc (its slices are the axis buttons) and the two verdict lines.
-    const researchScore = page.getByRole('complementary', { name: 'Research score and verdicts' })
+    // Beside the chart: the score disc (its slices are the axis buttons) and one technical reading.
+    const researchScore = page.getByRole('complementary', { name: 'Research score and readings' })
     await expect(researchScore).toBeVisible()
     await expect(researchScore.getByRole('group', { name: /^Scorecard/ })).toBeVisible()
     await expect(page.locator('dl[aria-label="Current research snapshot"]')).toBeVisible()

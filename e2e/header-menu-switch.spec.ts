@@ -62,7 +62,9 @@ function heights(page: Page) {
   }))
 }
 
-test('the panel is as tall as the menu it opens to', async ({ page }) => {
+test('the panel is as tall as the menu it opens to', async ({ page, context, baseURL }) => {
+  // No destination behind a feature arrives while the panel is measured.
+  await context.addCookies([{ name: 'model_lab_preview', value: 'access=closed', url: baseURL! }])
   await page.setViewportSize({ width: 1440, height: 900 })
   await visit(page, '/stocks/QAM')
   await trigger(page, 'Today').click()
@@ -247,11 +249,10 @@ test.describe('switching menus', () => {
         await settle(page)
         await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-account-menu.png`) })
         await page.keyboard.press('Escape')
-        // Sign out's new home: the account page's title row.
+        // Sign out's home: the account page, beside the reader's name.
         await page.goto('/account')
-        await page.locator('[data-account-sign-out]').waitFor()
-        await page.locator('section[aria-label="Signed in as"]:not([aria-busy])').waitFor()
-        await page.locator('.cl-profileSection').first().waitFor({ timeout: 15_000 })
+        await page.locator('[data-account-version]').waitFor({ timeout: 15_000 })
+        await page.locator('[data-account-part="sign-out"]:visible').first().waitFor()
         await hideDevOverlay(page)
         await page.screenshot({ path: join(directory, `${viewport.name}-${colorScheme}-account-page.png`) })
       }

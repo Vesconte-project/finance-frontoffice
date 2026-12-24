@@ -3,6 +3,7 @@ import { jobName } from './compare'
 import type { ThesisSummary } from './contract'
 import { KNOWN_JOBS, type Job } from './jobs'
 import type { ModelSummary } from './models'
+import { WHO_FAMILY } from './thesis-sentence'
 
 /*
  * The Lab home (FO-5, round-3 Home and HomePhone boards): theses grouped by job, each with
@@ -18,22 +19,8 @@ export const MODELS_SHOWN = 3
 /** The recent runs on the home: one short list of one job. */
 export const RECENT_RUNS = 4
 
-/**
- * The family a thesis's `who` names, for its mark (FamilyMark). The stored sentence names
- * the kind of stock the thesis is about; the mark is the family that kind belongs to.
- * `earnings` has no family: its mark is drawn in ink.
- */
-const WHO_FAMILY: Readonly<Record<string, string>> = {
-  momentum: 'Momentum',
-  lowvol: 'Volatility',
-  value: 'Value',
-  quality: 'Quality',
-  growth: 'Growth',
-  liquid: 'Liquidity',
-}
-
 /** The family of a thesis, as FamilyMark reads it; "Other" (ink) when its kind has none. */
-export const thesisFamily = (thesis: Pick<ThesisSummary, 'sentence'> | null | undefined): string => WHO_FAMILY[thesis?.sentence?.who ?? ''] ?? 'Other'
+export const thesisFamily = (thesis: Pick<ThesisSummary, 'sentence'> | null | undefined): string => (thesis?.sentence ? WHO_FAMILY[thesis.sentence.who] : null) ?? 'Other'
 
 /** "One stock · NVDA" or "My list · 8 stocks"; null with no stocks. */
 export function stocksLabel(assets: readonly string[]): string | null {

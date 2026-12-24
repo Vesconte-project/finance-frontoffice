@@ -13,7 +13,7 @@ import {
   stateCopy,
   type PromptStatus,
   type PromptSurface,
-  type ResolvedStateCopy,
+  type ResolvedAnyStateCopy,
   type StateId,
 } from '@/lib/state-copy'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
@@ -46,10 +46,10 @@ function entryFor(surface: PromptSurface, status: PromptStatus): StateId | undef
   )
 }
 
-function Actions({ copy, size }: { copy: ResolvedStateCopy; size: 'sm' | 'md' }) {
+function Actions({ copy, size }: { copy: ResolvedAnyStateCopy; size: 'sm' | 'md' }) {
   return (
     <>
-      <button type="button" className={buttonClass({ variant: 'primary', size })}>{copy.primary}</button>
+      {copy.primary ? <button type="button" className={buttonClass({ variant: 'primary', size })}>{copy.primary}</button> : null}
       {copy.secondary ? (
         <button type="button" className={buttonClass({ variant: 'ghost', size })}>{copy.secondary}</button>
       ) : null}
@@ -57,7 +57,7 @@ function Actions({ copy, size }: { copy: ResolvedStateCopy; size: 'sm' | 'md' })
   )
 }
 
-function Panel({ copy, surface, ticker }: { copy: ResolvedStateCopy; surface: PromptSurface; ticker?: string }) {
+function Panel({ copy, surface, ticker }: { copy: ResolvedAnyStateCopy; surface: PromptSurface; ticker?: string }) {
   return (
     <PromptPanel
       surface={surface}
@@ -97,7 +97,7 @@ function Sheet() {
                   <p className={styles.id}>{id}</p>
                   {surface === 'dialog' ? (
                     <div className={styles.dialogFrame}>
-                      <Panel copy={copy} surface="dialog" ticker={SAMPLE.ticker} />
+                      <Panel copy={copy} surface="dialog" ticker={copy.section ? undefined : SAMPLE.ticker} />
                     </div>
                   ) : (
                     <Panel copy={copy} surface={surface} />
@@ -174,7 +174,7 @@ export default async function StateGalleryPage({
     <div className="container-md">
       <h1 className="text-section-title">{SAMPLE.ticker}</h1>
       <div className="mt-4">
-        <DialogPreview copy={copy} ticker={SAMPLE.ticker} />
+        <DialogPreview copy={copy} ticker={copy.section ? undefined : SAMPLE.ticker} />
       </div>
     </div>
   )

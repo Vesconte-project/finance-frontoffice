@@ -7,6 +7,8 @@ import { marketLimitWait } from '@/lib/market-limit'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
+import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
+import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import StockOverviewClient from '@/components/stocks/StockOverviewClient'
 import SuspendedStockHistory from '@/components/stocks/SuspendedStockHistory'
@@ -51,13 +53,6 @@ export const dynamic = 'force-dynamic'
 function singleSearchParam(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) return value[0] ?? null
   return typeof value === 'string' ? value : null
-}
-
-function sanitizeScreenerSignal(value: string | null): string | null {
-  if (!value) return null
-  const trimmed = value.trim().replace(/\s+/g, ' ')
-  if (!trimmed) return null
-  return trimmed.slice(0, 48)
 }
 
 function sanitizeModelName(value: string | null): string | null {
@@ -206,12 +201,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const resolvedParams = await params
   const ticker = resolvedParams.ticker.toUpperCase()
+  const fund = await findInstrument(funds, tickerFromParam(ticker))
+  if (fund) return fundMetadata(fund)
   const summary = await getTickerPageSummary(ticker).catch(() => null)
   const name = summary?.quote?.name || ticker
 
   return {
     title: companyTitle({ ticker: tickerFromParam(ticker), name: summary?.quote?.name, assetType: summary?.asset?.assetType }),
-    description: `Explore price history, available signals, scorecard context, fundamentals, and asset relationships for ${name} (${ticker}).`,
+    description: `Price history, technical readings, fundamentals and relationships for ${name} (${ticker}).`,
   }
 }
 
@@ -229,14 +226,15 @@ export default async function TickerPage({
   params: Promise<{ ticker: string }>
   searchParams: Promise<{
     from?: string | string[]
-    screenerSignal?: string | string[]
     modelName?: string | string[]
     currency?: string | string[]
   }>
 }) {
   const resolvedParams = await params
-  const resolvedSearchParams = await searchParams
   const ticker = resolvedParams.ticker.toUpperCase()
+  const fund = await findInstrument(funds, tickerFromParam(ticker))
+  if (fund) return <InstrumentTab kind="fund" slug={ticker} content={fund} searchParams={searchParams} />
+  const resolvedSearchParams = await searchParams
   const requestHeaders = await headers()
   const requestLogContext: BackendRequestLogContext = {
     ticker,
@@ -246,12 +244,9 @@ export default async function TickerPage({
   logStockPageEvent('info', 'render start', requestLogContext)
 
   const sourceContext = singleSearchParam(resolvedSearchParams.from)
-  const screenerSignal = sanitizeScreenerSignal(singleSearchParam(resolvedSearchParams.screenerSignal))
   const modelName = sanitizeModelName(singleSearchParam(resolvedSearchParams.modelName))
   const stockEntrySource = stockEntrySourceFromContext(sourceContext)
   const modelTag = sourceContext === 'model' && modelName ? `From Model: ${modelName}` : null
-  const screenerTag =
-    sourceContext === 'screener' && screenerSignal ? `From Signals: ${screenerSignal}` : null
 
   const summaryState = await loadStockSummaryState(
     () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
@@ -355,7 +350,7 @@ export default async function TickerPage({
     requestLogContext,
     () =>
       Promise.all([
-        // Reported prices: the first paint's chart and the technical read. The display-currency
+        // Reported prices: the first paint's chart and the technical readings. The display-currency
         // bars are a separate, streamed read below (ENG-272 review).
         loadStockOhlcDataset(requestLogContext, tickerSummary.coverage, 365),
         loadOptionalStockDataset<TickerFundamentals | null>(
@@ -454,7 +449,7 @@ export default async function TickerPage({
       : null
   const marketCapConverted = displayCurrency && marketCapSource ? convertedAmountOf(marketCapSource, 'marketCap', displayCurrency) : null
   // The charts' bars in the display currency (candles and the expanded chart), streamed: the page
-  // does not wait for the conversion. The technical summary keeps reported bars. A failed
+  // does not wait for the conversion. The technical readings use the reported bars. A failed
   // conversion resolves to null, which the chart shows as an error, never as converted.
   const displayOhlcPromise = displayCurrency
     ? runWithBackendRequestLogContext(requestLogContext, () => Promise.all([
@@ -479,15 +474,14 @@ export default async function TickerPage({
         payload={{
           ticker,
           entry_source: stockEntrySource,
-          has_screener_context: Boolean(screenerTag),
+          has_screener_context: sourceContext === 'screener',
           has_model_context: Boolean(modelTag),
         }}
       />
 
-      {modelTag || screenerTag ? (
+      {modelTag ? (
         <div className="flex flex-wrap items-center gap-2">
-          {modelTag ? <Badge variant="neutral">{modelTag}</Badge> : null}
-          {screenerTag ? <Badge variant="neutral">{screenerTag}</Badge> : null}
+          <Badge variant="neutral">{modelTag}</Badge>
         </div>
       ) : null}
 

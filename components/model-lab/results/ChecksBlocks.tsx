@@ -58,10 +58,10 @@ export function BaseRateLine({ benchmark, horizon, view }: { benchmark: string; 
         )}
       </div>
       {view.kind === 'value' && view.folds.length ? (
-        <p className="flex flex-wrap items-baseline gap-x-2 text-caption leading-4 text-content-secondary" data-base-rate-steps="">
+        <p className="flex flex-wrap items-baseline gap-x-2 text-caption leading-4 text-content-secondary pointer-coarse:gap-x-6" data-base-rate-steps="">
           <span>Each step<span className="sr-only">’s test days</span>:</span>
           {view.folds.map((f) => (
-            <span key={f.step} className="font-mono tabular-nums text-content-primary" data-base-rate-step={f.step}>
+            <span key={f.step} className={cn('font-mono tabular-nums text-content-primary', f.value === null && 'pointer-coarse:leading-11')} data-base-rate-step={f.step}>
               {f.value !== null ? shareText(f.value) : <MissingValue variant="mark" reason={f.missing?.word ?? 'Not recorded'} detail={f.missing?.detail} subject={`Step ${f.step} base rate`} />}
             </span>
           ))}

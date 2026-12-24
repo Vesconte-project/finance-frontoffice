@@ -88,6 +88,11 @@
   border-top: 2.25px solid var(--chapter-measure, var(--accent));
 }
 
+/* The measure where an average does not count it. */
+.swatch[data-look='faded'] {
+  opacity: 0.38;
+}
+
 .swatch[data-look='ink'] {
   border-top: 1.5px solid var(--text);
 }

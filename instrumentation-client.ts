@@ -8,6 +8,13 @@
  */
 
 import { installGlobalTelemetry, recordNavigationType } from '@/lib/analytics'
+import { showStoredTheme } from '@/lib/theme-store'
+
+try {
+  showStoredTheme()
+} catch {
+  // The page still opens, in the browser's own theme until it is drawn.
+}
 
 try {
   installGlobalTelemetry()

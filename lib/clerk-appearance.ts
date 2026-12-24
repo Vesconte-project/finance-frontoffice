@@ -1,9 +1,9 @@
 import type { NextClerkProviderProps } from '@clerk/nextjs/types'
 
 /*
- * Clerk's own colours, mapped to the site's roles. Shared by every Clerk surface:
- * the account page and the dialogs Clerk opens over it (a second check before a
- * security change, for example). Solid panels on the page background, no glass.
+ * Clerk's own colours, mapped to the site's roles. Shared by every surface Clerk
+ * draws outside the sign-in pages: today, the check it opens over the account page
+ * before a security change. Solid panels on the page background, no glass.
  */
 const clerkVariables = {
   colorBackground: 'var(--surface)',
@@ -43,19 +43,14 @@ export const clerkAppearance = {
     },
     // The same dim as the site's own Dialog backdrop.
     modalBackdrop: { backgroundColor: 'color-mix(in srgb, var(--bg) 78%, transparent)' },
+    // Clerk draws its dialogs outside the page, and they name the reader's address
+    // ("Email code to a***@…"): out of click capture and of session replay.
+    modalContent: 'analytics-ignore ph-no-capture',
     // No Clerk surface offers self-serve delete: it left a paid plan billing and
     // the account's data. The account page asks support instead (FV-21).
     profileSection__danger: { display: 'none' },
   },
 } satisfies NextClerkProviderProps['appearance']
-
-/*
- * The profile embedded at /account: Clerk's colours from the site's roles. Its
- * geometry and type are classes from components/account/Account.module.css,
- * passed through `appearance.elements` by the account page, so no stylesheet
- * depends on Clerk's internal markup.
- */
-export const accountVariables = { ...clerkVariables, fontSize: '0.9375rem' } as const
 
 export const authAppearance = {
   options: { elevation: 'flush' },

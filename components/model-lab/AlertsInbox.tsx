@@ -127,7 +127,7 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
   const [pending, setPending] = useState<readonly string[] | 'all' | null>(null)
   const [failed, setFailed] = useState<readonly string[] | 'all' | null>(null)
   const [older, setOlder] = useState(false)
-  // After a row is marked read its button goes: focus moves to the next row.
+  // After a row is marked read its button goes: focus moves to the next row, once per mark (each sets a new object).
   const [focusAfter, setFocusAfter] = useState<{ next: string | null } | null>(null)
   const timelineRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -153,7 +153,6 @@ export default function AlertsInbox({ alerts, todayDay, theses, panels, unreadTo
 
   useEffect(() => {
     if (!focusAfter) return
-    setFocusAfter(null)
     const row = focusAfter.next ? timelineRef.current?.querySelector<HTMLElement>(`[data-alert-id="${CSS.escape(focusAfter.next)}"]`) : null
     const target = row?.querySelector<HTMLElement>('[data-mark-read]') ?? row?.querySelector<HTMLElement>('a') ?? titleRef.current
     target?.focus()

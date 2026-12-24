@@ -1,0 +1,42 @@
+/* The sky fills the stage and one screen of it follows the reader. It runs on over
+   the page's own last space (2rem, app/globals.css) and ends at the footer. */
+.layer {
+  position: absolute;
+  inset: 0 0 -2rem;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.sky {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  height: 100vh;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The centre of the reader's picture at the top of the page (Opening.module.css). */
+.pivot {
+  position: absolute;
+  top: calc(var(--under-header) + var(--opening-top) + var(--picture) / 2);
+  left: calc(max(var(--margin), (100% - 1400px) / 2 + var(--margin)) + var(--picture) / 2);
+  width: 0;
+  height: 0;
+}
+
+/* It opens out once more under the last panel, and ends at the footer as a sky does, not at a line. */
+.layer::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3.5rem;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+}

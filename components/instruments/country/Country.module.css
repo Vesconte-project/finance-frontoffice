@@ -462,6 +462,13 @@ a.changeItem:focus-visible {
   }
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
 .top h1 {
   margin: 0;
   font-family: var(--font-display);

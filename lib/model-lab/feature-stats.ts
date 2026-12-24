@@ -3,8 +3,8 @@
  *
  * The source of truth is the engine, finance-ml-lab `ml_lab/research/feature_evidence.py` and its
  * `docs/feature-evidence-artifact.md`: one JSON artifact per target, schema `ml_lab.feature_evidence`.
- * The design (Feature Lab design v2, unit F1) calls it "schema 2"; the engine has moved on since and
- * writes version 26, which is the version this reader takes. Anything else is refused, never guessed.
+ * The design (Feature Lab design v2, unit F1) calls it "schema 2"; the engine has moved on since, and this
+ * reader takes the one version in `EVIDENCE_SCHEMA_VERSION`. Anything else is refused, never guessed.
  *
  * There are no statistical classes, no adjusted p and no benchmark control. Each number
  * comes with its interval and its smallest detectable effect, and a null number comes with the
@@ -34,7 +34,7 @@ export function featureEvidencePath(target: EvidenceTarget): string {
 }
 
 export const EVIDENCE_SCHEMA = 'ml_lab.feature_evidence'
-export const EVIDENCE_SCHEMA_VERSION = 26
+export const EVIDENCE_SCHEMA_VERSION = 27
 
 export const EVIDENCE_TARGETS = ['forward_total_return', 'market_removed_return', 'forward_risk'] as const
 export type EvidenceTarget = (typeof EVIDENCE_TARGETS)[number]
@@ -256,7 +256,7 @@ function record(v: unknown, where: string): EvidenceRecord {
     shiftBand: reasoned(raw, 'shift_band', shiftBand, nulls, where),
     periodLinks,
     periodLinkNullReasons,
-    // Every schema 26 record carries it, a market series' too (schema 25 had none and is refused).
+    // Every record carries it, a market series' too; one without it is refused.
     admissibility: admissibility(raw.admissibility, `${where}.admissibility`),
     nullReasons: nulls,
   }
@@ -455,8 +455,9 @@ function unwrap(body: unknown): { artifact: Raw; exposureEventId: string | null 
  * The map is what the route serves without `target`: groups of look-alike inputs with "Same as", the units, each
  * input's data health and the trust line, and no number computed from a return. The engine's `run_feature_map` writes
  * it and its `check_map` reads it; this reader holds the same contract (finance-ml-lab `MAP_FIELDS`, `MAP_LISTS`,
- * `MAP_NULLABLE`, `MAP_LINK_FIELDS`, `MAP_KEY_FIELDS` at main 19fc0c6): every record carries exactly its fields, and
- * no field anywhere is a link to a return. A map of another version is refused until this contract is read again.
+ * `MAP_NULLABLE`, `MAP_LINK_FIELDS`, `MAP_KEY_FIELDS`, at the commit that `fixtures/feature-map.ts` names): every
+ * record carries exactly its fields, and no field anywhere is a link to a return. A map of another version is
+ * refused until this contract is read again.
  * It is label-free, not price-free: `priceReads` names the price columns it reads, each with the caveat a page shows.
  */
 

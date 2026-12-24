@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import { createUniverse, ensureOwnLinks, projectUniverse, type ProjectedNode } from '@/lib/ticker-universe'
+import { onThemeChange } from '@/lib/theme-store'
 import { drawUniverseFrame, planCamera, readPalette, viewAt } from '@/lib/universe-flight'
 import { headerMenuOpen, onHeaderMenuChange } from '@/components/header-menu/menu-open-signal'
 import styles from './Rankings.module.css'
@@ -32,7 +33,7 @@ export default function RankingsUniverse({ seed, subject = true, signals = true 
     const g = canvas?.getContext('2d')
     const root = canvas?.parentElement
     if (!canvas || !g || !root) return
-    const palette = readPalette(g)
+    let palette = readPalette(g)
     const universe = createUniverse(seed, root.clientWidth, window.innerHeight)
     if (!subject) {
       const { pairs, pairLengths, focus } = universe
@@ -98,6 +99,13 @@ export default function RankingsUniverse({ seed, subject = true, signals = true 
     const onVisibility = () => { if (!document.hidden) schedule() }
     const stopMenuWatch = onHeaderMenuChange((open) => { if (!open) schedule() })
     const onResize = () => frame()
+    // A still or paused sky has no next frame to repaint a theme change, so it is drawn here.
+    const stopThemeWatch = onThemeChange(() => {
+      const next = readPalette(g)
+      if (next.accent === palette.accent && next.bg === palette.bg) return
+      palette = next
+      frame()
+    })
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('resize', onResize)
     frame()
@@ -107,6 +115,7 @@ export default function RankingsUniverse({ seed, subject = true, signals = true 
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
       stopMenuWatch()
+      stopThemeWatch()
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', onResize)
     }

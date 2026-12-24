@@ -28,9 +28,10 @@ Routes and names come from `lib/model-lab/ia.ts` (base `/lab`, noun "run"; final
 
 - The platform shows numbers against thresholds, never a verdict or a forecast.
 - Settings change what is retrained (model), reused (rules) or only re-simulated (trading assumptions); the quote prices them differently.
+- A run trains on the families chosen on Features and no other. The platform always adds the family of the sentence's `who`, so `who` follows the chosen families (`whoOfFamilies`), and Run waits while none is chosen.
 - A track never loses its last value; at most eight values; settings that do not apply to the chosen verb do not multiply the run count.
 - Every action has a keyboard route; touch targets are at least 44px.
-- Fixture "States" control (cookie `model_lab_preview`) exists only in fixtures mode.
+- Fixture "States" control (cookie `model_lab_preview`) exists only in fixtures mode. The cookie also takes `access=closed`, `access=signed-out` or `access=unreadable`, which the control does not offer: the pages as an account without the Lab gets them, as a reader with no session gets them once the Lab is released, and as they are when access cannot be read. `plan=free` is an account with no right to the open Lab, in its access answer too.
 
 ## Checks
 

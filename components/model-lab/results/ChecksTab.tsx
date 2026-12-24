@@ -15,11 +15,11 @@ import {
   blockingGuards, groupLine, guardsUnreported, onlyNotRun, placeboGroup, tallyOf, PICKED_AFTER_LINE,
   type CheckSummaryRead, type StateCount, type TallyStat,
 } from '@/lib/model-lab/check-summary'
-import type { CheckFamilies, GuardCheck, GuardState, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
+import type { CheckFamilies, GuardCheck, HoldOut, LeakageAudit } from '@/lib/model-lab/contract'
 import { GUARD_STATE_WORD, GUARD_WORDS, guardAnchor } from '@/lib/model-lab/guards'
 import { holdOutPhase } from '@/lib/model-lab/holdout'
 import { reasonText, reasonWord } from '@/lib/model-lab/results'
-import { BOARD_CHECK_NAME, GLYPH_CHAR, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
+import { BOARD_CHECK_NAME, GLYPH_CHAR, GUARD_GLYPH, type BaseRateView, type CheckLine, type Glyph, type StressBar } from '@/lib/model-lab/results-view'
 import { EVIDENCE_TITLE, LOCKED_REASONS, type EvidencePage } from '@/lib/model-lab/run-report'
 import FocusOnArrival from './FocusOnArrival'
 import ReturnToRow from './ReturnToRow'
@@ -112,8 +112,8 @@ function StateSet({ states }: { states: readonly Readonly<{ state: StateCount['s
 }
 
 type RowState = 'does_not_hold' | 'unclear' | 'not_evaluated' | 'holds'
-const stateOfGlyph = (g: Glyph): RowState | null => (g === 'not_run' ? 'not_evaluated' : g === 'measured' ? null : g)
-const GLYPH_WORD: Readonly<Record<Glyph, string>> = { holds: 'holds', does_not_hold: 'does not hold', unclear: 'unclear', not_run: 'not run', measured: 'measured' }
+const stateOfGlyph = (g: Glyph): RowState | null => (g === 'not_run' ? 'not_evaluated' : g === 'measured' || g === 'does_not_apply' ? null : g)
+const GLYPH_WORD: Readonly<Record<Glyph, string>> = { holds: 'holds', does_not_hold: 'does not hold', unclear: 'unclear', not_run: 'not run', measured: 'measured', does_not_apply: 'does not apply' }
 
 function Frag({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{children}</span>
@@ -520,7 +520,7 @@ export default function ChecksTab(p: Props) {
             {p.guards.map((g) => (
               <li key={g.id} id={guardAnchor(g.id)} className={cn('border-t border-[var(--line)]', TARGET)} data-check-row={g.id} data-check-state={g.state}>
                 <RowLink href={href(ROW_DEST[g.id] ?? 'all')}>
-                  <GlyphMark glyph={guardGlyph(g.state)} />
+                  <GlyphMark glyph={GUARD_GLYPH[g.state]} />
                   <span className="min-w-0 flex-1">{GUARD_WORDS[g.id].question}</span>
                   <span className="shrink-0 font-mono text-[13px] text-content-secondary" data-guard-state-word="">{g.state === 'not_evaluated' ? 'Not run' : GUARD_STATE_WORD[g.state]}</span>
                 </RowLink>
@@ -557,8 +557,6 @@ export default function ChecksTab(p: Props) {
     </div>
   )
 }
-
-const guardGlyph = (s: GuardState): Glyph => (s === 'holds' ? 'holds' : s === 'does_not_hold' ? 'does_not_hold' : s === 'not_evaluated' ? 'not_run' : 'measured')
 
 /* ---------- the evidence under Checks: the index and each page's frame (C2-index, C2 evnav) ---------- */
 
@@ -608,7 +606,7 @@ export function EvidenceIndex({ href, back, lines, guards, luckLocked, summary, 
   }
   const fromGuard = (id: GuardCheck['id']): React.ReactNode => {
     const g = guard(id)
-    return g ? <EntryStatus glyph={guardGlyph(g.state)} text={`${GUARD_WORDS[id].question} · ${GUARD_STATE_WORD[g.state]}`} /> : null
+    return g ? <EntryStatus glyph={GUARD_GLYPH[g.state]} text={`${GUARD_WORDS[id].question} · ${GUARD_STATE_WORD[g.state]}`} /> : null
   }
   const placebo = placeboOf(summary, families, audit)
   const status: Readonly<Record<EvidencePage, React.ReactNode>> = {

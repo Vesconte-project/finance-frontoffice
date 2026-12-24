@@ -4,6 +4,7 @@ import { MISSING_REASON } from '../missing-value'
 import { readJob } from './jobs'
 import { readResultBlocks } from './result-blocks'
 import { withRunContext } from './run-context'
+import { readReasonCode, withPeriodReason, withTestPeriods } from './test-periods'
 
 
 /** The word for a part the viewer's plan does not see: the same as a locked block's tag (one term per thing). */
@@ -239,10 +240,15 @@ function checkHoldOut(value: unknown): void {
   if (value.status === 'opened' && !isRecord(value.opened)) fail()
 }
 
+/** The hold-out as served, its sealed numbers with their test periods read alone (ENG-1570). */
+function withSealedPeriods(value: unknown): unknown {
+  return isRecord(value) && isRecord(value.results) ? { ...value, results: withTestPeriods(value.results) } : value
+}
+
 /** The `hold_out` of an opening's answer, read as on the results. */
 export function parseHoldOut(value: unknown): HoldOut {
   checkHoldOut(value)
-  return value as unknown as HoldOut
+  return withSealedPeriods(value) as HoldOut
 }
 
 /* ---------- stage counts and honest set results (finance-backend #164, #173; R5 G1, G2, D6) ---------- */
@@ -360,8 +366,19 @@ export function parseTestResults(value: unknown): TestResults {
   if (value.benchmarkSeries !== null && value.dates !== null) checkAxes(value.dates, value.benchmarkSeries)
   for (const variant of value.variants) checkVariant(variant, value.dates, value.benchmarkSeries)
   // B2.3 (finance-backend #158): absent from older backends; the codes are the backend's closed `/fail` set, shown as words or not at all.
-  if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && isText(f.failureStage))) fail()
-  return withJobs(withSetParts(value)) as unknown as TestResults
+  if (value.failedVariants !== undefined && !listOf(value.failedVariants, (f) => isRecord(f) && isText(f.variantId) && isText(f.failureCode) && textOrNull(f.failureStage))) fail()
+  return withPeriods(withJobs(withSetParts(value))) as unknown as TestResults
+}
+
+/** ENG-1570: each variant's test periods, the hold-out's, and why a failed variant's training stopped. */
+function withPeriods(value: Json): Json {
+  const failed = value.failedVariants as Json[] | undefined
+  return {
+    ...value,
+    variants: (value.variants as Json[]).map(withTestPeriods),
+    holdOut: withSealedPeriods(value.holdOut),
+    ...(failed ? { failedVariants: failed.map((f) => (readReasonCode(f.failureReason) === f.failureReason ? f : { ...f, failureReason: null })) } : {}),
+  }
 }
 
 /** The additive `job` (N-decisions §1) on the run and each variant: null when absent or not a job word, never a failed page. */
@@ -449,7 +466,14 @@ export function parseVariantDetail(value: unknown): VariantDetail {
   checkReasons(value.unavailable)
   // The Checks tally (FV-41): absent stays absent, null keeps its reason, a misfit is unavailable; never thrown.
   const summary = readCheckSummary(value.checkSummary, isRecord(value.unavailable) ? value.unavailable.checkSummary : undefined, 'checkSummary' in value)
-  return withBlocks(withRunContext(withPhase4({ ...value, job: readJob(value.job), checkSummary: summary }))) as unknown as VariantDetail
+  return withBlocks(withRunContext(withPhase4(withPeriodReasons(withTestPeriods({ ...value, job: readJob(value.job), checkSummary: summary }))))) as unknown as VariantDetail
+}
+
+/** Each period's `reason` in the two lists that carry it (ENG-1570). */
+function withPeriodReasons(value: Json): Json {
+  const read = (rows: unknown) => (Array.isArray(rows) ? (rows as Json[]).map(withPeriodReason) : rows)
+  const prediction = value.prediction
+  return { ...value, folds: read(value.folds), ...(isRecord(prediction) ? { prediction: { ...prediction, folds: read(prediction.folds) } } : {}) }
 }
 
 /** The report's block list, read alone: absent stays absent; a list that is not one, or a block that does not fit, is `detail_part_unreadable`. */
@@ -924,7 +948,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   // Phase 4 members of the variant detail (finance-backend #149, #152).
   detail_part_unreadable: { word: MISSING_REASON.notKnown, detail: 'This part of the run cannot be read.' },
   availability_not_exported: { word: MISSING_REASON.notRecorded, detail: 'When each input was published was not kept.' },
-  counts_inconsistent: { word: MISSING_REASON.notKnown, detail: 'The row counts do not add up.' },
+  counts_inconsistent: { word: MISSING_REASON.notKnown, detail: 'The counts do not add up.' },
   not_requested: { word: MISSING_REASON.notTested, detail: 'Asked for on thorough runs only.' },
   // An input-delay row whose run had no skill over chance to keep (finance-backend #152, `skill_retained`).
   no_skill_to_retain: { word: MISSING_REASON.notCalculated, detail: 'The run had no edge over chance to keep.' },
@@ -954,6 +978,7 @@ const REASONS: Readonly<Record<string, Readonly<{ word: string; detail: string }
   prediction_not_served: { word: MISSING_REASON.notReported, detail: 'Not served for this run yet.' },
   bundle_v1: { word: MISSING_REASON.notRecorded, detail: 'Runs before the fuller export keep no folds.' },
   no_folds: { word: MISSING_REASON.notRecorded, detail: 'The engine recorded no folds.' },
+  storage_unavailable: { word: MISSING_REASON.notLoaded, detail: 'The stored results did not load.' },
   no_importance: { word: MISSING_REASON.notRecorded, detail: 'The engine recorded no input weights.' },
   importance_sources_differ: { word: MISSING_REASON.notCalculated, detail: 'Folds measured weight in different ways.' },
   importance_unsigned: { word: MISSING_REASON.notRecorded, detail: 'Weights are sizes only; their direction was not kept.' },

@@ -9,7 +9,8 @@ import type { InstrumentKind } from './kinds'
 
 /** How a number is written. Changes of yields and rates of inflation are `points`, never `percent`. */
 export type InstrumentUnit =
-  | { kind: 'money'; currency: string }
+  /** The currency's own decimals, or as many as a low price needs. */
+  | { kind: 'money'; currency: string; decimals?: number }
   /** A large amount: $1.2T. */
   | { kind: 'money-compact'; currency: string }
   /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
@@ -82,8 +83,6 @@ export type InstrumentIdentity = {
   line: string
   /** The end of that line, left out on a phone because the main panel's title says it: "change over 12 months". */
   lineEnd?: string
-  /** Tab keys this one leaves out, because they would have nothing to say. */
-  without?: readonly string[]
   /** Null for an instrument with no main value (a country). */
   value: InstrumentValue | null
   change: InstrumentChange | null

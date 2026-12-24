@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* `dark:` follows the theme on the page, not only the browser: System reads the
+   browser's preference, and an explicit choice on <html> wins over it. Like every
+   dark rule here it is for screens; paper always takes the light theme. */
+@custom-variant dark {
+  @media screen and (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme='light']):not(.light) *) { @slot; }
+  }
+  @media screen {
+    &:where(:root[data-theme='dark'] *, :root.dark *) { @slot; }
+  }
+}
+
 /* Authentication uses the same light, cartographic world as the homepage.
    Clerk owns the form state; this shell owns the surrounding brand surface. */
 .auth-page {
@@ -468,8 +480,8 @@
     --motion-ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  @media (prefers-color-scheme: dark) {
-    :root {
+  @media screen and (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']):not(.light) {
       color-scheme: dark;
       --nl-bg: var(--bg);
       --nl-card: color-mix(in srgb, var(--bg) 56%, transparent);
@@ -586,122 +598,122 @@
     }
   }
 
-  :root.dark,
-  :root[data-theme="dark"],
-  [data-theme="dark"] {
-    color-scheme: dark;
-    --nl-bg: var(--bg);
-    --nl-card: color-mix(in srgb, var(--bg) 56%, transparent);
-    --nl-card-solid: var(--bg);
-    --nl-panel: color-mix(in srgb, var(--bg) 42%, transparent);
-    --nl-callout: color-mix(in srgb, var(--text) 58%, transparent);
-    --nl-section-muted: color-mix(in srgb, var(--surface) 2%, transparent);
-    --nl-system-surface: color-mix(in srgb, var(--bg) 50%, transparent);
-    --nl-text: var(--surface);
-    --nl-muted: var(--line);
-    --nl-soft: var(--line);
-    --nl-border: color-mix(in srgb, var(--line) 10%, transparent);
-    --nl-border-strong: color-mix(in srgb, var(--line) 16%, transparent);
-    --nl-green: var(--up);
-    --nl-green-strong: var(--up);
-    --nl-red: var(--down);
-    --nl-warn: var(--down);
-    --nl-ring-muted: var(--text);
-    --nl-dot-muted: var(--text-muted);
-    --nl-grid: color-mix(in srgb, var(--line) 9%, transparent);
-    --nl-axis: color-mix(in srgb, var(--surface) 25%, transparent);
-    --nl-chart-muted: var(--text-muted);
-    --nl-meter-bg: color-mix(in srgb, var(--surface) 20%, transparent);
-    --nl-trend: var(--up);
-    --nl-step-bg: color-mix(in srgb, var(--surface) 4%, transparent);
-    --nl-map-text: var(--text);
-    --nl-button-bg: transparent;
-    --nl-button-text: var(--surface);
-    --nl-button-border: color-mix(in srgb, var(--line) 50%, transparent);
-    --nl-card-shadow: none;
-    --page-bg: var(--bg);
-    --bg-page: var(--bg);
-    --bg-surface: var(--bg);
-    --bg-surface-raised: var(--bg);
-    --bg-surface-border: var(--line);
-    --text-primary: var(--surface);
-    --text-secondary: var(--line);
-    --text-muted: var(--text-muted);
-    --background: var(--page-bg);
-    --foreground: var(--surface);
-    --color-bg: var(--bg);
-    --color-surface: var(--bg);
-    --color-border: color-mix(in srgb, var(--line) 16%, transparent);
-    --color-border-light: color-mix(in srgb, var(--line) 8%, transparent);
-    --color-text-primary: var(--surface);
-    --color-text-secondary: var(--surface);
-    --color-text-muted: var(--line);
-    --color-text-hint: var(--text-muted);
-    --color-positive: var(--up);
-    --color-positive-bg: color-mix(in srgb, var(--up) 14%, transparent);
-    --color-negative: var(--down);
-    --color-negative-bg: color-mix(in srgb, var(--down) 14%, transparent);
-    --color-neutral: var(--line);
-    --color-neutral-bg: color-mix(in srgb, var(--bg) 18%, transparent);
-    --color-accent: var(--accent);
-    --color-accent-light: color-mix(in srgb, var(--accent) 12%, transparent);
-    --glass-bg: color-mix(in srgb, var(--bg) 62%, transparent);
-    --glass-border: color-mix(in srgb, var(--line) 14%, transparent);
-    --glass-highlight: color-mix(in srgb, var(--surface) 16%, transparent);
-    --glass-shadow: none;
-    --glass-thumb-bg: color-mix(in srgb, var(--surface) 16%, transparent);
-    --glass-thumb-border: color-mix(in srgb, var(--line) 26%, transparent);
-    --content-primary: var(--surface);
-    --content-secondary: var(--line);
-    --content-muted: var(--text-muted);
-    --muted: var(--text);
-    --muted-foreground: var(--text-muted);
-    --border: color-mix(in srgb, var(--line) 10%, transparent);
-    --divider-strong: color-mix(in srgb, var(--line) 14%, transparent);
-    --input: color-mix(in srgb, var(--surface) 12%, transparent);
-    --primary: var(--text);
-    --accent-text: var(--accent);
-    --brand-electric: var(--text);
-    --brand-cyan: var(--down);
-    --brand-base: var(--text);
-    --brand-spark: var(--accent);
-    --brand-spark-soft: var(--accent);
-    --brand-spark-on: var(--accent);
-    --brand-electric-glow: color-mix(in srgb, var(--text) 24%, transparent);
-    --brand-cyan-glow: color-mix(in srgb, var(--down) 16%, transparent);
-    --surface-card: color-mix(in srgb, var(--surface) 6%, transparent);
-    --surface-elevated: color-mix(in srgb, var(--surface) 4%, transparent);
-    --surface-hover: color-mix(in srgb, var(--surface) 9%, transparent);
-    --surface-card-top-light: color-mix(in srgb, var(--surface) 14%, transparent);
-    --surface-elevated-top-light: color-mix(in srgb, var(--surface) 8%, transparent);
-    --card-shadow: none;
-    --panel-shadow-sm: none;
-    --panel-shadow-md: none;
-    --card: var(--surface-card);
-    --card-foreground: var(--content-primary);
-    --bullish-tint: color-mix(in srgb, var(--up) 20%, transparent);
-    --neutral-tint: color-mix(in srgb, var(--text-muted) 17%, transparent);
-    --bearish-tint: color-mix(in srgb, var(--down) 20%, transparent);
-    --chart-grid: color-mix(in srgb, var(--line) 15%, transparent);
-    --chart-axis: var(--text-muted);
-    --chart-tooltip-bg: color-mix(in srgb, var(--bg) 97%, transparent);
-    --chart-tooltip-border: var(--line);
-    --accent-glow: color-mix(in srgb, var(--accent) 24%, transparent);
-    --signal-bullish: var(--up);
-    --signal-bearish: var(--down);
-    --signal-neutral: var(--line);
-    --signal-warn: var(--down);
-    --signal-bullish-glow: color-mix(in srgb, var(--up) 26%, transparent);
-    --signal-bearish-glow: color-mix(in srgb, var(--down) 24%, transparent);
-    --signal-neutral-glow: color-mix(in srgb, var(--text-muted) 22%, transparent);
-    --signal-warn-glow: color-mix(in srgb, var(--down) 24%, transparent);
-    --shadow-card: none;
-    --motion-fast: 120ms;
-    --motion-normal: 180ms;
-    --motion-slow: 280ms;
-    --motion-xslow: 420ms;
-    --motion-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
-    --motion-ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  @media screen {
+    :root[data-theme='dark'], :root.dark {
+      color-scheme: dark;
+      --nl-bg: var(--bg);
+      --nl-card: color-mix(in srgb, var(--bg) 56%, transparent);
+      --nl-card-solid: var(--bg);
+      --nl-panel: color-mix(in srgb, var(--bg) 42%, transparent);
+      --nl-callout: color-mix(in srgb, var(--text) 58%, transparent);
+      --nl-section-muted: color-mix(in srgb, var(--surface) 2%, transparent);
+      --nl-system-surface: color-mix(in srgb, var(--bg) 50%, transparent);
+      --nl-text: var(--surface);
+      --nl-muted: var(--line);
+      --nl-soft: var(--line);
+      --nl-border: color-mix(in srgb, var(--line) 10%, transparent);
+      --nl-border-strong: color-mix(in srgb, var(--line) 16%, transparent);
+      --nl-green: var(--up);
+      --nl-green-strong: var(--up);
+      --nl-red: var(--down);
+      --nl-warn: var(--down);
+      --nl-ring-muted: var(--text);
+      --nl-dot-muted: var(--text-muted);
+      --nl-grid: color-mix(in srgb, var(--line) 9%, transparent);
+      --nl-axis: color-mix(in srgb, var(--surface) 25%, transparent);
+      --nl-chart-muted: var(--text-muted);
+      --nl-meter-bg: color-mix(in srgb, var(--surface) 20%, transparent);
+      --nl-trend: var(--up);
+      --nl-step-bg: color-mix(in srgb, var(--surface) 4%, transparent);
+      --nl-map-text: var(--text);
+      --nl-button-bg: transparent;
+      --nl-button-text: var(--surface);
+      --nl-button-border: color-mix(in srgb, var(--line) 50%, transparent);
+      --nl-card-shadow: none;
+      --page-bg: var(--bg);
+      --bg-page: var(--bg);
+      --bg-surface: var(--bg);
+      --bg-surface-raised: var(--bg);
+      --bg-surface-border: var(--line);
+      --text-primary: var(--surface);
+      --text-secondary: var(--line);
+      --text-muted: var(--text-muted);
+      --background: var(--page-bg);
+      --foreground: var(--surface);
+      --color-bg: var(--bg);
+      --color-surface: var(--bg);
+      --color-border: color-mix(in srgb, var(--line) 16%, transparent);
+      --color-border-light: color-mix(in srgb, var(--line) 8%, transparent);
+      --color-text-primary: var(--surface);
+      --color-text-secondary: var(--surface);
+      --color-text-muted: var(--line);
+      --color-text-hint: var(--text-muted);
+      --color-positive: var(--up);
+      --color-positive-bg: color-mix(in srgb, var(--up) 14%, transparent);
+      --color-negative: var(--down);
+      --color-negative-bg: color-mix(in srgb, var(--down) 14%, transparent);
+      --color-neutral: var(--line);
+      --color-neutral-bg: color-mix(in srgb, var(--bg) 18%, transparent);
+      --color-accent: var(--accent);
+      --color-accent-light: color-mix(in srgb, var(--accent) 12%, transparent);
+      --glass-bg: color-mix(in srgb, var(--bg) 62%, transparent);
+      --glass-border: color-mix(in srgb, var(--line) 14%, transparent);
+      --glass-highlight: color-mix(in srgb, var(--surface) 16%, transparent);
+      --glass-shadow: none;
+      --glass-thumb-bg: color-mix(in srgb, var(--surface) 16%, transparent);
+      --glass-thumb-border: color-mix(in srgb, var(--line) 26%, transparent);
+      --content-primary: var(--surface);
+      --content-secondary: var(--line);
+      --content-muted: var(--text-muted);
+      --muted: var(--text);
+      --muted-foreground: var(--text-muted);
+      --border: color-mix(in srgb, var(--line) 10%, transparent);
+      --divider-strong: color-mix(in srgb, var(--line) 14%, transparent);
+      --input: color-mix(in srgb, var(--surface) 12%, transparent);
+      --primary: var(--text);
+      --accent-text: var(--accent);
+      --brand-electric: var(--text);
+      --brand-cyan: var(--down);
+      --brand-base: var(--text);
+      --brand-spark: var(--accent);
+      --brand-spark-soft: var(--accent);
+      --brand-spark-on: var(--accent);
+      --brand-electric-glow: color-mix(in srgb, var(--text) 24%, transparent);
+      --brand-cyan-glow: color-mix(in srgb, var(--down) 16%, transparent);
+      --surface-card: color-mix(in srgb, var(--surface) 6%, transparent);
+      --surface-elevated: color-mix(in srgb, var(--surface) 4%, transparent);
+      --surface-hover: color-mix(in srgb, var(--surface) 9%, transparent);
+      --surface-card-top-light: color-mix(in srgb, var(--surface) 14%, transparent);
+      --surface-elevated-top-light: color-mix(in srgb, var(--surface) 8%, transparent);
+      --card-shadow: none;
+      --panel-shadow-sm: none;
+      --panel-shadow-md: none;
+      --card: var(--surface-card);
+      --card-foreground: var(--content-primary);
+      --bullish-tint: color-mix(in srgb, var(--up) 20%, transparent);
+      --neutral-tint: color-mix(in srgb, var(--text-muted) 17%, transparent);
+      --bearish-tint: color-mix(in srgb, var(--down) 20%, transparent);
+      --chart-grid: color-mix(in srgb, var(--line) 15%, transparent);
+      --chart-axis: var(--text-muted);
+      --chart-tooltip-bg: color-mix(in srgb, var(--bg) 97%, transparent);
+      --chart-tooltip-border: var(--line);
+      --accent-glow: color-mix(in srgb, var(--accent) 24%, transparent);
+      --signal-bullish: var(--up);
+      --signal-bearish: var(--down);
+      --signal-neutral: var(--line);
+      --signal-warn: var(--down);
+      --signal-bullish-glow: color-mix(in srgb, var(--up) 26%, transparent);
+      --signal-bearish-glow: color-mix(in srgb, var(--down) 24%, transparent);
+      --signal-neutral-glow: color-mix(in srgb, var(--text-muted) 22%, transparent);
+      --signal-warn-glow: color-mix(in srgb, var(--down) 24%, transparent);
+      --shadow-card: none;
+      --motion-fast: 120ms;
+      --motion-normal: 180ms;
+      --motion-slow: 280ms;
+      --motion-xslow: 420ms;
+      --motion-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --motion-ease-soft: cubic-bezier(0.16, 1, 0.3, 1);
+    }
   }
 }
 
@@ -2939,15 +2951,17 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   --locked-preview-opacity: 1;
   --locked-preview-contrast: 1.2;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not(.light) {
     --locked-preview-opacity: 0.85;
     --locked-preview-contrast: 1;
   }
 }
-:root[data-theme='dark'], :root.dark {
-  --locked-preview-opacity: 0.85;
-  --locked-preview-contrast: 1;
+@media screen {
+  :root[data-theme='dark'], :root.dark {
+    --locked-preview-opacity: 0.85;
+    --locked-preview-contrast: 1;
+  }
 }
 
 /* Page backdrop while a header menu or the compact search is open (founder,
@@ -2971,17 +2985,19 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
   --header-backdrop-bottom: 2%;
   --header-backdrop-blur: 6px;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not(.light) {
     --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
     --header-backdrop-top: 22%;
     --header-backdrop-bottom: 5%;
   }
 }
-:root[data-theme='dark'], :root.dark {
-  --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
-  --header-backdrop-top: 22%;
-  --header-backdrop-bottom: 5%;
+@media screen {
+  :root[data-theme='dark'], :root.dark {
+    --header-backdrop-ink: color-mix(in srgb, var(--bg) 35%, black);
+    --header-backdrop-top: 22%;
+    --header-backdrop-bottom: 5%;
+  }
 }
 .site-header__backdrop {
   position: fixed;
@@ -3650,47 +3666,6 @@ main.marketing-home .dock-search :is(input)::placeholder {
   opacity: 1;
 }
 
-main.marketing-home[data-theme="dark"],
-html[data-theme="dark"] main.marketing-home {
-  color-scheme: dark;
-  --page-bg: var(--bg);
-  --background: var(--page-bg);
-  --foreground: var(--surface);
-  --content-primary: var(--surface);
-  --content-secondary: var(--line);
-  --content-muted: var(--text-muted);
-  --muted: var(--text);
-  --muted-foreground: var(--text-muted);
-  --border: color-mix(in srgb, var(--line) 10%, transparent);
-  --divider-strong: color-mix(in srgb, var(--line) 14%, transparent);
-  --input: color-mix(in srgb, var(--surface) 12%, transparent);
-  --primary: var(--text);
-  --accent-text: var(--accent);
-  --brand-base: var(--text);
-  --brand-spark: var(--accent);
-  --brand-spark-soft: var(--accent);
-  --brand-spark-on: var(--accent);
-  --glass-bg: color-mix(in srgb, var(--bg) 62%, transparent);
-  --glass-border: color-mix(in srgb, var(--line) 14%, transparent);
-  --glass-highlight: color-mix(in srgb, var(--surface) 16%, transparent);
-  --glass-shadow: none;
-  --surface-card: color-mix(in srgb, var(--surface) 6%, transparent);
-  --surface-elevated: color-mix(in srgb, var(--surface) 4%, transparent);
-  --surface-hover: color-mix(in srgb, var(--surface) 9%, transparent);
-  --card: var(--surface-card);
-  --card-foreground: var(--content-primary);
-  --menu-backdrop: color-mix(in srgb, var(--text) 42%, transparent);
-  --menu-tile-bg: transparent;
-  --menu-tile-border: color-mix(in srgb, var(--line) 10%, transparent);
-  --menu-tile-scrim: none;
-  --menu-tile-label: var(--surface);
-  --menu-media-opacity: 1;
-}
-html[data-theme="dark"] main.marketing-home .dock-search :is(input),
-main.marketing-home[data-theme="dark"] .dock-search :is(input) {
-  color: var(--text) !important;
-}
-
 .marketing-home .site-header__brand {
   color: var(--content-primary);
   text-shadow: none;
@@ -3766,10 +3741,6 @@ main.marketing-home[data-theme="dark"] .dock-search :is(input) {
 .marketing-home .dock-search .ticker-search__root[data-open='true'] :is(input):focus-visible {
   box-shadow: none;
 }
-.marketing-home[data-theme="dark"] .dock-search .ticker-search__root[data-open='true'] :is(input):focus-visible,
-html[data-theme="dark"] .marketing-home .dock-search .ticker-search__root[data-open='true'] :is(input):focus-visible {
-  box-shadow: none;
-}
 .marketing-home .dock-search .ticker-search__root[data-open='true'] .ticker-search__panel {
   border-color: var(--line-strong);
 }
@@ -3831,29 +3802,6 @@ html[data-theme="dark"] .marketing-home .dock-search .ticker-search__root[data-o
 .marketing-home .dock-search .ticker-search__panel[data-query='true'] li:nth-child(2) { animation-delay: 24ms; }
 .marketing-home .dock-search .ticker-search__panel[data-query='true'] li:nth-child(3) { animation-delay: 48ms; }
 .marketing-home .dock-search .ticker-search__panel[data-query='true'] li:nth-child(4) { animation-delay: 72ms; }
-.marketing-home[data-theme="dark"] .dock-search .ticker-search__panel,
-html[data-theme="dark"] .marketing-home .dock-search .ticker-search__panel {
-  border-color: var(--line-strong);
-  background: var(--surface-raised);
-  box-shadow:
-    none;
-}
-.marketing-home[data-theme="dark"] .dock-search .ticker-search__panel button,
-html[data-theme="dark"] .marketing-home .dock-search .ticker-search__panel button {
-  border-color: transparent;
-  background: transparent;
-}
-.marketing-home[data-theme="dark"] .dock-search .ticker-search__panel button:hover,
-html[data-theme="dark"] .marketing-home .dock-search .ticker-search__panel button:hover {
-  border-color: var(--line-soft);
-  background: var(--surface-soft);
-}
-.marketing-home[data-theme="dark"] .dock-search .ticker-search__panel button[data-highlighted='true'],
-html[data-theme="dark"] .marketing-home .dock-search .ticker-search__panel button[data-highlighted='true'] {
-  border-color: var(--line-soft);
-  border-left: 1px solid var(--accent);
-  background: var(--surface-soft);
-}
 
 @keyframes ticker-row-query-in {
   from { opacity: 0; transform: translateY(-4px) scale(0.99); }
@@ -3976,11 +3924,6 @@ html[data-theme="dark"] .marketing-home .dock-search .ticker-search__panel butto
 }
 .dock-search__field :is(input):focus-visible {
   border-color: var(--brand-spark);
-  box-shadow: none;
-}
-.marketing-home[data-theme="dark"] .dock-search__field :is(input),
-html[data-theme="dark"] .marketing-home .dock-search__field :is(input) {
-  background: var(--surface);
   box-shadow: none;
 }
 .dock-search__support {
@@ -4178,9 +4121,12 @@ html.chrome-scrolled .dock-search {
 
 /* Vesconte identity. These semantic colors are the only palette values.
    Components own geometry; they consume these roles and the compatibility
-   aliases below. The system preference selects dark until the user sets a
-   data-theme override on html. */
-:root {
+   aliases below. The browser's preference selects dark until the reader chooses
+   Light or Dark (lib/theme.ts), which sets data-theme on html. Each dark value is
+   written twice, for the browser and for the choice; tests/theme-choice.test.ts
+   holds the two equal. [data-theme-preview] shows either palette inside the
+   other, for a drawing of the choice itself. */
+:root, [data-theme-preview] {
   --bg: #F2F3F5;
   --vesconte-logo: url('/vesconte/vesconte-logo-light.svg');
   --vesconte-symbol: url('/vesconte/vesconte-simbolo-light.svg');
@@ -4229,7 +4175,7 @@ html.chrome-scrolled .dock-search {
   --rank-3: #8A5E9E;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not(.light) {
     --bg: #0F1620;
     --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
@@ -4268,46 +4214,48 @@ html.chrome-scrolled .dock-search {
   }
 }
 
-:root[data-theme='dark'], :root.dark {
-  --bg: #0F1620;
-  --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
-  --vesconte-symbol: url('/vesconte/vesconte-simbolo-dark.svg');
-  --vesconte-link: #5488CE;
-  --surface: #172130;
-  --logo-tile: color-mix(in srgb, var(--text) 80%, var(--surface));
-  --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
-  --line: #2A3444;
-  --text: #ECE6DA;
-  --text-muted: #A9B0BB;
-  --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
-  --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
-  --accent: #C99A48;
-  --up: #6FAF86;
-  --down: #D07565;
-  --btn-primary-bg: #ECE6DA;
-  --btn-primary-fg: #0F1620;
-  --network-node: #8B97A8;
-  --fam-momentum: #A9A6FA;
-  --fam-value: #31C7D5;
-  --fam-growth: #ED90B5;
-  --fam-quality: #D398E0;
-  --fam-calm: #6BB9F8;
-  --fam-volume: #A0BE66;
-  --sector-tech: #7DA7F7;
-  --sector-health: #46C2B8;
-  --sector-finance: #B097F2;
-  --sector-consumer: #E0A552;
-  --sector-industry: #E88DB4;
-  --sector-resources: #A8BF5A;
-  --rank-1: #6B8FD0;
-  --rank-2: #5CAA95;
-  --rank-3: #B189C2;
-  color-scheme: dark;
+@media screen {
+  :root[data-theme='dark'], :root.dark, [data-theme-preview='dark'] {
+    --bg: #0F1620;
+    --vesconte-logo: url('/vesconte/vesconte-logo-dark.svg');
+    --vesconte-symbol: url('/vesconte/vesconte-simbolo-dark.svg');
+    --vesconte-link: #5488CE;
+    --surface: #172130;
+    --logo-tile: color-mix(in srgb, var(--text) 80%, var(--surface));
+    --surface-raised: color-mix(in srgb, var(--surface) 96%, var(--text));
+    --line: #2A3444;
+    --text: #ECE6DA;
+    --text-muted: #A9B0BB;
+    --text-body: color-mix(in srgb, var(--text-muted) 85%, var(--text));
+    --text-small: color-mix(in srgb, var(--text-muted) 52%, var(--text));
+    --accent: #C99A48;
+    --up: #6FAF86;
+    --down: #D07565;
+    --btn-primary-bg: #ECE6DA;
+    --btn-primary-fg: #0F1620;
+    --network-node: #8B97A8;
+    --fam-momentum: #A9A6FA;
+    --fam-value: #31C7D5;
+    --fam-growth: #ED90B5;
+    --fam-quality: #D398E0;
+    --fam-calm: #6BB9F8;
+    --fam-volume: #A0BE66;
+    --sector-tech: #7DA7F7;
+    --sector-health: #46C2B8;
+    --sector-finance: #B097F2;
+    --sector-consumer: #E0A552;
+    --sector-industry: #E88DB4;
+    --sector-resources: #A8BF5A;
+    --rank-1: #6B8FD0;
+    --rank-2: #5CAA95;
+    --rank-3: #B189C2;
+    color-scheme: dark;
+  }
 }
 
-:root[data-theme='light'], :root.light { color-scheme: light; }
+:root[data-theme='light'], :root.light, [data-theme-preview='light'] { color-scheme: light; }
 
-:root, :root:has(.app-shell), .app-shell, main.marketing-home, html[data-theme='dark'] main.marketing-home, main.marketing-pricing, .marketing-faq, .marketing-product, .auth-page {
+:root, :root:has(.app-shell), .app-shell, main.marketing-home, main.marketing-pricing, .marketing-faq, .marketing-product, .auth-page, [data-theme-preview] {
   --up-ink: color-mix(in srgb, var(--up) 95%, var(--text));
   --radius-md: 6px;
   --radius-lg: 6px;
@@ -4789,4 +4737,23 @@ html[data-universe-orb] [data-stock-ticker-layout] [data-selected-ticker-anchor]
   .lab-band-in {
     animation: none;
   }
+}
+
+/* The moment the theme changes (lib/theme-store.ts). The page's own colour
+   transitions stand down, or each part would arrive at its own time; the whole
+   page fades once instead. Without view transitions, or with reduced motion, it
+   changes at once. */
+html[data-theme-switching],
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
+}
+html[data-theme-switching]::view-transition {
+  pointer-events: none;
+}
+html[data-theme-switching]::view-transition-old(root),
+html[data-theme-switching]::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
 }

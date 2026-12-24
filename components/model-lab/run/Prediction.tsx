@@ -4,6 +4,8 @@ import MissingValue from '@/components/ui/MissingValue'
 import { formatDayRange } from '@/lib/format-date'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { reliabilityCounts } from '@/lib/model-lab/results-view'
+import { periodLeftOut, periodNotScored } from '@/lib/model-lab/test-periods'
+import { cn } from '@/lib/utils'
 import { INK_BAR, Legend, OUTLINE_BAR } from './charts'
 
 /*
@@ -33,17 +35,27 @@ export function leadMetric(folds: readonly PredictionFold[]): string | null {
   return PREFERRED.find((m) => both.has(m)) ?? [...both].sort()[0] ?? folds.flatMap((f) => f.metrics.map((m) => m.metricName))[0] ?? null
 }
 
-/** S4/K4: each fold's train and test windows as bars on one date axis; its score in and out of sample as paired dots, joined. */
+/** The mark of a period without a score, in the place of its score: left out for its reason (ENG-1570), or a score the run did not keep. */
+function NotScored({ fold, otherwise, subject }: { fold: PredictionFold; otherwise: string; subject: string }) {
+  const why = periodNotScored(fold)
+  return <MissingValue variant="label" tip reason={why?.word ?? MISSING_REASON.notRecorded} detail={why?.detail ?? otherwise} subject={subject} />
+}
+
+/**
+ * S4/K4: each fold's train and test windows as bars on one date axis; its score in and out of sample as paired dots,
+ * joined. A fold that was left out has its mark there, and no part in the scale, whatever numbers the run kept of it.
+ */
 export function FoldPairs({ folds }: { folds: readonly PredictionFold[] }) {
-  const metric = leadMetric(folds)
-  const pairOf = (f: PredictionFold) => f.metrics.find((m) => m.metricName === metric) ?? null
+  const scored = folds.filter((f) => !periodNotScored(f))
+  const metric = leadMetric(scored)
+  const pairOf = (f: PredictionFold) => (scored.includes(f) ? f.metrics.find((m) => m.metricName === metric) ?? null : null)
   const t0 = Math.min(...folds.map((f) => Date.parse(f.trainStart)))
   const t1 = Math.max(...folds.map((f) => Date.parse(f.testEnd)))
   const at = (iso: string) => ((Date.parse(iso) - t0) / Math.max(1, t1 - t0)) * 100
   const coin = metric !== null && COIN.has(metric)
   // Accuracy is read against the base rate; the base rate is drawn only where it shares the scale.
   const withBase = metric === 'accuracy' || metric === 'directional_accuracy'
-  const values = folds.flatMap((f) => {
+  const values = scored.flatMap((f) => {
     const p = pairOf(f)
     return [p?.inSample ?? null, p?.outOfSample ?? null, withBase ? f.baseRateOutOfSample : null]
   }).filter((v): v is number => v !== null)
@@ -87,7 +99,7 @@ export function FoldPairs({ folds }: { folds: readonly PredictionFold[] }) {
                 </>
               ) : (
                 <span className="col-start-2 md:col-span-2 md:col-start-auto">
-                  <MissingValue variant="label" reason={MISSING_REASON.notRecorded} detail={p ? 'One side of this fold has no score.' : 'This fold has no score.'} subject={`${name} score`} />
+                  <NotScored fold={f} otherwise={p ? 'One side of this fold has no score.' : 'This fold has no score.'} subject={`${name} score`} />
                 </span>
               )}
             </li>
@@ -109,22 +121,56 @@ export function FoldPairs({ folds }: { folds: readonly PredictionFold[] }) {
   )
 }
 
-/** Base rates as served: the share of up outcomes in each fold's training and test rows. */
+/** Base rates as served: the share of up outcomes in each fold's training and test rows. A fold that was left out has one mark for both. */
 export function BaseRates({ folds }: { folds: readonly PredictionFold[] }) {
-  const rate = (x: number | null, subject: string) => (x === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={subject} /> : n2(x))
+  const pair = (f: PredictionFold, name: string) => {
+    const why = periodNotScored(f)
+    if (why && periodLeftOut(f)) return <MissingValue reason={why.word} detail={why.detail} subject={`${name} base rate`} />
+    return (
+      <>
+        {f.baseRateInSample === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={`${name} base rate in sample`} /> : n2(f.baseRateInSample)} →{' '}
+        {f.baseRateOutOfSample === null ? <MissingValue reason={why?.word ?? MISSING_REASON.notRecorded} detail={why?.detail} subject={`${name} base rate out of sample`} /> : n2(f.baseRateOutOfSample)}
+      </>
+    )
+  }
   return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-caption tabular-nums text-content-muted" data-base-rates="">
+    <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-caption tabular-nums text-content-muted" data-base-rates="">
       <span className="font-sans">Base rate, in → out</span>
       {folds.map((f) => (
-        <span key={f.foldIndex} className="text-content-primary">
-          <span className="text-content-muted">{f.foldIndex + 1}:</span> {rate(f.baseRateInSample, `Fold ${f.foldIndex + 1} base rate in sample`)} → {rate(f.baseRateOutOfSample, `Fold ${f.foldIndex + 1} base rate out of sample`)}
+        // On touch a line that holds a mark is as high as the mark's target, so it never opens the mark of the line under it.
+        <span key={f.foldIndex} className={cn('text-content-primary', periodNotScored(f) && 'pointer-coarse:leading-11')}>
+          <span className="text-content-muted">{f.foldIndex + 1}:</span> {pair(f, `Fold ${f.foldIndex + 1}`)}
         </span>
       ))}
     </p>
   )
 }
 
-/** Full: every served pair of every fold, with the windows and row counts. */
+/** A fold's windows and row counts: the first cells of its rows. */
+function FoldCells({ fold: f }: { fold: PredictionFold }) {
+  return (
+    <>
+      <td className="py-1">{f.foldIndex + 1}</td>
+      <td>{formatDayRange(f.trainStart, f.trainEnd)}</td>
+      <td>{formatDayRange(f.testStart, f.testEnd)}</td>
+      <td className="text-right">
+        {f.trainRows === null && f.testRows === null ? (
+          <MissingValue reason={MISSING_REASON.notRecorded} subject="Training and test rows" />
+        ) : (
+          <>
+            {f.trainRows === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject="Training rows" /> : count(f.trainRows)} / {f.testRows === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject="Test rows" /> : count(f.testRows)}
+          </>
+        )}
+      </td>
+    </>
+  )
+}
+
+/**
+ * Full: every served pair of every fold, with the windows and row counts. A fold that was left out is one row with one
+ * mark in the place of its numbers; one whose outcomes are still to come keeps its numbers in sample, with one mark for
+ * all the others.
+ */
 export function FoldTable({ folds }: { folds: readonly PredictionFold[] }) {
   const v = (x: number | null, subject: string) => (x === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject={subject} /> : n3(x))
   return (
@@ -144,23 +190,31 @@ export function FoldTable({ folds }: { folds: readonly PredictionFold[] }) {
         </thead>
         <tbody className="font-mono tabular-nums text-content-primary">
           {folds.flatMap((f) => {
+            const name = `Fold ${f.foldIndex + 1}`
+            if (periodLeftOut(f)) {
+              return [
+                // As high as the mark's target on touch, so a tap never opens the reason of the next row.
+                <tr key={f.foldIndex} className="border-t border-[var(--line)] pointer-coarse:h-11" data-fold-not-scored={f.foldIndex}>
+                  <FoldCells fold={f} />
+                  <td colSpan={4} className="pl-4 font-sans"><NotScored fold={f} otherwise="This fold has no score." subject={`${name} scores`} /></td>
+                </tr>,
+              ]
+            }
             const rows = [...f.metrics.map((m) => ({ key: m.metricName, label: metricName(m.metricName), a: m.inSample, b: m.outOfSample, gap: m.gap })), { key: 'base_rate', label: 'Base rate', a: f.baseRateInSample, b: f.baseRateOutOfSample, gap: null as number | null }]
+            const pending = periodNotScored(f) !== null && rows.every((r) => r.b === null)
             return rows.map((r, k) => (
               <tr key={`${f.foldIndex}:${r.key}`} className={k === 0 ? 'border-t border-[var(--line)]' : ''}>
-                <td className="py-1">{k === 0 ? f.foldIndex + 1 : ''}</td>
-                <td>{k === 0 ? formatDayRange(f.trainStart, f.trainEnd) : ''}</td>
-                <td>{k === 0 ? formatDayRange(f.testStart, f.testEnd) : ''}</td>
-                <td className="text-right">
-                  {k === 0 ? (
-                    <>
-                      {f.trainRows === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject="Training rows" /> : count(f.trainRows)} / {f.testRows === null ? <MissingValue reason={MISSING_REASON.notRecorded} subject="Test rows" /> : count(f.testRows)}
-                    </>
-                  ) : ''}
-                </td>
+                {k === 0 ? <FoldCells fold={f} /> : <><td className="py-1" /><td /><td /><td /></>}
                 <td className="pl-4 font-sans">{r.label}</td>
-                <td className="text-right">{v(r.a, `Fold ${f.foldIndex + 1} ${r.label} in sample`)}</td>
-                <td className="text-right">{v(r.b, `Fold ${f.foldIndex + 1} ${r.label} out of sample`)}</td>
-                <td className="text-right">{r.key === 'base_rate' ? '' : r.gap === null ? <MissingValue reason={MISSING_REASON.notCalculated} subject={`Fold ${f.foldIndex + 1} ${r.label} gap`} /> : signed2(r.gap)}</td>
+                <td className="text-right">{v(r.a, `${name} ${r.label} in sample`)}</td>
+                {!pending ? (
+                  <>
+                    <td className="text-right">{v(r.b, `${name} ${r.label} out of sample`)}</td>
+                    <td className="text-right">{r.key === 'base_rate' ? '' : r.gap === null ? <MissingValue reason={MISSING_REASON.notCalculated} subject={`${name} ${r.label} gap`} /> : signed2(r.gap)}</td>
+                  </>
+                ) : k === 0 ? (
+                  <td rowSpan={rows.length} colSpan={2} className="pl-4 text-right font-sans" data-fold-pending={f.foldIndex}><NotScored fold={f} otherwise="This fold has no score." subject={`${name} scores out of sample`} /></td>
+                ) : null}
               </tr>
             ))
           })}

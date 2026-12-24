@@ -14,8 +14,11 @@ import { catalogueView, sourceWord, timingWord } from '@/lib/model-lab/feature-l
 import { readFeatureEvidence, readFeatureMap } from '@/lib/model-lab/feature-stats'
 import { readFeatureUse } from '@/lib/model-lab/feature-use'
 import { LAB_NAV, labHref } from '@/lib/model-lab/ia'
+import { surfaceMetadata } from '@/lib/surface-access'
 
-export const metadata = { title: 'Feature Lab' }
+export async function generateMetadata() {
+  return surfaceMetadata('/lab/features', { title: 'Feature Lab' })
+}
 export const dynamic = 'force-dynamic'
 
 type Search = Record<string, string | string[] | undefined>

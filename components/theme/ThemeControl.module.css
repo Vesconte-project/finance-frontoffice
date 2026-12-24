@@ -1,0 +1,38 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.label {
+  color: var(--text-small);
+  font-size: 13px;
+}
+
+.compact {
+  gap: 10px;
+  --segmented-option-height: 24px;
+  --segmented-option-padding: 9px;
+}
+
+.compact .label {
+  font-size: 12px;
+}
+
+/* The three words say what it is, and the group keeps its name for a screen reader. */
+@media (max-width: 47.99rem) {
+  .compact .label {
+    display: none;
+  }
+}
+
+/* The option before the choice is known: the control's own box, with nothing to press. */
+.pending {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
+.pending:hover {
+  color: var(--text-muted);
+}
