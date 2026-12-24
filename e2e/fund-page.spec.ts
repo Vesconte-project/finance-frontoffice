@@ -8,6 +8,8 @@ function troubles(page: Page) {
   page.on('console', (message) => { if (message.type() === 'error') seen.push(`${message.text()} ${message.location().url}`) })
   return seen
 }
+/** What the reader sees. While a page arrives, React keeps a hidden copy of its parts after it. */
+const main = (page: Page) => page.getByRole('main')
 const heads = (page: Page) => page.locator('main h2')
 const chapter = (page: Page, name: string) => heads(page).filter({ hasText: name })
 /** Types a name that is not among the largest, again if the page's script had not arrived. */
@@ -15,7 +17,7 @@ const find = (page: Page, name: string) => expect(async () => {
   const search = page.getByRole('searchbox', { name: 'Find a holding' })
   await search.fill('')
   await search.fill(name)
-  await expect(page.getByText('No holding matches among the largest.')).toBeVisible({ timeout: 500 })
+  await expect(main(page).getByText('No holding matches among the largest.')).toBeVisible({ timeout: 500 })
 }).toPass()
 
 for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]) {
@@ -25,7 +27,7 @@ for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1440, 900]]
       await page.setViewportSize({ width, height })
       expect((await page.goto(path))!.status()).toBe(200)
       await expect(chapter(page, path.endsWith('holdings') ? 'Fund overlap' : 'Growth')).toBeVisible()
-      await expect(page.getByText('from the fund’s filing').first()).toBeAttached()
+      await expect(main(page).getByText('from the fund’s filing').first()).toBeAttached()
       await expect(page.locator('[data-example]')).toHaveCount(0)
       // Only the tabs that have figures.
       await expect(page.getByRole('navigation').getByRole('link', { name: /^(Exposure|Returns|Income|Cost)$/ })).toHaveCount(0)
@@ -45,7 +47,7 @@ test('a fund reads the same with reduced motion', async ({ page }) => {
   // 2044 has no bond: its year stands there without a figure.
   await expect(page.locator('svg text', { hasText: /^2044$/ })).toBeVisible()
   await expect(page.locator('svg text', { hasText: /^0\.0%$/ })).toHaveCount(0)
-  await expect(page.getByText('None of the 60 other funds compared shares 5% or more with QAFLB.')).toBeVisible()
+  await expect(main(page).getByText('None of the 60 other funds compared shares 5% or more with QAFLB.')).toBeVisible()
 })
 
 for (const touch of [false, true]) {
@@ -78,7 +80,7 @@ test('the holdings past the first ones come when asked for, and the total never 
   const asked: string[] = []
   page.on('request', (request) => { if (request.url().includes('/api/instruments/')) asked.push(new URL(request.url()).search) })
   await page.goto('/stocks/QAFLC/holdings')
-  await expect(page.getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
+  await expect(main(page).getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
   await find(page, 'Qa Company 1230')
   expect(asked).toEqual([])
   await page.getByRole('button', { name: 'Search all 1,230' }).click()
@@ -86,7 +88,7 @@ test('the holdings past the first ones come when asked for, and the total never 
   expect(asked).toEqual(['?date=2026-09-30&page=0', '?date=2026-09-30&page=1'])
   // Every row is here now, and still no more than a hundred are drawn at a time.
   await page.getByRole('searchbox', { name: 'Find a holding' }).fill('')
-  await expect(page.getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
+  await expect(main(page).getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
   const rows = page.getByRole('table', { name: 'All holdings' }).locator('tbody tr')
   await expect(rows).toHaveCount(101)
   await expect(rows.last()).toContainText('1,130 others')
@@ -102,7 +104,7 @@ test('with a filter, more rows are rows it keeps, and the button keeps its focus
   await expect(async () => {
     await page.getByRole('combobox', { name: 'Sector' }).selectOption('')
     await page.getByRole('combobox', { name: 'Sector' }).selectOption('Energy')
-    await expect(page.getByText(/^246 in all · /)).toBeVisible({ timeout: 500 })
+    await expect(main(page).getByText(/^246 in all · /)).toBeVisible({ timeout: 500 })
   }).toPass()
   await expect(rows).toHaveCount(21)
   await page.getByRole('button', { name: 'Show 20', exact: true }).click()
@@ -117,7 +119,7 @@ test('with a filter, more rows are rows it keeps, and the button keeps its focus
   await expect(page.getByRole('button', { name: 'Show 26 more' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(rows).toHaveCount(246)
-  await expect(page.getByText(/^246 in all · /)).toBeFocused()
+  await expect(main(page).getByText(/^246 in all · /)).toBeFocused()
 })
 
 test('rows of a newer list never stand under this one', async ({ page }) => {
@@ -131,9 +133,9 @@ test('rows of a newer list never stand under this one', async ({ page }) => {
   await page.getByRole('button', { name: 'Search all 1,230' }).click()
   await asked
   await page.getByRole('searchbox', { name: 'Find a holding' }).fill('')
-  await expect(page.getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
+  await expect(main(page).getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
   await expect(page.getByRole('table', { name: 'All holdings' }).getByText('Qa Company 1', { exact: true })).toBeVisible()
-  await expect(page.getByText(/^Newer /)).toHaveCount(0)
+  await expect(main(page).getByText(/^Newer /)).toHaveCount(0)
 })
 
 for (const width of [390, 1440]) {
@@ -143,8 +145,8 @@ for (const width of [390, 1440]) {
     const map = page.getByLabel('Holdings by country in the filing').filter({ visible: true })
     for (const words of ['Japan', '40.0%', '90.0%', '5.0%']) await expect(map.getByText(words).filter({ visible: true }).first()).toBeVisible()
     await expect(map.getByText(/[-−]\d/)).toHaveCount(0)
-    await expect(page.getByText('Not drawn: what the fund owes, 75.0% of its size.')).toBeVisible()
-    await expect(page.getByText('Countries are those in the filing, not always where a company does business.')).toBeVisible()
+    await expect(main(page).getByText('Not drawn: what the fund owes, 75.0% of its size.')).toBeVisible()
+    await expect(main(page).getByText('Countries are those in the filing, not always where a company does business.')).toBeVisible()
   })
 }
 
@@ -155,7 +157,7 @@ for (const width of [390, 1440]) {
     await page.goto('/stocks/QAFIS')
     const map = page.getByLabel('Issuers by kind of bond').filter({ visible: true })
     for (const words of ['Qa Treasury', 'Qa Homes', 'Mortgage bonds']) await expect(map.getByText(words, { exact: true }).filter({ visible: true }).first()).toBeVisible()
-    await expect(page.getByText(/ smaller issuers are drawn with the others\./)).toBeVisible()
+    await expect(main(page).getByText(/ smaller issuers are drawn with the others\./)).toBeVisible()
     expect(seen).toEqual([])
   })
 }
@@ -171,22 +173,22 @@ test('a fund whose holdings do not come keeps its own page and title', async ({ 
   await page.goto('/stocks/QAFUN/holdings')
   await expect(page).toHaveURL(/\/stocks\/QAFUN\/holdings$/)
   await expect(page).toHaveTitle(/^QAFUN Holdings/)
-  await expect(page.getByText('All holdings didn’t load')).toBeVisible()
+  await expect(main(page).getByText('All holdings didn’t load')).toBeVisible()
   await page.goto('/stocks/QAFUN')
-  await expect(page.getByText('Holdings didn’t load')).toBeVisible()
+  await expect(main(page).getByText('Holdings didn’t load')).toBeVisible()
 })
 
 test('a currency the prices are not known in is not said to be shown', async ({ page }) => {
   await page.goto('/stocks/QAFOW?currency=EUR')
-  await expect(page.getByText(/with payouts, in US dollars/).first()).toBeVisible()
-  await expect(page.getByText(/in euros/)).toHaveCount(0)
+  await expect(main(page).getByText(/with payouts, in US dollars/).first()).toBeVisible()
+  await expect(main(page).getByText(/in euros/)).toHaveCount(0)
   await expect(chapter(page, 'Related funds')).toBeVisible()
-  await expect(page.getByText('Related funds didn’t load')).toHaveCount(0)
+  await expect(main(page).getByText('Related funds didn’t load')).toHaveCount(0)
 })
 
 test('a fund without prices says so', async ({ page }) => {
   await page.goto('/stocks/QAFMI')
-  await expect(page.getByText('No prices for QAFMI')).toBeVisible()
+  await expect(main(page).getByText('No prices for QAFMI')).toBeVisible()
 })
 
 test('a filter counts the holdings that are not listed yet', async ({ page }) => {
@@ -195,7 +197,7 @@ test('a filter counts the holdings that are not listed yet', async ({ page }) =>
   await expect(async () => {
     await page.getByRole('combobox', { name: 'Sector' }).selectOption('')
     await page.getByRole('combobox', { name: 'Sector' }).selectOption('Energy')
-    await expect(page.getByText(/^246 in all · /)).toBeVisible({ timeout: 500 })
+    await expect(main(page).getByText(/^246 in all · /)).toBeVisible({ timeout: 500 })
   }).toPass()
 })
 
@@ -205,7 +207,7 @@ test('rows that do not come say so, and can be asked for again', async ({ page }
   await page.goto('/stocks/QAFLC/holdings')
   await find(page, 'Qa Company 1230')
   await page.getByRole('button', { name: 'Search all 1,230' }).click()
-  await expect(page.getByText('The next rows didn’t load')).toBeVisible()
+  await expect(main(page).getByText('The next rows didn’t load')).toBeVisible()
   broken = false
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.getByRole('table', { name: 'All holdings' }).getByText('Qa Company 1230')).toBeVisible()
@@ -213,26 +215,26 @@ test('rows that do not come say so, and can be asked for again', async ({ page }
 
 test('the price study reads in the reader’s currency, the holdings do not change', async ({ page }) => {
   await page.goto('/stocks/QAFLC?currency=EUR')
-  await expect(page.getByText(/with payouts, in euros/).first()).toBeVisible()
+  await expect(main(page).getByText(/with payouts, in euros/).first()).toBeVisible()
   await expect(page.getByRole('list', { name: 'Key readings' }).getByText(/€/).first()).toBeVisible()
-  await expect(page.getByText('As of Sep 30, 2026').first()).toBeVisible()
+  await expect(main(page).getByText('As of Sep 30, 2026').first()).toBeVisible()
 })
 
 test('a fund whose prices are being checked still shows its holdings', async ({ page }) => {
   await page.goto('/stocks/QAFNP')
-  await expect(page.getByText('QAFNP prices didn’t load')).toBeVisible()
-  await expect(page.getByText('Qa Company 1', { exact: true }).first()).toBeVisible()
+  await expect(main(page).getByText('QAFNP prices didn’t load')).toBeVisible()
+  await expect(main(page).getByText('Qa Company 1', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1)
 })
 
 test('a reader over the limit is told once', async ({ page }) => {
   await page.goto('/stocks/QAFLM/holdings')
-  await expect(page.getByText(/in about 4 minutes/)).toHaveCount(1)
+  await expect(main(page).getByText(/in about 4 minutes/)).toHaveCount(1)
 })
 
 test('a fund without a list of holdings keeps the company page', async ({ page }) => {
   await page.goto('/stocks/QAFNL')
-  await expect(page.getByText('from the fund’s filing')).toHaveCount(0)
+  await expect(main(page).getByText('from the fund’s filing')).toHaveCount(0)
   await expect(chapter(page, 'Growth')).toHaveCount(0)
 })
 
