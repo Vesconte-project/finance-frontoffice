@@ -7,7 +7,7 @@ import type { Catalogue } from '../companies/catalogue'
 import { valueOf, type FigureKey } from '../companies/contract'
 import { FIGURE_WORDS } from '../companies/figures'
 import { writeFigure, writeShare } from '../companies/format'
-import { middleOf, shareOf } from '../companies/order'
+import { middleOf, shareOf, type Direction } from '../companies/order'
 import { countCompanies, directionFirst } from '../companies/words'
 import type { WatchedFigure } from './figures'
 import type { ListOrder, WatchedCompany } from './order'
@@ -16,8 +16,23 @@ import type { Ranking } from './ranking'
 export const TITLE = 'Watchlist'
 export const LEDE = 'Choose up to five figures.'
 export const YOUR_COMPANIES = 'Your companies'
+export const YOUR_COMPANY = 'Your company'
+export const EVERY_COMPANY = 'Every company with the figure'
+export const MIDDLE_VALUE = 'The middle value'
+/** On a phone the three stand on one line. */
+export const KEYS_PHONE = { own: 'Yours', every: 'All companies' } as const
+export const CHOOSE_FIGURES = 'Choose figures'
+export const USE_RANKING = 'Use your ranking'
+export const BUILD_RANKING = 'Build your ranking'
+export const MISSING_HEADING = 'Missing a figure'
+export const SHOW_ONE = 'Show your company'
+export const TAKE_OUT = 'Remove from watchlist'
 export const PRICE_YEAR = 'Price · 1Y'
+export const SECTOR = 'Sector'
+export const LISTED_IN = 'Listed in'
+export const LOADING = 'Loading figures'
 export const NOT_COUNTED = 'Not counted'
+export const ORDER_NAME = { name: { label: 'A to Z' }, added: { label: 'Last added' }, ranking: { label: 'Your ranking' } } as const
 /** The company is not one of those the site has figures for: a fund, or a new listing. */
 export const NO_FIGURES = 'Figures not available'
 export const NO_FIGURES_WHY = 'We have no figures for this company'
@@ -38,6 +53,10 @@ export function ownChoice(figures: number, order: ListOrder): string | null {
   return order.by === 'ranking' || order.by === 'figure' ? 'You chose the figures and the order.' : 'You chose the figures.'
 }
 
+/** The side a sentence about a figure speaks of: the reader's own in the order of the ranking, and "higher" in every other. */
+export const sideOf = (key: FigureKey, order: ListOrder, ranking: Ranking | null): Direction =>
+  (order.by === 'ranking' && ranking?.find((rule) => rule.key === key)?.direction) || 'high'
+
 /** What a screen reader hears when the list takes another order. */
 export function orderAloud(order: ListOrder): string {
   if (order.by === 'figure') return `${FIGURE_WORDS[order.key].name}, ${directionFirst(order.direction).toLowerCase()}`
@@ -48,6 +67,8 @@ export const shownAloud = (key: FigureKey, companies: number) => `${FIGURE_WORDS
 export const removedAloud = (name: string) => `${name} removed`
 export const backAloud = (name: string) => `${name} is back`
 export const CLEARED = 'Figures cleared'
+export const REMOVING = 'Removing…'
+export const SAVING = 'Saving…'
 
 /** "Also counts P/E 30%": the figures of the ranking that the list does not show. */
 export function alsoCounts(ranking: Ranking, figures: readonly WatchedFigure[]): string | null {

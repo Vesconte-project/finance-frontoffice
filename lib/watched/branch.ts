@@ -8,6 +8,7 @@ import type { Cloud } from '../companies/cloud'
 const BEND = 9
 /** The air between a number and the line it stands beside. */
 const AIR = 5
+const LEAST_AIR = 3
 /** The line reaches a little into the branch, so no joint shows. */
 const OVERLAP = 2
 
@@ -19,28 +20,38 @@ export type Branch = {
   crosses: boolean
 }
 
+type Fall = { stem: number; at: number; y: number }
+/** The value is less than the middle one, more, or the same: too near to tell from where it stands. */
+type Side = -1 | 0 | 1
+
+const bendOf = ({ stem, at }: Pick<Fall, 'stem' | 'at'>) => Math.min(BEND, Math.abs(at - stem))
+
+/** How far down the line goes before the branch leaves it. */
+export const leavesAt = ({ stem, at, y }: Fall) => y - bendOf({ stem, at })
+
 /** `at` is where the value stands in a column `width` wide, `stem` where the line falls, and `text` the width of the number. */
-export function branchOf({ stem, at, y, width, text, from }: { stem: number; at: number; y: number; width: number; text: number; from?: number }): Branch {
+export function branchOf({ stem, at, y, width, text, side }: Fall & { width: number; text: number; side: Side }): Branch {
   const away = at - stem
-  const bend = Math.min(BEND, Math.abs(away))
-  const start = from ?? y - bend - OVERLAP
-  const left = numberAt({ stem, at, width, text })
+  const bend = bendOf({ stem, at })
+  const left = numberAt({ stem, at, width, text, side })
   return {
-    path: `M${stem} ${start}${from === undefined ? '' : `V${y - bend}`}Q${stem} ${y} ${(stem + Math.sign(away) * bend).toFixed(2)} ${y}H${at.toFixed(2)}`,
+    path: `M${stem} ${y - bend - OVERLAP}Q${stem} ${y} ${(stem + Math.sign(away) * bend).toFixed(2)} ${y}H${at.toFixed(2)}`,
     left,
     crosses: left < stem + 2 && left + text > stem - 2,
   }
 }
 
 /** The number stands over its dot, on its own side of the line; where that side is too narrow, on the other. */
-function numberAt({ stem, at, width, text }: { stem: number; at: number; width: number; text: number }): number {
+function numberAt({ stem, at, width, text, side }: { stem: number; at: number; width: number; text: number; side: Side }): number {
   const inside = (left: number) => Math.max(0, Math.min(width - text, left))
   const over = at - text / 2
   if (over >= stem + AIR || over + text <= stem - AIR) return inside(over)
-  const goesLeft = at < stem || (at === stem && stem > width / 2)
+  const goesLeft = side < 0 || (side === 0 && stem > width / 2)
   const [left, right] = [stem - AIR - 1 - text, stem + AIR + 1]
   if (goesLeft) return inside(left < 0 && stem + AIR + text <= width ? stem + AIR : left)
-  return inside(right + text > width && stem - AIR - text >= 0 ? stem - AIR - text : right)
+  // Against the end of the column it can stand a little nearer to the line.
+  const touches = width - text < stem + LEAST_AIR
+  return inside(touches && stem - AIR - text >= 0 ? stem - AIR - text : right)
 }
 
 /**

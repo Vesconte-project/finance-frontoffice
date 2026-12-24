@@ -28,7 +28,7 @@ export function stemLabels(ticks: readonly Tick[], middle: { x: number; text: st
   }
   const fits = (left: number, text: string, air: number) =>
     left >= -SLACK && left + widthOf(text) <= width + SLACK
-    && labels.every((other) => left >= other.left + widthOf(other.text) + air || left + widthOf(text) <= other.left - air)
+    && labels.every((other) => left >= other.left + widthOf(other.text) + air - SLACK || left + widthOf(text) <= other.left - air + SLACK)
   const put = (x: number, left: number, text: string, own?: true) => labels.push({ left, mark: x - left, text, ...(own && { middle: own }) })
 
   const zero = ticks.find(isZero)

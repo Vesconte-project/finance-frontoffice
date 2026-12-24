@@ -5,7 +5,7 @@ import { seatCloud, type OwnDots, type Tick } from '../lib/companies/cloud'
 import { FIGURE_KEYS, parseCompanyFigures, valueOf, type FigureKey } from '../lib/companies/contract'
 import { writeFigure } from '../lib/companies/format'
 import { middleOf } from '../lib/companies/order'
-import { branchOf, shortScaleOf, stemsOf } from '../lib/watched/branch'
+import { branchOf, leavesAt, shortScaleOf, stemsOf } from '../lib/watched/branch'
 import { crowdHeight, isFlat, numberCharacter, ownRadius, ringRadius } from '../lib/watched/columns'
 import { stemLabels } from '../lib/watched/scale'
 
@@ -90,16 +90,17 @@ test('the reader’s companies stand at their exact value, and no other dot unde
 
 test('a branch goes from the line to the company’s value: left is less, right is more', () => {
   for (const [at, side] of [[40, -1], [180, 1]] as const) {
-    const { path } = branchOf({ stem: 100.5, at, y: 38.5, width: 240, text: 40 })
+    const { path } = branchOf({ stem: 100.5, at, y: 38.5, width: 240, text: 40, side })
     const [, start, end] = path.match(/^M100\.5 ([\d.]+)Q100\.5 38\.5 [\d.]+ 38\.5H([\d.]+)$/)!
     assert.equal(Number(start), 27.5)
     assert.equal(Number(end), at)
     assert.equal(Math.sign(Number(end) - 100.5), side)
   }
   // At the middle itself the line goes straight to the dot.
-  assert.equal(branchOf({ stem: 100.5, at: 100.5, y: 38.5, width: 240, text: 40 }).path, 'M100.5 36.5Q100.5 38.5 100.50 38.5H100.50')
-  // In an open card it starts at the card's top.
-  assert.match(branchOf({ stem: 100.5, at: 180, y: 38.5, width: 240, text: 40, from: -10 }).path, /^M100\.5 -10V29\.5Q/)
+  assert.equal(branchOf({ stem: 100.5, at: 100.5, y: 38.5, width: 240, text: 40, side: 0 }).path, 'M100.5 36.5Q100.5 38.5 100.50 38.5H100.50')
+  // The line ends where the branch leaves it, and the two overlap a little.
+  assert.equal(leavesAt({ stem: 100.5, at: 180, y: 38.5 }), 29.5)
+  assert.equal(leavesAt({ stem: 100.5, at: 99.5, y: 38.5 }), 37.5)
 })
 
 test('a number stays in its column at every width, over its dot or beside the line', () => {
@@ -115,12 +116,12 @@ test('a number stays in its column at every width, over its dot or beside the li
         const value = spread[index]!
         const at = xOf(value)
         const text = writeFigure(key, value).length * numberCharacter(shape, width)
-        const { left, crosses } = branchOf({ stem, at, y: 31, width, text })
+        const { left, crosses } = branchOf({ stem, at, y: 31, width, text, side: Math.sign(value - middle) as -1 | 0 | 1 })
         if (longest * numberCharacter(shape, width) <= width) assert.ok(left >= 0 && left + text <= width + 0.01, `${key} ${width}`)
         if (!crosses) assert.ok(left >= stem + 2 || left + text <= stem - 2)
         // With room on both sides of the line the number is on the side of its dot.
         const roomy = text + 12 < Math.min(stem, width - stem)
-        if (roomy && Math.abs(at - stem) > 1) assert.equal(Math.sign(left + text / 2 - stem), Math.sign(at - stem), `${key} ${width} ${value}`)
+        if (roomy && value !== middle) assert.equal(Math.sign(left + text / 2 - stem), Math.sign(value - middle), `${key} ${width} ${value}`)
       }
     }
   }

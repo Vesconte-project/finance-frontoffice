@@ -29,8 +29,21 @@ export function withFigures(list: readonly SavedCompany[], catalogue: Catalogue 
   })
 }
 
+/** The place that comes with a company is that of its main listing: for one saved by another, it is not known. */
+export const placeKnown = ({ ticker, company }: WatchedCompany): Company | null =>
+  company && ticker !== company.symbol ? { ...company, exchange: null, exchangeMic: null } : company
+
 export const isSameOrder = (one: ListOrder, other: ListOrder) =>
   one.by === other.by && (one.by !== 'figure' || (other.by === 'figure' && one.key === other.key && one.direction === other.direction))
+
+const BY_NAME: ListOrder = { by: 'name' }
+
+/** What was asked for, while it still holds: a figure orders the list only from its own column, and a ranking while there is one. */
+export function orderInUse(order: ListOrder, figures: readonly WatchedFigure[], ranking: Ranking | null): ListOrder {
+  if (order.by === 'figure') return figures.some(({ key }) => key === order.key) ? order : BY_NAME
+  if (order.by === 'ranking') return ranking && figures.length > 0 ? order : BY_NAME
+  return order
+}
 
 /** The rules that place a company, or null where the name or the day it was added does. */
 export function rulesIn(order: ListOrder, ranking: Ranking | null): readonly Rule[] | null {

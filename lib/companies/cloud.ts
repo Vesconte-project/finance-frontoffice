@@ -271,6 +271,8 @@ function nudge(left: number, right: number, [start, end]: readonly (readonly [nu
 
 const LARGEST_PITCH = { wide: 4.6, narrow: 3 } as const
 const SMALLEST_PITCH = 1.2
+/** The reader's own dots take the room of many others. */
+const SMALLEST_BESIDE_OWN = 1
 const WIDE = 600
 /** Drawn together, at most this many dots of a cloud may leave their value. */
 const MOST_MOVED = 2
@@ -314,7 +316,7 @@ export function cloudsOf(figures: readonly Figure[], values: Readonly<Record<str
     const top = width > WIDE ? LARGEST_PITCH.wide : LARGEST_PITCH.narrow
     const pitchAt = (step: number) => Number((top - step * 0.1).toFixed(1))
     let low = 0
-    let high = Math.round((top - SMALLEST_PITCH) * 10)
+    let high = Math.round((top - (own ? SMALLEST_BESIDE_OWN : SMALLEST_PITCH)) * 10)
     while (low < high) {
       const middle = (low + high) >> 1
       if (keys.every((key) => cloudAt(size, key, width, height, pitchAt(middle), own, MOST_MOVED))) high = middle
