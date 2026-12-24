@@ -45,7 +45,7 @@ function load(file) {
 
 const { Exposure, Holdings, Income, Overview } = load('components/instruments/pages/fund-tabs.tsx')
 const read = load('lib/instruments/fund-reader.ts')
-const { EXPOSURE, INCOME } = load('tests/fixtures/fund-tabs.ts')
+const { EXPOSURE, INCOME, SIMILAR } = load('tests/fixtures/fund-tabs.ts')
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), REFUSED = settled({ state: 'refused' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
@@ -54,7 +54,7 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 
 const today = '2026-12-19'
-const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, null)), inside: ready(read.readMembers(answer(id, 'members'), id, today).map), related: ready(read.readRelated(answer(id, 'related'), id, null)), ...other })
+const overviewOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, study: ready(read.readStudy(answer(id, 'study'), id, false)), inside: ready(read.readMembers(answer(id, 'members'), id, today).map), related: ready(read.readRelated(answer(id, 'related'), id, false)), ...other })
 const holdingsOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, holdings: ready(read.readMembers(answer(id, 'members'), id, today).holdings), through: ready(read.readThrough(answer(id, 'members/history'), id)), overlap: ready(read.readOverlap(answer(id, 'overlap'), id)), ...other })
 
 test('a real fund draws the blocks it has figures for, and no empty one', () => {
@@ -66,7 +66,7 @@ test('a real fund draws the blocks it has figures for, and no empty one', () => 
   assert.deepEqual(headings(holdings), ['Largest holdings', 'Concentration', 'All holdings', 'Fund overlap'])
   assert.doesNotMatch(textOf(holdings), /Valuation|Yield/)
   // The day, the filing it comes from, and what the list leaves out.
-  assert.match(textOf(holdings), /As of Sep 30, 2026 , from the fund’s filing \. Not shown: 2 contracts that follow prices, size not known\./)
+  assert.match(textOf(holdings), /As of Sep 30, 2026 , from the fund’s filing \. Not shown: 2 contracts, 1 of them to exchange currencies\. The filing gives no size in US dollars for 1\./)
   assert.match(holdings, /href="https:\/\/example\.com\/QAFLC\/2026-09-30"/)
   assert.match(textOf(holdings), /1,230 in all/)
 })
@@ -74,7 +74,7 @@ test('a real fund draws the blocks it has figures for, and no empty one', () => 
 test('a fund of bonds starts with the years they fall due, and says when no fund is near it', () => {
   const text = textOf(draw(Holdings, holdingsOf('QAFLB')))
   assert.match(text, /Bond maturities/)
-  assert.match(text, /None of 60 other funds shares 5% or more with QAFLB\./)
+  assert.match(text, /None of the 60 other funds compared shares 5% or more with QAFLB\./)
   assert.doesNotMatch(text, /Not shown/)
 })
 
@@ -96,7 +96,32 @@ test('a reader over the limit is told once, with when it frees up', () => {
   for (const page of [draw(Overview, overviewOf('QAFLC', { study: LIMIT, inside: LIMIT, related: LIMIT })), draw(Holdings, holdingsOf('QAFLC', { holdings: LIMIT, through: LIMIT, overlap: LIMIT }))]) assert.equal(textOf(page).match(/in about 4 minutes/g).length, 1)
 })
 
-test('the two tabs that wait for figures still draw them', () => {
+test('what stands under a list says what the list does not', () => {
+  const ListNote = load('components/instruments/fund/ListNote.tsx').default, list = { date: '2026-09-30', source: 'the fund’s filing', url: null, old: false, contracts: null }
+  const note = (props) => textOf(draw(ListNote, { list, ...props })).replace(/ (?=[.,])/g, '').trim(), start = 'As of Sep 30, 2026, from the fund’s filing.'
+  const contracts = (given) => note({ contracts: true, list: { ...list, contracts: { exchange: 0, share: null, currency: 'US dollars', ...given } } }).slice(start.length + 1)
+  assert.equal(note({}), start)
+  assert.equal(note({ list: { ...list, old: true } }), 'No newer list than Sep 30, 2026, from the fund’s filing.')
+  assert.equal(note({ countries: true }), `${start} Countries are those in the filing, not always where a company does business.`)
+  assert.equal(note({ owed: { share: 75, least: false } }), `${start} Not drawn: what the fund owes, 75.0% of its size.`)
+  assert.equal(note({ owed: { share: 20, least: true } }), `${start} Not drawn: what the fund owes, at least 20.0% of its size.`)
+  assert.equal(contracts({ count: 28, exchange: 25, unsized: 3 }), 'Not shown: 28 contracts, 25 of them to exchange currencies. The filing gives no size in US dollars for 3.')
+  assert.equal(contracts({ count: 1, unsized: 1 }), 'Not shown: 1 contract. The filing gives no size in US dollars for it.')
+  assert.equal(contracts({ count: 4, exchange: 4, unsized: 4, currency: null }), 'Not shown: 4 contracts to exchange currencies. The filing gives no size for them.')
+  assert.equal(contracts({ count: 3, share: 40, unsized: 0 }), 'Not shown: 3 contracts. Their size is 40.0% of the fund.')
+})
+
+test('a fund without prices says so where its growth stands, and one fund compared is one', () => {
+  const text = textOf(draw(Overview, overviewOf('QAFMI')))
+  assert.match(text, /Growth .*No prices for QAFMI/)
+  assert.doesNotMatch(text, /Try again/)
+  const one = draw(Holdings, holdingsOf('QAFLB', { overlap: ready({ data: null, compared: 1, floor: 5 }) }))
+  assert.match(textOf(one), /The one other fund compared shares less than 5% with QAFLB\./)
+})
+
+test('the parts that wait for figures still draw them', () => {
+  const cost = textOf(draw(Overview, overviewOf('QAFLC', { similar: SIMILAR })))
+  for (const words of ['Cost and size', 'Yearly cost', 'Qa World Leaders']) assert.ok(cost.includes(words), words)
   const exposure = textOf(draw(Exposure, { exposure: EXPOSURE }))
   for (const words of ['Exposure per $100', 'Qa Technology', 'Correlation', 'Qa Oil', 'Fund profile', 'Company size', 'Currency effect']) assert.ok(exposure.includes(words), words)
   const income = textOf(draw(Income, { income: INCOME }))

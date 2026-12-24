@@ -46,7 +46,10 @@ test('when most of a fund has no sector, its holdings stand by country', () => {
   const answer = sent('QAFLC', 'members')
   for (const item of [...answer.holdings.groups, ...answer.holdings.rows]) if (item.sector !== 'Energy') delete item.sector
   const { map, holdings } = readMembers(answer, 'QAFLC', TODAY)!
-  assert.equal(map.ariaLabel, 'Holdings by country')
+  assert.equal(map.ariaLabel, 'Holdings by country in the filing')
+  assert.ok(map.countries)
+  // Wherever the reader meets the country it is said to be the filing's.
+  assert.deepEqual([holdings.table.columns[0].label, readThrough(sent('QAFLC', 'members/history'), 'QAFLC').past!.at(-1)!.label], ['Country in filing', 'Country in filing'])
   assert.ok(map.groups.some((group) => group.name === 'Ireland'))
   assert.deepEqual(holdings.table.columns.map((column) => column.key), ['country'])
 })
@@ -115,6 +118,14 @@ test('years far away stand together, and none is lost', () => {
   assert.equal(later.label, 'Later')
   close(later.values[0]!, 3, 1e-9, 'later')
   assert.ok(columns.length <= 32)
+  // The first of the years that stand together is one of them, and is the one named.
+  const edge = sent('QAFLB', 'members/history'), start = edge.maturities[0].year
+  edge.maturities.push({ year: start + 29, weights: [null, null, null, 0.04] }, { year: start + 30, weights: [null, null, null, 0.07] }, { year: start + 31, weights: [null, null, null, 0.01] })
+  const at = readThrough(edge, 'QAFLB').ladder!.frames.at(-1)!.columns
+  assert.deepEqual(at.slice(-2).map((column) => column.label), [String(start + 29), 'Later'])
+  assert.equal(at.at(-1)!.name, `${start + 30} or later`)
+  close(at.at(-2)!.values[0]!, 4, 1e-9, 'last of its own')
+  close(at.at(-1)!.values[0]!, 8, 1e-9, 'first of the later ones')
 })
 
 test('what it held through time ends at what it holds, and says who came and left', () => {
@@ -139,14 +150,47 @@ test('what it held through time ends at what it holds, and says who came and lef
 })
 
 test('contracts are said when they matter or cannot be measured, and an old list is said to be old', () => {
-  const noted = (derivatives: Json, today = TODAY) => readMembers({ ...sent('QAFLC', 'members'), derivatives }, 'QAFLC', today)!.holdings.list
-  assert.deepEqual(noted({ count: 2, amountShare: null }).contracts, { count: 2, share: null })
-  assert.deepEqual(noted({ count: 3, amountShare: 0.4 }).contracts, { count: 3, share: 40 })
-  assert.equal(noted({ count: 3, amountShare: 0.049 }).contracts, null)
+  const noted = (derivatives: Json, today = TODAY) => readMembers({ ...sent('QAFLC', 'members'), derivatives: { amountCount: 0, rows: [], ...derivatives } }, 'QAFLC', today)!.holdings.list
+  assert.deepEqual(readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.holdings.list.contracts, { count: 2, exchange: 1, share: null, unsized: 1, currency: 'US dollars' })
+  assert.equal(noted({ count: 3, amountShare: 0.4, amountCount: 3 }).contracts!.share, 40)
+  assert.equal(noted({ count: 3, amountShare: 0.049, amountCount: 3 }).contracts, null)
   assert.equal(noted({ count: 0, amountShare: null }).contracts, null)
   assert.equal(noted({ count: 0, amountShare: null }).old, false)
   assert.equal(noted({ count: 0, amountShare: null }, '2027-04-18').old, false)
   assert.equal(noted({ count: 0, amountShare: null }, '2027-04-19').old, true)
+})
+
+test('what a fund owes takes no area, and its total is said', () => {
+  const answer = sent('QAFOW', 'members'), { map, holdings } = readMembers(answer, 'QAFOW', TODAY)!
+  assert.deepEqual(map.groups.map((group) => [group.name, Math.round(group.weight), group.members.map((member) => member.name)]), [['US', 90, ['Qa Alpha']], ['Japan', 40, ['Qa Beta']], ['Cash funds', 5, ['Qa Treasury']]])
+  close(map.owed!.share, 75, 1e-9, 'owed')
+  assert.equal(map.owed!.least, false)
+  // Drawn less owed is the fund.
+  close(sum(map.groups.map((group) => group.weight)) - map.owed!.share, answer.holdings.weight * 100, 1e-9, 'whole')
+  // The table keeps every holding, the ones below zero too.
+  assert.equal(holdings.table.rows.at(-1)!.weight, -45)
+  assert.equal(readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.map.owed, null)
+  // One too small for a tile is among the others, whatever stands below zero beside it.
+  const small = sent('QAFOW', 'members')
+  small.holdings.rows.splice(3, 0, { key: 'qa-owing-small', name: 'Qa Small', country: 'JP', kind: 'Shares', weight: 0.002 })
+  Object.assign(small.holdings, { count: 6, weight: small.holdings.weight + 0.002 })
+  Object.assign(small.holdings.groups.find((group: Json) => group.country === 'JP'), { count: 3, weight: -0.048 })
+  const japan = readMembers(small, 'QAFOW', TODAY)!.map.groups.find((group) => group.name === 'Japan')!
+  close(japan.weight, 40.2, 1e-9, 'with the small one')
+  assert.deepEqual([japan.members[1].kind, japan.members[1].count], ['rest', 1])
+  // With more pages, what is owed comes on the last: a group below zero still says that there is some.
+  const long = sent('QAFLC', 'members')
+  long.holdings.groups.push({ kind: 'Cash fund', country: 'US', count: 1, weight: -0.2 })
+  long.holdings.count += 1
+  long.holdings.weight -= 0.2
+  const { owed, groups } = readMembers(long, 'QAFLC', TODAY)!.map
+  close(owed!.share, 20, 1e-6, 'owed at least')
+  assert.ok(owed!.least && groups.every((group) => group.weight > 0))
+})
+
+test('the years are titled by what falls due', () => {
+  const titled = (kindOf: (index: number) => string) => { const answer = sent('QAFLB', 'members/history'); answer.members.forEach((row: Json, index: number) => { if (row.maturity) row.kind = kindOf(index) }); return readThrough(answer, 'QAFLB').ladder!.title }
+  assert.deepEqual([titled(() => 'Mortgage bond'), titled(() => 'Loan'), titled((index) => (index % 2 ? 'Loan' : 'Bond'))], ['Bond maturities', 'Loan maturities', 'Maturities'])
 })
 
 test('only funds that share enough are near, and none is an answer too', () => {
@@ -162,36 +206,39 @@ test('only funds that share enough are near, and none is an answer too', () => {
 })
 
 test('the wheel holds funds, the ones that share their holdings apart from the others', () => {
-  const { connections } = readRelated(sent('QAFLC', 'related'), 'QAFLC', null)
+  const { connections } = readRelated(sent('QAFLC', 'related'), 'QAFLC', false)
   assert.ok(connections.length <= AROUND)
   assert.ok(connections.every((item) => Math.abs(item.tie) >= TIED_FROM))
   const loose = sent('QAFLC', 'related')
   for (const peer of loose.peers) peer.tie = 0.1
-  assert.deepEqual(readRelated(loose, 'QAFLC', null).connections, [])
+  assert.deepEqual(readRelated(loose, 'QAFLC', false).connections, [])
   assert.deepEqual([...new Set(connections.map((item) => item.kind))], ['fund'])
   assert.deepEqual(connections.filter((item) => item.group === 'Shared holdings').map((item) => item.short), ['QAFXA', 'QAFXB'])
   assert.equal(connections.find((item) => item.short === 'QAFXA')!.basis, '62% in the same holdings')
   assert.equal(connections.find((item) => item.short === 'QAFXC')!.basis, 'less than 5% in the same holdings')
   assert.ok(connections.some((item) => item.basis === 'holdings not compared'))
   assert.equal(connections[0].change!.basis, 'with payouts')
-  assert.equal(readRelated(sent('QAFLC', 'related', 'currency=EUR'), 'QAFLC', 'EUR').connections[0].change!.basis, 'with payouts, in euros')
+  assert.equal(readRelated(sent('QAFLC', 'related', 'currency=EUR'), 'QAFLC', true).connections[0].change!.basis, 'with payouts, in euros')
 })
 
 test('the first chapter: the line, its changes and its readings as they came', () => {
-  const answer = sent('QAFLC', 'study'), { study, band, context } = readStudy(answer, 'QAFLC', null)
+  const answer = sent('QAFLC', 'study'), { study, band, context } = readStudy(answer, 'QAFLC', false)
   assert.equal(band.value!.value, answer.value.value)
   assert.equal(band.change!.value, answer.change.value)
   assert.equal(context, 'with payouts')
+  // Each change says its own period.
+  assert.deepEqual(study!.ranges.map((range) => range.changes[0].period), ['in 1 week', 'in 1 month', 'in 6 months', 'in 1 year', 'in 5 years', 'in 10 years', `since ${answer.ranges.at(-1).from.slice(0, 4)}`])
+  assert.equal(band.change!.period, 'in 1 day')
   assert.deepEqual(study!.ranges.map((range) => [range.key, range.changes[0].value]), answer.ranges.map((range: Json) => [range.key, range.changes[0].value]))
   assert.deepEqual(study!.measures.map((measure) => [measure.label, measure.points.at(-1)!.value]), answer.measures.map((measure: Json, index: number) => [['Below high', 'Usual day', 'Past year', 'Size', 'Largest 10'][index], measure.points.at(-1).value]))
   // A size over several share classes says so.
   assert.equal(study!.measures.find((measure) => measure.key === 'net_assets')!.name, `Size of the fund, all share classes, ${formatInstrumentDate(study!.measures.find((measure) => measure.key === 'net_assets')!.points.at(-1)!.date)}`)
   assert.equal(study!.usualLabel, 'Usual range, 11 years')
   // A reading that could not be worked out is not in the answer, nor on the page.
-  assert.deepEqual(readStudy({ ...answer, measures: answer.measures.slice(2, 3) }, 'QAFLC', null).study!.measures.map((measure) => measure.key), ['year_return'])
-  assert.equal(readStudy({ ...answer, measures: [] }, 'QAFLC', null).study!.measures.length, 0)
-  assert.equal(readStudy({ ...answer, series: [], ranges: [], measures: [], unit: null }, 'QAFLC', null).study, null)
-  assert.equal(readStudy({ ...answer, value: null, change: null }, 'QAFLC', null).band.value, null)
+  assert.deepEqual(readStudy({ ...answer, measures: answer.measures.slice(2, 3) }, 'QAFLC', false).study!.measures.map((measure) => measure.key), ['year_return'])
+  assert.equal(readStudy({ ...answer, measures: [] }, 'QAFLC', false).study!.measures.length, 0)
+  assert.equal(readStudy({ ...answer, series: [], ranges: [], measures: [], unit: null }, 'QAFLC', false).study, null)
+  assert.equal(readStudy({ ...answer, value: null, change: null }, 'QAFLC', false).band.value, null)
 })
 
 test('an answer that is not what the contract says is refused whole', () => {
@@ -201,9 +248,9 @@ test('an answer that is not what the contract says is refused whole', () => {
     members((answer) => { answer.instrument.id = 'QAFLB' }), members((answer) => { answer.holdings.rows[4].weight = '0.01' }), members((answer) => { answer.holdings.rows.pop() }), members((answer) => { answer.holdings.count += 1 }),
     members((answer) => { answer.holdings.groups.pop() }), members((answer) => { delete answer.derivatives.amountShare }), members((answer) => { answer.list = null }), members((answer) => { answer.list.date = '30/09/2026' }), members((answer) => { answer.page = 1 }),
     () => readThrough(broken('QAFLC', 'members/history', (answer) => { answer.members[0].weights.pop() }), 'QAFLC'), () => readThrough(broken('QAFLC', 'members/history', (answer) => { answer.dates = [] }), 'QAFLC'),
-    () => readOverlap(broken('QAFLC', 'overlap', (answer) => { answer.pairs[0].shared = null }), 'QAFLC'), () => readRelated(broken('QAFLC', 'related', (answer) => { answer.peers[0].basis.code = 'another' }), 'QAFLC', null),
-    () => readStudy(broken('QAFLC', 'study', (answer) => { answer.measures[0].key = 'another' }), 'QAFLC', null), () => readStudy(broken('QAFLC', 'study', (answer) => { answer.series[0].points.reverse() }), 'QAFLC', null),
-    () => readStudy(broken('QAFLC', 'study', (answer) => { answer.ranges[0].changes[0].unit = 'points' }), 'QAFLC', null), () => readRows(sent('QAFLC', 'members'), 'QAFLC', 1),
+    () => readOverlap(broken('QAFLC', 'overlap', (answer) => { answer.pairs[0].shared = null }), 'QAFLC'), () => readRelated(broken('QAFLC', 'related', (answer) => { answer.peers[0].basis.code = 'another' }), 'QAFLC', false),
+    () => readStudy(broken('QAFLC', 'study', (answer) => { answer.measures[0].key = 'another' }), 'QAFLC', false), () => readStudy(broken('QAFLC', 'study', (answer) => { answer.series[0].points.reverse() }), 'QAFLC', false),
+    () => readStudy(broken('QAFLC', 'study', (answer) => { answer.ranges[0].changes[0].unit = 'points' }), 'QAFLC', false), () => readRows(sent('QAFLC', 'members'), 'QAFLC', 1),
   ]) assert.throws(read, FundAnswerError, String(read))
   // No list is an answer: the ticker then has no fund page.
   assert.equal(readMembers(sent('QAFNL', 'members'), 'QAFNL', TODAY), null)
@@ -228,7 +275,7 @@ test('no words of the answer’s codes reach the page', () => {
     if (typeof value === 'string') said.push(value)
     else if (value && typeof value === 'object') for (const [key, inside] of Object.entries(value)) if (!['key', 'reference', 'series', 'url', 'href'].includes(key)) walk(inside)
   }
-  for (const id of ['QAFLC', 'QAFLB']) walk([readMembers(sent(id, 'members'), id, TODAY), readThrough(sent(id, 'members/history'), id), readOverlap(sent(id, 'overlap'), id), readRelated(sent(id, 'related'), id, null), readStudy(sent(id, 'study'), id, null)])
+  for (const id of ['QAFLC', 'QAFLB']) walk([readMembers(sent(id, 'members'), id, TODAY), readThrough(sent(id, 'members/history'), id), readOverlap(sent(id, 'overlap'), id), readRelated(sent(id, 'related'), id, false), readStudy(sent(id, 'study'), id, false)])
   assert.deepEqual(said.filter((word) => /_|undefined|null|NaN|N-PORT/.test(word)), [])
   const groups: readonly TreemapGroup[] = readMembers(sent('QAFLC', 'members'), 'QAFLC', TODAY)!.map.groups
   assert.ok(groups.length > 3)
@@ -281,6 +328,27 @@ test('a list that cannot be read leaves every ticker its company page, and is no
   assert.deepEqual(asked, [INDEX])
 }))
 
+test('a list that takes longer than a page waits is read to its end, and serves the next page', () => {
+  const slow = globalThis.setTimeout, held: Promise<unknown>[] = []
+  let send = () => {}
+  return withBackend(whole, async (asked) => {
+    const quick = globalThis.fetch
+    globalThis.fetch = (input, init) => new Promise<Response>((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      send = () => { void quick(input, init).then(resolve, reject) }
+    })
+    const start = Date.now()
+    assert.equal(await listedFund('QAFLC', { hold: (work) => { held.push(work) } }), null)
+    assert.ok(Date.now() - start < 2_000, 'the page waited')
+    assert.equal(held.length, 1)
+    await new Promise((resolve) => slow(resolve, 300))
+    send()
+    await Promise.all(held)
+    assert.equal((await listedFund('QAFLC'))!.symbol, 'QAFLC')
+    assert.deepEqual(asked, [INDEX])
+  })
+})
+
 test('one reader’s limit does not stop the next from reading the list', async () => {
   let refused = true
   await withBackend((path, search) => (path === INDEX && refused ? down(429, { 'retry-after': '60' }) : whole(path, search)), async () => {
@@ -317,6 +385,29 @@ test('a fund seen before keeps its page when its holdings do not come, and says 
   })
 })
 
+test('a fund whose holdings do not come has its page at once, and one without a list is asked for again after a minute', async () => {
+  for (const reply of [down(500), down(503), down(429, { 'retry-after': '60' }), new Error('timeout')]) {
+    await withBackend((path, search) => (path.endsWith('/members') ? reply : whole(path, search)), async () => {
+      assert.equal((await findFund('QAFLC'))!.fund.symbol, 'QAFLC')
+      assert.notEqual((await fundMembers('QAFLC')).state, 'ready')
+    })
+  }
+  let lost = true
+  const now = Date.now
+  await withBackend((path, search) => (lost && path.endsWith('/members') ? down(404) : whole(path, search)), async (asked) => {
+    try {
+      assert.equal(await findFund('QAFLC'), null)
+      lost = false
+      asked.length = 0
+      Date.now = () => now() + 50_000
+      assert.equal(await findFund('QAFLC'), null)
+      assert.deepEqual(asked, [])
+      Date.now = () => now() + 61_000
+      assert.ok(await findFund('QAFLC'))
+    } finally { Date.now = now }
+  })
+})
+
 test('each failure is one of the states the page knows', () => withBackend(whole, async () => {
   assert.deepEqual(await fundStudy('QAFNP', null), { state: 'refused' })
   assert.deepEqual(await fundRelated('QAFNP', null, 'USD'), { state: 'refused' })
@@ -341,7 +432,7 @@ test('the reader’s currency reaches the prices, and one that is not offered le
   const euros = await fundStudy('QAFLC', 'EUR')
   assert.ok(euros.state === 'ready' && euros.data.context === 'with payouts, in euros')
   const yen = await fundStudy('QAFLC', 'JPY')
-  assert.ok(yen.state === 'ready' && yen.data.context === 'with payouts')
+  assert.ok(yen.state === 'ready' && yen.data.context === 'with payouts, in US dollars')
   assert.deepEqual(asked.filter((path) => path.includes('/study')), ['/v1/instruments/QAFLC/study?currency=EUR', '/v1/instruments/QAFLC/study?currency=JPY', '/v1/instruments/QAFLC/study'])
 }))
 
@@ -379,8 +470,15 @@ test('a currency without a rate leaves the related funds in the fund’s own, as
   return { status: 200, body }
 }, async (asked) => {
   const related = await fundRelated('QAFLC', 'EUR', 'USD')
-  assert.ok(related.state === 'ready' && related.data.connections.length > 0 && related.data.connections[0].change?.basis === 'with payouts')
+  assert.ok(related.state === 'ready' && related.data.connections.length > 0 && related.data.connections[0].change?.basis === 'with payouts, in US dollars')
   assert.deepEqual(asked.filter((path) => path.includes('/related')), ['/v1/instruments/QAFLC/related?currency=EUR', '/v1/instruments/QAFLC/related?currency=USD'])
+}))
+
+test('a currency the backend refuses leaves both blocks in the fund’s own, and both name it', () => withBackend(whole, async () => {
+  const [study, related] = await Promise.all([fundStudy('QAFOW', 'EUR'), fundRelated('QAFOW', 'EUR', 'USD')])
+  assert.ok(study.state === 'ready' && study.data.context === 'with payouts, in US dollars')
+  assert.ok(study.state === 'ready' && study.data.study!.unit.kind === 'money' && study.data.study!.unit.currency === 'USD')
+  assert.ok(related.state === 'ready' && related.data.connections.length > 0 && related.data.connections.every((item) => item.change?.basis === 'with payouts, in US dollars'))
 }))
 
 test('the site’s own route sends one page of rows, and errors as they came', () => withBackend(whole, async (asked) => {

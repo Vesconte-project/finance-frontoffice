@@ -5,11 +5,14 @@
  * The shapes follow finance-backend's `/v1/instruments/{id}/members`, `/members/history`, `/overlap`,
  * `/related` and `/study` (`docs/api-contract.json`), read by `lib/instruments/fund-reader.ts`.
  *
- * QAFLC  shares: 1,230 holdings over two pages, two contracts of unknown size, prices of 12 years.
+ * QAFLC  shares: 1,230 holdings over two pages, two contracts, one of them of unknown size, prices of 12 years.
  * QAFLB  bonds: 24 of them on four dates, and a cash fund.
  * QAFNP  QAFLC's holdings; its prices are refused (409).
  * QAFNL  a fund with no list: it keeps the company page.
  * QAFLM  its holdings came once; from the second read on, the reader is over the limit (429).
+ * QAFOW  owes more than it owns in one country and in cash, stands by country, and has prices in dollars only (422).
+ * QAFUN  a fund of the search list whose holdings do not come (500).
+ * QAFMI  its holdings are here and its prices are missing.
  */
 
 const LAST = '2026-12-18'
@@ -20,6 +23,7 @@ const dayBefore = (date, days) => new Date(Date.parse(date) - days * 86_400_000)
 export const FUNDS = [
   { id: 'QAFLC', name: 'Qa Large Companies ETF', line: 'ETF' }, { id: 'QAFLB', name: 'Qa Long Bonds ETF', line: 'Bond ETF' },
   { id: 'QAFNP', name: 'Qa Checked Prices ETF', line: 'ETF' }, { id: 'QAFNL', name: 'Qa Unlisted Holdings ETF', line: 'ETF' }, { id: 'QAFLM', name: 'Qa Busy Hours ETF', line: 'ETF' },
+  { id: 'QAFOW', name: 'Qa Long and Short ETF', line: 'ETF' }, { id: 'QAFUN', name: 'Qa Silent Holdings ETF', line: 'ETF' }, { id: 'QAFMI', name: 'Qa Missing Prices ETF', line: 'ETF' },
 ]
 /** Funds around them, known by their prices only. */
 const AROUND = Array.from({ length: 12 }, (_, index) => ({ id: `QAFX${String.fromCharCode(65 + index)}`, name: `Qa Neighbour ${index + 1} ETF` }))
@@ -43,7 +47,11 @@ const BONDS = [
   })),
   { key: 'qa-cash', name: 'Qa Cash Fund', country: 'US', kind: 'Cash fund', weight: 0.012 },
 ]
-const HELD = { QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS }
+/** Largest first, as the backend sends them: what is owed comes last. */
+const OWING = [['Alpha', 'US', 0.9], ['Beta', 'JP', 0.4], ['Treasury', 'US', 0.05], ['Cash', 'US', -0.3], ['Delta', 'JP', -0.45]].map(([name, country, weight]) => ({
+  key: `qa-owing-${name}`, name: `Qa ${name}`, country, kind: name === 'Cash' || name === 'Treasury' ? 'Cash fund' : 'Shares', weight,
+}))
+const HELD = { QAFLC: SHARES, QAFNP: SHARES, QAFLM: SHARES, QAFLB: BONDS, QAFOW: OWING, QAFMI: SHARES }
 const DATES = ['2025-12-31', '2026-03-31', '2026-06-30', '2026-09-30']
 
 const listOf = (id, date) => ({
@@ -51,7 +59,11 @@ const listOf = (id, date) => ({
   coverage: 'full', count: HELD[id].length, netAssets: 41_000_000_000, currency: 'USD',
 })
 const totals = (rows) => ({ count: rows.length, weight: round(add(rows.map((row) => row.weight))) })
-const derivatives = (id) => (id === 'QAFLB' ? { count: 0, weight: 0, amountShare: null, amountCount: 0 } : { count: 2, weight: 0.0004, amountShare: null, amountCount: 0 })
+const CONTRACTS = [
+  { key: 'qa-forward', name: 'Qa Forward', weight: 0.0003, kind: 'forward', expiry: '2026-12-16', bought: 2_000_000, boughtCurrency: 'EUR', sold: 2_200_000, soldCurrency: 'USD' },
+  { key: 'qa-future', name: 'Qa Future', weight: 0.0001, kind: 'future', underlying: 'Qa Index', side: 'Long', expiry: '2026-12-18', amount: 5_000_000, amountCurrency: 'EUR' },
+]
+const derivatives = (id) => (['QAFLC', 'QAFNP', 'QAFLM', 'QAFMI'].includes(id) ? { count: 2, weight: 0.0004, amountShare: null, amountCount: 1 } : { count: 0, weight: 0, amountShare: null, amountCount: 0 })
 
 function groupsOf(rows) {
   const groups = new Map()
@@ -68,7 +80,7 @@ function members(id, page) {
   return { status: 200, body: {
     instrument: instrument(id), dates: DATES, list: listOf(id, DATES.at(-1)), page, pages, pageRows: PAGE_ROWS,
     holdings: { ...totals(rows), groups: groupsOf(rows), rows: rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS) },
-    derivatives: { ...derivatives(id), rows: [] }, collateral: { count: 0, weight: 0, rows: [] },
+    derivatives: { ...derivatives(id), rows: page === 0 && derivatives(id).count ? CONTRACTS : [] }, collateral: { count: 0, weight: 0, rows: [] },
   } }
 }
 
@@ -114,7 +126,7 @@ function related(id, currency) {
   const extra = currency === 'EUR' ? -4 : 0
   return { status: 200, body: {
     instrument: instrument(id), own: yearIn(currency, 11 + extra), pending: [],
-    peers: [...FUNDS.filter((fund) => fund.id !== id && fund.id !== 'QAFNP'), ...AROUND].map((fund, index) => ({
+    peers: [...FUNDS.filter((fund) => fund.id !== id && !['QAFNP', 'QAFMI', 'QAFOW', 'QAFUN'].includes(fund.id)), ...AROUND].map((fund, index) => ({
       ...yearIn(currency, round(14 - index * 1.7 + extra, 2)), instrument: instrument(fund.id), tie: round(0.96 - index * 0.055, 3), weeks: 52,
       basis: index === 6 ? null : { code: 'shared_weight', value: { QAFXA: 0.62, QAFXB: 0.18, QAFXC: 0.049 }[fund.id] ?? 0 },
     })),
@@ -157,12 +169,14 @@ export function instrumentFundFixture(path, search = new URLSearchParams()) {
   if (!asked) return null
   const id = decodeURIComponent(asked).toUpperCase(), currency = search.get('currency') ?? 'USD'
   if (id === 'QAFNL' && end === 'members') return { status: 200, body: { instrument: instrument(id), dates: [], list: null } }
+  if (id === 'QAFUN') return { status: 500, body: { detail: 'broken' } }
   if (!HELD[id]) return { status: 404, body: { detail: 'not_found' } }
   if (id === 'QAFLM' && (end !== 'members' || (busyReads += 1) > 1)) return { status: 429, body: { detail: 'rate_limited' }, headers: { 'retry-after': '240' } }
   if (end === 'members') return members(id, Number(search.get('page') ?? 0))
   if (end === 'members/history') return history(id)
   if (end === 'overlap') return overlap(id)
   if (id === 'QAFNP') return { status: 409, body: { detail: 'prices_refused' } }
-  if (!RATE[currency]) return { status: 422, body: { detail: 'unsupported_currency' } }
+  if (id === 'QAFMI') return { status: 200, body: end === 'study' ? { ...study(id, currency).body, value: null, missing: 'no_prices', change: null, unit: null, series: [], ranges: [], measures: [] } : { ...related(id, currency).body, own: null, peers: [] } }
+  if (!RATE[currency] || (id === 'QAFOW' && currency !== 'USD')) return { status: 422, body: { detail: 'unsupported_currency' } }
   return end === 'related' ? related(id, currency) : study(id, currency)
 }

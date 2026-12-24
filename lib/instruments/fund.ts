@@ -1,5 +1,5 @@
 import type { ColumnItem, ColumnSeries } from './charts-rows'
-import type { DatedFrame, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from './charts'
+import type { DatedFrame, RiverFlow, RiverNode, RiverStage, StreamPart, StreamPoint, TreemapGroup } from './charts'
 import type { CompareSeries, DotItem, DotMeasure, MemberChange, MemberColumn, MemberOthers, MemberRow, OverlapData, PayoutQuarter, SpanGrouping, SpanPeriod, SpanStop, TraitStrip } from './charts-funds'
 import type { EventLane, LaneEvent, ScatterAxis } from './charts-time'
 import type { StudyView } from './study'
@@ -13,9 +13,6 @@ export type ByCurrency<T> = Readonly<Record<string, T>>
 /** One view of a long history: the lines of every range, for one currency and one basis. */
 export type HistoryView = { series: readonly InstrumentSeries[]; ranges: readonly SeriesRange[] }
 
-/** What moved a return over a period, by grouping: parts in points, their total in percent. */
-export type MoveGrouping = { key: string; label: string; byPeriod: Readonly<Record<string, { parts: readonly SplitPart[]; total: SplitTotal }>> }
-
 /**
  * What a list of holdings says of itself. A list is one day's, and it comes out weeks later: wherever its
  * figures stand, so does its day.
@@ -27,12 +24,23 @@ export type FundList = {
   url: string | null
   /** The fund has published nothing newer for longer than it should have. */
   old: boolean
-  /** Contracts the list of holdings leaves out, when they matter: how much of the fund they stand for, or null when that is not known. */
-  contracts: { count: number; share: number | null } | null
+  /**
+   * Contracts the list of holdings leaves out, when they matter: how many exchange currencies, and how much of the
+   * fund all stand for. That is null while the filing gives no size in the fund's currency for some, `unsized`.
+   */
+  contracts: { count: number; exchange: number; share: number | null; unsized: number; /** The fund's currency: "US dollars". */ currency: string | null } | null
 }
 
 /** What it holds, as a map: shares by sector, or by country when few have a sector; bonds by kind. */
-export type FundMap = { list: FundList; ariaLabel: string; itemName: string; groups: readonly TreemapGroup[] }
+export type FundMap = {
+  list: FundList; ariaLabel: string; itemName: string
+  /** Sized by what the fund owns. */
+  groups: readonly TreemapGroup[]
+  /** They stand by the country the filing gives. */
+  countries: boolean
+  /** What it owes, in percent of the fund, when that matters: it has no area. `least` when there may be more. */
+  owed: { share: number; least: boolean } | null
+}
 
 export type FundOverview = {
   /** The first chapter: its return, and the readings it is studied by. */
@@ -41,13 +49,8 @@ export type FundOverview = {
   context?: string
 }
 
-/** The blocks of an overview that a fund has only when their figures are held. */
-export type FundOverviewMore = {
-  moves: ByCurrency<readonly MoveGrouping[]>
-  /** The periods `moves` explains, under the names the ranges of the study have. */
-  periods: readonly { key: string; label: string }[]
-  similar: { measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }
-}
+/** What it costs a year beside other funds that follow the same market. For the part of its page on costs. */
+export type FundSimilar = { measures: readonly DotMeasure[]; own: DotItem; others: readonly DotItem[]; shown: number }
 
 /** Other funds by how closely they move with this one, and its own last 12 months. */
 export type RelatedFunds = { connections: readonly Connection[]; lastYear: Connection['mini'] }
@@ -63,8 +66,6 @@ export type Concentration = {
   actsLike: number | null
   count: number
 }
-
-export type PriceMeasure = { key: string; label: string; /** What the figure counts: "years of earnings". */ counts: string; series: InstrumentSeries; ranges: readonly SeriesRange[] }
 
 /** Everything inside, for `MembersTable`. */
 export type MembersList = {
@@ -97,15 +98,13 @@ export type FundThrough = {
   /** The day of the list, when only one is held. */
   only?: InstrumentDate
   past?: readonly DatedGrouping[]
-  ladder?: { series: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
+  ladder?: { /** What falls due. */ title: string; series: readonly ColumnSeries[]; frames: readonly { date: InstrumentDate; columns: readonly ColumnItem[] }[]; max: number }
   /** Null for a fund of few holdings: all of them are its largest. */
   concentration: Concentration | null
 }
 
 /** `data` is null when no other fund shares enough to be called close. */
 export type FundOverlap = { data: OverlapData | null; /** How many were compared. */ compared: number; /** What counts as close, in percent. */ floor: number }
-
-export type FundValuation = { measures: readonly PriceMeasure[]; covered: number; losing?: InstrumentSeries; losingRanges?: readonly SeriesRange[] }
 
 export type Factor = {
   key: string

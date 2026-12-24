@@ -6,6 +6,7 @@ import SeriesChart from '@/components/charts/SeriesChart'
 import Columns from '@/components/charts/Columns'
 import Treemap from '@/components/charts/Treemap'
 import ChapterPair from '@/components/instruments/ChapterPair'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import Related from '@/components/instruments/Related'
@@ -15,20 +16,18 @@ import BondLadder from '@/components/instruments/fund/BondLadder'
 import ConcentrationLines from '@/components/instruments/fund/ConcentrationLines'
 import ListNote from '@/components/instruments/fund/ListNote'
 import MovedWith from '@/components/instruments/fund/MovedWith'
-import MoveSplit from '@/components/instruments/fund/MoveSplit'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
-import PeriodFollow, { FollowedHero } from '@/components/instruments/fund/PeriodFollow'
 import SimilarFunds from '@/components/instruments/fund/SimilarFunds'
 import TraitsPanel from '@/components/instruments/fund/TraitsPanel'
+import StatePrompt from '@/components/ui/StatePrompt'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
-import type { FundExposure, FundHoldings, FundIncome, FundMap, FundOverlap, FundOverview, FundOverviewMore, FundThrough, FundValuation, RelatedFunds } from '@/lib/instruments/fund'
+import type { FundExposure, FundHoldings, FundIncome, FundMap, FundOverlap, FundOverview, FundSimilar, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
 
 const PERCENT = { kind: 'percent' } as const
-const share = (value: number) => formatInstrumentValue(value, PERCENT)
 
 /** A chapter that stands around its block while it loads and when it fails, so the page keeps its shape. */
 const chapter = (props: Omit<ComponentProps<typeof ResearchChapter>, 'children'>) => function AroundBlock(inside: ReactNode) { return <ResearchChapter {...props}>{inside}</ResearchChapter> }
@@ -36,62 +35,53 @@ const chapter = (props: Omit<ComponentProps<typeof ResearchChapter>, 'children'>
 /** What each block of a fund's tab is drawn from, as it comes. The blocks without `Answer` are drawn when their figures are held. */
 type From = { /** The ticker. */ code: string; /** Its own address. */ page: string }
 
-export function Overview({ code, page, study, inside, related, moves, periods = [], similar }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMap>>; related: Promise<Answer<RelatedFunds | null>> } & Partial<FundOverviewMore>) {
+export function Overview({ code, page, study, inside, related, similar }: From & { study: Promise<Answer<FundOverview>>; inside: Promise<Answer<FundMap>>; related: Promise<Answer<RelatedFunds | null>>; similar?: FundSimilar }) {
   const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
   return (
-    <PeriodFollow defaultPeriod="10Y" periods={periods.map((period) => period.key)}>
-      <InstrumentPage lead={(
-        <Answered answer={study} name={code} page={page} minHeight="30rem" around={chapter(growth)}>
-          {(data) => (data.study ? <FollowedHero label={growth.label} view={data.study} context={data.context} defaultRange="10Y" /> : null)}
-        </Answered>
-      )}>
-        {moves ? (
-          <ResearchChapter id="moved" label="Return breakdown" measure={MEASURE.revenue}>
-            <InstrumentPanel><MoveSplit moves={moves} periods={periods} /></InstrumentPanel>
+    <InstrumentPage lead={(
+      <Answered answer={study} name={code} page={page} minHeight="30rem" around={chapter(growth)}>
+        {(data) => (data.study
+          ? <InstrumentHero label={growth.label} view={data.study} context={data.context} defaultRange="10Y" />
+          : <ResearchChapter {...growth}><InstrumentPanel><StatePrompt id="company.prices.empty" params={{ ticker: code }} actions={() => null} /></InstrumentPanel></ResearchChapter>)}
+      </Answered>
+    )}>
+      <Answered answer={inside} name={map.label} page={page} first={study} minHeight="26rem" around={chapter(map)}>
+        {({ list, groups, countries, owed, ariaLabel, itemName }) => (
+          <ResearchChapter {...map}>
+            <InstrumentPanel note={<ListNote list={list} countries={countries} owed={owed} contracts />}><Treemap groups={groups} date={list.date} ariaLabel={ariaLabel} memberName={itemName} /></InstrumentPanel>
           </ResearchChapter>
-        ) : null}
-        <Answered answer={inside} name={map.label} page={page} first={study} minHeight="26rem" around={chapter(map)}>
-          {({ list, groups, ariaLabel, itemName }) => (
-            <ResearchChapter {...map}>
-              <InstrumentPanel note={<ListNote list={list} contracts />}><Treemap groups={groups} date={list.date} ariaLabel={ariaLabel} memberName={itemName} /></InstrumentPanel>
-            </ResearchChapter>
-          )}
-        </Answered>
-        {similar ? (
-          <ResearchChapter id="similar" label="Cost and size" measure={MEASURE.revenue}>
-            <InstrumentPanel><SimilarFunds {...similar} /></InstrumentPanel>
-          </ResearchChapter>
-        ) : null}
-        <Answered answer={related} name="Related funds" page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
-          {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} /> : null)}
-        </Answered>
-      </InstrumentPage>
-    </PeriodFollow>
+        )}
+      </Answered>
+      {similar ? (
+        <ResearchChapter id="similar" label="Cost and size" measure={MEASURE.revenue}>
+          <InstrumentPanel><SimilarFunds {...similar} /></InstrumentPanel>
+        </ResearchChapter>
+      ) : null}
+      <Answered answer={related} name="Related funds" page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
+        {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} /> : null)}
+      </Answered>
+    </InstrumentPage>
   )
 }
 
-export function Holdings({ code, page, holdings, through, overlap, price }: From & { holdings: Promise<Answer<FundHoldings>>; through: Promise<Answer<FundThrough>>; overlap: Promise<Answer<FundOverlap | null>>; price?: FundValuation }) {
+export function Holdings({ code, page, holdings, through, overlap }: From & { holdings: Promise<Answer<FundHoldings>>; through: Promise<Answer<FundThrough>>; overlap: Promise<Answer<FundOverlap | null>> }) {
   const spread = { id: 'concentration', label: 'Concentration', measure: MEASURE.revenue }, all = { id: 'all', label: 'All holdings', measure: MEASURE.revenue }, shared = { id: 'overlap', label: 'Fund overlap', measure: MEASURE.dividends }
   return (
     <InstrumentPage
       lead={(
         <Answered answer={through} name={`${code} holdings`} page={page} minHeight="26rem">
           {({ past, ladder, only }) => (ladder
-            ? <InstrumentPanel title="Bond maturities" meta={ladder.series.length > 1 ? 'Weight by year and grade' : 'Weight by year'} note={only && <DayOf date={only} />}><BondLadder {...ladder} /></InstrumentPanel>
+            ? <InstrumentPanel title={ladder.title} meta={ladder.series.length > 1 ? 'Weight by year and grade' : 'Weight by year'} note={only && <DayOf date={only} />}><BondLadder {...ladder} /></InstrumentPanel>
             : past ? <InstrumentPanel title="Largest holdings" note={only && <DayOf date={only} />}><PastHoldings groupings={past} /></InstrumentPanel> : null)}
         </Answered>
       )}
     >
       <Answered answer={through} name={spread.label} page={page} first={through} around={() => null}>
-        {({ concentration }) => {
-          const held = concentration ? (
-            <ResearchChapter {...spread} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
-              <InstrumentPanel note={concentration.actsLike === null ? undefined : `As spread as ${concentration.actsLike.toLocaleString('en-US')} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} /></InstrumentPanel>
-            </ResearchChapter>
-          ) : null
-          // One of them alone has the page's width.
-          return held && price ? <ChapterPair>{held}<Valuation price={price} /></ChapterPair> : held ?? (price ? <Valuation price={price} /> : null)
-        }}
+        {({ concentration }) => (concentration ? (
+          <ResearchChapter {...spread} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
+            <InstrumentPanel note={concentration.actsLike === null ? undefined : `As spread as ${concentration.actsLike.toLocaleString('en-US')} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} /></InstrumentPanel>
+          </ResearchChapter>
+        ) : null)}
       </Answered>
       <Answered answer={holdings} name={all.label} page={page} first={through} minHeight="30rem" around={chapter(all)}>
         {({ list, table, itemName, issuer }) => (
@@ -103,7 +93,7 @@ export function Holdings({ code, page, holdings, through, overlap, price }: From
       <Answered answer={overlap} name={shared.label} page={page} first={through} minHeight="26rem" around={chapter(shared)}>
         {(data) => (data ? (
           <ResearchChapter {...shared}>
-            <InstrumentPanel>{data.data ? <OverlapPanel data={data.data} itemName="holdings" /> : <p>None of {data.compared.toLocaleString('en-US')} other funds shares {data.floor}% or more with {code}.</p>}</InstrumentPanel>
+            <InstrumentPanel>{data.data ? <OverlapPanel data={data.data} itemName="holdings" /> : <p>{data.compared === 1 ? `The one other fund compared shares less than ${data.floor}% with ${code}.` : `None of the ${data.compared.toLocaleString('en-US')} other funds compared shares ${data.floor}% or more with ${code}.`}</p>}</InstrumentPanel>
           </ResearchChapter>
         ) : null)}
       </Answered>
@@ -112,30 +102,6 @@ export function Holdings({ code, page, holdings, through, overlap, price }: From
 }
 
 const DayOf = ({ date }: { date: string }) => <>As of <time dateTime={date}>{formatInstrumentDate(date)}</time></>
-
-/** What the holdings are priced at: a bond fund's yield, or a share fund's price ratios. */
-function Valuation({ price }: { price: FundValuation }) {
-  const bonds = !price.losingRanges
-  return (
-    <ResearchChapter id="price" label={bonds ? 'Yield' : 'Valuation'} measure={MEASURE.dividends}>
-      {bonds ? (
-        <InstrumentPanel meta={price.measures[0].counts}>
-          <SeriesChart ariaLabel="Yield and coupon" headline="level" unit={{ kind: 'percent', decimals: 2 }} series={[price.measures[0].series, price.losing!]} ranges={price.measures[0].ranges} height="15rem" />
-        </InstrumentPanel>
-      ) : (
-        <SwitchPanel
-          metas={{ ...Object.fromEntries(price.measures.map((measure) => [measure.key, measure.counts])), losing: 'Of the weight' }}
-          note={`Known for ${share(price.covered)} of the weight`}
-          choices={[{ key: 'to', label: 'Price ratio', options: [...price.measures, { key: 'losing', label: 'At a loss' }] }]}
-          views={Object.fromEntries([
-              ...price.measures.map((measure) => [measure.key, <SeriesChart key={measure.key} ariaLabel={`Price to ${measure.label.toLowerCase()}`} headline="level" unit={{ kind: 'index' }} series={[measure.series]} ranges={measure.ranges} height="13rem" />] as const),
-              ['losing', <SeriesChart key="losing" ariaLabel="Weight in companies losing money" headline="level" unit={PERCENT} series={[price.losing!]} ranges={price.losingRanges} height="13rem" />] as const,
-          ])}
-        />
-      )}
-    </ResearchChapter>
-  )
-}
 
 export function Exposure({ exposure }: { exposure: FundExposure }) {
   return (

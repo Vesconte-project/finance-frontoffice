@@ -78,24 +78,33 @@ export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough>> 
 export const fundOverlap = cache((symbol: string): Promise<Answer<FundOverlap | null>> =>
   answer(async () => readOverlap(await fetched(symbol, 'overlap', 'overlap'), symbol)))
 
-/** In the reader's currency when one is named. One the backend cannot count it in leaves it in the fund's own, which it then says. */
+/** The backend does not count in the currency it was asked for. */
+const unsupported = (error: unknown) => error instanceof BackendDataError && error.status === 422
+
+/** In the reader's currency when one is named. One it cannot be counted in leaves it in the fund's own. Either way the page names the one it shows. */
 export const fundStudy = cache((symbol: string, money: string | null): Promise<Answer<FundStudy>> => answer(async () => {
-  const own = async () => readStudy(await whole(symbol, 'study', 'study'), symbol, null)
+  const own = async () => readStudy(await whole(symbol, 'study', 'study'), symbol, money !== null)
   if (!money) return own()
   try {
-    const study = readStudy(await whole(symbol, withCurrencyQuery('study', money), 'study'), symbol, money)
+    const study = readStudy(await whole(symbol, withCurrencyQuery('study', money), 'study'), symbol, true)
     return study.study ? study : own()
   } catch (error) {
-    if (error instanceof BackendDataError && error.status === 422) return own()
+    if (unsupported(error)) return own()
     throw error
   }
 }))
 
-/** Every fund's year in one currency: the reader's, or the one this fund trades in, as when the first has no rate. */
+/** Every fund's year in one currency: the reader's, or the one this fund trades in when that cannot be counted in. */
 export const fundRelated = cache((symbol: string, money: string | null, traded: string | null): Promise<Answer<RelatedFunds>> => answer(async () => {
-  const read = async (count: string | null, asked: string | null) => readRelated(await whole(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, asked)
-  const related = await read(money ?? traded, money)
-  return money && related.missing ? read(traded, null) : related
+  const read = async (count: string | null) => readRelated(await whole(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, money !== null)
+  if (!money) return read(traded)
+  try {
+    const related = await read(money)
+    return related.missing ? read(traded) : related
+  } catch (error) {
+    if (unsupported(error)) return read(traded)
+    throw error
+  }
 }))
 
 /** One page of its holdings, for the site's own route. Errors go out as they came. */
@@ -112,18 +121,18 @@ export async function moneyAsked(asked: string | undefined, traded: string | nul
 export type FoundFund = { fund: ListedFund; band: FundStudy['band'] }
 
 /**
- * The fund a ticker names, with what its band says, or null for every ticker that is not a fund whose holdings
- * are known: those keep the company's page. A company is told apart from what this server remembers of the
- * search list, so its page asks the backend for nothing here.
+ * The fund a ticker names, with what its band says, or null for a ticker that is not a fund, or a fund with no
+ * list of holdings: those keep the company's page. A company is told apart from what this server remembers of the
+ * search list, so its page asks the backend for nothing here. Holdings that did not come are not a fund without
+ * them: its page is drawn, and its blocks say what is missing.
  */
 export async function findFund(symbol: string): Promise<FoundFund | null> {
   const fund = await listedFund(symbol)
   if (!fund || hadList(fund.symbol) === false) return null
-  const study = answer(async () => readStudy(await first(fund.symbol, 'study', 'study'), fund.symbol, null))
-  // A fund seen with its holdings before is drawn at once; its blocks then say what did not come.
+  const study = answer(async () => readStudy(await first(fund.symbol, 'study', 'study'), fund.symbol, false))
   if (hadList(fund.symbol) === undefined) {
     const members = await fundMembers(fund.symbol)
-    if (members.state !== 'ready' || !members.data) return null
+    if (members.state === 'ready' && !members.data) return null
   }
   const known = await Promise.race([study, later(BAND_MS).then(() => null)])
   return { fund, band: known?.state === 'ready' ? known.data.band : { value: null, change: null } }

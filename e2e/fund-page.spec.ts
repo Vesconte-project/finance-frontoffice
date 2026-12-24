@@ -45,7 +45,7 @@ test('a fund reads the same with reduced motion', async ({ page }) => {
   // 2044 has no bond: its year stands there without a figure.
   await expect(page.locator('svg text', { hasText: /^2044$/ })).toBeVisible()
   await expect(page.locator('svg text', { hasText: /^0\.0%$/ })).toHaveCount(0)
-  await expect(page.getByText('None of 60 other funds shares 5% or more with QAFLB.')).toBeVisible()
+  await expect(page.getByText('None of the 60 other funds compared shares 5% or more with QAFLB.')).toBeVisible()
 })
 
 for (const touch of [false, true]) {
@@ -84,8 +84,90 @@ test('the holdings past the first ones come when asked for, and the total never 
   await page.getByRole('button', { name: 'Search all 1,230' }).click()
   await expect(page.getByRole('table', { name: 'All holdings' }).getByText('Qa Company 1230')).toBeVisible()
   expect(asked).toEqual(['?date=2026-09-30&page=0', '?date=2026-09-30&page=1'])
+  // Every row is here now, and still no more than a hundred are drawn at a time.
   await page.getByRole('searchbox', { name: 'Find a holding' }).fill('')
   await expect(page.getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
+  const rows = page.getByRole('table', { name: 'All holdings' }).locator('tbody tr')
+  await expect(rows).toHaveCount(101)
+  await expect(rows.last()).toContainText('1,130 others')
+  await page.getByRole('button', { name: 'Show 100', exact: true }).click()
+  await page.getByRole('button', { name: 'Show 100 more' }).click()
+  await expect(rows).toHaveCount(201)
+  expect(asked).toHaveLength(2)
+})
+
+test('with a filter, more rows are rows it keeps, and the button keeps its focus', async ({ page }) => {
+  await page.goto('/stocks/QAFLC/holdings')
+  const rows = page.getByRole('table', { name: 'All holdings' }).locator('tbody tr')
+  await expect(async () => {
+    await page.getByRole('combobox', { name: 'Sector' }).selectOption('')
+    await page.getByRole('combobox', { name: 'Sector' }).selectOption('Energy')
+    await expect(page.getByText(/^246 in all · /)).toBeVisible({ timeout: 500 })
+  }).toPass()
+  await expect(rows).toHaveCount(21)
+  await page.getByRole('button', { name: 'Show 20', exact: true }).click()
+  await page.getByRole('button', { name: 'Show 100 more' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveCount(121)
+  await expect(rows.last()).toContainText('126 others')
+  await expect(page.getByRole('button', { name: 'Show 100 more' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveCount(221)
+  // The last of them came: the button goes, and the reader is at the count, not at the top of the page.
+  await expect(page.getByRole('button', { name: 'Show 26 more' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveCount(246)
+  await expect(page.getByText(/^246 in all · /)).toBeFocused()
+})
+
+test('rows of a newer list never stand under this one', async ({ page }) => {
+  await page.route('**/api/instruments/**', async (route) => {
+    const answer = await route.fetch(), body = await answer.json()
+    await route.fulfill({ response: answer, json: { ...body, reference: 'qa-newer', rows: body.rows.map((row: { name: string }) => ({ ...row, name: `Newer ${row.name}` })) } })
+  })
+  await page.goto('/stocks/QAFLC/holdings')
+  await find(page, 'Qa Company 1230')
+  const asked = page.waitForResponse('**/api/instruments/**')
+  await page.getByRole('button', { name: 'Search all 1,230' }).click()
+  await asked
+  await page.getByRole('searchbox', { name: 'Find a holding' }).fill('')
+  await expect(page.getByText('1,230 in all · 99.6% of the weight')).toBeVisible()
+  await expect(page.getByRole('table', { name: 'All holdings' }).getByText('Qa Company 1', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^Newer /)).toHaveCount(0)
+})
+
+for (const width of [390, 1440]) {
+  test(`what a fund owes hides none of what it holds at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/stocks/QAFOW')
+    const map = page.getByLabel('Holdings by country in the filing').filter({ visible: true })
+    for (const words of ['Japan', '40.0%', '90.0%', '5.0%']) await expect(map.getByText(words).filter({ visible: true }).first()).toBeVisible()
+    await expect(map.getByText(/[-−]\d/)).toHaveCount(0)
+    await expect(page.getByText('Not drawn: what the fund owes, 75.0% of its size.')).toBeVisible()
+    await expect(page.getByText('Countries are those in the filing, not always where a company does business.')).toBeVisible()
+  })
+}
+
+test('a fund whose holdings do not come keeps its own page and title', async ({ page }) => {
+  await page.goto('/stocks/QAFUN/holdings')
+  await expect(page).toHaveURL(/\/stocks\/QAFUN\/holdings$/)
+  await expect(page).toHaveTitle(/^QAFUN Holdings/)
+  await expect(page.getByText('All holdings didn’t load')).toBeVisible()
+  await page.goto('/stocks/QAFUN')
+  await expect(page.getByText('Holdings didn’t load')).toBeVisible()
+})
+
+test('a currency the prices are not known in is not said to be shown', async ({ page }) => {
+  await page.goto('/stocks/QAFOW?currency=EUR')
+  await expect(page.getByText(/with payouts, in US dollars/).first()).toBeVisible()
+  await expect(page.getByText(/in euros/)).toHaveCount(0)
+  await expect(chapter(page, 'Related funds')).toBeVisible()
+  await expect(page.getByText('Related funds didn’t load')).toHaveCount(0)
+})
+
+test('a fund without prices says so', async ({ page }) => {
+  await page.goto('/stocks/QAFMI')
+  await expect(page.getByText('No prices for QAFMI')).toBeVisible()
 })
 
 test('a filter counts the holdings that are not listed yet', async ({ page }) => {

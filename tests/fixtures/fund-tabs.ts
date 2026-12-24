@@ -1,6 +1,6 @@
-import type { FundExposure, FundIncome } from '../../lib/instruments/fund'
+import type { FundExposure, FundIncome, FundSimilar } from '../../lib/instruments/fund'
 
-/** An invented fund's two tabs whose figures nobody sends yet, small, so what draws them stays whole until somebody does. */
+/** The parts of an invented fund's page whose figures nobody sends yet, small, so what draws them stays whole until somebody does. */
 
 const WEEKS = ['2026-12-04', '2026-12-11', '2026-12-18'], PERCENT = { kind: 'percent' } as const
 
@@ -28,4 +28,10 @@ export const INCOME: FundIncome = {
   yearly: [{ key: 'share', label: 'One share', unit: { kind: 'money', currency: 'USD' }, series: ['Mar', 'Sep'], columns: [{ key: '2024', label: '2024', values: [1, 1.1], total: 2.1, line: 2 }, { key: '2025', label: '2025', values: [1.1, 1.3], total: 2.4, line: 2.2 }], lineLabel: 'Of the price' }],
   capital: { series: shareLine, ranges: [{ key: '2007', from: '2025-12-18', changes: [{ series: 'both', value: 9, unit: 'percent', tone: 'price', period: 'in 1 year', basis: 'with payouts' }] }] },
   next: { today: '2026-12-18', quarters: [{ key: 'q4', label: 'Sep to Dec 2026', from: '2026-09-16', to: '2026-12-15', sources: [{ key: 'a', name: 'Qa Payer', cents: 30, date: '2026-10-05' }], running: [{ date: '2026-10-05', value: 30 }], gathered: 30, paid: { cents: 29, date: '2026-12-15' } }] },
+}
+
+/** For the part on costs. */
+export const SIMILAR: FundSimilar = {
+  measures: [{ key: 'cost', label: 'Yearly cost', unit: { kind: 'percent', decimals: 2 }, from: 0, to: 0.4 }, { key: 'size', label: 'Size', unit: { kind: 'money-compact', currency: 'USD' }, from: 0, to: 9e10 }],
+  own: { key: 'own', name: 'Qa Fund', code: 'QAOWN', values: [0.14, 4e10] }, others: [{ key: 'a', name: 'Qa Global Shares', values: [0.2, 9e10] }, { key: 'b', name: 'Qa World Leaders', values: [0.35, null] }, { key: 'c', name: 'Qa Third', values: [0.3, 1e10] }], shown: 2,
 }
