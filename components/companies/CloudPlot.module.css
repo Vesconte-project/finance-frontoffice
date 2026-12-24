@@ -17,10 +17,10 @@
 
 .mark {
   position: absolute;
-  width: 9px;
-  height: 9px;
-  margin: -4.5px 0 0 -4.5px;
-  border: 2px solid var(--mark-ring, var(--accent));
+  width: var(--mark-size, 9px);
+  height: var(--mark-size, 9px);
+  margin: calc(var(--mark-size, 9px) / -2) 0 0 calc(var(--mark-size, 9px) / -2);
+  border: var(--mark-line, 2px) solid var(--mark-ring, var(--accent));
   border-radius: 50%;
   background: var(--mark-ground, var(--bg));
   box-shadow: 0 0 0 2px var(--mark-ground, var(--bg));

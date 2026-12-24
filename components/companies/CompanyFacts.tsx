@@ -17,20 +17,26 @@ import styles from './OpenCompany.module.css'
 export default function CompanyFacts({ company, withMarketCap = false, children }: { company: Company; withMarketCap?: boolean; children?: ReactNode }) {
   const { cards } = useShared()
   const read = useCompanyCard(cards, company.symbol)
-  const marketCap = withMarketCap ? valueOf(company, 'marketCap') : null
   return (
     <div className={styles.company}>
       {children}
       <div className={styles.quote} aria-busy={read.status === 'loading' || undefined}>
         {read.status === 'loading' ? null : <Quote card={read.status === 'ready' ? read.company : null} />}
       </div>
-      <dl className={styles.facts}>
-        {marketCap === null ? null : <><dt>Market cap</dt><dd data-number="">{writeFigure('marketCap', marketCap)}</dd></>}
-        <dt>Sector</dt><dd>{company.sector ?? <MissingValue variant="label" reason={MISSING_REASON.notKnown} />}</dd>
-        <dt>Listed in</dt><dd>{placeOfListing(company) ?? <MissingValue variant="label" reason={MISSING_REASON.notKnown} />}</dd>
-      </dl>
+      <Facts company={company} withMarketCap={withMarketCap} />
       <Link prefetch={false} className={cn(buttonClass(), styles.toPage)} href={`/stocks/${encodeURIComponent(company.symbol)}`}>Open company page</Link>
     </div>
+  )
+}
+
+export function Facts({ company, withMarketCap }: { company: Company; withMarketCap: boolean }) {
+  const marketCap = withMarketCap ? valueOf(company, 'marketCap') : null
+  return (
+    <dl className={styles.facts}>
+      {marketCap === null ? null : <><dt>Market cap</dt><dd data-number="">{writeFigure('marketCap', marketCap)}</dd></>}
+      <dt>Sector</dt><dd>{company.sector ?? <MissingValue variant="label" reason={MISSING_REASON.notKnown} />}</dd>
+      <dt>Listed in</dt><dd>{placeOfListing(company) ?? <MissingValue variant="label" reason={MISSING_REASON.notKnown} />}</dd>
+    </dl>
   )
 }
 

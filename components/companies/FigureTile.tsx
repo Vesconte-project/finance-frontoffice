@@ -63,7 +63,7 @@ export default function FigureTile({ figure: key, choice, place, size, full, fir
 }
 
 /** A figure in the rail: its cloud, its name with the button that chooses or removes it, and what it is. */
-export function FigureFace({ figure: key, chosen, full, verb = 'Choose', onChoose, onRemove, onLit, children, below }: {
+export function FigureFace({ figure: key, chosen, full, verb = 'Choose', onChoose, onRemove, onLit, children, value, source }: {
   figure: FigureKey
   chosen: boolean
   full: boolean
@@ -73,7 +73,9 @@ export function FigureFace({ figure: key, chosen, full, verb = 'Choose', onChoos
   onLit?: (lit: boolean) => void
   /** The cloud. */
   children: ReactNode
-  below?: ReactNode
+  /** Under the name: the value of one company, and under its period where it comes from. */
+  value?: ReactNode
+  source?: ReactNode
 }) {
   const spoken = useId()
   const { name, calculation, period, spoken: calculationAloud } = FIGURE_WORDS[key]
@@ -111,11 +113,12 @@ export function FigureFace({ figure: key, chosen, full, verb = 'Choose', onChoos
             </button>
           )}
         </span>
+        {value}
         <span className={styles.about} aria-hidden="true">
           <span className={styles.whole}>{calculation}</span>
           <span className={styles.period}>{capital(period)}</span>
         </span>
-        {below}
+        {source}
       </div>
       <p className="sr-only" id={spoken}>{`${calculationAloud}, ${period}`}</p>
     </>
