@@ -79,6 +79,7 @@ function setup(options = {}) {
       for (const key of ['userId', 'user_id', 'owner_user_id', 'anonymous_id', 'session_id']) assert.equal(body[key], undefined)
     }
     if (parsed.pathname === '/v1/ai-research/runs') return Response.json(init.method === 'GET' ? { runs: [] } : { runId })
+    if (parsed.pathname === '/v1/watchlist' && init.method !== 'GET') await options.held
     if (parsed.pathname === '/v1/watchlist' && init.method === 'GET') return Response.json('watchlist' in options ? options.watchlist : { tickers: ['SYNTH'] })
     return Response.json({ ok: true })
   }
@@ -175,8 +176,15 @@ test('watchlist BFF uses the verified active account and sends no owner', async 
 })
 
 test('a list of the watchlist is never dated after a change it can have missed', async () => {
-  const c = setup()
-  const { madeAt } = await (await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).json()
+  let letGo
+  const c = setup({ held: new Promise((resolve) => { letGo = resolve }) })
+  const change = c.watch.DELETE(c.request({ ticker: 'SYNTH' }))
+  // Until the backend answers, a list can still be read without the change.
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const answered = new Date().toISOString()
+  letGo()
+  const { madeAt } = await (await change).json()
+  assert.ok(answered <= madeAt, [answered, madeAt].join())
   let answer
   const names = { getCalendarNames: async () => ({}) }
   const { getSavedTickers } = load('lib/saved-companies.ts', { 'server-only': {}, './calendar-names': names,
@@ -313,7 +321,7 @@ test('failed watchlist read renders an explicit unavailable state, without guess
     'react': React, 'react/jsx-runtime': JSXRuntime, 'next/link': () => null,
     'lucide-react': { Loader2: () => null, RotateCcw: () => null, Star: () => null },
     '@/components/ui/Button': { buttonClass: () => '' }, '@/lib/utils': { cn: (...args) => args.join(' ') },
-    '@/components/ui/Dialog': () => null, '@/components/ui/PromptPanel': () => null, '@/lib/account/closing': c.closing,
+    '@/components/ui/Dialog': () => null, '@/components/ui/PromptPanel': () => null, '@/lib/account/closing': c.closing, '@/lib/watched/changes': {},
     '@/lib/state-copy': load('lib/state-copy.ts', { './statement-period': load('lib/statement-period.ts', {}) }),
   }, {}, () => { throw Error('Unavailable state must not mutate') })
   const html = renderToStaticMarkup(React.createElement(button.default,

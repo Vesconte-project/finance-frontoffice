@@ -10,8 +10,9 @@ import { MOST_FIGURES } from '@/lib/companies/choice'
 import { FIGURE_KEYS, type FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS } from '@/lib/companies/figures'
 import { FIVE_AT_MOST } from '@/lib/companies/words'
+import { beginChange, changeUnderway, endChange, missedBy, showChanges, withChange, type ListChange } from '@/lib/watched/changes'
 import { inRankingColours, withFigure, withoutFigure } from '@/lib/watched/figures'
-import { keepListChange, keepWatchWork, readWatchWork } from '@/lib/watched/keep'
+import { keepWatchWork, readWatchWork } from '@/lib/watched/keep'
 import { isSameOrder, nameOf, type ListOrder, type SavedCompany } from '@/lib/watched/order'
 import { keptRanking } from '@/lib/watched/ranking'
 import { hasSameLines, linesOf, viewOf, type Watched } from '@/lib/watched/view'
@@ -25,7 +26,7 @@ export type Undone =
   | { what: 'company'; company: SavedCompany; name: string; index: number; missing: boolean }
 
 /** A company on its way out of the list or back into it, or one that did not get there. */
-export type Moving = { act: 'save' | 'remove'; company: SavedCompany; failed: boolean }
+export type Moving = ListChange & { failed: boolean }
 
 export type WatchState = Watched & {
   open: string | null
@@ -72,19 +73,11 @@ const AIR_PX = 12
 /** From the foot of the screen to what is said about a company just removed. */
 const FOOT_PX = 160
 
-/*
- * A change goes on when the reader leaves the page that sent it, and the page on screen when it
- * ends shows it: so these belong to the tab, and there is one change at a time.
- */
-let underway: Moving | null = null
-/** The last change that was made, and when. */
-let made: { change: Moving; at: number } | null = null
-let onScreen: ((change: Moving, isMade: boolean, wasPressedHere: boolean) => void) | null = null
-
-/** The last change, for a list the server read before it was made: a slow one can come long after that. */
-const missedBy = (readAt: string) => (made && Date.parse(readAt) < made.at ? made.change : null)
-/** A list that comes empty is about to have its company back. */
-export const isComingBack = (readAt: string) => (underway ?? missedBy(readAt))?.act === 'save'
+/** A change goes on when the reader leaves the page that sent it. */
+function stillMoving(): Moving | null {
+  const change = changeUnderway()
+  return change ? { ...change, failed: false } : null
+}
 
 const isSmall = () => readSize() !== 'desk'
 const isPhone = () => readSize() === 'phone'
@@ -107,20 +100,27 @@ const arriving = (saved: readonly SavedCompany[]): WatchState => ({
   touched: false,
 })
 
+/** Of the changes a list misses, the one it says when it comes: the last one pressed on the list. The others are simply in it. */
+const lateOn = (readAt: string) => missedBy(readAt).findLast(({ byStar }) => !byStar)
+
 /** What this tab left, or the figures of the reader's ranking, A to Z. */
 function arrived(sent: readonly SavedCompany[], readAt: string): WatchState {
   const { figures, order, open, list } = readWatchWork()
   const ranking = keptRanking(FIGURE_KEYS)
   const bySent = new Map(sent.map((company) => [company.ticker, company]))
-  // A company that came back after this answer was read is not in it.
-  const saved = list?.readAt === readAt ? list.tickers.map((ticker) => bySent.get(ticker) ?? { ticker, name: null }) : sent
+  const late = lateOn(readAt)
+  const missed = missedBy(readAt).filter((change) => change !== late)
+  // The list this tab kept has every change since.
+  const tickers = list?.readAt === readAt ? list.tickers : missed.reduce(withChange, sent.map(({ ticker }) => ticker))
+  // A company saved after this answer was read is not in it.
+  const saved = tickers.map((ticker) => bySent.get(ticker) ?? { ticker, name: null })
   const isAsLeft = list?.tickers.join() === saved.map(({ ticker }) => ticker).join()
   return {
     ...arriving(saved),
     figures: figures && inRankingColours(figures, ranking ?? []),
     order,
     ranking,
-    moving: underway,
+    moving: stillMoving(),
     // Closed counts only for the list it was closed on: on any other, a company alone is open.
     open: saved.find(({ ticker }) => ticker === open)?.ticker ?? (isAsLeft ? null : alone(saved)),
   }
@@ -234,7 +234,7 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
         ...now,
         saved,
         open: alone(saved) ?? (now.open === ticker ? null : now.open),
-        moving: null,
+        moving: stillMoving(),
         undone: { what: 'company', company, name, index: Math.max(inRows, inMissing), missing: inRows < 0 },
       }
     }, { keep: isLast ? undefined : steady(from, 'removed'), atOnce: true, focus: goesWith(from.element, wasPressedHere) ? 'undo' : undefined, aloud: removedAloud(name) })
@@ -253,20 +253,22 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
         saved,
         // One that was open because it was alone closes.
         open: alone(saved) ?? (now.saved.length === 1 ? null : now.open),
-        moving: null,
+        moving: stillMoving(),
         undone: undone?.what === 'company' && undone.company.ticker === company.ticker ? null : undone,
       }
     }, { keep: board.get().saved.length > 0 ? steady(from, part) : undefined, atOnce: true, focus: goesWith(from.element, wasPressedHere) ? part : undefined, aloud: backAloud(nameOf(company, catalogue)) })
   }
 
   /** How a change ended, on the page that is on the screen by then. */
-  function settle({ act, company }: Moving, isMade: boolean, wasPressedHere: boolean) {
+  function settle({ act, company }: ListChange, isMade: boolean, wasPressedHere: boolean) {
     const { saved, moving } = board.get()
+    const listed = saved.find(({ ticker }) => ticker === company.ticker)
     // A list the server read after the change has it already.
-    if (saved.some(({ ticker }) => ticker === company.ticker) === (act === 'save')) {
-      if (moving) change((now) => ({ ...now, moving: null }), { atOnce: true })
+    if ((listed !== undefined) === (act === 'save')) {
+      if (moving) change((now) => ({ ...now, moving: stillMoving() }), { atOnce: true })
     } else if (!isMade) change((now) => ({ ...now, moving: { act, company, failed: true } }), { atOnce: true })
-    else if (act === 'remove') takeOut(company, wasPressedHere)
+    // The star does not know the company's name.
+    else if (act === 'remove') takeOut(listed ?? company, wasPressedHere)
     else putBack(company, wasPressedHere)
   }
 
@@ -274,15 +276,10 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
   async function send(act: Moving['act'], company: SavedCompany) {
     if (board.get().moving?.failed === false) return
     const sent: Moving = { act, company, failed: false }
-    ;[underway, made] = [sent, null]
+    beginChange(sent)
     change((now) => ({ ...now, moving: sent }), { atOnce: true, aloud: act === 'remove' ? REMOVING : SAVING })
     const at = await changeWatchlist(act, company.ticker)
-    const isMade = at !== null
-    underway = null
-    if (isMade) made = { change: sent, at }
-    // The reader has left this page: Back finds the list as the account has it.
-    if (isMade && !stage) keepListChange(act, company.ticker)
-    onScreen?.(sent, isMade, stage !== null)
+    endChange(sent, at, stage !== null)
   }
 
   /** Another tab saves and deletes the ranking too, and a page that comes back with Back has not heard of it. */
@@ -418,17 +415,15 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     /** The page is drawn: from here on the board can change it, and what this browser keeps can be read. */
     attach(next: Stage): () => void {
       stage = next
-      onScreen = settle
       if (!board.get().touched) board.set(arrived(sent, readAt))
-      const late = missedBy(readAt)
+      const late = lateOn(readAt)
       // Once React is done with the page.
       if (late) queueMicrotask(() => settle(late, true, false))
-      const ends = [held.listen(next.element), listenToRanking()]
+      const ends = [held.listen(next.element), listenToRanking(), showChanges(settle)]
       return () => {
         ends.forEach((end) => end())
         glide.stop()
         stage = null
-        if (onScreen === settle) onScreen = null
       }
     },
   }
