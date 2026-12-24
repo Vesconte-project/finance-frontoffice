@@ -66,6 +66,7 @@ export function orderAloud(order: ListOrder): string {
 export const shownAloud = (key: FigureKey, companies: number) => `${FIGURE_WORDS[key].name} shown for ${countCompanies(companies)}`
 export const removedAloud = (name: string) => `${name} removed`
 export const backAloud = (name: string) => `${name} is back`
+export const addedAloud = (name: string) => `${name} added`
 export const CLEARED = 'Figures cleared'
 export const REMOVING = 'Removing…'
 export const SAVING = 'Saving…'

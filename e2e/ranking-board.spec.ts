@@ -168,6 +168,15 @@ test('a paused company says so in the place of its price, with no box for a year
   await expect(card).toContainText('Paused since Sep 23')
   await expect(card).toContainText('$48.2B')
   await expect(card).not.toContainText('Price history')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const words = card.getByText('Paused since')
+  await expect(words).toBeVisible()
+  const [above, below] = await words.evaluate((element) => {
+    const [text, band] = [element.getBoundingClientRect(), element.closest('p')!.parentElement!.getBoundingClientRect()]
+    return [text.top - band.top, band.bottom - text.bottom]
+  })
+  expect(Math.abs(above! - below!), 'on a phone, the same air above and below').toBeLessThanOrEqual(1)
 })
 
 test('on a locked ranking the site search opens the company page and nothing asks for a card', async ({ page }) => {

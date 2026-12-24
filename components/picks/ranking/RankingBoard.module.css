@@ -731,6 +731,11 @@ button.identity:focus-visible::after {
   padding: 0 14px;
 }
 
+/* No line under it. */
+.company[data-inline] .price:last-child {
+  padding-bottom: 14px;
+}
+
 .company[data-inline] .price strong {
   font-size: 1.5rem;
 }
