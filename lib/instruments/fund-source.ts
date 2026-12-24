@@ -79,10 +79,11 @@ export const fundStudy = cache((symbol: string, money: string | null): Promise<A
   }
 }))
 
-/** Every fund's year in one currency: the reader's, or the one this fund trades in. */
+/** Every fund's year in one currency: the reader's, or the one this fund trades in, as when the first has no rate. */
 export const fundRelated = cache((symbol: string, money: string | null, traded: string | null): Promise<Answer<RelatedFunds>> => answer(async () => {
-  const count = money ?? traded
-  return readRelated(await fetched(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, money)
+  const read = async (count: string | null, asked: string | null) => readRelated(await fetched(symbol, count ? withCurrencyQuery('related', count) : 'related', 'related'), symbol, asked)
+  const related = await read(money ?? traded, money)
+  return money && related.missing ? read(traded, null) : related
 }))
 
 /** One page of its holdings, for the site's own route. Errors go out as they came. */

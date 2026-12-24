@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/members/route'
 import { NOT_KNOWN, othersOf } from '../lib/instruments/charts-funds'
+import { formatInstrumentDate } from '../lib/instruments/format'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { AROUND, CLOSE_FROM, FundAnswerError, readMembers, readOverlap, readRelated, readRows, readStudy, readThrough, ROWS_FIRST, TIED_FROM } from '../lib/instruments/fund-reader'
 import { findFund, fundMembers, fundOverlap, fundRelated, fundRows, fundStudy, moneyAsked } from '../lib/instruments/fund-source'
@@ -150,7 +151,7 @@ test('the first chapter: the line, its changes and its readings as they came', (
   assert.deepEqual(study!.ranges.map((range) => [range.key, range.changes[0].value]), answer.ranges.map((range: Json) => [range.key, range.changes[0].value]))
   assert.deepEqual(study!.measures.map((measure) => [measure.label, measure.points.at(-1)!.value]), answer.measures.map((measure: Json, index: number) => [['Below high', 'Usual day', 'Past year', 'Size', 'Largest 10'][index], measure.points.at(-1).value]))
   // A size over several share classes says so.
-  assert.equal(study!.measures.find((measure) => measure.key === 'net_assets')!.name, 'Size of the fund, all share classes')
+  assert.equal(study!.measures.find((measure) => measure.key === 'net_assets')!.name, `Size of the fund, all share classes, ${formatInstrumentDate(study!.measures.find((measure) => measure.key === 'net_assets')!.points.at(-1)!.date)}`)
   assert.equal(study!.usualLabel, 'Usual range, 11 years')
   // A reading that could not be worked out is not in the answer, nor on the page.
   assert.deepEqual(readStudy({ ...answer, measures: answer.measures.slice(2, 3) }, 'QAFLC', null).study!.measures.map((measure) => measure.key), ['year_return'])
@@ -308,6 +309,18 @@ test('the reader’s currency reaches the prices, and one that is not offered le
   const yen = await fundStudy('QAFLC', 'JPY')
   assert.ok(yen.state === 'ready' && yen.data.context === 'with payouts')
   assert.deepEqual(asked.filter((path) => path.includes('/study')), ['/v1/instruments/QAFLC/study?currency=EUR', '/v1/instruments/QAFLC/study?currency=JPY', '/v1/instruments/QAFLC/study'])
+}))
+
+test('a currency without a rate leaves the related funds in the fund’s own, as the prices', () => withBackend((path, search) => {
+  const answer = whole(path, search)
+  if (!path.endsWith('/related') || search.get('currency') !== 'EUR') return answer
+  const body = structuredClone((answer as Sent).body) as { own: object; peers: object[] }
+  for (const year of [body.own, ...body.peers]) Object.assign(year, { missing: 'no_rate', change: null, line: null, tie: null })
+  return { status: 200, body }
+}, async (asked) => {
+  const related = await fundRelated('QAFLC', 'EUR', 'USD')
+  assert.ok(related.state === 'ready' && related.data.connections.length > 0 && related.data.connections[0].change?.basis === 'with payouts')
+  assert.deepEqual(asked.filter((path) => path.includes('/related')), ['/v1/instruments/QAFLC/related?currency=EUR', '/v1/instruments/QAFLC/related?currency=USD'])
 }))
 
 test('the site’s own route sends one page of rows, and errors as they came', () => withBackend(whole, async (asked) => {

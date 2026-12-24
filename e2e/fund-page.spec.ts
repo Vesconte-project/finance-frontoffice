@@ -42,6 +42,9 @@ test('a fund reads the same with reduced motion', async ({ page }) => {
   await expect(chapter(page, 'Holdings')).toBeVisible()
   await page.goto('/stocks/QAFLB/holdings')
   await expect(chapter(page, 'Bond maturities')).toBeVisible()
+  // 2044 has no bond: its year stands there without a figure.
+  await expect(page.locator('svg text', { hasText: /^2044$/ })).toBeVisible()
+  await expect(page.locator('svg text', { hasText: /^0\.0%$/ })).toHaveCount(0)
   await expect(page.getByText('None of 60 other funds shares 5% or more with QAFLB.')).toBeVisible()
 })
 
@@ -84,6 +87,7 @@ test('rows that do not come say so, and can be asked for again', async ({ page }
 test('the price study reads in the reader’s currency, the holdings do not change', async ({ page }) => {
   await page.goto('/stocks/QAFLC?currency=EUR')
   await expect(page.getByText(/with payouts, in euros/).first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Key readings' }).getByText(/€/).first()).toBeVisible()
   await expect(page.getByText('As of Sep 30, 2026').first()).toBeVisible()
 })
 

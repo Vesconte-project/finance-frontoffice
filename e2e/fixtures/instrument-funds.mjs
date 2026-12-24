@@ -29,6 +29,9 @@ const instrument = (id) => ({ id, kind: 'fund', name: nameOf(id) })
 const SECTORS = ['Technology', 'Health Care', 'Financials', 'Energy', null], COUNTRIES = ['US', 'US', 'US', 'IE', 'GB', 'JP']
 const COMPANIES = 1230, PAGE_ROWS = 1000
 
+/** The years its bonds fall due, with one, 2044, that has none. */
+const dueYear = (index) => { const after = (index * 7) % 12; return 2041 + after + (after > 2 ? 1 : 0) }
+
 const scaled = (raw, whole) => { const all = add(raw); return raw.map((value) => round((value / all) * whole)) }
 const SHARES = scaled(Array.from({ length: COMPANIES }, (_, index) => 1 / (index + 6) ** 1.25), 0.996).map((weight, index) => ({
   key: `qa-share-${index}`, name: `Qa Company ${index + 1}`, country: COUNTRIES[(index * 5) % 6], kind: 'Shares',
@@ -36,7 +39,7 @@ const SHARES = scaled(Array.from({ length: COMPANIES }, (_, index) => 1 / (index
 }))
 const BONDS = [
   ...scaled(Array.from({ length: 24 }, (_, index) => 30 - index), 0.97).map((weight, index) => ({
-    key: `qa-bond-${index}`, name: 'Qa Treasury', country: 'US', kind: 'Bond', maturity: `${2041 + ((index * 7) % 12)}-${index % 2 ? '02' : '08'}-15`, coupon: 2 + (index % 9) * 0.375, couponKind: 'Fixed', weight,
+    key: `qa-bond-${index}`, name: 'Qa Treasury', country: 'US', kind: 'Bond', maturity: `${dueYear(index)}-${index % 2 ? '02' : '08'}-15`, coupon: 2 + (index % 9) * 0.375, couponKind: 'Fixed', weight,
   })),
   { key: 'qa-cash', name: 'Qa Cash Fund', country: 'US', kind: 'Cash fund', weight: 0.012 },
 ]
@@ -105,7 +108,7 @@ function overlap(id) {
 
 /** Euros to a dollar of the synthetic world. */
 const RATE = { USD: 1, EUR: 0.9 }
-const yearIn = (currency, value) => ({ currency, change: { value, unit: 'percent', from: '2025-12-18', to: LAST, basis: 'payouts' }, line: { from: '2025-12-18', to: LAST, values: Array.from({ length: 40 }, (_, index) => round(100 + (value * index) / 39 + Math.sin(index / 3) * 1.5, 2)) } })
+const yearIn = (currency, value) => ({ currency, missing: null, change: { value, unit: 'percent', from: '2025-12-18', to: LAST, basis: 'payouts' }, line: { from: '2025-12-18', to: LAST, values: Array.from({ length: 40 }, (_, index) => round(100 + (value * index) / 39 + Math.sin(index / 3) * 1.5, 2)) } })
 
 function related(id, currency) {
   const extra = currency === 'EUR' ? -4 : 0
@@ -124,7 +127,7 @@ function study(id, currency) {
   const line = days.map((ago, index) => ({ date: dayBefore(LAST, ago), value: round(rate * (40 + index * 0.16 + Math.sin(index / 17) * 6), 4) }))
   const measure = (key, unit, value, more = {}) => {
     const points = line.slice(52).map(({ date }, index) => ({ date, value: round(value(index), 4) })), values = points.map((point) => point.value).sort((a, b) => a - b), part = (share) => values[Math.floor((values.length - 1) * share)]
-    return { key, unit, draw: 'line', covers: null, points, place: { since: points[0].date, years: 11, low: values[0], high: values.at(-1), usual: { low: part(0.1), high: part(0.9) } }, ...more }
+    return { key, unit, draw: 'line', covers: null, points, place: { date: points.at(-1).date, since: points[0].date, years: 11, low: values[0], high: values.at(-1), usual: { low: part(0.1), high: part(0.9) } }, ...more }
   }
   const percent = { kind: 'percent', currency: null }, last = line.at(-1).value
   return { status: 200, body: {

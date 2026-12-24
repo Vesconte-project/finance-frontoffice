@@ -360,12 +360,12 @@ export function readOverlap(payload: unknown, symbol: string): FundOverlap | nul
 const SHARING = 'Shared holdings', OTHERS = 'Other funds'
 
 /** `/related`: other funds by how closely they moved with this one over a year. `money` is the reader's currency, when not the fund's. */
-export function readRelated(payload: unknown, symbol: string, money: string | null): RelatedFunds {
+export function readRelated(payload: unknown, symbol: string, money: string | null): RelatedFunds & { /** Its own prices cannot be counted in that currency. */ missing: boolean } {
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
   const year = (value: unknown, where: string) => {
     const one = object(value, where), line = orNull(object)(one.line, `${where}.line`)
-    return { change: orNull(change)(one.change, `${where}.change`), line: line ? each(number)(line.values, `${where}.line.values`) : null }
+    return { missing: orNull(words)(one.missing, `${where}.missing`) !== null, change: orNull(change)(one.change, `${where}.change`), line: line ? each(number)(line.values, `${where}.line.values`) : null }
   }
   const mine = orNull(year)(raw.own, 'own')
   const peers = each((item, where) => {
@@ -382,7 +382,7 @@ export function readRelated(payload: unknown, symbol: string, money: string | nu
     ...(line ? { mini: line } : {}),
     ...(moved ? { change: { value: moved.value, unit: 'percent', period: 'in 1 year', tone: 'price', basis: basisIn(money) } } : {}),
   }))
-  return { connections, lastYear: mine?.line ?? undefined }
+  return { connections, lastYear: mine?.line ?? undefined, missing: mine?.missing ?? false }
 }
 
 const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const
@@ -434,8 +434,11 @@ export function readStudy(payload: unknown, symbol: string, money: string | null
     const one = object(item, where), key = oneOf('below_high', 'usual_day', 'year_return', 'net_assets', 'largest_10')(one.key, `${where}.key`), unit = unitOf(one.unit, `${where}.unit`)
     const place = object(one.place, `${where}.place`), usual = orNull(object)(place.usual, `${where}.place.usual`), whole = orNull(oneOf('whole_fund'))(one.covers, `${where}.covers`) !== null
     const range = usual ? { low: number(usual.low, `${where}.place.usual.low`), high: number(usual.high, `${where}.place.usual.high`) } : null, over = number(place.years, `${where}.place.years`)
+    const draw = oneOf('line', 'steps')(one.draw, `${where}.draw`), of = day(place.date, `${where}.place.date`)
+    // A figure of the holdings list says the day of that list: the line beside it goes on to today.
+    const name = [READING[key].name, whole ? 'all share classes' : null, draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', ')
     const measure: Omit<StudyMeasure, 'unit'> = {
-      key, label: READING[key].label, name: whole ? `${READING[key].name}, all share classes` : READING[key].name, draw: oneOf('line', 'steps')(one.draw, `${where}.draw`), points: points(one.points, `${where}.points`),
+      key, label: READING[key].label, name, draw, points: points(one.points, `${where}.points`),
       place: { low: number(place.low, `${where}.place.low`), high: number(place.high, `${where}.place.high`), ...(range ? { usual: [range.low, range.high] as const } : {}) }, ...(range ? { usual: range } : {}),
     }
     if (!unit) return []
