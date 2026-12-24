@@ -6,7 +6,7 @@
  */
 
 /** The keys of the backend's feature catalogue, as `GET /v1/accounts/{id}/access` names them. */
-export const FEATURE_KEYS = ['atlas.pro', 'rankings.read', 'research.ai'] as const
+export const FEATURE_KEYS = ['atlas.pro', 'companies.figures', 'rankings.read', 'research.ai'] as const
 export type FeatureKey = (typeof FEATURE_KEYS)[number]
 
 /**
