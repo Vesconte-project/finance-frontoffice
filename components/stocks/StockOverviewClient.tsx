@@ -34,6 +34,9 @@ import styles from './StockOverviewClient.module.css'
 import expandedChartStyles from './ExpandedChart.module.css'
 import ScorecardDisc from './ScorecardDisc'
 import CurrencyStory from './CurrencyStory'
+import CompanyFigures from './figures/CompanyFigures'
+import { useCompanyFigures } from '@/components/companies/useCompanyFigures'
+import { companyOf, valueOf } from '@/lib/companies/contract'
 import { RsiLine } from './TechnicalReadings'
 import TechnicalsChapter from './TechnicalsChapter'
 import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
@@ -89,6 +92,7 @@ type OverviewEarnings = {
 
 type StockOverviewClientProps = {
   ticker: string
+  companyName: string
   currency: string
   /** From the registry's instrument type (Spec "Instrument type as the single source V1"). */
   isFund: boolean
@@ -120,7 +124,8 @@ type StockOverviewClientProps = {
   relatedAssets: Promise<OverviewRelatedAsset[]>
   /** `signedOut` when the atlas keeps a company's ties for signed-in readers. */
   relationshipsGate?: 'signedOut' | null
-  scorecard: Scorecard
+  /** Null once a company's figures stand in the place of our score: under the chart, which takes the whole width. */
+  scorecard: Scorecard | null
   /** Reported annual revenue, oldest first, the same series the Fundamentals tab draws; null when unavailable. */
   revenue: Promise<ReportedPoint[] | null>
   /** The same latest figures the Fundamentals tab shows. */
@@ -427,8 +432,31 @@ function RevenueCard({ revenuePromise, currency }: { revenuePromise: Promise<Rep
   )
 }
 
+function ReferenceLine({ facts }: { facts: readonly OverviewStat[] }) {
+  if (facts.length === 0) return null
+  return (
+    <dl className={styles.referenceLine} aria-label="Market reference" data-chart-facts="">
+      {facts.map((fact) => (
+        <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * The market cap is one of the figures under the chart. When they come without it, or do not come, the page still
+ * says the one it has: last in the line, so that nothing in it moves.
+ */
+function ReferenceLineOverFigures({ ticker, marketCap, facts }: { ticker: string; marketCap: string | null; facts: readonly OverviewStat[] }) {
+  const { read } = useCompanyFigures()
+  const company = read.status === 'ready' ? companyOf(read.answer.companies, ticker) : null
+  const isElsewhere = read.status === 'loading' || (company !== null && valueOf(company, 'marketCap') !== null)
+  return <ReferenceLine facts={marketCap && !isElsewhere ? [...facts, { label: 'Market cap', value: marketCap }] : facts} />
+}
+
 export default function StockOverviewClient({
   ticker,
+  companyName,
   currency,
   isFund,
   historicalChartState: firstChartState,
@@ -522,7 +550,7 @@ export default function StockOverviewClient({
   const expandButtonRef = useRef<HTMLButtonElement>(null)
   // The expanded chart offers ALL: it opens only over the loaded complete history.
   const canExpandChart = historicalChartState === 'loaded' && canExpandHistory(fullState, completeOhlcData.length)
-  const scorecardMessage = scorecardReadinessMessage(scorecard)
+  const scorecardMessage = scorecard && scorecardReadinessMessage(scorecard)
 
   // The chart in the display currency: chosen once, in the header, for the whole page.
   const [convertedSeries, setConvertedSeries] = useState<ConvertedClose[] | null>(null)
@@ -590,8 +618,8 @@ export default function StockOverviewClient({
   }
   // What a timeframe reads did not load: its readings are missing for that, not for a short history.
   const technicalsFailed = (technicalPrices.rows.length === 0 && firstChartState === 'error') || (signalTimeframe !== '1D' && fullState === 'error')
-  const availableScorecardAxes = scorecard.axes.filter((axis) => axis.available && axis.score !== null).length
-  const selectedAxisData = selectedAxis ? scorecard.axes.find((axis) => axis.key === selectedAxis) ?? null : null
+  const availableScorecardAxes = scorecard?.axes.filter((axis) => axis.available && axis.score !== null).length
+  const selectedAxisData = selectedAxis ? scorecard?.axes.find((axis) => axis.key === selectedAxis) ?? null : null
   const toggleAxis = (key: ScorecardAxis['key']) => setSelectedAxis((current) => (current === key ? null : key))
 
   // Full history and daily bars are already loaded; range changes are local.
@@ -600,10 +628,12 @@ export default function StockOverviewClient({
   const nextEarningsReference = nextEarnings?.date
     ? formatCurrentYearDay(nextEarnings.date)
     : null
+  /** Once our score is gone a company has its figures under the chart; a fund has none. */
+  const hasFigures = !scorecard && !isFund
   const referenceFacts = [
     // A newly listed company: when its prices start, so a short line reads as a short history.
     historySince ? { label: 'Prices since', value: formatFullDay(historySince) } : null,
-    marketCap ? { label: 'Market cap', value: marketCap } : null,
+    marketCap && !hasFigures ? { label: 'Market cap', value: marketCap } : null,
     nextEarningsReference
       ? { label: 'Next earnings', value: nextEarningsReference }
       : null,
@@ -649,7 +679,7 @@ export default function StockOverviewClient({
   const sinceSection = (
     <ResearchChapter id="since-last-visit" label="Since your last visit" band>
       <BeingBuilt size="inline">
-        Results, standing, insider trades and sector moves for {ticker} since your last look are being added.
+        Results, {scorecard ? 'standing, ' : ''}insider trades and sector moves for {ticker} since your last look are being added.
       </BeingBuilt>
     </ResearchChapter>
   )
@@ -727,7 +757,7 @@ export default function StockOverviewClient({
   return (
     <div className={styles.page}>
       <section className={styles.overviewLead}>
-        <div className={styles.heroBody}>
+        <div className={cn(styles.heroBody, !scorecard && styles.heroBodyWhole)}>
           <div className={styles.heroChartColumn}>
             <h2 className="sr-only">Quick Read</h2>
             <p className={styles.chartStatus}>{ADJUSTED_PRICE_LABEL}</p>
@@ -792,13 +822,9 @@ export default function StockOverviewClient({
 
             </div>
             <div className={styles.chartFooter} data-chart-footer="">
-              {referenceFacts.length > 0 ? (
-                <dl className={styles.referenceLine} aria-label="Market reference" data-chart-facts="">
-                  {referenceFacts.map((fact) => (
-                    <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
-                  ))}
-                </dl>
-              ) : null}
+              {hasFigures
+                ? <ReferenceLineOverFigures ticker={ticker} marketCap={marketCap} facts={referenceFacts} />
+                : <ReferenceLine facts={referenceFacts} />}
               <div className={styles.chartFooterControl} data-chart-range="">
                 <SegmentedControl
                   options={heroRanges}
@@ -821,57 +847,59 @@ export default function StockOverviewClient({
             ) : null}
           </div>
 
-          <aside className={styles.snapshotEditorial} aria-label="Research score and readings" data-overview-grade="">
-            {isFund ? (
-              // A fund is not scored on company measures: no score, no disc, and no
-              // company dimensions presented as a fund's grade.
-              <div className={styles.snapshotScorecard}>
-                <div className={styles.snapshotSummary}>
-                  <span>Research score</span>
-                  <strong>Not scored</strong>
-                  <p>Funds are not scored as companies. Their composition and exposures are below.</p>
-                </div>
-              </div>
-            ) : (
-              <div className={styles.snapshotGradeBlock}>
+          {scorecard ? (
+            <aside className={styles.snapshotEditorial} aria-label="Research score and readings" data-overview-grade="">
+              {isFund ? (
+                // A fund is not scored on company measures: no score, no disc, and no
+                // company dimensions presented as a fund's grade.
                 <div className={styles.snapshotScorecard}>
-                  {/* Each slice is the button for its axis; the axis names are page text around the disc. */}
-                  <div className={styles.discFrame}>
-                    <ScorecardDisc
-                      scorecard={scorecard}
-                      size={124}
-                      compact
-                      className={styles.overviewScorecardDisc}
-                      selectedAxis={selectedAxis}
-                      onSelectAxis={toggleAxis}
-                      textLabels
-                    />
-                  </div>
                   <div className={styles.snapshotSummary}>
                     <span>Research score</span>
-                    {scorecardMessage === MISSING_REASON.notScored || scorecardMessage === MISSING_REASON.notKnown ? (
-                      // Not built or not readable: one missing value, never a word in the score's place (FV-19).
-                      <strong><MissingValue reason={scorecardMessage} subject="Research score" variant="label" /></strong>
-                    ) : (
-                      <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
-                    )}
-                    <p>{availableScorecardAxes} of {scorecard.axes.length} dimensions observed</p>
+                    <strong>Not scored</strong>
+                    <p>Funds are not scored as companies. Their composition and exposures are below.</p>
                   </div>
                 </div>
-                {selectedAxisData ? (
-                  <div className={styles.axisCard} data-axis-card={selectedAxisData.key}>
-                    <div className={styles.axisCardHead}>
-                      <h3>{selectedAxisData.label}</h3>
-                      {selectedAxisData.available && selectedAxisData.score !== null ? <span>{Math.round(selectedAxisData.score)}/100</span> : <BeingBuiltBadge />}
-                      <button type="button" className={styles.axisCardClose} aria-label={`Close ${selectedAxisData.label}`} onClick={() => setSelectedAxis(null)}>×</button>
+              ) : (
+                <div className={styles.snapshotGradeBlock}>
+                  <div className={styles.snapshotScorecard}>
+                    {/* Each slice is the button for its axis; the axis names are page text around the disc. */}
+                    <div className={styles.discFrame}>
+                      <ScorecardDisc
+                        scorecard={scorecard}
+                        size={124}
+                        compact
+                        className={styles.overviewScorecardDisc}
+                        selectedAxis={selectedAxis}
+                        onSelectAxis={toggleAxis}
+                        textLabels
+                      />
                     </div>
-                    <BeingBuilt size="inline">What this score means, and the three measures behind it, are being added.</BeingBuilt>
+                    <div className={styles.snapshotSummary}>
+                      <span>Research score</span>
+                      {scorecardMessage === MISSING_REASON.notScored || scorecardMessage === MISSING_REASON.notKnown ? (
+                        // Not built or not readable: one missing value, never a word in the score's place (FV-19).
+                        <strong><MissingValue reason={scorecardMessage} subject="Research score" variant="label" /></strong>
+                      ) : (
+                        <strong>{scorecardMessage ?? scorecard.overall.label}</strong>
+                      )}
+                      <p>{availableScorecardAxes} of {scorecard.axes.length} dimensions observed</p>
+                    </div>
                   </div>
-                ) : null}
-              </div>
-            )}
-            <RsiLine readings={readings} history={technicals} timeframe={signalTimeframe} through={listingPrices.through} weekly={listingPrices.weekly} failed={technicalsFailed} />
-          </aside>
+                  {selectedAxisData ? (
+                    <div className={styles.axisCard} data-axis-card={selectedAxisData.key}>
+                      <div className={styles.axisCardHead}>
+                        <h3>{selectedAxisData.label}</h3>
+                        {selectedAxisData.available && selectedAxisData.score !== null ? <span>{Math.round(selectedAxisData.score)}/100</span> : <BeingBuiltBadge />}
+                        <button type="button" className={styles.axisCardClose} aria-label={`Close ${selectedAxisData.label}`} onClick={() => setSelectedAxis(null)}>×</button>
+                      </div>
+                      <BeingBuilt size="inline">What this score means, and the three measures behind it, are being added.</BeingBuilt>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+              <RsiLine readings={readings} history={technicals} timeframe={signalTimeframe} through={listingPrices.through} weekly={listingPrices.weekly} failed={technicalsFailed} />
+            </aside>
+          ) : hasFigures ? <CompanyFigures ticker={ticker} name={companyName} /> : null}
         </div>
       </section>
 

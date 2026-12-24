@@ -189,6 +189,16 @@ test('past the limit of company reads the card keeps its figures and says the pr
   await expect(row.getByRole('link', { name: 'Open company page' })).toBeVisible()
 })
 
+test('the card of a company no longer tracked says so in the place of its price', async ({ page }) => {
+  await page.route('**/api/stocks/*/card', async (route) => route.fulfill({ response: await route.fetch({ url: new URL('/api/stocks/QAENDED/card', route.request().url()).href }) }))
+  await open(page)
+  const row = rows(page).nth(1)
+  await row.getByRole('button').first().click()
+  await expect(row).toContainText('Price: Not trackedLast session Jul 31')
+  await expect(row.getByText('$18.40')).toHaveCount(0)
+  await expect(row.getByRole('img', { name: /^Price/ })).toHaveCount(0)
+})
+
 test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they say', async ({ page }) => {
   await open(page)
   await build(page, TWO)
@@ -200,10 +210,13 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
 
   await button(page, 'Save').click()
   await expect(button(page, 'Saved')).toBeVisible()
+  const clear = await button(page, 'Clear').boundingBox()
   await direction(page, 'P/E', 'Higher').click()
   const other = await symbols(page)
   expect(other).not.toEqual(order)
   await expect(button(page, 'Replace saved')).toBeVisible()
+  // A typed number changes that word by itself: a press on its way to Clear would replace the saved ranking.
+  expect(await button(page, 'Clear').boundingBox()).toEqual(clear)
 
   await button(page, 'Clear').click()
   await expect(title(page)).toHaveText('Build your ranking')
@@ -250,7 +263,19 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     await row.scrollIntoViewIfNeeded()
     await row.getByRole('button').click()
     const stood = await settled()
-    await page.reload()
+    // The browser scrolls a page back by itself too, and tries last when everything has loaded: here, after the list is back.
+    const image = Promise.withResolvers<void>()
+    await page.route('**/late.png', async (route) => {
+      await image.promise
+      await route.abort()
+    })
+    await page.addInitScript(() => {
+      new Image().src = '/late.png'
+    })
+    await page.reload({ waitUntil: 'commit' })
+    await settled()
+    image.resolve()
+    await page.waitForLoadState()
     expect(Math.abs((await settled()) - stood), 'after a refresh').toBeLessThanOrEqual(2)
 
     const kept = await symbols(page, 5)

@@ -116,7 +116,7 @@ test('a value says the time it speaks for and its source', () => {
   assert.equal(said('netMargin', 'last-four-quarters'), 'Four quarters to Sep 30, 2026 · Company filings')
   assert.equal(said('priceToSales', 'last-four-quarters'), 'Four quarters to Sep 30, 2026 · Company filings and Yahoo Finance')
   assert.equal(said('revenueGrowth', 'last-fiscal-year'), 'Fiscal year to Dec 31, 2025 · Company filings')
-  assert.deepEqual(provenance('latest', { value: null, asOf: '2026-12-11', periodEnd: null, source: null, reason: 'out-of-date' }), { when: null, who: null })
+  assert.deepEqual(provenance('latest', { value: null, asOf: '2026-12-11', periodEnd: null, source: null, reason: 'out-of-date' }), { when: null, day: null, who: null })
 })
 
 test('the words of a figure say how it is worked out, never which direction is better', () => {

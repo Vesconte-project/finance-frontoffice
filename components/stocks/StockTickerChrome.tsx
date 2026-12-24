@@ -135,6 +135,7 @@ export default function StockTickerChrome({
                         ticker={resolved.ticker}
                         listingCurrency={resolved.currency}
                         listings={resolved.listings}
+                        hasScore={resolved.hasScore}
                       />
                     )}
                     <StockDataExportButton key={resolved.ticker} ticker={resolved.ticker} signedIn={resolved.watchlist.signedIn} />
@@ -159,6 +160,7 @@ export default function StockTickerChrome({
                       ticker={resolved.ticker}
                       listingCurrency={resolved.currency}
                       listings={resolved.listings}
+                      hasScore={resolved.hasScore}
                       appearance="row"
                     />
                   )}

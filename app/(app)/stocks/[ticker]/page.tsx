@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import Badge from '@/components/ui/Badge'
 import { marketLimitWait } from '@/lib/market-limit'
+import { figuresAreOpen } from '@/lib/figures-open'
 import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
@@ -247,10 +248,13 @@ export default async function TickerPage({
   const stockEntrySource = stockEntrySourceFromContext(sourceContext)
   const modelTag = sourceContext === 'model' && modelName ? `From Model: ${modelName}` : null
 
-  const summaryState = await loadStockSummaryState(
-    () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
-    viewerIsSignedIn,
-  )
+  const [summaryState, figuresOpen] = await Promise.all([
+    loadStockSummaryState(
+      () => runWithBackendRequestLogContext(requestLogContext, () => getTickerPageSummary(ticker)),
+      viewerIsSignedIn,
+    ),
+    figuresAreOpen(),
+  ])
 
   if (summaryState.status !== 'ok') {
     const error = summaryState.status === 'error' ? summaryState.error : null
@@ -290,7 +294,8 @@ export default async function TickerPage({
   // own currency, is no display currency.
   const requestedCurrency = await resolveDisplayCurrency(resolvedSearchParams.currency).catch(() => null)
   const displayCurrency = requestedCurrency && requestedCurrency !== isoCurrency(currency) ? requestedCurrency : null
-  const scorecard = scorecardFromTickerSummary(tickerSummary)
+  // Once the figures are open the score is not sent at all.
+  const scorecard = figuresOpen ? null : scorecardFromTickerSummary(tickerSummary)
   // Reported annual revenue for the Fundamentals card: the same series the
   // Fundamentals tab draws (Spec PRD-78, "Os mesmos números em todas as tabs").
   // Not awaited; the card waits for it on its own.
@@ -330,7 +335,7 @@ export default async function TickerPage({
     ohlcStatus: dailyOhlcResult.status,
     ohlcReason: dailyOhlcResult.reason,
     ohlcCacheKey: dailyOhlcResult.cacheKey,
-    scorecardReadiness: scorecard.readiness,
+    scorecardReadiness: scorecard?.readiness ?? null,
   })
   // The first paint's chart state comes from the last year; the client upgrades it with the
   // complete history when that arrives.
@@ -453,6 +458,7 @@ export default async function TickerPage({
         key={displayCurrency ?? 'listing'}
         displayCurrency={displayCurrency}
         ticker={ticker}
+        companyName={displayName}
         currency={currency}
         isFund={isEtf}
         historicalChartState={historicalChartState}

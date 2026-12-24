@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
-import { useCallback, useId, useMemo, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useCallback, useId, useMemo, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import type { ChosenFigure, Choice } from '@/lib/companies/choice'
 import type { FigureKey } from '@/lib/companies/contract'
 import { capital, FIGURE_WORDS } from '@/lib/companies/figures'
@@ -33,10 +33,8 @@ export default function FigureTile({ figure: key, choice, place, size, full, fir
   first: boolean
 }) {
   const { actions, explained, isHeld } = useShared()
-  const spoken = useId()
   const [lit, setLit] = useState(false)
   const chosen = choice.chosen.find((figure) => figure.key === key)
-  const { name, calculation, period, spoken: calculationAloud } = FIGURE_WORDS[key]
   const overIt = (event: PointerEvent) => {
     if (event.pointerType !== 'touch' && !isHeld()) explained.set(key)
   }
@@ -56,46 +54,74 @@ export default function FigureTile({ figure: key, choice, place, size, full, fir
       }}
       onBlur={() => explained.set(null)}
     >
+      <FigureFace figure={key} chosen={chosen !== undefined} full={full} onChoose={actions.choose} onRemove={actions.remove} onLit={setLit}>
+        <FigureCloud figure={key} chosen={chosen} blank={choice.chosen.length === 0} lit={lit && !chosen && !full} place={place} size={size} rises={first} />
+      </FigureFace>
+      {chosen ? <FigureControls figure={chosen} choice={choice} size={size} place={place} /> : null}
+    </div>
+  )
+}
+
+/** A figure in the rail: its cloud, its name with the button that chooses or removes it, and what it is. */
+export function FigureFace({ figure: key, chosen, full, verb = 'Choose', onChoose, onRemove, onLit, children, value, source }: {
+  figure: FigureKey
+  chosen: boolean
+  full: boolean
+  verb?: 'Choose' | 'Show'
+  onChoose: (key: FigureKey) => void
+  onRemove: (key: FigureKey) => void
+  onLit?: (lit: boolean) => void
+  /** The cloud. */
+  children: ReactNode
+  /** Under the name: the value of one company, and under its period where it comes from. */
+  value?: ReactNode
+  source?: ReactNode
+}) {
+  const spoken = useId()
+  const { name, calculation, period, spoken: calculationAloud } = FIGURE_WORDS[key]
+  return (
+    <>
       <div
         className={styles.face}
         onPointerEnter={(event) => {
-          if (event.pointerType !== 'touch') setLit(true)
+          if (event.pointerType !== 'touch') onLit?.(true)
         }}
-        onPointerLeave={() => setLit(false)}
+        onPointerLeave={() => onLit?.(false)}
       >
-        <FigureCloud figure={key} chosen={chosen} blank={choice.chosen.length === 0} lit={lit && !chosen && !full} place={place} size={size} rises={first} />
+        {children}
         <span className={styles.name} {...{ [LEG]: `name:${key}` }}>
           <FigureIcon figure={key} />
           <span>{name}</span>
           {chosen ? (
-            <button type="button" className={styles.remove} aria-label={`Remove ${name}`} data-at={`remove:${key}`} data-once="" onClick={() => actions.remove(key)}>
+            <button type="button" className={styles.remove} aria-label={`Remove ${name}`} data-at={`remove:${key}`} data-once="" onClick={() => onRemove(key)}>
               <Minus aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               className={styles.choose}
-              aria-label={`Choose ${name}`}
+              aria-label={`${verb} ${name}`}
               aria-describedby={spoken}
               aria-disabled={full || undefined}
               data-at={`choose:${key}`}
               data-once=""
-              onFocus={(event) => setLit(event.target.matches(':focus-visible'))}
-              onBlur={() => setLit(false)}
-              onClick={() => actions.choose(key)}
+              onFocus={(event) => onLit?.(event.target.matches(':focus-visible'))}
+              onBlur={() => onLit?.(false)}
+              onClick={() => onChoose(key)}
             >
               <Plus aria-hidden="true" />
             </button>
           )}
         </span>
-        <span className={styles.about} aria-hidden="true">
+        {value}
+        <span className={styles.about} data-sourced={source ? '' : undefined} aria-hidden="true">
           <span className={styles.whole}>{calculation}</span>
           <span className={styles.period}>{capital(period)}</span>
         </span>
+        {source}
       </div>
       <p className="sr-only" id={spoken}>{`${calculationAloud}, ${period}`}</p>
-      {chosen ? <FigureControls figure={chosen} choice={choice} size={size} place={place} /> : null}
-    </div>
+    </>
   )
 }
 

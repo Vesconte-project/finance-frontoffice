@@ -131,6 +131,7 @@ export const PAGE_SURFACES = {
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
   '/qa/states': 'preview',
+  '/qa/watchlist': 'preview',
 } as const satisfies SurfaceTable
 
 /** Every local API route, by its address. */
@@ -163,6 +164,7 @@ export const API_SURFACES = {
   '/api/stocks/[ticker]/quote': 'public',
   '/api/stocks/[ticker]/technical-series': 'public',
   '/api/stocks/[ticker]/valuation-scenario': 'public',
+  '/api/stocks/[ticker]/year': 'public',
   '/api/tickers/index': 'public',
   '/api/watchlist': 'account',
   // Called by Stripe with no session; it checks Stripe's own signature.

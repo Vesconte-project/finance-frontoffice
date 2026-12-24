@@ -12,12 +12,13 @@ import type { Size } from './useSize'
 import styles from './Companies.module.css'
 
 /** The page's own node, its name and a line beside it. */
-export default function Lead({ title = TITLE, tools, children }: { title?: string; tools?: ReactNode; children: ReactNode }) {
+export default function Lead({ title = TITLE, beside, tools, children }: { title?: string; beside?: ReactNode; tools?: ReactNode; children: ReactNode }) {
   return (
     <div className={styles.lead}>
       <span className={styles.node} aria-hidden="true" data-rankings-anchor="" />
       <span className={styles.band} aria-hidden="true" data-rankings-band="" />
       <h1 tabIndex={-1} data-at="title">{title}</h1>
+      {beside}
       <p className={styles.lede}>{children}</p>
       {tools}
     </div>
@@ -80,13 +81,15 @@ function Tools({ board, phase, size }: { board: BoardState; phase: Phase; size: 
   const ordered = phase === 'ordered'
   const reading = ordered && folded && size !== 'desk'
   const saved = kept !== null && isComplete(choice) && sameRanking(choice.chosen, kept)
-  const save = saved ? 'Saved' : !kept ? 'Save' : size === 'phone' ? 'Replace' : 'Replace saved'
+  const replace = size === 'phone' ? 'Replace' : 'Replace saved'
+  const save = saved ? 'Saved' : kept ? replace : 'Save'
   const saveTool = (
     <button
       type="button"
       className={reading ? styles.tool : styles.mainTool}
       aria-disabled={!isComplete(choice) || undefined}
       aria-label={save === 'Replace' ? 'Replace saved' : undefined}
+      data-widest={kept ? replace : undefined}
       onClick={actions.save}
     >
       {save}

@@ -9,7 +9,7 @@ import type { Direction, Rule } from './order'
 
 export const MOST_FIGURES = 5
 export type Slot = 1 | 2 | 3 | 4 | 5
-const SLOTS: readonly Slot[] = [1, 2, 3, 4, 5]
+export const SLOTS: readonly Slot[] = [1, 2, 3, 4, 5]
 
 export type ChosenFigure = {
   key: FigureKey

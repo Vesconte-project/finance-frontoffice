@@ -1,18 +1,19 @@
 import { useMemo } from 'react'
 import MissingValue from '@/components/ui/MissingValue'
-import type { Choice, ChosenFigure } from '@/lib/companies/choice'
+import type { Choice, ChosenFigure, Slot } from '@/lib/companies/choice'
 import { rulesOf } from '@/lib/companies/choice'
 import { valueOf, type Company, type Figure, type FigureKey } from '@/lib/companies/contract'
 import { FIGURE_WORDS, MISSING_WORD, provenance, whyMissing } from '@/lib/companies/figures'
 import { writeFigure, writeShare } from '@/lib/companies/format'
-import { neighbours, shareOf, standing, type Order, type Rule } from '@/lib/companies/order'
+import { neighbours, shareOf, standing, type Direction, type Order, type Rule } from '@/lib/companies/order'
 import { standingWords } from '@/lib/companies/words'
 import CloudPlot from './CloudPlot'
 import CompanyFacts from './CompanyFacts'
+import type { Tone } from './draw-cloud'
 import FigureIcon from './FigureIcon'
 import { hue } from './FigureTile'
 import { aheadPaint, cardPaint, othersPaint } from './ink'
-import { useShared } from './shared'
+import { useDrawing, useShared } from './shared'
 import styles from './OpenCompany.module.css'
 
 /**
@@ -43,8 +44,9 @@ function WhyNoPosition({ company, counted }: { company: Company; counted: readon
   )
 }
 
-function EveryFigure({ company, place }: { company: Company; place: number }) {
-  const { catalogue, ink } = useShared()
+/** Every figure a company has, each with its cloud and the company's ring in it. */
+export function EveryFigure({ company, place }: { company: Company; place: number }) {
+  const { catalogue, ink } = useDrawing()
   const tone = useMemo(() => {
     const paint = cardPaint(ink)
     return () => paint
@@ -127,26 +129,46 @@ function partOf(rule: Rule, rules: readonly Rule[], number: number): Part {
 }
 
 function Part({ company, place, figure, part, alone }: { company: Company; place: number; figure: ChosenFigure; part: Part; alone: boolean }) {
-  const { catalogue, ink } = useShared()
-  const { key, direction } = part
-  const value = valueOf(company, key)!
-  const { ahead, equal } = standingWords(standing(catalogue.spreads[key]!, value, direction), direction)
-  const tone = useMemo(() => {
-    const [behind, others] = [aheadPaint(ink, figure.slot), othersPaint(ink)]
-    return (index: number) => {
-      const other = valueOf(catalogue.companies[index]!, key)
-      return other !== null && (direction === 'high' ? other < value : other > value) ? behind : others
-    }
-  }, [catalogue, direction, figure.slot, ink, key, value])
-  const { when, who } = provenance(catalogue.figures.find((one) => one.key === key)!.period, company.values[key]!)
   return (
     <>
-      <p className={styles.say}>{ahead}{equal ? <small>{equal}</small> : null}</p>
-      <CloudPlot figure={key} tone={tone} mark={place} rises />
+      <AheadWords company={company} figure={figure.key} direction={part.direction} />
+      <AheadCloud company={company} place={place} figure={figure.key} slot={figure.slot} direction={part.direction} />
       {alone ? null : <p className={styles.term}>{part.points.toFixed(1)} of 100 × {part.share} = <b>{part.product.toFixed(2)}</b></p>}
-      <p className={styles.source}>{[when, who].filter(Boolean).join(' · ')}</p>
+      <Source company={company} figure={figure.key} />
     </>
   )
+}
+
+/** How many companies it is ahead of in one figure, for a company that has it. */
+export function AheadWords({ company, figure, direction }: { company: Company; figure: FigureKey; direction: Direction }) {
+  const { catalogue } = useDrawing()
+  const { ahead, equal } = standingWords(standing(catalogue.spreads[figure]!, valueOf(company, figure)!, direction), direction)
+  return <p className={styles.say}>{ahead}{equal ? <small>{equal}</small> : null}</p>
+}
+
+/** What each company wears in the cloud of one that has the figure: those it is ahead of, the figure's colour. */
+export function useAheadTone(company: Company, figure: FigureKey, slot: Slot, direction: Direction): Tone {
+  const { catalogue, ink } = useDrawing()
+  const value = valueOf(company, figure)
+  return useMemo(() => {
+    const [behind, others] = [aheadPaint(ink, slot), othersPaint(ink)]
+    return (index: number) => {
+      const other = valueOf(catalogue.companies[index]!, figure)
+      return value !== null && other !== null && (direction === 'high' ? other < value : other > value) ? behind : others
+    }
+  }, [catalogue, direction, figure, ink, slot, value])
+}
+
+/** The same companies as dots, and its own ring among them. */
+export function AheadCloud({ company, place, figure, slot, direction }: { company: Company; place: number; figure: FigureKey; slot: Slot; direction: Direction }) {
+  return <CloudPlot figure={figure} tone={useAheadTone(company, figure, slot, direction)} mark={place} rises />
+}
+
+/** The time a value speaks for, and who says it. */
+export function Source({ company, figure }: { company: Company; figure: FigureKey }) {
+  const { catalogue } = useDrawing()
+  const { when, who } = provenance(catalogue.figures.find((one) => one.key === figure)!.period, company.values[figure]!)
+  return <p className={styles.source}>{[when, who].filter(Boolean).join(' · ')}</p>
 }
 
 function Average({ choice, order, index, parts }: { choice: Choice; order: Order; index: number; parts: readonly Part[] }) {

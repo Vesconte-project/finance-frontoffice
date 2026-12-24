@@ -1,3 +1,6 @@
+import { formatDay, formatFullDay } from './format-date'
+import { MISSING_REASON } from './missing-value'
+
 /** Public reason codes are translation keys; private approval/evidence never belong here. */
 export type Lifecycle = {
   lifecycle_state: string
@@ -64,6 +67,19 @@ export function listingMark(view: LifecycleView, lastSession: string | null): Li
   if (view.state === 'suspended') return { kind: 'paused', since: view.since }
   if (view.state === 'ended') return { kind: 'ended', lastSession }
   return null
+}
+
+/**
+ * The mark in words, wherever a price would stand: its state, the last session where that is the
+ * only day known, and the same day in full.
+ */
+export function listingWords(mark: ListingMark): { state: string; lastSession: string | null; full: string | null } {
+  if (mark.kind === 'paused') return { state: `Paused since ${formatDay(mark.since)}`, lastSession: null, full: `Current figures paused since ${formatFullDay(mark.since)}` }
+  return {
+    state: MISSING_REASON.notTracked,
+    lastSession: mark.lastSession && `Last session ${formatDay(mark.lastSession)}`,
+    full: mark.lastSession && `Last session ${formatFullDay(mark.lastSession)}`,
+  }
 }
 
 /** Keep the source's dates; never extend a frozen history to today's date. */

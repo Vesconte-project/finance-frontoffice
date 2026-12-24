@@ -34,6 +34,13 @@ export function spreadsOf(companies: readonly Company[], keys: readonly FigureKe
   ]))
 }
 
+/** As many companies above it as below: half way between the two in the middle when their number is even. */
+export function middleOf(values: readonly number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const half = sorted.length >> 1
+  return sorted.length % 2 ? sorted[half]! : (sorted[half - 1]! + sorted[half]!) / 2
+}
+
 /** How many values of a sorted list come before `value`, with or without those equal to it. */
 export function countBelow(sorted: Spread, value: number, andEqual = false): number {
   let low = 0

@@ -9,8 +9,12 @@ const SWEEP_MS = 420
 const RISE_MS = 900
 const LARGEST_RATIO = 3
 
+/** The reader's own companies in a cloud: larger dots over the others, in one colour. */
+export type OwnPaint = { places: readonly number[]; radius: number; colour: string }
+
 type Drawing = {
   cloud: Cloud & { pitch: number }
+  own?: OwnPaint | null
   box: Box
   ink: Ink
   tone: Tone
@@ -24,7 +28,7 @@ function risen(at: number, x: number, width: number): number {
   return 1 - (1 - own) ** 3
 }
 
-function paint(g: CanvasRenderingContext2D, ratio: number, { cloud, box: { width, height }, ink, tone, motion }: Drawing, at: number) {
+function paint(g: CanvasRenderingContext2D, ratio: number, { cloud, own, box: { width, height }, ink, tone, motion }: Drawing, at: number) {
   const middle = height / 2
   const radius = dotRadius(cloud.pitch)
   g.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -39,9 +43,11 @@ function paint(g: CanvasRenderingContext2D, ratio: number, { cloud, box: { width
 
   // One path for each paint: a cloud has hundreds of dots and one to three paints.
   const layers = new Map<string, { paint: Paint; path: Path2D }>()
+  const liftAt = (x: number) => (motion?.kind === 'rise' ? risen(at, x, width) : 1)
   for (const [index, [x, y]] of cloud.seats) {
+    if (own?.places.includes(index)) continue
     const wears = (motion?.kind === 'sweep' && x / width > at ? motion.from : tone)(index)
-    const lift = motion?.kind === 'rise' ? risen(at, x, width) : 1
+    const lift = liftAt(x)
     if (lift === 0) continue
     const id = `${wears.colour}|${wears.strength}`
     const layer = layers.get(id) ?? { paint: wears, path: new Path2D() }
@@ -54,6 +60,18 @@ function paint(g: CanvasRenderingContext2D, ratio: number, { cloud, box: { width
     g.fillStyle = colour
     g.globalAlpha = strength
     g.fill(path)
+  }
+  g.globalAlpha = 1
+  if (!own) return
+  g.fillStyle = own.colour
+  for (const place of own.places) {
+    const [x, y] = cloud.seats.get(place) ?? []
+    if (x === undefined || y === undefined) continue
+    const lift = liftAt(x)
+    g.globalAlpha = lift
+    g.beginPath()
+    g.arc(x, middle + (y - middle) * lift, own.radius, 0, Math.PI * 2)
+    g.fill()
   }
   g.globalAlpha = 1
 }
