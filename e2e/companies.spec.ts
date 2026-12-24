@@ -82,9 +82,11 @@ const uncovered = (locator: Locator) => locator.evaluate((element) => {
 
 test('nothing is chosen on arrival, and nothing the reader does leaves the browser', async ({ page }) => {
   const asked: string[] = []
+  const measured: string[] = []
   page.on('request', (request) => {
     const { pathname, search } = new URL(request.url())
     if (pathname.startsWith('/api/')) asked.push(`${request.method()} ${pathname}${search}`)
+    if (pathname === '/api/analytics/event') measured.push(request.postData() ?? '')
   })
   await open(page)
   await expect(title(page)).toHaveText('Build your ranking')
@@ -107,6 +109,12 @@ test('nothing is chosen on arrival, and nothing the reader does leaves the brows
   expect(asked.filter((request) => request.includes('/api/companies'))).toEqual(['GET /api/companies/figures'])
   expect(asked.filter((request) => /POST|netMargin|priceToEarnings|weight/.test(request) && !request.includes('/api/analytics'))).toEqual([])
   expect(new URL(page.url()).search).toBe('')
+
+  // The site measures presses. The first one it hears of is outside the page, after all the others.
+  await page.locator('.site-header .site-nav__trigger').first().click()
+  await expect.poll(() => measured.join()).toContain('button_click')
+  expect(measured.join().match(/button_click/g)).toHaveLength(1)
+  expect(measured.join()).not.toMatch(/margin|p\/e|priceTo|revenue|higher|lower|weight|saved?"/i)
 })
 
 test('the order is the rule: the share of the others behind, averaged by the weights', async ({ page }) => {
