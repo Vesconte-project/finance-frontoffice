@@ -174,6 +174,23 @@ test('watchlist BFF uses the verified active account and sends no owner', async 
   assert.equal(c.calls.filter(call => new URL(call.url).pathname === '/v1/watchlist').length, 3)
 })
 
+test('a list of the watchlist is never dated after a change it can have missed', async () => {
+  const c = setup()
+  const { madeAt } = await (await c.watch.DELETE(c.request({ ticker: 'SYNTH' }))).json()
+  let answer
+  const names = { getCalendarNames: async () => ({}) }
+  const { getSavedTickers } = load('lib/saved-companies.ts', { 'server-only': {}, './calendar-names': names,
+    './watchlist': { getUserWatchlistTickers: () => new Promise((resolve) => { answer = resolve }) } })
+  const read = getSavedTickers()
+  // A change made while the list is on its way: it may have it or not.
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const later = await (await c.watch.POST(c.request({ ticker: 'SYNTH' }))).json()
+  answer([' synth ', 'SYNTH', ''])
+  const { tickers, readAt } = await read
+  assert.deepEqual([...tickers], ['SYNTH'])
+  assert.ok(madeAt <= readAt && readAt < later.madeAt, [madeAt, readAt, later.madeAt].join())
+})
+
 test('a watchlist answer without a list is a failed read, never an empty or missing one', async () => {
   for (const watchlist of [null, {}, { tickers: null }, { tickers: 'SYNTH' }, { tickers: ['SYNTH', null] }]) {
     await assert.rejects(setup({ watchlist }).watchlist.getUserWatchlistTickers(), /no list of tickers/, JSON.stringify(watchlist))
@@ -1116,8 +1133,10 @@ test('a press on a page opened before the account closed leaves for its own page
   void list(SHUT())
   await settled()
   assert.equal(went.length, 3)
-  assert.equal(await list(new Response(null, { status: 503 })), false)
-  assert.equal(await list(Response.json({ ok: true })), true)
+  assert.equal(await list(new Response(null, { status: 503 })), null)
+  assert.equal(await list(Response.json({ ok: true, madeAt: '2026-12-18T09:00:00.000Z' })), Date.UTC(2026, 11, 18, 9))
+  const before = Date.now()
+  assert.ok((await list(Response.json({ ok: true }))) >= before)
   assert.equal(went.length, 3)
 })
 

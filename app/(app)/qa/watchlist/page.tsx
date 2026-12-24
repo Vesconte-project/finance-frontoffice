@@ -20,8 +20,8 @@ export default async function WatchlistSamplePage({ searchParams }: { searchPara
   const sample = isSample(list) ? list : 'many'
   return (
     <div className="container-md">
-      {/* Each list is an answer of its own: what the reader did on one does not show on another. */}
-      <Watchlist list={SAMPLE_WATCHLISTS[sample]} readAt={`2026-12-18T09:00:00.000Z ${sample}`} />
+      {/* Each list is an answer of its own, all read long before any change made here. */}
+      <Watchlist list={SAMPLE_WATCHLISTS[sample]} readAt={`2026-12-18T09:0${Object.keys(SAMPLE_WATCHLISTS).indexOf(sample)}:00.000Z`} />
     </div>
   )
 }

@@ -6,19 +6,20 @@ import type { YearAnswer } from '@/lib/watched/years'
 /** After a refusal that does not say for how long. */
 const WAIT_MS = 60_000
 
-/** Adds a company to the reader's list or takes it out, as the star on its page does. */
-export async function changeWatchlist(act: 'save' | 'remove', ticker: string): Promise<boolean> {
+/** Adds a company to the reader's list or takes it out, as the star on its page does. It says when that was made, and null when it was not. */
+export async function changeWatchlist(act: 'save' | 'remove', ticker: string): Promise<number | null> {
   try {
     const response = await fetch('/api/watchlist', {
       method: act === 'save' ? 'POST' : 'DELETE',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ticker }),
     })
-    if (response.ok) return true
-    if (saysAccountClosing(response.status, await response.json().catch(() => null))) await goToClosingPage()
-    return false
+    const body: unknown = await response.json().catch(() => null)
+    if (response.ok) return Date.parse((body as { madeAt?: string } | null)?.madeAt ?? '') || Date.now()
+    if (saysAccountClosing(response.status, body)) await goToClosingPage()
+    return null
   } catch {
-    return false
+    return null
   }
 }
 

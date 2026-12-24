@@ -28,7 +28,7 @@ export default function Watchlist({ list, readAt }: {
   readAt: string
 }) {
   // What a reader with no company sees asks for nothing; one who removes the last company here still has the way back.
-  const [wasEmpty] = useState(() => list.length === 0 && !isComingBack())
+  const [wasEmpty] = useState(() => list.length === 0 && !isComingBack(readAt))
   return wasEmpty ? <Nothing /> : <Filled list={list} readAt={readAt} />
 }
 

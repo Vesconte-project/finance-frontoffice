@@ -72,21 +72,19 @@ const AIR_PX = 12
 /** From the foot of the screen to what is said about a company just removed. */
 const FOOT_PX = 160
 
-/** A list can come this long after the server read it. */
-const READ_MS = 2_000
-
 /*
  * A change goes on when the reader leaves the page that sent it, and the page on screen when it
  * ends shows it: so these belong to the tab, and there is one change at a time.
  */
 let underway: Moving | null = null
-/** The last change that was made: a list that comes just after it can have been read before it. */
+/** The last change that was made, and when. */
 let made: { change: Moving; at: number } | null = null
 let onScreen: ((change: Moving, isMade: boolean, wasPressedHere: boolean) => void) | null = null
 
-const justMade = () => (made && performance.now() - made.at < READ_MS ? made.change : null)
+/** The last change, for a list the server read before it was made: a slow one can come long after that. */
+const missedBy = (readAt: string) => (made && Date.parse(readAt) < made.at ? made.change : null)
 /** A list that comes empty is about to have its company back. */
-export const isComingBack = () => (underway ?? justMade())?.act === 'save'
+export const isComingBack = (readAt: string) => (underway ?? missedBy(readAt))?.act === 'save'
 
 const isSmall = () => readSize() !== 'desk'
 const isPhone = () => readSize() === 'phone'
@@ -278,9 +276,10 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
     const sent: Moving = { act, company, failed: false }
     ;[underway, made] = [sent, null]
     change((now) => ({ ...now, moving: sent }), { atOnce: true, aloud: act === 'remove' ? REMOVING : SAVING })
-    const isMade = await changeWatchlist(act, company.ticker)
+    const at = await changeWatchlist(act, company.ticker)
+    const isMade = at !== null
     underway = null
-    if (isMade) made = { change: sent, at: performance.now() }
+    if (isMade) made = { change: sent, at }
     // The reader has left this page: Back finds the list as the account has it.
     if (isMade && !stage) keepListChange(act, company.ticker)
     onScreen?.(sent, isMade, stage !== null)
@@ -421,7 +420,7 @@ export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, 
       stage = next
       onScreen = settle
       if (!board.get().touched) board.set(arrived(sent, readAt))
-      const late = justMade()
+      const late = missedBy(readAt)
       // Once React is done with the page.
       if (late) queueMicrotask(() => settle(late, true, false))
       const ends = [held.listen(next.element), listenToRanking()]

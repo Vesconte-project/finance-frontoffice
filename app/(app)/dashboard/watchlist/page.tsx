@@ -54,9 +54,9 @@ export default async function WatchlistPage() {
   // both need is read beside that answer: each then reads the rest of its own at once.
   const [isOpen, saved] = await Promise.all([figuresAreOpen(), readSaved()])
   if (!saved) return <ListFailed />
-  if (isOpen) return <Watchlist {...await getSavedCompanies(saved)} />
+  if (isOpen) return <Watchlist list={await getSavedCompanies(saved.tickers)} readAt={saved.readAt} />
 
-  const { companies } = await getWatchlistWorkspace(saved)
+  const { companies } = await getWatchlistWorkspace(saved.tickers)
   if (companies.length === 0) {
     return (
       <CatalogPrompt

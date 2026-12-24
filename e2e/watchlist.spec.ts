@@ -252,6 +252,56 @@ test('a list read again while a change of it is on its way ends with the change,
   await row(page, 'QMIF').getByRole('button').first().click()
   await expect(button(page, 'Remove from watchlist: Meridew Foods')).not.toHaveAttribute('aria-disabled')
   expect(await names(page)).toEqual(NAMES)
+
+  // An empty one, read before the company came back.
+  await button(page, 'Remove from watchlist: Meridew Foods').click()
+  end()
+  await button(page, 'Undo').click()
+  await goTo(page, '/qa/watchlist?list=none')
+  await expect(page.getByText('0 companies')).toBeVisible()
+  end()
+  await expect(row(page, 'QMIF')).toBeVisible()
+  await expect(page.getByText('1 company', { exact: true })).toBeVisible()
+})
+
+test('a list that comes after a change was made has it, unless the server read it later than that', async ({ page }) => {
+  let madeAt = '2026-12-18T10:00:00.000Z'
+  await page.route('**/api/watchlist', (route) => route.fulfill({ json: { ok: true, madeAt } }))
+  const remove = async () => {
+    await openWatchlist(page)
+    await row(page, 'QBIR').getByRole('button').first().click()
+    await button(page, 'Remove from watchlist: Brindlow Rail').click()
+    await expect(page.getByText('10 companies')).toBeVisible()
+    await goTo(page, '/qa/watchlist?list=one')
+  }
+  await remove()
+  await expect(page.getByText('0 companies')).toBeVisible()
+  await expect(row(page, 'QBIR')).toHaveCount(0)
+  // Saved again on its own page since: it is on the list to stay.
+  madeAt = '2026-12-18T08:00:00.000Z'
+  await page.evaluate(() => sessionStorage.clear())
+  await remove()
+  await expect(page.getByText('1 company', { exact: true })).toBeVisible()
+  await expect(row(page, 'QBIR').getByRole('link', { name: 'Open company page' })).toBeVisible()
+  await expect(said(page)).toBeEmpty()
+})
+
+test('a change refused after the reader came back says so there, with the way to try again', async ({ page }) => {
+  let answer = () => {}
+  await page.route('**/api/watchlist', async (route) => {
+    await new Promise<void>((resolve) => { answer = resolve })
+    await route.fulfill({ status: 503, json: { error: 'unavailable' } })
+  })
+  await openWatchlist(page)
+  await row(page, 'QBIR').getByRole('button').first().click()
+  await button(page, 'Remove from watchlist: Brindlow Rail').click()
+  await goTo(page, '/faq')
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
+  await page.goBack()
+  await expect(button(page, 'Remove from watchlist: Brindlow Rail')).toHaveAttribute('aria-busy', 'true')
+  answer()
+  await expect(page.getByRole('dialog', { name: 'QBIR wasn’t removed' }).getByRole('button', { name: 'Try again' })).toBeFocused()
+  await expect(page.getByText('11 companies')).toBeVisible()
 })
 
 test('while a company is on its way off the list no other can be removed, and the one opened meanwhile stays open', async ({ page }) => {
@@ -620,9 +670,9 @@ test.describe('on a phone', () => {
     await expect(page.locator('[data-column="priceToEarnings"]')).toBeInViewport()
   })
 
-  test('the names of the columns are drawn as fixed at the top as soon as they are, without another scroll', async ({ page }) => {
+  for (const still of [false, true]) test(`the names of the columns are drawn as fixed at the top as soon as they are, without another scroll${still ? ', with reduced motion' : ''}`, async ({ page }) => {
     await page.route('**/api/watchlist', (route) => route.fulfill({ json: { ok: true } }))
-    await openWatchlist(page, { viewport: PHONE, still: false })
+    await openWatchlist(page, { viewport: PHONE, still })
     await order(page, 'Your ranking').tap()
     await row(page, 'QNTH').getByRole('button').first().tap()
     await button(page, 'Remove from watchlist: Netherquay Homes').tap()
