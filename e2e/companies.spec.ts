@@ -351,6 +351,8 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
 }
 
 test('"Saved" is said of the ranking this browser has saved, also when another tab changes it', async ({ page }) => {
+  // Two tabs, each opened twice.
+  test.slow()
   await open(page)
   await build(page, TWO)
   await button(page, 'Save').click()
@@ -683,6 +685,8 @@ test.describe('on a phone', () => {
 })
 
 test('beside the site’s header, scrolled a little, Save and a plus answer to the press', async ({ page }) => {
+  // Eight places on the page, and the header settles at each.
+  test.slow()
   await open(page)
   await build(page, THREE)
   const scrollTo = async (top: number) => {
