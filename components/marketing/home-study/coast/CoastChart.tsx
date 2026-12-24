@@ -2,9 +2,9 @@ import Link from 'next/link'
 import type { CoastChartData } from './coast-chart'
 import styles from './CoastChart.module.css'
 
-/** The chart: ruled lines, shore, then the names, each one the way to its company. The names are live text. */
+/** The chart: ruled lines, islands, ties, shore, then the names. Each name is live text and leads to its company. */
 export default function CoastChart({ chart, className }: { chart: CoastChartData; className: string }) {
-  const { width, height, bleed, point, lead } = chart
+  const { width, height, bleed } = chart
   return (
     <svg
       className={`${styles.chart} ${className}`}
@@ -12,19 +12,23 @@ export default function CoastChart({ chart, className }: { chart: CoastChartData
       width={width + 2 * bleed}
       height={height}
       role="group"
-      aria-label="Chart of San Francisco Bay with company names written along its shore"
+      aria-label="Chart of Manhattan with the names of companies written in the water beside their head offices"
     >
       <g fill="none" aria-hidden="true">
         <path className={styles.half} d={chart.half} />
         <path className={styles.quarter} d={chart.quarter} />
-        <path className={styles.rays} d={chart.rays} />
-        <path className={styles.coast} d={chart.coast} />
-        {chart.islands ? <path className={styles.islands} d={chart.islands} /> : null}
-        <path className={styles.lead} d={`M${point[0]} ${lead}V${height}`} />
+        {/* The land covers the ruled lines: they stop at the shore. */}
+        <path className={styles.islands} d={chart.islands} />
+        <path className={styles.land} d={chart.shore} />
+        <path className={styles.ties} d={chart.ties} />
+        <path className={styles.greatTies} d={chart.greatTies} />
+        <path className={styles.places} d={chart.places} />
+        <path className={styles.shore} d={chart.shore} />
+        <path className={styles.lead} d={chart.lead} />
       </g>
-      {chart.names.map(({ symbol, name, x, y, turn, end, great }) => (
-        <Link key={symbol} href={`/stocks/${symbol}`} prefetch={false} className={styles.name} data-great={great ? '' : undefined} data-open={symbol === 'AAPL' ? '' : undefined}>
-          <text transform={`translate(${x} ${y}) rotate(${turn})`} dy=".34em" textAnchor={end ? 'end' : 'start'}>{name}</text>
+      {chart.names.map(({ symbol, name, x, y, end, great }) => (
+        <Link key={symbol} href={`/stocks/${symbol}`} prefetch={false} className={styles.link}>
+          <text className={styles.name} data-great={great ? '' : undefined} x={x} y={y} dy=".34em" textAnchor={end ? 'end' : 'start'}>{name}</text>
         </Link>
       ))}
     </svg>

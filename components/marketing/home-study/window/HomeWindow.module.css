@@ -1,39 +1,39 @@
 /*
- * One window, four states. Each state is one screen high and holds its own window, fixed to the screen and cut
- * to its section. As the page scrolls the window stands still and a straight edge crosses it. No script.
+ * One window, five states. The first four hold their own window, fixed to the screen and cut to its section. As the
+ * page scrolls the window stands still, whole, for most of a screen; then a straight edge crosses it. No script draws
+ * it. The last one is an ordinary block and leaves with the page.
+ *
+ * The page inside the window is 948 by 766. Its middle, 383 down, is the level every state is drawn to.
  */
 
-.state {
+.story {
   --paper: var(--page-bg);
   --edge: var(--line-strong);
   --quiet: var(--text-muted);
   --ink: var(--text);
+  --mark: var(--accent);
+  --rule: #1b3463;
+  --net: 0.1;
+  --half: 0.22;
+  --main: 0.32;
+  --sheet: #fff;
+  --water: #e1e7f1;
+  --field: var(--surface);
+  --row: color-mix(in srgb, var(--accent) 17%, transparent);
+  --pencil: var(--accent);
+  position: relative;
+  background: var(--paper);
+}
+
+.state {
   position: relative;
   overflow: clip;
   background: var(--paper);
 }
 
-/* The chart is drawn in pale ink and gold on near-black in both themes. */
-.night {
-  --paper: #0f1620;
-  --edge: #465063;
-  --quiet: #a9b0bb;
-  --ink: #ece6da;
-  --gold: #c99a48;
-  --gold-ink: #e0b266;
-}
-
 .stage {
-  display: grid;
-  justify-items: center;
-  padding: 66px 24px 72px;
-  background: var(--paper);
-}
-
-.figure {
-  position: relative;
-  width: 982px;
   margin: 0;
+  background: var(--paper);
 }
 
 .window {
@@ -50,14 +50,14 @@
   display: grid;
   grid-template-columns: minmax(64px, 1fr) minmax(0, auto) minmax(64px, 1fr);
   align-items: center;
-  height: 44px;
+  height: 45px;
   border-bottom: 1px solid var(--edge);
 }
 
 .dots {
   display: flex;
   gap: 7px;
-  padding-left: 16px;
+  padding-left: 18px;
 }
 
 .dots i {
@@ -83,16 +83,32 @@
   font-weight: 500;
 }
 
-.page { position: relative; }
+.page {
+  position: relative;
+  container-type: inline-size;
+}
 
 .page img { display: block; }
 
+.page .light,
+.page .dark {
+  width: 100%;
+  height: auto;
+}
+
+/* The level line inside the window, on the same pixel as outside it. */
+.level {
+  position: absolute;
+  top: var(--level, calc(100cqw * 383 / 948));
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--mark);
+}
+
+/* ---- The captions hang on the level line ---- */
+
 .caption {
-  display: flex;
-  position: relative;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 14px;
   color: var(--quiet);
   font-size: 13px;
   line-height: 20px;
@@ -106,132 +122,112 @@
   text-underline-offset: 4px;
 }
 
-.caption a:hover { text-decoration-color: var(--accent); }
+.whole { white-space: nowrap; }
 
-/* ---- The chart ---- */
-
-.ground {
-  position: absolute;
-  top: 45px;
-  left: 1px;
-  overflow: visible;
-  opacity: 0.4;
-  pointer-events: none;
-}
-
-.chart {
-  display: block;
-  width: 100%;
-  height: auto;
-  font-family: var(--font-body);
-}
-
-.chart path,
-.ground path { fill: none; }
-
-.ruled { stroke: var(--gold); }
-.net { stroke-opacity: 0.15; }
-.minor { stroke-opacity: 0.24; }
-.half { stroke-opacity: 0.4; }
-.main { stroke-opacity: 0.56; }
-
-.level {
-  stroke: var(--gold-ink);
-  stroke-opacity: 0.95;
-}
-
-.coast {
-  stroke: var(--ink);
-  stroke-linejoin: round;
-  stroke-width: 1.25;
-}
-
-.chart text {
-  fill: var(--ink);
-  stroke: var(--paper);
-  stroke-width: 4px;
-  stroke-linejoin: round;
-  paint-order: stroke;
-}
-
-.lead {
-  stroke: var(--ink);
-  stroke-opacity: 0.42;
-}
-
-.office { stroke: var(--ink); }
-
-.great .lead {
-  stroke: var(--gold-ink);
-  stroke-opacity: 0.9;
-}
-
-.great .office { stroke: var(--gold-ink); }
-
-.great text {
-  fill: var(--gold-ink);
-  font-weight: 500;
-}
-
-.chart .apple {
-  fill: var(--gold-ink);
-  stroke-width: 8px;
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-}
-
-.night .caption span { background: var(--paper); }
+.caption a:hover { text-decoration-color: var(--mark); }
 
 /* ---- The filing: white, or a warm pale sheet at night, never dimmed ---- */
 
-.filed { --sheet: #fff; }
-
 .sheet {
+  --unit: calc(100cqw * 2.5 / 948);
   position: relative;
-  height: 737px;
+  height: calc(100cqw * 766 / 948);
   overflow: hidden;
   background: var(--sheet);
 }
 
 .sheet > img {
-  display: block;
-  width: 848px;
+  position: absolute;
+  top: calc(var(--level, 100cqw * 383 / 948) + 1px - 142.05 * var(--unit));
+  left: calc(50cqw - 166 * var(--unit));
+  width: calc(332 * var(--unit));
   max-width: none;
   height: auto;
-  margin: 29px auto 0;
-  /* The extract ends on the rule under a row of figures, before the next band begins. */
-  clip-path: polygon(0 0, 100% 0, 100% 76.22%, 46% 76.22%, 46% 75.95%, 0 75.95%);
   mix-blend-mode: multiply;
 }
 
-/* The row as one marks it with a ruler: a light tint on its own ground, the rule from edge to edge.
-   In the drawing it runs from 152 to 166.25, of 404 across. */
-.rule {
-  --row: calc(848px / 404);
+/* The row as one marks it with a ruler: a light tint on its own ground, and the level line running on under it. */
+.row {
   position: absolute;
-  top: calc(29px + 152 * var(--row));
+  top: calc(var(--level, 100cqw * 383 / 948) + 1px - 14.25 * var(--unit));
   right: 0;
   left: 0;
-  height: calc(14.25 * var(--row) + 2px);
-  border-bottom: 2px solid var(--accent);
-  background: linear-gradient(color-mix(in srgb, var(--accent) 17%, transparent) 0 0) center / calc(376 * var(--row)) 100% no-repeat;
+  height: calc(14.25 * var(--unit));
+  border-bottom: var(--stroke, 1px) solid var(--pencil);
+  background: linear-gradient(var(--row) 0 0) center / calc(332 * var(--unit) + 1px) 100% no-repeat;
   mix-blend-mode: multiply;
 }
 
-.phone > .rule {
-  --row: calc(100cqi / 233);
+.phone.sheet {
+  --unit: calc(100cqw / 233);
+  height: calc(100cqw * 396 / 350);
 }
 
-/* Each width keeps its own drawing; the other is never laid out nor fetched. */
-@media (min-width: 1064px) {
+.phone.sheet > img {
+  top: 0;
+  left: 0;
+  width: 100cqw;
+}
+
+.phone > .row {
+  top: calc(152 * var(--unit));
+  background-size: calc(221 * var(--unit)) 100%;
+}
+
+/* ---- The last state: the address is the search, and the ruled lines leave from it ---- */
+
+/* In a small window the field gives way, so the address keeps clear of the dots. */
+.last .bar { grid-template-columns: minmax(0, 1fr) clamp(216px, 100% - 488px, 300px) minmax(0, 1fr); }
+
+.last .dots { grid-area: 1 / 1; }
+
+.ask {
+  display: contents;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.ask > span {
+  grid-area: 1 / 1;
+  justify-self: end;
+  padding: 1px 8px 0 0;
+}
+
+.ask > div { grid-area: 1 / 2; }
+
+.next {
+  position: absolute;
+  top: 72px;
+  right: 0;
+  left: 0;
+  margin: 0;
+  text-align: center;
+}
+
+.next button {
+  padding: 4px 18px;
+  border: 0;
+  background: var(--water);
+  color: var(--ink);
+  cursor: text;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 44px;
+}
+
+/* ---- Each width keeps its own drawing; the other is never laid out nor fetched ---- */
+
+@media (min-width: 700px) {
   .whenPhone { display: none; }
-  .page .phone.phone.phone { display: none; }
+  .window .phone.phone.phone { display: none; }
 }
 
-@media (max-width: 1063px) {
+@media (max-width: 699px) {
   .whenWide { display: none; }
-  .page .wide.wide.wide { display: none; }
+  .window .wide.wide.wide { display: none; }
 }
 
 /* ---- The site's theme: the system's, unless the reader has set one ---- */
@@ -241,98 +237,182 @@
 @media (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .page .light { display: none; }
   :global(:root:not([data-theme='light']):not(.light)) .page .dark { display: block; }
-  :global(:root:not([data-theme='light']):not(.light)) .filed { --sheet: #ece6da; }
+
+  :global(:root:not([data-theme='light']):not(.light)) .story {
+    --mark: #e0b266;
+    --rule: #c99a48;
+    --net: 0.13;
+    --half: 0.3;
+    --main: 0.42;
+    --sheet: #ece6da;
+    --water: #080d14;
+    --row: rgb(201 154 72 / 0.3);
+    --pencil: #9a6a17;
+    --stroke: 2px;
+  }
 }
 
 :global(:root:is([data-theme='dark'], .dark)) .page .light { display: none; }
 :global(:root:is([data-theme='dark'], .dark)) .page .dark { display: block; }
-:global(:root:is([data-theme='dark'], .dark)) .filed { --sheet: #ece6da; }
 
-/* ---- The window stands still ---- */
+:global(:root:is([data-theme='dark'], .dark)) .story {
+  --mark: #e0b266;
+  --rule: #c99a48;
+  --net: 0.13;
+  --half: 0.3;
+  --main: 0.42;
+  --sheet: #ece6da;
+  --water: #080d14;
+  --row: rgb(201 154 72 / 0.3);
+  --pencil: #9a6a17;
+  --stroke: 2px;
+}
 
-@media (min-width: 1064px) and (min-height: 740px) and (prefers-reduced-motion: no-preference) {
+/* ---- In the flow: the window, and its captions under it ---- */
+
+.stage { padding: 56px 24px; }
+
+.stage > * {
+  max-width: clamp(700px, (100svh - 150px) * 1.2376, 950px);
+  margin-inline: auto;
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 14px;
+}
+
+/* ---- The window stands still, clear of the site's bar when that comes back ---- */
+
+@media (min-width: 1200px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
   .state {
-    height: 100svh;
+    height: 170svh;
     overflow: visible;
     clip-path: inset(0);
   }
 
   .stage {
+    --page: min(950px, (100svh - 155px) * 1.2376, 100vw - 444px);
+    --level: calc(var(--page) * 383 / 948);
+    --top: max(76px, (100svh - var(--page) * 766 / 948 - 47px) / 2);
     position: fixed;
     inset: 0;
-    align-content: center;
-    padding: 0 24px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(var(--page) + 2px) minmax(0, 1fr);
+    align-content: start;
+    padding: var(--top) 0 0;
   }
-}
 
-/* The same window, smaller, on a lower screen. */
-@media (min-width: 1064px) and (max-height: 859px) and (prefers-reduced-motion: no-preference) {
-  .figure { zoom: 0.9; }
-}
-
-@media (min-width: 1064px) and (max-height: 789px) and (prefers-reduced-motion: no-preference) {
-  .figure { zoom: 0.84; }
-}
-
-/* A tall screen has room for a larger window. */
-@media (min-width: 1400px) and (min-height: 1040px) {
-  .figure { zoom: 1.2; }
-}
-
-/* ---- The phone: four windows one after another, each with its own drawing ---- */
-
-@media (max-width: 1063px) {
-  .stage { padding: 56px 20px; }
-
-  .figure {
+  .window {
+    grid-area: 1 / 2;
     width: 100%;
-    max-width: 560px;
-  }
-
-  /* The address starts beside the dots: centred, the long ones would run into them. */
-  .bar { grid-template-columns: 70px minmax(0, 1fr); }
-  .path { display: none; }
-  .ground { display: none; }
-
-  .caption {
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .caption > span { align-self: flex-start; }
-
-  .sheet {
-    container-type: inline-size;
-    height: auto;
-    aspect-ratio: 350 / 396;
-  }
-
-  .sheet > img {
+    max-width: none;
     margin: 0;
+  }
+
+  .caption { display: contents; }
+
+  .caption > span {
+    grid-row: 1;
+    align-self: start;
+    max-width: none;
+    margin-top: calc(46px + var(--level));
+    padding-top: 13px;
+    border-top: 1px solid var(--mark);
+    text-wrap: balance;
+  }
+
+  .caption > span:first-child {
+    grid-column: 1;
+    padding-right: 12px;
+    padding-left: max(24px, 50vw - 676px);
+  }
+
+  .caption > span:last-child {
+    grid-column: 3;
+    padding-right: max(24px, 50vw - 676px);
+    padding-left: 12px;
+    text-align: right;
+  }
+
+  .state.last {
+    height: auto;
     clip-path: none;
   }
 
-  .phone > .rule {
-    top: calc(152 * var(--row));
-    background-size: calc(221 * var(--row)) 100%;
+  .last .stage {
+    --water-height: clamp(250px, 100svh - 490px, 420px);
+    position: static;
+    padding-bottom: 56px;
+  }
+}
+
+/* With less motion the field gives up its stage and leaves no room for the first screen; the windows start below it. */
+@media (prefers-reduced-motion: reduce) {
+  .story { margin-top: 100svh; }
+}
+
+/* On whole pixels the level line meets itself at the window's edge. */
+@supports (width: round(down, 1px, 1px)) {
+  @media (min-width: 1200px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+    .stage {
+      --page: round(down, min(950px, (100svh - 155px) * 1.2376, 100vw - 444px), 2px);
+      --level: round(nearest, var(--page) * 383 / 948, 1px);
+      --top: round(down, max(76px, (100svh - var(--page) * 766 / 948 - 47px) / 2), 1px);
+    }
+  }
+}
+
+/* ---- The phone ---- */
+
+@media (max-width: 699px) {
+  .stage { padding: 28px 20px; }
+
+  /* The address starts beside the dots: centred, the long ones would run into them. */
+  .bar { grid-template-columns: 70px minmax(0, 1fr); }
+  .end { display: none; }
+
+  .caption {
+    gap: 16px;
+    margin-top: 12px;
   }
 
-  .page .light,
-  .page .dark,
-  .sheet > img {
-    width: 100%;
-    height: auto;
+  .caption > span:first-child { text-wrap: balance; }
+
+  .caption > span:last-child {
+    flex: none;
+    text-align: right;
+  }
+
+  .last .stage { padding-bottom: 56px; }
+  .last .bar { grid-template-columns: 70px auto minmax(0, 1fr); }
+  .ask > span { grid-area: 1 / 2; }
+  .ask > div { grid-area: 1 / 3; }
+
+  .ask > span {
+    padding-right: 7px;
+    font-size: 14px;
+  }
+
+  .next { top: 56px; }
+
+  .next button {
+    padding: 2px 12px;
+    font-size: 24px;
+    line-height: 32px;
   }
 }
 
 /* The narrowest phones keep the whole address and give up the dots. */
 @media (max-width: 379px) {
+  .bar,
+  .last .bar { padding-left: 14px; }
+  .bar { grid-template-columns: minmax(0, 1fr); }
+  .last .bar { grid-template-columns: auto minmax(0, 1fr); }
   .dots { display: none; }
-
-  .bar {
-    grid-template-columns: minmax(0, 1fr);
-    padding-left: 14px;
-  }
-
+  .ask > span { grid-area: 1 / 1; }
+  .ask > div { grid-area: 1 / 2; }
   .address { font-size: 13px; }
 }

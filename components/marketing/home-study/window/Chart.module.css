@@ -1,0 +1,51 @@
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--font-body);
+}
+
+/* On a low screen the open water is shorter, so its address, its lower edge and the footer all stand in one view. */
+.sheet { height: var(--water-height, auto); }
+
+.chart path { fill: none; }
+
+.water { fill: var(--water); }
+.chart .land { fill: var(--paper); }
+
+.ruled { stroke: var(--rule); }
+.net { stroke-opacity: var(--net); }
+.half { stroke-opacity: var(--half); }
+.main { stroke-opacity: var(--main); }
+.level { stroke: var(--mark); shape-rendering: crispEdges; }
+
+.coast {
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.chart text {
+  fill: var(--ink);
+  stroke: var(--paper);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Names written on the water take the water's ground. */
+.chart .afloat text { stroke: var(--water); }
+
+.lead {
+  stroke: var(--ink);
+  stroke-opacity: 0.6;
+}
+
+.office { fill: var(--ink); }
+
+.chart .apple {
+  fill: var(--mark);
+  stroke-width: 9px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}

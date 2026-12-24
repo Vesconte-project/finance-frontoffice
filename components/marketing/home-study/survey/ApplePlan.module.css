@@ -1,17 +1,22 @@
+/* --u, the length of one unit of the plans, comes from the section round them. */
 .plan {
   position: relative;
+  left: 50%;
   overflow: hidden;
+  transform: translateX(-50%);
 }
 
 .desk {
-  --level: calc(100% * 372 / 894);
-  aspect-ratio: 1440 / 894;
+  --level: calc(100% * 372 / 856);
+  width: calc(1920 * var(--u));
+  height: calc(856 * var(--u));
 }
 
 .phone {
-  --level: calc(100% * 214 / 478);
+  --level: calc(100% * 188 / 502);
   display: none;
-  aspect-ratio: 390 / 478;
+  width: calc(640 * var(--u));
+  height: calc(502 * var(--u));
 }
 
 .plan > * {
@@ -25,37 +30,62 @@
 .plan > .drawing { bottom: 0; height: calc(100% - var(--level)); }
 .plan > .figures { top: 0; height: 100%; }
 
-.line {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
-}
-
-.shore {
+.figures {
   fill: var(--text);
   font-family: var(--font-body);
-  font-size: 14.5px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
-.shore line { stroke: var(--text); }
-.year { fill: var(--text-muted); }
+.figures line { stroke: var(--text); }
+.year { fill: var(--text-muted); color: var(--text-muted); }
 
 .great {
   fill: var(--accent);
   font-family: var(--font-display);
-  font-size: 60px;
+  font-size: 65px;
   font-weight: 500;
   letter-spacing: -0.03em;
 }
 
-.what {
-  fill: var(--text);
-  font-size: 14px;
+.what { font-size: 14.4px; }
+.inTwo,
+.last { display: none; }
+
+/* The plan at three quarters: its letters grow, so they stay at 12px or more. */
+@media (min-width: 960px) and (max-width: 1179px) {
+  .desk .figures,
+  .desk .what { font-size: 17.8px; }
+
+  .inOne { display: none; }
+  .inTwo { display: inline; }
 }
 
-@media (max-width: 1079px) {
+@media (max-width: 959px) {
   .desk { display: none; }
   .phone { display: block; }
-  .shore { font-size: 12px; }
+  .phone .figures { font-size: 13.2px; }
+
+  .last {
+    display: block;
+    width: calc(350 * var(--u));
+    margin: 0 auto;
+    padding: 18px 16px 4px 0;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  .last .year { display: block; font-size: 14px; line-height: 20px; }
+
+  .last strong {
+    display: block;
+    margin-left: -3px;
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 64px;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 66px;
+  }
 }

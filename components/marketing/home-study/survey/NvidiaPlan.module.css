@@ -1,0 +1,124 @@
+/*
+ * The window is never shown smaller than the page it photographs, so its text stays readable; the paper takes what the
+ * window leaves of the row. Both hang from the level of the line.
+ */
+.plan {
+  --level: calc(690 * var(--u));
+  --window: max(348 * var(--u), 348px);
+  --paper: calc(808 * var(--u) - var(--window));
+  position: relative;
+  left: 50%;
+  width: calc(1920 * var(--u));
+  height: calc(856 * var(--u));
+  overflow: hidden;
+  transform: translateX(-50%);
+}
+
+.plan > *,
+.ground > * { position: absolute; }
+
+.ground {
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.drawing,
+.line {
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: calc(936 * var(--u));
+}
+
+/* The cut is the roof's own seam, carried on to the foot of the picture. */
+.photograph {
+  top: 0;
+  left: 0;
+  width: calc(1070 * var(--u));
+  max-width: none;
+  height: calc(936 * var(--u));
+  clip-path: polygon(0 0, calc(1049.18 * var(--u)) 0, calc(507.81 * var(--u)) 100%, 0 100%);
+}
+
+.paper {
+  top: calc(var(--level) - .4625 * var(--paper));
+  left: calc((960 - 156) * var(--u));
+  width: var(--paper);
+  background: #FFFFFF;
+}
+
+.paper img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Its bar keeps its height, so the page hangs from the line, which meets it at the height of the number. */
+.plan > .window {
+  position: absolute;
+  top: calc(var(--level) - .934 * (var(--window) - 2px) - 37px);
+  left: calc((960 + 676) * var(--u) - var(--window));
+  width: var(--window);
+  max-width: none;
+}
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.toWindow { display: none; }
+
+@media (min-width: 960px) {
+  .plan .onPhone { display: none; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .paper { background: #ECE6DA; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .paper { background: #ECE6DA; }
+
+/* No room for both: the picture is a little deeper and the line goes straight to the window. */
+@media (max-width: 1179px) {
+  .plan {
+    --level: calc(880 * var(--u));
+    --window: min(348px, 484 * var(--u));
+    height: calc(936 * var(--u));
+  }
+
+  .paper,
+  .throughPaper { display: none; }
+
+  .toWindow { display: inline; }
+}
+
+/* The seam ends on the window's corner; photograph and streets go on beside it to the foot of the section. */
+@media (max-width: 959px) {
+  .plan {
+    width: calc(640 * var(--u));
+    height: calc(694 * var(--u) + 65px);
+  }
+
+  .plan .onDesk { display: none; }
+
+  .drawing,
+  .line { height: calc(780 * var(--u)); }
+
+  .photograph {
+    width: calc(380 * var(--u));
+    height: calc(600 * var(--u));
+    clip-path: polygon(0 0, calc(345.09 * var(--u)) 0, calc(-1.93 * var(--u)) 100%, 0 100%);
+  }
+
+  .plan > .window {
+    top: calc(336 * var(--u));
+    left: calc(145 * var(--u));
+    width: calc(350 * var(--u));
+    border-top-left-radius: 0;
+  }
+}

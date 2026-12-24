@@ -1,0 +1,75 @@
+/* A white field in the bar, on the ground of the first screen's search. */
+.field {
+  align-self: stretch;
+  position: static;
+  border-right: 1px solid var(--edge);
+  border-bottom: 2px solid var(--mark);
+  border-left: 1px solid var(--edge);
+  background: var(--field);
+  cursor: text;
+}
+
+.field > div {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.field > div > :first-child { flex: 1; }
+.field :global(.ticker-search__root) { height: 100%; }
+
+.glass {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 13px;
+  fill: none;
+  stroke: var(--ink);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+/* The list measures itself against the window, not the field. */
+.field :global(.ticker-search__root) { position: static; }
+.field :global(.ticker-search__icon) { display: none; }
+
+.field:focus-visible { outline: none; }
+
+.field :global(.ticker-search__root .ticker-search__input) {
+  width: 100%;
+  height: 100%;
+  padding: 2px 0 0 14px;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  caret-color: var(--mark);
+  font-size: 16px;
+}
+
+.field :global(.ticker-search__root .ticker-search__input::placeholder) {
+  color: var(--quiet);
+  opacity: 1;
+}
+
+.field :global(.ticker-search__panel) {
+  top: 45px;
+  right: 0;
+  left: 0;
+  margin: 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: var(--field);
+}
+
+.field :global(.ticker-search__panel[data-open='false']) { visibility: hidden; }
+
+.field :global(.ticker-search__option) { min-height: 58px; }
+
+@media (max-width: 699px) {
+  .field { border-right: 0; }
+  .field :global(.ticker-search__root .ticker-search__input) { padding-left: 10px; }
+  .glass { margin-right: 11px; }
+}
