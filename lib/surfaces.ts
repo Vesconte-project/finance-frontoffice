@@ -92,6 +92,7 @@ export const PAGE_SURFACES = {
 
   // The reader's own pages.
   '/account/[[...rest]]': 'account',
+  '/account/closing': 'account',
   '/dashboard': 'redirect',
   '/dashboard/ai-research/[id]': 'redirect',
   '/dashboard/alerts': 'redirect',
@@ -125,6 +126,7 @@ export const PAGE_SURFACES = {
 
   // Design review.
   '/qa/account': 'preview',
+  '/qa/account/closing': 'preview',
   '/qa/account/house/[[...section]]': 'preview',
   '/qa/instruments': 'preview',
   '/qa/instruments/charts-a': 'preview',

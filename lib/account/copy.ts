@@ -33,7 +33,7 @@ export const ACCOUNT_COPY = {
   },
 
   /** Said aloud when a block that did not load is read again and arrives. One that fails again says its own title. */
-  loaded: { plan: 'Plan loaded', devices: 'Devices loaded', watchlist: 'Watchlist loaded', apps: 'AI apps loaded', keys: 'API keys loaded' },
+  loaded: { plan: 'Plan loaded', devices: 'Devices loaded', watchlist: 'Watchlist loaded', deletion: 'Delete account loaded', apps: 'AI apps loaded', keys: 'API keys loaded' },
 
   /** Under a form that did not go through. The reader's change is still in the form. */
   failed: 'It didn’t go through. Try again.',
@@ -164,6 +164,56 @@ export const ACCOUNT_COPY = {
     confirmed: 'Billing last confirmed {day}',
   },
 
+  /** The end of the account: the row's verb, the one dialog that asks, and what stops it. */
+  deletion: {
+    open: 'Delete',
+    /** Read after the verb. */
+    about: 'account',
+    /** Said aloud when it is read again and fails again. */
+    notLoaded: 'Delete account didn’t load',
+    title: 'Delete your account',
+    line: 'It closes now. For 30 days you can sign in and keep it. After that your sign-in, watchlist and saved research are deleted.',
+    /** The same for an account the Model Lab is open to. */
+    lineLab: 'It closes now, and a model still running stops for good. For 30 days you can sign in and keep it. After that your sign-in and everything you saved or made here are deleted: watchlist, alerts, research and models.',
+    /** Folded under the question: what is not deleted with the account, and why. */
+    keeps: 'What is not deleted',
+    kept: [
+      { key: 'usage', label: 'Usage', line: 'How much your runs used, by account number, so our totals add up.', lab: true },
+      { key: 'models', label: 'Models', line: 'How many you kept, without your name, so our count stays right.', lab: true },
+      { key: 'team', label: 'Our team', line: 'What it did on your account, by date and account number, as a record of its work.' },
+      { key: 'request', label: 'This request', line: 'Its dates, your account number and the day you opened the account, as proof that it was done.' },
+      { key: 'backups', label: 'Backups', line: 'A copy for up to 12 months. If an old backup is ever restored, your account is deleted again.' },
+      { key: 'browser', label: 'This browser', line: 'Your theme, recent searches and Atlas notes. Clear this site’s data in your browser to remove them.' },
+    ] as ReadonlyArray<Readonly<{ key: string; label: string; line: string; lab?: true }>>,
+    go: 'Delete account',
+    /** The account closes now and is deleted later, so "Deleting" would be false. */
+    going: 'Closing',
+    stay: 'Cancel',
+    /** In its place once a refusal leaves nothing to press again. */
+    close: 'Close',
+    /** The backend's reasons. Where the reader can do nothing alone, support can: the address is a link. */
+    refusals: {
+      team_member: 'Another administrator has to remove your access to our internal tools first.',
+      organization: 'Some of your work belongs to an organization’s account, so write to {email} to delete yours.',
+      billing_record: 'You have billing records with us, so write to {email} to have the account deleted.',
+    },
+    locked: 'Our team locked your account, so write to {email}.',
+    tooOften: 'You asked five times today, so try again tomorrow.',
+    /** Neither the answer nor the account could be read. Keeping the account says the same. */
+    unknown: 'The answer didn’t arrive, so it may have gone through. Reload this page to see.',
+  },
+
+  /** The page of an account that is closed and waits to be deleted (`/account/closing`). */
+  closing: {
+    tab: 'Your account',
+    waiting: { title: 'Your account is closed', after: 'It will be deleted after', due: 'It can be deleted at any moment.', still: 'Everything you saved is still here.' },
+    keep: 'Keep my account',
+    kept: { title: 'Your account is back', open: 'Open my account' },
+    erasing: { title: 'Deleting your account', line: 'This can’t be stopped now.' },
+    locked: { title: 'Your account is locked', line: 'Our team locked it. Write to {email}.' },
+    loading: 'Loading your account',
+  },
+
   /** The two AI blocks. Different things with different names: the reader's app reads Vesconte; the reader's key pays for answers inside it. */
   ai: {
     app: {
@@ -216,7 +266,7 @@ export const ACCOUNT_COPY = {
   },
 } as const
 
-/** "A copy of my data", as an email to support: nothing downloads. The deletion request's words are in `lib/state-copy.ts`. */
+/** "A copy of my data", as an email to support: nothing downloads. The words of the email that asks for the end of the account are in `lib/state-copy.ts`. */
 export const ACCOUNT_DATA_COPY = {
   title: 'A copy of my data',
   action: 'Request my data',

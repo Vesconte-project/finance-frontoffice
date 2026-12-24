@@ -1,5 +1,6 @@
 import { emailProblem, findEmail, keyOwner, keyProblem, passwordProblem, photoProblem, providerName } from '../../../../lib/account/facts'
 import type { AccountActions, AccountEmail, AccountModel, ActionField, ActionRefusal, ActionResult, AddEmailResult, AiConnection, AiKey, Read } from '../../../../lib/account/model'
+import { askToDelete } from '../../../../lib/account/removals'
 import { accountSample, SAMPLE_GOOGLE, SAMPLE_NOW, SAMPLE_RETRY, type AccountState } from '../../../../lib/qa/account-sample'
 
 /*
@@ -12,10 +13,42 @@ import { accountSample, SAMPLE_GOOGLE, SAMPLE_NOW, SAMPLE_RETRY, type AccountSta
 export const SAMPLE_CODE = '424242'
 
 /** `?fail=1`, `?fail=limited` and `?fail=cancelled`: every action gives this answer and changes nothing. */
-export type ForcedAnswer = 'failed' | 'limited' | 'cancelled'
+type EveryAnswer = 'failed' | 'limited' | 'cancelled'
+
+/*
+ * What the backend answers to the one ask that ends the account (finance-backend `app/removals/api.py`),
+ * and what the site's own route passes on. Each has its `?fail=`; the other actions work. `null` is a lost connection.
+ */
+const refusal = (status: number, body: unknown, retryAfter?: number) => () =>
+  Response.json(body, { status, headers: retryAfter ? { 'Retry-After': String(retryAfter) } : {} })
+const DELETION_ANSWERS = {
+  team: refusal(409, { detail: { reason: 'team_member' } }),
+  organization: refusal(409, { detail: { reason: 'organization' } }),
+  billing: refusal(409, { detail: { reason: 'billing_record' } }),
+  locked: refusal(403, { detail: 'Account access is unavailable' }),
+  five: refusal(429, { error: 'Too many' }, 86_400),
+  unknown: null,
+} as const
+
+/** `GET /v1/me`, which says what became of an ask whose own answer was lost. */
+const accountIs = (status: 'active' | 'closing') => Response.json({ accounts: [{ type: 'personal', status }] })
+
+/** What "Keep my account" and the read after it answer in `/qa/account/closing`, by its `?fail=`. */
+export function keepingAnswer(path: string, fail: string | null): Response {
+  if (path.endsWith('/me') && fail !== 'unknown') return accountIs('closing')
+  if (fail === 'erasing') return refusal(409, { detail: { reason: 'erasing' } })()
+  if (fail === 'locked') return DELETION_ANSWERS.locked()
+  return fail ? new Response(null, { status: 502 }) : Response.json({ state: 'undone' })
+}
+
+type DeletionAnswer = keyof typeof DELETION_ANSWERS
+const isDeletionAnswer = (value: string): value is DeletionAnswer => Object.hasOwn(DELETION_ANSWERS, value)
+
+export type ForcedAnswer = EveryAnswer | DeletionAnswer
 export function forcedAnswer(value: string | undefined): ForcedAnswer | null {
   if (value === '1') return 'failed'
-  return value === 'limited' || value === 'cancelled' ? value : null
+  if (value === undefined) return null
+  return value === 'limited' || value === 'cancelled' || isDeletionAnswer(value) ? value : null
 }
 
 export type FakeAccount = Readonly<{
@@ -38,7 +71,8 @@ const KEY_PREFIX = { anthropic: 'sk-ant-', openai: 'sk-', xai: 'xai-' } as const
 const values = <T>(read: Read<readonly T[]>): readonly T[] => (read.status === 'ready' ? read.value : [])
 
 export function fakeAccount(state: AccountState, options: Readonly<{ forced?: ForcedAnswer | null; delayMs?: number }> = {}): FakeAccount {
-  const { forced = null, delayMs = 600 } = options
+  const { forced: asked = null, delayMs = 600 } = options
+  const forced: EveryAnswer | null = asked === null || isDeletionAnswer(asked) ? null : asked
   const listeners = new Set<() => void>()
   let model = accountSample(state)
   let added = 0
@@ -77,11 +111,13 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
   const readServer = () => {
     const plan = model.plan.status === 'failed'
     const watchlist = model.work.watchlist.status === 'failed'
-    if (!plan && !watchlist) return
-    const setReads = (planRead: AccountModel['plan'], watchlistRead: AccountModel['work']['watchlist']) =>
-      change({ ...(plan ? { plan: planRead } : {}), ...(watchlist ? { work: { watchlist: watchlistRead } } : {}) })
-    setReads({ status: 'loading' }, { status: 'loading' })
-    void wait().then(() => (forced ? setReads({ status: 'failed' }, { status: 'failed' }) : setReads(SAMPLE_RETRY.plan, SAMPLE_RETRY.watchlist)))
+    const deletion = model.deletion.status === 'failed'
+    if (!plan && !watchlist && !deletion) return
+    const setReads = (read: Pick<typeof SAMPLE_RETRY, 'plan' | 'watchlist' | 'deletion'>) =>
+      change({ ...(plan ? { plan: read.plan } : {}), ...(watchlist ? { work: { watchlist: read.watchlist } } : {}), ...(deletion ? { deletion: read.deletion } : {}) })
+    const all = (status: 'loading' | 'failed') => setReads({ plan: { status }, watchlist: { status }, deletion: { status } })
+    all('loading')
+    void wait().then(() => (forced ? all('failed') : setReads(SAMPLE_RETRY)))
   }
 
   const actions: AccountActions = {
@@ -165,9 +201,10 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
       change({ devices: { status: 'loading' } })
       void wait().then(() => change({ devices: forced ? { status: 'failed' } : SAMPLE_RETRY.devices }))
     },
-    // The product reads the plan and the watchlist again in one request, whichever asked.
+    // The product reads all three again in one request, whichever asked.
     retryPlan: () => readServer(),
     retryWatchlist: () => readServer(),
+    retryDeletion: () => readServer(),
     retryAi: () => {
       if (model.ai.status !== 'ready') return
       const apps = model.ai.connections.status === 'failed'
@@ -199,6 +236,25 @@ export function fakeAccount(state: AccountState, options: Readonly<{ forced?: Fo
       return setKeys((keys) => [...keys.filter((other) => other.provider !== provider), saved])
     }),
     removeKey: (provider) => answer(() => setKeys((keys) => keys.filter((key) => key.provider !== provider))),
+
+    // The product's own ask over a made-up answer, so every sentence in the dialog is the one the product would say.
+    deleteAccount: () => askToDelete({
+      fetcher: async (_path, init) => {
+        await wait()
+        const lost = asked === 'unknown'
+        if (lost) throw new TypeError('The connection was lost')
+        if (init?.method !== 'POST') return accountIs('active')
+        if (asked !== null && isDeletionAnswer(asked)) return DELETION_ANSWERS[asked]?.() ?? new Response(null, { status: 500 })
+        if (forced === 'limited') return refusal(429, {}, 30)()
+        return forced ? new Response(null, { status: 422 }) : Response.json({}, { status: 201 })
+      },
+      recheck: async (change) => {
+        if (forced !== 'cancelled') return change()
+        await wait()
+        throw { code: 'reverification_cancelled' }
+      },
+      freshToken: async () => null,
+    }),
   }
 
   return {
