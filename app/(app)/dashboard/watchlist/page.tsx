@@ -8,9 +8,9 @@ import WatchlistProfiles from '@/components/dashboard/WatchlistProfiles'
 import Watchlist from '@/components/watched/Watchlist'
 import styles from '@/components/dashboard/Personal.module.css'
 import { getViewerUserId } from '@/lib/auth'
+import { figuresAreOpen } from '@/lib/figures-open'
 import { getSavedCompanies } from '@/lib/saved-companies'
 import { stateCopy } from '@/lib/state-copy'
-import { surfaceAccess } from '@/lib/surface-access'
 import { getWatchlistWorkspace, type WatchlistWorkspace } from '@/lib/watchlist-workspace'
 
 export const metadata = { title: 'Watchlist' }
@@ -39,9 +39,9 @@ export default async function WatchlistPage() {
     )
   }
 
-  // What opens /companies opens its figures here too. Closed, or an answer that cannot be read, keeps the list below.
-  const [figures, saved] = await Promise.all([surfaceAccess('/companies'), getSavedCompanies().catch(() => null)])
-  if (figures.state === 'open') return saved ? <Watchlist {...saved} /> : <ListFailed />
+  // What opens /companies opens its figures here too; until then the list below stays.
+  const [isOpen, saved] = await Promise.all([figuresAreOpen(), getSavedCompanies().catch(() => null)])
+  if (isOpen) return saved ? <Watchlist {...saved} /> : <ListFailed />
 
   let workspace: WatchlistWorkspace
   try {

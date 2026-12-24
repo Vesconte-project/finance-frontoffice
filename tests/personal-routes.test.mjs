@@ -17,7 +17,7 @@ function load(file, imports, env, fetch) {
   }).outputText
   const exports = {}
   runInNewContext(code, { exports, process: { env }, fetch, AbortSignal, TextEncoder, TextDecoder,
-    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError,
+    URL, URLSearchParams, Response, Request, Headers, ReadableStream, Date, SyntaxError, setTimeout, clearTimeout,
     require(name) { assert.ok(Object.hasOwn(imports, name), `Unexpected import: ${name}`); return imports[name] },
   }, { filename: file })
   return exports
@@ -124,15 +124,15 @@ function setup(options = {}) {
   const drawn = word => ({ __esModule: true, default: props => { shown.push(props); return word } })
   const lists = { 'server-only': {}, '@/lib/watchlist': watchlist, './watchlist': watchlist, '@/lib/calendar-names': names, './calendar-names': names }
   const watchlistImports = { 'react/jsx-runtime': JSXRuntime, 'next/link': drawn('link'), '@/components/ui/Button': { buttonClass: () => '' },
-    '@/components/ui/RetryButton': drawn('retry'), '@/components/ui/HeaderSearchButton': drawn('search'), '@/components/ui/Skeleton': drawn('old shape'),
+    '@/components/ui/RetryButton': drawn('retry'), '@/components/ui/HeaderSearchButton': drawn('search'),
     '@/components/dashboard/CatalogPrompt': { __esModule: true, default: ({ id }) => id }, '@/components/dashboard/PersonalHead': drawn('scores '),
     '@/components/dashboard/WatchlistProfiles': drawn('roses'), '@/components/watched/Watchlist': drawn('figures'),
-    '@/components/watched/WatchlistSkeleton': drawn('new shape'), '@/components/dashboard/Personal.module.css': { default: {} },
-    '@/components/dashboard/Watchlist.module.css': { default: {} }, '@/lib/auth': auth, '@/lib/surface-access': surface,
+    '@/components/dashboard/Personal.module.css': { default: {} }, '@/lib/auth': auth,
+    '@/lib/figures-open': load('lib/figures-open.ts', { 'server-only': {}, './surface-access': surface }, env, fetch),
     '@/lib/state-copy': { stateCopy: () => ({}) }, '@/lib/saved-companies': load('lib/saved-companies.ts', lists, env, fetch),
     '@/lib/watchlist-workspace': load('lib/watchlist-workspace.ts', { ...lists, '@/lib/scorecard-types': { normalizeScorecard: () => null },
       '@/lib/backend': { BackendDataError: Error, fetchBackendJson: async path => { scorecards.push(path) } } }, env, fetch) }
-  const [watchlistPage, watchlistLoading] = ['page', 'loading'].map(name => load(`app/(app)/dashboard/watchlist/${name}.tsx`, watchlistImports, env, fetch).default)
+  const { default: watchlistPage } = load('app/(app)/dashboard/watchlist/page.tsx', watchlistImports, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
   const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform,
@@ -141,7 +141,7 @@ function setup(options = {}) {
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   return { calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
-    watchlistPage, watchlistLoading, scorecards, shown }
+    watchlistPage, scorecards, shown }
 }
 
 test('watchlist BFF uses the verified active account and sends no owner', async () => {
@@ -741,10 +741,9 @@ test('the page of the companies opens on its own failed state only when the acce
 })
 
 test('the answer that opens the companies opens their figures on the watchlist, and nothing of the scores is read or drawn', async () => {
-  const words = async (options, part = 'watchlistPage') => {
+  const words = async options => {
     const c = setup(options)
-    const page = await c[part]()
-    return { ...c, page: renderToStaticMarkup(page) }
+    return { ...c, page: renderToStaticMarkup(await c.watchlistPage()) }
   }
   const released = releases('companies.figures')
   for (const options of [figuresOpen, { released }, { released, accessReject: 503 }]) {
@@ -754,7 +753,6 @@ test('the answer that opens the companies opens their figures on the watchlist, 
     const [{ list, readAt }] = open.shown
     assert.deepEqual(JSON.parse(JSON.stringify(list)), [{ ticker: 'SYNTH', name: 'SYNTH Inc.' }])
     assert.ok(Number.isFinite(Date.parse(readAt)))
-    assert.equal((await words(options, 'watchlistLoading')).page, 'new shape')
   }
   // Closed, or an answer that cannot be read: the list with its scores, as before.
   const unreadable = [{ accessReject: 503 }, { accessReject: 429 }]
@@ -763,8 +761,24 @@ test('the answer that opens the companies opens their figures on the watchlist, 
     assert.match(closed.page, /^scores .*roses/, JSON.stringify(options))
     assert.doesNotMatch(closed.page, /figures/)
     assert.deepEqual(closed.scorecards, ['/v1/tickers/SYNTH/scorecard'])
-    assert.match((await words(options, 'watchlistLoading')).page, /old shape/)
   }
+})
+
+test('the answer about the figures is asked for beside the list, and one that takes too long was not read', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const c = setup({ released: () => new Promise(() => {}) })
+  let page = null
+  const done = c.watchlistPage().then(drawn => { page = drawn })
+  for (let turn = 0; turn < 5; turn += 1) await new Promise(resolve => setImmediate(resolve))
+  assert.ok(c.calls.some(call => new URL(call.url).pathname === '/v1/watchlist'))
+  assert.equal(page, null)
+  t.mock.timers.tick(3_000)
+  await done
+  assert.match(renderToStaticMarkup(page), /^scores .*roses/)
+  // What stands there meanwhile waits for no answer, and is the same for both.
+  const { default: shape } = load('app/(app)/dashboard/watchlist/loading.tsx', { 'react/jsx-runtime': JSXRuntime,
+    '@/components/ui/Skeleton': { __esModule: true, default: () => 'part ' }, '@/components/dashboard/Personal.module.css': { default: {} } }, {})
+  assert.match(renderToStaticMarkup(shape()), /aria-busy="true".*part/)
 })
 
 test('a watchlist that cannot be read says so in both versions, and an empty one is not a failed one', async () => {

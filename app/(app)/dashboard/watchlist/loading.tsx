@@ -1,34 +1,21 @@
 import Skeleton from '@/components/ui/Skeleton'
-import WatchlistSkeleton from '@/components/watched/WatchlistSkeleton'
 import personal from '@/components/dashboard/Personal.module.css'
-import styles from '@/components/dashboard/Watchlist.module.css'
-import { surfaceAccess } from '@/lib/surface-access'
 
-/** The watchlist's shape while it loads: heading, the sort, then rows with their roses beside the panel. */
-export default async function WatchlistLoading() {
-  // The page's own question (page.tsx): what stands here has the shape of what comes.
-  if ((await surfaceAccess('/companies')).state === 'open') return <WatchlistSkeleton />
+/** The watchlist's shape while it loads, the same for the list with its scores and for the one with its figures: heading, the order, then rows. */
+export default function WatchlistLoading() {
   return (
     <div aria-busy="true" data-watchlist-loading="">
       <div className={personal.head}>
         <Skeleton className="h-9 w-40" />
       </div>
-      <div className={styles.profiles}>
-        <Skeleton className="mb-5 h-10 w-80 max-w-full rounded-full" />
-        <div className={styles.profilesBody}>
-          <div className={styles.listFrame}>
-            <div className={styles.list}>
-              {Array.from({ length: 5 }, (_, index) => (
-                <div key={index} className={styles.row}>
-                  <Skeleton className="size-12 rounded-full [grid-area:rose]" />
-                  <Skeleton className="h-5 w-40 max-w-full [grid-area:id]" />
-                  <Skeleton className="h-4 w-12 justify-self-end [grid-area:date]" />
-                </div>
-              ))}
-            </div>
+      <Skeleton className="mb-5 h-10 w-80 max-w-full rounded-full" />
+      <div className="border-t border-[var(--line)]">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className="flex h-[4.5rem] items-center justify-between gap-6 border-b border-[var(--line-soft)]">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-4 w-14" />
           </div>
-          <Skeleton className="h-80 w-full" />
-        </div>
+        ))}
       </div>
     </div>
   )

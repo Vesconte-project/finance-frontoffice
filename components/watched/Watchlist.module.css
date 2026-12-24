@@ -155,14 +155,6 @@
   margin-top: 13px;
 }
 
-.skeletonRow {
-  display: grid;
-  min-height: 66px;
-  align-items: center;
-  border-bottom: 1px solid var(--line-soft);
-  grid-template-columns: 1fr auto;
-}
-
 .failed {
   margin-top: 22px;
 }
