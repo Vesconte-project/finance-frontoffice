@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import RankingsUniverse from '@/components/picks/RankingsUniverse'
 import LoadingPulse from '@/components/ui/LoadingPulse'
+import type { FiguresRead } from '@/lib/companies/shared-read'
 import { LEDE, LEDE_PHONE, OWN_SHARES } from '@/lib/companies/words'
 import { stateCopy } from '@/lib/state-copy'
 import Board from './Board'
@@ -11,7 +12,7 @@ import FiguresFailed from './FiguresFailed'
 import { useInk } from './ink'
 import Lead from './Lead'
 import { focusPart } from './parts'
-import { useCompanyFigures, type FiguresRead } from './useCompanyFigures'
+import { useCompanyFigures } from './useCompanyFigures'
 import { useScrolled } from './useScrolled'
 import { useSize } from './useSize'
 import styles from './Companies.module.css'
@@ -62,7 +63,7 @@ function Waiting({ read, onRetry }: { read: FiguresRead; onRetry: () => void }) 
         <Lead>{size === 'phone' ? LEDE_PHONE : LEDE}</Lead>
         <p className="sr-only" role="status">{read.status === 'failed' ? stateCopy('companies.failed').title : null}</p>
         <div className={styles.waiting}>
-          {read.status === 'failed' ? <FiguresFailed state="companies.failed" waitMs={read.waitMs} onRetry={onRetry} /> : <LoadingPulse label="Loading companies" />}
+          {read.status === 'failed' ? <FiguresFailed state="companies.failed" againAt={read.againAt} onRetry={onRetry} /> : <LoadingPulse label="Loading companies" />}
         </div>
         <p className={styles.ownShares}>{OWN_SHARES}</p>
       </div>

@@ -16,7 +16,7 @@ function isFiniteNumber(value: number | null): value is number {
 }
 
 function formatCompactPercent(value: number): string {
-  return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
+  return `${value >= 0 ? '+' : '−'}${Math.abs(value).toFixed(2)}%`
 }
 
 function deltaClass(value: number): string {

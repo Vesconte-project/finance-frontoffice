@@ -56,4 +56,9 @@ export const pointedPaint = (ink: Ink): Paint => ({ colour: ink.accent, strength
 /** In an open company: those it is ahead of in the figure's colour, the others behind them. */
 export const aheadPaint = (ink: Ink, slot: Slot): Paint => ({ colour: ink.figure[slot], strength: 1 })
 export const othersPaint = (ink: Ink): Paint => ({ colour: ink.text, strength: ink.dark ? 0.3 : 0.24 })
+/* On a company's own page: those it is higher than wear the accent. Without a value of its own nothing is
+   higher or lower, and the dots step back further. */
+export const lowerPaint = (ink: Ink): Paint => ({ colour: ink.accent, strength: ink.dark ? 0.85 : 0.78 })
+export const higherPaint = (ink: Ink): Paint => ({ colour: ink.text, strength: ink.dark ? 0.32 : 0.27 })
+export const unplacedPaint = (ink: Ink): Paint => ({ colour: ink.text, strength: ink.dark ? 0.17 : 0.14 })
 export const cardPaint = (ink: Ink): Paint => ({ colour: ink.text, strength: ink.dark ? 0.36 : 0.32 })

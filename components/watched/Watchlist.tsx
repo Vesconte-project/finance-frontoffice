@@ -61,7 +61,7 @@ function Filled({ list, readAt }: { list: readonly SavedCompany[]; readAt: strin
         list={list}
         readAt={readAt}
         drawing={drawing}
-        failed={read.status === 'failed' ? { waitMs: read.waitMs, onRetry: askAgain } : null}
+        failed={read.status === 'failed' ? { againAt: read.againAt, onRetry: askAgain } : null}
       />
     </div>
   )

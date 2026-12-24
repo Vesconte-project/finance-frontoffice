@@ -28,7 +28,7 @@ import { askYear } from './watch-api'
 import WatchLead, { PanelButton } from './WatchLead'
 import styles from './Watchlist.module.css'
 
-type Failure = { waitMs: number | null; onRetry: () => void }
+type Failure = { againAt: number | null; onRetry: () => void }
 
 /** The page of a list that has, or had, a company in it. The list stands without its figures: while they are on their way, and when they do not come. */
 export default function WatchPage({ list, readAt, drawing, failed }: {

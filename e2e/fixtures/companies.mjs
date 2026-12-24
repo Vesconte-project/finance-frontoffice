@@ -144,14 +144,18 @@ export function companyFiguresFixture({ figures: offered = 8 } = {}) {
 export const companyTickersFixture = () =>
   COMPANIES.map(({ symbol, name, exchange }) => ({ symbol, name, exchange, hasSignals: false }))
 
-export const isFixtureCompany = (symbol) => COMPANIES.some((company) => company.symbol === symbol)
+/** By the code of either listing. */
+const companyOf = (symbol) => COMPANIES.find((company) => company.symbol === symbol.replace(/\.CO$/, ''))
+export const isFixtureCompany = (symbol) => companyOf(symbol) !== undefined
 
-/** A year of daily closes that ends at the company's price, for the line of its open card. */
-export function companyHistoryFixture(symbol) {
-  const { price } = COMPANIES.find((company) => company.symbol === symbol)
+const YEAR = 365
+
+/** Daily closes that end at the company's price: a year for the line of its open card, more for its own page. */
+export function companyHistoryFixture(symbol, days = YEAR) {
+  const { price } = companyOf(symbol)
   let seed = [...symbol].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7) % 2147483647
   const closes = [price]
-  for (let day = 1; day < 366; day += 1) {
+  for (let day = 1; day <= days; day += 1) {
     seed = (seed * 48271) % 2147483647
     closes.unshift(closes[0] * (1 + (seed / 2147483647 - 0.52) * 0.03))
   }
@@ -161,9 +165,15 @@ export function companyHistoryFixture(symbol) {
     .filter(({ date }) => ![0, 6].includes(new Date(date).getUTCDay()))
 }
 
+/** The bars of the chart on its own page, three years of them unless the page asks for fewer. */
+export const companyOhlcFixture = (symbol, days = 3 * YEAR) =>
+  companyHistoryFixture(symbol, days).map((bar) => ({
+    ...bar, open: bar.close, high: Number((bar.close * 1.01).toFixed(2)), low: Number((bar.close * 0.99).toFixed(2)), volume: 1_000_000,
+  }))
+
 /** The company's summary, in the shape of `base` (a synthetic ticker's). */
 export function companySummaryFixture(symbol, base) {
-  const { name, price } = COMPANIES.find((company) => company.symbol === symbol)
+  const { name, price } = companyOf(symbol)
   const summary = JSON.parse(JSON.stringify(base).replaceAll(JSON.stringify(base.ticker), JSON.stringify(symbol)))
   return { ...summary, quote: { ...summary.quote, name, price: Number(price.toFixed(2)) } }
 }

@@ -538,6 +538,23 @@ export const STATE_COPY = {
     primary: 'Open fundamentals',
     where: 'Company page: the price chart, when the company has no price history',
   },
+  'company.figures.failed': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} figures didn’t load',
+    primary: 'Try again',
+    where: 'Company page: the figures under the price chart, when they cannot be read',
+  },
+  'company.figures.failed.wait': {
+    status: 'error',
+    surface: 'inline',
+    statusLabel: 'Error',
+    title: '{ticker} figures didn’t load',
+    description: 'You can try again {wait}.',
+    primary: 'Try again',
+    where: 'Company page: the figures under the price chart, when the answer says when to ask again',
+  },
   'calendar.failed': {
     status: 'error',
     surface: 'inline',

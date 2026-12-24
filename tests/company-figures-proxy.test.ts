@@ -32,7 +32,7 @@ test('the figures come as the backend answers them, asked once and with nothing 
   assert.deepEqual(asked.map(({ url }) => url), ['https://backend.example.test/v1/screener/figures'])
   assert.equal(response.status, 200)
   assert.equal(await response.text(), body)
-  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+  assert.equal(response.headers.get('cache-control'), 'private, max-age=600', 'the reader’s browser keeps it for ten minutes, whatever the backend says')
 })
 
 test('a refusal the page can act on keeps its status and its wait', async () => {
@@ -40,6 +40,7 @@ test('a refusal the page can act on keeps its status and its wait', async () => 
     const { response } = await ask(async () => new Response('{"detail":"private upstream text"}', { status, headers: { 'retry-after': '30' } }))
     assert.equal(response.status, status)
     assert.equal(response.headers.get('retry-after'), '30')
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
     assert.deepEqual(await response.json(), { error: 'backend_unavailable' })
   }
 })
