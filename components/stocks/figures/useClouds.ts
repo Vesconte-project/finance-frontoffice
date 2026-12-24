@@ -24,12 +24,12 @@ function inSlices<T>(work: Generator<void, T>, onDone: (result: T) => void): () 
 }
 
 /** The clouds of all the figures at the size of the plot `plotRef` is given to, seated around the page's company. */
-export function useClouds(catalogue: Catalogue | null, company: Company | null) {
+export function useClouds(catalogue: Catalogue, company: Company) {
   const [plotRef, box] = useBox()
-  const source = useMemo(() => catalogue && (company ? catalogue.cloudsAround(company) : catalogue.clouds), [catalogue, company])
+  const source = useMemo(() => catalogue.cloudsAround(company), [catalogue, company])
   const [drawn, setDrawn] = useState<(DrawnClouds & { source: typeof source }) | null>(null)
   useEffect(() => {
-    if (!catalogue || !source || !box) return
+    if (!box) return
     return inSlices(source.together(catalogue.keys, box.width, box.height), (clouds) => setDrawn({ source, box, clouds }))
   }, [box, catalogue, source])
   return { plotRef, drawn: drawn?.source === source ? drawn : null }

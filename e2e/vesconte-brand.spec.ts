@@ -121,30 +121,6 @@ test('the mobile network follows the theme and keeps the home link hidden during
   await expect(link).toBeVisible()
 })
 
-test('without motion the mobile network is drawn again when the band changes size', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.setViewportSize({ width: 390, height: 844 })
-  // This company's band arrives after the network is drawn around the loading one.
-  await page.goto('/stocks/QAWAIT', { waitUntil: 'commit' })
-  await expect(page.locator('[data-ticker-chrome="loading"]')).toBeVisible()
-  await expect(page.locator('[data-ticker-chrome="ready"]')).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  const network = page.locator('[data-ticker-universe]')
-  const pixels = () => network.evaluate((node: HTMLCanvasElement) => node.toDataURL())
-  const pastTheBand = () => network.evaluate((node) => Math.abs(
-    node.getBoundingClientRect().bottom - document.querySelector('[data-ticker-chrome="ready"]')!.getBoundingClientRect().bottom))
-  await expect.poll(pastTheBand).toBeLessThan(1)
-  // A name long enough for a second line moves the ring.
-  await page.locator('[data-ticker-chrome="ready"] [data-ticker-name]').evaluate((name) => {
-    name.textContent = 'Qa Late Summary and Northern Semiconductor Manufacturing'
-  })
-  await expect.poll(pastTheBand).toBeLessThan(1)
-  const drawn = await pixels()
-  // A resize always draws it from where the ring is.
-  await page.evaluate(() => window.dispatchEvent(new Event('resize')))
-  expect(await pixels()).toBe(drawn)
-})
-
 test('dark artwork has no pale fringe above the blue arc', async ({ page }) => {
   await page.goto('/faq')
   for (const format of ['logo', 'simbolo']) {

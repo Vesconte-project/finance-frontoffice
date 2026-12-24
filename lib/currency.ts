@@ -67,12 +67,12 @@ export function formatMoney(value: number | null | undefined, currency: string |
   return symbol ? `${symbol}${normalized.value.toFixed(2)}` : `${normalized.value.toFixed(2)} ${code}`
 }
 
-/** Variação assinada na moeda dada (ex. "+€1.20" / "−£0.40"). */
+/** Variação assinada na moeda dada (ex. "+€1.20" / "-£0.40"). */
 export function formatSignedMoney(value: number, currency: string | null | undefined): string
 export function formatSignedMoney(value: number | null | undefined, currency: string | null | undefined): string | null
 export function formatSignedMoney(value: number | null | undefined, currency: string | null | undefined): string | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null
-  const sign = value >= 0 ? '+' : '−'
+  const sign = value >= 0 ? '+' : '-'
   return `${sign}${formatMoney(Math.abs(value), currency) ?? ''}`
 }
 

@@ -79,6 +79,8 @@
 }
 
 .figure {
+  /* The lines kept for a source. */
+  --source: 1.0625rem;
   position: relative;
   display: grid;
   grid-row: span 3;
@@ -151,6 +153,10 @@
   border-radius: 6px;
   content: '';
   pointer-events: none;
+}
+
+.figure[data-figure='priceToSales']:has(.plot:focus-visible)::after {
+  bottom: -1.5rem;
 }
 
 /* The dots leave the line. The browser moves the drawing it has: the page is free meanwhile. */
@@ -260,7 +266,7 @@
 /* ---- What it says ---- */
 .says {
   grid-area: says;
-  overflow: hidden;
+  overflow-x: clip;
   min-width: 0;
 }
 
@@ -274,11 +280,6 @@
 /* Where it stands is said in the weight the ranking and the watchlist say it in; "Same as" and a reason stay lighter. */
 .stand > span > span:first-child {
   font-weight: 500;
-}
-
-/* It takes a price and the sales, so it often has two sources: their line is kept while they load. */
-.figure[data-figure='priceToSales'] .source {
-  min-height: 2.125rem;
 }
 
 /* Two things said together share a line or take one each; the dot between them never starts or ends one. */
@@ -303,10 +304,17 @@
 }
 
 .source {
+  min-height: var(--source);
   color: var(--text-body);
   font-size: 0.75rem;
   letter-spacing: -0.01em;
   line-height: 1.0625rem;
+}
+
+/* It takes a price and the sales, so it often has two sources. The line of the second hangs under the row, which keeps
+   the height it had while loading. One figure at most comes after this one, so nothing stands there. */
+.figure[data-figure='priceToSales'] .source {
+  height: var(--source);
 }
 
 .none {
@@ -329,8 +337,8 @@
   animation: wait 1.6s ease-in-out infinite;
 }
 
-.stand .wait::before {
-  content: none;
+.name .wait {
+  width: 6rem;
 }
 
 .cloud[data-waiting] .plot {
@@ -362,7 +370,8 @@
   }
 }
 
-.failed {
+/* What stands in the place of the figures when there are none to draw. */
+.state {
   margin-top: 0.75rem;
 }
 
@@ -410,6 +419,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'name' 'about' 'cloud' 'says';
     padding-top: 1.25rem;
+    --source: 2.125rem;
   }
 
   .about {
@@ -420,19 +430,15 @@
   .cloud {
     margin-top: 0.25rem;
   }
-
-  .source {
-    min-height: 2.125rem;
-  }
-
-  .figure[data-figure='priceToSales'] .source {
-    min-height: 3.1875rem;
-  }
 }
 
 @container company-figures (max-width: 20.99rem) {
   .list {
     column-gap: 1.25rem;
+  }
+
+  .figure {
+    --source: 3.1875rem;
   }
 }
 
@@ -440,5 +446,10 @@
   .ring,
   .stem {
     border-color: Highlight;
+  }
+
+  /* As the canvas does, the dots of the key keep the colours they explain. */
+  .key [data-dot] {
+    forced-color-adjust: none;
   }
 }
