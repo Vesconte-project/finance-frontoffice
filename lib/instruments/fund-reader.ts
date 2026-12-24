@@ -1,7 +1,8 @@
 import 'server-only'
-import type { DatedFrame, DatedRow, TreemapGroup, TreemapMember } from './charts'
+import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapMember } from './charts'
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
-import type { FundHoldings, FundList, FundMap, FundOverlap, FundOverview, FundRows, FundTable, FundThrough, RelatedFunds } from './fund'
+import type { ColumnItem } from './charts-rows'
+import type { Factor, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds } from './fund'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
 import type { StudyMeasure } from './study'
@@ -40,6 +41,10 @@ export const TIED_FROM = 0.3
 export const AROUND = 18
 /** Rows of a table before the reader asks for more. */
 export const ROWS_FIRST = 100
+/** Companies with a name of their own where the money is followed; the others of a sector stand together. */
+const FOLLOWED = 6
+/** Countries with a name of their own there. */
+const COUNTRIES = 8
 /** Names in the ranking of a date. */
 const RANKED = 15
 /** Years of a bond ladder with a column of their own; later ones stand together. */
@@ -101,11 +106,10 @@ const total: Read<{ count: number; weight: number }> = (value, where) => {
   const raw = object(value, where)
   return { count: count(raw.count, `${where}.count`), weight: number(raw.weight, `${where}.weight`) }
 }
-/** Contracts: how many, how much of the fund they stand for, how many have a size in the fund's currency and how many exchange one currency for another. */
+/** Contracts: how many, and how much of the fund they stand for, null while some have no size. */
 const contracts = (value: unknown, where: string) => {
-  const raw = object(value, where), all = count(raw.count, `${where}.count`)
-  const swapped = each((item, at) => { const one = object(item, at); return maybe(words)(one.boughtCurrency, `${at}.boughtCurrency`) !== null && maybe(words)(one.soldCurrency, `${at}.soldCurrency`) !== null })(raw.rows, `${where}.rows`)
-  return { count: all, share: orNull(number)(raw.amountShare, `${where}.amountShare`), sized: count(raw.amountCount, `${where}.amountCount`), exchange: swapped.filter(Boolean).length }
+  const raw = object(value, where)
+  return { count: count(raw.count, `${where}.count`), share: orNull(number)(raw.amountShare, `${where}.amountShare`) }
 }
 const held = (value: unknown, where: string) => {
   const raw = object(value, where)
@@ -227,7 +231,7 @@ function listOf(raw: Members['list'], held: Members['contracts'], today: string)
     date: raw.date, source: raw.source.code === 'sec_nport' ? 'the fund’s filing' : raw.source.name, url: raw.url?.startsWith('https://') ? raw.url : null,
     old: age > OLD_AFTER_DAYS,
     contracts: held.count > 0 && (held.share === null || held.share >= CONTRACTS_FROM)
-      ? { count: held.count, exchange: held.exchange, share: held.share === null ? null : percent(held.share), unsized: held.count - held.sized, currency: raw.currency ? moneyWords(raw.currency) : null } : null,
+      ? { count: held.count, share: held.share === null ? null : percent(held.share) } : null,
   }
 }
 
@@ -344,17 +348,77 @@ function holdingsOf(members: Members, symbol: string, today: string): FundHoldin
   return { list: listOf(members.list, members.contracts, today), bonds, itemName: bonds ? 'Bond' : 'Holding', ...(issuer === null ? {} : { issuer }), table }
 }
 
+/**
+ * Each $100 in the fund, followed from its largest companies through their sectors to the countries of the filing.
+ * Sectors are left out while too few holdings have one, and companies in a fund of bonds, whose first stage is the
+ * kind of bond. Null when all of it is in one country and there is no sector to tell apart: there is nothing to follow.
+ */
+function riverOf(members: Members, symbol: string, today: string): FundRiver | null {
+  const { holdings } = members, bonds = ofBonds(holdings), groups = owned(holdings), sectors = !bonds && sectorsKnown(holdings)
+  const isShare = (item: Pick<Group, 'kind'>) => !item.kind || SHARES.has(item.kind)
+  const middleOf = (item: Pick<Group, 'kind' | 'sector'>) => (bonds || (sectors && !isShare(item)) ? several(item.kind) : sectors ? item.sector ?? NO_SECTOR : null)
+  const codes = [...new Set(groups.map((item) => item.country))].filter((code) => countryName(code) !== NOT_KNOWN)
+    .sort((a, b) => sumOf(groups, (item) => item.country === b) - sumOf(groups, (item) => item.country === a))
+  const own = new Set(codes.length > COUNTRIES + 1 ? codes.slice(0, COUNTRIES) : codes)
+  const placeOf = (code: string | null) => (code && own.has(code) ? { key: `in:${code}`, name: countryName(code) } : countryName(code) === NOT_KNOWN ? { key: 'in:', name: 'Country not known', kind: 'unknown' as const } : { key: 'in:others', name: 'Other countries', kind: 'rest' as const })
+  const followed = bonds ? [] : holdings.rows.filter((row) => row.weight > 0 && isShare(row)).slice(0, FOLLOWED)
+
+  const nodes = new Map<string, RiverNode>(), flows = new Map<string, RiverFlow>()
+  const send = (weight: number, path: readonly Omit<RiverNode, 'value'>[]) => {
+    const value = percent(weight)
+    // What would be written as nothing is not drawn.
+    if (value < 0.005) return
+    for (const node of path) nodes.set(node.key, { ...node, value: (nodes.get(node.key)?.value ?? 0) + value })
+    const keys = path.map((node) => node.key), id = keys.join('>')
+    flows.set(id, { path: keys, value: (flows.get(id)?.value ?? 0) + value })
+  }
+  const start = { key: 'fund', stage: 'fund', name: symbol.toUpperCase() }
+  const after = (item: Pick<Group, 'kind' | 'country' | 'sector'>) => {
+    const middle = middleOf(item)
+    return [...(middle === null ? [] : [{ key: `of:${middle}`, stage: 'middle', name: middle, ...(middle === NO_SECTOR ? { kind: 'unknown' as const } : {}) }]), { stage: 'country', ...placeOf(item.country) }]
+  }
+  const othersOf = (item: Pick<Group, 'kind' | 'sector'>) => {
+    const middle = middleOf(item)
+    return { key: `rest:${middle ?? ''}`, stage: 'company', kind: 'rest' as const, name: middle === null ? 'Other holdings' : middle === NO_SECTOR ? 'Others' : isShare(item) ? `Other ${middle.toLowerCase()}` : middle }
+  }
+  const inGroup = (row: Position, item: Group) => row.kind === item.kind && row.country === item.country && row.sector === item.sector
+  for (const row of followed) send(row.weight, [start, { key: row.key, stage: 'company', name: fullName(row), href: pageOf(row) }, ...after(row)])
+  for (const item of groups) send(item.weight - weightOf(followed.filter((row) => inGroup(row, item))), [start, ...(bonds ? [] : [othersOf(item)]), ...after(item)])
+
+  const all = [...nodes.values()], middles = all.filter((node) => node.stage === 'middle'), places = all.filter((node) => node.stage === 'country')
+  if (places.length < 2 && (bonds || middles.length < 2)) return null
+  const last = (node: RiverNode) => (node.kind === 'unknown' ? 2 : node.kind === 'rest' ? 1 : 0)
+  const bySize = (a: RiverNode, b: RiverNode) => last(a) - last(b) || b.value - a.value
+  middles.sort(bySize)
+  places.sort(bySize)
+  /** Companies stand in the order of their sectors, so that fewer bands cross. */
+  const sectorAt = (node: RiverNode) => middles.findIndex((middle) => [...flows.values()].some(({ path }) => path.includes(node.key) && path.includes(middle.key)))
+  const companies = all.filter((node) => node.stage === 'company').sort((a, b) => sectorAt(a) - sectorAt(b) || bySize(a, b))
+  const owed = -percent(holdings.owed?.weight ?? 0)
+  return {
+    list: listOf(members.list, members.contracts, today),
+    stages: [
+      { key: 'fund', name: 'Fund' }, ...(bonds ? [] : [{ key: 'company', name: 'Holdings' }]),
+      ...(middles.length ? [{ key: 'middle', name: bonds ? 'Kinds' : 'Sectors' }] : []), { key: 'country', name: COUNTRY },
+    ],
+    nodes: [nodes.get('fund')!, ...companies, ...middles, ...places], flows: [...flows.values()],
+    start: (middles[0] ?? places[0]).key,
+    sectors: bonds ? null : { share: percent(sumOf(groups, (item) => item.sector !== null)), drawn: sectors },
+    owed: owed >= OWED_FROM ? owed : null,
+  }
+}
+
 /** Names one version of one day's list. A source without numbers of its own has only the day. */
 const referenceOf = (list: Members['list']) => list.reference ?? list.date
 
 /* ---------- The answers ---------- */
 
-export type FundMembers = { map: FundMap; holdings: FundHoldings; later: boolean }
+export type FundMembers = { map: FundMap; holdings: FundHoldings; river: FundRiver | null; later: boolean }
 
 /** `/members`: what it holds now. `later` when the map waits for issuers that are still being added up. Null when no list of the fund is held: it then has no page of its own. */
 export function readMembers(payload: unknown, symbol: string, today: string): FundMembers | null {
   const members = membersOf(payload, symbol)
-  return members && members.holdings.count > 0 ? { map: mapOf(members, today), holdings: holdingsOf(members, symbol, today), later: ofBonds(members.holdings) && members.pending.includes('issuers') } : null
+  return members && members.holdings.count > 0 ? { map: mapOf(members, today), holdings: holdingsOf(members, symbol, today), river: riverOf(members, symbol, today), later: ofBonds(members.holdings) && members.pending.includes('issuers') } : null
 }
 
 /** `/members?page=`: more rows of the same list. */
@@ -560,5 +624,94 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
   return {
     band, context,
     study: { series: series.map((item) => ({ ...item, label: 'With payouts' })), unit, ranges, measures, ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
+  }
+}
+
+/** What each fund that others are measured against stands for. One that is not here has its own name. */
+const STANDS_FOR: Readonly<Record<string, string>> = {
+  SPY: 'Large US companies', IWM: 'Smaller US companies', VGK: 'European companies', EWJ: 'Japanese companies', MCHI: 'Chinese companies',
+  TLT: 'Long US government bonds', AGG: 'US bonds', DBC: 'Commodities',
+}
+const WINDOW = { '1Y': '1 year', '3Y': '3 years', '10Y': '10 years' } as const
+const WEEKLY = { kind: 'percent' } as const
+const same = (rows: number): Read<number[]> => (value, where) => { const read = each(number)(value, where); return read.length === rows ? read : refuse(where) }
+/** "to Dec 23": how far a year that is still running goes. */
+const toDay = (date: string) => `to ${formatInstrumentDate(date).replace(/, \d{4}$/, '')}`
+
+/** `/exposure`: how closely it moved with others, and what the exchange rate did to its return. */
+export function readMoves(payload: unknown, symbol: string): FundMoves & { /** Its own prices cannot be counted in that currency. */ missing: boolean } {
+  const raw = object(payload, 'answer')
+  own(raw.instrument, symbol)
+  const traded = orNull(words)(raw.traded, 'traded'), counted = orNull(words)(raw.currency, 'currency') ?? traded
+  const factors = each((value, where): Factor => {
+    const one = object(value, where), fund = head(one.instrument, `${where}.instrument`), name = STANDS_FOR[fund.id] ?? fund.name ?? fund.id
+    const windows = each((item, at) => { const window = object(item, at); return { key: oneOf('1Y', '3Y', '10Y')(window.key, `${at}.key`), tie: number(window.tie, `${at}.tie`), weeks: count(window.weeks, `${at}.weeks`) } })(one.windows, `${where}.windows`)
+    const line = each((item, at) => { const point = object(item, at); return { date: day(point.date, `${at}.date`), value: number(point.tie, `${at}.tie`), low: number(point.low, `${at}.low`), high: number(point.high, `${at}.high`) } })(one.through, `${where}.through`)
+    const weeks = object(one.weeks, `${where}.weeks`), dates = each(day)(weeks.dates, `${where}.weeks.dates`), moves = same(dates.length)
+    if (!windows.length || windows.some((window) => window.weeks > dates.length)) refuse(`${where}.windows`)
+    return {
+      key: fund.id, code: fund.id, name, href: instrumentHref('fund', fund.id), axis: { label: name, unit: WEEKLY, signed: true },
+      link: Object.fromEntries(windows.map(({ key, ...window }) => [key, window])),
+      weeks: { dates, own: moves(weeks.own, `${where}.weeks.own`), other: moves(weeks.other, `${where}.weeks.other`) },
+      through: { series: { key: fund.id, label: 'Correlation', points: line.map(({ date, value }) => ({ date, value })) }, range: line.map(({ date, low, high }) => ({ date, low, high })) },
+    }
+  })(raw.others, 'others')
+  const effects = each((value, where) => {
+    const one = object(value, where), code = words(one.currency, `${where}.currency`)
+    let open: { year: number; to: string } | null = null
+    const columns = each((item, at): ColumnItem => {
+      const year = object(item, at), label = String(count(year.year, `${at}.year`)), to = orNull(day)(year.to, `${at}.to`)
+      if (to) open = { year: Number(label), to }
+      return { key: label, label, values: [number(year.own, `${at}.own`), number(year.effect, `${at}.effect`)], total: number(year.total, `${at}.total`), ...(to ? { open: toDay(to) } : {}) }
+    })(one.years, `${where}.years`)
+    return { key: code, label: `In ${code}`, totalLabel: `Return in ${moneyWords(code)}, with payouts`, columns, open: open as { year: number; to: string } | null }
+  })(raw.effects, 'effects')
+  const windows = Object.entries(WINDOW).map(([key, label]) => ({ key, label })).filter(({ key }) => factors.some((factor) => factor.link[key]))
+  return {
+    missing: orNull(words)(raw.missing, 'missing') !== null,
+    link: factors.length ? { ownAxis: { label: symbol.toUpperCase(), unit: WEEKLY, signed: true }, windows, factors, basis: basisIn(counted) } : null,
+    currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects.find((effect) => effect.open)?.open ?? null, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
+  }
+}
+
+const QUARTERS = ['January to March', 'April to June', 'July to September', 'October to December'] as const
+
+/** `/income`: what one share was paid, and its value with and without that. Null when it never paid, and when what it paid cannot be confirmed or cannot be counted in that currency. */
+export function readIncome(payload: unknown, symbol: string): FundIncome | null {
+  const raw = object(payload, 'answer')
+  own(raw.instrument, symbol)
+  const currency = orNull(words)(raw.currency, 'currency')
+  const years = each((value, where) => {
+    const one = object(value, where), quarters = each(orNull(number))(one.quarters, `${where}.quarters`)
+    if (quarters.length !== QUARTERS.length) refuse(`${where}.quarters`)
+    return { year: count(one.year, `${where}.year`), quarters, total: orNull(number)(one.total, `${where}.total`), to: orNull(day)(one.to, `${where}.to`) }
+  })(raw.years, 'years')
+  const ranges = each((value, where) => {
+    const one = object(value, where), key = oneOf('1Y', '5Y', '10Y', 'All')(one.key, `${where}.key`), from = day(one.from, `${where}.from`), changes = object(one.changes, `${where}.changes`)
+    const line = each((item, at) => { const point = object(item, at); return { date: day(point.date, `${at}.date`), price: number(point.price, `${at}.price`), collected: number(point.collected, `${at}.collected`) } })(one.points, `${where}.points`)
+    if (line.length < 2) refuse(`${where}.points`)
+    const period = key === 'All' ? `since ${from.slice(0, 4)}` : PERIOD[key], said = { unit: 'percent', tone: 'price', period } as const
+    return {
+      key, from,
+      series: [{ key: 'both', label: 'With payouts as cash', points: line.map(({ date, collected }) => ({ date, value: collected })) }, { key: 'price', label: 'Price', points: line.map(({ date, price }) => ({ date, value: price })) }],
+      changes: [{ ...said, series: 'both', value: number(changes.collected, `${where}.changes.collected`), basis: 'with payouts as cash' as const }, { ...said, series: 'price', value: number(changes.price, `${where}.changes.price`), basis: 'price' as const }],
+    }
+  })(raw.ranges, 'ranges')
+  // An amount in a currency nobody knows says nothing.
+  if (!currency || (!years.length && !ranges.length)) return null
+  const paidIn = QUARTERS.map((_, quarter) => years.some((year) => year.quarters[quarter] !== null)), whole = years.filter((year) => year.to === null && year.total !== null).at(-1), open = years.find((year) => year.to !== null && year.total !== null)
+  const columns = (shares: number) => years.map(({ year, quarters, total, to }): ColumnItem => ({
+    key: String(year), label: String(year), values: quarters.filter((_, quarter) => paidIn[quarter]).map((amount) => (amount === null ? null : amount * shares)),
+    missing: total === null ? 'Not confirmed' : 'Nothing paid', ...(total === null ? {} : { total: total * shares }), ...(to ? { open: toDay(to) } : {}),
+  }))
+  return {
+    currency, until: orNull(day)(raw.until, 'until'),
+    yearly: years.length ? {
+      lead: whole ? { share: whole.total!, year: whole.year } : null,
+      sizes: [{ key: 'share', label: '1 share', columns: columns(1) }, { key: 'hundred', label: '100 shares', columns: columns(100) }],
+      series: QUARTERS.map((name) => ({ key: name, name })).filter((_, quarter) => paidIn[quarter]),
+      open: open ? { year: open.year, to: open.to! } : null, unsaid: years.filter((year) => year.total === null).map((year) => year.year),
+    } : null,
+    capital: ranges.length ? { series: ranges.at(-1)!.series, ranges } : null,
   }
 }

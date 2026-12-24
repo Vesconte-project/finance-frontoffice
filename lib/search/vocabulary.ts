@@ -65,8 +65,8 @@ export const SAME_WORD: readonly (readonly string[])[] = [
 export type Topic = { words: readonly string[]; tabs: Partial<Record<InstrumentKind, string>> }
 
 export const TOPICS: Readonly<Record<string, Topic>> = {
-  dividends: { words: ['dividend', 'dividends', 'dividendo', 'dividendos', 'payout', 'pays', 'paga', 'distribution', 'distributions'], tabs: { company: 'fundamentals', index: 'history' } },
-  income: { words: ['income'], tabs: { company: 'financials' } },
+  dividends: { words: ['dividend', 'dividends', 'dividendo', 'dividendos', 'payout', 'pays', 'paga', 'distribution', 'distributions'], tabs: { company: 'fundamentals', index: 'history', fund: 'income' } },
+  income: { words: ['income'], tabs: { company: 'financials', fund: 'income' } },
   results: { words: ['earnings', 'results', 'result', 'report', 'reports', 'resultados', 'resultado', 'eps'], tabs: { company: 'events', index: 'value' } },
   calendar: { words: ['calendar', 'calendario', 'events', 'eventos', 'splits', 'dates', 'schedule'], tabs: { company: 'events', country: 'calendar', macro: 'releases', 'central-bank': 'decisions' } },
   accounts: { words: ['revenue', 'revenues', 'sales', 'receitas', 'vendas', 'profit', 'profits', 'lucro', 'lucros', 'margin', 'margins', 'lucrou', 'financials', 'balance', 'sheet', 'balanco', 'cash', 'flow', 'cashflow', 'net', 'debt', 'divida'], tabs: { company: 'financials', index: 'value' } },
@@ -78,7 +78,7 @@ export const TOPICS: Readonly<Record<string, Topic>> = {
   owners: { words: ['ownership', 'owners', 'owner', 'owns', 'dono', 'donos', 'controla', 'shareholders', 'acionistas', 'insider', 'insiders', 'holders', 'capital'], tabs: { company: 'ownership', crypto: 'owners' } },
   signals: { words: ['signals', 'technicals'], tabs: { company: 'signals' } },
   members: { words: ['holdings', 'constituents', 'members', 'composition', 'composicao', 'weights'], tabs: { fund: 'holdings', index: 'members', macro: 'inside' } },
-  exposure: { words: ['exposure', 'sectors', 'setores'], tabs: { fund: 'holdings', country: 'market' } },
+  exposure: { words: ['exposure', 'sectors', 'setores'], tabs: { fund: 'exposure', country: 'market' } },
   returns: { words: ['returns', 'return', 'performance', 'history', 'historico', 'rentabilidade'], tabs: { index: 'history' } },
   cost: { words: ['cost', 'costs', 'fee', 'fees', 'expense', 'custo', 'custos', 'comissao'], tabs: {} },
   breadth: { words: ['breadth', 'mood'], tabs: { index: 'breadth' } },

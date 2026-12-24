@@ -1,11 +1,9 @@
 import { Fragment, Suspense, use, type ComponentProps, type ReactNode } from 'react'
 import Answered from '@/components/instruments/Answered'
-import PayoutRun from '@/components/charts/PayoutRun'
 import River from '@/components/charts/River'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Columns from '@/components/charts/Columns'
 import Treemap from '@/components/charts/Treemap'
-import ChapterPair from '@/components/instruments/ChapterPair'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -19,15 +17,15 @@ import MovedWith from '@/components/instruments/fund/MovedWith'
 import OverlapPanel from '@/components/instruments/fund/OverlapPanel'
 import PastHoldings from '@/components/instruments/fund/PastHoldings'
 import SimilarFunds from '@/components/instruments/fund/SimilarFunds'
-import TraitsPanel from '@/components/instruments/fund/TraitsPanel'
 import StatePrompt from '@/components/ui/StatePrompt'
 import ResearchChapter, { LeadStat } from '@/components/stocks/research/ResearchChapter'
 import { FUNDAMENTALS_MEASURES as MEASURE } from '@/components/stocks/fundamentals/measures'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import type { Answer } from '@/lib/instruments/answer'
-import type { FundExposure, FundHoldings, FundIncome, FundMap, FundMapSoon, FundOverlap, FundOverview, FundSimilar, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
+import type { FundHoldings, FundIncome, FundMap, FundMapSoon, FundMoves, FundOverlap, FundOverview, FundRiver, FundSimilar, FundThrough, RelatedFunds } from '@/lib/instruments/fund'
 
 const PERCENT = { kind: 'percent' } as const
+const BY_YEAR = 'clamp(15rem, 12rem + 8vw, 20rem)'
 
 /** A chapter that stands around its block while it loads and when it fails, so the page keeps its shape. */
 const chapter = (props: Omit<ComponentProps<typeof ResearchChapter>, 'children'>) => function AroundBlock(inside: ReactNode) { return <ResearchChapter {...props}>{inside}</ResearchChapter> }
@@ -39,13 +37,13 @@ export function Overview({ code, page, study, inside, related, similar }: From &
   const growth = { id: 'study', label: 'Growth' }, map = { id: 'inside', label: 'Holdings', measure: MEASURE.dividends }
   return (
     <InstrumentPage lead={(
-      <Answered answer={study} name={code} page={page} minHeight="30rem" around={chapter(growth)}>
+      <Answered answer={study} name={code} ticker={code} page={page} minHeight="30rem" around={chapter(growth)}>
         {(data) => (data.study
           ? <InstrumentHero label={growth.label} view={data.study} context={data.context} defaultRange="10Y" />
           : <ResearchChapter {...growth}><InstrumentPanel><StatePrompt id="company.prices.empty" params={{ ticker: code }} actions={() => null} /></InstrumentPanel></ResearchChapter>)}
       </Answered>
     )}>
-      <Answered answer={inside} name={map.label} page={page} first={study} minHeight="26rem" around={chapter(map)}>
+      <Answered answer={inside} name={map.label} ticker={code} page={page} first={study} minHeight="26rem" around={chapter(map)}>
         {({ map: now, next }) => (
           <ResearchChapter {...map}>
             {next ? <Suspense fallback={<HoldingsMap map={now} />}><NextMap next={next} /></Suspense> : <HoldingsMap map={now} />}
@@ -57,7 +55,7 @@ export function Overview({ code, page, study, inside, related, similar }: From &
           <InstrumentPanel><SimilarFunds {...similar} /></InstrumentPanel>
         </ResearchChapter>
       ) : null}
-      <Answered answer={related} name="Related funds" page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
+      <Answered answer={related} name="Related funds" ticker={code} page={page} first={study} minHeight="30rem" around={chapter({ id: 'related', label: 'Related funds' })}>
         {(data) => (data?.connections.length ? <Related label="Related funds" name={code} line={data.lastYear} connections={data.connections} /> : null)}
       </Answered>
     </InstrumentPage>
@@ -74,28 +72,28 @@ export function Holdings({ code, page, holdings, through, overlap }: From & { ho
   return (
     <InstrumentPage
       lead={(
-        <Answered answer={through} name={`${code} holdings`} page={page} minHeight="26rem">
+        <Answered answer={through} name={`${code} holdings`} ticker={code} page={page} minHeight="26rem">
           {({ past, ladder, only }) => (ladder
             ? <InstrumentPanel title={ladder.title} meta={ladder.series.length > 1 ? 'Weight by year and grade' : 'Weight by year'} note={only && <DayOf date={only} />}><BondLadder {...ladder} /></InstrumentPanel>
             : past ? <InstrumentPanel title="Largest holdings" note={only && <DayOf date={only} />}><PastHoldings groupings={past} /></InstrumentPanel> : null)}
         </Answered>
       )}
     >
-      <Answered answer={through} name={spread.label} page={page} first={through} around={() => null}>
+      <Answered answer={through} name={spread.label} ticker={code} page={page} first={through} around={() => null}>
         {({ concentration }) => (concentration ? (
           <ResearchChapter {...spread} lead={<LeadStat value={formatInstrumentValue(concentration.lead.share, concentration.lead.unit)} context={concentration.lead.words} />}>
             <InstrumentPanel note={concentration.actsLike === null ? undefined : `As spread as ${concentration.actsLike.toLocaleString('en-US')} equal holdings`}><ConcentrationLines series={concentration.series} lead={concentration.lead} /></InstrumentPanel>
           </ResearchChapter>
         ) : null)}
       </Answered>
-      <Answered answer={holdings} name={all.label} page={page} first={through} minHeight="30rem" around={chapter(all)}>
+      <Answered answer={holdings} name={all.label} ticker={code} page={page} first={through} minHeight="30rem" around={chapter(all)}>
         {({ list, table, itemName, issuer }) => (
           <ResearchChapter {...all}>
             <InstrumentPanel note={<ListNote list={list} issuer={issuer} contracts />}><AllHoldings key={table.reference} table={table} itemName={itemName} /></InstrumentPanel>
           </ResearchChapter>
         )}
       </Answered>
-      <Answered answer={overlap} name={shared.label} page={page} first={through} minHeight="26rem" around={chapter(shared)}>
+      <Answered answer={overlap} name={shared.label} ticker={code} page={page} first={through} minHeight="26rem" around={chapter(shared)}>
         {(data) => (data ? (
           <ResearchChapter {...shared}>
             <InstrumentPanel>{data.data ? <OverlapPanel data={data.data} itemName="holdings" /> : <p>{data.compared === 1 ? `The one other fund compared shares less than ${data.floor}% with ${code}.` : `None of the ${data.compared.toLocaleString('en-US')} other funds compared shares ${data.floor}% or more with ${code}.`}</p>}</InstrumentPanel>
@@ -108,73 +106,98 @@ export function Holdings({ code, page, holdings, through, overlap }: From & { ho
 
 const DayOf = ({ date }: { date: string }) => <>As of <time dateTime={date}>{formatInstrumentDate(date)}</time></>
 
-export function Exposure({ exposure }: { exposure: FundExposure }) {
+/** How much of the fund the sectors speak for, before the note of its list. */
+const sectorNote = ({ share, drawn }: NonNullable<FundRiver['sectors']>) => {
+  if (share < 1) return null
+  const part = formatInstrumentValue(share, { kind: 'percent', part: true })
+  return drawn ? `Sectors are known for ${part} of the fund. ` : `Sectors are known for only ${part} of the fund, so they are left out. `
+}
+
+export function Exposure({ code, page, river, moves }: From & { /** Null for a fund known to have none of it, as `moves`. */ river: Promise<Answer<FundRiver | null>> | null; moves: Promise<Answer<FundMoves>> | null }) {
+  const link = { id: 'moved-with', label: 'Correlation', measure: MEASURE.revenue }, effect = { id: 'currency', label: 'Currency effect', measure: MEASURE.dividends }
   return (
     <InstrumentPage
-      lead={(
-        <SwitchPanel
-          title="Exposure per $100"
-          lead
-          choices={[{ key: 'by', label: 'Country', options: exposure.paths }]}
-          views={Object.fromEntries(exposure.paths.map((path) => [path.key, <River key={path.key} ariaLabel="Exposure per $100 invested" unit={{ kind: 'money', currency: 'USD' }} stages={path.stages} nodes={path.nodes} flows={path.flows} start={exposure.start} />]))}
-        />
+      lead={river && (
+        <Answered answer={river} name={`${code} holdings`} ticker={code} page={page} minHeight="34rem">
+          {(data) => (data ? (
+            <InstrumentPanel title="Exposure per $100" note={<>{data.sectors && sectorNote(data.sectors)}<ListNote list={data.list} countries owed={data.owed} contracts /></>}>
+              <River ariaLabel="Exposure per $100 invested" unit={{ kind: 'money', currency: 'USD' }} stages={data.stages} nodes={data.nodes} flows={data.flows} start={data.start} />
+            </InstrumentPanel>
+          ) : null)}
+        </Answered>
       )}
     >
-      <ChapterPair>
-        <ResearchChapter id="moved-with" label="Correlation" measure={MEASURE.revenue}>
-          <InstrumentPanel><MovedWith {...exposure.link} /></InstrumentPanel>
-        </ResearchChapter>
-        <ResearchChapter id="traits" label="Fund profile" measure={MEASURE.cash}>
-          <InstrumentPanel><TraitsPanel {...exposure.traits} /></InstrumentPanel>
-        </ResearchChapter>
-      </ChapterPair>
-      <ResearchChapter id="currency" label="Currency effect" measure={MEASURE.dividends}>
-        <SwitchPanel
-          choices={[
-            { key: 'in', label: 'Currency', options: Object.keys(exposure.currency).map((code) => ({ key: code, label: `In ${code}` })) },
-            { key: 'class', label: 'Share class', options: Object.values(exposure.currency)[0] },
-          ]}
-          views={Object.fromEntries(Object.entries(exposure.currency).flatMap(([code, classes]) => classes.map((item) => [
-            `${code}/${item.key}`,
-            <Columns key={item.key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={item.series} items={item.columns} totalLabel={`Return in ${code}, with payouts`} height="clamp(15rem, 12rem + 8vw, 20rem)" history />,
-          ])))}
-        />
-      </ResearchChapter>
+      {moves && (
+        <Answered answer={moves} name={link.label} ticker={code} page={page} first={river ?? undefined} minHeight="26rem" around={chapter(link)}>
+          {(data) => (
+            <>
+              {data.link ? <ResearchChapter {...link}><InstrumentPanel note={`Weekly moves, ${data.link.basis}`}><MovedWith {...data.link} /></InstrumentPanel></ResearchChapter> : null}
+              {data.currency ? <ResearchChapter {...effect}><CurrencyEffect {...data.currency} /></ResearchChapter> : null}
+            </>
+          )}
+        </Answered>
+      )}
     </InstrumentPage>
   )
 }
 
-export function Income({ income }: { income: FundIncome }) {
-  const most = Math.ceil(Math.max(...income.next.quarters.flatMap((quarter) => [quarter.gathered, quarter.paid?.cents ?? 0])) / 10) * 10
+function CurrencyEffect({ series, views, open }: NonNullable<FundMoves['currency']>) {
+  return (
+    <SwitchPanel
+      note={<>{open ? <OpenYear {...open} /> : null}Only the currency the fund trades in is counted, not those of what it holds.</>}
+      choices={[{ key: 'in', label: 'Currency', options: views }]}
+      views={Object.fromEntries(views.map(({ key, totalLabel, columns }) => [key, (
+        <Columns key={key} layout="grouped" signed ariaLabel="Return by year, split by currency" itemName="Year" unit={PERCENT} series={series} items={columns} totalLabel={totalLabel} height={BY_YEAR} history />
+      )]))}
+    />
+  )
+}
+
+export function Income({ code, page, income }: From & { income: Promise<Answer<FundIncome | null>> }) {
+  const value = { id: 'capital', label: 'Value and payouts', measure: MEASURE.revenue }
+  const capitalOf = ({ capital, currency }: FundIncome) => (capital ? (
+    <SeriesChart ariaLabel="Value of one share, with and without payouts" headline="return" unit={{ kind: 'money', currency }} series={capital.series} ranges={capital.ranges} area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
+  ) : null)
   return (
     <InstrumentPage
       lead={(
-        <SwitchPanel
-          title="Payouts by year"
-          note={`${income.dividends.share}% came from dividends in ${income.dividends.year}`}
-          measure={MEASURE.dividends}
-          lead
-          choices={[{ key: 'for', label: 'Basis', options: income.yearly }]}
-          views={Object.fromEntries(income.yearly.map((basis) => [basis.key, (
-            <Fragment key={basis.key}>
-              <LeadStat value={formatInstrumentValue(income.lead.share, { kind: 'money', currency: income.currency })} context={`a share in ${income.lead.year} · ${formatInstrumentValue(income.lead.ofPrice, PERCENT)} of the price`} />
-              <Columns ariaLabel="Payouts by year" itemName="Year" unit={basis.unit} series={basis.series} items={basis.columns} totalLabel="Total" lineLabel={basis.lineLabel || undefined} height="clamp(15rem, 12rem + 8vw, 20rem)" history />
-            </Fragment>
-          )]))}
-        />
+        <Answered answer={income} name={`${code} payouts`} ticker={code} page={page} minHeight="28rem">
+          {(data) => (!data ? <InstrumentPanel title="Payouts by year"><p>No payouts of {code} are known.</p></InstrumentPanel>
+            : data.yearly ? <PayoutsByYear {...data} yearly={data.yearly} />
+              : <InstrumentPanel title={value.label} note={data.until && <Until date={data.until} />}>{capitalOf(data)}</InstrumentPanel>)}
+        </Answered>
       )}
     >
-      <ResearchChapter id="capital" label="Value and payouts" measure={MEASURE.revenue}>
-        <InstrumentPanel>
-          <SeriesChart ariaLabel="Value of one share, with and without payouts" headline="return" unit={{ kind: 'money', currency: income.currency }} series={income.capital.series} ranges={income.capital.ranges} defaultRange="2007" area={{ label: 'Collected', between: ['both', 'price'] }} height="17rem" />
-        </InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="next" label="Next payout" measure={MEASURE.dividends}>
-        <SwitchPanel
-          choices={[{ key: 'quarter', label: 'Quarter', defaultValue: income.next.quarters.at(-1)!.key, options: income.next.quarters }]}
-          views={Object.fromEntries(income.next.quarters.map((quarter) => [quarter.key, <PayoutRun key={quarter.key} ariaLabel={`Payers from ${quarter.label}`} quarter={quarter} today={income.next.today} max={most} mark={income.currency === 'EUR' ? 'c' : undefined} />]))}
-        />
-      </ResearchChapter>
+      <Answered answer={income} name={value.label} ticker={code} page={page} first={income} around={() => null}>
+        {(data) => (data?.yearly && data.capital ? <ResearchChapter {...value}><InstrumentPanel>{capitalOf(data)}</InstrumentPanel></ResearchChapter> : null)}
+      </Answered>
     </InstrumentPage>
+  )
+}
+
+/** The year still running is not a whole one. */
+const OpenYear = ({ year, to }: { year: number; to: string }) => <>{year} goes to <time dateTime={to}>{formatInstrumentDate(to)}</time>. </>
+
+/** The prices of the next day show a payout that has not come yet. */
+const Until = ({ date }: { date: string }) => <>These figures end on <time dateTime={date}>{formatInstrumentDate(date)}</time>, before a payout that is not confirmed yet. </>
+
+function PayoutsByYear({ currency, until, yearly: { lead, sizes, series, open, unsaid } }: Pick<FundIncome, 'currency' | 'until'> & { yearly: NonNullable<FundIncome['yearly']> }) {
+  const unit = { kind: 'money', currency } as const
+  const note = [
+    until ? <Until key="until" date={until} /> : open ? <OpenYear key="open" {...open} /> : null,
+    unsaid.length ? `Payouts of ${new Intl.ListFormat('en').format(unsaid.map(String))} are not confirmed. ` : null,
+    'A payout counts on the first day the share trades without it.',
+  ]
+  return (
+    <SwitchPanel
+      title="Payouts by year" measure={MEASURE.dividends} lead note={note}
+      choices={[{ key: 'for', label: 'Basis', options: sizes }]}
+      views={Object.fromEntries(sizes.map(({ key, columns }) => [key, (
+        <Fragment key={key}>
+          {lead ? <LeadStat value={formatInstrumentValue(lead.share, unit)} context={`a share in ${lead.year}`} /> : null}
+          <Columns ariaLabel="Payouts by year" itemName="Year" unit={unit} series={series} items={columns} totalLabel="Total" height={BY_YEAR} history />
+        </Fragment>
+      )]))}
+    />
   )
 }

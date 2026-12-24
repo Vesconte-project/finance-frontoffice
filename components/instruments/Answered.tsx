@@ -12,6 +12,8 @@ type Props<T> = {
   answer: Promise<Answer<T>>
   /** What does not load, in the state's words: "TLT", or the block's own title. */
   name: string
+  /** Whose prices the block is drawn from: what the words name when they may not be shown. */
+  ticker: string
   /** The page a reader over the limit comes back to. */
   page: string
   /** The tab's first block: when both reached the limit it says so once, for the page. */
@@ -27,7 +29,7 @@ type Props<T> = {
  * One block that waits for its own answer, so a slow one holds back no other. Each way an answer can
  * fail is said in the site's own words, in the block's place.
  *
- * Usage: `<Answered answer={related} name="Related funds" page={page}>{(data) => <Related {...data} />}</Answered>`
+ * Usage: `<Answered answer={related} name="Related funds" ticker="TLT" page={page}>{(data) => <Related {...data} />}</Answered>`
  */
 export default function Answered<T>(props: Props<T>) {
   const { around = (inside) => inside, minHeight } = props
@@ -38,15 +40,14 @@ export default function Answered<T>(props: Props<T>) {
   )
 }
 
-function Came<T>({ answer, name, page, first, minHeight, around = (inside) => inside, children }: Props<T>) {
+function Came<T>({ answer, name, ticker, page, first, minHeight, around = (inside) => inside, children }: Props<T>) {
   const came = use(answer)
   if (came.state === 'ready') return children(came.data)
   if (came.state === 'limit') return first && use(first).state === 'limit' ? null : <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} />
   return around(
     <InstrumentPanel minHeight={minHeight}>
       <StatePrompt
-        id={came.state === 'refused' ? 'company.prices.failed' : 'company.failed'}
-        params={{ ticker: name }}
+        {...(came.state === 'refused' ? { id: 'company.prices.failed', params: { ticker } } : { id: 'company.failed', params: { ticker: name } })}
         actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}
       />
     </InstrumentPanel>,

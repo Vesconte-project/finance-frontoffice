@@ -15,6 +15,8 @@ export type InstrumentContent = {
   identity: InstrumentIdentity
   /** By tab key, from `lib/instruments/kinds.ts`. A tab left out is not in the page's tab row (`tabsOf`). */
   tabs: Readonly<Record<string, (view: TabView) => ReactNode>>
+  /** Those of `tabs` that may have nothing to draw, each with the answer. The page does not wait for it: the row adds the tab when it comes. */
+  unsure?: Readonly<Record<string, Promise<boolean>>>
   /** On which tabs the band draws each page-wide choice. */
   choices?: TabChoices
   /** The figures are invented: the band says so on every tab, and search engines are told to leave the page out. */

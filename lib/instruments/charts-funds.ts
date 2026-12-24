@@ -10,53 +10,6 @@ import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
 export type DotMeasure = { key: string; label: string; unit: InstrumentUnit; signed?: boolean; /** Both ends of its scale. */ from: number; to: number }
 export type DotItem = { key: string; name: string; code?: string; href?: string; /** One per measure. */ values: readonly (number | null)[]; missing?: string }
 
-/* ---------- TraitStrips ---------- */
-
-export type TraitStrip = {
-  key: string
-  label: string
-  /** The words at the two ends: "Small", "Large". */
-  ends: readonly [low: string, high: string]
-  /** Share of the parent market's companies in each step from low to high, in percent. */
-  spread: readonly number[]
-  /** Where the middle company stands, 0 to 1. */
-  middle: number
-  middleText: string
-  /** By fund key: its place, 0 to 1, and its figure as written. */
-  places: Readonly<Record<string, { at: number; text: string }>>
-}
-
-/* ---------- PayoutRun ---------- */
-
-export type PayoutSource = {
-  key: string
-  name: string
-  href?: string
-  /** The day it goes ex-dividend. */
-  date: InstrumentDate
-  /** What it adds to one share of the fund, in cents. */
-  cents: number
-  /** Many small ones on one day, together. */
-  rest?: boolean
-}
-
-export type PayoutQuarter = {
-  key: string
-  /** "Dec to Mar 2027". */
-  label: string
-  from: InstrumentDate
-  to: InstrumentDate
-  sources: readonly PayoutSource[]
-  /** The running total on each day one is added, in cents. */
-  running: readonly SeriesPoint[]
-  /** What they add up to, in cents. */
-  gathered: number
-  /** What the fund then paid, in cents, and when; null before it has. */
-  paid: { cents: number; date: InstrumentDate } | null
-  /** The fund's next ex-dividend day, when announced. */
-  due?: InstrumentDate
-}
-
 /* ---------- MemberChanges ---------- */
 
 export type MemberChange = {

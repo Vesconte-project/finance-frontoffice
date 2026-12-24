@@ -98,7 +98,7 @@ test('7. an ambiguous word shows its meanings first', () => {
 })
 
 test('8. a second word opens the tab that answers it', () => {
-  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'],
+  for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'], ['spy dividends', '/stocks/SPY/income'], ['spy exposure', '/stocks/SPY/exposure'],
     ['germany inflation', '/countries/germany/economy'], ['euro companies', '/currencies/euro/companies'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
@@ -112,8 +112,8 @@ test('every tab a second word can open is a tab of that kind of page', () => {
     }
   }
   // A fund's page draws only some of its kind's tabs, and the search offers no other.
-  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        ([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
-  assert.deepEqual(drawn, ['overview', 'holdings'])
+  const drawn = [...readFileSync('components/instruments/pages/fund.tsx', 'utf8').matchAll(/^        (?:\.\.\.\(has\.[a-z]+ !== false \? \{ )?([a-z]+): \(.*=> <Fund/gm)].map((match) => match[1])
+  assert.deepEqual(drawn, ['overview', 'holdings', 'exposure', 'income'])
   for (const [topic, { tabs }] of Object.entries(TOPICS)) if (tabs.fund) assert.ok(drawn.includes(tabs.fund), topic)
 })
 

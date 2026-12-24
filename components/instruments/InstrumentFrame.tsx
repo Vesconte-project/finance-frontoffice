@@ -25,14 +25,14 @@ export default function InstrumentFrame({
   basePath: string
   children: ReactNode
 }) {
-  const { identity, choices = {}, example } = content, tabs = tabsOf(content)
+  const { identity, choices = {}, example, unsure } = content
   return (
-    <OfferedChoices choices={choices} tabs={tabs} basePath={basePath}>
+    <OfferedChoices choices={choices} tabs={tabsOf(content)} unsure={unsure} basePath={basePath}>
       <div className={layout.page} data-stock-ticker-layout="" data-instrument-page={identity.kind}>
         <TickerUniverse node={identity.code ?? identity.name} />
-        <InstrumentBand identity={identity} tabs={tabs} basePath={basePath} example={example} />
+        <InstrumentBand identity={identity} basePath={basePath} example={example} />
         <div className={cn(layout.content, page.content)} data-arrival-part="content">{children}</div>
-        <InstrumentTabSwipe tabs={tabs} basePath={basePath} />
+        <InstrumentTabSwipe basePath={basePath} />
       </div>
     </OfferedChoices>
   )

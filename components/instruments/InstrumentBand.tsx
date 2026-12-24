@@ -8,7 +8,6 @@ import ExampleMark from '@/components/instruments/ExampleMark'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
 import { BandChoices } from '@/components/instruments/OfferedChoices'
 import { BandDates, BandQuote } from '@/components/instruments/BandReading'
-import type { InstrumentTab } from '@/lib/instruments/kinds'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
 import styles from './InstrumentBand.module.css'
 
@@ -27,12 +26,10 @@ import styles from './InstrumentBand.module.css'
  */
 export default function InstrumentBand({
   identity,
-  tabs,
   basePath,
   example = false,
 }: {
   identity: InstrumentIdentity
-  tabs: readonly InstrumentTab[]
   basePath: string
   example?: boolean
 }) {
@@ -74,7 +71,7 @@ export default function InstrumentBand({
           <TickerMobileControls ticker={name} />
         </div>
         <div className={chrome.navigation} data-ticker-navigation="" data-chrome-collision="">
-          <InstrumentTabs tabs={tabs} name={name} basePath={basePath} />
+          <InstrumentTabs name={name} basePath={basePath} />
         </div>
       </div>
     </section>

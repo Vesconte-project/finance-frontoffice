@@ -3,13 +3,9 @@ import type { FundList, FundMap } from '@/lib/instruments/fund'
 
 const share = (value: number) => formatInstrumentValue(value, { kind: 'percent', part: true })
 
-/** The contracts a list leaves out, and how much of the fund they stand for, or for how many of them the filing gives no size. */
-function contractsNote({ count, exchange, share: part, unsized, currency }: NonNullable<FundList['contracts']>): string {
-  const many = (value: number) => `${value.toLocaleString('en-US')} ${value === 1 ? 'contract' : 'contracts'}`
-  const what = exchange === count ? `${many(count)} to exchange currencies` : `${many(count)}${exchange ? `, ${exchange.toLocaleString('en-US')} of them to exchange currencies` : ''}`
-  const size = part !== null ? `Their size is ${share(part)} of the fund.` : `The filing gives no size${currency ? ` in ${currency}` : ''} for ${unsized === count ? (count === 1 ? 'it' : 'them') : unsized.toLocaleString('en-US')}.`
-  return `Not shown: ${what}. ${count === 1 ? size.replace('Their', 'Its') : size}`
-}
+/** The contracts a list leaves out, and how much of the fund they stand for. */
+const contractsNote = ({ count, share: part }: NonNullable<FundList['contracts']>) =>
+  `Not shown: ${count.toLocaleString('en-US')} ${count === 1 ? 'contract' : 'contracts'}, ${part === null ? `${count === 1 ? 'size' : 'total size'} unknown` : `${share(part)} of the fund`}.`
 
 /**
  * The day a list of holdings describes, with the filing it comes from, and what it leaves out when that

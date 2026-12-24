@@ -78,6 +78,8 @@ export function ResearchTabBar<T extends ResearchTab>({
   // the one on screen until then.
   const [chosen, setChosen] = useState<{ key: string; from: string } | null>(null)
   const shownKey = chosenStillOnItsWay(items, chosen, activeKey) ? chosen!.key : activeKey
+  // A tab that joins the row moves those after it.
+  const row = items.map(({ key }) => key).join()
   const placedOnce = useRef(false)
   // The swipe listener outlives renders: it reads the current tabs from here.
   const tabsRef = useRef({ items, keyOf })
@@ -110,7 +112,7 @@ export function ResearchTabBar<T extends ResearchTab>({
     const onResize = () => syncActiveRail(false)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
-  }, [shownKey])
+  }, [shownKey, row])
 
   const choose = (event: MouseEvent<HTMLAnchorElement>, key: string) => {
     // A new tab or window, or another handler, leaves this page where it is.

@@ -38,7 +38,7 @@ function tabOf(content: InstrumentContent, key?: string) {
 export async function InstrumentTab({ kind, slug, content, tab, searchParams }: { kind: PageKind; slug: string; content: InstrumentContent; tab?: string; searchParams: Asked }) {
   const found = tabOf(content, tab)
   if (!found) notFound()
-  if (!found.drawn) redirect(instrumentHref(kind, slug))
+  if (!found.drawn || await content.unsure?.[found.drawn.key] === false) redirect(instrumentHref(kind, slug))
   const asked = await searchParams
   const held = heldIn(content.choices ?? {}, { get: (name) => (typeof asked[name] === 'string' ? asked[name] : null) })
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))

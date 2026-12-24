@@ -45,7 +45,7 @@ function load(file) {
 
 const { Exposure, Holdings, Income, Overview } = load('components/instruments/pages/fund-tabs.tsx')
 const read = load('lib/instruments/fund-reader.ts')
-const { EXPOSURE, INCOME, SIMILAR } = load('tests/fixtures/fund-tabs.ts')
+const { SIMILAR } = load('tests/fixtures/fund-tabs.ts')
 const answer = (id, end) => instrumentFundFixture(`/v1/instruments/${id}/${end}`).body
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), REFUSED = settled({ state: 'refused' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
@@ -66,7 +66,7 @@ test('a real fund draws the blocks it has figures for, and no empty one', () => 
   assert.deepEqual(headings(holdings), ['Largest holdings', 'Concentration', 'All holdings', 'Fund overlap'])
   assert.doesNotMatch(textOf(holdings), /Valuation|Yield/)
   // The day, the filing it comes from, and what the list leaves out.
-  assert.match(textOf(holdings), /As of Sep 30, 2026 , from the fund’s filing \. Not shown: 2 contracts, 1 of them to exchange currencies\. The filing gives no size in US dollars for 1\./)
+  assert.match(textOf(holdings), /As of Sep 30, 2026 , from the fund’s filing \. Not shown: 2 contracts, total size unknown\./)
   assert.match(holdings, /href="https:\/\/example\.com\/QAFLC\/2026-09-30"/)
   assert.match(textOf(holdings), /1,230 in all/)
 })
@@ -99,17 +99,16 @@ test('a reader over the limit is told once, with when it frees up', () => {
 test('what stands under a list says what the list does not', () => {
   const ListNote = load('components/instruments/fund/ListNote.tsx').default, list = { date: '2026-09-30', source: 'the fund’s filing', url: null, old: false, contracts: null }
   const note = (props) => textOf(draw(ListNote, { list, ...props })).replace(/ (?=[.,])/g, '').trim(), start = 'As of Sep 30, 2026, from the fund’s filing.'
-  const contracts = (given) => note({ contracts: true, list: { ...list, contracts: { exchange: 0, share: null, currency: 'US dollars', ...given } } }).slice(start.length + 1)
+  const contracts = (given) => note({ contracts: true, list: { ...list, contracts: { share: null, ...given } } }).slice(start.length + 1)
   assert.equal(note({}), start)
   assert.equal(note({ list: { ...list, old: true } }), 'No newer list than Sep 30, 2026, from the fund’s filing.')
   assert.equal(note({ countries: true }), `${start} Countries are those in the filing, not always where a company does business.`)
   assert.equal(note({ owed: 75 }), `${start} Not drawn: what the fund owes, 75.0% of its size.`)
   assert.equal(note({ smaller: 1331 }), `${start} 1,331 smaller issuers are drawn with the others.`)
   assert.equal(note({ smaller: 1 }), `${start} 1 smaller issuer is drawn with the others.`)
-  assert.equal(contracts({ count: 28, exchange: 25, unsized: 3 }), 'Not shown: 28 contracts, 25 of them to exchange currencies. The filing gives no size in US dollars for 3.')
-  assert.equal(contracts({ count: 1, unsized: 1 }), 'Not shown: 1 contract. The filing gives no size in US dollars for it.')
-  assert.equal(contracts({ count: 4, exchange: 4, unsized: 4, currency: null }), 'Not shown: 4 contracts to exchange currencies. The filing gives no size for them.')
-  assert.equal(contracts({ count: 3, share: 40, unsized: 0 }), 'Not shown: 3 contracts. Their size is 40.0% of the fund.')
+  assert.equal(contracts({ count: 28, share: 5.3 }), 'Not shown: 28 contracts, 5.3% of the fund.')
+  assert.equal(contracts({ count: 28 }), 'Not shown: 28 contracts, total size unknown.')
+  assert.equal(contracts({ count: 1 }), 'Not shown: 1 contract, size unknown.')
 })
 
 test('a fund without prices says so where its growth stands, and one fund compared is one', () => {
@@ -120,11 +119,78 @@ test('a fund without prices says so where its growth stands, and one fund compar
   assert.match(textOf(one), /The one other fund compared shares less than 5% with QAFLB\./)
 })
 
-test('the parts that wait for figures still draw them', () => {
+test('the part that waits for figures still draws them', () => {
   const cost = textOf(draw(Overview, overviewOf('QAFLC', { similar: SIMILAR })))
   for (const words of ['Cost and size', 'Yearly cost', 'Qa World Leaders']) assert.ok(cost.includes(words), words)
-  const exposure = textOf(draw(Exposure, { exposure: EXPOSURE }))
-  for (const words of ['Exposure per $100', 'Qa Technology', 'Correlation', 'Qa Oil', 'Fund profile', 'Company size', 'Currency effect']) assert.ok(exposure.includes(words), words)
-  const income = textOf(draw(Income, { income: INCOME }))
-  for (const words of ['Payouts by year', '$2.40', '91% came from dividends in 2025', 'Value and payouts', 'Next payout', 'Paid 29.0¢ on Dec 15, 2026']) assert.ok(income.includes(words), words)
+})
+
+const exposureOf = (id, other = {}) => ({ code: id, page: `/stocks/${id}`, river: ready(read.readMembers(answer(id, 'members'), id, today).river), moves: ready(read.readMoves(answer(id, 'exposure'), id)), ...other })
+const incomeOf = (id) => ({ code: id, page: `/stocks/${id}`, income: ready(read.readIncome(answer(id, 'income'), id)) })
+
+test('exposure says how much of the fund has a sector, and draws only what is known', () => {
+  const shares = draw(Exposure, exposureOf('QAFLC')), text = textOf(shares)
+  assert.deepEqual(headings(shares), ['Exposure per $100', 'Correlation', 'Currency effect'])
+  assert.match(text, /Sectors are known for \d\d\.\d% of the fund\. As of Sep 30, 2026 , from the fund’s filing \. Countries are those in the filing/)
+  assert.match(text, /Weekly moves, with payouts, in US dollars/)
+  assert.match(text, /2026 goes to Dec 18, 2026 \. Only the currency the fund trades in is counted/)
+  // One country and no sector: the first block is what it moved with.
+  assert.deepEqual(headings(draw(Exposure, exposureOf('QAFLB'))), ['Correlation', 'Currency effect'])
+  assert.deepEqual(headings(draw(Exposure, exposureOf('QAFMI'))), ['Exposure per $100'])
+  const few = exposureOf('QAFLC'), known = few.river.settled.data
+  known.sectors = { share: 12, drawn: false }
+  assert.match(textOf(draw(Exposure, few)), /Sectors are known for only 12\.0% of the fund, so they are left out\./)
+  known.sectors = { share: 0.01, drawn: false }
+  assert.doesNotMatch(textOf(draw(Exposure, few)), /Sectors are/)
+})
+
+test('what a fund is known not to have is given no place while the rest comes', () => {
+  assert.deepEqual(headings(draw(Exposure, exposureOf('QAFLB', { river: null }))), ['Correlation', 'Currency effect'])
+  const waiting = new Promise(() => undefined)
+  const places = (props) => (draw(Exposure, exposureOf('QAFLB', props)).match(/min-height/g) ?? []).length
+  assert.deepEqual([places({ river: waiting, moves: waiting }), places({ river: null, moves: waiting }), places({ river: waiting, moves: null })], [2, 1, 1])
+})
+
+test('the page of a fund asks for nothing of Exposure that the fund is known not to have', async () => {
+  const asked = [], source = 'lib/instruments/fund-source', lazy = 'components/instruments/pages/fund-lazy', nothing = () => null
+  const wait = (name) => async () => { asked.push(name); return { state: 'ready', data: null } }
+  STANDINS[`@/${source}`] = { findFund: async () => ({ fund: { symbol: 'QAFLB', name: 'Qa Bonds ETF', currency: 'USD', line: null }, band: { value: null, change: null }, has: { exposure: true, income: Promise.resolve(false) } }), fundMembers: wait('members'), fundMoves: wait('exposure'), moneyAsked: async () => null }
+  STANDINS[`@/${lazy}`] = { Exposure: nothing, Holdings: nothing, Income: nothing, Overview: nothing }
+  const content = await load('components/instruments/pages/fund.tsx').default.find('QAFLB'), { sawPart } = load('lib/instruments/listed-funds.ts')
+  // One tab is known; the other comes with its answer.
+  assert.deepEqual([Object.keys(content.tabs), Object.keys(content.unsure)], [['overview', 'holdings', 'exposure', 'income'], ['income']])
+  const drawn = async () => { asked.length = 0; const { type, props } = content.tabs.exposure({}), { river, moves } = type(props).props; await new Promise((resolve) => { setTimeout(resolve) }); return [river !== null, moves !== null, [...asked].sort().join()] }
+  assert.deepEqual(await drawn(), [true, true, 'exposure,members'])
+  sawPart('QAFLB', 'spread', false)
+  assert.deepEqual(await drawn(), [false, true, 'exposure'])
+  sawPart('QAFLB', 'spread', true)
+  sawPart('QAFLB', 'moves', false)
+  assert.deepEqual(await drawn(), [true, false, 'members'])
+})
+
+test('income leads with the last whole year, and says how far the open one goes', () => {
+  const page = draw(Income, incomeOf('QAFLC')), text = textOf(page)
+  assert.deepEqual(headings(page), ['Payouts by year', 'Value and payouts'])
+  assert.match(text, /\$2\.62 a share in 2025/)
+  assert.match(text, /2026 goes to Dec 18, 2026 \. A payout counts on the first day the share trades without it\./)
+  assert.match(text, /With payouts as cash \+/)
+  assert.doesNotMatch(text, /Next payout|[Yy]ield|came from dividends/)
+  // The newest payout has not come: the page says once where its figures end, and not that the year goes on.
+  const late = textOf(draw(Income, incomeOf('QAFIS')))
+  assert.equal(late.match(/These figures end on Dec 16, 2026 , before a payout that is not confirmed yet\./g).length, 1)
+  assert.doesNotMatch(late, /2026 goes to/)
+  const alone = incomeOf('QAFIS'); alone.income.settled.data.yearly = null
+  assert.equal(textOf(draw(Income, alone)).match(/These figures end on/g).length, 1)
+  assert.match(textOf(draw(Income, incomeOf('QAFLB'))), /Payouts of 2022 are not confirmed\./)
+  assert.match(textOf(draw(Income, incomeOf('QAFOW'))), /No payouts of QAFOW are known\./)
+})
+
+test('both tabs say each way an answer can fail once, and keep what came', () => {
+  for (const page of [draw(Exposure, exposureOf('QAFLC', { river: LIMIT, moves: LIMIT })), draw(Income, { ...incomeOf('QAFLC'), income: LIMIT })]) assert.equal(textOf(page).match(/in about 4 minutes/g).length, 1)
+  for (const state of [FAILED, REFUSED]) {
+    const exposure = draw(Exposure, exposureOf('QAFLC', { moves: state })), income = textOf(draw(Income, { ...incomeOf('QAFLC'), income: state }))
+    assert.deepEqual(headings(exposure), ['Exposure per $100', 'Correlation'])
+    for (const text of [textOf(exposure), income]) assert.equal(text.match(/Try again/g).length, 1)
+    // Prices are the fund's, whatever the block is called.
+    if (state === REFUSED) for (const text of [textOf(exposure), income]) assert.match(text, / QAFLC prices didn’t load/)
+  }
 })
