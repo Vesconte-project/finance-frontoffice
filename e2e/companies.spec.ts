@@ -1,0 +1,536 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { companyFiguresFixture, companyTickersFixture } from './fixtures/companies.mjs'
+
+/*
+ * The ranking the reader builds (/companies), over about 640 invented companies that the stub
+ * backend answers with (e2e/fixtures/companies.mjs).
+ */
+
+type Direction = 'Higher' | 'Lower'
+type Pick = [name: string, direction: Direction, weight?: number]
+type Company = { symbol: string; otherSymbols: string[]; name: string; values: Record<string, { value: number | null; reason: string | null }> }
+
+const ANSWER = companyFiguresFixture() as { companies: Company[] }
+const THREE: Pick[] = [['Net margin', 'Higher', 5], ['P/E', 'Lower', 3], ['Revenue growth', 'Higher', 2]]
+const TWO = THREE.slice(0, 2)
+const PHONE = { width: 390, height: 844 }
+const DESK = { width: 1440, height: 1000 }
+
+const figure = (page: Page, name: string) => page.getByRole('button', { name: `Choose ${name}`, exact: true })
+const remove = (page: Page, name: string) => page.getByRole('button', { name: `Remove ${name}`, exact: true })
+const direction = (page: Page, name: string, to: Direction) =>
+  page.getByRole('radiogroup', { name: `${name}: which comes first` }).getByRole('radio', { name: new RegExp(`^${to}`) })
+const weight = (page: Page, name: string) => page.getByRole('textbox', { name: `${name}: weight` })
+const count = (page: Page) => page.locator('[data-list-heading] h2')
+const title = (page: Page) => page.getByRole('heading', { level: 1 })
+const rows = (page: Page) => page.locator('[data-list] ol').first().locator('> li')
+const company = (page: Page, symbol: string) => page.locator(`[data-company="${symbol}"]`)
+const symbols = (page: Page, many = 12) =>
+  rows(page).evaluateAll((items, last) => items.slice(0, last).map((item) => item.getAttribute('data-company')!), many)
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+async function open(page: Page, { viewport = DESK, still = true, figures = 8 } = {}) {
+  await page.route('**/api/analytics/event', (route) => route.fulfill({ status: 204 }))
+  if (figures !== 8) await page.route('**/api/companies/figures', (route) => route.fulfill({ json: companyFiguresFixture({ figures }) }))
+  await page.setViewportSize(viewport)
+  if (still) await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/companies')
+  await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
+}
+
+/** Chooses each figure with its direction, then types the weights. */
+async function build(page: Page, picks: readonly Pick[]) {
+  for (const [name, to] of picks) {
+    await figure(page, name).click()
+    await direction(page, name, to).click()
+  }
+  for (const [name, , number] of picks) if (number !== undefined) await weight(page, name).fill(String(number))
+  if (picks.length > 1) await weight(page, picks.at(-1)![0]).press('Enter')
+  await expect(count(page)).toHaveText(/^\d+ compan(y|ies)$/)
+}
+
+/** The order by the rule itself, written apart from the page: pairs of companies, one by one. */
+function orderOf(picks: readonly [key: string, best: 1 | -1, weight: number][]) {
+  const full = ANSWER.companies.filter(({ values }) => picks.every(([key]) => values[key]!.value !== null))
+  const total = picks.reduce((sum, [, , each]) => sum + each, 0)
+  const points = full.map(({ symbol, name, values }) => ({
+    symbol,
+    name,
+    average: picks.reduce((sum, [key, best, each]) => {
+      const others = ANSWER.companies.filter((other) => other.symbol !== symbol && other.values[key]!.value !== null)
+      const behind = others.reduce((ahead, other) => {
+        const gap = (values[key]!.value! - other.values[key]!.value!) * best
+        return ahead + (gap > 0 ? 1 : gap === 0 ? 0.5 : 0)
+      }, 0)
+      return sum + (each / total) * ((100 * behind) / others.length)
+    }, 0),
+  }))
+  return points.sort((a, b) => b.average - a.average || (a.name < b.name ? -1 : 1)).map(({ symbol }) => symbol)
+}
+
+/** Direction and weight of one figure never reach into the next one. */
+const crowded = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-figure][data-chosen]')].filter((figure) => {
+  const edge = figure.getBoundingClientRect().right + 1
+  return [...figure.querySelectorAll('[role="radiogroup"], input')].some((control) => control.getBoundingClientRect().right > edge)
+}).map((figure) => figure.dataset.figure))
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+/** Nothing stands over the first letters. */
+const uncovered = (locator: Locator) => locator.evaluate((element) => {
+  const { left, top, height } = element.getBoundingClientRect()
+  return [2, height - 2].every((down) => element.contains(document.elementFromPoint(left + 4, top + down)))
+})
+
+test('nothing is chosen on arrival, and nothing the reader does leaves the browser', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => {
+    const { pathname, search } = new URL(request.url())
+    if (pathname.startsWith('/api/')) asked.push(`${request.method()} ${pathname}${search}`)
+  })
+  await open(page)
+  await expect(title(page)).toHaveText('Build your ranking')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  await expect(page.getByRole('group', { name: 'Figures' }).getByRole('button', { name: /^Choose / })).toHaveCount(8)
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0)
+  await expect(page.locator('[data-company]')).toHaveCount(ANSWER.companies.length)
+  await expect(page.getByText('We own shares in at least one company shown on this site.')).toBeInViewport()
+
+  const stage = page.locator('[data-companies-stage]')
+  await expect(stage).toHaveAttribute('data-analytics-ignore', '')
+  await expect(stage).toHaveClass(/(^| )ph-no-capture( |$)/)
+  expect(await page.locator('main').evaluate((main) => {
+    const stage = main.querySelector('[data-companies-stage]')!
+    return [...main.querySelectorAll('button, a, input, select, h1, h2')].every((part) => stage.contains(part))
+  }), 'every control is inside the part that is not measured').toBe(true)
+
+  await build(page, THREE)
+  await button(page, 'Save').click()
+  expect(asked.filter((request) => request.includes('/api/companies'))).toEqual(['GET /api/companies/figures'])
+  expect(asked.filter((request) => /POST|netMargin|priceToEarnings|weight/.test(request) && !request.includes('/api/analytics'))).toEqual([])
+  expect(new URL(page.url()).search).toBe('')
+})
+
+test('the order is the rule: the share of the others behind, averaged by the weights', async ({ page }) => {
+  await open(page)
+  await build(page, THREE)
+  await expect(title(page)).toHaveText('Your ranking')
+  const expected = orderOf([['netMargin', 1, 5], ['priceToEarnings', -1, 3], ['revenueGrowth', 1, 2]])
+  expect(await symbols(page, Infinity)).toEqual(expected)
+  const missing = ANSWER.companies.length - expected.length
+  await expect(count(page)).toHaveText(`${expected.length} companies`)
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'Order updated' })).toHaveText(`Order updated. ${expected.length} companies, ${missing} missing a figure.`)
+  await expect(page.getByText('You chose the figures and the order. We own shares in at least one company shown on this site.')).toBeVisible()
+
+  // Without one of the figures the order is another one at once, and without any it is A to Z.
+  await remove(page, 'Revenue growth').click()
+  expect(await symbols(page, Infinity)).toEqual(orderOf([['netMargin', 1, 5], ['priceToEarnings', -1, 3]]))
+  await remove(page, 'P/E').click()
+  await expect(page.getByText('Longer bar: nearer first')).toHaveCount(0)
+  expect(await symbols(page, Infinity)).toEqual(orderOf([['netMargin', 1, 1]]))
+  await remove(page, 'Net margin').click()
+  await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
+})
+
+test('a figure joins once it has a direction and a weight; until then the last order stays', async ({ page }) => {
+  await open(page)
+  await build(page, [['Net margin', 'Higher']])
+  const alone = await symbols(page)
+  await figure(page, 'P/E').click()
+  const controls = page.getByRole('group', { name: 'P/E', exact: true })
+  await expect(controls.getByText('Choose a direction').filter({ visible: true })).toHaveCount(1)
+  expect(await symbols(page)).toEqual(alone)
+  await direction(page, 'P/E', 'Lower').click()
+  await expect(weight(page, 'P/E')).toBeFocused()
+  await page.keyboard.type('3')
+  await expect(weight(page, 'Net margin')).toHaveValue('')
+  await page.keyboard.press('Enter')
+  await expect(weight(page, 'Net margin'), 'Enter goes to the next empty weight').toBeFocused()
+  expect(await symbols(page)).toEqual(alone)
+  await page.keyboard.type('5')
+  await page.keyboard.press('Enter')
+  await expect(count(page), 'after the last one, to the list').toBeFocused()
+  const together = await symbols(page)
+  expect(together).not.toEqual(alone)
+
+  for (const wrong of ['', '0', '101', '2.5', 'five']) {
+    await weight(page, 'P/E').fill(wrong)
+    await weight(page, 'P/E').press('Enter')
+    await expect(weight(page, 'P/E')).toHaveValue(wrong)
+    await expect(controls.getByText(wrong ? 'Whole, 1 to 100' : 'Weight, 1 to 100')).toBeVisible()
+    expect(await symbols(page), `"${wrong}" leaves the last order`).toEqual(together)
+  }
+  // Read without Enter once the typing rests.
+  await weight(page, 'P/E').fill('100')
+  await expect.poll(() => symbols(page)).not.toEqual(together)
+})
+
+test('five figures at most, and removing one opens the others again', async ({ page }) => {
+  await open(page)
+  for (const name of ['Dividend yield', 'Earnings growth', 'Market cap', 'Net margin', 'Payout ratio']) await figure(page, name).click()
+  await expect(page.getByText('Five figures at most. Remove one to add another.')).toBeVisible()
+  await expect(figure(page, 'P/E')).toHaveAttribute('aria-disabled', 'true')
+  await figure(page, 'P/E').click({ force: true })
+  await expect(remove(page, 'P/E')).toHaveCount(0)
+  await remove(page, 'Market cap').click()
+  await expect(figure(page, 'Market cap')).toBeFocused()
+  await expect(figure(page, 'P/E')).not.toHaveAttribute('aria-disabled', 'true')
+})
+
+test('the whole page works from the keyboard, and the first arrow selects nothing', async ({ page }) => {
+  await open(page)
+  await figure(page, 'Net margin').focus()
+  await page.keyboard.press('Enter')
+  const [higher, lower] = [direction(page, 'Net margin', 'Higher'), direction(page, 'Net margin', 'Lower')]
+  await expect(higher).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(lower).toBeFocused()
+  await expect(lower).not.toBeChecked()
+  await page.keyboard.press('Space')
+  await expect(lower).toBeChecked()
+  await expect(title(page)).toHaveText('Your ranking')
+  await page.keyboard.press('ArrowLeft')
+  await expect(higher).toBeChecked()
+
+  const [first] = await symbols(page, 1)
+  const row = company(page, first!)
+  await row.getByRole('button').first().focus()
+  await page.keyboard.press('Enter')
+  await expect(row.getByText(/^Position 1 of \d+/).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(row.getByText(/^Position 1 of/)).toHaveCount(0)
+})
+
+test('Enter in the last weight goes to the button of the list and does not press it', async ({ page }) => {
+  await open(page, { viewport: PHONE })
+  await build(page, TWO)
+  await expect(page.getByRole('button', { name: /^Show \d+ companies$/ })).toBeFocused()
+  await expect(figure(page, 'Market cap')).toBeVisible()
+})
+
+test('an open company says in words why it stands there, with the date and source of every value', async ({ page }) => {
+  await open(page)
+  await build(page, THREE)
+  const [, , third] = await symbols(page, 3)
+  const row = company(page, third!)
+  await row.locator('[data-row]').click({ position: { x: 600, y: 20 } })
+  await expect(row.getByText(/^Position 3 of 443$/).filter({ visible: true })).toHaveCount(1)
+  await expect(row.getByText('Higher than 597 of 612')).toBeVisible()
+  await expect(row.getByText('Lower than 372 of 470')).toBeVisible()
+  await expect(row.getByText('97.5 of 100 × 50% = 48.75')).toBeVisible()
+  await expect(row.getByText('Four quarters to Sep 30, 2026 · Company filings')).toBeVisible()
+  await expect(row.getByText('Price of Dec 18, 2026 · Yahoo Finance')).toBeVisible()
+  await expect(row.getByText('Your average')).toBeVisible()
+  await expect(row.getByText('Position 2: 91.0')).toBeVisible()
+  await expect(row.getByText('Position 4: 89.6')).toBeVisible()
+  await expect(row.getByText(/^\$\d/).first()).toBeVisible()
+  await expect(row.getByRole('img', { name: 'Price over one year' })).toBeVisible()
+  await expect(row.getByRole('link', { name: 'Open company page' })).toHaveAttribute('href', `/stocks/${third}`)
+  await row.getByRole('button').first().click()
+  await expect(row.getByText('Your average')).toHaveCount(0)
+})
+
+test('companies that miss a figure stand after the others and say which', async ({ page }) => {
+  await open(page)
+  await build(page, THREE)
+  await page.getByRole('link', { name: '199 missing a figure' }).click()
+  const heading = page.getByRole('heading', { name: 'Missing a figure 199 companies, A to Z' })
+  await expect(heading).toBeFocused()
+  await expect(async () => expect(await uncovered(heading), 'the heading of the list does not stand over it').toBe(true)).toPass()
+  const loss = ANSWER.companies.find(({ values }) => values.priceToEarnings!.reason === 'loss' && values.netMargin!.value !== null && values.revenueGrowth!.value !== null)!
+  const row = company(page, loss.symbol)
+  await expect(row.locator('[data-row] [data-reason="Loss"]')).toHaveCount(1)
+  await row.getByRole('button').first().click()
+  await expect(row.getByText('No position')).toBeVisible()
+  await expect(row.getByText('P/E needs a profit').first()).toBeVisible()
+})
+
+test('past the limit of company reads the card keeps its figures and says the price is not available', async ({ page }) => {
+  await page.route('**/api/stocks/*/card', (route) => route.fulfill({ status: 429, headers: { 'retry-after': '1200' }, json: { error: 'backend_unavailable' } }))
+  await open(page)
+  const row = rows(page).nth(1)
+  await row.getByRole('button').first().click()
+  await expect(row.getByText('Price not available now')).toBeVisible()
+  await expect(row.getByText('Net margin')).toBeVisible()
+  await expect(row.getByRole('link', { name: 'Open company page' })).toBeVisible()
+})
+
+test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they say', async ({ page }) => {
+  await open(page)
+  await build(page, TWO)
+  const order = await symbols(page)
+  await page.reload()
+  await expect(title(page)).toHaveText('Your ranking')
+  expect(await symbols(page)).toEqual(order)
+  await expect(weight(page, 'P/E')).toHaveValue('3')
+
+  await button(page, 'Save').click()
+  await expect(button(page, 'Saved')).toBeVisible()
+  await direction(page, 'P/E', 'Higher').click()
+  const other = await symbols(page)
+  expect(other).not.toEqual(order)
+  await expect(button(page, 'Replace saved')).toBeVisible()
+
+  await button(page, 'Clear').click()
+  await expect(title(page)).toHaveText('Build your ranking')
+  await button(page, 'Undo').click()
+  expect(await symbols(page)).toEqual(other)
+  await button(page, 'Clear').click()
+  await button(page, 'Open saved').click()
+  expect(await symbols(page)).toEqual(order)
+  await expect(button(page, 'Saved')).toBeVisible()
+
+  // Another visit opens blank and offers the saved one.
+  const visit = await page.context().newPage()
+  await open(visit)
+  await expect(button(visit, 'Undo')).toHaveCount(0)
+  await button(visit, 'Open saved').click()
+  expect(await symbols(visit)).toEqual(order)
+  await button(visit, 'Clear').click()
+  await visit.reload()
+  await button(visit, 'Delete saved').click()
+  await expect(button(visit, 'Open saved')).toHaveCount(0)
+  expect(await visit.evaluate(() => window.localStorage.getItem('vesconte:companies-saved'))).toBeNull()
+})
+
+test('while a step is missing Save goes to it, and a browser that blocks saving says so', async ({ page }) => {
+  await open(page)
+  await build(page, [['Net margin', 'Higher']])
+  await figure(page, 'P/E').click()
+  await expect(button(page, 'Save')).toHaveAttribute('aria-disabled', 'true')
+  await button(page, 'Save').click({ force: true })
+  await expect(direction(page, 'P/E', 'Higher')).toBeFocused()
+  await remove(page, 'P/E').click()
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Blocked', 'QuotaExceededError') }
+  })
+  await button(page, 'Save').click()
+  await expect(page.locator('h1 + p')).toHaveText('This browser blocked saving.')
+  await expect(button(page, 'Saved')).toHaveCount(0)
+})
+
+test.describe('a press that ends the typing also does its own job', () => {
+  /** Each press is held across the moment the typed number would be read by itself. */
+  const PRESSES: Record<string, { at: (page: Page) => Locator; done: (page: Page) => Promise<void> }> = {
+    Save: { at: (page) => button(page, 'Save'), done: async (page) => { await expect(button(page, 'Saved')).toBeVisible() } },
+    Clear: { at: (page) => button(page, 'Clear'), done: async (page) => { await expect(button(page, 'Undo')).toBeVisible() } },
+    'a company': { at: (page) => rows(page).nth(3).locator('[data-row]'), done: async (page) => { await expect(page.locator('[data-company][data-open]')).toHaveCount(1) } },
+    'a direction': { at: (page) => direction(page, 'Net margin', 'Lower'), done: async (page) => { await expect(direction(page, 'Net margin', 'Lower')).toBeChecked() } },
+    'a plus': { at: (page) => figure(page, 'Market cap'), done: async (page) => { await expect(remove(page, 'Market cap')).toBeVisible() } },
+    'a minus': { at: (page) => remove(page, 'P/E'), done: async (page) => { await expect(remove(page, 'P/E')).toHaveCount(0) } },
+    'the missing companies': { at: (page) => page.getByRole('link', { name: /missing a figure/ }), done: async (page) => { await expect(page.locator('#missing')).toBeInViewport() } },
+  }
+
+  test('on a computer', async ({ page }) => {
+    // Seven presses, each from a page loaded again.
+    test.slow()
+    await open(page, { still: false })
+    await build(page, TWO)
+    const kept = await page.evaluate(() => window.sessionStorage.getItem('vesconte:companies-work')!)
+    const wanted = orderOf([['netMargin', 1, 1], ['priceToEarnings', -1, 90]]).slice(0, 3)
+    for (const [name, { at, done }] of Object.entries(PRESSES)) {
+      await test.step(name, async () => {
+        await page.evaluate((work) => window.sessionStorage.setItem('vesconte:companies-work', work), kept)
+        await page.reload()
+        await expect(count(page)).toHaveText(/^\d+ companies$/)
+        await weight(page, 'Net margin').fill('1')
+        await weight(page, 'P/E').click()
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type('90')
+        const box = (await at(page).boundingBox())!
+        await page.mouse.move(box.x + Math.min(box.width / 2, 300), box.y + box.height / 2)
+        await page.waitForTimeout(620)
+        await page.mouse.down()
+        await page.waitForTimeout(160)
+        await page.mouse.up()
+        await done(page)
+        // The number typed counts too, where the same two figures still make the order.
+        if (['Save', 'a company', 'a plus', 'the missing companies'].includes(name)) expect(await symbols(page, 3)).toEqual(wanted)
+      })
+    }
+  })
+
+  test('on a phone, the button that opens the list', async ({ page }) => {
+    await open(page, { viewport: PHONE })
+    await build(page, TWO)
+    await weight(page, 'P/E').fill('90')
+    await page.waitForTimeout(40)
+    await page.getByRole('button', { name: /^Show \d+ companies$/ }).click()
+    await expect(button(page, 'Edit')).toBeVisible()
+    expect(await symbols(page, 3)).toEqual(orderOf([['netMargin', 1, 5], ['priceToEarnings', -1, 90]]).slice(0, 3))
+  })
+})
+
+test('after a choice the list waits for the pointer, and a moving row keeps its press', async ({ page }) => {
+  await open(page, { still: false })
+  // The plus of a figure on the line of names is where a row or another plus may stand next.
+  await build(page, [['Net margin', 'Higher']])
+  const plus = (await figure(page, 'Dividend yield').boundingBox())!
+  await page.mouse.click(plus.x + plus.width / 2, plus.y + plus.height / 2, { clickCount: 2, delay: 20 })
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(2)
+  await expect(page.locator('[data-company][data-open]')).toHaveCount(0)
+
+  await remove(page, 'Dividend yield').click()
+  await direction(page, 'Net margin', 'Lower').click()
+  const pressed = await rows(page).nth(6).evaluate((item) => {
+    const box = item.getBoundingClientRect()
+    return { x: box.left + 260, y: box.top + box.height / 2 }
+  })
+  await page.mouse.move(pressed.x, pressed.y)
+  await page.mouse.down()
+  const under = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-company]')?.getAttribute('data-company'), pressed)
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+  await expect(page.locator('[data-company][data-open]')).toHaveAttribute('data-company', under!)
+})
+
+test('when the order changes the page stays where it is, and a first order starts at position 1', async ({ page }) => {
+  await open(page)
+  await build(page, THREE)
+  await page.evaluate(() => window.scrollTo(0, 3000))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(2900)
+  const [before, order] = [await page.evaluate(() => window.scrollY), await symbols(page)]
+  await direction(page, 'P/E', 'Higher').click()
+  expect(await symbols(page)).not.toEqual(order)
+  await page.waitForTimeout(150)
+  expect(Math.abs(await page.evaluate(() => window.scrollY) - before)).toBeLessThanOrEqual(1)
+
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await button(page, 'Clear').click()
+  await figure(page, 'Net margin').click()
+  await page.evaluate(() => window.scrollTo(0, 240))
+  await direction(page, 'Net margin', 'Higher').click()
+  await expect(rows(page).first().getByText('01', { exact: true })).toBeInViewport({ ratio: 1 })
+})
+
+test('the site’s search finds a company in the list, by its other listing too, and opens it there', async ({ page }) => {
+  const second = ANSWER.companies.find(({ otherSymbols }, index) => index > 200 && otherSymbols.length > 0)!
+  await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: [
+    ...companyTickersFixture(),
+    { symbol: second.otherSymbols[0], name: `${second.name} Second Listing`, exchange: 'CPH', hasSignals: false },
+    { symbol: 'QZFAR', name: 'Far Company', exchange: 'NASDAQ', hasSignals: false },
+  ] } }))
+  await open(page)
+  const search = page.locator('.site-header').getByRole('combobox')
+  const find = async (words: string, symbol: string) => {
+    await search.click()
+    await search.fill(words)
+    await page.getByRole('option').filter({ hasText: symbol }).first().click()
+  }
+  const target = ANSWER.companies[400]!
+  await find(target.name, target.symbol)
+  await expect(company(page, target.symbol)).toHaveAttribute('data-open', '')
+  await expect(async () => expect(await uncovered(company(page, target.symbol).locator('[data-row]'))).toBe(true)).toPass()
+  await expect(page).toHaveURL('/companies')
+
+  await find('Second Listing', second.otherSymbols[0]!)
+  await expect(company(page, second.symbol)).toHaveAttribute('data-open', '')
+  await expect(company(page, second.symbol).locator('[data-row]')).toBeInViewport()
+  await expect(page.locator('[data-company][data-open]')).toHaveCount(1)
+
+  // One that is not in the list opens its page, as everywhere else.
+  await find('Far Company', 'QZFAR')
+  await expect(page).toHaveURL('/stocks/QZFAR')
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: PHONE, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+
+  test('the figures fold away, the heading stays, and every control answers to 44 px', async ({ page }) => {
+    await open(page, { viewport: PHONE })
+    for (const name of ['Net margin', 'P/E']) await figure(page, name).tap()
+    await expect(page.getByText('Profit ÷ sales').filter({ visible: true })).toHaveCount(1)
+    await direction(page, 'Net margin', 'Higher').tap()
+    await expect(page.getByText('Your order updates as you choose.'), 'the other figure has no direction yet').toBeVisible()
+    await direction(page, 'P/E', 'Lower').tap()
+    await weight(page, 'Net margin').fill('5')
+    await weight(page, 'P/E').fill('3')
+    await weight(page, 'P/E').press('Enter')
+    // A press 21 px from the middle, up or down, still lands on the control.
+    const small = await page.evaluate(() => {
+      const stage = document.querySelector('[data-companies-stage]')!
+      const controls = [...stage.querySelectorAll<HTMLElement>('button, input, select, [role="radio"], summary')]
+      return controls.flatMap((control) => {
+        control.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const box = control.getBoundingClientRect()
+        if (box.width === 0 || control.closest('[data-company]')) return []
+        const middle = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+        const missed = [-21, 21].some((off) => {
+          const hit = document.elementFromPoint(middle.x, middle.y + off)
+          return !hit || !(control.contains(hit) || hit.closest('label')?.contains(control))
+        })
+        return missed ? [control.getAttribute('aria-label') ?? control.textContent] : []
+      })
+    })
+    expect(small).toEqual([])
+
+    await page.getByRole('button', { name: '451 companies' }).tap()
+    await expect(figure(page, 'Market cap')).toHaveCount(0)
+    await expect(title(page)).toBeInViewport()
+    await expect(page.getByText('Higher first')).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 2400))
+    await expect(page.locator('[data-columns]').getByText('Net margin')).toBeInViewport()
+    expect(await sideways(page)).toBe(0)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await button(page, 'Edit').tap()
+    await expect(figure(page, 'Market cap')).toBeVisible()
+  })
+})
+
+test('no width scrolls sideways, blank, ordered or with a company open', async ({ page }) => {
+  await open(page)
+  const widths = [320, 390, 700, 820, 1199, 1200, 1440, 1920]
+  const check = async (state: string) => {
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => sideways(page), `${state} at ${width}`).toBe(0)
+      await expect.poll(() => crowded(page), `${state} at ${width}`).toEqual([])
+    }
+    await page.setViewportSize(DESK)
+  }
+  await check('blank')
+  await build(page, [...THREE, ['Dividend yield', 'Higher', 2], ['Payout ratio', 'Lower', 1]])
+  await rows(page).nth(2).getByRole('button').first().click()
+  await check('five figures and a company open')
+})
+
+for (const figures of [5, 6] as const) {
+  test(`with ${figures} figures nothing speaks of more`, async ({ page }) => {
+    await open(page, { figures })
+    await expect(page.getByRole('group', { name: 'Figures' }).getByRole('button', { name: /^Choose / })).toHaveCount(figures)
+    await expect(figure(page, 'Dividend yield')).toHaveCount(0)
+    for (const name of ['Earnings growth', 'Market cap', 'Net margin', 'Price to sales', 'Revenue growth']) await figure(page, name).click()
+    await expect(page.getByText('Five figures at most. Remove one to add another.')).toHaveCount(figures === 5 ? 0 : 1)
+    await expect(page.locator('main')).not.toContainText(/\beight\b/i)
+  })
+}
+
+test('a failure says so and asks again only when the reader does; a limit says how long', async ({ page }) => {
+  let answers = 0
+  let answer: { status: number; headers?: Record<string, string> } = { status: 503 }
+  await page.route('**/api/companies/figures', (route) => {
+    answers += 1
+    return answer.status === 200 ? route.fulfill({ json: ANSWER }) : route.fulfill({ ...answer, json: { error: 'backend_unavailable' } })
+  })
+  await page.goto('/companies')
+  await expect(page.getByRole('heading', { name: 'Companies didn’t load' })).toBeVisible()
+  await expect(page.getByText('We own shares in at least one company shown on this site.')).toBeVisible()
+  expect(answers).toBe(1)
+  answer = { status: 429, headers: { 'retry-after': '1500' } }
+  await button(page, 'Try again').click()
+  await expect(page.getByText('You can try again in about 25 minutes.')).toBeVisible()
+  await expect(button(page, 'Try again')).toBeDisabled()
+  expect(answers).toBe(2)
+
+  answer = { status: 200 }
+  await page.reload()
+  await expect(count(page)).toHaveText(`${ANSWER.companies.length} companies, A to Z`)
+})
+
+test('closed, the page and its figures are a 404 and nothing names them', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'model_lab_preview', value: 'access=closed', url: baseURL! }])
+  const response = await page.request.get('/companies')
+  expect(response.status()).toBe(404)
+  const html = await response.text()
+  expect(html).toContain('<title>Not found · Vesconte</title>')
+  expect(html).not.toContain('Build your ranking')
+  expect((await page.request.get('/api/companies/figures')).status()).toBe(404)
+})
