@@ -1,0 +1,224 @@
+/*
+ * The picture is measured in the units of the survey it was traced from (0.17 m). --s is one unit on the screen; --ox and
+ * --oy are where unit 0,0 falls. The roof reaches from 1472.7 to 2756.8 and from 268.6 to 1334.3. The seam that cuts it
+ * is x = 2576.4 - .579835y, and leaves the roof at its corner, 1808,1325. The row the second line follows is y = 962.3.
+ */
+.section {
+  --m: 24px;
+  --bright: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h);
+  --across-roof: 1284.1;
+  --ground: #1C335D;
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+}
+
+/* Beside the window the roof takes what the column leaves. Past 1920 all of it grows with the screen. */
+.plan {
+  --col: max(min(1352px, 100cqw - 48px), 100cqw * 1352 / 1920);
+  --w: max(414px, 100cqw * 414 / 1920);
+  --s: calc((var(--col) - var(--w) - 40px) / 1284.1);
+  --left: calc(50cqw - var(--col) / 2);
+  --ox: calc(var(--left) - 1472.7 * var(--s));
+  --oy: max(-194.3 * var(--s), 365px - 962.3 * var(--s));
+  --level: calc(var(--oy) + 962.3 * var(--s));
+  --h: calc(var(--oy) + 1418.3 * var(--s));
+  /* The height of the number on the page, from the top of the window: its bar, then 204 units of a page 412 wide. */
+  --number: calc(37px + 204 / 412 * (var(--w) - 2px));
+  /* How far the second line goes into the window: up to the number, which starts at 41. */
+  --into: calc(1px + 35 / 412 * (var(--w) - 2px));
+  --wx: calc(var(--left) + var(--col) - var(--w));
+  --x0: calc(var(--ox) + 2576.4 * var(--s) + .579835 * var(--oy));
+  position: relative;
+  height: var(--h);
+  overflow: hidden;
+}
+
+.plan .wide,
+.plan .tall,
+.plan .photo,
+.plan .photoTall,
+.plan .photoPhone {
+  position: absolute;
+  top: calc(var(--oy) + var(--v) * var(--s));
+  left: calc(var(--ox) + var(--u) * var(--s));
+  width: calc(var(--across) * var(--s));
+  max-width: none;
+  height: calc(var(--down) * var(--s));
+}
+
+.wide { --u: 1050; --v: -90; --across: 3060; --down: 1510; }
+.tall { --u: 1400; --v: 170; --across: 1960; --down: 2340; }
+.photo { --u: 1050; --v: -90; --across: 1830; --down: 1510; }
+.photoTall { --u: 1400; --v: 170; --across: 1480; --down: 1830; }
+.photoPhone { --u: 1750; --v: 200; --across: 1080; --down: 1250; }
+
+.solid {
+  position: absolute;
+  inset: 0;
+  background: var(--ground);
+  clip-path: polygon(0 0, var(--x0) 0, calc(var(--x0) - .579835 * var(--h)) 100%, 0 100%);
+}
+
+/* ---- The line ---- */
+
+.seam,
+.drop,
+.row,
+.roof {
+  position: absolute;
+  pointer-events: none;
+}
+
+.seam {
+  --fall: var(--h);
+  top: 0;
+  left: calc(var(--x0) - .579835 * var(--fall));
+  width: calc(.579835 * var(--fall));
+  height: var(--fall);
+}
+
+.seam svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.seam path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 160ms;
+}
+
+.row,
+.drop {
+  background: var(--accent);
+  transition: background-color 160ms;
+}
+
+/* From the seam to the number. */
+.row {
+  top: calc(var(--level) - 1px);
+  left: calc(var(--ox) + 2018.4 * var(--s));
+  width: calc(var(--wx) + var(--into) - var(--ox) - 2018.4 * var(--s));
+  height: 2px;
+  transform-origin: 0 50%;
+}
+
+.drop {
+  display: none;
+  width: 2px;
+  transform-origin: 50% 0;
+}
+
+.plan > .window {
+  position: absolute;
+  top: calc(var(--level) - var(--number));
+  left: var(--wx);
+  width: var(--w);
+  max-width: none;
+}
+
+/* Seen by the motion alone. */
+.slide { visibility: hidden; }
+
+.roof {
+  top: calc(var(--oy) + 268.6 * var(--s));
+  left: calc(var(--ox) + 1472.7 * var(--s));
+  width: calc(1284.1 * var(--s));
+  height: 0;
+}
+
+/* The window is a link: the lines that lead to it answer. */
+.window:focus-within ~ .seam path { stroke: var(--bright); }
+.window:focus-within ~ :is(.row, .drop) { background: var(--bright); }
+
+@media (hover: hover) {
+  .window:hover ~ .seam path { stroke: var(--bright); }
+  .window:hover ~ :is(.row, .drop) { background: var(--bright); }
+}
+
+.unbroken { white-space: nowrap; }
+
+/* ---- Which file for which room. Marked, because the dark theme's own rule for its picture is the more specific one ---- */
+
+@media (min-width: 960px) {
+  .plan .onTall,
+  .plan .onTablet,
+  .plan .onPhone { display: none !important; }
+}
+
+@media (max-width: 959px) {
+  .plan .onWide { display: none !important; }
+}
+
+@media (min-width: 640px) {
+  .plan .onPhone { display: none !important; }
+}
+
+@media (max-width: 639px) {
+  .plan .onTablet,
+  .plan .onWindow { display: none !important; }
+}
+
+/* ---- Tablets: the window hangs from the corner where the seam leaves the roof ---- */
+
+@media (max-width: 959px) {
+  .plan {
+    --col: calc(100cqw - 2 * var(--m));
+    --w: 414px;
+    --s: min(.5px, var(--col) / 1284.1);
+    --ox: calc(var(--m) - 1472.7 * var(--s));
+    --oy: calc(40px - 268.6 * var(--s));
+    --corner: calc(var(--oy) + 1325 * var(--s));
+    --wx: calc(var(--ox) + 1808.1 * var(--s));
+    --wy: calc(var(--oy) + 1334.3 * var(--s) + 24px);
+    --level: calc(var(--wy) + var(--number));
+    --h: calc(var(--level) + 60 / 412 * var(--w) + 36px);
+  }
+
+  .seam { --fall: var(--corner); }
+
+  .row {
+    left: var(--wx);
+    width: var(--into);
+  }
+
+  .drop {
+    top: var(--corner);
+    left: calc(var(--wx) - .5px);
+    display: block;
+    height: calc(var(--level) - var(--corner) + 1px);
+  }
+
+  .plan > .window { border-top-left-radius: 0; }
+}
+
+@media (max-width: 767px) {
+  .section { --m: 20px; }
+}
+
+/* ---- Phones: the roof is larger than the screen, and that same corner stands on the column's edge ---- */
+
+@media (max-width: 639px) {
+  .plan {
+    --w: var(--col);
+    --s: calc(var(--col) / 948.7);
+    --ox: calc(var(--m) - 1808.1 * var(--s));
+    --oy: calc(24px - 268.6 * var(--s));
+    --number: calc(37px + 204 / 346 * (var(--w) - 2px));
+    --into: calc(1px + 35 / 346 * (var(--w) - 2px));
+    --wy: calc(var(--oy) + 1334.3 * var(--s) + 20px);
+    --h: calc(var(--level) + 60 / 346 * var(--w) + 28px);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --ground: #0C1118; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .section { --ground: #0C1118; }

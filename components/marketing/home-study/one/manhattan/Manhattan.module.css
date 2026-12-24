@@ -1,0 +1,223 @@
+/*
+ * --u is the page's unit: one pixel from a 1400 screen to a 1920 one, less on a narrower one, more on a wider one.
+ * --d is the drawing's: the same, or less on a low screen, so that the island is seen whole; never so small that a
+ * name is less than 24 pixels high to the finger.
+ */
+.section {
+  /* Quiet: the full net of an old chart is kept for the 1535 one, where the page ends. */
+  --half: color-mix(in srgb, var(--text) 8%, var(--bg));
+  --quarter: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  --far: color-mix(in srgb, var(--text-muted) 45%, var(--bg));
+  /* On the land: its ground and the inks that stand on it. */
+  --land: var(--surface);
+  --ink: var(--text);
+  --great: var(--accent);
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.section > * {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --d: max(0.8px, min(var(--u), calc((100svh - 44px) / 856)));
+  --column: calc(1352 * var(--u));
+}
+
+.sea {
+  position: relative;
+  height: calc(856 * var(--d));
+  overflow: hidden;
+}
+
+.chart {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(3440 * var(--d));
+  max-width: none;
+  height: calc(1010 * var(--d));
+  transform: translateX(-50%);
+}
+
+.chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.section[data-play] .water { will-change: transform; }
+
+.chart.phone { display: none; }
+
+/* ---- One pen for each kind of line ---- */
+
+.half { stroke: var(--half); }
+.quarter { stroke: var(--quarter); }
+.opposite { stroke: var(--far); stroke-linejoin: round; }
+.land { fill: var(--land); }
+
+.chart .shore { pointer-events: none; }
+
+.shore path {
+  stroke: var(--text);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.company {
+  --pen: color-mix(in srgb, var(--ink) 55%, var(--land));
+  --letters: var(--text);
+  outline: none;
+}
+
+.company[data-great] {
+  --ink: var(--great);
+  --pen: color-mix(in srgb, var(--ink) 85%, var(--land));
+  --letters: var(--accent);
+}
+
+.tie {
+  fill: none;
+  stroke: var(--pen);
+  transition: stroke 160ms, stroke-width 160ms;
+}
+
+.office { fill: none; stroke: var(--ink); }
+
+/* The lines stop short of the letters. */
+.name {
+  fill: var(--letters);
+  stroke: var(--bg);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--font-body), sans-serif;
+  font-size: 17px;
+}
+
+.company[data-great] .name { font-weight: 500; }
+
+.hit {
+  fill: transparent;
+  stroke: none;
+}
+
+/* Rest on a name and its line comes forward. */
+.company:is(:hover, :focus-visible) { --pen: var(--ink); }
+.company:is(:hover, :focus-visible) .tie { stroke-width: 2.2; }
+.company.company:focus-visible { outline: none; }
+.company:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+
+/* ---- The words, in open water ---- */
+
+.title {
+  position: absolute;
+  bottom: calc(64 * var(--d));
+  left: calc(50% + var(--column) / 2 - max(432 * var(--u), 326px));
+  width: max(432 * var(--u), 326px);
+  /* A hard edge in the colour of the sea: the ruled lines stop short of these letters too. */
+  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
+}
+
+.title h2 {
+  max-width: 8em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(46 * var(--u), 36px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.reading {
+  max-width: 368px;
+  min-height: 72px;
+  margin: 16px 0 0;
+  color: var(--text);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* The second sentence has a line of its own. */
+.great { display: block; white-space: nowrap; }
+.few { display: none; }
+
+.dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --land: #ECE6DA; --ink: #0F1620; --great: #85590F; }
+  :global(:root:not([data-theme='light']):not(.light)) .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .dark { display: inline; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .section { --land: #ECE6DA; --ink: #0F1620; --great: #85590F; }
+:global(:root:is([data-theme='dark'], .dark)) .light { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .dark { display: inline; }
+
+/* ---- The motion: the island is there; a tie and its name come from each place on its shore, down the coast, the twelve last ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .tie { stroke-dasharray: 1 2; animation: draw 220ms ease-out var(--at) both; }
+  .section[data-play] :is(.office, .name) { animation: appear 140ms linear calc(var(--at) + 40ms) both; }
+  .section[data-play='wait'] * { animation-play-state: paused !important; }
+}
+
+@keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } }
+
+/* ---- Tablets: the same drawing about the island, with the harbour under it for the words ---- */
+
+@media (max-width: 1023px) {
+  .section > * {
+    --d: min(1px, calc((100cqw - 40px) / 706));
+    --column: calc(100cqw - 48px);
+  }
+
+  .sea { height: calc(1010 * var(--d)); }
+  .chart { transform: translateX(calc(-50% + 162 * var(--d))); }
+
+  .title {
+    bottom: 32px;
+    left: 24px;
+    width: auto;
+  }
+
+  .title h2 { max-width: none; font-size: 40px; }
+  .reading { max-width: none; min-height: 48px; margin-top: 8px; }
+}
+
+@media (max-width: 767px) {
+  .section > * { --column: calc(100cqw - 40px); }
+  .title { left: 20px; }
+}
+
+/* ---- Phones: a drawing of its own, with the larger names ---- */
+
+@media (max-width: 639px) {
+  .section > * { --d: calc(100cqw / 390); }
+
+  .sea { height: calc(640 * var(--d)); }
+  .chart.desk { display: none; }
+
+  .chart.phone {
+    display: block;
+    width: calc(1230 * var(--d));
+    height: calc(640 * var(--d));
+    transform: translateX(-50%);
+  }
+
+  .wide { display: none; }
+  .few { display: inline; }
+
+  .name { stroke-width: 5px; font-size: 13px; }
+  .shore path { stroke-width: 1.3; }
+
+  .title { right: 20px; bottom: 28px; }
+  .title h2 { max-width: 8em; font-size: 36px; }
+  .reading { margin-top: 12px; }
+}

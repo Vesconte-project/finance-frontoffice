@@ -1,0 +1,10 @@
+/* The site's theme: the system's, unless the reader has set one. */
+.dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .dark { display: block; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .light { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .dark { display: block; }

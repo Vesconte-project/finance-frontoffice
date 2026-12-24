@@ -1,0 +1,146 @@
+/*
+ * One unit is one pixel from a 1400 screen to a 1920 one. The pictures of the two sheets end 18 units under the baseline
+ * of their last row, on one line, so the two numbers are read at the same height; the sheets go on for --foot under it.
+ */
+.section {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+}
+
+.section > * {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --column: calc(1352 * var(--u));
+  --page: calc(456 * var(--u));
+  --paper: calc(780 * var(--u));
+  /* Where the 2025 column of the paper begins and ends, from its left edge. */
+  --year: calc(433 * var(--u));
+  --year-end: calc(579 * var(--u));
+  --foot: calc(22 * var(--u));
+}
+
+.ground {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: var(--column);
+  margin: 0 auto;
+  padding-top: 72px;
+}
+
+/* The page's window, open at the foot like the paper. The window measures its bar by its own width: 37 units of 454, so
+   that the two sheets begin on one line. */
+.ground .page {
+  --bar: calc(100cqw * 37 / 454);
+  width: var(--page);
+  max-width: none;
+  padding-bottom: var(--foot);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+}
+
+.paper {
+  width: var(--paper);
+  padding-bottom: var(--foot);
+  background: #FFFFFF;
+}
+
+.paper:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.paper img { display: block; width: 100%; height: auto; }
+
+.section .dark { display: none; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .paper { background: #ECE6DA; }
+  :global(:root:not([data-theme='light']):not(.light)) .section .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .section .dark { display: block; }
+}
+
+:global(:root:is([data-theme='dark'], .dark)) .paper { background: #ECE6DA; }
+:global(:root:is([data-theme='dark'], .dark)) .section .light { display: none; }
+:global(:root:is([data-theme='dark'], .dark)) .section .dark { display: block; }
+
+/* ---- The line: from the page's edge to the end of the year it proves, and full under that year ---- */
+
+.line {
+  --pen: var(--accent);
+  position: absolute;
+  bottom: calc(var(--foot) - 2px);
+  left: 0;
+  width: calc(var(--column) - var(--paper) + var(--year-end));
+  height: 2px;
+  pointer-events: none;
+}
+
+.line i {
+  position: absolute;
+  background: var(--pen);
+  transition: background-color 160ms;
+}
+
+.line i:nth-child(1) { bottom: 0; left: 0; width: 100%; height: 2px; transform-origin: left; }
+.line i:nth-child(2), .line i:nth-child(3) { display: none; }
+.line i:nth-child(4) { right: 0; bottom: 0; width: calc(var(--year-end) - var(--year)); height: 4px; transform-origin: left; }
+
+/* Both sheets are links: the line between them answers. */
+:is(.page, .paper):is(:hover, :focus-within) ~ .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
+
+/* ---- The motion: the line is drawn once, from the page to the report ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .line i { animation: across 700ms linear both; }
+  .section[data-play] .line i:nth-child(4) { animation-duration: 140ms; animation-delay: 700ms; }
+  .section[data-play='wait'] .line i { animation-play-state: paused; }
+}
+
+@keyframes across { from { transform: scaleX(0); } }
+@keyframes down { from { transform: scaleY(0); } }
+
+/* ---- Tablets: the narrow paper, still side by side ---- */
+
+@media (max-width: 959px) {
+  .section > * {
+    --column: calc(100cqw - 48px);
+    --u: calc(var(--column) / 720);
+    --page: calc(336 * var(--u));
+    --paper: calc(336 * var(--u));
+    --year: calc(204.5 * var(--u));
+    --year-end: calc(322.6 * var(--u));
+  }
+
+  .ground { padding-top: 48px; }
+  /* The two sheets are of one height. */
+  .ground .page { --bar: calc(100cqw * 49 / 334); }
+}
+
+/* ---- Phones: the page, then the paper, and one line about them ---- */
+
+@media (max-width: 767px) {
+  .section > * {
+    --column: calc(100cqw - 40px);
+    --u: min(1.3px, calc(var(--column) / 350));
+    --page: calc(350 * var(--u));
+    --paper: calc(350 * var(--u));
+    --year: calc(213 * var(--u));
+    --year-end: calc(336 * var(--u));
+  }
+
+  .ground { display: block; padding-top: 32px; }
+  .ground .page { --bar: 36px; margin-bottom: 40px; padding-bottom: 0; }
+  .paper { display: block; }
+
+  /* From under the page's number, down the edge, to the report's. The paper is 377 high for 350 of width. */
+  .line { width: var(--page); height: calc(377 * var(--u) + 42px); }
+
+  .line i:nth-child(1) { top: 0; bottom: auto; transform-origin: right; }
+  .line i:nth-child(2) { top: 0; bottom: 0; left: 0; display: block; width: 2px; transform-origin: top; }
+  .line i:nth-child(3) { bottom: 0; left: 0; display: block; width: var(--year-end); height: 2px; transform-origin: left; }
+  .line i:nth-child(4) { right: auto; left: var(--year); }
+
+  .section[data-play] .line i:nth-child(1) { animation-duration: 220ms; }
+  .section[data-play] .line i:nth-child(2) { animation-name: down; animation-duration: 270ms; animation-delay: 220ms; }
+  .section[data-play] .line i:nth-child(3) { animation-duration: 210ms; animation-delay: 490ms; }
+}

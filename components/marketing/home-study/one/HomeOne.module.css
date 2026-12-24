@@ -1,0 +1,6 @@
+/* With less motion the field gives its stage no height, so the page keeps the first screen free itself. The scroll runtime sets the mark, as it does for the field. */
+:global(html[data-scroll-runtime='native-reduced']) .sections { padding-top: 100svh; }
+
+@media print {
+  .sections > section { break-inside: avoid; }
+}

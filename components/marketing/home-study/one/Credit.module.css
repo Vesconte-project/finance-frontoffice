@@ -1,0 +1,50 @@
+/* The section it stands in is a size container: 24px margins, 20 on a phone, and the column grows with the screen past 1920. */
+.credit {
+  --m: 24px;
+  position: relative;
+  width: max(min(1352px, 100cqw - 2 * var(--m)), 100cqw * 1352 / 1920);
+  margin: 0 auto;
+  padding: 11px 24px 12px 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.credit::before {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 100cqw;
+  border-top: 1px solid var(--line);
+  transform: translateX(-50%);
+  content: '';
+}
+
+/* As tall as a finger needs, without moving the line it stands in. */
+.credit a {
+  padding-block: 4px;
+  color: inherit;
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 160ms;
+}
+
+.credit a:hover { text-decoration-color: var(--accent); }
+
+.credit a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .credit { --m: 20px; padding-right: 0; }
+}
+
+.short { display: none; }
+
+@media (max-width: 639px) {
+  .credit { font-size: 12px; line-height: 18px; }
+  .long { display: none; }
+  .short { display: inline; }
+}
