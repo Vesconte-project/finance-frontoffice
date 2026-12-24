@@ -6,7 +6,7 @@
 import { formatFullDay } from '../format-date'
 import type { Catalogue } from './catalogue'
 import type { Company, FigureKey, FigurePeriod, FigureValue } from './contract'
-import { capital, FIGURE_WORDS, MISSING_WORD, provenance, whyMissing } from './figures'
+import { capital, FIGURE_WORDS, provenance, whyMissing } from './figures'
 import { writeFigure } from './format'
 import { standing } from './order'
 import { standingWords } from './words'
@@ -21,7 +21,7 @@ export type CompanyFigure = {
   from: readonly string[]
 }
 
-export const periodOf = (key: FigureKey) => capital(FIGURE_WORDS[key].period)
+const periodOf = (key: FigureKey) => capital(FIGURE_WORDS[key].period)
 
 /** Its unit is said nowhere else beside the drawing of a market cap. */
 function when(key: FigureKey, period: FigurePeriod, value: FigureValue): string {
@@ -30,13 +30,11 @@ function when(key: FigureKey, period: FigurePeriod, value: FigureValue): string 
   return provenance(period, value).when ?? periodOf(key)
 }
 
-/** `company` is null when the answer has no row for the page's company. */
-export function figureOf({ figures, spreads }: Pick<Catalogue, 'figures' | 'spreads'>, company: Company | null, key: FigureKey): CompanyFigure {
-  const figure = company?.values[key]
+export function figureOf({ figures, spreads }: Pick<Catalogue, 'figures' | 'spreads'>, company: Company, key: FigureKey): CompanyFigure {
+  const figure = company.values[key]
   const period = figures.find((offered) => offered.key === key)?.period
-  if (!company || !figure || !period || figure.value === null) {
-    const reason = company ? whyMissing(key, figure?.reason ?? 'unavailable') : MISSING_WORD.unavailable
-    return { value: null, written: null, says: [reason], from: [periodOf(key)] }
+  if (!figure || !period || figure.value === null) {
+    return { value: null, written: null, says: [whyMissing(key, figure?.reason ?? 'unavailable')], from: [periodOf(key)] }
   }
   const { ahead, equal } = standingWords(standing(spreads[key]!, figure.value, 'high'), 'high')
   const { who } = provenance(period, figure)

@@ -19,7 +19,6 @@ const CHARACTER = 6.4
 const LABEL_AIR = [10, 7, 4]
 /** How far from a dot it is still read, in pixels. */
 const REACH = { mouse: 9, finger: 26 }
-const NONE: readonly (number | null)[] = []
 
 /** Where a key takes the reading, in a list of `count`; null for a key that moves nothing. */
 function steppedTo(key: string, at: number, count: number): number | null {
@@ -34,13 +33,13 @@ function steppedTo(key: string, at: number, count: number): number | null {
 /**
  * One figure drawn: a dot for each company that has it, the ones with a lower value in the accent, a ring on the
  * page's company and its value on the ring's stem. Pointing at a dot, or the arrow keys, names any other company
- * where the scale stands. Without `drawn` it is the empty scale.
+ * where the scale stands. Until it is `drawn` it is the empty scale.
  */
 export default function FigureCloud({ figure, said, catalogue, company, drawn, plotRef }: {
   figure: FigureKey
-  said: CompanyFigure | null
-  catalogue: Catalogue | null
-  company: Company | null
+  said: CompanyFigure
+  catalogue: Catalogue
+  company: Company
   drawn: DrawnClouds | null
   plotRef?: RefCallback<HTMLElement>
 }) {
@@ -50,8 +49,8 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
   const ink = useInk()
   const box = drawn?.box ?? null
   const cloud = drawn?.clouds.get(figure) ?? null
-  const values = catalogue?.valuesOf(figure) ?? NONE
-  const value = said?.value ?? null
+  const values = catalogue.valuesOf(figure)
+  const { value } = said
   const order = useMemo(() => placesByValue(values), [values])
 
   useEffect(() => {
@@ -68,10 +67,10 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
     return () => window.clearTimeout(turn)
   }, [box, cloud, ink, value, values])
 
-  const own = catalogue && company && value !== null ? catalogue.placeOf(company.symbol) : null
+  const own = value === null ? null : catalogue.placeOf(company.symbol)
   const ownSeat = own === null ? undefined : cloud?.seats.get(own)
   const otherSeat = pointed === null || pointed === own ? undefined : cloud?.seats.get(pointed)
-  const other = otherSeat && catalogue ? { name: catalogue.companies[pointed!]!.name, written: writeFigure(figure, values[pointed!]!) } : null
+  const other = otherSeat ? { name: catalogue.companies[pointed!]!.name, written: writeFigure(figure, values[pointed!]!) } : null
   const at = order.indexOf(pointed ?? own ?? -1)
 
   // After a touch the cloud may not have the focus, so nothing would tell it that the reader went elsewhere.
@@ -105,7 +104,7 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
     'aria-valuemin': 1,
     'aria-valuemax': order.length,
     'aria-valuenow': Math.max(0, at) + 1,
-    'aria-valuetext': other ? `${other.name}, ${other.written}` : said?.written ? [said.written, ...said.says].join('. ') : countCompanies(order.length),
+    'aria-valuetext': other ? `${other.name}, ${other.written}` : said.written ? [said.written, ...said.says].join('. ') : countCompanies(order.length),
     onKeyDown,
     onBlur: () => setPointed(null),
     onPointerMove: pointAt,
@@ -138,9 +137,9 @@ export default function FigureCloud({ figure, said, catalogue, company, drawn, p
 }
 
 /** The value over its place. It is written in one width a letter, so its length is known and it stops at the edges. */
-function Value({ said, at }: { said: CompanyFigure | null; at: number | undefined }) {
-  if (said?.value === null) return <p className={styles.value}><span className={styles.none} aria-hidden="true" /></p>
-  if (!said?.written || at === undefined) return <p className={styles.value} />
+function Value({ said, at }: { said: CompanyFigure; at: number | undefined }) {
+  if (said.value === null) return <p className={styles.value}><span className={styles.none} aria-hidden="true" /></p>
+  if (!said.written || at === undefined) return <p className={styles.value} />
   const { length } = said.written
   return <p className={styles.value} style={{ left: `clamp(0px, calc(${at.toFixed(1)}px - ${length / 2}ch), calc(100% - ${length}ch))` }}>{said.written}</p>
 }

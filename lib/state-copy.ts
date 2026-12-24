@@ -538,6 +538,14 @@ export const STATE_COPY = {
     primary: 'Open fundamentals',
     where: 'Company page: the price chart, when the company has no price history',
   },
+  'company.figures.none': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No figures for {ticker}',
+    primary: 'Open fundamentals',
+    where: 'Company page: the figures under the price chart, for a company that is not among those that have them',
+  },
   'company.figures.failed': {
     status: 'error',
     surface: 'inline',

@@ -35,6 +35,8 @@ import expandedChartStyles from './ExpandedChart.module.css'
 import ScorecardDisc from './ScorecardDisc'
 import CurrencyStory from './CurrencyStory'
 import CompanyFigures from './figures/CompanyFigures'
+import { useCompanyFigures } from '@/components/companies/useCompanyFigures'
+import { companyOf, valueOf } from '@/lib/companies/contract'
 import { RsiLine } from './TechnicalReadings'
 import TechnicalsChapter from './TechnicalsChapter'
 import { SIGNALS_PUBLISHED } from '@/lib/signals-publication'
@@ -430,6 +432,28 @@ function RevenueCard({ revenuePromise, currency }: { revenuePromise: Promise<Rep
   )
 }
 
+function ReferenceLine({ facts }: { facts: readonly OverviewStat[] }) {
+  if (facts.length === 0) return null
+  return (
+    <dl className={styles.referenceLine} aria-label="Market reference" data-chart-facts="">
+      {facts.map((fact) => (
+        <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
+      ))}
+    </dl>
+  )
+}
+
+/**
+ * The market cap is one of the figures under the chart. When they come without it, or do not come, the page still
+ * says the one it has: last in the line, so that nothing in it moves.
+ */
+function ReferenceLineOverFigures({ ticker, marketCap, facts }: { ticker: string; marketCap: string | null; facts: readonly OverviewStat[] }) {
+  const { read } = useCompanyFigures()
+  const company = read.status === 'ready' ? companyOf(read.answer.companies, ticker) : null
+  const isElsewhere = read.status === 'loading' || (company !== null && valueOf(company, 'marketCap') !== null)
+  return <ReferenceLine facts={marketCap && !isElsewhere ? [...facts, { label: 'Market cap', value: marketCap }] : facts} />
+}
+
 export default function StockOverviewClient({
   ticker,
   companyName,
@@ -604,11 +628,12 @@ export default function StockOverviewClient({
   const nextEarningsReference = nextEarnings?.date
     ? formatCurrentYearDay(nextEarnings.date)
     : null
+  /** Once our score is gone a company has its figures under the chart; a fund has none. */
+  const hasFigures = !scorecard && !isFund
   const referenceFacts = [
     // A newly listed company: when its prices start, so a short line reads as a short history.
     historySince ? { label: 'Prices since', value: formatFullDay(historySince) } : null,
-    // One of the figures under the chart, which a fund does not have.
-    marketCap && (scorecard || isFund) ? { label: 'Market cap', value: marketCap } : null,
+    marketCap && !hasFigures ? { label: 'Market cap', value: marketCap } : null,
     nextEarningsReference
       ? { label: 'Next earnings', value: nextEarningsReference }
       : null,
@@ -797,13 +822,9 @@ export default function StockOverviewClient({
 
             </div>
             <div className={styles.chartFooter} data-chart-footer="">
-              {referenceFacts.length > 0 ? (
-                <dl className={styles.referenceLine} aria-label="Market reference" data-chart-facts="">
-                  {referenceFacts.map((fact) => (
-                    <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>
-                  ))}
-                </dl>
-              ) : null}
+              {hasFigures
+                ? <ReferenceLineOverFigures ticker={ticker} marketCap={marketCap} facts={referenceFacts} />
+                : <ReferenceLine facts={referenceFacts} />}
               <div className={styles.chartFooterControl} data-chart-range="">
                 <SegmentedControl
                   options={heroRanges}
@@ -878,7 +899,7 @@ export default function StockOverviewClient({
               )}
               <RsiLine readings={readings} history={technicals} timeframe={signalTimeframe} through={listingPrices.through} weekly={listingPrices.weekly} failed={technicalsFailed} />
             </aside>
-          ) : isFund ? null : <CompanyFigures ticker={ticker} name={companyName} />}
+          ) : hasFigures ? <CompanyFigures ticker={ticker} name={companyName} /> : null}
         </div>
       </section>
 

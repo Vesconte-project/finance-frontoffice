@@ -5,7 +5,7 @@
 import type { Choice } from './choice'
 import { rulesOf } from './choice'
 import { cloudsOf } from './cloud'
-import { valueOf, type Company, type CompanyFigures, type FigureKey } from './contract'
+import { companyOf, valueOf, type Company, type CompanyFigures, type FigureKey } from './contract'
 import { writeFigure } from './format'
 import { orderCompanies, spreadsOf, type Order } from './order'
 
@@ -39,8 +39,7 @@ export function catalogueOf({ figures, companies, asOf }: CompanyFigures) {
       return most
     },
     placeOf: (symbol: string) => places.get(symbol) ?? null,
-    /** The company a code names, by any of its listings. */
-    find: (symbol: string) => companies.find((company) => company.symbol === symbol || company.otherSymbols.includes(symbol)) ?? null,
+    find: (symbol: string) => companyOf(companies, symbol),
     /** The order a choice makes, the same object while its rules are the same. */
     orderFor(choice: Choice): Order | null {
       const rules = rulesOf(choice)

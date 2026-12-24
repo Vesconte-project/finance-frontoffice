@@ -8,18 +8,13 @@ import { readRepoFile } from './copy-scan'
 
 const ANSWER = parseCompanyFigures(JSON.parse(readRepoFile('tests/fixtures/company-figures.json')))!
 const CATALOGUE = catalogueOf(ANSWER)
-const said = (symbol: string, key: FigureKey) => figureOf(CATALOGUE, CATALOGUE.find(symbol), key)
+const said = (symbol: string, key: FigureKey) => figureOf(CATALOGUE, CATALOGUE.find(symbol)!, key)
 
 test('a page finds its company by the code of any of its listings', () => {
   assert.equal(CATALOGUE.find('QA03')?.symbol, 'QA03')
   assert.equal(CATALOGUE.find('QA13')?.symbol, 'QA03')
   assert.deepEqual(said('QA13', 'netMargin'), said('QA03', 'netMargin'))
-})
-
-test('without a row for the company every figure is not available now, with its period', () => {
   assert.equal(CATALOGUE.find('NOROW'), null)
-  assert.deepEqual(CATALOGUE.keys.map((key) => said('NOROW', key).says), CATALOGUE.keys.map(() => ['Not available now']))
-  assert.deepEqual(said('NOROW', 'netMargin'), { value: null, written: null, says: ['Not available now'], from: ['Last four quarters'] })
 })
 
 test('a value says how many it is higher than, and equal ones are counted apart', () => {

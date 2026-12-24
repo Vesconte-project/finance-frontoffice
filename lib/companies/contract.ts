@@ -154,6 +154,10 @@ export function parseCompanyFigures(payload: unknown): CompanyFigures | null {
   return version && asOf && figures.length > 0 && companies.length > 0 ? { version, asOf, figures, companies } : null
 }
 
+/** The company a code names, by any of its listings. */
+export const companyOf = (companies: readonly Company[], symbol: string): Company | null =>
+  companies.find((company) => company.symbol === symbol || company.otherSymbols.includes(symbol)) ?? null
+
 /** The number itself, or null when it is missing. */
 export function valueOf(company: Company, key: FigureKey): number | null {
   return company.values[key]?.value ?? null

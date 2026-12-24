@@ -38,15 +38,24 @@ async function open(page: Page, symbol: string, { viewport = DESK } = {}) {
 }
 
 /** Keeps the figures back; the function it gives lets them through. */
-async function holdAnswer(page: Page): Promise<() => void> {
+async function holdAnswer(page: Page, answer: object = ANSWER): Promise<() => void> {
   let letThrough = () => {}
   const held = new Promise<void>((resolve) => { letThrough = resolve })
   await page.route('**/api/companies/figures', async (route) => {
     await held
-    await route.fulfill({ json: ANSWER })
+    await route.fulfill({ json: answer })
   })
   return letThrough
 }
+
+/** The answer with some figures of one company missing. */
+const answerWithout = (symbol: string, keys: readonly string[]) => ({
+  ...ANSWER,
+  companies: ANSWER.companies.map((company) => (company.symbol !== symbol ? company : {
+    ...company,
+    values: { ...company.values, ...Object.fromEntries(keys.map((key) => [key, { value: null, asOf: null, periodEnd: null, source: null, reason: 'checking' }])) },
+  })),
+})
 
 /** Drawn: every figure has the dots it can be read by. */
 async function ready(page: Page, figures = 8) {
@@ -120,13 +129,50 @@ test('a missing figure says why, and draws the others without a company of their
   await expect(block(page)).not.toContainText(/(^|\s)[—–-](\s|$)/)
 })
 
-test('a company is found by its other listing, and one with no figures says so eight times', async ({ page }) => {
+test('a company is found by its other listing', async ({ page }) => {
   await open(page, TWICE.otherSymbols[0]!)
   await ready(page)
   await expect(one(page, 'marketCap').locator('[class*="stand"]')).toHaveText(standing(TWICE, 'marketCap'))
+})
+
+test('a company with no figures says so once, and draws no cloud and no key', async ({ page }) => {
   await open(page, 'QAS')
+  await expect(block(page).getByRole('heading', { name: 'No figures for QAS' })).toBeVisible()
+  await expect(block(page).getByRole('link', { name: 'Open fundamentals' })).toHaveAttribute('href', '/stocks/QAS/fundamentals')
+  await expect(block(page)).not.toContainText(/not available|One dot per company|Lower/i)
+  await expect(block(page).locator('canvas')).toHaveCount(0)
+})
+
+test('the key names no ring and no lower dot where the company has no value at all', async ({ page }) => {
+  await page.route('**/api/companies/figures', (route) => route.fulfill({ json: answerWithout(FULL.symbol, KEYS) }))
+  await open(page, FULL.symbol)
   await ready(page)
-  for (const key of KEYS) await expect(one(page, key).locator('[class*="stand"]')).toHaveText('Not available now')
+  await expect(block(page).locator('[class*="ring"], [data-ring]')).toHaveCount(0)
+  await expect(block(page).locator('header')).toHaveText('FiguresOne dot per company')
+})
+
+test('the page keeps its market cap under the chart where the figures have none, and nothing before it moves', async ({ page }) => {
+  const nextEarnings = () => facts(page).locator('div').first().boundingBox()
+  const without = [
+    ['no row', 'QAS', { json: ANSWER }],
+    ['a missing figure', FULL.symbol, { json: answerWithout(FULL.symbol, ['marketCap']) }],
+    ['a failure', FULL.symbol, { status: 502, json: {} }],
+  ] as const
+  for (const [why, symbol, answer] of without) {
+    let letThrough = () => {}
+    const held = new Promise<void>((resolve) => { letThrough = resolve })
+    await page.route('**/api/companies/figures', async (route) => {
+      await held
+      await route.fulfill(answer)
+    })
+    await open(page, symbol)
+    await expect(facts(page), why).toHaveText(/^Next earnings\w{3} \d+$/)
+    const before = await nextEarnings()
+    letThrough()
+    await expect(facts(page), why).toHaveText(/^Next earnings\w{3} \d+Market cap\$[\d.]+[TB]$/)
+    expect(await nextEarnings(), why).toEqual(before)
+    await page.unroute('**/api/companies/figures')
+  }
 })
 
 test('the arrow keys read any company from the smallest value to the largest', async ({ page }) => {
@@ -218,36 +264,46 @@ test('the dots leave the line once, and with reduced motion they are in place at
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const letThrough = await holdAnswer(page)
   await page.goto(`/stocks/${FULL.symbol}`)
-  const canvas = one(page, 'netMargin').locator('canvas')
-  await canvas.evaluate((element) => element.addEventListener('animationstart', () => { element.dataset.left = '' }))
+  await expect(block(page)).toHaveAttribute('data-company-figures', 'loading')
+  await block(page).evaluate((element) => element.addEventListener('animationstart', ({ target }) => {
+    if (target instanceof HTMLCanvasElement) element.dataset.left = `${Number(element.dataset.left ?? 0) + 1}`
+  }))
   letThrough()
-  await expect(canvas).toHaveAttribute('data-left', '')
+  await expect(block(page)).toHaveAttribute('data-left', '8')
   await expect.poll(moving).toBe(0)
   await page.setViewportSize({ width: 1300, height: 900 })
   expect(await moving(), 'another size does not raise them again').toBe(0)
+  await expect(block(page)).toHaveAttribute('data-left', '8')
 })
 
-test('the block keeps its place while the answer is on its way', async ({ page }) => {
-  for (const viewport of [DESK, PHONE]) {
-    const letThrough = await holdAnswer(page)
-    await open(page, FULL.symbol, { viewport })
-    await expect(block(page)).toHaveAttribute('data-company-figures', 'loading')
-    await expect(block(page).getByRole('heading', { level: 3 })).toHaveText(NAMES)
-    expect(await sideways(page)).toBe(0)
-    /** Where every figure and each line of it stands, from the top of the block. */
-    const places = () => block(page).evaluate((element) => {
-      const { top } = element.getBoundingClientRect()
-      return [element, ...element.querySelectorAll('[data-figure], [data-figure] > *')].map((part) => {
-        const place = part.getBoundingClientRect()
-        return [place.top - top, place.height].map(Math.round)
+for (const offered of [8, 5]) {
+  test(`the figures come where their places stood, with no name there before: ${offered} offered`, async ({ page }) => {
+    for (const viewport of [DESK, { width: 375, height: 667 }, PHONE, { width: 820, height: 1180 }]) {
+      const letThrough = await holdAnswer(page, companyFiguresFixture({ figures: offered }))
+      await open(page, FULL.symbol, { viewport })
+      await expect(block(page)).toHaveAttribute('data-company-figures', 'loading')
+      await expect(block(page).getByRole('heading', { level: 3 })).toHaveCount(0)
+      expect(await sideways(page)).toBe(0)
+      /** Where every place and each part of it stands, from the top of the block. */
+      const places = () => block(page).evaluate((element) => {
+        const { top } = element.getBoundingClientRect()
+        return [...element.querySelectorAll('li')].map((place) => [place, ...place.children].map((part) => {
+          const { top: at, left, height } = part.getBoundingClientRect()
+          return [at - top, part === place ? left : 0, height].map(Math.round)
+        }))
       })
-    })
-    const before = await places()
-    letThrough()
-    await ready(page)
-    expect(await places()).toEqual(before)
-  }
-})
+      const before = await places()
+      expect(before).toHaveLength(8)
+      const { height } = await box(block(page))
+      letThrough()
+      await ready(page, offered)
+      expect(await places(), `${viewport.width}px`).toEqual(before.slice(0, offered))
+      // Two in a row, five need one row less than eight.
+      if (offered === 8 || viewport.width >= 820) expect((await box(block(page))).height).toBe(height)
+      await page.unroute('**/api/companies/figures')
+    }
+  })
+}
 
 test('the pages of a visit share one read, and /companies the same one', async ({ page }) => {
   await page.route('**/api/tickers/index', (route) => route.fulfill({ json: { items: companyTickersFixture() } }))
