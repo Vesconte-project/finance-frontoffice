@@ -1,0 +1,138 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** The page of an indicator on a backend's answers (e2e/fixtures/instrument-indicators.mjs). */
+
+const table = (page: Page) => page.getByRole('table', { name: 'Published figures by month' })
+const band = (page: Page) => page.locator('[data-instrument-band]')
+
+for (const width of [1440, 390]) {
+  test(`one release: a whole page without readings or tabs, ${width} wide`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-prices')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Land prices')
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Inflation rate', 'Next release', 'Releases'])
+    await expect(table(page).locator('tbody tr')).toHaveCount(1)
+    await expect(page.locator('[data-example]')).toHaveCount(0)
+    await expect(page.getByText('Qa Statistics Office')).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    expect(errors).toEqual([])
+  })
+}
+
+test('thirteen releases have their tab, and the overview leads to it', async ({ page }) => {
+  await page.goto('/economy/qa-year')
+  await expect(table(page).locator('tbody tr')).toHaveCount(3)
+  await page.getByRole('link', { name: 'All releases' }).click()
+  await expect(page).toHaveURL(/\/economy\/qa-year\/releases$/)
+  await expect(table(page).locator('tbody tr')).toHaveCount(13)
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('a past day changes the band, the chart and the table together', async ({ page }) => {
+  await page.goto('/economy/qa-gap')
+  await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
+  await page.goto('/economy/qa-gap?known=2026-12-08')
+  await expect(band(page).locator('time').first()).toHaveText('Sep 2026')
+  await expect(page.getByRole('slider', { name: 'Inflation rate' })).toHaveAttribute('aria-valuetext', /^Sep 2026/)
+  await expect(page.getByRole('heading', { name: 'Releases' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Save date' })).toHaveCount(0)
+})
+
+test('a day in the address is never today in silence', async ({ page }) => {
+  // Between two releases: nobody offers it, and it is read all the same.
+  await page.goto('/economy/qa-gap?known=2026-12-09')
+  await expect(band(page).locator('time').first()).toHaveText('Sep 2026')
+  await expect(band(page).getByRole('button', { name: 'As of: Dec 9, 2026' })).toBeVisible()
+  // Today's list and today's figures do not load, the past day's do.
+  await page.goto('/economy/qa-past?known=2026-12-08')
+  await expect(page.getByRole('slider', { name: 'Inflation rate' })).toBeVisible()
+  await expect(band(page).getByText('Change in prices over 12 months')).toBeVisible()
+  await expect(band(page).locator('time').first()).toHaveText('Oct 2026')
+  await expect(page.getByRole('link', { name: 'Save date' })).toHaveCount(0)
+  // One the backend does not keep says so, and leads to today.
+  await page.goto('/economy/qa-year/releases?known=2020-01-01')
+  await expect(page.getByText('No figures kept from Jan 1, 2020')).toHaveCount(1)
+  await expect(band(page)).not.toContainText('%')
+  await page.getByRole('link', { name: 'See today' }).click()
+  await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
+})
+
+test('the day stays when a short list sends the reader to the page, and the first of two holds', async ({ page }) => {
+  await page.goto('/economy/qa-prices/releases?known=2026-12-08&known=2026-12-01')
+  await expect(page).toHaveURL(/\/economy\/qa-prices\?known=2026-12-08$/)
+  await page.goto('/economy/qa-prices?known=2026-12-08&known=today')
+  await expect(page.getByRole('slider', { name: 'Inflation rate' })).toHaveAttribute('aria-valuetext', /^Oct 2026/)
+  await expect(band(page).locator('time').first()).toHaveText('Oct 2026')
+})
+
+test('figures that come after the band are said in it when they come', async ({ page }) => {
+  await page.goto('/economy/qa-slow')
+  await expect(band(page).locator('[data-instrument-value]')).toHaveText(/%$/)
+  await expect(band(page).getByText('Change in prices over 12 months')).toBeVisible()
+})
+
+test('the rate leads its chapter whatever period is chosen or month is read', async ({ page }) => {
+  await page.goto('/economy/qa-prices')
+  const chapter = page.locator('[data-research-chapter="study"]'), lead = chapter.locator('[data-lead-stat]')
+  const rate = await band(page).locator('[data-instrument-value]').textContent()
+  await expect(lead).toContainText(`${rate}Nov 2026`)
+  await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 10 years/)
+  await chapter.getByRole('radio', { name: '1Y' }).click()
+  await expect(chapter).toContainText(/The rate (rose|fell) \d\.\d pts in 1 year/)
+  await chapter.getByRole('slider').press('ArrowLeft')
+  await expect(lead).toContainText(`${rate}Nov 2026`)
+})
+
+test('on a phone the source ends the tab, and a month takes two lines at most', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/economy/qa-year/releases')
+  const top = async (locator: ReturnType<Page['getByText']>) => (await locator.boundingBox())!.y
+  expect(await top(page.getByText('Qa Statistics Office'))).toBeGreaterThan(await top(page.getByRole('heading', { name: 'Next release' })))
+  for (const row of await table(page).locator('tbody tr').all()) expect((await row.boundingBox())!.height).toBeLessThan(64)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const row of await table(page).locator('tbody tr').all()) expect((await row.boundingBox())!.height).toBeLessThan(45)
+})
+
+test('a month that was never published says so when it is read', async ({ page }) => {
+  await page.goto('/economy/qa-gap')
+  const chart = page.getByRole('slider', { name: 'Inflation rate' })
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Nov 2026: \S+%/)
+  await chart.focus()
+  // The first press reads the last month, the second the one before it.
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(chart).toHaveAttribute('aria-valuetext', 'Oct 2026: Oct 2025 was not published')
+  await expect(chart.getByText('Oct 2025 was not published')).toBeVisible()
+})
+
+test('an address the backend does not know has no page', async ({ page }) => {
+  for (const slug of ['qa-unread', 'qa-quiet', 'qa-nobody']) expect((await page.goto(`/economy/${slug}`))!.status(), slug).toBe(404)
+  // A tab it does not have leads to the page.
+  await page.goto('/economy/qa-prices/releases')
+  await expect(page).toHaveURL(/\/economy\/qa-prices$/)
+})
+
+test('a limit, a failure and a broken answer keep the page and say what happened', async ({ page }) => {
+  await page.goto('/economy/qa-limit')
+  await expect(page.getByText(/More pages like this open in about 4 minutes/)).toHaveCount(1)
+  await expect(page.locator('main')).not.toContainText(/company/i)
+  for (const [slug, name] of [['qa-down', 'Qa Down prices'], ['qa-broken', 'Qa Broken prices']]) {
+    await page.goto(`/economy/${slug}`)
+    await expect(page.getByText(`${name} didn’t load`)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible()
+  }
+})
+
+test('the search opens an indicator, on its releases when it has the tab', async ({ page }) => {
+  for (const [typed, address] of [['qa isles', '/economy/qa-year'], ['qa isles releases', '/economy/qa-year/releases'], ['qa land releases', '/economy/qa-prices']]) {
+    await page.goto('/economy/qa-gap')
+    const box = page.getByRole('combobox').first()
+    await box.fill(typed)
+    await page.getByRole('option', { name: /Qa (Isles|Land) prices/ }).first().click()
+    await expect(page).toHaveURL(new RegExp(`${address}$`))
+  }
+})

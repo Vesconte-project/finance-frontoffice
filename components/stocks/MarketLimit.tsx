@@ -5,15 +5,16 @@ import StatePrompt from '@/components/ui/StatePrompt'
 
 /**
  * A reached limit of the market pages, not a fault: no retry button, which would only spend the wait.
+ * `of` is what the limit counts: company pages, or the pages of the other instruments, which have their own.
  * `wait` comes from `marketLimitWait`; `page` is where the reader returns to with an account.
  */
-export default function MarketLimit({ wait, signedIn, page }: { wait: string; signedIn: boolean; page: string }) {
+export default function MarketLimit({ wait, signedIn, page, of = 'company' }: { wait: string; signedIn: boolean; page: string; of?: 'company' | 'instrument' }) {
   const back = encodeURIComponent(page)
   return signedIn ? (
     <div>
       <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached_signed_in' }} />
       <StatePrompt
-        id="company.limit.plan"
+        id={`${of}.limit.plan`}
         params={{ wait }}
         actions={(copy) => (
           <Link prefetch={false} href="/pricing" className={buttonClass({ variant: 'primary', size: 'sm' })}
@@ -27,7 +28,7 @@ export default function MarketLimit({ wait, signedIn, page }: { wait: string; si
     <div>
       <TrackEventOnMount eventName="empty_state_shown" payload={{ control: 'market_limit_reached' }} />
       <StatePrompt
-        id="company.limit.signed-out"
+        id={`${of}.limit.signed-out`}
         params={{ wait }}
         actions={(copy) => (
           <>

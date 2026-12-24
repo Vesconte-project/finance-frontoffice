@@ -3,9 +3,9 @@ import { after } from 'next/server'
 import { BackendDataError, fetchBackendJson } from '../backend'
 
 /**
- * Which tickers are funds, for the address that funds and companies share. Every company page asks
+ * What the search list says of funds and indicators. Which tickers are funds, for the address that funds and companies share. Every company page asks
  * before its band is drawn, so the answer stays in this server's memory: the public search list, read
- * once an hour, of which only the funds are kept. A list past its hour is still used while the next
+ * once an hour, of which only the funds and the names of the indicators are kept. A list past its hour is still used while the next
  * one is read. No page waits long for a server's first read: it goes on without the page, which is then
  * the company's, and serves the next one. After a read that failed nobody waits again for a while.
  */
@@ -19,6 +19,8 @@ export type ListedFund = {
 }
 
 type Funds = ReadonlyMap<string, ListedFund>
+/** The funds by ticker, and the name of each indicator by its id. */
+type Listed = { funds: Funds; indicators: ReadonlyMap<string, string> }
 
 const FRESH_MS = 60 * 60_000
 /** A company page never waits longer than this for a server's first read of the list. */
@@ -29,9 +31,9 @@ const PAUSE_MS = 30_000
 /** A fund without a list, and a read the backend does not have, are asked for again after this. */
 const NOTHING_MS = 60_000
 
-let held: { funds: Funds; at: number } | null = null
+let held: (Listed & { at: number }) | null = null
 let pausedUntil = 0
-let reading: Promise<Funds> | null = null
+let reading: Promise<Listed> | null = null
 /**
  * What a fund had when it was last read: a list of holdings; more than one country or sector in it; prices to
  * measure its moves by; payouts. Which tabs it shows rests on them.
@@ -56,14 +58,23 @@ export function fundsOf(payload: unknown): Funds {
   return funds
 }
 
+/** The names of the indicators of the search list, so that one whose figures do not load still has its page. */
+export function indicatorsOf(payload: unknown): ReadonlyMap<string, string> {
+  const items = (payload as { items?: unknown } | null)?.items
+  return new Map((Array.isArray(items) ? items as Record<string, unknown>[] : []).flatMap((item) => {
+    const id = word(item?.id), name = word(item?.name)
+    return item?.kind === 'macro' && id && name ? [[id, name] as const] : []
+  }))
+}
+
 /** One reader's limit or session says nothing about the list: the others may still read it. */
 const ownRefusal = (error: unknown) => error instanceof BackendDataError && [401, 403, 429].includes(error.status ?? 0)
 
-async function read(): Promise<Funds> {
+async function read(): Promise<Listed> {
   try {
-    const funds = fundsOf(await fetchBackendJson<unknown>('/v1/instruments/index', { context: 'backend.instruments.funds', timeoutMs: READ_MS }))
-    held = { funds, at: Date.now() }
-    return funds
+    const payload = await fetchBackendJson<unknown>('/v1/instruments/index', { context: 'backend.instruments.funds', timeoutMs: READ_MS })
+    held = { funds: fundsOf(payload), indicators: indicatorsOf(payload), at: Date.now() }
+    return held
   } catch (error) {
     if (!ownRefusal(error)) pausedUntil = Date.now() + PAUSE_MS
     throw error
@@ -71,7 +82,7 @@ async function read(): Promise<Funds> {
 }
 
 /** One read at a time. */
-function readOnce(): Promise<Funds> {
+function readOnce(): Promise<Listed> {
   reading ??= read().finally(() => { reading = null })
   return reading
 }
@@ -82,33 +93,38 @@ const finishLater = (work: Promise<unknown>) => { after(work) }
 type Hold = (work: Promise<unknown>) => void
 
 /** The list, or null when the page has waited long enough: the read then goes on without it. */
-async function soon(work: Promise<Funds>, hold: Hold): Promise<Funds | null> {
+async function soon(work: Promise<Listed>, hold: Hold): Promise<Listed | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const wait = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), WAIT_MS) })
   try {
-    const funds = await Promise.race([work, wait])
-    if (!funds) hold(work.catch(() => undefined))
-    return funds
+    const list = await Promise.race([work, wait])
+    if (!list) hold(work.catch(() => undefined))
+    return list
   } finally { clearTimeout(timer) }
 }
 
-/** The fund a ticker names, or null: a company, a ticker nobody lists, or a list that is not here yet. */
-export async function listedFund(symbol: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<ListedFund | null> {
-  const key = symbol.toUpperCase()
+/** The list, or null when it is not here yet. */
+async function listed(hold: Hold): Promise<Listed | null> {
   if (held) {
     if (Date.now() - held.at > FRESH_MS && Date.now() > pausedUntil && !reading) hold(readOnce().catch(() => undefined))
-    return held.funds.get(key) ?? null
+    return held
   }
   if (Date.now() < pausedUntil) return null
   const shared = reading !== null
   try {
-    return (await soon(readOnce(), hold))?.get(key) ?? null
+    return await soon(readOnce(), hold)
   } catch (error) {
     // The read was another reader's, and it was that reader who was refused.
-    if (shared && ownRefusal(error)) return soon(read(), hold).then((funds) => funds?.get(key) ?? null, () => null)
+    if (shared && ownRefusal(error)) return soon(read(), hold).catch(() => null)
     return null
   }
 }
+
+/** The fund a ticker names, or null: a company, a ticker nobody lists, or a list that is not here yet. */
+export const listedFund = async (symbol: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<ListedFund | null> => (await listed(hold))?.funds.get(symbol.toUpperCase()) ?? null
+
+/** The name of an indicator, or null when nobody lists it or the list is not here yet. */
+export const listedIndicator = async (id: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<string | null> => (await listed(hold))?.indicators.get(id) ?? null
 
 /** What was seen, undefined when nobody has asked lately. */
 function lately(key: string, nothingMs: number): boolean | undefined {

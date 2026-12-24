@@ -6,7 +6,7 @@ import { instrumentHref, type PageKind } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
 import { companyTitle, tickerFromParam } from '@/lib/page-title'
-import { heldIn, VIEW_PARAMS } from '@/lib/view-params'
+import { carryViewParams, heldIn, VIEW_PARAMS } from '@/lib/view-params'
 
 /**
  * The route files of an instrument page, for every kind. The files of a kind under `app/` only name
@@ -38,9 +38,10 @@ function tabOf(content: InstrumentContent, key?: string) {
 export async function InstrumentTab({ kind, slug, content, tab, searchParams }: { kind: PageKind; slug: string; content: InstrumentContent; tab?: string; searchParams: Asked }) {
   const found = tabOf(content, tab)
   if (!found) notFound()
-  if (!found.drawn || await content.unsure?.[found.drawn.key] === false) redirect(instrumentHref(kind, slug))
   const asked = await searchParams
-  const held = heldIn(content.choices ?? {}, { get: (name) => (typeof asked[name] === 'string' ? asked[name] : null) })
+  // The first of two, as the browser reads them.
+  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null })
+  if (!found.drawn || await content.unsure?.[found.drawn.key] === false) redirect(carryViewParams(instrumentHref(kind, slug), held))
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
   return <>{found.drawn.draw(view)}</>
 }

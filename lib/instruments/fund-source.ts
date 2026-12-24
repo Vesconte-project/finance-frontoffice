@@ -1,41 +1,21 @@
 import 'server-only'
 import { cache } from 'react'
 import { BackendDataError, fetchBackendJson } from '../backend'
-import { getViewerUserId } from '../auth'
 import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
 import { isoCurrency } from '../display-currency'
-import { marketLimitNotice, marketLimitWait } from '../market-limit'
-import { retryAfterMs } from '../retry-policy'
 import { ready, type Answer } from './answer'
-import { FundAnswerError, isPending, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
+import { answered, ask, BAND_MS, failure, later, notFound, readPath, TIMEOUT_MS } from './ask'
+import { isPending, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
 import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
 
 /** Reads what a fund's page draws, one request for each answer however many blocks use it. */
 
-const TIMEOUT_MS = 9_000
-/** An answer still being prepared is asked for once more, after the time it names and never later than this. */
-const PREPARED_MS = 5_000
 /** What an answer says is still being worked out is asked for once more after this. */
 const PENDING_MS = 3_000
-/** The band waits this long for the last price, and is drawn without it after that. */
-const BAND_MS = 2_500
 
-const later = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
-const path = (symbol: string, end: string) => `/v1/instruments/${encodeURIComponent(symbol)}/${end}`
-
-async function fetched(symbol: string, end: string, context: string): Promise<unknown> {
-  const read = () => fetchBackendJson<unknown>(path(symbol, end), { context: `backend.fund.${context}`, timeoutMs: TIMEOUT_MS })
-  try {
-    return await read()
-  } catch (error) {
-    const wait = error instanceof BackendDataError && error.status === 503 ? retryAfterMs(error.retryAfter) : null
-    if (wait === null || wait > PREPARED_MS) throw error
-    await later(wait)
-    return read()
-  }
-}
+const fetched = (symbol: string, end: string, context: string) => ask(symbol, end, `backend.fund.${context}`)
 
 /** The first answer of each read of a request: the band takes its price from it, whatever is still being worked out. */
 const first = cache((symbol: string, end: string, context: string) => fetched(symbol, end, context))
@@ -47,17 +27,7 @@ async function whole(symbol: string, end: string, context: string): Promise<unkn
   return fetched(symbol, end, context).catch(() => answer)
 }
 
-/** An error as the page can say it. What is not the contract's is told to the server's log: it is ours to mend. */
-async function failure(error: unknown): Promise<Answer<never>> {
-  if (error instanceof FundAnswerError) console.error('[fund]', error.message)
-  if (error instanceof BackendDataError && error.status === 409) return { state: 'refused' }
-  const limit = marketLimitNotice(error)
-  return limit ? { state: 'limit', wait: marketLimitWait(limit), signedIn: Boolean(await getViewerUserId().catch(() => null)) } : { state: 'failed' }
-}
-
 const today = () => new Date().toISOString().slice(0, 10)
-
-const notFound = (error: unknown) => error instanceof BackendDataError && error.status === 404
 
 /** A read the backend may not have yet, which is no error: null while it does not. */
 async function added(symbol: string, read: FundRead, money: string | null): Promise<unknown> {
@@ -80,7 +50,7 @@ export const fundMembers = cache(async (symbol: string): Promise<Answer<FundMemb
     if (members) sawPart(symbol, 'spread', members.river !== null)
     return ready(members)
   } catch (error) {
-    if (!notFound(error)) return failure(error)
+    if (!notFound(error)) return failure('fund', error)
     sawPart(symbol, 'list', false)
     return ready(null)
   }
@@ -96,7 +66,7 @@ export const fundMap = cache(async (symbol: string): Promise<Answer<FundMapSoon>
   return ready({ map, next: more ? read().catch(() => map) : null })
 })
 
-const answer = async <T>(read: () => Promise<T>): Promise<Answer<T>> => { try { return ready(await read()) } catch (error) { return failure(error) } }
+const answer = <T,>(read: () => Promise<T>) => answered('fund', read)
 
 export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough>> =>
   answer(async () => readThrough(await fetched(symbol, 'members/history', 'history'), symbol)))
@@ -173,7 +143,7 @@ export const fundIncome = cache((symbol: string, money: string | null): Promise<
 
 /** One page of its holdings, for the site's own route. Errors go out as they came. */
 export async function fundRows(symbol: string, date: string, page: number): Promise<FundRows> {
-  return readRows(await fetchBackendJson<unknown>(path(symbol, `members?date=${date}&page=${page}`), { context: 'backend.fund.rows', timeoutMs: TIMEOUT_MS }), symbol, page)
+  return readRows(await fetchBackendJson<unknown>(readPath(symbol, `members?date=${date}&page=${page}`), { context: 'backend.fund.rows', timeoutMs: TIMEOUT_MS }), symbol, page)
 }
 
 /** The currency an address asks for, when the backend counts in it and the fund does not trade in it. */

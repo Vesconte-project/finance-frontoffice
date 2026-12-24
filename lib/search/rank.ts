@@ -102,6 +102,7 @@ function isWeak(all: readonly string[], i: number, listing: boolean): boolean {
 const BETWEEN_PAIR = new Set(['to', 'vs', 'versus', 'in', 'em', 'para', 'a', '&'])
 
 const isCode = (type: FieldType) => type === 'code' || type === 'otherCode'
+const isOtherName = (type: FieldType) => type === 'alias' || type === 'lent'
 
 /* Phrases by their first word, so a name is only compared with the few that could be in it. */
 type Phrases<Value> = Map<string, Array<{ phrase: string; value: Value }>>
@@ -171,7 +172,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
         return
       }
       post(word, { field, at, span: 1, past: 0, quality: 1 })
-      if (type === 'name' || type === 'alias' || type === 'subject') {
+      if (type === 'name' || isOtherName(type) || type === 'subject') {
         for (const other of sameWords.get(word) ?? []) {
           if (other !== word) post(other, { field, at, span: 1, past: 0, quality: WEIGHTS.word.sameMeaning })
         }
@@ -221,7 +222,8 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     const cores = names.map((name) => core(name, listing))
     const own = new Set(cores.map((name) => name.join(' ')))
 
-    const aliases = new Set((row.aliases ?? []).map(fold))
+    // Its names in the index, then the ones our vocabulary lends it.
+    const given = new Set((row.aliases ?? []).map(fold)), aliases = new Set(given)
     const subjects = new Set<string>()
     if (row.kind === 'company') {
       for (const name of own) for (const other of companyNames.get(name) ?? []) aliases.add(other)
@@ -252,7 +254,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
       const code = row.code.toLowerCase()
       if (!money.has(code)) money.set(code, { row: r, code: row.code })
     }
-    for (const alias of aliases) if (alias && !own.has(alias)) addField(r, 'alias', alias)
+    for (const alias of aliases) if (alias && !own.has(alias)) addField(r, given.has(alias) ? 'alias' : 'lent', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
 
     if (row.exchange) addField(r, 'venue', fold(row.exchange))
@@ -260,7 +262,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
   }
 
   // "dollar", "real", "peso": the word alone is the most wanted currency that goes by it.
-  for (const word of moneyWords) addField(money.get(word)!.row, 'alias', word)
+  for (const word of moneyWords) addField(money.get(word)!.row, 'lent', word)
 
   yield
   const terms = [...byTerm.keys()].sort()
@@ -408,7 +410,7 @@ function matchRows(index: PreparedIndex, typed: readonly string[], find: (word: 
         const field = fields[posting.field]
         if (before && !before.has(field.row)) continue
         // One or two letters only begin a name or a code; otherwise they are in everything.
-        if (short && how !== 'whole word' && (posting.at > 0 && letter || field.type === 'place' || field.type === 'subject' || field.type === 'alias')) continue
+        if (short && how !== 'whole word' && (posting.at > 0 && letter || field.type === 'place' || field.type === 'subject' || isOtherName(field.type))) continue
         // A changed letter makes a short word another word ("beer" is not beef), unless it is all of a row's own name ("adobi").
         if (changed && typed.length === 1 && (field.type !== 'name' || field.size > 1 || posting.quality === WEIGHTS.word.sameMeaning)) continue
         if (how === 'inside' && (field.type !== 'name' || posting.span > 1)) continue
@@ -508,8 +510,8 @@ function judgeField(
   const code = isCode(field.type)
   const begun = all && start && finished && inOrder
   // Half of another name says little. Not so for the everyday word of a thing: "petrole" is oil.
-  const everyday = begun && typed.length === 1 && field.type === 'alias' && index.rows[field.row].kind !== 'company'
-  const part = !(all && whole) && !everyday && (field.type === 'alias' || field.type === 'subject') ? WEIGHTS.partOfAlias : 1
+  const everyday = begun && typed.length === 1 && isOtherName(field.type) && index.rows[field.row].kind !== 'company'
+  const part = !(all && whole) && !everyday && (isOtherName(field.type) || field.type === 'subject') ? WEIGHTS.partOfAlias : 1
   // To the letter, legal form and all, or without what people leave out.
   if (whole && inOrder && met === typed.length && met === field.length) quality = 1
   const place = all && whole ? (met >= field.length ? 1 : shape.withoutForm) : code ? WEIGHTS.codeStart : begun ? shape.begun : start ? shape.start : shape.inside

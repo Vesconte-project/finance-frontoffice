@@ -7,9 +7,9 @@ import { placeXLabels } from '@/components/charts/TemporalLineChart'
 import { placeReading } from '@/lib/chart-measure'
 import { niceTicks, pathOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { evened, logTicks, nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
+import { evened, gapAt, gapsOf, logTicks, nearestStop, runsOf, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop, type TimedPoint } from '@/lib/instruments/series'
 import type { StudyMeasure, StudyView } from '@/lib/instruments/study'
-import type { InstrumentUnit, SeriesMark } from '@/lib/instruments/view'
+import type { InstrumentUnit, SeriesGap, SeriesMark } from '@/lib/instruments/view'
 import styles from './InstrumentHero.module.css'
 
 /**
@@ -35,8 +35,11 @@ function timeScale(width: number, from: number, to: number, room = 0): TimeScale
   return { compact, end, x: (time) => left + ((time - from) / (to - from || 1)) * (end - left), time: (place) => from + ((place - left) / (end - left)) * (to - from) }
 }
 
-/** The value in force at a time: a step holds until the next one, a line speaks for a quarter. */
-function inForce(points: readonly TimedPoint[], time: number, steps: boolean): TimedPoint | null {
+const NO_GAPS: readonly SeriesGap[] = []
+
+/** The value in force at a time: a step holds until the next one, a line speaks for a quarter, and nothing for a date known to have none. */
+function inForce(points: readonly TimedPoint[], time: number, steps: boolean, gaps = NO_GAPS): TimedPoint | null {
+  if (gapAt(gaps, time)) return null
   if (!steps) return valueAt(points, time)
   return points.reduce<TimedPoint | null>((found, point) => (point.time <= time ? point : found), null)
 }
@@ -105,7 +108,7 @@ const listens = ({ onRead, onLeave }: Pane, scale: TimeScale) => ({
   onPointerLeave: (event: PointerEvent) => { if (event.pointerType === 'mouse') onLeave() },
 })
 
-export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit' | 'marks'>; lines: readonly (readonly TimedPoint[])[]; marks: readonly Mark[]; mark: Mark | null; /** Equal steps for equal percentages: a line that rose many times over is flat at its start on a plain scale. */ log: boolean; measure?: StudyMeasure; /** The first line keeps its shade beside others. */ shaded?: boolean; /** The time from which an average drawn here counts the first line: what is before it is faded. */ counted?: number | null; /** The dates, where no pane stands under this one. */ dated?: boolean }) {
+export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit' | 'marks' | 'gaps'>; lines: readonly (readonly TimedPoint[])[]; marks: readonly Mark[]; mark: Mark | null; /** Equal steps for equal percentages: a line that rose many times over is flat at its start on a plain scale. */ log: boolean; measure?: StudyMeasure; /** The first line keeps its shade beside others. */ shaded?: boolean; /** The time from which an average drawn here counts the first line: what is before it is faded. */ counted?: number | null; /** The dates, where no pane stands under this one. */ dated?: boolean }) {
   const { width, from, to, reading, view, lines, marks, mark, measure, counted } = props, height = props.height - (props.dated ? AXIS : 0), values = lines.flatMap((line) => line.map((point) => point.value)), log = props.log && values.every((value) => value > 0), sized = log ? Math.log : (value: number) => value, top = view.marks?.length ? LANE : 6
   const shade = useId()
   const [size, setSize] = useState({ width: 160, height: 80 })
@@ -115,20 +118,22 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
   const scale = timeScale(width, from, to, props.room), { x, end, compact } = scale
   const [low, high] = domain(values, 0.08, log), y = (value: number) => top + (1 - (sized(value) - sized(low)) / (sized(high) - sized(low))) * (height - top - 2)
   const placed = (line: readonly TimedPoint[]) => pathOf(thin(line, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })), false)
+  /** A line whole, in as many pieces as its gaps leave. One value alone is a dot. */
+  const drawn = (line: readonly TimedPoint[], index: number) => runsOf(line, gapsOf(view.gaps ?? NO_GAPS, view.series[index].key)).map((run) => (run.length > 1 ? placed(run) : `${placed(run)}h0`)).join('')
   const last = lines[0][lines[0].length - 1], inked = counted ? lines[0].filter((point) => point.time >= counted) : lines[0]
-  const rows = reading ? view.series.flatMap((item, line) => { const point = valueAt(lines[line], reading.time); return point ? [{ key: item.key, label: item.label, line, value: point.value }] : [] }) : []
+  const rows = reading && !reading.gap ? view.series.flatMap((item, line) => { const point = valueAt(lines[line], reading.time); return point ? [{ key: item.key, label: item.label, line, value: point.value }] : [] }) : []
   const beside = useMemo(() => (measure ? timed(measure.points, -Infinity) : []), [measure])
-  const explains = reading && measure ? inForce(beside, reading.time, measure.draw === 'steps') : null
-  const at = reading && rows[0] ? { x: x(reading.time), y: y(rows[0].value) } : null
+  const explains = reading && measure ? inForce(beside, reading.time, measure.draw === 'steps', measure.gaps) : null
+  const at = reading && rows[0] ? { x: x(reading.time), y: y(rows[0].value) } : reading?.gap ? { x: x(reading.time), y: height / 2 } : null
   return (
     <>
       <svg width={width} height={props.height} aria-hidden="true" className={styles.svg} {...listens(props, scale)}>
         <defs><linearGradient id={shade} x1="0" y1="0" x2="0" y2="1"><stop offset="0" className={styles.shadeTop} /><stop offset="1" className={styles.shadeEnd} /></linearGradient></defs>
         <rect width={width} height={props.height} fill="transparent" />
         <Scale ticks={log ? logTicks(low, high) : niceTicks(low, high, 3)} y={y} unit={view.unit} end={end} />
-        {lines.length === 1 || props.shaded ? <path d={`${placed(inked)}L${end.toFixed(1)} ${height}L${x(inked[0].time).toFixed(1)} ${height}Z`} fill={`url(#${shade})`} /> : null}
-        {lines.map((line, index) => ({ line, index })).reverse().map(({ line, index }) => <path key={view.series[index].key} d={placed(line)} className={styles.line} data-line={LINE_LOOKS[index]} data-faded={(counted && index === 0) || undefined} />)}
-        {counted ? <path d={placed(inked)} className={styles.line} data-line={LINE_LOOKS[0]} /> : null}
+        {lines.length === 1 || props.shaded ? <path d={runsOf(inked, gapsOf(view.gaps ?? NO_GAPS, view.series[0].key)).map((run) => `${placed(run)}L${x(run[run.length - 1].time).toFixed(1)} ${height}L${x(run[0].time).toFixed(1)} ${height}Z`).join('')} fill={`url(#${shade})`} /> : null}
+        {lines.map((line, index) => ({ line, index })).reverse().map(({ line, index }) => <path key={view.series[index].key} d={drawn(line, index)} className={styles.line} data-line={LINE_LOOKS[index]} data-faded={(counted && index === 0) || undefined} />)}
+        {counted ? <path d={drawn(inked, 0)} className={styles.line} data-line={LINE_LOOKS[0]} /> : null}
         {marks.map((item) => { const point = valueAt(lines[0], item.time); return point ? (
           <g key={item.key} className={styles.happened} data-lit={mark?.key === item.key || undefined}>
             <line x1={x(item.time)} x2={x(item.time)} y1={8} y2={y(point.value)} className={styles.stem} />
@@ -144,6 +149,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
         <div ref={sizeRef} className={styles.tip} style={placeReading(at, size, { width, height }, null)} aria-hidden="true">
           <p>{(props.written ?? formatInstrumentDate)(reading.date)}</p>
           {rows.map((row) => <p key={row.key} className={styles.row}><span><i data-line={LINE_LOOKS[row.line]} />{row.label}</span><strong>{written(row.value, view.unit)}</strong></p>)}
+          {reading.gap ? <p>{reading.gap.reason}</p> : null}
           {explains && measure ? <p className={styles.row}><span><i data-line="under" />{measure.label}</span><strong>{formatInstrumentValue(explains.value, measure.unit)}</strong></p> : null}
           {mark ? <p className={styles.mark}>{mark.label}</p> : null}
         </div>
@@ -164,9 +170,9 @@ export function LowerPane(props: Pane & { measure: StudyMeasure; /** The ends of
     : measure.usual.points.map((point) => ({ time: timeOf(point.date), low: point.low, high: point.high })).filter((point) => point.time >= from - 8 * 86_400_000)
   const [low, high] = props.scale ?? domain([...points.map((point) => point.value), ...(usual ?? []).flatMap((point) => [point.low, point.high])], 0.08)
   const y = (value: number) => 5 + (1 - (value - low) / (high - low)) * (floor - 8), place = (time: number, value: number) => `${x(time).toFixed(1)} ${y(value).toFixed(1)}`
-  const line = pathOf(thin(points, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })), steps)
+  const line = runsOf(points, measure.gaps ?? NO_GAPS).map((run) => `${pathOf(thin(run, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })), steps)}${run.length > 1 ? '' : 'h0'}`).join('')
   const band = usual && usual.length > 1 ? `M${usual.map((point) => place(point.time, point.high)).join('L')}L${[...usual].reverse().map((point) => place(point.time, point.low)).join('L')}Z` : null
-  const read = reading ? inForce(steps ? all : points, reading.time, steps) : null
+  const read = reading ? inForce(steps ? all : points, reading.time, steps, measure.gaps) : null
   return (
     <svg width={width} height={height} role="img" aria-label={`${measure.name}: ${formatInstrumentValue(last.value, measure.unit)}`} className={styles.svg} {...listens(props, scale)}>
       <clipPath id={clip}><rect x={0} y={0} width={end + 1} height={floor} /></clipPath>
