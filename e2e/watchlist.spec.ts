@@ -257,8 +257,10 @@ test('a list read again while a change of it is on its way ends with the change,
   await button(page, 'Remove from watchlist: Meridew Foods').click()
   end()
   await button(page, 'Undo').click()
+  await goTo(page, '/faq')
+  await expect(page.locator('[data-watchlist-stage]')).toHaveCount(0)
   await goTo(page, '/qa/watchlist?list=none')
-  await expect(page.getByText('0 companies')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No companies saved yet' })).toBeVisible()
   end()
   await expect(row(page, 'QMIF')).toBeVisible()
   await expect(page.getByText('1 company', { exact: true })).toBeVisible()
@@ -275,7 +277,8 @@ test('a list that comes after a change was made has it, unless the server read i
     await goTo(page, '/qa/watchlist?list=one')
   }
   await remove()
-  await expect(page.getByText('0 companies')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'No companies saved yet' })).toBeVisible()
+  await expect(said(page)).toHaveText('Brindlow Rail removed')
   await expect(row(page, 'QBIR')).toHaveCount(0)
   // Saved again on its own page since: it is on the list to stay.
   madeAt = '2026-12-18T08:00:00.000Z'
