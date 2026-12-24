@@ -112,7 +112,7 @@ function Behind({ data, name }: { data: Funds; name: string }) {
       )}
     >
       <PanelPair inside>
-        <InstrumentPanel title={`${name} per 100,000 shares`} meta={company.business} actions={<Link prefetch={false} href={company.href} className={styles.link}>Open company</Link>}>
+        <InstrumentPanel title={`${name} per 100,000 shares`} meta={company.business} actions={company.href ? <Link prefetch={false} href={company.href} className={styles.link}>Open company</Link> : null}>
           <dl className={styles.figures}>
             <div><dt>Now</dt><dd>{formatInstrumentValue(now, COINS)}</dd></div>
             <div><dt>A year before</dt><dd>{formatInstrumentValue(yearAgo, COINS)}</dd></div>

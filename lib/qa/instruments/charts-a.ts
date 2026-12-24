@@ -1,7 +1,7 @@
 import type { DatedFrame, MirrorRow, MirrorSeries, RiverFlow, RiverNode, RiverStage, SplitPart, SplitTotal, StreamPart, StreamPoint, TreemapGroup } from '@/lib/instruments/charts'
-import type { InstrumentIdentity } from '@/lib/instruments/view'
 import { besideChoice, knownOnChoice } from '@/lib/instruments/view-choices'
-import { LAST_DAY, seeded } from '@/lib/qa/instruments/seed'
+import { pageHref } from '@/lib/instruments/examples/open'
+import { LAST_DAY, seeded } from '@/lib/instruments/examples/seed'
 import type { ViewChoice } from '@/lib/view-params'
 
 /** Invented examples for the charts of parts and wholes. Every number is made up and the same on every load. */
@@ -161,7 +161,7 @@ export const RIVER: { stages: RiverStage[]; nodes: RiverNode[]; flows: RiverFlow
     riverNode('fund', 'fund', 'Qa World'),
     ...EARNERS.map(([key, name]) => riverNode('company', key, name, key.endsWith('rest') ? { kind: 'rest' } : { href: `/stocks/${key}` })),
     ...([['tech', 'Technology'], ['health', 'Health care'], ['finance', 'Finance'], ['energy', 'Energy'], ['goods', 'Goods'], ['industry', 'Industry']] as const).map(([key, name]) => riverNode('sector', `s-${key}`, name)),
-    ...Object.entries(PLACES).map(([key, [name]]) => riverNode('country', key, name, key === 'unknown' ? { kind: 'unknown' } : key === 'other' ? { kind: 'rest' } : { href: `/qa/instruments/country/${key}` })),
+    ...Object.entries(PLACES).map(([key, [name]]) => riverNode('country', key, name, key === 'unknown' ? { kind: 'unknown' } : key === 'other' ? { kind: 'rest' } : { href: pageHref('country', key) })),
     ...([['usd', 'US dollar'], ['eur', 'Euro'], ['jpy', 'Japanese yen'], ['gbp', 'British pound'], ['cny', 'Chinese yuan'], ['twd', 'Taiwan dollar'], ['other-money', 'Other currencies'], ['unknown-money', 'Not disclosed']] as const)
       .map(([key, name]) => riverNode('currency', key, name, key === 'unknown-money' ? { kind: 'unknown' } : key === 'other-money' ? { kind: 'rest' } : {})),
   ],
@@ -241,8 +241,3 @@ export const COUNTRY_VIEWS = [
   knownOnChoice(['2026-11', '2026-10', '2026-09', '2026-06', '2025-12', '2025-06', '2024-12', '2023-12', '2022-12']),
 ] as const
 export const CREDIT_VIEW: ViewChoice = { param: 'grade', label: 'Grade', defaultValue: 'high-yield', options: [{ value: 'investment', label: 'Investment grade' }, { value: 'high-yield', label: 'High yield' }] }
-export const VIEW_IDENTITY: InstrumentIdentity = {
-  kind: 'country', name: 'Qa Country', code: null, line: 'Country · yen · Tokyo exchange',
-  value: { value: 2784.1, unit: { kind: 'index' }, date: LAST_DAY, dateLabel: 'Close' },
-  change: { value: 11.4, unit: 'percent', period: 'in 1 year', tone: 'price' },
-}

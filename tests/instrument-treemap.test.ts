@@ -3,10 +3,10 @@ import test from 'node:test'
 import type { TreemapGroup } from '../lib/instruments/charts'
 import { signedStep } from '../lib/instruments/parts'
 import { treemapLayout } from '../lib/instruments/treemap'
-import { countryCompanies, marketFrame, RETURN_PERIODS } from '../lib/qa/instruments/country'
-import { QAWLD } from '../lib/qa/instruments/fund'
-import { QABND } from '../lib/qa/instruments/fund-bond'
-import { SP500 } from '../lib/qa/instruments/index-fund'
+import { countryCompanies, marketFrame, RETURN_PERIODS } from '../lib/instruments/examples/country'
+import { QAWLD } from '../lib/instruments/examples/fund'
+import { QABND } from '../lib/instruments/examples/fund-bond'
+import { SP500 } from '../lib/instruments/examples/index-fund'
 
 const MAPS: [string, readonly TreemapGroup[]][] = [
   ...[QAWLD, QABND].flatMap(({ inside, identity }) => Object.entries(inside).map(([money, { groups }]): [string, readonly TreemapGroup[]] => [`${identity.code} ${money}`, groups])),

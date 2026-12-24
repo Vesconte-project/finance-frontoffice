@@ -55,8 +55,9 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(compactChrome, /data-ticker-chrome="ready"/)
   assert.match(tickerLayout, /getStockTickerChromeData/)
   assert.match(tickerLayout, /StockTabsAuto/)
-  assert.match(tickerLayout, /params\.then/)
-  assert.doesNotMatch(tickerLayout, /export default async function|await params/)
+  // The layout asks what kind of page the ticker has and waits for nothing else: the company band streams.
+  assert.match(tickerLayout, /const chromeData = getStockTickerChromeData\(param\)/)
+  assert.deepEqual(tickerLayout.match(/await [\w.]+/g), ['await params', 'await findInstrument'])
   assert.doesNotMatch(tickerLayout, /StockTickerChromeFallback|Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
   assert.match(tickerLayoutStyles, /app-header__inner/)

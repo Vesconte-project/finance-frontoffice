@@ -18,8 +18,8 @@ export type InstrumentKindInfo = {
   /** The first path segment of the page. */
   basePath: string
   /**
-   * The page's tabs, the first one at the page's own address. An instrument leaves out a tab
-   * that has nothing to say for it (`without` in its identity): a fund that never pays has no
+   * Every tab a page of this kind can have, in order. An instrument shows the ones it draws
+   * (`tabsOf`), the first of them at the page's own address: a fund that never pays has no
    * Income. Company tabs live in stock-nav-config.
    */
   tabs: readonly InstrumentTab[]
@@ -70,18 +70,4 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
     label: 'Corporate bonds', basePath: '/credit',
     tabs: tabs(['quality', 'Quality'], ['defaults', 'Defaults'], ['refinancing', 'Refinancing'], ['companies', 'Companies']),
   },
-}
-
-const kept = new Map<string, readonly InstrumentTab[]>()
-
-/** One instrument's tabs. The same list comes back each time, so it is safe as a prop. */
-export function instrumentTabs(kind: InstrumentKind, without: readonly string[] = []): readonly InstrumentTab[] {
-  const all = INSTRUMENT_KINDS[kind].tabs
-  if (without.length === 0) return all
-  const id = `${kind}:${[...without].sort().join()}`
-  const known = kept.get(id)
-  if (known) return known
-  const shown = all.filter((tab) => !without.includes(tab.key))
-  kept.set(id, shown)
-  return shown
 }

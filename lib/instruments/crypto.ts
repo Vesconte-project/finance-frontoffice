@@ -50,7 +50,7 @@ export type RouteSet = {
 export type HoldingCompany = {
   key: string
   name: string
-  href: string
+  href?: string
   /** What else its price pays for. */
   business: string
   /** Paid for one dollar of coin at each weekly close, by `with` or `without` debt. */

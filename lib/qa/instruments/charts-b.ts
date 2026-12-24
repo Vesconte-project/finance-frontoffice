@@ -2,8 +2,9 @@ import { formatMonth, formatMonthTick, formatMonthYearTick } from '@/lib/format-
 import type { CurveLine, CurveSnapshot, CurveTerm, EntryExitData, EventLane, FallsData, ExpectedData, ExpectedPoint, HeatColumn, HeatRow, HoldingRange, LaneEvent, OverlayLine, ScatterItem, SpreadDay } from '@/lib/instruments/charts-time'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { SeriesPoint } from '@/lib/instruments/view'
-import { fallsOf } from '@/lib/qa/instruments/derive'
-import { dailySeries, LAST_DAY, seeded } from '@/lib/qa/instruments/seed'
+import { fallsOf } from '@/lib/instruments/examples/derive'
+import { pageHref } from '@/lib/instruments/examples/open'
+import { dailySeries, LAST_DAY, seeded } from '@/lib/instruments/examples/seed'
 
 /**
  * Invented data for the board of the time, range and distribution charts. What is worked
@@ -143,7 +144,7 @@ export const COUNTRY_DOTS: ScatterItem[] = [
     const random = seeded(500 + index)
     const x = FAST[name]?.[0] ?? round(0.6 + random() * 2.6), y = FAST[name]?.[1] ?? round(1.4 + random() * 3)
     return {
-      key: name, name, href: '/qa/instruments/country/portugal', x, y, date: '2026-09', standsOut: name in FAST && name !== 'Vietnam',
+      key: name, name, href: pageHref('country', 'portugal'), x, y, date: '2026-09', standsOut: name in FAST && name !== 'Vietnam',
       trail: [-5, -4, -3, -2, -1].map((years) => ({
         date: `${2026 + years}-09`,
         x: round(x + (random() - 0.5) * 2.2 + (years === -5 ? 2.4 : 0)), y: round(y + (random() - 0.4) * 1.6 + (years === -4 ? 5.2 : years === -3 ? 2.6 : 0)),
@@ -290,7 +291,7 @@ export const SPREAD_DAYS: SpreadDay[] = TWO_YEARS.map((point) => {
 
 export const LANES: EventLane[] = [{ key: 'economy', label: 'Economy' }, { key: 'bank', label: 'Central bank' }, { key: 'debt', label: 'Debt sales' }, { key: 'results', label: 'Results' }, { key: 'closed', label: 'Market closed' }]
 const event = (date: string, lane: string, title: string, more: Partial<LaneEvent> = {}): LaneEvent => ({ key: `${date}-${lane}-${title}`, date, lane, title, ...more })
-const macro = '/qa/instruments/macro/us-inflation'
+const macro = pageHref('macro', 'us-inflation')
 export const EVENTS: LaneEvent[] = [
   event('2026-11-24', 'economy', 'Output, third quarter', { facts: [{ label: 'Published', value: '0.6%' }, { label: 'Expected', value: '0.5%' }] }),
   event('2026-11-26', 'closed', 'Thanksgiving'),

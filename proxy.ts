@@ -47,6 +47,17 @@ export const config = {
     // The account page: the Clerk profile and the plan, signed in only.
     '/account(.*)',
     '/stocks(.*)',
+    // The other instrument pages, by the place of their kind (lib/instruments/kinds.ts): public, and what they
+    // read forwards an optional session, as on a ticker page.
+    '/indices(.*)',
+    '/countries(.*)',
+    '/currencies(.*)',
+    '/commodities(.*)',
+    '/crypto(.*)',
+    '/economy(.*)',
+    '/central-banks(.*)',
+    '/yields(.*)',
+    '/credit(.*)',
     // The calendar reads the viewer to decide how much of it is open.
     '/calendar(.*)',
     // These account-aware paid lists call auth() but keep their locked view public.

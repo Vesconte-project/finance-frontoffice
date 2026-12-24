@@ -5,39 +5,34 @@ import InstrumentBand from '@/components/instruments/InstrumentBand'
 import { InstrumentTabSwipe } from '@/components/instruments/InstrumentTabs'
 import TickerUniverse from '@/components/stocks/TickerUniverse'
 import page from '@/components/instruments/InstrumentPage.module.css'
-import { instrumentTabs } from '@/lib/instruments/kinds'
-import type { InstrumentIdentity } from '@/lib/instruments/view'
+import { tabsOf, type InstrumentContent } from '@/lib/instruments/page'
 import { cn } from '@/lib/utils'
-import type { TabChoices } from '@/lib/view-params'
 
 /**
  * The frame of every instrument page, drawn once in the route's layout so it stays put
  * from tab to tab: the universe, the band with its tabs, the content column and the
  * phone's swipe between tabs.
  *
- * Usage, in a `layout.tsx`:
- * `<InstrumentFrame identity={identity} basePath="/currencies/euro">{children}</InstrumentFrame>`
+ * Usage: through `InstrumentRoute`, whose `instrumentLayout(source)` is a route's `layout.tsx`.
  */
 export default function InstrumentFrame({
-  identity,
+  content,
   basePath,
-  choices = {},
   children,
 }: {
-  identity: InstrumentIdentity
+  content: InstrumentContent
   /** The page's own address, without a tab. */
   basePath: string
-  /** On which tabs each page-wide choice has its control. */
-  choices?: TabChoices
   children: ReactNode
 }) {
+  const { identity, choices = {}, example } = content, tabs = tabsOf(content)
   return (
-    <OfferedChoices choices={choices} basePath={basePath} first={instrumentTabs(identity.kind, identity.without)[0]?.key ?? ''}>
+    <OfferedChoices choices={choices} tabs={tabs} basePath={basePath}>
       <div className={layout.page} data-stock-ticker-layout="" data-instrument-page={identity.kind}>
         <TickerUniverse node={identity.code ?? identity.name} />
-        <InstrumentBand identity={identity} basePath={basePath} />
+        <InstrumentBand identity={identity} tabs={tabs} basePath={basePath} example={example} />
         <div className={cn(layout.content, page.content)} data-arrival-part="content">{children}</div>
-        <InstrumentTabSwipe kind={identity.kind} basePath={basePath} without={identity.without} />
+        <InstrumentTabSwipe tabs={tabs} basePath={basePath} />
       </div>
     </OfferedChoices>
   )

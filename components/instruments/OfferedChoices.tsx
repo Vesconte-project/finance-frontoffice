@@ -4,6 +4,7 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import ViewControls from '@/components/charts/ViewControls'
 import { PageChoices } from '@/hooks/useViewValue'
+import { tabKeyFromPath, type ResearchTab } from '@/lib/research-tabs'
 import type { PageViews, TabChoices } from '@/lib/view-params'
 import styles from './InstrumentBand.module.css'
 
@@ -15,9 +16,8 @@ const DrawnViews = createContext<PageViews>(NONE)
  * What was chosen is read by the band and the blocks of every tab (`useViewParams`).
  * Usage: through `InstrumentFrame`.
  */
-export default function OfferedChoices({ choices, basePath, first, children }: { choices: TabChoices; basePath: string; /** The tab of the page's own address. */ first: string; children: ReactNode }) {
-  const pathname = usePathname()
-  const tab = !pathname || pathname === basePath ? first : pathname.slice(basePath.length + 1).split('/')[0]
+export default function OfferedChoices({ choices, tabs, basePath, children }: { choices: TabChoices; tabs: readonly ResearchTab[]; basePath: string; children: ReactNode }) {
+  const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? '')
   return (
     <PageChoices.Provider value={choices}>
       <DrawnViews.Provider value={Object.hasOwn(choices, tab) ? choices[tab] : NONE}>{children}</DrawnViews.Provider>

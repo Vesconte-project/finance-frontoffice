@@ -13,7 +13,7 @@ import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 
 // Compiled into .test-build/tests, so the sources are two levels up.
 const ROOT = join(__dirname, '..', '..')
-const PLACES = ['components/instruments', 'components/charts', 'lib/instruments', 'lib/qa/instruments', 'app/(app)/qa/instruments']
+const PLACES = ['components/instruments', 'components/charts', 'lib/instruments', 'lib/qa/instruments', 'app/(app)/qa/instruments', ...Object.values(INSTRUMENT_KINDS).filter(({ basePath }) => basePath !== '/stocks').map(({ basePath }) => `app/(app)${basePath}`)]
 
 /** Props and fields that hold a title: `title`, `label`, `ariaLabel`, `rowName`, `short`, … */
 const HOLDS_TITLE = /^(title|label|name|short|heading|caption|aria-label|\w+(Title|Label|Name|Heading|Caption))$/

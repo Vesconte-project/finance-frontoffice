@@ -45,7 +45,7 @@ import {
   YIELD_TERMS,
 } from '@/lib/qa/instruments/charts-b'
 import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
-import styles from '../Boards.module.css'
+import styles from '../Gallery.module.css'
 
 export const dynamic = 'force-dynamic'
 

@@ -79,7 +79,7 @@ export type CurrencyRates = {
 export type Exposure = {
   key: string
   name: string
-  href: string
+  href?: string
   home: string
   sector: string
   revenue: number | null
