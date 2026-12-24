@@ -13,9 +13,9 @@ async function stubBackends(page: import('@playwright/test').Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         items: [
-          { symbol: 'AAPL', name: 'Apple Inc.' },
-          { symbol: 'MSFT', name: 'Microsoft Corporation' },
-          { symbol: 'GOOGL', name: 'Alphabet Inc.' },
+          { id: 'AAPL', kind: 'company', name: 'Apple Inc.' },
+          { id: 'MSFT', kind: 'company', name: 'Microsoft Corporation' },
+          { id: 'GOOGL', kind: 'company', name: 'Alphabet Inc.' },
         ],
       }),
     })

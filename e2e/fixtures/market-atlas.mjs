@@ -329,15 +329,16 @@ export function atlasZoneFixture(zoneId, signedIn) {
 }
 
 /**
- * Ticker index for the header search that every page renders. Without it the
+ * Instrument index for the header search that every page renders. Without it the
  * proxy answers 502 and the browser logs a resource error, which the atlas
  * specs assert against. Same synthetic symbols as the atlas.
  */
-export function tickerIndexFixture() {
+export function instrumentIndexFixture() {
   return {
     // the named companies: the rest of the map is found by pointing, not searched for
     items: MEMBERS.filter(named).map((member) => ({
-      symbol: member.symbol,
+      id: member.symbol,
+      kind: 'company',
       name: member.name,
       exchange: 'FIXTURE',
       hasSignals: true,

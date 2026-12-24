@@ -45,6 +45,11 @@ test("a company's tab asked of a fund opens the fund", async ({ page }) => {
   await expect(page.locator('[data-example]').first()).toBeVisible()
 })
 
+test("a fund's tab asked of a ticker that has no fund page opens the ticker", async ({ page }) => {
+  await page.goto('/stocks/QAS/holdings')
+  await expect(page).toHaveURL(/\/stocks\/QAS$/)
+})
+
 test('a fund is drawn and styled before any script file arrives', async ({ page }) => {
   await page.goto('/stocks/QAWLD')
   const styled = () => page.locator('main h2').evaluateAll((heads) => heads.map((head) => `${head.textContent} ${getComputedStyle(head).fontSize}`))

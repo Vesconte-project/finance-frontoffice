@@ -47,7 +47,7 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
     return new Response(
       JSON.stringify({
         items: [
-          { symbol: 'GME', name: 'GameStop Corp.', exchange: null, hasSignals: false },
+          { id: 'GME', kind: 'company', name: 'GameStop Corp.', exchange: null, hasSignals: false },
         ],
       }),
       {
@@ -55,7 +55,7 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
         headers: {
           'cache-control': 'public, max-age=3600',
           'content-type': 'application/json',
-          etag: '"ticker-index-v1"',
+          etag: '"instrument-index-v1"',
         },
       }
     )
@@ -73,9 +73,9 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
     assert.equal(response.headers.get('cache-control'), 'private, no-store')
     // The backend's etag, marked with the example rows the site added (lib/instruments/examples/search.ts).
     const etag = response.headers.get('etag')
-    assert.match(etag ?? '', /^"ticker-index-v1\+[0-9a-f]{8}"$/)
-    assert.deepEqual(payload.items.filter((item: { example?: true }) => !item.example).map((item: { symbol: string }) => item.symbol), ['GME'])
-    assert.equal(requestedUrl, 'https://backend.example.test/v1/tickers/index')
+    assert.match(etag ?? '', /^"instrument-index-v1\+[0-9a-f]{8}"$/)
+    assert.deepEqual(payload.items.filter((item: { example?: true }) => !item.example).map((item: { id: string }) => item.id), ['GME'])
+    assert.equal(requestedUrl, 'https://backend.example.test/v1/instruments/index')
     assert.ok(requestedHeaders)
     assert.equal(requestedHeaders.get('accept'), 'application/json')
     assert.equal(requestedHeaders.get('x-backend-shared-secret'), null)
@@ -84,7 +84,7 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
     assert.equal(requestedHeaders.get('CF-Access-Client-Secret'), 'cf-client-secret')
     assert.equal(requestedHeaders.get('If-None-Match'), null, 'a copy without these rows is not one to confirm')
     await GET(new Request('https://site.example.test/api/tickers/index', { headers: { 'if-none-match': etag! } }))
-    assert.equal(requestedHeaders.get('If-None-Match'), '"ticker-index-v1"')
+    assert.equal(requestedHeaders.get('If-None-Match'), '"instrument-index-v1"')
   } finally {
     globalThis.fetch = originalFetch
     restoreEnv()

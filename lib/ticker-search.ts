@@ -20,16 +20,19 @@ export type TickerEntityFields = {
   logo?: string
 }
 
-/** A listing has a symbol and a page under /stocks; every other kind has a slug under its own path. */
-export type ListingKind = Extract<InstrumentKind, 'company' | 'fund'>
+/**
+ * A listing has a symbol and a page under /stocks; every other kind has a slug under its own path.
+ * `unclassified`: the registry does not say yet what the listing is, so no row says it either.
+ */
+export type ListingKind = Extract<InstrumentKind, 'company' | 'fund'> | 'unclassified'
 export type OtherKind = Exclude<InstrumentKind, ListingKind>
 
 /** What every row of the index has, whatever its kind. */
 type IndexRowFields = {
-  /** A listing's symbol, or `kind:slug` ("currency:euro"). Also what the reader's recents keep. */
+  /** A listing's symbol, or `kind:slug` ("currency:euro"): only a listing has no colon. Also what the reader's recents keep. */
   id: string
   name: string
-  /** What it is, in one to three words ("Currency", "ETF"). A company has none: its line is its venue. */
+  /** What it is, in one to three words ("Country fund"), when the kind's own label says less. A company has none: its line is its venue. */
   line?: string
   aliases?: string[]
   /** How wanted the row is, 1 the most, over every kind. Absent until the backend sends it. */
@@ -48,6 +51,8 @@ export type TickerIndexItem = IndexRowFields & TickerEntityFields & {
 
 export type OtherIndexItem = IndexRowFields & {
   kind: OtherKind
+  /** The last segment of its page's address. */
+  slug: string
   /** The code people use for it ("EUR"); null when there is none (inflation). */
   code: string | null
 }
@@ -65,6 +70,13 @@ export type CachedTickerIndex = TickerIndexPayload & {
   etag: string | null
 }
 
+/**
+ * Where the browser tab keeps a `CachedTickerIndex` between pages. Raise the number when the
+ * rows change: a page of the previous version still open saves what it understood of the new
+ * rows with their tag, and the server would answer that this copy is up to date.
+ */
+export const TICKER_INDEX_STORAGE_KEY = 'spy_ticker_index_v2'
+
 export type TickerSearchResult = TickerEntityFields & {
   symbol: string
   name: string
@@ -77,21 +89,16 @@ export type TickerSearchResult = TickerEntityFields & {
   readiness: TickerReadinessBadge | null
 }
 
-/* Only a missing kind means a listing: every row was one before the others came. A kind this code does not know is never taken for a stock. */
-const isListingKind = (kind: unknown) => kind === undefined || kind === null || kind === 'company' || kind === 'fund'
-const isOtherKind = (kind: unknown): kind is OtherKind => typeof kind === 'string' && !isListingKind(kind) && Object.hasOwn(INSTRUMENT_KINDS, kind)
-
-/** A company or a fund: it has a symbol. */
-export const isListing = (item: SearchIndexItem): item is TickerIndexItem => isListingKind(item.kind)
+/** A listing, whatever its kind: it has a symbol. */
+export const isListing = (item: SearchIndexItem): item is TickerIndexItem => !item.id.includes(':')
 
 /**
- * Only the companies and funds of the index. The one way to read it for whoever
- * works with symbols (Model Lab, calendar, watchlist, sitemap). An example fund has
- * a page and nothing behind its symbol, so it is left out too.
+ * Only the listings of the index. The one way to read it for whoever works with
+ * symbols (Model Lab, calendar, watchlist). An example fund has a page and nothing
+ * behind its symbol, so it is left out too.
  */
-export function listingsOnly<Row>(rows: readonly Row[]): Array<Exclude<Row, OtherIndexItem>> {
-  return rows.filter((row): row is Exclude<Row, OtherIndexItem> =>
-    isListingKind((row as { kind?: unknown } | null)?.kind) && (row as { example?: unknown } | null)?.example !== true)
+export function listingsOnly(items: readonly SearchIndexItem[]): TickerIndexItem[] {
+  return items.filter(isListing).filter((item) => item.example !== true)
 }
 
 export function normalizeTickerSearchQuery(raw: string): string {
@@ -255,26 +262,27 @@ function readRowFields(row: Record<string, unknown>): Pick<IndexRowFields, 'line
   }
 }
 
-/* `kind:slug`; the slug is the last segment of the page's address. */
-const OTHER_ID_PATTERN = /^([a-z-]+):[a-z0-9][a-z0-9-]{0,79}$/
+const isOtherKind = (kind: unknown): kind is OtherKind =>
+  typeof kind === 'string' && kind !== 'company' && kind !== 'fund' && Object.hasOwn(INSTRUMENT_KINDS, kind)
 
-function normalizeOtherItem(row: Record<string, unknown>): OtherIndexItem | null {
-  const id = readString(row, ['id'])
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,79}$/
+
+/* A row of a kind this code has no page for is left out: it would open nothing. */
+function normalizeOtherItem(id: string, row: Record<string, unknown>): OtherIndexItem | null {
+  const { kind, slug } = row
   const name = readString(row, ['name'])
-  if (!id || !name || OTHER_ID_PATTERN.exec(id)?.[1] !== row.kind) return null
-  return { id, kind: row.kind as OtherKind, code: readString(row, ['code']), name, ...readRowFields(row) }
+  if (!name || !isOtherKind(kind) || !id.startsWith(`${kind}:`) || typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) return null
+  return { id, kind, slug, code: readString(row, ['code']), name, ...readRowFields(row) }
 }
 
 export function normalizeTickerIndexItem(value: unknown): SearchIndexItem | null {
   if (!value || typeof value !== 'object') return null
   const row = value as Record<string, unknown>
-  if (isOtherKind(row.kind)) return normalizeOtherItem(row)
-  if (!isListingKind(row.kind)) return null
-  const symbol =
-    typeof row.symbol === 'string' && TICKER_SYMBOL_PATTERN.test(row.symbol.trim().toUpperCase())
-      ? row.symbol.trim().toUpperCase()
-      : null
-  if (!symbol) return null
+  const id = readString(row, ['id'])
+  if (!id) return null
+  if (id.includes(':')) return normalizeOtherItem(id, row)
+  const symbol = id.toUpperCase()
+  if (!TICKER_SYMBOL_PATTERN.test(symbol)) return null
 
   const name =
     typeof row.name === 'string' && row.name.trim()
@@ -295,7 +303,7 @@ export function normalizeTickerIndexItem(value: unknown): SearchIndexItem | null
 
   return {
     id: symbol,
-    kind: row.kind === 'fund' ? 'fund' : 'company',
+    kind: row.kind === 'company' || row.kind === 'fund' ? row.kind : 'unclassified',
     symbol,
     name,
     ...readRowFields(row),
@@ -393,7 +401,8 @@ export function mapScreenerRowsToTickerSearchResults(rows: ScreenerSignal[]): Ti
   )
 }
 
-/* The ranking's own view of a row: a listing's symbol is its code, and its venue can be typed. */
+/* The ranking's own view of a row: a listing's symbol is its code, and its venue can be typed. One the registry
+   does not classify is found by the words that find a company, because its page is the company's. */
 type RankedItem = {
   id: string
   kind: InstrumentKind
@@ -414,7 +423,7 @@ function advance(items: readonly SearchIndexItem[], until: number): PreparedInde
   let preparation = preparations.get(items)
   if (!preparation) {
     const rows = items.map((item): RankedItem => isListing(item)
-      ? { ...item, code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
+      ? { ...item, kind: item.kind === 'fund' ? 'fund' : 'company', code: item.symbol, venue: tickerMark(item.symbol, item.exchange).venue, item } as RankedItem
       : { ...item, item })
     preparations.set(items, (preparation = { steps: prepareSteps(rows), ready: null }))
   }

@@ -71,9 +71,9 @@ test('local index suggestions are available without enrichment', () => {
   const index = normalizeTickerIndexPayload(
     {
       items: [
-        { symbol: 'GME', name: 'GameStop Corp.', exchange: 'NYSE', hasSignals: false },
-        { symbol: 'ABNB', name: 'Airbnb, Inc.', exchange: 'NASDAQ', hasSignals: false },
-        { symbol: 'BCP', name: 'Banco Comercial Portugues, S.A.', exchange: 'EURONEXT', hasSignals: false },
+        { id: 'GME', kind: 'company', name: 'GameStop Corp.', exchange: 'NYSE', hasSignals: false },
+        { id: 'ABNB', kind: 'company', name: 'Airbnb, Inc.', exchange: 'NASDAQ', hasSignals: false },
+        { id: 'BCP', kind: 'company', name: 'Banco Comercial Portugues, S.A.', exchange: 'EURONEXT', hasSignals: false },
       ],
     },
     null
@@ -99,7 +99,7 @@ test('index rows carry autocomplete status without enrichment', () => {
     {
       items: [
         {
-          symbol: 'IBER',
+          id: 'IBER', kind: 'company',
           name: 'Iberdrola, S.A.',
           exchange: 'BME',
           hasSignals: true,
@@ -123,8 +123,8 @@ test('recent symbols can be hydrated by joining against the ticker index', () =>
   const index = normalizeTickerIndexPayload(
     {
       items: [
-        { symbol: 'ABNB', name: 'Airbnb, Inc.', exchange: 'NASDAQ', hasSignals: true },
-        { symbol: 'GME', name: 'GameStop Corp.', exchange: 'NYSE', hasSignals: false },
+        { id: 'ABNB', kind: 'company', name: 'Airbnb, Inc.', exchange: 'NASDAQ', hasSignals: true },
+        { id: 'GME', kind: 'company', name: 'GameStop Corp.', exchange: 'NYSE', hasSignals: false },
       ],
     },
     null
