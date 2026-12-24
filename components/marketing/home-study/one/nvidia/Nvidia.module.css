@@ -1,7 +1,8 @@
 /*
- * The picture is measured in the units of the survey it was traced from (0.17 m). --s is one unit on the screen; --ox and
- * --oy are where unit 0,0 falls. The roof reaches from 1472.7 to 2756.8 and from 268.6 to 1334.3. The seam that cuts it
- * is x = 2576.4 - .579835y, and leaves the roof at its corner, 1808,1325. The row the second line follows is y = 962.3.
+ * The picture is measured in the units of the survey it was drawn from (0.17 m). --s is one unit on the screen; --ox and
+ * --oy are where unit 0,0 falls. The roof reaches from 1472.7 to 2755.3 and from 270.1 to 1330.1, and the numbers below
+ * leave it a unit to four more. The seam that cuts it is x = 2576.4 - .579835y, and leaves the roof at its corner,
+ * 1808,1324. The row the second line follows is y = 962.3.
  */
 .section {
   --m: 24px;
@@ -144,6 +145,11 @@
 
 .unbroken { white-space: nowrap; }
 
+/* With the reader's own colours the line keeps its own: it lies on a picture that keeps its own. */
+@media (forced-colors: active) {
+  .solid, .row, .drop, .seam path { forced-color-adjust: none; }
+}
+
 /* ---- Which file for which room. Marked, because the dark theme's own rule for its picture is the more specific one ---- */
 
 @media (min-width: 960px) {
@@ -217,8 +223,10 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .section { --ground: #0C1118; }
 }
 
-:global(:root:is([data-theme='dark'], .dark)) .section { --ground: #0C1118; }
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .section { --ground: #0C1118; }
+}

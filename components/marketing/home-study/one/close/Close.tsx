@@ -43,6 +43,11 @@ export default function Close() {
   return (
     <Play className={styles.section} aria-labelledby="one-close" lasts={900}>
       <div className={styles.sea}>
+        {/* First, so that the title is read before the picture. */}
+        <div className={styles.words}>
+          <h2 id="one-close">Look up another&nbsp;company</h2>
+          <div className={styles.search}><EndSearch placeholder="Search a company" /></div>
+        </div>
         <picture className={styles.lines}>
           <source media="(max-width: 599px)" srcSet="/home-study/one-close-lines-phone.svg" width={560} height={824} />
           <source media="(max-width: 959px)" srcSet="/home-study/one-close-lines-tablet.svg" width={908} height={1256} />
@@ -50,10 +55,6 @@ export default function Close() {
         </picture>
         <Ink frame="desk" className={styles.desk} />
         <Ink frame="phone" className={styles.phone} />
-        <div className={styles.words}>
-          <h2 id="one-close">Look up another&nbsp;company</h2>
-          <div className={styles.search}><EndSearch placeholder="Search a company" /></div>
-        </div>
       </div>
       <Credit short={<>Spain and Portugal, redrawn from an atlas of about 1535, two centuries after our namesake, Pietro Vesconte. Penn, LJS&nbsp;28.</>}>
         Spain, Portugal and the western Mediterranean, redrawn from a portolan atlas made in Venice about 1535, two centuries after our namesake, Pietro Vesconte. University of Pennsylvania, LJS&nbsp;28.

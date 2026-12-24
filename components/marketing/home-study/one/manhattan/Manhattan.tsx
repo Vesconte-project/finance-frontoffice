@@ -13,19 +13,19 @@ const comesAt = ({ y, great, symbol }: ChartName, { names }: ChartData) => {
 
 /** `row`: the pitch of the names, so that no two targets lie over each other. */
 function Chart({ chart, row, className }: { chart: ChartData; row: number; className: string }) {
-  const { width, height, bleed } = chart
+  const { drawing, width, height, bleed } = chart
   const viewBox = `${-bleed} 0 ${width + 2 * bleed} ${height}`
   return (
     <div className={`${styles.chart} ${className}`}>
       {/* What never moves is a picture of its own, so it is painted once. */}
       <svg className={styles.water} viewBox={viewBox} fill="none" aria-hidden="true">
-        <path className={styles.half} d={chart.half} />
-        <path className={styles.quarter} d={chart.quarter} />
-        <path className={styles.opposite} d={chart.opposite} />
+        <use className={styles.half} href={`${drawing}#half`} />
+        <use className={styles.quarter} href={`${drawing}#quarter`} />
+        <use className={styles.opposite} href={`${drawing}#opposite`} />
       </svg>
       {/* The land covers the ruled lines: they stop at the shore. */}
       <svg viewBox={viewBox} fill="none" aria-hidden="true">
-        <path className={styles.land} d={chart.land} />
+        <use className={styles.land} href={`${drawing}#land`} />
       </svg>
       <svg viewBox={viewBox} role="group" aria-label="Chart of Manhattan, each company’s name on the shore and tied to its head office">
         {chart.names.map((company) => {
@@ -42,8 +42,8 @@ function Chart({ chart, row, className }: { chart: ChartData; row: number; class
         })}
       </svg>
       <svg className={styles.shore} viewBox={viewBox} fill="none" aria-hidden="true">
-        <path d={chart.west} />
-        <path d={chart.east} />
+        <use href={`${drawing}#west`} />
+        <use href={`${drawing}#east`} />
       </svg>
     </div>
   )
@@ -54,8 +54,7 @@ export default function Manhattan() {
   return (
     <Play className={styles.section} aria-labelledby="one-manhattan" lasts={1200}>
       <div className={styles.sea}>
-        <Chart chart={DESK} row={30} className={styles.desk} />
-        <Chart chart={PHONE} row={27} className={styles.phone} />
+        {/* First, so that the title is read before the names it is about. */}
         <div className={styles.title}>
           <h2 id="one-manhattan">Head offices in&nbsp;Manhattan</h2>
           <Reading className={styles.reading}>
@@ -64,6 +63,8 @@ export default function Manhattan() {
             <span className={styles.great}><span className={styles.light}>In blue</span><span className={styles.dark}>In gold</span>, the twelve largest profits.</span>
           </Reading>
         </div>
+        <Chart chart={DESK} row={30} className={styles.desk} />
+        <Chart chart={PHONE} row={27} className={styles.phone} />
       </div>
       <Credit>Shore: US Census Bureau, 2023. Offices, sales and profits: latest annual reports as of December 24, 2026.</Credit>
     </Play>

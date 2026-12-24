@@ -1,4 +1,4 @@
-/* The site's theme: the system's, unless the reader has set one. */
+/* The site's theme: the system's, unless the reader has set one. Paper is always light. */
 .light { display: contents; }
 .dark { display: none; }
 
@@ -7,5 +7,7 @@
   :global(:root:not([data-theme='light']):not(.light)) .dark { display: contents; }
 }
 
-:global(:root:is([data-theme='dark'], .dark)) .light { display: none; }
-:global(:root:is([data-theme='dark'], .dark)) .dark { display: contents; }
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .light { display: none; }
+  :global(:root:is([data-theme='dark'], .dark)) .dark { display: contents; }
+}

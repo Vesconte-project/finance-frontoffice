@@ -16,10 +16,25 @@ const ORDERS = {
   P2: [Apple, Manhattan, Proof, Close],
 }
 
-/** The site's bar is not this page's own: going down it leaves with the first screen, going up it is back; on paper it prints once. */
-const BAR = `
+/**
+ * What this page asks of the parts of the site it stands on.
+ * The bar: going down it leaves with the first screen, going up it is back, and what the keyboard goes back to comes to
+ * rest below it.
+ * The field: it writes `--story-progress` on the element around the sections at every frame of a scroll. Nothing reads
+ * it, and inherited it would have the style of every element in them worked out again each time. Once the sections cover
+ * the field it is not painted.
+ * Paper: the bar prints once, the first screen has a sheet of its own, and the footer is not cut.
+ */
+const SITE = `
+@property --story-progress { syntax: '*'; inherits: false; }
 html[data-one-past].chrome-scroll-down .site-header:not(:focus-within) { transform: translateY(-100%); }
-@media print { .marketing-home .site-header { position: static; transform: none; } }
+html { scroll-padding-top: 80px; }
+html[data-one-past='covered'] #hc-bg { visibility: hidden; }
+@media print {
+  .marketing-home .site-header { position: absolute; transform: none; }
+  .marketing-home [data-field-story][data-field-story] { padding-top: 0; }
+  [data-home-footer] { break-inside: avoid; }
+}
 `
 
 /** The homepage as one page: the first screen as it is, then companies seen from above, charted, and read in their own reports. */
@@ -28,7 +43,7 @@ export default function HomeOne({ order }: { order: keyof typeof ORDERS }) {
     <HomeStudyShell
       footer={<HomeFooter />}
       hero={
-        <div className={opening.first}>
+        <div className={`${opening.first} ${styles.first}`}>
           <div className={opening.opening}>
             <div className={opening.room} data-field-obstacle aria-hidden="true" />
             <h1><span>Look up a company</span> <span>before you invest.</span></h1>
@@ -39,7 +54,7 @@ export default function HomeOne({ order }: { order: keyof typeof ORDERS }) {
         </div>
       }
     >
-      <style>{BAR}</style>
+      <style>{SITE}</style>
       <PastFirst />
       {/* The field answers every click in the window that is not on a control, even under a section that covers it.
           `contenteditable` is one of the marks it leaves alone, and `false` is what these are anyway. */}

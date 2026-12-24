@@ -38,6 +38,17 @@
   height: calc(856 * var(--u));
 }
 
+/* With the reader's own colours the words take them; the chart keeps its inks, and so its ground. */
+@media (forced-colors: active) {
+  .sea { forced-color-adjust: none; background: var(--bg); }
+  .words { forced-color-adjust: auto; }
+}
+
+/* On paper the ground is part of the picture too. */
+@media print {
+  .section { print-color-adjust: exact; }
+}
+
 .lines, .ink {
   position: absolute;
   right: 0;
@@ -73,6 +84,7 @@
 
 .words {
   position: absolute;
+  z-index: 1;
   top: calc(494 * var(--u));
   left: calc(50% - var(--column) / 2);
   width: max(392 * var(--u), 316px);

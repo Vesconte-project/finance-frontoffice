@@ -28,6 +28,7 @@
 
 .sea {
   position: relative;
+  isolation: isolate;
   height: calc(856 * var(--d));
   overflow: hidden;
 }
@@ -62,7 +63,7 @@
 
 .chart .shore { pointer-events: none; }
 
-.shore path {
+.shore use {
   stroke: var(--text);
   stroke-width: 1.6;
   stroke-linecap: round;
@@ -117,6 +118,7 @@
 
 .title {
   position: absolute;
+  z-index: 1;
   bottom: calc(64 * var(--d));
   left: calc(50% + var(--column) / 2 - max(432 * var(--u), 326px));
   width: max(432 * var(--u), 326px);
@@ -149,15 +151,23 @@
 
 .dark { display: none; }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .section { --land: #ECE6DA; --ink: #0F1620; --great: #85590F; }
   :global(:root:not([data-theme='light']):not(.light)) .light { display: none; }
   :global(:root:not([data-theme='light']):not(.light)) .dark { display: inline; }
 }
 
-:global(:root:is([data-theme='dark'], .dark)) .section { --land: #ECE6DA; --ink: #0F1620; --great: #85590F; }
-:global(:root:is([data-theme='dark'], .dark)) .light { display: none; }
-:global(:root:is([data-theme='dark'], .dark)) .dark { display: inline; }
+@media screen {
+  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --land: #ECE6DA; --ink: #0F1620; --great: #85590F; }
+  :global(:root[data-theme='dark']) .light, :global(:root.dark) .light { display: none; }
+  :global(:root[data-theme='dark']) .dark, :global(:root.dark) .dark { display: inline; }
+}
+
+/* With the reader's own colours the words take them; the chart keeps its inks, and so its ground. */
+@media (forced-colors: active) {
+  .sea { forced-color-adjust: none; background: var(--bg); }
+  .title { forced-color-adjust: auto; }
+}
 
 /* ---- The motion: the island is there; a tie and its name come from each place on its shore, down the coast, the twelve last ---- */
 
@@ -215,7 +225,7 @@
   .few { display: inline; }
 
   .name { stroke-width: 5px; font-size: 13px; }
-  .shore path { stroke-width: 1.3; }
+  .shore use { stroke-width: 1.3; }
 
   .title { right: 20px; bottom: 28px; }
   .title h2 { max-width: 8em; font-size: 36px; }

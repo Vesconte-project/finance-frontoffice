@@ -10,8 +10,8 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 const SLOPE = 0.579835
 const SEAM = 2576.4
 const ROOF = [
-  [2412.4, 282.8], [2543.4, 271.7], [2619.2, 399.6], [2756.8, 641.6], [2673.1, 761.5], [2607.8, 868.9], [2482.9, 1086.9],
-  [2432.6, 1202.4], [2359.4, 1334.3], [2081.1, 1319.2], [1955.2, 1316.4], [1808.1, 1325],
+  [2410.9, 285.3], [2420.9, 285.3], [2540.4, 275.3], [2755.3, 639], [2670.7, 760.1], [2482.6, 1084.1], [2433.9, 1194.5],
+  [2358.4, 1330.1], [2326.4, 1328.9], [2085.5, 1315.1], [1959, 1314.8], [1808.5, 1324.3],
 ] as const
 /** How far to the right a line with the seam's own slope touches the roof's far edge, which runs the same way. */
 const FAR = 557
@@ -41,7 +41,7 @@ function cut(by: number) {
 }
 
 /**
- * The whole roof is a photograph, up to its own edge. A line lying along that edge moves in with the reader, always
+ * The whole roof is a picture, up to its own edge. A line lying along that edge moves in with the reader, always
  * parallel, and leaves the drawing behind it, until it falls into the seam; then the second line leaves for the number.
  * Around the roof nothing changes. What the server sends is the finished picture. Only a picture still below the view is
  * wound back, and once the line has arrived every trace of the motion is taken off again.

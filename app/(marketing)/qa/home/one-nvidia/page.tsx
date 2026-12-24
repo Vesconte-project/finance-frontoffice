@@ -11,9 +11,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-/** `?left=drawn` or `?left=photograph` shows one version whatever the constant in Nvidia.tsx says. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ left?: string }> }) {
-  const { left } = await searchParams
+/** `?photograph=laser`, `county` or `drawn` shows one version whatever the constant in Nvidia.tsx says. */
+export default async function Page({ searchParams }: { searchParams: Promise<{ photograph?: string }> }) {
+  const { photograph } = await searchParams
   return (
     <HomeStudyShell
       footer={<HomeFooter />}
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ l
         </div>
       }
     >
-      <Nvidia photograph={left ? left !== 'drawn' : undefined} />
+      <Nvidia photograph={photograph === 'laser' || photograph === 'county' || photograph === 'drawn' ? photograph : undefined} />
     </HomeStudyShell>
   )
 }

@@ -59,9 +59,11 @@
   :global(:root:not([data-theme='light']):not(.light)) .section .dark { display: block; }
 }
 
-:global(:root:is([data-theme='dark'], .dark)) .paper { background: #ECE6DA; }
-:global(:root:is([data-theme='dark'], .dark)) .section .light { display: none; }
-:global(:root:is([data-theme='dark'], .dark)) .section .dark { display: block; }
+@media screen {
+  :global(:root[data-theme='dark']) .paper, :global(:root.dark) .paper { background: #ECE6DA; }
+  :global(:root[data-theme='dark']) .section .light, :global(:root.dark) .section .light { display: none; }
+  :global(:root[data-theme='dark']) .section .dark, :global(:root.dark) .section .dark { display: block; }
+}
 
 /* ---- The line: from the page's edge to the end of the year it proves, and full under that year ---- */
 

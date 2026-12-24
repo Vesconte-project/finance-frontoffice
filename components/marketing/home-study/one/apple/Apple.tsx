@@ -4,13 +4,26 @@ import styles from './Apple.module.css'
 import Pen from './Pen'
 import Themed from './Themed'
 
-/** The photograph on the plate. `naip` is in the public domain and needs nobody's leave; `county` is finer and waits for the county's word. */
-const PHOTOGRAPH: Photograph = 'county'
+/**
+ * What the plate is made from. `laser` is a survey of heights and echoes, and no photograph: its light and its colours
+ * are ours, and its own lines go with it, corrected on it. It and `naip` are in the public domain. `county` waits for the
+ * county's word.
+ */
+const PHOTOGRAPH: Photograph = 'laser'
 
-type Photograph = keyof typeof TAKEN
-const TAKEN = {
-  county: { when: 'winter 2021–22', whose: 'County of Santa Clara' },
-  naip: { when: 'May 29, 2024', whose: 'USDA NAIP' },
+type Photograph = keyof typeof MADE
+const north = 'of Apple Park from straight above: half of a perfect ring, with its garden inside and streets beyond the trees.'
+const photographed = { alt: `The northern half ${north}`, lines: 'one-apple-lines', drawn: 'Lines' }
+const MADE = {
+  laser: {
+    lines: 'one-apple-laser-lines',
+    drawn: 'Streets',
+    alt: `A laser survey of the northern half ${north}`,
+    credit: 'Apple Park, drawn from a laser survey of April 14, 2020. Data: U.S. Geological Survey.',
+    short: 'Apple Park, drawn from U.S. Geological Survey laser data, April 2020.',
+  },
+  county: { ...photographed, credit: 'Apple Park, Cupertino, winter 2021–22. Photograph: County of Santa Clara.', short: 'Apple Park, winter 2021–22. Photograph: County of Santa Clara.' },
+  naip: { ...photographed, credit: 'Apple Park, Cupertino, May 29, 2024. Photograph: USDA NAIP.', short: 'Apple Park, May 29, 2024. Photograph: USDA NAIP.' },
 }
 const OSM = 'https://www.openstreetmap.org/copyright'
 
@@ -18,7 +31,7 @@ const OSM = 'https://www.openstreetmap.org/copyright'
 const REPORT = 'https://s2.q4cdn.com/470004039/files/doc_earnings/2026/q4/filing/10K-Q4-2026-as-filed.pdf#page=35'
 
 /**
- * Apple Park, cut level through the centre of the ring: the photograph above the line, the survey below it.
+ * Apple Park, cut level through the centre of the ring: the place above the line, its plan below it.
  * Along the drawn half of the building Apple's sales are written the way ports are written on a sea chart, at right
  * angles to the shore and never upside down, in the order of the years. The last year is the level line itself.
  *
@@ -58,17 +71,18 @@ function Shore({ level, radius, first, step, from, tick, gap }: Plan) {
   })
 }
 
-function Half({ plan, photograph, cut, lines, narrow, className, children }: { plan: Plan; photograph: Photograph; cut: string; lines: string; narrow?: string; className: string; children?: React.ReactNode }) {
+function Half({ plan, photograph, cut, narrow, className, children }: { plan: Plan; photograph: Photograph; cut: string; narrow?: string; className: string; children?: React.ReactNode }) {
   const { left, width, height, foot, level } = plan
   const name = `one-apple-${photograph}`
+  const { alt, lines } = MADE[photograph]
   const south = { width, height: height - level }
   return (
     <div className={`${styles.plan} ${className}`} data-plan>
-      <Themed file={`${name}-${cut}`} narrow={narrow && `${name}-${narrow}`} width={width} height={level} className={styles.photograph} alt="The northern half of Apple Park from straight above: half of a perfect ring, with its garden inside and streets beyond the trees." />
-      <Themed file={lines} narrow={narrow && `one-apple-lines-${narrow}`} type="svg" {...south} className={styles.drawing} alt="The southern half of the same ring, drawn in fine lines: walls, paths, streets and roofs." />
-      {/* The same half as a photograph. It is fetched only when the section is going to move, and is gone when it has. */}
+      <Themed file={`${name}-${cut}`} narrow={narrow && `${name}-${narrow}`} width={width} height={level} className={styles.place} alt={alt} />
+      <Themed file={narrow ? `${lines}-${cut}` : lines} narrow={narrow && `${lines}-${narrow}`} type="svg" {...south} className={styles.drawing} alt="The southern half of the same ring, drawn in fine lines: walls, paths, streets and roofs." />
+      {/* The same half as the one above. It is fetched only when the section is going to move, and is gone when it has. */}
       <div className={styles.south} aria-hidden="true">
-        <div><Themed file={`${name}-${cut}-south`} narrow={narrow && `${name}-${narrow}-south`} {...south} className={styles.photograph} /></div>
+        <div><Themed file={`${name}-${cut}-south`} narrow={narrow && `${name}-${narrow}-south`} {...south} className={styles.place} /></div>
       </div>
       <svg className={styles.figures} viewBox={`${left} 0 ${width} ${foot}`} role="group" aria-label="Apple’s sales by fiscal year">
         <Shore {...plan} />
@@ -87,10 +101,10 @@ const PAGES = [['', 612, 167.05], ['-middle', 372, 181.25], ['-phone', 233, 181.
  * is cut by the end of the section; on a narrow one the caption comes last.
  */
 export default function Apple({ photograph = PHOTOGRAPH }: { photograph?: Photograph }) {
-  const { when, whose } = TAKEN[photograph]
+  const made = MADE[photograph]
   const credit = (
     <>
-      Apple Park, Cupertino, {when}. Photograph: {whose}. Lines: <a href={OSM}>©&nbsp;OpenStreetMap contributors</a>.
+      {made.credit} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>.
       {' '}Sales: annual reports, <span className={styles.wide}>2009</span><span className={styles.close}>2016</span> to 2026. Report: <a href={REPORT}>Form&nbsp;10-K, page&nbsp;32</a>, filed November 3, 2026.
     </>
   )
@@ -98,7 +112,7 @@ export default function Apple({ photograph = PHOTOGRAPH }: { photograph?: Photog
     <Pen className={styles.section} aria-labelledby="one-apple">
       <h2 id="one-apple" className="sr-only">Apple’s sales, from the place to the report</h2>
       <div className={styles.run}>
-        <Half plan={DESK} photograph={photograph} cut="desk" lines="one-apple-lines" className={styles.desk}>
+        <Half plan={DESK} photograph={photograph} cut="desk" className={styles.desk}>
           <g className={styles.last}>
             <text x="345" y={DESK.level + 66}><tspan className={styles.year}>{LAST.fiscalYear}</tspan></text>
             <text className={styles.great} x="393" y={DESK.level + 66} textLength="271">{GREAT}</text>
@@ -108,7 +122,7 @@ export default function Apple({ photograph = PHOTOGRAPH }: { photograph?: Photog
             </text>
           </g>
         </Half>
-        <Half plan={PHONE} photograph={photograph} cut="tablet" narrow="phone" lines="one-apple-lines-tablet" className={styles.phone} />
+        <Half plan={PHONE} photograph={photograph} cut="tablet" narrow="phone" className={styles.phone} />
         <p className={`${styles.last} ${styles.under}`}>
           <span className={styles.year}>{LAST.fiscalYear}</span>
           <strong>{GREAT}</strong>
@@ -130,7 +144,7 @@ export default function Apple({ photograph = PHOTOGRAPH }: { photograph?: Photog
       </div>
       <Credit
         className={styles.below}
-        short={<>Apple Park, {when}. Photograph: {whose}. Lines: <a href={OSM}>©&nbsp;OpenStreetMap</a>. Sales: <a href={REPORT}>Forms 10-K, 2016 to 2026</a>.</>}
+        short={<>{made.short} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>. Forms 10-K, 2016 to <a href={REPORT} aria-label="Form 10-K of 2026, page 32">2026</a>.</>}
       >
         {credit}
       </Credit>

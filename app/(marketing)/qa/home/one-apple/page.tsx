@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-/** `?photograph=naip` or `?photograph=county` shows one version whatever the constant in Apple.tsx says. */
+/** `?photograph=laser`, `county` or `naip` shows one version whatever the constant in Apple.tsx says. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ photograph?: string }> }) {
   const { photograph } = await searchParams
   return (
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         </div>
       }
     >
-      <Apple photograph={photograph === 'naip' || photograph === 'county' ? photograph : undefined} />
+      <Apple photograph={photograph === 'laser' || photograph === 'county' || photograph === 'naip' ? photograph : undefined} />
     </HomeStudyShell>
   )
 }

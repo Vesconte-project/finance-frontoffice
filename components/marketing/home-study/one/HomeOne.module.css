@@ -1,6 +1,20 @@
+/* On a phone held sideways the first screen's words are as large as on a phone held up, and begin below the bar. */
+@media screen and (max-height: 539px) and (orientation: landscape) {
+  .first.first { align-items: safe center; padding-block: 64px 12px; }
+  .first.first h1 { font-size: 38px; line-height: 42px; }
+  .first.first h1 + p { margin-top: 14px; font-size: 17px; line-height: 26px; }
+}
+
+@media screen and (max-height: 539px) and (orientation: landscape) and (min-width: 768px) {
+  .first.first { padding-top: 96px; }
+}
+
 /* With less motion the field gives its stage no height, so the page keeps the first screen free itself. The scroll runtime sets the mark, as it does for the field. */
-:global(html[data-scroll-runtime='native-reduced']) .sections { padding-top: 100svh; }
+@media screen {
+  :global(html[data-scroll-runtime='native-reduced']) .sections { padding-top: 100svh; }
+}
 
 @media print {
-  .sections > section { break-inside: avoid; }
+  .sections > section, .sections > section a { break-inside: avoid; }
+  .sections > section:first-child { break-before: page; }
 }

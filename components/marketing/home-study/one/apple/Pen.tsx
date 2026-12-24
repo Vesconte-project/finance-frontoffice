@@ -10,7 +10,7 @@ const START = 0.62
 const CROSSING = 400
 /** The same width, in the time the rest of the line takes for it. */
 const PACE = 700
-/** The photograph has gone from under the line, and the years and the number are all in. */
+/** The place has gone from under the line, and the years and the number are all in. */
 const SETTLED = 1200
 /** A reader who stops with the last row in view, or takes hold of the page, gets the whole line. */
 const PAUSE = 500
