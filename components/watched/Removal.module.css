@@ -1,0 +1,49 @@
+/* What was removed, where it stood. */
+.removed {
+  position: relative;
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-body);
+  font-size: 14px;
+}
+
+.removed > span {
+  position: relative;
+  z-index: 3;
+  padding: 3px 8px 3px 0;
+  background: var(--bg);
+}
+
+.undo {
+  position: relative;
+  z-index: 3;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--text);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* The focus comes here with the press that removed it, so it is always shown. */
+.undo:focus {
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 1199.98px) {
+  .removed {
+    min-height: 64px;
+  }
+
+  .undo {
+    height: 44px;
+    font-size: 14px;
+  }
+}

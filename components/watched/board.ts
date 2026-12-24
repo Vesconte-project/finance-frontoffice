@@ -1,0 +1,357 @@
+import { flushSync } from 'react-dom'
+import type { DrawnCloud } from '@/components/companies/fly-clouds'
+import { COMPANY, createGlide } from '@/components/companies/glide'
+import { createHeldPress } from '@/components/companies/held-press'
+import { focusPart, nameOfFocus } from '@/components/companies/parts'
+import { createSignal, type Signal } from '@/components/companies/signal'
+import { readSize } from '@/components/companies/useSize'
+import type { Catalogue } from '@/lib/companies/catalogue'
+import { MOST_FIGURES } from '@/lib/companies/choice'
+import { FIGURE_KEYS, type FigureKey } from '@/lib/companies/contract'
+import { FIGURE_WORDS } from '@/lib/companies/figures'
+import { FIVE_AT_MOST } from '@/lib/companies/words'
+import { inRankingColours, withFigure, withoutFigure } from '@/lib/watched/figures'
+import { keepWatchWork, readWatchWork } from '@/lib/watched/keep'
+import { isSameOrder, type ListOrder, type SavedCompany } from '@/lib/watched/order'
+import { keptRanking } from '@/lib/watched/ranking'
+import { hasSameLines, linesOf, viewOf, type Watched } from '@/lib/watched/view'
+import { backAloud, CLEARED, orderAloud, removedAloud, REMOVING, SAVING, shownAloud } from '@/lib/watched/words'
+import { changeWatchlist } from './watch-api'
+
+/** What the next press of "Undo" brings back. */
+export type Undone =
+  | ({ what: 'figures' } & Pick<Watched, 'figures' | 'order'>)
+  /** Where its row stood, and among which companies. */
+  | { what: 'company'; company: SavedCompany; index: number; missing: boolean }
+
+/** A company on its way out of the list or back into it, or one that did not get there. */
+export type Moving = { act: 'save' | 'remove'; company: SavedCompany; failed: boolean }
+
+export type WatchState = Watched & {
+  open: string | null
+  /** Below 1200 px: the figures to choose from are unfolded. */
+  panel: boolean
+  /** The figure whose own order is offered. */
+  asking: FigureKey | null
+  undone: Undone | null
+  moving: Moving | null
+  /** What a screen reader hears. */
+  aloud: string
+  /** The figures that have just come: their branches draw themselves. */
+  grown: readonly FigureKey[]
+  /** How many orders were made on this visit: each one sends a light along the page. */
+  orders: number
+  /** The reader has done something: nothing arrives by itself any more. */
+  touched: boolean
+}
+
+type How = {
+  /** The part that gets the focus, by its `data-at`. */
+  focus?: string
+  /** The part that stays where it was on the screen, or goes to `at`; `clear` when it must not end under the names of the columns. */
+  keep?: { part: string; at?: number; clear?: boolean }
+  /** No movement: the page changes at once. */
+  atOnce?: boolean
+  aloud?: string
+  grown?: readonly FigureKey[]
+}
+
+/** The page the board moves, once it is drawn. */
+type Stage = {
+  element: HTMLElement
+  /** The canvas over the page that the clouds travel on. */
+  sky: HTMLCanvasElement
+  scrollTo: (top: number, smooth: boolean) => void
+  /** The reader asked for less movement. */
+  still: boolean
+}
+
+/** The site's header at its tallest. */
+const HEADER_PX = 72
+const AIR_PX = 12
+/** From the foot of the screen to what is said about a company just removed. */
+const FOOT_PX = 160
+
+const isSmall = () => readSize() !== 'desk'
+const isPhone = () => readSize() === 'phone'
+const alone = (saved: readonly SavedCompany[]) => (saved.length === 1 ? saved[0]!.ticker : null)
+
+/** What the server sends: it does not know what this browser keeps. */
+const arriving = (saved: readonly SavedCompany[]): WatchState => ({
+  saved,
+  figures: null,
+  order: { by: 'name' },
+  ranking: null,
+  open: null,
+  panel: false,
+  asking: null,
+  undone: null,
+  moving: null,
+  aloud: '',
+  grown: [],
+  orders: 0,
+  touched: false,
+})
+
+/** What this tab left, or the figures of the reader's ranking, A to Z. */
+function arrived(sent: readonly SavedCompany[], readAt: string): WatchState {
+  const { figures, order, open, list } = readWatchWork()
+  const ranking = keptRanking(FIGURE_KEYS)
+  const bySent = new Map(sent.map((company) => [company.ticker, company]))
+  const saved = list?.readAt === readAt ? list.tickers.flatMap((ticker) => bySent.get(ticker) ?? []) : sent
+  return {
+    ...arriving(saved),
+    figures: figures && inRankingColours(figures, ranking ?? []),
+    order,
+    ranking,
+    open: list ? (saved.find(({ ticker }) => ticker === open)?.ticker ?? null) : alone(saved),
+  }
+}
+
+export type WatchBoard = ReturnType<typeof createWatchBoard>
+export type WatchActions = WatchBoard['actions']
+
+/**
+ * What the reader chose on the watchlist and what it does to the page. As on `/companies` it
+ * lives outside the components: every change measures the page before it and moves it after it.
+ */
+export function createWatchBoard(sent: readonly SavedCompany[], readAt: string, pointed: Signal<number | null>, explained: Signal<FigureKey | null>) {
+  const board = createSignal(arriving(sent))
+  let stage: Stage | null = null
+  let catalogue: Catalogue | null = null
+  /** The figures' clouds as they are drawn now. */
+  const drawn = new Map<FigureKey, DrawnCloud>()
+  const glide = createGlide()
+  const held = createHeldPress(pointed, explained)
+
+  const find = (selector: string) => stage?.element.querySelector<HTMLElement>(selector) ?? null
+  const topOf = (part: string) => find(`[data-at="${part}"]`)?.getBoundingClientRect().top ?? 0
+  const view = (state = board.get()) => viewOf(state, catalogue)
+
+  const keepWork = ({ figures, order, open, saved }: WatchState) =>
+    keepWatchWork({ figures, order, open, list: { readAt, tickers: saved.map(({ ticker }) => ticker) } })
+
+  function change(step: (state: WatchState) => WatchState, { focus, keep, atOnce, aloud = '', grown = [] }: How = {}) {
+    if (!stage) return
+    const { element, sky, still } = stage
+    const before = board.get()
+    const after = step(before)
+    if (after === before) return
+    const [was, now] = [view(before), view(after)]
+    const moved = !hasSameLines(was, now)
+    glide.stop()
+    const arrive = !still && !keep && !atOnce && was.companies.length > 0 ? glide.begin(element, drawn, !isSmall()) : null
+    const keptAt = keep ? (keep.at ?? topOf(keep.part)) : 0
+    const focused = nameOfFocus(element)
+    // The browser would follow a company to its new place, or the end of a card that closed.
+    const root = document.documentElement
+    root.style.overflowAnchor = 'none'
+
+    const next = { ...after, aloud, grown, orders: before.orders + (arrive && moved ? 1 : 0), touched: true }
+    keepWork(next)
+    // At once, so the page can be measured in its new shape.
+    flushSync(() => board.set(next))
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      root.style.overflowAnchor = ''
+    }))
+
+    // A figure that changes place is drawn anew there: the focus goes with it.
+    const target = focus ?? (nameOfFocus(element) === focused ? null : focused)
+    if (target) focusPart(element, target)
+    if (keep) scrollBy(topOf(keep.part) - (keep.clear ? Math.max(keptAt, underNames()) : keptAt))
+    arrive?.({ canvas: sky, order: moved ? { symbols: linesOf(now).map(({ ticker }) => ticker), wasOrdered: true } : null })
+  }
+
+  const scrollBy = (top: number) => stage?.scrollTo(window.scrollY + top, false)
+  const toTop = () => stage?.scrollTo(0, false)
+
+  /** How far down the names of the columns reach once the site's header stands over them. */
+  const underNames = () => HEADER_PX + (find('[data-list-heading]')?.offsetHeight ?? 0) + AIR_PX
+
+  /** The order asked for: by the name or the day the list was changed, by the ranking, or by one figure. */
+  function orderBy(order: ListOrder) {
+    const { asking } = board.get()
+    if (isSameOrder(view().order, order)) return change((now) => ({ ...now, asking: null }), { atOnce: true })
+    const focus = order.by === 'figure' && asking ? (isSmall() ? `ask:${asking}` : `order:${asking}`) : undefined
+    change((now) => ({ ...now, order, asking: null, undone: null }), { focus, aloud: orderAloud(order) })
+    held.hold()
+  }
+
+  const leavesOne = (saved: readonly SavedCompany[]) => ({ saved, open: alone(saved) })
+
+  function takeOut(company: SavedCompany) {
+    const { rows, missing } = view()
+    const [inRows, inMissing] = [rows, missing].map((group) => group.findIndex(({ ticker }) => ticker === company.ticker)) as [number, number]
+    const at = Math.min(topOf(`company:${company.ticker}`), window.innerHeight - FOOT_PX)
+    const isLast = board.get().saved.length === 1
+    change((now) => ({
+      ...now,
+      ...leavesOne(now.saved.filter(({ ticker }) => ticker !== company.ticker)),
+      moving: null,
+      undone: { what: 'company', company, index: Math.max(inRows, inMissing), missing: inRows < 0 },
+    }), { keep: isLast ? undefined : { part: 'removed', at, clear: true }, atOnce: true, focus: 'undo', aloud: removedAloud(company.name ?? company.ticker) })
+    if (isLast) toTop()
+  }
+
+  function putBack(company: SavedCompany) {
+    const [name, at] = [`company:${company.ticker}`, find('[data-at="removed"]') && topOf('removed')]
+    change((now) => {
+      // The list has it again as the last one added.
+      const saved = [company, ...now.saved]
+      return { ...now, saved, open: alone(saved), moving: null, undone: null }
+    }, { keep: at !== null && board.get().saved.length > 0 ? { part: name, at, clear: true } : undefined, atOnce: true, focus: name, aloud: backAloud(company.name ?? company.ticker) })
+  }
+
+  /** The list changes here when it has changed for the account, and not before. */
+  async function send(act: Moving['act'], company: SavedCompany) {
+    if (board.get().moving?.failed === false) return
+    change((now) => ({ ...now, moving: { act, company, failed: false } }), { atOnce: true, aloud: act === 'remove' ? REMOVING : SAVING })
+    const done = await changeWatchlist(act, company.ticker)
+    if (!done) change((now) => ({ ...now, moving: { act, company, failed: true } }), { atOnce: true })
+    else if (act === 'remove') takeOut(company)
+    else putBack(company)
+  }
+
+  /** Another tab saves and deletes the ranking too, and a page that comes back with Back has not heard of it. */
+  function listenToRanking(): () => void {
+    window.addEventListener('storage', readRanking)
+    window.addEventListener('pageshow', readRanking)
+    return () => {
+      window.removeEventListener('storage', readRanking)
+      window.removeEventListener('pageshow', readRanking)
+    }
+  }
+
+  function readRanking() {
+    const now = board.get()
+    const ranking = keptRanking(catalogue?.keys ?? FIGURE_KEYS)
+    if (JSON.stringify(ranking) === JSON.stringify(now.ranking)) return
+    board.set({ ...now, ranking, figures: now.figures && inRankingColours(now.figures, ranking ?? []) })
+  }
+
+  const actions = {
+    choose(key: FigureKey) {
+      const { figures, companies } = view()
+      if (figures.length >= MOST_FIGURES) return change((now) => ({ ...now }), { atOnce: true, aloud: FIVE_AT_MOST })
+      explained.set(null)
+      change((now) => ({ ...now, figures: withFigure(figures, key, now.ranking ?? []), panel: isSmall(), undone: null }), {
+        focus: `remove:${key}`,
+        grown: [key],
+        aloud: shownAloud(key, companies.length),
+      })
+      held.hold()
+    },
+    remove(key: FigureKey) {
+      const left = withoutFigure(view().figures, key)
+      explained.set(null)
+      change((now) => ({
+        ...now,
+        figures: left,
+        asking: now.asking === key ? null : now.asking,
+        // On a tablet the figures never fold away before one is chosen.
+        panel: now.panel && (left.length > 0 || isPhone()),
+        undone: null,
+      }), { focus: `choose:${key}`, aloud: removedAloud(FIGURE_WORDS[key].name) })
+      held.hold()
+    },
+    orderBy,
+    /** Below 1200 px, and while the ranking orders the list, a figure's own order is behind its name. */
+    ask(key: FigureKey) {
+      const opens = board.get().asking !== key
+      change((now) => ({ ...now, asking: opens ? key : null }), { atOnce: true, focus: opens && held.byKeyboard() ? `order:${key}` : undefined })
+    },
+    clear() {
+      const { figures, order } = board.get()
+      toTop()
+      change((now) => ({
+        ...now,
+        figures: [],
+        order: order.by === 'added' ? order : { by: 'name' },
+        panel: false,
+        asking: null,
+        undone: { what: 'figures', figures, order },
+      }), { focus: 'undo', aloud: CLEARED })
+      held.hold()
+    },
+    undo() {
+      const { undone } = board.get()
+      if (undone?.what === 'company') return void send('save', undone.company)
+      if (undone) change((now) => ({ ...now, figures: undone.figures, order: undone.order, undone: null }), { focus: 'title' })
+      held.hold()
+    },
+    useRanking() {
+      const { ranking } = board.get()
+      if (!ranking) return
+      change((now) => ({ ...now, figures: null, order: { by: 'ranking' }, panel: false, undone: null }), {
+        focus: 'title',
+        grown: ranking.map(({ key }) => key),
+        aloud: orderAloud({ by: 'ranking' }),
+      })
+      held.hold()
+    },
+    /** On a phone the figures to choose from are behind one line. */
+    togglePanel() {
+      const opens = !board.get().panel
+      change((now) => ({ ...now, panel: opens }), { atOnce: true })
+      const first = opens ? find('[data-at^="choose:"]') : (find('[data-at="panel"]') ?? find('[data-at="edit"]'))
+      first?.focus({ preventScroll: true })
+    },
+    editFigures() {
+      change((now) => ({ ...now, panel: true, asking: null }), { atOnce: true, focus: 'title' })
+      toTop()
+    },
+    showList() {
+      change((now) => ({ ...now, panel: false }), { atOnce: true, focus: 'title' })
+      toTop()
+      held.hold()
+    },
+    toggleCompany(ticker: string) {
+      change((now) => ({ ...now, open: now.open === ticker ? null : ticker }), { keep: { part: `company:${ticker}` } })
+    },
+    takeOut(company: SavedCompany) {
+      void send('remove', company)
+    },
+    /** The change that did not happen, once more. */
+    tryAgain() {
+      const { moving } = board.get()
+      if (moving) void send(moving.act, moving.company)
+    },
+    giveUp() {
+      const { moving } = board.get()
+      if (!moving?.failed) return
+      change((now) => ({ ...now, moving: null }), { atOnce: true, focus: moving.act === 'remove' ? `take-out:${moving.company.ticker}` : 'undo' })
+    },
+    /** Escape folds what is open, the nearest first. */
+    fold(from: Element) {
+      const { asking, open, panel, saved } = board.get()
+      const company = from.closest(`[${COMPANY}]`)?.getAttribute(COMPANY)
+      if (asking) change((now) => ({ ...now, asking: null }), { atOnce: true, focus: `ask:${asking}` })
+      else if (open && open === company && saved.length > 1) {
+        change((now) => ({ ...now, open: null }), { keep: { part: `company:${open}`, clear: true }, focus: `company:${open}` })
+      } else if (panel && isSmall()) actions.togglePanel()
+    },
+  }
+
+  return {
+    actions,
+    drawn,
+    held,
+    state: board,
+    /** The figures are here, or another answer of them. */
+    meet(next: Catalogue | null) {
+      catalogue = next
+      if (stage) readRanking()
+    },
+    /** The page is drawn: from here on the board can change it, and what this browser keeps can be read. */
+    attach(next: Stage): () => void {
+      stage = next
+      if (!board.get().touched) board.set(arrived(sent, readAt))
+      const ends = [held.listen(next.element), listenToRanking()]
+      return () => {
+        ends.forEach((end) => end())
+        glide.stop()
+        stage = null
+      }
+    },
+  }
+}

@@ -119,7 +119,7 @@ export const STATE_COPY = {
     title: '{ticker} wasn’t saved',
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
-    where: 'Company page: the star, when saving fails',
+    where: 'Company page: the star, when saving fails; /dashboard/watchlist: Undo, when it fails',
   },
   'watchlist.remove.failed': {
     status: 'error',
@@ -128,7 +128,7 @@ export const STATE_COPY = {
     title: '{ticker} wasn’t removed',
     description: 'Your watchlist didn’t change.',
     primary: 'Try again',
-    where: 'Company page: the filled star, when removing fails',
+    where: 'Company page: the filled star, when removing fails; /dashboard/watchlist: Remove from watchlist, when it fails',
   },
   'account.billing.failed': {
     status: 'error',
