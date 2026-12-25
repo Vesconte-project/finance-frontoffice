@@ -5,6 +5,7 @@ import type { TickerFinancialRow } from '@/lib/finance'
 import type { StockResearchData } from '@/lib/stock-research'
 import { descriptionSourceLabel } from '@/lib/research-provenance'
 import { assetMetadataParts } from '@/lib/asset-metadata'
+import { investorPageOf } from '@/lib/investor-pages'
 import { resolveStockAsset } from '@/lib/stock-asset-kind'
 import styles from './ResearchViews.module.css'
 import business from './StockBusinessResearch.module.css'
@@ -50,7 +51,8 @@ function listingFacts(data: StockResearchData): TickerFinancialRow[] {
   return rows
 }
 
-function Facts({ rows }: { rows: TickerFinancialRow[] }) {
+/** `investorPage`: the front page of the company's own investor section, always the last row. */
+function Facts({ rows, investorPage = null }: { rows: TickerFinancialRow[]; investorPage?: string | null }) {
   return (
     <dl className={styles.facts}>
       {rows.map((row) => (
@@ -59,6 +61,16 @@ function Facts({ rows }: { rows: TickerFinancialRow[] }) {
           <dd><FactValue label={row.label} value={row.value} /></dd>
         </div>
       ))}
+      {investorPage ? (
+        <div data-investor-page="">
+          <dt>Investor relations</dt>
+          <dd>
+            <a href={investorPage} target="_blank" rel="noreferrer">
+              Company’s investor page<span aria-hidden="true">&nbsp;↗</span><span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </dd>
+        </div>
+      ) : null}
     </dl>
   )
 }
@@ -88,6 +100,7 @@ function BusinessDescription({ data }: { data: StockResearchData }) {
 
 function CompanyBusiness({ data }: { data: StockResearchData }) {
   const facts = [...listingFacts(data), ...data.profileFacts, ...data.identifiers]
+  const investorPage = investorPageOf(data.ticker)
   return (
     <>
       <ResearchChapter
@@ -100,7 +113,7 @@ function CompanyBusiness({ data }: { data: StockResearchData }) {
         )}
         aside={facts.length > 0 ? (
           <ChapterCard title="Company facts">
-            <Facts rows={facts} />
+            <Facts rows={facts} investorPage={investorPage} />
           </ChapterCard>
         ) : (
           <BeingBuilt label="Company facts">Sector, industry, head office, employees and identifiers are being added.</BeingBuilt>
