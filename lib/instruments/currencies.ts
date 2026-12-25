@@ -18,7 +18,7 @@ export type CurrencyStudy = {
   change: InstrumentIdentity['change']
   chapter: { view: StudyView; /** What the change is of: "US dollars for 1 euro". */ context: string } | null
   /** How many days it spent at each rate, by how far back. */
-  levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[] } | null
+  levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; /** What was counted: "Trade basket", "Euros for 1 Danish krone". */ of: string; rows: readonly DensityRow[] } | null
   /** Whether the backend counts it against a trade basket, whatever money it is read in here. Null when it does not say. */
   basket: boolean | null
   sources: IndicatorSources

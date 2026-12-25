@@ -111,7 +111,7 @@ test('one tied to the dollar has no orbit in dollars, and has one in euros', asy
   await expect(chapter(page, 'related').getByText('Nothing to compare')).toHaveCount(0)
   await expect(chapter(page, 'related').getByText('Nearer is stronger').first()).toBeAttached()
   await open(page, '/currencies/qa-mark')
-  await expect(chapter(page, 'related').getByText('Qa peg hardly moves in US dollars, so it is not drawn.')).toBeVisible()
+  await expect(chapter(page, 'related').getByText('In US dollars, Qa peg moves less than 0.1% in a typical week, so it is not drawn.')).toBeVisible()
 })
 
 test('figures that come after the band are said in it when they come', async ({ page }) => {

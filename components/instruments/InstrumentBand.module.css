@@ -87,10 +87,10 @@
     gap: 6px;
   }
 
-  /* A choice is drawn once the address is read: its line is there before it. */
+  /* A choice is drawn once the address is read: its line is there before it, as high as its capsule. */
   .control {
     min-inline-size: 8.25rem;
-    min-block-size: 44px;
+    min-block-size: 36px;
   }
 
   .lead {

@@ -83,7 +83,9 @@ test('a currency has its rate, the others in it, its days at each rate and its o
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
   assert.match(text, /Each in euros, to [A-Z][a-z]{2} \d+, 2026/)
   assert.match(text, /\d\.\d+ to \d\.\d+ most common/)
-  assert.match(text, /Qa peg hardly moves in US dollars, so it is not drawn\./)
+  assert.match(text, /In US dollars, Qa peg moves less than 0\.1% in a typical week, so it is not drawn\./)
+  // A fall is drawn to the left of zero.
+  assert.match(text, /← Fell\s*Rose →/)
   for (const gone of ['Companies', 'Cost of protection', 'Trade balance', 'Next decision', 'Being built soon']) assert.ok(!text.includes(gone), gone)
   assert.ok(!text.includes('?'), 'no title is a question')
 })

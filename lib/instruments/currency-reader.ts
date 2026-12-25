@@ -2,7 +2,7 @@ import 'server-only'
 import type { DensityRow } from './charts-market'
 import { count, day, dayGaps, each, headOf, maybe, monthHoles, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, usualWords, words, type Raw } from './contract'
 import { PERIODS, type CurrencyChanges, type CurrencyRelated, type CurrencyStudy, type CurrencyUsers, type NoFigure } from './currencies'
-import { formatAxisValue, formatInstrumentDate, listed } from './format'
+import { formatInstrumentDate, listed } from './format'
 import { instrumentHref } from './href'
 import { moneyWords, oneOfMoney } from './money-words'
 import type { StudyMeasure } from './study'
@@ -55,14 +55,19 @@ function baseOf(value: unknown, where: string): string {
 /* ---------- /study ---------- */
 
 const REACH: Readonly<Record<string, string>> = { '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
-/** The outline of the days at each rate runs through the middle of each step. */
-const levelsOf = (unit: InstrumentUnit, first: InstrumentDate) => each((item, where): DensityRow => {
+/** The end of a step, with the decimals of the step: "0.13378", "50". */
+function edgesOf(from: number, step: number): (place: number) => string {
+  let digits = 0
+  while (digits < 12 && Number((step * 10 ** digits).toPrecision(6)) % 1) digits += 1
+  return (place) => (from + step * place).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+const levelsOf = (first: InstrumentDate) => each((item, where): DensityRow => {
   const raw = object(item, where), key = words(raw.key, `${where}.key`), step = number(raw.step, `${where}.step`), from = number(raw.from, `${where}.from`), days = each(count)(raw.days, `${where}.days`), most = Math.max(...days)
   if (!(step > 0) || !(most > 0)) refuse(`${where}.days`)
-  const edge = (place: number) => Number((from + step * place).toPrecision(12)), at = days.indexOf(most), alone = days.length === 1
+  const edge = edgesOf(from, step), at = days.indexOf(most)
   return {
-    key, label: REACH[key] ?? `Since ${first.slice(0, 4)}`, low: alone ? from : edge(0.5), high: alone ? edge(1) : edge(days.length - 0.5), density: alone ? [1, 1] : days.map((held) => held / most),
-    common: `${formatAxisValue(edge(at), unit)} to ${formatAxisValue(edge(at + 1), unit)}`,
+    key, label: REACH[key] ?? `Since ${first.slice(0, 4)}`, low: from, high: from + step * days.length, ends: [edge(0), edge(days.length)],
+    density: days.map((held) => held / most), common: `${edge(at)} to ${edge(at + 1)}`,
   }
 })
 
@@ -96,16 +101,16 @@ export function readCurrencyStudy(payload: unknown, id: string, { code, money }:
     const last = steps ? of.slice(0, 7) : of
     return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: steps ? monthly(held) : held, ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: (steps ? monthHoles : dayGaps)(measure.holes, `${where}.holes`) }) }]
   })(raw.measures, 'measures').flat()
-  const own = within(name)
+  const own = within(name), pair = `${moneyWords(money)} for 1 ${own}`
   return {
     name, missing, line: basket ? `Trade basket, ${baseOf(sent, 'unit')}` : 'Currency',
     value: { value: number(said.value, 'value.value'), unit, date: now, dateLabel: basket ? 'Daily index' : 'Daily rate', ...(basket ? {} : { lead: `1 ${code ?? own} =` }) },
     change: orNull((item, where) => changeOf(item, where, (from) => `since ${formatInstrumentDate(from)}`, naming).change)(raw.change, 'change'),
     chapter: {
-      context: basket ? 'against its trade basket' : `${moneyWords(money)} for 1 ${own}`,
+      context: basket ? 'against its trade basket' : pair,
       view: { series: [{ key: words(one.key, 'series[0].key'), label: basket ? 'Trade basket' : 'Rate', points: line }], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
     },
-    levels: { value: number(said.value, 'value.value'), date: now, unit, rows: levelsOf(unit, line[0].date)(raw.levels, 'levels') },
+    levels: { value: number(said.value, 'value.value'), date: now, unit, of: basket ? 'Trade basket' : pair[0].toUpperCase() + pair.slice(1), rows: levelsOf(line[0].date)(raw.levels, 'levels') },
     basket: raw.lines === undefined ? null : each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines').includes('basket'),
     sources: sourcesIn(raw.sources, FIGURES),
   }

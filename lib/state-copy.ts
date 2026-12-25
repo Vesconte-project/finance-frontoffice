@@ -532,7 +532,7 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'Nothing to compare in {name}',
-    description: 'This currency hardly moves against them.',
+    description: 'It moves less than 0.1% in a typical week.',
     primary: 'See trade basket',
     where: 'Currency page: related currencies of one tied to the reader’s currency',
   },
