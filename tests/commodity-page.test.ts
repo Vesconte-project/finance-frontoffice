@@ -88,6 +88,8 @@ test('the change since the day before is of one contract, which is named, or is 
   assert.match(study(GAS).change!.period, /^since Dec 23, 2026$/)
   // By period it always runs over several contracts, so it is not of the one now in front.
   assert.ok(study(GAS).chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'front contract')))
+  // Nor is there one where the backend says why it has none, in words the page does not need.
+  assert.equal(read(GAS, { ...sent(`${GAS}/study`), change: null, noChange: 'contract_unknown' }).change, null)
   const answer = sent(`${GAS}/study`)
   answer.change.delivery = 'February'
   assert.throws(() => read(GAS, answer), AnswerError)
