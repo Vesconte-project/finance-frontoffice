@@ -27,7 +27,6 @@ import {
 } from '@/lib/ticker-search'
 import { trackEvent } from '@/lib/analytics'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
-import { EXAMPLE_WORDS } from '@/lib/instruments/page'
 import { searchHref } from '@/lib/search/href'
 import { flyToTicker } from '@/lib/universe-flight'
 import { RECENT_TICKERS_KEPT, RECENT_TICKERS_STORAGE_KEY, readRecentTickers } from '@/lib/recent-tickers'
@@ -242,7 +241,7 @@ function rowParts(item: SearchIndexItem) {
     name: item.name,
     code: item.code,
     mark: item.code ? { code: item.code, suffix: null } : null,
-    line: [item.line ?? INSTRUMENT_KINDS[item.kind].label, item.example && EXAMPLE_WORDS].filter(Boolean).join(' · '),
+    line: [item.line ?? INSTRUMENT_KINDS[item.kind].label, item.beingBuilt && 'Being built'].filter(Boolean).join(' · '),
     otherListings: [],
     logo: undefined,
     status: null,

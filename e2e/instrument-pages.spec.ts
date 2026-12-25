@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { EXAMPLE_ROWS } from '../lib/instruments/examples/search'
-import { searchHref } from '../lib/search/href'
-import { normalizeTickerIndexPayload } from '../lib/ticker-search'
+import { BEING_BUILT, blocksOf, COUNTRIES_BEING_BUILT } from '../lib/instruments/being-built'
+import { examplePath } from '../lib/instruments/examples/open'
+import { instrumentHref } from '../lib/instruments/href'
+import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 
 /** The pages of funds, countries, currencies and the rest, as a reader meets them: found in the search, open to everyone. */
-
-const PAGES = normalizeTickerIndexPayload({ items: EXAMPLE_ROWS }, null)!.items.map((item) => searchHref({ item }))
 
 /** What a page says went wrong. A resource the page asked for and did not get counts. */
 function troubles(page: Page) {
@@ -15,7 +14,56 @@ function troubles(page: Page) {
   return seen
 }
 
-for (const path of [...PAGES, '/countries']) {
+/** Every address of a page that is being built: each tab of each instrument, and all countries at once. */
+const BUILT = [
+  ...WITHOUT_FIGURES.flatMap(({ kind, slug, name }) => Object.entries(BEING_BUILT[kind]).map(([key, tab]) => ({ path: instrumentHref(kind, slug, key), name, blocks: blocksOf(tab).length }))),
+  { path: '/countries', name: 'Countries', blocks: blocksOf(COUNTRIES_BEING_BUILT).length },
+]
+const SCREENS = [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+
+for (const { path, name, blocks } of BUILT) {
+  test(`${path} says «Being built» in the place of each block, and no figure`, async ({ page }) => {
+    const seen = troubles(page)
+    for (const screen of SCREENS) {
+      await page.setViewportSize(screen)
+      expect((await page.goto(path))!.status()).toBe(200)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+      const places = page.locator('[data-being-built]')
+      await expect(places).toHaveCount(blocks)
+      await expect(places.locator('[data-being-built-badge]')).toHaveCount(blocks)
+      // The page's own says so too, beside the name.
+      await expect(page.locator('[data-being-built-badge]')).toHaveCount(blocks + 1)
+      // The name of the index and the maturity of a bond have a number in them, and nothing else has.
+      const words = (await page.locator('main').innerText()).replaceAll('S&P 500', '').replace(/\b10-year\b/gi, '')
+      expect(words).not.toMatch(/\d/)
+      await expect(page.locator('main svg[role="img"], main canvas[role="img"], main table, [data-example]')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+test('the search says which pages are being built', async ({ page }) => {
+  await page.goto('/countries')
+  const search = page.locator('input[role="combobox"]:visible').first()
+  await search.click()
+  await search.fill('bitcoin')
+  const row = page.getByRole('option').filter({ hasText: 'Bitcoin' }).first()
+  await expect(row).toContainText('Being built')
+  await expect(row).not.toContainText('Example data')
+})
+
+test('a tab the page does not have opens the page', async ({ page }) => {
+  await page.goto('/commodities/gold/futures')
+  await expect(page).toHaveURL(/\/commodities\/gold$/)
+})
+
+/* The drawn pages, on invented figures, are in the gallery alone. */
+
+const DRAWN = [...WITHOUT_FIGURES.map(({ kind, slug }) => examplePath(kind, slug)), '/qa/instruments/countries']
+
+for (const path of DRAWN) {
   test(`${path} opens, says its figures are examples, and fits a phone`, async ({ page }) => {
     const seen = troubles(page)
     await page.setViewportSize({ width: 390, height: 844 })
@@ -28,16 +76,27 @@ for (const path of [...PAGES, '/countries']) {
   })
 }
 
-test('the example mark stays when the band folds on a phone', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/commodities/gold')
-  await page.mouse.move(200, 500)
-  await expect(async () => {
-    await page.mouse.wheel(0, 300)
-    await expect(page.locator('html.chrome-scrolled')).toHaveCount(1, { timeout: 500 })
-  }).toPass()
-  await expect(page.locator('[data-example]').first()).toBeInViewport()
+test('the tabs and links of a gallery page stay in the gallery', async ({ page }) => {
+  await page.goto(examplePath('central-bank', 'federal-reserve'))
+  await page.getByRole('link', { name: 'Rate path' }).first().click()
+  await expect(page).toHaveURL(/\/qa\/instruments\/central-bank\/federal-reserve\/path$/)
+  await page.goto('/qa/instruments/countries')
+  const outside = await page.locator('main a[href]').evaluateAll((links) => links.map((link) => link.getAttribute('href')!).filter((href) => /^\/(indices|countries|currencies|commodities|crypto|central-banks|yields|credit)\b/.test(href)))
+  expect(outside).toEqual([])
 })
+
+for (const [what, path, mark] of [['being built', '/commodities/gold', '[data-instrument-band] [data-being-built-badge]'], ['example', examplePath('commodity', 'gold'), '[data-example]']]) {
+  test(`the ${what} mark stays when the band folds on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(path)
+    await page.mouse.move(200, 500)
+    await expect(async () => {
+      await page.mouse.wheel(0, 300)
+      await expect(page.locator('html.chrome-scrolled')).toHaveCount(1, { timeout: 500 })
+    }).toPass()
+    await expect(page.locator(mark).first()).toBeInViewport()
+  })
+}
 
 test("a fund's tab asked of a ticker that has no fund page opens the ticker", async ({ page }) => {
   await page.goto('/stocks/QAS/holdings')
