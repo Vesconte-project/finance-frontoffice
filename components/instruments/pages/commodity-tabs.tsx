@@ -12,20 +12,24 @@ import type { ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import type { BlockAt, Deliveries, LinkedCurrencies, QuartersBeside, StudyAnswer } from '@/lib/instruments/markets'
+import { BETWEEN, type BlockAt, type Deliveries, type LinkedCurrencies, type NoChange, type QuartersBeside, type StudyAnswer } from '@/lib/instruments/markets'
 
 const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
+const NO_CHANGE: Readonly<Record<NoChange, string>> = {
+  contract_unknown: 'No change since the day before: which contract that price was of is not known.',
+  no_price_before: 'No change since the day before: this contract had no price that day.',
+}
 /** How far the price of a commodity moved over each period. No percent is made from or to a price of zero or less, so a period can have none.
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
 export function PeriodsBlock({ name, page, first, study }: BlockAt & { study: StudyAnswer }) {
   const title = 'Change by period'
   return (
     <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
-      {({ chapter, title: of, value, basis }) => (
-        <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined} note={chapter && basis === 'front contract' ? 'These changes include the step in price when the front contract changes month, and nobody earns that step.' : undefined}>
+      {({ chapter, title: of, value, basis, noChange, across }) => (
+        <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined} note={chapter && basis === 'front contract' ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined}>
           {chapter ? <RankedBars
             ariaLabel="Change of the price by period" unit={{ kind: 'percent' }} signed="price"
-            rows={chapter.view.ranges.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, changes: [change] }) => ({ key, name: SPAN[key], value: change?.value ?? null, missing: 'Price below zero' }))}
+            rows={chapter.view.ranges.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, changes: [change] }) => ({ key, name: SPAN[key], value: change?.value ?? null, missing: 'Price below zero', ...(across.includes(key) ? { basis: BETWEEN } : {}) }))}
           /> : <MissingValue variant="label" subject={title} reason="No rate" />}
         </InstrumentPanel>
       )}

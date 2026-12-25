@@ -83,7 +83,11 @@ test('a size of more than one is said with "per"', () => {
 })
 
 test('the change since the day before is of one contract, which is named, or is not said', () => {
-  assert.equal(study(CORN).change, null, 'two contracts can be behind it')
+  assert.deepEqual([study(GOLD).change, study(GOLD).noChange, study('commodity:qa-partial').noChange, study(GAS).noChange], [null, 'contract_unknown', 'no_price_before', null])
+  // Where the backend does not say which contract it is, two can be behind the change.
+  const unnamed = sent(`${CORN}/study`)
+  delete unnamed.change.delivery
+  assert.deepEqual([read(CORN, unnamed).change, read(CORN, unnamed).noChange], [null, null])
   assert.equal(study(GAS).change!.basis, 'Feb 2027 contract')
   assert.match(study(GAS).change!.period, /^since Dec 23, 2026$/)
   // By period it always runs over several contracts, so it is not of the one now in front.
@@ -98,6 +102,32 @@ test('the change since the day before is of one contract, which is named, or is 
 /* ---------- The backend's own words ---------- */
 
 const REAL = Object.entries(RECORDED), kept = (path: string) => { const [at, search = ''] = path.split('?'); return { id: at.split('/')[0], query: new URLSearchParams(search) } }
+test('a grade has the name its own title begins with', () => {
+  const names = (slug: string) => pricesChoice(readMarketStudy(structuredClone(RECORDED[`commodity:${slug}/study?currency=USD`]), `commodity:${slug}`, { kind: 'commodity', money: 'USD' })!.lines)!.options.map(({ label }) => label)
+  assert.deepEqual(names('crude-oil'), ['WTI crude oil', 'Brent crude oil', 'Crude oil, WTI, monthly average', 'Crude oil, Brent, monthly average'])
+  assert.deepEqual(names('natural-gas'), ['US natural gas, Henry Hub', 'European natural gas, Dutch TTF', 'Natural gas, US, monthly average', 'Natural gas, Europe, monthly average'])
+  assert.deepEqual(names('coffee'), ['Arabica coffee', 'Coffee, Arabica, monthly average', 'Coffee, Robusta, monthly average'])
+  // One that has a single grade says how it is counted.
+  assert.deepEqual(names('corn'), ['Front contract', 'Monthly average'])
+})
+
+test('a period that starts on another contract says so, and one of which it is not known says nothing', () => {
+  const week = (id: string, search = '', change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`, search); change(answer); const one = read(id, answer); return [one.across, one.chapter!.view.ranges.map(({ changes }) => changes[0]?.period)[0]] }
+  assert.deepEqual(week(GAS), [['1W'], 'in 1 week, between two contracts'])
+  assert.deepEqual(week(CORN), [[], 'in 1 week'])
+  assert.deepEqual(week(OIL), [[], 'in 1 week'])
+  assert.throws(() => week(GAS, '', (answer) => { answer.ranges[0].changes[0].acrossContracts = 'yes' }), AnswerError)
+  assert.deepEqual(study(COAL).across, [])
+})
+
+test('a daily move with days of an unknown contract says of how many', () => {
+  const said = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`); change(answer); return read(id, answer).chapter!.view.measures.map(({ doubt }) => doubt) }
+  assert.deepEqual(said(GAS), [undefined, 'on 44 of its 64 days the contract is not known, so some moves can be steps between two contracts'])
+  assert.deepEqual(said(CORN), [undefined, undefined])
+  assert.deepEqual(said(GAS, (answer) => { delete answer.measures[1].moves }), [undefined, undefined])
+  assert.throws(() => said(GAS, (answer) => { answer.measures[1].moves.unknown = 65 }), AnswerError)
+})
+
 test('real answers of the backend are read: every grade, in the money that is asked for', () => {
   const read = REAL.filter(([path]) => /\/study\?currency/.test(path)).map(([path, answer]) => {
     const { id, query } = kept(path), money = query.get('currency')!, one = readMarketStudy(structuredClone(answer), id, { kind: 'commodity', money })!, line = query.get('line') ?? answer.lines[0].key
@@ -121,11 +151,11 @@ test('the invented answers are made of what the real ones are', () => {
   const pairs = [
     ...['', '&line=front_brent', '&line=monthly', '&line=monthly_brent'].map((line) => [`commodity:crude-oil/study?currency=USD${line}`, OIL]),
     ...['', '&line=front_europe', '&line=monthly', '&line=monthly_europe'].map((line) => [`commodity:natural-gas/study?currency=USD${line}`, GAS]),
-    ['commodity:natural-gas/study?currency=EUR&line=front_europe', GAS], ['commodity:corn/study?currency=USD', CORN], ['commodity:coal/study?currency=USD', COAL],
+    ['commodity:natural-gas/study?currency=EUR&line=front_europe', GAS], ['commodity:corn/study?currency=USD', CORN], ['commodity:iron-ore/study?currency=USD', GOLD], ['commodity:lumber/study?currency=USD', 'commodity:qa-partial'], ['commodity:coal/study?currency=USD', COAL],
     ['commodity:cocoa/study?line=positions', CACAO], ['commodity:coal/study?line=positions', COAL],
   ]
-  // The month of the contract in front is not in the kept answers. A hole, a null or a list can be in one and not in the other.
-  const loose = /delivery|\.holes|\.released|\.spread|\.weekChange|: null$/, words = (answer: Json) => [...new Set(madeOf(answer))].filter((one) => !loose.test(one)).sort()
+  // A hole, a null or a list can be in one and not in the other.
+  const loose = /\.holes|\.released|\.spread|\.weekChange|: null$/, words = (answer: Json) => [...new Set(madeOf(answer))].filter((one) => !loose.test(one)).sort()
   for (const [path, id] of pairs) {
     const [at, search] = path.split('?'), real = RECORDED[path]
     assert.deepEqual(words(sent(at.replace(/^[^/]+/, id), search)), words(real), path)
@@ -154,10 +184,10 @@ test('the words of the price and of its changes have to agree', () => {
 
 test('several grades are named, one is chosen by what its price is of, and one line offers no choice', () => {
   const labels = (id: string) => pricesChoice(study(id).lines)?.options.map(({ label }) => label)
-  assert.deepEqual(labels(OIL), ['WTI', 'Brent', 'WTI, monthly average', 'Brent, monthly average'])
+  assert.deepEqual(labels(OIL), ['Qa light oil', 'Qa sea oil', 'Qa light oil, monthly average', 'Qa sea oil, monthly average'])
   assert.deepEqual(labels(CORN), ['Front contract', 'Monthly average'])
   assert.equal(labels(COAL), undefined)
-  assert.deepEqual(pricesChoice([{ key: 'front', basis: 'front contract' }, { key: 'front_new_kind', basis: 'front contract' }])!.options.map(({ label }) => label), ['Main grade', 'New kind'])
+  assert.deepEqual(pricesChoice([{ key: 'front', basis: 'front contract', title: null }, { key: 'front_new_kind', basis: 'front contract', title: null }])!.options.map(({ label }) => label), ['Main grade', 'New kind'])
 })
 
 test('the band and the tab say the same word for the same choices', () => {

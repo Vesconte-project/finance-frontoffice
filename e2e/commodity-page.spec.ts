@@ -59,7 +59,7 @@ test('the reader chooses the grade and the money, and the band, the chapters and
   await expect(band(page)).toContainText('Front contract, US dollars a barrel')
   await expect(band(page)).toContainText('Feb 2027 contract')
   await band(page).getByRole('button', { name: /Price/ }).click()
-  await page.getByRole('dialog').getByRole('link', { name: 'Brent', exact: true }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Qa sea oil', exact: true }).click()
   await expect(page).toHaveURL(/\/commodities\/qa-oil\?grade=front_brent$/)
   await expect(value(page)).toContainText(two(priceOn(OIL, 'front_brent', LAST)!))
   await band(page).getByRole('button', { name: /Currency/ }).click()

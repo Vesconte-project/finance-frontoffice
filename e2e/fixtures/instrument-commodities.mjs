@@ -69,20 +69,29 @@ const change = (key, from, to) => (from.value > 0 && to.value > 0 ? { value: rou
 function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
 const unitIn = (key, unit, money) => (monthlyLine(key) || money === unit.currency ? unit : { kind: 'money', currency: money, per: unit.per })
 
-/** The month of the contract in front, whose own change since the day before is sent. The gas has left the nearest one already; of the corn it is not known. */
-const IN_FRONT = { 'commodity:qa-oil': '2027-02', 'commodity:qa-gas': '2027-02' }
+/**
+ * By grade: the month of the contract in front, whose own change since the day before is sent, or why there is none; whether the price of
+ * a week ago was of another contract, where that is known; and of how many of the 64 daily moves the contract is not known.
+ */
+const IN_FRONT = {
+  'commodity:qa-oil': { front: { delivery: '2027-02', unknown: 61 }, front_brent: { delivery: '2027-03', across: true, unknown: 46 } },
+  'commodity:qa-gas': { front: { delivery: '2027-02', across: true, unknown: 44 }, front_europe: { delivery: '2027-01', across: false, unknown: 45 } },
+  'commodity:qa-corn': { front: { delivery: '2027-03', across: false, unknown: 0 } },
+  'commodity:qa-gold': { front: { noChange: 'contract_unknown', unknown: 64 } },
+  'commodity:qa-partial': { front: { noChange: 'no_price_before', unknown: 64 } },
+}
 
 function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
   const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), weekly = monthly ? all : thinned(all), unit = unitIn(key, own, money)
-  const sinceBefore = change(key, all.at(-2), end), delivery = monthly ? undefined : IN_FRONT[id]
+  const { delivery, noChange, across, unknown } = (monthly ? null : IN_FRONT[id][key]) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
   const every = monthly ? { every: 'month' } : {}, usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(1.4 + 0.5 * Math.sin(index / 23 + seed), 3) }))
-  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual)])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
+  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual, { moves: { counted: 64, unknown } })])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
   return {
-    instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, unit, series: [{ key: id, name, points: weekly, holes: [] }],
-    ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id }] : [] } }),
-    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one) })), basis: basisOf(key), sources: [credit(key, [roleOf(key), ...measures.map((one) => one.key)], ours)],
+    instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, ...(noChange ? { noChange } : {}), unit, series: [{ key: id, name, points: weekly, holes: [] }],
+    ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id, ...(range === '1W' && across !== undefined ? { acrossContracts: across } : {}) }] : [] } }),
+    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one), title: lines[one].title })), basis: basisOf(key), sources: [credit(key, [roleOf(key), ...measures.map((one) => one.key)], ours)],
   }
 }
 

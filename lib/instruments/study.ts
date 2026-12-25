@@ -24,6 +24,8 @@ export type StudyMeasure = {
   draw?: 'line' | 'steps'
   /** The usual range: one for all dates, or one for each. */
   usual?: { low: number; high: number } | { points: readonly { date: InstrumentDate; low: number; high: number }[] }
+  /** Why its last value is less sure than it looks, read after its label: "on 44 of its 64 days the contract is not known". */
+  doubt?: string
   /** Where today's value stands: its lowest and highest, and the usual range of today, which a short history has not. */
   place: { low: number; high: number; usual?: readonly [low: number, high: number] }
 }
