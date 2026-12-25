@@ -1434,6 +1434,22 @@ test('the hold-out reads strictly what it serves and stays additive for older an
   refused(payload({ hold_out: { ...SEALED, results: { variant_id: 'v001', trading_days: 1, metrics: { sharpe: 'high' } } } }))
 })
 
+test('a hold-out opened by a run deleted since stays opened, and names no run', async () => {
+  const { holdOutRefusal } = await import('../lib/model-lab/backend-source')
+  const { holdOutPhase, openings } = await import('../lib/model-lab/holdout')
+  const nobody = { ...OPENING, test_id: null, variant_id: null, keep_index: null }
+  const holdOut = parse(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: nobody } })).holdOut
+  assert.equal(holdOutPhase(holdOut), 'opened')
+  assert.deepEqual(openings(holdOut).map((o) => [o.testId, o.variantId, o.keepIndex, o.openedAt]), [[null, null, null, OPENING.opened_at]])
+  // Asking to open it again says the day it was opened, as it does for a run that is still there.
+  const again = holdOutRefusal({ reason: 'holdout_already_opened', opened: nobody })
+  assert.ok(again?.outcome === 'refused' && again.opened?.openedAt === OPENING.opened_at && again.opened.testId === null)
+  for (const odd of [{ test_id: 7 }, { variant_id: 7 }, { keep_index: -1 }, { opened_at: null }, { configurations_seen: null }]) refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: { ...nobody, ...odd } } }))
+  const { keep_index, ...absent } = OPENING
+  assert.equal(keep_index, 1)
+  refused(payload({ hold_out: { ...SEALED, status: 'opened', reason: 'opened_once', opened: absent } }))
+})
+
 test('a claim is judged a second time on the sealed numbers, one point against the plain threshold', async () => {
   const { secondJudgment, holdOutPhase, periodBar, holdOutShown } = await import('../lib/model-lab/holdout')
   const check = { id: 'sharpe_above_chance', family: 'claim', state: 'unclear', value: 0.9, interval90: [0.1, 1.6], threshold: 0, hurdle: 1.1, hurdleSource: 'best_of_n_by_chance', comparison: 'gt', scale: 'sharpe', basis: 'interval', sampleSize: 500, trials: 9, evidence: 'intervals.sharpe', reason: null, why: 'hurdle_rose_with_trials' } as const

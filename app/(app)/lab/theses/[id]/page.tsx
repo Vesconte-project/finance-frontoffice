@@ -6,13 +6,12 @@ import ShareWithAdmins from '@/components/model-lab/thesis/ShareWithAdmins'
 import VersionsBlock from '@/components/model-lab/thesis/VersionsBlock'
 import Glossary from '@/components/model-lab/Glossary'
 import Problem from '@/components/model-lab/Problem'
-import DeleteAction from '@/components/model-lab/DeleteAction'
-import { removalsShown } from '@/lib/model-lab/removals'
+import OfferDelete from '@/components/model-lab/OfferDelete'
 import { PastDataNote } from '@/components/model-lab/ui'
 import MissingValue from '@/components/ui/MissingValue'
 import { MISSING_REASON } from '@/lib/missing-value'
 import { buttonClass } from '@/components/ui/Button'
-import { labContext, load } from '@/lib/model-lab/context'
+import { labContext, load, readLabRemovals } from '@/lib/model-lab/context'
 import { isUuid } from '@/lib/model-lab/validate'
 import { ModelLabError, type TestResults, type ThesisStatus } from '@/lib/model-lab/contract'
 import type { Loaded } from '@/lib/model-lab/context'
@@ -45,8 +44,10 @@ const SHOWN_STOCKS = 10
 export default async function ThesisPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const back = { href: labHref.home(), label: 'All theses' }
-  const { source, viewer, mode } = await labContext()
+  const { source, viewer } = await labContext()
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
+  // Asked now and waited for only where it is drawn (`OfferDelete`).
+  void readLabRemovals()
   const detail = await load(() => source.getThesis(id))
   if (!detail.ok) return <Problem error={detail.error} back={back} />
 
@@ -71,6 +72,8 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
   const latestTest = evidence.ok && evidence.data.status === 'available' && evidence.data.performance ? evidence.data.testId : null
   const latestResults = latestTest ? await load(() => source.getTestResults(latestTest)) : null
   const latestGuards = latestResults ? guardsOf(latestResults, evidence.ok ? evidence.data.variantId : null) : null
+  // Its models: the runs the index marks as kept, or the one of its standing.
+  const kept = Math.max(standing ? 1 : 0, runIndex?.ok ? runIndex.data.items.filter((run) => run.kept).length : 0)
   const tested = formatDay(summary.testedAt)
   const extra = summary.assets.length - SHOWN_STOCKS
 
@@ -136,14 +139,14 @@ export default async function ThesisPage({ params }: { params: Promise<{ id: str
           </dl>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:max-w-md lg:justify-end">
-          {/* Quiet, first and furthest from Test again; whether it can go now is the platform's answer, in the dialog. */}
-          {removalsShown(mode) ? <DeleteAction kind="thesis" id={id} after={labHref.home()} /> : null}
           {admin ? <ShareWithAdmins thesisId={id} shared={summary.sharedAt !== null} /> : null}
           {/* The kept variant is a model (B5.1): its card is where the owner proposes it. */}
           {standing ? <Link href={labHref.model(`${standing.testId}-${standing.variantId}`)} className={buttonClass({ variant: 'secondary', size: 'sm' })} data-thesis-model="">Model card</Link> : null}
           <Link href={labHref.newRun(id, { edit: true })} className={buttonClass({ variant: 'secondary', size: 'sm' })}>Edit thesis</Link>
           {/* BE-41: Test again reuses every setting of the latest run and trains again (FV-37). */}
           <Link href={latest ? labHref.testAgain(latest.id) : labHref.newRun(id)} className={buttonClass({ size: 'sm' })}>Test again</Link>
+          {/* The last to be reached. It comes after the rest is drawn, so it takes the free end of the row and moves nothing: the left one from 1024 px. */}
+          <OfferDelete kind="thesis" id={id} after={labHref.home()} runs={tests.length} models={kept} className="lg:order-first" />
         </div>
       </header>
 

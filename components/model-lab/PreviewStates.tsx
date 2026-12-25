@@ -30,8 +30,7 @@ const GROUPS: readonly { key: keyof FixtureState; label: string; options: readon
   { key: 'universes', label: 'Stock rules', options: [['served', 'As served'], ['dataset-gaps', 'Price days missing'], ['pre-dataset', 'No price days'], ['dataset-not-published', 'Data not published'], ['dataset-unreadable', 'Data unreadable'], ['needs-data', 'Data missing'], ['not-open', 'No resolver']] },
   // FO-5: the run index's states (404 until finance-backend#199 is installed).
   { key: 'runIndex', label: 'Runs list', options: [['served', 'Served'], ['paged', 'Paged by two'], ['absent', 'Not installed'], ['fail', 'Fails'], ['timeout', 'Times out'], ['unauthorized', 'Signed out']] },
-  // Delete a run or a thesis: as served, refused (a run running, a model proposed), failing, signed out.
-  { key: 'remove', label: 'Delete', options: [['ok', 'Works'], ['busy', 'Refused: running'], ['proposed', 'Refused: proposed'], ['fail', 'Fails'], ['signed-out', 'Signed out']] },
+  { key: 'remove', label: 'Delete', options: [['ok', 'Works'], ['off', 'Not served'], ['busy', 'Refused: running'], ['proposed', 'Refused: proposed'], ['read-only', 'Refused: role'], ['often', 'Too many today'], ['erasing', 'Undo: erasing'], ['fail', 'Fails'], ['signed-out', 'Signed out'], ['unread', 'List fails'], ['slow', 'List is slow']] },
 ]
 
 /** Only rendered on fixture data: lets a reviewer put the whole Model Lab into any state. */

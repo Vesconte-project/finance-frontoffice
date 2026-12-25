@@ -380,6 +380,8 @@ export type RunFailure = Readonly<{ stage: string; message: string; refunded: bo
 export type RunStage = Readonly<{ index: number; name: string; owner: string; detail: string; skipped: boolean }>
 export type Run = Readonly<{
   id: string
+  /** The run's own id in every state, which it is deleted by: `id` is its job's. Absent from older backends. */
+  testId?: string | null
   thesisId: string | null
   statement: string
   state: RunState
@@ -688,11 +690,14 @@ export type SetResults = Readonly<{
 
 /* ---------- hold-out (finance-backend #162, B3.1) ---------- */
 
-/** One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. */
+/**
+ * One opening of a hold-out: by its owner, once per family (stocks, label, rules) and dates. It
+ * stands when the run that made it is deleted, and no longer says which run that was.
+ */
 export type HoldOutOpening = Readonly<{
-  testId: string
-  variantId: string
-  keepIndex: number
+  testId: string | null
+  variantId: string | null
+  keepIndex: number | null
   openedBy: string
   openedAt: string
   from: string

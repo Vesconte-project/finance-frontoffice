@@ -24,9 +24,9 @@ import { HISTORY_YEARS } from './statement-period'
  * those acts cannot be taken back: opening the hold-out (`lab.run.holdout-confirm`,
  * 2026-12-04), proposing a model with consent and withdrawing it (`lab.model.*-confirm`,
  * F5.1), and an address, a way in, the other sessions or a key leaving the account
- * (`account.*-confirm`, 2026-12-22). Two can: blocking an AI app and allowing it again
- * (`account.connection.*-confirm`). They ask because each changes at once what an app
- * outside this site can read.
+ * (`account.*-confirm`, 2026-12-22). Three can: blocking an AI app and allowing it again
+ * (`account.connection.*-confirm`), which change at once what an app outside this site can
+ * read, and deleting something of the Lab (`lab.delete-confirm`), which stands for 30 days.
  */
 export type PromptStatus = 'invite' | 'locked' | 'error' | 'empty' | 'warning'
 
@@ -1328,28 +1328,16 @@ export const STATE_COPY = {
     primary: 'See the log',
     where: '/lab/runs/[id], How sure block, after Open hold-out is refused with a closed reason',
   },
-  // Delete a run or a thesis (founder, 2026-12-07): asked once before an act that cannot be undone. Words agreed with him.
-  'lab.run.delete-confirm': {
+  // Deleting asks once and can be taken back for 30 days.
+  'lab.delete-confirm': {
     status: 'warning',
     surface: 'dialog',
-    statusLabel: 'Final',
-    title: 'Delete this run',
-    description: 'Results are removed for good; its trial still counts for these stocks and rule.',
-    primary: 'Delete run',
+    statusLabel: 'Confirm',
+    title: 'Delete this {list}',
+    description: 'Kept in Recently deleted for 30 days; tries still count and coins stay spent.',
+    primary: 'Delete',
     secondary: 'Cancel',
-    note: 'Coins are not refunded',
-    where: '/lab/runs/[id], This run panel, right after Delete run is pressed',
-  },
-  'lab.thesis.delete-confirm': {
-    status: 'warning',
-    surface: 'dialog',
-    statusLabel: 'Final',
-    title: 'Delete this thesis and its runs',
-    description: 'Results are removed for good; its trials still count for these stocks and rule.',
-    primary: 'Delete thesis',
-    secondary: 'Cancel',
-    note: 'Coins are not refunded',
-    where: '/lab/theses/[id], header actions, right after Delete thesis is pressed',
+    where: '/lab/theses/[id] and /lab/runs/[id], right after Delete thesis or Delete run is pressed',
   },
   'lab.run.holdout-failed': {
     status: 'error',
