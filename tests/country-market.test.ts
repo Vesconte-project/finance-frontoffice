@@ -3,6 +3,7 @@ import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
 import { changeShade, countriesAsked, countriesHref } from '../lib/instruments/countries'
 import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../lib/instruments/country-market-reader'
+import { stepOf } from '../lib/instruments/country'
 import { COUNTRY_PLACES } from '../lib/instruments/country-places'
 import { readCountryStudy } from '../lib/instruments/country-reader'
 import { countriesMarket, countryMarket, countryRelated, findCountry } from '../lib/instruments/country-source'
@@ -50,7 +51,7 @@ test('a market says its index, what it counts and its own money', () => {
 test('in another money the change says whose change it holds, and the level stays the published one', () => {
   const own = market(NORTH)!, read = market(NORTH, 'USD')!
   assert.equal(read.context, 'without dividends, in US dollars')
-  assert.equal(read.apart, 'The change includes that of the euro against the US dollar. The level is the published one.')
+  assert.equal(read.apart, 'The change includes that of the euro against the US dollar. The latest level is the published one, the ones before it are converted.')
   assert.equal(read.value!.value, own.value!.value)
   assert.notEqual(read.view!.ranges[4].changes[0].value, own.view!.ranges[4].changes[0].value)
   assert.match(read.view!.measures[0].name, /without dividends, in US dollars$/)
@@ -70,8 +71,8 @@ test('a fund is named as a fund, with its own page and its price in the money it
   // In its own dollars no rate was applied.
   assert.equal(market(EGYPT)!.apart, 'The price of a fund in US dollars, not the country’s own index.')
   assert.equal(market(EGYPT, 'USD')!.apart, market(EGYPT)!.apart)
-  // Its answer names no source, and no days without a price.
-  const body = sent(`${EGYPT}/study`, 'line=market'); delete body.sources; delete body.series[0].holes
+  // Its answer names no source.
+  const body = sent(`${EGYPT}/study`, 'line=market'); delete body.sources
   assert.deepEqual(readCountryMarket(body, EGYPT, null)!.sources, [])
 })
 
@@ -86,12 +87,17 @@ test('a fund whose prices are not right has no figures now, on its page and amon
   const wrong = (url: URL) => (url.searchParams.get('line') === 'market' || url.pathname.endsWith('/related') ? { status: 409, body: { detail: 'unavailable' } } : stub(url))
   await against(wrong, async () => {
     const read = await countryMarket(EGYPT, null)
-    assert.deepEqual([read.state, read.state === 'ready' && read.data!.missing], ['ready', 'no_price'])
+    assert.deepEqual([read.state, read.state === 'ready' && read.data!.missing], ['ready', 'price_wrong'])
     assert.equal((await countryMarket(EGYPT, 'EUR')).state, 'ready')
     const around = await countryRelated(EGYPT, null)
     assert.deepEqual(around.state === 'ready' && around.data!.connections, [])
     assert.equal((await findCountry('egypt'))!.study!.lines.length > 0, true)
   })
+  const row = (missing: string) => world('USD', (body) => { for (const one of body.rows) if (one.instrument === EGYPT && one.line === 'market') { Object.assign(one, { missing, newest: null, values: [null] }); delete one.currency } })!.groups.flatMap(({ rows }) => rows).find(({ id }) => id === EGYPT)!
+  assert.deepEqual([row('adjusted_price_input_invalid').why, row('adjusted_price_input_invalid').changes['1Y']], ['Price being corrected', null])
+  // An index without a price is not one that does not exist.
+  assert.equal(row('no_source').why, 'No market figures')
+  assert.equal(readCountryMarket({ ...sent(`${NORTH}/study`, 'line=market'), missing: 'no_source' }, NORTH, null)!.missing, 'no_figures')
   // No row, and no word of why: it is not said to have no index.
   const without = world('USD', (body) => { body.rows = body.rows.filter((row: Json) => !(row.instrument === EGYPT && row.line === 'market')) })!
   assert.ok(without.none.some(({ name }) => name === 'Qa Egypt'))
@@ -99,13 +105,16 @@ test('a fund whose prices are not right has no figures now, on its page and amon
   // A reason without words here takes nothing else with it.
   const other = world('USD', (body) => { for (const row of body.rows) if (row.instrument === EGYPT && row.line === 'market') Object.assign(row, { missing: 'something_new', newest: null, values: [null], currency: null }) })!
   assert.equal(other.groups.flatMap(({ rows }) => rows).find(({ id }) => id === EGYPT)!.why, 'No market figures')
-  assert.equal(readCountryMarket({ ...sent(`${EGYPT}/study`, 'line=market'), missing: 'something_new' }, EGYPT, null)!.missing, 'no_price')
+  assert.equal(readCountryMarket({ ...sent(`${EGYPT}/study`, 'line=market'), missing: 'something_new' }, EGYPT, null)!.missing, 'no_figures')
 })
 
-test('a fund whose currency nobody has said has no price to show, and its row says so without taking the others with it', () => {
+test('a fund whose currency nobody has said keeps its changes, and its row says so without taking the others with it', () => {
   const nobody = (body: Json) => { body.follows.currency = null; delete body.currency; body.unit = { kind: 'money', currency: null }; body.value.unit = body.unit; return body }
   const own = readCountryMarket(nobody(sent(`${EGYPT}/study`, 'line=market')), EGYPT, null)!
-  assert.deepEqual([own.missing, own.follows!.name, own.value, own.view], ['currency_unknown', 'Qa Egypt Shares Fund', null, null])
+  // Its changes are there, and its price is a number in no money.
+  assert.deepEqual([own.missing, own.follows!.name, own.money, own.context, own.value!.unit], [null, 'Qa Egypt Shares Fund', null, 'with dividends', { kind: 'index', decimals: 2 }])
+  assert.deepEqual(own.view!.ranges.map(({ changes }) => changes[0].value), market(EGYPT)!.view!.ranges.map(({ changes }) => changes[0].value))
+  assert.equal(own.apart, 'The price of a fund in a currency nobody has said, not the country’s own index.')
   const converted = { ...sent(`${EGYPT}/study`, 'line=market&currency=EUR'), missing: 'currency_unknown', value: null, change: null, series: [], ranges: [], measures: [] }
   assert.equal(readCountryMarket(converted, EGYPT, 'EUR')!.missing, 'currency_unknown')
   const read = world('USD', (body) => { for (const row of body.rows) if (row.instrument === EGYPT && row.line === 'market') Object.assign(row, { missing: 'currency_unknown', newest: null, values: [null] }) })!
@@ -161,6 +170,12 @@ test('a money without any rate is said once, and a backend that has no market ye
   assert.throws(() => world('USD', (body) => { body.rows.find((row: Json) => row.line === 'market').currency = 'EUR' }), AnswerError)
 })
 
+test('a change right on the edge of a step has the colour above it', () => {
+  const { steps } = changeShade('1Y', 'in US dollars')
+  assert.deepEqual([-15.01, -15, -0.01, 0, 15, 30].map((value) => stepOf(steps, value)), [0, 1, 1, 2, 3, 4].map((at) => steps[at][1]))
+  assert.equal(stepOf(steps, null), 'missing')
+})
+
 test('the steps of a colour are the same on both sides of zero, and wider for a longer time', () => {
   for (const period of ['1D', '1W', '1M', '1Y', '5Y']) {
     const { steps } = changeShade(period, 'in US dollars')
@@ -191,6 +206,17 @@ test('the money of the page of all countries is in its address, and the market i
   assert.equal(countriesAsked({ columns: 'market' }).set, 'Market')
   assert.equal(countriesHref({ ...countriesAsked({}), set: 'Market', money: 'EUR' }), '/countries?columns=market&currency=EUR')
   assert.equal(countriesHref(countriesAsked({}), 'currency=EUR'), '/countries')
+})
+
+test('each part of the world holds the countries that lie in it', () => {
+  // West to east, south to north. Those on a border are named.
+  const LANDS: Readonly<Record<string, readonly number[]>> = { Europe: [-25, 45, 34, 72], Americas: [-170, -30, -56, 72], 'Asia Pacific': [60, 180, -50, 55], 'Middle East, Africa': [-20, 60, -36, 33] }
+  for (const [slug, { region, longitude, latitude }] of Object.entries(COUNTRY_PLACES)) {
+    if (slug === 'russia') continue
+    const [west, east, south, north] = LANDS[region]
+    assert.ok(longitude >= west && longitude <= east && latitude >= south && latitude <= north, `${slug} in ${region}`)
+  }
+  assert.equal(COUNTRY_PLACES.russia.region, 'Europe')
 })
 
 test('every place is on the map once, in a part of the world', () => {

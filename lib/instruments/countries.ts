@@ -66,14 +66,16 @@ export type CountryStudy = {
   opens: CountryMarket | null
 }
 
+/** Why there are no figures of a market: no index, no rate to the reader's money, a fund whose money nobody has said, a fund with a price that is not right, or nobody says. */
+export const WITHOUT_MARKET = { no_index: 'No index', no_rate: 'No exchange rate', currency_unknown: 'Currency unknown', price_wrong: 'Price being corrected', no_figures: 'No market figures' } as const
+export type MarketMissing = keyof typeof WITHOUT_MARKET
 /** The stock market of a country: the line of its main index, or of a fund where it has none. */
 export type CountryMarket = {
-  /** It has no index, the reader's money has no rate, nobody has said the money of its fund, or its prices are not right now. */
-  missing: 'no_index' | 'no_rate' | 'currency_unknown' | 'no_price' | null
+  missing: MarketMissing | null
   /** `href` is null for a fund that has no page. */
   follows: { name: string; href: string | null; fund: boolean } | null
   basis: Dividends | null
-  /** The money its changes are counted in, and the one of the index itself, null where the answer does not say it. */
+  /** The money its changes are counted in, and the one of the index or the fund itself, null where the answer does not say it. */
   money: string | null
   own: string | null
   /** What its change counts: "without dividends, in US dollars". */

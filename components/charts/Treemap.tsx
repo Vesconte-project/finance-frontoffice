@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type Po
 import Link from 'next/link'
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartTable from '@/components/charts/ChartTable'
-import { Reading } from '@/components/charts/chartKit'
+import { Reading, useFirstTap } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { TreemapGroup, TreemapMember } from '@/lib/instruments/charts'
 import { changeTone, formatAxisValue, formatInstrumentDate } from '@/lib/instruments/format'
@@ -66,7 +66,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
   const [stop, setStop] = useState(0)
   const [open, setOpen] = useState<string | null>(null)
   const tiles = useRef<(HTMLElement | null)[]>([])
-  const touched = useRef<number | null>(null)
+  const tap = useFirstTap(active)
   const groups = useMemo(() => given.map((group): TreemapGroup => ({ ...group, members: restLast(group.members) })), [given])
   const gathered = useMemo(() => smaller.map((group): TreemapGroup => ({ ...group, members: restLast(group.members) })), [smaller])
   const members = useMemo(() => groups.flatMap((group) => group.members.map((member) => ({ member, group }))), [groups])
@@ -88,13 +88,8 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
     event.preventDefault()
     tiles.current[Math.max(0, Math.min(last, next))]?.focus()
   }
-  const press = (event: PointerEvent, index: number) => {
-    touched.current = event.pointerType === 'touch' && active !== index ? index : null
-  }
   const follow = (event: MouseEvent, index: number) => {
-    // The first tap reads the tile; the next one opens its page.
-    if (touched.current === index) event.preventDefault()
-    touched.current = null
+    if (tap.reads(index)) event.preventDefault()
     setActive(index)
   }
 
@@ -145,9 +140,9 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     tabIndex: index === stop ? 0 : -1,
                     'aria-label': spoken(member),
                     onPointerEnter: (event: PointerEvent) => { if (event.pointerType === 'mouse') setActive(index) },
-                    onPointerDown: (event: PointerEvent) => press(event, index),
+                    onPointerDown: (event: PointerEvent) => tap.press(event, index),
                     onClick: (event: MouseEvent) => follow(event, index),
-                    onFocus: () => { setStop(index); if (touched.current === null) setActive(index) },
+                    onFocus: () => { setStop(index); if (!tap.pressing()) setActive(index) },
                   }
                   const body = label.text ? (
                     <>

@@ -6,12 +6,12 @@ import { Pause, Play } from 'lucide-react'
 import ChartContainer from '@/components/charts/ChartContainer'
 import ChartTable from '@/components/charts/ChartTable'
 import DateSlider from '@/components/charts/DateSlider'
-import { Reading, useDismiss } from '@/components/charts/chartKit'
+import { Reading, useDismiss, useFirstTap } from '@/components/charts/chartKit'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MissingValue from '@/components/ui/MissingValue'
-import { spreadBubbles, type Bubble } from '@/lib/instruments/bubbles'
-import type { CountryBubble, CountryMapView } from '@/lib/instruments/country'
+import { reachOf, spreadBubbles, type Bubble } from '@/lib/instruments/bubbles'
+import { stepOf, type CountryBubble, type CountryMapView } from '@/lib/instruments/country'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import styles from './Country.module.css'
 
@@ -38,7 +38,7 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
   const [year, setYear] = useState(view.years.length - 1)
   const [playing, setPlaying] = useState(false)
   const [active, setActive] = useState<string | null>(null)
-  const [stop, setStop] = useState(view.bubbles[0]?.key)
+  const [stop, setStop] = useState(view.bubbles[0]?.key), tap = useFirstTap(active)
   const clear = useCallback(() => setActive(null), [])
   const ref = useDismiss<HTMLDivElement>(active !== null, clear)
   const last = view.years.length - 1
@@ -58,7 +58,6 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
   const whyOf = (bubble: CountryBubble) => bubble.missing?.[shade] ?? 'Not traded', described = view.bubbles.some(({ says }) => says)
   /** Said in the key: an empty ball is none of the colours. */
   const bare = [...new Set(view.bubbles.flatMap((bubble) => (bubble.shades[shade][year] === null && bubble.missing ? [whyOf(bubble)] : [])))]
-  const stepOf = (value: number | null) => (value === null ? 'missing' : colour.steps.find(([to]) => value < to)![1])
   const spoken = (bubble: CountryBubble) => {
     const large = sizeOf(bubble), value = bubble.shades[shade][year]
     return `${bubble.name}: ${measure.label} ${large === null ? 'not known' : sizeText(large)}, ${colour.name} ${value === null ? whyOf(bubble).toLowerCase() : shadeText(value)}${bubble.says ? `, ${bubble.says}` : ''}${bubble.date ? `, to ${formatInstrumentDate(bubble.date)}` : ''}`
@@ -93,7 +92,7 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
             const placed: Bubble[] = box
               ? box.flatMap((region) => {
                 const inside = view.bubbles.filter((bubble) => bubble.region === region.name)
-                return spreadBubbles(inside.map((bubble, index) => ({ key: bubble.key, r: radius(bubble), x: width / 2 + Math.cos(index * 2.4) * (12 + index * 9), y: region.height / 2 + Math.sin(index * 2.4) * 14 })), width, region.height).map((bubble) => ({ ...bubble, y: bubble.y + region.y }))
+                return spreadBubbles(inside.map((bubble, index) => ({ key: bubble.key, r: Math.max(FINGER, radius(bubble)), x: width / 2 + Math.cos(index * 2.4) * (12 + index * 9), y: region.height / 2 + Math.sin(index * 2.4) * 14 })), width, region.height).map((bubble) => ({ ...bubble, y: bubble.y + region.y }))
               })
               : spreadBubbles(view.bubbles.map((bubble) => ({ key: bubble.key, r: radius(bubble), x: ((bubble.longitude + 128) / 312) * width, y: ((66 - bubble.latitude) / 112) * height })), width, height)
             const lit = placed.find((bubble) => bubble.key === active), read = view.bubbles.find((bubble) => bubble.key === active)
@@ -102,14 +101,14 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
                 <svg width={width} height={height}>
                   {box?.map((region) => <text key={region.name} x={0} y={region.y - 6} className={styles.regionName}>{region.name}</text>)}
                   {view.bubbles.map((bubble) => {
-                    const { x, y, r } = placed.find((item) => item.key === bubble.key)!
+                    const at = placed.find((item) => item.key === bubble.key)!, { x, y } = at, r = radius(bubble), reach = reachOf(at, placed)
                     const value = bubble.shades[shade][year], named = bubble.name.length * 6.6 < r * 2 - 8, coded = r >= 15
                     return (
                       <g
                         key={bubble.key}
                         className={styles.bubble}
                         style={{ transform: `translate(${x}px, ${y}px)`, cursor: bubble.href ? 'pointer' : undefined }}
-                        data-step={stepOf(value)}
+                        data-step={stepOf(colour.steps, value)}
                         data-on={active === bubble.key ? '' : undefined}
                         data-marked={bubble.marked || undefined}
                         data-country={bubble.key}
@@ -117,12 +116,13 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
                         aria-label={spoken(bubble)}
                         tabIndex={stop === bubble.key ? 0 : -1}
                         onPointerEnter={(event) => { if (event.pointerType === 'mouse') setActive(bubble.key) }}
-                        onFocus={() => { setActive(bubble.key); setStop(bubble.key) }}
-                        onClick={() => { if (active === bubble.key && bubble.href) router.push(bubble.href); else setActive(bubble.key) }}
+                        onPointerDown={(event) => tap.press(event, bubble.key)}
+                        onFocus={() => { setStop(bubble.key); if (!tap.pressing()) setActive(bubble.key) }}
+                        onClick={() => { if (!tap.reads(bubble.key) && active === bubble.key && bubble.href) router.push(bubble.href); else setActive(bubble.key) }}
                         onKeyDown={(event) => { if (event.key === 'Enter' && bubble.href) router.push(bubble.href) }}
                       >
                         <circle r={r} />
-                        {r < 22 ? <circle r={22} style={{ fill: 'transparent', stroke: 'none' }} pointerEvents={narrow ? 'none' : 'auto'} aria-hidden="true" /> : null}
+                        {reach > r ? <circle r={reach} style={{ fill: 'transparent', stroke: 'none' }} aria-hidden="true" /> : null}
                         {named || coded ? <text textAnchor="middle" y={r >= 28 ? -1 : 4}>{named ? bubble.name : bubble.code}</text> : null}
                         {r >= 28 && value !== null ? <text textAnchor="middle" y={14} className={styles.figure}>{shadeText(value)}</text> : null}
                       </g>
@@ -131,7 +131,7 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
                 </svg>
                 {lit && read ? (
                   <Reading
-                    at={{ x: lit.x, y: lit.y - lit.r }}
+                    at={{ x: lit.x, y: lit.y - radius(read) }}
                     bounds={{ width, height }}
                     title={read.name}
                     rows={[
@@ -169,6 +169,9 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
     </InstrumentPanel>
   )
 }
+
+/** The least room a ball takes on a phone, from its middle: what a finger can find. */
+const FINGER = 12
 
 /** A phone's four regions one under the other, each as tall as what it holds needs. */
 function regionBoxes(view: CountryMapView, size: string, year: number, width: number, height: number) {

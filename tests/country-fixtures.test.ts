@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { marketIn } from '../lib/instruments/examples/markets'
 import { test } from 'node:test'
-import { spreadBubbles } from '../lib/instruments/bubbles'
+import { reachOf, spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
 import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/instruments/examples/countries'
 import {
@@ -212,4 +212,13 @@ test('bubbles never cover each other and stay in the box', () => {
     assert.ok(one.x >= one.r && one.x <= 600 - one.r && one.y >= one.r && one.y <= 400 - one.r)
     for (const two of placed.slice(at + 1)) assert.ok(Math.hypot(one.x - two.x, one.y - two.y) > one.r + two.r - 1.5)
   }
+})
+
+test('a small ball is reached from around it, as far as the next one leaves room', () => {
+  const at = (x: number, r: number) => ({ key: String(x), x, y: 0, r })
+  const alone = at(0, 6)
+  assert.equal(reachOf(alone, [alone, at(400, 30)]), 22)
+  // Two near each other share what is between them, and a large one keeps its own edge.
+  const one = at(0, 6), two = at(20, 6), large = at(56, 26)
+  assert.deepEqual([one, two, large].map((ball) => reachOf(ball, [one, two, large])), [10, 8, 26])
 })

@@ -77,7 +77,7 @@ const SENT = 6
 const asSent = (unit: InstrumentUnit): InstrumentUnit => (unit.kind === 'money' || unit.kind === 'rate' || unit.kind === 'index' ? { ...unit, sent: SENT } : unit)
 
 /** The first chapter of an answer with one line: that line to the day of its value, its ranges and its readings. */
-export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, listing, ...counting }: Counting & { kind: InstrumentKind; /** How its values are written. */ writes: InstrumentUnit; label: string; /** The price of a listing, whose answer says nothing of the days without one. */ listing?: boolean; wordsOf: (key: string, one: Raw, where: string) => Reading | null }): { now: InstrumentDate; value: number; line: readonly SeriesPoint[]; view: StudyView; change: InstrumentChange | null } {
+export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting }: Counting & { kind: InstrumentKind; /** How its values are written. */ writes: InstrumentUnit; label: string; wordsOf: (key: string, one: Raw, where: string) => Reading | null }): { now: InstrumentDate; value: number; line: readonly SeriesPoint[]; view: StudyView; change: InstrumentChange | null } {
   const said = object(raw.value, 'value'), now = dateIn(counting.months)(said.date, 'value.date'), [one, ...others] = each(object)(raw.series, 'series')
   if (!one || others.length) refuse('series')
   const read = points(one.points, 'series[0].points'), line = counting.months ? monthly(read) : read
@@ -86,7 +86,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, listing, ...
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: listing && one.holes === undefined ? [] : (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes') },
   }
 }
 

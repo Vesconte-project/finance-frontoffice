@@ -16,6 +16,9 @@ import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instrum
 import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/view-params'
 
 const { overview: OVERVIEW } = BEING_BUILT.country
+/** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
+const OF_ECONOMY = ['sectors', 'market-economy']
+const withoutEconomy = ({ chapters, ...tab }: BuiltTab): BuiltTab => ({ ...tab, chapters: chapters.flatMap((entry) => { const all = [entry].flat(), left = all.filter(({ id }) => !OF_ECONOMY.includes(id)); return left.length === all.length ? [entry] : left }) })
 /** The page of a country that only its market has figures of opens on it, and its economy says after it that nobody has any. */
 function marketFirst({ lead, chapters, ...tab }: BuiltTab): BuiltTab {
   const market = chapters.flat().find(({ id }) => id === 'stock-market')
@@ -63,7 +66,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     choices: { overview: [choice] },
     later: Promise.all([own, coinMoney()]).then(([came, codes]): TabChoices => ({ overview: [choice, ...(came.state === 'ready' && came.data?.money ? [moneyOf(came.data.money, codes)] : [])] })),
     awaited: ['currency'],
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab === OVERVIEW && study?.opens ? marketFirst(tab) : tab} name={name} {...(key === 'overview' ? overview(view) : {})} />])),
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab !== OVERVIEW || !without ? tab : study.opens ? marketFirst(withoutEconomy(tab)) : withoutEconomy(tab)} name={name} {...(key === 'overview' ? overview(view) : {})} />])),
     ...(bare ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
   }
 }

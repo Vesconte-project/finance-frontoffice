@@ -541,7 +541,7 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No rate in {name}',
-    description: 'The source has no rate between this currency and the one of the index.',
+    description: 'The source has no rate between this currency and that of the market.',
     primary: 'See own currency',
     where: 'Country page: its stock market, read in a currency without an exchange rate',
   },

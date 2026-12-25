@@ -8,6 +8,7 @@ import styles from '@/components/instruments/country/Country.module.css'
 import SourceLines from '@/components/instruments/SourceLines'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { COUNTRIES_BEING_BUILT } from '@/lib/instruments/being-built'
+import { inTime } from '@/lib/instruments/ask'
 import { countriesAsked, countriesHref, COUNTRIES_MONEY, type CountriesAsked } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { countriesMarket, countriesPair, countriesTable, hasCountries } from '@/lib/instruments/country-source'
@@ -25,6 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function CountriesPage({ searchParams }: Props) {
   const asked = countriesAsked(await searchParams), real = await hasCountries(), codes = real ? await coinMoney() : null
+  // Whether there are markets at all is known before anything is drawn: their map and the place that waits for it are not of one height.
+  if (real) await inTime(countriesMarket(asked.money))
   const money = <ViewControls views={[{ param: 'currency', own: COUNTRIES_MONEY, ...(codes ? { codes } : {}) }]} />
   return (
     <div className={layout.content}>

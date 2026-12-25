@@ -19,6 +19,13 @@
   }
 }
 
+/* The market of a country says more over its chart: whose line it is, and what its change holds. */
+@container research-chapter (width < 32.5rem) {
+  .told {
+    --study-height: 51rem;
+  }
+}
+
 .stat {
   display: flex;
   flex-wrap: wrap;

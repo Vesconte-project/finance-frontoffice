@@ -10,14 +10,12 @@ import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import type { CountryMarket } from '@/lib/instruments/countries'
+import { WITHOUT_MARKET, type CountryMarket } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { withViewParam } from '@/lib/view-params'
+import { cn } from '@/lib/utils'
 import styles from './Market.module.css'
-
-/** Why there is no chart. */
-const WITHOUT: Readonly<Record<string, string>> = { no_index: 'No index', currency_unknown: 'Currency unknown' }
 
 /** The stock market of a country over the years, with the index or the fund whose line it is. `waiting` is the whole place, for a backend that has no market yet. */
 export function StockMarketChapter({ name, page, first, market, readings, waiting }: {
@@ -30,7 +28,7 @@ export function StockMarketChapter({ name, page, first, market, readings, waitin
   readings: ReactNode
   waiting: ReactNode
 }) {
-  const label = 'Stock market', around = (inside: ReactNode) => <ResearchChapter id="stock-market" label={label}><div className={styles.study}>{inside}</div></ResearchChapter>
+  const label = 'Stock market', around = (inside: ReactNode) => <ResearchChapter id="stock-market" label={label}><div className={cn(styles.study, styles.told)}>{inside}</div></ResearchChapter>
   return (
     <Answered answer={market} name={label} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--study-height)" around={around}>
       {(came) => {
@@ -47,11 +45,12 @@ export function StockMarketChapter({ name, page, first, market, readings, waitin
             />
           )
         }
+        // What another money or another day may have keeps the chart's room, and what a country has none of is a line.
         return around(
-          <InstrumentPanel>
+          <InstrumentPanel {...(missing === 'no_index' ? {} : { state: 'notice', minHeight: 'var(--study-height)' })}>
             {missing === 'no_rate' && money
               ? <StatePrompt id="country.market.rate" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_market_own_money">{copy.primary}</Link>} />
-              : <MissingValue variant="label" subject={label} reason={WITHOUT[missing ?? 'no_price'] ?? 'No market figures'} />}
+              : <MissingValue variant="label" subject={label} reason={WITHOUT_MARKET[missing ?? 'no_figures']} />}
           </InstrumentPanel>,
         )
       }}

@@ -253,6 +253,8 @@ export type CountryShade = {
   signed: boolean
   steps: readonly (readonly [to: number, step: string, label: string])[]
 }
+/** The step of a value: the first that it is below. */
+export const stepOf = (steps: CountryShade['steps'], value: number | null): string => (value === null ? 'missing' : steps.find(([to]) => value < to)![1])
 /** What the map of countries draws. One year has no slider. */
 export type CountryMapView = {
   regions: readonly string[]

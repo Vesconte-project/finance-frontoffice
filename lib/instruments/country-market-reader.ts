@@ -1,6 +1,6 @@
 import 'server-only'
 import { each, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
-import { changeShade, type CountriesMarket, type CountryMarket } from './countries'
+import { changeShade, WITHOUT_MARKET, type CountriesMarket, type CountryMarket, type MarketMissing } from './countries'
 import type { CountryBubble } from './country'
 import { placeOf, REGIONS } from './country-places'
 import { instrumentHref } from './href'
@@ -17,15 +17,15 @@ import type { ChangeBasis, InstrumentUnit } from './view'
  */
 
 const LINE = 'market'
-/** Why there is no figure. Rates that cannot be read now are a block that did not load, not one without a figure. */
-function missingIn(value: unknown, where: string): CountryMarket['missing'] {
+/** The backend's words for why there is no figure. Any other is one that nobody says here. */
+const MISSING: Readonly<Record<string, MarketMissing>> = { no_index: 'no_index', no_rate: 'no_rate', currency_unknown: 'currency_unknown', adjusted_price_input_invalid: 'price_wrong' }
+const NOT_READ = 'fx_rates_unavailable'
+const reasonOf = (missing: string): MarketMissing => (Object.hasOwn(MISSING, missing) ? MISSING[missing] : 'no_figures')
+/** Rates that cannot be read now are a block that did not load, not one without a figure. */
+function missingIn(value: unknown, where: string): MarketMissing | null {
   const missing = maybe(words)(value, where)
-  if (missing === 'fx_rates_unavailable') throw new Error('The exchange rates cannot be read')
-  // One whose index has no price that may be shown today has none to show.
-  if (missing === null) return null
-  if (missing === 'no_source') return 'no_index'
-  // A reason without words here is one without figures now.
-  return (['no_index', 'no_rate', 'currency_unknown'] as const).find((known) => known === missing) ?? 'no_price'
+  if (missing === NOT_READ) throw new Error('The exchange rates cannot be read')
+  return missing === null ? null : reasonOf(missing)
 }
 
 /** The index or the fund whose line it is. A fund is found by its ticker, is always called one, and is a link only where the answer says that it has a page. */
@@ -43,8 +43,8 @@ const called = ({ name, fund }: { name: string; fund: boolean }) => (fund ? `Fun
 const FIGURES = { market: 'Stock market', below_high: 'Below high', usual_day: 'Daily move' }
 
 const NOTHING = { follows: null, basis: null, money: null, own: null, context: null, counted: null, apart: null, value: null, change: null, view: null, sources: [] }
-/** A market whose prices are not right now: what the backend refuses to work out from them. */
-export const UNPRICED: CountryMarket = { ...NOTHING, missing: 'no_price' }
+/** One whose fund has a price that is not right: the backend works nothing out from it. */
+export const UNPRICED: CountryMarket = { ...NOTHING, missing: 'price_wrong' }
 export const NOBODY_AROUND: MarketRelated = { connections: [], held: 0, line: null, counted: '', sources: [] }
 
 /** `asked` is the money the reader chose, or null for the market's own. */
@@ -53,33 +53,31 @@ export function readCountryMarket(payload: unknown, id: string, asked: string | 
   if (missing === 'no_index') return { ...NOTHING, missing }
   if (raw.line !== LINE) refuse('line')
   const of = follows(raw, 'answer'), follow = of && { name: of.name, href: of.href, fund: of.fund }
-  // A price in a money nobody has said is no price to show.
-  if (missing === 'currency_unknown' || ((raw.currency ?? null) === null && of?.fund)) return { ...NOTHING, missing: 'currency_unknown', follows: follow }
-  const money = words(raw.currency, 'currency'), own = of?.own ?? (asked ? null : money), basis = basisIn(raw.basis, 'basis')
+  if (missing && missing !== 'no_rate') return { ...NOTHING, missing, follows: follow }
+  // Nobody has said the money of a fund: its changes stand, and are in none.
+  const money = of?.fund && !asked ? maybe(words)(raw.currency, 'currency') : words(raw.currency, 'currency'), own = of?.own ?? (asked ? null : money), basis = basisIn(raw.basis, 'basis')
   if (asked && money !== asked) refuse('currency')
-  const converted = asked !== null && own !== asked, inMoney = `in ${moneyWords(money)}`, context: ChangeBasis = converted ? `${basis}, in ${moneyWords(money)}` : basis
-  const head = { missing, follows: follow, basis, money, own, context, counted: converted ? `In ${moneyWords(money)}` : null }
+  const converted = asked !== null && own !== asked, inMoney = money ? `in ${moneyWords(money)}` : '', context: ChangeBasis = converted ? `${basis}, in ${moneyWords(asked)}` : basis
+  const head = { missing, follows: follow, basis, money, own, context, counted: converted ? `In ${moneyWords(asked)}` : null }
   if (missing) return { ...head, apart: null, value: null, change: null, view: null, sources: [] }
   if (object(raw.value, 'value').says !== LINE) refuse('value.says')
   const sent = object(raw.unit, 'unit'), level = oneOf('index', 'money')(sent.kind, 'unit.kind') === 'index', unit: InstrumentUnit = level ? { kind: 'index', decimals: 2 } : unitOf(sent, 'unit') ?? refuse('unit')
   const named = wordsOf(context), read = chapterOf(raw, {
-    kind: 'country', naming: publishers(maybe(each(object))(raw.sources, 'sources') ?? []), writes: unit, label: 'Stock market', listing: of?.fund, wordsOf: (key) => (key === 'usual_day' ? dailyMove(converted ? inMoney : undefined) : named(key)),
+    kind: 'country', naming: publishers(maybe(each(object))(raw.sources, 'sources') ?? []), writes: unit, label: 'Stock market', wordsOf: (key) => (key === 'usual_day' ? dailyMove(converted ? inMoney : undefined) : named(key)),
     basis: (one, where) => { const says = dividendsOf(one, where); return says === basis ? says : refuse(`${where}.basis`) },
   })
   return {
     ...head, view: read.view, change: read.change, value: { value: read.value, unit, dateLabel: 'Close', date: read.now }, sources: sourcesIn(raw.sources ?? [], FIGURES),
     apart: [
-      ...(of?.fund ? [`The price of a fund${own ? ` in ${moneyWords(own)}` : ''}, not the country’s own index.`] : []),
-      ...(converted ? [`The change includes that of ${own ? `the ${oneOfMoney(own)}` : 'its own currency'} against the ${oneOfMoney(money)}.`, ...(level ? ['The level is the published one.'] : [])] : []),
+      ...(of?.fund ? [`The price of a fund in ${own ? moneyWords(own) : 'a currency nobody has said'}, not the country’s own index.`] : []),
+      ...(converted ? [`The change includes that of ${own ? `the ${oneOfMoney(own)}` : 'its own currency'} against the ${oneOfMoney(asked)}.`, ...(level ? ['The latest level is the published one, the ones before it are converted.'] : [])] : []),
     ].join(' ') || null,
   }
 }
 
 /* ---------- /values ---------- */
 
-/** A rate nobody has, a fund whose money nobody has said, and rates that could not be read just now. */
-const WHY: Readonly<Record<string, string>> = { currency_unknown: 'Currency unknown', no_rate: 'No exchange rate', fx_rates_unavailable: 'Rate not loaded' }
-const NOT_OLD = 'Not that old', NO_FIGURES = 'No market figures'
+const NOT_OLD = 'Not that old'
 const SIZES = [['output', 'Output'], ['population', 'Population']] as const
 const unitOfSize = (key: string, sent: unknown): InstrumentUnit => (key === 'population' ? { kind: 'count' } : unitOf(sent, 'rows.unit') ?? refuse('rows.unit'))
 const slugOf = (id: string) => id.split(':')[1] ?? refuse('rows.instrument')
@@ -97,7 +95,7 @@ export function readCountriesMarket(payload: unknown, money: string, listed: rea
     if (!missing && one.currency !== money) refuse(`${where}.currency`)
     const says = [...(of ? [called(of)] : []), ...(marked ? [basis] : [])].join(', ')
     const { row, dates } = found.get(id) ?? { dates: [], row: { key: slugOf(id), id, name: names.find(([own]) => own === id)?.[1] ?? refuse(`${where}.instrument`), href: instrumentHref('country', slugOf(id)), changes: Object.fromEntries(periods.map((period) => [period, null])), ...(says ? { says } : {}) } }
-    found.set(id, { marked, dates: newest ? [...dates, newest.date] : dates, row: { ...row, ...(missing ? { why: WHY[missing] ?? NO_FIGURES } : {}), changes: { ...row.changes, [PERIODS[figure]]: newest?.value ?? null } } })
+    found.set(id, { marked, dates: newest ? [...dates, newest.date] : dates, row: { ...row, ...(missing ? { why: missing === NOT_READ ? 'Rate not loaded' : WITHOUT_MARKET[reasonOf(missing)] } : {}), changes: { ...row.changes, [PERIODS[figure]]: newest?.value ?? null } } })
   }
   // The last day of one that is behind the others, said beside its name.
   for (const one of found.values()) { const last = [...one.dates].sort().at(-1); if (last && last !== date) one.row = { ...one.row, date: last } }
@@ -109,7 +107,7 @@ export function readCountriesMarket(payload: unknown, money: string, listed: rea
     return place ? [{
       key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}),
       sizes: Object.fromEntries(SIZES.map(([key]) => [key, [size(id, key)]])), shades: Object.fromEntries(periods.map((period) => [period, [own?.row.changes[period] ?? null]])),
-      missing: Object.fromEntries(periods.flatMap((period) => (own && own.row.changes[period] !== null ? [] : [[period, own ? own.row.why ?? NOT_OLD : NO_FIGURES]]))),
+      missing: Object.fromEntries(periods.flatMap((period) => (own && own.row.changes[period] !== null ? [] : [[period, own ? own.row.why ?? NOT_OLD : WITHOUT_MARKET.no_figures]]))),
     }] : []
   })
   const sizes = SIZES.flatMap(([key, label]) => { const held = bubbles.flatMap(({ sizes: { [key]: [value] } }) => (value === null ? [] : [value])), total = held.reduce((sum, value) => sum + value, 0); return held.length ? [{ key, label, unit: unitOfSize(key, all.find((row) => row.figure === key)!.unit), totals: [total], most: total }] : [] })
