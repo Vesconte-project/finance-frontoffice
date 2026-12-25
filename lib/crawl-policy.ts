@@ -55,7 +55,7 @@ export function crawlRules(): MetadataRoute.Robots['rules'] {
         ...INDEXABLE_PAGES.map(({ path }) => `${path}$`),
         ...searchableLegalPaths().map((path) => `${path}$`),
         '/stocks/', '/_next/', '/marketing/', '/favicon.ico$',
-        '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$',
+        '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$', '/.well-known/tdmrep.json$',
       ],
       // Only the ticker overview; no subpages, filters or dated URL spaces.
       disallow: ['/', '/stocks/*/', '/stocks/*?'],
@@ -66,7 +66,7 @@ export function crawlRules(): MetadataRoute.Robots['rules'] {
       allow: [
         ...AI_SEARCH_INSTITUTIONAL_PATHS.map(path => `${path}$`),
         '/stocks/', '/_next/', '/marketing/', '/favicon.ico$',
-        '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$',
+        '/robots.txt$', '/sitemap.xml$', '/.well-known/security.txt$', '/.well-known/tdmrep.json$',
       ],
       disallow: ['/', '/stocks/*/', '/stocks/*?'],
     },

@@ -69,7 +69,7 @@ export const terms: LegalDocument = {
                 kind: 'list',
                 items: [
                   'A lista de empresas e de fundos é limitada. Não abrange o mercado inteiro.',
-                  'As páginas com a marca «Example data» (dados de exemplo) mostram números inventados. As [Fontes de dados](/pt/legal/data-sources#example-data) dizem quais são.',
+                  'As páginas com a marca «Being built» (em construção) no topo ainda não têm números. As [Fontes de dados](/pt/legal/data-sources#no-figures-yet) dizem quais são.',
                   'Os preços não são em tempo real, e algumas páginas não mostram a data dos dados.',
                   'Os dados vêm dos fornecedores indicados em [Fontes de dados](/pt/legal/data-sources). Podem chegar atrasados, estar incompletos ou estar errados.',
                   'Aqui não podes comprar nem vender ações ou fundos, e nunca temos dinheiro teu à nossa guarda.',
@@ -78,7 +78,7 @@ export const terms: LegalDocument = {
                 ],
               },
               { kind: 'text', text: 'Hoje, o serviço é gratuito e não há nenhum plano pago à venda. As funcionalidades marcadas com «Pro», como a exportação para uma folha de cálculo e as ferramentas extra da página Correlation, não fazem parte do serviço gratuito. O mesmo vale para tudo o que, segundo o site, ainda está a ser acrescentado ou ainda não abriu.' },
-              { kind: 'text', text: 'Os planos pagos terão termos próprios, que verás antes de pagar. A tua conta gratuita nunca passará a paga, a não ser que encomendes um plano pago.' },
+              { kind: 'text', text: 'Os planos pagos terão termos próprios, que verás antes de pagar. A tua conta gratuita nunca passará a paga, a não ser que subscrevas um plano pago.' },
             ],
           },
           {
@@ -131,7 +131,7 @@ export const terms: LegalDocument = {
             blocks: [
               { kind: 'text', text: 'O que guardas ou escreves continua a ser teu, tal como a ordem que crias na página Companies. Autorizas-nos a conservar, copiar e mostrar o que guardas na conta só na medida necessária para te prestarmos o serviço, e só até tu ou nós o apagarmos. O que está em cópias de segurança desaparece mais tarde, como explica a [Política de privacidade](/pt/legal/privacy#deleting-your-account).' },
               { kind: 'text', text: 'Podes pedir uma cópia do que guardaste na conta a qualquer momento. É gratuita e vem num formato de ficheiro comum.' },
-              { kind: 'text', text: 'A tua ordem na página Companies fica no teu navegador, por isso não temos cópia dela. O mesmo vale para os grupos, as vistas e as notas que guardas na página Correlation. Se apagares os dados do navegador, perdes tudo isto.' },
+              { kind: 'text', text: 'A tua ordem na página Companies fica no teu navegador, por isso não temos cópia dela. O mesmo vale para os grupos, as vistas e as notas que se guardam com as ferramentas «Pro» da página Correlation. Se apagares os dados do navegador, perdes tudo isto.' },
               { kind: 'text', text: 'Se nos enviares uma ideia para melhorar o site, podemos usá-la sem pagar por ela.' },
             ],
           },
@@ -207,7 +207,7 @@ export const terms: LegalDocument = {
             title: 'Se mudares de ideias nos primeiros 14 dias',
             blocks: [
               { kind: 'text', text: 'Se fores consumidor, podes desistir deste contrato no prazo de 14 dias a contar do dia em que ele começa. A lei chama a isto direito de livre resolução. Não precisas de dar um motivo e não pagas nada.' },
-              { kind: 'text', text: 'Envia qualquer declaração clara para [{email}](mailto:{email}) antes do fim dos 14 dias. Por exemplo: «Desisto do meu contrato para uma conta na Vesconte.» Também podes usar este formulário, adaptado do modelo do Decreto-Lei n.º 24/2014, mas não tens de o fazer:' },
+              { kind: 'text', text: 'Antes do fim dos 14 dias, envia qualquer declaração clara para [{email}](mailto:{email}) ou, por carta, para a morada que está na [Informação legal](/pt/legal/notice). Por exemplo: «Desisto do meu contrato para uma conta na Vesconte.» Também podes usar este formulário, adaptado do modelo do Decreto-Lei n.º 24/2014, mas não tens de o fazer:' },
               {
                 kind: 'list',
                 items: [
@@ -218,7 +218,7 @@ export const terms: LegalDocument = {
                   'A data de hoje e, só em papel, a tua assinatura',
                 ],
               },
-              { kind: 'text', text: 'Confirmamos por email que recebemos a tua declaração. O contrato termina e apagamos a conta no prazo de um mês. Também podes apagá-la tu, como explicamos em [Fim do contrato](#ending).' },
+              { kind: 'text', text: 'Confirmamos por email que recebemos a tua declaração. O contrato termina e apagamos a conta no prazo de um mês. Também podes fechar a conta em qualquer altura, nestes 14 dias ou depois, como explicamos em [Fim do contrato](#ending).' },
               { kind: 'text', text: 'A lei pode dar-te mais tempo, por exemplo se não te tivermos dado informação que devias ter recebido.' },
             ],
           },
@@ -340,7 +340,7 @@ export const terms: LegalDocument = {
               kind: 'list',
               items: [
                 'The list of companies and funds is limited. It does not cover the whole market.',
-                'Pages marked “Example data” show invented figures. [Data sources](/legal/data-sources#example-data) says which ones they are.',
+                'Pages marked “Being built” at the top have no figures yet. [Data sources](/legal/data-sources#no-figures-yet) says which ones they are.',
                 'Prices are not live, and some pages do not show the date of their data.',
                 'Data comes from the providers named in [Data sources](/legal/data-sources). It can arrive late, be incomplete or be wrong.',
                 'You cannot buy or sell shares or funds here, and we never hold your money.',
@@ -349,7 +349,7 @@ export const terms: LegalDocument = {
               ],
             },
             { kind: 'text', text: 'Today the service is free and no paid plan is on sale. Features marked “Pro”, such as export to a spreadsheet and the extra tools on the Correlation page, are not part of the free service. The same goes for anything that the site says is still being added or is not open yet.' },
-            { kind: 'text', text: 'Paid plans will have their own terms, shown before you pay. Your free account will never turn into a paid one unless you order it.' },
+            { kind: 'text', text: 'Paid plans will have their own terms, shown before you pay. Your free account will never turn into a paid one unless you order a paid plan.' },
           ],
         },
         {
@@ -402,7 +402,7 @@ export const terms: LegalDocument = {
           blocks: [
             { kind: 'text', text: 'What you save or write stays yours, and so does the order you build on the Companies page. You let us store, copy and show what you save in your account only as far as needed to provide the service to you, and only until you or we delete it. Copies in backups go later, as the [Privacy policy](/legal/privacy#deleting-your-account) explains.' },
             { kind: 'text', text: 'You can ask for a copy of what you saved in your account at any time. It is free and comes in a common file format.' },
-            { kind: 'text', text: 'Your order on the Companies page stays in your browser, so we have no copy of it. The same goes for the groups, views and notes you save on the Correlation page. If you clear your browser’s data, all of this is lost.' },
+            { kind: 'text', text: 'Your order on the Companies page stays in your browser, so we have no copy of it. The same goes for the groups, views and notes saved with the “Pro” tools on the Correlation page. If you clear your browser’s data, all of this is lost.' },
             { kind: 'text', text: 'If you send us an idea to improve the site, we may use the idea without paying for it.' },
           ],
         },
@@ -478,7 +478,7 @@ export const terms: LegalDocument = {
           title: 'If you change your mind in the first 14 days',
           blocks: [
             { kind: 'text', text: 'If you are a consumer, you can withdraw from this agreement within 14 days of the day it starts. The law calls this the right of withdrawal. You do not need a reason and it costs nothing.' },
-            { kind: 'text', text: 'Send any clear statement to [{email}](mailto:{email}) before the 14 days end. For example: “I withdraw from my agreement for a Vesconte account.” You can also use this form, adapted from the model in Decree-Law 24/2014, but you do not have to:' },
+            { kind: 'text', text: 'Before the 14 days end, send any clear statement to [{email}](mailto:{email}) or, by letter, to the address in the [Legal notice](/legal/notice). For example: “I withdraw from my agreement for a Vesconte account.” You can also use this form, adapted from the model in Decree-Law 24/2014, but you do not have to:' },
             {
               kind: 'list',
               items: [
@@ -489,7 +489,7 @@ export const terms: LegalDocument = {
                 'Today’s date and, only on paper, your signature',
               ],
             },
-            { kind: 'text', text: 'We will confirm by email that we received your statement. The agreement ends, and we delete the account within one month. You can also delete it yourself, as explained in [Ending the agreement](#ending).' },
+            { kind: 'text', text: 'We will confirm by email that we received your statement. The agreement ends, and we delete the account within one month. You can also close your account at any time, in these 14 days or later, as explained in [Ending the agreement](#ending).' },
             { kind: 'text', text: 'The law may give you more time, for example if we left out information that you should have had.' },
           ],
         },

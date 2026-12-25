@@ -113,7 +113,7 @@ export const cookies: LegalDocument = {
               {
                 kind: 'list',
                 items: [
-                  'Cookies ou píxeis de publicidade.',
+                  'Cookies de publicidade ou píxeis (imagens invisíveis que avisam outra empresa da tua visita).',
                   'Ferramentas de análise que guardam um identificador no teu navegador.',
                   'Gravações do teu ecrã, do rato ou do que escreves.',
                   'Botões de redes sociais que comunicam a tua visita.',
@@ -243,7 +243,7 @@ export const cookies: LegalDocument = {
             {
               kind: 'list',
               items: [
-                'Advertising cookies or pixels.',
+                'Advertising cookies or pixels (invisible images that tell another company about your visit).',
                 'Analytics that keep an identifier in your browser.',
                 'Recordings of your screen, mouse or typing.',
                 'Social network buttons that report your visit.',

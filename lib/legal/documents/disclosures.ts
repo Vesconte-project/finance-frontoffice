@@ -34,7 +34,7 @@ export const disclosures: LegalDocument = {
           blocks: [
             { kind: 'text', text: 'The site shows figures about companies, such as prices, sales, profit and dividends (money paid to shareholders). It also shows figures about funds, which are baskets of many investments. Most figures describe the past: what was reported or how a price moved. None of them is an instruction to buy, sell or hold.' },
             { kind: 'text', text: 'We prepare the figures in the same way for every reader. They do not take into account your income, savings, goals, experience or the shares you hold. Before you decide, think about your own situation or speak to a professional who is authorised to advise you.' },
-            { kind: 'text', text: 'Some pages, such as those of countries, commodities and currencies, are marked “Example data”. Their figures are made up, to show how the page will work. Some charts on the homepage are made-up examples too.' },
+            { kind: 'text', text: 'Some pages, such as those of countries, commodities and currencies, are marked “Being built” at the top. They have no figures yet and only say what they will show. Some charts on the home page are examples, with made-up numbers.' },
           ],
         },
         {
@@ -47,9 +47,9 @@ export const disclosures: LegalDocument = {
             {
               kind: 'list',
               items: [
-                'For each figure, a company gets a number from 0 to 100. It is the share of the other companies that are behind it, in the direction you chose. A company ahead of 480 of the 600 others gets 80. If others have exactly the same figure, half of them count as behind.',
+                'For each figure, a company gets a number from 0 to 100. It is the share of the other companies that are behind it, in the direction you chose. Only companies for which we have that figure count. A company ahead of 480 of the 600 others gets 80. If others have exactly the same figure, half of them count as behind.',
                 'These numbers are averaged, each with the weight you gave it. The highest average comes first. Equal averages share a position.',
-                'A company that lacks one of your figures gets no position. It is listed after the others, with the reason, for example a loss or accounts that are too old. We do not estimate what is missing.',
+                'A company that lacks one of your figures gets no position. It is listed after the others. When it can, the page gives the reason, for example a loss or accounts that are too old. We do not estimate what is missing.',
               ],
             },
             { kind: 'text', text: 'First place means only that a company comes first on the figures you chose. It is not a forecast or a reason to buy, and a low position is not a reason to sell. Another choice gives another order.' },
@@ -60,7 +60,7 @@ export const disclosures: LegalDocument = {
           id: 'place-in-each-figure',
           title: 'A company’s place in each figure',
           blocks: [
-            { kind: 'text', text: 'On the Overview tab of a company, the “Figures” block shows each figure with its calculation, its period and its source. It also says where the company stands among all those that have the figure, for example “Higher than 480 of 600”. When a figure is missing, the block says why.' },
+            { kind: 'text', text: 'On the Overview tab of a company, the “Figures” block shows each figure with its calculation, its period and its source. It also says where the company stands among all those that have the figure, for example “Higher than 480 of 600”. When a figure is missing, the block says so and, when it can, says why.' },
             { kind: 'text', text: 'The block does not add the figures up, and higher does not mean better. It compares companies of every sector, and what is usual in one sector can be rare in another.' },
           ],
         },
@@ -87,7 +87,7 @@ export const disclosures: LegalDocument = {
           id: 'your-own-value',
           title: 'A value you work out yourself',
           blocks: [
-            { kind: 'text', text: 'The Valuation tab can also work out a value per share. It starts from the company’s profit per share over the last 12 months. You enter the growth, the future P/E (price divided by profit per share), the yearly return you want and the number of years. We fill in none of them.' },
+            { kind: 'text', text: 'The Valuation tab can also work out a value per share. It starts from the company’s profit per share over the last 12 months. You enter the growth, the future P/E (price divided by profit per share), the yearly return you want and the number of years. We fill in none of them. A table then repeats the sum with growth and P/E a little above and below the ones you entered. We choose those steps.' },
             { kind: 'text', text: 'The formula is ours, and it leaves out dividends. The result depends on the numbers you enter. It is not our estimate or a forecast.' },
           ],
         },
@@ -129,7 +129,7 @@ export const disclosures: LegalDocument = {
               items: [
                 'Each figure in the “Figures” block shows the period it covers or the day of its price. Company accounts can be months old.',
                 'The Companies page shows one date for the whole list. Some of its prices can be older.',
-                'When the price or the accounts behind a figure are too old, we do not show the figure. We say that it is out of date.',
+                'When the price or the accounts behind a figure in the “Figures” block are too old, we do not show the figure. We say that it is out of date. The same goes for these figures on the Companies page and in the watchlist.',
                 'New prices and accounts normally arrive on weekdays, so the same choice can give another order on another day. The site does not keep the order of an earlier day.',
                 'A company that we pause, for example because of a problem with its data, leaves the Companies page. If you saved it, it stays in your watchlist, marked as paused.',
                 'The technical readings are calculated again each time you open the page, from the prices we have then. They show the date of the last one.',
@@ -182,7 +182,7 @@ export const disclosures: LegalDocument = {
             blocks: [
               { kind: 'text', text: 'O site mostra números sobre empresas, como preços, vendas, lucro e dividendos (dinheiro pago aos acionistas). Mostra também números sobre fundos, que são cabazes de muitos investimentos. A maioria dos números descreve o passado: o que foi publicado ou como um preço se moveu. Nenhum é uma instrução para comprar, vender ou manter.' },
               { kind: 'text', text: 'Preparamos os números da mesma forma para todos os leitores. Não têm em conta os teus rendimentos, poupanças, objetivos ou experiência, nem as ações que tens. Antes de decidires, pensa na tua situação ou fala com um profissional autorizado a aconselhar-te.' },
-              { kind: 'text', text: 'Algumas páginas, como as de países, matérias-primas e moedas, têm a marca «Example data» (dados de exemplo). Os seus números são inventados e servem para mostrar como a página vai funcionar. Alguns gráficos da página inicial também são exemplos inventados.' },
+              { kind: 'text', text: 'Algumas páginas, como as de países, matérias-primas e moedas, têm a marca «Being built» (em construção) no topo. Ainda não têm números e dizem só o que vão mostrar. Alguns gráficos da página inicial são exemplos, com números inventados.' },
             ],
           },
           {
@@ -195,9 +195,9 @@ export const disclosures: LegalDocument = {
               {
                 kind: 'list',
                 items: [
-                  'Em cada número, a empresa recebe um valor de 0 a 100. É a percentagem das outras empresas que ficam atrás dela, no sentido que escolheste. Uma empresa à frente de 480 das outras 600 recebe 80. Se houver outras com exatamente o mesmo número, metade delas conta como estando atrás.',
+                  'Em cada número, a empresa recebe um valor de 0 a 100. É a percentagem das outras empresas que ficam atrás dela, no sentido que escolheste. Só contam as empresas para as quais temos esse número. Uma empresa à frente de 480 das outras 600 recebe 80. Se houver outras com exatamente o mesmo número, metade delas conta como estando atrás.',
                   'Faz-se a média desses valores, cada um com o peso que lhe deste. A média mais alta fica em primeiro lugar. As médias iguais partilham o lugar.',
-                  'Uma empresa a que falte um dos números que escolheste fica sem lugar. Aparece depois das outras, com a razão, por exemplo um prejuízo ou contas demasiado antigas. Não estimamos o que falta.',
+                  'Uma empresa a que falte um dos números que escolheste fica sem lugar. Aparece depois das outras. Quando pode, a página diz a razão, por exemplo um prejuízo ou contas demasiado antigas. Não estimamos o que falta.',
                 ],
               },
               { kind: 'text', text: 'O primeiro lugar só quer dizer que a empresa fica à frente nos números que escolheste. Não é uma previsão nem uma razão para comprar, e um lugar baixo não é uma razão para vender. Outra escolha dá outra ordem.' },
@@ -208,7 +208,7 @@ export const disclosures: LegalDocument = {
             id: 'place-in-each-figure',
             title: 'O lugar de uma empresa em cada número',
             blocks: [
-              { kind: 'text', text: 'No separador Overview (resumo) de uma empresa, o bloco «Figures» (números) mostra cada número com o cálculo, o período e a fonte. Diz também onde a empresa fica entre todas as que têm esse número, por exemplo «Higher than 480 of 600» (mais alto do que 480 de 600). Quando falta um número, o bloco diz porquê.' },
+              { kind: 'text', text: 'No separador Overview (resumo) de uma empresa, o bloco «Figures» (números) mostra cada número com o cálculo, o período e a fonte. Diz também onde a empresa fica entre todas as que têm esse número, por exemplo «Higher than 480 of 600» (mais alto do que 480 de 600). Quando falta um número, o bloco avisa e, quando pode, diz porquê.' },
               { kind: 'text', text: 'O bloco não soma os números, e mais alto não quer dizer melhor. Compara empresas de todos os setores, e o que é habitual num setor pode ser raro noutro.' },
             ],
           },
@@ -235,7 +235,7 @@ export const disclosures: LegalDocument = {
             id: 'your-own-value',
             title: 'Um valor calculado por ti',
             blocks: [
-              { kind: 'text', text: 'O separador Valuation também pode calcular um valor por ação. Parte do lucro por ação da empresa nos últimos 12 meses. És tu que indicas o crescimento, o P/E futuro (preço a dividir pelo lucro por ação), a rentabilidade anual que queres e o número de anos. Não preenchemos nenhum deles.' },
+              { kind: 'text', text: 'O separador Valuation também pode calcular um valor por ação. Parte do lucro por ação da empresa nos últimos 12 meses. És tu que indicas o crescimento, o P/E futuro (preço a dividir pelo lucro por ação), a rentabilidade anual que queres e o número de anos. Não preenchemos nenhum deles. Depois, uma tabela repete a conta com crescimentos e P/E um pouco acima e abaixo dos que indicaste. Esses passos são escolhidos por nós.' },
               { kind: 'text', text: 'A fórmula é nossa e deixa de fora os dividendos. O resultado depende dos números que indicares. Não é uma estimativa nossa nem uma previsão.' },
             ],
           },
@@ -277,7 +277,7 @@ export const disclosures: LegalDocument = {
                 items: [
                   'Cada número do bloco «Figures» mostra o período a que diz respeito ou o dia do preço que usa. As contas das empresas podem ter meses.',
                   'A página Companies mostra uma só data para toda a lista. Alguns dos preços podem ser mais antigos.',
-                  'Quando o preço ou as contas em que um número se baseia são demasiado antigos, não mostramos o número. Dizemos que está desatualizado.',
+                  'Quando o preço ou as contas em que se baseia um número do bloco «Figures» são demasiado antigos, não mostramos o número. Dizemos que está desatualizado. O mesmo vale para esses números na página Companies e na Watchlist.',
                   'Em regra, os preços e as contas novas chegam de segunda a sexta-feira, por isso a mesma escolha pode dar outra ordem noutro dia. O site não guarda a ordem de um dia anterior.',
                   'Uma empresa que pusermos em pausa, por exemplo por um problema nos seus dados, sai da página Companies. Se a tiveres guardado, continua na tua Watchlist, com a indicação de que está em pausa.',
                   'As leituras técnicas são calculadas de novo sempre que abres a página, com os preços que temos nesse momento. Mostram a data do último preço.',

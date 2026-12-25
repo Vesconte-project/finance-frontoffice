@@ -15,9 +15,10 @@ const OPERATOR = {
   LEGAL_OPERATOR_FORM: 'Example form',
   LEGAL_OPERATOR_TAX_ID: '000000000',
   LEGAL_OPERATOR_ADDRESS: '1 Example Street, Example Town',
-  LEGAL_OPERATOR_REGISTRY: 'None',
+  LEGAL_OPERATOR_REGISTRY: 'Não tem | None',
+  LEGAL_DISPUTE_CENTRE: 'Example Centre',
 }
-const OPTIONAL = { LEGAL_OPERATOR_PHONE: '+351 000 000 000', LEGAL_DISPUTE_CENTRE: 'Example Centre' }
+const PHONE = { LEGAL_OPERATOR_PHONE: '+351 000 000 000' }
 const PRODUCTION = { VERCEL_ENV: 'production' }
 const versions = LEGAL_DOCUMENTS.flatMap((document) => document.versions.map((version) => ({ document, version, name: `${document.slug} ${version.version}` })))
 const published = versions.filter(({ version }) => version.status === 'published')
@@ -84,11 +85,16 @@ test('production opens a document only when it is published and the operator is 
 test('a line that needs an absent optional detail is left out', () => {
   const page = (env: Record<string, string>) => JSON.stringify(openLegalDocuments({ ...OPERATOR, ...env }))
   const without = page({})
-  assert.doesNotMatch(without, /Phone|arbitration centre\. For us, the centre is/)
+  assert.doesNotMatch(without, /Phone|mobile network/)
   assert.doesNotMatch(without, /\{[a-zA-Z]+\}/)
-  const withBoth = page(OPTIONAL)
-  assert.match(withBoth, /\+351 000 000 000/)
-  assert.match(withBoth, /Example Centre/)
+  assert.match(page(PHONE), /\+351 000 000 000 \(call to the Portuguese national mobile network\)/)
+})
+
+test('a detail written in both languages shows one of them on each page', () => {
+  const page = (language: 'en' | 'pt') => JSON.stringify(openLegalDocuments(OPERATOR, language))
+  assert.match(page('en'), /"Business registry","None"/)
+  assert.match(page('pt'), /"Registo comercial","Não tem"/)
+  for (const language of ['en', 'pt'] as const) assert.match(page(language), /Example Centre/, 'a detail in one language is on both')
 })
 
 test('the Portuguese text matches the English one, section by section', () => {

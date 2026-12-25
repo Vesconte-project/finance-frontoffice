@@ -20,7 +20,7 @@ export const LEGAL_TOKENS = {
 } as const
 
 /** Details the site can open without. A line that uses one is left out while it has no value. */
-export const OPTIONAL_TOKENS: readonly LegalToken[] = ['phone', 'disputeCentre', 'author']
+export const OPTIONAL_TOKENS: readonly LegalToken[] = ['phone', 'author']
 
 export type LegalToken = keyof typeof LEGAL_TOKENS
 export type LegalEntity = Readonly<Record<LegalToken, string>>
@@ -44,4 +44,13 @@ export function readLegalEntity(env: Env = process.env): { entity: LegalEntity }
   const entries = (Object.keys(VARIABLES) as LegalToken[]).map((token) => [token, env[VARIABLES[token]]?.trim() ?? ''] as const)
   const missing = entries.filter(([token, value]) => value === '' && !OPTIONAL_TOKENS.includes(token)).map(([token]) => VARIABLES[token])
   return missing.length > 0 ? { missing } : { entity: Object.fromEntries(entries) as LegalEntity }
+}
+
+/** The details as one page prints them. A value may hold both languages, as «Português | English». */
+export function legalEntityIn(entity: LegalEntity, language: 'en' | 'pt'): LegalEntity {
+  const inLanguage = (value: string) => {
+    const [pt, en = pt] = value.split(' | ')
+    return language === 'pt' ? pt : en
+  }
+  return Object.fromEntries(Object.entries(entity).map(([token, value]) => [token, inLanguage(value)])) as LegalEntity
 }

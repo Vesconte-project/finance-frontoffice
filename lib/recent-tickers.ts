@@ -1,6 +1,6 @@
 /** What this browser last picked in the site search, newest first: a listing's symbol, or `kind:slug`. */
 export const RECENT_TICKERS_STORAGE_KEY = 'spy_recent_tickers_v1'
-/** When the list was last written. It is forgotten after 90 days without a new pick. */
+/** When the list was last written. It is forgotten after 90 days without a new pick, or when it has no date. */
 export const RECENT_TICKERS_SAVED_KEY = 'spy_recent_tickers_saved_v1'
 const RECENT_TICKERS_DAYS = 90
 export const RECENT_TICKERS_KEPT = 6
@@ -9,7 +9,7 @@ const RECENT_ID_PATTERN = /^(?:[A-Z0-9][A-Z0-9.\-]{0,14}|[a-z-]+:[a-z0-9][a-z0-9
 export function readRecentTickers(): string[] {
   try {
     const saved = Number(window.localStorage.getItem(RECENT_TICKERS_SAVED_KEY) ?? Number.NaN)
-    if (Number.isFinite(saved) && Date.now() - saved > RECENT_TICKERS_DAYS * 86_400_000) {
+    if (!(Date.now() - saved <= RECENT_TICKERS_DAYS * 86_400_000)) {
       window.localStorage.removeItem(RECENT_TICKERS_STORAGE_KEY)
       window.localStorage.removeItem(RECENT_TICKERS_SAVED_KEY)
       return []

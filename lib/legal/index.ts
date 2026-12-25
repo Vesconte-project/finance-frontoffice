@@ -1,5 +1,5 @@
 import { CONTACT_EMAIL } from '../../components/marketing/site-config'
-import { IDENTITY_TOKENS, LEGAL_TOKENS, OPTIONAL_TOKENS, readLegalEntity, type LegalEntity } from './entity'
+import { IDENTITY_TOKENS, LEGAL_TOKENS, OPTIONAL_TOKENS, legalEntityIn, readLegalEntity, type LegalEntity } from './entity'
 import { cookies } from './documents/cookies'
 import { dataSources } from './documents/data-sources'
 import { disclosures } from './documents/disclosures'
@@ -92,7 +92,7 @@ export function openLegalDocument(document: LegalDocument, env: Env = process.en
   if (!version || !body) return null
   const read = readLegalEntity(env)
   if (production && 'missing' in read) return null
-  const entity = 'entity' in read ? read.entity : LEGAL_TOKENS
+  const entity = legalEntityIn('entity' in read ? read.entity : LEGAL_TOKENS, language)
   const { title, description } = language === 'pt' ? document.pt : document
   return {
     slug: document.slug,
