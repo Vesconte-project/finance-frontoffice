@@ -177,3 +177,16 @@ test('two to four countries of the address stand side by side', async () => {
 test('the page of all countries over the limit says it once', async () => {
   assert.equal(textOf(await all('', { table: LIMIT, pair: LIMIT })).split('in about 4 minutes').length, 2)
 })
+
+test('until the figure in the address is known, the band keeps its place and says none', async () => {
+  const { BandQuote, BandDates } = load('components/instruments/BandReading.tsx')
+  const { content } = await country('qa-north'), { identity } = content
+  const at = (address) => drawn(address, () => renderToStaticMarkup(React.createElement(React.Fragment, null, React.createElement(BandQuote, { identity, mark: null }), React.createElement(BandDates, { identity }))))
+  const own = await at(''), other = await at('figure=inflation')
+  assert.match(own, /data-instrument-value/)
+  assert.doesNotMatch(own, /InstrumentBand\.held/)
+  // The value, its change and its day are there for their room alone.
+  assert.doesNotMatch(other, /data-instrument-value/)
+  assert.equal(other.match(/InstrumentBand\.held/g)?.length, 3)
+  assert.equal(textOf(other), textOf(own))
+})
