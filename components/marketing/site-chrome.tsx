@@ -6,7 +6,7 @@ import AccountEntryLink from '@/components/AccountEntryLink'
 import { cn } from '@/lib/utils'
 import { BRAND_DESCRIPTION, BRAND_NAME } from '@/components/marketing/site-config'
 
-export const sharedHeaderShellClass = 'fixed inset-x-0 top-0 z-[90]'
+export const sharedHeaderShellClass = 'fixed left-0 right-(--page-room) top-0 z-[90]'
 
 // The row's own 12px padding completes the page's 24px margin, so the mark and
 // the account control start and end where the content below does (1400px column).

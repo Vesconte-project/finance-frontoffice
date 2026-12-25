@@ -67,28 +67,30 @@ export default async function SuspendedStockHistory({ ticker, summary, lifecycle
         {timeline}
       </div>
       {noHistory ? null : (
-        <PausedPriceHistory
-          points={points}
-          currency={currency}
-          ticker={ticker}
-          through={today}
-          tailLabel={paused ? 'Paused' : 'Not tracked'}
-          analyticsId={paused ? 'suspended_history_range' : 'ended_history_range'}
-          lead={lastClose && last ? (
-            <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
-          ) : undefined}
-          note={<ChapterNote>Adjusted prices{currency ? `, in ${currency}` : ''}.</ChapterNote>}
-        >
-          {failed ? (
-            <StatePrompt
-              id="company.prices.failed"
-              params={{ ticker }}
-              actions={(copy) => (
-                <RetryButton feedback={false} variant="primary" size="sm" analyticsId={paused ? 'suspended_history_retry' : 'ended_history_retry'}>{copy.primary}</RetryButton>
-              )}
-            />
-          ) : undefined}
-        </PausedPriceHistory>
+        <div id="price" className={styles.price}>
+          <PausedPriceHistory
+            points={points}
+            currency={currency}
+            ticker={ticker}
+            through={today}
+            tailLabel={paused ? 'Paused' : 'Not tracked'}
+            analyticsId={paused ? 'suspended_history_range' : 'ended_history_range'}
+            lead={lastClose && last ? (
+              <LeadStat label="Last close" value={lastClose} context={`on ${formatFullDay(last.date)}`} />
+            ) : undefined}
+            note={<ChapterNote>Adjusted prices{currency ? `, in ${currency}` : ''}.</ChapterNote>}
+          >
+            {failed ? (
+              <StatePrompt
+                id="company.prices.failed"
+                params={{ ticker }}
+                actions={(copy) => (
+                  <RetryButton feedback={false} variant="primary" size="sm" analyticsId={paused ? 'suspended_history_retry' : 'ended_history_retry'}>{copy.primary}</RetryButton>
+                )}
+              />
+            ) : undefined}
+          </PausedPriceHistory>
+        </div>
       )}
     </div>
   )

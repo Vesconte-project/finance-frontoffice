@@ -58,6 +58,8 @@ import { parseRunIndex, type RunIndexPage } from '../run-index'
 import { parseTheses, parseThesisContext, parseThesisSummary } from '../theses'
 import { camelizeKeys, platformBody, snakeizeKeys } from '../case'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from '../run-settings'
+import { openFixtureLink } from './prepared'
+import type { LinkOutcome } from '../draft-link'
 import type { RunsQuery, UniverseRule } from '../read-models'
 import type { UniverseResolution } from '../universes'
 import { NEEDS_DATA_REASON, fixtureCapabilities, type CapabilitiesFixture, type UniversesFixture } from './capabilities'
@@ -90,15 +92,17 @@ type RemoveFixture = (typeof REMOVE_FIXTURES)[number]
 export type FixtureState = Readonly<{
   /** The access answer: features open to the account, closed to it (404), released and read with no session (sign in), or an answer that cannot be read. Read by `fixtures/access.ts`, which reads `plan` too: on Free the features are open and the account has no right to them. */
   access: 'open' | 'closed' | 'signed-out' | 'unreadable'
+  /** The assistant, its chat, the AI connections and prepared tests, all four together: closed, open to this account, or released to everyone. With `access=signed-out`, `open` is released too. Read by `fixtures/access.ts`. */
+  qa: 'closed' | 'open' | 'released'
   role: Role
   plan: Plan
   /**
    * `many`: eleven theses, with long names, drafts and missing values (home unit). `board`: the
    * round-3 Home board's states, seven theses over three jobs and "Job not recorded", with
    * drafts. Neither lists the `quiet` thesis: its `fall-less` job cannot be derived, so it could
-   * have no runs (the default account keeps it for the specs that read its sets).
+   * have no runs (the default account keeps it for the specs that read its sets). `signed-out`: no session.
    */
-  account: 'full' | 'many' | 'board' | 'empty'
+  account: 'full' | 'many' | 'board' | 'empty' | 'signed-out'
   credits: 'plenty' | 'low' | 'none'
   /** thesis unit: `fail-kept` fails without a refund, `queued` never starts, `stalls` stops answering after the page loads. */
   run: 'ok' | 'fail' | 'fail-kept' | 'queued' | 'stalls'
@@ -109,6 +113,8 @@ export type FixtureState = Readonly<{
   /** One thesis's detail: as built, brand new (no tests, one version), busy (many of each, long names), or its evidence read failing. */
   thesis: ThesisDetailScenario
   // thesis unit: end
+  /** `unconfirmed`: the account's billing cannot be confirmed (`billing_stale`), so no test runs, on any plan. A Free account with `open` lacks only the plan. */
+  runs: 'open' | 'unconfirmed'
   /* composer unit (lab.composer.*): a long list of chosen stocks, a failing quote, or a Run the platform refuses. */
   /** `duplicates`: the quote refuses exact copies (finance-backend #166, R5 D5). `again-refused`: "Test again" answers 409 `draft_not_resubmittable` (BE-41). `again-hyper`: the run Test again reads carries its own model settings (`hyper`). `again-search`: it carried a search (ENG-836), dumped back as the platform does (null fields kept). */
   composer: 'ok' | 'long-list' | 'quote-fail' | 'refuse-quota' | 'refuse-forbidden' | 'refuse-unavailable' | 'duplicates' | 'again-refused' | 'again-hyper' | 'again-search'
@@ -189,18 +195,20 @@ export type FixtureState = Readonly<{
 /** `paged`: served in pages of two when no limit is asked, as a long history pages at 25 (BE-4 cursor and next_cursor). */
 export type RunIndexFixture = 'served' | 'paged' | 'absent' | 'fail' | 'timeout' | 'unauthorized'
 
-export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
+export const DEFAULT_FIXTURE_STATE: FixtureState = { access: 'open', qa: 'closed', role: 'investor', plan: 'pro', account: 'full', credits: 'plenty', run: 'ok', data: 'fresh', alerts: 'some', thesis: 'full', runs: 'open', composer: 'ok', detail: 'v1', set: 'plain', review: 'some', checks: 'served', summary: 'served', guards: 'as-run', keep: 'ok', holdout: 'none', settings: 'on', search: 'off', capabilities: 'v1', scale: 'normal', universes: 'served', runIndex: 'served', join: 'on', models: 'served', lineup: 'standard', daily: 'drawn', catalogue: 'off', featureUse: 'served', featureStats: 'made-up', remove: 'ok', warnings: 'as-run', periods: 'absent' }
 
 const CHOICES = {
   access: ['open', 'closed', 'signed-out', 'unreadable'],
+  qa: ['closed', 'open', 'released'],
   role: ['investor', 'admin'],
   plan: ['pro', 'free', 'internal'],
-  account: ['full', 'many', 'board', 'empty'],
+  account: ['full', 'many', 'board', 'empty', 'signed-out'],
   credits: ['plenty', 'low', 'none'],
   run: ['ok', 'fail', 'fail-kept', 'queued', 'stalls'],
   data: ['fresh', 'partial', 'stale'],
   alerts: ['some', 'many', 'none', 'fail', 'closed'],
   thesis: ['full', 'new', 'busy', 'failing'],
+  runs: ['open', 'unconfirmed'],
   composer: ['ok', 'long-list', 'quote-fail', 'refuse-quota', 'refuse-forbidden', 'refuse-unavailable', 'duplicates', 'again-refused', 'again-hyper', 'again-search'],
   settings: ['on', 'absent'],
   search: ['off', 'on'],
@@ -534,6 +542,11 @@ export class FixtureSource implements ModelLabSource {
     private readonly now: () => number = Date.now
   ) {}
 
+  /** Each preview account is another person. */
+  get reader(): string {
+    return `fixture-${this.state.role}-${this.state.account}`
+  }
+
   private isAdmin(): boolean {
     return this.state.role === 'admin'
   }
@@ -560,12 +573,21 @@ export class FixtureSource implements ModelLabSource {
     return this.state.credits === 'low' ? Math.min(2.4, this.world.credits) : this.world.credits
   }
 
+  /** Why the platform would refuse this viewer's run, as `quota.reason` says it (finance-backend `_run_right`). */
+  private runRefusal(): 'billing_stale' | 'research_plan_required' | null {
+    if (this.isAdmin()) return null
+    return this.state.runs === 'unconfirmed' ? 'billing_stale' : this.state.plan === 'free' ? 'research_plan_required' : null
+  }
+
   async viewer(): Promise<Viewer> {
+    if (this.state.account === 'signed-out') throw new ModelLabError('unauthenticated')
     return {
       role: this.state.role,
       plan: this.state.plan,
       // The period ends 22 days from today, so the frame always reads a future renewal.
-      quota: { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: periodEndsAt(), status: this.remaining() > 0 ? 'available' : 'exhausted', reason: null },
+      quota: this.runRefusal()
+        ? { kind: 'credits', unit: CREDIT_UNIT, remaining: null, limit: null, periodEndsAt: null, status: 'unavailable', reason: this.runRefusal() }
+        : { kind: this.isAdmin() ? 'budget' : 'credits', unit: CREDIT_UNIT, remaining: round1(this.remaining()), limit: 100, periodEndsAt: periodEndsAt(), status: this.remaining() > 0 ? 'available' : 'exhausted', reason: null },
       unreadAlerts: await this.unreadAlerts(),
       premiumDeletedAt: this.state.plan === 'free' ? '2027-01-12T00:00:00.000Z' : null,
     }
@@ -1243,6 +1265,12 @@ export class FixtureSource implements ModelLabSource {
     return parseSettings({ enabled: true, version: SETTINGS_V1.version, sha256: '4d'.repeat(32), catalogue: SETTINGS_V1 })
   }
 
+  async openLink(link: string): Promise<LinkOutcome> {
+    if (this.state.account === 'signed-out') throw new ModelLabError('unauthenticated')
+    if (this.state.qa === 'closed') throw new ModelLabError('not-found')
+    return openFixtureLink(link, await this.capabilities())
+  }
+
   async quote(draft: Draft): Promise<Quote> {
     // ENG-828: the composer never sends `search` while the platform serves it off.
     if (draftSearch(draft) && this.state.search === 'off') throw new ModelLabError('invalid')
@@ -1250,7 +1278,8 @@ export class FixtureSource implements ModelLabSource {
     if (this.state.composer === 'quote-fail') throw new ModelLabError('unavailable')
     // The finding names the same renewal day the allowance meter reads (viewer `periodEndsAt`).
     const renews = formatDay(periodEndsAt()) ?? 'the next period'
-    const quote = quoteDraft(draft, this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
+    const refusal = this.runRefusal()
+    const quote = quoteDraft(draft, refusal ? Infinity : this.remaining(), this.state.data === 'stale' ? 'stale' : this.state.data === 'partial' ? 'partial' : 'ok', renews)
     if (this.state.composer === 'duplicates' && quote.stageCounts) {
       // `alpha` does nothing for a forest: three variants differ only there (R5 D5).
       const group = Array.from({ length: Math.min(3, Math.max(2, quote.variants)) }, (_, i) => `v${String(i + 1).padStart(3, '0')}`)
@@ -1263,8 +1292,11 @@ export class FixtureSource implements ModelLabSource {
         findings: [{ severity: 'block', title: 'Some tests repeat each other', detail: `${copies} of the ${quote.variants} tests repeat another test exactly, because a compared value does not apply to them (${group.join(' = ')}). Remove the values that change nothing.`, fix: null, code: 'duplicate_variants' }, ...quote.findings],
       }
     }
-    if (this.state.plan === 'free') {
-      return { ...quote, findings: [{ severity: 'block', title: 'Runs need Pro', detail: 'Free accounts can read results but not start new runs.', fix: null }, ...quote.findings] }
+    if (refusal) {
+      const finding = refusal === 'billing_stale'
+        ? { title: 'Your plan cannot be confirmed', detail: 'Your plan cannot be confirmed right now, so no test can run. Nothing has been charged.' }
+        : { title: 'Runs need Pro', detail: 'Free accounts can read results but not start new runs.' }
+      return { ...quote, findings: [{ severity: 'block', fix: null, ...finding }, ...quote.findings] }
     }
     return quote
   }
@@ -1276,11 +1308,13 @@ export class FixtureSource implements ModelLabSource {
       if (earlier.body !== body) throw new ModelLabError('conflict')
       return this.getRun(earlier.runId)
     }
-    if (this.state.plan === 'free') throw new ModelLabError('forbidden')
+    const refusal = this.runRefusal()
+    if (refusal) throw new ModelLabError(refusal === 'billing_stale' ? 'unavailable' : 'forbidden')
     // composer unit: a Run the platform refuses after a clean quote (allowance spent meanwhile, no access, not ready).
     if (this.state.composer === 'refuse-quota') throw new ModelLabError('quota')
     if (this.state.composer === 'refuse-forbidden') throw new ModelLabError('forbidden')
     if (this.state.composer === 'refuse-unavailable') throw new ModelLabError('unavailable', 30)
+    if (draft.thesisId && this.world.removedTheses.has(draft.thesisId)) throw new ModelLabError('not-found')
     const quote = await this.quote(draft)
     if (quote.findings.some((f) => f.severity === 'block')) throw new ModelLabError(quote.total > this.remaining() ? 'quota' : 'invalid')
     const id = fixtureId(`run:${this.world.counter++}`)

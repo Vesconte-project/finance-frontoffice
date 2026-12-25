@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { stockResearchTabs } from '../components/stocks/stock-nav-config'
 import { SIGNALS_PUBLISHED, companySignalsHref } from '../lib/signals-publication'
 
 function readRepoFile(relativePath: string): string {
@@ -55,9 +56,10 @@ test('ticker navigation exposes a stable horizontal Research hierarchy', () => {
   assert.match(compactChrome, /data-ticker-chrome="ready"/)
   assert.match(tickerLayout, /getStockTickerChromeData/)
   assert.match(tickerLayout, /StockTabsAuto/)
-  // The layout asks what kind of page the ticker has and waits for nothing else: the company band streams.
+  // The layout asks what kind of page the ticker has, then, briefly, which tabs there are, and waits
+  // for nothing of the company: its band streams.
   assert.match(tickerLayout, /const chromeData = getStockTickerChromeData\(param\)/)
-  assert.deepEqual(tickerLayout.match(/await [\w.]+/g), ['await params', 'await findInstrument'])
+  assert.deepEqual(tickerLayout.match(/export default async function[\s\S]*?\n}/)?.[0].match(/await [\w.]+/g), ['await params', 'await findInstrument', 'await assistantReleased'])
   assert.doesNotMatch(tickerLayout, /StockTickerChromeFallback|Suspense/)
   assert.match(tickerLayoutStyles, /margin-top: calc\(var\(--ticker-header-offset\) \* -1\)/)
   assert.match(tickerLayoutStyles, /app-header__inner/)
@@ -549,6 +551,30 @@ test('Signals, Events, Relationships, AI Research and Methodology are research c
   assert.doesNotMatch(methodology, /How to read Vesconte|The final geometry is reserved|sectionLabel|On this page/)
   // A fund is not scored, so its methodology does not define the score.
   assert.match(methodology, /isFund \? null : <div><strong>Score<\/strong>/)
+})
+
+test('the assistant takes the AI Research tab’s place, and its address, once every reader has it', () => {
+  const keys = (assistant: boolean) => stockResearchTabs(assistant).map(({ key }) => key)
+  assert.ok(keys(false).includes('ai-research'))
+  assert.deepEqual(keys(true), keys(false).filter((key) => key !== 'ai-research'))
+  // The tab bar waits a moment for the answer rather than change under the reader; the page asks the same.
+  assert.match(readRepoFile('lib/assistant/released.ts'), /const WAIT_MS = 300\n/)
+  assert.match(readRepoFile('app/(app)/stocks/[ticker]/layout.tsx'), /await assistantReleased\(\)/)
+  assert.match(readRepoFile('app/(app)/stocks/[ticker]/ai-research/page.tsx'), /if \(await assistantReleased\(\)\) \{[\s\S]*query\.set\('assistant', 'open'\)[\s\S]*redirect\(/)
+})
+
+test('the assistant is mounted once, beside the page, and its code comes only when the reader has it', () => {
+  const layout = readRepoFile('app/(app)/layout.tsx')
+  assert.match(layout, /<\/main>\s*<\/div>[\s\S]*<AssistantHost \/>/)
+  // This layout is around pages written with the build: it never asks who reads.
+  assert.doesNotMatch(layout, /surface-access|lib\/auth|async/)
+  // Only the panel's own import brings the panel, and only once there is an answer.
+  const host = readRepoFile('components/assistant/AssistantHost.tsx')
+  assert.match(host, /dynamic\(\(\) => import\('\.\/AssistantPanel'\), \{ ssr: false \}\)/)
+  assert.match(host, /return open \? <AssistantPanel /)
+  // Who has it is asked in a boundary of its own, so the company page waits for nothing.
+  assert.match(readRepoFile('components/assistant/AssistantForReader.tsx'), /<Suspense fallback=\{null\}><Answer>/)
+  assert.match(readRepoFile('app/(app)/stocks/[ticker]/layout.tsx'), /<AssistantForReader><FundFilings /)
 })
 
 test('the company Signals tab follows the one Signals publication switch', () => {

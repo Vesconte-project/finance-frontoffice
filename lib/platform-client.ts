@@ -1,9 +1,10 @@
-import { ACCOUNT_CLOSING } from './account/closing'
+import { ACCOUNT_CLOSING, goToClosingPage, saysAccountClosing } from './account/closing'
+import { TOOL_NAMES } from './assistant/tool-names'
 import { retryAfterMs } from './retry-policy'
 /** Native user API. Commercial decisions belong to FastAPI, never Clerk metadata. */
 type GetToken = (options?: { skipCache?: boolean }) => Promise<string | null>
 type Options = { baseUrl: string; getToken: GetToken; fetcher?: typeof fetch; originHeaders?: (url: URL, method: string) => Promise<Record<string, string>> }
-type RequestOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown; idempotencyKey?: string }
+type RequestOptions = { method?: string; body?: unknown; idempotencyKey?: string }
 
 const messages: Record<number, string> = {
   401: 'Sign in again to continue.', 403: 'Your account does not have access to this operation.',
@@ -13,12 +14,20 @@ const messages: Record<number, string> = {
 }
 export class PlatformError extends Error {
   /**
-   * The JSON `detail` of a refusal, when the platform sent one (a keep's `{reason, guards}`); never
-   * shown as is. For Clerk's request to prove who is asking, the body as Clerk's window reads it.
+   * The JSON `detail` of a refusal, when the platform sent one (a keep's `{reason, guards}`, an AI
+   * tool's `{code, reference}`); never shown as is. For Clerk's request to prove who is asking, the
+   * body as Clerk's window reads it.
    */
-  constructor(readonly status: number, readonly retryAfter: number | null = null, readonly detail: unknown = null) {
+  constructor(readonly status: number, readonly retryAfter: number | null = null, readonly detail: unknown = null, readonly asOf: number | null = null) {
     super(messages[status] || 'The service could not complete this request.')
   }
+}
+
+/** What time an answer of the local route is true of, by the server's clock: a reading when it began, a change when it was answered. */
+export const AS_OF = 'X-As-Of'
+export function asOf(headers: Headers): number | null {
+  const at = Number(headers.get(AS_OF))
+  return Number.isSafeInteger(at) && at > 0 ? at : null
 }
 
 /** Clerk's own answer to an act that needs a recent sign-in: `useReverification` opens its window for this body alone. */
@@ -40,9 +49,8 @@ export function isAccountClosing(error: unknown): boolean {
 
 // The closed allowlist: a path outside its method's list is refused here as a 404 and never sent.
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|variants/v[0-9]{3}(?:/predictions)?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
-const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
-const patches = new RegExp(`^/ai-research/runs/${uuid}$`)
+const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|ai/(?:tools|connections)|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|variants/v[0-9]{3}(?:/predictions)?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
+const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai/(?:tools/(?:${TOOL_NAMES.join('|')})|connections/${uuid}/(?:block|allow))|analytics/events|model-lab/(?:quotes|drafts/open|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {
   let base: string
@@ -61,9 +69,8 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
     const method = options.method || 'GET'
     const route = path.split('?')[0]
     if (path.includes('#') || route.includes('%') || !path.startsWith('/') ||
-      !(method === 'GET' ? reads.test(route) : method === 'PATCH'
-        ? patches.test(route) : method === 'DELETE'
-        ? route === '/watchlist' : writes.test(route))) throw new PlatformError(404)
+      !(method === 'GET' ? reads.test(route) : method === 'POST'
+        ? writes.test(route) : method === 'DELETE' && route === '/watchlist')) throw new PlatformError(404)
     if (method === 'GET' && options.body !== undefined) throw new PlatformError(422)
     const requiresKey = method === 'POST' && ['/billing/checkout', '/billing/portal', '/research/jobs', '/model-lab/runs'].includes(route)
     if ((requiresKey && !options.idempotencyKey) || (options.idempotencyKey &&
@@ -89,13 +96,15 @@ export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, origi
         const milliseconds = retryAfterMs(raw)
         const retryAfter = milliseconds === null ? null : Math.ceil(milliseconds / 1000)
         let detail: unknown = null
-        if (response.status === 403 || response.status === 409) {
+        if (response.status === 403 || response.status === 409 || route.startsWith('/ai/')) {
           try {
             const body = (await response.json()) as { detail?: unknown }
             detail = isReverificationHint(body) ? { clerk_error: body.clerk_error } : body?.detail ?? null
           } catch { /* the status alone decides */ }
         }
-        throw new PlatformError(response.status, retryAfter, detail)
+        // Asked by a page that was open before the account closed: it leaves, as after any press there.
+        if (baseUrl === 'same-origin' && saysAccountClosing(response.status, { detail })) return goToClosingPage()
+        throw new PlatformError(response.status, retryAfter, detail, asOf(response.headers))
       }
       return response
     }

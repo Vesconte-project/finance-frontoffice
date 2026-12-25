@@ -50,6 +50,14 @@ test('guards that block a keep are one inline warning above the tally, and only 
       await expect(warning.getByRole('link', { name: /^See the guards?$/ })).toHaveAttribute('href', /\?tab=checks(&[^#]*)?#check-/)
     }
   }
+  // The picture fills the warning's height, and the words stand clear of it.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { gap, short } = await page.locator('[data-report-checks] [data-prompt-panel][data-compact]').evaluate((panel) => {
+    const picture = panel.firstElementChild!.getBoundingClientRect()
+    return { gap: panel.lastElementChild!.getBoundingClientRect().left - picture.right, short: panel.clientHeight - picture.height }
+  })
+  expect(gap).toBeGreaterThanOrEqual(12)
+  expect(Math.abs(short)).toBeLessThanOrEqual(1)
   // At least one state had a blocking guard, so the warning and its link were really checked.
   expect(blockedSomewhere).toBeGreaterThan(0)
 })

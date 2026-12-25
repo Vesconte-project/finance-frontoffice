@@ -67,6 +67,8 @@ jobs:
           # useId() and breaks hydration. NEXT_PUBLIC_ is inlined into both, so
           # both agree.
           NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: '1'
+          # Where playwright.config.ts serves the chat's frame: the pages' policy is fixed by the build.
+          ASSISTANT_FRAME_ORIGIN: http://localhost:3102
         run: npm run build
 
       - name: Package production candidate
@@ -88,7 +90,7 @@ jobs:
           retention-days: 14
 
   browser:
-    name: Browser QA (${{ matrix.shard }}/12)
+    name: Browser QA (${{ matrix.shard }}/18)
     needs: prepare
     if: needs.prepare.outputs.browser == 'true'
     runs-on: ubuntu-24.04
@@ -96,7 +98,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Twelve shards keep each under Playwright's 10-minute global timeout.
+        # Eighteen shards keep each under Playwright's 10-minute global timeout.
         # On main 4cd7c16 (1 December 2026) one worker needed 18 minutes in all
         # and the slowest shard 6.6, half of it a benchmark since moved out of CI
         # (docs/qa/browser-qa.md, "CI time budget"). By 2db7259 (5 December) the
@@ -105,11 +107,11 @@ jobs:
         # On PR #231 (7 December) the fifth of six, mostly Model Lab report pages,
         # reached the timeout with 7 tests left, so six became eight.
         # On PR #305 (24 December) two of eight took 10 minutes on runners up to 1.5
-        # times slower than main's, one with 21 tests left. With twelve the slowest
-        # needs about 6 minutes on main's runners, and 9 on one that slow.
+        # times slower than main's, one with 21 tests left, so eight became twelve.
+        # The specs of the assistant and of prepared tests came with eighteen.
         # Shards split by test count, not duration: check the slowest shard
         # before adding a long test.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -209,7 +211,7 @@ jobs:
           PLAYWRIGHT_SERVER_MODE: production
           PLAYWRIGHT_CAPTURE: '1'
           BROWSER_SHARD: ${{ matrix.shard }}
-        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/12"
+        run: npm run qa:browser -- --workers=1 "--shard=${BROWSER_SHARD}/18"
 
       - name: Keep browser report and failure evidence for review
         if: always()

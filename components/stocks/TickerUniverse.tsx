@@ -55,7 +55,7 @@ export default function TickerUniverse({ node }: { node?: string }) {
 
     const flight = adoptFlight(ticker)
     const handoff = flight?.handoff ?? null
-    const universe = flight?.universe ?? createUniverse(ticker, html.clientWidth, window.innerHeight)
+    const universe = flight?.universe ?? createUniverse(ticker, document.body.clientWidth, window.innerHeight)
     // Links the node gains here (the homepage gave it too few) fade in.
     const ownLinksFrom = flight?.ownLinksFrom ?? ensureOwnLinks(universe)
     const plan = flight?.plan ?? planCamera(universe, null)

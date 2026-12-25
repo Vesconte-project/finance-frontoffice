@@ -137,10 +137,8 @@ export const PAGE_SURFACES = {
   '/qa/watchlist': 'preview',
 } as const satisfies SurfaceTable
 
-/** Every local API route, by its address. */
+/** Every route handler, by its address: the local API, and the page that ends the login of the assistant's chat. */
 export const API_SURFACES = {
-  '/api/ai-analyst': 'account',
-  '/api/ai-analyst/feedback': 'account',
   '/api/analytics/event': 'public',
   '/api/atlas': 'public',
   '/api/atlas/companies/[ticker]': 'public',
@@ -172,6 +170,8 @@ export const API_SURFACES = {
   '/api/watchlist': 'account',
   // Called by Stripe with no session; it checks Stripe's own signature.
   '/api/webhooks/stripe': 'public',
+  // Ends the login of the reader's AI: the same page for everyone, with nothing of the reader in it.
+  '/assistant-connect': 'public',
 } as const satisfies SurfaceTable
 
 export type SurfacePath = keyof typeof PAGE_SURFACES | keyof typeof API_SURFACES

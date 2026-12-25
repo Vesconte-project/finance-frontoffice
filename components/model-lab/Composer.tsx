@@ -12,6 +12,11 @@ import StepRail from '@/components/model-lab/frame/StepRail'
 import AvailTag from '@/components/model-lab/frame/AvailTag'
 import Skeleton from '@/components/ui/Skeleton'
 import { AllowanceBar, DuplicatesPanel, FindingList, FindingMark, FindingStatus, PriceBars, QuoteSkeleton, WhatRuns } from '@/components/model-lab/composer/TestQuote'
+import { FoldLine } from '@/components/model-lab/composer/ReviewFold'
+import ReviewSummary from '@/components/model-lab/ReviewSummary'
+import ConfirmRun from '@/components/model-lab/ConfirmRun'
+import ThesisChoice, { useThesisChoice } from '@/components/model-lab/composer/ThesisChoice'
+import ReviewWarnings from '@/components/model-lab/composer/ReviewWarnings'
 import RunPreview from '@/components/model-lab/composer/RunPreview'
 import WaitOver from '@/components/model-lab/composer/WaitOver'
 import ModelSettings from '@/components/model-lab/composer/ModelSettings'
@@ -43,19 +48,20 @@ import {
   type SettingsContext,
   type UniverseState,
 } from '@/components/model-lab/composer/Steps'
-import { hyperBlock, initialHyper, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
+import { hyperBlock, initialHyper, presetSpec, type HyperState, type SettingsCatalogue } from '@/lib/model-lab/settings'
 import { draftSearch, initialSearch, searchBlock, type SearchDraft, type SearchState } from '@/lib/model-lab/search'
-import { HOLDOUT_MONTHS, HOLDOUT_OFFERED, RIGORS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
+import { HOLDOUT_MONTHS, HOLDOUT_OFFERED, RIGORS, RIGOR_WORDS, parseCheckPolicy } from '@/lib/model-lab/check-policy'
 import { Tag } from '@/components/model-lab/ui'
 import { waitText } from '@/components/model-lab/Problem'
 import { cn } from '@/lib/utils'
 import { ModelLabError, type Draft, type ParamValue, type Plan, type Quota, type Quote, type Rigor, type Run } from '@/lib/model-lab/contract'
 import { labFetch, newIdempotencyKey } from '@/lib/model-lab/client'
-import { amountFigure, amountText, keepsIdempotencyKey, listedFindings, refusalAction, refusalStateId, variantsText, type RefusalAction } from '@/lib/model-lab/composer-view'
+import { amountFigure, amountText, listedFindings, refusalAction, refusalStateId, runsOpenWithPro, SENT_BEFORE, submissionAfter, variantsText, type Refusal, type RefusalAction, type Submission } from '@/lib/model-lab/composer-view'
 import { readStageCounts } from '@/lib/model-lab/results'
 import { stageCountsText } from '@/lib/model-lab/set-honesty'
 import { formatDay } from '@/lib/format-date'
 import { stateCopy } from '@/lib/state-copy'
+import { reviewRows } from '@/lib/model-lab/review-summary'
 import { countCombinations } from '@/lib/model-lab/params'
 import { capabilityTag, type Capabilities, type CapabilityJob, type CapabilitySetting } from '@/lib/model-lab/capabilities'
 import {
@@ -69,8 +75,6 @@ import {
   editorSettings,
   familySelectable,
   UNIVERSE_WORDS,
-  initialFamilies,
-  initialValues,
   inlineFindings,
   isChosenKind,
   jobOfDoes,
@@ -80,9 +84,13 @@ import {
   railValues,
   runSize,
   sectionOf,
+  sentenceValues,
   stepIndex,
   stepOfCompared,
+  startOf,
   stepSearch,
+  namedUniverse,
+  universeName,
   trainedFamilies,
   universePhrase,
   whoOfFamilies,
@@ -94,14 +102,9 @@ import { universeWindowKey, type UniverseResolution } from '@/lib/model-lab/univ
 import { ruleListFollower, runAllowed } from '@/lib/model-lab/universe-follow'
 import { describeThesis, type ThesisSentence } from '@/lib/model-lab/thesis-sentence'
 import type { ThesisContext } from '@/lib/model-lab/theses'
+import { ARRIVAL_PATH } from '@/lib/model-lab/draft-link'
 import { labHref, RUN } from '@/lib/model-lab/ia'
 
-/**
- * What the old "Extra checks" toggles sent, now fixed (docs/features/model-lab-checks.md §4): the
- * look-ahead check is a guard, always on; robustness is stress, set by the level;
- * fading is a trigger; scouting is a run kind. The draft keeps its shape.
- */
-const DIAGNOSTICS = { scout: false, decay: true, robust: true, lookahead: true } as const
 const QUOTE_DELAY_MS = 400
 type ResolvedList = Extract<UniverseResolution, { outcome: 'resolved' }>
 /** Quotes kept for this page, by draft: switching the level shows a price already in hand. */
@@ -113,32 +116,44 @@ const START = 'Run test'
 /** The sentence slots a served setting stands behind (setting ids as served). */
 const SLOT_SETTING = { who: 'who', does: 'label', benchmark: 'bench', condition: 'regime' } as const
 
+/**
+ * Where the draft came from. It decides the words and the acts around the draft, never a value in it:
+ * - `blank`: a new thesis, from an idea, a job or nothing;
+ * - `thesis`: another test of an existing thesis (`?thesis=`), or its edit;
+ * - `run`: BE-41 "Test again", the run's whole draft as the platform served it, or its trained model reused;
+ * - `link`: a test prepared outside this page.
+ */
+export type ComposerOrigin =
+  | Readonly<{ kind: 'blank' }>
+  | Readonly<{ kind: 'thesis'; thesisTitle: string | null }>
+  | Readonly<{ kind: 'run'; testId: string; mode: 'again' | 'reuse'; thesisTitle: string | null }>
+  | Readonly<{ kind: 'link' }>
+
 export type ComposerInitial = Readonly<{
-  sentence: ThesisSentence
-  assets: readonly string[]
-  thesisId: string | null
-  /** The earlier run whose trained model is reused; model settings are then fixed. */
-  reuse: Readonly<{ testId: string }> | null
-  mode: 'new' | 'again' | 'edit'
-  /** BE-41 "Test again": the run's whole draft as the platform served it, through `parseDraft`. Every setting starts from it. */
-  settings?: Draft | null
-  /** The run those settings come from. */
-  againOf?: string | null
-  /** ENG-367: the existing thesis's served `context` (what was tried, where the run lands); absent for a new thesis. */
-  context?: ThesisContext | null
-  /** The existing thesis's served title (its statement), as the board names it in the run context. */
-  thesisTitle?: string | null
+  /** The draft on screen before any change: every control starts from it (`composer-steps.ts` `startDraft`). */
+  start: Draft
+  /** The name of the list its stocks came from, for the sentence, while they are the same. */
+  listName?: string | null
+  origin: ComposerOrigin
+  /** ENG-367: the existing thesis's served `context` (what was tried, where the run lands); null for a new thesis. */
+  context: ThesisContext | null
 }>
 
 type ComposerProps = {
   initial: ComposerInitial
   /** The capabilities payload, read on the server: every step, option and tag is drawn from it. */
   capabilities: Capabilities
-  /** Quotes and runs are Pro routes: on Free the composer shows what a run is and where it opens. */
+  /** Which locked settings read as open. Who may run a test is the quota's to say (`runsOpenWithPro`). */
   plan: Plan
   quota: Quota
   /** B4.8: the platform's model settings catalogue; null (not served or unreadable) leaves the section and the draft's `hyper` out. */
   settings?: SettingsCatalogue | null
+  /** Prepared tests are open to the reader (`openFeatures`): Review lists all a test uses. */
+  draftLink?: boolean
+  /** The draft each time a choice changes it, without its thesis; null when it is back at `initial.start`. With it, the name of the list its stocks came from. */
+  onDraft?: (draft: Draft | null, listName: string | null) => void
+  /** A run was started from this draft. */
+  onRun?: () => void
 }
 
 type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
@@ -152,61 +167,79 @@ type QuoteState = 'idle' | 'loading' | 'ready' | 'failed'
  * and Start run) stays beside the steps. The draft sent is today's, unchanged: no key is
  * added (`validate.ts` `parseDraft` rebuilds it key by key).
  */
-export default function Composer({ initial, capabilities, plan, quota, settings = null }: ComposerProps) {
+export default function Composer({ initial, capabilities, plan, quota, settings = null, draftLink = false, onDraft, onRun }: ComposerProps) {
   const router = useRouter()
   const search = useSearchParams()
-  const step = parseStep(search.get('step'))
+  const { start, origin } = initial
+  // A test prepared outside this page opens on Review, is given its thesis there and is confirmed before it runs.
+  const prepared = origin.kind === 'link'
+  const step = parseStep(search.get('step'), prepared ? 'review' : undefined)
   const viewer = useMemo(() => ({ plan }), [plan])
   // The worker runs a list of tickers (`picks`); every universe kind resolves to one.
-  const [picked, setSentence] = useState<ThesisSentence>(() => ({ ...initial.sentence, universe: 'picks' }))
-  const [assets, setAssets] = useState<string[]>([...initial.assets])
-  const [kind, setKind] = useState<UniverseKind>(() => (initial.assets.length > 0 ? kindOfAssets(initial.assets) : 'list'))
+  const [picked, setSentence] = useState<ThesisSentence>(() => ({ ...start.sentence, universe: 'picks' }))
+  const [assets, setAssets] = useState<string[]>([...start.assets])
+  const [kind, setKind] = useState<UniverseKind>(() => (start.assets.length > 0 ? kindOfAssets(start.assets) : 'list'))
   const [ruleRef, setRuleRef] = useState('')
   const [universeState, setUniverseState] = useState<UniverseState>({ phase: 'idle' })
   // A rule list being asked again for a moved period: the one on screen is for the period before.
   const [listUpdating, setListUpdating] = useState(false)
-  const again = initial.settings ?? null
-  const [rigor, setRigor] = useState<Rigor>(again?.rigor ?? 'standard')
-  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => (again ? copyValues(again.values) : initialValues(capabilities)))
-  const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(again ? Object.keys(again.values).filter((id) => (again.values[id]?.length ?? 0) > 1) : []))
-  const [families, setFamilies] = useState<string[]>(() => trainedFamilies(initial.sentence.who, again ? again.families : initialFamilies(capabilities)))
+  // A draft someone already chose whole (an earlier run's, a prepared test's), not a starting point:
+  // its compared values open as such, and its model settings go back as served until changed here.
+  const whole = prepared || (origin.kind === 'run' && origin.mode === 'again')
+  const [rigor, setRigor] = useState<Rigor>(start.rigor)
+  const [values, setValues] = useState<Record<string, ParamValue[]>>(() => copyValues(start.values))
+  const [several, setSeveral] = useState<ReadonlySet<string>>(() => new Set(whole ? Object.keys(start.values).filter((id) => start.values[id].length > 1) : []))
+  // A prepared test always names a family: with none, the reader took the last one off and has yet to choose.
+  const [families, setFamilies] = useState<string[]>(() => (prepared && start.families.length === 0 ? [] : trainedFamilies(start.sentence.who, start.families)))
   // The platform trains on the family of `who` whatever the draft's families say: a family removed here leaves both.
-  const sentence = useMemo<ThesisSentence>(() => ({ ...picked, who: whoOfFamilies(initial.sentence.who, families) }), [picked, initial.sentence.who, families])
-  const [holdout, setHoldout] = useState<number | null>(again?.holdout?.months ?? null)
+  const sentence = useMemo<ThesisSentence>(() => ({ ...picked, who: whoOfFamilies(start.sentence.who, families) }), [picked, start.sentence.who, families])
+  const [holdout, setHoldout] = useState<number | null>(start.holdout?.months ?? null)
   /** ENG-833: the benchmark ticker's symbol; kept while another benchmark is chosen, sent only with `ticker`. */
-  const [benchmarkSymbol, setBenchmarkSymbol] = useState<string | null>(again?.benchmarkSymbol ?? null)
-  const diagnostics = again?.diagnostics ?? DIAGNOSTICS
+  const [benchmarkSymbol, setBenchmarkSymbol] = useState<string | null>(start.benchmarkSymbol ?? null)
   // B4.8: only when the settings catalogue was read; without it the section is left out and nothing is sent.
-  const offered = settings !== null && initial.reuse === null
-  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? (again?.hyper ? { preset: again.hyper.preset, values: again.hyper.values } : again ? { preset: '', values: {} } : initialHyper(settings)) : null))
+  const offered = settings !== null && start.reuseTestId === null
+  const [hyper, setHyper] = useState<HyperState | null>(() => (offered ? startHyper(settings, start, whole) : null))
   // BE-41 "Test again" reuses every setting: the run's own `hyper` (or none) goes back as served,
   // under the run's own catalogue version, until the reader changes a model setting here.
   const [hyperChanged, setHyperChanged] = useState(false)
-  // The run's own settings go back as run even when the catalogue could not be read here.
-  const hyperAsRun = again !== null && !hyperChanged
+  // The draft's own settings go back as served even when the catalogue could not be read here.
+  const hyperAsServed = whole && !hyperChanged
   // ENG-836: "Search settings for me", off until the reader turns it on; a Test again of a searched run starts on.
-  const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, draftSearch(again)))
+  const [searchState, setSearchState] = useState<SearchState>(() => initialSearch(capabilities.search ?? null, draftSearch(start)))
   // The search goes in the draft only when the switch can be used: settings offered, the search served
   // enabled and its setting selectable for this viewer (the same test ModelSettings draws the switch on).
   // A searched run that cannot search now is held (not offered), rather than run without it.
   const searchSetting = capabilities.sections.flatMap((s) => s.settings).find((x) => x.id === 'search') ?? null
   const searchOpen = offered && !!capabilities.search?.enabled && !!searchSetting && capabilityTag(searchSetting.availability, viewer).selectable
-  const held = draftSearch(again) !== null && !searchOpen
+  const held = draftSearch(start) !== null && !searchOpen
 
   const [quote, setQuote] = useState<Quote | null>(null)
   const [quoteState, setQuoteState] = useState<QuoteState>('idle')
   /** The draft the quote and its state on screen are for (ENG-903): any other draft waits for its own. */
   const [quotedDraft, setQuotedDraft] = useState<string | null>(null)
   const [quoteAttempt, setQuoteAttempt] = useState(0)
+  /** Why the last price did not come, and the wait the server asked for before the next one. */
+  const [quoteFailure, setQuoteFailure] = useState<ModelLabError | null>(null)
+  const [quoteWait, setQuoteWait] = useState<Wait | null>(null)
+  const quoteLeft = useSecondsLeft(quoteWait)
+  const quoteHeld = quoteLeft > 0
+  /** The draft and attempt the server asked to wait for: asked again only by Try again. */
+  const heldKey = useRef<string | null>(null)
   /** The three levels' quotes for one draft (`key`: the draft without its level, and the attempt). */
   const [levels, setLevels] = useState<{ key: string; quotes: LevelQuotes } | null>(null)
   const cacheRef = useRef(new Map<string, Promise<Quote>>())
   const [sending, setSending] = useState(false)
-  const [refusal, setRefusal] = useState<ModelLabError | null>(null)
+  /** One run at a time, from the press itself: `sending` draws only on the next render. */
+  const inFlight = useRef(false)
+  /** The draft whose run is being confirmed; another draft asks again. */
+  const [confirming, setConfirming] = useState<string | null>(null)
+  // The question belongs to Review: the browser's Back leaves it answered with nothing.
+  if (confirming !== null && step !== 'review') setConfirming(null)
+  const [refusal, setRefusal] = useState<RefusedRun | null>(null)
   /** The server's requested wait (Retry-After) after a refused run: when it ends (ms since the epoch) and how long it was. */
   const [wait, setWait] = useState<Wait | null>(null)
   const waitLeft = useSecondsLeft(wait)
-  const keyRef = useRef<{ draft: string; key: string } | null>(null)
+  const submissionRef = useRef<Submission | null>(null)
   const runRef = useRef<HTMLButtonElement>(null)
   const stockInputRef = useRef<HTMLInputElement>(null)
   const statusRef = useRef<HTMLParagraphElement>(null)
@@ -217,7 +250,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const [runOpen, setRunOpen] = useState(false)
   const runDetailsId = useId()
   const [checksOpen, setChecksOpen] = useState(false)
+  const [costsOpen, setCostsOpen] = useState(false)
   const checksId = useId()
+  const costsId = useId()
   const [priceOpen, setPriceOpen] = useState(false)
   const priceId = useId()
   const stepHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -229,8 +264,12 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const dialogId = useId()
   const bodyId = useId()
 
-  const reuse = initial.reuse
-  const free = plan === 'free'
+  const reuse = start.reuseTestId
+  const needsPro = runsOpenWithPro(quota)
+  /** The run whose settings these are, for the words that say so. */
+  const againOf = origin.kind === 'run' && origin.mode === 'again' ? origin.testId : null
+  const landing = useThesisChoice(prepared && !needsPro)
+  const thesisId = prepared ? landing.thesisId : start.thesisId
   const noStocks = assets.length === 0
   // finance-backend #207: the latest resolution's research dataset and price spans: the rule's list,
   // or the stocks picked by hand (ENG-827, asked for their spans alone).
@@ -243,7 +282,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const symbolNeeded = sentence.benchmark === 'ticker' && benchmarkSymbol === null
   // With no family chosen there is no draft to send: the platform would train on the family of `who`.
   const familyNeeded = reuse === null && families.length === 0
-  const quoteNeeded = !free && !noStocks && !held && !symbolNeeded && !familyNeeded
+  const quoteNeeded = !needsPro && !noStocks && !held && !symbolNeeded && !familyNeeded
 
   const draft: SearchDraft = useMemo(
     () => ({
@@ -252,37 +291,40 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       rigor,
       // A served setting off for these choices is left out (`appliedValues`): the platform refuses it.
       values: appliedValues(
-        {
-          ...values,
-          horizon: [...sentence.horizons],
-          label: [sentence.does],
-          gain: [...sentence.gains],
-          loss: [...sentence.losses],
-          regime: [sentence.condition],
-          bench: [sentence.benchmark],
-        },
+        { ...values, ...sentenceValues(sentence) },
         capabilities,
         rigor
       ),
       families,
-      diagnostics,
-      reuseTestId: reuse?.testId ?? null,
-      thesisId: initial.mode === 'new' ? null : initial.thesisId,
+      diagnostics: start.diagnostics,
+      reuseTestId: reuse,
+      thesisId,
       // The installed worker requires the key; the backend refuses `true` (K increment 0), so it is never asked.
       registerCandidate: false,
-      ...((HOLDOUT_OFFERED || again?.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
+      ...((HOLDOUT_OFFERED || start.holdout) && holdout !== null ? { holdout: { months: holdout } } : {}),
       ...(sentence.benchmark === 'ticker' && benchmarkSymbol !== null ? { benchmarkSymbol } : {}),
-      ...(hyperAsRun ? withHyper(asRunHyper(again, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
+      ...(hyperAsServed ? withHyper(servedHyper(start, values.model ?? [])) : offered ? withHyper(hyperBlock(settings, hyper, values.model ?? [])) : {}),
       ...withSearch(searchOpen ? searchBlock(capabilities.search ?? null, searchState, hyper, settings, values.model ?? []) : null),
     }),
-    [sentence, assets, rigor, values, capabilities, families, diagnostics, again, reuse, initial.mode, initial.thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsRun, searchState, searchOpen]
+    [sentence, assets, rigor, values, capabilities, families, start, reuse, thesisId, holdout, benchmarkSymbol, offered, settings, hyper, hyperAsServed, searchState, searchOpen]
   )
   const draftJson = JSON.stringify(draft)
+  // The thesis is where the test lands, not part of it.
+  const testJson = JSON.stringify({ ...draft, thesisId: null })
+  const listName = isChosenKind(kind)
+    ? initial.listName && assets.join() === start.assets.join() ? initial.listName : null
+    : universeName(kind, kind === 'sector' || kind === 'country' ? ruleRef.trim() || null : null)
+  const drawn = useRef({ first: testJson, last: testJson })
+  useEffect(() => {
+    if (!onDraft || drawn.current.last === testJson) return
+    drawn.current.last = testJson
+    onDraft(testJson === drawn.current.first ? null : (JSON.parse(testJson) as Draft), listName)
+  }, [testJson, listName, onDraft])
   const windowKey = universeWindowKey(draft)
   const levelsKey = `${quoteAttempt}:${JSON.stringify({ ...draft, rigor: null })}`
 
   useEffect(() => {
-    if (!quoteNeeded) return
+    if (!quoteNeeded || quoteHeld || heldKey.current === `${quoteAttempt}:${draftJson}`) return
     let live = true
     const cache = cacheRef.current
     // One quote per draft and attempt, shared by the price and the level columns; a failure is not kept.
@@ -306,8 +348,14 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
           setQuotedDraft(draftJson)
           setQuoteState('ready')
         },
-        () => {
+        (error: unknown) => {
           if (!live) return
+          const failure = error instanceof ModelLabError ? error : new ModelLabError('upstream')
+          setQuoteFailure(failure)
+          if (draftLink && failure.code === 'rate-limited' && failure.retryAfter !== null && failure.retryAfter > 0) {
+            heldKey.current = `${quoteAttempt}:${draftJson}`
+            setQuoteWait({ at: Date.now() + failure.retryAfter * 1000, seconds: failure.retryAfter })
+          }
           // The quote on screen priced another draft: it must not come back while this one is asked again (ENG-903).
           setQuote(null)
           setQuotedDraft(draftJson)
@@ -328,15 +376,13 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       live = false
       clearTimeout(timer)
     }
-  }, [draftJson, levelsKey, quoteNeeded, quoteAttempt])
+  }, [draftJson, levelsKey, quoteNeeded, quoteAttempt, quoteHeld, draftLink])
 
   // A step change (a click, Back, Forward) lands on the new step's heading, or the control asked for.
-  const firstStep = useRef(true)
+  const stepDrawn = useRef(step)
   useEffect(() => {
-    if (firstStep.current) {
-      firstStep.current = false
-      return
-    }
+    if (stepDrawn.current === step) return
+    stepDrawn.current = step
     const next = focusNext.current
     focusNext.current = null
     requestAnimationFrame(() => (next ? next() : stepHeadingRef.current?.focus()))
@@ -485,6 +531,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     // A compared control already drawn (a sentence blank, this step's setting) takes focus here.
     // Otherwise the stepper has not mounted it: open the step that owns it (the model catalogue's
     // own settings live on Model), then focus once that step has drawn.
+    if (draftLink && costsCompared) setCostsOpen(true)
     const owner = find() ? null : (stepOfCompared(capabilities, draft.values, sentence) ?? (hyper ? 'model' : null))
     if (owner) go(owner, focus)
     else requestAnimationFrame(focus)
@@ -497,6 +544,16 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       if (!input) return
       input.scrollIntoView({ block: 'center', behavior: 'smooth' })
       focusWhenEnabled(input)
+    })
+  }
+
+  /** "Choose", "Choose a thesis": Review, with the thesis choice in view and focused. */
+  function focusThesis() {
+    go('review', () => {
+      const choice = document.querySelector<HTMLElement>('[data-thesis-choice]')
+      const control = choice?.querySelector('select') ?? choice?.querySelector('input')
+      choice?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      control?.focus({ preventScroll: true })
     })
   }
 
@@ -516,18 +573,21 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   }
 
   async function submit() {
-    if (!quote || !canSubmit) return
+    if (!quote || !canSubmit || inFlight.current) return
     // Run waits out the server's Retry-After as the dialog's Try again does.
     if (wait !== null && Date.now() < wait.at) return
-    if (!keyRef.current || keyRef.current.draft !== draftJson) keyRef.current = { draft: draftJson, key: newIdempotencyKey() }
+    const submission = submissionRef.current?.draft === draftJson ? submissionRef.current : { draft: draftJson, key: newIdempotencyKey(), lost: false }
+    submissionRef.current = submission
+    inFlight.current = true
     setSending(true)
     setRefusal(null)
     try {
-      const run = await labFetch<Run>('runs', { method: 'POST', body: draft, idempotencyKey: keyRef.current.key })
+      const run = await labFetch<Run>('runs', { method: 'POST', body: draft, idempotencyKey: submission.key })
+      onRun?.()
       router.push(labHref.run(run.id))
     } catch (error) {
-      const failure = error instanceof ModelLabError ? error : new ModelLabError('upstream')
-      if (!keepsIdempotencyKey(failure.code)) keyRef.current = null
+      let failure: RefusedRun = error instanceof ModelLabError ? error : new ModelLabError('upstream')
+      submissionRef.current = submissionAfter(submission, failure.code)
       // The allowance or the plan changed under the reader: read them again and price
       // the run again, so neither the meter nor the checks offer what was just refused.
       if (failure.code === 'quota' || failure.code === 'forbidden') {
@@ -536,11 +596,37 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         setQuoteState('loading')
         setQuoteAttempt((n) => n + 1)
       }
-      const seconds = refusalAction(failure) === 'retry' ? failure.retryAfter : null
+      // Of what a prepared test names only its thesis can be missing, and the list says whether it is.
+      // After a lost answer it can also be the run itself: the reader looks in the runs, and Run then starts another.
+      if ((prepared || submission.lost) && failure.code === 'not-found' && !(thesisId && (await landing.missing(thesisId)))) {
+        failure = submission.lost ? { code: 'not-found', reason: SENT_BEFORE, retryAfter: null } : new ModelLabError('unavailable')
+        if (submission.lost) submissionRef.current = null
+      }
+      const seconds = refusalAction(failure, prepared) === 'retry' ? failure.retryAfter : null
       setWait(seconds !== null && seconds > 0 ? { at: Date.now() + seconds * 1000, seconds } : null)
       setRefusal(failure)
       setSending(false)
+      inFlight.current = false
     }
+  }
+
+  /** Run: sent at once, or asked first for a prepared test. */
+  function pressRun() {
+    if (!prepared) void submit()
+    else if (canSubmit && !holding) setConfirming(draftJson)
+  }
+
+  /** Review's Edit: the step that holds the setting, or the control itself when Review draws it. */
+  function editChoice(to: ComposerStep, id: string) {
+    if (to !== 'review') return go(to)
+    if (id === 'rigor') setChecksOpen(true)
+    else setCostsOpen(true)
+    go('review', () => {
+      const block = document.querySelector(`[data-composer-step="review"] ${id === 'rigor' ? '[data-check-levels]' : `[data-param="${id}"]`}`)
+      const target = block?.querySelector<HTMLElement>('input, [aria-checked="true"], [aria-pressed="true"]') ?? block?.querySelector<HTMLElement>('button')
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      target?.focus({ preventScroll: true })
+    })
   }
 
   function closeRefusal() {
@@ -549,7 +635,10 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     // line (or the block's heading) that says what it waits for takes it instead. While
     // a retry is being sent Run stays focusable (aria-disabled, "Starting…"), so a retry
     // from the dialog lands on it rather than on a status that still reads "Ready to run".
-    returnRef.current = run && !run.disabled ? run : statusRef.current ?? summaryHeadingRef.current
+    const thesis = landing.made ? null : document.querySelector<HTMLElement>('[data-thesis-choice] select')
+    // In view before it takes focus, clear of the site's header.
+    thesis?.closest('fieldset')?.scrollIntoView({ block: 'center' })
+    returnRef.current = run && !run.disabled ? run : thesis ?? statusRef.current ?? summaryHeadingRef.current
     setRefusal(null)
   }
 
@@ -557,14 +646,16 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     closeRefusal()
     if (action === 'retry') void submit()
     else if (action === 'review') requestAnimationFrame(() => statusRef.current?.focus())
+    else if (action === 'thesis' && step !== 'review') focusThesis()
   }
 
   // ENG-903: from the moment the draft changes, the quote on screen priced another draft. It is not
   // shown (the total, the card prices, the findings) and its state reads loading until this draft's lands.
   const quoteFresh = quotedDraft === draftJson
-  const shownState: QuoteState = !quoteNeeded ? 'idle' : quoteFresh ? quoteState : 'loading'
+  // Inside the server's wait no draft is priced: what is said is the wait, whatever was changed meanwhile.
+  const shownState: QuoteState = !quoteNeeded ? 'idle' : quoteFresh ? quoteState : quoteHeld ? 'failed' : 'loading'
   const blocked = quote?.findings.some((f) => f.severity === 'block') ?? false
-  const canSubmit = runAllowed({ quoteNeeded, quoteReady: shownState === 'ready' && quote !== null, blocked, sending, listUpdating })
+  const canSubmit = runAllowed({ quoteNeeded, quoteReady: shownState === 'ready' && quote !== null && landing.made, blocked, sending, listUpdating })
   // Ready, but inside the server's wait: Run stays focusable and counts down instead of sending.
   const holding = canSubmit && waitLeft > 0
   const shownQuote = quoteNeeded && quoteFresh && quoteState !== 'failed' ? quote : null
@@ -585,6 +676,11 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       ? levels.quotes
       : { quick: null, standard: null, thorough: null }
 
+  // Review's list of what the test uses, against where a new test starts, whatever this one started from.
+  const summary = useMemo(
+    () => (draftLink ? reviewRows({ draft, start: startOf(capabilities, capabilities.start), capabilities, job, settings }) : null),
+    [draftLink, draft, capabilities, job, settings]
+  )
   const chosenFeatures = selectedFeatures(capabilities.features.baseColumns, capabilities.features.families, families, capabilities.features.catalogue)
   const rail = railValues({
     job,
@@ -618,6 +714,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     },
     symbol: { value: benchmarkSymbol, onChange: setBenchmarkSymbol },
   }
+  // On Review of a prepared test the warnings are read in the step, above Run; This run keeps what blocks.
+  const quoted = shownQuote ? listedFindings(shownQuote) : []
+  const warnings = prepared && step === 'review' ? quoted.filter((f) => f.severity !== 'block') : null
   // Phone only: what Details folds away (lg and up always shows it).
   const runFolded = runOpen ? undefined : 'max-lg:hidden'
   // Composer7 "Locked · plan": the luck block served `locked_plan` to this viewer.
@@ -648,6 +747,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const margins = (draft.values.margin ?? []).map(Number)
   // Composer3 "Beats by at least": the served margin, in its slot, only where the benchmark sets the hit (ENG-890).
   const marginSetting = bench?.role === 'defines_target' && targetSettings.margin && settingApplies(targetSettings.margin, choices) ? targetSettings.margin : null
+  const costsCompared = costSettings.some((c) => (draft.values[c.id]?.length ?? 0) > 1)
   const ruleSettings = splitRules(editorSettings(sectionOf(capabilities, 'rules')))
   // Composer5 draws the feature delay among the testing fields; Features keeps the rest.
   const featureSettings = editorSettings(sectionOf(capabilities, 'features')).filter((s) => !TESTING_SETTINGS.includes(s.id))
@@ -655,7 +755,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
   const inRun = new Set([...capabilities.features.baseColumns, ...capabilities.features.families.filter((f) => families.includes(f.id)).flatMap((f) => f.columns)])
   // The same three hues the family chips hold (FV-35), so a row's ring matches its chip.
   const featureHues = screenHues(capabilities.features.families.filter((f) => familySelectable(f.id, f.availability)).map((f) => f.id))
-  const universeText = universePhrase(kind, assets, kind === 'sector' || kind === 'country' ? ruleRef.trim() || null : null)
+  const universeText = listName ? namedUniverse(listName, assets) : universePhrase(kind, assets)
 
   /** Run test: in This run on every step, and in the step's own actions on Review (Composer7); one at a time. */
   function runButton(variant: 'primary' | 'secondary') {
@@ -663,7 +763,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
       <button
         ref={runRef}
         type="button"
-        onClick={submit}
+        onClick={pressRun}
         disabled={!canSubmit && !sending}
         aria-disabled={sending || holding ? true : undefined}
         // While the run is sent, the checks' "Ready to run" no longer describes it.
@@ -685,6 +785,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
         ? chosenAnswer?.outcome === 'unavailable' ? { phase: 'unavailable', availability: chosenAnswer.availability } : { phase: 'answered', spans: chosenList?.priceSpans ?? null }
         : { phase: 'waiting' }
   const pricesRead = pricesOnFileState(spansAnswer, resolved?.priceSpans ?? null, assets, resolved?.dataset?.cutoff ?? null, Number(draft.values.history?.[0] ?? capabilities.limits.historyYears.min))
+  // The thesis this run joins: the one the page opened from, or the one chosen for a prepared test.
+  const context = prepared ? landing.landing?.context ?? null : initial.context
+  const thesisTitle = prepared ? landing.landing?.title ?? null : 'thesisTitle' in origin ? origin.thesisTitle : null
   // ENG-890 U5: what the platform serves this composer; every "Being built" below is a BoardSlot reading it.
   const served = composerServed({
     capabilities,
@@ -692,15 +795,62 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
     describedColumns: chosenFeatures.filter((f) => f.measures !== null).map((f) => f.id),
     priceSpans: pricesRead.state !== 'not-served',
     quote: shownQuote,
-    newThesis: initial.thesisId === null,
-    context: initial.context ?? null,
-    holdout: HOLDOUT_OFFERED || Boolean(again?.holdout),
+    newThesis: thesisId === null,
+    context,
+    holdout: HOLDOUT_OFFERED || Boolean(start.holdout),
     confidence: job ? confidenceRead ?? 'loading' : null,
   })
+
+  /* ---------- Review's blocks: what each holds is the same however Review lays them out ---------- */
+  const costs = costSettings.length > 0 ? (
+    <div className="space-y-3" data-review-costs="">
+      {summary ? null : <h3 className="text-card-title text-content-primary">Costs</h3>}
+      <RoundTrip cost={Number(draft.values.cost?.[0] ?? 0)} slip={Number(draft.values.slip?.[0] ?? 0)} />
+      <SettingsList settings={costSettings} ctx={ctx} split="open" />
+    </div>
+  ) : null
+  const costsText = `${orText((draft.values.cost ?? []).map(String))} + ${orText((draft.values.slip ?? []).map(String))} bps`
+  const price = shownQuote ? (
+    <>
+      <WhatRuns quote={shownQuote} reuse={reuse !== null} />
+      <PriceBars quote={shownQuote} />
+    </>
+  ) : null
+  const runContext = (
+    <RunContext
+      variants={shownQuote ? shownQuote.variants : null}
+      newThesis={thesisId === null}
+      context={context}
+      thesisTitle={thesisTitle}
+      named={draftLink}
+      counted={!draftLink || shownQuote !== null || (!needsPro && noStocks)}
+    />
+  )
+  const checks = (
+    <>
+      {/* Phone: the checks open from one line that names the chosen stress level (FV-35 length). */}
+      <FoldLine label="Checks" value={draftLink ? RIGOR_WORDS[rigor].label : rail.review} phoneOnly open={checksOpen} controls={checksId} onClick={() => setChecksOpen((open) => !open)} data-review-checks-toggle="" />
+      <div id={checksId} className={checksOpen ? undefined : 'max-md:hidden'} data-review-checks="">
+        <ChecksSection
+          rigor={rigor}
+          onRigor={setRigor}
+          policy={shownPolicy}
+          levels={shownLevels}
+          levelTag={(level) => {
+            const option = settingById.get('rigor')?.options?.find((o) => String(o.id) === level)
+            return option ? capabilityTag(option.availability, viewer) : null
+          }}
+          locked={luckLocked}
+        />
+      </div>
+      <InlineFindings findings={findings.filter((f) => f.setting === 'rigor' || f.setting === 'holdout')} viewer={viewer} />
+    </>
+  )
 
   return (
     <ServedProvider value={served}>
     <div className="space-y-6">
+      {prepared ? <p className="text-body-sm text-content-muted" data-composer-prepared="">Prepared outside this page. Check it before you run it.</p> : null}
       <section aria-label="Your thesis" className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-5 py-4 sm:px-7" data-composer-sentence="">
         {reuse ? (
           <div className="space-y-2">
@@ -717,7 +867,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               model: { text: orText((draft.values.model ?? []).map((m) => MODEL_WORD[String(m)] ?? String(m))), onOpen: () => go('model') },
               features: { text: familiesText(families), onOpen: () => go('features') },
               buyAt: { text: `${orText((draft.values.conf ?? []).map((v) => `${v}%`))} sure`, onOpen: () => go('rules') },
-              costs: { text: `${orText((draft.values.cost ?? []).map(String))} + ${orText((draft.values.slip ?? []).map(String))} bps`, onOpen: () => go('review') },
+              costs: { text: costsText, onOpen: () => (draftLink ? editChoice('review', 'cost') : go('review')) },
               compared: { model: (draft.values.model ?? []).length > 1, buyAt: (draft.values.conf ?? []).length > 1, costs: (draft.values.cost ?? []).length + (draft.values.slip ?? []).length > 2 },
             }}
           />
@@ -839,9 +989,9 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <AsTrained />
               ) : (
                 <>
-                  {held ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
+                  {held ? <HeldSettings againOf={againOf} /> : null}
                   {/* The platform takes settings but their catalogue was not read here: the run's own go back as run, said once. */}
-                  {!held && !offered && hyperAsRun && again?.hyper ? (
+                  {!held && !offered && hyperAsServed && start.hyper && againOf ? (
                     <p className="text-body-sm text-content-muted" data-model-as-run="unread">As this run: its own model settings are sent back unchanged. Their list could not be read here, so they can&rsquo;t be changed now.</p>
                   ) : null}
                   {/* Composer5: the model cards, the model's own settings open, how it is tested, the six testing fields, then every other setting. */}
@@ -856,7 +1006,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                         setHyper(next)
                         setHyperChanged(true)
                       }}
-                      asRun={hyperAsRun ? (again?.hyper ? 'own' : 'none') : null}
+                      asRun={hyperAsServed && againOf ? (start.hyper ? 'own' : 'none') : null}
                       search={settingById.get('search') ?? null}
                       searchCapability={capabilities.search ?? null}
                       searchState={searchState}
@@ -876,7 +1026,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                     settings={modelSettings.testing}
                     ctx={ctx}
                     holdout={holdout}
-                    onHoldout={HOLDOUT_OFFERED || again?.holdout ? setHoldout : null}
+                    onHoldout={HOLDOUT_OFFERED || start.holdout ? setHoldout : null}
                     holdoutMonths={HOLDOUT_MONTHS}
                   />
                   </PhoneFold>
@@ -884,75 +1034,62 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 </>
               )
             ) : step === 'review' ? (
-              <>
+              summary ? (
+                /* What the test uses, then what is still to be chosen, then what repeats, each behind its line; last, what the platform warns of. */
+                <>
+                <div className="grid gap-x-8 gap-y-2 md:gap-y-5 xl:grid-cols-2 xl:grid-rows-[auto_1fr]">
+                  <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-1">
+                    {held ? <HeldSettings againOf={againOf} /> : null}
+                    <ReviewSummary rows={summary} stocks={assets} onEdit={editChoice} />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2 md:gap-5 xl:col-start-2 xl:row-span-2 xl:row-start-1" data-review-column="">
+                    {landing.offered ? <ThesisChoice state={landing} /> : null}
+                    {checks}
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2 md:gap-3 xl:col-start-1 xl:row-start-2" data-review-column="">
+                    {costs ? (
+                      <>
+                        <FoldLine label="Costs" value={costsText} figure open={costsOpen} controls={costsId} onClick={() => setCostsOpen((open) => !open)} data-review-fold="" />
+                        <div id={costsId} hidden={!costsOpen}>{costs}</div>
+                      </>
+                    ) : null}
+                    {job || shownQuote ? (
+                      <>
+                        <FoldLine label={needsPro ? 'Report' : 'Price and report'} value={shownQuote ? amountText(shownQuote.total, shownQuote.unit) : null} figure open={priceOpen} controls={priceId} onClick={() => setPriceOpen((open) => !open)} data-review-fold="" />
+                        <div id={priceId} className="space-y-5" hidden={!priceOpen} data-review-quote="">
+                          {price}
+                          <ReportShows job={job} blocks={capabilities.resultBlocks} />
+                        </div>
+                      </>
+                    ) : null}
+                    {landing.made && (!prepared || thesisId === null || landing.landing) ? runContext : null}
+                  </div>
+                </div>
+                {warnings ? <ReviewWarnings findings={warnings} onFix={applyFix} /> : null}
+                </>
+              ) : (
               <div className="grid gap-6 xl:grid-cols-2 xl:gap-8">
               <div className="min-w-0 space-y-6">
-                {held ? <HeldSettings againOf={initial.againOf ?? null} /> : null}
+                {held ? <HeldSettings againOf={againOf} /> : null}
                 <YourChoices steps={steps} onEdit={(key) => go(key)} />
                 {/* Costs and the trading moment sit under the choices, so the two columns end together (FV-35).
                     On a phone the report and the costs open from one "Show N more". */}
-                <PhoneFold count={(job ? 1 : 0) + (costSettings.length > 0 ? 1 : 0)} keepOpen={costSettings.some((c) => (draft.values[c.id]?.length ?? 0) > 1)}>
+                <PhoneFold count={(job ? 1 : 0) + (costs ? 1 : 0)} keepOpen={costsOpen || costsCompared}>
                   <ReportShows job={job} blocks={capabilities.resultBlocks} />
-                  {costSettings.length > 0 ? (
-                    <div className="space-y-3" data-review-costs="">
-                      <h3 className="text-card-title text-content-primary">Costs</h3>
-                      <RoundTrip cost={Number(draft.values.cost?.[0] ?? 0)} slip={Number(draft.values.slip?.[0] ?? 0)} />
-                      <SettingsList settings={costSettings} ctx={ctx} split="open" />
-                    </div>
-                  ) : null}
+                  {costs}
                 </PhoneFold>
                 {shownQuote ? (
-                  <button
-                    type="button"
-                    aria-expanded={priceOpen}
-                    aria-controls={priceId}
-                    onClick={() => setPriceOpen((open) => !open)}
-                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--line)] px-4 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
-                    data-review-quote-toggle=""
-                  >
-                    <span className="font-medium">Price</span>
-                    <span className="font-mono tabular-nums text-content-muted">{priceOpen ? 'Hide' : amountText(shownQuote.total, shownQuote.unit)}</span>
-                  </button>
+                  <>
+                    <FoldLine label="Price" value={amountText(shownQuote.total, shownQuote.unit)} figure phoneOnly open={priceOpen} controls={priceId} onClick={() => setPriceOpen((open) => !open)} data-review-quote-toggle="" />
+                    <div id={priceId} className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && 'max-md:hidden')} data-review-quote="">{price}</div>
+                  </>
                 ) : null}
-                {shownQuote ? (
-                  <div id={priceId} className={cn('grid gap-6 md:grid-cols-2 xl:grid-cols-1', !priceOpen && 'max-md:hidden')} data-review-quote="">
-                    <WhatRuns quote={shownQuote} reuse={reuse !== null} />
-                    <PriceBars quote={shownQuote} />
-                  </div>
-                ) : null}
-                <RunContext variants={shownQuote ? shownQuote.variants : null} newThesis={initial.thesisId === null} context={initial.context ?? null} thesisTitle={initial.thesisTitle ?? null} />
+                {runContext}
               </div>
               {/* Composer7: the checks in the right column, at the board's width. */}
-              <div className="min-w-0 space-y-6">
-                {/* Phone: the checks open from one line that names the chosen stress level (FV-35 length). */}
-                <button
-                  type="button"
-                  aria-expanded={checksOpen}
-                  aria-controls={checksId}
-                  onClick={() => setChecksOpen((open) => !open)}
-                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--line)] px-4 text-sm text-content-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] md:hidden"
-                  data-review-checks-toggle=""
-                >
-                  <span className="font-medium">Checks</span>
-                  <span className="text-content-muted">{checksOpen ? 'Hide' : rail.review}</span>
-                </button>
-                <div id={checksId} className={checksOpen ? undefined : 'max-md:hidden'} data-review-checks="">
-                <ChecksSection
-                  rigor={rigor}
-                  onRigor={setRigor}
-                  policy={shownPolicy}
-                  levels={shownLevels}
-                  levelTag={(level) => {
-                    const option = settingById.get('rigor')?.options?.find((o) => String(o.id) === level)
-                    return option ? capabilityTag(option.availability, viewer) : null
-                  }}
-                  locked={luckLocked}
-                />
-                </div>
-                <InlineFindings findings={findings.filter((f) => f.setting === 'rigor' || f.setting === 'holdout')} viewer={viewer} />
+              <div className="min-w-0 space-y-6">{checks}</div>
               </div>
-              </div>
-              </>
+              )
             ) : step === 'target' ? (
               <>
                 {/* Composer3: classes and the margin on the left; the horizon and what a hit means on the right; a benchmark that sets the hit under it; then the base rate. */}
@@ -1035,7 +1172,7 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 ) : null}
                 <button type="button" onClick={() => go(next)} className={cn(buttonClass({ size: 'md' }), 'max-sm:px-3')}>Next: {sectionOf(capabilities, next)?.label ?? STEP_LABEL[next]}</button>
               </span>
-            ) : !free ? (
+            ) : !needsPro ? (
               // Composer7: on Review, Run test is the step's own last action; This run then keeps Save draft only.
               runButton('primary')
             ) : null}
@@ -1059,18 +1196,18 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               </button>
             </div>
 
-            {!free && shownQuote ? (
+            {!needsPro && shownQuote ? (
               <p className={cn('flex items-baseline gap-2 text-content-primary', shownState === 'loading' && 'opacity-60')} data-composer-total="">
                 <span className="font-mono text-[1.75rem] leading-none tabular-nums">{amountFigure(shownQuote.total)}</span>
                 <span className="text-sm text-content-muted">{shownQuote.total === 1 ? shownQuote.unit.one : shownQuote.unit.many}</span>
               </p>
-            ) : !free && quote && shownState === 'loading' ? (
+            ) : !needsPro && quote && shownState === 'loading' ? (
               // A price was on screen for the draft before: its line keeps its place while this draft's is asked.
               <p className="flex items-baseline gap-2" data-composer-total="loading" aria-hidden="true">
                 <Skeleton className="h-7 w-28" />
               </p>
             ) : null}
-            {free ? (
+            {needsPro ? (
               <>
                 {/* Phone (FV-35 length): one line and its link; the gate itself opens with Details. */}
                 <p className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-content-primary lg:hidden" data-composer-status="pro">
@@ -1104,17 +1241,24 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
                 <button type="button" onClick={focusFamilies} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Add a family</button>
               </p>
             ) : shownState === 'failed' ? (
-              <QuoteFailed onRetry={() => setQuoteAttempt((n) => n + 1)} />
+              <QuoteFailed failure={draftLink ? quoteFailure : null} left={quoteLeft} onRetry={() => setQuoteAttempt((n) => n + 1)} onReview={() => go('review', () => stepHeadingRef.current?.focus())} />
             ) : (
               <div className={cn('space-y-3', (shownState === 'loading' || listUpdating) && shownQuote && 'opacity-60')} aria-busy={shownState !== 'ready' || listUpdating}>
                 {shownQuote ? (
                   <div className="space-y-3" aria-live="polite">
-                    <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
+                    {landing.made || blocked ? (
+                      <FindingStatus findings={shownQuote.findings} statusRef={statusRef} id={statusId} />
+                    ) : (
+                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-content-primary" ref={statusRef} tabIndex={-1} id={statusId} data-composer-status="thesis-needed">
+                        Thesis not chosen
+                        <button type="button" onClick={focusThesis} className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'ml-auto')}>Choose</button>
+                      </p>
+                    )}
                     <p className={cn('font-mono text-caption tabular-nums text-content-primary', runFolded)} data-composer-variants="">{quoteCountText(shownQuote)}</p>
                     <DuplicatesPanel quote={shownQuote} onChange={focusCompared} />
                     {/* A blocking finding stays in view with its fix; its detail and the notes fold into Details on a phone (FV-35). */}
                     <div className={shownQuote.findings.some((f) => f.severity === 'block') ? undefined : runFolded}>
-                      <FindingList findings={listedFindings(shownQuote)} onFix={applyFix} fold={runFolded} />
+                      <FindingList findings={warnings ? quoted.filter((f) => f.severity === 'block') : quoted} onFix={applyFix} fold={runFolded} />
                     </div>
                   </div>
                 ) : (
@@ -1136,20 +1280,23 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
               </dl>
             </div>
 
-            {free ? null : (
+            {needsPro ? null : (
+              <SpendFold folded={draftLink && (step === 'review' || prepared) ? runFolded : null}>
               <div className="space-y-4 border-t border-[var(--line)] pt-4" data-composer-spend="">
                 {/* The balance sits where it is spent, right above Run (FV-29). On a phone it opens with Details. */}
                 <div className={runFolded}>
                   <AllowanceBar quota={quota} total={shownQuote ? shownQuote.total : null} />
                 </div>
-                <div className={cn('flex items-center gap-3', step === 'review' ? 'justify-end' : 'justify-between')}>
-                {step === 'review' ? null : runButton('secondary')}
+                <div className={cn('flex items-center gap-3', step === 'review' || prepared ? 'justify-end' : 'justify-between')}>
+                {/* A prepared test runs from Review alone, where all it uses is read. */}
+                {step === 'review' || prepared ? null : runButton('secondary')}
                 {/* No drafts route is served: the control stays in place, off, with its reason (builder §4). */}
                 <button type="button" aria-disabled="true" title="Saving drafts is being built" className="min-h-11 cursor-not-allowed font-mono text-caption text-content-muted" data-composer-save-draft="">
                   Save draft
                 </button>
                 </div>
               </div>
+              </SpendFold>
             )}
             <p className="text-caption text-content-muted">Past prices. Not a forecast.</p>
           </Card>
@@ -1157,10 +1304,25 @@ export default function Composer({ initial, capabilities, plan, quota, settings 
 
       </div>
 
+      {prepared && shownQuote ? (
+        <ConfirmRun
+          open={confirming !== null && confirming === draftJson}
+          quote={shownQuote}
+          quota={quota}
+          returnFocusRef={runRef}
+          onClose={() => setConfirming(null)}
+          onConfirm={() => {
+            setConfirming(null)
+            void submit()
+          }}
+        />
+      ) : null}
       <RefusalDialog
         refusal={refusal}
+        prepared={prepared}
         waitLeft={waitLeft}
         periodEnd={quota.periodEndsAt}
+        signInBack={prepared ? ARRIVAL_PATH : labHref.newThesis()}
         id={dialogId}
         returnFocusRef={returnRef}
         onClose={closeRefusal}
@@ -1232,6 +1394,11 @@ function labelOf(options: readonly { id: string | number; label: string | null }
   return options?.find((o) => String(o.id) === id)?.label ?? id
 }
 
+/** Without a Run button in it, the spend block has nothing left to show on a phone until Details opens. */
+function SpendFold({ folded, children }: { folded: string | null | undefined; children: React.ReactNode }) {
+  return folded === null ? children : <div className={folded}>{children}</div>
+}
+
 /** A reused trained model: its features and model stay as trained. */
 function AsTrained() {
   return <p className="text-body-sm text-content-muted" data-as-trained="">As trained in the earlier {RUN.one}. Rules and trading can still change.</p>
@@ -1256,13 +1423,20 @@ function YourChoices({ steps, onEdit }: { steps: readonly { key: ComposerStep; l
   )
 }
 
+/** The model settings on screen first: the draft's own, or the catalogue's default for a new test. A whole draft without any has no preset. */
+function startHyper(settings: SettingsCatalogue, start: Draft, whole: boolean): HyperState {
+  const own = start.hyper
+  if (own && (whole || presetSpec(settings, own.preset))) return { preset: own.preset, values: own.values }
+  return whole ? { preset: '', values: {} } : initialHyper(settings)
+}
+
 /**
- * The run's own `hyper`, as served (BE-41): its catalogue version, preset and values, kept for
+ * The draft's own `hyper`, as served (BE-41): its catalogue version, preset and values, kept for
  * the models the draft still runs (the platform refuses settings of a model it does not run).
- * Null when the run had none: a draft without `hyper` is the library-default job.
+ * Null when it had none: a draft without `hyper` is the library-default job.
  */
-function asRunHyper(again: Draft | null, models: readonly ParamValue[]): ReturnType<typeof hyperBlock> {
-  const block = again?.hyper
+function servedHyper(start: Draft, models: readonly ParamValue[]): ReturnType<typeof hyperBlock> {
+  const block = start.hyper
   if (!block) return null
   const runs = new Set(models.map(String))
   const values = Object.fromEntries(Object.entries(block.values).filter(([key]) => runs.has(key.split('.')[0])))
@@ -1278,7 +1452,7 @@ function withSearch(block: ReturnType<typeof searchBlock>): Pick<SearchDraft, 's
   return block ? { search: block } : {}
 }
 
-/** On Free: the run block a Pro reader sees, made up and blurred, under the prompt that opens it. */
+/** Where Pro opens the run: the run block a Pro reader sees, made up and blurred, under the prompt that opens it. */
 function ProGate() {
   const copy = stateCopy('lab.composer.pro')
   return (
@@ -1309,15 +1483,36 @@ function HeldSettings({ againOf }: { againOf: string | null }) {
         {HELD_TITLE}
       </p>
       <p className="text-body-sm text-content-muted">
-        Test again reuses every setting. The model settings this run used aren&rsquo;t taken right now, so running it would train a different model. It can run once they are.
+        {againOf
+          ? 'Test again reuses every setting. The model settings this run used aren’t taken right now, so running it would train a different model. It can run once they are.'
+          : 'The model settings in this test aren’t taken right now. It can run once they are.'}
       </p>
       {againOf ? <Link href={labHref.run(againOf)} className="inline-block text-sm text-content-primary underline underline-offset-4">Open the run</Link> : null}
     </div>
   )
 }
 
-function QuoteFailed({ onRetry }: { onRetry: () => void }) {
-  const copy = stateCopy('lab.composer.quote.failed')
+/** In the price's place: why there is none (`failure`, null for the one sentence of every day), and the way on. */
+function QuoteFailed({ failure, left, onRetry, onReview }: { failure: ModelLabError | null; left: number; onRetry: () => void; onReview: () => void }) {
+  const refused = failure?.code === 'invalid' || failure?.code === 'conflict'
+  const copy = failure?.code === 'rate-limited'
+    ? stateCopy('lab.composer.quote.rate-limited', { wait: waitText(failure.retryAfter) })
+    : stateCopy(refused ? 'lab.composer.quote.other-choice' : 'lab.composer.quote.failed')
+  if (failure?.code === 'rate-limited') {
+    return (
+      <>
+        <PromptPanel
+          surface={copy.surface}
+          status={copy.status}
+          statusLabel={copy.statusLabel}
+          title={copy.title}
+          description={copy.description}
+          actions={<WaitButton left={left} label={copy.primary} className={buttonClass({ size: 'sm' })} onPress={onRetry} />}
+        />
+        <WaitOver left={left} />
+      </>
+    )
+  }
   return (
     <PromptPanel
       surface={copy.surface}
@@ -1325,8 +1520,28 @@ function QuoteFailed({ onRetry }: { onRetry: () => void }) {
       statusLabel={copy.statusLabel}
       title={copy.title}
       description={copy.description}
-      actions={<button type="button" onClick={onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
+      actions={<button type="button" onClick={refused ? onReview : onRetry} className={buttonClass({ size: 'sm' })}>{copy.primary}</button>}
     />
+  )
+}
+
+/** Try again after the server asked for a wait (Retry-After): off, and says how long, until it is over. It stays focusable. */
+function WaitButton({ left, label, className, onPress, ref }: { left: number; label: string; className: string; onPress: () => void; ref?: React.Ref<HTMLButtonElement> }) {
+  const waiting = left > 0
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-disabled={waiting ? true : undefined}
+      data-wait={waiting ? left : undefined}
+      onClick={() => {
+        if (!waiting) onPress()
+      }}
+      className={cn(className, 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60')}
+    >
+      {label}
+      {waiting ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(left)}</span> : null}
+    </button>
   )
 }
 
@@ -1334,8 +1549,11 @@ const ACTION_HREF: Readonly<Partial<Record<RefusalAction, string>>> = {
   plans: '/pricing',
   plan: '/account/plan',
   theses: labHref.home(),
-  'sign-in': `/sign-in?redirect_url=${encodeURIComponent(labHref.newThesis())}`,
+  runs: labHref.runs(),
 }
+
+/** Why a run did not start, with the wait the server asks for. */
+type RefusedRun = Refusal & Readonly<{ retryAfter: number | null }>
 
 type Wait = Readonly<{ at: number; seconds: number }>
 
@@ -1369,17 +1587,23 @@ function useSecondsLeft(wait: Wait | null): number {
 /** Right after Run: why the run was refused, that nothing was charged, and one way on. */
 function RefusalDialog({
   refusal,
+  prepared,
   waitLeft,
   periodEnd,
+  signInBack,
   id,
   returnFocusRef,
   onClose,
   onAction,
 }: {
-  refusal: ModelLabError | null
+  refusal: RefusedRun | null
+  /** The thesis of a prepared test is chosen on the page behind. */
+  prepared: boolean
   /** Seconds left of the server's wait (Retry-After); 0 when there is none. */
   waitLeft: number
   periodEnd: string | null
+  /** Where a reader whose session ended comes back to. */
+  signInBack: string
   id: string
   returnFocusRef: React.RefObject<HTMLElement | null>
   onClose: () => void
@@ -1387,16 +1611,14 @@ function RefusalDialog({
 }) {
   const primaryRef = useRef<HTMLElement>(null)
   const renews = formatDay(periodEnd)
-  const shown = refusal ?? new ModelLabError('upstream')
-  const copy = stateCopy(refusalStateId(shown, renews), {
+  const shown: RefusedRun = refusal ?? new ModelLabError('upstream')
+  const copy = stateCopy(refusalStateId(shown, renews, prepared), {
     wait: shown.code === 'quota' ? `on ${renews ?? ''}` : waitText(shown.retryAfter),
   })
-  const action = refusalAction(shown)
-  const href = ACTION_HREF[action]
-  // The server asked for a wait (Retry-After): Try again stays off, and says how long, until it is over.
-  // It stays focusable (aria-disabled), so the dialog still opens on it.
+  const action = refusalAction(shown, prepared)
+  const href = action === 'sign-in' ? `/sign-in?redirect_url=${encodeURIComponent(signInBack)}` : ACTION_HREF[action]
+  // Try again stays focusable through the wait, so the dialog still opens on it.
   const left = action === 'retry' ? waitLeft : 0
-  const waiting = left > 0
   return (
     <Dialog
       open={refusal !== null}
@@ -1419,19 +1641,7 @@ function RefusalDialog({
           href ? (
             <Link ref={primaryRef as React.RefObject<HTMLAnchorElement>} href={href} className={buttonClass()}>{copy.primary}</Link>
           ) : (
-            <button
-              ref={primaryRef as React.RefObject<HTMLButtonElement>}
-              type="button"
-              aria-disabled={waiting ? true : undefined}
-              data-wait={waiting ? left : undefined}
-              onClick={() => {
-                if (!waiting) onAction(action)
-              }}
-              className={cn(buttonClass(), 'aria-disabled:cursor-not-allowed aria-disabled:opacity-60')}
-            >
-              {copy.primary}
-              {waiting ? <span aria-hidden="true" className="font-mono tabular-nums">&nbsp;· {clockText(left)}</span> : null}
-            </button>
+            <WaitButton ref={primaryRef as React.RefObject<HTMLButtonElement>} left={left} label={copy.primary} className={buttonClass()} onPress={() => onAction(action)} />
           )
         }
       />

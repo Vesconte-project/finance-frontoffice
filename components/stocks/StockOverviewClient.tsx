@@ -758,8 +758,8 @@ export default function StockOverviewClient({
     <div className={styles.page}>
       <section className={styles.overviewLead}>
         <div className={cn(styles.heroBody, !scorecard && styles.heroBodyWhole)}>
-          <div className={styles.heroChartColumn}>
-            <h2 className="sr-only">Quick Read</h2>
+          <div id="price" className={styles.heroChartColumn}>
+            <h2 id="price-label" className="sr-only">Quick Read</h2>
             <p className={styles.chartStatus}>{ADJUSTED_PRICE_LABEL}</p>
             <div className={styles.heroChartWrap}>
               <HeroPriceChart
@@ -848,7 +848,7 @@ export default function StockOverviewClient({
           </div>
 
           {scorecard ? (
-            <aside className={styles.snapshotEditorial} aria-label="Research score and readings" data-overview-grade="">
+            <aside className={styles.snapshotEditorial} aria-label="Research score and readings" data-overview-grade="" data-page-room-part="">
               {isFund ? (
                 // A fund is not scored on company measures: no score, no disc, and no
                 // company dimensions presented as a fund's grade.

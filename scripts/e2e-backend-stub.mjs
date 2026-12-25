@@ -7,8 +7,8 @@
  * ranking (or, with E2E_STUB_PICKS=ranked, a gated one), the free weekly ranking
  * (E2E_STUB_WEEKLY=empty or down for its other states), about 640 invented companies with
  * their figures (E2E_STUB_COMPANIES=five, six, down or limit), synthetic ticker pages,
- * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW)
- * and a synthetic public calendar.
+ * a company page over its limit (QALIMIT), a failing converted summary (QAS in KRW),
+ * a synthetic public calendar, and the AI tools and connections.
  * Browser QA needs no external backend infrastructure or credentials.
  *
  * Every other path answers 503, which is what the app already sees when no
@@ -38,6 +38,7 @@ import {
   weeksFixture,
 } from '../e2e/fixtures/market-atlas-pro.mjs'
 import { withManyRegions } from '../e2e/fixtures/atlas-many-regions.mjs'
+import { aiConnectionsFixture, aiRefusal, aiToolAnswer, aiToolsFixture } from '../e2e/fixtures/ai-access.mjs'
 import { calendarFails, calendarFixture } from '../e2e/fixtures/calendar.mjs'
 import { canaryRankingFixture } from '../e2e/fixtures/picks-canary.mjs'
 import { weeklyRankingFixture } from '../e2e/fixtures/picks-weekly.mjs'
@@ -194,7 +195,7 @@ function accountAccess(accountId, key) {
 const removals = createRemovals('off', { kinds: ['account', ...THINGS] })
 
 /** The backend's session routes: closed with the account. Every other read answers as to a visitor then. */
-const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
+const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/
 
 async function readJson(request) {
   const chunks = []
@@ -314,6 +315,62 @@ function handlePersonal(request, response, url, path) {
   return send(response, 405, { detail: 'method_not_allowed' }), true
 }
 
+// The AI tools and connections (e2e/fixtures/ai-access.mjs), for a request with a session.
+// `POST /__qa/ai?scenario=` picks `on` (tools answer, one connection in each state), `off`
+// (tools stopped, connections still served), `closed`
+// (closed to the account, blocking apart), `empty` (no connection), `stuck` (block and allow
+// fail) or `down` (every read fails); choosing one also puts the connections back.
+const AI_SCENARIOS = ['on', 'off', 'closed', 'empty', 'stuck', 'down']
+let aiScenario = 'on'
+let aiConnections = aiConnectionsFixture()
+
+async function handleAi(request, response, url, path) {
+  if (path === '/__qa/ai') {
+    const scenario = url.searchParams.get('scenario')
+    if (request.method !== 'POST' || !AI_SCENARIOS.includes(scenario)) return send(response, 422, { detail: 'unknown scenario' })
+    aiScenario = scenario
+    aiConnections = scenario === 'empty' ? [] : aiConnectionsFixture()
+    return send(response, 200, { scenario })
+  }
+  const answer = ({ status, body, retryAfter }) => {
+    if (retryAfter) response.setHeader('retry-after', String(retryAfter))
+    send(response, status, body)
+  }
+  if (!request.headers.authorization) return send(response, 401, { detail: 'Invalid user session' })
+  // The features are closed to this account; blocking a connection is never closed.
+  if (aiScenario === 'closed' && !path.endsWith('/block')) return send(response, 404, { detail: 'Not Found' })
+  if (aiScenario === 'off' && path.startsWith('/v1/ai/tools')) return answer(aiRefusal('ai_access_unavailable', 300))
+  if (aiScenario === 'down') return answer(aiRefusal('ai_access_unavailable'))
+  if (path === '/v1/ai/tools' && request.method === 'GET') return send(response, 200, aiToolsFixture())
+  if (path === '/v1/ai/connections' && request.method === 'GET') return send(response, 200, { connections: aiConnections })
+  const change = path.match(/^\/v1\/ai\/connections\/([^/]+)\/(block|allow)$/)
+  if (change && request.method === 'POST') {
+    const found = aiConnections.find((item) => item.id === change[1])
+    if (!found) return answer(aiRefusal('connection_not_found'))
+    if (aiScenario === 'stuck') return answer(aiRefusal('internal_error'))
+    const status = change[2] === 'block' ? 'blocked' : 'active'
+    Object.assign(found, { status, blockedBy: status === 'blocked' ? 'user' : null })
+    return send(response, 200, { status })
+  }
+  const tool = path.match(/^\/v1\/ai\/tools\/([^/]+)$/)
+  if (tool && request.method === 'POST') {
+    let raw = ''
+    for await (const chunk of request) raw += chunk
+    let input = null
+    try { input = JSON.parse(raw) } catch { /* refused as invalid arguments */ }
+    return answer(aiToolAnswer(decodeURIComponent(tool[1]), input, searchRows()))
+  }
+  send(response, 405, { detail: 'method_not_allowed' })
+}
+
+/** Every row of the search list: the page's search and the AI's read the same one. */
+const searchRows = () => [
+  ...instrumentIndexFixture().items,
+  ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })),
+  ...instrumentFundRows(),
+  ...instrumentIndicatorRows(),
+]
+
 // Reads per ticker, for request budgets (`GET /__qa/calls?ticker=QAQ` returns and clears that
 // ticker's), as scripts/qa-ticker-backend.mjs keeps them. Per ticker, so parallel specs do not mix.
 const tickerCalls = new Map()
@@ -341,6 +398,7 @@ const server = createServer((request, response) => {
   }
 
   if (handleRemovals(request, response, url, path)) return
+  if (path === '/__qa/ai' || path.startsWith('/v1/ai/')) return void handleAi(request, response, url, path)
   if (handlePersonal(request, response, url, path)) return
 
   // A watched company's scorecard (e2e/fixtures/personal.mjs); other symbols stay unavailable.
@@ -375,8 +433,7 @@ const server = createServer((request, response) => {
   // Every page renders the header search, which loads this once. Serving it
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/instruments/index') {
-    const index = instrumentIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows()] })
+    send(response, 200, { ...instrumentIndexFixture(), items: searchRows() })
     return
   }
 

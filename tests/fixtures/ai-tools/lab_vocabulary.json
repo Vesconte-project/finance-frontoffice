@@ -1,0 +1,101 @@
+{
+  "tool": "lab_vocabulary",
+  "reference": "ai_test0001",
+  "asOf": "2026-12-22",
+  "data": {
+    "topic": "target",
+    "about": "What counts as success, over how long and against what.",
+    "settings": [
+      {
+        "name": "days",
+        "label": "Trading days ahead",
+        "meaning": "Trading days ahead: a week is 5, a month 20, a quarter 63. It is what the model learns to predict, not when the test sells.",
+        "unit": "days",
+        "min": 1,
+        "max": 120,
+        "whole_number": true
+      },
+      {
+        "name": "gains",
+        "label": "Gain to predict",
+        "meaning": "The rise the model learns to expect before the loss. It is what the model learns to predict, not when the test sells.",
+        "unit": "%",
+        "min": 1,
+        "max": 50,
+        "only_when": "outcome is barrier"
+      },
+      {
+        "name": "losses",
+        "label": "Loss it must come before",
+        "meaning": "The fall that must not come first, as a positive number. It is what the model learns to predict, not when the test sells.",
+        "unit": "%",
+        "min": 1,
+        "max": 50,
+        "only_when": "outcome is barrier"
+      },
+      {
+        "name": "beat_by_points",
+        "label": "Beats by at least",
+        "meaning": "Percentage points above the benchmark that count as beating it.",
+        "unit": "%",
+        "min": 0,
+        "max": 5,
+        "step": 0.25,
+        "default": 0,
+        "only_when": "outcome is outperform"
+      },
+      {
+        "name": "benchmark",
+        "label": "Benchmark",
+        "meaning": "market is SPY, big-tech is QQQ, total-market is VTI, small-caps is IWM.",
+        "default": "market",
+        "options": [
+          {
+            "id": "market",
+            "label": "The market"
+          },
+          {
+            "id": "big-tech",
+            "label": "Big tech"
+          },
+          {
+            "id": "total-market",
+            "label": "The total market"
+          },
+          {
+            "id": "small-caps",
+            "label": "Small caps"
+          },
+          {
+            "id": "cash",
+            "label": "Cash"
+          },
+          {
+            "id": "ticker",
+            "label": "A ticker"
+          }
+        ],
+        "closed": [
+          {
+            "id": "peers",
+            "reason": "A benchmark made of several stocks is not available yet."
+          }
+        ]
+      },
+      {
+        "name": "benchmark_symbol",
+        "label": "Benchmark ticker",
+        "only_when": "benchmark is ticker"
+      }
+    ],
+    "limits": [
+      "benchmark: Beating cash needs an interest rate the data does not have yet.",
+      "beat_by_points: Ridge predicts a return, so a margin does not change what it learns.",
+      "Every extra value multiplies the tests; one preparation names at most 8."
+    ]
+  },
+  "withheld": [],
+  "notice": "What the Model Lab can test today. General information, not advice.",
+  "truncated": false,
+  "omitted": []
+}

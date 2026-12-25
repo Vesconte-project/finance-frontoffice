@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { ClerkProvider } from '@clerk/nextjs'
 import AnalyticsProvider from '@/components/analytics/AnalyticsProvider'
-import OptionalSessionReplay from '@/components/analytics/OptionalSessionReplay'
 import SiteChromeMotion from '@/components/marketing/SiteChromeMotion'
 import { ScrollRuntimeProvider } from '@/components/motion/ScrollRuntime'
 import TabTitleWhileLoading from '@/components/TabTitleWhileLoading'
+import RestoredPage from '@/components/arrival/RestoredPage'
 import ConditionalFooter from '@/components/ConditionalFooter'
 import SiteFooter from '@/components/SiteFooter'
 import ThemeSync from '@/components/theme/ThemeSync'
@@ -70,10 +70,10 @@ export default function RootLayout({
         <ThemeSync />
         <ClerkProvider appearance={clerkAppearance}>
           <ScrollRuntimeProvider defaultProfile="standard">
+            <RestoredPage />
             <SiteChromeMotion />
             <TabTitleWhileLoading />
             <AnalyticsProvider />
-            <OptionalSessionReplay />
             {children}
             <ConditionalFooter>
               <SiteFooter />

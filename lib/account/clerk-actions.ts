@@ -51,6 +51,10 @@ export type AccountService = Readonly<{
   showDevices(devices: Read<readonly AccountDevice[]>): void
   /** Reads again what the server reads: the plan, the watchlist and how the account is deleted. */
   readServer(): void
+  /** What is done to the AI apps, which Clerk knows nothing of (`ai-apps.ts`). */
+  apps: Pick<AccountActions, 'blockConnection' | 'allowConnection' | 'retryAi'>
+  /** Takes the key of the reader's AI out of this browser. */
+  forgetKey: () => Promise<void>
   /** Whether Google can be linked, and the way to its page and back. */
   google: Readonly<{ open: boolean; back(): string; go(url: string): void }>
   deletion: Readonly<{
@@ -286,9 +290,6 @@ export function clerkAccount(service: AccountService): ClerkAccount {
     return result
   }
 
-  /** Nothing in production reaches these: `ai` is `being-built`, with no field and no list. */
-  const notBuilt = async (): Promise<ActionResult> => FAILED
-
   const actions: AccountActions = {
     saveName: ({ firstName, lastName }) => change(() => current().update({ firstName: firstName.trim(), lastName: lastName.trim() }), 'name'),
     savePhoto: (file) => change(() => current().setProfileImage({ file }), 'photo'),
@@ -322,14 +323,15 @@ export function clerkAccount(service: AccountService): ClerkAccount {
     retryPlan: () => service.readServer(),
     retryWatchlist: () => service.readServer(),
     retryDeletion: () => service.readServer(),
-    retryAi: () => {},
 
     signOut: () => signOut(service),
 
-    blockConnection: notBuilt,
-    allowConnection: notBuilt,
-    saveKey: notBuilt,
-    removeKey: notBuilt,
+    ...service.apps,
+    // It is this browser's to forget: no server is asked.
+    disconnectKey: async () => {
+      await service.forgetKey()
+      return OK
+    },
 
     deleteAccount,
   }

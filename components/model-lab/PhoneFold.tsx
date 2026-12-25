@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { FOLD_OPEN_EVENT } from './results/Fold'
+import { FOLD_OPEN_EVENT } from '@/components/arrival/arrival'
+import { pageIsRestored } from '@/components/arrival/RestoredPage'
 import { cn } from '@/lib/utils'
 
 /*
@@ -22,7 +23,8 @@ const LINE = 'flex min-h-11 w-full cursor-pointer items-center justify-between g
  * keeps the summary while open (no "Hide"), with a chevron. The summary is drawn for the eye and
  * said in `keep.words` for assistive technology, so the button's name is the title and the words.
  * The line also opens when an address points inside it (a tally stat, a link to a check, a fold
- * event from `HashTarget`), then brings that row into view and gives its link focus. `heading`
+ * event from `HashArrival`), then brings that row into view (unless the browser restores the
+ * page) and gives its link focus. `heading`
  * wraps the button in a heading (the APG accordion pattern).
  */
 export function PhoneLine({ label, summary, children, className, data, keep, bodyClassName }: {
@@ -50,7 +52,7 @@ export function PhoneLine({ label, summary, children, className, data, keep, bod
       // Once the line has opened, the row is placed below the sticky header (its scroll-margin) and its link takes focus.
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0
-        window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - margin), behavior: 'instant' })
+        if (!pageIsRestored()) window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - margin), behavior: 'instant' })
         const link = target.matches('a, button') ? target : target.querySelector<HTMLElement>('a, button')
         link?.focus({ preventScroll: true })
       }))

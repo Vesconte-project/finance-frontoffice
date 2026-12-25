@@ -549,15 +549,17 @@ function TestingFieldsServed({ settings, ctx, holdout, onHoldout, holdoutMonths 
 
 /* ---------- step 4: the feature families ---------- */
 
+/** A chosen family is always a button, one that cannot be picked today included: the run would train on it, so it can be taken off. */
 export function FamiliesPicker({ capabilities, families, onChange, viewer }: { capabilities: Capabilities; families: readonly string[]; onChange: (next: string[]) => void; viewer: Viewer }) {
   const served = capabilities.features.families
   // At most three family hues on the screen (FV-35): the first three pickable families, in served order.
   const held = screenHues(served.filter((f) => familySelectable(f.id, f.availability)).map((f) => f.id))
-  const pickable = served.filter((f) => familySelectable(f.id, f.availability))
+  const listed = (f: (typeof served)[number]) => familySelectable(f.id, f.availability) || families.includes(f.id)
+  const pickable = served.filter(listed)
   // Composer4: the families that cannot run share one dashed chip per tag ("Value, Growth · Needs data").
   const closed = new Map<string, { tag: Availability; ids: string[] }>()
   for (const family of served) {
-    if (familySelectable(family.id, family.availability)) continue
+    if (listed(family)) continue
     const tag = tagOf(family.availability, viewer)
     const group = closed.get(tag.tag) ?? { tag, ids: [] }
     group.ids.push(family.id)

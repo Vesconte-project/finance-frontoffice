@@ -21,6 +21,8 @@
 /* ---- Next results: a compact card at the top of the timeline's side column ---- */
 
 .next {
+  /* A phone's company header is taller than the site's. */
+  scroll-margin-top: calc(var(--ticker-header-offset, 72px) + 3.5rem);
   display: grid;
   gap: 0.35rem;
   padding: 1rem 1.15rem;

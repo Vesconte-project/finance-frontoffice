@@ -1,0 +1,68 @@
+{
+  "tool": "prepare_lab_test",
+  "reference": "ai_test0001",
+  "asOf": "2026-12-22",
+  "data": {
+    "status": "ready",
+    "url": "https://vesconte.com/lab/new#v=1&r=067c9373&outcome=barrier&stocks=ACME,GLOB,SPY,QQQ,BRK-B,%5EIDX,0700.HK&days=20&measures=Momentum&benchmark=ticker&benchmark_symbol=XLK&gains=10&losses=5&set.confidence_percent=55,60&model.gbm.max_depth=3&c=89ef84",
+    "test": {
+      "tests": "2 tests. Each trains a model on momentum measures of 7 stocks to predict which will gain 10% before losing 5% within 20 trading days, and checks how following it would have done in the past, after trading costs, next to XLK.",
+      "trades": "Holds a stock only on days when the model is at least 55% or 60% sure of the gain before the loss; it does not sell because the gain or the loss was reached. It does not sell after 20 days: that is only how far ahead the model predicts.",
+      "time": "If prices go back 3 years, about the first 17 months only teach the model and the result covers about 19 months after them. Less history shortens the result.",
+      "count": 2,
+      "uses": [
+        {
+          "setting": "confidence_percent",
+          "text": "How sure before acting: 55% or 60%",
+          "from": "you"
+        },
+        {
+          "setting": "gbm.max_depth",
+          "text": "Gradient boosting, Maximum depth: 3",
+          "from": "you"
+        },
+        {
+          "setting": "model",
+          "text": "Model: Gradient boosting",
+          "from": "default"
+        },
+        {
+          "setting": "years_of_history",
+          "text": "How much history: 3 years",
+          "from": "default"
+        },
+        {
+          "setting": "learning_window_days",
+          "text": "Learning window: 504 days",
+          "from": "default"
+        },
+        {
+          "setting": "trading_cost_bps",
+          "text": "Trading cost: 5 bps",
+          "from": "default"
+        },
+        {
+          "setting": "slippage_bps",
+          "text": "Slippage: 2 bps",
+          "from": "default"
+        }
+      ],
+      "learns": "The model finds in the past what these measures meant, whichever way: it may learn the opposite of the idea, such as that stocks that rose lately fall next.",
+      "chosen_today": "These stocks were chosen with what is known today, so past results can look better than they would have been.",
+      "not_checked": [
+        "That the Lab has enough history for these stocks",
+        "The price"
+      ]
+    },
+    "price": {
+      "coins": 2.4,
+      "provisional": true
+    },
+    "problems": [],
+    "more_problems": 0
+  },
+  "withheld": [],
+  "notice": "Nothing was run or saved. The person reviews this test and its cost in Vesconte and decides whether to run it. A test of the past is hypothetical performance, not advice.",
+  "truncated": false,
+  "omitted": []
+}

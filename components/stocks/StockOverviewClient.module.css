@@ -117,6 +117,8 @@
 
 .heroChartColumn {
   min-width: 0;
+  /* A phone's company header is taller than the site's. */
+  scroll-margin-top: calc(var(--ticker-header-offset, 72px) + 3.5rem);
 }
 
 .heroSidebar {

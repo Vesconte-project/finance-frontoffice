@@ -1,5 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse, type NextRequest, type NextFetchEvent } from 'next/server'
+import { contentPolicy } from './lib/content-policy'
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -13,6 +14,9 @@ const sessionMiddleware = clerkMiddleware(async (auth, req) => {
 })
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  // The names next.config.ts leaves out for their letter case.
+  if (/^\/[^/]*[A-Z][^/]*$/.test(request.nextUrl.pathname))
+    return NextResponse.next({ headers: { 'Content-Security-Policy': contentPolicy() } })
   // Credential presence only selects the verifier; it never establishes an owner.
   // Ordinary anonymous telemetry remains independent of Clerk availability.
   if (request.nextUrl.pathname === '/api/analytics/event') {
@@ -70,7 +74,6 @@ export const config = {
     '/screener',
     '/sitemap.xml',
     '/api/watchlist(.*)',
-    '/api/ai-analyst(.*)',
     '/api/analytics/event',
     '/api/platform(.*)',
     // The Model Lab resolves the platform session with auth() on every page and
@@ -89,5 +92,7 @@ export const config = {
     // visitor from the released features.
     '/api/navigation',
     // Telemetry stays public; only an authenticated session may forward to /v1.
+    // A name with a capital letter, for its policy alone.
+    '/([^/]*[A-Z][^/]*)',
   ],
 }

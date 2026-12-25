@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   stockResearchHref,
   stockResearchKeyFromPath,
-  stockResearchPrimaryItems,
+  stockResearchTabs,
   TICKER_TAB_SWIPE_EVENT,
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
@@ -201,6 +201,7 @@ export function ResearchTabBar<T extends ResearchTab>({
           <span
             ref={railRef}
             aria-hidden="true"
+            data-page-room-part=""
             className={styles.activeRail}
             data-ready={activeRail.ready}
             style={railStyle}
@@ -212,11 +213,11 @@ export function ResearchTabBar<T extends ResearchTab>({
 }
 
 /** A company's tabs. The display currency travels with the reader from tab to tab. */
-export default function StockResearchNav({ ticker }: { ticker: string }) {
+export default function StockResearchNav({ ticker, assistant }: { ticker: string; assistant: boolean }) {
   const displayCurrency = useDisplayCurrencyParam()
   return (
     <ResearchTabBar
-      items={stockResearchPrimaryItems}
+      items={stockResearchTabs(assistant)}
       basePath={`/stocks/${ticker}`}
       hrefOf={(item) => withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
       keyOf={stockResearchKeyFromPath}

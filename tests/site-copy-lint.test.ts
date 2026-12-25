@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { BUTTONS } from '../components/assistant/frame/copy'
 import { stateGalleryEnabled } from '../lib/qa/state-gallery'
 import { STATE_COPY, stateCopy, type StateCopy, type StateId } from '../lib/state-copy'
 import { isProse, readRepoFile, scanCopy, sentences, walk, words, type FileCopy } from './copy-scan'
@@ -48,7 +49,10 @@ const NOT_SCANNED = [
   /\.test\.tsx?$/,
 ]
 
-export const SCANNED = [...walk('app', /\.tsx$/), ...walk('components', /\.tsx$/)]
+/** Words kept apart from the components that draw them. */
+const WORD_FILES = ['lib/assistant-copy.ts', 'lib/assistant/openrouter.ts', 'components/assistant/frame/copy.ts']
+
+export const SCANNED = [...walk('app', /\.tsx$/), ...walk('components', /\.tsx$/), ...WORD_FILES]
   .filter((file) => !NOT_SCANNED.some((pattern) => pattern.test(file)))
   .sort()
 
@@ -129,6 +133,17 @@ test('no page adds copy that breaks the budgets, the banned phrases or the state
   assert.deepEqual(under, [], `fixed offences: lower ${BASELINE_PATH} to match`)
 })
 
+test('the buttons of the chat frame keep to three words, but for the approved ones', () => {
+  // Approved with four words: three would not say where the test opens.
+  const approved: string[] = [BUTTONS.openTest]
+  assert.deepEqual(Object.values(BUTTONS).filter((text) => words(text).length > BUTTON_WORDS), approved)
+  // The frame has no words of its own besides that file.
+  for (const file of ['main.ts', 'test-card.ts', 'dom.ts', 'facts.ts', 'answer.ts']) {
+    const written = scanCopy(`components/assistant/frame/${file}`).strings.filter(({ text }) => /^[A-Z][a-z]+( [A-Za-z]|$)/.test(text)).map(({ text }) => text)
+    assert.deepEqual(written, [], file)
+  }
+})
+
 test('the lint sees the offences it is meant to catch', () => {
   assert.ok(INTERNAL.test('Rebuilt on the scorecard readings rather than bolted onto the old screener'))
   assert.ok(INTERNAL.test('numbers we do not stand behind') && INTERNAL.test('the cron job'))
@@ -189,7 +204,7 @@ const shown = (entry: StateCopy) => [entry.statusLabel, entry.title, entry.descr
 /** Asked before something leaves the account: nothing brings it back as it was. */
 const ACCOUNT_CONFIRM: ReadonlySet<string> = new Set([
   'account.email.remove-confirm', 'account.email.remove-unverified-confirm', 'account.devices.others-confirm',
-  'account.google.unlink-confirm', 'account.google.unlink-unfinished-confirm', 'account.key.remove-confirm',
+  'account.google.unlink-confirm', 'account.google.unlink-unfinished-confirm', 'account.key.disconnect-confirm',
 ])
 /** Asked before an act that can be undone, because it changes at once what an app outside this site can read. */
 const APP_CONFIRM: ReadonlySet<string> = new Set(['account.connection.block-confirm', 'account.connection.allow-confirm'])
@@ -250,9 +265,9 @@ test('the catalog has one entry for every status on every surface, and no route 
   // A warning sits in a block that rendered: inline only, and it has entries. A dialog asks
   // before an act that cannot be taken back: opening the hold-out (2026-12-04), and proposing a model to
   // Vesconte with consent or withdrawing it, which is final (F5.1, 2026-12-04).
-  // So is what leaves the account: an address, a way in, the other sessions, a key (2026-12-22).
+  // So is what leaves the account: an address, a way in, the other sessions, the connection of the reader's AI (2026-12-22).
   // `REVERSIBLE_CONFIRM` names the only questions before an act that can be undone, and says why they are asked.
-  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', ...ACCOUNT_CONFIRM])
+  const ONCE = new Set(['lab.run.holdout-confirm', 'lab.model.propose-confirm', 'lab.model.withdraw-confirm', 'lab.composer.run-confirm', ...ACCOUNT_CONFIRM])
   const warnings = entries.filter(([, entry]) => entry.status === 'warning')
   assert.ok(warnings.length > 0, 'inline/warning has no entry')
   for (const [id, entry] of warnings) assert.equal(entry.surface, ONCE.has(id) || REVERSIBLE_CONFIRM.has(id) ? 'dialog' : 'inline', `${id}: a warning is inline only`)

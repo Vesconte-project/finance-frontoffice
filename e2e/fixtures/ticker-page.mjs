@@ -37,6 +37,11 @@ const FIXTURE_TICKERS = {
   QAQ: { name: 'Qa Fifteen Years of Quarters Inc.', price: 212.4, change: 1.1, changePercent: 0.52, marketCapText: '$1.2T' },
   // Revenue growth edge cases: a base of zero, a short fiscal year, a change of reporting currency.
   QAGX: { name: 'Qa Growth Edge Cases plc', price: 12.6, change: 0.1, changePercent: 0.8, marketCapText: '$3.4B' },
+  // An ETF: the tabs draw a fund's chapters.
+  QAFUND: { name: 'Qa Broad Market ETF', price: 88.4, change: 0.2, changePercent: 0.23, marketCapText: null, assetType: 'etf' },
+  // In the search list, with no list of holdings: it keeps this page (instrument-funds.mjs).
+  QAFNL: { name: 'Qa Unlisted Holdings ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
+  QAFILED: { name: 'Qa Filing Fund ETF', price: 41.2, change: 0.1, changePercent: 0.24, marketCapText: null, assetType: 'etf' },
   QAS: { name: 'Qa Short Inc.', price: 341.07, change: 2.41, changePercent: 0.71, marketCapText: '$4.98T' },
   QAM: { name: 'Quality Assurance Micro Devices, Inc.', price: 630.63, change: -4.12, changePercent: -0.65, marketCapText: '$1.03T' },
   QAL: {
@@ -999,8 +1004,12 @@ export function tickerMarketMetricsFixture(ticker, metric) {
   return { available: true, reason: rows.length ? null : 'no_market_metric_observations', symbol: ticker, count: rows.length, rows }
 }
 
-/** Disclosures: the fixtures file none. */
+/** Disclosures: only QAFILED, a fund, has filed something. */
 export function tickerDisclosuresFixture(ticker) {
+  if (ticker === 'QAFILED') {
+    const rows = [{ eventId: 'filing-1', symbol: ticker, domain: 'filings', eventType: 'filing', title: 'Annual report', occursAt: '2026-10-30', documentType: 'N-CSR', documentUrl: 'https://www.sec.gov/Archives/edgar/data/1/000000000026000001/report.htm' }]
+    return { available: true, reason: null, symbol: ticker, count: 1, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows }
+  }
   return { available: true, reason: null, symbol: ticker, count: 0, snapshotMode: 'latest', isPointInTime: false, unavailableDomains: [], rows: [] }
 }
 

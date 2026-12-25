@@ -9,7 +9,7 @@ import { markSaved, type SavedAbout } from './saved'
 type AccountActionError = Readonly<{
   /** The field the answer is about; null when it is about the whole action. */
   field: ActionField | null
-  reason: 'field' | 'refused' | 'limited' | 'failed'
+  reason: 'field' | 'limited' | 'failed' | 'refused' | 'unconfirmed'
   message: string
 }>
 
@@ -41,7 +41,7 @@ export function refusalError(refusal: ActionRefusal, failedText: string = ACCOUN
   if (refusal.reason === 'cancelled') return null
   if (refusal.reason === 'field') return { field: refusal.field, reason: 'field', message: refusal.message }
   if (refusal.reason === 'refused') return { field: null, reason: 'refused', message: refusal.message }
-  return { field: null, reason: refusal.reason, message: refusal.reason === 'limited' ? ACCOUNT_COPY.limited : failedText }
+  return { field: null, reason: refusal.reason, message: refusal.reason === 'failed' ? failedText : ACCOUNT_COPY[refusal.reason] }
 }
 
 /** One count for every action of the page: a dialog with two of them can tell their presses apart. */

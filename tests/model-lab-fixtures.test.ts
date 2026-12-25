@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import test, { beforeEach } from 'node:test'
 import { ModelLabError, type Draft } from '../lib/model-lab/contract'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, parseFixtureState, resetFixtureWorld, serializeFixtureState } from '../lib/model-lab/fixtures/source'
+import { FEATURE_KEYS } from '../lib/feature-access'
+import { openFeatures, releasedToEveryone } from '../lib/surface-access'
 import { defaultValues } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 
@@ -44,6 +47,39 @@ test('the preview state survives a round trip and ignores anything unknown', () 
   assert.deepEqual(parseFixtureState(serializeFixtureState(state)), state)
   assert.deepEqual(parseFixtureState('role=root;plan=pro;x=1;data'), DEFAULT_FIXTURE_STATE)
   assert.deepEqual(parseFixtureState(undefined), DEFAULT_FIXTURE_STATE)
+})
+
+/** The access answer and the released list that the preview cookie stands for, as the site reads them. */
+async function previewed(cookie: string) {
+  const request = createRequire(__filename)('next/headers') as { cookies: unknown }
+  const before = { cookies: request.cookies, mode: process.env.MODEL_LAB_FIXTURES }
+  request.cookies = async () => ({ get: () => ({ value: cookie }) })
+  process.env.MODEL_LAB_FIXTURES = 'true'
+  try {
+    return { open: [...await openFeatures(FEATURE_KEYS)], released: [...await releasedToEveryone() ?? ['unread']].sort() }
+  } finally {
+    request.cookies = before.cookies
+    if (before.mode === undefined) delete process.env.MODEL_LAB_FIXTURES
+    else process.env.MODEL_LAB_FIXTURES = before.mode
+  }
+}
+
+test('the preview cookie opens and closes the assistant, the connections and prepared tests together', async () => {
+  const site = ['atlas.pro', 'companies.figures', 'rankings.read', 'research.ai']
+  const qa = ['ai.connector', 'assistant.chat', 'assistant.jumps', 'model_lab.prepared_tests']
+  const all = [...FEATURE_KEYS]
+  assert.deepEqual([...site, ...qa].sort(), all)
+  // Closed unless the cookie says otherwise.
+  for (const cookie of ['', 'qa=closed', 'qa=yes']) assert.deepEqual(await previewed(cookie), { open: site, released: [] }, cookie)
+  assert.deepEqual(await previewed('qa=open'), { open: all, released: [] })
+  assert.deepEqual(await previewed('qa=open;plan=free'), { open: all, released: [] })
+  assert.deepEqual(await previewed('qa=released'), { open: all, released: qa })
+  assert.deepEqual(await previewed('access=signed-out'), { open: site, released: site })
+  assert.deepEqual(await previewed('access=signed-out;qa=open'), { open: all, released: all })
+  // A prepared test opens in the Lab, so it is closed with it.
+  assert.deepEqual(await previewed('access=closed'), { open: [], released: [] })
+  assert.deepEqual(await previewed('access=closed;qa=released'), { open: qa.slice(0, 3), released: qa.slice(0, 3) })
+  assert.deepEqual(await previewed('access=unreadable;qa=open'), { open: [], released: ['unread'] })
 })
 
 test('an empty account has no theses and no alerts', async () => {

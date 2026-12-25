@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
+import { PLACE_KEPT_EVENT } from '@/components/page-room/place-kept'
 
 /**
  * Headless controller for the marketing site chrome.
@@ -60,7 +61,9 @@ export default function SiteChromeMotion() {
           ? FOLD_BY_PROFILE.narrative
           : FOLD_BY_PROFILE[profile === 'operational' ? 'operational' : 'standard']
         if (shouldMeasureHeader) {
-          headerHeight = header?.getBoundingClientRect().height ?? 0
+          // The bar alone: an open menu makes the header taller, and closes again.
+          const heightOf = (element?: Element | null) => element?.getBoundingClientRect().height ?? 0
+          headerHeight = heightOf(header) - heightOf(header?.querySelector('.site-header__dropdowns'))
           shouldMeasureHeader = false
         }
         // The ticker navigation can arrive after Suspense resolves, and the
@@ -92,12 +95,17 @@ export default function SiteChromeMotion() {
       onScroll()
     }
 
+    // The page put back in its place is not the reader going up or down.
+    const onPlaceKept = () => { lastY = window.scrollY }
+
     const unsubscribe = runtime.subscribeScroll(onScroll)
+    window.addEventListener(PLACE_KEPT_EVENT, onPlaceKept)
     window.addEventListener('resize', onResize)
 
     return () => {
       unsubscribe()
       window.removeEventListener('resize', onResize)
+      window.removeEventListener(PLACE_KEPT_EVENT, onPlaceKept)
       root.classList.remove(
         'chrome-scrolled',
         'chrome-past-fold',

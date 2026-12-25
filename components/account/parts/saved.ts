@@ -3,8 +3,8 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
 /** What a change was about: `JustSaved` with the same topic draws its words. */
-export type SavedTopic = 'name' | 'photo' | 'email' | 'password' | 'google' | 'key'
-export type SavedAbout = Readonly<{ topic: SavedTopic; /** Which address or provider, where there are several. */ id?: string }>
+export type SavedTopic = 'name' | 'photo' | 'email' | 'password' | 'google'
+export type SavedAbout = Readonly<{ topic: SavedTopic; /** Which address, where there are several. */ id?: string }>
 type SavedChange = Readonly<{ words: string; id: string | undefined }>
 
 /** As long as the announcement stays (`announce.ts`). */

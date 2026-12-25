@@ -2,7 +2,7 @@ import 'server-only'
 import { platformEnabled, platformSession } from './platform-server'
 import { isAccountClosing, PlatformError } from './platform-client'
 
-type PersonalOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown }
+type PersonalOptions = { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown }
 
 /** The active account is resolved by /me; owner is never sent to the API. */
 export async function personalRequest(path: string, options: PersonalOptions = {}) {

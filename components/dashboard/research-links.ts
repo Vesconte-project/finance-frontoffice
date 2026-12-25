@@ -5,7 +5,7 @@ export function questionText(run: Pick<AiResearchRun, 'question' | 'promptLabel'
   return run.question ?? run.promptLabel ?? 'Untitled question'
 }
 
-/** The company's AI Research tab, where the question can be asked again. */
+/** Where the question can be asked again: the AI Research tab, or the assistant that this address opens once it is released to everyone. */
 export function askAgainHref(run: Pick<AiResearchRun, 'ticker'>): string {
   return `/stocks/${encodeURIComponent(run.ticker)}/ai-research`
 }

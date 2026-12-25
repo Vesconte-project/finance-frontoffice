@@ -23,6 +23,9 @@ import { TRACK_MAX_VALUES, type TrackSpec } from './value-track'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TICKER = /^[A-Z0-9.^=-]{1,32}$/
 
+/** Longer than any link the platform reads. */
+export const LINK_MAX_CHARS = 8_000
+
 function bad(): never {
   throw new ModelLabError('invalid')
 }
@@ -169,6 +172,12 @@ export function parseDraft(body: unknown): SearchDraft {
     ...(searched !== undefined ? { search: searched } : {}),
     ...(symbol !== undefined ? { benchmarkSymbol: symbol as string } : {}),
   }
+}
+
+/** A prepared link's own text, read by the platform alone (`draft-link.ts`). */
+export function parseLink(body: unknown): string {
+  if (!isObject(body) || typeof body.link !== 'string' || !body.link || body.link.length > LINK_MAX_CHARS) bad()
+  return body.link
 }
 
 export function parseAlertsRead(body: unknown): readonly string[] | 'all' {

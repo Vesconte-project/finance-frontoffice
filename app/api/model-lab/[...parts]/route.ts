@@ -3,7 +3,8 @@ import { ACCOUNT_CLOSING } from '@/lib/account/closing'
 import { handleModelLabRequest, type BffMethod } from '@/lib/model-lab/bff'
 import { ModelLabError, MODEL_LAB_ERROR_MESSAGES, statusFromError } from '@/lib/model-lab/contract'
 import { openModelLab } from '@/lib/model-lab/server'
-import { surfaceAccess } from '@/lib/surface-access'
+import type { PlatformSession } from '@/lib/platform-server'
+import { openFeatures, surfaceAccess } from '@/lib/surface-access'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -43,6 +44,25 @@ async function readBody(request: NextRequest): Promise<unknown> {
   }
 }
 
+async function answer(request: NextRequest, parts: string[], body: unknown, session: PlatformSession | null) {
+  try {
+    const { source } = await openModelLab(session)
+    const result = await handleModelLabRequest(source, {
+      method: request.method as BffMethod,
+      parts,
+      body,
+      idempotencyKey: request.headers.get('idempotency-key'),
+      query: request.nextUrl.searchParams,
+    })
+    return NextResponse.json(result.body, {
+      status: result.status,
+      headers: { ...HEADERS, ...(result.retryAfter ? { 'Retry-After': String(result.retryAfter) } : {}) },
+    })
+  } catch (error) {
+    return failure(error instanceof ModelLabError ? error : new ModelLabError('upstream'))
+  }
+}
+
 async function route(request: NextRequest, context: { params: Promise<{ parts: string[] }> }) {
   try {
     // Before the path or the body is read: outside the feature this route does not exist.
@@ -56,19 +76,11 @@ async function route(request: NextRequest, context: { params: Promise<{ parts: s
       return failure(new ModelLabError('unavailable', access.retryAfter))
     }
     const { parts } = await context.params
-    const body = await readBody(request)
-    const { source } = await openModelLab(access.session)
-    const result = await handleModelLabRequest(source, {
-      method: request.method as BffMethod,
-      parts,
-      body,
-      idempotencyKey: request.headers.get('idempotency-key'),
-      query: request.nextUrl.searchParams,
-    })
-    return NextResponse.json(result.body, {
-      status: result.status,
-      headers: { ...HEADERS, ...(result.retryAfter ? { 'Retry-After': String(result.retryAfter) } : {}) },
-    })
+    const response = await answer(request, parts, await readBody(request), access.session)
+    // While prepared tests are closed to the reader, this address does not exist. A body that cannot be read has one answer at every address.
+    if (response.status === 422 && parts.join('/') === 'drafts/open' && !(await openFeatures(['model_lab.prepared_tests'])).has('model_lab.prepared_tests'))
+      return failure(new ModelLabError('not-found'))
+    return response
   } catch (error) {
     return failure(error instanceof ModelLabError ? error : new ModelLabError('upstream'))
   }

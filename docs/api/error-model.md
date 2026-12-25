@@ -8,7 +8,6 @@ The repository does not yet have a uniform public error envelope. Consumers must
 - Ticker onboarding intentionally maps some backend failure modes to HTTP 200 or 202 with a `status` value.
 - Analytics intentionally returns 204 when configuration or upstream delivery fails, after logging server-side.
 - Export returns CSV on success and JSON on failure.
-- AI analyst returns JSON before stream setup and SSE after setup.
 - Server helpers throw `BackendDataError` with `context`, message, and nullable upstream status; the default timeout is 9 seconds.
 
 ## Frontend handling

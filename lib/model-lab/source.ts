@@ -1,5 +1,6 @@
 import type { SettingsCatalogue } from './settings'
 import type { RunSettingsOutcome } from './run-settings'
+import type { LinkOutcome } from './draft-link'
 import type {
   AlertItem,
   CompareRef,
@@ -36,6 +37,8 @@ import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSumma
  * `capabilities()`, `listRuns(query)` and `resolveUniverse(rule, tickers)`.
  */
 export interface ModelLabSource extends LabReadModels {
+  /** Who is reading: tells what one person kept in a browser tab from the next person's. Never shown. */
+  readonly reader: string
   viewer(): Promise<Viewer>
   /** B4.8: the model settings catalogue, or null when the platform does not serve one this site can read. Never throws. */
   settings(): Promise<SettingsCatalogue | null>
@@ -61,6 +64,8 @@ export interface ModelLabSource extends LabReadModels {
   /** What was deleted and can come back, and what can be deleted now. The browser asks for both acts itself (`lib/removals.ts`). */
   removals(): Promise<LabRemovals>
 
+  /** The test a prepared link describes, whole or refused with its reason. Stores nothing and runs nothing. */
+  openLink(link: string): Promise<LinkOutcome>
   quote(draft: Draft): Promise<Quote>
   submitRun(draft: Draft, idempotencyKey: string): Promise<Run>
   getRun(runId: string): Promise<Run>

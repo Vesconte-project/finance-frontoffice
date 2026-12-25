@@ -9,6 +9,9 @@ import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type B
  * elements there and a case here.
  */
 
+/** With prepared tests open, Review holds its costs, and its price with the report, behind a line each. */
+const REVIEW_LINES = { closed: [], open: [/^Costs/, /^Price and report/] } as const
+
 const ORIGIN = new URL(process.env.PLAYWRIGHT_BASE_URL?.trim() || 'http://localhost:3100').origin
 
 /** This spec's own fixture world (`world=…` in the preview cookie), so other specs' writes never change its counts. */
@@ -170,16 +173,21 @@ async function expectFeatureBoard(page: Page, board: BoardPage, viewport: BoardV
   return audit
 }
 
-for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
-  test(`New thesis at ${BOARD_VIEWPORTS[viewport]} px draws each step's board elements, each at its board size`, async ({ page }) => {
+for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) for (const qa of ['closed', 'open'] as const) {
+  test(`New thesis at ${BOARD_VIEWPORTS[viewport]} px draws ${qa === 'closed' ? "each step's" : 'the Review of open prepared tests with its'} board elements, each at its board size`, async ({ page }) => {
+    await preview(page, `qa=${qa}`)
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
-    for (const step of COMPOSER_STEPS) {
+    for (const step of qa === 'closed' ? COMPOSER_STEPS : ['review'] as const) {
       await page.goto(`/lab/new?step=${step}`)
       await expect(page.locator(`[data-composer-step="${step}"]`)).toBeVisible()
       // A phone folds a step's board blocks behind "Show N more" (FV-35 length): open them, then every element must be there.
       const more = page.locator('[data-board-more][aria-expanded="false"]')
       if (viewport === 'phone') while (await more.count()) await more.first().click()
       else expect(await more.evaluateAll((nodes) => nodes.filter((n) => (n as HTMLElement).checkVisibility()).length)).toBe(0)
+      // Only these blocks may be a press away, each behind a line in view that names it: opened, every element must be there at its board size.
+      const lines = page.locator('[data-review-fold]')
+      await expect(lines).toHaveText(step === 'review' ? [...REVIEW_LINES[qa]] : [])
+      for (const line of await lines.all()) await line.click()
       // ENG-365: the Rules chart reads the reader's last run when the step opens; audit it once drawn.
       if (step === 'rules') await expect(page.locator('[data-rules-chart="series"]')).toBeVisible()
       const audit = await expectComposerBoard(page, step, viewport)

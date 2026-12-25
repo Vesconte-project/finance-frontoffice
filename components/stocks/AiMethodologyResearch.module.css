@@ -106,7 +106,6 @@
 .availability a, .linkRow a { color: var(--color-accent); font-size: 12px; font-weight: 500; text-decoration: none; }
 .availability a:hover, .availability a:focus-visible, .linkRow a:hover, .linkRow a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
 
-.methodology { grid-template-columns: minmax(150px, .24fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 .index { position: sticky; top: 108px; display: grid; gap: 14px; }
 .index nav { display: grid; gap: 8px; }
 .index a { color: var(--color-text-muted); font-size: 11px; line-height: 1.35; text-decoration: none; }
@@ -128,12 +127,11 @@
 .linkRow { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
 
 @media (max-width: 760px) {
-  .context, .preview, .responseGrid, .methodology { grid-template-columns: 1fr; }
+  .context, .preview, .responseGrid { grid-template-columns: 1fr; }
   .contextFacts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .contextFacts dd { overflow-wrap: anywhere; white-space: normal; }
   .sources { padding-top: 22px; padding-left: 0; border-top: 1px solid var(--research-line); border-left: 0; }
   .availability { grid-template-columns: 1fr; gap: 8px; }
-  .methodology { gap: 24px; }
   .index { position: static; overflow-x: auto; padding-bottom: 4px; }
   .index nav { display: flex; gap: 15px; min-width: max-content; }
   .methodSection { grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }

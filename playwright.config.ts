@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { FRAME } from './e2e/fixtures/frame'
 
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL?.trim()
 // The browser addresses the app server as localhost, and the app server does not
@@ -24,6 +25,9 @@ const appServerEnv = {
   BACKEND_BASE_URL: stubBaseUrl,
   NEXT_PUBLIC_CLERK_KEYLESS_DISABLED: 'true',
   MODEL_LAB_FIXTURES: 'true',
+  // The chat's frame, on an address of its own. A production build has it in its pages' policy
+  // already, so `npm run build` is given the same one (`qa:frontend`, frontend-qa.yml).
+  ASSISTANT_FRAME_ORIGIN: FRAME,
   // The PromptPanel state gallery at /qa/states (never on Vercel Production).
   STATE_GALLERY: 'true',
   // E2E_PLATFORM=1 reads rankings through the platform session, as production
@@ -84,6 +88,19 @@ export default defineConfig({
         {
           command: 'node scripts/e2e-backend-stub.mjs',
           url: `${stubBaseUrl}/health`,
+          reuseExistingServer: false,
+          timeout: 30_000,
+          stdout: 'pipe',
+          stderr: 'pipe',
+          gracefulShutdown: {
+            signal: 'SIGTERM',
+            timeout: 5_000,
+          },
+        },
+        {
+          command: `node assistant-frame/serve.mjs ${new URL(FRAME).port}`,
+          env: { NEXT_PUBLIC_APP_URL: baseURL },
+          url: FRAME,
           reuseExistingServer: false,
           timeout: 30_000,
           stdout: 'pipe',

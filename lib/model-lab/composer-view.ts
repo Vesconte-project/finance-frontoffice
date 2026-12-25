@@ -1,5 +1,5 @@
 import type { ModelLabErrorCode, PreflightFinding, Quota, Quote, QuoteLine, Unit } from './contract'
-import { QUOTA_COPY, STATE_COPY, type StateId } from '../state-copy'
+import { QUOTA_COPY, STATE_COPY, type ActionStateId } from '../state-copy'
 import { MISSING_REASON } from '../missing-value'
 import { readQuoteRefusal, readStageCounts } from './results'
 import { copiesIn, groupsText } from './set-honesty'
@@ -84,7 +84,22 @@ export function showsReuse(quote: Quote): boolean {
   return quote.naiveTotal - quote.total >= 0.1
 }
 
+/* ---------- the confirmation of a prepared test ---------- */
+
+/** "4.6 coins, 6% of your balance"; the price alone when the balance cannot be read, or is nothing. */
+export function spendText(quote: Quote, quota: Quota): string {
+  const price = amountText(quote.total, quote.unit)
+  if (quota.status === 'unavailable' || quota.remaining === null || quota.remaining <= 0) return price
+  const share = (quote.total / quota.remaining) * 100
+  return `${price}, ${share > 0 && share < 1 ? 'under 1' : String(Math.round(share))}% of your balance`
+}
+
 /* ---------- allowance ---------- */
+
+/** Whether a Pro plan is all this account lacks to run a test. With any other reason the quote says what stops it. */
+export function runsOpenWithPro(quota: Quota): boolean {
+  return quota.reason === 'research_plan_required'
+}
 
 /**
  * The words for the allowance's state, from the backend's `status` and `reason`: used up,
@@ -161,27 +176,32 @@ export function findingCounts(findings: readonly PreflightFinding[]): Readonly<{
 
 /* ---------- a refused Run ---------- */
 
-/** What a refusal carries: its code, and a closed reason when the platform names one (not on main yet). */
+/** The reason of a run not found under a key whose first answer was lost: it may have started. */
+export const SENT_BEFORE = 'sent-before'
+
+/** What a refusal carries: its code, and a closed reason when the platform names one (not on main yet) or the page knows one. */
 export type Refusal = Readonly<{ code: ModelLabErrorCode; reason?: string | null }>
 
 /**
  * The catalog entry for a Run the platform refused. A closed reason with its own
  * entry (`lab.composer.refused.<reason>`) wins; otherwise the code decides. A
  * code without an entry (a results-only code) reads as the answer that did not
- * come back. The allowance entry names the renewal when the period end is known.
+ * come back. The allowance entry names the renewal when the period end is known. A
+ * prepared test chooses its thesis on the page itself.
  */
-export function refusalStateId(refusal: Refusal, periodEnd: string | null): StateId {
+export function refusalStateId(refusal: Refusal, periodEnd: string | null, prepared = false): ActionStateId {
   if (refusal.reason) {
     const byReason = `lab.composer.refused.${refusal.reason}`
-    if (Object.hasOwn(STATE_COPY, byReason)) return byReason as StateId
+    if (Object.hasOwn(STATE_COPY, byReason)) return byReason as ActionStateId
   }
   if (refusal.code === 'quota') return periodEnd ? 'lab.composer.refused.quota.dated' : 'lab.composer.refused.quota'
+  if (refusal.code === 'not-found' && prepared) return 'lab.composer.refused.not-found.prepared'
   const byCode = `lab.composer.refused.${refusal.code}`
-  return (Object.hasOwn(STATE_COPY, byCode) ? byCode : 'lab.composer.refused.upstream') as StateId
+  return (Object.hasOwn(STATE_COPY, byCode) ? byCode : 'lab.composer.refused.upstream') as ActionStateId
 }
 
 /** What the dialog's one action does. */
-export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'theses' | 'sign-in'
+export type RefusalAction = 'retry' | 'plans' | 'plan' | 'review' | 'theses' | 'thesis' | 'runs' | 'sign-in'
 
 const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
   quota: 'plans',
@@ -191,18 +211,26 @@ const ACTIONS: Readonly<Partial<Record<ModelLabErrorCode, RefusalAction>>> = {
   unauthenticated: 'sign-in',
 }
 
-export function refusalAction(refusal: Refusal): RefusalAction {
+export function refusalAction(refusal: Refusal, prepared = false): RefusalAction {
+  if (refusal.reason === SENT_BEFORE) return 'runs'
+  if (refusal.code === 'not-found' && prepared) return 'thesis'
   return ACTIONS[refusal.code] ?? 'retry'
 }
 
+/** What a Run was sent as: its draft, the key it goes under, and whether an answer to that key was lost. */
+export type Submission = Readonly<{ draft: string; key: string; lost: boolean }>
+
 /**
- * Whether a failed Run sends the same submission key again. Only when the outcome is
- * unknown (`upstream`: the answer was lost), so a retry cannot start the run twice.
- * Every definite refusal gets a new key: a backend that stores the refusal under the
- * key would otherwise replay it after a renewal, an upgrade or a fix.
+ * What the next Run of the same draft goes as, after one that failed; null for a new key.
+ * Once the outcome under a key is unknown (`upstream`: the answer was lost) the key stays,
+ * whatever is answered later, so a retry cannot start the run twice; only `SENT_BEFORE`,
+ * once the reader is told to look in the runs, lets it go. Any other refusal
+ * gets a new key: a backend that stores the refusal under the key would otherwise replay
+ * it after a renewal, an upgrade or a fix.
  */
-export function keepsIdempotencyKey(code: ModelLabErrorCode): boolean {
-  return code === 'upstream'
+export function submissionAfter(sent: Submission, code: ModelLabErrorCode): Submission | null {
+  const lost = sent.lost || code === 'upstream'
+  return lost ? { ...sent, lost } : null
 }
 
 function clamp01(x: number): number {

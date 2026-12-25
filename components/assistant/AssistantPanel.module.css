@@ -1,0 +1,581 @@
+/*
+ * The page's assistant: a round button, the panel it opens and the bar the panel folds
+ * into after a jump. From 75rem up the panel is a column in the room the page makes for it
+ * (components/page-room); below, a sheet from the bottom. All three are always in the page and only
+ * shown or hidden, so the frame inside the panel is never moved.
+ */
+.root {
+  --shade: var(--header-backdrop-ink);
+  position: fixed;
+  z-index: 95;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* The page ends above the button, so its last row can always be read. */
+:global(body):has(.root[data-shown]) {
+  padding-bottom: 100px;
+}
+
+.launch,
+.panel,
+.bar,
+.scrim {
+  position: fixed;
+  visibility: hidden;
+}
+
+.launch,
+.panel,
+.bar {
+  background: var(--surface);
+}
+
+.root[data-shown][data-view='closed'] .launch,
+.root[data-shown][data-view='open'] .panel,
+.root[data-shown][data-view='bar'] .bar {
+  visibility: visible;
+}
+
+/* An open search, menu or dialog has the page to itself. */
+:global(:root.has-header-menu) .root[data-shown] .launch,
+:global(:root):has(dialog[open]) .root[data-shown] .launch {
+  visibility: hidden;
+}
+
+.launch {
+  right: 24px;
+  bottom: 24px;
+  display: grid;
+  width: 60px;
+  height: 60px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 6%, transparent), 0 18px 48px -12px color-mix(in srgb, var(--shade) 30%, transparent);
+  color: var(--surface);
+  cursor: pointer;
+}
+
+.launch:hover {
+  background: color-mix(in srgb, var(--text) 88%, var(--surface));
+}
+
+/* A finger on the mark is on the button: a sideways swipe from it changes the tab like from the page. */
+.launch svg {
+  pointer-events: none;
+}
+
+.panel {
+  container: assistant / size;
+  top: 0;
+  right: 0;
+  bottom: var(--covered, 0px);
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  border-left: 1px solid var(--line);
+}
+
+.grab {
+  display: none;
+}
+
+.head {
+  flex: none;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.head > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  height: 60px;
+  padding: 0 9px 0 18px;
+}
+
+.head svg {
+  color: var(--accent);
+}
+
+.head h2 {
+  flex: none;
+  margin: 0;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.where {
+  min-width: 0;
+  margin-right: auto;
+  padding: 6px 10px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface));
+  border-radius: 14px;
+  color: var(--accent);
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.head .icon svg {
+  color: var(--text-muted);
+}
+
+.head .icon:hover svg {
+  color: var(--text);
+}
+
+/* Its arrow stands where the star does. */
+.icon[data-back] {
+  margin: 0 -12px 0 -13px;
+}
+
+/*
+ * What the panel holds. It does not scroll: what is offered at the start scrolls itself, and the
+ * frame gives way and scrolls its own answers.
+ */
+.body {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.showing {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  min-height: 42px;
+  margin: 12px 18px 0;
+  padding: 0 4px 0 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.showing svg,
+.reopen svg {
+  color: var(--accent);
+}
+
+.showing p {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.showing strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.action {
+  position: relative;
+  flex: none;
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.action:hover,
+.connect:hover,
+.settings:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.frame {
+  display: flex;
+  flex: 0 1000 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.frame:not([data-on]) {
+  height: 0;
+  visibility: hidden;
+}
+
+.frame iframe {
+  min-height: 0;
+}
+
+.next {
+  flex: none;
+  padding: 4px 18px 14px;
+}
+
+/* Out of the way, but with a size, so that it is known when there is room for it. */
+.next[data-out] {
+  position: absolute;
+  inset: auto 0 0;
+  visibility: hidden;
+}
+
+/* They keep their place while the reader types, so that the conversation keeps its size. */
+.next[data-covered] {
+  visibility: hidden;
+}
+
+.foot {
+  flex: none;
+  padding: 12px 14px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line-soft);
+}
+
+.foot[hidden] {
+  display: none;
+}
+
+/* A question without an answer: the bubble as the conversation draws it, and the reason where the answer would be. */
+.left {
+  flex: none;
+  margin: 14px 18px;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--line) 65%, var(--bg));
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+.left a {
+  color: var(--accent);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.left a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.unanswered {
+  display: grid;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 18px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.unanswered[hidden] {
+  display: none;
+}
+
+.unanswered [role='alert'] > * {
+  border-radius: 14px;
+}
+
+.question {
+  justify-self: end;
+  max-width: 84%;
+  padding: 9px 15px;
+  overflow-wrap: anywhere;
+  border-radius: 18px 18px 5px;
+  background: var(--text);
+  color: var(--surface);
+}
+
+.note {
+  padding: 0 4px 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.fine {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 9px 4px 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.settings,
+.connect {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+}
+
+/* A finger's area larger than the words. */
+.settings::after,
+.connect::after {
+  position: absolute;
+  inset: -7px -8px -12px;
+  content: '';
+}
+
+.connect {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.connect[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+.bar {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  max-width: 640px;
+  height: calc(60px + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  padding: 0 10px env(safe-area-inset-bottom) 0;
+  border: 1px solid var(--line);
+  border-width: 1px 0 0;
+  border-radius: 20px 20px 0 0;
+}
+
+.reopen {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+  padding-left: 20px;
+  border-radius: 20px 0 0;
+  text-align: start;
+  cursor: pointer;
+}
+
+.reopen span {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.reopen strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reopen small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.root :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.panel:focus {
+  outline: none;
+}
+
+.reopen:focus-visible {
+  outline-offset: -4px;
+}
+
+@media not (min-width: 75rem) {
+  /* What a sheet beside the page takes: about half of it, and always room for some lines of an answer. */
+  :global(html):has(.root[data-shown]) {
+    --sheet: max(55dvh, 27rem);
+  }
+
+  /* The page can be read to its end above it, and what takes the focus is brought above it too. */
+  :global(html):has(.root[data-shown][data-beside][data-view='open']) {
+    scroll-padding-bottom: calc(var(--sheet) + 8px);
+  }
+
+  :global(body):has(.root[data-shown][data-beside][data-view='open']) {
+    padding-bottom: var(--sheet);
+  }
+
+  :global(:root.has-header-menu) .root[data-shown] :is(.panel, .bar, .scrim),
+  :global(:root):has(dialog[open]) .root[data-shown] :is(.panel, .bar, .scrim) {
+    visibility: hidden;
+  }
+
+  .scrim {
+    inset: 0;
+    background: color-mix(in srgb, var(--shade) 16%, transparent);
+    opacity: 0;
+    touch-action: none;
+  }
+
+  .root[data-shown][data-view='open']:not([data-beside]) .scrim {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .panel {
+    top: auto;
+    left: 0;
+    width: auto;
+    max-width: 640px;
+    height: min(max(66dvh, 23.5rem), 100dvh - var(--covered, 0px) - 8px);
+    margin: 0 auto;
+    border: 1px solid var(--line);
+    border-width: 1px 0 0;
+    border-radius: 20px 20px 0 0;
+    transform: translateY(100%);
+  }
+
+  /* A step keeps the height the sheet opens with. */
+  .root[data-beside]:not([data-step]) .panel {
+    height: min(var(--sheet), 100dvh - var(--covered, 0px) - 8px);
+  }
+
+  .root[data-view='open'] .panel {
+    transform: translateY(var(--dragged, 0));
+  }
+
+  .head {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .head:active {
+    cursor: grabbing;
+  }
+
+  .grab {
+    display: block;
+    width: 38px;
+    height: 4px;
+    margin: 8px auto -4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+
+  .bar {
+    transform: translateY(100%);
+  }
+
+  .root[data-view='bar'] .bar {
+    transform: none;
+  }
+
+  /* A low window: a lower head, which the place on view takes for its own words. */
+  @media (max-height: 639.98px) {
+    :global(html):has(.root[data-shown]) {
+      --sheet: max(66dvh, 23.5rem);
+    }
+
+    .head > div {
+      height: 48px;
+    }
+
+    .root[data-beside] .showing {
+      position: absolute;
+      top: -45px;
+      right: 54px;
+      left: 14px;
+      height: 44px;
+      margin: 0;
+      padding: 0 0 0 4px;
+      border-radius: 0;
+      background: var(--surface);
+    }
+  }
+
+  /* Little height is left: the sheet takes all of it, and what is typed takes its head and its last line. */
+  .root[data-low] .panel {
+    height: calc(100dvh - var(--covered, 0px));
+    border-radius: 0;
+  }
+
+  .root[data-low] .grab,
+  .root[data-low] .panel[data-typing] :is(.head, .fine, .showing) {
+    display: none;
+  }
+
+  .root[data-low] .foot {
+    padding-block: 8px;
+  }
+}
+
+@media (min-width: 640px) and (not (min-width: 75rem)) {
+  .panel,
+  .bar {
+    border-width: 1px 1px 0;
+  }
+}
+
+@media (max-width: 767.98px) {
+  :global(body):has(.root[data-shown]) {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .launch {
+    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (not (min-width: 75rem)) {
+  .panel,
+  .bar,
+  .scrim {
+    transition:
+      transform var(--motion-slow) var(--motion-ease-standard),
+      height var(--motion-slow) var(--motion-ease-standard),
+      opacity var(--motion-slow) var(--motion-ease-standard),
+      visibility 0s var(--motion-slow);
+  }
+
+  .root[data-view='open'] .panel,
+  .root[data-view='bar'] .bar,
+  .root[data-view='open'] .scrim {
+    transition-duration: var(--motion-xslow), var(--motion-xslow), var(--motion-xslow), 0s;
+    transition-delay: 0s;
+    transition-timing-function: var(--motion-ease-soft);
+  }
+
+  /* Over a keyboard its height follows at once, so that the marked choice stays in view. */
+  .root[data-low] .panel {
+    transition-property: transform, transform, opacity, visibility;
+  }
+
+  .root .panel[data-dragged] {
+    transition: none;
+  }
+}

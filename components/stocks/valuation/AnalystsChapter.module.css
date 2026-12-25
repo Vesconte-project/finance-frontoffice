@@ -11,7 +11,7 @@
 .targetValues > div:nth-child(2) { text-align: center; }
 .targetValues > div:last-child { text-align: right; }
 .targetValues dt { color: var(--text-small); font-size: 0.8125rem; }
-.targetValues dd { margin: 0.25rem 0 0; font-variant-numeric: tabular-nums; font-size: clamp(1rem, 1.2vw, 1.25rem); font-weight: 600; overflow-wrap: anywhere; }
+.targetValues dd { margin: 0.25rem 0 0; font-variant-numeric: tabular-nums; font-size: clamp(1rem, 1.2 * var(--page-width) / 100, 1.25rem); font-weight: 600; overflow-wrap: anywhere; }
 .distance, .priceNote, .count, .source { margin: 0.75rem 0 0; font-size: 0.8125rem; line-height: 1.5; color: var(--text-small); }
 .recommendation { margin: 0; font-weight: 600; color: var(--text); font-size: 1.25rem; }
 .count { margin-bottom: 1rem; }

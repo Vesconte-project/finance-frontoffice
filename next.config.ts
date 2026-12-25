@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { contentPolicy } from "./lib/content-policy";
 import { SIGNALS_PUBLISHED } from "./lib/signals-publication";
 import { LAB_REDIRECTS } from "./lib/model-lab/ia";
 
@@ -18,12 +19,24 @@ const nextConfig: NextConfig = {
     "127.0.0.1",
     "172.23.117.103",
   ],
+  // Builds the page that ends the chat's login inside its own route (components/assistant/frame/document.ts).
+  serverExternalPackages: ["esbuild"],
   // While Signals are unpublished (lib/signals-publication.ts), a company's Signals
   // URLs, old and current, open its overview. Here rather than in the pages, so the
   // reader gets a real 307 before the ticker layout starts streaming.
   // The Model Lab's old addresses (lib/model-lab/ia.ts) open their new place too.
   async redirects() {
     return [...LAB_REDIRECTS, ...signalsRedirects()];
+  },
+  // The page that ends the chat's login sends its own policy (components/assistant/frame/document.ts), so it
+  // is left out here. The match ignores letter case; proxy.ts has the names with a capital letter.
+  async headers() {
+    return [
+      {
+        source: "/((?!assistant-connect$).*)",
+        headers: [{ key: "Content-Security-Policy", value: contentPolicy() }],
+      },
+    ];
   },
 };
 

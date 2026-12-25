@@ -10,7 +10,7 @@ const TRIES = 30
  * - `record`: a press on a row's link first writes that row's id into the current history
  *   entry (`#check-<id>`, replaceState, no new entry), so the browser's Back returns to it;
  * - on arrival with a hash, the link inside the targeted element takes focus once it is drawn
- *   (a phone line opens first: `HashTarget` asks it to). The scroll stays with `HashTarget`.
+ *   (a phone line opens first: `HashArrival` asks it to). The scroll stays with `HashArrival`.
  * Used on the check list (rows) and on the All evidence index (the entry of the page left).
  */
 export default function ReturnToRow({ record = false }: { record?: boolean }) {

@@ -101,7 +101,6 @@ for (const [device, viewport, across] of [['computer', DESK, 4], ['phone', PHONE
     expect(asked()).toBe(1)
 
     await expect(block(page)).toHaveAttribute('data-analytics-ignore', '')
-    await expect(block(page)).toHaveClass(/(^| )ph-no-capture( |$)/)
   })
 }
 

@@ -1,0 +1,46 @@
+/* The mark on the block a move shows: an outline, a halo and the star on its corner. */
+.mark {
+  position: absolute;
+  z-index: 4;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.badge {
+  position: absolute;
+  top: -13px;
+  left: -13px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+}
+
+/* Around words the star stands above the line, at the end where no heading reaches. */
+.mark[data-open] .badge {
+  top: -22px;
+  right: calc(-1 * var(--badge-out));
+  left: auto;
+}
+
+.badge svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+@media (forced-colors: active) {
+  .mark {
+    border-color: Highlight;
+  }
+
+  .badge {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

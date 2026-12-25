@@ -18,6 +18,7 @@ const FORCED = [
   { query: '?state=pro&fail=1', name: 'fail=1', label: 'Every action fails' },
   { query: '?state=pro&fail=limited', name: 'fail=limited', label: 'Every action is limited' },
   { query: '?state=pro&fail=cancelled', name: 'fail=cancelled', label: 'The reader closes every identity check' },
+  { query: '?state=ai-open&fail=unconfirmed', name: 'fail=unconfirmed', label: 'The answer to every action is lost' },
 ]
 
 /** Why the account is not deleted, one address for each answer of the backend. */
@@ -45,7 +46,7 @@ export default function AccountGallery() {
         ))}
         {FORCED.map(({ query, name, label }) => (
           <li key={query}>
-            <Link prefetch={false} href={sectionHref(BASE, 'security', query)}>{name}</Link>
+            <Link prefetch={false} href={sectionHref(BASE, query.includes('ai-') ? 'connections' : 'security', query)}>{name}</Link>
             <span>{label}</span>
           </li>
         ))}
@@ -71,7 +72,6 @@ export default function AccountGallery() {
       <ul className={styles.note}>
         <li>Made-up accounts. A reload starts again.</li>
         <li>Code <code>{SAMPLE_CODE}</code> verifies an email. <code>{TAKEN_EMAIL}</code> is refused. <code>{SLOW_EMAIL}</code> becomes primary at the second try.</li>
-        <li>An API key ending in <code>refused</code> is refused. One ending in <code>no-credit</code> has no credit.</li>
       </ul>
     </div>
   )

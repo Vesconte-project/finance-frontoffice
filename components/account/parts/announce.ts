@@ -16,7 +16,7 @@ function place(): HTMLElement {
   region.setAttribute('role', 'status')
   region.setAttribute('aria-live', 'polite')
   region.setAttribute('data-account-said', '')
-  region.className = 'sr-only ph-no-capture'
+  region.className = 'sr-only'
   document.body.append(region)
   return region
 }

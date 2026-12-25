@@ -7,11 +7,12 @@ import {
   type CapabilityJob,
   type CapabilitySection,
   type CapabilitySetting,
+  type CapabilityStart,
   type CapabilityUniverse,
   type ConstraintChoices,
   type Scalar,
 } from './capabilities'
-import type { ParamValue } from './contract'
+import type { Draft, ParamValue } from './contract'
 import type { Job } from './jobs'
 import { FAMILIES, PARAMS, countCombinations, defaultValues, type ChoiceParam, type NumParam, type ParamDef, type ParamValues } from './params'
 import type { UniverseKind } from './read-models'
@@ -77,9 +78,9 @@ export const STEP_TITLE: Readonly<Record<ComposerStep, string>> = {
   review: 'Review and run',
 }
 
-/** The step a URL names (`?step=stocks`); anything else opens the first step. */
-export function parseStep(value: string | null | undefined): ComposerStep {
-  return (COMPOSER_STEPS as readonly string[]).includes(value ?? '') ? (value as ComposerStep) : 'job'
+/** The step a URL names (`?step=stocks`); anything else opens `first`: Job, or Review for a prepared test. */
+export function parseStep(value: string | null | undefined, first: ComposerStep = 'job'): ComposerStep {
+  return (COMPOSER_STEPS as readonly string[]).includes(value ?? '') ? (value as ComposerStep) : first
 }
 
 /** The same address with another step, keeping every other parameter (`idea`, `thesis`, `reuse`, `edit`). */
@@ -366,6 +367,38 @@ export function initialFamilies(capabilities: Capabilities): string[] {
     .map((f) => f.id)
 }
 
+/**
+ * What the old "Extra checks" toggles sent, now fixed (docs/features/model-lab-checks.md §4): the
+ * look-ahead check is a guard, always on; robustness is stress, set by the level;
+ * fading is a trigger; scouting is a run kind. The draft keeps its shape.
+ */
+const DIAGNOSTICS: Draft['diagnostics'] = { scout: false, decay: true, robust: true, lookahead: true }
+
+/** Where a new test starts: the platform's own `start` when `served` is given, else each setting's served default. */
+export function startOf(capabilities: Capabilities, served: CapabilityStart | null = null): CapabilityStart {
+  const values = initialValues(capabilities)
+  if (!served) return { rigor: 'standard', values, families: initialFamilies(capabilities), hyper: null, diagnostics: DIAGNOSTICS }
+  return { ...served, values: { ...values, ...served.values }, families: served.families.filter((f) => (FAMILIES as readonly string[]).includes(f)) }
+}
+
+/** The draft's `values` entries that repeat the sentence (`mirrors`). */
+export function sentenceValues(sentence: ThesisSentence): Record<string, ParamValue[]> {
+  return {
+    horizon: [...sentence.horizons],
+    label: [sentence.does],
+    gain: [...sentence.gains],
+    loss: [...sentence.losses],
+    regime: [sentence.condition],
+    bench: [sentence.benchmark],
+  }
+}
+
+/** A whole draft to start from: the question and its stocks over the starting point. */
+export function startDraft(start: CapabilityStart, asked: Pick<Draft, 'sentence' | 'assets' | 'thesisId' | 'reuseTestId'>): Draft {
+  const { rigor, values, families, hyper, diagnostics } = start
+  return { ...asked, rigor, values: { ...values, ...sentenceValues(asked.sentence) }, families, diagnostics, registerCandidate: false, ...(hyper ? { hyper } : {}) }
+}
+
 /** The families a draft trains on: the platform adds the family of `who` to the ones sent. */
 export function trainedFamilies(who: WhoKey, families: readonly string[]): string[] {
   const own = WHO_FAMILY[who]
@@ -546,7 +579,15 @@ export function universeSelectable(universe: CapabilityUniverse): boolean {
 export function universePhrase(kind: UniverseKind, assets: readonly string[], ref: string | null = null): string {
   if (kind === 'one') return assets[0] ?? 'one stock'
   if (kind === 'list') return assets.length === 0 ? 'my stocks' : assets.length <= 3 ? assets.join(', ') : `my ${assets.length} stocks`
-  const name = ref ?? UNIVERSE_WORDS[kind].toLowerCase()
+  return namedUniverse(universeName(kind, ref)!, assets)
+}
+
+/** What the sentence calls the list of a universe made by a rule; null for stocks picked by hand. */
+export function universeName(kind: UniverseKind, ref: string | null = null): string | null {
+  return isChosenKind(kind) ? null : (ref ?? UNIVERSE_WORDS[kind].toLowerCase())
+}
+
+export function namedUniverse(name: string, assets: readonly string[]): string {
   return assets.length > 0 ? `${name} · ${assets.length} stocks` : name
 }
 

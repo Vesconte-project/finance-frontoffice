@@ -4,10 +4,10 @@ import { CONTACT_EMAIL } from '../components/marketing/site-config'
 import { ACCOUNT_COPY, fillCopy } from '../lib/account/copy'
 import {
   addressPieces, billingAccess, closedLine, codeDigits, confirmedLine, connectionFacts, countOf, day, deviceFacts, displayName, emailLabel, emailOptions,
-  emailProblem, findEmail, initial, keyLabel, keyOwner, keyProblem, keyStatus, keyText, orderDevices, otherDevices, passwordProblem, photoProblem, planFacts,
+  emailProblem, findEmail, initial, keyFacts, orderDevices, otherDevices, passwordProblem, photoProblem, planFacts,
   planName, planPlate, primaryEmail, rowStateLabel, signInFacts, STATEMENT_YEARS, yearsLine,
 } from '../lib/account/facts'
-import type { AccountDevice, AccountEmail, AccountPlanModel, AiConnection, AiKey } from '../lib/account/model'
+import type { AccountDevice, AccountEmail, AccountPlanModel, AiConnection } from '../lib/account/model'
 import { accountDataRequest, accountDeleteRequest } from '../lib/account/requests'
 import { ACCOUNT_DELETION_COPY, STATE_COPY, stateCopy, type StateCopy, type StateId } from '../lib/state-copy'
 import { readRepoFile, sentences, walk, words } from './copy-scan'
@@ -138,29 +138,13 @@ test('a device is named by what it said, else by its kind, and this one is said 
   assert.deepEqual(otherDevices({ status: 'failed' }), [])
 })
 
-test('a key is shown by its prefix and last four characters, and by those four to a screen reader', () => {
-  const key: AiKey = { provider: 'anthropic', prefix: 'sk-ant-', lastFour: '4f2a', addedAt: '2026-12-20T00:00:00Z', status: 'working' }
-  assert.equal(keyText(key), 'sk-ant-••••4f2a')
-  assert.equal(keyLabel(key), 'API key ending 4f2a')
-  assert.deepEqual(keyStatus(key), { label: 'Working', line: null })
-  assert.deepEqual(keyStatus({ provider: 'xai', status: 'refused' }), { label: 'Refused', line: 'xAI refused this key. Replace it.' })
-  assert.deepEqual(keyStatus({ provider: 'openai', status: 'no-credit' }), { label: 'No credit left', line: 'Add credit at OpenAI.' })
-})
 
-test('a pasted key is checked before it leaves the browser; a sign-in token or an administrator key never does', () => {
-  assert.equal(keyOwner('sk-ant-api03-x'), 'anthropic')
-  assert.equal(keyOwner('sk-proj-x'), 'openai')
-  assert.equal(keyOwner('xai-x'), 'xai')
-  assert.equal(keyOwner('AIza'), null)
-  assert.equal(keyProblem(' sk-ant-api03-abcdef ', 'anthropic'), null)
-  assert.equal(keyProblem('', 'xai'), 'Paste your xAI API key.')
-  assert.equal(keyProblem('sk-ant api', 'anthropic'), 'Paste your Anthropic API key.')
-  assert.equal(keyProblem('sk-ant-api03-abcdef', 'openai'), 'This is an API key from Anthropic.')
-  // Not a start we know: the provider's own check decides.
-  assert.equal(keyProblem('something-else', 'openai'), null)
-  for (const token of ['sk-ant-oat01-x', 'sk-ant-ort01-x', 'sk-ant-sid01-x', 'sk-ant-admin01-x', 'sk-admin-x']) {
-    assert.equal(keyProblem(token, 'anthropic'), 'Use an API key, not a sign-in token or admin key.', token)
-  }
+test('the connection to OpenRouter says whether it holds in this browser, and until when', () => {
+  assert.deepEqual(keyFacts({ status: 'none' }), { status: 'Not connected', until: null })
+  assert.deepEqual(keyFacts({ status: 'ended' }), { status: 'The connection ended', until: null })
+  // When this browser stops using it, not when the key ends at OpenRouter.
+  assert.deepEqual(keyFacts({ status: 'connected', until: Date.UTC(2027, 0, 20, 12), worksUntil: Date.UTC(2027, 11, 1) }), { status: 'Connected', until: 'until Jan 20, 2027' })
+  assert.deepEqual(keyFacts({ status: 'connected', until: null, worksUntil: null }), { status: 'Connected', until: 'until you reload this page' })
 })
 
 test('an app says when it was first seen and last used', () => {
@@ -209,7 +193,7 @@ const entries = (Object.entries(STATE_COPY) as Array<[StateId, StateCopy]>).filt
 const FILLED = { name: 'ada.marlow@example.com', count: '3 other devices' }
 
 test('an account state still fits once the reader’s own words are in it, and always has a way out', () => {
-  assert.ok(entries.length >= 20, `${entries.length} states`)
+  assert.ok(entries.length >= 18, `${entries.length} states`)
   for (const [id] of entries) {
     const entry = stateCopy(id, FILLED)
     assert.ok(words(entry.title).length <= 6, `${id}: title "${entry.title}"`)
@@ -244,25 +228,30 @@ test('the AI blocks say what they must, and never offer a subscription as a way 
   const { app, key } = ACCOUNT_COPY.ai
   // Read by someone already signed in here, so it says where the signing in happens.
   assert.match(app.line, /once you sign in from that app\. It only reads\.$/)
+  // Where an app can also prepare a test, it is not said to only read.
+  assert.match(app.lineWithTests, /once you sign in from that app\. It can also prepare a Model Lab test\. Only you can run it\.$/)
+  assert.doesNotMatch(app.lineWithTests, /only reads/)
   // It says what the reader does, never what they do not need.
   assert.doesNotMatch(app.line, /token/)
-  // Who pays is said before a key is saved, and still said once one is.
+  // Closed, the room names what it is for. Open, there is one provider, and every line says who pays.
   assert.match(key.line, /^Your own API key from Anthropic \(Claude\), OpenAI \(ChatGPT\) or xAI \(Grok\)/)
   assert.match(key.line, /The provider bills you\.$/)
+  for (const line of Object.values(key.lines)) {
+    assert.match(line, /You pay OpenRouter for each question\./)
+    assert.doesNotMatch(line, /Anthropic|OpenAI|xAI|saved/)
+  }
+  assert.match(key.lines.connect, /^Open Ask, in the corner of a company page, and connect OpenRouter\./)
+  // There is a key in this browser only once it is connected. The star of a company page is the watchlist's.
+  assert.match(key.lines.connected, /The key stays in this browser\.$/)
+  assert.doesNotMatch(key.lines.connect, /stays in this browser|star/)
   assert.match(STATE_COPY['account.connection.allow-confirm'].description, /accepts again every permission \{name\} still holds/)
-  const facts = key.facts.map((fact) => fact.line).join(' ')
-  assert.match(facts, /provider bills you/)
-  assert.match(facts, /Checked before it is saved, never shown again/)
-  assert.match(facts, /only for Vesconte, with a spending limit/)
-  // Nothing is said about where a key is kept until there is a store to describe.
-  assert.ok(key.facts.every((fact) => !/storage/i.test(fact.label)))
-  assert.match(STATE_COPY['account.key.remove-confirm'].description, /still works at \{name\} until you revoke it there/)
+  assert.match(STATE_COPY['account.key.disconnect-confirm'].description, /^This browser forgets the key/)
 })
 
 test('a brace never reaches the page', () => {
   assert.equal(fillCopy('API key ending {last}', { last: '4f2a' }), 'API key ending 4f2a')
   assert.throws(() => fillCopy('API key ending {last}'))
-  assert.throws(() => stateCopy('account.key.remove-confirm'))
+  assert.throws(() => stateCopy('account.connection.block-confirm'))
   for (const [id] of entries) {
     const entry = stateCopy(id, FILLED)
     assert.doesNotMatch(`${entry.title}${entry.description ?? ''}`, /[{}]/, id)
@@ -273,15 +262,21 @@ test('the page and every dialog over it are out of the site’s click capture', 
   assert.match(readRepoFile('lib/analytics.ts'), /const UNCAPTURED = '\[data-analytics-ignore\], \.analytics-ignore'/)
   assert.match(readRepoFile('components/account/AccountContainer.tsx'), /data-account-root="" data-analytics-ignore=""/)
   for (const file of ['components/account/parts/Sheet.tsx', 'components/account/AccountPlanActions.tsx']) assert.match(readRepoFile(file), /<Dialog\b[\s\S]*?analytics-ignore/, file)
-  assert.match(readRepoFile('lib/clerk-appearance.ts'), /modalContent: 'analytics-ignore /)
+  assert.match(readRepoFile('lib/clerk-appearance.ts'), /modalContent: 'analytics-ignore'/)
 })
 
-test('a provider key never touches React state, storage, a log or telemetry', () => {
-  const source = readRepoFile('components/account/parts/KeyDialogs.tsx')
-  assert.doesNotMatch(source, /localStorage|sessionStorage|console\.|track\(|posthog/i)
-  // The field is uncontrolled: its value is read once, on saving, and emptied.
-  assert.doesNotMatch(source, /onChange=\{\(event/)
-  assert.match(source, /autoComplete="off"/)
-  assert.match(source, /className="ph-no-capture"/)
-  for (const file of walk('components/account/parts', /\.tsx?$/)) assert.doesNotMatch(readRepoFile(file), /@\/lib\/(analytics|telemetry|posthog)/, file)
+test('the key of the reader’s AI never comes to the account page: it has no field, and asks only whether this browser is connected', () => {
+  for (const file of [...walk('components/account', /\.tsx?$/), ...walk('lib/account', /\.ts$/)]) {
+    const source = readRepoFile(file)
+    assert.doesNotMatch(source, /@\/lib\/(analytics|telemetry|posthog)|boxOf|keptFor|localStorage\W.*assistant|sk-or-/, file)
+    for (const [, from] of source.matchAll(/from '([^']*assistant[^']*)'/g)) assert.match(from, /\/assistant\/(?:connection|openrouter|tools-client)$/, file)
+  }
+})
+
+// Founder, 2026-12-24.
+test('the site records no visits: no recorder, and no mark left for one', () => {
+  const RECORDER = /posthog|ph-no-capture|rrweb|session.?(replay|recording)/i
+  for (const file of ['package.json', 'instrumentation-client.ts', 'next.config.ts', 'proxy.ts', '.env.example', ...['app', 'components', 'lib'].flatMap((folder) => walk(folder, /\.(tsx?|css)$/))]) {
+    assert.doesNotMatch(readRepoFile(file), RECORDER, file)
+  }
 })

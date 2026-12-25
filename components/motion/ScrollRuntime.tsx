@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
+import { PLACE_KEPT_EVENT } from '@/components/page-room/place-kept'
 import { scrollMotionTokens, type ScrollExperienceProfile } from './scroll-tokens'
 
 type ScrollFrame = {
@@ -221,7 +222,11 @@ export function ScrollRuntimeProvider({
       }
       const ticker = (time: number) => lenis.raf(time * 1000)
 
+      // The page was laid out again under the reader and put back: a wheel turn still settling would undo it.
+      const onPlaceKept = () => lenis.scrollTo(window.scrollY, { immediate: true, force: true })
+
       lenis.on('scroll', onLenisScroll)
+      window.addEventListener(PLACE_KEPT_EVENT, onPlaceKept)
       gsap.ticker.add(ticker)
       gsap.ticker.lagSmoothing(0)
       root.dataset.scrollRuntime = 'smooth'
@@ -230,6 +235,7 @@ export function ScrollRuntimeProvider({
 
       cleanupMode = () => {
         lenis.off('scroll', onLenisScroll)
+        window.removeEventListener(PLACE_KEPT_EVENT, onPlaceKept)
         gsap.ticker.remove(ticker)
         gsap.ticker.lagSmoothing(500, 33)
         lenis.destroy()

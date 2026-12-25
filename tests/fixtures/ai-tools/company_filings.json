@@ -1,0 +1,45 @@
+{
+  "tool": "company_filings",
+  "reference": "ai_test0001",
+  "asOf": "2026-12-22",
+  "data": {
+    "filings": [
+      {
+        "id": "f1",
+        "form": "10-K",
+        "filedOn": "2025-10-31",
+        "periodEnd": "2025-09-27",
+        "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
+      },
+      {
+        "id": "f2",
+        "form": "10-Q",
+        "filedOn": "2025-08-01",
+        "periodEnd": "2025-06-28",
+        "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000073/aapl-20250628.htm"
+      }
+    ]
+  },
+  "withheld": [
+    {
+      "topic": "prices",
+      "destination": "overview.price",
+      "url": "https://vesconte.com/stocks/AAPL#price"
+    },
+    {
+      "topic": "readings",
+      "destination": "overview.technicals",
+      "url": "https://vesconte.com/stocks/AAPL#signals"
+    },
+    {
+      "topic": "estimates",
+      "destination": "valuation.analysts",
+      "url": "https://vesconte.com/stocks/AAPL/valuation#analysts"
+    }
+  ],
+  "notice": "Figures reported to the SEC or calculated from them. General information, not advice.",
+  "truncated": true,
+  "omitted": [
+    "filings before 2021-12-22"
+  ]
+}

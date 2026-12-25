@@ -1,0 +1,240 @@
+{
+  "tool": "company_brief",
+  "reference": "ai_test0001",
+  "asOf": "2026-12-22",
+  "data": {
+    "company": {
+      "ticker": "AAPL",
+      "name": "Apple Inc.",
+      "url": "https://vesconte.com/stocks/AAPL"
+    },
+    "latestAnnual": [
+      {
+        "id": "f1",
+        "label": "Revenue",
+        "item": "revenue",
+        "value": 416161000000,
+        "unit": "USD",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "fact",
+        "source": "SEC",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "fundamentals.revenue"
+      },
+      {
+        "id": "f2",
+        "label": "Operating income",
+        "item": "operating_income",
+        "value": 133050000000,
+        "unit": "USD",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "fact",
+        "source": "SEC",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "fundamentals.operating-margin"
+      },
+      {
+        "id": "f3",
+        "label": "Operating margin",
+        "item": "operating_income_share_of_revenue",
+        "value": 0.319708,
+        "unit": "fraction",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "calculation",
+        "note": "Share of revenue.",
+        "source": "Vesconte, from SEC data",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/fundamentals#operating-margin",
+        "destination": "fundamentals.operating-margin"
+      },
+      {
+        "id": "f4",
+        "label": "Net income",
+        "item": "net_income",
+        "value": 112010000000,
+        "unit": "USD",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "fact",
+        "source": "SEC",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "financials.sales-flow"
+      },
+      {
+        "id": "f5",
+        "label": "Earnings per share, diluted",
+        "item": "eps",
+        "value": 7.46,
+        "unit": "USD/shares",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "fact",
+        "source": "SEC",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "financials.sales-flow"
+      },
+      {
+        "id": "f6",
+        "label": "Free cash flow",
+        "item": "free_cash_flow",
+        "value": 98767000000,
+        "unit": "USD",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "calculation",
+        "note": "Combined from lines of the same filing.",
+        "source": "Vesconte, from SEC data",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "fundamentals.free-cash-flow"
+      },
+      {
+        "id": "f7",
+        "label": "Cash and equivalents",
+        "item": "cash_and_equivalents",
+        "value": 35934000000,
+        "unit": "USD",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "fact",
+        "source": "SEC",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "fundamentals.cash-and-debt"
+      }
+    ],
+    "latestQuarter": [
+      {
+        "id": "f8",
+        "label": "Net income",
+        "item": "net_income",
+        "value": 27466000000,
+        "unit": "USD",
+        "period": "Q4 FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "calculation",
+        "note": "Fiscal year minus the first three quarters.",
+        "source": "Vesconte, from SEC data",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/financials#sales-flow",
+        "destination": "financials.sales-flow"
+      }
+    ],
+    "changes": [
+      {
+        "id": "f9",
+        "label": "Revenue growth",
+        "item": "revenue_growth_yoy",
+        "value": 0.064255,
+        "unit": "fraction",
+        "period": "FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "calculation",
+        "note": "Change from the same period a year earlier.",
+        "source": "Vesconte, from SEC data",
+        "sourceUrl": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm",
+        "destination": "fundamentals.revenue"
+      },
+      {
+        "id": "f10",
+        "label": "Net income growth",
+        "item": "net_income_growth_yoy",
+        "value": 0.077,
+        "unit": "fraction",
+        "period": "Q4 FY2025",
+        "periodEnd": "2025-09-27",
+        "knownAt": "2025-10-30",
+        "kind": "calculation",
+        "note": "Change from the same period a year earlier: 98 days against 91.",
+        "source": "Vesconte, from SEC data",
+        "sourceUrl": "https://vesconte.com/stocks/AAPL/financials#sales-flow",
+        "destination": "financials.sales-flow"
+      }
+    ],
+    "filings": [
+      {
+        "id": "f11",
+        "form": "10-K",
+        "filedOn": "2025-10-31",
+        "periodEnd": "2025-09-27",
+        "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
+      },
+      {
+        "id": "f12",
+        "form": "10-Q",
+        "filedOn": "2025-08-01",
+        "periodEnd": "2025-06-28",
+        "url": "https://www.sec.gov/Archives/edgar/data/320193/000032019325000073/aapl-20250628.htm"
+      },
+      {
+        "id": "f13",
+        "form": "10-K",
+        "filedOn": "2020-10-30",
+        "periodEnd": "2020-09-26",
+        "url": "https://www.sec.gov/Archives/edgar/data/320193/0000320193-20-000096/doc.htm"
+      }
+    ],
+    "onPage": [
+      {
+        "destination": "fundamentals.revenue",
+        "label": "Revenue",
+        "url": "https://vesconte.com/stocks/AAPL/fundamentals#revenue"
+      },
+      {
+        "destination": "financials.sales-flow",
+        "label": "Where each dollar of sales goes",
+        "url": "https://vesconte.com/stocks/AAPL/financials#sales-flow"
+      },
+      {
+        "destination": "valuation.multiples",
+        "label": "Multiples over time",
+        "url": "https://vesconte.com/stocks/AAPL/valuation#multiples"
+      },
+      {
+        "destination": "ownership.who-owns",
+        "label": "Who owns the shares",
+        "url": "https://vesconte.com/stocks/AAPL/ownership#who-owns"
+      },
+      {
+        "destination": "business.how-it-works",
+        "label": "How the business works",
+        "url": "https://vesconte.com/stocks/AAPL/business#how-it-works"
+      },
+      {
+        "destination": "relationships.related-companies",
+        "label": "Moves most with",
+        "url": "https://vesconte.com/stocks/AAPL/relationships#related-companies"
+      }
+    ]
+  },
+  "withheld": [
+    {
+      "topic": "prices",
+      "destination": "overview.price",
+      "url": "https://vesconte.com/stocks/AAPL#price"
+    },
+    {
+      "topic": "readings",
+      "destination": "overview.technicals",
+      "url": "https://vesconte.com/stocks/AAPL#signals"
+    },
+    {
+      "topic": "estimates",
+      "destination": "valuation.analysts",
+      "url": "https://vesconte.com/stocks/AAPL/valuation#analysts"
+    }
+  ],
+  "notice": "Figures reported to the SEC or calculated from them. General information, not advice.",
+  "truncated": true,
+  "omitted": [
+    "Q4 FY2025 figures, not comparable after a restatement"
+  ]
+}

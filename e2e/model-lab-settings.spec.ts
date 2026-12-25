@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openReviewFolds } from './setup/review-folds'
 
 /*
  * B4.8 (ENG-346): presets and model settings drawn from the platform's settings
@@ -132,6 +133,7 @@ test('search served on: turning it on adds the search line to the quote and send
 
   // The quote draws its search line.
   await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Review/ }).click()
+  await openReviewFolds(page)
   const line = page.locator('[data-quote-line="search"]').first()
   await expect(line).toContainText('Search · 40 settings per window', { timeout: 30_000 })
   await expect(line).toContainText('Each configuration tried counts as a trial')
@@ -141,6 +143,7 @@ test('search served on: turning it on adds the search line to the quote and send
   await section.getByRole('switch', { name: 'Search settings for me' }).uncheck()
   await expect(section.locator('[data-search-budget]')).toHaveCount(0)
   await page.getByRole('navigation', { name: 'New thesis steps' }).getByRole('button', { name: /Review/ }).click()
+  await openReviewFolds(page)
   await expect(page.getByText('Price by step')).toBeVisible()
   await expect(page.locator('[data-quote-line="search"]')).toHaveCount(0, { timeout: 30_000 })
 })

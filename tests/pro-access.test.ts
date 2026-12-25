@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { isProAccess, planRows } from '../lib/account/plan-model'
+import { historyTier } from '../lib/statement-period'
 
 type Features = Parameters<typeof isProAccess>[0]['features']
 
@@ -46,6 +47,12 @@ test('Model Lab runs follow their own feature and the Lab’s balance; the quest
   assert.deepEqual(rows('released', false), ['not-open', 'unknown'])
 })
 
+test('the AI research row leaves the plan once every reader has the assistant', () => {
+  const keys = (assistant: boolean) => planRows(access('pro', 'internal'), { assistant }).map((row) => row.key)
+  assert.deepEqual(keys(false), ['rankings', 'atlas', 'export', 'research', 'lab'])
+  assert.deepEqual(keys(true), ['rankings', 'atlas', 'export', 'lab'])
+})
+
 test('a subscription with no named plan is Pro while it opens something', () => {
   const stripe = (allowed: boolean) => ({ features: { 'rankings.read': { allowed, reason: allowed ? 'authorized' : 'subscription_ineligible', plan_key: null } } })
   assert.equal(isProAccess(stripe(true)), true)
@@ -62,6 +69,26 @@ test('a feature open to any account does not make it Pro', () => {
   assert.equal(isProAccess({ features: open }), false)
   assert.equal(isProAccess({ features: { ...open, ...access('pro', 'internal').features } }), true)
   assert.equal(isProAccess({ features: { ...open, ...access('free', 'internal').features } }), false)
+})
+
+test('a right that waits only for a usage policy counts, on a paid plan or a subscription with no named one', () => {
+  const waiting = (plan_key: string | null) => ({ features: {
+    'rankings.read': { allowed: false, reason: 'entitlement_required', requires_reservation: false, plan_key },
+    'research.ai': { allowed: false, reason: 'usage_policy_unconfigured', requires_reservation: true, plan_key },
+  } })
+  for (const [plan, pro] of [['pro', true], [null, true], ['free', false]] as const) assert.equal(isProAccess(waiting(plan)), pro, String(plan))
+})
+
+test('a lapsed or unconfirmed plan is not Pro', () => {
+  for (const reason of ['billing_stale', 'billing_unavailable', 'policy_unconfigured', 'entitlement_expired', 'confirmed_period_expired', 'subscription_ineligible'])
+    assert.equal(isProAccess({ features: { 'rankings.read': { allowed: false, reason, plan_key: 'pro' }, 'research.ai': { allowed: false, reason, requires_reservation: true, plan_key: 'pro' } } }), false, reason)
+})
+
+test('the statement history follows the plan, whether or not AI research is open', () => {
+  for (const research of ['internal', 'released'] as const) {
+    assert.equal(historyTier({ isSignedIn: true, isPro: isProAccess(access('pro', research)) }), 'subscription', research)
+    assert.equal(historyTier({ isSignedIn: true, isPro: isProAccess(access('free', research)) }), 'free', research)
+  }
 })
 
 test('a plan this site has no name for is Pro by what it opens, more than Free holds', () => {

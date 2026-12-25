@@ -238,6 +238,33 @@ for (const width of [1440, 390]) {
   })
 }
 
+for (const width of [1440, 390]) {
+  test(`a reload and Back keep the reader's place on Checks, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 800 ? 500 : 844 })
+    const row = page.locator('#check-snapshot_by_content_hash')
+    const kept = async (top: number) => {
+      await streamed(page)
+      await expect(row).toBeVisible()
+      await page.waitForTimeout(1500)
+      expect(Math.abs(await page.evaluate(() => window.scrollY) - top)).toBeLessThanOrEqual(24)
+    }
+    await open(page, `${QUIET}?tab=checks#check-snapshot_by_content_hash`, 'role=investor;plan=pro;detail=v2')
+    await expect(row).toBeInViewport()
+    await page.waitForLoadState('networkidle')
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => window.scrollTo({ top: 120, behavior: 'instant' }))
+    await page.waitForTimeout(300)
+    await expect(row).not.toBeInViewport()
+    await page.reload()
+    await kept(120)
+    await tabs(page).filter({ hasText: 'Overview' }).evaluate((link: HTMLElement) => link.click())
+    await expect(page.locator('[data-run-report]')).toHaveAttribute('data-run-report', 'overview')
+    await page.waitForTimeout(500)
+    await page.goBack()
+    await kept(120)
+  })
+}
+
 /*
  * Founder decision 2026-12-07: the luck hurdle is judged on the larger of the thesis's and the
  * same stocks and rule's trial counts. When the family sets it, the luck page marks that row

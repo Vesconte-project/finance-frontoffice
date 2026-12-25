@@ -8,11 +8,16 @@ import ClosingPage from '@/components/account/closing/ClosingPage'
 import { HouseWaiting } from '@/components/account/house/HouseAccount'
 import NotLoaded from '@/components/account/NotLoaded'
 import { sectionOfPath } from '@/lib/account/address'
+import { aiAppsOf, type AiAppsService } from '@/lib/account/ai-apps'
+import { accountAi } from '@/lib/account/ai-room'
 import { clerkAccount, signOut } from '@/lib/account/clerk-actions'
 import { accountPerson, accountSignIn } from '@/lib/account/clerk-model'
-import { ACCOUNT_CLOSING_PATH } from '@/lib/account/closing'
-import type { AccountDeletion, AccountDevice, AccountModel, AccountPlanModel, AccountSection, Read } from '@/lib/account/model'
+import { ACCOUNT_CLOSING_PATH, accountCloses } from '@/lib/account/closing'
+import type { AccountDeletion, AccountDevice, AccountModel, AccountPlanModel, AccountSection, AiAppsServed, AiOpen, Read } from '@/lib/account/model'
 import { keepAccount, type ClosingAnswer, type Fetcher, type Kept } from '@/lib/account/removals'
+import { NOT_CONNECTED, connectionHere, disconnect, subscribeConnection } from '@/lib/assistant/connection'
+import { createToolsClient } from '@/lib/assistant/tools-client'
+import { createPlatformClient } from '@/lib/platform-client'
 
 /**
  * Whether a reader can link Google here. Off until both are true: Clerk's production instance
@@ -56,21 +61,24 @@ type AccountContainerProps = Readonly<{
   plan: Promise<Read<AccountPlanModel>>
   watchlist: Promise<Read<readonly string[]>>
   deletion: Promise<Read<AccountDeletion>>
+  /** Which sides of the AI room are open to the reader. */
+  aiOpen: Promise<Read<AiOpen>>
+  /** Their AI apps, or null when that side is not open. */
+  aiApps: Promise<AiAppsServed | null>
 }>
 
 /**
  * The account page, signed in: Clerk and the platform turned into `AccountModel`. The reader comes
- * first, from Clerk in the browser; the devices, the plan, the watchlist and how the account is
- * deleted are read each on its own, so a slow or failed one holds nothing else.
+ * first, from Clerk in the browser; the devices, the plan, the watchlist, the AI apps and how the
+ * account is deleted are read each on its own, so a slow or failed one holds nothing else.
  *
  * It lives in the layout, not in the page, so going from one section to another keeps it mounted:
  * nothing is read again and a half-typed form stays.
  *
  * Nothing in here is recorded: `data-analytics-ignore` leaves the page out of the site's own click
- * capture, whose labels would carry an address ("Remove ada@…") or a device, and `ph-no-capture`
- * out of session replay.
+ * capture, whose labels would carry an address ("Remove ada@…") or a device.
  */
-export default function AccountContainer({ plan, watchlist, deletion }: AccountContainerProps) {
+export default function AccountContainer({ plan, watchlist, deletion, aiOpen, aiApps }: AccountContainerProps) {
   const { user } = useUser()
   const clerk = useClerk()
   const router = useRouter()
@@ -99,15 +107,16 @@ export default function AccountContainer({ plan, watchlist, deletion }: AccountC
   const planRead = useStreamed(plan, asking)
   const watchlistRead = useStreamed(watchlist, asking)
   const deletionRead = useStreamed(deletion, asking)
+  const aiOpenRead = useStreamed(aiOpen, asking)
 
   const shown = user ?? drawn
   const failed = shown ? accountPerson(shown) === null : status === 'error'
   return (
-    <div className="ph-no-capture" data-account-root="" data-analytics-ignore="">
+    <div data-account-root="" data-analytics-ignore="">
       {failed ? <NotLoaded /> : null}
       {!failed && !shown ? <HouseWaiting /> : null}
       {!failed && shown ? (
-        <SignedIn key={shown.id} user={shown} section={section} plan={planRead} watchlist={watchlistRead} deletion={deletionRead} readServer={readServer} leavingRef={leavingRef} />
+        <SignedIn key={shown.id} user={shown} section={section} plan={planRead} watchlist={watchlistRead} deletion={deletionRead} aiOpen={aiOpenRead} aiApps={aiApps} readServer={readServer} leavingRef={leavingRef} />
       ) : null}
     </div>
   )
@@ -131,6 +140,8 @@ function useSignedOutElsewhere(): RefObject<boolean> {
 
 async function signOutHere(clerk: Clerk, leavingRef: RefObject<boolean>): Promise<void> {
   leavingRef.current = true
+  // The key of the reader's AI goes from this browser with them.
+  disconnect()
   const leaving = clerk.signOut({ redirectUrl: '/' }).catch((error: unknown) => {
     leavingRef.current = false
     throw error
@@ -152,15 +163,33 @@ type SignedInProps = Readonly<{
   plan: Read<AccountPlanModel>
   watchlist: Read<readonly string[]>
   deletion: Read<AccountDeletion>
+  aiOpen: Read<AiOpen>
+  aiApps: Promise<AiAppsServed | null>
   readServer: () => void
   /** True while this page's own sign-out is under way. */
   leavingRef: RefObject<boolean>
 }>
 
-function SignedIn({ user, section, plan, watchlist, deletion, readServer, leavingRef }: SignedInProps) {
+/** Always asked in the name of whoever is signed in by then. */
+const aiAppsService = (clerk: Clerk): AiAppsService => ({
+  person: () => clerk.user?.id ?? null,
+  client: () => createToolsClient(createPlatformClient({ baseUrl: 'same-origin', getToken: async (options) => await clerk.session?.getToken(options) ?? null })),
+  now: () => performance.now(),
+  wait: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+})
+
+function SignedIn({ user, section, plan, watchlist, deletion, aiOpen, aiApps, readServer, leavingRef }: SignedInProps) {
   const clerk = useClerk()
   const checked = useReverification((change: () => Promise<unknown>) => change())
   const [devices, setDevices] = useState<Read<readonly AccountDevice[]>>(LOADING)
+
+  const apps = useMemo(() => aiAppsOf(user.id, aiAppsService(clerk)), [clerk, user.id])
+  const appsRead = useSyncExternalStore(apps.subscribe, apps.read, () => LOADING)
+
+  const aiKey = useSyncExternalStore(subscribeConnection, () => connectionHere(user.id), () => NOT_CONNECTED)
+
+  const frame = useRef<string | null>(null)
+  useEffect(() => { frame.current = aiOpen.status === 'ready' ? aiOpen.value.chat : null }, [aiOpen])
 
   const account = useMemo(() => clerkAccount({
     user: () => clerk.user ?? null,
@@ -170,6 +199,12 @@ function SignedIn({ user, section, plan, watchlist, deletion, readServer, leavin
     online: () => window.navigator.onLine,
     showDevices: setDevices,
     readServer,
+    apps: apps.actions,
+    forgetKey: async () => {
+      const origin = frame.current
+      disconnect()
+      if (origin) await import('@/components/assistant/chat-frame').then(({ forgetInFrame }) => forgetInFrame(origin), () => {})
+    },
     google: { open: GOOGLE_LINKING, back: () => window.location.href, go: (url) => window.location.assign(url) },
     deletion: {
       fetcher: FETCH,
@@ -178,13 +213,43 @@ function SignedIn({ user, section, plan, watchlist, deletion, readServer, leavin
       },
       freshToken: async () => clerk.session?.getToken({ skipCache: true }),
       // A full load: the header and this page hold what an open account may see. Replaced, so Back does not lead to a closed one.
-      leave: () => window.location.replace(ACCOUNT_CLOSING_PATH),
+      leave: () => {
+        disconnect()
+        window.location.replace(ACCOUNT_CLOSING_PATH)
+      },
     },
-  }), [clerk, checked, readServer, leavingRef])
+  }), [clerk, checked, readServer, leavingRef, apps])
 
   useEffect(() => {
     void account.readDevices()
   }, [account])
+
+  useEffect(() => {
+    // It rejects only when the page's own stream is cut.
+    aiApps.then((answer) => { if (answer) apps.served(answer) }, () => apps.served({ reader: user.id, ok: false }))
+  }, [aiApps, apps, user.id])
+
+  // What was done in another tab, in another app or before the connection came back.
+  useEffect(() => {
+    const leave = apps.shown()
+    const back = () => { if (document.visibilityState === 'visible') apps.look() }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('online', back)
+    return () => {
+      leave()
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('online', back)
+    }
+  }, [apps])
+
+  // The page was sent to whoever was signed in before, and the room was open to them: it is asked for again.
+  const askedForMe = useRef(false)
+  const theirs = aiOpen.status === 'ready' && aiOpen.value.reader !== user.id && (aiOpen.value.apps || aiOpen.value.chat)
+  useEffect(() => {
+    if (!theirs || askedForMe.current) return
+    askedForMe.current = true
+    readServer()
+  }, [theirs, readServer])
 
   const model = useMemo<AccountModel | null>(() => {
     const person = accountPerson(user)
@@ -193,13 +258,12 @@ function SignedIn({ user, section, plan, watchlist, deletion, readServer, leavin
       signIn: accountSignIn(user),
       devices,
       plan,
-      // No route stores a key or lists an AI app yet, so there is nothing to fill in or to read.
-      ai: { status: 'being-built' },
+      ai: accountAi(user.id, aiOpen, appsRead, aiKey),
       work: { watchlist },
       deletion,
       options: { google: GOOGLE_LINKING },
     }
-  }, [user, devices, plan, watchlist, deletion])
+  }, [user, devices, plan, watchlist, deletion, aiOpen, appsRead, aiKey])
 
   return model ? <AccountPage model={model} actions={account.actions} section={section} base={BASE} /> : null
 }
@@ -256,6 +320,13 @@ export function ClosingContainer({ answer }: Readonly<{ answer: ClosingAnswer }>
     clerk.setActive({ organization: null }).then(() => router.refresh(), () => setStuck(true))
   }, [elsewhere, isLoaded, clerk, router])
 
+  // Asked for in another browser: the key of the reader's AI goes from this one too. The page that
+  // Back draws may be of an account kept since, whose reader connected again: the account says it now.
+  useEffect(() => {
+    if (answer.state === 'erasing') disconnect()
+    if (answer.state === 'waiting') void accountCloses(FETCH).then((closes) => { if (closes) disconnect() })
+  }, [answer.state])
+
   const actions = useMemo(() => ({
     // Offline nothing leaves the browser, so nothing may have gone through.
     keep: async (id: string): Promise<Kept> => (window.navigator.onLine ? keepAccount(id, FETCH) : 'failed'),
@@ -264,7 +335,7 @@ export function ClosingContainer({ answer }: Readonly<{ answer: ClosingAnswer }>
   }), [clerk, leavingRef])
 
   return (
-    <div className="ph-no-capture" data-account-root="" data-analytics-ignore="">
+    <div data-account-root="" data-analytics-ignore="">
       <ClosingPage answer={elsewhere && stuck ? { state: 'failed' } : answer} actions={actions} home={BASE} />
     </div>
   )

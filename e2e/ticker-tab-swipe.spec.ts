@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openFeatures } from './fixtures/features'
 
 /**
  * A sideways swipe over a ticker page moves between research tabs in the order
@@ -185,6 +186,30 @@ test('a swipe while the next tab is still on its way works anywhere below the ta
   await expect(page).toHaveURL(/\/stocks\/QAS\/relationships$/)
   // Nothing is left covering the page once it has arrived.
   await expect(page.locator('[data-ticker-tab-peek][data-visible="true"]')).toHaveCount(0, { timeout: 5000 })
+})
+
+test('with the assistant released, a swipe goes from tab to tab of the bar, which has no AI Research', async ({ page, context, baseURL }) => {
+  await openFeatures(context, baseURL, 'released')
+  await page.goto('/stocks/QAS/ownership')
+  await page.waitForLoadState('networkidle')
+  await swipeReady(page)
+  await swipe(page, { x: 320, y: 420 }, { x: 80, y: 428 })
+  await expect(page).toHaveURL(/\/stocks\/QAS\/methodology$/)
+})
+
+test('a swipe that starts on the assistant’s button changes the tab, and a tap still opens it', async ({ page, context, baseURL }) => {
+  await openFeatures(context, baseURL)
+  await page.goto('/stocks/QAS/rankings')
+  await page.waitForLoadState('networkidle')
+  await swipeReady(page)
+  const star = page.locator('[data-assistant] > button').first()
+  const { x, y, width, height } = (await star.boundingBox())!
+  const from = { x: x + width / 2, y: y + height / 2 }
+  await swipe(page, from, { x: from.x - 250, y: from.y })
+  await expect(page).toHaveURL(/\/stocks\/QAS\/events$/)
+  await expect(page.locator('[data-assistant-panel]')).toBeHidden()
+  await star.tap()
+  await expect(page.locator('[data-assistant-panel]')).toBeVisible()
 })
 
 test('the tab bar selects the chosen tab at once, before its route arrives', async ({ page }) => {

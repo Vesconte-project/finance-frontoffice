@@ -23,6 +23,8 @@ import {
   sendable,
   splitJobs,
   splitSettings,
+  startDraft,
+  startOf,
   stepIndex,
   stepSearch,
   trainedFamilies,
@@ -34,8 +36,9 @@ import {
 } from '../lib/model-lab/composer-steps'
 import { POSITION_SETTINGS } from '../lib/model-lab/composer-board'
 import { CAPABILITIES_V1 } from '../lib/model-lab/fixtures/capabilities-v1'
-import { FAMILIES, countCombinations, defaultValues, formatParam, formatValue } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE, WHO_FAMILY, WHO_OPTIONS } from '../lib/model-lab/thesis-sentence'
+import { parseDraft } from '../lib/model-lab/validate'
+import { FAMILIES, countCombinations, defaultValues, formatParam, formatValue } from '../lib/model-lab/params'
 
 /*
  * FO-3 (N-decisions §10.3): the composer as a stepper, drawn from the capabilities payload.
@@ -369,4 +372,51 @@ test('run size is stocks times the longest history against the served limit', ()
   const big = runSize(100, [3, 10], limit)
   assert.deepEqual([big.years, big.used, big.over, big.share], [10, 1000, true, 1])
   assert.equal(runSize(0, [], limit).used, 0)
+})
+
+/* ---------- where a draft starts ---------- */
+
+const START = {
+  rigor: 'quick',
+  values: { history: [5], cost: [10], topn: [3] },
+  families: ['Momentum'],
+  hyper: { catalogue: 1, preset: 'prudent', values: {} },
+  diagnostics: { scout: false, decay: true, robust: true, lookahead: true },
+}
+const served = (start: unknown) => parseCapabilities({ ...(CAPABILITIES_V1 as object), start }).start
+
+test('a new test starts from each served default, or from the platform\'s own start when it is given', () => {
+  const c = caps()
+  assert.equal(c.start, null)
+  const local = startOf(c)
+  assert.deepEqual(local, { rigor: 'standard', values: initialValues(c), families: initialFamilies(c), hyper: null, diagnostics: START.diagnostics })
+  const own = startOf(c, served(START))
+  assert.equal(own.rigor, 'quick')
+  assert.deepEqual(own.families, ['Momentum'])
+  assert.deepEqual(own.hyper, START.hyper)
+  // A setting the served start leaves out keeps its served default.
+  assert.deepEqual(own.values, { ...initialValues(c), ...START.values })
+})
+
+test('a start that does not fit is no start, and the rest of the payload still reads', () => {
+  assert.deepEqual(served({ ...START, hyper: null })?.hyper, null)
+  for (const bad of [undefined, null, [], 'x', { ...START, rigor: 'extreme' }, { ...START, values: { history: [] } }, { ...START, values: { 'a.b': [1] } }, { ...START, values: { history: [{}] } }, { ...START, families: [1] }, { ...START, hyper: { preset: 'prudent' } }, { ...START, diagnostics: { scout: false } }]) {
+    assert.equal(served(bad), null, JSON.stringify(bad))
+  }
+})
+
+test('the starting draft is one the platform route takes, with the question and stocks asked for', () => {
+  const asked = { sentence: { ...DEFAULT_SENTENCE, does: 'outperform' as const }, assets: ['FXA1', 'FXA2'], thesisId: null, reuseTestId: null }
+  const draft = startDraft(startOf(caps()), asked)
+  assert.equal('hyper' in draft, false)
+  assert.equal(draft.registerCandidate, false)
+  assert.deepEqual(parseDraft(JSON.parse(JSON.stringify(draft))).assets, asked.assets)
+  assert.deepEqual(startDraft(startOf(caps(), served(START)), asked).hyper, START.hyper)
+})
+
+test('an address without a step opens Job, or Review for a prepared test', () => {
+  assert.equal(parseStep(null), 'job')
+  assert.equal(parseStep(null, 'review'), 'review')
+  assert.equal(parseStep('stocks', 'review'), 'stocks')
+  assert.equal(parseStep('nowhere', 'review'), 'review')
 })

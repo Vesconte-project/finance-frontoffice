@@ -1630,6 +1630,16 @@ html.atlas-immersive .atlas-view {
   --chrome-dur: 0.5s;
 }
 
+/* A column beside the page takes its room from the page's width (components/page-room). The header and
+   the company pages measure themselves by the width that is left, never by the window. */
+:root {
+  --page-room: 0px;
+  --page-width: calc(100vw - var(--page-room));
+}
+body {
+  margin-right: var(--page-room);
+}
+
 /* --- Header: hide on scroll-down, reveal on scroll-up + condense to a pill ---
    The shell is a transparent positioning container only — it carries no
    background or divider line, so nothing shows through behind the pill while it
@@ -1637,6 +1647,7 @@ html.atlas-immersive .atlas-view {
    in BOTH states, so condensing is one continuous surface (no grey band). */
 .site-header {
   --site-header-rest-bar-height: 68px;
+  container: site-header / inline-size;
   transition: transform var(--chrome-dur) var(--chrome-ease);
   will-change: transform;
 }
@@ -1730,6 +1741,12 @@ html.chrome-collision .site-header:focus-within {
   background: var(--vesconte-logo) left center / contain no-repeat;
 }
 
+[data-vesconte-mark='symbol'] {
+  width: 100%;
+  aspect-ratio: 1;
+  background-image: var(--vesconte-symbol);
+}
+
 .site-header__brand {
   container: vesconte / inline-size;
   width: 155px;
@@ -1786,7 +1803,7 @@ html[data-scroll-profile='operational'] .site-header[data-internal] .site-header
   /* The search column gives way below ~1100px. Held at 520px, the two side
      columns got ~150px each at 820px, and the signed-in cluster (Today,
      Correlation, account: ~250px) pushed the account trigger off the screen. */
-  --site-header-search-max: min(520px, calc(100vw - 580px));
+  --site-header-search-max: min(520px, calc(var(--page-width) - 580px));
   grid-template-columns: minmax(0, 1fr) minmax(0, var(--site-header-search-max)) minmax(0, 1fr);
 }
 .site-header[data-internal] .site-header__row [data-header-search] {
@@ -2000,7 +2017,7 @@ html.chrome-scrolled .site-header__row:not([data-menu-open]) [data-header-search
   flex-shrink: 0;
   color: var(--text-muted);
 }
-@media (max-width: 64rem) {
+@container site-header (width <= 64rem) {
   /* Too narrow for the name beside the search: the plate and the tab say it
      (the button's accessible name keeps the name). */
   [data-header-context='company'] .site-header__context-name {
@@ -2263,7 +2280,7 @@ html.chrome-scrolled .site-header[data-internal] .site-header__row:not([data-men
 .site-header__dropgrid > [data-menu-tile]:last-child:nth-child(even) {
   grid-column: span 2;
 }
-@media (min-width: 768px) and (max-width: 1024px) {
+@container site-header (768px <= width <= 1024px) {
   .site-header__dropgrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3963,6 +3980,8 @@ h1, h2, h3, .marketing-logo-type { font-family: var(--font-display), sans-serif;
 :is(button, input, select, textarea, nav, label) { font-family: var(--font-body), sans-serif; }
 :is(input, textarea)::placeholder { color: var(--text-muted); opacity: 1; }
 :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A title that asks for no ring: it takes the focus so that it is read, and holds nothing to press. */
+:is(h1, h2, h3).focus\:outline-none:focus-visible { outline: none; }
 
 /* Visual primitives share the same flat material across both themes. */
 :is(.surface-primary, .surface-secondary, .surface-tertiary, .app-shell__atmosphere) {

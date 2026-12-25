@@ -210,6 +210,29 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
 /** Every item, flattened, in the order the page renders them. */
 export const FAQ_ITEMS: readonly FaqItem[] = FAQ_GROUPS.flatMap((group) => group.items)
 
+/** What changes once the assistant's chat is released, by slug: it takes the place of the AI Research tab. */
+const RELEASED: Readonly<Record<string, Partial<FaqItem>>> = {
+  'company-page': {
+    answer:
+      'Depending on coverage, a company page includes price and market stats, signals, performance, financials, fundamentals, valuation, indicators, ownership, holdings and dividends, relationships, events, profile, and methodology.',
+  },
+  'ai-analysis': {
+    question: 'Can I ask AI about a company?',
+    answer:
+      'Yes. Sign in, open Ask, in the corner of a company page, and connect your own AI through OpenRouter. You pay OpenRouter for each question.',
+  },
+  'financial-advice': {
+    answer:
+      'No. Rankings and signals are general research, the same for every reader. They do not take your circumstances, objectives or holdings into account, and they are not personal advice or instructions to buy or sell.',
+  },
+}
+
+/** The groups as they are answered today. The page is the same for everyone, so `ai` is whether it is released to all (`lib/assistant/released.ts`). */
+export function faqGroups(ai: boolean): readonly FaqGroup[] {
+  if (!ai) return FAQ_GROUPS
+  return FAQ_GROUPS.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, ...RELEASED[item.slug] })) }))
+}
+
 /**
  * Joins the suffix to the inline link that precedes it.
  *
@@ -238,12 +261,12 @@ export function faqAnswerText(item: FaqItem): string {
   return `${item.answer} ${item.link.label}${suffix}`
 }
 
-/** `FAQPage` structured data, serialised from the same constant the page renders. */
-export function faqPageJsonLd(): string {
+/** `FAQPage` structured data, serialised from the same groups the page renders. */
+export function faqPageJsonLd(groups: readonly FaqGroup[]): string {
   return JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: FAQ_ITEMS.map((item) => ({
+    mainEntity: groups.flatMap((group) => group.items).map((item) => ({
       '@type': 'Question',
       name: item.question,
       acceptedAnswer: {

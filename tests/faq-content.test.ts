@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { COMPARE, NOT_ON_SALE, PAGE_TITLE, PLAN_BOXES } from '../components/plans/words'
-import { FAQ_GROUPS, FAQ_ITEMS, faqAnswerText, faqPageJsonLd } from '../lib/faq-content'
+import { FAQ_GROUPS, FAQ_ITEMS, faqAnswerText, faqGroups, faqPageJsonLd } from '../lib/faq-content'
+import { stateCopy } from '../lib/state-copy'
 
 function readRepoFile(relativePath: string): string {
   return fs.readFileSync(path.join(process.cwd(), relativePath), 'utf8')
@@ -172,7 +173,7 @@ test('no answer names the retired Signal History route', () => {
  * the same constant rather than a copy someone updated once.
  */
 test('the FAQPage structured data carries exactly the rendered question set', () => {
-  const parsed = JSON.parse(faqPageJsonLd()) as {
+  const parsed = JSON.parse(faqPageJsonLd(FAQ_GROUPS)) as {
     '@type': string
     mainEntity: { '@type': string; name: string; acceptedAnswer: { '@type': string; text: string } }[]
   }
@@ -264,7 +265,7 @@ test('the route emits view_faq and structured data from the shared constant', ()
   const route = readRepoFile('app/(marketing)/faq/page.tsx')
   assert.match(route, /eventName="view_faq"/)
   assert.match(route, /application\/ld\+json/)
-  assert.match(route, /faqPageJsonLd\(\)/)
+  assert.match(route, /faqPageJsonLd\(groups\)/)
   assert.match(route, /alternates:\s*\{\s*canonical:\s*'\/faq'\s*\}/)
   assert.match(route, /openGraph:/)
 
@@ -280,4 +281,42 @@ test('the page renders one h1 and no skipped heading level', () => {
   assert.equal((page.match(/<h2\b/g) ?? []).length, 0, 'group headings belong to the accordion')
   assert.match(accordion, /<h2\b/, 'groups are h2')
   assert.match(accordion, /<h3 className="m-0">/, 'each question trigger is wrapped in an h3')
+})
+
+/** The three answers that name AI, as they read until the assistant's chat is released to everyone. */
+const UNTIL_RELEASED = {
+  'company-page': ['What can I find on a company page?', 'Depending on coverage, a company page includes price and market stats, signals, performance, financials, fundamentals, valuation, indicators, ownership, holdings and dividends, relationships, events, profile, methodology, and AI research.'],
+  'ai-analysis': ['What is the AI analysis?', "AI Analyst uses a ticker's signal context and available news to produce a research response. Treat it as generated context to check against the underlying data."],
+  'financial-advice': ['Is this financial advice?', 'No. Rankings, signals and AI analysis are general research, the same for every reader. They do not take your circumstances, objectives or holdings into account, and they are not personal advice or instructions to buy or sell.'],
+} as const
+
+test('until the chat is released the public words stay as they were', () => {
+  const items = faqGroups(false).flatMap((group) => group.items)
+  assert.deepEqual(faqGroups(false), FAQ_GROUPS)
+  assert.deepEqual(Object.fromEntries(items.filter(({ answer }) => /\bAI\b/.test(answer)).map((item) => [item.slug, [item.question, item.answer]])), UNTIL_RELEASED)
+  for (const [file, words] of [
+    ['app/layout.tsx', 'Explore market signals, company data, scorecards, relationships, watchlists, and AI research in Vesconte.'],
+    ['app/(marketing)/product/page.tsx', 'Explore Vesconte signals, ticker research, scorecards, comparisons, watchlists, and AI analysis.'],
+    ['components/marketing/ProductPage.tsx', 'Vesconte connects ticker search, market signals, company data, comparisons, saved names, and AI research in one practical flow.'],
+    ['components/marketing/site-config.ts', 'Market signals, company research, watchlists, and AI context in one workspace.'],
+  ]) assert.ok(readRepoFile(file).includes(words), file)
+  assert.equal(stateCopy('research.saved.empty').description, 'Ask a question on any company’s AI Research tab.')
+})
+
+test('the AI question is answered as the chat is released, on the page and in the structured data', () => {
+  const released = faqGroups(true).flatMap((group) => group.items)
+  const { question, answer } = released.find(({ slug }) => slug === 'ai-analysis')!
+  assert.equal(question, 'Can I ask AI about a company?')
+  assert.match(answer, /^Yes\. Sign in, .* your own AI/)
+  // The AI Research tab leaves with it, and so does its name; the other answers do not depend on it.
+  assert.match(faqAnswerText(released.find(({ slug }) => slug === 'ai-analysis')!), /open Ask, in the corner of a company page/)
+  for (const item of released) if (item.slug !== 'ai-analysis') assert.doesNotMatch(faqAnswerText(item), /\bAI\b/, item.slug)
+  assert.deepEqual(released.map(({ slug }) => slug), FAQ_ITEMS.map(({ slug }) => slug))
+  const same = (items: typeof released) => items.filter(({ slug }) => !(slug in UNTIL_RELEASED))
+  assert.deepEqual(same(released), same([...FAQ_ITEMS]))
+  assert.ok(faqPageJsonLd(faqGroups(true)).includes(answer))
+  // One answer for both, read on each request: a page written at build time would keep the build's.
+  const route = readRepoFile('app/(marketing)/faq/page.tsx')
+  assert.match(route, /faqPageJsonLd\(groups\)[\s\S]*<FaqPage groups=\{groups\} \/>/)
+  assert.match(route, /export const dynamic = 'force-dynamic'/)
 })

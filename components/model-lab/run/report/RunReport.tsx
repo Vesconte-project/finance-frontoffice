@@ -19,7 +19,7 @@ import { ChecksCard, CostsCard, HeadlineBarsView, ReturnChart, WorstFallCard } f
 import ChecksTab, { EvidenceIndex, EvidenceShell, LuckOnPlan, type Dest } from '../../results/ChecksTab'
 import { LeakageAuditView, TimingView } from '../../results/DataChecks'
 import Fold from '../../results/Fold'
-import HashTarget from '../../results/HashTarget'
+import HashArrival from '@/components/arrival/HashArrival'
 import { EveryVariant, KeptCard, PickLuck, SettingDots, SettingGridView } from '../../results/SetBlocks'
 import { KeptRing } from '../../results/marks'
 import BeingBuilt, { BeingBuiltCell } from '@/components/ui/BeingBuilt'
@@ -269,7 +269,7 @@ export default function RunReport(props: Props) {
   const luckShown = internal && chanceBlock?.state !== 'locked' ? luck : null
   const checkList = (
     <>
-      <HashTarget />
+      <HashArrival />
       <ChecksTab
         summary={d?.checkSummary}
         families={families}

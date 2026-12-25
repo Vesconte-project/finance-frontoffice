@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openReviewFolds } from './setup/review-folds'
 import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/source'
 
 /*
@@ -231,8 +232,13 @@ for (const width of [320, 390, 768]) {
   })
 }
 
-for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
-  test(`step ${step} does not overflow sideways on a phone`, async ({ page }) => {
+/** Prepared tests change Review for every origin, so its size is checked with them closed and open. */
+const STEPS = ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review'] as const
+const PREPARED_TESTS = [{ qa: 'closed', steps: STEPS }, { qa: 'open', steps: ['review'] }] as const
+
+for (const { qa, steps } of PREPARED_TESTS) for (const step of steps) {
+  test(`step ${step} does not overflow sideways on a phone, prepared tests ${qa}`, async ({ page }) => {
+    await preview(page, `qa=${qa}`)
     await page.setViewportSize({ width: 390, height: 844 })
     await open(page, step)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -491,6 +497,7 @@ test('with no stocks chosen, the list is an empty prompt and Run waits for stock
   await expect(summary(page).locator('[data-composer-counts]')).toContainText('Stocks')
   await expect(summary(page).locator('[data-composer-counts]')).toContainText('2')
   await rail(page).getByRole('button', { name: /Review/ }).click()
+  await openReviewFolds(page)
   await expect(page.getByText('In this run')).toBeVisible()
   await expect(page.getByText('Price by step')).toBeVisible()
 })
@@ -514,11 +521,23 @@ test('a family removed on Features is in nothing the run sends, and Run waits wh
   await expect(thesis.getByRole('button', { name: 'my', exact: true })).toBeVisible()
   await rail(page).getByRole('button', { name: /Review/ }).click()
   await expect(page.locator('[data-composer-run]')).toBeDisabled()
-  await expect(page.getByRole('list', { name: 'Your choices' }).getByRole('listitem').filter({ hasText: 'Features' })).toContainText('Not chosen')
+  await expect(page.getByRole('list', { name: /^(Your choices|What this test uses)$/ }).getByRole('listitem').filter({ hasText: 'Features' })).toContainText('Not chosen')
   await summary(page).getByRole('button', { name: 'Add a family' }).click()
   await expect(families.locator('[data-family]').first()).toBeFocused()
   await families.locator('[data-family="Momentum"]').click()
   await expect(summary(page).getByText('Ready to run')).toBeVisible({ timeout: 30_000 })
+})
+
+test('a family the thesis starts from can be taken off, even when it cannot be picked today', async ({ page }) => {
+  await page.goto('/lab/new?idea=value&step=features')
+  const value = page.locator('[data-families] [data-family="Value"]')
+  await expect(value).toHaveAttribute('aria-pressed', 'true')
+  const closed = page.locator('[data-family-closed]').filter({ hasText: 'Value' })
+  await expect(closed).toHaveCount(0)
+  await value.click()
+  await expect(value).toHaveCount(0)
+  await expect(closed).toBeVisible()
+  await expect(page.locator('[data-composer-sentence]').getByRole('button', { name: 'momentum, volatility and liquidity', exact: true })).toBeVisible()
 })
 
 test('the allowance sits right above Run test', async ({ page }) => {
@@ -636,6 +655,30 @@ test('on a Free account the composer works, no price is asked for and Run opens 
   await expect(summary(page).locator('[data-prompt-panel][data-surface="overlay"]')).toBeVisible()
   await page.waitForTimeout(800)
   expect(quotes).toEqual([])
+})
+
+for (const plan of ['free', 'pro']) {
+  test(`while the plan cannot be confirmed, a ${plan} account reads why and is offered no plan for it`, async ({ page }) => {
+    await preview(page, `plan=${plan};runs=unconfirmed`)
+    await open(page, 'stocks')
+    await addStocks(page, ['FXA1', 'FXA2'])
+    await priced(page)
+    const run = summary(page)
+    await expect(run.locator('[data-composer-status="blocked"]')).toHaveText(/1 thing stops this run/)
+    await expect(run.getByRole('list', { name: 'Before you run' })).toContainText('Your plan cannot be confirmed')
+    await expect(page.getByRole('button', { name: 'Run test', exact: true })).toBeDisabled()
+    await expect(run.locator('[data-composer-allowance]')).toContainText('Not available now')
+    await expect(run.getByText('Start runs with Pro')).toHaveCount(0)
+    await expect(run.getByRole('link', { name: 'See plans' })).toHaveCount(0)
+  })
+}
+
+test('what stops a run is counted, whatever it is', async ({ page }) => {
+  await preview(page, 'runs=unconfirmed')
+  await open(page, 'stocks')
+  await addStocks(page, ['FXA1'])
+  await priced(page)
+  await expect(summary(page).locator('[data-composer-status="blocked"]')).toHaveText(/2 things stop this run/)
 })
 
 test('a refusal with a wait keeps Try again off and counts down, and a retry keeps focus on Run', async ({ page }) => {
@@ -842,12 +885,12 @@ const LENGTH_STATES = [
   { name: '30 stocks, low credits and a note', cookie: 'role=investor;composer=long-list;credits=low;data=stale', priced: true },
 ] as const
 
-for (const state of LENGTH_STATES) {
+for (const { qa, steps } of PREPARED_TESTS) for (const state of LENGTH_STATES) {
   for (const { width, limit } of [{ width: 1440, limit: 1800 }, { width: 390, limit: 1700 }]) {
-    test(`every step ends by ${limit} px at ${width}: ${state.name}`, async ({ page }) => {
+    test(`${qa === 'open' ? 'Review with prepared tests open' : 'every step'} ends by ${limit} px at ${width}: ${state.name}`, async ({ page }) => {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
-      await preview(page, state.cookie)
-      for (const step of ['job', 'stocks', 'target', 'features', 'model', 'rules', 'review']) {
+      await preview(page, `qa=${qa};${state.cookie}`)
+      for (const step of steps) {
         await open(page, step)
         await expect(page.locator('[data-composer-step]')).toHaveAttribute('data-composer-step', step)
         if (state.priced) await priced(page)

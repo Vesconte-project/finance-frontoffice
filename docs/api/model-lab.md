@@ -51,6 +51,7 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 | `GET /model-lab/theses/{id}/evidence` | The latest completed run's performance, contributions and coverage. Checks, limits, history and (admins) `ordering` are not built: empty or null, with `not_built` in `unavailable` | owner |
 | `POST /model-lab/theses/{id}/share` | Share the thesis with the other admins (read-only for them) | admin, owner |
 | `GET /model-lab/tests/{id}/results` | Variants of a test, dimensions, series (see Test results) | owner |
+| `POST /model-lab/drafts/open` | The whole draft a prepared test's link describes, or 409 with `link_damaged`, `link_out_of_date`, `unknown_symbol` (`count`, `positions`) or `too_many_tests`; stores nothing. Called only while prepared tests are open (`docs/features/model-lab-composer.md`) | signed in |
 | `POST /model-lab/quotes` | Price and preflight findings for a draft; no side effects | Pro |
 | `POST /model-lab/runs` | Start a run from a draft (202). Requires `Idempotency-Key`; the same key returns the same run | Pro |
 | `GET /model-lab/runs/{id}` · `POST /model-lab/runs/{id}/cancel` | Progress, stages, failure and refund; cancel. `{id}` is the job's; `test_id` is the run's own id in every state (absent from older backends), and `result_test_id` the same id only once its results can be read | owner |
@@ -89,7 +90,7 @@ The menu that lists the entries asks `/api/navigation` when it opens; the entrie
 
 ## Errors
 
-`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/alerts` (moved from `/models/alerts` on 2026-12-02), a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses to show each source's latest run; the inbox stands without them.
+`unauthenticated` (401), `forbidden` (403), `not-found` (404), `conflict` (409), `invalid` (400/422), `quota` (402), `rate-limited` (429 with `Retry-After`; also `POST /quotes` and `POST /runs`, where the composer keeps the draft and waits), `unavailable` (503), `failed-verification` (500, test results only), `upstream` (anything else). The frontoffice maps the status, never echoes backend text. On `/alerts` (moved from `/models/alerts` on 2026-12-02), a 404 for the inbox reads as "not open yet" (an `empty` state), because the backend does not serve the route; any other failure is an `error` with a retry. The page also reads the theses to show each source's latest run; the inbox stands without them.
 
 ## Rules the backend must keep
 

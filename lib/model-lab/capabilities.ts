@@ -1,6 +1,8 @@
 import { availability, type Availability } from './availability'
 import { parseSearchCapability, type SearchCapability } from './search'
-import { ModelLabError, type Plan } from './contract'
+import { ModelLabError, type Draft, type ParamValue, type Plan, type Rigor } from './contract'
+import { RIGORS } from './check-policy'
+import { isHyperBlock, type HyperBlock } from './settings'
 import { readJob, type Job } from './jobs'
 import { UNIVERSE_KINDS, type UniverseKind } from './read-models'
 import { readDatasetStamp, type DatasetStamp } from './dataset'
@@ -237,6 +239,20 @@ export type Capabilities = Readonly<{
    * conflict reason. Null when not served (an older platform) or unreadable: the switch keeps its tag.
    */
   search?: SearchCapability | null
+  /**
+   * What a new test starts from. Null when not served (an older platform) or unreadable: the
+   * composer then starts from the served defaults of each setting (`composer-steps.ts` `startOf`).
+   */
+  start?: CapabilityStart | null
+}>
+
+/** A new test's level, values, families, model settings and extra checks, before any choice. */
+export type CapabilityStart = Readonly<{
+  rigor: Rigor
+  values: Readonly<Record<string, readonly ParamValue[]>>
+  families: readonly string[]
+  hyper: HyperBlock | null
+  diagnostics: Draft['diagnostics']
 }>
 
 type Json = Record<string, unknown>
@@ -518,6 +534,32 @@ function readLimits(raw: unknown): CapabilityLimits {
   }
 }
 
+const DIAGNOSTIC_KEYS = ['scout', 'decay', 'robust', 'lookahead'] as const
+const SETTING_ID = /^[a-z][a-z0-9_]{0,31}$/
+
+/** `start`, or null when it is absent or does not fit the contract: the rest of the payload stays readable. */
+function readStart(raw: unknown): CapabilityStart | null {
+  if (!isRecord(raw) || !RIGORS.includes(raw.rigor as Rigor)) return null
+  if (!isRecord(raw.values) || !Array.isArray(raw.families) || !raw.families.every(isText) || !isRecord(raw.diagnostics)) return null
+  const values = Object.entries(raw.values)
+  if (!values.every(([id, list]) => SETTING_ID.test(id) && Array.isArray(list) && list.length > 0 && list.every((v) => isText(v) || isNumber(v)))) return null
+  const diagnostics = raw.diagnostics
+  if (!DIAGNOSTIC_KEYS.every((key) => typeof diagnostics[key] === 'boolean')) return null
+  let hyper: CapabilityStart['hyper'] = null
+  if (raw.hyper !== undefined && raw.hyper !== null) {
+    const block: unknown = raw.hyper
+    if (!isHyperBlock(block)) return null
+    hyper = block
+  }
+  return {
+    rigor: raw.rigor as Rigor,
+    values: Object.fromEntries(values) as CapabilityStart['values'],
+    families: raw.families,
+    hyper,
+    diagnostics: Object.fromEntries(DIAGNOSTIC_KEYS.map((key) => [key, diagnostics[key]])) as CapabilityStart['diagnostics'],
+  }
+}
+
 /** The route's body, raw (snake_case) as the platform sends it. A shape that does not fit is `upstream`. */
 export function parseCapabilities(body: unknown): Capabilities {
   if (!isRecord(body) || body.schema !== CAPABILITIES_SCHEMA || body.version !== CAPABILITIES_VERSION) fail()
@@ -546,6 +588,7 @@ export function parseCapabilities(body: unknown): Capabilities {
     settingsCatalogue: { version: count(catalogue.version), sha256: text(catalogue.sha256), route: text(catalogue.route) },
     dataset: readDatasetStamp(body.dataset, body.unavailable),
     search: parseSearchCapability(body.search),
+    start: readStart(body.start),
   }
 }
 

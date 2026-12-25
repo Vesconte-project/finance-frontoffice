@@ -1,6 +1,7 @@
-import type { AccountDevice, AccountEmail, AccountModel, AccountPerson, AccountPlanModel, AccountSignIn, AiConnection, AiKey, PlanKey, Read } from '../account/model'
+import type { AccountDevice, AccountEmail, AccountModel, AccountPerson, AccountPlanModel, AccountSignIn, AiConnection, PlanKey, Read } from '../account/model'
 import { accountPlanModel } from '../account/plan-model'
 import type { ClosingAnswer } from '../account/removals'
+import type { ConnectionHere } from '../assistant/connection'
 import type { PlatformFeature } from '../platform-server'
 
 /*
@@ -14,7 +15,8 @@ import type { PlatformFeature } from '../platform-server'
 export const SAMPLE_NOW = '2026-12-22T14:30:00Z'
 
 export const ACCOUNT_STATES = [
-  'free', 'pro', 'premium', 'internal', 'unnamed', 'new-plan', 'past-due', 'plan-failed', 'devices-failed', 'long', 'loading', 'ai-full', 'ai-connected', 'ai-failed', 'delete-by-email', 'delete-failed',
+  'free', 'pro', 'premium', 'internal', 'unnamed', 'new-plan', 'past-due', 'plan-failed', 'devices-failed', 'long', 'loading', 'ai-open', 'ai-apps', 'ai-chat', 'ai-tests', 'ai-doubt',
+  'ai-ended', 'ai-reload', 'ai-failed', 'delete-by-email', 'delete-failed',
 ] as const
 export type AccountState = (typeof ACCOUNT_STATES)[number]
 
@@ -31,9 +33,14 @@ export const ACCOUNT_STATE_NOTES: Record<AccountState, string> = {
   'devices-failed': 'Devices did not load, no name given',
   long: 'Long name, email, place and device names',
   loading: 'Plan, devices, watchlist and account deletion still loading',
-  'ai-full': 'AI blocks open, nothing connected',
-  'ai-connected': 'Two connected apps and one saved API key',
-  'ai-failed': 'AI apps and API keys did not load',
+  'ai-open': 'Two AI apps, and OpenRouter connected in this browser',
+  'ai-apps': 'Two AI apps, the API key side still being built',
+  'ai-chat': 'OpenRouter not connected, the AI app side still being built',
+  'ai-tests': 'No AI app yet; one could also prepare a Model Lab test',
+  'ai-doubt': 'One app whose last change was not confirmed, one expired',
+  'ai-ended': 'No AI app yet, and the connection to OpenRouter ended',
+  'ai-reload': 'OpenRouter in a browser that keeps nothing: connected until a reload, with a key that has no end',
+  'ai-failed': 'The AI apps did not load',
   'delete-by-email': 'Deleting the account asks support, while the backend does not do it',
   'delete-failed': 'How the account is deleted did not load',
 }
@@ -141,9 +148,9 @@ const CONNECTIONS: readonly AiConnection[] = [
   { id: 'conn_sample1', host: 'client.example.com', status: 'active', firstSeenAt: daysAgo(20), lastUsedAt: ago(95 * MINUTE) },
   { id: 'conn_sample2', host: 'assistant.example.org', status: 'blocked', firstSeenAt: daysAgo(48), lastUsedAt: daysAgo(13) },
 ]
-const KEYS: readonly AiKey[] = [
-  { provider: 'anthropic', prefix: 'sk-ant-', lastFour: '4f2a', addedAt: daysAgo(11), status: 'working' },
-]
+/** Connected five days ago with a key that OpenRouter ends in a year. */
+const CONNECTED: ConnectionHere = { status: 'connected', until: NOW + 25 * DAY, worksUntil: NOW + 360 * DAY }
+const NOT_CONNECTED: ConnectionHere = { status: 'none' }
 
 const SAMPLES: Record<AccountState, AccountModel> = {
   free: {
@@ -218,9 +225,15 @@ const SAMPLES: Record<AccountState, AccountModel> = {
     work: { watchlist: followed(1284) },
   },
   loading: { ...PRO, devices: LOADING, plan: LOADING, work: { watchlist: LOADING }, deletion: LOADING },
-  'ai-full': { ...PRO, ai: { status: 'ready', connections: ready([]), keys: ready([]) } },
-  'ai-connected': { ...PRO, ai: { status: 'ready', connections: ready(CONNECTIONS), keys: ready(KEYS) } },
-  'ai-failed': { ...PRO, ai: { status: 'ready', connections: FAILED, keys: FAILED } },
+  // What a reader gets, by what is open to them.
+  'ai-open': { ...PRO, ai: { status: 'ready', connections: ready(CONNECTIONS), key: CONNECTED } },
+  'ai-apps': { ...PRO, ai: { status: 'ready', connections: ready(CONNECTIONS), key: { status: 'being-built' } } },
+  'ai-chat': { ...PRO, ai: { status: 'ready', connections: { status: 'being-built' }, key: NOT_CONNECTED } },
+  'ai-tests': { ...PRO, ai: { status: 'ready', connections: ready([]), key: NOT_CONNECTED, preparedTests: true } },
+  'ai-doubt': { ...PRO, ai: { status: 'ready', connections: ready([{ ...CONNECTIONS[0], status: 'unconfirmed', asked: 'block' }, { ...CONNECTIONS[1], status: 'expired' }]), key: NOT_CONNECTED } },
+  'ai-ended': { ...PRO, ai: { status: 'ready', connections: ready([]), key: { status: 'ended' } } },
+  'ai-reload': { ...PRO, ai: { status: 'ready', connections: ready(CONNECTIONS), key: { status: 'connected', until: null, worksUntil: null } } },
+  'ai-failed': { ...PRO, ai: { status: 'ready', connections: FAILED, key: CONNECTED } },
   'delete-by-email': { ...PRO, deletion: ready('support') },
   'delete-failed': { ...PRO, deletion: FAILED },
 }
@@ -236,7 +249,6 @@ export const SAMPLE_RETRY = {
   watchlist: PRO.work.watchlist,
   deletion: PRO.deletion,
   connections: ready(CONNECTIONS),
-  keys: ready(KEYS),
 } as const
 
 export function isAccountState(value: string): value is AccountState {

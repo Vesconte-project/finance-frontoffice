@@ -401,6 +401,15 @@ test('fixtures: a run is deleted by its test id in every state that has ended', 
   assert.equal((await src.getRun(run.id)).state, 'cancelled')
 })
 
+test('fixtures: a deleted thesis takes no run until it is brought back', async () => {
+  const src = fixture()
+  const draft = { sentence: (await src.getThesis(WINNERS)).summary.sentence, assets: ['AAPL', 'MSFT'], rigor: 'standard', values: defaultValues(), families: ['Momentum'], diagnostics: { scout: false, decay: false, robust: false, lookahead: false }, reuseTestId: null, thesisId: WINNERS, registerCandidate: false }
+  const way = await deleted('thesis', WINNERS, over())
+  await assert.rejects(src.submitRun(draft as never, 'run-removal-0002'), isLabError('not-found'))
+  await bringBack(way, over())
+  assert.equal((await src.submitRun(draft as never, 'run-removal-0002')).thesisId, WINNERS)
+})
+
 test('fixtures: the period a deleted run opened stays opened, and no longer says by which run', async () => {
   const kept = fixture({ holdout: 'kept', plan: 'internal' })
   const variant = (await kept.getTestResults(ONE)).kept!.variantId

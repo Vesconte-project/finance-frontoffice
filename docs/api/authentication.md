@@ -9,10 +9,12 @@ locais; JWT Clerk vem da sessão verificada. Access usa `CF_ACCESS_CLIENT_ID` e
 - Atlas `/v1/atlas*`: sessão opcional. Sem sessão o backend serve só a projeção da regra 7
   (403 `sign_in_required` para o resto); com sessão o mapa real da semana mais recente
   (403 `pro_required` para histórico e movimento). O ecrã mostra o estado de cada recusa.
-- Watchlist, research, AI e analytics: sessão obrigatória, owner verificado no backend.
+- Watchlist, research, pesquisas AI guardadas e analytics: sessão obrigatória, owner verificado no backend.
 - Administração: só backoffice com JWT + RBAC PostgreSQL; nenhum service token.
-- Geração AI exige `research.ai`; direito comercial vem da projeção Stripe,
+- Comparações e corridas do Model Lab exigem `research.ai`; direito comercial vem da projeção Stripe,
   nunca de metadata/claims Clerk.
+- O plano Pro no site lê-se num só sítio, `lib/pro-access.ts`: um direito em vigor com
+  `plan_key` pago (ou sem plano registado), a mesma regra das leituras de mercado no backend.
 - Cache pública nunca inclui sessões. Fetch no servidor é no-store; memoização
   React é limitada ao pedido. A prova `BFF_IP_PROOF_KEY` só identifica o orçamento
   de IP, não autoriza rotas/dados; previews não recebem a chave de produção.

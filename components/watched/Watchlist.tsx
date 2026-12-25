@@ -19,7 +19,7 @@ import styles from './Watchlist.module.css'
 /**
  * The reader's companies among all the others, in the figures the reader chose. The browser asks
  * once for every company with its figures; nothing the reader chooses leaves it, so no part of
- * the page is measured (`data-analytics-ignore`) or recorded (`ph-no-capture`).
+ * the page is measured (`data-analytics-ignore`).
  */
 export default function Watchlist({ list, readAt }: {
   /** The last company added first. */
@@ -58,7 +58,7 @@ function Filled({ list, readAt }: { list: readonly SavedCompany[]; readAt: strin
     else focusPart(stage, 'title')
   }, [read])
   return (
-    <div ref={stageRef} className={cn(companies.stage, styles.stage, 'ph-no-capture')} data-analytics-ignore="" data-companies-stage="" data-watchlist-stage="">
+    <div ref={stageRef} className={cn(companies.stage, styles.stage)} data-analytics-ignore="" data-companies-stage="" data-watchlist-stage="">
       <WatchPage
         key={readAt}
         list={list}

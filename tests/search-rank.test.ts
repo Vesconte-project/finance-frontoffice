@@ -114,6 +114,8 @@ test('8. a second word opens the tab that answers it', () => {
     ['germany inflation', '/countries/germany/economy'], ['euro companies', '/currencies/euro/companies'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
+  const [apple] = searchIndexItems(index.items, 'apple')
+  assert.equal(searchHref({ ...apple, tab: 'ai-research' }), '/stocks/AAPL/ai-research')
 })
 
 test('every tab a second word can open is a tab of that kind of page', () => {

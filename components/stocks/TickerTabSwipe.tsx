@@ -6,10 +6,11 @@ import { useScrollRuntime } from '@/components/motion/ScrollRuntime'
 import {
   stockResearchHref,
   stockResearchKeyFromPath,
-  stockResearchPrimaryItems,
+  stockResearchTabs,
   TICKER_TAB_SWIPE_EVENT,
   type TickerTabSwipeDetail,
 } from '@/components/stocks/stock-nav-config'
+import { pageWidth } from '@/components/page-room/page-width'
 import { useDisplayCurrencyParam } from '@/hooks/useDisplayCurrency'
 import { useViewHref } from '@/hooks/useViewHref'
 import { withDisplayCurrency } from '@/lib/display-currency'
@@ -205,7 +206,7 @@ export function ResearchTabSwipe<T extends ResearchTab>({
     // the swipe began (moved). The finger decides; the position only draws.
     let dx = 0
     let moved = 0
-    let width = window.innerWidth
+    let width = pageWidth()
     let samples: { t: number; x: number }[] = []
 
     const blocked = (target: EventTarget | null) => {
@@ -342,7 +343,7 @@ export function ResearchTabSwipe<T extends ResearchTab>({
       release()
       if (event.touches.length !== 1 || blocked(event.target)) return
       const touch = event.touches[0]!
-      if (touch.clientX < EDGE_PX || touch.clientX > window.innerWidth - EDGE_PX) return
+      if (touch.clientX < EDGE_PX || touch.clientX > pageWidth() - EDGE_PX) return
       // Anywhere from the top of the tab's content down, including the empty space
       // under a loading tab; the header and tab bar above keep their own gestures.
       if (touch.clientY < content.getBoundingClientRect().top) return
@@ -353,7 +354,7 @@ export function ResearchTabSwipe<T extends ResearchTab>({
     }
 
     const beginSwipe = () => {
-      width = window.innerWidth
+      width = pageWidth()
       clearTimers()
       placePeeks()
       // The panel waiting for a tab's content looks exactly like the tab's own
@@ -492,13 +493,13 @@ export function ResearchTabSwipe<T extends ResearchTab>({
 }
 
 /** The company's tabs, in the order of its tab bar. */
-export default function TickerTabSwipe() {
+export default function TickerTabSwipe({ assistant }: { assistant: boolean }) {
   const pathname = usePathname()
   const ticker = decodeURIComponent(pathname.split('/').filter(Boolean)[1] ?? '').toUpperCase()
   const displayCurrency = useDisplayCurrencyParam()
   return (
     <ResearchTabSwipe
-      items={stockResearchPrimaryItems}
+      items={stockResearchTabs(assistant)}
       basePath={ticker ? `/stocks/${ticker}` : ''}
       hrefOf={(item) => withDisplayCurrency(stockResearchHref(ticker, item), displayCurrency)}
       keyOf={stockResearchKeyFromPath}

@@ -264,7 +264,7 @@ const REST_KEY = 'vesconte.ticker-identity-node-2'
 
 export function rememberRest(rest: RestNode) {
   try {
-    window.localStorage.setItem(REST_KEY, JSON.stringify({ width: document.documentElement.clientWidth, ...rest }))
+    window.localStorage.setItem(REST_KEY, JSON.stringify({ width: document.body.clientWidth, ...rest }))
   } catch {
     // A private window or blocked storage: the estimate below stands in.
   }
