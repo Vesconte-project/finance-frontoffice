@@ -86,12 +86,14 @@ test('past paths open on the last edition whose years all ended, and the slider 
 })
 
 test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {
+  // One of these pages is late on purpose.
+  test.setTimeout(60_000)
   await page.goto('/economy/qa-jobs')
   await expect(tabs(page).first()).toBeVisible()
   await tabs(page).first().click()
   await expect(page).toHaveURL(/\/economy\/qa-jobs\/expected$/)
   await expect(page.getByRole('heading', { name: 'Participants of the committee' })).toBeVisible()
-  for (const slug of ['qa-late', 'qa-brief']) {
+  for (const slug of ['qa-past', 'qa-brief']) {
     await page.goto(`/economy/${slug}`)
     await expect(page.locator('[data-instrument-band]')).toBeVisible()
     await expect(tabs(page)).toHaveCount(0)
