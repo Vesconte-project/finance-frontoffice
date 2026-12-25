@@ -1,0 +1,217 @@
+/*
+ * The plans page stands on the account page's ground: its 1400 px column, its network behind the
+ * title, its solid panels. Everything starts under the logo's first letter.
+ */
+.stage {
+  --margin: 24px;
+  --under-header: 72px;
+  --opening-top: 40px;
+  --opening-foot: 36px;
+  --title-line: 72px;
+  /* Where the panels start, and so where the network has to be gone. */
+  --panels-top: calc(var(--under-header) + var(--opening-top) + var(--title-line) + var(--opening-foot));
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.page {
+  width: 100%;
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: 0 var(--margin) 96px;
+}
+
+/*
+ * The network stands behind the title and fades out beside the panels' top edge: never between two
+ * panels, never behind the table. It turns around a point in the header, left of the search field,
+ * which brings its densest part to the middle, clear of the title and of the menu. No node is drawn
+ * in the header (`data-on-sky`, PlansPage), so the lit one that goes around with that point is not
+ * seen: beside the title it would read as a mark.
+ */
+.sky {
+  --picture: 0px;
+  --under-header: 52px;
+  --opening-top: 0px;
+  --margin: min(360px, 50vw - 110px);
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(var(--panels-top) + 72px);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black calc(100% - 168px), color-mix(in srgb, black 55%, transparent) calc(100% - 80px), transparent);
+  pointer-events: none;
+}
+
+/* Its own foot, a fade for a network as tall as the page, stays out of sight. */
+.sky.sky > * {
+  bottom: -3.5rem;
+}
+
+.opening {
+  display: flex;
+  align-items: last baseline;
+  gap: 28px;
+  padding-block: var(--opening-top) var(--opening-foot);
+}
+
+.title {
+  position: relative;
+  flex: none;
+  /* The stem of the P stands on the panels' edge. */
+  margin: 0 0 0 -0.075em;
+  font-size: 4.25rem;
+  font-weight: 500;
+  letter-spacing: -0.035em !important;
+  line-height: var(--title-line);
+}
+
+.note {
+  position: relative;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 1.0625rem;
+  line-height: 1.5rem;
+  text-wrap: balance;
+}
+
+/* The network thins out behind the words, as on the account page, evenly to the end of a long line. */
+.title::before,
+.note:not(:empty)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -10px -26px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  filter: blur(16px);
+  pointer-events: none;
+}
+
+/* Name, line, offer and list: four rows the three panels share. */
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, auto) 1fr;
+  column-gap: 20px;
+  /* The ground between two panels is the page's own: no line of the network crosses it. */
+  background: var(--bg);
+}
+
+.faq {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  margin-top: 28px;
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.faq > span {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 5px;
+}
+
+.faq:hover > span {
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 74.99rem) {
+  .stage {
+    --opening-top: 24px;
+    --opening-foot: 26px;
+    --title-line: 64px;
+  }
+
+  .title {
+    font-size: 3.75rem;
+  }
+
+  .boxes {
+    column-gap: 16px;
+  }
+}
+
+@media (min-width: 48rem) and (max-width: 61.99rem) {
+  .boxes {
+    column-gap: 12px;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .stage {
+    --margin: 20px;
+    --opening-top: 18px;
+    --opening-foot: 20px;
+    --title-line: 56px;
+  }
+
+  /* No search field to stand behind: the point is over the screen, and the lit node with it. */
+  .sky {
+    --under-header: -20px;
+    --margin: 40vw;
+  }
+
+  .page {
+    padding-bottom: 56px;
+  }
+
+  .opening {
+    gap: 20px;
+  }
+
+  .title {
+    font-size: 3rem;
+  }
+
+  .title::before,
+  .note:not(:empty)::before {
+    inset: -4px -12px;
+    filter: blur(10px);
+  }
+
+  .note {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .boxes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 12px;
+  }
+}
+
+/* Here the note needs three lines. The third grows into the room over the title, so the panels stand where they stand for every reader. */
+@media (max-width: 24rem) {
+  .stage {
+    --opening-top: 24px;
+  }
+
+  .note {
+    margin-top: -20px;
+  }
+}
+
+@media (max-width: 22rem) {
+  .stage {
+    --margin: 16px;
+  }
+}
+
+/* A phone with larger text (a rem of a media query is the reader's own): the note goes under the title. */
+@media (max-width: 19.5rem) {
+  .opening {
+    flex-wrap: wrap;
+  }
+
+  .note {
+    margin-top: 0;
+  }
+}

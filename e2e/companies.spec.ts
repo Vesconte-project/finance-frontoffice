@@ -341,14 +341,14 @@ test('a refresh cut short costs neither the list nor the pages opened after it t
     await page.waitForTimeout(300)
   }
   /** By a link of the foot of the page, without going there. */
-  const follow = async (name: string) => {
+  const follow = async (name: string, path = `/${name.toLowerCase()}`) => {
     await page.locator('footer').getByRole('link', { name, exact: true }).dispatchEvent('click')
-    await expect(page).toHaveURL(`/${name.toLowerCase()}`)
+    await expect(page).toHaveURL(path)
   }
   const backFindsThePlace = async () => {
     await follow('FAQ')
     await goTo(500)
-    await follow('Pricing')
+    await follow('Plans', '/pricing')
     await page.goBack()
     await expect.poll(place).toBe(500)
     await page.goBack()

@@ -5,7 +5,7 @@ const TITLES: ReadonlyArray<readonly [path: string, title: string]> = [
   ['/', 'Vesconte'],
   ['/calendar', 'Calendar · Vesconte'],
   ['/calendar/earnings', 'Earnings calendar · Vesconte'],
-  ['/pricing', 'Pricing · Vesconte'],
+  ['/pricing', 'Plans · Vesconte'],
   ['/faq', 'FAQ · Vesconte'],
   ['/picks/weekly', "This week's ranking · Vesconte"],
   ['/markets/network', 'Correlation · Vesconte'],
@@ -59,7 +59,7 @@ const titleCount = (page: Page) => page.evaluate(() => [...document.querySelecto
 test('a company opened from search shows its ticker in the tab until its name arrives, never the address', async ({ page }) => {
   const titles = await recordTitles(page)
   await page.goto('/pricing')
-  await expect(page).toHaveTitle('Pricing · Vesconte')
+  await expect(page).toHaveTitle('Plans · Vesconte')
   const search = page.getByRole('combobox', { name: /search/i }).first()
   await search.click()
   await search.fill('QAWAIT')

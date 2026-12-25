@@ -128,6 +128,7 @@ export const PAGE_SURFACES = {
   '/qa/instruments': 'preview',
   '/qa/instruments/charts-a': 'preview',
   '/qa/instruments/charts-b': 'preview',
+  '/qa/plans': 'preview',
   '/qa/rankings': 'preview',
   '/qa/route-error': 'preview',
   '/qa/states': 'preview',

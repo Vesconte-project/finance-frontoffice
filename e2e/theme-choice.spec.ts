@@ -115,7 +115,7 @@ test('the footer control changes the page, keeps the choice and gives it back to
   // The fade ends and the page's own transitions come back.
   await expect(page.locator('html')).not.toHaveAttribute('data-theme-switching', /.*/)
 
-  await page.locator('.site-footer').getByRole('link', { name: 'Pricing' }).click()
+  await page.locator('.site-footer').getByRole('link', { name: 'Plans' }).click()
   await expect(page).toHaveURL(/\/pricing$/)
   await expectTheme(page, 'dark', true)
   await page.reload({ waitUntil: 'load' })
@@ -176,7 +176,7 @@ test('a browser that blocks storage still keeps the choice from page to page', a
   await page.goto('/faq', { waitUntil: 'load' })
   await option(page, 'Dark').click()
   await expectTheme(page, 'dark', true)
-  await page.locator('.site-footer').getByRole('link', { name: 'Pricing' }).click()
+  await page.locator('.site-footer').getByRole('link', { name: 'Plans' }).click()
   await expect(page).toHaveURL(/\/pricing$/)
   await expectTheme(page, 'dark', true)
   await expect(option(page, 'Dark')).toHaveAttribute('aria-checked', 'true')
