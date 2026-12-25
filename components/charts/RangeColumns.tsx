@@ -19,8 +19,8 @@ const WRITTEN = 8
 const wideOf = (value: string) => [...value].reduce((sum, sign) => sum + (sign === '%' ? 11 : sign === '.' || sign === ',' ? 3.5 : 7.2), 0)
 /** How far a diamond reaches, in pixels. */
 const DIAMOND = 7
-/** About how wide a text of the axis is, in pixels. */
-const widthOf = (text: string) => text.length * 6.4 + 2
+/** How wide a text of the axis is, in pixels, with a little air: its signs are all of one width. */
+const widthOf = (text: string, size: number) => text.length * size * 0.6 + 2
 
 /**
  * A figure with the range around it, column by column: what was expected of each year, or of one year by each edition.
@@ -98,7 +98,10 @@ export default function RangeColumns({ columns, unit, ariaLabel, head, words, ac
             // The last value stands beside its mark too.
             const wide = (width - right - 4 - (written && compact ? 10 : 0)) / Math.max(slots, 1), tight = written && wide < 72
             // Every column has its name while its words fit under it, on two lines at most.
-            const lines = columns.map(({ label }) => (widthOf(label) <= wide ? [label] : label.split(' '))), named = lines.every((words, place) => words.length <= 2 && words.every((word) => widthOf(word) <= wide * (columns[place].apart ? 1.3 : 1)))
+            // On a phone they are written smaller before any is left out.
+            const linesIn = (size: number) => columns.map(({ label }) => (widthOf(label, size) <= wide ? [label] : label.split(' ')))
+            const fit = (size: number) => linesIn(size).every((words, place) => words.length <= 2 && words.every((word) => widthOf(word, size) <= wide * (columns[place].apart ? 1.3 : 1)))
+            const sizes = compact ? [13, 11] : [11], fits = sizes.find(fit), named = fits !== undefined, size = fits ?? sizes[0], lines = linesIn(size)
             const deep = named && lines.some((words) => words.length > 1) ? 14 : 0
             const box = { left: 4, right: width - right, top: 16, bottom: height - 26 - deep }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
@@ -119,9 +122,9 @@ export default function RangeColumns({ columns, unit, ariaLabel, head, words, ac
               const all = valued.map((one) => ({ ...one, text: short ? one.text.replace('%', '') : one.text })).map((one) => ({ ...one, wide: wideOf(one.text) }))
               return valuesBeside(all, lined, marks, { left: box.left, right: box.right + 6, top: 0, bottom: box.bottom + 8 }).map((at) => ({ ...at, text: all.find(({ key }) => key === at.key)!.text }))
             }
-            // The scale says the unit where its sign would leave a value without room.
-            const full = besides(false), values = full.length === valued.length ? full : besides(true)
-            const labels = named ? [] : placeXLabels(columns.map(({ label }, place) => ({ index: place, label })), columns.map(({ key }, place) => ({ date: key, x: centre(place) })), box.left, box.right - box.left)
+            // The scale says the unit where that gives all of them room.
+            const full = besides(false), short = full.length === valued.length ? full : besides(true), values = short.length === valued.length ? short : full
+            const labels = named ? [] : placeXLabels(columns.map(({ label }, place) => ({ index: place, label })), columns.map(({ key }, place) => ({ date: key, x: centre(place) })), box.left, box.right - box.left, (label) => widthOf(label, size) / 2)
             const read = (event: PointerEvent<SVGRectElement>) => {
               const x = event.clientX - event.currentTarget.getBoundingClientRect().left + box.left
               setIndex(columns.reduce((best, _, place) => (Math.abs(centre(place) - x) < Math.abs(centre(best) - x) ? place : best), 0))
@@ -149,8 +152,8 @@ export default function RangeColumns({ columns, unit, ariaLabel, head, words, ac
                   {columns.map(({ key, middle }, place) => (middle === null ? null : <rect key={key} x={centre(place) - bar / 2} y={y(middle) - 2} width={bar} height="4" rx="2" className={styles.middle} data-middle="" />))}
                   {columns.map(({ key, met }, place) => (met === undefined ? null : <rect key={key} x={centre(place) - 4.5} y={y(met) - 4.5} width="9" height="9" transform={`rotate(45 ${centre(place)} ${y(met)})`} className={styles.met} />))}
                   {values.map(({ key, left, bottom, text: value }) => <text key={key} x={left} y={bottom - 2} className={styles.value}>{value}</text>)}
-                  {named ? lines.map((words, place) => words.map((word, line) => <text key={`${columns[place].key}-${line}`} x={centre(place)} y={height - 6 - deep + line * 14} textAnchor="middle" className={temporal.axisLabel}>{word}</text>)) : null}
-                  {labels.map(({ key, x, label }) => <text key={key} x={x} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{label}</text>)}
+                  {named ? lines.map((words, place) => words.map((word, line) => <text key={`${columns[place].key}-${line}`} x={centre(place)} y={height - 6 - deep + line * 14} textAnchor="middle" className={temporal.axisLabel} style={{ fontSize: size }} data-column-name="">{word}</text>)) : null}
+                  {labels.map(({ key, x, label }) => <text key={key} x={x} y={height - 6} textAnchor="middle" className={temporal.axisLabel} style={{ fontSize: size }} data-column-name="">{label}</text>)}
                   <rect
                     x={box.left}
                     y={0}

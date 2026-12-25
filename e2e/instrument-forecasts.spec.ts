@@ -99,9 +99,25 @@ test('a survey of the rate is chosen by who and by which dates, on a phone', asy
   const history = panel(page, 'Expected rate history')
   await expect(history.getByRole('combobox', { name: 'Meeting' })).toBeVisible()
   await expect(history).toContainText('Older meetings are left out.')
-  await now.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Participants of the committee, by year' })
+  await now.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Committee, by year' })
   await expect(now).toContainText('Policy rate, end of the year, edition of Dec 2026')
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('the names under the columns never touch, on the smallest phones too', async ({ page }) => {
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/central-banks/qa-asked/path', '/central-banks/qa-reserve/path', '/economy/qa-jobs/expected']) {
+      await page.goto(path)
+      await expect(page.locator('svg text[data-column-name]').first()).toBeVisible()
+      const gaps = await page.locator('svg:has(text[data-column-name])').evaluateAll((all) => all.flatMap((svg) => {
+        const boxes = [...svg.querySelectorAll('text[data-column-name]')].map((text) => text.getBoundingClientRect())
+        return boxes.flatMap((box, at) => boxes.slice(at + 1).filter((other) => Math.abs(other.top - box.top) < 4).map((other) => Math.max(other.left - box.right, box.left - other.right)))
+      }))
+      expect(gaps.length, path).toBeGreaterThan(0)
+      expect(Math.min(...gaps), `${path} at ${width}`).toBeGreaterThanOrEqual(2)
+    }
+  }
 })
 
 test('past paths open on the last edition whose years all ended, and the slider goes through the others', async ({ page }) => {

@@ -45,6 +45,8 @@ export type Forecast = {
   whose: string | null
   /** "Participants of the committee", "Survey of professional forecasters". */
   who: string | null
+  /** "Committee", "Survey". */
+  brief: string | null
   /** The line its source asks for. */
   credit: string
   /** What its source calls the figure, whole. */
@@ -95,6 +97,8 @@ const COUNTED: Readonly<Record<string, string>> = {
   'q4-on-q4': 'fourth quarter to fourth quarter', 'q4-average': 'average of the fourth quarter', 'year-average': 'average of the year', 'year-end': 'end of the year', 'quarter-end': 'end of the quarter',
 }
 const BY: Readonly<Record<string, string>> = { participants: 'Participants of the committee', staff: 'Staff projections', survey: 'Survey' }
+/** The same in a choice, whose block says the rest. */
+const BRIEF: Readonly<Record<string, string>> = { participants: 'Committee', staff: 'Staff', survey: 'Survey' }
 /** Which survey it is. One without words is told by the title of its figure. */
 const SURVEY: Readonly<Record<string, string>> = { 'market-expectations': 'Survey of market expectations', 'professional-forecasters': 'Survey of professional forecasters' }
 /** How far ahead a forecast looks, where that is no matter of its dates. */
@@ -104,7 +108,7 @@ const own = (words: Readonly<Record<string, string>>, code: string | null) => (c
 
 /** Whose forecasts they are, in one line: "Federal Reserve: participants of the committee". */
 export const whoseAre = ({ whose, who }: Pick<Forecast, 'whose' | 'who'>) => (whose && who ? `${whose}: ${who[0].toLowerCase()}${who.slice(1)}` : whose ?? who)
-export const whoIn = (by: string | null, survey: string | null) => own(SURVEY, survey) ?? own(BY, by)
+export const whoIn = (by: string | null, survey: string | null): Pick<Forecast, 'who' | 'brief'> => ({ who: own(SURVEY, survey) ?? own(BY, by), brief: own(BRIEF, by) })
 type Codes = { measure: string; counted: string | null; by: string | null; survey: string | null; says: string | null; horizon: string | null }
 /** The codes that have no words here. */
 export const wordless = ({ measure, counted, by, survey, says, horizon }: Codes): string[] =>
@@ -138,10 +142,13 @@ export const targetDate = (day: string, every: Every): InstrumentDate => (every 
 export const valueIn = (value: number, unit: InstrumentUnit) => formatInstrumentValue(value, unit)
 const OUR = { average: 'our average of the months', change_of_averages: 'our average of the months, against the year before' } as const
 /** What followed, or why nothing stands there, in one line. */
-export function followedWords({ period, followed, missing }: Target, { unit }: Forecast, on: string | null): string {
+export function followedWords({ period, followed, missing }: Target, { unit, every }: Forecast, on: string | null): string {
   const target = formatInstrumentDate(period)
   if (followed) return `${FOLLOWED}: ${valueIn(followed.value, unit)}, ${followed.says === 'level_at_end' ? `the rate at the end of ${target}` : OUR[followed.says]}${followed.early ? ', with an early estimate' : ''}.`
-  if (missing === 'not_ended') return on ? `${target} had not ended on ${formatInstrumentDate(on)}.` : `${target} has not ended.`
+  if (missing === 'not_ended') {
+    const [had, has] = every === 'day' ? ['had not come', 'is still to come'] : ['had not ended', 'has not ended']
+    return on ? `${target} ${had} on ${formatInstrumentDate(on)}.` : `${target} ${has}.`
+  }
   if (missing === 'not_complete') return `The published figures do not cover all of ${target}.`
   if (missing === 'not_known_then') return `What followed was not known on ${formatInstrumentDate(on ?? '')}.`
   return missing === 'not_counted' ? 'The published figures cannot be counted in this way.' : 'We hold no figure of this measure to set beside it.'
@@ -210,8 +217,8 @@ export function groupsOf(forecasts: readonly Forecast[]): readonly { key: string
 /** A choice of one of several, each by what tells it apart. */
 export function choicesOf(forecasts: readonly Forecast[]): readonly { key: string; label: string }[] {
   const apart = (label: (forecast: Forecast) => string) => new Set(forecasts.map(label)).size === forecasts.length
-  const whoOf = ({ name, who }: Forecast) => who ?? name, rhythm = (of: (forecast: Forecast) => string) => (forecast: Forecast) => `${of(forecast)}, ${RHYTHM[forecast.every]}`
+  const briefOf = ({ name, brief }: Forecast) => brief ?? name, whoOf = ({ name, who }: Forecast) => who ?? name, rhythm = (of: (forecast: Forecast) => string) => (forecast: Forecast) => `${of(forecast)}, ${RHYTHM[forecast.every]}`
   const all = (forecast: Forecast) => [measureOf(forecast), forecast.who, RHYTHM[forecast.every]].filter(Boolean).join(', ')
-  const label = [({ name }: Forecast) => name, measureOf, whoOf, rhythm(whoOf), all, ({ name, credit }: Forecast) => `${name}, ${credit}`].find(apart) ?? ((forecast: Forecast) => `${all(forecast)}, ${forecast.credit}`)
+  const label = [({ name }: Forecast) => name, measureOf, briefOf, rhythm(briefOf), whoOf, rhythm(whoOf), all, ({ name, credit }: Forecast) => `${name}, ${credit}`].find(apart) ?? ((forecast: Forecast) => `${all(forecast)}, ${forecast.credit}`)
   return forecasts.map((forecast) => ({ key: forecast.key, label: label(forecast) }))
 }

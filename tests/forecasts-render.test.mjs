@@ -212,7 +212,7 @@ test('an indicator that is assumed says so in its titles, and what it is', async
 test('a survey of a rate is a choice beside the committee, and one asked by meeting is drawn whole', async () => {
   const text = textOf(await bank('qa-asked', answer('central-bank:qa-asked')))
   // The nearest first, and each by who made it and its rhythm.
-  assert.equal(text.split('Forecast Survey of market expectations, by meeting Survey of market expectations, by quarter Participants of the committee, by year Survey of market expectations, by year').length - 1, 3)
+  assert.equal(text.split('Forecast Survey, by meeting Survey, by quarter Committee, by year Survey, by year').length - 1, 3)
   assert.match(text, /Expected rate path Policy rate, after each meeting, edition of Dec 2026 .*?by year Qa Exchange Office: survey of market expectations\. Qa Exchange Office, Survey of Rates, subject to its terms of use\./)
   assert.match(text, /Middle half of the answers/)
   assert.ok(!/Central range|Lowest to highest/.test(text))
@@ -354,6 +354,13 @@ test('on a phone every year of a path has its name and its value, and fourteen e
   assert.deepEqual([places.length, marks(editions, 'middle'), marks(editions, 'value')], [14, 14, 0])
   assert.ok(places.every((place, index) => index === 0 || place - places[index - 1] >= 14))
   assert.ok(editions.includes('>Dec 2010</text>') && editions.includes('>Dec 2023</text>'))
+})
+
+test('a value keeps its sign unless every one has room without it', () => {
+  // Eight steep columns on a phone: one has room without its sign, and stands for none of the others.
+  const steep = draw([4.0, 4.3, 4.4, 4.5, 4.5, 4.5, 4.4, 4.2].map((middle, index) => column(`e${index}`, { label: `Dec ${2010 + index}`, middle, inner: { low: middle - 0.5, high: middle + 0.4 }, outer: null })), {}, 260)
+  const values = [...steep.matchAll(/RangeColumns\.value"[^>]*>([^<]+)</g)].map((match) => match[1])
+  assert.deepEqual(values.filter((value) => !value.endsWith('%')), [])
 })
 
 test('paths with nothing that happened are read on their own dates', () => {

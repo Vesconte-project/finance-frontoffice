@@ -17,7 +17,7 @@ type Room = { phone: string; wide: string }
 const roomed = (room: Room, here: At['here']) => function InRoom(inside: ReactNode) { return here ? inside : <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties}>{inside}</div> }
 
 export function ForecastsTab({ forecasts, here, name, page }: At) {
-  const around = roomed({ phone: '76rem', wide: '49rem' }, here)
+  const around = roomed({ phone: '80rem', wide: '50rem' }, here)
   return (
     <Answered answer={forecasts} name="Forecasts" ticker={name} page={page} limit="instrument" minHeight="var(--notice, 12rem)" around={around}>
       {(came) => around(areHeld(came) ? <Forecasts came={came} /> : null)}
@@ -35,6 +35,6 @@ function Path({ title, room, first = false, waiting, forecasts, here, name, page
   )
 }
 type Place = At & { waiting: ReactNode }
-export const RatePath = (at: Place) => <Path {...at} first title="Expected rate path" room={{ phone: '40rem', wide: '37rem' }}>{(came) => <PathNow came={came} />}</Path>
-export const RateHistory = (at: Place) => <Path {...at} title="Expected rate history" room={{ phone: '34rem', wide: '35rem' }}>{(came) => <PathHistory came={came} />}</Path>
-export const RatePaths = (at: Place) => <Path {...at} title="Past paths" room={{ phone: '37rem', wide: '41rem' }}>{(came) => <PathsPast came={came} />}</Path>
+export const RatePath = (at: Place) => <Path {...at} first title="Expected rate path" room={{ phone: '42.5rem', wide: '38rem' }}>{(came) => <PathNow came={came} />}</Path>
+export const RateHistory = (at: Place) => <Path {...at} title="Expected rate history" room={{ phone: '36.5rem', wide: '35.5rem' }}>{(came) => <PathHistory came={came} />}</Path>
+export const RatePaths = (at: Place) => <Path {...at} title="Past paths" room={{ phone: '41.5rem', wide: '42.5rem' }}>{(came) => <PathsPast came={came} />}</Path>

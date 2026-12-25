@@ -96,6 +96,9 @@ test('what followed is said with what it is, and where there is none, why', () =
   assert.match(of(jobs, '2025'), /our average of the months, with an early estimate\.$/)
   assert.match(of(rate, '2025'), /^What followed: \d\.\d{1,3}%, the rate at the end of 2025\.$/)
   assert.equal(of(jobs, '2026'), '2026 has not ended.')
+  const next = meetings.targets.find(({ missing }) => missing === 'not_ended')!
+  assert.match(followedWords(next, meetings, null), /^[A-Z][a-z]{2} \d+, \d{4} is still to come\.$/)
+  assert.match(followedWords(next, meetings, '2026-10-01'), / had not come on Oct 1, 2026\.$/)
   assert.equal(of(jobs, '2026', '2026-03-31'), '2026 had not ended on Mar 31, 2026.')
   assert.equal(of(jobs, '2013'), 'The published figures do not cover all of 2013.')
   assert.equal(of(prices, '2025'), 'We hold no figure of this measure to set beside it.')
@@ -141,7 +144,9 @@ test('the surveys by their own codes: the mean of the answers, or the median wit
   const sum = raw.targets[3].figures, last = sum.median.length - 1
   assert.deepEqual(quarters.targets[3].said.at(-1), { edition: raw.targets[3].editions.at(-1), corrected: false, middle: sum.median[last], inner: { low: sum['percentile-25'][last], high: sum['percentile-75'][last] }, outer: null })
   assert.equal(committee.inner, 'Central range')
-  assert.deepEqual(choicesOf(forecasts).map(({ label }) => label), ['Survey of market expectations, by meeting', 'Survey of market expectations, by quarter', 'Participants of the committee, by year', 'Survey of market expectations, by year'])
+  assert.deepEqual(choicesOf(forecasts).map(({ label }) => label), ['Survey, by meeting', 'Survey, by quarter', 'Committee, by year', 'Survey, by year'])
+  // Two surveys are told apart by which they are.
+  assert.deepEqual(choicesOf([ends, { ...ends, key: 'other', who: 'Survey of professional forecasters' }]).map(({ label }) => label), ['Survey of market expectations', 'Survey of professional forecasters'])
   assert.deepEqual([olderTargets(meetings), olderTargets(ends), olderEditions(meetings), olderEditions({ ...ends, cut: { targets: false, editions: true } })], ['Older meetings are left out.', null, null, 'Older editions are left out.'])
   // The longer term of a survey has the years it aims at: it is no longer run.
   const [, , far] = read(JOBS).forecasts, now = newestOf(far)

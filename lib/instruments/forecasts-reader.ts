@@ -68,7 +68,7 @@ function itemIn(value: unknown, where: string): Item[] {
   return [{
     ...item, said: [],
     forecast: {
-      key: [of, counted, horizon, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(codes, every, title), whose: maybe(words)(raw.whose, `${where}.whose`), who: whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), inner, every, unit: precise(unit),
+      key: [of, counted, horizon, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(codes, every, title), whose: maybe(words)(raw.whose, `${where}.whose`), ...whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), inner, every, unit: precise(unit),
       editions: editions.filter((one) => dated.some(({ said }) => said.some((own) => own.edition === one.edition))).map((one) => one.edition), targets: dated, longer: [],
       cut: { targets: maybe(flag)(raw.moreTargets, `${where}.moreTargets`) ?? false, editions: flag(raw.moreEditions, `${where}.moreEditions`) },
     },
