@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { curveStretches, domainOf, everyNth, keepClear, namesBeside, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
 
@@ -48,6 +48,12 @@ test('strength stops at the end of the scale', () => {
 test('the first label wins its place and none leaves the frame', () => {
   const kept = keepClear([box(0, 0, 'a'), box(5, 5, 'b'), box(20, 0, 'c'), box(95, 0, 'd')], [box(20, 5)], { left: 0, top: 0, right: 100, bottom: 100 })
   assert.deepEqual(kept.map((item) => item.key), ['a'])
+})
+
+test('a line passes through a label between two of its points, or misses it', () => {
+  const label = { left: 10, right: 50, top: 10, bottom: 20 }, line = (...at: [number, number][]) => at.map(([x, y]) => ({ x, y }))
+  for (const through of [line([0, 0], [60, 30]), line([0, 15], [60, 15]), line([30, 0], [30, 40]), line([20, 12]), line([0, 40], [45, 40], [45, 12])]) assert.ok(crossesBox(through, label), JSON.stringify(through))
+  for (const past of [line([0, 0], [60, 5]), line([0, 15], [9, 15]), line([60, 0], [60, 40]), line([0, 18], [20, 40]), line([5, 5]), []]) assert.ok(!crossesBox(past, label), JSON.stringify(past))
 })
 
 test('a term without a value is crossed by a dashed stretch, never at the ends', () => {
