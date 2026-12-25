@@ -3,6 +3,7 @@ import { BEING_BUILT, blocksOf, COUNTRIES_BEING_BUILT } from '../lib/instruments
 import { examplePath } from '../lib/instruments/examples/open'
 import { instrumentHref } from '../lib/instruments/href'
 import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
+import { instrumentListedRows } from './fixtures/instrument-listed.mjs'
 
 /** The pages of funds, countries, currencies and the rest, as a reader meets them: found in the search, open to everyone. */
 
@@ -43,6 +44,38 @@ for (const { path, name, blocks } of BUILT) {
     expect(seen).toEqual([])
   })
 }
+
+for (const { kind, slug, name } of [...instrumentListedRows(), { kind: 'macro' as const, slug: 'qa-unread', name: 'Qa Unread prices' }, { kind: 'macro' as const, slug: 'qa-quiet', name: 'Qa Quiet prices' }]) {
+  test(`${kind}:${slug}, which only the backend lists, has its page being built`, async ({ page }) => {
+    const seen = troubles(page), path = instrumentHref(kind, slug)
+    await page.setViewportSize(SCREENS[0])
+    expect((await page.goto(path))!.status()).toBe(200)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+    await expect(page).toHaveTitle(new RegExp(`^${name}\\b`))
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', `${name}: this page is being built.`)
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expect(page.locator('[data-being-built]')).toHaveCount(blocksOf(BEING_BUILT[kind].overview).length)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    expect(seen).toEqual([])
+    expect((await page.goto(instrumentHref(kind, 'qa-nobody')))!.status()).toBe(404)
+  })
+}
+
+test('a page with figures keeps the description of the site', async ({ page }) => {
+  await page.goto('/economy/qa-prices')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Vesconte/)
+})
+
+test('the search opens a central bank that only the backend lists', async ({ page }) => {
+  await page.goto('/countries')
+  const search = page.locator('input[role="combobox"]:visible').first()
+  await search.click()
+  await search.fill('qa land central')
+  const row = page.getByRole('option').filter({ hasText: 'Qa Land Central Bank' }).first()
+  await expect(row).toContainText('Being built')
+  await row.click()
+  await expect(page).toHaveURL(/\/central-banks\/qa-land$/)
+})
 
 test('the search says which pages are being built', async ({ page }) => {
   await page.goto('/countries')

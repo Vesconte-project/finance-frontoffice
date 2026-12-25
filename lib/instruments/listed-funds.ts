@@ -3,9 +3,9 @@ import { after } from 'next/server'
 import { BackendDataError, fetchBackendJson } from '../backend'
 
 /**
- * What the search list says of funds and indicators. Which tickers are funds, for the address that funds and companies share. Every company page asks
+ * What the search list says of every instrument but companies. Which tickers are funds, for the address that funds and companies share. Every company page asks
  * before its band is drawn, so the answer stays in this server's memory: the public search list, read
- * once an hour, of which only the funds and the names of the indicators are kept. A list past its hour is still used while the next
+ * once an hour, of which the companies are not kept. A list past its hour is still used while the next
  * one is read. No page waits long for a server's first read: it goes on without the page, which is then
  * the company's, and serves the next one. After a read that failed nobody waits again for a while.
  */
@@ -18,9 +18,12 @@ export type ListedFund = {
   currency: string | null
 }
 
+/** What the list says of an instrument that is no listing: a country, a currency, a central bank. */
+export type ListedInstrument = { name: string; code: string | null; line: string | null }
+
 type Funds = ReadonlyMap<string, ListedFund>
-/** The funds by ticker, and the name of each indicator by its id. */
-type Listed = { funds: Funds; indicators: ReadonlyMap<string, string> }
+/** The funds by ticker, and every instrument that is no listing by its id (`central-bank:norges-bank`). */
+type Listed = { funds: Funds; others: ReadonlyMap<string, ListedInstrument> }
 
 const FRESH_MS = 60 * 60_000
 /** A company page never waits longer than this for a server's first read of the list. */
@@ -58,12 +61,12 @@ export function fundsOf(payload: unknown): Funds {
   return funds
 }
 
-/** The names of the indicators of the search list, so that one whose figures do not load still has its page. */
-export function indicatorsOf(payload: unknown): ReadonlyMap<string, string> {
+/** The instruments of the search list that are no listing, so that one without figures still has its page. */
+export function othersOf(payload: unknown): ReadonlyMap<string, ListedInstrument> {
   const items = (payload as { items?: unknown } | null)?.items
   return new Map((Array.isArray(items) ? items as Record<string, unknown>[] : []).flatMap((item) => {
     const id = word(item?.id), name = word(item?.name)
-    return item?.kind === 'macro' && id && name ? [[id, name] as const] : []
+    return id?.includes(':') && id === `${item.kind}:${item.slug}` && name ? [[id, { name, code: word(item.code), line: word(item.line) }] as const] : []
   }))
 }
 
@@ -73,7 +76,7 @@ const ownRefusal = (error: unknown) => error instanceof BackendDataError && [401
 async function read(): Promise<Listed> {
   try {
     const payload = await fetchBackendJson<unknown>('/v1/instruments/index', { context: 'backend.instruments.funds', timeoutMs: READ_MS })
-    held = { funds: fundsOf(payload), indicators: indicatorsOf(payload), at: Date.now() }
+    held = { funds: fundsOf(payload), others: othersOf(payload), at: Date.now() }
     return held
   } catch (error) {
     if (!ownRefusal(error)) pausedUntil = Date.now() + PAUSE_MS
@@ -123,8 +126,21 @@ async function listed(hold: Hold): Promise<Listed | null> {
 /** The fund a ticker names, or null: a company, a ticker nobody lists, or a list that is not here yet. */
 export const listedFund = async (symbol: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<ListedFund | null> => (await listed(hold))?.funds.get(symbol.toUpperCase()) ?? null
 
-/** The name of an indicator, or null when nobody lists it or the list is not here yet. */
-export const listedIndicator = async (id: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<string | null> => (await listed(hold))?.indicators.get(id) ?? null
+/** An instrument that is no listing, by its id, or null when nobody lists it or the list is not here yet. */
+export const listedInstrument = async (id: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<ListedInstrument | null> => (await listed(hold))?.others.get(id) ?? null
+
+/**
+ * The same for an address that nothing else knows: null only when a list just read does not have it. The search
+ * reads the list as it is now, so one that is new there has its page within a minute. Throws when the list cannot be
+ * read: nobody can then say that there is no such page.
+ */
+export async function surelyListed(id: string, options: { hold?: Hold } = {}): Promise<ListedInstrument | null> {
+  const found = held && await listedInstrument(id, options)
+  if (found || (held && Date.now() - held.at <= NOTHING_MS)) return found
+  const shared = reading !== null
+  const list = await readOnce().catch((error) => { if (shared && ownRefusal(error)) return read(); throw error })
+  return list.others.get(id) ?? null
+}
 
 /** What was seen, undefined when nobody has asked lately. */
 function lately(key: string, nothingMs: number): boolean | undefined {

@@ -5,7 +5,7 @@ import { findIndicator, indicatorReleases, indicatorStudy } from '../lib/instrum
 import { readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
 import { pastDays } from '../lib/instruments/indicator'
 import { AnswerError } from '../lib/instruments/contract'
-import { forgetListedFunds, indicatorsOf } from '../lib/instruments/listed-funds'
+import { forgetListedFunds, othersOf } from '../lib/instruments/listed-funds'
 import { runsOf, timed } from '../lib/instruments/series'
 // The answers of the stub backend.
 const { instrumentIndicatorFixture, instrumentIndicatorRows } = require('../../e2e/fixtures/instrument-indicators.mjs') as { instrumentIndicatorFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentIndicatorRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
@@ -244,8 +244,9 @@ test('an answer still being prepared is asked for once more', async () => {
   })
 })
 
-test('of the search list only indicators give a name to an indicator’s page', () => {
-  assert.deepEqual([...indicatorsOf({ items: [{ kind: 'macro', id: 'macro:qa', name: 'Qa' }, { kind: 'country', id: 'country:qa', name: 'Qa Land' }, { kind: 'macro', id: 'macro:other' }] })], [['macro:qa', 'Qa']])
+test('the search list names what is no listing, by an id that says its kind and its address', () => {
+  const items = [{ kind: 'macro', id: 'macro:qa', slug: 'qa', name: 'Qa', line: 'Indicator' }, { kind: 'country', id: 'country:qa', slug: 'qa', code: 'QA', name: 'Qa Land' }, { kind: 'macro', id: 'macro:other', slug: 'other' }, { kind: 'country', id: 'currency:qa', slug: 'qa', name: 'Wrong kind' }, { kind: 'company', id: 'QAA', name: 'Qa A' }, null]
+  assert.deepEqual([...othersOf({ items })], [['macro:qa', { name: 'Qa', code: null, line: 'Indicator' }], ['country:qa', { name: 'Qa Land', code: 'QA', line: null }]])
 })
 
 test('a past day is asked of both reads, and one that is not kept is said to be so', () => withBackend(whole, async (asked) => {

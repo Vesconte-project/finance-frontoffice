@@ -91,7 +91,7 @@ export function tabMetadata(content: InstrumentContent | null, tab: readonly str
   const found = content && tab.length <= 1 ? tabOf(content, tab[0]) : null
   if (!content || !found) return { title: 'Not found', ...NOT_INDEXED }
   const { name } = content.identity
-  return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.mark ? NOT_INDEXED : {}) }
+  return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.description ? { description: content.description } : {}), ...(content.mark ? NOT_INDEXED : {}) }
 }
 
 export type FundProps = { params: Promise<{ ticker: string }>; searchParams: Asked }

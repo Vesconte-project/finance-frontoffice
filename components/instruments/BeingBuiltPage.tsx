@@ -5,8 +5,8 @@ import PanelPair from '@/components/instruments/PanelPair'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, isChapter, named, type BeingBuiltKind, type BuiltChapter, type BuiltPanel, type BuiltTab } from '@/lib/instruments/being-built'
-import type { InstrumentSource } from '@/lib/instruments/page'
-import { WITHOUT_FIGURES } from '@/lib/instruments/without-figures'
+import { listedPage } from '@/lib/instruments/listed-page'
+import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import styles from './BeingBuiltPage.module.css'
 
 /** One block's place. `title` is left out where the chapter over it has the same. */
@@ -57,23 +57,21 @@ export function BeingBuiltTab({ tab: { lead, rail, chapters }, name }: { tab: Bu
 }
 
 /**
- * The pages of a kind whose instruments have no figures: the name, the kind and the code are true, and every
- * block says what it will show. What a file in `pages/` exports until its kind has figures; the `find` that
- * brings them can ask this one about the rest.
+ * The page of an instrument without figures: its name, what it is and its code are true, and every block says what it
+ * will show. Null for a slug nobody knows. The `find` of a kind with figures asks this one about an instrument that has none.
  */
-export function beingBuiltSource(kind: BeingBuiltKind): InstrumentSource {
+export async function findBeingBuilt(kind: BeingBuiltKind, slug: string): Promise<InstrumentContent | null> {
+  const row = await listedPage(kind, slug)
+  if (!row) return null
+  const { name, code, line } = row
   return {
-    kind,
-    async find(slug) {
-      const row = WITHOUT_FIGURES.find((item) => item.kind === kind && item.slug === slug)
-      if (!row) return null
-      const { name, code, line } = row
-      return {
-        // A country's code is how it is found, and its band has none.
-        identity: { kind, name, code: kind === 'country' ? null : code, line, value: null, change: null },
-        tabs: Object.fromEntries(Object.entries(BEING_BUILT[kind]).map(([key, tab]) => [key, () => <BeingBuiltTab tab={tab} name={name} />])),
-        mark: <BeingBuiltBadge />,
-      }
-    },
+    // A country's code is how it is found, and its band has none.
+    identity: { kind, name, code: kind === 'country' ? null : code, line, value: null, change: null },
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT[kind]).map(([key, tab]) => [key, () => <BeingBuiltTab tab={tab} name={name} />])),
+    mark: <BeingBuiltBadge />,
+    description: `${name}: this page is being built.`,
   }
 }
+
+/** What a file in `pages/` exports until its kind has figures. */
+export const beingBuiltSource = (kind: BeingBuiltKind): InstrumentSource => ({ kind, find: (slug) => findBeingBuilt(kind, slug) })

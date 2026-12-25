@@ -3,7 +3,7 @@ import type { PageKind } from './href'
 /**
  * What each kind's page will show, block by block, for an instrument whose figures are not there yet. It is the
  * drawn page of the kind (`components/instruments/examples/`) without its figures: the same tabs, blocks, order and
- * places. A kind that gets real figures loses its entry here, in the same pull request.
+ * places. A kind keeps its entry for as long as the search list can name an instrument of it without figures.
  */
 export type BuiltPanel = {
   /** At most four words. `{name}` is the instrument's. */
@@ -38,7 +38,7 @@ export type BuiltTab = {
   chapters: readonly (BuiltChapter | readonly [BuiltChapter, BuiltChapter])[]
 }
 
-export type BeingBuiltKind = Exclude<PageKind, 'fund' | 'macro'>
+export type BeingBuiltKind = Exclude<PageKind, 'fund'>
 
 export const isChapter = (lead: BuiltTab['lead']): lead is BuiltChapter => 'panels' in lead
 
@@ -62,6 +62,17 @@ const study = (title: string, says: string, readings: string): BuiltChapter => (
 const related = (title: string, says: string, closest: string): BuiltChapter => ({ ...chapter('related', title, 260, 160, says), aside: aside('Closest', closest) })
 
 export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTab>>> = {
+  macro: {
+    overview: {
+      lead: study('Latest and past figures', 'The indicator over the years you choose, with its change over each period.', 'How fast it moved in recent months, beside its usual range.'),
+      chapters: [
+        group('releases', undefined, [
+          panel('Next release', 150, 130, 'The day and the hour of the next release, and the period it is about.'),
+          panel('Releases', 150, 200, 'What each release said on its day, beside what is known of that period today.'),
+        ]),
+      ],
+    },
+  },
   index: {
     overview: {
       lead: study('Growth', 'What money in the index became, dividends included, over the years you choose.', 'Price against profit, dividends and size, each beside its usual range.'),

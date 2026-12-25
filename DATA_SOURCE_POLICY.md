@@ -52,7 +52,7 @@ The HTTP owner is not automatically the semantic owner. Record the owned gap and
 
 - Do not create public free-text ticker lookup endpoints.
 - Do not add autocomplete sources outside `/api/tickers/index`.
-- The index lists a row for each page being built that the backend does not list yet (`lib/instruments/without-figures.ts`). Such a row carries `beingBuilt: true`, `listingsOnly` leaves it out, and the backend's own row for the same thing always wins. Never add a row that opens nothing.
+- The index lists a row for each page being built that the backend does not list yet (`lib/instruments/without-figures.ts`). Such a row, and every row of a kind whose page asks for no figure, carries `beingBuilt: true`. `listingsOnly` leaves out every row that is no listing, and the backend's own row for an instrument always wins over ours. Never add a row that opens nothing.
 - Do not add direct-open/manual ticker suggestions that bypass the index.
 - Do not add autocomplete enrichment, scorecard, or per-symbol fetches.
 - Add or update tests when changing ticker autocomplete or data-source behavior.
