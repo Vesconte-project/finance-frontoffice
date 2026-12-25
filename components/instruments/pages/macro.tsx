@@ -20,7 +20,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return { name, label: study?.label ?? name, page, here: withViewParam(instrumentHref('macro', slug, tab), 'known', on), option, study: indicatorStudy(id, on), releases: indicatorReleases(id, on) }
   }
   return {
-    identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known },
+    identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known, late: !study },
     choices: choices(known),
     ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
     ...(tab instanceof Promise ? { unsure: { releases: tab } } : {}),

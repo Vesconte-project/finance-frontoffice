@@ -19,6 +19,8 @@ type Figure = {
   title?: string
   /** What is counted. The way of counting that the answer names comes after it. */
   counts: string
+  /** The same in the band, where the whole of it takes two lines of a phone. The chapter has it whole. */
+  brief?: string
   set: RealSet
 }
 export const FIGURES: Readonly<Record<FigureKey, Figure>> = {
@@ -26,11 +28,11 @@ export const FIGURES: Readonly<Record<FigureKey, Figure>> = {
   growth: { label: 'Growth', title: 'Economic growth', counts: 'Change in a year', set: 'Economy' },
   inflation: { label: 'Inflation', counts: 'Change of consumer prices in 12 months', set: 'Economy' },
   unemployment: { label: 'Unemployment', counts: 'Share of the labour force', set: 'Economy' },
-  policy_rate: { label: 'Policy rate', counts: '', set: 'Rates' },
+  policy_rate: { label: 'Policy rate', counts: '', brief: 'Set by the central bank', set: 'Rates' },
   house_prices: { label: 'House prices', counts: 'Change in 12 months', set: 'Rates' },
   government_debt: { label: 'Government debt', counts: 'Share of output', set: 'Debt' },
   household_debt: { label: 'Household debt', counts: 'Share of output', set: 'Debt' },
-  debt_service: { label: 'Debt payments', counts: 'Share of the income of households and companies', set: 'Rates' },
+  debt_service: { label: 'Debt payments', counts: 'Share of the income of households and companies', brief: 'Share of income', set: 'Rates' },
   current_account: { label: 'Current account', counts: 'Share of output', set: 'Debt' },
   population: { label: 'Population', counts: 'People, in the middle of the year', set: 'Economy' },
   manufacturing: { label: 'Manufacturing', counts: 'Share of output', set: 'Sectors' },
@@ -68,7 +70,7 @@ export type CountryLink = { key: string; kind: string; name: string; href: strin
 export type CountryLinks = { links: readonly CountryLink[] }
 
 export type CountriesTable = { set: RealSet; years: readonly InstrumentDate[]; measures: readonly CountryMeasure[]; rows: readonly CountryRow[]; /** How each measure is counted. */ counts: readonly string[]; sources: IndicatorSources }
-export type CountriesPair = { x: ScatterAxis; y: ScatterAxis; items: readonly ScatterItem[]; sources: IndicatorSources }
+export type CountriesPair = { x: ScatterAxis; y: ScatterAxis; items: readonly ScatterItem[]; /** How both are counted, and of which day of a year. */ notes: readonly string[]; sources: IndicatorSources }
 
 type Asked = Readonly<Record<string, string | readonly string[] | undefined>>
 export type CountriesAsked = { set: RealSet; x: FigureKey; y: FigureKey }

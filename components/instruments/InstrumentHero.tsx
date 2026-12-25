@@ -39,7 +39,7 @@ export default function InstrumentHero({ label, view, level, context, readings, 
   onRange?: (key: string) => void
 }) {
   const [rangeKey, setRangeKey] = useState(defaultRange ?? '')
-  const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges[view.ranges.length - 1]
+  const range = view.ranges.find((item) => item.key === rangeKey) ?? view.ranges.find((item) => item.key === defaultRange) ?? view.ranges[view.ranges.length - 1]
   const [chosen, setChosen] = useState(view.measures[0]?.key ?? '')
   const measure = view.measures.find((item) => item.key === chosen) ?? view.measures[0]
   const pane = useRef<HTMLDivElement>(null), { runtime, reducedMotion } = useScrollRuntime()

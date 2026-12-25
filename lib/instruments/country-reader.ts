@@ -93,9 +93,9 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   })(one.holes, 'series[0].holes')
   const counts = countsOf(asked, raw, 'answer')
   return {
-    name, lines: known, figure: asked, title: titleOf(asked), line: rate ? rateName(raw.rate, 'answer.rate').full.split(',')[0] : counts, counts,
+    name, lines: known, figure: asked, title: titleOf(asked), line: FIGURES[asked].brief ?? counts, counts,
     value: { value: number(said.value, 'value.value'), unit, lead: FIGURES[asked].label, dateLabel: rate ? 'As of' : 'Latest', date: periodOf(day(said.date, 'value.date'), every, 'value.date') },
-    change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `in force since ${formatInstrumentDate(to)}` : `since ${written(from, where)}`))))(raw.change, 'change'),
+    change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `on ${formatInstrumentDate(to)}` : `since ${written(from, where)}`))))(raw.change, 'change'),
     view: { series: [{ key, label: FIGURES[asked].label, points: list, ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }], unit, ranges, measures: [], gaps },
     sources: sourcesIn(raw.sources, NAMES),
   }
@@ -110,14 +110,16 @@ type Values = { dates: readonly string[]; names: ReadonlyMap<string, string>; ro
 function valuesOf(payload: unknown): Values {
   const raw = object(payload, 'answer'), dates = each(day)(raw.dates, 'dates')
   const names = new Map(each((item, where) => { const one = object(item, where); oneOf('country')(one.kind, `${where}.kind`); return [words(one.id, `${where}.id`), words(one.name, `${where}.name`)] as const })(raw.instruments, 'instruments'))
-  const rows = each((item, where): Row => {
+  const rows = each((item, where): Row[] => {
     const one = object(item, where), figure = oneOf(...FIGURE_KEYS)(one.figure, `${where}.figure`), every = everyOf(one, where), values = each(orNull(number))(one.values, `${where}.values`), country = words(one.instrument, `${where}.instrument`)
     if (values.length !== dates.length || !names.has(country)) refuse(where)
-    return {
+    // One counted in a way without words here would be read wrong: it is left out, and the others stay.
+    if (typeof one.basis === 'string' && !Object.hasOwn(BASIS, one.basis)) { console.error('[country]', `A way of counting without words here is left out: ${country} ${figure} ${one.basis}`); return [] }
+    return [{
       country, figure, every, values, unit: unitIn(figure, one.unit, `${where}.unit`), counts: countsOf(figure, one, where),
       newest: orNull((sent, at) => { const read = object(sent, at); return { of: periodOf(day(read.date, `${at}.date`), every, `${at}.date`), value: number(read.value, `${at}.value`) } })(one.newest, `${where}.newest`),
-    }
-  })(raw.rows, 'rows')
+    }]
+  })(raw.rows, 'rows').flat()
   return { dates, names, rows, raw }
 }
 const yearsOf = (dates: readonly string[]) => dates.map((date) => periodOf(date, 'year', 'dates'))
@@ -143,6 +145,12 @@ export function readCountrySectors(payload: unknown): CountrySectors | null {
 }
 
 const NO_SOURCE = 'No source'
+const small = (text: string) => `${text[0].toLowerCase()}${text.slice(1)}`
+/** How a figure is counted, for all the countries at once: "Growth: change in a year, after inflation". */
+function countedAs(figure: FigureKey, rows: readonly Row[]): string {
+  const counts = [...new Set(rows.filter((row) => row.figure === figure).map((row) => row.counts))]
+  return `${FIGURES[figure].label}: ${figure === 'policy_rate' ? 'as each central bank sets it' : counts.map((said) => (/^US|^ILO/.test(said) ? said : small(said))).join(' or ')}`
+}
 const slugOf = (id: string) => id.split(':')[1] ?? refuse('rows.instrument')
 const mostOf = (list: readonly string[]) => [...new Set(list)].sort().reverse().reduce((best, one) => { const count = (of: string) => list.filter((item) => item === of).length; return count(one) > count(best) ? one : best })
 
@@ -160,7 +168,7 @@ export function readCountriesTable(payload: unknown, set: RealSet, listed: reado
   const measures = shown.map((key) => { const { label, set: own } = FIGURES[key]; return { key, label, short: label, head: `${label}, ${formatInstrumentDate(heads[key])}`, set: own, unit: of(key)[0].unit, date: heads[key] } })
   return {
     set, years, measures, sources: sourcesIn(raw.sources, NAMES),
-    counts: shown.map((key) => { const counts = [...new Set(of(key).map((row) => row.counts))]; return `${FIGURES[key].label}: ${key === 'policy_rate' ? 'as each central bank sets it' : counts.map((said) => (/^US|^ILO/.test(said) ? said : `${said[0].toLowerCase()}${said.slice(1)}`)).join(' or ')}` }),
+    counts: shown.map((key) => countedAs(key, rows)),
     rows: [...new Map([...listed.map(({ id, name }) => [id, name] as const), ...names])].map(([id, name]): CountryRow => {
       const own = shown.flatMap((figure) => of(figure).filter((row) => row.country === id)), blank = (figure: FigureKey) => years.slice(0, lengths[figure]).map(() => null)
       const found = (figure: FigureKey) => own.find((row) => row.figure === figure)
@@ -174,21 +182,28 @@ export function readCountriesTable(payload: unknown, set: RealSet, listed: reado
   }
 }
 
+/** Why a country has no dot: the measure it lacks, by its name. "No inflation" alone would be a claim about its prices. */
+const lacked = (figures: readonly FigureKey[]) => (figures.length > 1 ? NO_SOURCE : figures.length ? `No ${small(FIGURES[figures[0]].label)} figure` : 'No year with both')
+/** A year has one dot, so of a figure that comes more often it has one too. */
+const ofYear = (rows: readonly Row[]) => [
+  ...(rows.some(({ every }) => every === 'month' || every === 'quarter') ? ['A monthly or quarterly figure is the last one of that year.'] : []),
+  ...(rows.some(({ every }) => every === 'day') ? ['A policy rate is the last one of that year.'] : []),
+]
 /** Years behind the one a dot stands on. */
 const TRAIL = 5
 /** Two figures of each country in one year: the last that has both, and the years before it. Null when no country has both. */
 export function readCountriesPair(payload: unknown, x: FigureKey, y: FigureKey): CountriesPair | null {
   const { rows, names, dates, raw } = valuesOf(payload), years = yearsOf(dates), axis = (figure: FigureKey) => ({ label: FIGURES[figure].label, unit: rows.find((row) => row.figure === figure)!.unit })
   const items = [...names].map(([id, name]) => {
-    const [across, up] = [x, y].map((figure) => rows.find((row) => row.country === id && row.figure === figure)?.values), head = { key: slugOf(id), name, href: instrumentHref('country', slugOf(id)) }
+    const own = [x, y].map((figure) => rows.find((row) => row.country === id && row.figure === figure)), [across, up] = own.map((row) => row?.values), head = { key: slugOf(id), name, href: instrumentHref('country', slugOf(id)) }
     const both = years.flatMap((date, at) => { const one = across?.[at] ?? null, other = up?.[at] ?? null; return one === null || other === null ? [] : [{ date, x: one, y: other }] }), now = both[both.length - 1]
-    return now ? { ...head, ...now, trail: both.slice(0, -1).filter(({ date }) => Number(now.date) - Number(date) <= TRAIL) } : { ...head, x: null, y: null, missing: NO_SOURCE }
+    return now ? { ...head, ...now, trail: both.slice(0, -1).filter(({ date }) => Number(now.date) - Number(date) <= TRAIL) } : { ...head, x: null, y: null, missing: lacked([x, y].filter((_, at) => !own[at]?.newest)) }
   })
   const placed = items.filter((item): item is typeof item & { x: number; y: number } => item.x !== null)
   if (!placed.length) return null
   // Named at rest: the two highest and the lowest of each measure.
   const far = new Set((['x', 'y'] as const).flatMap((way) => { const order = [...placed].sort((a, b) => b[way] - a[way]); return [order[0], order[1], order[order.length - 1]].flatMap((item) => (item ? [item.key] : [])) }))
-  return { x: axis(x), y: axis(y), items: items.map((item) => (far.has(item.key) ? { ...item, standsOut: true } : item)), sources: sourcesIn(raw.sources, NAMES) }
+  return { x: axis(x), y: axis(y), items: items.map((item) => (far.has(item.key) ? { ...item, standsOut: true } : item)), notes: [...[y, x].map((figure) => `${countedAs(figure, rows)}.`), 'Each dot is the last year with both figures.', ...ofYear(rows)], sources: sourcesIn(raw.sources, NAMES) }
 }
 
 /* ---------- /links ---------- */

@@ -22,15 +22,17 @@ import styles from './Country.module.css'
 type At = { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first: Promise<Answer<unknown>> }
 
 /** The figure of the address over the years, with the newest of every other beside it. */
-export function StudyChapter({ name, page, study, title, latest }: Omit<At, 'first'> & { study: Promise<Answer<CountryStudy>>; title: string; latest: Promise<Answer<CountryLatest>> }) {
+export function StudyChapter({ name, page, study, title, latest, none }: Omit<At, 'first'> & { study: Promise<Answer<CountryStudy>>; title: string; latest: Promise<Answer<CountryLatest>>; /** It is known to have no figure at all: that is said at once, with nothing to wait for. */ none: boolean }) {
   const around = (label: string, inside: ReactNode, aside?: ReactNode) => <ResearchChapter id="study" label={label} aside={aside}>{inside}</ResearchChapter>
   const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={study} latest={latest} chosen={chosen} />
+  if (none) return around(title, <NoFigure name={name} page={page} some={false} />)
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside) => around(title, inside, card(null))}>
       {({ view, figure, lines, title: label, value, counts }) => {
         const readings = lines.length ? card(figure) : undefined
+        // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
-          ? <InstrumentHero key={figure} label={label} view={view} level={value.lead} context={counts} defaultRange="10Y" readings={readings} />
+          ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} defaultRange="10Y" readings={readings} />
           : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} />, readings)
       }}
     </Answered>
@@ -72,7 +74,7 @@ export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promis
     <Answered answer={sectors} ticker={at.name} {...at} name="Output by sector" limit="instrument" minHeight="24rem">
       {(came) => (came ? (
         <InstrumentPanel note="Shares of output as published. Farming, building, mining and energy are not in either.">
-          <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" series={came.series} gaps={came.gaps} />
+          <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={came.series} gaps={came.gaps} />
         </InstrumentPanel>
       ) : waiting)}
     </Answered>

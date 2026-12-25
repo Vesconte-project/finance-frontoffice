@@ -99,6 +99,8 @@ export type InstrumentIdentity = {
    * tells it with no choice to follow, when the figures came too late for the band.
    */
   follows?: ViewChoice | 'tab'
+  /** The default's figures came too late for the band: it keeps their place. Without it, no value means there is none. */
+  late?: boolean
 }
 
 export type InstrumentRange = {

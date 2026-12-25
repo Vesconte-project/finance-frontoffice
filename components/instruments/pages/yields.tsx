@@ -59,7 +59,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     stocks: (view) => { const { line, answer } = from('stocks', view); return { foot: said(line, answer) } },
   }
   return {
-    identity: { kind: 'yields', name, code: null, line: study?.line ?? 'Government bonds', value: study?.value ?? null, change: study?.change ?? null, follows: maturity },
+    identity: { kind: 'yields', name, code: null, line: study?.line ?? 'Government bonds', value: study?.value ?? null, change: study?.change ?? null, follows: maturity, late: !study },
     choices: { overview: [maturity] },
     tabs: Object.fromEntries(Object.entries(BEING_BUILT.yields).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...tabs[key]?.(view)} />])),
   }

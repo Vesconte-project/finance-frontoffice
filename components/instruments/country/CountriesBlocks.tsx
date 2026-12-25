@@ -43,7 +43,7 @@ export function PairBlock({ pair, page, first, waiting }: At & { pair: Promise<A
   return (
     <Answered answer={pair} name="Measure comparison" ticker="Countries" page={page} first={first} limit="instrument" minHeight="26rem">
       {(came) => (came ? (
-        <InstrumentPanel note="Each dot is the last year with both figures.">
+        <InstrumentPanel note={came.notes.join(' ')}>
           <ScatterPath ariaLabel={`${came.y.label} and ${came.x.label} by country`} itemName="Country" x={came.x} y={came.y} items={came.items} />
         </InstrumentPanel>
       ) : waiting)}
