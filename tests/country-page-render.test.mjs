@@ -319,6 +319,8 @@ test('in the reader\'s money the chart says that the change holds the change of 
   assert.doesNotMatch(unlisted, /href="\/stocks/)
   const unknown = await country('egypt', '', { market: ready({ ...plain, missing: 'currency_unknown', value: null, change: null, view: null }) })
   assert.match(chapter(unknown.html, 'stock-market'), /data-reason="Currency unknown"/)
+  const wrong = await country('egypt', '', { market: ready({ ...plain, missing: 'no_price', follows: null, value: null, change: null, view: null }) })
+  assert.match(chapter(wrong.html, 'stock-market'), /data-reason="No market figures"/)
 })
 
 test('without an index, without a rate and failed are said apart, and a backend without markets has its places', async () => {
@@ -365,7 +367,7 @@ test('the map says which markets count dividends, and why one has no colour', as
 test('the market is a set of columns, those with dividends apart, and those without an index by name', async () => {
   const html = await all('columns=market&currency=EUR'), text = textOf(chapter(html, 'table'))
   assert.deepEqual([...html.matchAll(/<table[^>]*aria-label="(Stock markets[^"]*)"/g)].map((match) => match[1]), ['Stock markets, without dividends', 'Stock markets, with dividends'])
-  assert.match(text, /Without dividends .*Qa Vietnam Qa Prices No exchange rate .* With dividends .*No index .*Qa Isle/)
+  assert.match(text, /Without dividends .*Qa Vietnam Qa Prices No exchange rate .* With dividends .*No market figures .*Qa Isle/)
   assert.match(text, /Qa Iceland Qa Small to Dec 21, 2026/)
   assert.match(text, /Qa Egypt Fund Qa Egypt Shares Fund, with dividends/)
   assert.match(text, /Changes in euros, to Dec 24, 2026\./)

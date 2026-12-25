@@ -127,7 +127,7 @@ export function marketPoints(slug, currency) {
   return counted.map(({ date, value }) => ({ date, value: round(value * last, 6) }))
 }
 const moveOf = (land, from, to) => ({ value: round((to.value / from.value - 1) * 100, 2), unit: 'percent', from: from.date, to: to.date, basis: WITH.has(land.market.id) ? 'payouts' : null })
-const facts = ({ market: { id, name, money, fund } }, currency) => ({ basis: WITH.has(id) ? 'with_dividends' : 'without_dividends', currency: currency ?? money, follows: { id: fund ?? id, kind: fund ? 'fund' : 'index', name, currency: money } })
+const facts = ({ market: { id, name, money, fund } }, currency) => ({ basis: WITH.has(id) ? 'with_dividends' : 'without_dividends', currency: currency ?? money, follows: { id: fund ?? id, kind: fund ? 'fund' : 'index', name, ...(fund ? { hasPage: true } : {}), currency: money } })
 const quoted = (figures) => [{ provider: 'yfinance', attribution: PUBLISHED.yfinance, figures, ours: figures }]
 
 function marketStudy(slug, land, currency) {

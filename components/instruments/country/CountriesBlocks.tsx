@@ -97,7 +97,7 @@ function MarketTables({ view, asked, choice }: { view: CountriesMarket; asked: C
       {view.missing ? <NoRate money={view.money} asked={asked} /> : (
         <div>
           <ChangesTables title="Stock markets" item="Country" periods={view.periods} groups={groups} />
-          {none.length ? <ChangesGroup title="No index"><ChangesNames rows={none} /></ChangesGroup> : null}
+          {none.length ? <ChangesGroup title="No market figures"><ChangesNames rows={none} /></ChangesGroup> : null}
         </div>
       )}
     </InstrumentPanel>

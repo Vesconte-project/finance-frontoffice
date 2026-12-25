@@ -1,10 +1,10 @@
 import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
-import { listedFund, listedOfKind } from './listed-funds'
-import { answered, ask, askAt, foundBy, inTime, notFound, reading, unsupportedMoney, type Found } from './ask'
+import { listedOfKind } from './listed-funds'
+import { answered, ask, askAt, foundBy, inTime, notFound, reading, refused, unsupportedMoney, type Found } from './ask'
 import { COUNTRIES_MONEY, FIGURE_KEYS, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountryLinks, type CountrySectors, type CountryStudy, type FigureKey, type RealSet } from './countries'
-import { readCountriesMarket, readCountryMarket, readCountryRelated } from './country-market-reader'
+import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
 import { readCountriesPair, readCountriesTable, readCountryLatest, readCountryLinks, readCountrySectors, readCountryStudy } from './country-reader'
 import type { MarketRelated } from './markets'
 import { PERIODS } from './moving-reader'
@@ -48,13 +48,13 @@ export const countriesPair = cache((x: FigureKey, y: FigureKey): Promise<Answer<
 async function ofMarkets<T, Money extends string | null>(money: Money, first: Money, read: (money: Money) => Promise<T>): Promise<T | null> {
   try { return await read(money) } catch (error) { return money !== first && unsupportedMoney(error) ? read(first).catch(unlessUnknown) : unlessUnknown(error) }
 }
-/** `money` is null for the one of the market itself. A fund is a link only where the search lists it, for only then it has a page. */
-export const countryMarket = cache((id: string, money: string | null): Promise<Answer<CountryMarket | null>> => answered(KIND, () => ofMarkets(money, null, async (counted) => {
-  const read = readCountryMarket(await ask(id, `study?line=market${counted ? `&currency=${counted}` : ''}`, 'backend.country.market'), id, counted), fund = read?.follows?.fund ? read.follows : null
-  return read && fund && !(await listedFund(fund.id)) ? { ...read, follows: { ...fund, href: null } } : read
-})))
-export const countryRelated = cache((id: string, money: string | null): Promise<Answer<MarketRelated | null>> => answered(KIND, () => ofMarkets(money, null, async (counted) =>
-  readCountryRelated(await ask(id, `related${counted ? `?currency=${counted}` : ''}`, 'backend.country.related'), id, counted))))
+/** The backend refuses to work out figures from prices that are not right. That is a market without figures now, and no failure. */
+const priced = async <T,>(without: T, read: Promise<T>): Promise<T> => { try { return await read } catch (error) { if (refused(error)) return without; throw error } }
+/** `money` is null for the one of the market itself. */
+export const countryMarket = cache((id: string, money: string | null): Promise<Answer<CountryMarket | null>> => answered(KIND, () => priced(UNPRICED, ofMarkets(money, null, async (counted) =>
+  readCountryMarket(await ask(id, `study?line=market${counted ? `&currency=${counted}` : ''}`, 'backend.country.market'), id, counted)))))
+export const countryRelated = cache((id: string, money: string | null): Promise<Answer<MarketRelated | null>> => answered(KIND, () => priced(NOBODY_AROUND, ofMarkets(money, null, async (counted) =>
+  readCountryRelated(await ask(id, `related${counted ? `?currency=${counted}` : ''}`, 'backend.country.related'), id, counted)))))
 /** The change of every market, with the output and the people that size a country on the map. */
 export const countriesMarket = cache((money: string): Promise<Answer<CountriesMarket | null>> => answered(KIND, () => ofMarkets(money, COUNTRIES_MONEY, async (counted) => {
   const [sent, listed] = await Promise.all([values(`kind=country&figures=${Object.keys(PERIODS).join(',')},output,population&dates=${today()}&currency=${counted}`), listedOfKind(KIND)])

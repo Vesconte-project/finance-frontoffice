@@ -17,6 +17,8 @@ export const BAND_MS = 2_500
 
 export const later = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
 export const readPath = (id: string, end: string) => `/v1/instruments/${encodeURIComponent(id)}/${end}`
+/** Prices that are not right, which the backend works nothing out from. */
+export const refused = (error: unknown) => error instanceof BackendDataError && error.status === 409
 export const notFound = (error: unknown) => error instanceof BackendDataError && error.status === 404
 /** The backend does not count in the money that was asked for. */
 export const unsupportedMoney = (error: unknown) => error instanceof BackendDataError && error.status === 422
@@ -39,7 +41,7 @@ export async function askAt(path: string, context: string): Promise<unknown> {
 /** An error as the page can say it. What is not the contract's is told to the server's log: it is ours to mend. */
 export async function failure(kind: string, error: unknown): Promise<Answer<never>> {
   if (error instanceof AnswerError) console.error(`[${kind}]`, error.message)
-  if (error instanceof BackendDataError && error.status === 409) return { state: 'refused' }
+  if (refused(error)) return { state: 'refused' }
   const limit = marketLimitNotice(error)
   return limit ? { state: 'limit', wait: marketLimitWait(limit), signedIn: Boolean(await getViewerUserId().catch(() => null)) } : { state: 'failed' }
 }

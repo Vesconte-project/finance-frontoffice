@@ -16,6 +16,9 @@ import { moneyWords } from '@/lib/instruments/money-words'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Market.module.css'
 
+/** Why there is no chart. */
+const WITHOUT: Readonly<Record<string, string>> = { no_index: 'No index', currency_unknown: 'Currency unknown' }
+
 /** The stock market of a country over the years, with the index or the fund whose line it is. `waiting` is the whole place, for a backend that has no market yet. */
 export function StockMarketChapter({ name, page, first, market, readings, waiting }: {
   name: string
@@ -48,7 +51,7 @@ export function StockMarketChapter({ name, page, first, market, readings, waitin
           <InstrumentPanel>
             {missing === 'no_rate' && money
               ? <StatePrompt id="country.market.rate" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="country_market_own_money">{copy.primary}</Link>} />
-              : <MissingValue variant="label" subject={label} reason={missing === 'currency_unknown' ? 'Currency unknown' : 'No index'} />}
+              : <MissingValue variant="label" subject={label} reason={WITHOUT[missing ?? 'no_price'] ?? 'No market figures'} />}
           </InstrumentPanel>,
         )
       }}

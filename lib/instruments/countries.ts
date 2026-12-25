@@ -68,10 +68,10 @@ export type CountryStudy = {
 
 /** The stock market of a country: the line of its main index, or of a fund where it has none. */
 export type CountryMarket = {
-  /** It has no index, the reader's money has no rate, or nobody has said the money of its fund. */
-  missing: 'no_index' | 'no_rate' | 'currency_unknown' | null
+  /** It has no index, the reader's money has no rate, nobody has said the money of its fund, or its prices are not right now. */
+  missing: 'no_index' | 'no_rate' | 'currency_unknown' | 'no_price' | null
   /** `href` is null for a fund that has no page. */
-  follows: { id: string; name: string; href: string | null; fund: boolean } | null
+  follows: { name: string; href: string | null; fund: boolean } | null
   basis: Dividends | null
   /** The money its changes are counted in, and the one of the index itself, null where the answer does not say it. */
   money: string | null

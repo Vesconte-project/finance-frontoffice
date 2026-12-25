@@ -40,7 +40,7 @@ test('a page that lists a market reads it without a word to the log, and one tha
 
 test('a market says its index, what it counts and its own money', () => {
   const read = market(NORTH)!
-  assert.deepEqual(read.follows, { id: 'index:qa-prices', name: 'Qa Prices', href: '/indices/qa-prices', fund: false })
+  assert.deepEqual(read.follows, { name: 'Qa Prices', href: '/indices/qa-prices', fund: false })
   assert.deepEqual([read.missing, read.basis, read.money, read.own, read.context, read.apart], [null, 'without dividends', 'EUR', 'EUR', 'without dividends', null])
   assert.deepEqual(read.view!.ranges.map(({ key }) => key), ['1W', '1M', '6M', '1Y', '5Y', '10Y', 'All'])
   assert.deepEqual(read.view!.measures.map(({ label }) => label), ['Below high', 'Daily move'])
@@ -64,7 +64,7 @@ test('in another money the change says whose change it holds, and the level stay
 
 test('a fund is named as a fund, with its own page and its price in the money it is read in', () => {
   const read = market(EGYPT, 'EUR')!
-  assert.deepEqual(read.follows, { id: 'QAEF', name: 'Qa Egypt Shares Fund', href: '/stocks/QAEF', fund: true })
+  assert.deepEqual(read.follows, { name: 'Qa Egypt Shares Fund', href: '/stocks/QAEF', fund: true })
   assert.deepEqual(read.value!.unit, { kind: 'money', currency: 'EUR' })
   assert.equal(read.apart, 'The price of a fund in US dollars, not the country’s own index. The change includes that of the US dollar against the euro.')
   // In its own dollars no rate was applied.
@@ -75,16 +75,31 @@ test('a fund is named as a fund, with its own page and its price in the money it
   assert.deepEqual(readCountryMarket(body, EGYPT, null)!.sources, [])
 })
 
-test('the name of a fund is a link only when the search list has it', async () => {
-  const of = async (items: Json[]) => {
-    let href: string | null | undefined
-    await against(stub, async () => { const read = await countryMarket(EGYPT, null); assert.equal(read.state, 'ready'); href = read.state === 'ready' ? read.data!.follows!.href : undefined }, items)
-    return href
-  }
-  assert.equal(await of([...instrumentCountriesRows(), { id: 'QAEF', kind: 'fund', name: 'Qa Egypt Shares Fund' }]), '/stocks/QAEF')
-  assert.equal(await of(instrumentCountriesRows()), null)
-  // An index is one of the pages of the same list as the country, and keeps its link.
-  await against(stub, async () => { const read = await countryMarket(NORTH, null); assert.equal(read.state === 'ready' && read.data!.follows!.href, '/indices/qa-prices') })
+test('the name of a fund is a link only when its answer says that it has a page', () => {
+  const of = (change: (follows: Json) => void) => { const body = sent(`${EGYPT}/study`, 'line=market'); change(body.follows); return readCountryMarket(body, EGYPT, null)!.follows!.href }
+  assert.equal(of(() => {}), '/stocks/QAEF')
+  assert.equal(of((follows) => { follows.hasPage = false }), null)
+  assert.equal(of((follows) => { delete follows.hasPage }), null)
+})
+
+test('a fund whose prices are not right has no figures now, on its page and among the others', async () => {
+  const wrong = (url: URL) => (url.searchParams.get('line') === 'market' || url.pathname.endsWith('/related') ? { status: 409, body: { detail: 'unavailable' } } : stub(url))
+  await against(wrong, async () => {
+    const read = await countryMarket(EGYPT, null)
+    assert.deepEqual([read.state, read.state === 'ready' && read.data!.missing], ['ready', 'no_price'])
+    assert.equal((await countryMarket(EGYPT, 'EUR')).state, 'ready')
+    const around = await countryRelated(EGYPT, null)
+    assert.deepEqual(around.state === 'ready' && around.data!.connections, [])
+    assert.equal((await findCountry('egypt'))!.study!.lines.length > 0, true)
+  })
+  // No row, and no word of why: it is not said to have no index.
+  const without = world('USD', (body) => { body.rows = body.rows.filter((row: Json) => !(row.instrument === EGYPT && row.line === 'market')) })!
+  assert.ok(without.none.some(({ name }) => name === 'Qa Egypt'))
+  assert.equal(without.map.bubbles.find(({ name }) => name === 'Qa Egypt')!.missing!['1Y'], 'No market figures')
+  // A reason without words here takes nothing else with it.
+  const other = world('USD', (body) => { for (const row of body.rows) if (row.instrument === EGYPT && row.line === 'market') Object.assign(row, { missing: 'something_new', newest: null, values: [null], currency: null }) })!
+  assert.equal(other.groups.flatMap(({ rows }) => rows).find(({ id }) => id === EGYPT)!.why, 'No market figures')
+  assert.equal(readCountryMarket({ ...sent(`${EGYPT}/study`, 'line=market'), missing: 'something_new' }, EGYPT, null)!.missing, 'no_price')
 })
 
 test('a fund whose currency nobody has said has no price to show, and its row says so without taking the others with it', () => {
@@ -137,7 +152,7 @@ test('the map has every country that has a place, coloured by its change, and sa
   // One without a place is told, and named under the map.
   assert.ok(map.unplaced.some(({ name }) => name === 'Qa North'))
   const bare = readCountriesMarket(sent('values', `${WORLD}&currency=USD`), 'USD', [...listed, { id: 'country:peru', name: 'Peru' }])!
-  assert.deepEqual(bare.map.bubbles.find(({ key }) => key === 'peru')!.missing, Object.fromEntries(['1D', '1W', '1M', '1Y', '5Y'].map((key) => [key, 'No index'])))
+  assert.deepEqual(bare.map.bubbles.find(({ key }) => key === 'peru')!.missing, Object.fromEntries(['1D', '1W', '1M', '1Y', '5Y'].map((key) => [key, 'No market figures'])))
 })
 
 test('a money without any rate is said once, and a backend that has no market yet is nothing', () => {
@@ -187,13 +202,13 @@ test('every place is on the map once, in a part of the world', () => {
 })
 
 /** The site against a backend that answers in this way, and what it was asked. */
-async function against(answer: (url: URL) => { status: number; body: unknown } | null, read: () => Promise<void>, items: Json[] = instrumentCountriesRows()) {
+async function against(answer: (url: URL) => { status: number; body: unknown } | null, read: () => Promise<void>) {
   const held = globalThis.fetch, base = process.env.BACKEND_BASE_URL, asked: string[] = []
   process.env.BACKEND_BASE_URL = 'https://backend.test'
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     asked.push(decodeURIComponent(url.pathname + url.search))
-    if (url.pathname === '/v1/instruments/index') return Response.json({ items })
+    if (url.pathname === '/v1/instruments/index') return Response.json({ items: instrumentCountriesRows() })
     const found = answer(url)
     return found ? Response.json(found.body, { status: found.status }) : Response.json({}, { status: 404 })
   }) as typeof fetch
