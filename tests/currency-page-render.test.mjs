@@ -115,6 +115,13 @@ test('read in itself a currency shows its basket, and one without a basket says 
   assert.ok(headings(none.html).includes('Change by currency'))
 })
 
+test('one known to have no basket says so before its own answer comes', async () => {
+  const never = { study: () => new Promise(() => undefined), changes: () => new Promise(() => undefined), related: () => new Promise(() => undefined), users: () => new Promise(() => undefined) }
+  const chapterOf = (html) => textOf(html.split('Currency comparison')[0])
+  assert.match(chapterOf((await currency('qa-plain', 'currency=ISK', never)).html), /No trade basket for Qa plain/)
+  for (const [slug, at] of [['qa-mark', 'currency=EUR'], ['qa-plain', 'currency=EUR'], ['qa-plain', '']]) assert.doesNotMatch(chapterOf((await currency(slug, at, never)).html), /No trade basket/, `${slug} ${at}`)
+})
+
 test('a money whose rate we may not show is no rate, and never another figure', async () => {
   const study = read.readCurrencyStudy({ ...sent('/v1/instruments/currency:qa-plain/study?currency=ISK'), missing: 'no_rate' }, 'currency:qa-plain', { code: 'ISK', money: 'GBP' })
   const text = textOf((await currency('qa-plain', 'currency=EUR', { study: ready(study) })).html)
@@ -143,8 +150,9 @@ test('the band keeps the place of a rate on its way, and never says the one in d
   assert.doesNotMatch(band(here, ''), /aria-hidden="true" style|inline-size/)
   // One known to have no figure keeps no place for it.
   assert.doesNotMatch(band({ ...late, late: false }, ''), /inline-size/)
-  for (const html of [band(late, ''), band(here, 'currency=EUR')]) {
-    assert.equal(html.match(/inline-size:[\d.]+ch/g)?.length, 3)
+  // Under another money the line is on its way too.
+  for (const [html, rooms] of [[band(late, ''), 3], [band(here, 'currency=EUR'), 4]]) {
+    assert.equal(html.match(/inline-size:[\d.]+ch/g)?.length, rooms)
     assert.doesNotMatch(html, /1\.0695|Dec 2/)
   }
 })

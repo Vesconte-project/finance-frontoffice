@@ -47,8 +47,9 @@ function NoRate({ missing, name, money, home }: { missing: NoFigure } & Pick<At,
   )
 }
 
-export function RateChapter({ name, money, home, page, study, waiting }: Omit<At, 'first'> & { study: Promise<Answer<CurrencyStudy>>; waiting: ReactNode }) {
+export function RateChapter({ name, money, home, page, study, none, waiting }: Omit<At, 'first'> & { study: Promise<Answer<CurrencyStudy>>; /** It is known to have no basket to be read against: that is said at once, with nothing to wait for. */ none: boolean; waiting: ReactNode }) {
   const around = (inside: ReactNode) => <ResearchChapter id="study" label="Exchange rate"><div className={styles.rate}>{inside}</div></ResearchChapter>
+  if (none) return around(<NoRate missing="no_basket" name={name} money={money} home={home} />)
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="var(--rate-height)" around={around}>
       {({ chapter, missing }) => (chapter ? <InstrumentHero label="Exchange rate" view={chapter.view} context={chapter.context} defaultRange="5Y" readings={waiting} /> : around(<NoRate missing={missing ?? 'no_rate'} name={name} money={money} home={home} />))}

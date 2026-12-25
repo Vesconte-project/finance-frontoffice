@@ -71,7 +71,7 @@ export type ReadIn = { code: string | null; money: string }
 
 export function readCurrencyStudy(payload: unknown, id: string, { code, money }: ReadIn): CurrencyStudy | null {
   const { raw, name } = headOf(payload, id, 'currency'), missing = orNull(NONE)(raw.missing, 'missing')
-  if (missing) return { name, line: 'Currency', missing, value: null, change: null, chapter: null, levels: null, sources: [] }
+  if (missing) return { name, line: 'Currency', missing, value: null, change: null, chapter: null, levels: null, basket: missing === 'no_basket' ? false : null, sources: [] }
   const said = object(raw.value, 'value'), basket = oneOf('rate', 'basket')(said.says, 'value.says') === 'basket', now = day(said.date, 'value.date'), sent = object(raw.unit, 'unit'), naming = publishers(raw.sources)
   if (!basket && (oneOf('money')(sent.kind, 'unit.kind') !== 'money' || sent.currency !== money)) refuse('unit.currency')
   const unit: InstrumentUnit = basket ? { kind: 'index', decimals: 1 } : { kind: 'rate', currency: money }, [one, ...others] = each(object)(raw.series, 'series')
@@ -106,6 +106,7 @@ export function readCurrencyStudy(payload: unknown, id: string, { code, money }:
       view: { series: [{ key: words(one.key, 'series[0].key'), label: basket ? 'Trade basket' : 'Rate', points: line }], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
     },
     levels: { value: number(said.value, 'value.value'), date: now, unit, rows: levelsOf(unit, line[0].date)(raw.levels, 'levels') },
+    basket: raw.lines === undefined ? null : each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines').includes('basket'),
     sources: sourcesIn(raw.sources, FIGURES),
   }
 }

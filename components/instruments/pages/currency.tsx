@@ -27,7 +27,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const { money, at: here, answer } = from('overview', view), at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money })
       return {
         real: {
-          study: { whole: (waiting) => <RateChapter {...here} study={answer} waiting={waiting} /> },
+          study: { whole: (waiting) => <RateChapter {...here} study={answer} none={code === money && study?.basket === false} waiting={waiting} /> },
           'against-others': { measure: MEASURES.revenue, blocks: {
             'Change by currency': () => <ChangesBlock {...at} changes={changes} code={code} />,
             'Days at each rate': () => <LevelsBlock {...at} study={answer} />,

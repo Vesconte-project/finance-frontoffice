@@ -108,6 +108,12 @@
     background-color: var(--page-bg);
   }
 
+  /* A country's figures are chosen one after another: its change and its day have a line each, whatever their length,
+     so that the page under the band stays where it is. */
+  [data-instrument-band='country'] :is(.change, .words > span) {
+    flex-basis: 100%;
+  }
+
   /* A third line under the quote; it folds away with the name. */
   .meta {
     display: flex;

@@ -24,6 +24,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), hasCountries: async () => answers.has },
   '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
+  '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children, ...rest }) => React.createElement('a', { href, className, 'aria-current': rest['aria-current'] }, children) },
@@ -47,6 +48,7 @@ function load(file) {
   return exports
 }
 
+const { formatInstrumentChange, formatInstrumentValue } = load('lib/instruments/format.ts')
 const read = load('lib/instruments/country-reader.ts'), { FIGURE_KEYS, FIGURES } = load('lib/instruments/countries.ts')
 const countries = load('components/instruments/pages/country.tsx').default, All = load('app/(app)/countries/page.tsx').default
 const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.test'); return structuredClone(instrumentCountriesFixture(url.pathname, url.searchParams).body) }
@@ -174,6 +176,24 @@ test('two to four countries of the address stand side by side', async () => {
   assert.equal([...(await all('with=qa-place-1,qa-place-2,qa-place-3,qa-place-4,qa-place-5')).matchAll(/type="checkbox"[^>]*checked/g)].length, 4)
 })
 
+test('each compared country has a way out of the comparison, once, wherever its row is', async () => {
+  const html = await all('with=qa-north,qa-south,qa-place-1')
+  assert.deepEqual([...html.matchAll(/data-remove="([^"]*)" aria-label="([^"]*)"/g)].map(([, key, label]) => [key, label]), [['qa-north', 'Remove Qa North'], ['qa-south', 'Remove Qa South'], ['qa-place-1', 'Remove Qa Place 1']])
+  assert.ok(!(await all('with=qa-north')).includes('data-remove'))
+})
+
+test('the headings of all countries are in ink, and two measures say how they are counted', async () => {
+  const html = await all()
+  assert.ok(!/data-measure="true"|--chapter-measure/.test(html))
+  assert.match(textOf(html), /Household debt: share of output, at market value\. Government debt: share of output, at face value\. Each dot is the last year with both figures\. A monthly or quarterly figure is the last one of that year\./)
+})
+
+test('a sector that is alone has its name', async () => {
+  const one = read.readCountrySectors(sent('values?instrument=country:qa-north&figures=services,manufacturing&every=year'))
+  const text = textOf((await country('qa-north', '', { sectors: ready({ ...one, series: one.series.slice(0, 1), gaps: [] }) })).html)
+  assert.match(text, /Output by sector ?Services [\d.]+% 20\d\d/)
+})
+
 test('the page of all countries over the limit says it once', async () => {
   assert.equal(textOf(await all('', { table: LIMIT, pair: LIMIT })).split('in about 4 minutes').length, 2)
 })
@@ -189,4 +209,28 @@ test('until the figure in the address is known, the band keeps its place and say
   assert.doesNotMatch(other, /data-instrument-value/)
   assert.equal(other.match(/InstrumentBand\.room/g)?.length, 3)
   assert.doesNotMatch(textOf(other), /\d/)
+})
+
+test('a figure on its way has its room in the band, and nothing of another figure is in the page', async () => {
+  const Band = load('components/instruments/InstrumentBand.tsx').default
+  const band = ({ content: { identity, mark } }, at = '') => drawn(at, () => renderToStaticMarkup(React.createElement(Band, { identity, mark, basePath: '/countries/qa-north' })))
+  const page = await country('qa-north'), own = await band(page), { identity } = page.content
+  const said = [formatInstrumentValue(identity.value.value, identity.value.unit), formatInstrumentChange(identity.change), identity.change.period, identity.value.date.slice(0, 4), identity.value.lead, identity.line]
+  for (const words of said) assert.ok(own.includes(words), words)
+  assert.doesNotMatch(own, /InstrumentBand\.room/)
+  for (const figure of FIGURE_KEYS.filter((key) => key !== 'output')) {
+    const other = await band(page, `figure=${figure}`)
+    for (const words of said) assert.ok(!other.includes(words), `${figure}: ${words}`)
+    assert.doesNotMatch(other, /data-instrument-value|\d%/)
+    // Its value, its change, its day and the line each have an empty room.
+    assert.equal(other.match(/<span class="[^"]*InstrumentBand\.room"[^>]*><\/span>/g)?.length, 4)
+    assert.equal(textOf(other).replace(/\s+/g, ' ').trim(), textOf(await band({ content: { identity: { ...identity, value: null, change: null, follows: undefined, line: '' } } })).replace(/\s+/g, ' ').trim(), figure)
+  }
+  // A country without any figure waits for none.
+  const isle = await country('qa-isle')
+  for (const at of ['', 'figure=inflation']) assert.doesNotMatch(await band(isle, at), /InstrumentBand\.room/)
+  // One whose figures are late has a room for them, under its own line.
+  const late = await band({ content: { identity: { ...identity, value: null, change: null, line: 'Country', late: true } } })
+  assert.equal(late.match(/InstrumentBand\.room"/g)?.length, 3)
+  assert.match(textOf(late), /Country/)
 })

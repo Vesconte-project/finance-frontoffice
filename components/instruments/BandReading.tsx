@@ -12,7 +12,7 @@ import { viewDefault, viewValue } from '@/lib/view-params'
 import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
-type Said = Pick<InstrumentIdentity, 'value' | 'change' | 'through'> & { line?: string; /** Its figures are on their way: their place is kept. */ awaited?: boolean }
+type Said = Pick<InstrumentIdentity, 'value' | 'change' | 'through'> & { /** Null while it is on its way. */ line?: string | null; /** Its figures are on their way: their place is kept. */ awaited?: boolean }
 
 /** What the band says under the page-wide choices of the address (`identity.views`). */
 function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said: Said) => ReactNode }) {
@@ -23,10 +23,10 @@ function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said:
 const Room = ({ className, like, usual }: { className?: string; like: number | null; usual: number }) =>
   <span className={cn(className, styles.room)} style={{ inlineSize: `${like ?? usual}ch` }} aria-hidden="true" />
 
-/** What the tab says of the option in the address. Until it does, only the default's figures are known. */
+/** What the tab says of the option in the address. Until it does, only the default's figures are known, and nothing of them is written for another. */
 function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; follows: NonNullable<InstrumentIdentity['follows']>; draw: (said: Said) => ReactNode }) {
   const params = useViewParams(), option = follows === 'tab' ? null : viewValue(follows, params?.get(follows.param)), said = useTabSaid()
-  return draw(said && said.option === option ? said : follows === 'tab' || option === viewDefault(follows) ? known(identity) : { value: null, change: null, awaited: true })
+  return draw(said && said.option === option ? said : follows === 'tab' || option === viewDefault(follows) ? known(identity) : { value: null, change: null, line: null, awaited: true })
 }
 
 /** The default's figures, or word that they are on their way. */
@@ -80,7 +80,7 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
 }
 
 /** What the figures are. Usage: through `InstrumentBand`. */
-export const BandLine = ({ identity }: { identity: InstrumentIdentity }) => reading(identity, ({ line }) => line ?? identity.line)
+export const BandLine = ({ identity }: { identity: InstrumentIdentity }) => reading(identity, ({ line }) => (line === null ? <Room like={identity.line.length} usual={0} /> : line ?? identity.line))
 
 /** What day the main value belongs to. Usage: through `InstrumentBand`. */
 export function BandDates({ identity }: { identity: InstrumentIdentity }) {
