@@ -201,3 +201,40 @@ test('the search opens an indicator, on its releases when it has the tab', async
     await expect(page).toHaveURL(new RegExp(`${address}$`))
   }
 })
+
+for (const width of [1440, 360]) {
+  test(`a rate that is a level: its words, its releases and its country, ${width} wide`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-jobs')
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
+    await expect(band(page).getByText('Share of the labour force, aged 15 to 70, seasonally adjusted')).toBeVisible()
+    await expect(band(page)).toContainText(/pts since Oct 2026/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    // The country says that this rate is of each month: its own list has the one of each year.
+    await page.getByRole('list', { name: 'Connected to' }).getByRole('link', { name: 'Qa North' }).press('Enter')
+    await expect(page).toHaveURL(/\/countries\/qa-north$/)
+    const back = page.getByRole('list', { name: 'Connected to' }).getByRole('listitem').filter({ hasText: 'Monthly unemployment rate' })
+    await back.getByRole('link', { name: 'Qa Land jobs' }).click()
+    await expect(page).toHaveURL(/\/economy\/qa-jobs$/)
+    expect(errors).toEqual([])
+  })
+}
+
+test('figures five seconds late come to the band and the tab, and of many countries it leads to none', async ({ page }) => {
+  await page.goto('/economy/qa-waits', { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Waits jobs')
+  await expect(band(page).locator('[data-instrument-value]')).toHaveText(/%$/, { timeout: 12_000 })
+  await expect(band(page).getByText(/^Share of the labour force/)).toBeVisible()
+  await expect(page.getByRole('slider', { name: 'Unemployment rate' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Connected to' })).toHaveCount(0)
+})
+
+test('the page of the euro area keeps the place of its countries', async ({ page }) => {
+  await page.goto('/economy/euro-area-unemployment')
+  await expect(page.locator('[data-research-chapter="countries"]')).toContainText(/Unemployment by country.*Being built/)
+  await page.goto('/economy/us-unemployment')
+  await expect(page.locator('[data-research-chapter="countries"]')).toHaveCount(0)
+})

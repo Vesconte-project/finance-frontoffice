@@ -10,7 +10,7 @@ import ResearchChapter, { ChapterCard } from '@/components/stocks/research/Resea
 import { buttonClass } from '@/components/ui/Button'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import type { CountryLatest, CountryLinks, CountrySectors, CountryStudy, FigureKey } from '@/lib/instruments/countries'
+import type { CountryLatest, CountrySectors, CountryStudy, FigureKey } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Country.module.css'
@@ -75,27 +75,6 @@ export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promis
       {(came) => (came ? (
         <InstrumentPanel note="Shares of output as published. Farming, building, mining and energy are not in either.">
           <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={came.series} gaps={came.gaps} />
-        </InstrumentPanel>
-      ) : waiting)}
-    </Answered>
-  )
-}
-
-/** What a country is tied to, each with its reason. One without a page is a name. */
-export function ConnectedBlock({ links, waiting, ...at }: At & { links: Promise<Answer<CountryLinks>>; waiting: ReactNode }) {
-  return (
-    <Answered answer={links} ticker={at.name} {...at} name="Connected to" limit="instrument" minHeight="12rem">
-      {(came) => (came.links.length ? (
-        <InstrumentPanel>
-          <ul className={styles.links} aria-label="Connected to">
-            {came.links.map(({ key, kind, name, href, reason }) => (
-              <li key={key}>
-                <span>{kind}</span>
-                {href ? <Link prefetch={false} href={href} data-analytics-id="country_connected">{name}</Link> : <strong>{name}</strong>}
-                <small>{reason}</small>
-              </li>
-            ))}
-          </ul>
         </InstrumentPanel>
       ) : waiting)}
     </Answered>

@@ -33,7 +33,7 @@ const FIGURES = {
 const LINES = Object.keys(FIGURES)
 const PLACES = Array.from({ length: 18 }, (_, index) => [`qa-place-${index + 1}`, { name: `Qa Place ${index + 1}`, seed: index + 3, size: 0.05 * 1.5 ** index }])
 const COUNTRIES = {
-  'qa-north': { name: 'Qa North', seed: 1, size: 3.2, holes: { growth: [1990] }, links: ['central-bank:qa-reserve', 'currency:qa-crown', 'yields:qa-land'] },
+  'qa-north': { name: 'Qa North', seed: 1, size: 3.2, holes: { growth: [1990] }, links: ['central-bank:qa-reserve', 'currency:qa-crown', 'macro:qa-jobs', 'yields:qa-land'] },
   'qa-south': { name: 'Qa South', seed: 2, size: 0.3, lines: ['output', 'growth', 'inflation', 'manufacturing', 'population', 'services'], last: { inflation: '2025-07-01', manufacturing: '2021-01-01' }, every: { inflation: 'quarter' }, currency: 'QQS' },
   'qa-partial': { name: 'Qa Partial', seed: 2, size: 0.4 },
   ...Object.fromEntries(PLACES),
@@ -129,7 +129,7 @@ function values(query) {
 }
 
 const LINKED = {
-  'central-bank:qa-reserve': ['Qa Reserve', 'central_bank_policy_rate', 'same_series', '2005-01-12'], 'currency:qa-crown': ['Qa crown', 'currency', 'same_currency', null], 'yields:qa-land': ['Qa Land government bond yields', 'government_bond_yield', 'same_place', null],
+  'central-bank:qa-reserve': ['Qa Reserve', 'central_bank_policy_rate', 'same_series', '2005-01-12'], 'currency:qa-crown': ['Qa crown', 'currency', 'same_currency', null], 'macro:qa-jobs': ['Qa Land jobs', 'unemployment_rate', 'same_place', null], 'yields:qa-land': ['Qa Land government bond yields', 'government_bond_yield', 'same_place', null],
 }
 function links(slug, land) {
   const found = (land.links ?? []).map((id) => { const [name, relation, basis, date] = LINKED[id], kind = id.split(':')[0]; return { instrument: { id, kind, name }, relation, basis, date, source: basis === 'same_currency' ? null : { provider: 'qa', attribution: 'Source: Qa Statistics Office.' }, ...(basis === 'same_currency' ? { currency: 'QQN' } : {}) } })

@@ -145,13 +145,15 @@ test('what a country is tied to says why, and one without a page is a name', () 
   assert.deepEqual(readCountryLinks(sent(`${NORTH}/links`), NORTH).links, [
     { key: 'central-bank:qa-reserve', kind: 'Central bank', name: 'Qa Reserve', href: '/central-banks/qa-reserve', reason: 'Sets the policy rate, since Jan 12, 2005' },
     { key: 'currency:qa-crown', kind: 'Currency', name: 'Qa crown', href: '/currencies/qa-crown', reason: 'Money of the country, QQN' },
+    // Its unemployment is a figure of the country too, of each year: the words tell the two apart.
+    { key: 'macro:qa-jobs', kind: 'Indicator', name: 'Qa Land jobs', href: '/economy/qa-jobs', reason: 'Monthly unemployment rate' },
     { key: 'yields:qa-land', kind: 'Government bonds', name: 'Qa Land government bond yields', href: '/yields/qa-land', reason: 'Bonds of the country' },
   ])
   assert.deepEqual(readCountryLinks(sent(`${ISLE}/links`), ISLE).links, [{ key: 'QQI', kind: 'Currency', name: 'QQI', href: null, reason: 'Money of the country' }])
   const dinar = sent(`${ISLE}/links`); dinar.links[0].currency = 'JPY'
   assert.equal(readCountryLinks(dinar, ISLE).links[0].name, 'Japanese yen')
   // A tie of another kind says what it rests on; one that rests on nothing known is refused.
-  const other = sent(`${NORTH}/links`); other.links = [{ ...other.links[2], instrument: { id: 'macro:qa-prices', kind: 'macro', name: 'Qa prices' }, relation: 'consumer_prices' }]
+  const other = sent(`${NORTH}/links`); other.links = [{ ...other.links[3], instrument: { id: 'macro:qa-prices', kind: 'macro', name: 'Qa prices' }, relation: 'consumer_prices' }]
   assert.deepEqual(readCountryLinks(other, NORTH).links.map(({ name, reason, href }) => [name, reason, href]), [['Qa prices', 'Figures of the country', '/economy/qa-prices']])
   other.links[0].basis = 'moves_alike'
   assert.throws(() => readCountryLinks(other, NORTH), AnswerError)

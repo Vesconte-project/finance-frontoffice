@@ -1,6 +1,6 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
-import { day, each, flag, headOf, month, monthGaps as gapsOf, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Read } from './contract'
+import { day, each, flag, headOf, month, monthGaps as gapsOf, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { formatInstrumentDate } from './format'
 import { EARLY, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
 import type { StudyMeasure } from './study'
@@ -11,11 +11,22 @@ import type { InstrumentChange, InstrumentDate, SeriesRange } from './view'
  * are written here. Its figures are of whole months, sent by their first day.
  */
 
+/** What a rate that is itself the figure is a share of, by the name it is published under. One without a line here keeps its publisher's words. */
+const SHARE_OF: Readonly<Record<string, string>> = { 'Unemployment rate': 'Share of the labour force' }
+/** Its publisher writes what it is, whose definition holds and, last, its place: "Unemployment rate, aged 16 and over, seasonally adjusted: United States". */
+function levelOf(title: string) {
+  const [label, ...how] = title.split(': ')[0].split(', ')
+  return { line: [Object.hasOwn(SHARE_OF, label) ? SHARE_OF[label] : label, ...how].join(', '), label }
+}
 /** What each kind of rate is, under the page's name, and what the rate itself is called. */
-const SAYS = { change_12m: { line: 'Change in prices over 12 months', label: 'Inflation rate' } } as const
+const SAYS = {
+  change_12m: () => ({ line: 'Change in prices over 12 months', label: 'Inflation rate' }),
+  rate: (raw: Raw) => levelOf(words(object(raw.rate, 'rate').name, 'rate.name')),
+} as const
+const saysOf = oneOf('change_12m', 'rate')
 const READING = { pace_3m: { label: 'Last 3 months', name: 'Prices over the last 3 months, as a yearly rate, without seasonal swings' } } as const
 /** The names of its figures, beside who published each. */
-const FIGURE = { change_12m: SAYS.change_12m.label, pace_3m: READING.pace_3m.label } as const
+const FIGURE = { change_12m: SAYS.change_12m().label, rate: 'Rate', pace_3m: READING.pace_3m.label } as const
 const isReading = (key: string): key is keyof typeof READING => Object.hasOwn(READING, key)
 const DECIMALS = 1
 
@@ -33,7 +44,7 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
   const { raw, name } = headOf(payload, id, 'macro'), lines = each(object)(raw.series, 'series')
   if (!lines.length) return null
   oneOf('month')(raw.every, 'every')
-  const unit = percentOf(raw.unit, 'unit'), said = object(raw.value, 'value'), says = oneOf('change_12m')(said.says, 'value.says')
+  const unit = percentOf(raw.unit, 'unit'), said = object(raw.value, 'value'), says = saysOf(said.says, 'value.says')
   const series = lines.map((line, index) => ({ key: words(line.key, `series[${index}].key`), label: words(line.name, `series[${index}].name`), points: monthly(points(line.points, `series[${index}].points`)) }))
   const gaps = lines.flatMap((line, index) => gapsOf(line.gaps, `series[${index}].gaps`, series[index].key))
   const ranges = each((item, where): SeriesRange => {
@@ -52,7 +63,7 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
     return [{ key, ...READING[key], ...(last === now ? {} : { of: last }), unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), place, ...(usual ? { usual } : {}) }]
   })(raw.measures, 'measures').flat()
   return {
-    name, ...SAYS[says], from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, FIGURE),
+    name, ...SAYS[says](raw), from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, FIGURE),
     value: { value: number(said.value, 'value.value'), unit: percentOf(said.unit, 'value.unit'), dateLabel: flag(said.early, 'value.early') ? EARLY : 'Month', date: now },
     change: orNull((value, where) => changeOf(value, where))(raw.change, 'change'),
     view: { series, unit, ranges, measures, gaps, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
@@ -71,7 +82,7 @@ function nextOf(value: unknown, where: string): NextRelease {
 
 /** What it published since its releases are followed, and what comes next. Null when nothing of it is held. */
 export function readIndicatorReleases(payload: unknown, id: string): IndicatorReleases | null {
-  const { raw, name } = headOf(payload, id, 'macro'), says = orNull(oneOf('change_12m'))(raw.says, 'says')
+  const { raw, name } = headOf(payload, id, 'macro'), says = orNull(saysOf)(raw.says, 'says')
   if (!says) return null
   const seen = new Set<InstrumentDate>()
   const rows = each((item, where): ReleaseRow => {

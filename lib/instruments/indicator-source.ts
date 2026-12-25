@@ -1,6 +1,8 @@
 import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
+import type { CountryLinks } from './countries'
+import { readCountryLinks } from './country-reader'
 import { foundBy, inTime, reading, type Found } from './ask'
 import { pastDays, TAB_FROM, type IndicatorReleases, type IndicatorStudy } from './indicator'
 import { readIndicatorReleases, readIndicatorStudy } from './indicator-reader'
@@ -21,6 +23,10 @@ const held = async <T,>(read: (id: string, on: string | null) => Promise<Answer<
 }
 export const indicatorStudy = (id: string, on: string | null): Promise<Answer<IndicatorStudy>> => held(study, id, on)
 export const indicatorReleases = (id: string, on: string | null): Promise<Answer<IndicatorReleases>> => held(releases, id, on)
+
+/** The country its figures are of; none for one of many countries. The same on any past day. */
+const links = cache((id: string) => reading<CountryLinks>('indicator', id, 'links', readCountryLinks))
+export const indicatorLinks = (id: string): Promise<Answer<CountryLinks>> => held(links, id, null)
 
 export type FoundIndicator = Found<IndicatorStudy> & {
   /** The past days its page offers. Not known until both answers come, and none without them: a day in the address holds all the same. */

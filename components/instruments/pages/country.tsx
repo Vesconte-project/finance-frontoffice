@@ -1,6 +1,7 @@
 import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
-import { ConnectedBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { ConnectedBlock } from '@/components/instruments/pages/connected'
+import { SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { FIGURES, figureChoice, isFigure } from '@/lib/instruments/countries'

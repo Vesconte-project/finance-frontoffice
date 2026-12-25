@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { instantIn, timeZonePlace } from '../lib/format-date'
-import { findIndicator, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
+import { findIndicator, indicatorLinks, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
+import { readCountryLinks } from '../lib/instruments/country-reader'
 import { readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
 import { pastDays } from '../lib/instruments/indicator'
 import { AnswerError } from '../lib/instruments/contract'
@@ -77,6 +78,30 @@ test('the rate has a name of its own, and a reading of another month says which'
   answer.measures[0].place.date = '2026-10-01'
   assert.equal(readIndicatorStudy(answer, 'macro:qa-gap')!.view.measures[0].of, '2026-10')
 })
+
+test('a rate that is a level says what it is a share of, and in whose definition', () => {
+  const { label, line, change, value, view, sources } = study('qa-jobs')
+  assert.deepEqual([label, line], ['Unemployment rate', 'Share of the labour force, aged 15 to 70, seasonally adjusted'])
+  assert.deepEqual([value!.date, value!.unit, change!.unit, change!.tone, change!.period], ['2026-11', { kind: 'percent' }, 'points', 'neutral', 'since Oct 2026'])
+  assert.deepEqual([view.measures, view.gaps!.map(({ from, reason }) => [from, reason])], [[], [['2025-10', 'Not published']]])
+  assert.deepEqual(sources, [{ words: 'Source: Qa Statistics Office, table QA-3 (free to use with its name).', figures: ['Rate'], ours: [] }])
+  assert.equal(releases('qa-jobs').rows.length, 13)
+  // One without words here has its publisher's, without the place, which is in the page's name.
+  const other = sent('qa-jobs', 'study'), read = () => { const { label, line } = readIndicatorStudy(other, 'macro:qa-jobs')!; return [label, line] }
+  other.rate.name = 'Vacancy rate, seasonally adjusted: Qa Land'
+  assert.deepEqual(read(), ['Vacancy rate', 'Vacancy rate, seasonally adjusted'])
+  other.rate = null
+  assert.throws(read, AnswerError)
+})
+
+test('an indicator leads to the country its figures are of, and one of many countries to none', () => withBackend(whole, async (asked) => {
+  const tied = await indicatorLinks('macro:qa-jobs'), none = await indicatorLinks('macro:qa-waits')
+  assert.deepEqual(tied, { state: 'ready', data: { links: [{ key: 'country:qa-north', kind: 'Country', name: 'Qa North', href: '/countries/qa-north', reason: 'The country of these figures' }] } })
+  assert.deepEqual(none, { state: 'ready', data: { links: [] } })
+  assert.deepEqual(asked, ['/v1/instruments/macro:qa-jobs/links', '/v1/instruments/macro:qa-waits/links'])
+  assert.equal((await indicatorLinks('macro:qa-down')).state, 'failed')
+  assert.throws(() => readCountryLinks(instrumentIndicatorFixture('/v1/instruments/macro:qa-jobs/links')!.body, 'macro:qa-waits'), AnswerError)
+}))
 
 test('a reading nobody here knows is left out and logged; the chart stays', () => {
   const answer = sent('qa-gap', 'study'), keep = console.error, said: string[] = []
