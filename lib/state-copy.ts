@@ -523,7 +523,7 @@ export const STATE_COPY = {
     surface: 'inline',
     statusLabel: 'Empty',
     title: 'No rate in {name}',
-    description: 'This page shows in other currencies.',
+    description: 'The source has no rate in this currency.',
     primary: 'See in dollars',
     where: 'Currency page: read in a currency whose rate we may not show',
   },
@@ -533,7 +533,7 @@ export const STATE_COPY = {
     statusLabel: 'Empty',
     title: 'Nothing to compare in {name}',
     description: 'This currency hardly moves against them.',
-    primary: 'See its trade basket',
+    primary: 'See trade basket',
     where: 'Currency page: related currencies of one tied to the reader’s currency',
   },
   'company.prices.failed': {

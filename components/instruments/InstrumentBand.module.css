@@ -44,6 +44,11 @@
   min-width: 0;
 }
 
+/* A figure on its way: its place is kept. */
+.held {
+  visibility: hidden;
+}
+
 .words {
   display: grid;
   gap: 1px;

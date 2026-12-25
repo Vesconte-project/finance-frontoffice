@@ -123,7 +123,7 @@ test('a money whose rate we may not show is no rate, and never another figure', 
 test("one tied to the reader's money says there is nothing to compare, instead of an orbit of noise", async () => {
   const { html } = await currency('qa-peg'), text = textOf(html)
   assert.match(text, /Nothing to compare in US dollars/)
-  assert.match(html, /href="\/currencies\/qa-peg\?currency=HKD"[^>]*>See its trade basket/)
+  assert.match(html, /href="\/currencies\/qa-peg\?currency=HKD"[^>]*>See trade basket/)
   assert.ok(headings(html).includes('Exchange rate'))
 })
 
