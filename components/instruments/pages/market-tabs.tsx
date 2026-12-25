@@ -55,7 +55,8 @@ export function StudyChapter({ name, page, label, study, range, money, waiting, 
 }
 
 const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
-/** How far the price of a commodity moved over each period. No percent is made from or to a price of zero or less, so a period can have none. */
+/** How far the price of a commodity moved over each period. No percent is made from or to a price of zero or less, so a period can have none.
+ * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
 export function PeriodsBlock({ name, page, first, study }: At & { study: Study }) {
   const title = 'Change by period'
   return (
@@ -64,7 +65,7 @@ export function PeriodsBlock({ name, page, first, study }: At & { study: Study }
         <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined}>
           {chapter ? <RankedBars
             ariaLabel="Change of the price by period" unit={{ kind: 'percent' }} signed="price"
-            rows={chapter.view.ranges.map(({ key, from, changes: [change] }) => ({ key, name: SPAN[key] ?? `Since ${from.slice(0, 4)}`, value: change?.value ?? null, missing: 'Price below zero' }))}
+            rows={chapter.view.ranges.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, changes: [change] }) => ({ key, name: SPAN[key], value: change?.value ?? null, missing: 'Price below zero' }))}
           /> : <MissingValue variant="label" subject={title} reason="No rate" />}
         </InstrumentPanel>
       )}
@@ -82,7 +83,7 @@ export function DeliveriesChapter({ name, page, first, deliveries, waiting }: At
     <Answered answer={deliveries} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="29rem" around={around}>
       {({ missing, terms, lines, unit, counted, without }) => (missing === 'no_source' ? null : around(missing === 'not_yet' ? waiting : (
         <InstrumentPanel meta={counted ? `Paid on one day, ${counted}. Not a forecast` : undefined} note={[...(without ? [`${without} ${without === 1 ? 'month' : 'months'} without a price that day`] : []), ...(lines.length === 1 ? ['No prices kept from a year before'] : [])].join('. ') || undefined}>
-          {missing ? <MissingValue variant="label" subject={title} reason="No rate" /> : <CurveChart ariaLabel={`${name}, price by delivery month`} axisLabel="Delivery month" unit={unit} terms={terms} lines={lines} missing="No price" broken />}
+          {missing ? <MissingValue variant="label" subject={title} reason="No rate" /> : <CurveChart ariaLabel={`${name}, price by delivery month`} axisLabel="Delivery month" unit={unit} terms={terms} minorKeys={terms.flatMap(({ key }) => (key.endsWith('-01') ? [] : [key]))} lines={lines} missing="No price" broken />}
         </InstrumentPanel>
       )))}
     </Answered>

@@ -84,6 +84,10 @@ test('a price below zero is drawn, and no percent is made from it', () => {
 test('the words of the price and of its changes have to agree', () => {
   const changes: ((answer: Json) => void)[] = [(a) => { a.basis = 'month_average' }, (a) => { a.change.basis = 'month_average' }, (a) => { a.ranges[0].changes[0].basis = null }, (a) => { a.value.says = 'monthly' }, (a) => { a.every = 'month' }, (a) => { delete a.unit.per }]
   for (const change of changes) { const answer = sent(`${OIL}/study`); change(answer); assert.throws(() => read(OIL, answer), AnswerError, String(change)) }
+  // An average that does not say it is of months would be written with a day.
+  const daily = sent(`${COAL}/study`)
+  delete daily.every
+  assert.throws(() => read(COAL, daily), AnswerError)
 })
 
 test('several grades are named, one is chosen by what its price is of, and one line offers no choice', () => {
@@ -148,7 +152,7 @@ test('positions are each holder in plain words, on both days, against its own us
   assert.ok(first.usual!.low < first.usual!.high)
   assert.equal(first.points.at(-1)!.value, first.share)
   assert.ok(first.ranges.every(({ changes }) => changes.length === 1 && changes[0].series === 'producer' && changes[0].unit === 'points' && changes[0].tone !== 'price'))
-  assert.deepEqual(held('index:qa-prices').holders.map(({ name }) => name), ['Banks', 'Asset managers', 'Hedge funds', 'Other large holders', 'Small holders'])
+  assert.deepEqual(held('index:qa-prices').holders.map(({ name }) => name), ['Dealers', 'Asset managers', 'Hedge funds', 'Other large holders', 'Small holders'])
 })
 
 test('a young history has no usual range and stands nowhere', () => {

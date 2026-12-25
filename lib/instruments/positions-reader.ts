@@ -15,7 +15,7 @@ const HOLDERS: Readonly<Record<string, readonly [name: string, who: string]>> = 
   producer: ['Producers and users', 'Make it, use it or trade it'],
   swap_dealer: ['Swap dealers', 'Banks that pass on clients’ bets'],
   managed_money: ['Hedge funds', 'And funds that follow trends'],
-  dealer: ['Banks', 'Serve clients on both sides'],
+  dealer: ['Dealers', 'Banks that serve clients on both sides'],
   asset_manager: ['Asset managers', 'Pension and mutual funds, insurers'],
   leveraged_fund: ['Hedge funds', 'And funds that follow trends'],
   other_reportable: ['Other large holders', 'Large, and none of the others'],

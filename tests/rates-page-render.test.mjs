@@ -139,6 +139,9 @@ test('the maturity of the address holds in every block, and another one is no ma
   assert.deepEqual(headings(html).filter((title) => /year/.test(title)), ['30-year yield', '30-year yield, daily change'])
   assert.match(textOf(html), new RegExp(`${yieldOn('yields:qa-land', '30y', '2026-12-22').toFixed(2)}% Dec 22, 2026`))
   assert.ok(headings((await curve('qa-land', 'overview', 'maturity=8y')).html).includes('10-year yield'))
+  // Futures are of some maturities: the page has those of its own, or none.
+  assert.ok(headings(html).includes('Futures positions'))
+  assert.ok(!headings((await curve('qa-land', 'overview', 'maturity=5y')).html).includes('Futures positions'))
 })
 
 test('a curve without bonds that follow prices, and whose yields are no interest, keeps those blocks waiting', async () => {

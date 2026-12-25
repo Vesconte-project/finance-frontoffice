@@ -193,9 +193,10 @@ test('each block fails, or reaches a limit, by itself', async () => {
 
 test('a commodity has its price, its change by period, its months of delivery and who holds them, and the rest waits', async () => {
   const { html, content } = await draw('commodity', 'qa-oil'), text = textOf(html), changes = between(text, 'Change by period', 'Price by delivery month')
-  assert.deepEqual(headings(html), ['Price', 'Change by period', 'Price by delivery month', 'Deepest falls', 'Qa oil and other assets', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related companies'])
+  assert.deepEqual(headings(html), ['Price', 'Change by period', 'Price by delivery month', 'Futures positions', 'Net position by holder', 'Net position over time', 'Deepest falls', 'Qa oil and other assets', 'Related companies'])
   assert.match(text, /in 5 years, nearest contract, in US dollars a barrel/)
-  for (const period of ['1 week', '1 month', '6 months', '1 year', '5 years', '10 years', 'Since 2000']) assert.ok(changes.includes(period), period)
+  for (const period of ['1 week', '1 month', '6 months', '1 year', '5 years', '10 years']) assert.ok(changes.includes(period), period)
+  assert.doesNotMatch(changes, /Since/)
   assert.match(changes, /Qa light oil \(QAX\), front futures contract, daily close, to Dec 24, 2026/)
   assert.doesNotMatch(text, /\breturns?\b.*Deepest falls/i)
   assert.deepEqual([content.identity.line, content.identity.change.basis], ['US dollars a barrel', 'nearest contract'])
@@ -206,19 +207,25 @@ test('a commodity has its price, its change by period, its months of delivery an
 })
 
 test('the months of delivery are the prices of one day, with their holes counted, and never a forecast or a change', async () => {
-  const months = between(textOf((await draw('commodity', 'qa-oil')).html), 'Price by delivery month', 'Deepest falls')
+  const months = between(textOf((await draw('commodity', 'qa-oil')).html), 'Price by delivery month', 'Futures positions')
   assert.match(months, /Paid on one day, in US dollars a barrel\. Not a forecast/)
   assert.match(months, /2 months without a price that day/)
   assert.match(months, /Latest close/)
   assert.match(months, /A year before/)
   assert.doesNotMatch(months, /%|rise|gain|return|expected/i)
-  const corn = between(textOf((await draw('commodity', 'qa-corn')).html), 'Price by delivery month', 'Deepest falls')
+  // Nothing is drawn across a month without a price.
+  const { html } = await draw('commodity', 'qa-oil')
+  assert.doesNotMatch(html.slice(html.indexOf('data-research-chapter="deliveries"'), html.indexOf('data-research-chapter="positions"')), /data-dashed="true"/)
+  const none = await draw('commodity', 'qa-oil', { deliveries: ready({ missing: 'no_source', terms: [], lines: [], without: 0, unit: { kind: 'money', currency: 'USD' }, counted: '', sources: [] }) })
+  assert.doesNotMatch(none.html, /data-research-chapter="deliveries"/)
+  const corn = between(textOf((await draw('commodity', 'qa-corn')).html), 'Price by delivery month', 'Futures positions')
+  assert.match(months, /Jan '27/)
   assert.match(corn, /No prices kept from a year before/)
   assert.match(corn, /in US cents a bushel/)
 })
 
 test('contracts not read yet wait in their place, and a commodity without futures has no such blocks and no other money', async () => {
-  const gold = await draw('commodity', 'qa-gold'), coal = await draw('commodity', 'qa-coal')
+  const gold = await draw('commodity', 'qa-gold'), never = () => assert.fail('a commodity without futures is not asked about them'), coal = await draw('commodity', 'qa-coal', { positions: never, deliveries: never })
   assert.ok(waiting(gold.html).includes('-') && headings(gold.html).includes('Price by delivery month'))
   assert.equal(waiting(gold.html).length, waiting((await draw('commodity', 'qa-oil')).html).length + 1)
   for (const title of ['Price by delivery month', 'Futures positions']) assert.ok(!textOf(coal.html).includes(title), title)
@@ -231,7 +238,11 @@ test('the grade and the money a reader chooses are of every block of a commodity
   const text = textOf((await draw('commodity', 'qa-oil', { at: 'currency=EUR&grade=front_brent' })).html)
   assert.match(text, /in 5 years, nearest contract, in euros a barrel/)
   assert.match(between(text, 'Change by period'), /Qa sea oil \(QAX\)/)
-  assert.match(between(text, 'Price by delivery month'), /Paid on one day, in euros a barrel/)
+  const months = between(text, 'Price by delivery month', 'Futures positions')
+  assert.match(months, /Paid on one day, in euros a barrel/)
+  // This grade has fewer months than the first.
+  assert.match(months, /Apr '27/)
+  assert.doesNotMatch(months, /Dec '27/)
   const late = await draw('commodity', 'qa-oil', { late: true, at: 'grade=monthly_brent' })
   assert.match(textOf(late.html), /average of the month, in US dollars a barrel/)
   assert.deepEqual([...late.content.later.settled.overview].map(({ param }) => param), ['currency', 'grade'])
