@@ -1,6 +1,10 @@
 import { Chapter, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import { Overview, Releases } from '@/components/instruments/pages/indicator-tabs'
+import { ForecastsTab } from '@/components/instruments/pages/forecasts'
+import InstrumentPage from '@/components/instruments/InstrumentPage'
+import SourceLines from '@/components/instruments/SourceLines'
 import { ownChapters } from '@/lib/instruments/being-built'
+import { hasForecasts, inHand, instrumentForecasts } from '@/lib/instruments/forecasts-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { TODAY } from '@/lib/instruments/indicator'
 import { findIndicator, indicatorCountries, indicatorLinks, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
@@ -10,11 +14,12 @@ import { viewValue, withViewParam } from '@/lib/view-params'
 
 /** Every figure is the backend's. One without figures that it or the site lists says «Being built»; one nobody knows has no page. */
 async function find(slug: string): Promise<InstrumentContent | null> {
-  const found = await findIndicator(slug)
+  const asked = hasForecasts(`macro:${slug}`), found = await findIndicator(slug)
   if (!found) return findBeingBuilt('macro', slug)
   const { id, name, study, late, days, tab } = found, [own] = ownChapters('macro', slug), page = instrumentHref('macro', slug)
+  const expected = await inHand(asked) ?? asked
   const knownOf = (offered: readonly string[]) => ({ ...knownOnChoice(offered), days: true as const }), known = knownOf(days instanceof Promise ? [] : days)
-  const choices = (choice: typeof known) => ({ overview: [choice], releases: [choice] })
+  const choices = (choice: typeof known) => ({ overview: [choice], ...(expected ? { expected: [choice] } : {}), releases: [choice] })
   /** Both tabs read the two answers of the day in the address. */
   const from = (tab: string, view: TabView) => {
     const option = viewValue(known, view.known), on = option === TODAY ? null : option
@@ -25,9 +30,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     says: (view) => { const { option, study } = from('overview', view); return { option, study } },
     choices: choices(known),
     ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
-    ...(tab instanceof Promise ? { unsure: { releases: tab } } : {}),
+    unsure: { ...(expected instanceof Promise ? { expected } : {}), ...(tab instanceof Promise ? { releases: tab } : {}) },
     tabs: {
       overview: (view) => <Overview {...from('overview', view)} tab={tab} links={indicatorLinks(id)} waits={own && { title: own.title!, place: <Chapter chapter={own} name={name} /> }} />,
+      ...(expected ? { expected: async (view: TabView) => {
+        const { option, here } = from('expected', view), forecasts = instrumentForecasts(id, option === TODAY ? null : option), at = { name, page: here, forecasts, here: await inHand(forecasts) }
+        return <InstrumentPage lead={<ForecastsTab {...at} />} foot={<SourceLines answers={[forecasts]} />} />
+      } } : {}),
       ...(tab ? { releases: (view: TabView) => <Releases {...from('releases', view)} /> } : {}),
     },
   }

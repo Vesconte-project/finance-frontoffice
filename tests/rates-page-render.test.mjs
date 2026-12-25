@@ -26,6 +26,8 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  // The rate path has a test of its own (forecasts-render.test.mjs).
+  '@/lib/instruments/forecasts-source': { instrumentForecasts: () => null, inHand: async () => ({ state: 'ready', data: null }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -84,7 +86,7 @@ async function bank(slug, at = '', more = {}, tab = 'overview') {
 async function drawn(source, slug, tab, at) {
   const content = await source.find(slug)
   address = at
-  try { return { content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
+  try { return { content, html: renderToStaticMarkup(await content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
 }
 
 /* ---------- Real blocks among those that wait ---------- */

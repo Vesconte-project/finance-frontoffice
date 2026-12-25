@@ -1,0 +1,130 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** What was expected of an indicator and of a bank's rate, on a backend's answers (e2e/fixtures/instrument-forecasts.mjs). */
+
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+const waiting = (page: Page) => page.locator('[data-being-built]')
+const panel = (page: Page, title: string | RegExp) => page.locator('[data-instrument-panel]').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+const tabs = (page: Page) => page.getByRole('navigation').getByRole('link', { name: 'Forecasts', exact: true })
+const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved)
+function troubles(page: Page) {
+  const seen: string[] = []
+  page.on('pageerror', (error) => seen.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') seen.push(`${message.text()} ${message.location().url}`) })
+  return seen
+}
+const watchMoves = (page: Page) => page.addInitScript(() => {
+  const kept = window as unknown as { moved: number }
+  kept.moved = 0
+  new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+})
+
+/** Each page with how many of its blocks wait. */
+const PAGES = [['/economy/qa-jobs/expected', 0], ['/economy/qa-prices/expected', 0], ['/economy/qa-union/expected', 0], ['/economy/qa-gap/expected', 0], ['/central-banks/qa-reserve/path', 2], ['/central-banks/qa-union/path', 2], ['/central-banks/qa-still/path', 5], ['/central-banks/qa-once/path', 5]] as const
+for (const width of [1440, 768, 360, 320]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`the forecasts fit and stand still, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const seen = troubles(page)
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    await watchMoves(page)
+    for (const [path, waits] of PAGES) {
+      expect((await page.goto(path))!.status(), path).toBe(200)
+      await expect(waiting(page), path).toHaveCount(waits)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      expect(await overflow(page), path).toBeLessThanOrEqual(0)
+      await page.waitForTimeout(300)
+      expect(await moved(page), `${path} moved`).toBeLessThan(0.05)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+test('the year chosen changes its history alone, and says what followed', async ({ page }) => {
+  await page.goto('/economy/qa-jobs/expected')
+  const history = page.locator('#forecasts-1 [data-instrument-panel]').nth(1), chart = history.getByRole('slider')
+  await expect(chart).toHaveAttribute('aria-label', /expected for 2025, by edition$/)
+  await expect(history).toContainText(/What followed: \d\.\d%, our average of the months, with an early estimate\./)
+  await history.getByRole('combobox', { name: 'Year' }).selectOption('2027')
+  await expect(chart).toHaveAttribute('aria-label', /expected for 2027, by edition$/)
+  await expect(history).toContainText('2027 has not ended.')
+  await page.locator('#forecasts-1').getByRole('combobox', { name: 'Measure' }).selectOption({ label: 'PCE inflation without food and energy' })
+  await expect(chart).toHaveAttribute('aria-label', /^PCE inflation without food and energy, fourth quarter to fourth quarter expected for 2026/)
+})
+
+test('fourteen editions are read one by one by keyboard, by touch and in a table, on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/central-banks/qa-reserve/path')
+  const history = panel(page, 'Expected rate history'), chart = history.getByRole('slider'), reading = chart.locator('[data-chart-reading]')
+  await expect(chart).toHaveAttribute('aria-valuemax', '13')
+  await chart.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(reading).toContainText('Dec 2025')
+  await page.keyboard.press('ArrowLeft')
+  await expect(reading).toContainText('Sep 2025')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Sep 2025: Median \d\.\d%, Central range .* What followed \d\.\d+%$/)
+  await page.keyboard.press('Home')
+  await expect(reading).toContainText('Sep 2022')
+  await page.keyboard.press('Escape')
+  await expect(reading).toHaveCount(0)
+  const box = (await chart.boundingBox())!
+  await page.mouse.click(box.x + 8, box.y + box.height / 2)
+  await expect(reading).toContainText('Sep 2022')
+  await history.getByText('Table', { exact: true }).click()
+  await expect(history.getByRole('row')).toHaveCount(15)
+  await expect(history.getByRole('columnheader')).toHaveText(['Edition', 'Median', 'Central range', 'Lowest to highest', 'What followed'])
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('past paths open on the last edition whose years all ended, and the slider goes through the others', async ({ page }) => {
+  await page.goto('/central-banks/qa-reserve/path')
+  const past = panel(page, 'Past paths'), slider = past.locator('input[type="range"]')
+  await expect(past).toContainText('Edition, Jun 2023')
+  await slider.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(past).toContainText('Edition, Sep 2023')
+})
+
+test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {
+  await page.goto('/economy/qa-jobs')
+  await expect(tabs(page).first()).toBeVisible()
+  await tabs(page).first().click()
+  await expect(page).toHaveURL(/\/economy\/qa-jobs\/expected$/)
+  await expect(page.getByRole('heading', { name: 'Participants of the committee' })).toBeVisible()
+  for (const slug of ['qa-late', 'qa-brief']) {
+    await page.goto(`/economy/${slug}`)
+    await expect(page.locator('[data-instrument-band]')).toBeVisible()
+    await expect(tabs(page)).toHaveCount(0)
+  }
+  await page.goto('/economy/qa-brief/expected')
+  await expect(page).toHaveURL(/\/economy\/qa-brief$/)
+})
+
+test('each way the answer can fail is said in its place', async ({ page }) => {
+  await page.goto('/central-banks/qa-limit/path')
+  await expect(page.getByText(/in about 4 minutes/)).toHaveCount(1)
+  await page.goto('/central-banks/qa-down/path')
+  await expect(page.getByRole('button', { name: /try again|retry/i })).toHaveCount(3)
+  await page.goto('/central-banks/qa-stuck/path')
+  await expect(waiting(page)).toHaveCount(5)
+  await page.goto('/economy/qa-year/expected?known=2025-12-31')
+  await expect(page.getByText('None of these forecasts was known on Dec 31, 2025.')).toBeVisible()
+  await page.goto('/economy/qa-jobs/expected?known=2024-10-01')
+  await expect(page.getByRole('heading', { name: 'Expected in Sep 2024' })).toBeVisible()
+})
+
+for (const width of [1440, 360]) {
+  test(`an answer five seconds late moves nothing, ${width} wide`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.setViewportSize({ width, height: 900 })
+    await watchMoves(page)
+    for (const [path, title] of [['/central-banks/qa-late/path', 'Expected rate path'], ['/economy/qa-waits/expected?known=2026-12-20', 'Participants of the committee']] as const) {
+      await page.goto(path, { waitUntil: 'commit' })
+      await expect(page.locator('[data-instrument-panel][aria-busy="true"]').first()).toBeVisible()
+      await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible({ timeout: 15_000 })
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+      await page.waitForTimeout(400)
+      expect(await moved(page), path).toBeLessThan(0.05)
+    }
+  })
+}
