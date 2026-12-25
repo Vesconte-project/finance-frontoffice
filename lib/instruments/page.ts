@@ -20,6 +20,8 @@ export type InstrumentContent = {
   later?: Promise<TabChoices>
   /** What the band says on every tab in the place of figures. Search engines are told to leave out a page that has it. */
   mark?: ReactNode
+  /** What search engines and previews of a link say under its title. Without one they say the site's. */
+  description?: string
 }
 
 /** The tabs a page shows: the ones it draws, in its kind's order. The first is at the page's own address. */

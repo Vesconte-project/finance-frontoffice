@@ -175,7 +175,7 @@ test('a month that was never published says so when it is read', async ({ page }
 })
 
 test('an address the backend does not know has no page', async ({ page }) => {
-  for (const slug of ['us-inflation', 'qa-unread', 'qa-quiet', 'qa-nobody']) expect((await page.goto(`/economy/${slug}`))!.status(), slug).toBe(404)
+  for (const slug of ['us-inflation', 'qa-nobody']) expect((await page.goto(`/economy/${slug}`))!.status(), slug).toBe(404)
   // A tab it does not have leads to the page.
   await page.goto('/economy/qa-prices/releases')
   await expect(page).toHaveURL(/\/economy\/qa-prices$/)

@@ -5,7 +5,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { blocksOf, BEING_BUILT, COUNTRIES_BEING_BUILT, named, type BeingBuiltKind } from '../lib/instruments/being-built'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
-import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
+import { KINDS_READ, WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 import { examplePages } from './fixtures/example-pages'
 
 /** FV-140: a page without figures says «Being built» in the place of each block, and an invented figure is only in the gallery. */
@@ -50,12 +50,19 @@ const TABS = [...KINDS.flatMap((kind) => Object.entries(BEING_BUILT[kind]).map((
 
 test('every instrument without figures has the blocks of its kind, on tabs the kind has', () => {
   for (const { id, kind } of WITHOUT_FIGURES) assert.ok(Object.hasOwn(BEING_BUILT, kind), id)
-  for (const kind of KINDS) {
+  assert.deepEqual([...KINDS, 'company', 'fund'].sort(), Object.keys(INSTRUMENT_KINDS).sort(), 'a kind the list can name without figures has a description')
+  // The page of an indicator is real, so it has no drawn one.
+  for (const kind of KINDS.filter((kind) => kind !== 'macro')) {
     const drawn = examplePages()[kind]
     assert.ok(drawn, `${kind} has no drawn page`)
     const wanted = new Set(Object.values(drawn.pages).flat())
     assert.deepEqual(Object.keys(BEING_BUILT[kind]), INSTRUMENT_KINDS[kind].tabs.map(({ key }) => key).filter((key) => wanted.has(key)), kind)
   }
+})
+
+test('the search says a kind is being built for as long as its page asks for no figure', () => {
+  const folder = 'components/instruments/pages', waiting = filesIn(folder).flatMap((file) => /^export default beingBuiltSource\('([a-z-]+)'\)$/m.exec(readFileSync(file, 'utf8'))?.[1] ?? [])
+  assert.deepEqual(KINDS.filter((kind) => !KINDS_READ.includes(kind)).sort(), waiting.sort())
 })
 
 /** The maturity a government bond is named by is a name. Any other digit would read as a figure. */
