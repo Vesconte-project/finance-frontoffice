@@ -1,5 +1,5 @@
 import { formatMoney, normalizeMoneyValue, withCurrency } from '../currency'
-import { formatFullDay, formatMonth } from '../format-date'
+import { formatFullDay, formatMonth, formatQuarter, formatYearTick } from '../format-date'
 import type { InstrumentChange, InstrumentDate, InstrumentUnit } from './view'
 
 const MINUS = '\u2212'
@@ -100,9 +100,10 @@ export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 
   return formatSignedInstrumentValue(change.value, change.unit === 'percent' ? { kind: 'percent' } : { kind: change.unit === 'points' ? 'points' : 'index', decimals: change.decimals })
 }
 
-/** `Dec 18, 2026`, or `Nov 2026` for a monthly figure. */
+/** `Dec 18, 2026`, or the period of a figure of one: `Nov 2026`, `Q2 2026`, `2025`. */
 export function formatInstrumentDate(date: InstrumentDate): string {
-  return (/^\d{4}-\d{2}$/.test(date) ? formatMonth(date) : formatFullDay(date)) ?? date
+  const write = date.length === 4 ? formatYearTick : date.includes('Q') ? formatQuarter : date.length === 7 ? formatMonth : formatFullDay
+  return write(date) ?? date
 }
 
 /** "Slope, Inflation and Policy rate". */

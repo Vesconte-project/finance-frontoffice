@@ -6,7 +6,7 @@
  * - `formatDay`      `Nov 28` in the current year, `Nov 28, 2025` outside it
  * - `formatDayMonth` `Nov 28`, for a surface that already omits the year (inside a dated group)
  * - `formatMoment`   `Nov 28, 14:12 UTC` (24-hour clock, zone named)
- * - `formatMonth`    `Nov 2026`
+ * - `formatMonth`    `Nov 2026`; `formatQuarter` `Q2 2026`
  * - `formatTime`     `14:12 UTC`; `formatClock` `14:12` where the surface names the zone once
  * - compact chart ticks: `formatMonthTick` (`Nov`), `formatMonthYearTick` (`Nov '26`), `formatYearTick` (`2026`)
  *
@@ -26,14 +26,17 @@ const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', '
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const MONTH = /^\d{4}-\d{2}$/
+const QUARTER = /^(\d{4})-Q([1-4])$/
 
-/** The instant a value names, or null. A calendar day or month is its UTC midnight. */
+/** The instant a value names, or null. A calendar day, month, quarter (`2026-Q2`) or year is the UTC midnight it starts at. */
 export function parseDate(value: DateInput | null | undefined): Date | null {
   if (value === null || value === undefined) return null
   if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null
   if (typeof value === 'number') return Number.isFinite(value) ? new Date(value) : null
   const text = value.trim()
   if (!text) return null
+  const quarter = QUARTER.exec(text)
+  if (quarter) return new Date(Date.UTC(Number(quarter[1]), Number(quarter[2]) * 3 - 3, 1))
   const iso = DAY.test(text) ? `${text}T00:00:00Z` : MONTH.test(text) ? `${text}-01T00:00:00Z` : text
   const time = Date.parse(iso)
   return Number.isFinite(time) ? new Date(time) : null
@@ -99,6 +102,12 @@ export function formatFullMoment(value: DateInput | null | undefined): string | 
 export function formatMonth(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)
   return date ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}` : null
+}
+
+/** `Q2 2026`. */
+export function formatQuarter(value: DateInput | null | undefined): string | null {
+  const date = parseDate(value)
+  return date ? `Q${Math.floor(date.getUTCMonth() / 3) + 1} ${date.getUTCFullYear()}` : null
 }
 
 /** `Mon`, or `Monday` with `long`. */

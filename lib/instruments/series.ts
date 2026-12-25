@@ -26,11 +26,14 @@ export function gapsOf(gaps: readonly SeriesGap[], key: string): SeriesGap[] {
   return gaps.filter((gap) => gap.series === undefined || gap.series === key)
 }
 
-/** The gap a date falls in. A month is missing to its last day. */
+/** The months a period has: a day has none. */
+const monthsIn = (date: InstrumentDate) => (date.length === 4 ? 12 : date.includes('Q') ? 3 : date.length === 7 ? 1 : 0)
+
+/** The gap a date falls in. A month, a quarter and a year are missing to their last day. */
 export function gapAt(gaps: readonly SeriesGap[], time: number): SeriesGap | null {
   return gaps.find((gap) => {
-    const end = new Date(timeOf(gap.to))
-    const last = gap.to.length === 7 ? Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0) : end.getTime()
+    const end = new Date(timeOf(gap.to)), months = monthsIn(gap.to)
+    const last = months ? Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + months, 0) : end.getTime()
     return time >= timeOf(gap.from) && time <= last
   }) ?? null
 }
