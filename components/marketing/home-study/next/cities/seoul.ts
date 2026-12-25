@@ -22,7 +22,7 @@ export const SEOUL: City = {
   id: 'seoul',
   name: 'Seoul',
   zone: 'Asia/Seoul',
-  rule: 'of the largest companies by sales or profit',
+  rule: 'some of the largest companies by sales or profit',
   along: 'y',
   number: {
     symbol: '005380.KS',

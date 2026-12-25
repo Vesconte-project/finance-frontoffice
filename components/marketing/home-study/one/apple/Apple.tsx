@@ -4,6 +4,7 @@ import { osm, REPORTS } from '../../next/sources/links'
 import SourcesLink from '../../next/sources/SourcesLink'
 import PlaceWindow, { about, caption, room } from '../../next/window/PlaceWindow'
 import Credit from '../Credit'
+import Play from '../manhattan/Play'
 import styles from './Apple.module.css'
 import Pen from './Pen'
 import Themed from './Themed'
@@ -106,7 +107,8 @@ const PAGES = [['', 612, 167.05], ['-middle', 372, 181.25], ['-phone', 233, 181.
  * On a wide screen the number and that row are seen together, so the one caption stands under the plate and the page
  * is cut by the end of the section; on a narrow one the caption comes last. With `linked` the company's name leads to its
  * page and the caption to the page of sources, as on every sheet of the atlas. With `window` the number is not written
- * here and the filed page is not shown: the line ends at the number in the company's own page on this site.
+ * here and the filed page is not shown: the line ends at the number in the company's own page on this site and goes on
+ * down from under that year's bar, all of it once, as on those sheets (next/atlas/Drawn.tsx).
  */
 export default function Apple({ photograph = PHOTOGRAPH, linked, window }: { photograph?: Photograph; linked?: boolean; window?: boolean }) {
   const made = MADE[photograph]
@@ -118,23 +120,24 @@ export default function Apple({ photograph = PHOTOGRAPH, linked, window }: { pho
       {' '}Sales: annual reports, <span className={styles.wide}>2009</span><span className={styles.close}>2016</span> to 2026. Report: <a href={REPORT}>Form&nbsp;10-K, page&nbsp;32</a>, filed November 3, 2026.
     </>
   )
-  const short = linked || window ? undefined : <>{made.short} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>. Forms 10-K, 2016 to <a href={REPORT} aria-label="Form 10-K of 2026, page 32">2026</a>.</>
+  const short = linked ? undefined : <>{made.short} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>. Forms 10-K, 2016 to <a href={REPORT} aria-label="Form 10-K of 2026, page 32">2026</a>.</>
   if (window) {
     return (
-      <Pen className={`${styles.section} ${room}`} aria-labelledby="one-apple" data-window="apple-park" style={about('apple-park')}>
+      <Play className={`${styles.section} ${room}`} aria-labelledby="one-apple" data-window="apple-park" start={0.62} lasts={1300} style={about('apple-park')}>
         <h2 id="one-apple" className="sr-only">Apple’s sales, from the place to the company’s page</h2>
         <div className={styles.run}>
           <Half plan={DESK} photograph={photograph} cut="desk" className={styles.desk} />
           <Half plan={PHONE} photograph={photograph} cut="tablet" narrow="phone" className={styles.phone} />
           <PlaceWindow place="apple-park" />
-          <div className={styles.line} aria-hidden="true" data-line>
-            <span className={styles.level}><i /></span>
-            <i className={styles.down} data-stroke="down" />
-            <i className={styles.back} data-stroke="back" />
-          </div>
         </div>
-        <Credit className={`${styles.below} ${caption}`} short={short}>{credit}</Credit>
-      </Pen>
+        <Credit className={`${styles.below} ${caption}`}>{credit}</Credit>
+        <div className={styles.line} aria-hidden="true">
+          <span className={styles.level} data-start><i /></span>
+          <i className={styles.down} />
+          <i className={styles.back} />
+          <i className={styles.on} data-last="" />
+        </div>
+      </Play>
     )
   }
   return (

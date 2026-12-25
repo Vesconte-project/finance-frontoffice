@@ -204,16 +204,18 @@
   height: auto;
 }
 
-/* The site's theme: the system's, unless the reader has set one. */
+/* The site's theme: the system's, unless the reader has set one. Paper is always light. */
 .sheet > .inDark { display: none; }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :global(:root:not([data-theme='light']):not(.light)) .sheet > .inLight { display: none; }
   :global(:root:not([data-theme='light']):not(.light)) .sheet > .inDark { display: block; }
 }
 
-:global(:root:is([data-theme='dark'], .dark)) .sheet > .inLight { display: none; }
-:global(:root:is([data-theme='dark'], .dark)) .sheet > .inDark { display: block; }
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .sheet > .inLight { display: none; }
+  :global(:root:is([data-theme='dark'], .dark)) .sheet > .inDark { display: block; }
+}
 
 /* ---- The whole window as one link; only the tabs stand above it ---- */
 

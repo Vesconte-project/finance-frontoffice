@@ -1,33 +1,49 @@
 import type { CSSProperties } from 'react'
 import BrowserWindow from '../../window/BrowserWindow'
-import type { PlaceId } from '../atlas/week'
-import { PAGES } from './pages'
+import { PLACES, type PlaceId } from '../atlas/week'
+import { PAGES, type Marks } from './pages'
 import styles from './PlaceWindow.module.css'
 
-/** The page as it was photographed, in its own pixels: cut where its bars stand, or under the words of the amount. */
-const WIDTH = 264
-const BARS = 314.25
-const WORDS = 238
+/** The three pictures: how wide the page was, where it is cut, on the feet of its bars, and how wide it is shown. */
+const CUTS = [
+  { cut: '', page: 264, foot: 314.25, width: 318, on: styles.wide },
+  { cut: '-middle', page: 420, foot: 290, width: 718, on: styles.middle },
+  { cut: '-phone', page: 264, foot: 314.25, width: 348, on: styles.phone },
+] as const
 
 /** The section a window stands in: everything in it can place itself by the window (PlaceWindow.module.css). */
 export const room = styles.room
-/** Its caption: beside a window that hangs under the plate, and otherwise under it, ending before the line. */
+/** Its caption, which ends before the line. */
 export const caption = styles.caption
+/** What stands under that section and goes on with its line: it can measure the window too. */
+export const measures = styles.measures
 
-/** What that section says about its window. */
-export const about = (place: PlaceId) => ({ '--ends': PAGES[place].ends }) as CSSProperties
+const marks = (name: string, { ends, amount, bar: [from, to, top] }: Marks) => ({
+  [`--${name}-ends`]: ends,
+  [`--${name}-amount`]: amount,
+  [`--${name}-bar`]: (from + to) / 2,
+  [`--${name}-broad`]: to - from,
+  [`--${name}-top`]: top,
+})
+
+/** What both say about the window. */
+export const about = (place: PlaceId) => {
+  const { spread: [west, east], narrow, middle } = PAGES[place]
+  return { '--west': west, '--east': east, ...marks('narrow', narrow), ...marks('middle', middle) } as CSSProperties
+}
 
 /**
- * A company's own page here, in a window on the sheet of its place. The place's line ends in it, at the amount of the
- * last year, and what leads on down the page starts under that year's bar: the sheet draws both. The whole window is one
- * link to that page.
+ * A company's own page here, in a window on the sheet of its place, under the company's name. The place's line ends in
+ * it, at the amount of the last year, and what leads on down the page starts under that year's bar: the sheet draws both.
+ * The whole window is one link to that page. While the line is on its way the amount and the bar are covered.
  */
 export default function PlaceWindow({ place }: { place: PlaceId }) {
-  const { file, symbol, alt, short } = PAGES[place]
-  const cuts = [['', 318, short ? WORDS : BARS, styles.wide], ['-phone', 348, BARS, styles.phone]] as const
+  const { file, symbol, alt } = PAGES[place]
+  const { company } = PLACES.find(({ id }) => id === place)!
   return (
     <div className={styles.stand}>
-      {cuts.map(([cut, width, height, on]) => (
+      <p className={styles.name}>{company}</p>
+      {CUTS.map(({ cut, page, foot, width, on }) => (
         <BrowserWindow
           key={cut}
           className={`${styles.window} ${on}`}
@@ -37,10 +53,12 @@ export default function PlaceWindow({ place }: { place: PlaceId }) {
           light={`/home-study/next-window-${file}${cut}-light.webp`}
           dark={`/home-study/next-window-${file}${cut}-dark.webp`}
           width={width}
-          height={Math.round((height * width) / WIDTH)}
+          height={Math.round((foot * width) / page)}
           alt={alt}
         />
       ))}
+      <i className={`${styles.cover} ${styles.amount}`} aria-hidden="true" />
+      <i className={`${styles.cover} ${styles.last}`} aria-hidden="true" />
     </div>
   )
 }

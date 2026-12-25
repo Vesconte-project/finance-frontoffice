@@ -35,7 +35,7 @@ const OF_PLACES: Readonly<Record<PlaceId, readonly ReactNode[]>> = {
     <>Sales: annual reports, 2010 to 2025, as first reported. Report: <a href={REPORTS.fcx}>Form&nbsp;10-K, page&nbsp;127</a>, filed February 13, 2026. The bars on the company’s page show 2014 and 2015 as restated later.</>,
   ],
   'swatch-roof': [
-    <>Head office of Swatch in Biel, Switzerland, drawn from a laser survey of March 2023 and aerial pictures of 2021 and 2024. Data: Federal Office of Topography <a href="https://www.swisstopo.admin.ch/">swisstopo</a>.</>,
+    <>Head office of Swatch in Biel/Bienne, Switzerland, drawn from a laser survey of March 2023 and aerial pictures of 2021 and 2024. Data: Federal Office of Topography <a href="https://www.swisstopo.admin.ch/">swisstopo</a>.</>,
     <>Streets, paths, river and buildings: {osm}, {odbl}.</>,
     <>Sales: group reports, 2008 to 2025. Report: <a href={REPORTS.uhr}>Annual Report 2025, page&nbsp;39</a>, March 18, 2026.</>,
   ],
@@ -115,9 +115,9 @@ type Drawing = { id: string; title: string; lines: readonly ReactNode[] }
 export const DRAWINGS: readonly Drawing[] = [
   ...PLACES.map(({ id, name }) => ({ id, title: name, lines: OF_PLACES[id] })),
   ...DAY.map((id) => {
-    const { name, desk, rule = 'companies with sales above $5\u00A0billion' } = CITIES[id]
+    const { name, rule = 'companies with sales above $5\u00A0billion' } = CITIES[id]
     const left = NOT_ON_THE_MAP[id]
-    return { id, title: name, lines: [...OF_CITIES[id], <>On the map: {desk.length} {rule}, as of {CHECKED}.</>, ...(left ? [left] : [])] }
+    return { id, title: name, lines: [...OF_CITIES[id], <>On the map: {rule}. Figures read on {CHECKED}.</>, ...(left ? [left] : [])] }
   }),
   {
     id: 'chart',

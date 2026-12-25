@@ -170,35 +170,35 @@
 /* The page is a link: the line that leads to it answers. */
 .paper:is(:hover, :focus-visible) ~ .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
 
-/* ---- The motion. It is only ever on a section that was still below the view, and never on paper ---- */
+/* ---- The motion. It is only ever on a section that was still below the view, and never on paper. `data-motion` is Pen's; with a window it is `data-play`, Play's ---- */
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .section[data-motion] .south { display: block; }
-  .section[data-motion] .level i { transform: translateX(-100%); }
-  .section[data-motion] :is(.port, .last) { opacity: 0; }
+  .section:is([data-motion], [data-play]) .south { display: block; }
+  .section:is([data-motion], [data-play]) .level i { transform: translateX(-100%); }
+  .section:is([data-motion], [data-play]) :is(.port, .last) { opacity: 0; }
 
   /* The level line first. Then the place goes down from it, and the drawing is under it. The two boxes move against
      each other, so the picture stays where it is and only its edge travels. */
-  .section:is([data-motion='run'], [data-motion='follow']) .level i { transform: none; transition: transform 400ms linear; }
-  .section:is([data-motion='run'], [data-motion='follow']) :is(.south, .south > div) { transition: transform 420ms linear 380ms; }
-  .section:is([data-motion='run'], [data-motion='follow']) .south { transform: translateY(100%); }
-  .section:is([data-motion='run'], [data-motion='follow']) .south > div { transform: translateY(-100%); }
+  .section:is([data-motion='run'], [data-motion='follow'], [data-play='run']) .level i { transform: none; transition: transform 400ms linear; }
+  .section:is([data-motion='run'], [data-motion='follow'], [data-play='run']) :is(.south, .south > div) { transition: transform 420ms linear 380ms; }
+  .section:is([data-motion='run'], [data-motion='follow'], [data-play='run']) .south { transform: translateY(100%); }
+  .section:is([data-motion='run'], [data-motion='follow'], [data-play='run']) .south > div { transform: translateY(-100%); }
 
-  .section:is([data-motion='run'], [data-motion='follow']) :is(.port, .last) {
+  .section:is([data-motion='run'], [data-motion='follow'], [data-play='run']) :is(.port, .last) {
     opacity: 1;
     transition: opacity 140ms linear calc(520ms + 480ms * var(--at, 0));
   }
 
   /* The newest year does not wait for the others: it comes as the edge of the place goes past it. */
-  .section:is([data-motion='run'], [data-motion='follow']) .last { transition-delay: 400ms; }
+  .section:is([data-motion='run'], [data-motion='follow'], [data-play='run']) .last { transition-delay: 400ms; }
 
   .section[data-motion='follow'] .south { display: none; }
 }
 
-/* Paper keeps the file the screen had. The phone's holds the middle 420 units of the same plan, and is not to be drawn out over all of it. */
+/* The wide sheet, as on a screen of about 980, so that the place and its number are on one page. */
 @media print {
+  .section { zoom: 0.74; }
   .line i { transform: none !important; }
-  .place, .drawing { object-fit: contain; }
 }
 
 /* With the reader's own colours the line keeps its own, and the filed page its paper. */
@@ -206,13 +206,13 @@
   .line i, .paper { forced-color-adjust: none; }
 }
 
-@media (min-width: 960px) {
+@media print, (min-width: 960px) {
   .section .close, .paper img:nth-child(1) ~ img { display: none; }
   .paper img:nth-child(1) { display: block; }
 }
 
 /* The plan at less than nine tenths: its letters grow, so they stay at 12px or more. */
-@media (min-width: 960px) and (max-width: 1179px), (min-width: 960px) and (max-width: 1560px) and (max-height: 740px) {
+@media print, (min-width: 960px) and (max-width: 1179px), (min-width: 960px) and (max-width: 1560px) and (max-height: 740px) {
   .figures, .what { font-size: 17.8px; }
   .inOne { display: none; }
   .inTwo { display: inline; }
@@ -220,7 +220,7 @@
 
 /* ---- Phones and small tablets: 350 units of plan between the margins, one thing under the other ---- */
 
-@media (max-width: 959px) {
+@media screen and (max-width: 959px) {
   .section > * {
     --u: max(min(1.45px, calc((100cqw - 40px) / 350)), calc(100cqw / 640));
     --d: var(--u);
@@ -275,12 +275,12 @@
   }
 }
 
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .section > * { --column: calc(100cqw - 40px); }
 }
 
 /* On a phone the files stop at 420 units: what is wider would never be seen. */
-@media (max-width: 599px) {
+@media screen and (max-width: 599px) {
   .section > * { --points: 233; --older: 67.2; --newest: 57; }
   .paper img:nth-child(2) { display: none; }
   .paper img:nth-child(3) { display: block; }
@@ -294,24 +294,41 @@
 
 /*
  * ---- With a window (next/window/PlaceWindow.module.css). On the plate the level line ends in it, at the number. Where
- * the window hangs under the plate the line comes down along its side and in, to the number's end. ----
+ * the window hangs under the plate the line comes down along its side and in, to the end of the number's words. From
+ * under the last bar it goes on down the page. ----
  */
 
 .section[data-window] > * {
   --x: 0;
   --y: 372;
   --tall: 832;
-  --west: 434;
-  --east: 340;
+  --down-at: 330ms;
+  --there: calc(var(--down-at) + 420ms);
 }
 
 .section[data-window] > .below { display: block; margin-top: 0; }
 
-.section[data-window] .line {
-  --back: calc(var(--edge) - var(--after));
-  bottom: auto;
-  z-index: 2;
+.section[data-window] .line { top: 0; bottom: 0; z-index: 2; width: 100%; }
+.section[data-window] :is(.level, .down) { top: calc(var(--y) * var(--d) - 1px); }
+.section[data-window] .level { width: var(--edge); }
+
+.section[data-window] .down {
+  left: calc(var(--edge) - 2px);
   height: calc(var(--top) + var(--amount) - var(--y) * var(--d) + 2px);
+}
+
+.section[data-window] .back {
+  top: calc(var(--top) + var(--amount) - 1px);
+  left: var(--after);
+  width: calc(var(--edge) - var(--after));
+}
+
+.on {
+  top: calc(var(--top) + var(--foot));
+  bottom: 0;
+  left: calc(var(--under) - 1px);
+  width: 2px;
+  transform-origin: top;
 }
 
 /* The window is a link: the line that ends in it answers. */
@@ -321,13 +338,25 @@
   .section[data-window]:has(.run a:hover) .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
 }
 
-@media (min-width: 960px) {
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .down { animation: fall 280ms linear var(--down-at) both; }
+  .section[data-play] .back { animation: across 140ms linear calc(var(--down-at) + 280ms) both; }
+  .section[data-play] .on { animation: fall 150ms linear calc(var(--there) + 140ms) both; }
+  .section[data-play='wait'] * { animation-play-state: paused !important; }
+}
+
+@keyframes fall { from { transform: scaleY(0); } }
+@keyframes across { from { transform: scaleX(0); } }
+
+@media print, (min-width: 960px) {
+  /* The line crosses the plate in 400ms, and is at the number after three quarters of it. */
+  .section[data-window] > * { --there: 300ms; }
   .section[data-window] .plan { left: calc(50% - var(--shift)); }
   .section[data-window] .level { width: var(--before); }
   .section[data-window] .level i { left: calc(50cqw - var(--shift) - var(--plan) / 2); }
   .section[data-window] :is(.down, .back) { display: none; }
 }
 
-@media (max-width: 959px) {
+@media screen and (max-width: 959px) {
   .section[data-window] > * { --y: 188; --tall: 502; }
 }

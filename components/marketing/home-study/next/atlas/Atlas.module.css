@@ -2,7 +2,10 @@
  * The frame is Apple's (one/apple/Apple.module.css): one unit is one pixel from a 1400 screen to a 1920 one, the plan is
  * 1920 units wide, or 640 on a narrow screen, and --d is the plan's own unit, less on a low screen.
  */
-.sheet { position: relative; outline: none; overflow: clip; }
+.sheet { position: relative; overflow: clip; }
+
+/* The sheet takes the focus only so that the keyboard goes on from there: what it reaches next has its own ring. */
+.sheet.sheet:focus-visible { outline: none; }
 
 /* A sheet that was asked for waits under the view for its pictures (Open.tsx). */
 .sheet[data-held] > * { transform: translateY(200vh); }
@@ -210,10 +213,9 @@
   :global(:root:is([data-theme='dark'], .dark)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; --unlit: #28344A; }
 }
 
-/* Paper keeps the file the screen had. The phone's holds the middle 420 units of the same plan, and is not to be drawn out over all of it. */
 @media print {
-  .place { object-fit: contain; }
-  .section { break-inside: avoid; }
+  /* The wide sheet, as on a screen of about 980, so that the place, its number and the caption are on one page. */
+  .section { zoom: 0.74; break-inside: avoid; }
 }
 
 /* With the reader's own colours the plate keeps its inks and so its ground; the words under it take the reader's. */
@@ -227,17 +229,17 @@
 }
 
 /* The plan at less than nine tenths: its letters grow, so they stay at 12px or more. */
-@media (min-width: 960px) and (max-width: 1179px), (min-width: 960px) and (max-width: 1560px) and (max-height: 740px) {
+@media print, (min-width: 960px) and (max-width: 1179px), (min-width: 960px) and (max-width: 1560px) and (max-height: 740px) {
   .figures { font-size: 17.8px; }
   .number[data-side='below'] .what > span { display: block; }
 }
 
 /* The mine's benches lie closer than that: its letters are 12px and no more, and keep to themselves. */
-@media (min-width: 960px) and (max-width: 1129px) {
+@media print, (min-width: 960px) and (max-width: 1129px) {
   .plan[data-from='top'] .port text { stroke-width: 1.5px; }
 }
 
-@media (min-width: 1024px) and (max-width: 1129px) {
+@media print, (min-width: 1024px) and (max-width: 1129px) {
   .plan[data-from='top'] .figures { font-size: 16.7px; }
 }
 
@@ -247,7 +249,7 @@
 
 /* ---- Phones and small tablets: 350 units of plan between the margins, one thing under the other ---- */
 
-@media (max-width: 959px) {
+@media screen and (max-width: 959px) {
   .section > * {
     --u: max(min(1.45px, calc((100cqw - 40px) / 350)), calc(100cqw / 640));
     --d: var(--u);
@@ -313,12 +315,12 @@
   .section[data-exit='right'] .credit { padding-right: 20px; }
 }
 
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .section > * { --column: calc(100cqw - 40px); }
 }
 
 /* On a phone the relief stops at 420 units: what is wider would never be seen. */
-@media (max-width: 599px) {
+@media screen and (max-width: 599px) {
   .narrow .place {
     left: 50%;
     width: calc(420 * var(--u));
@@ -329,7 +331,7 @@
 /*
  * ---- With a window (../window/PlaceWindow.module.css). The line ends in it, at the number, and goes on down the page
  * from under that year's bar. On a wide screen it comes level. Where the window hangs under the plate it comes down along the
- * window's side and in: from the right to the number's end, from the left to its beginning. ----
+ * window's side and in: from the right to the end of the number's words, from the left to its beginning. ----
  */
 
 .section[data-window] .line { top: 0; left: 0; z-index: 2; width: 100%; }
@@ -374,7 +376,8 @@
 
 .section[data-window] > * {
   --into-at: calc(var(--down-at) + var(--down-for));
-  --on-at: calc(var(--into-at) + 280ms);
+  --there: calc(var(--into-at) + 140ms);
+  --on-at: calc(var(--there) + 140ms);
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -382,10 +385,10 @@
   .section[data-play] .on { animation: fall 150ms linear var(--on-at) both; }
 }
 
-@media (min-width: 960px) {
+@media print, (min-width: 960px) {
   .section[data-window] > * {
     --level-for: calc(var(--desk-level-for) * (391 - var(--x)) / (676 - var(--x)));
-    --on-at: calc(var(--level-at) + var(--level-for) + 140ms);
+    --there: calc(var(--level-at) + var(--level-for));
   }
 
   .section[data-window] .plan { left: calc(50% - var(--shift)); }
@@ -394,12 +397,12 @@
 }
 
 /* The two that are made smaller here keep their letters at 12px. */
-@media (min-width: 960px) and (max-width: 1023px) {
+@media screen and (min-width: 960px) and (max-width: 1023px) {
   .section[data-window='rotterdam-refinery'] .figures { font-size: 19.2px; }
   .section[data-window='bagdad-mine'] .figures { font-size: 18.4px; }
 }
 
-@media (max-width: 959px) {
+@media screen and (max-width: 959px) {
   .section[data-window][data-exit='left'] .line { left: 0; width: 100%; }
   .section[data-window][data-exit='left'] .down { left: var(--left); }
   .section[data-window][data-exit='left'] .into { left: var(--left); width: calc(var(--before) - var(--left)); transform-origin: left; }

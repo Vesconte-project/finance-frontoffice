@@ -9,8 +9,8 @@
 
 .row {
   --column: max(min(1352px, 100cqw - 48px), 100cqw * 1352 / 1920);
-  --unit: calc(var(--column) / 1352);
-  --gap: calc(40 * var(--unit));
+  --u: calc(var(--column) / 1352);
+  --gap: calc(40 * var(--u));
   --one: calc((var(--column) - 4 * var(--gap)) / 5);
   --tall: min(132px, var(--one) * 0.8);
   /* From the section's top: where the line turns, and where the drawings begin. */
@@ -20,12 +20,14 @@
   --k: min(var(--one) / var(--wide), var(--tall) / 100);
   --end-x: calc(var(--here) * (var(--one) + var(--gap)) + var(--to-x) * var(--k));
   --end-y: calc(var(--hang) + var(--tall) / 2 + var(--to-y) * var(--k));
-  /* The middle of the line that comes down out of the sheet: at the column's right edge. */
+  /* The middle of the line that comes down out of the sheet: at the column's right edge, and out of a window from under its last bar. */
   --comes: calc(var(--column) - 1px);
   position: relative;
   width: var(--column);
   margin: 0 auto;
 }
+
+.row[data-window] { --comes: calc(var(--column) + var(--out) - var(--window) + 1px + var(--bar) * var(--px)); }
 
 .row ul {
   display: grid;
@@ -100,22 +102,20 @@
   left: calc(min(var(--comes), var(--end-x)) - 1px);
   width: calc(max(var(--comes), var(--end-x)) - min(var(--comes), var(--end-x)) + 2px);
   height: 2px;
-  transform-origin: right;
+  /* It is drawn from where the line comes down, which is at its right end or at its left. */
+  transform-origin: calc(var(--comes) - min(var(--comes), var(--end-x)) + 1px) 50%;
 }
 .down { top: var(--turn); bottom: 0; left: calc(var(--end-x) - 1px); width: 2px; transform-origin: top; }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  /* The first time with the section (one/manhattan/Play.tsx), and again under each sheet that is opened from here. */
-  :is(.section[data-play], :global(body:has(#place[data-opened])) .section) {
-    .drop { animation: down 120ms linear both; }
-    .along { animation: along 360ms linear 120ms both; }
-    .down { animation: down 80ms linear 480ms both; }
-    .open .small path { animation: lit 200ms linear 560ms both; }
-  }
+  /* Row.tsx: the line comes down as it leaves the sheet, and goes on when the small drawings are in view. */
+  .section[data-play] .drop { animation: down 120ms linear both; }
+  .section[data-play] .along { animation: along 360ms linear 120ms both; }
+  .section[data-play] .down { animation: down 80ms linear 480ms both; }
+  .section[data-play] .open .small path { animation: lit 200ms linear 560ms both; }
 
-  /* The row waits while the sheet over it still plays, so its line goes on from where that one ends. */
   .section[data-play='wait'] *,
-  :global(body:has(#place :is([data-play], [data-motion]))) .section * { animation-play-state: paused !important; }
+  .section[data-play='down'] :is(.along, .down, .open .small path) { animation-play-state: paused !important; }
 }
 
 @keyframes along { from { transform: scaleX(0); } }
@@ -127,7 +127,7 @@
   .small path { stroke: CanvasText; }
 }
 
-@media (max-width: 959px) {
+@media screen and (max-width: 959px) {
   .row {
     --column: calc(100cqw - 48px);
     --gap: 16px;
@@ -141,17 +141,39 @@
     --comes: calc(var(--column) / 2 + var(--from) * var(--u));
   }
 
-  .row[data-line='left'] .along { transform-origin: left; }
+  .row[data-window][data-line='left'] {
+    --side: calc(var(--column) / 2 + var(--from) * var(--u) - 1px);
+    --window: calc(var(--column) - var(--side));
+    --comes: calc(var(--side) + 1px + var(--bar) * var(--px));
+  }
+
   .row ul { padding: var(--hang) 0 32px; }
   .name { margin-top: 16px; }
 }
 
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   .row { --column: calc(100cqw - 40px); --gap: 10px; }
 }
 
-/* Five across on a phone too: the names take two lines or three. */
-@media (max-width: 639px) {
-  .name { margin-top: 14px; font-size: 12px; line-height: 16px; }
-  .company { margin-top: 2px; padding-block: 4px; font-size: 12px; line-height: 16px; }
+/* On paper as on the sheets (Atlas.module.css). */
+@media print {
+  .section { zoom: 0.74; break-inside: avoid; }
+}
+
+/* Five across on a phone too: one name under each drawing, the company's. The place's is only heard. */
+@media screen and (max-width: 639px) {
+  .place { position: relative; }
+
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .the { display: none; }
+  .company { margin-top: 12px; padding-block: 4px; font-size: 12px; line-height: 16px; }
 }

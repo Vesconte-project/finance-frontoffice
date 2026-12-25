@@ -17,7 +17,7 @@ export default function Week({ at, place, city }: { at: Date; place: PlaceId; ci
   return (
     <Page>
       <Into><Sheet place={place} window /></Into>
-      <Places open={place} />
+      <Places open={place} window />
       <City city={city} at={at} sky="sun" row />
       <Close credit={<Chart />} />
     </Page>

@@ -47,7 +47,6 @@ function tehachapi(): SheetProps {
     last,
     amount: sales(UNION_PACIFIC, (value) => `$${billions(value, 1)}B`),
     number: { side: 'above', away: 10 },
-    spread: [527, 336],
     relief: 'A laser survey of the Tehachapi Loop from straight above. A railway climbs round a hill and passes over its own tunnel.',
     drawing: 'The ground on the other side of the railway, drawn in contour lines.',
     desk: cut(UP.desk, 0.45),
@@ -77,7 +76,6 @@ function bagdad(): SheetProps {
     last,
     amount: sales(FREEPORT, (value) => `$${billions(value, 1)}B`),
     number: { side: 'above', away: 23 },
-    spread: [612, 346],
     relief: 'A laser survey of the Bagdad copper mine from straight above: an open pit, cut down in benches.',
     drawing: 'A quarter of the same pit, drawn in lines: one bench for each year.',
     desk: cut(FCX.desk, 1.6, 0.45, 310),
@@ -105,16 +103,16 @@ function swatch(): SheetProps {
     last,
     amount: sales(SWATCH, (value, first) => `${billions(value, 2)}B${first ? ' CHF' : ''}`),
     number: { side: 'below', away: 1 },
-    spread: [644, 262],
     relief: 'A laser survey of the head office of Swatch from straight above. A long bent roof of small scales, among trees and houses.',
     drawing: 'The other half of the same roof, drawn in lines. Every joint of its frame, with the river and the streets.',
     desk: cut(UHR.desk, 0.85, 'left', 260, 0.04),
     narrow: cut(UHR.narrow, 1.25, 'top', 60, 0.22),
-    credit: <>Head office of Swatch in Biel, Switzerland. Data: swisstopo, {osm}. Sales: <a href={REPORTS.uhr}>Annual Report 2025, page&nbsp;39</a>. <SourcesLink id="swatch-roof" of="Swatch roof" /></>,
+    credit: <>Head office of Swatch in Biel/Bienne, Switzerland. Data: swisstopo, {osm}. Sales: <a href={REPORTS.uhr}>Annual Report 2025, page&nbsp;39</a>. <SourcesLink id="swatch-roof" of="Swatch roof" /></>,
   }
 }
 
-function rotterdam(): SheetProps {
+/** `window`: the plan is drawn on under the window and beside it, where two more tanks would only show their rims. */
+function rotterdam(window: boolean): SheetProps {
   const [last, millions] = lastOf(BP_SALES)
   const cut = (plan: (typeof BP)['desk'], pace: number, from: [number, number], comes: 'left' | 'top', ahead: number, level?: number) => {
     const long = plan.reach[plan.reach.length - 1]
@@ -139,10 +137,9 @@ function rotterdam(): SheetProps {
     last,
     amount: sales(BP_SALES, (value) => `$${billions(value, 0)}B`),
     number: { side: 'above', away: 18 },
-    spread: [660, 339],
     relief: 'A laser survey of BP’s refinery at Rotterdam from straight above. Eight round tanks behind their dikes, a jetty and the harbour.',
     drawing: 'The land beyond the tanks, drawn in lines: dikes, lanes, tanks and houses.',
-    desk: cut(BP.desk, 0.6, [-960, BP.desk.chain[0][1]], 'left', 0.075, 200),
+    desk: { ...cut(BP.desk, 0.6, [-960, BP.desk.chain[0][1]], 'left', 0.075, 200), lines: window ? 'window' : undefined },
     narrow: cut(BP.narrow, 1.3, [BP.narrow.chain[0][0], 0], 'top', 0.2),
     credit: <>BP’s refinery at Rotterdam. Data: AHN, Kadaster. Sales: <a href={REPORTS.bp}>Form&nbsp;20-F</a>, 2025. <SourcesLink id="rotterdam-refinery" of="Rotterdam refinery" /></>,
   }
@@ -154,7 +151,7 @@ const DRAWN = { 'tehachapi-loop': tehachapi, 'bagdad-mine': bagdad, 'swatch-roof
 export default function Sheet({ place, window = false }: { place: PlaceId; window?: boolean }) {
   return (
     <Open key={place} place={place} className={styles.sheet}>
-      {place === 'apple-park' ? <Apple linked window={window} /> : <Drawn {...DRAWN[place]()} window={window ? place : undefined} />}
+      {place === 'apple-park' ? <Apple linked window={window} /> : <Drawn {...DRAWN[place](window)} window={window ? place : undefined} />}
     </Open>
   )
 }

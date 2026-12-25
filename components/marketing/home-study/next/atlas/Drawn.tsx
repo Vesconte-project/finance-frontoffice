@@ -22,6 +22,8 @@ export type Cut = {
   /** When each year is passed. */
   passed: (year: Year) => number
   strokes: ReactNode
+  /** The file of the drawn side, when it is not the cut's own. */
+  lines?: string
   /** What lies under the figures, only while the line is on its way. */
   over?: ReactNode
 }
@@ -39,8 +41,6 @@ export type SheetProps = {
   /** `first`: the first year of the drawing, which says what the money is when it is not dollars. */
   amount: (year: number, first: boolean) => string
   number: { side: 'above' | 'below'; away: number }
-  /** How far to the left and to the right of the middle the place and its years reach on a wide screen: a window leaves that free. */
-  spread: [number, number]
   relief: string
   drawing: string
   desk: Cut
@@ -63,7 +63,7 @@ function Years({ plan: { years }, passed, amount }: { plan: Plan; passed: Cut['p
 }
 
 function Half({ cut, name, phone, className, label, ...sheet }: { cut: Cut; name: string; phone?: string; className: string; label: string } & Pick<SheetProps, 'id' | 'relief' | 'drawing' | 'amount'>) {
-  const { plan: { left, width, height, into }, comes, strokes, over, passed, plan } = cut
+  const { plan: { left, width, height, into }, comes, strokes, over, passed, plan, lines = phone ? 'narrow' : name } = cut
   const size = { width, height }
   const file = `next-atlas-${sheet.id}`
   return (
@@ -71,7 +71,7 @@ function Half({ cut, name, phone, className, label, ...sheet }: { cut: Cut; name
       <Themed file={`${file}-${name}`} narrow={phone && `${file}-${phone}`} {...size} className={styles.place} alt={sheet.relief} />
       {/* The drawn side: a sheet of plain ground with its lines, over the same place. The two boxes move against each other, so that the picture stays where it is and only its edge travels. */}
       <div className={styles.side} data-from={comes.from} style={{ ...when(comes.at, comes.lasts), ...(comes.ease ? { '--ease': comes.ease } : {}) } as CSSProperties}>
-        <div><Themed file={`${file}-lines-${phone ? 'narrow' : name}`} type="svg" {...size} className={styles.drawing} alt={sheet.drawing} /></div>
+        <div><Themed file={`${file}-lines-${lines}`} type="svg" {...size} className={styles.drawing} alt={sheet.drawing} /></div>
       </div>
       {over ? <svg className={styles.figures} viewBox={`${left} 0 ${width} ${height}`} aria-hidden="true">{over}</svg> : null}
       <svg className={styles.figures} viewBox={`${left} 0 ${width} ${height}`} role="group" aria-label={label}>
@@ -85,7 +85,7 @@ function Half({ cut, name, phone, className, label, ...sheet }: { cut: Cut; name
 /** How long the line takes down through the plate and the caption, and on a narrow screen down past the words. */
 const DOWN = 150
 const FALL = 280
-/** With a window: down to it, in to the number, and after a moment on from there (Atlas.module.css). */
+/** With a window: in to the number, which then comes, and on from its bar (Atlas.module.css). */
 const THROUGH = 650
 
 /**
@@ -94,9 +94,10 @@ const THROUGH = 650
  * finished picture; one/manhattan/Play lets it play once.
  *
  * With `window` the sheet does not write the last number itself: the line ends at it in the company's own page, and goes
- * on down from under that year's bar.
+ * on down from under that year's bar. `data-last` is the stroke that leaves the sheet: the row under it goes on from
+ * there (Row.tsx).
  */
-export default function Drawn({ id, title, symbol, company, what, two, great, last, amount, number, spread, relief, drawing, desk, narrow, credit, window }: SheetProps & { window?: PlaceId }) {
+export default function Drawn({ id, title, symbol, company, what, two, great, last, amount, number, relief, drawing, desk, narrow, credit, window }: SheetProps & { window?: PlaceId }) {
   const label = `${title.split(',')[0]} by year`
   const way = ({ leaves: { x, y, at, level = 0 }, plan }: Cut, name: string, fall: number) => ({
     [`--${name}-tall`]: plan.height,
@@ -118,7 +119,7 @@ export default function Drawn({ id, title, symbol, company, what, two, great, la
       data-window={window}
       start={0.62}
       lasts={Math.ceil(ends)}
-      style={{ '--number-at': `${Math.round(comes)}ms`, ...way(desk, 'desk', DOWN), ...way(narrow, 'narrow', FALL), ...(window ? { ...about(window), '--west': spread[0], '--east': spread[1] } : {}) } as CSSProperties}
+      style={{ '--number-at': `${Math.round(comes)}ms`, ...way(desk, 'desk', DOWN), ...way(narrow, 'narrow', FALL), ...(window ? about(window) : {}) } as CSSProperties}
     >
       <h2 id={`atlas-${id}`} className="sr-only">{title}</h2>
       <div className={styles.run}>
@@ -135,8 +136,8 @@ export default function Drawn({ id, title, symbol, company, what, two, great, la
       <Credit className={window ? `${styles.credit} ${caption}` : styles.credit}>{credit}</Credit>
       <div className={styles.line} aria-hidden="true">
         <i className={styles.level} />
-        <i className={styles.down} />
-        {window ? <><i className={styles.into} /><i className={styles.on} /></> : null}
+        <i className={styles.down} data-last={window ? undefined : ''} />
+        {window ? <><i className={styles.into} /><i className={styles.on} data-last="" /></> : null}
       </div>
     </Play>
   )
