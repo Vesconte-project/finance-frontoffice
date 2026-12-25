@@ -4,11 +4,11 @@ import DecisionChart from '@/components/charts/DecisionChart'
 import EventList from '@/components/instruments/EventList'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import PanelPair from '@/components/instruments/PanelPair'
-import { asOf, Block, Listed, type At } from '@/components/instruments/pages/events'
+import { asOf, Block, Listed, Notes, type At } from '@/components/instruments/pages/events'
 import { formatWeekday } from '@/lib/format-date'
-import { comingOf, notesOf, pastOf, type InstrumentEvents } from '@/lib/instruments/events'
+import { comingOf, looseOf, notesOf, pastOf, type InstrumentEvents } from '@/lib/instruments/events'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import { decisionsOf, haveMeetings, nextMeeting } from '@/lib/instruments/meetings'
+import { bankCalled, decisionsOf, haveMeetings, nextMeeting } from '@/lib/instruments/meetings'
 import styles from './decisions.module.css'
 
 /** What a central bank decided, and when it next decides. A bank whose meetings the answer does not have keeps the changes of its rate alone. */
@@ -29,7 +29,7 @@ function Decided({ events, name }: { events: InstrumentEvents; name: string }) {
   return (
     <div className={styles.decided}>
       {drawn ? <InstrumentPanel title={title} meta={asOf(events)}><DecisionChart ariaLabel={`${title} of ${name}`} data={drawn} /></InstrumentPanel> : null}
-      {coming.length ? <PanelPair wide="first">{list}<div><InstrumentPanel title="Coming meetings"><EventList label={`Coming meetings of ${name}`} rows={coming} first={4} wide={8} /></InstrumentPanel></div></PanelPair> : list}
+      {coming.length ? <PanelPair wide="first">{list}<div><InstrumentPanel title="Coming meetings"><EventList label={`Coming meetings of ${name}`} rows={coming} first={4} wide={8} /><Notes of={looseOf(coming)} /></InstrumentPanel></div></PanelPair> : list}
     </div>
   )
 }
@@ -55,7 +55,7 @@ function Next({ events, name }: { events: InstrumentEvents; name: string }) {
           {next.unscheduled ? <p>Called out of the calendar.</p> : null}
           {next.state === 'tentative' ? <p>The day may still move.</p> : null}
         </div>
-      ) : <p className={styles.none}>{unknown.length ? unknown.join(' ') : `No coming meeting of ${name} is published.`}</p>}
+      ) : <p className={styles.none}>{unknown.length ? unknown.join(' ') : `No coming meeting of ${bankCalled(name)} is published.`}</p>}
     </InstrumentPanel></div>
   )
 }

@@ -4,7 +4,7 @@ import { AnswerError } from '../lib/instruments/contract'
 import { comingOf, noneIn, notesOf, pastOf, type EventRow } from '../lib/instruments/events'
 import { readInstrumentEvents } from '../lib/instruments/events-reader'
 import { instrumentEvents } from '../lib/instruments/events-source'
-import { decisionsOf, haveMeetings, lineSince, nextMeeting } from '../lib/instruments/meetings'
+import { bankCalled, decisionsOf, haveMeetings, lineSince, nextMeeting } from '../lib/instruments/meetings'
 // The answers of the stub backend.
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -126,6 +126,29 @@ test('a day that can still move, one called off and one out of the calendar each
   // One of the past that was called off is no meeting that is due.
   const off = on(read(VOTE, (body) => { Object.assign(meeting(body, '2026-11-12'), { state: 'cancelled', votes: null, votesMissing: 'not_held', names: [], namesMissing: 'not_held', outcome: null, outcomeMissing: 'not_held' }) }).rows, '2026-11-12')
   assert.deepEqual([off.due, off.name, off.note, off.figure, off.votes], [false, 'Meeting', 'Called off', null, undefined])
+})
+
+test('days that can all still move are said once under the list, and one among sure ones on its row', () => {
+  const more = (state: string) => (body: Json) => { const last = body.events.at(-1); for (const date of ['2027-06-16', '2027-07-28']) body.events.push({ ...structuredClone(last), date, meeting: { ...last.meeting, state: date === '2027-07-28' ? state : 'tentative' } }) }
+  const loose = read(VOTE, more('tentative')), abroad = country(VOTE, more('tentative')), mixed = read(VOTE, more('scheduled'))
+  assert.deepEqual(['2027-03-17', '2027-06-16', '2027-07-28'].map((date) => on(loose.rows, date).note), [null, null, null])
+  assert.deepEqual(notesOf(loose, comingOf(loose), { own: true }), ['The days after Jan 27, 2027 may still move.'])
+  assert.deepEqual(notesOf(abroad, comingOf(abroad), { own: true }), ['Qa Vote Bank meetings after Jan 27, 2027 may still move.'])
+  // None of them is shown, and nothing is said.
+  assert.doesNotMatch(notesOf(loose, pastOf(loose), { own: true }).join(' '), /may still move/)
+  assert.deepEqual(['2027-03-17', '2027-06-16'].map((date) => on(mixed.rows, date).note), ['Day may still move', 'Day may still move'])
+  assert.deepEqual(notesOf(mixed, comingOf(mixed), { own: true }), [])
+})
+
+test('a bank has its article inside a sentence, where its name takes one', () => {
+  const none = ['Bangko Sentral ng Pilipinas', 'Bank Al-Maghrib', 'Bank Indonesia', 'Bank Negara Malaysia', 'Danmarks Nationalbank', 'Magyar Nemzeti Bank', 'Norges Bank', 'Sveriges Riksbank']
+  const the = ['Bank of Japan', 'Central Bank of Türkiye', 'Central Reserve Bank of Peru', 'Czech National Bank', 'European Central Bank', 'Federal Reserve', 'Hong Kong Monetary Authority', 'National Bank of Poland', 'People\'s Bank of China', 'Reserve Bank of India', 'Saudi Central Bank', 'South African Reserve Bank', 'Swiss National Bank']
+  assert.deepEqual([...none, ...the].map(bankCalled), [...none, ...the.map((name) => `the ${name}`)])
+  const said = (name: string) => { const events = read(COUNCIL, (body) => { for (const one of [...body.events, ...body.of]) if (one.instrument) one.instrument.name = name }); return notesOf(events, pastOf(events), { own: true }).join(' ') }
+  assert.match(said('European Central Bank'), /calculation\. The European Central Bank does not publish its votes\./)
+  assert.match(said('Norges Bank'), /calculation\. Norges Bank does not publish its votes\./)
+  const gone = read(VOTE, (body) => { for (const one of body.of) if (one.instrument) Object.assign(one, { instrument: { ...one.instrument, name: 'Federal Reserve' }, missing: 'no_calendar_then' }) })
+  assert.match(notesOf(gone, []).join(' '), /What was due for the Federal Reserve is not known/)
 })
 
 test('the next meeting is the first that is due and was not called off', () => {

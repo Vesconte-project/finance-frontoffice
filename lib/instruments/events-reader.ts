@@ -6,7 +6,7 @@ import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref, type PageKind } from './href'
 import { EARLY } from './indicator'
 import { INSTRUMENT_KINDS } from './kinds'
-import { DID, LEVEL, meetingRow, type Meeting, type Moved } from './meetings'
+import { bankCalled, DID, LEVEL, looseFrom, meetingRow, type Meeting, type Moved } from './meetings'
 import { meetingIn } from './meetings-reader'
 import { rateName } from './rates-reader'
 
@@ -73,6 +73,7 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
   const ours = <T,>(read: Read<T>): Read<T[]> => (value, where) => each((item, at) => (KNOWN.includes(words(object(item, at).kind, `${at}.kind`)) ? [read(item, at)] : []))(value, where).flat()
   const months = new Set<string>(), before = (of: string) => (period: string) => { const month = `${of} ${period}`, had = months.has(month); months.add(month); return had }
   const today = on ?? new Date().toISOString().slice(0, 10), meetings: Meeting[] = [], changes: { date: string; before: number; after: number }[] = []
+  const ofBank = new Map<string, { name: string; all: Meeting[] }>(), loose = new Map<string, NonNullable<ReturnType<typeof looseFrom>>>()
   // Which rate of a bank its changes are of, and the days on which its meetings moved that one.
   const outcomes: { bank: string; rates: readonly Moved[] }[] = [], followed = new Map<string, string>(), decided = new Set<string>()
   const sent = ours((item, where): { date: string; bank: string; change?: true; row: () => EventRow } => {
@@ -81,8 +82,10 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
     if (kind === 'meeting') {
       const meeting = meetingIn(one.meeting, `${where}.meeting`, date, clockOf(one, date, where), today)
       if (own) meetings.push(meeting)
+      const mine = ofBank.get(head.id)
+      if (mine) mine.all.push(meeting); else ofBank.set(head.id, { name: head.name, all: [meeting] })
       if (meeting.outcome) outcomes.push({ bank: head.id, rates: meeting.outcome.rates })
-      return { date, bank: head.id, row: () => meetingRow(meeting, { bank: head.name, own, href, key: `${date} ${head.id} meeting`, followed: followed.get(head.id) ?? null }) }
+      return { date, bank: head.id, row: () => meetingRow(meeting, { bank: head.name, own, href, key: `${date} ${head.id} meeting`, followed: followed.get(head.id) ?? null, ...(loose.get(head.id)?.dates.has(date) ? { loose: loose.get(head.id)!.words } : {}) }) }
     }
     const { moved, ...said } = kind === 'release' ? { ...releaseOf(one.release, `${where}.release`, on, before(head.id)), moved: null } : changeOf(one.rate, `${where}.rate`, own)
     if (own && moved) changes.push({ date, before: moved.before, after: moved.after })
@@ -96,12 +99,13 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
   // Without a change to tell by, it is the main one of the newest meeting.
   for (const { bank, rates } of [...outcomes].reverse()) if (!followed.has(bank)) followed.set(bank, rates[0].rate)
   for (const { bank, rates } of outcomes) for (const { rate, inForce } of rates) if (inForce && rate === followed.get(bank)) decided.add(`${inForce} ${bank}`)
+  for (const [bank, { name, all }] of ofBank) { const one = looseFrom(all, { bank: name, own: bank === id }); if (one) loose.set(bank, one) }
   // A change and the meeting that decided it are one piece of news, on the day it was decided.
   const rows = sent.flatMap(({ date, bank, change, row }): EventRow[] => (!change ? [row()] : decided.has(`${date} ${bank}`) ? [] : [{ ...row(), since: row().since || meetings.length > 0 }]))
   const of = ours((item, where): EventsOf => {
     const one = object(item, where), head = orNull(headIn)(one.instrument, `${where}.instrument`)
     return {
-      kind: ofKind(one.kind, `${where}.kind`), name: head?.name ?? null, from: orNull(day)(one.datesFrom, `${where}.datesFrom`), missing: orNull(gap)(one.missing, `${where}.missing`),
+      kind: ofKind(one.kind, `${where}.kind`), name: head?.name ?? null, called: head && (head.kind === 'central-bank' ? bankCalled(head.name) : head.name), from: orNull(day)(one.datesFrom, `${where}.datesFrom`), missing: orNull(gap)(one.missing, `${where}.missing`),
       silence: each(words)(one.leavesOut, `${where}.leavesOut`).includes('changes_in_a_silence'),
     }
   })(raw.of, 'of')

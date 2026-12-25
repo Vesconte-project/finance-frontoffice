@@ -31,6 +31,8 @@ export type EventRow = {
   none?: string
   /** Of a meeting whose outcome is known: the rate of its figure, null where the row names it, and the first days of what it decided. Those changes have no row of their own. */
   decided?: { rate: string | null; inForce: readonly InstrumentDate[] }
+  /** Of a meeting whose day can still move, as those beside it can: what is said of them once, under the list. */
+  loose?: string
   /** Of a meeting that moved more than one rate: what it did to the others. */
   also?: readonly string[]
   /** Of a meeting on its bank's own page: how many voted for what was decided, and who did not. */
@@ -40,7 +42,7 @@ export type EventRow = {
 /** Why there are no events of a kind, or not all of them. */
 export type EventGap = 'nothing_tied' | 'not_collected' | 'no_calendar' | 'no_calendar_then' | 'not_known_then'
 /** One indicator or bank whose events were looked for, or none of its kind. */
-export type EventsOf = { kind: EventKind; name: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean }
+export type EventsOf = { kind: EventKind; name: string | null; /** The same inside a sentence. */ called: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean }
 export type InstrumentEvents = {
   /** The oldest first. */
   rows: readonly EventRow[]
@@ -89,18 +91,22 @@ export const standsOf = (on: InstrumentDate | null) => (on ? `as it stood ${toda
 /** The first day that anything of a kind has dates for. */
 const startOf = ({ of }: Pick<InstrumentEvents, 'of'>, wanted: EventKind) => of.flatMap(({ kind, from }) => (kind === wanted && from ? [from] : [])).sort()[0]
 
+/** Which of the days that are shown can still move. */
+export const looseOf = (shown: readonly EventRow[]): string[] => [...new Set(shown.flatMap(({ loose }) => loose ?? []))]
+
 /** What a reader has to know of the rows that are shown: how they are dated, and what is not among them. `own` on the page of the bank or the indicator itself, and for a list that does not promise every kind. */
 export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
   const { of, meetings, more, on } = events
-  const has = (kind: EventKind) => shown.some((row) => row.kind === kind), named = (pick: (one: EventsOf) => boolean) => of.flatMap((one) => (one.name && pick(one) ? [one.name] : []))
+  const has = (kind: EventKind) => shown.some((row) => row.kind === kind), named = (pick: (one: EventsOf) => boolean) => of.flatMap((one) => (one.called && pick(one) ? [one.called] : []))
   const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
   // What is to come has no figure to miss: only a past day of the report does.
   const lacks = (name: string | null) => shown.some((row) => row.name === name && row.figure && 'unread' in row.figure)
   const decided = shown.flatMap((row) => row.decided ?? []), rates = [...new Set(decided.flatMap(({ rate }) => rate ?? []))], silentVotes = shown.some(({ kind, due }) => kind === 'meeting' && !due) && meetings.some(({ due, votesMissing }) => !due && votesMissing === 'not_published')
   return [
+    ...looseOf(shown),
     ...(rates.length ? [`At a meeting, the rate shown is the ${rates.join(' and the ')}${decided.some(({ rate }) => rate === null) ? ', where no other is named' : ''}.`] : []),
     ...(decided.length ? ['What each meeting did to the rate is our calculation.'] : []),
-    ...(silentVotes ? of.flatMap(({ kind, name }) => (kind === 'meeting' && name ? [`${name} does not publish its votes.`] : [])) : []),
+    ...(silentVotes ? of.flatMap(({ kind, called }) => (kind === 'meeting' && called ? [`${called[0].toUpperCase()}${called.slice(1)} does not publish its votes.`] : [])) : []),
     ...(has('rate_change') ? [haveMeetings(events) ? ALONE : RATE_DAYS] : []),
     // It is said of all that the source ever sent, whichever days are shown: a gap can be older than any of them.
     ...(silent.length ? [`The whole history of ${listed(silent)} has gaps of more than a month in its source: a change may be missing.`] : []),

@@ -61,17 +61,29 @@ function votesOf({ votes, votesMissing, against, namesMissing }: Meeting): Event
 }
 
 /**
+ * The days of a bank that can still move, where they are all of those after the last sure one: what is said of them together, under
+ * the list. A day alone, or one among sure ones, says it on its row.
+ */
+export function looseFrom(meetings: readonly Meeting[], { bank, own }: { bank: string; own: boolean }): { dates: ReadonlySet<InstrumentDate>; words: string } | null {
+  const sure = meetings.filter(({ state }) => state === 'held' || state === 'scheduled').map(({ date }) => date).sort().at(-1)
+  const dates = meetings.flatMap(({ state, date }) => (state === 'tentative' && (!sure || date > sure) ? [date] : []))
+  if (dates.length < 2) return null
+  const whose = own ? 'The days' : `${bank} meetings`
+  return { dates: new Set(dates), words: `${whose}${sure ? ` after ${formatInstrumentDate(sure)}` : ''} may still move.` }
+}
+
+/**
  * A meeting as a row of a list: of its bank's own (`own`), or under the name of the bank on another page. `followed` is the rate
  * whose changes the lists follow: a figure of any other is named on its row.
  */
-export function meetingRow(meeting: Meeting, { bank, own, href, key, followed }: { bank: string; own: boolean; href: string | null; key: string; followed: string | null }): EventRow {
+export function meetingRow(meeting: Meeting, { bank, own, href, key, followed, loose }: { bank: string; own: boolean; href: string | null; key: string; followed: string | null; /** From `looseFrom`: said once for the list. */ loose?: string }): EventRow {
   const { date, state, due, unscheduled, clock, outcome, outcomeMissing } = meeting, off = state === 'cancelled', mixed = outcome?.did === 'mixed'
   const main = outcome?.rates[0], others = outcome?.rates.slice(1) ?? [], other = main && (main.rate !== followed || mixed) ? main.rate : null
   const did = !outcome ? null : mixed || !own ? DID[mixed ? wayOf(main!) : outcome.did] : null
   const facts = [
     // Named first where it is one of two: which rate went which way.
     other && mixed ? `${other} ${did!.toLowerCase()}` : did, other && !mixed ? other : null, main?.inForce ? `in force ${formatInstrumentDate(main.inForce)}` : null,
-    unscheduled ? 'unscheduled' : null, off ? 'called off' : null, state === 'tentative' ? 'day may still move' : null,
+    unscheduled ? 'unscheduled' : null, off ? 'called off' : null, state === 'tentative' && !loose ? 'day may still move' : null,
   ].filter((fact) => fact !== null).join(', ')
   return {
     // The hour of a meeting that has been says nothing.
@@ -79,6 +91,7 @@ export function meetingRow(meeting: Meeting, { bank, own, href, key, followed }:
     name: own ? outcome ? DID[outcome.did] : 'Meeting' : `${bank} meeting`, note: facts ? `${facts[0].toUpperCase()}${facts.slice(1)}` : null,
     figure: main ? { text: level(main.after), small: main.inForce ? `from\u00a0${level(main.before)}` : null } : due || off || !outcomeMissing ? null : NO_OUTCOME[outcomeMissing],
     ...(off ? { none: 'No decision' } : {}),
+    ...(loose ? { loose } : {}),
     ...(outcome ? { decided: { rate: other ? null : main!.rate, inForce: outcome.rates.flatMap(({ inForce }) => inForce ?? []) } } : {}),
     ...(others.length ? { also: others.map((one) => `${one.rate} ${DID[wayOf(one)].toLowerCase()} to ${level(one.after)} from ${level(one.before)}${one.inForce && one.inForce !== main?.inForce ? `, in force ${formatInstrumentDate(one.inForce)}` : ''}`) } : {}),
     ...(own && !due && !off ? { votes: votesOf(meeting) } : {}),
@@ -124,3 +137,6 @@ export function lineSince(line: readonly SeriesPoint[], date: InstrumentDate): S
   const opens = line.filter((point) => point.date <= date).at(-1)
   return [...(opens ? [{ date, value: opens.value }] : []), ...line.filter((point) => point.date > date)]
 }
+
+/** A bank inside a sentence. A name that describes it in English takes the article, one in another language or that starts as a proper name does not. */
+export const bankCalled = (name: string): string => (/ of |(National|Central|Reserve) Bank$|Authority$|^Federal Reserve$/.test(name) ? `the ${name}` : name)

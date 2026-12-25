@@ -40,7 +40,7 @@ export function Block({ title, room, events, here = null, waiting, children, ...
 }
 
 export const asOf = ({ on }: InstrumentEvents) => (on ? `As of ${formatInstrumentDate(on)}` : undefined)
-const Notes = ({ of }: { of: readonly string[] }) => (of.length ? <p className={styles.notes}>{of.join(' ')}</p> : null)
+export const Notes = ({ of }: { of: readonly string[] }) => (of.length ? <p className={styles.notes}>{of.join(' ')}</p> : null)
 /** A list with its notes, or the one line that stands in its place. */
 export function Listed({ events, rows, name, none, label, own, ...list }: { events: InstrumentEvents; rows: readonly EventRow[]; name: string; none: string; label: string; own?: boolean } & Pick<Parameters<typeof EventList>[0], 'heads' | 'first' | 'wide'>) {
   return rows.length ? <><EventList label={label} rows={rows} cut={events.more} {...list} /><Notes of={notesOf(events, rows, { own })} /></> : <p className={styles.none}>{nothingWords(events, name, none)}</p>
