@@ -24,12 +24,23 @@ import { dayOrNull, readResolvedDataset, reasons, type ResolvedDataset } from '.
 export const MEMBERS_TODAY = "Today's members only"
 export const MEMBERS_TODAY_LIMIT = Object.freeze({ id: 'current_members', text: "Today's members only. Stocks that left or were delisted are missing." })
 
-/** Closed reasons a ticker is left out, with their words; a newer word is shown as served. */
-export const DROPPED_REASON: Readonly<Record<string, string>> = {
+/** The reasons a ticker is left out, with their words: the closed list of the contract (`Dropped`). */
+export const DROPPED_REASON = {
   not_in_dataset: 'Not in the research data',
   over_cap: 'Outside the largest by market value',
+  market_cap_unknown: 'Market value not known',
+  over_cap_by_total_assets: 'Outside the largest by total assets',
+  total_assets_unknown: 'Total assets not known',
+  not_a_company: 'A fund, with no market value',
+  unclassified: 'Not yet known as a company or a fund',
+  other_market: 'Not priced in US dollars',
+  market_unknown: 'Price currency not known',
   thin_history: 'Too little price history',
-}
+} as const satisfies Readonly<Record<string, string>>
+
+export type DroppedReason = keyof typeof DROPPED_REASON
+
+const isDroppedReason = (reason: string): reason is DroppedReason => Object.hasOwn(DROPPED_REASON, reason)
 
 /** The research dataset the tickers were checked against (`dataset.ts`; the capabilities serve the same shape). */
 export { readResolvedDataset, type ResolvedDataset }
@@ -155,9 +166,9 @@ export function parseUniverseResolution(body: unknown, rule: UniverseRule): Univ
   }
 }
 
-/** The words for a dropped ticker's reason. */
+/** The words for a dropped ticker's reason; one this site does not know never shows its code. */
 export function droppedReasonText(reason: string): string {
-  return DROPPED_REASON[reason] ?? reason.replace(/_/g, ' ')
+  return isDroppedReason(reason) ? DROPPED_REASON[reason] : 'Another reason'
 }
 
 /** The limit finance-backend serves with a rule list made for one test (a request with `draft`). */
