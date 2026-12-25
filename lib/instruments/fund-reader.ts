@@ -2,10 +2,11 @@ import 'server-only'
 import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapMember } from './charts'
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
-import type { Factor, FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
+import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
 import { count, day, each, flag, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
+import { linksIn } from './links-reader'
 import { moneyWords } from './money-words'
 import type { StudyMeasure } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity } from './view'
@@ -615,14 +616,6 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
   }
 }
 
-/** What each fund that others are measured against stands for. One that is not here has its own name. */
-const STANDS_FOR: Readonly<Record<string, string>> = {
-  SPY: 'Large US companies', IWM: 'Smaller US companies', VGK: 'European companies', EWJ: 'Japanese companies', MCHI: 'Chinese companies',
-  TLT: 'Long US government bonds', AGG: 'US bonds', DBC: 'Commodities',
-}
-const WINDOW = { '1Y': '1 year', '3Y': '3 years', '10Y': '10 years' } as const
-const WEEKLY = { kind: 'percent' } as const
-const same = (rows: number): Read<number[]> => (value, where) => { const read = each(number)(value, where); return read.length === rows ? read : refuse(where) }
 /** "to Dec 23": how far a year that is still running goes. */
 const toDay = (date: string) => `to ${formatInstrumentDate(date).replace(/, \d{4}$/, '')}`
 
@@ -631,19 +624,7 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
   const raw = object(payload, 'answer')
   own(raw.instrument, symbol)
   const traded = orNull(words)(raw.traded, 'traded'), counted = orNull(words)(raw.currency, 'currency') ?? traded
-  const factors = each((value, where): Factor => {
-    const one = object(value, where), fund = head(one.instrument, `${where}.instrument`), name = STANDS_FOR[fund.id] ?? fund.name ?? fund.id
-    const windows = each((item, at) => { const window = object(item, at); return { key: oneOf('1Y', '3Y', '10Y')(window.key, `${at}.key`), tie: number(window.tie, `${at}.tie`), weeks: count(window.weeks, `${at}.weeks`) } })(one.windows, `${where}.windows`)
-    const line = each((item, at) => { const point = object(item, at); return { date: day(point.date, `${at}.date`), value: number(point.tie, `${at}.tie`), low: number(point.low, `${at}.low`), high: number(point.high, `${at}.high`) } })(one.through, `${where}.through`)
-    const weeks = object(one.weeks, `${where}.weeks`), dates = each(day)(weeks.dates, `${where}.weeks.dates`), moves = same(dates.length)
-    if (!windows.length || windows.some((window) => window.weeks > dates.length)) refuse(`${where}.windows`)
-    return {
-      key: fund.id, code: fund.id, name, href: instrumentHref('fund', fund.id), axis: { label: name, unit: WEEKLY, signed: true },
-      link: Object.fromEntries(windows.map(({ key, ...window }) => [key, window])),
-      weeks: { dates, own: moves(weeks.own, `${where}.weeks.own`), other: moves(weeks.other, `${where}.weeks.other`) },
-      through: { series: { key: fund.id, label: 'Correlation', points: line.map(({ date, value }) => ({ date, value })) }, range: line.map(({ date, low, high }) => ({ date, low, high })) },
-    }
-  })(raw.others, 'others')
+  const link = linksIn(raw.others, symbol.toUpperCase())
   const effects = each((value, where) => {
     const one = object(value, where), code = words(one.currency, `${where}.currency`)
     let open: { year: number; to: string } | null = null
@@ -654,10 +635,9 @@ export function readMoves(payload: unknown, symbol: string): FundMoves & { /** I
     })(one.years, `${where}.years`)
     return { key: code, label: `In ${code}`, totalLabel: `Return in ${moneyWords(code)}, with payouts`, columns, open: open as { year: number; to: string } | null }
   })(raw.effects, 'effects')
-  const windows = Object.entries(WINDOW).map(([key, label]) => ({ key, label })).filter(({ key }) => factors.some((factor) => factor.link[key]))
   return {
     missing: orNull(words)(raw.missing, 'missing') !== null,
-    link: factors.length ? { ownAxis: { label: symbol.toUpperCase(), unit: WEEKLY, signed: true }, windows, factors, basis: basisIn(counted) } : null,
+    link: link && { ...link, basis: basisIn(counted) },
     currency: traded && effects.length ? { series: [{ key: 'own', name: `In ${moneyWords(traded)}` }, { key: 'rate', name: 'Exchange rate' }], open: effects.find((effect) => effect.open)?.open ?? null, views: effects.map(({ key, label, totalLabel, columns }) => ({ key, label, totalLabel, columns })) } : null,
   }
 }

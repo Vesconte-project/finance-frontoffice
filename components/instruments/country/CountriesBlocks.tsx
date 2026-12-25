@@ -1,16 +1,25 @@
 'use client'
 
-import { useOptimistic, useTransition, type ReactNode } from 'react'
+import { useOptimistic, useState, useTransition, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
+import ChangesTables, { ChangesGroup, ChangesNames } from '@/components/instruments/ChangesTables'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
-import CountryTable from '@/components/instruments/country/CountryTable'
+import CountryMap from '@/components/instruments/country/CountryMap'
+import CountryTable, { SetChoice } from '@/components/instruments/country/CountryTable'
 import styles from '@/components/instruments/country/Country.module.css'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import { buttonClass } from '@/components/ui/Button'
+import StatePrompt from '@/components/ui/StatePrompt'
+import { everyOption } from '@/lib/choice'
 import type { Answer } from '@/lib/instruments/answer'
-import { countriesHref, FIGURES, FIGURE_KEYS, REAL_SETS, type CountriesAsked, type CountriesPair, type CountriesTable, type FigureKey, type RealSet } from '@/lib/instruments/countries'
-import { COUNTRY_SETS, type CountrySet } from '@/lib/instruments/country'
+import { countriesHref, COUNTRIES_MONEY, FIGURES, FIGURE_KEYS, type CountriesAsked, type CountriesMarket, type CountriesPair, type CountriesTable, type FigureKey } from '@/lib/instruments/countries'
+import type { CountrySet } from '@/lib/instruments/country'
+import { placeOf, REGIONS } from '@/lib/instruments/country-places'
+import { formatInstrumentDate, listed } from '@/lib/instruments/format'
+import { moneyWords } from '@/lib/instruments/money-words'
 
 /** The blocks of the page of all countries that have figures. What each asks for is in the address, and is asked of the server; the one drawn stays until it comes. */
 
@@ -51,18 +60,66 @@ export function PairBlock({ pair, page, first, waiting }: At & { pair: Promise<A
   )
 }
 
-/** The columns whose figures nobody answers yet. */
-const WAITS = Object.fromEntries(COUNTRY_SETS.filter((set) => !(REAL_SETS as readonly CountrySet[]).includes(set)).map((set) => [set, 'Being built']))
-export function TableBlock({ table, asked, page, waiting }: Omit<At, 'first'> & { table: Promise<Answer<CountriesTable | null>>; asked: CountriesAsked }) {
-  const [{ set }, busy, ask] = useAsked(asked)
+type Market = Promise<Answer<CountriesMarket | null>>
+
+/** The reader's money has no rate to any market's. */
+function NoRate({ money, asked }: { money: string; asked: CountriesAsked }) {
+  const params = useSearchParams()
+  return <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={countriesHref({ ...asked, money: COUNTRIES_MONEY }, params?.toString())} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="countries_in_dollars">{copy.primary}</Link>} />
+}
+
+/** Every market on the map, coloured by its change. One the map has no place for is named under it. */
+export function MapBlock({ market, asked, page, waiting }: Omit<At, 'first'> & { market: Market; asked: CountriesAsked }) {
+  const title = 'Countries by market'
   return (
-    <Answered answer={table} name="All countries" ticker="Countries" page={page} limit="instrument" minHeight="40rem">
-      {(view) => (view ? (
+    <Answered answer={market} name={title} ticker="Countries" page={page} limit="instrument" minHeight="var(--map-height)" around={(inside) => <div className={styles.mapRoom}>{inside}</div>}>
+      {(came) => (!came ? waiting : came.missing ? <InstrumentPanel title={title}><NoRate money={came.money} asked={asked} /></InstrumentPanel> : (
         <>
-          <CountryTable view={view} set={set} onSet={(next) => ask({ set: next as RealSet })} waits={WAITS} busy={busy} />
-          <ul className={styles.counts} aria-label="Ways of counting">{view.counts.map((said) => <li key={said}>{said}</li>)}</ul>
+          <CountryMap view={came.map} title={title} opens="1Y" marks="With dividends" />
+          {came.map.unplaced.length ? <p className={styles.counts}>Not on the map: {listed(came.map.unplaced.map(({ name }) => name))}</p> : null}
         </>
-      ) : waiting)}
+      ))}
+    </Answered>
+  )
+}
+
+const inRegion = (region: string) => ({ key }: { key: string }) => region === 'All' || placeOf(key)?.region === region
+/** The same tables as the page of an index, for countries, and by name those without an index. */
+function MarketTables({ view, asked, choice }: { view: CountriesMarket; asked: CountriesAsked; choice: ReactNode }) {
+  const [region, setRegion] = useState('All'), here = inRegion(region)
+  const groups = view.groups.map((group) => ({ ...group, rows: group.rows.filter(here) })).filter(({ rows }) => rows.length), none = view.none.filter(here)
+  return (
+    <InstrumentPanel note={view.missing ? undefined : `Changes in ${moneyWords(view.money)}, to ${formatInstrumentDate(view.date!)}.`}>
+      <ChoiceRow>
+        {choice}
+        {view.missing ? null : <ChoiceControl listed label="Region" options={everyOption(REGIONS)} value={region} onChange={setRegion} />}
+      </ChoiceRow>
+      {view.missing ? <NoRate money={view.money} asked={asked} /> : (
+        <div>
+          <ChangesTables title="Stock markets" item="Country" periods={view.periods} groups={groups} />
+          {none.length ? <ChangesGroup title="No market figures"><ChangesNames rows={none} /></ChangesGroup> : null}
+        </div>
+      )}
+    </InstrumentPanel>
+  )
+}
+
+export function TableBlock({ table, asked, page, first, waiting }: At & { table: Promise<Answer<CountriesTable | CountriesMarket | null>>; asked: CountriesAsked }) {
+  const [{ set }, busy, ask] = useAsked(asked), choose = (next: CountrySet) => ask({ set: next })
+  return (
+    <Answered answer={table} name="All countries" ticker="Countries" page={page} first={first} limit="instrument" minHeight="40rem">
+      {(view) => {
+        const choice = <SetChoice set={set} onSet={choose} />
+        // The other columns stay one press away from one that nobody answers yet.
+        if (!view) return asked.set === 'Market' ? <><ChoiceRow>{choice}</ChoiceRow>{waiting}</> : waiting
+        if (view.set === 'Market') return <div className={styles.set} aria-busy={busy || undefined}><MarketTables view={view} asked={asked} choice={choice} /></div>
+        return (
+          <>
+            <CountryTable view={view} set={set} onSet={choose} busy={busy} />
+            <ul className={styles.counts} aria-label="Ways of counting">{view.counts.map((said) => <li key={said}>{said}</li>)}</ul>
+          </>
+        )
+      }}
     </Answered>
   )
 }

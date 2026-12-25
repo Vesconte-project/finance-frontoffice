@@ -1,5 +1,6 @@
 import 'server-only'
 import { day, each, headOf, maybe, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
+import { readCountryMarket } from './country-market-reader'
 import { FIGURES, FIGURE_KEYS, figuresOf, isFigure, SECTORS, type CountriesPair, type CountriesTable, type CountryLatest, type CountryLink, type CountryLinks, type CountrySectors, type CountryStudy, type FigureKey, type RealSet } from './countries'
 import type { CountryRow } from './country'
 import { formatInstrumentDate } from './format'
@@ -61,14 +62,18 @@ const asRate = (change: InstrumentChange): InstrumentChange => ({ ...change, dec
 /** Past this many times its first value, a line on an even scale is flat for most of its years. */
 const MANY_TIMES = 10
 
+const MARKET = 'market'
 export function readCountryStudy(payload: unknown, id: string): CountryStudy | null {
   const { raw, name } = headOf(payload, id, 'country')
   const lines = each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines')
-  for (const line of lines) if (!isFigure(line)) console.error('[country]', `A figure without words here is left out: ${line}`)
-  const known = lines.filter(isFigure), asked = maybe(oneOf(...FIGURE_KEYS))(raw.line, 'line'), drawn = each(object)(raw.series, 'series')
+  // The stock market has a chapter of its own, and is no figure of the economy.
+  for (const line of lines) if (!isFigure(line) && line !== MARKET) console.error('[country]', `A figure without words here is left out: ${line}`)
+  const known = lines.filter(isFigure), opens = raw.line === MARKET ? readCountryMarket(payload, id, null) : null
+  if (opens) return { name, lines: known, figure: null, title: 'Economy', line: [opens.follows?.name, opens.basis].filter(Boolean).join(', ') || INSTRUMENT_KINDS.country.label, counts: '', value: opens.value, change: opens.change, view: null, sources: [], opens }
+  const asked = maybe(oneOf(...FIGURE_KEYS))(raw.line, 'line'), drawn = each(object)(raw.series, 'series')
   if (!drawn.length) {
     oneOf('no_source')(raw.missing, 'missing')
-    return { name, lines: known, figure: asked, title: asked ? titleOf(asked) : 'Economy', line: INSTRUMENT_KINDS.country.label, counts: '', value: null, change: null, view: null, sources: [] }
+    return { name, lines: known, figure: asked, title: asked ? titleOf(asked) : 'Economy', line: INSTRUMENT_KINDS.country.label, counts: '', value: null, change: null, view: null, sources: [], opens: null }
   }
   if (!asked || drawn.length > 1) return refuse('series')
   const [one] = drawn, said = object(raw.value, 'value'), every = everyOf(raw, 'answer'), rate = asked === 'policy_rate', unit = unitIn(asked, raw.unit, 'unit')
@@ -97,7 +102,7 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
     value: { value: number(said.value, 'value.value'), unit, lead: FIGURES[asked].label, dateLabel: rate ? 'As of' : 'Latest', date: periodOf(day(said.date, 'value.date'), every, 'value.date') },
     change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `on ${formatInstrumentDate(to)}` : `since ${written(from, where)}`))))(raw.change, 'change'),
     view: { series: [{ key, label: FIGURES[asked].label, points: list, ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }], unit, ranges, measures: [], gaps },
-    sources: sourcesIn(raw.sources, NAMES),
+    sources: sourcesIn(raw.sources, NAMES), opens: null,
   }
 }
 const titleOf = (figure: FigureKey) => FIGURES[figure].title ?? FIGURES[figure].label
@@ -217,7 +222,7 @@ export function readCountryLinks(payload: unknown, id: string): CountryLinks {
   const { raw } = headOf(payload, id, id.startsWith('macro:') ? 'macro' : 'country')
   return { links: each((item, where): CountryLink => {
     const link = object(item, where), relation = words(link.relation, `${where}.relation`), basis = oneOf('same_series', 'same_place', 'same_currency')(link.basis, `${where}.basis`), since = orNull(day)(link.date, `${where}.date`), code = maybe(words)(link.currency, `${where}.currency`)
-    const reason = relation === 'central_bank_policy_rate' ? 'Sets the policy rate' : relation === 'currency' ? 'Money of the country' : relation === 'government_bond_yield' ? 'Bonds of the country' : relation === 'unemployment_rate' ? 'Monthly unemployment rate' : TIES[basis]
+    const reason = relation === 'central_bank_policy_rate' ? 'Sets the policy rate' : relation === 'currency' ? 'Money of the country' : relation === 'government_bond_yield' ? 'Bonds of the country' : relation === 'unemployment_rate' ? 'Monthly unemployment rate' : relation === 'share_index' ? 'Its stock market' : TIES[basis]
     const dated = since ? `${reason}, since ${formatInstrumentDate(since)}` : reason
     if (link.instrument === null) return { key: code ?? refuse(where), kind: INSTRUMENT_KINDS.currency.label, name: opening(oneOfMoney(code ?? refuse(where))), href: null, reason: dated }
     const head = object(link.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`), kind = oneOf(...Object.keys(INSTRUMENT_KINDS).filter((one) => one !== 'company') as PageKind[])(head.kind, `${where}.instrument.kind`)

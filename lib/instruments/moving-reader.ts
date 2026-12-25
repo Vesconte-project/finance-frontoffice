@@ -45,7 +45,7 @@ export function changeOf(value: unknown, where: string, period: (from: Instrumen
 
 /* ---------- /study ---------- */
 
-type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit'>
+type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit' | 'doubt'>
 /** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
 export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
@@ -143,15 +143,15 @@ export function changesIn(raw: Raw, kind: InstrumentKind) {
 export const lineOf = orNull((value, where) => each(number)(object(value, where).values, `${where}.values`))
 
 /** The others of its kind around it, by how closely each moved with it. One without a tie says why. */
-export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...counting }: Counting & { kind: PageKind; group: string; shortOf?: (id: string) => string | undefined; /** What its line under the wheel says of its change. */ said?: (change: InstrumentChange) => string | null }) {
+export function peersIn(raw: Raw, own: Raw, { kind, group, shortOf, said, ...counting }: Counting & { kind: PageKind; group: string | ((id: string) => string); shortOf?: (id: string) => string | undefined; /** What its line under the wheel says of its change. */ said?: (change: InstrumentChange, peer: Raw, where: string) => string | null }) {
   const until = orNull((sent, where) => day(object(sent, where).to, `${where}.to`))(own.change, 'own.change')
   return each((item, where) => {
     const peer = object(item, where), head = object(peer.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`), name = words(head.name, `${where}.instrument.name`)
     oneOf(kind)(head.kind, `${where}.instrument.kind`)
     const tie = orNull(number)(peer.tie, `${where}.tie`), why = maybe(oneOf('held', 'own_held', 'few_weeks'))(peer.noTie, `${where}.noTie`), weeks = count(peer.weeks, `${where}.weeks`)
-    const change = orNull((sent, at) => changeOf(sent, at, () => 'in 12 months', counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change)
+    const change = orNull((sent, at) => changeOf(sent, at, () => 'in 12 months', counting))(peer.change, `${where}.change`), line = lineOf(peer.line, `${where}.line`), says = change && said?.(change.change, peer, where)
     const connection: Connection | null = tie === null ? null : {
-      key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, href: hrefOf(kind, key), group, tie, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
+      key, kind, name, short: shortOf ? shortOf(key) ?? name : undefined, href: hrefOf(kind, key), group: typeof group === 'string' ? group : group(key), tie, ...(line ? { mini: line } : {}), ...(change ? { change: change.change } : {}),
       basis: [`${weeks} weeks`, ...(says ? [says] : []), ...(change && until && change.to !== until ? [`to ${formatInstrumentDate(change.to)}`] : []), ...(change?.by ? [counting.naming(change.by)] : [])].join(', '),
     }
     return { name, why, connection }

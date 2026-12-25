@@ -162,7 +162,7 @@ test('what a country is tied to says why, and one without a page is a name', () 
 test('the table has every country, each figure with its period, and what is missing is missing', () => {
   const economy = table('Economy')
   assert.deepEqual(economy.measures.map(({ head }) => head), ['Output, 2025', 'Growth, 2025', 'Inflation, Nov 2026', 'Unemployment, 2025', 'Population, 2025'])
-  assert.equal(economy.rows.length, 21)
+  assert.equal(economy.rows.length, 27)
   const [north, south] = ['qa-north', 'qa-south'].map((slug) => economy.rows.find(({ key }) => key === slug)!)
   assert.deepEqual([north.href, north.values.growth, north.dates!.growth], ['/countries/qa-north', last(countryPoints('qa-north', 'growth')).value, undefined])
   assert.deepEqual([south.values.unemployment, south.dates!.inflation], [null, '2025-Q3'])
@@ -238,15 +238,15 @@ test('a row counted in a way without words here is left out and logged, and the 
 })
 
 test('the address says which columns and measures, and anything else opens as the page does', () => {
-  assert.deepEqual(countriesAsked({}), { set: 'Economy', x: 'government_debt', y: 'household_debt' })
-  assert.deepEqual(countriesAsked({ columns: 'debt', x: 'growth', y: 'output' }), { set: 'Debt', x: 'growth', y: 'output' })
-  assert.deepEqual(countriesAsked({ columns: 'market', x: 'nope', y: ['growth', 'output'] }), { set: 'Economy', x: 'government_debt', y: 'growth' })
+  assert.deepEqual(countriesAsked({}), { set: 'Economy', x: 'government_debt', y: 'household_debt', money: 'USD' })
+  assert.deepEqual(countriesAsked({ columns: 'debt', x: 'growth', y: 'output' }), { set: 'Debt', x: 'growth', y: 'output', money: 'USD' })
+  assert.deepEqual(countriesAsked({ columns: 'market', x: 'nope', y: ['growth', 'output'] }), { set: 'Market', x: 'government_debt', y: 'growth', money: 'USD' })
   // One measure against itself says nothing.
-  assert.deepEqual(countriesAsked({ x: 'household_debt' }), { set: 'Economy', x: 'household_debt', y: 'government_debt' })
-  assert.deepEqual(countriesAsked({ x: 'growth', y: 'growth' }), { set: 'Economy', x: 'growth', y: 'household_debt' })
+  assert.deepEqual(countriesAsked({ x: 'household_debt' }), { set: 'Economy', x: 'household_debt', y: 'government_debt', money: 'USD' })
+  assert.deepEqual(countriesAsked({ x: 'growth', y: 'growth' }), { set: 'Economy', x: 'growth', y: 'household_debt', money: 'USD' })
   // Written, it keeps the countries compared, and leaves out what the page opens on.
   assert.equal(countriesHref(countriesAsked({})), '/countries')
-  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt' }, 'with=qa-north.qa-south&columns=rates&x=services'), '/countries?with=qa-north.qa-south&columns=debt&x=growth')
+  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt', money: 'USD' }, 'with=qa-north.qa-south&columns=rates&x=services'), '/countries?with=qa-north.qa-south&columns=debt&x=growth')
 })
 
 /* ---------- Asked ---------- */
@@ -302,22 +302,27 @@ test('the page of all countries asks for one set of columns at a time', async ()
   assert.deepEqual(asked.filter((path) => path !== '/v1/instruments/index').map((path) => decodeURIComponent(path)), ['/v1/instruments/values?kind=country&figures=policy_rate,house_prices,debt_service&every=year&from=2000-01-01', `/v1/instruments/values?kind=country&figures=growth,inflation&every=year&from=${new Date().getUTCFullYear() - 11}-01-01`])
 })
 
-test('until the backend lists countries, the page of all of them waits, whatever it answers, and ours keep theirs', async () => {
+test('until the backend lists countries, the page of all of them waits, and one that failed says so', async () => {
   const none = (path: string) => (path === '/v1/instruments/index' ? Response.json({ items: [] }) : new Response('{"detail":"no such kind"}', { status: path.endsWith('/values') ? 422 : 404 }))
   backend(none)
-  assert.equal(await hasCountries('Economy'), false)
+  assert.equal(await hasCountries(), false)
   assert.deepEqual(asked, ['/v1/instruments/index'], 'nothing else is asked')
   assert.equal(await findCountry('portugal'), null)
-  // Nothing answers at all.
+  // The list did not come, and the question is one it does not know.
+  backend((path) => new Response('{}', { status: path === '/v1/instruments/index' ? 500 : 422 }))
+  assert.equal(await hasCountries(), false)
+  // Nothing answers at all: nobody can say that there is nothing, so each block says that it did not load, and so does a page of ours.
   backend(() => new Response('{}', { status: 500 }))
-  assert.equal(await hasCountries('Economy'), false)
-  assert.equal(await findCountry('japan'), null)
+  assert.equal(await hasCountries(), true)
+  assert.equal((await countriesTable('Economy')).state, 'failed')
+  assert.equal((await countriesPair('growth', 'inflation')).state, 'failed')
+  await assert.rejects(findCountry('japan'))
   await assert.rejects(findCountry('qa-north'), 'one that is not ours cannot be denied')
   backend()
-  assert.equal(await hasCountries('Economy'), true)
+  assert.equal(await hasCountries(), true)
   // The list alone did not come: the figures are there all the same.
   backend((path) => (path === '/v1/instruments/index' ? new Response('{}', { status: 500 }) : null))
-  assert.equal(await hasCountries('Economy'), true)
+  assert.equal(await hasCountries(), true)
 })
 
 test('a set or a pair that no country has is none, never an empty table', () => {

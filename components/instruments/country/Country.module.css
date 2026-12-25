@@ -425,6 +425,18 @@ a.changeItem:focus-visible {
   stroke-width: 1;
 }
 
+/* Its colour counts what the others' does not. */
+.bubble[data-marked] circle,
+.key i[data-marked] {
+  stroke-dasharray: 4 3;
+  border-style: dashed;
+}
+
+.bubble[data-marked] circle {
+  stroke: var(--text);
+  stroke-width: 1.75;
+}
+
 .bubble[data-on] circle,
 .bubble:focus-visible circle {
   stroke: var(--text);
@@ -564,6 +576,23 @@ a.changeItem:focus-visible {
   font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
   font-weight: 500;
   line-height: 1.1;
+}
+
+/* The room of the whole map while it is on its way: the frame below, its choices, its key and its notes. */
+.mapRoom {
+  --map-height: calc(clamp(28rem, 14rem + 30vw, 38rem) + 18rem);
+}
+
+@media (max-width: 767.98px) {
+  .mapRoom {
+    --map-height: 59rem;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .mapRoom {
+    --map-height: 63rem;
+  }
 }
 
 .mapFrame {

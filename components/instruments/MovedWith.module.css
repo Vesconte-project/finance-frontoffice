@@ -55,6 +55,13 @@
   font-size: 0.8125rem;
 }
 
+/* As high as the weeks and what is written around them. */
+.coming {
+  display: grid;
+  min-height: 27rem;
+  place-items: center;
+}
+
 /* A name is as easy to press as a button. */
 @media (pointer: coarse) {
   .head h3 a {

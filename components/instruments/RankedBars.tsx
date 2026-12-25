@@ -16,7 +16,8 @@ import styles from './RankedBars.module.css'
  * A `rest` row ("Everything else") is written as a value with no bar: it is often larger than
  * every row above it, and would flatten them.
  *
- * A phone opens on five rows; the rest and the chosen one are always drawn.
+ * A phone opens on five rows; the rest and the chosen one are always drawn. `wide` opens a wide
+ * screen on that many too, for a list that can run to dozens.
  *
  * Bars share one scale from zero. `max` fixes it, for two lists read together.
  *
@@ -48,6 +49,7 @@ export default function RankedBars({
   flows = false,
   ends,
   bothEnds = false,
+  wide,
 }: {
   rows: readonly RankedRow[]
   unit: InstrumentUnit
@@ -65,6 +67,7 @@ export default function RankedBars({
   ends?: readonly [left: string, right: string]
   /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
   bothEnds?: boolean
+  wide?: number
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
@@ -72,7 +75,7 @@ export default function RankedBars({
   const span = high - low || 1
   const zero = (-low / span) * 100
   const named = rows.filter((row) => !row.rest)
-  const late = lateRows(named.length, { bothEnds, keep: (index) => named[index].key === selected })
+  const late = lateRows(named.length, { bothEnds, wide, keep: (index) => named[index].key === selected })
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
