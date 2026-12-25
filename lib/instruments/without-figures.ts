@@ -33,8 +33,6 @@ export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
   row('commodity', 'gold', 'Gold', null, ['XAU']),
   row('commodity', 'wheat', 'Wheat'),
   row('crypto', 'bitcoin', 'Bitcoin', 'BTC'),
-  row('central-bank', 'federal-reserve', 'Federal Reserve', null, ['Fed', 'FOMC', 'US interest rates']),
-  row('yields', 'united-states', 'US government bonds', null, ['US government yields', 'treasuries', '10 year', 'US 10-year Treasury yield']),
   row('credit', 'united-states', 'US corporate bonds', null, ['corporate debt', 'high yield']),
 ]
 
@@ -44,7 +42,7 @@ export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
  * block. This is what the code can read, never which pages are finished: tests/being-built.test.ts holds it to the files in
  * `components/instruments/pages/`.
  */
-export const KINDS_READ: readonly string[] = ['macro']
+export const KINDS_READ: readonly string[] = ['macro', 'yields', 'central-bank']
 const WAITING = Object.keys(BEING_BUILT).filter((kind) => !KINDS_READ.includes(kind))
 
 const idOf = (item: unknown) => (item as { id?: unknown } | null)?.id
