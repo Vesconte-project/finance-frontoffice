@@ -24,8 +24,8 @@ test('ids from earlier visits are cleared', () => {
 })
 
 test('the only outside analytics code is the session recorder behind the same switch', () => {
-  const files = ['app', 'components', 'lib'].flatMap((root) => readdirSync(root, { recursive: true, encoding: 'utf8' }).map((path) => join(root, path)))
-    .filter((path) => /\.tsx?$/.test(path))
+  const files = ['app', 'components', 'hooks', 'lib'].flatMap((root) => readdirSync(root, { recursive: true, encoding: 'utf8' }).map((path) => join(root, path)))
+    .filter((path) => /\.tsx?$/.test(path)).concat('instrumentation-client.ts')
   assert.deepEqual(files.filter((path) => /posthog|gtag\(|googletagmanager|@vercel\/(analytics|speed-insights)|plausible\.io/i.test(read(path))), ['components/analytics/OptionalSessionReplay.tsx'])
   assert.equal(files.filter((path) => /OptionalSessionReplay/.test(read(path)) && !path.endsWith('OptionalSessionReplay.tsx')).join(), 'app/layout.tsx')
 })

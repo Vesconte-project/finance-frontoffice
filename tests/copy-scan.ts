@@ -212,6 +212,45 @@ export function scanCopy(relativePath: string): FileCopy {
   return result
 }
 
+/**
+ * The words of a file as a reader meets them, for a rule about a few words in a row: what a tag, a
+ * template, a `+`, a condition, the fields of one object or the attributes of one element cut is put
+ * together again. Words that are shown only sometimes are read as if they always were.
+ */
+export function phrases(relativePath: string): Array<{ text: string; line: number }> {
+  const source = parse(relativePath)
+  const found: Array<{ text: string; line: number }> = []
+  /** The words of one expression, or null when it is not text written in place. */
+  const written = (node: TypeScript.Node): string | null => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+    if (ts.isTemplateExpression(node)) return node.head.text + node.templateSpans.map((span) => (written(span.expression) ?? 'X') + span.literal.text).join('')
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)) return written(node.expression)
+    if (ts.isJsxExpression(node)) return node.expression ? written(node.expression) ?? 'X' : ''
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      const [left, right] = [written(node.left), written(node.right)]
+      return left === null && right === null ? null : (left ?? 'X') + (right ?? 'X')
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) return written(node.right)
+    if (ts.isConditionalExpression(node)) {
+      const either = [written(node.whenTrue), written(node.whenFalse)].filter((text) => text !== null)
+      return either.length === 0 ? null : either.join(' ')
+    }
+    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) return ` ${line(node.children)} `
+    return ts.isJsxSelfClosingElement(node) ? ' ' : null
+  }
+  const line = (children: readonly TypeScript.JsxChild[]): string => children.map((child) => ts.isJsxText(child) ? child.text : written(child)).join('')
+  const visit = (node: TypeScript.Node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return
+    const text = ts.isObjectLiteralExpression(node) ? node.properties.flatMap((property) => ts.isPropertyAssignment(property) ? written(property.initializer) ?? [] : []).join(' ')
+      : ts.isJsxAttributes(node) ? node.properties.flatMap((property) => ts.isJsxAttribute(property) && !/^(className|style|id|key|href|src|data-)/.test(property.name.getText()) && property.initializer ? written(property.initializer) ?? [] : []).join(' ')
+        : written(node)
+    if (text?.trim()) found.push({ text: text.replace(/&(?:nbsp|#160|#xa0);|\s+/gi, ' ').trim(), line: lineOf(source, node) })
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return found
+}
+
 /** Words as a reader counts them: a placeholder or a number is one word. */
 export function words(text: string): string[] {
   return text

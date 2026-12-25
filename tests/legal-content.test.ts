@@ -3,11 +3,14 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
+import { OUTSIDE_HOSTS, companyAt } from '../e2e/fixtures/outside-hosts'
 import { LEGAL_TOKENS, readLegalEntity } from '../lib/legal/entity'
 import { researchDisclosure } from '../lib/legal/research'
 import {
   LEGAL_DOCUMENTS, fillLegalText, legalIsSearchable, legalPath, legalStrings, openLegalDocuments, printsIdentity, searchableLegalPaths, type LegalBody,
 } from '../lib/legal'
+import { visibleStrings, walk } from './copy-scan'
+import { numbersIn, passagesBySection, without } from './legal-numbers'
 
 // Made-up details: the real ones never appear in this repository.
 const OPERATOR = {
@@ -115,6 +118,68 @@ test('the Portuguese text matches the English one, section by section', () => {
   for (const { version, name } of published) assert.ok(version.pt, `${name} needs its Portuguese text`)
 })
 
+/** Words that hold a number in one language and rightly none in the other. Each one must still need its place here. */
+const IN_ONE_LANGUAGE: readonly { document: string; section: string; words: string; en: readonly string[]; pt: readonly string[]; why: string }[] = [
+  { document: 'cookies', section: 'what-we-do-not-use', words: 'Se um dia quisermos', en: [], pt: ['1 day'], why: 'it means “if we ever want to”' },
+  { document: 'disclosures', section: 'dates-and-updates', words: 'a ordem de um dia anterior', en: [], pt: ['1 day'], why: 'it means “the order of an earlier day”' },
+]
+
+/** Both texts say the same numbers in the same order, so that two periods that changed places are seen as well. */
+const sameNumbers = (en: string, pt: string, except: { en: readonly string[]; pt: readonly string[] } = { en: [], pt: [] }) =>
+  JSON.stringify(without(numbersIn(en, 'en'), except.en)) === JSON.stringify(without(numbersIn(pt, 'pt'), except.pt))
+
+test('each section says the same numbers in Portuguese and in English', () => {
+  const problems: string[] = []
+  const needed = new Set<(typeof IN_ONE_LANGUAGE)[number]>()
+  for (const { document, version, name } of versions) {
+    if (!version.pt) continue
+    const portuguese = new Map(passagesBySection(version.pt).map(({ id, passages }) => [id, passages]))
+    for (const { id, passages } of passagesBySection(version)) {
+      for (const [index, passage] of passages.entries()) {
+        const translation = portuguese.get(id)?.[index] ?? ''
+        if (sameNumbers(passage, translation)) continue
+        const exception = IN_ONE_LANGUAGE.find((entry) => entry.document === document.slug && entry.section === id
+          && (passage.includes(entry.words) || translation.includes(entry.words)) && sameNumbers(passage, translation, entry))
+        if (exception) needed.add(exception)
+        else problems.push(`${name}, section "${id}": “${passage.slice(0, 80)}…”\n  English:    ${numbersIn(passage, 'en').join(', ') || 'none'}\n  Portuguese: ${numbersIn(translation, 'pt').join(', ') || 'none'}`)
+      }
+    }
+  }
+  assert.equal(problems.length, 0, `\n${problems.join('\n')}\nCorrect the wrong text in lib/legal/documents/. If both are right, list the place in IN_ONE_LANGUAGE with the reason.`)
+  for (const entry of IN_ONE_LANGUAGE) assert.ok(needed.has(entry), `${entry.document}, section "${entry.section}" no longer needs its exception for “${entry.words}”`)
+})
+
+test('a number reads the same however each language writes it', () => {
+  const same: readonly (readonly [en: string, pt: string, numbers: readonly string[]])[] = [
+    ['within 15 working days, or 30 days', 'no prazo de 15 dias úteis, ou de 30 dias', ['15 working days', '30 days']],
+    ['within one month; two more months', 'no prazo de um mês; mais dois meses', ['1 month', '2 months']],
+    ['the two ways, all four and twenty-one others', 'as duas formas, as quatro e vinte e uma outras', ['2', '4', '21']],
+    ['up to €5,000, €3.99 a month', 'até 5000 €, 3,99 € por mês', ['5000 euros', '3.99 euros']],
+    ['5,000 euros and 1,250.50 euros', '5 000 € e 1.250,50 €', ['5000 euros', '1250.5 euros']],
+    ['€5,000, at least 30\u00a0days', '5\u202f000\u00a0€, pelo menos 30\u00a0dias', ['5000 euros', '30 days']],
+    ['23% or 6.5 per cent', '23 % ou 6,5 por cento', ['23%', '6.5%']],
+    ['1 January 2027, June 30, 2028 and March 2029', '1 de janeiro de 2027, 30 de junho de 2028 e março de 2029', ['2027-01-01', '2028-06-30', '2029-03']],
+    ['You must be 18 or over; aged 18 or over; under 18', '18 anos ou mais; 18 anos ou mais; menos de 18 anos', ['18 years', '18 years', '18 years']],
+    ['article 75(2)(w), article 4 of Directive (EU) 2019/790', 'artigo 75.º, n.º 2, alínea w), artigo 4.º da Diretiva (UE) 2019/790', ['article 75(2)(w)', 'article 4', '2019/790']],
+    ['Decree-Law 84/2021 and Directive 2011/83/EU', 'Decreto-Lei n.º 84/2021 e Diretiva 2011/83/UE', ['84/2021', '2011/83']],
+    ['at least once a year, once a quarter, 8 times in 10', 'pelo menos uma vez por ano, uma vez por trimestre, 8 vezes em cada 10', ['1 time a year', '1 time a quarter', '8 times', '10']],
+    ['at least one of them, half of the others', 'pelo menos uma delas, metade das outras', ['at least 1', 'half']],
+    ['“Higher than 480 of 600”', '«Higher than 480 of 600» (mais alto do que 480 de 600)', ['480', '600']],
+    // No numbers: an article, a pronoun, "once" for "as soon as", a rate, an address and a name in code.
+    ['only once you accept; each one; an hour or a day; [link](/a#30) `v1`', 'só depois de aceitares; cada um; uma empresa; numa hora ou num dia; [ligação](/pt/a#30) `v1`', []],
+  ]
+  for (const [en, pt, numbers] of same) {
+    assert.deepEqual(numbersIn(en, 'en'), numbers, en)
+    assert.deepEqual(numbersIn(pt, 'pt'), numbers, pt)
+  }
+  // A translation that changes the number of the label it explains is still seen.
+  assert.deepEqual(numbersIn('«Higher than 480 of 600» (mais alto do que 480 de 500)', 'pt'), ['480', '600', '480', '500'])
+  assert.deepEqual(without(['30 days', '30 days', '7 days'], ['30 days']), ['30 days', '7 days'])
+  // The same numbers in another order say something else.
+  assert.ok(sameNumbers('24 months after the last message; 3 years for requests', '24 meses depois da última mensagem; 3 anos para pedidos'))
+  assert.ok(!sameNumbers('24 months after the last message; 3 years for requests', '3 anos depois da última mensagem; 24 meses para pedidos'))
+})
+
 test('a preview opens every document and marks it as a draft', () => {
   const open = openLegalDocuments({ VERCEL_ENV: 'preview' })
   assert.equal(open.length, LEGAL_DOCUMENTS.length)
@@ -167,4 +232,41 @@ test('the wording promises nothing the site cannot keep', () => {
     assert.doesNotMatch(text, /ec\.europa\.eu\/(consumers\/)?odr/i, name)
     assert.doesNotMatch(text, /\b(we take your privacy seriously|100% secure|bank-level|completely anonymous|licensed data|real[- ]time)\b/i, name)
   }
+})
+
+test('the browser test lets pages contact the companies that the Privacy text names, and no other', () => {
+  const privacy = LEGAL_DOCUMENTS.find(({ slug }) => slug === 'privacy')
+  for (const version of privacy?.versions ?? []) {
+    for (const body of [version, version.pt]) {
+      const table = body?.sections.find(({ id }) => id === 'who-receives-data')?.blocks.find((block) => block.kind === 'table')
+      assert.ok(table?.kind === 'table', `privacy ${version.version} has no table of the companies that receive data`)
+      assert.deepEqual(Object.keys(OUTSIDE_HOSTS).sort(), table.rows.map(([company]) => company).sort(), 'e2e/fixtures/outside-hosts.ts and the Privacy table name the same companies')
+    }
+  }
+  // The table says that Vercel hosts the site and Google holds the mailbox: a page asks neither for anything at an address of theirs.
+  for (const company of ['Vercel Inc.', 'Google Ireland Limited']) assert.deepEqual(OUTSIDE_HOSTS[company], [], `the Privacy text gives ${company} no part in what a page loads from outside the site`)
+  assert.equal(companyAt('clerk.vesconte.com'), 'Clerk, Inc.')
+  assert.equal(companyAt('example.clerk.accounts.dev'), 'Clerk, Inc.')
+  assert.equal(companyAt('challenges.cloudflare.com'), 'Cloudflare, Inc.')
+  for (const host of ['fonts.googleapis.com', 'us.i.posthog.com', 'vesconte.com', 'notclerk.vesconte.com', 'clerk.vesconte.com.example.com']) assert.equal(companyAt(host), null, host)
+})
+
+/** Outside hosts written in the code that no page contacts. Each one must still be there. */
+const NOT_CONTACTED: Readonly<Record<string, string>> = {
+  'app/api/ai-analyst/route.ts api.perplexity.ai': 'the server asks it, not the browser',
+  'components/analytics/OptionalSessionReplay.tsx us.i.posthog.com': 'switched off: tests/measurement.test.ts',
+  'lib/faq-content.ts schema.org': 'the name of a vocabulary',
+  'lib/finance.ts internal.invalid': 'completes a relative address; no such host exists',
+  'lib/legal/page-words.ts www.livroreclamacoes.pt': 'a link the reader opens',
+  'lib/qa/account-sample.ts www.w3.org': 'the name of a format',
+}
+
+test('the code writes the address of no outside host that the Privacy text does not name', () => {
+  // The browser test opens a few pages. This reads all the code that can reach the browser, for hosts written out in full.
+  const files = [...['app', 'components', 'hooks', 'lib'].flatMap((root) => walk(root, /\.tsx?$/)), 'instrumentation-client.ts']
+  const found = new Set(files.flatMap((file) => visibleStrings(file).flatMap(({ text }) =>
+    // A link inside a legal text is opened by the reader.
+    [...text.replace(/\]\([^)]*\)/g, ']').matchAll(/(?:\b(?:https?|wss?):|^)\/\/([\w-]+(?:\.[\w-]+)+)/gi)].map(([, host]) => `${file} ${host.toLowerCase()}`))))
+  assert.deepEqual([...found].filter((place) => !NOT_CONTACTED[place] && companyAt(place.split(' ').at(-1)!) === null), [], 'the Privacy text names no company for these hosts')
+  for (const place of Object.keys(NOT_CONTACTED)) assert.ok(found.has(place), `${place} is gone: take it out of NOT_CONTACTED`)
 })
