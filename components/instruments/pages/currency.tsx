@@ -1,6 +1,4 @@
-import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { Said } from '@/components/instruments/OfferedChoices'
 import SourceLines from '@/components/instruments/SourceLines'
 import { ChangesBlock, LevelsBlock, RateChapter, RelatedChapter, UsersChapter } from '@/components/instruments/pages/currency-tabs'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
@@ -14,17 +12,14 @@ import { viewValue, withViewParam, type CurrencyView } from '@/lib/view-params'
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findCurrency(slug)
   if (!found) return findBeingBuilt('currency', slug)
-  const { id, name, code, codes, study } = found
+  const { id, name, code, codes, study, late } = found
   const choice: CurrencyView = { param: 'currency', own: OWN_MONEY, note: code === OWN_MONEY ? 'Trade basket' : 'Daily rate', exact: true, ...(codes ? { codes } : {}) }
-  /** The reader's money, on the tab the reader is at. */
-  const from = (tab: string, view: TabView) => {
-    const money = viewValue(choice, view.currency), own = money === OWN_MONEY
-    return { money, at: { name, money, home: own ? null : instrumentHref('currency', slug, tab), page: withViewParam(instrumentHref('currency', slug, tab), 'currency', own ? null : money) }, answer: currencyStudy({ id, code, money }) }
-  }
-  const said = (money: string, answer: ReturnType<typeof currencyStudy>) => <Suspense><Said option={money} study={answer} /></Suspense>
+  /** The reader's money, the same on every tab. */
+  const from = (view: TabView) => { const money = viewValue(choice, view.currency); return { money, answer: currencyStudy({ id, code, money }) } }
   const tabs: Record<string, (view: TabView) => { real?: RealBlocks; foot: React.ReactNode }> = {
     overview: (view) => {
-      const { money, at: here, answer } = from('overview', view), at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money })
+      const { money, answer } = from(view), home = instrumentHref('currency', slug), own = money === OWN_MONEY
+      const here = { name, money, home: own ? null : home, page: withViewParam(home, 'currency', own ? null : money) }, at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money })
       return {
         real: {
           study: { whole: (waiting) => <RateChapter {...here} study={answer} none={code === money && study?.basket === false} waiting={waiting} /> },
@@ -34,13 +29,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           related: { whole: () => <RelatedChapter {...at} code={code} related={related} /> },
         },
-        foot: <><UsersChapter {...at} users={currencyUsers(id)} />{said(money, answer)}<SourceLines answers={[answer, changes, related]} /></>,
+        foot: <><UsersChapter {...at} users={currencyUsers(id)} /><SourceLines answers={[answer, changes, related]} /></>,
       }
     },
-    rates: (view) => { const { money, answer } = from('rates', view); return { foot: said(money, answer) } },
   }
   return {
-    identity: { kind: 'currency', name, code, line: study?.line ?? 'Currency', value: study?.value ?? null, change: study?.change ?? null, follows: choice, late: !study },
+    identity: { kind: 'currency', name, code, line: study?.line ?? 'Currency', value: study?.value ?? null, change: study?.change ?? null, follows: choice, late },
+    says: (view) => { const { money, answer } = from(view); return { option: money, study: answer } },
     choices: { overview: [choice] },
     tabs: Object.fromEntries(Object.entries(BEING_BUILT.currency).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...tabs[key]?.(view)} />])),
   }

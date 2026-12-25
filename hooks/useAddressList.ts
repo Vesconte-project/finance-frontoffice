@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 /**
  * A few things chosen together, kept in the address as `useAddressChoice` keeps one: a link opens on them, nothing is asked of the
  * server, and none is not written. A key nobody knows, or one past `most`, is left out. Needs a `Suspense` where a page is built ahead of time.
- * A dot stands between two keys: Next writes the address again after it asks the server for something, and would make a comma `%2C`.
+ * A dot stands between two keys: a comma becomes `%2C` whenever the address is written through `URLSearchParams`, and a dot stays as it is.
  *
  * Usage: `const [compared, setCompared] = useAddressList('with', keys, 4)`
  */

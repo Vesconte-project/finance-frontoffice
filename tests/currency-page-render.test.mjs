@@ -143,6 +143,24 @@ test('the countries that use a currency are links, and one tied to none says not
   assert.match(textOf((await currency('qa-sen', '', { users: FAILED })).html), /Countries that use it didn.t load/)
 })
 
+test('every tab tells the band the rate in the reader’s money', async () => {
+  const { InstrumentTab } = load('components/instruments/InstrumentRoute.tsx'), { Said } = load('components/instruments/OfferedChoices.tsx'), { content } = await currency('qa-mark')
+  const saidIn = (node) => (Array.isArray(node) ? node.flatMap(saidIn) : !node?.props ? [] : node.type === Said ? [node.props] : saidIn(node.props.children))
+  for (const tab of ['overview', 'rates']) {
+    const said = saidIn(await InstrumentTab({ basePath: '/currencies/qa-mark', content, tab, searchParams: Promise.resolve({ currency: 'JPY' }) }))
+    assert.deepEqual([...said].map(({ option, study }) => [option, study.settled.data.value.unit.currency]), [['JPY', 'JPY']], tab)
+  }
+})
+
+test('a currency keeps a place in the band only for a rate on its way', async () => {
+  await currency('qa-mark')
+  const { find } = load('components/instruments/pages/currency.tsx').default, known = found
+  for (const late of [true, false]) {
+    found = { ...known, study: null, late }
+    assert.equal((await find('qa-mark')).identity.late, late)
+  }
+})
+
 test('the band keeps the place of a rate on its way, and never says the one in dollars for it', () => {
   const band = (identity, at) => { address = at; try { return renderToStaticMarkup(React.createElement(load('components/instruments/InstrumentBand.tsx').default, { identity, basePath: '/currencies/qa-mark' })) } finally { address = '' } }
   const follows = { param: 'currency', own: 'USD', note: 'Daily rate', exact: true, codes: ['USD', 'EUR'] }

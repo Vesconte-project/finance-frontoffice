@@ -58,19 +58,19 @@ export const reading = <T,>(kind: string, id: string, end: string, read: (payloa
   return read(payload, id)
 })
 
-/** Any instrument of an address: what the band says of it, or null while that has not come. */
-export type Found<T> = { id: string; name: string; study: T | null }
+/** Any instrument of an address: what the band says of it, or null without it. `late` when that is still on its way, and not when it failed. */
+export type Found<T> = { id: string; name: string; study: T | null; late: boolean }
 
 /**
  * The instrument of an address, or null when the backend has none of it. The band waits a little for its figures; without
  * them the page is there all the same when something else knows its name. `named` says what another answer knows of it.
  */
 export async function foundBy<T extends { name: string }>(id: string, asked: Promise<Answer<T | null>>, first: Answer<T | null> | null, named?: string): Promise<Found<T> | null> {
-  if (first?.state === 'ready') return first.data && { id, name: first.data.name, study: first.data }
+  if (first?.state === 'ready') return first.data && { id, name: first.data.name, study: first.data, late: false }
   const name = named ?? (await listedInstrument(id))?.name
-  if (name) return { id, name, study: null }
+  if (name) return { id, name, study: null, late: first === null }
   const late = await asked
-  if (late.state === 'ready') return late.data && { id, name: late.data.name, study: late.data }
+  if (late.state === 'ready') return late.data && { id, name: late.data.name, study: late.data, late: false }
   // Nobody can say whether there is such a page: it is not one that does not exist.
   throw new Error(`${id} could not be read`)
 }

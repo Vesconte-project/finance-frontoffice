@@ -61,6 +61,22 @@ test('a figure of the list is drawn, and the band and the address say it', async
   await expect(band(page).locator('time').first()).toHaveText('Q2 2026')
 })
 
+test('a tab opened on a figure has it in the band, and one whose figure did not come keeps no empty place', async ({ page }) => {
+  const rooms = band(page).locator('[aria-hidden="true"][style*="inline-size"]')
+  for (const tab of ['companies', 'calendar']) {
+    await page.goto(`/countries/qa-north/${tab}?figure=policy_rate`)
+    await expect(band(page).locator('[data-instrument-value]'), tab).toContainText('%')
+    await expect(band(page).getByText('Set by the central bank'), tab).toBeVisible()
+    await expect(rooms, tab).toHaveCount(0)
+  }
+  for (const [path, line] of [['/countries/qa-down?figure=policy_rate', 'Country'], ['/countries/qa-limit', 'Country'], ['/yields/qa-limit', 'Government bonds'], ['/economy/qa-down', 'Indicator']] as const) {
+    await page.goto(path)
+    await expect(band(page).getByText(line, { exact: true }), path).toBeVisible()
+    await expect(rooms, path).toHaveCount(0)
+    await expect(band(page).locator('[data-instrument-value]'), path).toHaveCount(0)
+  }
+})
+
 test('a late figure keeps its period, one that is not there says so, and never a zero', async ({ page }) => {
   await page.goto('/countries/qa-south')
   await expect(latest(page).getByRole('link', { name: /^Inflation/ })).toContainText('Q3 2025')
