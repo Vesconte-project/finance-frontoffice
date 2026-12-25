@@ -189,10 +189,16 @@ test('the search lists every page that is being built, each of which has its dra
   assert.deepEqual(items.filter(({ kind }) => kind === 'macro'), [])
 })
 
+test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
+  const sent = [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'QAF', kind: 'fund', name: 'Qa Fund' }, ...(Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => kind !== 'company' && kind !== 'fund').map((kind) => ({ id: `${kind}:qa`, kind, slug: 'qa', name: 'Qa' }))]
+  const items = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!.items.slice(0, sent.length)
+  assert.deepEqual(items.filter((item) => !item.beingBuilt).map(({ id }) => id), ['QAA', 'QAF', 'macro:qa'])
+})
+
 test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {
   const real = { id: 'commodity:gold', kind: 'commodity', slug: 'gold', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
   const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
-  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
+  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [{ ...real, beingBuilt: true }])
   assert.equal(items.length, WITHOUT_FIGURES.length)
   const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
   assert.equal(await asSent(() => refused), refused)

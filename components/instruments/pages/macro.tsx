@@ -1,3 +1,4 @@
+import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import { Overview, Releases } from '@/components/instruments/pages/indicator-tabs'
 import { instrumentHref } from '@/lib/instruments/href'
 import { TODAY } from '@/lib/instruments/indicator'
@@ -6,10 +7,10 @@ import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instrum
 import { knownOnChoice } from '@/lib/instruments/view-choices'
 import { viewValue, withViewParam } from '@/lib/view-params'
 
-/** Every figure is the backend's: an indicator it does not know has no page. */
+/** Every figure is the backend's. An indicator it lists and has no figures of says «Being built»; one it does not know has no page. */
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findIndicator(slug)
-  if (!found) return null
+  if (!found) return findBeingBuilt('macro', slug)
   const { id, name, study, days, tab } = found, page = instrumentHref('macro', slug)
   const knownOf = (offered: readonly string[]) => ({ ...knownOnChoice(offered), days: true as const }), known = knownOf(days instanceof Promise ? [] : days)
   const choices = (choice: typeof known) => ({ overview: [choice], releases: [choice] })

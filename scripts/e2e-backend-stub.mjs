@@ -24,6 +24,7 @@ import {
   instrumentIndexFixture,
 } from '../e2e/fixtures/market-atlas.mjs'
 import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixtures/instrument-indicators.mjs'
+import { instrumentListedRows } from '../e2e/fixtures/instrument-listed.mjs'
 import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
   compareFixture,
@@ -376,7 +377,7 @@ const server = createServer((request, response) => {
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/instruments/index') {
     const index = instrumentIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows()] })
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows(), ...instrumentListedRows()] })
     return
   }
 

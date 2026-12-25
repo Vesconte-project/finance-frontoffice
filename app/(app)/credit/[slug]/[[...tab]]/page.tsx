@@ -3,8 +3,8 @@ import { instrumentMetadata, instrumentPage, type InstrumentPageProps } from '@/
 import source from '@/components/instruments/pages/credit'
 
 export async function generateMetadata({ params }: InstrumentPageProps): Promise<Metadata> {
-  const { title, robots } = await instrumentMetadata(source, params)
-  return { title, robots }
+  const { title, ...rest } = await instrumentMetadata(source, params)
+  return { title, ...rest }
 }
 
 export default instrumentPage(source)

@@ -4,7 +4,7 @@ import type { Answer } from './answer'
 import { answered, ask, BAND_MS, later, notFound } from './ask'
 import { pastDays, TAB_FROM, type IndicatorReleases, type IndicatorStudy } from './indicator'
 import { readIndicatorReleases, readIndicatorStudy } from './indicator-reader'
-import { listedIndicator } from './listed-funds'
+import { listedInstrument } from './listed-funds'
 
 /** Reads what an indicator's page draws, one request for each answer however many blocks use it. */
 
@@ -55,7 +55,7 @@ export const findIndicator = cache(async (slug: string): Promise<FoundIndicator 
   const found = (figures: IndicatorStudy | null, name: string): FoundIndicator => ({ id, name, study: figures, days: first && list ? daysOf([first, list]) : Promise.all(asked).then(daysOf), tab: list ? fills(list) : asked[1].then(fills) })
   if (first?.state === 'ready') return first.data && found(first.data, first.data.name)
   // Its figures did not come, or not yet. It has its page all the same when something else knows its name.
-  const name = (list?.state === 'ready' ? list.data?.name : null) ?? await listedIndicator(id)
+  const name = (list?.state === 'ready' ? list.data?.name : null) ?? (await listedInstrument(id))?.name
   if (name) return found(null, name)
   const late = await asked[0]
   if (late.state === 'ready') return late.data && found(late.data, late.data.name)

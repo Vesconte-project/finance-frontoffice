@@ -17,11 +17,12 @@ const loaded = new Map()
 const settled = (value) => ({ settled: value })
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has at it. */
-let address = '', found = null
+let address = '', found = null, listed = null
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }) },
+  '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -257,6 +258,14 @@ test('the lower pane has no figure in a month its reading lacks', () => {
 test('an indicator the backend does not know has no page, and one it knows is not being built', async () => {
   found = null
   for (const slug of ['us-inflation', 'euro-area-inflation']) assert.equal(await macro.find(slug), null, slug)
+  // One in the search list without a figure held of it has its page, with its name and no figure.
+  listed = { name: 'Qa Land jobs', code: null, line: 'Indicator' }
+  const waiting = await macro.find('qa-jobs')
+  listed = null
+  assert.deepEqual([waiting.identity.name, waiting.identity.value, Object.keys(waiting.tabs), waiting.description], ['Qa Land jobs', null, ['overview'], 'Qa Land jobs: this page is being built.'])
+  const html = renderToStaticMarkup(waiting.tabs.overview({}))
+  assert.equal(html.split('data-being-built="true"').length - 1, 4)
+  assert.doesNotMatch(textOf(html), /\d/)
   const { identity, mark } = await contentOf()
   assert.equal(identity.name, here.name)
   assert.equal(mark, undefined)
