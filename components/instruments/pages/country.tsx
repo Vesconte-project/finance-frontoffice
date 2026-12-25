@@ -1,14 +1,29 @@
 import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
+import { StockMarketChapter } from '@/components/instruments/pages/country-market'
 import { ConnectedBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
-import { BEING_BUILT } from '@/lib/instruments/being-built'
-import { FIGURES, figureChoice, isFigure } from '@/lib/instruments/countries'
-import { countryLatest, countryLinks, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
+import { BEING_BUILT, isChapter, type BuiltTab } from '@/lib/instruments/being-built'
+import { FIGURES, figureChoice, isFigure, WITHOUT_MARKET } from '@/lib/instruments/countries'
+import { coinMoney } from '@/lib/instruments/market-source'
+import { countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import type { Answer } from '@/lib/instruments/answer'
+import type { BandFigures } from '@/lib/instruments/view'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
-import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
+import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/view-params'
+
+const { overview: OVERVIEW } = BEING_BUILT.country
+/** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
+const OF_ECONOMY = ['sectors', 'market-economy']
+const withoutEconomy = ({ chapters, ...tab }: BuiltTab): BuiltTab => ({ ...tab, chapters: chapters.flatMap((entry) => { const all = [entry].flat(), left = all.filter(({ id }) => !OF_ECONOMY.includes(id)); return left.length === all.length ? [entry] : left }) })
+/** The page of a country that only its market has figures of opens on it, and its economy says after it that nobody has any. */
+function marketFirst({ lead, chapters, ...tab }: BuiltTab): BuiltTab {
+  const market = chapters.flat().find(({ id }) => id === 'stock-market')
+  return market && isChapter(lead) ? { ...tab, lead: market, chapters: [lead, ...chapters.filter((entry) => entry !== market)] } : { ...tab, lead, chapters }
+}
 
 /**
  * Every figure is the backend's. The tabs are the ones `being-built.ts` describes, in the order of `kinds.ts`: a tab with
@@ -17,30 +32,45 @@ import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findCountry(slug)
   if (!found) return findBeingBuilt('country', slug)
-  const { id, name, study, late } = found, choice = figureChoice(study?.lines), without = study !== null && !study.lines.length
+  const { id, name, study, late } = found, choice = figureChoice(study?.lines), without = study !== null && !study.lines.length, bare = without && !study.opens
+  /** The market in its own money, which says what that is. The money is a choice only where there is one. */
+  const own = countryMarket(id, null), moneyOf = (first: string, codes: readonly string[] | null) => ({ param: 'currency' as const, own: first, note: 'Stock market', ...(codes ? { codes } : {}) })
+  const counted = study?.opens?.money ? moneyOf(study.opens.money, await coinMoney()) : null
+  /** What the band of a page that opens on the market says in the money of the address. */
+  const marketIn = async (asked: string): Promise<Answer<BandFigures>> => {
+    const came = await (asked === counted?.own ? own : countryMarket(id, asked))
+    if (came.state !== 'ready') return came
+    // Without a figure it says why, on the day of the one in its own money.
+    const missing = came.data?.missing, none = missing && study!.value ? { ...study!.value, value: null, missing: WITHOUT_MARKET[missing] } : null
+    return { state: 'ready', data: { value: came.data?.value ?? none, change: came.data?.change ? { ...came.data.change, basis: came.data.context ?? undefined } : null, line: study!.line } }
+  }
   /** The figure of the address, the same on every tab. */
   const from = (view: TabView) => {
-    const asked = viewValue(choice, view.figure), figure = isFigure(asked) ? asked : 'output', own = asked === viewDefault(choice) ? null : figure
-    return { asked, figure, own, answer: countryStudy(id, own) }
+    const asked = viewValue(choice, view.figure), figure = isFigure(asked) ? asked : 'output', other = asked === viewDefault(choice) ? null : figure
+    return { asked, figure, other, answer: countryStudy(id, other) }
   }
   const overview = (view: TabView) => {
-    const { figure, own, answer } = from(view)
-    const page = withViewParam(instrumentHref('country', slug), 'figure', own), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), at = { name, page, first: answer }
+    const { figure, other, answer } = from(view), money = /^[A-Z]{3}$/.test(view.currency ?? '') ? view.currency! : null
+    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), at = { name, page, first: answer }
     return {
       real: {
         study: { whole: () => <StudyChapter name={name} page={page} study={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
+        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={card} waiting={waiting} /> },
+        related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={waiting} /> },
       },
-      foot: <SourceLines answers={[answer, latest, sectors]}>Changes are worked out from the published figures.</SourceLines>,
+      foot: <SourceLines answers={[answer, latest, sectors, market, related]}>Changes are worked out from the published figures.</SourceLines>,
     }
   }
   return {
-    identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: choice, late },
-    says: (view) => { const { asked, answer } = from(view); return { option: asked, study: answer } },
+    identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: counted ?? choice, late },
+    says: (view) => { if (counted) { const option = viewValue(counted, view.currency); return { option, study: marketIn(option) } } const { asked, answer } = from(view); return { option: asked, study: answer } },
     choices: { overview: [choice] },
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview(view) : {})} />])),
-    ...(without ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
+    later: Promise.all([own, coinMoney()]).then(([came, codes]): TabChoices => ({ overview: [choice, ...(came.state === 'ready' && came.data?.money ? [moneyOf(came.data.money, codes)] : [])] })),
+    awaited: ['currency'],
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab !== OVERVIEW || !without ? tab : study.opens ? marketFirst(withoutEconomy(tab)) : withoutEconomy(tab)} name={name} {...(key === 'overview' ? overview(view) : {})} />])),
+    ...(bare ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
   }
 }
 

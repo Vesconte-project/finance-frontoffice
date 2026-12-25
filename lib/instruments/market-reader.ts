@@ -17,11 +17,11 @@ import type { InstrumentUnit } from './view'
  */
 
 const DIVIDENDS: Readonly<Record<string, Dividends>> = { with_dividends: 'with dividends', without_dividends: 'without dividends' }
-const basisIn = (value: unknown, where: string): Dividends => DIVIDENDS[oneOf('with_dividends', 'without_dividends')(value, where)]
+export const basisIn = (value: unknown, where: string): Dividends => DIVIDENDS[oneOf('with_dividends', 'without_dividends')(value, where)]
 const PRICE_OF: Readonly<Record<string, PriceOf>> = { front_contract: 'front contract', month_average: 'average of the month' }
 const priceOf = (value: unknown, where: string): PriceOf => PRICE_OF[oneOf('front_contract', 'month_average')(value, where)]
 /** The backend says `payouts` of a change that counts dividends, and nothing of one that does not. */
-const dividendsOf = (change: Raw, where: string): Dividends => (maybe(oneOf('payouts'))(change.basis, `${where}.basis`) ? 'with dividends' : 'without dividends')
+export const dividendsOf = (change: Raw, where: string): Dividends => (maybe(oneOf('payouts'))(change.basis, `${where}.basis`) ? 'with dividends' : 'without dividends')
 
 /** Why there is no figure. Rates that cannot be read now are a block that did not load, not one without a figure. */
 export function missingIn<T extends string = never>(raw: Raw, ...more: readonly T[]): 'no_rate' | 'no_source' | T | null {
@@ -62,7 +62,7 @@ function doubtOf(value: unknown, where: string): { doubt?: string } {
 }
 
 /** The readings a page has words for. `counted` is what its prices count: "without dividends", "in euros", "across front contracts, in euros a barrel". */
-const wordsOf = (counted: string) => (key: string, one: Raw, where: string) => {
+export const wordsOf = (counted: string) => (key: string, one: Raw, where: string) => {
   switch (key) {
     case 'below_high': return { label: 'Below high', name: `Below the last high, ${counted}`, unit: PERCENT }
     case 'usual_day': return { ...dailyMove(/(^|, )in /.test(counted) ? counted : undefined), ...doubtOf(one.moves, `${where}.moves`) }

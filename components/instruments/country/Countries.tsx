@@ -20,10 +20,10 @@ const NAMED = ['united-states', 'china', 'japan', 'india', 'turkey', 'argentina'
 /**
  * Every country's market at once, any two measures against each other, and one table.
  *
- * Usage: `<Countries view={view} currency="USD" currencies={codes} />`, with the figures in that currency.
+ * Usage: `<Countries view={view} currencies={codes} />`, with the figures in the reader's currency.
  * `mark` stands beside the title and says what the figures are, when they are not real.
  */
-export default function Countries({ view, currency, currencies, mark }: { view: CountriesView; currency: string; currencies: readonly string[]; mark?: ReactNode }) {
+export default function Countries({ view, currencies, mark }: { view: CountriesView; currencies: readonly string[]; mark?: ReactNode }) {
   const [x, setX] = useState('priced')
   const [y, setY] = useState('fiveYears')
   const [region, setRegion] = useState('All')
@@ -46,7 +46,7 @@ export default function Countries({ view, currency, currencies, mark }: { view: 
         <div className={styles.title}><h1>Countries</h1>{mark}</div>
         <ViewControls views={[{ param: 'currency', own: 'USD', codes: currencies }]} />
       </header>
-      <InstrumentPage lead={<CountryMap view={view} currency={currency} />}>
+      <InstrumentPage lead={<CountryMap view={view} />}>
         <ResearchChapter
           id="two-measures"
           label="Measure comparison"

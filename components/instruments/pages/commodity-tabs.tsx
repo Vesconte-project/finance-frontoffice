@@ -39,17 +39,17 @@ export function PeriodsBlock({ name, page, first, study }: BlockAt & { study: St
 
 /**
  * What is paid on one day for each month of delivery. It is no forecast and no gain, so no change is made between two of them.
- * A commodity without contracts by month has no such chapter; for one whose contracts are not read yet, `waiting` stands in it.
+ * A commodity without contracts by month has no such chapter; for one whose contracts are not read yet, `waiting` stands in its place.
  */
 export function DeliveriesChapter({ name, page, first, deliveries, waiting }: BlockAt & { deliveries: Promise<Answer<Deliveries>>; waiting: ReactNode }) {
   const title = 'Price by delivery month', around = (inside: ReactNode) => <ResearchChapter id="deliveries" label={title}>{inside}</ResearchChapter>
   return (
     <Answered answer={deliveries} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="29rem" around={around}>
-      {({ missing, terms, lines, unit, counted, without }) => (missing === 'no_source' ? null : around(missing === 'not_yet' ? waiting : (
+      {({ missing, terms, lines, unit, counted, without }) => (missing === 'no_source' ? null : missing === 'not_yet' ? waiting : around(
         <InstrumentPanel meta={counted ? `Paid on one day, ${counted}. Not a forecast` : undefined} note={[...(without ? [`${without} ${without === 1 ? 'month' : 'months'} without a price that day`] : []), ...(lines.length === 1 ? ['No prices kept from a year before'] : [])].join('. ') || undefined}>
           {missing ? <MissingValue variant="label" subject={title} reason="No rate" /> : <CurveChart ariaLabel={`${name}, price by delivery month`} axisLabel="Delivery month" unit={unit} terms={terms} minorKeys={terms.flatMap(({ key }) => (key.endsWith('-01') ? [] : [key]))} lines={lines} missing="No price" broken />}
         </InstrumentPanel>
-      )))}
+      ))}
     </Answered>
   )
 }

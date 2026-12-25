@@ -36,7 +36,7 @@ const MARKETS = {
 const FAILING = { 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** One euro in dollars, on any day. */
-const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400))
+export const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400))
 const RATES = { USD: () => 1, EUR: euro }
 
 /** One figure of a line on a day, or null on a day without one. */
@@ -51,7 +51,7 @@ export function levelOn(id, line, date, money = 'USD') {
 }
 const held = new Map()
 /** Every day a line has, each worked out once. */
-function lineOf(id, line, money = 'USD') {
+export function lineOf(id, line, money = 'USD') {
   const key = `${id} ${line} ${money}`
   if (!held.has(key)) {
     const found = []
@@ -60,8 +60,8 @@ function lineOf(id, line, money = 'USD') {
   }
   return held.get(key)
 }
-const thinned = (points) => points.filter(({ date }, index) => date >= '2026-11-15' || index === 0 || index === points.length - 1 || new Date(date).getUTCDay() === 3)
-const PUBLISHED = { yfinance: 'Source: Yahoo Finance.', qa_exchange: 'Source: Qa Exchange, Qa Swings, retrieved from Yahoo Finance.', qa_note: 'Source: Board of Qa, notes on company bonds.' }
+export const thinned = (points) => points.filter(({ date }, index) => date >= '2026-11-15' || index === 0 || index === points.length - 1 || new Date(date).getUTCDay() === 3)
+export const PUBLISHED = { yfinance: 'Source: Yahoo Finance.', qa_exchange: 'Source: Qa Exchange, Qa Swings, retrieved from Yahoo Finance.', qa_note: 'Source: Board of Qa, notes on company bonds.' }
 const credit = (provider, attribution, figures, ours = []) => ({ provider, attribution, figures, ...(ours.length ? { ours } : {}) })
 const sourcesOf = (id, figures, ours) => (MARKETS[id]?.months ? [credit('federal_reserve_note', PUBLISHED.qa_note, figures)] : [credit('yfinance', MARKETS[id]?.points ? PUBLISHED.qa_exchange : PUBLISHED.yfinance, figures, ours)])
 const basisOf = (id, line) => MARKETS[id].lines?.[line] ?? null
@@ -70,7 +70,7 @@ function change(id, line, from, to) {
   return { value: round(inPoints ? to.value - from.value : (to.value / from.value - 1) * 100), unit: inPoints ? 'points' : 'percent', from: from.date, to: to.date, basis: basisOf(id, line) === PAID ? 'payouts' : null }
 }
 const yearOf = (points) => points.flatMap((point) => { const before = on(points, monthsBack(point.date, 12)); return before ? [{ date: point.date, value: round((point.value / before.value - 1) * 100, 3) }] : [] })
-function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
+export function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
 const lower = (levels, points) => levels.map((one, index) => { const months = [12, 60, 120, 0][index], kept = months ? points.filter(({ date }) => date >= monthsBack(points.at(-1).date, months)) : points; return { ...one, below: round(kept.filter(({ value }) => value < points.at(-1).value).length / kept.length * 100, 1) } })
 
 function study(id, { line = MARKETS[id].months ? 'spread' : 'level', currency = 'USD' } = {}) {
@@ -90,7 +90,7 @@ function study(id, { line = MARKETS[id].months ? 'spread' : 'level', currency = 
   }
 }
 
-const CHANGES = { change_1d: null, change_1w: 0, change_1m: 1, change_1y: 12, change_5y: 60 }
+export const CHANGES = { change_1d: null, change_1w: 0, change_1m: 1, change_1y: 12, change_5y: 60 }
 /** The changes of every index of shares, one row for each line; one in points has none. */
 function markets(query) {
   const figures = query.get('figures').split(','), dates = query.get('dates').split(','), ids = Object.keys(MARKETS).filter((id) => kindOf(id) === 'index')
@@ -167,7 +167,7 @@ function related(id, currency) {
 
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
-const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
+export const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
 const as = (id, body) => ({ ...body, instrument: { id, kind: kindOf(id), name: FAILING[id] } })
 const answer = (id, end, asked = {}) => (end === 'study' ? study(id, asked) : (end === 'exposure' ? exposure : related)(id, asked.currency ?? 'USD'))
 /** The first coin under another name, with its own answer of what it moved with. */

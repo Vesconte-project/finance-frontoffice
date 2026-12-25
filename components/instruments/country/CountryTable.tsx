@@ -25,14 +25,12 @@ const written = (value: number, measure: CountryMeasure) => (measure.signed ? fo
  * Usage: `<CountryTable view={view} />` for a view with every set; `<CountryTable view={view} set={set} onSet={ask} />` for
  * one that is asked for set by set.
  */
-export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, onSet, waits, busy }: {
+export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, onSet, busy }: {
   view: Pick<CountriesView, 'measures' | 'rows' | 'years'> & { regions?: CountriesView['regions'] }
   sets?: readonly CountrySet[]
   /** The set of `view`, when it holds one; with `onSet`. */
   set?: CountrySet
   onSet?: (set: CountrySet) => void
-  /** Why a set cannot be chosen now. It keeps its place. */
-  waits?: Readonly<Partial<Record<CountrySet, string>>>
   /** Another set was asked for and has not come. */
   busy?: boolean
 }) {
@@ -76,7 +74,7 @@ export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, on
   return (
     <InstrumentPanel>
       <ChoiceRow>
-        <div className={styles.columns}><ChoiceControl label="Columns" options={sets.map((name) => ({ key: name, label: name }))} value={set} onChange={setSet} disabled={waits} /></div>
+        <SetChoice sets={sets} set={set} onSet={setSet} />
         <ChoiceControl listed label="Region" options={everyOption(view.regions ?? [])} value={region} onChange={setRegion} />
       </ChoiceRow>
       <div ref={compared} className={styles.set} aria-busy={busy || undefined} tabIndex={-1}>
@@ -85,6 +83,11 @@ export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, on
       </div>
     </InstrumentPanel>
   )
+}
+
+/** Which figures the columns are. */
+export function SetChoice({ sets = COUNTRY_SETS, set, onSet }: { sets?: readonly CountrySet[]; set: CountrySet; onSet: (set: CountrySet) => void }) {
+  return <div className={styles.columns}><ChoiceControl label="Columns" options={sets.map((name) => ({ key: name, label: name }))} value={set} onChange={onSet} /></div>
 }
 
 /** A figure, with its own period when it is not of its column's. */

@@ -19,44 +19,11 @@
   }
 }
 
-.group {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.group + .group {
-  margin-top: 1.75rem;
-}
-
-.group > h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-/* One width in both tables, so the periods of one stand under those of the other. */
-.group thead th:not(:first-child) {
-  width: 13%;
-}
-
-.market {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 0.625rem;
-  min-height: 44px;
-}
-
-.market strong {
-  font-weight: 650;
-}
-
-.market small {
-  color: var(--text-small);
-  font-size: 0.75rem;
-  font-weight: 400;
+/* The market of a country says more over its chart: whose line it is, and what its change holds. */
+@container research-chapter (width < 32.5rem) {
+  .told {
+    --study-height: 51rem;
+  }
 }
 
 .stat {

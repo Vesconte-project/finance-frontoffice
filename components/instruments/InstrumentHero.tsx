@@ -25,7 +25,9 @@ import styles from './InstrumentHero.module.css'
  *
  * Usage: `<InstrumentHero label="Price" view={view} context="US$ a barrel" defaultRange="5Y" />`
  */
-export default function InstrumentHero({ label, view, level, over, context, counted, readings, defaultRange, onRange }: {
+export default function InstrumentHero({ id = 'study', label, view, level, over, context, counted, about, readings, defaultRange, onRange }: {
+  /** The chapter's place in the page, where it is not its first. */
+  id?: string
   /** The chapter's name: "Price", "Stock market". */
   label: string
   view: StudyView
@@ -37,6 +39,8 @@ export default function InstrumentHero({ label, view, level, over, context, coun
   context?: string
   /** What every reading beside the chart is counted in, where the reader chooses it: "In euros". */
   counted?: string
+  /** Under the change: whose line it is, and what has to be known of it. Each in a `span`. */
+  about?: ReactNode
   /** Stands beside the chart when it has no reading: the place of those to come. */
   readings?: ReactNode
   defaultRange?: string
@@ -69,12 +73,12 @@ export default function InstrumentHero({ label, view, level, over, context, coun
   const panes = { from, to, reading, measure, onRead: read, onLeave: clear }
   return (
     <ResearchChapter
-      id="study"
+      id={id}
       label={label}
       lead={view.series.length > 1
         ? <div className={styles.lines}><ChartHeadline view={head} named /></div>
         : led && head ? <LeadStat value={head.rows[0].level} context={<>{[over, head.date && formatInstrumentDate(head.date)].filter(Boolean).join(', ')}{change ? <span className={styles.moved} aria-live="polite">{moved(level, change)}</span> : null}{context ? <span className={styles.moved}>{context}</span> : null}</>} />
-        : change ? <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={[change.period, context].filter(Boolean).join(', ')} /> : null}
+        : change ? <LeadStat value={head?.rows[0]?.level ?? formatInstrumentChange(change)} context={<>{[change.period, context].filter(Boolean).join(', ')}{about ? <span className={styles.about}>{about}</span> : null}</>} /> : null}
       aside={view.measures.length ? (
         <ChapterCard title="Key readings" meta={counted}>
           <ul className={styles.readings} aria-label="Key readings">

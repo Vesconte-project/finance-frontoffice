@@ -1,15 +1,16 @@
 import type { ViewChoice } from '../view-params'
-import type { CountryMeasure, CountryRow, CountrySet } from './country'
+import { COUNTRY_SETS, type CountryMapView, type CountryMeasure, type CountryRow, type CountrySet, type CountryShade } from './country'
 import type { ScatterAxis, ScatterItem } from './charts-time'
 import type { IndicatorSources } from './indicator'
-import type { InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, SeriesGap } from './view'
+import type { Dividends, WorldRow } from './markets'
+import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, SeriesGap } from './view'
 import type { StudyView } from './study'
 
 /** What the pages of countries are drawn from, once their answers are read (`country-reader.ts`), and what each figure is called. */
 
 export const FIGURE_KEYS = ['output', 'growth', 'inflation', 'unemployment', 'policy_rate', 'house_prices', 'government_debt', 'household_debt', 'debt_service', 'current_account', 'population', 'manufacturing', 'services'] as const
 export type FigureKey = (typeof FIGURE_KEYS)[number]
-/** The columns of the table that have figures, in their order. */
+/** The columns of the table that are figures of an economy, in their order. The other one is the change of the stock market. */
 export const REAL_SETS = ['Economy', 'Rates', 'Debt', 'Sectors'] as const satisfies readonly CountrySet[]
 export type RealSet = (typeof REAL_SETS)[number]
 
@@ -61,6 +62,32 @@ export type CountryStudy = {
   change: InstrumentChange | null
   view: StudyView | null
   sources: IndicatorSources
+  /** The market, of a country whose page opens on it because no source has a figure of its economy. */
+  opens: CountryMarket | null
+}
+
+/** Why there are no figures of a market: no index, no rate to the reader's money, a fund whose money nobody has said, a fund with a price that is not right, or nobody says. */
+export const WITHOUT_MARKET = { no_index: 'No index', no_rate: 'No exchange rate', currency_unknown: 'Currency unknown', price_wrong: 'Price being corrected', no_figures: 'No market figures' } as const
+export type MarketMissing = keyof typeof WITHOUT_MARKET
+/** The stock market of a country: the line of its main index, or of a fund where it has none. */
+export type CountryMarket = {
+  missing: MarketMissing | null
+  /** `href` is null for a fund that has no page. */
+  follows: { name: string; href: string | null; fund: boolean } | null
+  basis: Dividends | null
+  /** The money its changes are counted in, and the one of the index or the fund itself, null where the answer does not say it. */
+  money: string | null
+  own: string | null
+  /** What its change counts: "without dividends, in US dollars". */
+  context: ChangeBasis | null
+  /** The money its readings are counted in, where that is not its own. */
+  counted: string | null
+  /** What is said apart: that it is the price of a fund, and what a change in another money holds. */
+  apart: string | null
+  value: InstrumentValue | null
+  change: InstrumentChange | null
+  view: StudyView | null
+  sources: IndicatorSources
 }
 export type LatestFigure = { key: FigureKey; label: string; value: number; unit: InstrumentUnit; /** The period it is of, or the day of a rate. */ of: InstrumentDate; counts: string }
 export type CountryLatest = { rows: readonly LatestFigure[]; sources: IndicatorSources }
@@ -70,24 +97,38 @@ export type CountryLink = { key: string; kind: string; name: string; href: strin
 export type CountryLinks = { links: readonly CountryLink[] }
 
 export type CountriesTable = { set: RealSet; years: readonly InstrumentDate[]; measures: readonly CountryMeasure[]; rows: readonly CountryRow[]; /** How each measure is counted. */ counts: readonly string[]; sources: IndicatorSources }
+type CountryName = { key: string; name: string; href: string }
+/** The change of every market in one money, those that count dividends apart from those that do not, and the countries without one. */
+export type CountriesMarket = { set: 'Market'; missing: 'no_rate' | null; money: string; date: InstrumentDate | null; periods: readonly string[]; groups: readonly { basis: Dividends; rows: readonly WorldRow[] }[]; none: readonly CountryName[]; map: CountryMapView & { /** Those the map does not know where to put. */ unplaced: readonly CountryName[] }; sources: IndicatorSources }
 export type CountriesPair = { x: ScatterAxis; y: ScatterAxis; items: readonly ScatterItem[]; /** How both are counted, and of which day of a year. */ notes: readonly string[]; sources: IndicatorSources }
 
 type Asked = Readonly<Record<string, string | readonly string[] | undefined>>
-export type CountriesAsked = { set: RealSet; x: FigureKey; y: FigureKey }
+/** `money` is what the stock markets are counted in: one for all, or they could not be compared. */
+export type CountriesAsked = { set: CountrySet; x: FigureKey; y: FigureKey; money: string }
+export const COUNTRIES_MONEY = 'USD'
 const OPENS = { x: 'government_debt', y: 'household_debt' } as const
 /** What the address of all countries asks for. */
 export function countriesAsked(asked: Asked): CountriesAsked {
   const one = (name: string) => { const value = asked[name]; return typeof value === 'string' ? value : value?.[0] ?? '' }
   const known = (name: 'x' | 'y') => { const key = one(name); return isFigure(key) ? key : null }
   const x = known('x') ?? (known('y') === OPENS.x ? OPENS.y : OPENS.x), y = known('y')
-  return { set: REAL_SETS.find((set) => set.toLowerCase() === one('columns')) ?? 'Economy', x, y: y && y !== x ? y : x === OPENS.y ? OPENS.x : OPENS.y }
+  return { set: COUNTRY_SETS.find((set) => set.toLowerCase() === one('columns')) ?? 'Economy', x, y: y && y !== x ? y : x === OPENS.y ? OPENS.x : OPENS.y, money: /^[A-Z]{3}$/.test(one('currency')) ? one('currency') : COUNTRIES_MONEY }
 }
 /** The address that asks for it. What the page opens on is not written; the rest of `from`, a query, is kept. */
-export function countriesHref({ set, x, y }: CountriesAsked, from = ''): string {
+export function countriesHref({ set, x, y, money }: CountriesAsked, from = ''): string {
   const query = new URLSearchParams(from), opens = countriesAsked({})
-  for (const [name, value, first] of [['columns', set, opens.set], ['x', x, opens.x], ['y', y, opens.y]]) {
+  for (const [name, value, first] of [['columns', set.toLowerCase(), opens.set.toLowerCase()], ['x', x, opens.x], ['y', y, opens.y], ['currency', money, opens.money]]) {
     if (value === first) query.delete(name)
-    else query.set(name, value.toLowerCase())
+    else query.set(name, value)
   }
   return `/countries${query.size ? `?${query}` : ''}`
+}
+
+/* ---------- The colours of a change ---------- */
+
+/** How far a market usually goes in each period: the width of a colour, the same on both sides of zero. */
+const REACH: Readonly<Record<string, readonly [width: number, name: string]>> = { '1D': [1, 'Change in 1 day'], '1W': [2, 'Change in 1 week'], '1M': [5, 'Change in 1 month'], '1Y': [15, 'Change in 1 year'], '5Y': [50, 'Change in 5 years'] }
+export function changeShade(period: string, inMoney: string): CountryShade {
+  const [width, name] = REACH[period]
+  return { key: period, label: period, name, note: `${name}, ${inMoney}`, unit: { kind: 'percent' }, signed: true, steps: [[-width, '-2', `Below −${width}%`], [0, '-1', `−${width}% to 0%`], [width, '1', `0% to ${width}%`], [2 * width, '2', `${width}% to ${2 * width}%`], [Infinity, '3', `Above ${2 * width}%`]] }
 }

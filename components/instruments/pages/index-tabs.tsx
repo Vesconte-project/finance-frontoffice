@@ -1,17 +1,15 @@
 'use client'
 
 import { Suspense, use, type ReactNode } from 'react'
-import Link from 'next/link'
 import DensityStrips from '@/components/charts/DensityStrips'
 import Answered from '@/components/instruments/Answered'
+import ChangesTables from '@/components/instruments/ChangesTables'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
 import type { Answer } from '@/lib/instruments/answer'
-import { changeTone, formatInstrumentChange, formatInstrumentDate } from '@/lib/instruments/format'
-import type { BlockAt, StudyAnswer, WorldMarkets, WorldRow } from '@/lib/instruments/markets'
-import styles from './Market.module.css'
+import { formatInstrumentDate } from '@/lib/instruments/format'
+import type { BlockAt, StudyAnswer, WorldMarkets } from '@/lib/instruments/markets'
 
 /** What only an index of shares has. Before the answer says that this is another, the place is kept. */
 export function OfShares({ study, children }: { study: StudyAnswer; children: ReactNode }) {
@@ -25,28 +23,13 @@ function Shares({ study, children }: { study: StudyAnswer; children: ReactNode }
 /** Every index of shares, one table for those that count dividends and one for those that do not. The page's own row is always there; the other line of the same index is a link. */
 export function WorldBlock({ name, page, first, id, line, world }: BlockAt & { id: string; /** Which line of it the address asks for. */ line: string; world: Promise<Answer<WorldMarkets>> }) {
   const title = 'World markets'
-  const columns = (periods: readonly string[], own: string): SortColumn<WorldRow>[] => [
-    { key: 'name', label: 'Index', value: (row) => row.name, cell: (row) => <span className={styles.market}>{row.key === own ? <strong>{row.name}</strong> : <Link prefetch={false} href={row.href}>{row.name}</Link>}{row.date ? <small>to {formatInstrumentDate(row.date)}</small> : null}</span> },
-    ...periods.map((period): SortColumn<WorldRow> => ({
-      key: period, label: period, numeric: true, value: (row) => row.changes[period],
-      cell: (row) => { const value = row.changes[period]; return value === null ? <MissingValue reason="Not that old" /> : <span data-tone={changeTone(value, 'price')}>{formatInstrumentChange({ value, unit: 'percent' })}</span> },
-    })),
-  ]
   return (
     <Answered answer={world} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="48rem">
       {({ date, periods, groups }) => {
         // A line this index does not have opens the one people quote.
         const asked = `${id} ${line}`, own = groups.some(({ rows }) => rows.some(({ key }) => key === asked)) ? asked : `${id} level`
         return <InstrumentPanel meta={`Each in its own currency, to ${formatInstrumentDate(date)}`}>
-          {groups.map(({ basis, rows }) => {
-            const heading = basis === 'with dividends' ? 'With dividends' : 'Without dividends'
-            return (
-              <section key={basis} className={styles.group}>
-                <h3>{heading}</h3>
-                <SortTable ariaLabel={`${title}, ${basis}`} columns={columns(periods, own)} rows={rows} rowKey={(row) => row.key} first="1Y" keep={(row) => row.key === own} />
-              </section>
-            )
-          })}
+          <ChangesTables title={title} item="Index" periods={periods} groups={groups} own={own} />
         </InstrumentPanel>
       }}
     </Answered>
