@@ -7,13 +7,13 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
+import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
 
 /* The pages of countries, drawn as the site draws them: which blocks are real, which wait, and what the address changes. */
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
-const settled = (value) => ({ settled: value })
+const settled = (value) => Object.assign(Promise.resolve(value), { settled: value })
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has. */
 let address = '', found = null
@@ -24,7 +24,8 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, useState: (first) => React.useState(kept && first === '10Y' ? kept : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), hasCountries: async () => answers.has },
+  '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), countryMarket: answer('market'), countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
+  '@/lib/instruments/market-source': { coinMoney: async () => ['USD', 'EUR', 'KRW'] },
   '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -52,17 +53,19 @@ function load(file) {
 
 const { formatInstrumentChange, formatInstrumentValue } = load('lib/instruments/format.ts')
 const read = load('lib/instruments/country-reader.ts'), { FIGURE_KEYS, FIGURES } = load('lib/instruments/countries.ts')
+const markets = load('lib/instruments/country-market-reader.ts')
 const countries = load('components/instruments/pages/country.tsx').default, All = load('app/(app)/countries/page.tsx').default
 const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.test'); return structuredClone(instrumentCountriesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
+const readMarket = (slug) => markets.readCountryMarket(sent(`country:${slug}/study?line=market`), `country:${slug}`, null)
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 async function country(slug, at = '', more = {}, tab = 'overview') {
   const id = `country:${slug}`, study = (figure) => read.readCountryStudy(sent(`${id}/study${figure ? `?line=${figure}` : ''}`), id)
   Object.assign(answers, {
-    study: (_, figure) => ready(study(figure)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
+    study: (_, figure) => ready(study(figure)), market: (_, money) => ready(markets.readCountryMarket(sent(`${id}/study?line=market${money ? `&currency=${money}` : ''}`), id, money)), related: (_, money) => ready(markets.readCountryRelated(sent(`${id}/related${money ? `?currency=${money}` : ''}`), id, money)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
     latest: ready(read.readCountryLatest(sent(`values?instrument=${id}&figures=${FIGURE_KEYS.join(',')}&dates=2026-12-25`))),
     sectors: ready(read.readCountrySectors(sent(`values?instrument=${id}&figures=services,manufacturing&every=year`))), ...more,
   })
@@ -71,10 +74,12 @@ async function country(slug, at = '', more = {}, tab = 'overview') {
   return drawn(at, () => ({ content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) }))
 }
 async function drawn(at, draw) { address = at; try { return await draw() } finally { address = '' } }
+const WORLD = 'values?kind=country&figures=change_1d,change_1w,change_1m,change_1y,change_5y,output,population&dates=2026-12-25'
 const keysOf = (set) => FIGURE_KEYS.filter((key) => FIGURES[key].set === set).join(',')
 async function all(at = '', more = {}) {
   Object.assign(answers, {
     has: true, table: (set) => ready(read.readCountriesTable(sent(`values?kind=country&figures=${keysOf(set)}&every=year&from=2000-01-01`), set)),
+    world: (money) => ready(markets.readCountriesMarket(sent(`${WORLD}&currency=${money}`), money, instrumentCountriesRows())),
     pair: (x, y) => ready(read.readCountriesPair(sent(`values?kind=country&figures=${x},${y}&every=year&from=2015-01-01`), x, y)), ...more,
   })
   return drawn(at, async () => renderToStaticMarkup(await All({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(at))) })))
@@ -84,8 +89,8 @@ test('a country has its economy first, and what nobody answers waits in its plac
   const { html, content } = await country('qa-north'), text = textOf(html)
   assert.deepEqual(headings(html).slice(0, 4), ['Economic output', 'Output by sector', 'Connected to', 'Stock market'])
   const waits = waiting(html)
-  assert.ok(waits.includes('Key readings') && waits.length >= 8, waits.join())
-  for (const real of ['Output by sector', 'Connected to', 'Latest figures']) assert.ok(!waits.includes(real), real)
+  assert.ok(waits.length >= 6, waits.join())
+  for (const real of ['Key readings', 'Stock market', 'Related countries', 'Output by sector', 'Connected to', 'Latest figures']) assert.ok(!waits.includes(real), real)
   assert.equal(content.mark, undefined)
   assert.equal(content.identity.follows.param, 'figure', 'the band says the figure that is drawn')
   assert.match(text, /\$3\.37T? ?.*2025/)
@@ -132,7 +137,7 @@ test('a block that fails says so where it is, and the others stay', async () => 
   assert.match(text, /Latest figures didn’t load/)
   assert.match(text, /Output by sector didn’t load/)
   assert.match(text, /Qa Reserve/)
-  const limit = textOf((await country('qa-north', '', { study: LIMIT, latest: LIMIT, sectors: LIMIT, links: LIMIT })).html)
+  const limit = textOf((await country('qa-north', '', { study: LIMIT, latest: LIMIT, sectors: LIMIT, links: LIMIT, market: LIMIT, related: LIMIT })).html)
   assert.equal(limit.split('in about 4 minutes').length, 2, 'the limit is said once')
 })
 
@@ -144,9 +149,9 @@ test('the other tabs of a country wait whole', async () => {
   assert.equal(await countries.find('qa-nowhere'), null)
 })
 
-test('all countries: the map waits, two measures and the table are real', async () => {
+test('all countries: the map, two measures and the table are real', async () => {
   const html = await all(), text = textOf(html)
-  assert.deepEqual(waiting(html), ['Countries by market'])
+  assert.deepEqual(waiting(html), [])
   assert.ok(html.includes('aria-label="Household debt and Government debt by country"'))
   assert.match(text, /Inflation, Nov 2026/)
   assert.match(text, /Qa South .*No source/)
@@ -159,13 +164,13 @@ test('all countries: the map waits, two measures and the table are real', async 
 
 test('all countries say «Being built», each block in its place, while the backend has none', async () => {
   const { generateMetadata } = load('app/(app)/countries/page.tsx'), props = { searchParams: Promise.resolve({}) }
-  const html = await all('', { has: false, table: FAILED, pair: FAILED })
+  const html = await all('', { has: false, table: FAILED, pair: FAILED, world: FAILED })
   assert.deepEqual([waiting(html), /didn’t load|<table/.test(html)], [['Countries by market', '-', '-'], false])
   assert.equal((await generateMetadata(props)).robots.index, false)
   answers.has = true
   assert.equal((await generateMetadata(props)).robots, undefined)
   // It has them, and none of this.
-  assert.deepEqual(waiting(await all('', { table: ready(null), pair: ready(null) })), ['Countries by market', '-', '-'])
+  assert.deepEqual(waiting(await all('', { table: ready(null), pair: ready(null), world: ready(null) })), ['Countries by market', '-', '-'])
   assert.match(textOf(await all('', { table: FAILED })), /All countries didn’t load/)
 })
 
@@ -197,7 +202,7 @@ test('a sector that is alone has its name', async () => {
 })
 
 test('the page of all countries over the limit says it once', async () => {
-  assert.equal(textOf(await all('', { table: LIMIT, pair: LIMIT })).split('in about 4 minutes').length, 2)
+  assert.equal(textOf(await all('', { table: LIMIT, pair: LIMIT, world: LIMIT })).split('in about 4 minutes').length, 2)
 })
 
 test('until the figure in the address is known, the band keeps its place and says none', async () => {
@@ -280,4 +285,101 @@ test('a figure that did not come has no room in the band, and the default is nev
 test('a figure without the range the reader was at opens on the one of the page', async () => {
   kept = '1M'
   try { assert.match((await country('qa-north')).html, /aria-checked="true"[^>]*>(?:<[^>]+>)*10Y/) } finally { kept = null }
+})
+
+/* ---------- The stock market ---------- */
+
+const chapter = (html, id) => html.slice(html.indexOf(`id="${id}"`)).split(/<section[^>]* id=/)[0]
+
+test('the market of a country has its chart in its place, the index as a link, and what it counts in sight', async () => {
+  const { html, content } = await country('qa-north'), market = chapter(html, 'stock-market'), text = textOf(market)
+  assert.ok(headings(html).indexOf('Stock market') > headings(html).indexOf('Economic output'))
+  assert.match(market, /href="\/indices\/qa-prices"[^>]*>Qa Prices<\/a>/)
+  assert.match(text, /without dividends Qa Prices 10,408\.70, Dec 24, 2026/)
+  assert.doesNotMatch(text, /The change includes/)
+  assert.match(text, /Below high/)
+  const [figure, money] = (await content.later).overview
+  assert.deepEqual([figure.param, money.param, money.own, [...money.codes]], ['figure', 'currency', 'EUR', ['USD', 'EUR', 'KRW']])
+  assert.deepEqual([...content.awaited], ['currency'])
+  // The band stays the economy's.
+  assert.equal(content.identity.follows.param, 'figure')
+})
+
+test('in the reader\'s money the chart says that the change holds the change of the other, and the figure is kept', async () => {
+  const { html } = await country('qa-north', 'currency=USD&figure=inflation'), text = textOf(chapter(html, 'stock-market'))
+  assert.match(text, /without dividends, in US dollars Qa Prices 10,408\.70, Dec 24, 2026 The change includes that of the euro against the US dollar\. The level is the published one\./)
+  assert.equal(headings(html)[0], 'Inflation')
+  assert.match(textOf(chapter((await country('hungary')).html, 'stock-market')), /with dividends Qa Paid/)
+  const fund = chapter((await country('egypt')).html, 'stock-market')
+  assert.match(fund, /href="\/stocks\/QAEF"/)
+  assert.match(textOf(fund), /with dividends Fund Qa Egypt Shares Fund \$[\d.,]+, Dec 24, 2026 The price of a fund in US dollars, not the country’s own index\./)
+  // One that has no page of its own is said, and is no link.
+  const plain = readMarket('egypt'), unlisted = chapter((await country('egypt', '', { market: ready({ ...plain, follows: { ...plain.follows, href: null } }) })).html, 'stock-market')
+  assert.match(textOf(unlisted), /Fund Qa Egypt Shares Fund \$/)
+  assert.doesNotMatch(unlisted, /href="\/stocks/)
+  const unknown = await country('egypt', '', { market: ready({ ...plain, missing: 'currency_unknown', value: null, change: null, view: null }) })
+  assert.match(chapter(unknown.html, 'stock-market'), /data-reason="Currency unknown"/)
+})
+
+test('without an index, without a rate and failed are said apart, and a backend without markets has its places', async () => {
+  const isle = await country('qa-isle')
+  assert.match(isle.html, /data-reason="No index"/)
+  assert.ok(!headings(isle.html).includes('Related countries'))
+  assert.deepEqual([...(await isle.content.later).overview].map(({ param }) => param), ['figure'], 'no market, no money to choose')
+  const none = chapter((await country('vietnam', 'currency=USD&figure=growth')).html, 'stock-market')
+  assert.match(textOf(none), /No rate in US dollars .*See own currency/)
+  assert.ok(none.includes('href="/countries/vietnam?figure=growth"'))
+  assert.match(textOf((await country('qa-north', '', { market: FAILED, related: FAILED })).html), /Stock market didn’t load.*Related countries didn’t load/)
+  const before = await country('qa-north', '', { market: ready(null), related: ready(null) })
+  assert.ok(waiting(before.html).includes('Key readings') && headings(before.html).includes('Related countries'))
+  assert.match(textOf(chapter(before.html, 'stock-market')), /Stock market .*Being built/)
+  assert.deepEqual([...(await before.content.later).overview].map(({ param }) => param), ['figure'])
+})
+
+test('a country that only its market has figures of opens on it, and says after it that its economy has none', async () => {
+  const { html, content } = await country('nigeria')
+  assert.deepEqual(headings(html).slice(0, 2), ['Stock market', 'Economy'])
+  assert.match(textOf(html), /No figures for Qa Nigeria/)
+  assert.deepEqual([content.mark, content.identity.line], [undefined, 'Qa Prices, without dividends'])
+  assert.equal(content.identity.value.value, 10408.7)
+  // Its band is in the money of the address, as the chart is.
+  assert.equal(content.identity.follows.own, 'EUR')
+  const inDollars = content.says({ currency: 'USD' }), { data } = await inDollars.study
+  assert.equal(inDollars.option, 'USD')
+  assert.equal(data.change.basis, 'without dividends, in US dollars')
+  assert.notEqual(data.change.value, content.identity.change.value)
+})
+
+test('the map says which markets count dividends, and why one has no colour', async () => {
+  const html = await all(), text = textOf(html)
+  assert.match(html, /aria-label="Qa Hungary: Output [^"]*, Change in 1 year [+−-]?[\d.]+%, Qa Paid, with dividends/)
+  assert.match(html, /aria-label="Qa Vietnam: [^"]*Change in 1 year no exchange rate/)
+  assert.match(html, /aria-label="Qa Iceland: [^"]*to Dec 21, 2026"/)
+  assert.equal(html.match(/<g [^>]*data-marked="true"/g).length, 2)
+  assert.match(text, /Above 30% No exchange rate With dividends/)
+  assert.match(text, /Change in 1 year, in US dollars\./)
+  assert.match(text, /Not on the map: Qa North/)
+  assert.ok(!html.includes('aria-label="Year"'), 'one day has no slider')
+})
+
+test('the market is a set of columns, those with dividends apart, and those without an index by name', async () => {
+  const html = await all('columns=market&currency=EUR'), text = textOf(chapter(html, 'table'))
+  assert.deepEqual([...html.matchAll(/<table[^>]*aria-label="(Stock markets[^"]*)"/g)].map((match) => match[1]), ['Stock markets, without dividends', 'Stock markets, with dividends'])
+  assert.match(text, /Without dividends .*Qa Vietnam Qa Prices No exchange rate .* With dividends .*No index .*Qa Isle/)
+  assert.match(text, /Qa Iceland Qa Small to Dec 21, 2026/)
+  assert.match(text, /Qa Egypt Fund Qa Egypt Shares Fund, with dividends/)
+  assert.match(text, /Changes in euros, to Dec 24, 2026\./)
+  // The backend of today: the columns are still a press away from the others.
+  const before = await all('columns=market', { world: ready(null) })
+  assert.match(before, /role="radio"[^>]*>(?:<[^>]+>)*Economy/)
+  assert.deepEqual(waiting(before), ['Countries by market', '-'])
+  const none = markets.readCountriesMarket({ ...sent(`${WORLD}&currency=USD`), missing: 'no_rate', rows: [] }, 'KRW', instrumentCountriesRows())
+  assert.match(textOf(await all('columns=market&currency=KRW', { world: ready(none) })), /No rate in .*won.* See in dollars/)
+})
+
+test('related countries stand on the same wheel as currencies, and no heading is long or a question', async () => {
+  const { html } = await country('qa-north'), text = textOf(chapter(html, 'related'))
+  assert.match(text, /Related countries .*Qa Iceland/)
+  assert.match(text, /without dividends, each in its own currency/)
+  assert.ok(headings(html).every((title) => !title.includes('?') && title.split(' ').length <= 4))
 })

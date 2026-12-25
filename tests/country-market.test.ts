@@ -1,0 +1,229 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AnswerError } from '../lib/instruments/contract'
+import { changeShade, countriesAsked, countriesHref } from '../lib/instruments/countries'
+import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../lib/instruments/country-market-reader'
+import { COUNTRY_PLACES } from '../lib/instruments/country-places'
+import { readCountryStudy } from '../lib/instruments/country-reader'
+import { countriesMarket, countryMarket, countryRelated, findCountry } from '../lib/instruments/country-source'
+import { forgetListedFunds } from '../lib/instruments/listed-funds'
+// The answers of the stub backend.
+const { instrumentCountriesFixture, instrumentCountriesRows, marketPoints } = require('../../e2e/fixtures/instrument-countries.mjs') as { instrumentCountriesFixture: (path: string, search?: URLSearchParams) => { status: number; body: unknown; headers?: Record<string, string> } | null; instrumentCountriesRows: () => Json[]; marketPoints: (slug: string, money?: string) => { date: string; value: number }[] } // eslint-disable-line @typescript-eslint/no-require-imports
+
+/* The stock market of a country: how it is read, in which money, and what a backend without it becomes. */
+
+type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
+const sent = (path: string, query = ''): Json => structuredClone(instrumentCountriesFixture(`/v1/instruments/${path}`, new URLSearchParams(query))!.body)
+const [NORTH, HUNGARY, EGYPT, NIGERIA, ISLE, VIETNAM] = ['qa-north', 'hungary', 'egypt', 'nigeria', 'qa-isle', 'vietnam'].map((slug) => `country:${slug}`)
+const market = (id: string, money?: string) => readCountryMarket(sent(`${id}/study`, `line=market${money ? `&currency=${money}` : ''}`), id, money ?? null)
+const WORLD = 'kind=country&figures=change_1d,change_1w,change_1m,change_1y,change_5y,output,population&dates=2026-12-25'
+const listed = instrumentCountriesRows().map(({ id, name }) => ({ id, name }))
+const world = (money = 'USD', change: (body: Json) => void = () => {}) => { const body = sent('values', `${WORLD}&currency=${money}`); change(body); return readCountriesMarket(body, money, listed) }
+/** What goes to the server's log while something is read. */
+function logged(read: () => void): string[] {
+  const held = console.error, lines: string[] = []
+  console.error = (...said: unknown[]) => { lines.push(said.join(' ')) }
+  try { read() } finally { console.error = held }
+  return lines
+}
+
+test('a page that lists a market reads it without a word to the log, and one that opens on it has it in the band', () => {
+  assert.deepEqual(logged(() => { const read = readCountryStudy(sent(`${NORTH}/study`), NORTH)!; assert.equal(read.lines.length, 13); assert.equal(read.opens, null) }), [])
+  assert.deepEqual(logged(() => {
+    const { lines, figure, view, value, change, opens, line } = readCountryStudy(sent(`${NIGERIA}/study`), NIGERIA)!
+    assert.deepEqual([lines, figure, view, line], [[], null, null, 'Qa Prices, without dividends'])
+    assert.deepEqual([value!.value, value!.date, value!.unit], [marketPoints('nigeria').at(-1)!.value, '2026-12-24', { kind: 'index', decimals: 2 }])
+    assert.equal(change!.period, 'since Dec 23, 2026')
+    assert.equal(opens!.money, 'EUR')
+  }), [])
+})
+
+test('a market says its index, what it counts and its own money', () => {
+  const read = market(NORTH)!
+  assert.deepEqual(read.follows, { id: 'index:qa-prices', name: 'Qa Prices', href: '/indices/qa-prices', fund: false })
+  assert.deepEqual([read.missing, read.basis, read.money, read.own, read.context, read.apart], [null, 'without dividends', 'EUR', 'EUR', 'without dividends', null])
+  assert.deepEqual(read.view!.ranges.map(({ key }) => key), ['1W', '1M', '6M', '1Y', '5Y', '10Y', 'All'])
+  assert.deepEqual(read.view!.measures.map(({ label }) => label), ['Below high', 'Daily move'])
+  assert.equal(market(HUNGARY)!.context, 'with dividends')
+})
+
+test('in another money the change says whose change it holds, and the level stays the published one', () => {
+  const own = market(NORTH)!, read = market(NORTH, 'USD')!
+  assert.equal(read.context, 'without dividends, in US dollars')
+  assert.equal(read.apart, 'The change includes that of the euro against the US dollar. The level is the published one.')
+  assert.equal(read.value!.value, own.value!.value)
+  assert.notEqual(read.view!.ranges[4].changes[0].value, own.view!.ranges[4].changes[0].value)
+  assert.match(read.view!.measures[0].name, /without dividends, in US dollars$/)
+  assert.match(read.view!.measures[1].name, /in US dollars$/)
+  // The money it is asked in is its own: nothing to say.
+  assert.equal(market(NORTH, 'EUR')!.apart, null)
+  // Before the backend says whose money the index has, no money is named for it.
+  const body = sent(`${NORTH}/study`, 'line=market&currency=USD'); delete body.follows.currency
+  assert.match(readCountryMarket(body, NORTH, 'USD')!.apart!, /^The change includes that of its own currency against the US dollar\./)
+})
+
+test('a fund is named as a fund, with its own page and its price in the money it is read in', () => {
+  const read = market(EGYPT, 'EUR')!
+  assert.deepEqual(read.follows, { id: 'QAEF', name: 'Qa Egypt Shares Fund', href: '/stocks/QAEF', fund: true })
+  assert.deepEqual(read.value!.unit, { kind: 'money', currency: 'EUR' })
+  assert.equal(read.apart, 'The price of a fund in US dollars, not the country’s own index. The change includes that of the US dollar against the euro.')
+  // In its own dollars no rate was applied.
+  assert.equal(market(EGYPT)!.apart, 'The price of a fund in US dollars, not the country’s own index.')
+  assert.equal(market(EGYPT, 'USD')!.apart, market(EGYPT)!.apart)
+  // Its answer names no source, and no days without a price.
+  const body = sent(`${EGYPT}/study`, 'line=market'); delete body.sources; delete body.series[0].holes
+  assert.deepEqual(readCountryMarket(body, EGYPT, null)!.sources, [])
+})
+
+test('the name of a fund is a link only when the search list has it', async () => {
+  const of = async (items: Json[]) => {
+    let href: string | null | undefined
+    await against(stub, async () => { const read = await countryMarket(EGYPT, null); assert.equal(read.state, 'ready'); href = read.state === 'ready' ? read.data!.follows!.href : undefined }, items)
+    return href
+  }
+  assert.equal(await of([...instrumentCountriesRows(), { id: 'QAEF', kind: 'fund', name: 'Qa Egypt Shares Fund' }]), '/stocks/QAEF')
+  assert.equal(await of(instrumentCountriesRows()), null)
+  // An index is one of the pages of the same list as the country, and keeps its link.
+  await against(stub, async () => { const read = await countryMarket(NORTH, null); assert.equal(read.state === 'ready' && read.data!.follows!.href, '/indices/qa-prices') })
+})
+
+test('a fund whose currency nobody has said has no price to show, and its row says so without taking the others with it', () => {
+  const nobody = (body: Json) => { body.follows.currency = null; delete body.currency; body.unit = { kind: 'money', currency: null }; body.value.unit = body.unit; return body }
+  const own = readCountryMarket(nobody(sent(`${EGYPT}/study`, 'line=market')), EGYPT, null)!
+  assert.deepEqual([own.missing, own.follows!.name, own.value, own.view], ['currency_unknown', 'Qa Egypt Shares Fund', null, null])
+  const converted = { ...sent(`${EGYPT}/study`, 'line=market&currency=EUR'), missing: 'currency_unknown', value: null, change: null, series: [], ranges: [], measures: [] }
+  assert.equal(readCountryMarket(converted, EGYPT, 'EUR')!.missing, 'currency_unknown')
+  const read = world('USD', (body) => { for (const row of body.rows) if (row.instrument === EGYPT && row.line === 'market') Object.assign(row, { missing: 'currency_unknown', newest: null, values: [null] }) })!
+  const row = read.groups.flatMap(({ rows }) => rows).find(({ id }) => id === EGYPT)!
+  assert.deepEqual([row.why, row.changes['1Y']], ['Currency unknown', null])
+  assert.equal(read.map.bubbles.find(({ name }) => name === 'Qa Egypt')!.missing!['1Y'], 'Currency unknown')
+  assert.ok(read.groups[0].rows.some(({ changes }) => changes['1Y'] !== null))
+  assert.deepEqual(readCountryRelated({ ...sent(`${EGYPT}/related`, 'currency=EUR'), own: { currency: 'EUR', missing: 'currency_unknown', change: null, line: null }, peers: [] }, EGYPT, 'EUR')!.connections, [])
+})
+
+test('no index and no rate are two answers, and an answer in another money than the one asked is refused', () => {
+  assert.equal(market(ISLE)!.missing, 'no_index')
+  const none = market(VIETNAM, 'USD')!
+  assert.deepEqual([none.missing, none.view, none.value, none.own], ['no_rate', null, null, 'KRW'])
+  assert.throws(() => readCountryMarket(sent(`${NORTH}/study`, 'line=market'), NORTH, 'USD'), AnswerError)
+  for (const [field, value] of [['basis', 'sometimes'], ['value', { ...sent(`${NORTH}/study`, 'line=market').value, says: 'output' }], ['change', { ...sent(`${NORTH}/study`, 'line=market').change, basis: 'payouts' }]] as const) {
+    assert.throws(() => readCountryMarket({ ...sent(`${NORTH}/study`, 'line=market'), [field]: value }, NORTH, null), AnswerError, field)
+  }
+  assert.throws(() => readCountryMarket({ ...sent(`${NORTH}/study`, 'line=market'), missing: 'fx_rates_unavailable' }, NORTH, null), /exchange rates/)
+})
+
+test('the markets of the world: with dividends apart, each with what it follows, and three words for three reasons', () => {
+  const { groups, none, money, date, periods, missing } = world()!
+  assert.deepEqual([money, date, missing, periods], ['USD', '2026-12-24', null, ['1D', '1W', '1M', '1Y', '5Y']])
+  assert.deepEqual(groups.map(({ basis, rows }) => [basis, rows.map(({ name }) => name)]), [['without dividends', ['Qa Iceland', 'Qa Nigeria', 'Qa North', 'Qa Romania', 'Qa Vietnam']], ['with dividends', ['Qa Egypt', 'Qa Hungary']]])
+  const of = (name: string) => groups.flatMap(({ rows }) => rows).find((row) => row.name === name)!
+  assert.deepEqual([of('Qa Hungary').says, of('Qa Egypt').says, of('Qa North').says], ['Qa Paid, with dividends', 'Fund Qa Egypt Shares Fund, with dividends', 'Qa Prices'])
+  assert.deepEqual([of('Qa Vietnam').why, of('Qa Vietnam').changes['1Y'], of('Qa Vietnam').date], ['No exchange rate', null, undefined])
+  assert.deepEqual([of('Qa Romania').why, of('Qa Romania').changes['5Y']], [undefined, null])
+  assert.equal(of('Qa Iceland').date, '2026-12-21')
+  const late = world('USD', (body) => { for (const row of body.rows) if (row.missing === 'no_rate') row.missing = 'fx_rates_unavailable' })!
+  assert.equal(late.groups[0].rows.find(({ name }) => name === 'Qa Vietnam')!.why, 'Rate not loaded')
+  assert.ok(none.some(({ name }) => name === 'Qa South') && none.some(({ name }) => name === 'Qa Isle') && !none.some(({ name }) => name === 'Qa Vietnam'))
+  assert.equal(groups.flatMap(({ rows }) => rows).length + none.length, listed.length, 'every country is somewhere, once')
+  assert.notEqual(world('EUR')!.groups[1].rows[1].changes['1Y'], of('Qa Hungary').changes['1Y'])
+})
+
+test('the map has every country that has a place, coloured by its change, and says the reason of one without', () => {
+  const read = world()!, { map } = read, of = (name: string) => map.bubbles.find((bubble) => bubble.name === name)!
+  assert.deepEqual(map.bubbles.map(({ name }) => name).sort(), ['Qa Egypt', 'Qa Hungary', 'Qa Iceland', 'Qa Nigeria', 'Qa Romania', 'Qa Vietnam'])
+  assert.deepEqual([of('Qa Vietnam').missing, of('Qa Romania').missing, of('Qa Hungary').missing], [Object.fromEntries(['1D', '1W', '1M', '1Y', '5Y'].map((key) => [key, 'No exchange rate'])), { '5Y': 'Not that old' }, {}])
+  assert.deepEqual([of('Qa Hungary').marked, of('Qa Iceland').marked, of('Qa Iceland').date], [true, false, '2026-12-21'])
+  assert.equal(of('Qa Nigeria').sizes.output[0], null, 'a market without an economy is there')
+  // One without a place is told, and named under the map.
+  assert.ok(map.unplaced.some(({ name }) => name === 'Qa North'))
+  const bare = readCountriesMarket(sent('values', `${WORLD}&currency=USD`), 'USD', [...listed, { id: 'country:peru', name: 'Peru' }])!
+  assert.deepEqual(bare.map.bubbles.find(({ key }) => key === 'peru')!.missing, Object.fromEntries(['1D', '1W', '1M', '1Y', '5Y'].map((key) => [key, 'No index'])))
+})
+
+test('a money without any rate is said once, and a backend that has no market yet is nothing', () => {
+  assert.equal(world('USD', (body) => { body.missing = 'no_rate'; body.rows = [] })!.missing, 'no_rate')
+  assert.equal(world('USD', (body) => { body.rows = body.rows.filter((row: Json) => row.line === null) }), null)
+  assert.throws(() => world('USD', (body) => { body.rows.find((row: Json) => row.line === 'market').currency = 'EUR' }), AnswerError)
+})
+
+test('the steps of a colour are the same on both sides of zero, and wider for a longer time', () => {
+  for (const period of ['1D', '1W', '1M', '1Y', '5Y']) {
+    const { steps } = changeShade(period, 'in US dollars')
+    assert.deepEqual([steps.length, steps[1][0], -steps[0][0], steps[4][0]], [5, 0, steps[2][0], Infinity])
+  }
+  assert.ok(changeShade('1D', 'in US dollars').steps[2][0] < changeShade('1Y', 'in US dollars').steps[2][0])
+  assert.deepEqual(changeShade('1Y', 'in US dollars').steps.map(([, , label]) => label), ['Below −15%', '−15% to 0%', '0% to 15%', '15% to 30%', 'Above 30%'])
+})
+
+test('related countries say their index, what theirs counts, and their part of the world', () => {
+  const read = readCountryRelated(sent(`${NORTH}/related`), NORTH, null)!, of = (name: string) => read.connections.find((one) => one.name === name)!
+  assert.equal(read.counted, 'without dividends, each in its own currency')
+  assert.deepEqual(read.connections.map(({ name }) => name), ['Qa Iceland', 'Qa Romania', 'Qa Hungary', 'Qa Nigeria', 'Qa Egypt', 'Qa Vietnam'])
+  assert.deepEqual([of('Qa Iceland').group, of('Qa Vietnam').group, of('Qa Egypt').group], ['Europe', 'Asia Pacific', 'Middle East, Africa'])
+  assert.match(of('Qa Hungary').basis!, /^53 weeks, Qa Paid, with dividends$/)
+  assert.match(of('Qa Iceland').basis!, /^53 weeks, Qa Small, to Dec 21, 2026$/)
+  assert.match(of('Qa Egypt').basis!, /fund Qa Egypt Shares Fund/)
+  const dollars = readCountryRelated(sent(`${NORTH}/related`, 'currency=USD'), NORTH, 'USD')!
+  assert.equal(dollars.counted, 'without dividends, in US dollars')
+  assert.ok(!dollars.connections.some(({ name }) => name === 'Qa Vietnam'), 'one without a rate has no tie')
+  // Without an index there is nothing around it; a backend that says nothing of it yet is another thing.
+  assert.deepEqual(readCountryRelated(sent(`${ISLE}/related`), ISLE, null)!.connections, [])
+  assert.equal(readCountryRelated({ ...sent(`${NORTH}/related`), own: null, peers: [] }, NORTH, null), null)
+})
+
+test('the money of the page of all countries is in its address, and the market is one of its columns', () => {
+  assert.deepEqual([countriesAsked({}).money, countriesAsked({ currency: 'EUR' }).money, countriesAsked({ currency: 'moon' }).money], ['USD', 'EUR', 'USD'])
+  assert.equal(countriesAsked({ columns: 'market' }).set, 'Market')
+  assert.equal(countriesHref({ ...countriesAsked({}), set: 'Market', money: 'EUR' }), '/countries?columns=market&currency=EUR')
+  assert.equal(countriesHref(countriesAsked({}), 'currency=EUR'), '/countries')
+})
+
+test('every place is on the map once, in a part of the world', () => {
+  const places = Object.entries(COUNTRY_PLACES)
+  assert.ok(places.length >= 55)
+  assert.equal(new Set(places.map(([, { code }]) => code)).size, places.length)
+  assert.equal(new Set(places.map(([, { longitude, latitude }]) => `${longitude} ${latitude}`)).size, places.length)
+  for (const [slug, { longitude, latitude, code }] of places) assert.ok(Math.abs(longitude) <= 180 && latitude < 72 && latitude > -56 && /^[A-Z]{3}$/.test(code), slug)
+})
+
+/** The site against a backend that answers in this way, and what it was asked. */
+async function against(answer: (url: URL) => { status: number; body: unknown } | null, read: () => Promise<void>, items: Json[] = instrumentCountriesRows()) {
+  const held = globalThis.fetch, base = process.env.BACKEND_BASE_URL, asked: string[] = []
+  process.env.BACKEND_BASE_URL = 'https://backend.test'
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    asked.push(decodeURIComponent(url.pathname + url.search))
+    if (url.pathname === '/v1/instruments/index') return Response.json({ items })
+    const found = answer(url)
+    return found ? Response.json(found.body, { status: found.status }) : Response.json({}, { status: 404 })
+  }) as typeof fetch
+  forgetListedFunds()
+  try { await read() } finally { globalThis.fetch = held; process.env.BACKEND_BASE_URL = base }
+  return asked
+}
+const stub = (url: URL) => instrumentCountriesFixture(decodeURIComponent(url.pathname), url.searchParams)
+
+test('the backend of before has no market: its blocks wait, nothing fails, and the rest is as it was', async () => {
+  const before = (url: URL) => {
+    if (url.searchParams.get('line') === 'market' || url.searchParams.get('figures')?.includes('change_')) return { status: 422, body: { detail: 'No such line here.' } }
+    if (url.pathname.endsWith('/related')) return { status: 200, body: { instrument: { id: NORTH, kind: 'country', name: 'Qa North' }, own: null, peers: [], pending: [] } }
+    return stub(url)
+  }
+  await against(before, async () => {
+    assert.deepEqual(await countryMarket(NORTH, null), { state: 'ready', data: null })
+    assert.deepEqual(await countryMarket(NORTH, 'EUR'), { state: 'ready', data: null })
+    assert.deepEqual(await countryRelated(NORTH, null), { state: 'ready', data: null })
+    assert.deepEqual(await countriesMarket('USD'), { state: 'ready', data: null })
+    assert.equal((await findCountry('qa-north'))!.study!.lines.length, 13)
+  })
+})
+
+test('a money the backend does not count in is read in the first one, which is said', async () => {
+  await against(stub, async () => {
+    const own = await countryMarket(NORTH, 'CHF'), all = await countriesMarket('CHF'), around = await countryRelated(NORTH, 'CHF')
+    assert.ok(own.state === 'ready' && own.data!.money === 'EUR')
+    assert.ok(all.state === 'ready' && all.data!.money === 'USD')
+    assert.ok(around.state === 'ready' && around.data!.counted.endsWith('own currency'))
+  })
+  await against(() => ({ status: 500, body: {} }), async () => { for (const one of [countryMarket(NORTH, null), countryRelated(NORTH, null), countriesMarket('USD')]) assert.equal((await one).state, 'failed') })
+})

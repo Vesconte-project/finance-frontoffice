@@ -226,20 +226,47 @@ export type CountryBubble = {
   region: string
   longitude: number
   latitude: number
-  /** By size key, then one a year. */
-  sizes: Readonly<Record<string, readonly number[]>>
+  /** By size key, then one a year. Null where it is not known: the smallest ball. */
+  sizes: Readonly<Record<string, readonly (number | null)[]>>
   /** By colour key, then one a year. */
   shades: Readonly<Record<string, readonly (number | null)[]>>
+  /** Why it has no colour, by colour key. */
+  missing?: Readonly<Record<string, string | undefined>>
+  /** What its colour is of: "DAX, with dividends". */
+  says?: string
+  /** Its colour does not count what the others' does (`MapView.marks`). */
+  marked?: boolean
+  /** The last day of its colour, where that is not the map's. */
+  date?: InstrumentDate
 }
 
-export type CountriesView = {
+/** One colour of the map: its steps by their upper ends, each with its words in the key. */
+export type CountryShade = {
+  key: string
+  /** In the choice: "1Y". */
+  label: string
+  /** Beside its value: "Change in 1 year". */
+  name: string
+  /** Under the map: "Change in 1 year, in US dollars". */
+  note: string
+  unit: InstrumentUnit
+  signed: boolean
+  steps: readonly (readonly [to: number, step: string, label: string])[]
+}
+/** What the map of countries draws. One year has no slider. */
+export type CountryMapView = {
   regions: readonly string[]
   years: readonly InstrumentDate[]
+  bubbles: readonly CountryBubble[]
+  /** What a bubble can be sized by: all countries together, one a year, and the largest of those years. */
+  sizes: readonly { key: string; label: string; unit: InstrumentUnit; totals: readonly number[]; most: number }[]
+  /** The first is shown first, unless the map is told another. */
+  shades: readonly CountryShade[]
+}
+
+export type CountriesView = CountryMapView & {
   measures: readonly CountryMeasure[]
   /** The middle of all countries, by measure key. */
   middles: Readonly<Record<string, number>>
   rows: readonly CountryRow[]
-  bubbles: readonly CountryBubble[]
-  /** What a bubble can be sized by: all countries together, one a year, and the largest of those years. */
-  sizes: readonly { key: string; label: string; unit: InstrumentUnit; totals: readonly number[]; most: number }[]
 }

@@ -15,9 +15,9 @@ import type { InstrumentUnit } from './view'
  */
 
 const DIVIDENDS: Readonly<Record<string, Dividends>> = { with_dividends: 'with dividends', without_dividends: 'without dividends' }
-const basisIn = (value: unknown, where: string): Dividends => DIVIDENDS[oneOf('with_dividends', 'without_dividends')(value, where)]
+export const basisIn = (value: unknown, where: string): Dividends => DIVIDENDS[oneOf('with_dividends', 'without_dividends')(value, where)]
 /** The backend says `payouts` of a change that counts dividends, and nothing of one that does not. */
-const dividendsOf = (change: Raw, where: string): Dividends => (maybe(oneOf('payouts'))(change.basis, `${where}.basis`) ? 'with dividends' : 'without dividends')
+export const dividendsOf = (change: Raw, where: string): Dividends => (maybe(oneOf('payouts'))(change.basis, `${where}.basis`) ? 'with dividends' : 'without dividends')
 
 /** Why there is no figure. Rates that cannot be read now are a block that did not load, not one without a figure. */
 function missingIn(raw: Raw): 'no_rate' | 'no_source' | null {
@@ -36,7 +36,7 @@ function priceIn(currency: string, value: number): InstrumentUnit {
 }
 
 /** The readings a page has words for. `counted` is what its prices count: "without dividends", "in euros". */
-const wordsOf = (counted: string) => (key: string) => {
+export const wordsOf = (counted: string) => (key: string) => {
   switch (key) {
     case 'below_high': return { label: 'Below high', name: `Below the last high, ${counted}`, unit: PERCENT }
     case 'usual_day': return dailyMove(counted.startsWith('in ') ? counted : undefined)

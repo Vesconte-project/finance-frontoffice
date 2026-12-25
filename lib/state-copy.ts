@@ -536,6 +536,15 @@ export const STATE_COPY = {
     primary: 'See trade basket',
     where: 'Currency page: related currencies of one tied to the reader’s currency',
   },
+  'country.market.rate': {
+    status: 'empty',
+    surface: 'inline',
+    statusLabel: 'Empty',
+    title: 'No rate in {name}',
+    description: 'The source has no rate between this currency and the one of the index.',
+    primary: 'See own currency',
+    where: 'Country page: its stock market, read in a currency without an exchange rate',
+  },
   'country.figures.none': {
     status: 'empty',
     surface: 'inline',

@@ -31,10 +31,10 @@ function Places({ panels, place, name, heading, inside, blocks }: Pick<BuiltChap
 /** A block with figures, given the place that waits: it draws that instead when its answer has nothing for it. */
 export type RealBlock = (waiting: ReactNode) => ReactNode
 /**
- * A chapter with figures. `whole` draws it all, heading included, and is given the place of its card. Else `blocks`
+ * A chapter with figures. `whole` draws it all, heading included, and is given the place of its card, and its own whole one. Else `blocks`
  * has the ones that are real, by title, and the others wait where they are; one block alone has its chapter's title.
  */
-export type RealChapter = { whole: RealBlock } | {
+export type RealChapter = { whole: (card: ReactNode, chapter: ReactNode) => ReactNode } | {
   /** The chapter's own controls. */
   actions?: ReactNode
   /** The colour of its measure. */
@@ -54,11 +54,12 @@ function blocksIn(id: string, real: RealChapter | undefined, titles: readonly st
 
 function Chapter({ chapter, name, real }: { chapter: BuiltChapter; name: string; real?: RealChapter }) {
   const { id, title, panels, place, aside } = chapter, card = aside ? <Place panel={aside} name={name} /> : undefined
-  if (real && 'whole' in real) return real.whole(card)
-  const blocks = blocksIn(id, real, panels.map((panel) => panel.title))
+  const whole = real && 'whole' in real ? real.whole : null, some = real && 'blocks' in real ? real : undefined
+  if (whole) return whole(card, <Chapter chapter={chapter} name={name} />)
+  const blocks = blocksIn(id, some, panels.map((panel) => panel.title))
   if (!title) return <Places panels={panels} place={place} name={name} heading="h2" inside={false} blocks={blocks} />
   return (
-    <ResearchChapter id={id} label={named(title, name)} aside={card} actions={real?.actions} measure={real?.measure}>
+    <ResearchChapter id={id} label={named(title, name)} aside={card} actions={some?.actions} measure={some?.measure}>
       {panels.length === 1 ? <Place panel={panels[0]} name={name} title={false} real={blocks[panels[0].title]} /> : <Places panels={panels} place={place} name={name} heading="h3" inside blocks={blocks} />}
     </ResearchChapter>
   )

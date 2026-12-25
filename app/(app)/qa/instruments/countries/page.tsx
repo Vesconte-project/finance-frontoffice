@@ -16,5 +16,5 @@ export const metadata: Metadata = { title: 'Countries', robots: { index: false, 
 export default async function CountriesExample({ searchParams }: { searchParams: Promise<{ currency?: string | string[] }> }) {
   if (!stateGalleryEnabled()) notFound()
   const asked = displayCurrencyCode((await searchParams).currency), currency = COUNTRY_CURRENCIES.find((code) => code === asked) ?? 'USD'
-  return <div className={layout.content}><Countries view={countriesView(currency, OWN_MARKETS, dollarYears(currency))} currency={currency} currencies={COUNTRY_CURRENCIES} mark={<ExampleMark />} /></div>
+  return <div className={layout.content}><Countries view={countriesView(currency, OWN_MARKETS, dollarYears(currency))} currencies={COUNTRY_CURRENCIES} mark={<ExampleMark />} /></div>
 }

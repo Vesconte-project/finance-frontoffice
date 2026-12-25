@@ -15,7 +15,7 @@ function troubles(page: Page) {
   return seen
 }
 
-const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north.qa-south.qa-place-1.qa-isle'] as const
+const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries/qa-north?currency=USD', '/countries/nigeria', '/countries/vietnam?currency=USD', '/countries', '/countries?columns=market', '/countries?columns=debt&with=qa-north.qa-south.qa-place-1.qa-isle'] as const
 for (const width of [1440, 390, 360]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and says nothing went wrong, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -30,7 +30,8 @@ for (const width of [1440, 390, 360]) for (const colorScheme of ['light', 'dark'
     for (const path of PAGES) {
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
-      expect(await waiting(page).count(), path).toBeGreaterThan(0)
+      if (path.startsWith('/countries/')) expect(await waiting(page).count(), path).toBeGreaterThan(0)
+      else await expect(waiting(page), path).toHaveCount(0)
       await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(path === '/countries/qa-isle' ? 1 : 0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
       if (path.startsWith('/countries?') || path === '/countries') {
@@ -97,7 +98,6 @@ test('columns are asked for one set at a time, and countries compared stay', asy
   await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
   await expect(page).toHaveURL(/\?with=qa-north\.qa-south$/)
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Qa South')
-  await expect(table.getByRole('radio', { name: 'Market' })).toBeDisabled()
   await table.getByRole('radio', { name: 'Debt' }).click()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
   await expect(page).toHaveURL(/\?with=qa-north\.qa-south&columns=debt$/)
@@ -163,6 +163,52 @@ test('figures that come after the band are said in it when they come, and one th
   await expect(band(page).locator('time').first()).toHaveText('2025', { timeout: 15_000 })
   await page.goto('/countries/qa-stuck', { waitUntil: 'commit' })
   await expect(chapter(page, 'study').getByText('Qa Stuck didn’t load').first()).toBeVisible({ timeout: 20_000 })
+})
+
+test('the market of a country is read in the money of the address, and says what its change holds', async ({ page }) => {
+  await page.goto('/countries/qa-north')
+  const market = chapter(page, 'stock-market')
+  await expect(market.getByRole('link', { name: 'Qa Prices' })).toHaveAttribute('href', '/indices/qa-prices')
+  await expect(market.getByText(/without dividends/).filter({ visible: true }).first()).toBeVisible()
+  await expect(market.getByText(/The change includes/)).toHaveCount(0)
+  await page.goto('/countries/qa-north?currency=USD')
+  await expect(market.getByText('The change includes that of the euro against the US dollar. The level is the published one.').filter({ visible: true })).toHaveCount(1)
+  await market.getByRole('radio', { name: '1Y' }).click()
+  await expect(market.getByText(/in 1 year, without dividends, in US dollars/).filter({ visible: true }).first()).toBeVisible()
+  await page.goto('/countries/vietnam?currency=USD')
+  await expect(market.getByText('No rate in US dollars')).toBeVisible()
+  await market.getByRole('link', { name: 'See own currency' }).click()
+  await expect(page).toHaveURL(/\/countries\/vietnam$/)
+  await expect(market.getByRole('link', { name: 'Qa Prices' })).toBeVisible()
+  await page.goto('/countries/nigeria')
+  await expect(band(page).getByText('Qa Prices, without dividends')).toBeVisible()
+  await expect(band(page).locator('[data-instrument-value]')).toContainText('10,408.70')
+  await page.goto('/countries/nigeria?currency=USD')
+  await expect(band(page).getByText(/without dividends, in US dollars/).first()).toBeVisible()
+})
+
+test('all markets: the map and the columns follow the money, and those with dividends stand apart', async ({ page }) => {
+  await page.goto('/countries')
+  const table = chapter(page, 'table'), map = page.getByRole('group', { name: 'Countries', exact: true })
+  await expect(map.getByRole('link', { name: /^Qa Hungary: .*with dividends/ })).toBeVisible()
+  await page.getByRole('radio', { name: '1W', exact: true }).click()
+  await expect(map.getByRole('link', { name: /^Qa Vietnam: .*Change in 1 week no exchange rate/ })).toBeVisible()
+  await table.getByRole('radio', { name: 'Market' }).click()
+  await expect(page).toHaveURL(/\?columns=market$/)
+  const apart = table.getByRole('table', { name: 'Stock markets, with dividends' }), without = table.getByRole('table', { name: 'Stock markets, without dividends' })
+  await expect(apart.getByRole('link', { name: 'Qa Hungary' })).toBeVisible()
+  await expect(without.getByRole('link', { name: 'Qa Hungary' })).toHaveCount(0)
+  await expect(without.getByRole('row', { name: /Qa Vietnam/ })).toContainText('No exchange rate')
+  await expect(without.getByRole('row', { name: /Qa Iceland/ })).toContainText('to Dec 21, 2026')
+  await expect(table.getByRole('link', { name: 'Qa Isle' })).toBeVisible()
+  const dollars = await apart.getByRole('row', { name: /Qa Hungary/ }).textContent()
+  await page.goto('/countries?columns=market&currency=EUR')
+  await expect(table.getByText(/^Changes in euros, to Dec 24, 2026/)).toBeVisible()
+  expect(await apart.getByRole('row', { name: /Qa Hungary/ }).textContent()).not.toBe(dollars)
+  await table.getByRole('combobox', { name: 'Region' }).selectOption('Asia Pacific')
+  await expect(apart).toHaveCount(0)
+  await table.getByRole('radio', { name: 'Economy' }).click()
+  await expect(page).toHaveURL(/\/countries\?currency=EUR$/)
 })
 
 test('without JavaScript the pages have their figures', async ({ browser }) => {
