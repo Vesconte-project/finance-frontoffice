@@ -1,0 +1,149 @@
+/*
+ * Where the window stands on a sheet, and the points of it that the sheet's line needs. The sheet gives, for all its
+ * parts, --column, as wide as the column is; --d, its plan's unit; --x and --y, where its line leaves the place, in that
+ * unit from the middle and from the top; --tall, how high its plate is; --west and --east, how far from the middle the
+ * place and its years reach; and --ends (pages.ts).
+ *
+ * From 960 the window stands on the plate, at the column's right edge, its amount at the height of the line. The place
+ * keeps its size and stays clear of it: it moves to the left as far as it must, --shift, and is only made smaller where
+ * that is not enough. Narrower, the window hangs under the plate, on the side the line comes down on: the right edge, or
+ * with data-exit="left" the line itself.
+ *
+ * In the page's own pixels, 264 wide: the middle of the amount is 188.1 from the top, its first letter 34.6 from the
+ * left, and the last year's bar stands at 225, on the lower edge.
+ */
+.room { isolation: isolate; }
+
+.room > *,
+:global(body):has(.stand) :global(:is([data-line='right'], [data-line='left'])) {
+  --window: max(clamp(290px, 290px + (100cqw - 1024px) * 0.12, 320px), 100cqw * 320 / 1920);
+  --px: calc((var(--window) - 2px) / 264);
+  --bar: 225;
+}
+
+/* BP's bars are few and broad. */
+.room[data-window='rotterdam-refinery'] > *,
+:global(body):has(.room[data-window='rotterdam-refinery']) :global(:is([data-line='right'], [data-line='left'])) { --bar: 217; }
+
+@media (min-width: 960px) {
+  .room.room > * {
+    --d: min(var(--u), max(0.8px, calc(100cqw / 1920), calc((100svh - 44px) / 832)), calc((var(--column) - var(--window) + 4px) / (var(--west) + var(--east))));
+    --shift: max(0px, calc(var(--east) * var(--d) - var(--column) / 2 + var(--window) + 10px));
+  }
+
+  /*
+   * At the Tehachapi Loop the railway goes on behind the window and comes out under it, beside the line. After the last
+   * year it is no longer that: in the dark it takes the tone of the ground there, as it has on paper (--unlit, Atlas.module.css).
+   */
+  .room[data-window='tehachapi-loop'] > :has(> .stand)::after {
+    position: absolute;
+    top: var(--top);
+    right: calc(50% - 50cqw);
+    left: var(--left);
+    height: calc(var(--tall) * var(--d) - var(--top));
+    background: var(--unlit, transparent);
+    mix-blend-mode: darken;
+    pointer-events: none;
+    content: '';
+  }
+}
+
+.room > * {
+  --shift: 0px;
+  /* From the window's top, under its own bar: the amount, and the lower edge. */
+  --amount: calc(37px + 188.1 * var(--px));
+  --foot: calc(38px + 314.25 * var(--px));
+  --edge: calc(50cqw + var(--column) / 2);
+  --left: calc(var(--edge) - var(--window));
+  --top: calc(var(--y) * var(--d) - var(--amount));
+  /* Before the amount and after it, and under the bar. */
+  --before: calc(var(--left) + 1px + 29 * var(--px));
+  --after: calc(var(--left) + 1px + (var(--ends) + 5.6) * var(--px));
+  --under: calc(var(--left) + 1px + var(--bar) * var(--px));
+}
+
+.stand {
+  position: absolute;
+  z-index: 1;
+  top: var(--top);
+  left: var(--left);
+  width: var(--window);
+}
+
+.stand > .window { max-width: none; }
+.stand > .phone { display: none; }
+
+/* Apple's line ends at the number: nothing goes down past its caption. */
+.room.room:not([data-window='apple-park']) > .caption { padding-right: calc(var(--edge) - var(--under) + 16px); }
+
+/* The line goes on into the row of the places (../atlas/Places.module.css) from under the bar. */
+:global(body):has(.stand) :global(:is([data-line='right'], [data-line='left'])) {
+  --comes: calc(var(--column) - var(--window) + 1px + var(--bar) * var(--px));
+}
+
+@media (max-width: 959px) {
+  .room > *,
+  :global(body):has(.stand) :global(:is([data-line='right'], [data-line='left'])) { --window: 320px; }
+  .room > * { --top: calc(var(--tall) * var(--d) + 32px); }
+
+  .stand {
+    position: relative;
+    top: auto;
+    margin: 32px 0 28px;
+  }
+
+  /* The line comes down along the window's side, so that corner is square. */
+  .stand > .window { border-top-right-radius: 0; }
+
+  /* The end of the plate. */
+  .stand::before {
+    position: absolute;
+    top: -32px;
+    left: calc(-1 * var(--left));
+    width: 100cqw;
+    border-top: 1px solid var(--line);
+    content: '';
+  }
+
+  .room[data-exit='left'] > * { --left: calc(50cqw + var(--x) * var(--d) - 1px); }
+  .room[data-exit='left'] .window { border-top-left-radius: 0; border-top-right-radius: 8px; }
+
+  :global(body):has(.stand) :global([data-line='left']) {
+    --side: calc(var(--column) / 2 + var(--from) * var(--u) - 1px);
+    --comes: calc(var(--side) + 1px + var(--bar) * var(--px));
+  }
+
+  :global(body):has(.stand) :global([data-line='left'] > span > i) { transform-origin: top right; }
+}
+
+@media (max-width: 599px) {
+  .room > *,
+  :global(body):has(.stand) :global([data-line='right']) { --window: min(var(--column), 440px); }
+  .room[data-exit='left'] > * { --window: min(var(--edge) - var(--left), 440px); }
+  :global(body):has(.stand) :global([data-line='left']) { --window: min(var(--column) - var(--side), 440px); }
+
+  .stand > .wide { display: none; }
+  .stand > .phone { display: block; }
+
+  .room.room[data-exit='left'] > .caption { padding-left: calc(var(--left) - var(--edge) + var(--column)); }
+  .room.room[data-exit='left'] > .caption::before { display: block; }
+}
+
+/* Room beside the window: the caption stands there, on the line of its foot. */
+@media (min-width: 600px) and (max-width: 959px) {
+  .room.room[data-window] > .caption {
+    position: absolute;
+    bottom: 28px;
+    left: calc(var(--edge) - var(--column));
+    width: calc(var(--column) - var(--window) - 32px);
+    margin: 0;
+    padding: 0;
+  }
+
+  .room.room[data-window] > .caption::before { display: none; }
+
+  .room.room[data-window][data-exit='left'] > .caption {
+    left: calc(var(--left) + var(--window) + 24px);
+    width: calc(var(--edge) - var(--left) - var(--window) - 24px);
+  }
+}

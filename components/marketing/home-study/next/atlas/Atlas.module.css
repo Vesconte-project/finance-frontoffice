@@ -27,6 +27,7 @@
   --column: calc(1352 * var(--u));
   --x: var(--desk-x);
   --y: var(--desk-y);
+  --tall: var(--desk-tall);
   --level-at: var(--desk-level-at);
   --level-for: var(--desk-level-for);
   --down-at: var(--desk-down-at);
@@ -150,7 +151,6 @@
 
 /* As tall as a finger needs. */
 .credit a { padding-block: 5px; }
-.short { display: none; }
 
 /* ---- The line, once it has left the place: level to the column's edge and down out of the section ---- */
 
@@ -203,11 +203,11 @@
 @keyframes held-top { from { transform: translateY(100%); } to { transform: none; } }
 
 @media screen and (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light']):not(.light)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; }
+  :global(:root:not([data-theme='light']):not(.light)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; --unlit: #28344A; }
 }
 
 @media screen {
-  :global(:root:is([data-theme='dark'], .dark)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; }
+  :global(:root:is([data-theme='dark'], .dark)) .section { --bed: #A07D43; --crown: #BB924B; --rail: #E5D0A7; --ring: #C99A48; --unlit: #28344A; }
 }
 
 /* Paper keeps the file the screen had. The phone's holds the middle 420 units of the same plan, and is not to be drawn out over all of it. */
@@ -255,14 +255,14 @@
     --column: calc(100cqw - 48px);
     --x: var(--narrow-x);
     --y: var(--narrow-y);
+    --tall: var(--narrow-tall);
     --level-at: var(--narrow-level-at);
     --level-for: var(--narrow-level-for);
     --down-at: var(--narrow-down-at);
     --down-for: var(--narrow-down-for);
   }
 
-  .desk, .wide { display: none; }
-  .short { display: inline; }
+  .desk { display: none; }
   .narrow { display: block; }
   .narrow .figures { font-size: 13.2px; }
   .narrow .ring { stroke-width: 1.2; }
@@ -324,4 +324,83 @@
     width: calc(420 * var(--u));
     transform: translateX(-50%);
   }
+}
+
+/*
+ * ---- With a window (../window/PlaceWindow.module.css). The line ends in it, at the number, and goes on down the page
+ * from under that year's bar. On a wide screen it comes level. Where the window hangs under the plate it comes down along the
+ * window's side and in: from the right to the number's end, from the left to its beginning. ----
+ */
+
+.section[data-window] .line { top: 0; left: 0; z-index: 2; width: 100%; }
+.section[data-window] .line i { background: var(--pen, var(--accent)); transition: background-color 160ms; }
+
+/* The window is a link: the line that ends in it answers. */
+.section[data-window]:has(.run a:focus-visible) .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
+
+@media (hover: hover) {
+  .section[data-window]:has(.run a:hover) .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
+}
+
+.section[data-window] .level {
+  top: calc(var(--y) * var(--d) - var(--w) / 2);
+  left: calc(50% + var(--x) * var(--d));
+  width: calc(var(--edge) - 50cqw - var(--x) * var(--d));
+}
+
+.section[data-window] .down {
+  top: calc(var(--y) * var(--d) - var(--w) / 2);
+  right: auto;
+  left: calc(var(--edge) - var(--w));
+  height: calc(var(--top) + var(--amount) - var(--y) * var(--d) + var(--w));
+}
+
+.into {
+  top: calc(var(--top) + var(--amount) - var(--w) / 2);
+  left: var(--after);
+  width: calc(var(--edge) - var(--after));
+  height: var(--w);
+  transform-origin: right;
+}
+
+.on {
+  top: calc(var(--top) + var(--foot));
+  bottom: 0;
+  left: calc(var(--under) - 1px);
+  /* As the row's line, which goes on from it. */
+  width: 2px;
+  transform-origin: top;
+}
+
+.section[data-window] > * {
+  --into-at: calc(var(--down-at) + var(--down-for));
+  --on-at: calc(var(--into-at) + 280ms);
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .into { animation: across 140ms linear var(--into-at) both; }
+  .section[data-play] .on { animation: fall 150ms linear var(--on-at) both; }
+}
+
+@media (min-width: 960px) {
+  .section[data-window] > * {
+    --level-for: calc(var(--desk-level-for) * (391 - var(--x)) / (676 - var(--x)));
+    --on-at: calc(var(--level-at) + var(--level-for) + 140ms);
+  }
+
+  .section[data-window] .plan { left: calc(50% - var(--shift)); }
+  .section[data-window] .level { left: calc(50% - var(--shift) + var(--x) * var(--d)); width: calc(var(--before) - 50cqw + var(--shift) - var(--x) * var(--d)); }
+  .section[data-window] .down, .into { display: none; }
+}
+
+/* The two that are made smaller here keep their letters at 12px. */
+@media (min-width: 960px) and (max-width: 1023px) {
+  .section[data-window='rotterdam-refinery'] .figures { font-size: 19.2px; }
+  .section[data-window='bagdad-mine'] .figures { font-size: 18.4px; }
+}
+
+@media (max-width: 959px) {
+  .section[data-window][data-exit='left'] .line { left: 0; width: 100%; }
+  .section[data-window][data-exit='left'] .down { left: var(--left); }
+  .section[data-window][data-exit='left'] .into { left: var(--left); width: calc(var(--before) - var(--left)); transform-origin: left; }
 }

@@ -1,0 +1,139 @@
+/* The frame is that of the cities: --u is the page's unit and --d the drawing's, less on a low screen, so that the mountain is seen whole. */
+.section {
+  --light: #2557D6;
+  --tie: var(--text);
+  --lit: #DFE4ED;
+  --on: #F2F3F5;
+  --under: #1B3564;
+  --edge: 3px 0 var(--lit), -3px 0 var(--lit), 0 3px var(--lit), 0 -3px var(--lit), 2px 2px var(--lit), -2px 2px var(--lit), 2px -2px var(--lit), -2px -2px var(--lit);
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.section > * {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --d: max(0.8px, calc(100cqw / 1920), min(var(--u), calc((100svh - 44px) / 856)));
+  --column: calc(1352 * var(--u));
+}
+
+.board { position: relative; height: calc(856 * var(--d)); overflow: hidden; }
+.narrow { display: none; }
+.none { position: absolute; width: 0; height: 0; }
+
+/* ---- The mountain ---- */
+
+div.desk, div.narrow {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(var(--w) * var(--d));
+  height: calc(var(--h) * var(--d));
+  transform: translateX(-50%);
+}
+
+.ground, .lines { position: absolute; top: 0; left: 0; width: 100%; max-width: none; height: 100%; }
+.lit { position: absolute; top: calc(var(--y) * var(--d)); left: calc(var(--x) * var(--d)); width: calc(var(--wide) * var(--d)); height: calc(var(--high) * var(--d)); }
+.gold { display: block; width: 100%; max-width: none; height: 100%; }
+.lines { fill: none; }
+.edge { stroke: var(--light); stroke-width: 2.4; stroke-linejoin: round; }
+.fine { stroke: var(--tie); stroke-width: 1; opacity: 0.5; }
+
+/* ---- The names ---- */
+
+.names {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(1440 * var(--d));
+  height: calc(856 * var(--d));
+  overflow: visible;
+  font-family: var(--font-body), sans-serif;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.names text { fill: var(--text); stroke: var(--lit); stroke-width: 5px; stroke-linejoin: round; paint-order: stroke; font-size: 17px; }
+.names text.sure { fill: var(--text-muted); font-family: var(--font-mono), monospace; font-size: 15px; font-variant-numeric: tabular-nums; }
+.names text.rule { fill: var(--text-muted); font-size: 15px; }
+.names text.rule[data-lit] { fill: var(--on, var(--text-muted)); stroke: var(--under, var(--lit)); }
+/* Wide enough round the words that the line stops before them and nothing of it stands between them. */
+.names text.rule[data-line] { fill: var(--accent); stroke-width: 8px; font-size: 17px; font-weight: 500; }
+.company[data-in] text { fill: var(--accent); font-weight: 500; }
+.company[data-in] text.sure { fill: var(--accent); }
+
+.cut { stroke: var(--lit); stroke-width: 3.6; opacity: 0.8; }
+.tie { stroke: var(--tie); stroke-width: 1; }
+.company[data-in] .tie { stroke: var(--light); stroke-width: 1.4; }
+
+.mark path { fill: var(--bright, var(--text)); stroke: var(--bg); stroke-width: 2.4; paint-order: stroke; }
+.mark circle { fill: var(--bg); stroke: var(--text); stroke-width: 1.6; }
+
+/* ---- The words ---- */
+
+.head { position: absolute; z-index: 1; top: calc(56 * var(--d)); left: calc(50% - var(--column) / 2); text-shadow: var(--edge); }
+.head h2 { margin: 0; font-family: var(--font-display); font-size: max(46 * var(--u), 36px); font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
+.days { display: flex; gap: 14px; align-items: center; margin-top: 16px; }
+.days > span { color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; }
+.days > div { text-shadow: none; }
+
+.count { position: absolute; z-index: 1; bottom: calc(44 * var(--d)); left: calc(50% - var(--column) / 2); display: flex; gap: 24px; align-items: center; }
+.count p { display: flex; gap: 10px; align-items: baseline; margin: 0; font-size: 17px; text-shadow: var(--edge); white-space: nowrap; }
+.count strong { color: var(--accent); font-family: var(--font-display); font-size: calc(65 * var(--d)); font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.03em; line-height: 1; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --light: #F0BE63; --tie: #D9D3C6; --bright: #FBF3E2; --lit: var(--bg); --on: var(--text); --under: var(--bg); }
+}
+
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .section { --light: #F0BE63; --tie: #D9D3C6; --bright: #FBF3E2; --lit: var(--bg); --on: var(--text); --under: var(--bg); }
+}
+
+/* ---- The motion: the light comes down, then the rule, then the names one after the other ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .company { animation: appear 260ms ease-out calc(1950ms + var(--order) * 130ms) both; }
+  .section[data-play] :is(.rule, .fine) { animation: appear 300ms linear 1700ms both; }
+  .section[data-play] .count { animation: appear 300ms linear 3000ms both; }
+  .section[data-play='wait'] * { animation-play-state: paused !important; }
+}
+
+@keyframes appear { from { opacity: 0; } }
+
+/* On a wide screen the names stand in the drawing, and the list is only heard. */
+.list { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); list-style: none; }
+
+/* ---- Narrow: the words over the mountain, the first word of each name on it, and the lab's own list under it ---- */
+
+@media (max-width: 1023px) {
+  .section > * { --d: calc(100cqw / 640); --m: max(20px, 50cqw - 262px); --column: calc(100cqw - 40px); }
+  .board { display: flex; flex-direction: column; height: auto; }
+  .desk { display: none; }
+  .narrow { display: block; }
+
+  .head { position: static; order: -1; padding: 40px var(--m) 20px; text-shadow: none; }
+  .head h2 { font-size: min(36px, 8.9cqw); }
+  div.narrow { position: relative; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overflow: hidden; }
+  .names.narrow { position: absolute; top: auto; width: calc(390 * var(--d)); height: calc(465 * var(--d)); }
+  .names.narrow text { font-size: 13px; stroke-width: 4px; }
+
+  .list { position: static; width: auto; height: auto; padding: 0 var(--m) 20px; overflow: visible; clip-path: none; font-size: 15px; line-height: 30px; }
+  .list li { display: flex; gap: 10px; align-items: center; }
+  .list li svg { width: 16px; height: 16px; }
+  .list li span { margin-left: auto; color: var(--text-muted); font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .list li[data-in] { color: var(--accent); font-weight: 500; }
+  .list li[data-in] span { color: inherit; }
+  .list .mark path { fill: var(--accent); stroke: none; }
+
+  .count { position: static; justify-content: space-between; padding: 14px var(--m) 20px; }
+  .count p { text-shadow: none; }
+  .count strong { font-size: 60px; }
+  .section[data-play] .count { animation: none; }
+}
+
+@media (max-width: 599px) {
+  .section > * { --d: calc(100cqw / 390); }
+}

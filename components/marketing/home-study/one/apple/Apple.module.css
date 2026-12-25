@@ -291,3 +291,43 @@
     transform: translateX(-50%);
   }
 }
+
+/*
+ * ---- With a window (next/window/PlaceWindow.module.css). On the plate the level line ends in it, at the number. Where
+ * the window hangs under the plate the line comes down along its side and in, to the number's end. ----
+ */
+
+.section[data-window] > * {
+  --x: 0;
+  --y: 372;
+  --tall: 832;
+  --west: 434;
+  --east: 340;
+}
+
+.section[data-window] > .below { display: block; margin-top: 0; }
+
+.section[data-window] .line {
+  --back: calc(var(--edge) - var(--after));
+  bottom: auto;
+  z-index: 2;
+  height: calc(var(--top) + var(--amount) - var(--y) * var(--d) + 2px);
+}
+
+/* The window is a link: the line that ends in it answers. */
+.section[data-window]:has(.run a:focus-visible) .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
+
+@media (hover: hover) {
+  .section[data-window]:has(.run a:hover) .line { --pen: oklch(from var(--accent) calc(l + 0.09) calc(c * 1.2) h); }
+}
+
+@media (min-width: 960px) {
+  .section[data-window] .plan { left: calc(50% - var(--shift)); }
+  .section[data-window] .level { width: var(--before); }
+  .section[data-window] .level i { left: calc(50cqw - var(--shift) - var(--plan) / 2); }
+  .section[data-window] :is(.down, .back) { display: none; }
+}
+
+@media (max-width: 959px) {
+  .section[data-window] > * { --y: 188; --tall: 502; }
+}

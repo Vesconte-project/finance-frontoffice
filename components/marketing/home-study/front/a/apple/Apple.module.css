@@ -1,0 +1,198 @@
+/*
+ * The ring's middle is at --cx, --cy; its rim is 332 units from it. The seen part of the place is a sector that begins at
+ * --from and is --ring-part wide: the share of a dollar that the page in the window has chosen.
+ */
+@property --ring-part {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 99.4deg;
+}
+
+.scene > * {
+  --d: min(100cqw * 1.15 / 1440, max(0.8px, (100svh - 44px) / 744));
+  --cx: min(960 * var(--d), 100cqw - 376 * var(--d));
+  --cy: calc(372 * var(--d));
+  /* Where the window's line meets the rim: so far under the middle, and the angle of that point. */
+  --low: calc(118 * var(--d));
+  --from: 249deg;
+  --rim: calc(310.3 * var(--d));
+  /* The name of what was kept, from the window's top. */
+  --level: 373px;
+  /* The window keeps clear of the ring on a wide and low screen, and is narrower beside it on a small one. */
+  --in: max(24px, min(var(--edge-in), var(--cx) - var(--rim) - 600px));
+  --wide: min(560px, var(--cx) - var(--rim) - var(--in) - 40px);
+}
+
+.place { position: absolute; inset: 0; }
+
+.plan {
+  position: absolute;
+  top: 0;
+  left: calc(var(--cx) - 960 * var(--d));
+  width: calc(1920 * var(--d));
+  height: calc(856 * var(--d));
+}
+
+.plan img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; }
+
+.seen {
+  position: absolute;
+  inset: 0;
+  mask-image: conic-gradient(from calc(var(--from) - var(--ring-part)) at 50% calc(100% * 372 / 856), transparent 0, #000 0.1deg, #000 calc(var(--ring-part) - 0.1deg), transparent var(--ring-part));
+  transition: --ring-part 700ms cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+.start { position: absolute; top: var(--cy); width: 1px; height: 1px; }
+
+/* ---- The words and the window at the left, the ring free at the right ---- */
+
+.head { display: contents; }
+.head > div { left: var(--in); top: calc(var(--cy) + var(--low) - 498px); width: var(--wide); }
+.window { left: var(--in); top: calc(var(--cy) + var(--low) - var(--level)); width: var(--wide); }
+
+/* ---- The page itself, as the site has it ---- */
+
+.page { padding: 16px 20px 0; }
+.company { display: flex; gap: 8px; align-items: baseline; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 20px; }
+.company b { color: var(--text); font-size: 15px; font-weight: 500; }
+.company span { font-family: var(--font-mono); font-size: 12px; }
+.company span:last-child { margin-left: auto; }
+.page h3 { margin: 2px 0 0; font-size: 18px; font-weight: 500; line-height: 26px; }
+
+.flow { position: relative; }
+.flow svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.flow [data-role='sales'] { --ink: var(--accent); }
+.flow [data-role='cost'] { --ink: color-mix(in srgb, var(--down) 90%, var(--bg)); }
+.flow [data-role='profit'] { --ink: var(--up); }
+.flow path { fill: color-mix(in srgb, var(--ink) 30%, transparent); }
+.flow rect { fill: var(--ink); }
+
+.flow button {
+  position: absolute;
+  display: grid;
+  justify-items: start;
+  gap: 1px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.flow button span { color: var(--text-body); font-size: 12px; font-weight: 500; line-height: 15px; }
+.flow button b { font-family: var(--font-mono); font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 600; line-height: 17px; }
+.flow button:hover { border-color: var(--line); background: color-mix(in srgb, var(--surface) 85%, transparent); }
+.flow button[aria-pressed='true'] { border-color: var(--accent); background: var(--surface); }
+.flow button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.narrow { display: none; }
+
+.said {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 18px;
+  align-items: center;
+  height: 66px;
+  margin: 18px -20px 0;
+  padding: 0 20px;
+  border-top: 1px solid var(--line);
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.said strong { min-width: 118px; color: var(--text); font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.02em; }
+.said span b { color: var(--text); font-weight: 500; }
+
+/* ---- The line: from what was kept, out of the window, to the rim ---- */
+
+.out {
+  --begins: calc(0.8282 * var(--wide) + 63px);
+  top: calc(var(--level) - 1px);
+  left: var(--begins);
+  width: calc(var(--cx) - var(--rim) - var(--in) - var(--begins));
+  height: 2px;
+  transform-origin: left;
+}
+
+.scene:not([data-chosen='netIncome']) .out { --begins: calc(var(--wide) - 1px); }
+/* A point where the line meets the place. */
+.out::after, .across::after { position: absolute; top: -3px; right: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); content: ''; }
+.up, .across { display: none; }
+
+/* ---- It begins whole and loses each cost in turn; then the line leaves ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .scene[data-play] .seen { animation: dollar 2900ms linear both; }
+  .scene[data-play] .flow svg { animation: flow 1900ms 900ms cubic-bezier(0.4, 0, 0.6, 1) both; }
+  .scene[data-play] .flow button { animation: appear 160ms linear 2700ms both; }
+  .scene[data-play] .flow button[data-part='sales'] { animation-delay: 300ms; }
+  .scene[data-play] .flow button:is([data-part='costOfSales'], [data-part='grossProfit']) { animation-delay: 1500ms; }
+  .scene[data-play] .flow button:is([data-part='operatingCosts'], [data-part='operatingIncome']) { animation-delay: 2150ms; }
+  .scene[data-play] .said > * { animation: appear 200ms linear 2850ms both; }
+  .scene[data-play] .out { animation: across 500ms cubic-bezier(0.4, 0, 0.3, 1) 2900ms both; }
+  .scene[data-play='wait'] * { animation-play-state: paused !important; }
+}
+
+@keyframes dollar {
+  0% { --ring-part: 0deg; animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1); }
+  26% { --ring-part: 360deg; }
+  36% { --ring-part: 360deg; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  58% { --ring-part: 175.7deg; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  80% { --ring-part: 118.8deg; animation-timing-function: cubic-bezier(0.5, 0, 0.3, 1); }
+  100% { --ring-part: 99.4deg; }
+}
+
+@keyframes flow { from { clip-path: inset(0 97.8% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes across { from { transform: scaleX(0); } }
+@keyframes rise { from { transform: scaleY(0); } }
+
+/* ---- Narrow: the ring above, the window under it, the line up its side ---- */
+
+@media (max-width: 1199px) {
+  .scene > * {
+    --d: max(100cqw / 640, min(100cqw / 350, 1.45px));
+    --cx: 50cqw;
+    --cy: calc(188 * var(--d));
+    --from: 110deg;
+    --rim: calc(142 * var(--d));
+  }
+
+  .head > div { left: auto; top: auto; width: min(100cqw - 48px, 560px); }
+  .place { position: relative; inset: auto; height: calc(360 * var(--d)); overflow: hidden; }
+  .plan { left: calc(var(--cx) - 320 * var(--d)); width: calc(640 * var(--d)); height: calc(502 * var(--d)); }
+  .seen { mask-image: conic-gradient(from var(--from) at 50% calc(100% * 188 / 502), transparent 0, #000 0.1deg, #000 calc(var(--ring-part) - 0.1deg), transparent var(--ring-part)); }
+  .window { left: auto; top: auto; width: min(100cqw - 48px, 560px); }
+
+  /* The rim's point is 52 units under the middle, the window begins 360 under the plate's top. */
+  .out { left: auto; right: -12px; width: 14px; }
+  .out::after { display: none; }
+  .across::after { right: auto; left: -4px; }
+  .up { display: block; top: calc(240 * var(--d) - 360 * var(--d)); right: -12px; width: 2px; height: calc(120 * var(--d) + var(--level) + 1px); transform-origin: bottom; }
+  .across { display: block; top: calc(-120 * var(--d)); right: -12px; width: calc(50% + 12px - var(--rim)); height: 2px; transform-origin: right; }
+}
+
+@media (max-width: 599px) {
+  .window { width: calc(100cqw - 32px); }
+  .scene > * { --level: 322px; }
+  .page { padding: 12px 13px 0; }
+  .page h3 { font-size: 17px; line-height: 24px; }
+  .wide { display: none; }
+  .narrow { display: block; }
+  .flow button { padding-inline: 4px; }
+  /* Four columns in so little room: what is left on the way is seen, and named only where the reader ends. */
+  .flow button:is([data-part='grossProfit'], [data-part='operatingIncome']) { display: none; }
+  .said { height: 78px; margin: 14px -13px 0; padding: 0 13px; gap: 0 12px; }
+  .said strong { min-width: 0; font-size: 22px; }
+}
+
+@media screen and (max-width: 1199px) and (prefers-reduced-motion: no-preference) {
+  .scene[data-play] .out { animation: across 60ms linear 2900ms both; }
+  .scene[data-play] .up { animation: rise 500ms linear 2960ms both; }
+  .scene[data-play] .across { animation: across 120ms linear 3460ms both; }
+}

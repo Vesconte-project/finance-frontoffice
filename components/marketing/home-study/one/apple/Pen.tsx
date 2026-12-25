@@ -30,7 +30,7 @@ export default function Pen({ children, ...section }: ComponentPropsWithoutRef<'
     if (!root || !line || reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     if (line.getBoundingClientRect().top < window.innerHeight) return
 
-    const strokes = (['down', 'back', 'mark'] as const).map((name) => line.querySelector<HTMLElement>(`[data-stroke="${name}"]`)!)
+    const strokes = (['down', 'back', 'mark'] as const).flatMap((name) => line.querySelector<HTMLElement>(`[data-stroke="${name}"]`) ?? [])
     let lengths: number[] = []
     let path: Path = { fall: 0, total: 0, above: 0 }
     let corner = 0
@@ -47,7 +47,7 @@ export default function Pen({ children, ...section }: ComponentPropsWithoutRef<'
       const box = plan.getBoundingClientRect()
       const turn = line.getBoundingClientRect()
       lengths = strokes.map((stroke, at) => (at ? stroke.offsetWidth : stroke.offsetHeight))
-      path = { fall: lengths[0], total: lengths[0] + lengths[1] + lengths[2], above: turn.top - root.getBoundingClientRect().top }
+      path = { fall: lengths[0], total: lengths.reduce((sum, length) => sum + length), above: turn.top - root.getBoundingClientRect().top }
       speed = box.width / PACE
       corner = ((turn.right - box.left) / box.width) * CROSSING
     }

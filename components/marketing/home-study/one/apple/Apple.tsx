@@ -1,5 +1,8 @@
 import Link from 'next/link'
 import { APPLE_YEARS } from '../../apple-accounts'
+import { osm, REPORTS } from '../../next/sources/links'
+import SourcesLink from '../../next/sources/SourcesLink'
+import PlaceWindow, { about, caption, room } from '../../next/window/PlaceWindow'
 import Credit from '../Credit'
 import styles from './Apple.module.css'
 import Pen from './Pen'
@@ -28,8 +31,7 @@ const MADE = {
 }
 const OSM = 'https://www.openstreetmap.org/copyright'
 
-/** Apple's own copy of the report the figures come from. The page numbered 32 is the 35th of the file. */
-const REPORT = 'https://s2.q4cdn.com/470004039/files/doc_earnings/2026/q4/filing/10K-Q4-2026-as-filed.pdf#page=35'
+const REPORT = REPORTS.aapl
 
 /**
  * Apple Park, cut level through the centre of the ring: the place above the line, its plan below it.
@@ -103,16 +105,38 @@ const PAGES = [['', 612, 167.05], ['-middle', 372, 181.25], ['-phone', 233, 181.
  * A company's place is seen, then drawn. One line runs from the place to its number and on to the row it was filed in.
  * On a wide screen the number and that row are seen together, so the one caption stands under the plate and the page
  * is cut by the end of the section; on a narrow one the caption comes last. With `linked` the company's name leads to its
- * page, as on every sheet of the atlas.
+ * page and the caption to the page of sources, as on every sheet of the atlas. With `window` the number is not written
+ * here and the filed page is not shown: the line ends at the number in the company's own page on this site.
  */
-export default function Apple({ photograph = PHOTOGRAPH, linked }: { photograph?: Photograph; linked?: boolean }) {
+export default function Apple({ photograph = PHOTOGRAPH, linked, window }: { photograph?: Photograph; linked?: boolean; window?: boolean }) {
   const made = MADE[photograph]
-  const credit = (
+  const credit = linked || window ? (
+    <>Apple Park, Cupertino. Data: USGS, {osm}. Sales: <a href={REPORT}>Form&nbsp;10-K, page&nbsp;32</a>. <SourcesLink id="apple-park" of="Apple Park" /></>
+  ) : (
     <>
       {made.credit} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>.
       {' '}Sales: annual reports, <span className={styles.wide}>2009</span><span className={styles.close}>2016</span> to 2026. Report: <a href={REPORT}>Form&nbsp;10-K, page&nbsp;32</a>, filed November 3, 2026.
     </>
   )
+  const short = linked || window ? undefined : <>{made.short} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>. Forms 10-K, 2016 to <a href={REPORT} aria-label="Form 10-K of 2026, page 32">2026</a>.</>
+  if (window) {
+    return (
+      <Pen className={`${styles.section} ${room}`} aria-labelledby="one-apple" data-window="apple-park" style={about('apple-park')}>
+        <h2 id="one-apple" className="sr-only">Apple’s sales, from the place to the company’s page</h2>
+        <div className={styles.run}>
+          <Half plan={DESK} photograph={photograph} cut="desk" className={styles.desk} />
+          <Half plan={PHONE} photograph={photograph} cut="tablet" narrow="phone" className={styles.phone} />
+          <PlaceWindow place="apple-park" />
+          <div className={styles.line} aria-hidden="true" data-line>
+            <span className={styles.level}><i /></span>
+            <i className={styles.down} data-stroke="down" />
+            <i className={styles.back} data-stroke="back" />
+          </div>
+        </div>
+        <Credit className={`${styles.below} ${caption}`} short={short}>{credit}</Credit>
+      </Pen>
+    )
+  }
   return (
     <Pen className={styles.section} aria-labelledby="one-apple">
       <h2 id="one-apple" className="sr-only">Apple’s sales, from the place to the report</h2>
@@ -153,12 +177,7 @@ export default function Apple({ photograph = PHOTOGRAPH, linked }: { photograph?
           <i className={styles.mark} data-stroke="mark" />
         </div>
       </div>
-      <Credit
-        className={styles.below}
-        short={<>{made.short} {made.drawn}: <a href={OSM}>©&nbsp;OpenStreetMap</a>. Forms 10-K, 2016 to <a href={REPORT} aria-label="Form 10-K of 2026, page 32">2026</a>.</>}
-      >
-        {credit}
-      </Credit>
+      <Credit className={styles.below} short={short}>{credit}</Credit>
     </Pen>
   )
 }

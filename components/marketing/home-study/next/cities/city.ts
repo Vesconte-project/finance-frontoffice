@@ -1,9 +1,12 @@
-export type CityId = 'new-york' | 'paris' | 'london' | 'tokyo'
+export type CityId = 'tokyo' | 'seoul' | 'hong-kong' | 'singapore' | 'abu-dhabi' | 'paris' | 'london' | 'sao-paulo' | 'new-york'
 
 /** One company on a map: its name at x, y (written towards the left when `end`), and a line from the name to its office. */
 export type Place = {
+  /** Its page here, or the one it will have. */
   symbol: string
   name: string
+  /** The site has no page for it yet: it stands on the map, but leads nowhere. The day it has one, this goes. */
+  waits?: true
   /**
    * What the line under the title says while the reader rests on the name: an amount, ` in `, what it is, and its year. In every
    * city that is `sales`; for the companies of the financial sector, which sell no goods, `revenue`; and for an insurer that
@@ -41,14 +44,13 @@ export type City = {
   id: CityId
   name: string
   zone: string
-  title: string
-  /** How many names are `great`, in words. */
-  profits: string
+  /** What the companies on the map have in common, after their number, where it is not `companies with sales above $5 billion` (sources/drawings.tsx). */
+  rule?: string
   /** The way the names come: down the picture, or along it. */
   along: 'x' | 'y'
   /** On a wide screen the words stand at the right foot of the picture, or at its left one. */
   words?: 'left'
-  /** For the page where the cities follow each other: the company whose amount stands under the title, and the way of its line there from its name. */
+  /** The company whose amount stands under the title, and the way of its line there from its name. */
   number: { symbol: string; way: Readonly<Record<'desk' | 'phone', readonly Turn[]>> }
   desk: readonly Place[]
   phone: readonly Place[]

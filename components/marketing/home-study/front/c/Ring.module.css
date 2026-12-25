@@ -1,0 +1,267 @@
+/*
+ * --d is the drawing's unit, as in the cities: one pixel from a 1400 screen to a 1920 one, less on a low screen. The ring
+ * is a little larger than on its plate (--scale) and stands to the right (--aside), as far as the plate reaches.
+ */
+.section {
+  /* The words stand on the relief: their edge has its tone, not the page's. */
+  --lit: #DFE6F1;
+  --edge: 3px 0 var(--lit), -3px 0 var(--lit), 0 3px var(--lit), 0 -3px var(--lit), 2px 2px var(--lit), -2px 2px var(--lit), 2px -2px var(--lit), -2px -2px var(--lit);
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.section > * {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  --d: max(0.8px, calc(100cqw / 1920), min(var(--u), calc((100svh - 44px) / 856)));
+  --column: calc(1352 * var(--u));
+  --scale: 1.051;
+  --plate: calc(1920 * var(--d) * var(--scale));
+  --unit: calc(var(--d) * var(--scale));
+  --ring: var(--unit);
+  --aside: min(196 * var(--d), var(--plate) / 2 - 50cqw);
+  --x: calc(50cqw + var(--aside));
+  --y: calc(391 * var(--d));
+}
+
+.board { position: relative; height: calc(856 * var(--d)); overflow: hidden; }
+
+/* ---- The place ---- */
+
+.ground { position: absolute; top: 0; left: 0; }
+.north, .south { position: absolute; left: calc(var(--x) - var(--plate) / 2); width: var(--plate); max-width: none; }
+.north { top: calc(var(--y) - 372 * var(--unit)); height: calc(372 * var(--unit)); }
+.south { top: var(--y); height: calc(484 * var(--unit)); }
+.hand, .narrow { display: none; }
+
+/* ---- What was kept, in the light. The mask begins where the costs do, and they go out of it one after the other ---- */
+
+.lit, .division { position: absolute; top: var(--y); left: var(--x); transform: translate(-50%, -50%); }
+
+.lit {
+  width: calc(680 * var(--ring));
+  height: calc(680 * var(--ring));
+  border-radius: 50%;
+  mask:
+    conic-gradient(from var(--from), transparent 0 var(--gone), #000 var(--gone)),
+    radial-gradient(closest-side, transparent 72.2%, #000 72.6% 98.6%, transparent 99%);
+  mask-composite: intersect;
+  transition: --from 420ms ease-out, --gone 420ms ease-out;
+}
+
+.roof { display: block; width: 100%; max-width: none; height: 100%; }
+
+.division { width: calc(1040 * var(--ring)); height: calc(1040 * var(--ring)); overflow: visible; pointer-events: none; }
+.veil { fill: none; stroke: var(--lit); opacity: 0.5; transition: stroke-dasharray 420ms ease-out, transform 420ms ease-out; }
+.ticks line { stroke: var(--text-muted); stroke-width: 1; opacity: 0.75; }
+.ticks line[data-kept] { stroke: var(--accent); stroke-width: 1.6; opacity: 1; }
+.part line { stroke: var(--text); stroke-width: 1.5; }
+.last { stroke: var(--accent); stroke-width: 1.5; }
+
+.part text {
+  fill: var(--text);
+  stroke: var(--lit);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-family: var(--font-body), sans-serif;
+  font-size: 15.5px;
+}
+
+.much { font-family: var(--font-display); font-size: 27px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.02em; }
+
+/* ---- The company's own card ---- */
+
+.words {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--column) / 2);
+  width: var(--card, 372px);
+}
+
+.words h2 {
+  margin: 0;
+  padding-top: calc(56 * var(--d));
+  font-family: var(--font-display);
+  font-size: max(46 * var(--u), 36px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: var(--edge);
+}
+
+.company { position: absolute; bottom: calc(100% + 14px); left: 0; margin: 0; }
+
+.card {
+  position: absolute;
+  /* The line goes to the amount. */
+  top: calc(var(--y) - 89px);
+  left: 0;
+  width: var(--card, 372px);
+  padding: 18px 20px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.company {
+  top: calc(var(--y) - 89px - 40px);
+  bottom: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 17px;
+  line-height: 28px;
+  text-shadow: var(--edge);
+}
+
+.company a { padding-block: 2px; color: inherit; font-weight: 500; text-decoration: underline 1px var(--line-strong); text-underline-offset: 4px; }
+.company a:hover { text-decoration-color: var(--accent); }
+.company a:focus-visible, .years button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.company span { color: var(--text); font-family: var(--font-mono); font-size: 14px; }
+
+.lead {
+  position: absolute;
+  top: 88px;
+  left: 100%;
+  width: calc(var(--x) - (50cqw - var(--column) / 2) - var(--card, 372px) - 333 * var(--ring) - 8px);
+  height: 2px;
+  background: var(--accent);
+  transform-origin: right;
+}
+
+.cardHead { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+.cardHead h3 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 500; line-height: 24px; }
+.cardHead span { color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; }
+
+.amount { margin: 14px 0 2px; font-family: var(--font-display); font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.01em; line-height: 42px; }
+.means, .facts { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 21px; }
+.facts { margin-top: 8px; color: var(--text); }
+.facts span { white-space: nowrap; }
+
+.years { display: flex; height: 158px; margin-top: 6px; }
+
+.years button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.years i {
+  position: absolute;
+  right: 2px;
+  bottom: 24px;
+  left: 2px;
+  height: calc(124px * var(--tall));
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--accent) 42%, var(--surface));
+  transform-origin: bottom;
+  transition: background-color 160ms;
+}
+
+.years button::after { position: absolute; right: 0; bottom: 23px; left: 0; border-bottom: 1px solid var(--line-strong); content: ''; }
+.years button[aria-checked='true'] i { background: var(--accent); }
+.years span { position: absolute; bottom: 0; left: 50%; font: 12px/18px var(--font-mono), monospace; transform: translateX(-50%); }
+.years button[aria-checked='true'] span { color: var(--text); }
+
+.open { position: absolute; top: calc(var(--y) + 271px); left: 0; background: var(--bg); }
+
+@container (min-width: 1700px) {
+  .board { --scale: 1.09; --card: 344px; }
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --lit: var(--bg); }
+}
+
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .section { --lit: var(--bg); }
+}
+
+/* ---- The motion: a whole year of sales is in the light; the costs go out of it in their order; the line brings what is left to its card ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .lit { animation: costs 1900ms linear 250ms both; }
+  .section[data-play] .veil { animation: veil 1900ms linear 250ms both; }
+  .section[data-play] .part { animation: appear 200ms linear calc(700ms + var(--order) * 480ms) both; }
+  .section[data-play] :is(.ticks, .last) { animation: appear 300ms linear 250ms both; }
+  .section[data-play] .lead { animation: run 240ms linear 1950ms both; }
+  .section[data-play] :is(.card, .company) { animation: appear 220ms ease-out 2150ms both; }
+  .section[data-play] .open { animation: appear 220ms ease-out 3000ms both; }
+  .section[data-play] .years i { animation: rise 420ms ease-out calc(2300ms + var(--order) * 24ms) both; }
+  .section[data-play='wait'] *, .section[data-play='wait'] *::before, .section[data-play='wait'] *::after { animation-play-state: paused !important; }
+}
+
+@keyframes costs {
+  0% { --gone: 0%; }
+  42%, 50% { --gone: var(--cost); }
+  72%, 80% { --gone: var(--running); }
+  100% { --gone: var(--all); }
+}
+@keyframes veil { from { opacity: 0; } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes run { from { transform: scaleX(0); } }
+@keyframes rise { from { transform: scaleY(0); } }
+
+/* ---- Narrow: the ring across the screen with its words in the court, and the card under it. The line goes down the column's edge into the card's own ---- */
+
+@container (max-width: 1159px) {
+  .board {
+    --unit: max(min(100cqw / 390, 1.5px), 100cqw / 640);
+    --plate: calc(640 * var(--unit));
+    --ring: calc(var(--unit) * 0.455);
+    --x: 50cqw;
+    --y: calc(184 * var(--unit));
+    --m: calc(50cqw - 175 * var(--unit));
+    height: auto;
+  }
+
+  .ground { position: relative; height: calc(398 * var(--unit)); overflow: hidden; border-bottom: 1px solid var(--line); }
+  .desk, .wide { display: none; }
+  .hand, .narrow { display: block; }
+  .north { top: calc(var(--y) - 188 * var(--unit)); height: calc(188 * var(--unit)); }
+  .south { height: calc(314 * var(--unit)); }
+
+  .part text { font-size: 30px; stroke-width: 12px; }
+  .much { font-size: 46px; }
+  .part line, .last { stroke-width: 3; }
+  .ticks line { stroke-width: 2; }
+  .ticks line[data-kept] { stroke-width: 3; }
+
+  .words { position: relative; left: auto; width: auto; margin: 0 var(--m); padding-bottom: 32px; --edge: 0 0 transparent; }
+  .top { position: relative; padding: 24px 0 16px 20px; }
+  .top::before { position: absolute; top: calc(-214 * var(--unit)); bottom: 0; left: 0; width: 2.5px; background: var(--accent); content: ''; }
+  .top::after { position: absolute; top: calc(-214 * var(--unit)); left: 0; width: calc(50cqw - 158 * var(--unit) - var(--m)); height: 2.5px; background: var(--accent); content: ''; }
+  .words h2 { padding-top: 0; font-size: 36px; white-space: normal; text-wrap: balance; }
+  .company { position: static; margin: 6px 0 0; }
+  .card { position: relative; top: 0; width: auto; border-left: 2.5px solid var(--accent); border-radius: 0; }
+  .lead { display: none; }
+  .open { position: static; margin-top: 16px; }
+
+  /* Under the ring there is nothing else to see, so the card is there from the beginning and only its line waits. */
+  .section[data-play] :is(.card, .company, .open) { animation: none; }
+  .section[data-play] .top::before { transform-origin: top; animation: down 260ms linear 2000ms both; }
+  .section[data-play] .top::after { transform-origin: right; animation: run 60ms linear 1950ms both; }
+}
+
+@keyframes down { from { transform: scaleY(0); } }
+
+@container (max-width: 599px) {
+  .north, .south { width: calc(420 * var(--unit)); left: calc(var(--x) - 210 * var(--unit)); }
+}
+
+/* In the light the roof's own ink is dark: there the costs keep it and the kept part is blue. */
+@media (forced-colors: active) {
+  .ground, .lit, .division, .years i, .lead { forced-color-adjust: none; }
+}

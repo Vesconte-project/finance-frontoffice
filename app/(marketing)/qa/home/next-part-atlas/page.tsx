@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
       <PastFirst />
       <div className={page.sections} contentEditable={false}>
         <Sheet place={open} />
-        <Places open={open} at={moment} />
+        <Places open={open} />
       </div>
     </HomeStudyShell>
   )

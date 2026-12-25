@@ -1,54 +1,84 @@
 import type { CityId } from './city'
 
-/** The usual hours of each city's stock exchange, in minutes of its own day, Monday to Friday. In the order of the day. */
-const HOURS: readonly { city: CityId; zone: string; opens: number; closes: number }[] = [
-  { city: 'tokyo', zone: 'Asia/Tokyo', opens: 9 * 60, closes: 15 * 60 + 30 },
-  { city: 'paris', zone: 'Europe/Paris', opens: 9 * 60, closes: 17 * 60 + 30 },
-  { city: 'london', zone: 'Europe/London', opens: 8 * 60, closes: 16 * 60 + 30 },
-  { city: 'new-york', zone: 'America/New_York', opens: 9 * 60 + 30, closes: 16 * 60 },
-]
-
-/** The four cities in the order the day reaches them. */
-export const DAY: readonly CityId[] = HOURS.map(({ city }) => city)
-
-const CLOCKS = new Map(HOURS.map(({ zone }) => [zone, new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })]))
-
-/** The minute of the day in that zone, or undefined on a Saturday or a Sunday. */
-function minuteOfWorkingDay(at: Date, zone: string) {
-  const part = Object.fromEntries(CLOCKS.get(zone)!.formatToParts(at).map(({ type, value }) => [type, value]))
-  return part.weekday === 'Sat' || part.weekday === 'Sun' ? undefined : Number(part.hour) * 60 + Number(part.minute)
+/** The usual hours of each city's stock exchange, in minutes of its own day. In the order in which the day reaches them. */
+export const HOURS: Readonly<Record<CityId, { zone: string; opens: number; closes: number }>> = {
+  tokyo: { zone: 'Asia/Tokyo', opens: 9 * 60, closes: 15 * 60 + 30 },
+  seoul: { zone: 'Asia/Seoul', opens: 9 * 60, closes: 15 * 60 + 30 },
+  'hong-kong': { zone: 'Asia/Hong_Kong', opens: 9 * 60 + 30, closes: 16 * 60 },
+  singapore: { zone: 'Asia/Singapore', opens: 9 * 60, closes: 17 * 60 },
+  'abu-dhabi': { zone: 'Asia/Dubai', opens: 10 * 60, closes: 14 * 60 + 45 },
+  paris: { zone: 'Europe/Paris', opens: 9 * 60, closes: 17 * 60 + 30 },
+  london: { zone: 'Europe/London', opens: 8 * 60, closes: 16 * 60 + 30 },
+  // Its closing from November to March. While New York has its summer time São Paulo closes with it, an hour earlier.
+  'sao-paulo': { zone: 'America/Sao_Paulo', opens: 10 * 60, closes: 18 * 60 },
+  'new-york': { zone: 'America/New_York', opens: 9 * 60 + 30, closes: 16 * 60 },
 }
 
-/** The city at work at that moment, the last to have begun. Paris and London begin together: Paris has the morning, until its noon, and London the rest. */
-function atWork(at: Date): CityId | undefined {
-  const open = HOURS.flatMap(({ city, zone, opens, closes }) => {
-    const minute = minuteOfWorkingDay(at, zone)
-    return minute !== undefined && minute >= opens && minute < closes ? [{ city, minute, since: minute - opens }] : []
-  }).sort((a, b) => a.since - b.since)
-  if (open.length > 1 && open[0].city === 'paris' && open[0].minute >= 12 * 60) return 'london'
-  return open[0]?.city
+/** Each day has one city from each of these, in turn. They only share the cities out over the hours: no page names them. */
+const STRETCHES: readonly (readonly CityId[])[] = [['tokyo', 'seoul'], ['hong-kong', 'singapore', 'abu-dhabi'], ['paris', 'london'], ['sao-paulo', 'new-york']]
+
+/** All the cities, in the order of the day. */
+export const DAY: readonly CityId[] = STRETCHES.flat()
+
+/** Monday, December 14, 2026, from which the atlas counts its weeks too (atlas/week.ts). The site's days are UTC days, and every city's hours lie within one. */
+const FIRST = Date.UTC(2026, 11, 14)
+const ONE_DAY = 24 * 60 * 60_000
+
+/** The four cities of the day of that moment. */
+function fourOf(at: number): CityId[] {
+  const day = Math.floor((at - FIRST) / ONE_DAY)
+  return STRETCHES.map((stretch) => stretch[((day % stretch.length) + stretch.length) % stretch.length])
+}
+
+const CLOCKS = new Map(Object.values(HOURS).map(({ zone }) => [zone, new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })]))
+
+function minuteIn(zone: string, at: number) {
+  const part = Object.fromEntries(CLOCKS.get(zone)!.formatToParts(at).map(({ type, value }) => [type, value]))
+  return Number(part.hour) * 60 + Number(part.minute)
+}
+
+const NOON = 12 * 60
+
+/** Which of the four has the page: a city keeps it until its own noon, also when the next has begun; after that the last to have begun has it. */
+function inItsHours(at: number): CityId | undefined {
+  const begun = fourOf(at).flatMap((city) => {
+    const { zone, opens, closes } = HOURS[city], minute = minuteIn(zone, at)
+    return minute >= opens && minute < closes ? [{ city, minute, since: minute - opens }] : []
+  }).sort((a, b) => b.since - a.since)
+  return (begun.find(({ minute }) => minute < NOON) ?? begun.at(-1))?.city
 }
 
 const QUARTER = 15 * 60_000
 
-/** The city whose exchange's usual weekday hours contain the moment; when there is none, the next to begin. Holidays are not known here, so no page may say that a market is open. */
-export function cityOfTheHour(at: Date): CityId {
-  // The longest wait, over a weekend, is under 300 quarters of an hour.
-  for (let quarter = 0; quarter < 400; quarter++) {
-    const city = atWork(new Date(at.getTime() + quarter * QUARTER))
-    if (city) return city
+/** The moment that decides the page: this one, or the quarter of an hour in which the next city begins, which late in the evening is one of the next day's four. */
+function turn(at: Date) {
+  const now = Math.floor(at.getTime() / 60_000) * 60_000
+  for (let moment = now; moment < now + ONE_DAY; moment = (Math.floor(moment / QUARTER) + 1) * QUARTER) {
+    const city = inItsHours(moment)
+    if (city) return { city, moment }
   }
-  return 'new-york'
+  return { city: fourOf(now)[0], moment: now }
 }
 
-/** The four cities in the order of the day, beginning with the city of the hour. */
+/** The city whose exchange has its usual hours at that moment, or else the next to begin. Weekends and holidays are not told apart, so no page may say that a market is open. */
+export function cityOfTheHour(at: Date): CityId {
+  return turn(at).city
+}
+
+/** The four cities of the day, beginning with the city of the hour. */
 export function citiesFrom(at: Date): CityId[] {
-  const first = DAY.indexOf(cityOfTheHour(at))
-  return [...DAY.slice(first), ...DAY.slice(0, first)]
+  const { city, moment } = turn(at)
+  const four = fourOf(moment), first = four.indexOf(city)
+  return [...four.slice(first), ...four.slice(0, first)]
 }
 
 /** The moment a page is asked for: now, or the one in `?at=2027-03-09T10:00Z`. */
 export function momentOf(asked: string | string[] | undefined): Date {
   const at = typeof asked === 'string' ? new Date(asked) : new Date()
   return Number.isNaN(at.getTime()) ? new Date() : at
+}
+
+/** What `?city=` asks for, or null. */
+export function cityFrom(value: unknown): CityId | null {
+  return DAY.find((city) => city === value) ?? null
 }

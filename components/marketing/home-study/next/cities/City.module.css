@@ -20,19 +20,31 @@
   --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
   --d: max(0.8px, calc(100cqw / 1920), min(var(--u), calc((100svh - 44px) / 856)));
   --column: calc(1352 * var(--u));
-  --side: calc(50cqw + var(--column) / 2 - max(432 * var(--u), 326px));
+  --words: max(432 * var(--u), 326px);
+  --side: calc(50cqw + var(--column) / 2 - var(--words));
 }
 
+/*
+ * --big is the size of the amount, and --level how deep in the drawing its middle stands, the same on every screen, so that a
+ * line can go there. --band is the ground under the drawing for the names of the cities: the section grows by it, and the
+ * drawing stays free.
+ */
 .sea {
+  --band: 0px;
+  --big: calc(65 * var(--d));
+  --foot: calc(96 * var(--d));
+  --level: calc(856 * var(--d) - var(--foot));
   position: relative;
   isolation: isolate;
-  height: calc(856 * var(--d));
+  height: calc(856 * var(--d) + var(--band));
   overflow: hidden;
 }
 
+@media screen { .sea[data-row] { --band: 52px; } }
+
 /* ---- The relief, and the ruled lines over its water: one theme, one cut ---- */
 
-.plates { position: absolute; inset: 0; background: var(--bg); }
+.plates { position: absolute; inset: 0 0 var(--band); overflow: hidden; background: var(--bg); }
 .plates .dark { display: none; }
 
 .plate, .lines {
@@ -112,63 +124,56 @@
 .company.company:focus-visible { outline: none; }
 .company:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
 
+/* The thin line of the site's links. Where every name is a link it comes only when the reader rests on one. */
+.leads { stroke: transparent; stroke-width: 1; transition: stroke 160ms; }
+.names[data-mixed] .leads { stroke: var(--text-muted); }
+.names .company:is(:hover, :focus-visible) .leads { stroke: var(--accent); }
+.company[data-waits] { cursor: default; }
+
+/* A finger covers its name, and the line that answers may be far below: so the name's own line and office answer too. */
+.company[data-touched] { --tie: var(--gold); --square: var(--gold); }
+.company[data-touched] .tie { stroke-width: 2.4; }
+.company[data-touched] .office { stroke: var(--gold); }
+
 /* ---- The words, on the quiet shore ---- */
 
 .title {
   position: absolute;
   z-index: 1;
-  bottom: calc(64 * var(--d));
+  bottom: calc(var(--band) + var(--foot) - var(--big) / 2 - 28px);
   left: var(--side);
-  width: max(432 * var(--u), 326px);
+  width: var(--words);
   /* A hard edge in the colour of the ground: the ruled lines stop short of these letters too. */
   text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
 }
 
-/* Its last line and the names of the other cities, across the picture, stand on one line. */
-.title[data-words='left'] { bottom: calc(20 * var(--d) + 2px); left: calc(50% - var(--column) / 2); }
+.title[data-words='left'] { left: calc(50% - var(--column) / 2); }
 
 .title h2 {
-  max-width: 8em;
   margin: 0;
   font-family: var(--font-display);
   font-size: max(46 * var(--u), 36px);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
   line-height: 1.1;
+  white-space: nowrap;
 }
 
-.time {
-  margin: 12px 0 0;
-  color: var(--text-muted);
-  font-size: 16px;
-  line-height: 24px;
-  font-variant-numeric: tabular-nums;
-}
-
+/* Room for two lines, which some companies' names and amounts need: so the title never moves. */
 .reading {
-  max-width: 368px;
-  min-height: 72px;
-  margin: 4px 0 0;
+  width: max-content;
+  min-height: 48px;
+  margin: 6px 0 12px;
   color: var(--text);
   font-size: 16px;
   line-height: 24px;
 }
 
-/*
- * ---- With the hour in the title: one company's number under it, as the sheets write theirs, and its line ----
- * The middle of the number is as high in the drawing on every screen (--level), so that a line can go there.
- */
+.says { display: block; max-width: var(--words); text-wrap: balance; }
+.gold { display: none; }
 
-.sea {
-  --big: calc(65 * var(--d));
-  --foot: calc(126 * var(--d));
-  --level: calc(856 * var(--d) - var(--foot));
-}
-
-.sea .title.hour { bottom: calc(var(--foot) - var(--big) / 2 - 28px); }
-.hour h2 { max-width: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* Each sentence stays on its line: a third would push the title up into the names. */
-.hour .reading { width: max-content; max-width: none; min-height: 48px; margin: 6px 0 12px; }
+/* ---- One company's amount, as the sheets write theirs, and its line ---- */
 
 .number { margin: 0; }
 
@@ -210,10 +215,6 @@
 }
 
 :is(.title, .way)[data-words='left'] { --side: calc(50cqw - var(--column) / 2); }
-/* In Paris a name stands over the words: they and the number are lower. */
-@media print, (min-width: 1024px) {
-  .sea :is(.title, .way)[data-words='left'] { --foot: calc(96 * var(--d)); --level: calc(856 * var(--d) - var(--foot)); }
-}
 .way[data-cut='phone'], .arrives[data-cut='phone'] { display: none; }
 
 /* Each part goes from one point to the next, wherever this screen puts the two. */
@@ -239,30 +240,23 @@
   transform-origin: 100% 50%;
 }
 
-/* The second sentence has a line of its own. */
-.great { display: block; white-space: nowrap; }
-.few, .gold { display: none; }
-
-/*
- * ---- The way to the other cities: always in one place ----
- * It begins where the words on the right do. With more names than that width holds, it grows to the left from the column's
- * right edge, nine of them in one line; past the whole column it wraps, between names and never inside one.
- */
+/* ---- The way to the other cities: always in one place, in a band under the drawing, from the column's left edge ---- */
 
 .others {
   position: absolute;
   z-index: 1;
-  right: calc(50cqw - var(--column) / 2);
-  bottom: calc(20 * var(--d));
+  right: 0;
+  bottom: 0;
+  left: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
-  width: max-content;
-  min-width: max(432 * var(--u), 326px);
-  max-width: var(--column);
+  gap: 0 clamp(16px, 1.95cqw, 28px);
+  align-content: center;
+  height: var(--band);
+  padding-inline: calc(50cqw - var(--column) / 2);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
 }
-
-.others:has(:nth-child(6)) { column-gap: clamp(16px, 1.95cqw, 24px); }
 
 .others button {
   position: relative;
@@ -277,8 +271,6 @@
   font-size: 16px;
   line-height: 28px;
   white-space: nowrap;
-  /* The edge of the title: in New York the longer row passes over the end of the island. */
-  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
   cursor: pointer;
   transition: color 160ms;
 }
@@ -307,6 +299,7 @@
 
 /* On paper, or without scripts, there is no way to go. */
 @media print, (scripting: none) { .others { display: none; } }
+@media (scripting: none) { .section .sea[data-row] { --band: 0px; } }
 
 .sources { display: grid; }
 .sources > * { grid-area: 1 / 1; visibility: hidden; }
@@ -322,13 +315,17 @@
 }
 
 @media screen {
-  :is(:global(:root[data-theme='dark']), :global(:root.dark)) .section { --tie: #D9D3C6; --gold: #F0BE63; --lit: #1A2029; }
-  :is(:global(:root[data-theme='dark']), :global(:root.dark)) .section :is(.light, .blue) { display: none; }
-  :is(:global(:root[data-theme='dark']), :global(:root.dark)) .section .dark { display: block; }
-  :is(:global(:root[data-theme='dark']), :global(:root.dark)) .section .gold { display: inline; }
+  :global(:root[data-theme='dark']) .section,
+  :global(:root.dark) .section { --tie: #D9D3C6; --gold: #F0BE63; --lit: #1A2029; }
+  :global(:root[data-theme='dark']) .section :is(.light, .blue),
+  :global(:root.dark) .section :is(.light, .blue) { display: none; }
+  :global(:root[data-theme='dark']) .section .dark,
+  :global(:root.dark) .section .dark { display: block; }
+  :global(:root[data-theme='dark']) .section .gold,
+  :global(:root.dark) .section .gold { display: inline; }
 }
 
-/* ---- By the sun of the place (`by="sun"`): the light drawing while it is up there, the dark one while it is down ---- */
+/* ---- By the sun of the place: the light drawing while it is up there, the dark one while it is down. A drawing keeps its own while the next comes over it ---- */
 
 @media screen {
   :global(:root:root:root) .section[data-theme-preview='light'][data-theme-preview] {
@@ -336,8 +333,7 @@
     --gold: var(--accent);
     --lit: #E3E9F3;
 
-    & :is(.dark, .gold) { display: none; }
-    & .light { display: block; }
+    & .gold { display: none; }
     & .blue { display: inline; }
   }
 
@@ -346,9 +342,18 @@
     --gold: #F0BE63;
     --lit: #1A2029;
 
-    & :is(.light, .blue) { display: none; }
-    & .dark { display: block; }
+    & .blue { display: none; }
     & .gold { display: inline; }
+  }
+
+  :global(:root:root:root) .plates[data-theme-preview='light'][data-theme-preview] {
+    & .dark { display: none; }
+    & .light { display: block; }
+  }
+
+  :global(:root:root:root) .plates[data-theme-preview='dark'][data-theme-preview] {
+    & .light { display: none; }
+    & .dark { display: block; }
   }
 }
 
@@ -364,27 +369,42 @@
 
 @media screen and (prefers-reduced-motion: no-preference) {
   :is(.section[data-play], .sea[data-turn]) :is(.tie, .cut) { stroke-dasharray: 1 2; animation: draw 220ms ease-out calc(var(--at) * var(--pace, 1) + var(--wait, 0ms)) both; }
-  :is(.section[data-play], .sea[data-turn]) :is(.office, .name) { animation: appear 140ms linear calc(var(--at) * var(--pace, 1) + var(--wait, 0ms) + 40ms) both; }
-  .section[data-play] :is(.way i, .arrives) { animation: run var(--for) linear var(--at) both; }
+  :is(.section[data-play], .sea[data-turn]) :is(.office, .name, .leads) { animation: appear 140ms linear calc(var(--at) * var(--pace, 1) + var(--wait, 0ms) + 40ms) both; }
+  :is(.section[data-play], .sea[data-turn]) :is(.way i, .arrives) { animation: run calc(var(--for) * var(--pace, 1)) linear calc(var(--at) * var(--pace, 1) + var(--wait, 0ms)) both; }
   /* Another city comes over the last one, and its title with it; its names begin when the last one is nearly gone. */
-  .sea[data-turn] { --pace: 0.75; --wait: 200ms; }
+  .sea[data-turn] { --pace: 0.6; --wait: 160ms; }
   .sea[data-turn] .over { animation: appear 360ms ease-out both; }
-  .sea[data-turn] .title { animation: appear 200ms ease-out both; }
+  .sea[data-turn] .title { animation: appear 200ms ease-out both, edge 360ms linear both; }
+  /* When the light changes too, all that stays in place takes the new one as the picture does. */
+  .section:has(> .sea[data-turn]), .sea[data-turn] .others, .sea[data-turn] .others button, .sea[data-turn] ~ .sources * { transition: color 360ms ease-out, background-color 360ms ease-out, border-color 360ms ease-out; }
   .section[data-play='wait'] *, .sea[data-turn='wait'] * { animation-play-state: paused !important; }
 }
 
 @keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
 @keyframes appear { from { opacity: 0; } }
+/* The hard edge of letters has the colour of the new ground: it waits until that is there. */
+@keyframes edge { 0%, 40% { text-shadow: none; } }
 @keyframes run { from { transform: scaleX(0); } }
 
-/* The number comes when its line does. On a narrow screen the words come up last, and it stands there with them. */
+/* The number comes when its line does. On a narrow screen the words come up last, and it stands there with them; of a new city it comes with the title. */
 @media screen and (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  .section[data-play] .number { animation: appear 140ms linear 1680ms both; }
+  :is(.section[data-play], .sea[data-turn]) .number { animation: appear 140ms linear calc(1680ms * var(--pace, 1) + var(--wait, 0ms)) both; }
 }
 
-/* Where the desktop picture is at its smallest, two cities stand a little to the right: their first names would touch the edge, or the title. */
+/*
+ * Where the desktop picture is at its smallest, the words are large on it, and some cities stand a little to one side: in Tokyo
+ * the first names would touch the edge, in Hong Kong the title the island, and in Singapore a name the line to the number; in
+ * Paris the last office is almost at the edge.
+ */
+@media screen and (min-width: 1024px) and (max-width: 1279px) {
+  .sea [data-city='hong-kong'] { --shift: min(60px, calc((1280px - 100cqw) * 0.24)); }
+}
+
 @media screen and (min-width: 1024px) and (max-width: 1120px) {
-  .sea :is([data-city='paris'], [data-city='tokyo']) { --shift: 14px; }
+  .sea [data-city='tokyo'] { --shift: 14px; }
+  .sea [data-city='paris'] { --shift: -3px; }
+  .sea [data-city='singapore'] { --shift: -16px; }
+  .reading { font-size: 15px; }
 }
 
 /* ---- Narrow screens: a drawing of its own, with the larger names and the ground under it for the words ---- */
@@ -400,7 +420,7 @@
     --big: 56px;
     --foot: 78px;
     --level: calc(700 * var(--d) - var(--foot));
-    height: calc(700 * var(--d));
+    height: calc(700 * var(--d) + var(--band));
   }
 
   .plate, .lines { width: calc(720 * var(--d)); height: calc(700 * var(--d)); }
@@ -415,18 +435,9 @@
   .name { stroke-width: 5px; font-size: 13px; }
   .cut { stroke-width: 3.2; }
 
-  /* The words stand on the names of the cities: when those need a second line, the title goes up by one. */
-  .sea { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--side) 18px; }
-  .title, .title[data-words='left'] { position: relative; bottom: auto; left: auto; width: auto; margin-bottom: 12px; }
-  .others { position: relative; right: auto; bottom: auto; width: auto; min-width: 0; }
-  .title h2 { max-width: none; }
-  .time { margin-top: 8px; }
-  .reading { max-width: none; min-height: 48px; margin-top: 0; }
-  .wide { display: none; }
-  .few { display: inline; }
-
-  .title.hour { position: absolute; right: var(--side); left: var(--side); margin-bottom: 0; }
-  .hour .reading { width: auto; margin: 4px 0 10px; font-size: min(15px, 3.85cqw); }
+  .title, .title[data-words='left'] { right: var(--side); left: var(--side); width: auto; }
+  .reading { width: auto; margin: 4px 0 10px; font-size: min(15px, 3.85cqw); }
+  .says { max-width: none; }
   .number > span { font-size: 15px; }
   .way { --beside: calc(var(--side) - 13px); }
   .way i, .arrives { border-top-width: 1.5px; }
@@ -438,21 +449,17 @@
   .section > * { --column: calc(100cqw - 40px); --side: 20px; }
 }
 
+/* The nine cities in two lines, down to the narrowest phone. */
+@media screen and (max-width: 719px) {
+  .sea[data-row] { --band: 80px; }
+  .others { column-gap: 0.8em; font-size: min(16px, 3.85cqw); }
+  .others button { font-size: inherit; }
+}
+
 /* The plate of a phone is the middle of the tablet's. */
 @media screen and (max-width: 480px) {
   .plate { width: calc(430 * var(--d)); }
-  .title h2 { max-width: 8em; font-size: min(36px, 9.4cqw); }
-  .title:not(.hour) .reading { font-size: min(16px, 4.1cqw); }
-  /* Nine cities in two lines, down to the narrowest phone. */
-  .others:has(:nth-child(6)) { column-gap: 0.8em; font-size: min(16px, 3.85cqw); }
-  .others:has(:nth-child(6)) button { font-size: inherit; }
-}
-
-/* The words keep their size as the drawing gets smaller: what is between them gives way, so that the title stays under the names. */
-@media screen and (max-width: 389px) {
-  .sea { padding-bottom: 12px; }
-  .title:not(.hour) { margin-bottom: 6px; }
-  .title:not(.hour) .time { margin-top: 4px; }
+  .title h2 { font-size: min(36px, 9.4cqw); }
 }
 
 /*
@@ -465,11 +472,10 @@
   .section > * { --d: var(--u); --side: calc(50cqw + var(--column) / 2 - 432 * var(--u)); }
   .title { width: calc(432 * var(--u)); }
   .title h2 { font-size: calc(46 * var(--u)); }
-  .reading, .time, .number > span { font-size: calc(17 * var(--u)); line-height: calc(25 * var(--u)); }
-  .reading, .hour .reading { min-height: calc(50 * var(--u)); }
-  .hour .reading { margin: calc(6 * var(--u)) 0 calc(12 * var(--u)); }
+  .reading, .number > span { font-size: calc(17 * var(--u)); line-height: calc(25 * var(--u)); }
+  .reading { min-height: calc(50 * var(--u)); margin: calc(6 * var(--u)) 0 calc(12 * var(--u)); }
   .number > span { margin-top: calc(4 * var(--u)); }
-  .sea .title.hour { bottom: calc(var(--foot) - var(--big) / 2 - 29 * var(--u)); }
+  .title { bottom: calc(var(--foot) - var(--big) / 2 - 29 * var(--u)); }
   .way { --beside: calc(var(--side) - 16 * var(--u)); --number: calc(var(--side) - 6 * var(--u)); }
   .way i { top: calc(var(--y1) - 0.5px); border-top-width: 1px; }
 }

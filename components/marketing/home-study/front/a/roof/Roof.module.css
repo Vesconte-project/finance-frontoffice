@@ -1,0 +1,9 @@
+/* The roof lies a little left of the plate's middle; at every width the whole of it is seen. */
+.place { height: calc(100cqw * 832 / 1440); }
+.place img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 40% 0; }
+
+@media (max-width: 959px) { .place { height: calc(100cqw * 878 / 928); } .place img { object-position: 50% 50%; } }
+@media (max-width: 599px) { .place { height: calc(100cqw * 909 / 630); } }
+
+/* On paper the plate keeps its inks. */
+@media (forced-colors: active) { .place { forced-color-adjust: none; } }

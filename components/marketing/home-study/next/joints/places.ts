@@ -31,6 +31,11 @@ const PLACES: readonly (Place & { cuts: Record<string, number> })[] = [
   { file: 'next-city-paris', mark: 'Paris', cuts: CITY, wide: { x: 68, y: 330, r: 270 }, narrow: { x: 34, y: 225, r: 142 } },
   { file: 'next-city-london', mark: 'London', cuts: CITY, wide: { x: 60, y: 270, r: 240 }, narrow: { x: -21, y: 195, r: 150 } },
   { file: 'next-city-tokyo', mark: 'Tokyo', cuts: CITY, wide: { x: -92, y: 260, r: 240 }, narrow: { x: 34, y: 180, r: 142 } },
+  { file: 'next-city-seoul', mark: 'Seoul', cuts: CITY, wide: { x: -30, y: 300, r: 250 }, narrow: { x: -10, y: 150, r: 142 } },
+  { file: 'next-city-hong-kong', mark: 'Hong Kong', cuts: CITY, wide: { x: 40, y: 390, r: 250 }, narrow: { x: 10, y: 230, r: 150 } },
+  { file: 'next-city-singapore', mark: 'Singapore', cuts: CITY, wide: { x: 130, y: 380, r: 240 }, narrow: { x: 55, y: 190, r: 135 } },
+  { file: 'next-city-abu-dhabi', mark: 'Abu Dhabi', cuts: CITY, wide: { x: -60, y: 320, r: 270 }, narrow: { x: -5, y: 200, r: 150 } },
+  { file: 'next-city-sao-paulo', mark: 'São Paulo', cuts: CITY, wide: { x: -170, y: 300, r: 250 }, narrow: { x: 10, y: 180, r: 142 } },
 ]
 
 /** The place in a picture, by its file: its mark, and its circle in widths of the picture, from its top left corner. */

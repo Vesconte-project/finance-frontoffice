@@ -1,0 +1,252 @@
+/* The plate is 1440 units wide. Under 1200 only its tanks are shown, 960 units from 100 down, and the window under them. */
+.scene > * {
+  --d: calc(100cqw / 1440);
+  --left: max(894 * var(--d), 100cqw - var(--edge-in) - 480px);
+  --wide: min(480px, 100cqw - 24px - var(--left));
+  --top: max(80px, 588.8 * var(--d) - 441px);
+  --from-top: 0;
+  /* How far "Run test" is from the window's foot. */
+  --run: 34px;
+}
+
+.stage { height: max(660px, 832 * var(--d)); }
+.place { position: absolute; inset: 0; }
+
+.plan { position: relative; width: 100%; height: calc(832 * var(--d)); }
+.plan img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; }
+.start { position: absolute; top: calc(404 * var(--d)); width: 1px; height: 1px; }
+
+.pipe { position: absolute; top: calc(-1 * var(--from-top) * var(--d)); left: 0; width: calc(1440 * var(--d)); height: calc(832 * var(--d)); overflow: visible; }
+.pipe path { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* ---- A tank: its roof, seen in the colour of the page when its step is set ---- */
+
+.tank {
+  --r: calc(56 * var(--d));
+  position: absolute;
+  top: calc((var(--y) - var(--from-top)) * var(--d) - var(--r));
+  left: calc(var(--x) * var(--d) - var(--r));
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.tank > i {
+  position: absolute;
+  inset: 0;
+  background: url('/home-study/front-a-tanks-full-light.avif') calc(100% * var(--n) / 6) 0 / 700% 100%;
+  clip-path: circle(46.4%);
+}
+
+/* The step that is open in the window. */
+.tank::after {
+  position: absolute;
+  inset: calc(-3px + 0.03 * var(--r));
+  border: 2px solid transparent;
+  border-radius: 50%;
+  content: '';
+  transition: border-color 160ms;
+}
+
+.tank[aria-pressed='true']::after { border-color: var(--text); }
+.tank:hover::after { border-color: var(--accent); }
+.tank:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.name {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-shadow: 2px 0 var(--halo), -2px 0 var(--halo), 0 2px var(--halo), 0 -2px var(--halo), 1px 1px var(--halo), -1px 1px var(--halo), 1px -1px var(--halo), -1px -1px var(--halo);
+  transform: translateX(-50%);
+}
+
+.scene { --halo: #DDE3F0; }
+.name b { font-weight: 500; }
+.name span { color: var(--text-small); font-family: var(--font-mono); font-size: 12px; line-height: 16px; }
+
+/* Where the pipe leaves a tank downwards, its name stands beside the pipe. */
+.tank:is(:nth-of-type(1), :nth-of-type(4), :nth-of-type(5)) .name { left: calc(50% + 9px); justify-items: start; transform: none; }
+
+/* ---- The window at the right ---- */
+
+.head { display: contents; }
+/* The words stand on the open ground between the tanks and the yard. */
+.head > div { left: calc(396 * var(--d)); top: calc(56 * var(--d)); width: min(470px, var(--left) - 396 * var(--d) - 32px); }
+.window { left: var(--left); top: var(--top); width: var(--wide); }
+
+.page { padding: 14px 20px 0; }
+.page h3 { margin: 0 0 10px; font-size: 18px; font-weight: 500; line-height: 26px; }
+
+.sentence {
+  margin: 0;
+  padding: 10px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 18.5px;
+  line-height: 33px;
+}
+
+.sentence button {
+  display: inline;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms, background-color 160ms;
+}
+
+.whole { white-space: nowrap; }
+.sentence button:hover { background: var(--surface-soft); }
+.sentence button[aria-expanded='true'] { border-bottom-color: var(--accent); }
+.sentence button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.choices { height: 184px; margin: 10px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.choices legend { float: left; width: 100%; margin-bottom: 8px; padding: 0; font-size: 14px; font-weight: 500; line-height: 20px; }
+.choices legend span { float: right; color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; font-weight: 400; }
+.choices > div { clear: both; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+.choices > [data-few] { grid-template-columns: 1fr; }
+
+.choices label {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 160ms;
+}
+
+.choices label:hover { border-color: var(--line-strong); }
+.choices label:has(:checked) { border-color: var(--accent); }
+.choices label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.choices input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  outline: none;
+  appearance: none;
+}
+
+.choices input[type='checkbox'] { border-radius: 3px; }
+.choices input:checked { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 2.5px var(--surface-soft); }
+.choices p { margin: 9px 0 0; color: var(--text-body); font-size: 13px; line-height: 18px; }
+
+.run { display: flex; gap: 16px; align-items: center; height: 68px; }
+
+.run a {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 6px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.run a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.run p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 18px; }
+.run b { display: block; color: var(--text); font-weight: 500; }
+
+/* ---- The pipe goes on: level from the last tank, down beside the window, and in to "Run test" ---- */
+
+.along { top: calc(588.8 * var(--d) - var(--top) - 1px); right: calc(100% + 14px); width: calc(var(--left) - 14px - 872 * var(--d)); height: 2px; transform-origin: left; }
+.down { top: calc(588.8 * var(--d) - var(--top) - 1px); bottom: calc(var(--run) - 1px); left: -16px; width: 2px; transform-origin: top; }
+.into { bottom: calc(var(--run) - 1px); left: -16px; width: 37px; height: 2px; transform-origin: left; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .scene { --halo: #1A263A; }
+  :global(:root:not([data-theme='light']):not(.light)) .tank > i { background-image: url('/home-study/front-a-tanks-full-dark.avif'); }
+}
+
+@media screen {
+  :global(:root:is([data-theme='dark'], .dark)) .scene { --halo: #1A263A; }
+  :global(:root:is([data-theme='dark'], .dark)) .tank > i { background-image: url('/home-study/front-a-tanks-full-dark.avif'); }
+}
+
+/* ---- The sentence is written, each phrase fills its tank, and then the pipe runs ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .tank > i[data-again] { animation: fill 520ms cubic-bezier(0.3, 0, 0.2, 1) both; }
+  .scene[data-play] { --at: calc(300ms + 360ms * var(--turn)); }
+  .scene[data-play] .sentence > * { animation: appear 200ms linear calc(200ms + 360ms * var(--turn)) both; }
+  .scene[data-play] .tank > i { animation: fill 560ms cubic-bezier(0.3, 0, 0.2, 1) calc(320ms + 360ms * var(--turn)) both; }
+  .scene[data-play] .name { animation: appear 160ms linear calc(560ms + 360ms * var(--turn)) both; }
+  .scene[data-play] :is(.choices, .run) { animation: appear 240ms linear both; }
+  .scene[data-play] .choices { animation-delay: 1900ms; }
+  .scene[data-play] .run { animation-delay: 3500ms; }
+  .scene[data-play] .pipe path { stroke-dasharray: 1 2; animation: draw 1100ms cubic-bezier(0.4, 0, 0.6, 1) 3500ms both; }
+  .scene[data-play] .along { animation: across 90ms linear 4600ms both; }
+  .scene[data-play] .down { animation: rise 160ms linear 4690ms both; }
+  .scene[data-play] .into { animation: across 90ms linear 4850ms both; }
+  .scene[data-play='wait'] * { animation-play-state: paused !important; }
+}
+
+@keyframes fill { from { clip-path: circle(0); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes draw { from { stroke-dashoffset: 1.02; } to { stroke-dashoffset: 0; } }
+@keyframes across { from { transform: scaleX(0); } }
+@keyframes rise { from { transform: scaleY(0); } }
+
+/* ---- Narrow ---- */
+
+@media (max-width: 1199px) {
+  .scene > * { --d: calc(100cqw / 960); --from-top: 100; --wide: min(100cqw - 48px, 560px); }
+  .stage { height: auto; }
+  .place { position: relative; inset: auto; }
+  .plan { height: calc(630 * var(--d)); }
+  .head > div { left: auto; top: auto; width: min(100cqw - 48px, 560px); }
+  .window { left: auto; top: auto; margin-top: calc(-14 * var(--d)); }
+
+  /* From the last tank out to the side, down beside the window, and in from the right, where the button is now. */
+  .scene > * { --out: max(8px, 46.5cqw - var(--wide) / 2); --y: calc(-127.2 * var(--d) - 1px); }
+  .along { top: var(--y); right: calc(-1 * var(--out)); width: calc(50cqw + var(--wide) / 2 + var(--out) - 872 * var(--d)); }
+  .down { top: var(--y); left: auto; right: calc(-1 * var(--out)); }
+  .into { left: auto; right: calc(-1 * var(--out)); width: calc(var(--out) + 21px); transform-origin: right; }
+  .run { flex-direction: row-reverse; justify-content: space-between; }
+}
+
+@media (max-width: 599px) {
+  .scene > * { --wide: calc(100cqw - 32px); }
+  .head > div { width: calc(100cqw - 40px); }
+  .page { padding: 12px 12px 0; }
+  .sentence { padding: 8px 12px 10px; font-size: 18px; line-height: 32px; }
+  .into { width: calc(var(--out) + 13px); }
+  .choices { height: 202px; padding: 12px; }
+  .choices label { padding: 0 8px; gap: 7px; }
+  .name { top: 100%; font-size: 12px; line-height: 14px; }
+  .name span { display: none; }
+}
+
+@media (max-width: 379px) {
+  .sentence { font-size: 17px; }
+  .choices label { gap: 6px; padding: 0 6px; font-size: 12px; }
+}

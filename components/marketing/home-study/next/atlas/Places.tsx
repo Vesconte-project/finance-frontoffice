@@ -5,7 +5,7 @@ import Door from './Door'
 import small from './drawn/small.json'
 import { BP, UP } from './plans'
 import styles from './Places.module.css'
-import { placeOfTheWeek, PLACES, type PlaceId } from './week'
+import { PLACES, type PlaceId } from './week'
 
 /**
  * The open sheet's line. `to`: the point of the small drawing it runs into. `narrow`: where it comes down on a narrow
@@ -32,14 +32,13 @@ function Small({ place }: { place: PlaceId }) {
 }
 
 /**
- * The five places as small line drawings, in the order they take their weeks. The line of the open sheet comes down into
- * the row, past its title, and goes on as its own drawing; each of the others opens its sheet in the same room, and under
- * each is its company. The page that shows it reads
- * `?place=` with `placeFrom` (week.ts) and gives the answer to `Sheet` and to `open`.
+ * The five places as small line drawings: the way to the others. The line of the open sheet comes down into the row and
+ * goes on as its own drawing; each of the others opens its sheet in the same room, and under each is its company. No
+ * title is seen, and nothing says how the places take turns. The page that shows it reads `?place=` with `placeFrom`
+ * (week.ts) and gives the answer to `Sheet` and to `open`.
  */
-export default function Places({ open, at }: { open: PlaceId; at: Date }) {
+export default function Places({ open }: { open: PlaceId }) {
   const line = LINES[open]
-  const now = placeOfTheWeek(at)
   const [width] = small[open].box
   const where = line && {
     '--here': PLACES.findIndex(({ id }) => id === open),
@@ -51,7 +50,7 @@ export default function Places({ open, at }: { open: PlaceId; at: Date }) {
   return (
     <Play className={styles.section} aria-labelledby="atlas-places" lasts={LASTS} start={0.92}>
       <div key={open} className={styles.row} data-line={line && (line.narrow === undefined ? 'right' : 'left')} style={where as CSSProperties}>
-        <h2 id="atlas-places">One place a week</h2>
+        <h2 id="atlas-places" className="sr-only">Places and their companies</h2>
         <ul>
           {PLACES.map(({ id, name, symbol, company }) => {
             const says = <><Small place={id} /><span className={styles.name}>{name}</span></>
@@ -61,7 +60,6 @@ export default function Places({ open, at }: { open: PlaceId; at: Date }) {
                   ? <span className={`${styles.place} ${styles.open}`} aria-current="true">{says}</span>
                   : <Door place={id} className={styles.place}>{says}</Door>}
                 <Link className={styles.company} href={`/stocks/${symbol}`} prefetch={false}>{company}</Link>
-                {id === now ? <span className={styles.week}>This week</span> : null}
               </li>
             )
           })}

@@ -5,6 +5,8 @@ import Credit from '../../one/Credit'
 import Play from '../../one/manhattan/Play'
 import styles from './Atlas.module.css'
 import type { Plan, Year } from './plans'
+import type { PlaceId } from './week'
+import PlaceWindow, { about, caption, room } from '../window/PlaceWindow'
 
 /** Milliseconds, as CSS reads them. */
 export const when = (at: number, lasts?: number) => ({ '--at': `${Math.round(at)}ms`, ...(lasts === undefined ? {} : { '--for': `${Math.round(lasts)}ms` }) }) as CSSProperties
@@ -37,12 +39,13 @@ export type SheetProps = {
   /** `first`: the first year of the drawing, which says what the money is when it is not dollars. */
   amount: (year: number, first: boolean) => string
   number: { side: 'above' | 'below'; away: number }
+  /** How far to the left and to the right of the middle the place and its years reach on a wide screen: a window leaves that free. */
+  spread: [number, number]
   relief: string
   drawing: string
   desk: Cut
   narrow: Cut
   credit: ReactNode
-  short: ReactNode
 }
 
 function Years({ plan: { years }, passed, amount }: { plan: Plan; passed: Cut['passed']; amount: SheetProps['amount'] }) {
@@ -82,15 +85,21 @@ function Half({ cut, name, phone, className, label, ...sheet }: { cut: Cut; name
 /** How long the line takes down through the plate and the caption, and on a narrow screen down past the words. */
 const DOWN = 150
 const FALL = 280
+/** With a window: down to it, in to the number, and after a moment on from there (Atlas.module.css). */
+const THROUGH = 650
 
 /**
  * A company's place, seen on one side of a line and drawn on the other. The line is the place's own: it goes through the
  * years in their order, leaves the place, passes the last number and goes on down the page. What the server sends is the
  * finished picture; one/manhattan/Play lets it play once.
+ *
+ * With `window` the sheet does not write the last number itself: the line ends at it in the company's own page, and goes
+ * on down from under that year's bar.
  */
-export default function Drawn({ id, title, symbol, company, what, two, great, last, amount, number, relief, drawing, desk, narrow, credit, short }: SheetProps) {
+export default function Drawn({ id, title, symbol, company, what, two, great, last, amount, number, spread, relief, drawing, desk, narrow, credit, window }: SheetProps & { window?: PlaceId }) {
   const label = `${title.split(',')[0]} by year`
-  const way = ({ x, y, at, level = 0 }: Leaves, name: string, fall: number) => ({
+  const way = ({ leaves: { x, y, at, level = 0 }, plan }: Cut, name: string, fall: number) => ({
+    [`--${name}-tall`]: plan.height,
     [`--${name}-x`]: x,
     [`--${name}-y`]: y,
     [`--${name}-level-at`]: `${Math.round(at)}ms`,
@@ -100,31 +109,34 @@ export default function Drawn({ id, title, symbol, company, what, two, great, la
   })
   // On a wide screen the number comes while the line passes it.
   const comes = desk.leaves.at + (desk.leaves.level ? desk.leaves.level * 0.6 : DOWN * 0.5)
-  const ends = Math.max(desk.leaves.at + (desk.leaves.level ?? 0) + DOWN, narrow.leaves.at + (narrow.leaves.level ?? 0) + FALL)
+  const ends = Math.max(desk.leaves.at + (desk.leaves.level ?? 0) + DOWN, narrow.leaves.at + (narrow.leaves.level ?? 0) + FALL) + (window ? THROUGH : 0)
   return (
     <Play
-      className={styles.section}
+      className={window ? `${styles.section} ${room}` : styles.section}
       aria-labelledby={`atlas-${id}`}
       data-exit={narrow.leaves.level ? 'right' : 'left'}
+      data-window={window}
       start={0.62}
       lasts={Math.ceil(ends)}
-      style={{ '--number-at': `${Math.round(comes)}ms`, ...way(desk.leaves, 'desk', DOWN), ...way(narrow.leaves, 'narrow', FALL) } as CSSProperties}
+      style={{ '--number-at': `${Math.round(comes)}ms`, ...way(desk, 'desk', DOWN), ...way(narrow, 'narrow', FALL), ...(window ? { ...about(window), '--west': spread[0], '--east': spread[1] } : {}) } as CSSProperties}
     >
       <h2 id={`atlas-${id}`} className="sr-only">{title}</h2>
       <div className={styles.run}>
         <i className={styles.start} data-start aria-hidden="true" />
         <Half cut={desk} name="desk" className={styles.desk} {...{ id, relief, drawing, amount, label }} />
         <Half cut={narrow} name="tablet" phone="phone" className={styles.narrow} {...{ id, relief, drawing, amount, label }} />
-        <p className={styles.number} data-side={number.side} data-two={two || undefined} style={{ '--away': number.away } as CSSProperties}>
-          <span className={styles.first}><span className={styles.year}>{last}</span> <strong>{great}</strong></span>
-          <span className={styles.what}><Link href={`/stocks/${symbol}`} prefetch={false}>{company}</Link>{what}</span>
-        </p>
+        {window ? <PlaceWindow place={window} /> : (
+          <p className={styles.number} data-side={number.side} data-two={two || undefined} style={{ '--away': number.away } as CSSProperties}>
+            <span className={styles.first}><span className={styles.year}>{last}</span> <strong>{great}</strong></span>
+            <span className={styles.what}><Link href={`/stocks/${symbol}`} prefetch={false}>{company}</Link>{what}</span>
+          </p>
+        )}
       </div>
-      {/* Each plate has its own credit, which says the years that plate shows: they change with it, not where Credit's own two do. */}
-      <Credit className={styles.credit}><span className={styles.wide}>{credit}</span><span className={styles.short}>{short}</span></Credit>
+      <Credit className={window ? `${styles.credit} ${caption}` : styles.credit}>{credit}</Credit>
       <div className={styles.line} aria-hidden="true">
         <i className={styles.level} />
         <i className={styles.down} />
+        {window ? <><i className={styles.into} /><i className={styles.on} /></> : null}
       </div>
     </Play>
   )

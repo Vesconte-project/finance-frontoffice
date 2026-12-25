@@ -9,8 +9,6 @@ export const NEW_YORK: City = {
   id: 'new-york',
   name: 'New York',
   zone: 'America/New_York',
-  title: 'Head offices in\u00A0Manhattan',
-  profits: 'twelve',
   along: 'y',
   number: {
     symbol: 'JPM',

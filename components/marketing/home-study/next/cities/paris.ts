@@ -3,16 +3,14 @@ import type { City } from './city'
 /**
  * The registered offices of the large companies around Paris. North is up, 73 units to a kilometre; on the phone 34.5.
  * `says` (city.ts): from each company's annual results of 2025. AXA gives its premiums and other revenues; TotalEnergies reports in
- * dollars, here after excise taxes. `great`: the nine largest reported profits of 2025. Offices: the LEI register and the
- * companies' own legal notices. All read on December 24, 2026.
+ * dollars, and its line called sales is the one before excise taxes, as its report to the SEC has it. `great`: the nine largest
+ * reported profits of 2025. Offices: the LEI register and the companies' own legal notices. All read on December 24, 2026.
  * TotalEnergies moves to 6 cours Michelet, Puteaux, by February 2027: then its square and its tie move too.
  */
 export const PARIS: City = {
   id: 'paris',
   name: 'Paris',
   zone: 'Europe/Paris',
-  title: 'Head offices around\u00A0Paris',
-  profits: 'nine',
   along: 'y',
   number: {
     symbol: 'TTE',
@@ -26,7 +24,7 @@ export const PARIS: City = {
     { symbol: 'ENGI.PA', name: 'Engie', says: '€71.90B in sales, 2025', x: 384, y: 40, width: 42, tie: [[390, 40], [447.6, 27.9]], end: true },
     { symbol: 'RI.PA', name: 'Pernod Ricard', says: '€9.40B in sales, year to June 2026', x: 602.8, y: 64, width: 108, tie: [[635.8, 64], [934.4, 228.5]], end: true },
     { symbol: 'DG.PA', name: 'Vinci', says: '€74.60B in sales, 2025', x: 384, y: 70, width: 37, tie: [[390, 70], [402.1, 65.2]], end: true },
-    { symbol: 'TTE', name: 'TotalEnergies', says: '$182.34B in sales, 2025', x: 384, y: 100, width: 107, tie: [[390, 100], [489.2, 101.9]], end: true, great: true },
+    { symbol: 'TTE', name: 'TotalEnergies', says: '$201.20B in sales, 2025', x: 384, y: 100, width: 107, tie: [[390, 100], [489.2, 101.9]], end: true, great: true },
     { symbol: 'SU.PA', name: 'Schneider', says: '€40.15B in sales, 2025', x: 120.2, y: 109.6, width: 77, tie: [[111.2, 109.6]] },
     { symbol: 'SGO.PA', name: 'Saint-Gobain', says: '€46.48B in sales, 2025', x: 384, y: 130, width: 100, tie: [[390, 130], [521.9, 128.4]], end: true },
     { symbol: 'GLE.PA', name: 'Société Générale', says: '€27.25B in revenue, 2025', x: 530, y: 154, width: 133, tie: [[558.2, 154], [965.6, 266.7]], end: true, great: true },
@@ -40,7 +38,7 @@ export const PARIS: City = {
     { symbol: 'MC.PA', name: 'LVMH', says: '€80.81B in sales, 2025', x: 369, y: 424, width: 45, tie: [[393, 424], [821, 319.6]], end: true, great: true },
     { symbol: 'RNO.PA', name: 'Renault', says: '€57.90B in sales, 2025', x: 369.5, y: 574, width: 59, tie: [[391.8, 574], [426.1, 608.2]], end: true },
     { symbol: 'ORA.PA', name: 'Orange', says: '€40.40B in sales, 2025', x: 593.1, y: 613.1, width: 55, tie: [[584.1, 611.1]], reach: [11.9, 18.1] },
-    { symbol: 'HO.PA', name: 'Thales', says: '€22.14B in sales, 2025', x: 438.5, y: 691.3, width: 51, tie: [[447.5, 691.3]], end: true },
+    { symbol: 'HO.PA', name: 'Thales', says: '€22.14B in sales, 2025', x: 456.5, y: 691.3, width: 51, tie: [[447.5, 691.3]] },
     { symbol: 'AI.PA', name: 'Air Liquide', says: '€26.94B in sales, 2025', x: 826.8, y: 359.4, width: 81, tie: [[817.8, 352.4]], halo: 2.4 },
     { symbol: 'OR.PA', name: 'L’Oréal', says: '€44.05B in sales, 2025', x: 977, y: 394, width: 56, tie: [[1007, 394], [917.4, 305.3]], end: true, great: true, halo: 4 },
     { symbol: 'KER.PA', name: 'Kering', says: '€14.68B in sales, 2025', x: 918.3, y: 457.9, width: 49, tie: [[909.3, 457.9]] },
@@ -54,7 +52,7 @@ export const PARIS: City = {
   phone: [
     { symbol: 'BNP.PA', name: 'BNP Paribas', says: '€51.22B in revenue, 2025', x: 249.2, y: 58, width: 74, tie: [[271.2, 58], [369.7, 198.4]], end: true, great: true },
     { symbol: 'GLE.PA', name: 'Société Générale', says: '€27.25B in revenue, 2025', x: 194.9, y: 88, width: 102, tie: [[226.4, 88], [355.5, 193.9]], end: true, great: true },
-    { symbol: 'TTE', name: 'TotalEnergies', says: '$182.34B in sales, 2025', x: 123.2, y: 116, width: 82, tie: [[130.4, 116]], end: true, great: true },
+    { symbol: 'TTE', name: 'TotalEnergies', says: '$201.20B in sales, 2025', x: 123.2, y: 116, width: 82, tie: [[130.4, 116]], end: true, great: true },
     { symbol: 'SNY', name: 'Sanofi', says: '€43.63B in sales, 2025', x: 140.8, y: 148, width: 38, tie: [[159.2, 148], [243.7, 179.7]], end: true, great: true },
     { symbol: 'CAP.PA', name: 'Capgemini', says: '€22.46B in sales, 2025', x: 116.8, y: 176, width: 62, tie: [[139.6, 176], [257.5, 185.9]], end: true },
     { symbol: 'CS.PA', name: 'AXA', says: '€115.52B in premiums and other revenue, 2025', x: 92.1, y: 204, width: 26, tie: [[107.8, 204], [308.4, 199.8]], end: true, great: true },

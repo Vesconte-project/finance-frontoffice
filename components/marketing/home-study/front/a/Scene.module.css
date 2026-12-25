@@ -1,0 +1,83 @@
+/*
+ * What the scenes of the page share: a place that fills the view with its caption, and a real window of the site in it.
+ * --d is one unit of the place's drawing. Under 1100 the place stands above and the window hangs from its foot.
+ */
+.scene {
+  --edge-in: max(24px, calc((100cqw - 1352px) / 2));
+  --z: 1;
+  position: relative;
+  container-type: inline-size;
+  overflow: clip;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.stage { position: relative; height: clamp(660px, 100svh - 44px, 60cqw + 60px); overflow: hidden; }
+
+.head {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 24px;
+  align-items: end;
+}
+
+.head h2 { margin: 0; font-size: 36px; font-weight: 500; letter-spacing: -0.02em; line-height: 42px; }
+.head p { grid-column: 1; margin: 4px 0 0; color: var(--text-body); font-size: 16px; line-height: 24px; text-wrap: pretty; }
+
+.head a {
+  grid-area: 1 / 2 / 3 / 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 6px;
+  background: var(--btn-primary-bg);
+  color: var(--btn-primary-fg);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: opacity 160ms;
+}
+
+.head a:hover { opacity: 0.88; }
+.head a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.window { position: absolute; z-index: 2; }
+
+/* The pages in the windows are the site's own, laid out for the width there is, and not a picture that would be cut. */
+.browser {
+  --page-width: 100% !important;
+  --page-height: auto !important;
+  --window-cut: none;
+}
+
+/* The line between the window and the place. */
+.line { position: absolute; z-index: 3; background: var(--accent); pointer-events: none; }
+
+@media (max-width: 1199px) {
+  .stage { display: flex; flex-direction: column; height: auto; overflow: visible; padding: 44px 0 40px; }
+  .head { position: relative; width: min(100cqw - 48px, 560px); margin: 0 auto 26px; }
+  .window { position: relative; width: min(100cqw - 48px, 560px); margin: 0 auto; }
+}
+
+@media (max-width: 599px) {
+  .stage { padding: 34px 0 30px; }
+  .head { width: calc(100cqw - 40px); gap: 0 14px; margin-bottom: 20px; }
+  .head h2 { font-size: 30px; line-height: 36px; }
+  .head p { grid-column: 1 / -1; font-size: 16px; }
+  .head a { grid-area: 3 / 1; justify-self: start; margin-top: 14px; }
+  .window { width: calc(100cqw - 32px); }
+}
+
+@media print {
+  .scene { break-inside: avoid; print-color-adjust: exact; }
+}
+
+/* The drawing keeps its inks, and so its ground; the words take the reader's. */
+@media (forced-colors: active) {
+  .stage { forced-color-adjust: none; background: var(--bg); }
+}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import EndSearch from '../../coast/EndSearch'
 import Credit from '../Credit'
 import Play from '../manhattan/Play'
@@ -38,8 +39,8 @@ function Ink({ frame, className }: { frame: keyof typeof LAYERS; className: stri
   )
 }
 
-/** The page ends on the chart its drawings come from, with the search in open sea. Dark in both themes. */
-export default function Close() {
+/** The page ends on the chart its drawings come from, with the search in open sea. Dark in both themes. `credit`: another caption than its own. */
+export default function Close({ credit }: { credit?: ReactNode }) {
   return (
     <Play className={styles.section} aria-labelledby="one-close" lasts={900}>
       <div className={styles.sea}>
@@ -56,9 +57,13 @@ export default function Close() {
         <Ink frame="desk" className={styles.desk} />
         <Ink frame="phone" className={styles.phone} />
       </div>
-      <Credit short={<>Spain and Portugal, redrawn from an atlas of about 1535, two centuries after our namesake, Pietro Vesconte. Penn, LJS&nbsp;28.</>}>
-        Spain, Portugal and the western Mediterranean, redrawn from a portolan atlas made in Venice about 1535, two centuries after our namesake, Pietro Vesconte. University of Pennsylvania, LJS&nbsp;28.
-      </Credit>
+      {credit ? (
+        <Credit>{credit}</Credit>
+      ) : (
+        <Credit short={<>Spain and Portugal, redrawn from an atlas of about 1535, two centuries after our namesake, Pietro Vesconte. Penn, LJS&nbsp;28.</>}>
+          Spain, Portugal and the western Mediterranean, redrawn from a portolan atlas made in Venice about 1535, two centuries after our namesake, Pietro Vesconte. University of Pennsylvania, LJS&nbsp;28.
+        </Credit>
+      )}
     </Play>
   )
 }

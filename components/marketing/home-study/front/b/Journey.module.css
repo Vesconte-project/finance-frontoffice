@@ -1,0 +1,331 @@
+/*
+ * One window in front, and the places going past behind it.
+ *
+ * Without scripts, on paper and in a very low window, every place is one screen with its own window beside it or under it,
+ * all of it there. Otherwise all the windows lie on each other in one layer over the whole way, one is seen at a time, and
+ * they have the same frame in the same place: so it is one window. Which one, and whether it is folded to its bar, is
+ * `data-state` (Journey.tsx).
+ */
+.travel {
+  /* How long a place stands still, in heights of the view. */
+  --hold: 95svh;
+  --bar: 38px;
+  --credit: 43px;
+  --fold: 620ms cubic-bezier(0.3, 0.75, 0.2, 1);
+  position: relative;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--text);
+}
+
+.place {
+  position: relative;
+  z-index: 0;
+  grid-area: 1 / 1;
+  isolation: isolate;
+}
+
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: max(100svh, 720px);
+  container-type: inline-size;
+}
+
+/* The drawing and the words on it. Everything on it is measured in its width and its height. */
+.ground {
+  --side: clamp(24px, 44px + (100cqw - 1440px) * 0.11, 240px);
+  --column: calc(100cqw - 2 * var(--side));
+  position: relative;
+  container-type: size;
+}
+
+.ground > * {
+  --side: clamp(24px, 44px + (100cqw - 1440px) * 0.11, 240px);
+  --column: calc(100cqw - 2 * var(--side));
+}
+
+.foot { position: relative; background: var(--bg); }
+
+.foot > p { width: calc(100cqw - 2 * clamp(24px, 44px + (100cqw - 1440px) * 0.11, 240px)); overflow: hidden; }
+
+/* ---- The words ---- */
+
+.words {
+  position: absolute;
+  z-index: 3;
+  bottom: 26px;
+  left: var(--side);
+  width: max-content;
+  max-width: min(660px, 100cqw - 2 * var(--side));
+}
+
+.words h2 br { display: none; }
+.words[data-narrow] h2 br { display: inline; }
+.words[data-narrow] p { max-width: 17em; }
+
+.words[data-high] { top: 62px; bottom: auto; }
+
+.words h2 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: clamp(34px, 100cqw * 44 / 1440, 56px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.words p {
+  max-width: 24em;
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: clamp(17px, 100cqw * 17 / 1440, 22px);
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+
+.words[data-high] p { max-width: 12em; margin-top: 6px; }
+
+/* A hard edge in the colour of the ground: the drawing stops short of the letters. */
+.words :is(h2, p) {
+  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  height: clamp(44px, 100cqw * 44 / 1440, 56px);
+  padding: 0 1.2em;
+  margin-top: 16px;
+  border: 1px solid var(--btn-primary-bg, var(--text));
+  border-radius: 6px;
+  background: var(--btn-primary-bg, var(--text));
+  color: var(--btn-primary-fg, var(--bg));
+  font-size: clamp(15px, 100cqw * 15 / 1440, 19px);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 160ms, border-color 160ms;
+}
+
+.button:hover { border-color: var(--accent); background: var(--accent); }
+.button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ---- The window ---- */
+
+.pane {
+  --side: clamp(24px, 44px + (100vw - 1440px) * 0.11, 240px);
+  position: relative;
+  z-index: 2;
+  grid-area: 1 / 1;
+  height: max(100svh, 720px);
+  pointer-events: none;
+}
+
+.window {
+  /* On a large screen the window is a larger one, with all that is in it. */
+  --big: 1;
+  --full: calc(clamp(480px, 72svh, 980px) / var(--big));
+  --width: calc(clamp(480px, 45.8vw, 1240px) / var(--big));
+  position: absolute;
+  zoom: var(--big);
+  top: calc((100% - var(--credit) / var(--big) - var(--full)) / 2);
+  right: calc(var(--side) / var(--big));
+  width: var(--width);
+  height: var(--full);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.bar {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) minmax(0, auto) minmax(14px, 1fr);
+  align-items: center;
+  height: calc(var(--bar) - 1px);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.dots { display: flex; gap: 6px; padding-left: 14px; }
+.dots i { width: 8px; height: 8px; flex: none; border: 1px solid var(--line-strong); border-radius: 50%; }
+
+.address {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address b { color: var(--text); font-weight: 400; }
+
+.caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 15px;
+  margin-left: 1px;
+  background: var(--accent);
+  vertical-align: -2px;
+}
+
+.page {
+  position: absolute;
+  top: calc(var(--bar) - 1px);
+  left: 0;
+  width: 100%;
+  height: calc(var(--full) - var(--bar) - 1px);
+  container-type: size;
+}
+
+@media (min-width: 1700px) and (min-height: 940px) { .window { --big: 1.2; } }
+@media (min-width: 2300px) and (min-height: 1240px) { .window { --big: 1.5; } }
+
+/* ---- In front, while the world goes past ---- */
+
+@media screen and (scripting: enabled) and (min-height: 600px) {
+  .travel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--stops), auto);
+  }
+
+  .stop { display: contents; }
+
+  .place {
+    grid-area: var(--row) / 1;
+    height: calc(100svh + var(--hold));
+  }
+
+  .view { position: sticky; top: 0; height: 100svh; }
+
+  .pane {
+    position: sticky;
+    z-index: calc(2 + var(--over));
+    top: 0;
+    align-self: start;
+    grid-row: 1 / -1;
+    grid-column: 1;
+    height: 100svh;
+  }
+
+  /* All that can be reached by the keyboard stays there to be reached; what is reached is brought into view. */
+  .stop:is([data-state='before'], [data-state='past']) .pane { opacity: 0; }
+  .stop:is([data-state='before'], [data-state='past']) .window { pointer-events: none; }
+  .stop:not([data-state='open']) .window { height: var(--bar); }
+  .stop:not([data-state='open']) .page { pointer-events: none; }
+
+  /* The first place comes out of the network (Into.tsx): until then nothing of it lies over the field. */
+  .place[data-first] :is(.words, .foot) { transition: opacity 320ms; }
+  .stop[data-state='before'] .place[data-first] :is(.words, .foot) { opacity: 0; }
+
+  .travel:not([data-still]) .window { transition: height var(--fold); }
+
+  /* From one open page to the next the window stays; the new page comes down over the old one. */
+  .travel[data-swap] .stop:is([data-state='before'], [data-state='past']) .pane { transition: opacity 0s 640ms; }
+  .travel[data-swap] .stop:is([data-state='before'], [data-state='past']) .window { height: var(--full); }
+  .travel:not([data-still])[data-swap] .page { transition: clip-path var(--fold); }
+  .stop .page { clip-path: inset(0 0 0 0); }
+  .travel[data-swap] .stop[data-state='before'] .page { clip-path: inset(0 0 100% 0); }
+}
+
+@media print {
+  .stop { break-before: page; }
+  .view, .pane { height: 180mm; }
+}
+
+/* ---- Phones, and screens that are higher than wide: the bar at the foot, and the page rises from it ---- */
+
+@media (max-width: 959px), (max-aspect-ratio: 1/1) {
+  .travel { --credit: 34px; --bar: 46px; --sheet: clamp(392px, 54.5svh, 620px); }
+
+  /* The drawing makes room while the page is there: it is the same drawing, smaller, between the words and the page. */
+  .ground { --open: 0; --middle: calc((112px + 100cqh - 8px - var(--sheet)) / 2); }
+  .stop[data-state='open'] .ground { --open: 1; }
+
+  .ground, .ground > * { --side: max(20px, (100cqw - 640px) / 2); --column: calc(100cqw - 2 * var(--side)); }
+
+  .foot > p { width: calc(100cqw - 40px); padding: 7px 0 8px; white-space: nowrap; }
+
+  .words, .words[data-high] { top: 22px; bottom: auto; width: auto; max-width: none; right: var(--side); }
+  .words h2 { font-size: clamp(29px, 7.9cqw, 40px); }
+  .words p, .words[data-narrow] p, .words[data-high] p { display: inline; max-width: none; font-size: 15px; line-height: 21px; }
+  .words h2 { margin-bottom: 6px; }
+  .words[data-narrow] h2 br { display: none; }
+
+  .button {
+    display: inline;
+    height: auto;
+    padding: 11px 0;
+    margin: 0 0 0 0.4em;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 15px;
+    line-height: 21px;
+    text-decoration: underline 1px;
+    text-underline-offset: 4px;
+    white-space: nowrap;
+    text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
+  }
+  .button:hover { background: none; color: var(--text); }
+
+  .window {
+    --full: var(--sheet);
+    --width: min(100% - 16px, 660px);
+    top: auto;
+    right: calc((100% - var(--width)) / 2);
+    bottom: calc(var(--credit) + 8px);
+    border-radius: 12px;
+  }
+
+  /* The page hangs on the upper edge and the bar lies over its foot. */
+  .bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: calc(var(--bar) - 1px);
+    grid-template-columns: minmax(14px, 1fr) minmax(0, auto) minmax(14px, 1fr);
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .dots { visibility: hidden; }
+  .address { font-size: 15px; }
+  .page { top: 0; }
+  .travel[data-still] .ground { --open: 1; }
+  :global(html):has(.travel[data-within]) :global(body .site-header:not(:focus-within)) { transform: translateY(-100%); }
+}
+
+/* Without scripts a narrow screen has the drawing first and the window under it. */
+@media (max-width: 959px), (max-aspect-ratio: 1/1) {
+  @media not (scripting: enabled) {
+    .view { height: 460px; }
+    .pane { grid-area: 2 / 1; height: auto; padding: 0 8px 40px; }
+    .window { position: relative; right: auto; bottom: auto; margin: 0 auto; }
+  }
+}
+
+@media (max-height: 599px) and (max-width: 959px) {
+  .view { height: 440px; }
+  .pane { grid-area: 2 / 1; height: auto; padding: 0 8px 40px; }
+  .window { position: relative; right: auto; bottom: auto; margin: 0 auto; }
+}
+
+@media print and (max-width: 959px), print and (max-aspect-ratio: 1/1) {
+  .view { height: 120mm; }
+  .pane { grid-area: 2 / 1; height: auto; padding-top: 6mm; }
+  .window { position: relative; right: auto; bottom: auto; margin: 0 auto; }
+}

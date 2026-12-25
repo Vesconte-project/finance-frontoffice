@@ -200,6 +200,7 @@ Budgets, approved by the founder on 2026-11-30 as starting values to tune after 
 
 - Page title: 4 words or fewer. No lede or intro paragraph under it by default. The budget is for titles we write: a heading that shows the reader's own words, such as a saved question, keeps them as written.
 - Titles, tabs and labels are the plain name of the thing drawn, as in an index ("Yield curve", "Holdings"), never a question, a teaser or a story (FV-102). `tests/instrument-titles.test.ts` holds it on the instrument pages.
+- A page never tells how it works: what rotates and how often, why this one is shown now, how many we cover, how a drawing was made. It simply changes. A sentence, title or label stays only if a reader who wants to look up a company would miss it (FV-138). Sources a licence asks for stay in one short line, and the rest goes to a page of sources.
 - Sentences: 20 words or fewer. Running prose: 40 words or fewer per screen.
 - Buttons: 1–3 words, a verb that says what happens.
 - PromptPanel: status label 1–2 words; title 2–6 words, no final punctuation; at most one sentence of 14 words or fewer; one verb button plus at most one secondary; note 5 words or fewer.

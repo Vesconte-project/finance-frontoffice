@@ -20,7 +20,7 @@ export function reach(top: number, view: number, start: number, { fall, total, a
 export function drawn(length: number, strokes: number[]): number[] {
   let left = length
   return strokes.map((stroke) => {
-    const part = Math.min(1, Math.max(0, left / stroke))
+    const part = Math.min(1, Math.max(0, stroke ? left / stroke : 1))
     left -= stroke
     return part
   })

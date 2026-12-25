@@ -3,7 +3,7 @@ import HeroSearch from '@/components/marketing/home-study/HeroSearch'
 import HomeFooter from '@/components/marketing/home-study/HomeFooter'
 import HomeStudyShell from '@/components/marketing/home-study/HomeStudyShell'
 import City from '@/components/marketing/home-study/next/cities'
-import { DAY, citiesFrom, cityOfTheHour, momentOf } from '@/components/marketing/home-study/next/cities/hour'
+import { citiesFrom, cityFrom, cityOfTheHour, momentOf } from '@/components/marketing/home-study/next/cities/hour'
 import opening from '@/components/marketing/home-study/open/HomeOpen.module.css'
 
 export const dynamic = 'force-dynamic'
@@ -12,11 +12,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-/** `?at=2027-03-09T10:00Z` sets the moment, `?city=tokyo` the city; `?all` shows the four one after another, as on the page of the day. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ at?: string; city?: string; all?: string }> }) {
+/**
+ * `?at=2027-03-09T10:00Z` sets the moment and `?city=tokyo` the city. `?row` puts the names of all the cities under it;
+ * `?sky=sun`, `light` or `dark` sets its light, which is the reader's theme without it. `?all` shows the four of the day
+ * one after another.
+ */
+export default async function Page({ searchParams }: { searchParams: Promise<{ at?: string; city?: string; row?: string; sky?: string; all?: string }> }) {
   const query = await searchParams
   const at = momentOf(query.at)
-  const city = DAY.find((id) => id === query.city) ?? cityOfTheHour(at)
+  const sky = (['sun', 'light', 'dark'] as const).find((one) => one === query.sky)
+  const cities = query.all === undefined ? [cityFrom(query.city) ?? cityOfTheHour(at)] : citiesFrom(at)
   return (
     <HomeStudyShell
       footer={<HomeFooter />}
@@ -32,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         </div>
       }
     >
-      {query.all === undefined ? <City city={city} at={at} /> : citiesFrom(at).map((id) => <City key={id} city={id} at={at} others={false} />)}
+      {cities.map((city) => <City key={city} city={city} at={at} row={query.row !== undefined} sky={sky} />)}
     </HomeStudyShell>
   )
 }

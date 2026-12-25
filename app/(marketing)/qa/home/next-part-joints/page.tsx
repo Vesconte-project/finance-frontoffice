@@ -7,8 +7,6 @@ import Sheet from '@/components/marketing/home-study/next/atlas/Sheet'
 import City from '@/components/marketing/home-study/next/cities'
 import { DAY } from '@/components/marketing/home-study/next/cities/hour'
 import Into from '@/components/marketing/home-study/next/joints/Into'
-import Signed from '@/components/marketing/home-study/next/joints/Signed'
-import { CHECKED } from '@/components/marketing/home-study/next/pages/figures'
 import Apple from '@/components/marketing/home-study/one/apple/Apple'
 import Close from '@/components/marketing/home-study/one/close/Close'
 import PastFirst from '@/components/marketing/home-study/one/PastFirst'
@@ -59,7 +57,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
             ? <Into><City city={town} at={moment} /></Into>
             : <Into stays={{ symbol: 'AAPL', company: 'Apple' }}><Apple /></Into>}
         <Close />
-        <Signed day={CHECKED} />
       </div>
     </HomeStudyShell>
   )

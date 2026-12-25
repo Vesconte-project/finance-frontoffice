@@ -14,7 +14,7 @@ export const LASTS = LEAVES + TAKES + 160
  * drawing, and the two part a little on other screens.
  */
 const CUTS = {
-  desk: { middle: 720, words: { right: 964, left: 44 }, beside: -16, after: 0, level: 730 },
+  desk: { middle: 720, words: { right: 964, left: 44 }, beside: -16, after: 0, level: 760 },
   phone: { middle: 195, words: { right: 20, left: 20 }, beside: -12, after: 240, level: 620 },
 }
 

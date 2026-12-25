@@ -4,19 +4,10 @@ import styles from './Atlas.module.css'
 import Drawn, { type SheetProps } from './Drawn'
 import Open from './Open'
 import { BP, FCX, UHR, UP, type Plan } from './plans'
+import { osm, REPORTS } from '../sources/links'
+import SourcesLink from '../sources/SourcesLink'
 import { Benches, Pipes, Ribs, Shades, Track } from './strokes'
 import type { PlaceId } from './week'
-
-const OSM = 'https://www.openstreetmap.org/copyright'
-const osm = <a href={OSM}>©&nbsp;OpenStreetMap</a>
-/** The reports the last numbers come from, at the page. */
-const REPORTS = {
-  up: 'https://www.sec.gov/Archives/edgar/data/100885/000010088526000037/unp-20251231.htm',
-  // The page numbered 127 is the 129th of the file.
-  fcx: 'https://s22.q4cdn.com/529358580/files/doc_financials/10-K/10_k2025.pdf#page=129',
-  uhr: 'https://www.swatchgroup.com/sites/default/files/media-files/swatchgroup_annual_report_en_2025.pdf#page=39',
-  bp: 'https://www.sec.gov/Archives/edgar/data/313807/000031380726000006/bp-20251231.htm',
-}
 
 const sales = (account: readonly (readonly [number, number])[], write: (millions: number, first: boolean) => string) => {
   const by = new Map(account)
@@ -56,12 +47,12 @@ function tehachapi(): SheetProps {
     last,
     amount: sales(UNION_PACIFIC, (value) => `$${billions(value, 1)}B`),
     number: { side: 'above', away: 10 },
+    spread: [527, 336],
     relief: 'A laser survey of the Tehachapi Loop from straight above. A railway climbs round a hill and passes over its own tunnel.',
     drawing: 'The ground on the other side of the railway, drawn in contour lines.',
     desk: cut(UP.desk, 0.45),
     narrow: cut(UP.narrow, 1.3),
-    credit: <>The Tehachapi Loop, California, from a laser survey, July 2022. Data: U.S. Geological Survey, {osm}. Union&nbsp;Pacific’s line, shared with BNSF. Sales: Forms&nbsp;10-K, 2008 to 2025. Report: <a href={REPORTS.up}>page&nbsp;46</a>, filed February 6, 2026.</>,
-    short: <>The Tehachapi Loop, from a laser survey, July 2022. Data: USGS, {osm}. Union&nbsp;Pacific’s line, shared with BNSF. Sales: Forms&nbsp;10-K, <a href={REPORTS.up}>the last</a> filed February 6, 2026.</>,
+    credit: <>Union&nbsp;Pacific’s line at the Tehachapi Loop, California. Data: USGS, {osm}. Sales: <a href={REPORTS.up}>Form&nbsp;10-K, page&nbsp;46</a>. <SourcesLink id="tehachapi-loop" of="Tehachapi Loop" /></>,
   }
 }
 
@@ -86,12 +77,12 @@ function bagdad(): SheetProps {
     last,
     amount: sales(FREEPORT, (value) => `$${billions(value, 1)}B`),
     number: { side: 'above', away: 23 },
+    spread: [612, 346],
     relief: 'A laser survey of the Bagdad copper mine from straight above: an open pit, cut down in benches.',
     drawing: 'A quarter of the same pit, drawn in lines: one bench for each year.',
     desk: cut(FCX.desk, 1.6, 0.45, 310),
     narrow: cut(FCX.narrow, 3.6, 1, 260),
-    credit: <>The Bagdad mine, Arizona, measured from the air by laser, autumn 2021. Data: U.S. Geological Survey. Sales: annual reports, 2010 to 2025, as first reported. Report: <a href={REPORTS.fcx}>Form&nbsp;10-K, page&nbsp;127</a>, filed February 13, 2026.</>,
-    short: <>The Bagdad mine, Arizona. U.S. Geological Survey laser data, autumn 2021. Sales: <a href={REPORTS.fcx}>Forms&nbsp;10-K</a>, 2017 to 2025.</>,
+    credit: <>Freeport-McMoRan’s Bagdad mine, Arizona. Data: USGS. Sales: <a href={REPORTS.fcx}>Form&nbsp;10-K, page&nbsp;127</a>. <SourcesLink id="bagdad-mine" of="Bagdad mine" /></>,
   }
 }
 
@@ -114,12 +105,12 @@ function swatch(): SheetProps {
     last,
     amount: sales(SWATCH, (value, first) => `${billions(value, 2)}B${first ? ' CHF' : ''}`),
     number: { side: 'below', away: 1 },
+    spread: [644, 262],
     relief: 'A laser survey of the head office of Swatch from straight above. A long bent roof of small scales, among trees and houses.',
     drawing: 'The other half of the same roof, drawn in lines. Every joint of its frame, with the river and the streets.',
     desk: cut(UHR.desk, 0.85, 'left', 260, 0.04),
     narrow: cut(UHR.narrow, 1.25, 'top', 60, 0.22),
-    credit: <>Head office of Swatch in Biel, Switzerland, drawn from a laser survey of March 2023. Data: swisstopo, <a href={OSM}>©&nbsp;OpenStreetMap contributors</a>. Sales: group reports, 2008 to 2025. Report: <a href={REPORTS.uhr}>Annual Report 2025, page&nbsp;39</a>, March 18, 2026.</>,
-    short: <>Head office of Swatch in Biel, Switzerland, drawn from a laser survey of March 2023. Data: swisstopo, <a href={OSM}>©&nbsp;OpenStreetMap contributors</a>. Sales: group reports, 2012 to 2025. Report: <a href={REPORTS.uhr}>Annual Report 2025, page&nbsp;39</a>, March 18, 2026.</>,
+    credit: <>Head office of Swatch in Biel, Switzerland. Data: swisstopo, {osm}. Sales: <a href={REPORTS.uhr}>Annual Report 2025, page&nbsp;39</a>. <SourcesLink id="swatch-roof" of="Swatch roof" /></>,
   }
 }
 
@@ -148,22 +139,22 @@ function rotterdam(): SheetProps {
     last,
     amount: sales(BP_SALES, (value) => `$${billions(value, 0)}B`),
     number: { side: 'above', away: 18 },
+    spread: [660, 339],
     relief: 'A laser survey of BP’s refinery at Rotterdam from straight above. Eight round tanks behind their dikes, a jetty and the harbour.',
     drawing: 'The land beyond the tanks, drawn in lines: dikes, lanes, tanks and houses.',
     desk: cut(BP.desk, 0.6, [-960, BP.desk.chain[0][1]], 'left', 0.075, 200),
     narrow: cut(BP.narrow, 1.3, [BP.narrow.chain[0][0], 0], 'top', 0.2),
-    credit: <>BP’s refinery at Rotterdam, drawn from a laser survey of February 2023. Data: AHN, Kadaster. Sales: <a href={REPORTS.bp}>annual reports</a>; 2019 and 2020 as restated in 2022.</>,
-    short: <>BP’s refinery at Rotterdam, drawn from a laser survey, February 2023. Data: AHN, Kadaster. Sales: <a href={REPORTS.bp}>annual reports</a>; 2019 and 2020 as restated.</>,
+    credit: <>BP’s refinery at Rotterdam. Data: AHN, Kadaster. Sales: <a href={REPORTS.bp}>Form&nbsp;20-F</a>, 2025. <SourcesLink id="rotterdam-refinery" of="Rotterdam refinery" /></>,
   }
 }
 
 const DRAWN = { 'tehachapi-loop': tehachapi, 'bagdad-mine': bagdad, 'swatch-roof': swatch, 'rotterdam-refinery': rotterdam }
 
-/** The sheet of one place. Apple's is the first page's own. */
-export default function Sheet({ place }: { place: PlaceId }) {
+/** The sheet of one place. Apple's is the first page's own. With `window` its last number stands in the company's own page here (../window/). */
+export default function Sheet({ place, window = false }: { place: PlaceId; window?: boolean }) {
   return (
     <Open key={place} place={place} className={styles.sheet}>
-      {place === 'apple-park' ? <Apple linked /> : <Drawn {...DRAWN[place]()} />}
+      {place === 'apple-park' ? <Apple linked window={window} /> : <Drawn {...DRAWN[place]()} window={window ? place : undefined} />}
     </Open>
   )
 }

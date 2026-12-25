@@ -1,0 +1,146 @@
+/* How far the night has come down. A length that the page itself moves, so that all that hangs on it is in one place in every frame. */
+@property --night-fallen {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+/* Two whole places on each other, the day and the night, and the edge of the night goes down between them. */
+.sky {
+  --u: max(100cqh / 856, 100cqw / 1560);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.night { clip-path: inset(0 0 calc(100% - var(--night-fallen)) 0); }
+.night, .edge i { transition: --night-fallen 2600ms linear; }
+.night[data-fallen], .edge[data-fallen] i { --night-fallen: 100%; }
+
+.plate img {
+  position: absolute;
+  top: 0;
+  left: calc(-330 * var(--u));
+  width: calc(1920 * var(--u));
+  max-width: none;
+  height: auto;
+}
+
+/* The edge itself, over the drawing and over the page. */
+.edge {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--credit));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.edge i {
+  position: absolute;
+  top: var(--night-fallen);
+  left: 0;
+  width: 100%;
+  height: 2px;
+  margin-top: -2px;
+  background: var(--accent);
+}
+
+/* At the foot it has gone. */
+.edge[data-fallen] i { opacity: 0; transition: --night-fallen 2600ms linear, opacity 0s 2600ms; }
+
+/* ---- The page ---- */
+
+.page { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100%; padding: 18px 28px 16px; }
+
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.head p { margin: 0; text-wrap: balance; font-size: 15px; line-height: 22px; }
+.head em { flex: none; padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 13px; font-style: normal; line-height: 20px; }
+
+.count { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 10px; }
+.count p { margin: 0; color: var(--text-muted); font-size: 26px; letter-spacing: -0.02em; line-height: 42px; }
+.count strong { color: var(--text); font-size: 36px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.table { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.table ul { display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; padding: 0; margin: 0; list-style: none; }
+
+.scale, .table li { display: grid; grid-template-columns: minmax(150px, 1.25fr) minmax(0, 1.5fr) 52px 70px; column-gap: 18px; align-items: center; }
+.scale { padding-bottom: 6px; color: var(--text-muted); font-size: 13px; line-height: 18px; }
+.scale > span { text-align: right; }
+.scale p { position: relative; height: 18px; margin: 0; }
+.scale i { position: absolute; font-family: var(--font-mono); font-size: 12px; font-style: normal; transform: translateX(-50%); }
+
+.table li { position: relative; border-top: 1px solid var(--line); }
+.name { margin: 0; overflow: hidden; font-size: 16px; line-height: 21px; text-overflow: ellipsis; white-space: nowrap; }
+.name span { display: block; color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; line-height: 17px; }
+
+.line { position: relative; height: 100%; }
+.line::before { position: absolute; top: 50%; right: 0; left: 0; border-top: 1px solid var(--line-strong); content: ''; }
+.band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.was, .dot { position: absolute; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
+.was { width: 9px; height: 9px; border: 1px solid var(--text-muted); background: var(--bg); }
+.dot { width: 14px; height: 14px; border: 2px solid var(--text); background: var(--bg); transition: left 420ms cubic-bezier(0.3, 0.75, 0.2, 1) var(--when, 0ms), background-color 160ms var(--when, 0ms), border-color 160ms var(--when, 0ms); }
+.dot[data-in] { border-color: var(--accent); background: var(--accent); }
+
+.reading { display: grid; grid-column: 3 / 5; grid-row: 1; grid-template-columns: 52px 70px; column-gap: 18px; margin: 0; font-size: 16px; line-height: 22px; text-align: right; transition: opacity 160ms linear calc(var(--when, 0ms) + 200ms); }
+.reading > span:first-child { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.page[data-day='today'] .reading[data-of='yesterday'], .page[data-day='yesterday'] .reading[data-of='today'] { opacity: 0; }
+
+.answer { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: var(--text-muted); }
+.answer[data-in] { color: var(--text); font-weight: 500; }
+.answer[data-in] svg { color: var(--accent); }
+
+.page[data-day='today'] li { --when: var(--down, 0ms); }
+.page[data-day='yesterday'] li { --when: var(--back, 0ms); }
+
+.rule { padding-top: 12px; margin: 0; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 14px; line-height: 20px; }
+
+@container (max-height: 520px) {
+  .page { padding-top: 12px; padding-bottom: 12px; }
+  .count { margin: 4px 0; }
+  .count strong { font-size: 30px; }
+  .count p { font-size: 21px; line-height: 38px; }
+}
+
+@container (max-width: 560px) {
+  .scale i:first-child { transform: translateX(calc(-100% + 2px)); }
+  .scale i:last-child { transform: translateX(-2px); }
+}
+
+@media (max-width: 959px), (max-aspect-ratio: 1/1) {
+  .page { padding: 12px 18px 10px; }
+  .head p { font-size: 14px; line-height: 19px; }
+  .count { margin: 4px 0; }
+  .count p { font-size: 19px; line-height: 36px; }
+  .count strong { font-size: 28px; }
+  .scale, .table li { grid-template-columns: minmax(120px, 1.3fr) minmax(0, 1fr) 38px 46px; column-gap: 10px; }
+  .reading { grid-template-columns: 38px 46px; column-gap: 10px; font-size: 14px; }
+  .name { font-size: 14px; line-height: 18px; }
+  .name span { display: none; }
+  .scale { padding-bottom: 3px; font-size: 12px; }
+  .dot { width: 12px; height: 12px; }
+  .rule { padding-top: 7px; font-size: 12px; line-height: 17px; }
+}
+
+@media (max-width: 400px) {
+  .head p { font-size: 13px; }
+}
+
+@media (max-width: 374px) {
+  .name { font-size: 13px; }
+}
+
+@media (max-width: 480px) {
+  .sky { --u: max(100cqh / 700, 100cqw / 430); }
+  .plate img { left: calc(50cqw - 215 * var(--u)); width: calc(430 * var(--u)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night, .edge i, .dot, .reading { transition: none; }
+  .edge { display: none; }
+}

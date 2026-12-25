@@ -10,8 +10,6 @@ export const TOKYO: City = {
   id: 'tokyo',
   name: 'Tokyo',
   zone: 'Asia/Tokyo',
-  title: 'Head offices in\u00A0central Tokyo',
-  profits: 'five',
   along: 'y',
   number: {
     symbol: '9984.T',
