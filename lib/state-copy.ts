@@ -500,6 +500,15 @@ export const STATE_COPY = {
     primary: 'See today',
     where: 'Indicator page: read on a past day the backend has nothing of',
   },
+  'instrument.past.failed': {
+    status: 'warning',
+    surface: 'inline',
+    statusLabel: 'Some missing',
+    title: 'Past dates didn’t load',
+    description: 'Reload the page to see them.',
+    primary: 'Reload page',
+    where: 'Government bond page: under the yield curve, which then has its last close alone',
+  },
   'company.prices.failed': {
     status: 'error',
     surface: 'inline',

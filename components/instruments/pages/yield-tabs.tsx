@@ -9,6 +9,10 @@ import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CurveKind } from '@/lib/instruments/bonds'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
+import { stateCopy } from '@/lib/state-copy'
+
+/** The curve is drawn all the same, so the state is a line under it and takes no place of its own. */
+const PAST_FAILED = stateCopy('instrument.past.failed')
 
 /**
  * The blocks of a government's bonds that have figures, one for each place of `being-built.ts`. Each waits for its own
@@ -62,7 +66,7 @@ export function CurveBlock({ now, history, real, ...at }: Omit<Now, 'first'> & H
 function Curve({ data, history, real, name }: { data: CurveNow; real: Promise<Answer<CurveHistory | null>>; name: string } & History) {
   const months = { nominal: use(history), real: use(real) }
   const kinds = data.kinds.map(({ key, label, terms, now, past }): CurveKind => { const came = months[key]; return { key, label, terms, past, history: came.state === 'ready' && came.data ? snapshotsOf(came.data, now) : [{ date: now.date, values: now.values }] } })
-  return <YieldCurve kinds={kinds} of={name} note={data.kinds.some(({ key }) => months[key].state !== 'ready') ? 'Past dates didn’t load. Reload the page to see them.' : undefined} />
+  return <YieldCurve kinds={kinds} of={name} note={data.kinds.some(({ key }) => months[key].state !== 'ready') ? `${PAST_FAILED.title}. ${PAST_FAILED.description}` : undefined} />
 }
 
 export function FieldActions({ history, ...at }: At & History) {

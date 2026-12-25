@@ -176,7 +176,7 @@ test('a maturity that was not published is blank in the field, and says so', asy
 
 test('past dates that did not load are said to be missing; the curve stays', async () => {
   const { html } = await curve('qa-land', 'curve', '', { history: FAILED }), text = textOf(html)
-  assert.match(text, /Past dates didn’t load/)
+  assert.match(text, /Past dates didn’t load\. Reload the page to see them\./)
   assert.match(text, /Last close, Dec 22, 2026/)
   assert.match(text, /Yield history didn’t load/)
   assert.ok(!(await curve('qa-coast', 'curve')).html.includes('Past dates'))
@@ -204,6 +204,13 @@ test('a bank with many moves has its rate, every bank, its rounds and the other 
   // The page's own bank is not beside itself.
   const table = /<table role="table"[^]*?<\/table>/.exec(html)[0]
   assert.ok(!table.includes('Qa Reserve') && table.includes('href="/central-banks/qa-union"'))
+})
+
+test('a bank without a rate a year ago has its change marked as not published', async () => {
+  const marks = ({ html }) => html.split('Not published').length, whole = marks(await bank('qa-reserve')), { data } = answers.rates.settled
+  const rows = data.rows.map((row) => (row.key === 'central-bank:qa-union' ? { ...row, year: null } : row))
+  assert.notDeepEqual(rows, data.rows)
+  assert.ok(marks(await bank('qa-reserve', '', { rates: ready({ ...data, rows }) })) > whole)
 })
 
 test('the rate is drawn in steps, and holds between two moves', async () => {
