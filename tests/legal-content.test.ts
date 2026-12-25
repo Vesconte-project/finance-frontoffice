@@ -64,6 +64,8 @@ test('a published version has a date, no blanks, and a text that never changes',
   const hashes = JSON.parse(readFileSync('tests/fixtures/legal-published.json', 'utf8')) as Record<string, string>
   for (const { version, name } of published) {
     assert.match(version.effectiveDate ?? '', /^\d{4}-\d{2}-\d{2}$/, name)
+    // The site opens the newest published version at once, so one is published only on the day it starts.
+    assert.ok((version.effectiveDate ?? '') <= new Date().toISOString().slice(0, 10), `${name} is dated in the future`)
     assert.doesNotMatch(legalStrings(version).join('\n'), /\b(TODO|TBD|TBC|FIXME)\b|\[[^\]]*\](?!\()/, name)
     // Readers agreed to, or were told, these exact words. To change them, add a new version.
     assert.equal(hashes[name], createHash('sha256').update(JSON.stringify(version)).digest('hex'), `${name} changed after it was published`)

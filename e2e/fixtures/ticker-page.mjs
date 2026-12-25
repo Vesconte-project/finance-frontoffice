@@ -232,7 +232,7 @@ export function tickerSummaryFixture(ticker) {
   // Still in the backend summary. No page may show it or send it to the browser (no-analyst-ratings.spec.ts).
   const analystConsensus = ticker === 'QAS' ? {
     version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
-    currency:'USD',targets:{low:300,median:400,mean:410,high:480},analystOpinionCount:12,
+    currency:'USD',targets:{low:401.37,median:402.91,mean:411.53,high:483.29},analystOpinionCount:12,
     recommendation:'buy',referencePrice:{value:320,currency:'USD',asOf:observedAt},medianUpside:.25,
   } : null
   return {

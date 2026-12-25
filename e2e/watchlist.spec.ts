@@ -83,9 +83,9 @@ test('the first visit has the figures of the ranking this browser keeps, A to Z,
   // The ranking itself is as /companies left it.
   expect(await page.evaluate((key) => localStorage.getItem(key), KEPT)).toBe(JSON.stringify(RANKING))
   await page.locator('.site-header .site-nav__trigger').first().click()
-  await expect.poll(() => measured.join()).toContain('button_click')
-  expect(measured.join().match(/button_click/g)).toHaveLength(1)
-  expect(measured.join()).not.toMatch(/margin|p\/e|priceTo|market cap|higher|lower|weight|brindlow/i)
+  // The site measures no press. An event would be sent within 1.5 seconds.
+  await page.waitForTimeout(2_000)
+  expect(measured).toEqual([])
 })
 
 test('"Your ranking" is the order among all the companies; a figure alone and the day added order it too', async ({ page }) => {

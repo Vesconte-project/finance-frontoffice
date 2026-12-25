@@ -18,6 +18,8 @@ const alternates = (languages: readonly LegalLanguage[], language: LegalLanguage
 
 export const legalParams = (language: LegalLanguage) => openLegalDocuments(process.env, language).map(({ slug }) => ({ document: slug }))
 
+export const legalHubOpen = (language: LegalLanguage) => openLanguages().includes(language)
+
 export function legalHubMetadata(language: LegalLanguage): Metadata {
   const { list, listDescription: description } = LEGAL_PAGE_WORDS[language]
   return {

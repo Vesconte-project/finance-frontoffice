@@ -1,7 +1,12 @@
 import type { Metadata } from 'next'
-import { LegalHubPage, legalHubMetadata } from '@/components/legal/legal-pages'
+import { notFound } from 'next/navigation'
+import { LegalHubPage, legalHubMetadata, legalHubOpen } from '@/components/legal/legal-pages'
 
-export const metadata: Metadata = { title: 'Legal', ...legalHubMetadata('en') }
+// Closed, the address is a 404 like any other, so the tab does not name the page either.
+export function generateMetadata(): Metadata {
+  if (!legalHubOpen('en')) notFound()
+  return { title: 'Legal', ...legalHubMetadata('en') }
+}
 
 export default function LegalPage() {
   return <LegalHubPage language="en" />

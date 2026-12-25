@@ -78,7 +78,7 @@ export const disclosures: LegalDocument = {
           id: 'estimates-of-results',
           title: 'Estimates of results',
           blocks: [
-            { kind: 'text', text: 'The Events tab of a company can show the profit and the revenue that analysts at other firms expected for a quarter, next to what the company reported. They come from the provider named in [Data sources](/legal/data-sources).' },
+            { kind: 'text', text: 'The Events tab of a company and the Calendar page can show what analysts at other firms expect a company to report: the profit per share and, on the Events tab only, the revenue. For a quarter already reported, the estimate can appear next to the reported figure. The estimates come from the provider named in [Data sources](/legal/data-sources).' },
             { kind: 'text', text: 'These estimates are not ours, and we have not checked them. We do not know which firms made them, or what interests they may have in the company.' },
           ],
         },
@@ -86,7 +86,7 @@ export const disclosures: LegalDocument = {
           id: 'your-own-value',
           title: 'A value you work out yourself',
           blocks: [
-            { kind: 'text', text: 'The Valuation tab can also work out a value per share. It starts from the company’s profit per share over the last 12 months. You enter the growth, the future P/E (price divided by profit per share), the yearly return you want and the number of years. We fill in none of them. A table then repeats the calculation with growth and P/E a little above and a little below the ones you entered. We choose how far above and below.' },
+            { kind: 'text', text: 'The Valuation tab of a company can work out a value per share. It starts from the company’s profit per share over the last 12 months. You enter the growth, the future P/E (price divided by profit per share), the yearly return you want and the number of years. We fill in none of them. A table then repeats the calculation with growth and P/E a little above and a little below the ones you entered. We choose how far above and below.' },
             { kind: 'text', text: 'The formula is ours, and it leaves out dividends. The result depends on the numbers you enter. It is not our estimate or a forecast.' },
           ],
         },
@@ -225,7 +225,7 @@ export const disclosures: LegalDocument = {
             id: 'estimates-of-results',
             title: 'Estimativas de resultados',
             blocks: [
-              { kind: 'text', text: 'O separador Events (acontecimentos) de uma empresa pode mostrar o lucro e as receitas que analistas de outras entidades esperavam num trimestre, ao lado do que a empresa apresentou. Vêm do fornecedor indicado em [Fontes de dados](/pt/legal/data-sources).' },
+              { kind: 'text', text: 'O separador Events (acontecimentos) de uma empresa e a página Calendar (calendário) podem mostrar o que analistas de outras entidades esperam que uma empresa apresente: o lucro por ação e, só no separador Events, as receitas. Num trimestre já apresentado, a estimativa pode aparecer ao lado do valor apresentado. As estimativas vêm do fornecedor indicado em [Fontes de dados](/pt/legal/data-sources).' },
               { kind: 'text', text: 'Estas estimativas não são nossas e não as verificámos. Não sabemos que entidades as fizeram, nem que interesses podem ter na empresa.' },
             ],
           },
@@ -233,7 +233,7 @@ export const disclosures: LegalDocument = {
             id: 'your-own-value',
             title: 'Um valor calculado por ti',
             blocks: [
-              { kind: 'text', text: 'O separador Valuation também pode calcular um valor por ação. Parte do lucro por ação da empresa nos últimos 12 meses. És tu que indicas o crescimento, o P/E futuro (preço a dividir pelo lucro por ação), a rentabilidade anual que queres e o número de anos. Não preenchemos nenhum deles. Depois, uma tabela repete o cálculo com crescimentos e P/E um pouco acima e um pouco abaixo dos que indicaste. Somos nós que escolhemos essas diferenças.' },
+              { kind: 'text', text: 'O separador Valuation (avaliação) de uma empresa pode calcular um valor por ação. Parte do lucro por ação da empresa nos últimos 12 meses. És tu que indicas o crescimento, o P/E futuro (preço a dividir pelo lucro por ação), a rentabilidade anual que queres e o número de anos. Não preenchemos nenhum deles. Depois, uma tabela repete o cálculo com crescimentos e P/E um pouco acima e um pouco abaixo dos que indicaste. Somos nós que escolhemos essas diferenças.' },
               { kind: 'text', text: 'A fórmula é nossa e deixa de fora os dividendos. O resultado depende dos números que indicares. Não é uma estimativa nossa nem uma previsão.' },
             ],
           },
