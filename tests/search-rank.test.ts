@@ -171,22 +171,21 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
 const asSent = (answer: (asked: string | null) => Response, held?: string) =>
   withPagesBeingBuilt(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
 
-test('the search lists every page that is being built, each of which has its drawn page in the gallery', async () => {
+test('the search lists every page that is being built, whether or not its kind already asks for figures', async () => {
   const body = await (await asSent(() => Response.json({ version: 'v', items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }] }))).json()
   assert.equal(body.version, 'v')
   const { items } = normalizeTickerIndexPayload(body, null)!
   assert.equal(items.length, WITHOUT_FIGURES.length + 1)
-  // A kind that asks the backend for its figures is found once the backend lists it, and only then.
-  const pages = Object.entries(examplePages()).filter(([kind]) => !KINDS_READ.includes(kind)).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
+  // One whose kind asks for figures keeps its row and its page until the backend lists it. Indicators have no drawn page.
+  const pages = [...Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug))), '/economy/us-inflation', '/economy/euro-area-inflation']
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
   // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
   // None of them is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
-  for (const [typed, id] of [['gold', 'commodity:gold'], ['high yield', 'credit:united-states'], ['portug', 'country:portugal'], ['s&p 500', 'index:sp-500']])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['high yield', 'credit:united-states'], ['portug', 'country:portugal'], ['s&p 500', 'index:sp-500'], ['treasuries', 'yields:united-states'], ['fed', 'central-bank:federal-reserve'], ['cpi', 'macro:us-inflation']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
-  assert.deepEqual(items.filter(({ kind }) => KINDS_READ.includes(kind)), [])
 })
 
 test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
