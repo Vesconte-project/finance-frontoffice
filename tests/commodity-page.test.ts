@@ -94,6 +94,7 @@ test('the change since the day before is of one contract, which is named, or is 
   assert.ok(study(GAS).chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'front contract')))
   // Nor is there one where the backend says why it has none, in words the page does not need.
   assert.equal(read(GAS, { ...sent(`${GAS}/study`), change: null, noChange: 'contract_unknown' }).change, null)
+  assert.throws(() => read(GAS, { ...sent(`${GAS}/study`), noChange: 'contract_unknown' }), AnswerError, 'a change and a reason for none')
   const answer = sent(`${GAS}/study`)
   answer.change.delivery = 'February'
   assert.throws(() => read(GAS, answer), AnswerError)
@@ -120,11 +121,12 @@ test('a period that starts on another contract says so, and one of which it is n
   assert.deepEqual(study(COAL).across, [])
 })
 
-test('a daily move with days of an unknown contract says of how many', () => {
+test('a daily move says that the contract is not known, when it is known of none of its days', () => {
   const said = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`); change(answer); return read(id, answer).chapter!.view.measures.map(({ doubt }) => doubt) }
-  assert.deepEqual(said(GAS), [undefined, 'on 44 of its 64 days the contract is not known, so some moves can be steps between two contracts'])
-  assert.deepEqual(said(CORN), [undefined, undefined])
-  assert.deepEqual(said(GAS, (answer) => { delete answer.measures[1].moves }), [undefined, undefined])
+  assert.deepEqual(said(GOLD), [undefined, 'which contract each day was of is not known, so some moves can be steps between two contracts'])
+  for (const id of [GAS, CORN]) assert.deepEqual(said(id), [undefined, undefined], id)
+  assert.match(study(GAS).chapter!.view.measures[1].name, /across front contracts/)
+  assert.deepEqual(said(GOLD, (answer) => { delete answer.measures[1].moves }), [undefined, undefined])
   assert.throws(() => said(GAS, (answer) => { answer.measures[1].moves.unknown = 65 }), AnswerError)
 })
 

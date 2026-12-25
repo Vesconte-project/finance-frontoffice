@@ -52,13 +52,13 @@ function pricedPer(value: unknown, where: string, prices: readonly number[]): { 
   }
 }
 
-/** The moves of a day of which the contract is not known: some can be the step from one contract to the next, which is no move of any price. */
+/** When the contract is known of none of the moves of a day, any can be the step from one contract to the next, which is no move of any price. Where it is known of some, "across front contracts" says enough. */
 function doubtOf(value: unknown, where: string): { doubt?: string } {
   const raw = maybe(object)(value, where)
   if (!raw) return {}
   const counted = count(raw.counted, `${where}.counted`), unknown = count(raw.unknown, `${where}.unknown`)
   if (unknown > counted) refuse(where)
-  return unknown ? { doubt: `on ${unknown} of its ${counted} days the contract is not known, so some moves can be steps between two contracts` } : {}
+  return counted && unknown === counted ? { doubt: 'which contract each day was of is not known, so some moves can be steps between two contracts' } : {}
 }
 
 /** The readings a page has words for. `counted` is what its prices count: "without dividends", "in euros", "across front contracts, in euros a barrel". */

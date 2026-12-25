@@ -75,9 +75,10 @@ test('the reader chooses the grade and the money, and the band, the chapters and
 })
 
 test('a change that can run from one contract to the next is not said in the band, and a money nobody counts in is not said to be chosen', async ({ page }) => {
-  await open(page, '/commodities/qa-corn')
-  await expect(value(page)).toContainText('¢')
+  await open(page, '/commodities/qa-gold')
+  await expect(value(page)).toContainText('$')
   await expect(band(page)).not.toContainText(/since|%/)
+  await expect(chapter(page, 'returns').getByText(/No change since the day before: which contract that price was of is not known/)).toBeVisible()
   await expect(chapter(page, 'returns').getByText(/when the front contract changes month, and nobody earns that step/)).toBeVisible()
   await open(page, '/commodities/qa-corn?currency=ZZZ')
   await expect(value(page)).toContainText('¢')
