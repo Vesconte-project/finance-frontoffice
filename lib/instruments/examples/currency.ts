@@ -1,4 +1,4 @@
-import { formatInstrumentDate } from '../format'
+import { formatAxisValue, formatInstrumentDate } from '../format'
 import type { DensityRow } from '../charts-market'
 import type { ExpectedLine, ScatterItem } from '../charts-time'
 import type { CurrencyOverview, CurrencyRates, ForeignFund, RateView, YourReturn } from '../currency'
@@ -177,7 +177,7 @@ function densityOf(points: readonly SeriesPoint[], key: string, label: string): 
   for (const value of values) counts[Math.min(BINS - 1, Math.floor(((value - low) / (high - low)) * BINS))] += 1
   const smooth = counts.map((_, at) => [-2, -1, 0, 1, 2].reduce((sum, by) => sum + (counts[at + by] ?? 0) * [1, 2, 3, 2, 1][by + 2], 0) / 9)
   const most = Math.max(...smooth), now = values[values.length - 1]
-  return { key, label, low, high, density: smooth.map((count) => round(count / most, 3)), below: Math.round((values.filter((value) => value < now).length / values.length) * 100) }
+  return { key, label, low, high, ends: [formatAxisValue(low, { kind: 'rate' }), formatAxisValue(high, { kind: 'rate' })], density: smooth.map((count) => round(count / most, 3)), below: Math.round((values.filter((value) => value < now).length / values.length) * 100) }
 }
 
 /* ---------- With shares ---------- */

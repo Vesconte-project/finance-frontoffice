@@ -70,7 +70,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
     moves: () => ready({ rows: [read.readDailyMove(sent(`${id}/study`), id), read.readDailyMove(sent('index:qa-prices/study'), 'index:qa-prices')], sources: [] }), ...more,
   })
   const own = studyOf(id, kind, '')
-  found = { id, name: own.name, study: late ? null : own }
+  found = { id, name: own.name, study: late ? null : own, late }
   const content = await PAGES[kind].find(slug)
   address = at
   try { return { content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }

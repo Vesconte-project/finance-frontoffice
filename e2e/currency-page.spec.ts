@@ -43,7 +43,7 @@ for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as 
       await expect(band(page).locator('[data-being-built-badge]'), path).toHaveCount(0)
       expect(await overflow(page), path).toBeLessThanOrEqual(0)
       await page.waitForTimeout(300)
-      // A currency without a basket has a line in the place of a chart.
+      // One without a basket has a line in the place of a chart: its band closes over the figure it has not, and its chapter too when the server was slow to know.
       if (!path.includes('qa-plain')) expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${path} moved`).toBeLessThan(0.05)
     }
     expect(seen).toEqual([])
@@ -111,7 +111,7 @@ test('one tied to the dollar has no orbit in dollars, and has one in euros', asy
   await expect(chapter(page, 'related').getByText('Nothing to compare')).toHaveCount(0)
   await expect(chapter(page, 'related').getByText('Nearer is stronger').first()).toBeAttached()
   await open(page, '/currencies/qa-mark')
-  await expect(chapter(page, 'related').getByText('Qa peg hardly moves in US dollars, so it is not drawn.')).toBeVisible()
+  await expect(chapter(page, 'related').getByText('In US dollars, Qa peg moves less than 0.1% in a typical week, so it is not drawn.')).toBeVisible()
 })
 
 test('figures that come after the band are said in it when they come', async ({ page }) => {

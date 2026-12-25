@@ -42,16 +42,17 @@ export type ReadIn = { code: string | null; money: string }
 
 export function readCurrencyStudy(payload: unknown, id: string, { code, money }: ReadIn): CurrencyStudy | null {
   const { raw, name } = headOf(payload, id, 'currency'), missing = orNull(NONE)(raw.missing, 'missing')
-  if (missing) return { name, line: 'Currency', missing, value: null, change: null, chapter: null, levels: null, sources: [] }
+  if (missing) return { name, line: 'Currency', missing, value: null, change: null, chapter: null, levels: null, basket: missing === 'no_basket' ? false : null, sources: [] }
   const basket = oneOf('rate', 'basket')(object(raw.value, 'value').says, 'value.says') === 'basket', sent = object(raw.unit, 'unit')
   if (!basket && (oneOf('money')(sent.kind, 'unit.kind') !== 'money' || sent.currency !== money)) refuse('unit.currency')
-  const unit: InstrumentUnit = basket ? { kind: 'index', decimals: 1 } : { kind: 'rate', currency: money }, own = within(name)
+  const unit: InstrumentUnit = basket ? { kind: 'index', decimals: 1 } : { kind: 'rate', currency: money }, own = within(name), pair = `${moneyWords(money)} for 1 ${own}`
   const { now, value, line, view, change } = chapterOf(raw, { kind: 'currency', naming: publishers(raw.sources), writes: unit, label: basket ? 'Trade basket' : 'Rate', wordsOf: (key, one, where) => wordsOf(key, one, where, money) })
   return {
     name, missing, line: basket ? `Trade basket, ${baseOf(sent, 'unit')}` : 'Currency', change,
     value: { value, unit, date: now, dateLabel: basket ? 'Daily index' : 'Daily rate', ...(basket ? {} : { lead: `1 ${code ?? own} =` }) },
-    chapter: { context: basket ? 'against its trade basket' : `${moneyWords(money)} for 1 ${own}`, view },
-    levels: { value, date: now, unit, rows: binsOf(line[0].date)(raw.levels, 'levels').map(outlineOf(unit)) },
+    chapter: { context: basket ? 'against its trade basket' : pair, view },
+    levels: { value, date: now, unit, of: basket ? 'Trade basket' : pair[0].toUpperCase() + pair.slice(1), rows: binsOf(line[0].date)(raw.levels, 'levels').map(outlineOf) },
+    basket: raw.lines === undefined ? null : each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines').includes('basket'),
     sources: sourcesIn(raw.sources, FIGURES),
   }
 }

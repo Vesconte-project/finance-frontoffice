@@ -6,8 +6,10 @@ import { readCurrencyChanges, readCurrencyRelated, readCurrencyStudy, readCurren
 import { currencyChanges, currencyRelated, currencyStudy, currencyUsers, findCurrency } from '../lib/instruments/currency-source'
 import { formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds, listedOfKind } from '../lib/instruments/listed-funds'
+import { moneyWords, oneOfMoney } from '../lib/instruments/money-words'
 import { withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { viewDefault, viewValue, type CurrencyView } from '../lib/view-params'
+import { SERVED_CURRENCIES } from './fixtures/currency-rows'
 // The answers of the stub backend.
 const { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } = require('../../e2e/fixtures/instrument-currencies.mjs') as { instrumentCurrenciesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentCurrenciesRows: () => Json[]; rateOn: (id: string, money: string, date: string) => number | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -39,7 +41,7 @@ test('a currency read in itself is its trade basket, and says so', () => {
   const { line, value, chapter, levels } = study(DOLLAR, 'USD')
   assert.deepEqual([line, value!.lead, value!.dateLabel, value!.date, value!.unit], ['Trade basket, 2020 = 100', undefined, 'Daily index', '2026-12-21', { kind: 'index', decimals: 1 }])
   assert.equal(chapter!.context, 'against its trade basket')
-  assert.equal(levels!.unit.kind, 'index')
+  assert.deepEqual([levels!.unit.kind, levels!.of, study(MARK, 'EUR').levels!.of, study(SEN, 'JPY', 'EUR').levels!.of], ['index', 'Trade basket', 'US dollars for 1 Qa mark', 'Euros for 1 Qa sen'])
 })
 
 test('a currency without a basket says so to a reader who has it, and a money without a rate too', () => {
@@ -80,11 +82,16 @@ test('the days at each rate keep their steps, and say the most common one', () =
   const { rows, value, date } = readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' })!.levels!
   assert.deepEqual([value, date], [rateOn(MARK, 'USD', '2026-12-24'), '2026-12-24'])
   assert.deepEqual(rows.map(({ label, common }) => [label, common]), [['1 year', '1.08 to 1.09'], ['5 years', '0.94 to 0.96'], ['10 years', '0.96 to 0.98'], ['Since 1999', '0.80 to 0.85']])
-  // The outline runs through the middle of each step.
-  near(rows[0].low, 1.065)
-  near(rows[0].high, 1.095)
+  // From the edge of the first step to the edge of the last, so that no day falls outside.
+  near(rows[0].low, 1.06)
+  near(rows[0].high, 1.1)
   assert.deepEqual(rows[0].density, [3 / 40, 6 / 40, 1, 12 / 40])
-  assert.deepEqual([rows[1].density, rows[1].low, rows[1].high], [[1, 1], 0.94, 0.96])
+  assert.deepEqual([rows[1].density, rows[1].low, rows[1].high], [[1], 0.94, 0.96])
+  assert.deepEqual(rows.map(({ ends }) => ends), [['1.06', '1.10'], ['0.94', '0.96'], ['0.94', '0.98'], ['0.80', '0.90']])
+  // As many decimals as the step has: the krone in euros, the rupiah and the old leu in dollars.
+  answer.levels = [{ key: '1Y', step: 0.00001, from: 0.13376, days: [31, 40, 43] }, { key: '5Y', step: 5e-7, from: 5.4e-5, days: [21, 10, 33, 43] }, { key: 'All', step: 50, from: 0, days: [7176, 113] }]
+  assert.deepEqual(readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' })!.levels!.rows.map(({ common, ends }) => [common, ...ends]),
+    [['0.13378 to 0.13379', '0.13376', '0.13379'], ['0.0000555 to 0.0000560', '0.0000540', '0.0000560'], ['0 to 50', '0', '100']])
   answer.levels[0].days = [0, 0]
   assert.throws(() => readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' }), AnswerError)
 })
@@ -128,6 +135,21 @@ test('the currencies around it are of one kind, by how closely each moved, count
   assert.equal(first.basis, '53 weeks')
   // In itself, it and the others are counted in its trade basket.
   assert.equal(related(MARK, 'EUR').connections[0].change!.basis, 'price, in its trade basket')
+})
+
+test('one that is not drawn for another reason is not said to stand still', () => {
+  const answer = sent(MARK, 'related', 'USD'), young = answer.peers.find((peer: Json) => peer.instrument.id === SEN)
+  Object.assign(young, { tie: null, noTie: 'few_weeks', weeks: 12 })
+  const { connections, still } = readCurrencyRelated(answer, MARK, { money: 'USD', codes: new Map() })
+  assert.deepEqual([still, connections.some(({ key }) => key === SEN)], [['Qa peg'], false])
+})
+
+test('money has one name in a sentence and on its own page', () => {
+  for (const { name, aliases } of SERVED_CURRENCIES) {
+    const code = currencyCode({ kind: 'currency', aliases })!
+    assert.equal(oneOfMoney(code).toLowerCase(), name.toLowerCase(), code)
+  }
+  assert.deepEqual(['TWD', 'ILS', 'ISK', 'EUR'].map(moneyWords), ['Taiwan dollars', 'Israeli shekels', 'Icelandic kronur', 'euros'])
 })
 
 test('a currency tied to the reader’s money has nothing to compare, and says it', () => {

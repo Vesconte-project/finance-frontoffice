@@ -15,8 +15,8 @@ function troubles(page: Page) {
   return seen
 }
 
-const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north,qa-south,qa-place-1,qa-isle'] as const
-for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
+const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north.qa-south.qa-place-1.qa-isle'] as const
+for (const width of [1440, 390, 360]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and says nothing went wrong, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
     const seen = troubles(page)
@@ -33,6 +33,13 @@ for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as 
       expect(await waiting(page).count(), path).toBeGreaterThan(0)
       await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(path === '/countries/qa-isle' ? 1 : 0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
+      if (path.startsWith('/countries?') || path === '/countries') {
+        // Nothing of a panel runs past its padding, nor an option past its control.
+        expect(await page.evaluate(() => [...document.querySelectorAll('[data-research-chapter="table"] :is(table, [role="radiogroup"], [role="group"])')].flatMap((node) => {
+          const edge = node.getBoundingClientRect().right
+          return [...node.querySelectorAll('td, th, li, p, button')].filter((inside) => inside.getBoundingClientRect().right > edge + 1).map((inside) => `${inside.tagName} ${inside.textContent}`)
+        })), path).toEqual([])
+      }
       await page.waitForTimeout(300)
       expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${path} moved`).toBeLessThan(0.05)
     }
@@ -54,6 +61,22 @@ test('a figure of the list is drawn, and the band and the address say it', async
   await expect(band(page).locator('time').first()).toHaveText('Q2 2026')
 })
 
+test('a tab opened on a figure has it in the band, and one whose figure did not come keeps no empty place', async ({ page }) => {
+  const rooms = band(page).locator('[aria-hidden="true"][style*="inline-size"]')
+  for (const tab of ['companies', 'calendar']) {
+    await page.goto(`/countries/qa-north/${tab}?figure=policy_rate`)
+    await expect(band(page).locator('[data-instrument-value]'), tab).toContainText('%')
+    await expect(band(page).getByText('Set by the central bank'), tab).toBeVisible()
+    await expect(rooms, tab).toHaveCount(0)
+  }
+  for (const [path, line] of [['/countries/qa-down?figure=policy_rate', 'Country'], ['/countries/qa-limit', 'Country'], ['/yields/qa-limit', 'Government bonds'], ['/economy/qa-down', 'Indicator']] as const) {
+    await page.goto(path)
+    await expect(band(page).getByText(line, { exact: true }), path).toBeVisible()
+    await expect(rooms, path).toHaveCount(0)
+    await expect(band(page).locator('[data-instrument-value]'), path).toHaveCount(0)
+  }
+})
+
 test('a late figure keeps its period, one that is not there says so, and never a zero', async ({ page }) => {
   await page.goto('/countries/qa-south')
   await expect(latest(page).getByRole('link', { name: /^Inflation/ })).toContainText('Q3 2025')
@@ -72,15 +95,40 @@ test('columns are asked for one set at a time, and countries compared stay', asy
   await table.getByRole('button', { name: /^Show all/ }).click()
   await table.getByRole('checkbox', { name: 'Compare Qa North' }).check()
   await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
-  await expect(page).toHaveURL(/\?with=qa-north,qa-south$/)
+  await expect(page).toHaveURL(/\?with=qa-north\.qa-south$/)
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Qa South')
   await expect(table.getByRole('radio', { name: 'Market' })).toBeDisabled()
   await table.getByRole('radio', { name: 'Debt' }).click()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
-  await expect(page).toHaveURL(/\?with=qa-north,qa-south&columns=debt$/)
+  await expect(page).toHaveURL(/\?with=qa-north\.qa-south&columns=debt$/)
   await page.reload()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
   await expect(table.getByRole('group', { name: /^Compared/ }).getByRole('button', { name: 'No source' }).first()).toBeVisible()
+})
+
+test('the list keeps the focus of the reader who presses a figure', async ({ page }) => {
+  await page.goto('/countries/qa-north')
+  const link = latest(page).getByRole('link', { name: /^Policy rate/ })
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(chapter(page, 'study').getByRole('heading', { name: 'Policy rate' })).toBeVisible()
+  await expect(link).toBeFocused()
+  await expect(link).toHaveAttribute('aria-current', 'true')
+})
+
+test('a country compared can be taken out where it is compared', async ({ page }) => {
+  await page.goto('/countries?with=qa-north.qa-south.qa-place-1.qa-place-2')
+  const table = chapter(page, 'table'), out = (name: string) => table.getByRole('button', { name: `Remove ${name}`, exact: true })
+  await expect(table.getByRole('checkbox', { name: 'Compare Qa Place 18', exact: true })).toBeDisabled()
+  await out('Qa South').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\?with=qa-north\.qa-place-1\.qa-place-2$/)
+  await expect(out('Qa Place 1')).toBeFocused()
+  await expect(table.getByRole('checkbox', { name: 'Compare Qa Place 18', exact: true })).toBeEnabled()
+  await out('Qa Place 1').click()
+  await out('Qa Place 2').click()
+  await expect(page).toHaveURL(/\?with=qa-north$/)
+  await expect(table.getByRole('group', { name: /^Compared/ })).toHaveCount(0)
 })
 
 test('two measures are chosen in the address', async ({ page }) => {

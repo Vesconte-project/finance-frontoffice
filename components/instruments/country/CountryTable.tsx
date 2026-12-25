@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import Link from 'next/link'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -44,6 +45,13 @@ export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, on
   const rows = view.rows.filter((row) => region === 'All' || row.region === region)
   const chosen = ticked.flatMap((key) => view.rows.filter((row) => row.key === key))
   const tick = (key: string) => setTicked(ticked.includes(key) ? ticked.filter((item) => item !== key) : ticked.length < MOST ? [...ticked, key] : ticked)
+  const compared = useRef<HTMLDivElement>(null)
+  /** Takes one out of the comparison, wherever its row is. The focus goes to the next one's button, or to what is left. */
+  const remove = (key: string) => {
+    const buttons = [...compared.current?.querySelectorAll<HTMLElement>('[data-remove]') ?? []], at = buttons.findIndex((button) => button.dataset.remove === key)
+    ;(chosen.length > 2 ? buttons[at + 1] ?? buttons[at - 1] : compared.current)?.focus()
+    tick(key)
+  }
   const columns: SortColumn<CountryRow>[] = [
     {
       key: 'name', label: 'Country', value: (row) => row.name,
@@ -68,11 +76,11 @@ export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, on
   return (
     <InstrumentPanel>
       <ChoiceRow>
-        <ChoiceControl label="Columns" options={sets.map((name) => ({ key: name, label: name }))} value={set} onChange={setSet} disabled={waits} />
+        <div className={styles.columns}><ChoiceControl label="Columns" options={sets.map((name) => ({ key: name, label: name }))} value={set} onChange={setSet} disabled={waits} /></div>
         <ChoiceControl listed label="Region" options={everyOption(view.regions ?? [])} value={region} onChange={setRegion} />
       </ChoiceRow>
-      <div className={styles.set} aria-busy={busy || undefined}>
-        {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} /> : null}
+      <div ref={compared} className={styles.set} aria-busy={busy || undefined} tabIndex={-1}>
+        {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} onRemove={remove} /> : null}
         <SortTable ariaLabel={`Countries, ${(measures[0]?.set ?? set).toLowerCase()}`} columns={columns} rows={rows} rowKey={(row) => row.key} first={measures.some(({ key }) => key === 'value') ? 'value' : measures[0]?.key} />
       </div>
     </InstrumentPanel>
@@ -87,9 +95,12 @@ function Figure({ row, measure }: { row: CountryRow; measure: CountryMeasure }) 
 }
 
 /** The chosen countries, one small chart a measure and country, each measure on one scale. */
-function Compared({ rows, measures, years }: { rows: readonly CountryRow[]; measures: readonly CountryMeasure[]; years: number }) {
+function Compared({ rows, measures, years, onRemove }: { rows: readonly CountryRow[]; measures: readonly CountryMeasure[]; years: number; onRemove: (key: string) => void }) {
   return (
     <div className={styles.compare} data-count={measures.length} role="group" aria-label={`Compared, ${years} years`}>
+      <ul className={styles.chosen} aria-label="Compared countries">
+        {rows.map(({ key, name }) => <li key={key}>{name}<button type="button" data-remove={key} aria-label={`Remove ${name}`} title={`Remove ${name}`} onClick={() => onRemove(key)} data-analytics-id="country_compare_remove"><X size={14} aria-hidden="true" /></button></li>)}
+      </ul>
       {measures.map((measure) => {
         const values = rows.flatMap((row) => row.history[measure.key].filter((value): value is number => value !== null))
         const domain = [Math.min(...values), Math.max(...values)] as const

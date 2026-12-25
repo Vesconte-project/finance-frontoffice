@@ -70,7 +70,7 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
     name, line, missing, money: coin ? money : null, shares, basis, lines, change,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
     chapter: { view, ...(shares || coin ? { context: counted } : kind === 'credit' ? { level: 'The extra yield', context: 'over US government bonds' } : { level: name }) },
-    levels: bins && { value, date: now, unit, rows: bins.map(outlineOf(unit)), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
+    levels: bins && { value, date: now, unit, rows: bins.map(outlineOf), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
     sources: sourcesIn(raw.sources, FIGURES),
   }
 }

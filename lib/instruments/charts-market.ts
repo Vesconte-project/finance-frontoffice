@@ -14,7 +14,9 @@ export type DensityRow = {
   label: string
   low: number
   high: number
-  /** How often each level was seen, 0 to 1 of the most frequent, evenly from `low` to `high`. */
+  /** The two ends as they are written. */
+  ends: readonly [low: string, high: string]
+  /** How often each level was seen, 0 to 1 of the most frequent: equal steps, the first from `low` and the last to `high`. */
   density: readonly number[]
   /** Share of the days below the latest value, in percent, where it is known. */
   below?: number

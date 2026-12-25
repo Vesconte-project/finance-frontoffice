@@ -1,7 +1,7 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
 import { count, day, dayGaps, each, maybe, monthHoles, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, usualWords, words, type Raw } from './contract'
-import { formatAxisValue, formatInstrumentDate, listed } from './format'
+import { formatInstrumentDate, listed } from './format'
 import { instrumentHref, type PageKind } from './href'
 import type { InstrumentKind } from './kinds'
 import type { StudyMeasure, StudyView } from './study'
@@ -96,12 +96,17 @@ export const binsOf = (first: InstrumentDate) => each((item, where): LevelBins =
   return { key, label: REACH[key] ?? `Since ${first.slice(0, 4)}`, step, from, days, below }
 })
 export const edgeOf = ({ from, step }: LevelBins, place: number) => Number((from + step * place).toPrecision(12))
-/** The outline runs through the middle of each step. */
-export const outlineOf = (unit: InstrumentUnit) => (bins: LevelBins): DensityRow => {
-  const { key, label, from, days, below } = bins, most = Math.max(...days), at = days.indexOf(most), alone = days.length === 1, edge = (place: number) => edgeOf(bins, place)
+/** The end of a step as it is written, with the decimals of the step: "0.13378", "50". */
+function endOf(bins: LevelBins, place: number): string {
+  let digits = 0
+  while (digits < 12 && Number((bins.step * 10 ** digits).toPrecision(6)) % 1) digits += 1
+  return edgeOf(bins, place).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+export const outlineOf = (bins: LevelBins): DensityRow => {
+  const { key, label, days, below } = bins, most = Math.max(...days), at = days.indexOf(most)
   return {
-    key, label, low: alone ? from : edge(0.5), high: alone ? edge(1) : edge(days.length - 0.5), density: alone ? [1, 1] : days.map((held) => held / most),
-    ...(below === null ? { common: `${formatAxisValue(edge(at), unit)} to ${formatAxisValue(edge(at + 1), unit)}` } : { below }),
+    key, label, low: edgeOf(bins, 0), high: edgeOf(bins, days.length), ends: [endOf(bins, 0), endOf(bins, days.length)], density: days.map((held) => held / most),
+    ...(below === null ? { common: `${endOf(bins, at)} to ${endOf(bins, at + 1)}` } : { below }),
   }
 }
 

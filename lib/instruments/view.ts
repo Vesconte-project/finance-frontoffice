@@ -103,6 +103,9 @@ export type InstrumentIdentity = {
   late?: boolean
 }
 
+/** What the figures of one option read as in the band. */
+export type BandFigures = Pick<InstrumentIdentity, 'line' | 'value' | 'change'>
+
 export type InstrumentRange = {
   low: number
   high: number

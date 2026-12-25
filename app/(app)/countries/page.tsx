@@ -4,7 +4,6 @@ import { BeingBuiltTab } from '@/components/instruments/BeingBuiltPage'
 import { PairBlock, PairChoices, TableBlock } from '@/components/instruments/country/CountriesBlocks'
 import styles from '@/components/instruments/country/Country.module.css'
 import SourceLines from '@/components/instruments/SourceLines'
-import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { COUNTRIES_BEING_BUILT } from '@/lib/instruments/being-built'
 import { countriesAsked, countriesHref, type CountriesAsked } from '@/lib/instruments/countries'
@@ -40,8 +39,8 @@ function WithFigures({ asked }: { asked: CountriesAsked }) {
       tab={COUNTRIES_BEING_BUILT}
       name="Countries"
       real={{
-        'two-measures': { measure: COLOURS.revenue, actions: <PairChoices asked={asked} />, blocks: { 'Measure comparison': (waiting) => <PairBlock pair={pair} page={page} first={table} waiting={waiting} /> } },
-        table: { measure: COLOURS.revenue, blocks: { 'All countries': (waiting) => <TableBlock table={table} asked={asked} page={page} waiting={waiting} /> } },
+        'two-measures': { actions: <PairChoices asked={asked} />, blocks: { 'Measure comparison': (waiting) => <PairBlock pair={pair} page={page} first={table} waiting={waiting} /> } },
+        table: { blocks: { 'All countries': (waiting) => <TableBlock table={table} asked={asked} page={page} waiting={waiting} /> } },
       }}
       foot={<SourceLines answers={[table, pair]} />}
     />

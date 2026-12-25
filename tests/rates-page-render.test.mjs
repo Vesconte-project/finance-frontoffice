@@ -25,6 +25,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
+  '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
@@ -332,4 +333,15 @@ test('one the list names without figures keeps the page that waits, and an unkno
 test('no code of an answer reaches a page', async () => {
   for (const slug of ['qa-land', 'qa-coast']) for (const tab of ['overview', 'curve', 'stocks']) assert.doesNotMatch(textOf((await curve(slug, tab)).html), /_|undefined|null|NaN|yields:/, `${slug} ${tab}`)
   for (const slug of ['qa-reserve', 'qa-union', 'qa-still', 'qa-once']) assert.doesNotMatch(textOf((await bank(slug)).html), /_|undefined|null|NaN|central-bank:/, slug)
+})
+
+test('the band of a government whose figures are late keeps their place', async () => {
+  await curve('qa-land', 'overview')
+  const Band = load('components/instruments/InstrumentBand.tsx').default, known = found
+  // One whose figures are known to have failed has nothing to wait for.
+  for (const [late, rooms] of [[true, 3], [false, 0]]) {
+    found = { ...known, study: null, late }
+    const { identity } = await curves.find('qa-land')
+    assert.equal(renderToStaticMarkup(React.createElement(Band, { identity, basePath: '/yields/qa-land' })).split('InstrumentBand.room"').length - 1, rooms)
+  }
 })

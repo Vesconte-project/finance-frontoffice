@@ -18,6 +18,7 @@ import {
 } from '../lib/ticker-search'
 import { allStockResearchItems } from '../components/stocks/stock-nav-config'
 import { examplePages } from './fixtures/example-pages'
+import { MORE_CURRENCIES, SERVED_CURRENCIES } from './fixtures/currency-rows'
 import { OTHER_ROWS } from './fixtures/search-rows'
 
 /* Real names, because the ranking is about how real things are named. No values. */
@@ -99,6 +100,43 @@ test('6. things that are not companies, and pairs of currencies', () => {
     assert.equal(top.against, 'USD', pair)
     assert.equal(searchHref(top), '/currencies/euro?currency=USD', pair)
   }
+})
+
+test('a word many currencies end in is the one the index calls by it alone, in every pair and language', async () => {
+  // Through the site's own route, which writes each currency's code, and with no ranks: as a reader's browser gets them.
+  const listed = async (rows: readonly { name: string }[]) => normalizeTickerIndexPayload(await (await withPagesBeingBuilt(new Request('https://site.test/api'), async () => Response.json({ items: rows }))).json(), null)!.items.filter(({ kind }) => kind === 'currency')
+  const served = await listed(SERVED_CURRENCIES), all = await listed([...SERVED_CURRENCIES, ...MORE_CURRENCIES].sort((a, b) => (a.name < b.name ? -1 : 1)))
+  assert.deepEqual([served.length, all.length], [31, 58])
+  const page = (slug: string, money?: string) => `/currencies/${slug}${money ? `?currency=${money}` : ''}`
+  const one: Array<[string, string]> = [
+    ['dollar', page('us-dollar')], ['us dollar', page('us-dollar')], ['dólar', page('us-dollar')], ['dollars', page('us-dollar')],
+    ['euro dollar', page('euro', 'USD')], ['dólar euro', page('euro', 'USD')], ['pound dollar', page('british-pound', 'USD')],
+    ['dollar yen', page('japanese-yen', 'USD')], ['yen dollar', page('japanese-yen', 'USD')], ['usd cad', page('canadian-dollar', 'USD')],
+    // A dollar is what each of these is: its name, not a pair.
+    ['NT dollar', page('taiwan-dollar')], ['kiwi dollar', page('new-zealand-dollar')], ['aussie dollar', page('australian-dollar')], ['nzd dollar', page('new-zealand-dollar')], ['hong kong dollar', page('hong-kong-dollar')],
+    ['pound', page('british-pound')], ['libra', page('british-pound')], ['pound euro', page('british-pound', 'EUR')], ['libra euro', page('british-pound', 'EUR')],
+    ['franc', page('swiss-franc')], ['franc euro', page('swiss-franc', 'EUR')], ['franken euro', page('swiss-franc', 'EUR')],
+    ['rupee', page('indian-rupee')], ['rupee euro', page('indian-rupee', 'EUR')], ['real', page('brazilian-real')], ['real euro', page('brazilian-real', 'EUR')], ['reais', page('brazilian-real')],
+    ['koruna', page('czech-koruna')], ['koruna euro', page('czech-koruna', 'EUR')], ['lira euro', page('turkish-lira', 'EUR')], ['won dollar', page('south-korean-won', 'USD')],
+    ['swedish krona', page('swedish-krona')], ['danish krone', page('danish-krone')], ['mexican peso', page('mexican-peso')],
+  ]
+  // The index gives these words to nobody alone, so every currency that goes by one stands there, in the pair too.
+  const several = (rows: typeof served, word: string) => rows.filter(({ name }) => name.endsWith(` ${word}`)).map(({ id }) => id.slice('currency:'.length))
+  for (const [size, items] of [['31', served], ['58', all]] as const) {
+    for (const [query, href] of one) assert.equal(searchHref(searchIndexItems(items, query)[0]), href, `${size}: ${query}`)
+    for (const [word, count] of [['krone', [2, 2]], ['krona', [2, 2]], ['peso', [2, 6]], ['dinar', [0, 3]]] as const) {
+      const slugs = several(items, word), lead = (query: string) => new Set(searchIndexItems(items, query).slice(0, slugs.length).map(searchHref))
+      assert.equal(slugs.length, count[size === '31' ? 0 : 1], `${size}: ${word}`)
+      if (slugs.length === 0) continue
+      assert.deepEqual(lead(word), new Set(slugs.map((slug) => page(slug))), `${size}: ${word}`)
+      for (const query of [`${word} euro`, `euro ${word}`]) assert.deepEqual(lead(query), new Set(slugs.map((slug) => page(slug, 'EUR'))), `${size}: ${query}`)
+      assert.deepEqual(lead(`${word} dollar`), new Set(slugs.map((slug) => page(slug, 'USD'))), `${size}: ${word} dollar`)
+    }
+  }
+  const named = (query: string) => new Set(searchIndexItems(served, query).map(({ item }) => item.id))
+  assert.deepEqual(named('coroa euro'), new Set(['danish-krone', 'norwegian-krone', 'swedish-krona', 'icelandic-krona', 'czech-koruna', 'euro'].map((slug) => `currency:${slug}`)))
+  // Two words that several go by name no pair at all.
+  assert.ok(searchIndexItems(served, 'krone krona').every(({ against }) => against === undefined))
 })
 
 test('7. an ambiguous word shows its meanings first', () => {
