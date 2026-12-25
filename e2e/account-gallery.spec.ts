@@ -228,7 +228,7 @@ test('deleting the account by keyboard: the question first, then what is not del
 
   await expect(dialog.getByText('Backups', { exact: true })).toBeHidden()
   await dialog.locator('summary').press('Enter')
-  await expect(dialog.locator('dt')).toHaveText(['Our team', 'This request', 'Backups', 'This browser'])
+  await expect(dialog.locator('dt')).toHaveText(['Our team', 'This request', 'Emails and logs', 'Backups', 'This browser'])
   await expect(dialog.getByText('Backups', { exact: true })).toBeVisible()
 
   await page.keyboard.press('Escape')
@@ -246,7 +246,7 @@ test('the dialog names what the Model Lab holds only to an account it is open to
     await expect(dialog.getByText('For 30 days you can sign in and keep it.'), state).toBeVisible()
     await expect(dialog.getByText('a model still running stops for good'), state).toHaveCount(lab ? 1 : 0)
     await dialog.locator('summary').click()
-    await expect(dialog.locator('dt'), state).toHaveCount(lab ? 6 : 4)
+    await expect(dialog.locator('dt'), state).toHaveCount(lab ? 7 : 5)
     await expect(dialog.getByText(/\bmodels?\b/i), state).toHaveCount(lab ? 2 : 0)
     await page.keyboard.press('Escape')
   }

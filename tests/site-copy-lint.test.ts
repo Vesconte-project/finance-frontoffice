@@ -4,7 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { stateGalleryEnabled } from '../lib/qa/state-gallery'
 import { STATE_COPY, stateCopy, type StateCopy, type StateId } from '../lib/state-copy'
-import { isProse, readRepoFile, scanCopy, sentences, walk, words, type FileCopy } from './copy-scan'
+import { isProse, phrases, readRepoFile, scanCopy, sentences, walk, words, type FileCopy } from './copy-scan'
 
 /*
  * Site-wide copy lint: the founder's copy budgets of 2026-11-30, the banned
@@ -163,6 +163,81 @@ test('the words of the plans page keep the same rules as a page', () => {
     lintSite(['components/plans/words.ts']).map(({ rule, text }) => `${rule}: ${text}`),
     ['state-outside-catalog: Not open yet'],
   )
+})
+
+/*
+ * No part of a paid plan is called free, in either language: copy says what a year costs, or how much
+ * less that is. The Free plan and a free account keep the word.
+ */
+const COUNT = '(?:\\d+|X|\\{\\w+\\}|an?|one|two|three|four|five|six|uma?|dois|duas|três|quatro|cinco|seis)'
+const PERIOD = { en: '(?:months?|weeks?|years?)', pt: '(?:m[êe]s(?:es)?|semanas?|anos?)' }
+const FREE = { en: '(?:free|gratis|complimentary)', pt: '(?:gr[áa]tis|gratuit[oa]s?|gratuitamente|oferecid[oa]s?|de oferta|de graça|de borla|à borla)' }
+/** A number of months or weeks. Not a deadline ("within one month") and not a rate ("a month", "por mês"). */
+const MONTHS = {
+  en: '(?<!\\b(?:within|in|after|every)\\s)(?<![\\p{L}\\d.,-])(?:\\d+|X|\\{\\w+\\}|one|two|three|four|five|six|twelve)[\\s-]+(?:(?:extra|more|additional|bonus|full|whole)\\s+)?(?:months?|weeks?)(?!\\p{L})',
+  pt: '(?<!\\b(?:prazo de|dentro de|em|após|até)\\s)(?<![\\p{L}\\d.,-])(?:\\d+|X|\\{\\w+\\}|uma?|dois|duas|três|quatro|cinco|seis|doze)\\s+(?:primeir[oa]s\\s+)?(?:m[êe]s(?:es)?|semanas?)(?!\\p{L})',
+}
+/** Free, or a price of nothing. Not the Free plan, a free account or free cash flow. */
+const NOTHING = {
+  en: '(?<![\\p{L}-])(?:(?<!\\bin\\s)free(?!:|[\\s-]+(?:accounts?|plans?|service|cash|opens?|has|shows?|includes?)\\b)|gratis|complimentary|costs? (?:you )?nothing|for nothing|€0(?![.,]?\\d))(?!\\p{L})',
+  pt: '(?<![\\p{L}\\d.,])(?:(?<!\\b(?:contas?|planos?|cópias?)\\s)gratuit[oa]s?|gr[áa]tis|gratuitamente|oferecid[oa]s?|de oferta|de graça|de borla|à borla|por nossa conta|custo zero|sem custos?|0 ?€)(?!\\p{L})',
+}
+const GAP = '[\\s,:(]+(?:[\\p{L}\\p{N}’-]+[\\s,:()]+){0,4}'
+const MONTHS_CALLED_FREE = [
+  // A few words between the two, in either order: "2 months (free)", "a free trial of one month", "2 meses por nossa conta".
+  ...(['en', 'pt'] as const).flatMap((language) => [`${MONTHS[language]}${GAP}${NOTHING[language]}`, `${NOTHING[language]}${GAP}${MONTHS[language]}`]),
+  // "2 months free", "two months are free", "a two-month free period". Not "5 years of free cash flow" or "free this week".
+  `(?<!\\b(?:this|each|every)\\s)\\b${PERIOD.en}[’']?[\\s-]*(?:(?:are|is|come|for|extra|included|totally|completely|entirely|absolutely|of (?:Pro|Premium))[\\s-]+)*${FREE.en}\\b(?![\\s-]+(?:account|plan|service|cash))`,
+  // "two free months", "free for 2 months", "free for the first month", "your free extra month".
+  `(?<![\\w-])${FREE.en}(?:[\\s-]+(?:for|during|in|the|your|first|last|extra|additional|bonus|full|whole|${COUNT}))*[\\s-]+${PERIOD.en}\\b`,
+  // "2 months at no extra cost", "2 months on us", "a gift of 2 months".
+  '\\bmonths?[\\s-]+(?:at no (?:extra |additional )?(?:cost|charge)|without charge|for nothing|as a gift|on us|on the house)\\b',
+  `\\bgift of (?:${COUNT} )?months?\\b`,
+  // "2 meses grátis", "dois meses são gratuitos", "um mês de oferta".
+  `(?<![\\p{L}])(?<!\\b(?:est[ea]|cada)\\s)${PERIOD.pt}[\\s-]*(?:(?:são|é|ficam?|extra|adicionais|a mais|incluídos|totalmente|completamente|inteiramente|d[oe] (?:Pro|Premium))\\s+)*${FREE.pt}(?![\\p{L}])`,
+  // "grátis durante 2 meses", "gratuita no primeiro ano". Not "uma cópia gratuita por ano".
+  `(?<![\\p{L}])${FREE.pt}(?!\\s+por\\s+${PERIOD.pt})(?:\\s+(?:por|durante|em|nos?|nas?|os?|as?|primeir[oa]s?|últim[oa]s?|mais|${COUNT}))*\\s+${PERIOD.pt}(?![\\p{L}])`,
+  // "oferta de 2 meses", "oferecemos-te dois meses", "2 meses sem custos".
+  `(?<![\\p{L}])(?:ofertas? de|ofere(?:c|ç)\\p{L}*(?:-\\p{L}+)?)\\s+(?:(?:os|mais)\\s+)?(?:${COUNT}\\s+)?m[êe]s(?:es)?(?![\\p{L}])`,
+  '(?<![\\p{L}])m[êe]s(?:es)?\\s+sem (?:qualquer )?(?:custos?|pagar(?:es)?)(?![\\p{L}])',
+].map((pattern) => new RegExp(pattern, 'iu'))
+
+const monthsCalledFree = (text: string) => MONTHS_CALLED_FREE.map((pattern) => text.match(pattern)?.[0]).find(Boolean)
+
+const callsMonthsFree = (files: readonly string[]) => files.flatMap((file) => {
+  // The words inside a sentence come after it, so each finding keeps the line closest to its words.
+  const found = new Map(phrases(file).flatMap(({ text, line }) => {
+    const words = monthsCalledFree(text)
+    return words ? [[words.toLowerCase(), line] as const] : []
+  }))
+  return [...found].map(([words, line]) => `${file}:${line} "${words}"`)
+})
+
+test('no page, component or legal text calls part of a paid plan free', () => {
+  const files = ['app', 'components', 'hooks', 'lib'].flatMap((root) => walk(root, /\.tsx?$/))
+  for (const file of ['app/(marketing)/pricing/page.tsx', 'components/plans/words.ts', 'components/plans/PlanPanel.tsx', 'lib/faq-content.ts', 'lib/state-copy.ts', 'lib/legal/documents/terms.ts']) {
+    assert.ok(files.includes(file), `${file} is not read`)
+  }
+  assert.deepEqual(callsMonthsFree(files), [], 'months of a paid plan are not free: say what the year costs, or how much less that is')
+})
+
+test('the rule on free months sees its variants in both languages, and leaves the Free plan alone', () => {
+  for (const text of [
+    '2 months free', 'Pay for a year and get two free months', 'Months free with yearly billing', 'Two months are free', '2 Months Free', '12 months, 2 months for free', 'a two-month free period',
+    'Free for 2 months', 'free for the first month', '{count} months free', 'X months free', '2 months of Pro free', '2 months at no extra cost', '2 months on us', 'A gift of 2 months', '2 months free of charge',
+    '12 months, 2 months (free)', 'Two extra months, free of charge', '2 months Pro free', 'Pay for a year and get free Pro for 2 months.', 'A free trial of one month', 'Get free access for two months', 'The last two months cost nothing', '2 months for €0',
+    '2 meses grátis', 'Dois meses gratuitos', 'meses gratuitos', 'Oferta de 2 meses', 'Oferecemos-te dois meses', 'um mês de oferta', '2 meses são oferecidos', 'grátis durante 2 meses', 'gratuito nos primeiros 2 meses', '2 meses sem custos',
+    'dois meses de subscrição gratuita', '2 meses Pro grátis', 'grátis: 2 meses', '2 meses por nossa conta', '2 meses a custo zero', 'os primeiros dois meses ficam a 0 €',
+  ]) assert.ok(monthsCalledFree(text), text)
+  for (const text of [
+    'The Free plan opens 5 years of statements', 'Visitor: 2 years. Free: 5 years.', 'Free account: 5 years', 'Free accounts see 5 years.', 'Create a free account', 'Vesconte is free today.', 'The copy is free of charge.', 'Free this week', 'This week · Free',
+    'With a free account: a watchlist, more years of financial statements', '12 months of free cash flow', 'Free cash flow, last 12 months', 'Close it within 14 days, free of charge', '€39.90 a year, or €3.99 a month', '12 months for the price of 10',
+    '€3.99 a month Everything in Free, plus:', 'Free opens 12 months of prices', 'We answer within one month, free of charge.', '2 months for €0.50',
+    'Hoje, o serviço é gratuito', 'Com uma conta gratuita: mais anos de demonstrações financeiras', 'O plano Free abre 5 anos', 'uma cópia gratuita por ano', 'uma cópia gratuita por mês', 'Respondemos no prazo de um mês, sem custos', 'dois meses por 10 €', 'Podes fechar a conta sem custos', 'um ano pelo preço de dez meses',
+  ]) assert.equal(monthsCalledFree(text), undefined, text)
+  // Words cut by a tag, a template, a plus sign, a condition, or the fields of a plan's line: one finding for each line of the file.
+  const cut = readRepoFile('tests/fixtures/copy-lint-offender.tsx').split('\n').flatMap((line, index) => /months?\b/.test(line) && !line.startsWith('//') ? [index + 1] : [])
+  assert.deepEqual([...new Set(callsMonthsFree(['tests/fixtures/copy-lint-offender.tsx']).map((found) => Number(found.match(/:(\d+) /)![1])))].sort((a, b) => a - b), cut)
 })
 
 test('the Model Lab error prompt draws a PromptPanel from the catalog, one entry per error code and surface', () => {

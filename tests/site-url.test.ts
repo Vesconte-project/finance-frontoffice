@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { crawlRules } from '../lib/crawl-policy'
 import { siteBaseUrl, siteOrigin } from '../lib/site-url'
 
 function withEnv(env: Record<string, string | undefined>, run: () => void): void {
@@ -94,4 +95,9 @@ test('security contact is published at the standard well-known path', () => {
   assert.match(security, /^Canonical: https:\/\/www\.vesconte\.com\/\.well-known\/security\.txt$/m)
   assert.match(security, /^Expires: 2027-09-19T00:00:00Z$/m)
   assert.match(security, /^Preferred-Languages: en, pt$/m)
+})
+
+test('text and data mining is reserved for the whole site, where robots look for it', () => {
+  assert.deepEqual(JSON.parse(readFileSync('public/.well-known/tdmrep.json', 'utf8')), [{ location: '/', 'tdm-reservation': 1 }])
+  for (const rule of [crawlRules()].flat().filter(({ allow }) => allow)) assert.ok(rule.allow?.includes('/.well-known/tdmrep.json$'), String(rule.userAgent))
 })

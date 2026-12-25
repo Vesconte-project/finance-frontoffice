@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import AtlasExplorer from '@/components/atlas/AtlasExplorer'
+import LegalLinks from '@/components/legal/LegalLinks'
 import WeeklyRankingWayOut from '@/components/picks/WeeklyRankingWayOut'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
@@ -24,7 +25,8 @@ export default async function MarketAtlasPage() {
       <>
         {/* The map is the page; its name is for assistive technology and the compact header. */}
         <h1 className="sr-only">Correlation</h1>
-        <AtlasExplorer initial={result.data} />
+        {/* The site footer is hidden here, so the map's own sheet carries the legal links. */}
+        <AtlasExplorer initial={result.data} legal={<LegalLinks />} />
       </>
     )
   }

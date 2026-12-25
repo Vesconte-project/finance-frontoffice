@@ -47,7 +47,9 @@ test('a visitor is offered an account, and no plan that is not on sale', async (
   // From a tablet up the comparison is in the page: nothing has to open it.
   await expect(table(page)).toBeVisible()
   await expect(fold(page)).toBeHidden()
-  await expect.poll(() => events.some((body) => body.includes('view_pricing'))).toBe(true)
+  // An event would be sent 1.5 seconds after the page opened.
+  await page.waitForTimeout(2_000)
+  expect(events, 'the site measures nothing').toEqual([])
   expect(asked, 'a visitor has no account to ask about').toEqual([])
   expect(errors).toEqual([])
 })

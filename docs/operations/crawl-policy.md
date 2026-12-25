@@ -3,7 +3,9 @@
 The sitemap and robots policy share `lib/crawl-policy.ts`. Index the canonical
 institutional pages (`/`, `/product`, `/pricing`, `/faq`, `/about`), `/markets`,
 the four public Picks landing pages (including their anonymous previews), and
-only `/stocks/{ticker}`. Redirect aliases, models/research, calendars and
+only `/stocks/{ticker}`. A `/legal/*` document joins the list when it is in force,
+except the ones that print the operator's identity: those carry `noindex` and stay out
+of the sitemap (`searchableLegalPaths()` in `lib/legal/index.ts`). Redirect aliases, models/research, calendars and
 personal/authenticated pages are absent.
 All ticker subpages, including events, ownership, relationships, signals and
 financials, and query variants are disallowed: the overview is the search entry

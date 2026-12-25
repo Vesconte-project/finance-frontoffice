@@ -218,6 +218,8 @@ Budgets, approved by the founder on 2026-11-30 as starting values to tune after 
 
 Never describe the page, the product's history, how it was built, or why data is missing. Banned on screen: internal terms (scorecard readings, platform, cron, fixtures, rebuilt, bolted, backend, pipeline, endpoint, dataset, canonical, ticket ids) and self-justification ("rather than", "stand behind", "we do not"). States never say sorry, please or oops, never use exclamation marks, never promise ("soon", "coming") and never talk about "we".
 
+The legal documents (`lib/legal/documents/`, shown under `/legal` and `/pt/legal`) are contracts and notices, so the prose budget and the rule against "we" do not apply to them. Their body text is 16px or larger, tables included, with a line height of 1.5 or more; `e2e/legal.spec.ts` measures the size.
+
 `tests/site-copy-lint.test.ts` enforces this over every `.tsx` file in `app/` and `components/`: the banned phrases, sentence and prose length, page titles, ledes, button labels, state wording outside the catalog, legacy state components (`EmptyState`, `RouteErrorFallback`, `ResearchUnavailable` and the like) and PromptPanel copy written in place. Pages that already broke a rule when the lint arrived are counted in `tests/fixtures/copy-lint-baseline.json`; a file may not get worse, and a fix lowers its count in the same change. The catalog itself has no baseline: every entry must fit the budgets exactly.
 
 ## Accessibility and implementation

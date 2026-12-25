@@ -2,7 +2,7 @@
  * Every date the site shows, in one format (founder decision FV-20, 2026-12-01):
  * month first, English month names, always in UTC.
  *
- * - `formatFullDay`  `Nov 28, 2026`
+ * - `formatFullDay`  `Nov 28, 2026`; `formatFullDayPt` `28 de novembro de 2026`, for the Portuguese legal documents only
  * - `formatDay`      `Nov 28` in the current year, `Nov 28, 2025` outside it
  * - `formatDayMonth` `Nov 28`, for a surface that already omits the year (inside a dated group)
  * - `formatMoment`   `Nov 28, 14:12 UTC` (24-hour clock, zone named)
@@ -46,6 +46,14 @@ const monthDay = (date: Date) => `${MONTHS[date.getUTCMonth()]} ${date.getUTCDat
 export function formatFullDay(value: DateInput | null | undefined): string | null {
   const date = parseDate(value)
   return date ? `${monthDay(date)}, ${date.getUTCFullYear()}` : null
+}
+
+const MONTHS_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'] as const
+
+/** `28 de novembro de 2026`. Only for a text written in Portuguese: the legal documents. */
+export function formatFullDayPt(value: DateInput | null | undefined): string | null {
+  const date = parseDate(value)
+  return date ? `${date.getUTCDate()} de ${MONTHS_PT[date.getUTCMonth()]} de ${date.getUTCFullYear()}` : null
 }
 
 /** `Nov 28` in the current UTC year, `Nov 28, 2025` outside it. */

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { DEFAULT_FIXTURE_STATE, FixtureSource, worldNamed } from '../lib/model-lab/fixtures/source'
+import { pageLength } from './fixtures/page-length'
 import { streamed } from './fixtures/streaming'
 
 /*
@@ -214,8 +215,7 @@ for (const plan of ['free', 'pro', 'internal'] as const) {
       for (const extra of STATES) {
         for (const [name, path] of Object.entries(PAGES)) {
           await open(page, path, `role=investor;plan=${plan};detail=v2;${extra}`)
-          const height = await page.evaluate(() => document.documentElement.scrollHeight)
-          expect(height, `${name} on ${plan} at ${width} with ${extra}`).toBeLessThanOrEqual(max)
+          expect(await pageLength(page, width), `${name} on ${plan} at ${width} with ${extra}`).toBeLessThanOrEqual(max)
         }
       }
     })

@@ -124,8 +124,9 @@ function setup(options = {}) {
   const ai = load('app/api/ai-analyst/route.ts', { ...imports, '@/lib/ai-research': research }, env, fetch)
   const feedback = load('app/api/ai-analyst/feedback/route.ts', { ...imports, '@/lib/ai-research': research }, env, fetch)
   const ingest = load('lib/analytics-ingest.ts', {}, env, fetch)
-  const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/account/closing': closing, '@/lib/platform-client': platform, '@/lib/analytics-ingest': ingest,
-    '@/lib/observability/vercel-log': { logServerEvent: (...args) => logs.push(args), logTelemetryEvent: event => logs.push(event) } }, env, fetch)
+  const analytics = load('app/api/analytics/event/route.ts', { ...imports, '@/lib/account/closing': closing, '@/lib/analytics-ingest': ingest,
+    '@/lib/measurement': { BROWSER_MEASUREMENT: options.measured ?? false },
+    '@/lib/observability/vercel-log': { logTelemetryEvent: event => logs.push(event) } }, env, fetch)
   const opened = []
   const lab = load('app/api/model-lab/[...parts]/route.ts', { ...imports, '@/lib/surface-access': surface, '@/lib/account/closing': closing,
     '@/lib/model-lab/contract': load('lib/model-lab/contract.ts', {}, env, fetch),
@@ -288,21 +289,19 @@ test('feedback requires a concrete UUID run and preserves backend ownership deni
   assert.equal((await c.feedback.POST(c.request({ runId: c.runId, category: 'quality', userId: randomUUID() }))).status, 400)
 })
 
-test('anonymous analytics stay in frontend telemetry and never reach the backend', async () => {
-  const c = setup({ anonymous: true })
-  assert.equal((await c.analytics.POST(c.request({ event_name: 'synthetic_click', pathname: '/' }))).status, 204)
-  assert.equal(c.calls.length, 0)
-  assert.equal(c.logs.length, 1)
-  assert.equal(c.logs[0].viewerId, null)
+test('while measurement is off, usage events are refused and nothing is logged', async () => {
+  const c = setup()
+  assert.equal((await c.analytics.POST(c.request({ event_name: 'synthetic_click', pathname: '/' }))).status, 410)
+  assert.equal(c.calls.length + c.logs.length, 0)
 })
 
-test('authenticated analytics use /v1 and fail open only for frontend telemetry', async () => {
-  for (const reject of [undefined, 503]) {
-    const c = setup({ reject })
-    assert.equal((await c.analytics.POST(c.request({ event_name: 'synthetic_click', pathname: '/dashboard',
-      anonymous_id: 'frontend-only', session_id: 'frontend-only' }))).status, 204)
-    assert.ok(c.calls.some(call => new URL(call.url).pathname === '/v1/analytics/events'))
+test('usage events are never tied to an account or sent to the backend, signed in or out', async () => {
+  for (const anonymous of [true, false]) {
+    const c = setup({ anonymous, measured: true })
+    assert.equal((await c.analytics.POST(c.request({ event_name: 'synthetic_click', pathname: '/dashboard' }))).status, 204)
+    assert.equal(c.calls.length, 0)
     assert.equal(c.logs[0].eventName, 'synthetic_click')
+    assert.ok(!JSON.stringify(c.logs).includes('user_synthetic001'))
   }
 })
 
@@ -338,41 +337,12 @@ test('failed watchlist read renders an explicit unavailable state, without guess
   assert.ok(!html.includes('aria-pressed='))
 })
 
-test('anonymous telemetry ingress survives missing Clerk configuration', () => {
-  let clerkCalls = 0
-  const proxy = load('proxy.ts', {
-    '@clerk/nextjs/server': { createRouteMatcher: () => () => false,
-      clerkMiddleware: () => () => { clerkCalls++; return new Response(null, { status: 204 }) } },
-    'next/server': { NextResponse: { next: () => new Response(null, { status: 204 }) } },
-  }, {}, () => { throw Error('No upstream request') })
-  assert.equal(proxy.default({ nextUrl: { pathname: '/api/analytics/event' }, headers: new Headers(), cookies: { getAll: () => [] } }).status, 204)
-  assert.equal(clerkCalls, 0)
-})
-
-
 test('personal ticker filters support the V6 ticker alphabet through encoded query values', async () => {
   const c = setup()
   await c.research.getRecentAiResearchRuns({ ticker: '^SYNTH=F' })
   const call = c.calls.find(call => new URL(call.url).pathname === '/v1/ai-research/runs')
   assert.equal(new URL(call.url).searchParams.get('ticker'), '^SYNTH=F')
 })
-
-
-test('anonymous telemetry does not depend on Clerk even when the integration is configured', () => {
-  let clerkCalls = 0
-  const proxy = load('proxy.ts', {
-    '@clerk/nextjs/server': { createRouteMatcher: () => () => false,
-      clerkMiddleware: () => () => { clerkCalls++; return new Response(null, { status: 204 }) } },
-    'next/server': { NextResponse: { next: () => new Response(null, { status: 204 }) } },
-  }, { NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: randomUUID(), CLERK_SECRET_KEY: randomUUID() },
-  () => { throw Error('No upstream request') })
-  const request = { nextUrl: { pathname: '/api/analytics/event' }, headers: new Headers(), cookies: { getAll: () => [] } }
-  assert.equal(proxy.default(request).status, 204)
-  assert.equal(clerkCalls, 0)
-  proxy.default({ ...request, cookies: { getAll: () => [{ name: '__session_fixture', value: randomUUID() }] } })
-  assert.equal(clerkCalls, 1, 'A presented credential must be passed to the actual verifier')
-})
-
 
 test('actual platform session failures retain HTTP/JSON/contract phases and keep account data private', async () => {
   for (const [options, phase, status, failure] of [
@@ -961,19 +931,10 @@ test('the picks of a closed account are a visitor’s, never "your plan does not
   }
 })
 
-test('the events of a closed account stay in the frontend, and their refusal is no error', async () => {
-  for (const options of closedSessions) {
-    const c = setup(options)
-    assert.equal((await c.analytics.POST(c.request({ event_name: 'synthetic_click', pathname: '/' }))).status, 204)
-    assert.ok(!JSON.stringify(c.logs).includes('analytics_forward_failed'), JSON.stringify(c.logs))
-    // The log names the reader, so a view of the closing page would list who is deleting their account.
-    c.logs.length = 0
-    assert.equal((await c.analytics.POST(c.request({ event_name: 'page_view', pathname: '/account/closing' }))).status, 204)
-    assert.deepEqual(c.logs, [])
-  }
-  const failed = setup({ reject: 503 })
-  await failed.analytics.POST(failed.request({ event_name: 'synthetic_click', pathname: '/' }))
-  assert.ok(JSON.stringify(failed.logs).includes('analytics_forward_failed'))
+test('a visit to the page of a closed account is never logged', async () => {
+  const c = setup({ measured: true })
+  assert.equal((await c.analytics.POST(c.request({ event_name: 'page_view', pathname: '/account/closing' }))).status, 204)
+  assert.deepEqual(c.logs, [])
 })
 
 test('the relay passes on only what the page acts on, and flattens the rest', async () => {

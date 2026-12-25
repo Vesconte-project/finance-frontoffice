@@ -16,7 +16,7 @@ test('mixing metadata with any UI path retains complete candidate QA', () => {
 })
 
 test('dependency, build and harness changes cannot escape browser QA', () => {
-  for (const file of ['package-lock.json', 'next.config.ts', 'playwright.config.ts', 'proxy.ts', 'vercel.json',
+  for (const file of ['package-lock.json', 'next.config.ts', 'playwright.config.ts', 'proxy.ts', 'instrumentation-client.ts', 'vercel.json',
     'scripts/ci-scope.mjs', 'scripts/e2e-backend-stub.mjs', 'scripts/check-browser-qa.mjs',
     '.github/workflows/frontend-qa.yml', '.github/workflows/ci.yml']) {
     assert.equal(classifyChanges([file]).browser, true, file)
