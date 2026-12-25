@@ -245,8 +245,12 @@ test('each block has its answer, and each way of failing is its own', async () =
 test('the page of all countries asks for one set of columns at a time', async () => {
   backend()
   const [rates, pair] = [await countriesTable('Rates'), await countriesPair('growth', 'inflation')]
-  assert.ok(rates.state === 'ready' && rates.data?.rows.length === 21 && pair.state === 'ready')
-  assert.deepEqual(asked.map((path) => decodeURIComponent(path)), ['/v1/instruments/values?kind=country&figures=policy_rate,house_prices,debt_service&every=year&from=2000-01-01', `/v1/instruments/values?kind=country&figures=growth,inflation&every=year&from=${new Date().getUTCFullYear() - 11}-01-01`])
+  assert.ok(rates.state === 'ready' && pair.state === 'ready')
+  // Every country of the list has its row, one without any of these figures too.
+  assert.equal(rates.data!.rows.length, instrumentCountriesRows().length)
+  const isle = rates.data!.rows.find(({ key }) => key === 'qa-isle')!
+  assert.deepEqual([isle.name, isle.values.policy_rate, isle.missing, isle.history.policy_rate.some((value) => value !== null)], ['Qa Isle', null, 'No source', false])
+  assert.deepEqual(asked.filter((path) => path !== '/v1/instruments/index').map((path) => decodeURIComponent(path)), ['/v1/instruments/values?kind=country&figures=policy_rate,house_prices,debt_service&every=year&from=2000-01-01', `/v1/instruments/values?kind=country&figures=growth,inflation&every=year&from=${new Date().getUTCFullYear() - 11}-01-01`])
 })
 
 test('until the backend lists countries, the page of all of them waits, whatever it answers, and ours keep theirs', async () => {

@@ -15,7 +15,7 @@ function troubles(page: Page) {
   return seen
 }
 
-const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north,qa-south,qa-place-1,qa-place-2'] as const
+const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north,qa-south,qa-place-1,qa-isle'] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and says nothing went wrong, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -31,7 +31,7 @@ for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as 
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
       expect(await waiting(page).count(), path).toBeGreaterThan(0)
-      await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(path.endsWith('qa-isle') ? 1 : 0)
+      await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(path === '/countries/qa-isle' ? 1 : 0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
       await page.waitForTimeout(300)
       expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${path} moved`).toBeLessThan(0.05)
@@ -69,7 +69,7 @@ test('a late figure keeps its period, one that is not there says so, and never a
 test('columns are asked for one set at a time, and countries compared stay', async ({ page }) => {
   await page.goto('/countries')
   const table = chapter(page, 'table')
-  await table.getByRole('button', { name: 'Show all 21' }).click()
+  await table.getByRole('button', { name: /^Show all/ }).click()
   await table.getByRole('checkbox', { name: 'Compare Qa North' }).check()
   await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
   await expect(page).toHaveURL(/\?with=qa-north,qa-south$/)
@@ -80,7 +80,7 @@ test('columns are asked for one set at a time, and countries compared stay', asy
   await expect(page).toHaveURL(/\?with=qa-north,qa-south&columns=debt$/)
   await page.reload()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
-  await expect(table.getByText('No source').first()).toBeVisible()
+  await expect(table.getByRole('group', { name: /^Compared/ }).getByRole('button', { name: 'No source' }).first()).toBeVisible()
 })
 
 test('two measures are chosen in the address', async ({ page }) => {
@@ -99,7 +99,7 @@ test('a limit, a failure, a refusal and a broken answer keep the page and say wh
   for (const [slug, words] of [['qa-down', 'Qa Down didn’t load'], ['qa-broken', 'Qa Broken didn’t load'], ['qa-refused', 'Qa Refused']]) {
     await page.goto(`/countries/${slug}`)
     await expect(chapter(page, 'study').getByText(words).first(), slug).toBeVisible()
-    await expect(chapter(page, 'study').getByRole('button', { name: 'Try again' }), slug).toBeVisible()
+    await expect(chapter(page, 'study').getByRole('button', { name: 'Try again' }).first(), slug).toBeVisible()
   }
   await page.goto('/countries/qa-partial')
   for (const name of ['Latest figures', 'Output by sector', 'Connected to']) await expect(page.getByText(`${name} didn’t load`)).toBeVisible()

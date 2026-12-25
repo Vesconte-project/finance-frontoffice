@@ -32,7 +32,7 @@ export const countrySectors = cache((id: string): Promise<Answer<CountrySectors 
 const SINCE = 2000, YEARS = 11
 const ofAll = (figures: readonly FigureKey[], from: number) => values(`kind=country&figures=${figures.join(',')}&every=year&from=${from}-01-01`)
 /** Every country, on one set of figures at a time. Null, as the next, when there is none of it. */
-export const countriesTable = cache((set: RealSet): Promise<Answer<CountriesTable | null>> => answered(KIND, async () => readCountriesTable(await ofAll(figuresOf(set), SINCE), set)))
+export const countriesTable = cache((set: RealSet): Promise<Answer<CountriesTable | null>> => answered(KIND, async () => { const [sent, listed] = await Promise.all([ofAll(figuresOf(set), SINCE), listedOfKind(KIND)]); return readCountriesTable(sent, set, listed ?? []) }))
 export const countriesPair = cache((x: FigureKey, y: FigureKey): Promise<Answer<CountriesPair | null>> => answered(KIND, async () => readCountriesPair(await ofAll([x, y], Number(today().slice(0, 4)) - YEARS), x, y)))
 
 /**

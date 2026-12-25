@@ -146,8 +146,8 @@ const NO_SOURCE = 'No source'
 const slugOf = (id: string) => id.split(':')[1] ?? refuse('rows.instrument')
 const mostOf = (list: readonly string[]) => [...new Set(list)].sort().reverse().reduce((best, one) => { const count = (of: string) => list.filter((item) => item === of).length; return count(one) > count(best) ? one : best })
 
-/** Every country on one set of figures: the newest of each, and one a year behind it. Null when none has any. */
-export function readCountriesTable(payload: unknown, set: RealSet): CountriesTable | null {
+/** Every country on one set of figures: the newest of each, and one a year behind it. Null when none has any. The answer leaves out a country with none of them; `listed` is every one there is, so that it stays and says so. */
+export function readCountriesTable(payload: unknown, set: RealSet, listed: readonly { id: string; name: string }[] = []): CountriesTable | null {
   const { rows, names, dates, raw } = valuesOf(payload), years = yearsOf(dates), shown = figuresOf(set).filter((figure) => rows.some((row) => row.figure === figure && row.newest))
   if (!shown.length) return null
   const of = (figure: FigureKey) => rows.filter((row) => row.figure === figure)
@@ -161,7 +161,7 @@ export function readCountriesTable(payload: unknown, set: RealSet): CountriesTab
   return {
     set, years, measures, sources: sourcesIn(raw.sources, NAMES),
     counts: shown.map((key) => { const counts = [...new Set(of(key).map((row) => row.counts))]; return `${FIGURES[key].label}: ${key === 'policy_rate' ? 'as each central bank sets it' : counts.map((said) => (/^US|^ILO/.test(said) ? said : `${said[0].toLowerCase()}${said.slice(1)}`)).join(' or ')}` }),
-    rows: [...names].map(([id, name]): CountryRow => {
+    rows: [...new Map([...listed.map(({ id, name }) => [id, name] as const), ...names])].map(([id, name]): CountryRow => {
       const own = shown.flatMap((figure) => of(figure).filter((row) => row.country === id)), blank = (figure: FigureKey) => years.slice(0, lengths[figure]).map(() => null)
       const found = (figure: FigureKey) => own.find((row) => row.figure === figure)
       return {
