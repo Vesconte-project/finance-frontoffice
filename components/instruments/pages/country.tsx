@@ -1,3 +1,44 @@
-import { beingBuiltSource } from '@/components/instruments/BeingBuiltPage'
+import { Suspense } from 'react'
+import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import { Said } from '@/components/instruments/OfferedChoices'
+import SourceLines from '@/components/instruments/SourceLines'
+import { ConnectedBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
+import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { FIGURES, figureChoice, isFigure } from '@/lib/instruments/countries'
+import { countryLatest, countryLinks, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
+import { instrumentHref } from '@/lib/instruments/href'
+import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
+import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
+import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
-export default beingBuiltSource('country')
+/**
+ * Every figure is the backend's. The tabs are the ones `being-built.ts` describes, in the order of `kinds.ts`: a tab with
+ * figures of its own gets its line in `real`, by its key.
+ */
+async function find(slug: string): Promise<InstrumentContent | null> {
+  const found = await findCountry(slug)
+  if (!found) return findBeingBuilt('country', slug)
+  const { id, name, study } = found, choice = figureChoice(study?.lines), without = study !== null && !study.lines.length
+  const overview = (view: TabView) => {
+    const asked = viewValue(choice, view.figure), figure = isFigure(asked) ? asked : 'output', own = asked === viewDefault(choice) ? null : figure
+    const page = withViewParam(instrumentHref('country', slug), 'figure', own), answer = countryStudy(id, own), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), at = { name, page, first: answer }
+    return {
+      real: {
+        study: { whole: () => <StudyChapter name={name} page={page} study={answer} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
+        sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } },
+        connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
+      },
+      foot: <><Suspense><Said option={asked} study={answer} /></Suspense><SourceLines answers={[answer, latest, sectors]}>Changes are worked out from the published figures.</SourceLines></>,
+    }
+  }
+  return {
+    identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: choice },
+    choices: { overview: [choice] },
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview(view) : {})} />])),
+    ...(without ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),
+  }
+}
+
+const source: InstrumentSource = { kind: 'country', find }
+export default source

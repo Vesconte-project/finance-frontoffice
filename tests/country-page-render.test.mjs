@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
+
+/* The pages of countries, drawn as the site draws them: which blocks are real, which wait, and what the address changes. */
+
+const packages = createRequire(import.meta.url)
+const loaded = new Map()
+const settled = (value) => ({ settled: value })
+const chart = ({ children }) => children({ width: 900, height: 320 })
+/** The address the reader is at, and what the backend has. */
+let address = '', found = null
+const answers = {}
+const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? answers[name](...asked) : answers[name])
+const STANDINS = {
+  react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
+  'server-only': {},
+  '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), hasCountries: async () => answers.has },
+  '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
+  '@/components/charts/ChartContainer': { default: chart },
+  '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
+  'next/link': { default: ({ href, className, children, ...rest }) => React.createElement('a', { href, className, 'aria-current': rest['aria-current'] }, children) },
+  'next/dynamic': { default: () => () => null },
+  'next/navigation': { usePathname: () => '/countries', useRouter: () => ({ refresh() {}, replace() {} }), useSearchParams: () => new URLSearchParams(address) },
+}
+function load(file) {
+  if (loaded.has(file)) return loaded.get(file)
+  const exports = {}
+  loaded.set(file, exports)
+  const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText
+  const require = (name) => {
+    const base = name.startsWith('@/') ? name.slice(2) : name.startsWith('.') ? path.join(path.dirname(file), name) : null
+    const standin = STANDINS[name] ?? (base && STANDINS[`@/${base}`])
+    if (standin) return { __esModule: true, ...standin }
+    if (!base) return packages(name)
+    if (base.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => (key === '__esModule' ? undefined : `${path.basename(base, '.module.css')}.${String(key)}`) })
+    return load([`${base}.tsx`, `${base}.ts`].find((candidate) => existsSync(candidate)) ?? assert.fail(`${file} imports ${name}`))
+  }
+  runInNewContext(code, { exports, require, process: { env: { NODE_ENV: 'production' } }, console, Intl, URL, URLSearchParams, structuredClone, setTimeout, clearTimeout, Promise }, { filename: file })
+  return exports
+}
+
+const read = load('lib/instruments/country-reader.ts'), { FIGURE_KEYS, FIGURES } = load('lib/instruments/countries.ts')
+const countries = load('components/instruments/pages/country.tsx').default, All = load('app/(app)/countries/page.tsx').default
+const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.test'); return structuredClone(instrumentCountriesFixture(url.pathname, url.searchParams).body) }
+const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+/** Each block that waits, by its title: its own, or its chapter's. */
+const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
+const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
+async function country(slug, at = '', more = {}, tab = 'overview') {
+  const id = `country:${slug}`, study = (figure) => read.readCountryStudy(sent(`${id}/study${figure ? `?line=${figure}` : ''}`), id)
+  Object.assign(answers, {
+    study: (_, figure) => ready(study(figure)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
+    latest: ready(read.readCountryLatest(sent(`values?instrument=${id}&figures=${FIGURE_KEYS.join(',')}&dates=2026-12-25`))),
+    sectors: ready(read.readCountrySectors(sent(`values?instrument=${id}&figures=services,manufacturing&every=year`))), ...more,
+  })
+  found = { id, name: study().name, study: study() }
+  const content = await countries.find(slug)
+  return drawn(at, () => ({ content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) }))
+}
+async function drawn(at, draw) { address = at; try { return await draw() } finally { address = '' } }
+const keysOf = (set) => FIGURE_KEYS.filter((key) => FIGURES[key].set === set).join(',')
+async function all(at = '', more = {}) {
+  Object.assign(answers, {
+    has: true, table: (set) => ready(read.readCountriesTable(sent(`values?kind=country&figures=${keysOf(set)}&every=year&from=2000-01-01`), set)),
+    pair: (x, y) => ready(read.readCountriesPair(sent(`values?kind=country&figures=${x},${y}&every=year&from=2015-01-01`), x, y)), ...more,
+  })
+  return drawn(at, async () => renderToStaticMarkup(await All({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(at))) })))
+}
+
+test('a country has its economy first, and what nobody answers waits in its place', async () => {
+  const { html, content } = await country('qa-north'), text = textOf(html)
+  assert.deepEqual(headings(html).slice(0, 4), ['Economic output', 'Output by sector', 'Connected to', 'Stock market'])
+  const waits = waiting(html)
+  assert.ok(waits.includes('Key readings') && waits.length >= 8, waits.join())
+  for (const real of ['Output by sector', 'Connected to', 'Latest figures']) assert.ok(!waits.includes(real), real)
+  assert.equal(content.mark, undefined)
+  assert.match(text, /\$3\.37T? ?.*2025/)
+  assert.match(text, /Inflation [-\d.]+% Nov 2026 · Change of consumer prices in 12 months/)
+  assert.match(text, /Government debt [\d.]+% Q2 2026 · Share of output, at face value/)
+  assert.match(text, /Unemployment [\d.]+% 2025 · Share of the labour force, ILO estimate/)
+  assert.match(text, /Source: Qa World Fund, table OUTPUT\..*Source: Qa Bank of Records/)
+})
+
+test('the figure of the address is the chapter, marked in the list, and another is the first', async () => {
+  const { html } = await country('qa-north', 'figure=inflation')
+  assert.equal(headings(html)[0], 'Inflation')
+  assert.deepEqual([...html.matchAll(/<a href="([^"]*)"[^>]*aria-current="true"/g)].map((match) => match[1]), ['/countries/qa-north?figure=inflation'])
+  assert.ok(html.includes('href="/countries/qa-north"'), 'output is the page itself')
+  assert.equal(headings((await country('qa-north', 'figure=moon')).html)[0], 'Economic output')
+})
+
+test('what a country is tied to is a link with its reason, and one without a page is a name', async () => {
+  const { html } = await country('qa-north')
+  for (const href of ['/central-banks/qa-reserve', '/currencies/qa-crown', '/yields/qa-land']) assert.ok(html.includes(`href="${href}"`), href)
+  assert.match(textOf(html), /Central bank Qa Reserve Sets the policy rate, since Jan 12, 2005/)
+  const south = (await country('qa-south')).html
+  assert.match(textOf(south), /Currency QQS Money of the country/)
+  assert.ok(!south.includes('href="/currencies'))
+  assert.ok(waiting((await country('qa-north', '', { links: ready({ links: [] }) })).html).includes('-'), 'no tie: the place waits')
+})
+
+test('a country without a figure says so, without a zero, and keeps its ties', async () => {
+  const { html, content } = await country('qa-isle'), text = textOf(html)
+  assert.match(text, /No figures for Qa Isle/)
+  assert.ok(content.mark, 'and is not for the search engines')
+  assert.deepEqual([content.identity.value, content.identity.change], [null, null])
+  assert.ok(!/[$%]|\b0\b/.test(text), text)
+  assert.match(text, /Currency QQI Money of the country/)
+  // One that lacks only the figure asked for keeps the others beside it.
+  const south = textOf((await country('qa-south', 'figure=government_debt')).html)
+  assert.match(south, /Inflation [-\d.]+% Q3 2025/)
+})
+
+test('a block that fails says so where it is, and the others stay', async () => {
+  const { html } = await country('qa-north', '', { latest: FAILED, sectors: FAILED }), text = textOf(html)
+  assert.match(text, /Latest figures didn’t load/)
+  assert.match(text, /Output by sector didn’t load/)
+  assert.match(text, /Qa Reserve/)
+  const limit = textOf((await country('qa-north', '', { study: LIMIT, latest: LIMIT, sectors: LIMIT, links: LIMIT })).html)
+  assert.equal(limit.split('in about 4 minutes').length, 2, 'the limit is said once')
+})
+
+test('the other tabs of a country wait whole', async () => {
+  for (const tab of Object.keys((await countries.find('qa-north')).tabs).filter((key) => key !== 'overview')) assert.ok(!(await country('qa-north', '', {}, tab)).html.includes('Economic output'), tab)
+  // One the backend does not have yet has its places.
+  found = null
+  assert.ok((await countries.find('qa-land')).mark)
+  assert.equal(await countries.find('qa-nowhere'), null)
+})
+
+test('all countries: the map waits, two measures and the table are real', async () => {
+  const html = await all(), text = textOf(html)
+  assert.deepEqual(waiting(html), ['Countries by market'])
+  assert.match(text, /Policy rate/)
+  assert.match(text, /Inflation, Nov 2026/)
+  assert.match(text, /Qa South .*No source/)
+  assert.match(text, /Q3 2025/)
+  assert.match(text, /Unemployment: share of the labour force, ILO estimate/)
+  const debt = textOf(await all('columns=debt'))
+  assert.match(debt, /Government debt, Q2 2026/)
+  assert.ok(!debt.includes('Unemployment, 2025'))
+})
+
+test('all countries say «Being built», each block in its place, while the backend has none', async () => {
+  const { generateMetadata } = load('app/(app)/countries/page.tsx'), props = { searchParams: Promise.resolve({}) }
+  const html = await all('', { has: false, table: FAILED, pair: FAILED })
+  assert.deepEqual([waiting(html), /didn’t load|<table/.test(html)], [['Countries by market', '-', '-'], false])
+  assert.equal((await generateMetadata(props)).robots.index, false)
+  answers.has = true
+  assert.equal((await generateMetadata(props)).robots, undefined)
+  // It has them, and none of this.
+  assert.deepEqual(waiting(await all('', { table: ready(null), pair: ready(null) })), ['Countries by market', '-', '-'])
+  assert.match(textOf(await all('', { table: FAILED })), /All countries didn’t load/)
+})
+
+test('two to four countries of the address stand side by side', async () => {
+  const compared = (html) => /aria-label="Compared, 27 years"/.test(html)
+  assert.ok(!compared(await all('with=qa-north')))
+  const html = await all('with=qa-north,nowhere,qa-south')
+  assert.ok(compared(html))
+  assert.equal([...html.matchAll(/type="checkbox"[^>]*checked/g)].length, 2)
+  assert.equal([...(await all('with=qa-place-1,qa-place-2,qa-place-3,qa-place-4,qa-place-5')).matchAll(/type="checkbox"[^>]*checked/g)].length, 4)
+})
+
+test('the page of all countries over the limit says it once', async () => {
+  assert.equal(textOf(await all('', { table: LIMIT, pair: LIMIT })).split('in about 4 minutes').length, 2)
+})
