@@ -69,6 +69,8 @@ export type OrbitNode = OrbitTie & {
   /** How strong the tie is drawn, 0–1 on the fixed scale (`orbitStrength`). */
   strength: number
   radius: number
+  /** No room for its name among the others: it is written only while the ball is read. */
+  unnamed?: boolean
   /** Where the line from the centre starts, at the edge of the company's ball. */
   from: { x: number; y: number }
 }
@@ -247,7 +249,19 @@ function settle(nodes: OrbitNode[], seats: readonly (readonly [number, number])[
       if (then < now - 1) now = then
       else [nodes[a], nodes[b]] = was
     }
-    if (now === before) return
+    if (now === before) break
+  }
+  nameThoseWithRoom(nodes, nameAt, middle, { width, height })
+}
+
+/** Where names are still in each other's way, the closest ties keep theirs. */
+function nameThoseWithRoom(nodes: OrbitNode[], nameAt: (node: OrbitNode) => Rect, middle: Rect, { width, height }: PlotBox): void {
+  const kept = [middle]
+  for (const node of [...nodes].sort((a, b) => b.correlation - a.correlation)) {
+    const name = nameAt(node), balls = nodes.filter((other) => other !== node).map((other) => around(other.x, other.y, other.radius * 2, other.radius * 2))
+    const inside = name.left >= 0 && name.right <= width && name.top >= 0 && name.bottom <= height
+    if (inside && ![...kept, ...balls].some((other) => shared(name, other) > 0)) kept.push(name)
+    else node.unnamed = true
   }
 }
 

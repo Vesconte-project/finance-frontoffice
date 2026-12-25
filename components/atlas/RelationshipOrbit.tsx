@@ -291,6 +291,7 @@ function Labels({ geometry, shared, onLocked, onOpen }: PartProps & {
         const props = {
           className: styles.node,
           style: labelPosition(box, node.x, node.y, 'middle', 'middle'),
+          'data-unnamed': node.unnamed ? '' : undefined,
           'data-state': shared.active === null ? undefined : shared.active === node.symbol ? 'on' : 'off',
           onPointerDown: (event: PointerEvent) => { touch.current = event.pointerType !== 'mouse' },
           onKeyDown: () => { touch.current = false },
