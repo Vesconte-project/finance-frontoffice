@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import test, { beforeEach } from 'node:test'
 import { handleModelLabRequest, type BffRequest } from '../lib/model-lab/bff'
 import { CAPABILITY_STATES, UNKNOWN_KIND_REASON, UNKNOWN_STATE_REASON, capabilityTag, exitgapBelowConf, parseCapabilities, whenHolds } from '../lib/model-lab/capabilities'
@@ -12,7 +14,7 @@ import { DEFAULT_FIXTURE_STATE, FixtureSource, resetFixtureWorld, parseFixtureSt
 import { parseDraft } from '../lib/model-lab/validate'
 import { parseRunsQuery, parseUniverseResolveBody, runsQueryString, type RunsQuery } from '../lib/model-lab/read-models'
 import { parseRunIndex, type RunIndexPage } from '../lib/model-lab/run-index'
-import { MEMBERS_TODAY, TEST_PERIOD_LIMIT, droppedReasonText, kindLimitLine, limitLine, servesOwnLimit, parseUniverseResolution, resolveForDraft, universeWindowKey, type UniverseResolution } from '../lib/model-lab/universes'
+import { DROPPED_REASON, MEMBERS_TODAY, TEST_PERIOD_LIMIT, droppedReasonText, kindLimitLine, limitLine, servesOwnLimit, parseUniverseResolution, resolveForDraft, universeWindowKey, type UniverseResolution } from '../lib/model-lab/universes'
 import { defaultValues } from '../lib/model-lab/params'
 import { DEFAULT_SENTENCE } from '../lib/model-lab/thesis-sentence'
 import { pricesOnFile, pricesOnFileState, type SpanEnd } from '../lib/model-lab/price-spans'
@@ -624,6 +626,18 @@ test('ENG-707: the resolve body may carry the draft, checked as the quote checks
   invalid(() => parseUniverseResolveBody({ rule, draft: testDraft(), extra: 1 }, parseDraft))
   // Without a reader a draft is refused, never passed on unchecked.
   invalid(() => parseUniverseResolveBody({ rule, draft: testDraft() }))
+})
+
+test('every reason a stock is left out has its words, and a new one never shows its code', () => {
+  const contract = fs.readFileSync(path.join(process.cwd(), 'docs/api/model-lab.md'), 'utf8')
+  const listed = /The words of `dropped\[\]\.reason` \([^)]*\): ([^.]+)\./.exec(contract)?.[1] ?? ''
+  const reasons = [...listed.matchAll(/`([a-z_]+)`/g)].map((match) => match[1])
+  assert.ok(reasons.length >= 10)
+  assert.deepEqual(Object.keys(DROPPED_REASON).sort(), [...reasons].sort())
+  const words = reasons.map(droppedReasonText)
+  assert.equal(new Set(words).size, words.length, 'two reasons never read the same')
+  for (const text of words) assert.match(text, /^[A-Z][^_.]{8,45}$/)
+  for (const unknown of ['a_new_reason', 'constructor', '']) assert.equal(droppedReasonText(unknown), 'Another reason')
 })
 
 test('ENG-707: the answer reads the basis of a cut, and only the word this site knows', () => {
