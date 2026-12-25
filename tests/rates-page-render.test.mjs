@@ -62,9 +62,10 @@ const { BEING_BUILT } = load('lib/instruments/being-built.ts')
 const curves = load('components/instruments/pages/yields.tsx').default, banks = load('components/instruments/pages/central-bank.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentRatesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const { tabsOf } = load('lib/instruments/page.ts')
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
-const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'kind=release&from=2026-12-25&to=2027-01-22' : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
+const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'from=2026-12-25&to=2027-01-22' : which === 'meetings' ? `kind=meeting&from=${on ?? '2026-12-25'}` : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 /** The positions the stub backend has of an instrument, or that it has none. */
 const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -376,7 +377,7 @@ const listOf = (html, label) => { const from = html.indexOf(`${label}</caption>`
 test('the events of a government are those of the month its chart shows', async () => {
   const shown = listOf((await curve('qa-land', 'overview')).html, 'Events in Dec 2026')
   assert.match(shown, /Dec 4, 2026 .*Qa Land unemployment Nov 2026 4\.4% as it stands today/)
-  assert.match(shown, /Dec 10, 2026 first day in force Qa Reserve (Raised|Lowered) \d\.\d+% from \d\.\d+%/)
+  assert.match(shown, /Dec 10, 2026 first day in force Qa Reserve (Raised|Cut) \d\.\d+% from \d\.\d+%/)
   assert.doesNotMatch(shown, /Nov 12|Jan \d+, 2027/)
   const older = (await curve('qa-land', 'overview', 'month=2026-10')).html
   assert.match(listOf(older, 'Events in Oct 2026'), /Oct 14, 2026 .*Sep 2026 2\.6% 2\.7% today/)
@@ -388,7 +389,7 @@ test('a bank has every change of its rate, the newest first, and says once what 
   assert.deepEqual([headings(html), waiting(html)], [['Rate changes'], []])
   assert.match(text, /In force since Change Rate/)
   assert.equal(html.split('<tr').length - 1, moves.length, 'the heads and one row for each change after the first level')
-  assert.match(text, /Jun 11, 2025 Lowered 2\.00% from 3\.50% Sep 18, 2024 Lowered/)
+  assert.match(text, /Jun 11, 2025 Cut 2\.00% from 3\.50% Sep 18, 2024 Cut/)
   assert.equal(text.split('not when it was decided').length, 2)
   assert.doesNotMatch(text, /Only rate changes are listed/, 'on the page of a bank there is nothing else to list')
   assert.ok(!html.includes('href="/central-banks/qa-union/rate-changes"'))
@@ -399,14 +400,54 @@ test('a bank has every change of its rate, the newest first, and says once what 
 test('a past day is asked for as it is, and today as none', async () => {
   for (const at of ['', 'known=2026-12-20']) for (const page of [(more) => bank('qa-union', at, more, 'rate-changes'), (more) => curve('qa-land', 'overview', at, more)]) {
     const asked = []
-    await page({ events: (...one) => { asked.push(one[1]); return events(...one) } })
+    await page({ events: (...one) => { if (one[2] !== 'meetings') asked.push(one[1]); return events(...one) } })
     assert.ok(asked.length && asked.every((on) => on === (at ? '2026-12-20' : null)), JSON.stringify([at, asked]))
   }
 })
 
+test('a bank with meetings has its decisions in the place of its rate changes, drawn first and then listed', async () => {
+  const { html, content } = await bank('qa-vote', '', {}, 'rate-changes'), text = textOf(html)
+  assert.deepEqual([headings(html), waiting(html)], [['Rate and votes', 'Decisions', 'Coming meetings'], []])
+  assert.equal(tabsOf(content).find(({ key }) => key === 'rate-changes').label, 'Decisions')
+  assert.match(html, /role="slider"[^>]*aria-label="Rate and votes of Qa Vote Bank"[^>]*aria-valuetext="Dec 9, 2026: Decision Raised, Qa Reserve policy rate 4\.125%, For 9, Against 0"/)
+  assert.match(text, /Dec 9, 2026 Raised In force Dec 10, 2026 9 for Names come with the minutes 4\.125% from 3\.875%/)
+  assert.match(text, /9 for, 3 against Ana Qa and Bento Qa preferred no change to the rate at this meeting Carla Qa preferred to lower/)
+  // A change from before the first meeting here is in the same list.
+  assert.match(text, /first day in force (Raised|Cut)/)
+  assert.equal(text.split('What each meeting did to the rate is our calculation.').length, 2)
+  const council = await bank('qa-council', '', {}, 'rate-changes'), said = textOf(council.html)
+  assert.deepEqual(headings(council.html), ['Rate and meetings', 'Decisions', 'Coming meetings'])
+  assert.equal(said.split('does not publish its votes').length, 2)
+  assert.match(said, /Raised and cut Qa Union main rate raised, in force Jun 6, 2003 Qa Union deposit rate cut to 1\.00% from 2\.25%/)
+  assert.doesNotMatch(council.html, /data-mark="(for|against)"/)
+})
+
+test('the tab keeps its name for a bank without meetings, and where nobody can say in time', async () => {
+  const label = async (slug, more) => tabsOf((await bank(slug, '', more, 'rate-changes')).content).find(({ key }) => key === 'rate-changes').label
+  assert.equal(await label('qa-union'), 'Rate changes')
+  for (const none of [ready(null), FAILED, LIMIT, new Promise(() => {})]) assert.equal(await label('qa-vote', { events: (...one) => (one[2] === 'meetings' ? none : events(...one)) }), 'Rate changes')
+})
+
+test('the next meeting is a day, its hour where there is one, and nothing on what is expected', async () => {
+  const seen = async (slug, at = '', more = {}) => { const { html } = await bank(slug, at, more); return { html, text: textOf(html) } }
+  const vote = await seen('qa-vote')
+  assert.match(vote.text, /Next meeting Wednesday Jan 27, 2027 14:00, New York time/)
+  assert.ok(!waiting(vote.html).includes('Next meeting'))
+  assert.match((await seen('qa-council')).text, /Next meeting Thursday Feb 4, 2027 Starts on Feb 3, 2027\./)
+  for (const none of [ready(null), events('central-bank:qa-union', null)]) assert.ok(waiting((await seen('qa-union', '', { events: none })).html).includes('Next meeting'))
+  assert.match((await seen('qa-vote', '', { events: FAILED })).text, /Next meeting didn’t load/)
+  const changed = (id, change) => { const { settled: came } = events(id, null, 'meetings'); return ready({ ...came.data, ...change(came.data) }) }
+  assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', ({ meetings }) => ({ meetings: meetings.slice(1) })) })).text, /Wednesday Mar 17, 2027 Starts on Mar 16, 2027\. The day may still move\./)
+  assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', () => ({ meetings: [] })) })).text, /No coming meeting of Qa Vote Bank is published\./)
+  assert.match((await seen('qa-vote', '', { events: changed('central-bank:qa-vote', ({ of }) => ({ meetings: [], of: of.map((one) => ({ ...one, missing: 'no_calendar_then' })) })) })).text, /What was due for Qa Vote Bank is not known for that day\./)
+  const asked = []
+  await seen('qa-vote', 'known=2026-12-08', { events: (...one) => { asked.push(one.slice(1)); return events(...one) } })
+  assert.deepEqual(asked, [[null, 'meetings'], ['2026-12-08', 'meetings']])
+})
+
 test('a list opens short, and one whose older rows were not sent does not promise them all', async () => {
   const rowsOf = (html) => [...html.matchAll(/<tr data-late="(\w+)"/g)].map((match) => match[1])
-  const more = async (cut) => (await bank('qa-union', '', { events: (...one) => { const { settled: came } = events(...one), [row] = came.data.rows; return ready({ ...came.data, more: cut, rows: Array.from({ length: 20 }, (_, index) => ({ ...row, key: `${index}` })) }) } }, 'rate-changes')).html
+  const more = async (cut) => (await bank('qa-union', '', { events: (...one) => { if (one[2] === 'meetings') return ready(null); const { settled: came } = events(...one), [row] = came.data.rows; return ready({ ...came.data, more: cut, rows: Array.from({ length: 20 }, (_, index) => ({ ...row, key: `${index}` })) }) } }, 'rate-changes')).html
   assert.deepEqual(rowsOf(await more(false)), [...Array(4).fill('phone'), ...Array(8).fill('always')])
   assert.match(await more(false), />Show all 20</)
   assert.match(await more(true), />Show 20 most recent</)

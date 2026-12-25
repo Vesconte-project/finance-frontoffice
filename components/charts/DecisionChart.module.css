@@ -1,0 +1,151 @@
+.root {
+  --measure: var(--chapter-measure, var(--accent));
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-body);
+  font-size: 0.75rem;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.legend i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--measure);
+}
+
+.legend i[data-mark='rate'] {
+  width: 18px;
+  height: 2.25px;
+}
+
+.legend i[data-mark='raised'] {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.legend i[data-mark='cut'] {
+  background: var(--text);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.legend i[data-mark='for'],
+.legend i[data-mark='against'] {
+  width: 6px;
+}
+
+.legend i[data-mark='for'] {
+  background: color-mix(in srgb, var(--measure) 55%, var(--surface));
+}
+
+.legend i[data-mark='against'] {
+  height: 6px;
+  background: var(--text);
+}
+
+.legend i[data-mark='meeting'] {
+  width: 1.5px;
+  height: 8px;
+  background: var(--text-muted);
+}
+
+.plot {
+  position: relative;
+  height: clamp(15rem, 12rem + 6vw, 18rem);
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot[data-votes] {
+  height: clamp(20rem, 16rem + 8vw, 25rem);
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.rate {
+  fill: none;
+  stroke: var(--measure);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+
+.moved {
+  fill: var(--measure);
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.moved[data-did='cut'] {
+  fill: var(--text);
+}
+
+.votes rect[data-side='for'] {
+  fill: color-mix(in srgb, var(--measure) 55%, var(--surface));
+}
+
+.votes rect[data-side='against'] {
+  fill: var(--text);
+}
+
+.votes[data-lit] rect[data-side='for'] {
+  fill: var(--measure);
+}
+
+.zero {
+  stroke: var(--text-small);
+  stroke-width: 1;
+}
+
+.tick {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+
+.tick[data-lit] {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}

@@ -10,7 +10,7 @@ import styles from './EventList.module.css'
 
 /**
  * Dated events, a line for each: its day and hour, whose it is, and its figure. The one list of them on every page:
- * what changed, what is due, the changes of a rate.
+ * what changed, what is due, the changes of a rate, the meetings that decide them with their votes.
  *
  * Usage: `<EventList label="Coming events" rows={comingOf(events)} first={5} />`
  */
@@ -33,12 +33,14 @@ export default function EventList({ label, rows, heads = ['Day', 'Event', 'Figur
         <caption className="sr-only">{label}</caption>
         <thead><tr>{heads.slice(0, figures ? 3 : 2).map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
         <tbody>
-          {rows.map(({ key, date, clock, since, name, href, note, figure }, index) => (
+          {rows.map(({ key, date, due, clock, since, name, href, note, figure, none, also, votes }, index) => (
             <tr key={key} data-late={late[index]}>
               <th scope="row"><time dateTime={clock?.at ?? date}>{formatInstrumentDate(date)}</time>{clock ? <small>{clock.time}, {clock.place}</small> : since ? <small>first day in force</small> : null}</th>
-              <td>{href ? <Link prefetch={false} href={href} className={styles.link} data-analytics-id="instrument_event">{name}</Link> : name}{note ? <small>{note}</small> : null}</td>
+              <td>{href ? <Link prefetch={false} href={href} className={styles.link} data-analytics-id="instrument_event">{name}</Link> : name}{note ? <small>{note}</small> : null}{also?.map((line) => <small key={line}>{line}</small>)}
+                {votes ? <small className={styles.votes}><span>{votes.tally}</span>{votes.against.map(({ who, wanted }) => <span key={who}><b>{who}</b> {wanted ? <q lang="en">{wanted}</q> : 'voted against'}</span>)}{votes.wait ? <span>{votes.wait}</span> : null}</small> : null}
+              </td>
               {figures ? <td>
-                {!figure ? <span className="sr-only">To come</span> : 'missing' in figure
+                {!figure ? <span className="sr-only">{none ?? (due ? 'To come' : 'Not known')}</span> : 'missing' in figure
                   ? <MissingValue variant="label" tip={figure.detail !== undefined} reason={figure.missing} detail={figure.detail} subject={`${name}, ${formatInstrumentDate(date)}`} />
                   : <><strong>{figure.text}</strong>{figure.small ? <small>{figure.small}</small> : null}</>}
               </td> : null}

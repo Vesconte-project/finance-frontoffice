@@ -60,7 +60,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   'central-bank': {
     label: 'Central bank', basePath: '/central-banks',
-    tabs: tabs(['rate-changes', 'Rate changes'], ['path', 'Rate path'], ['decisions', 'Decisions'], ['reach', 'Reach']),
+    tabs: tabs(['rate-changes', 'Rate changes'], ['path', 'Rate path'], ['reach', 'Reach']),
   },
   yields: {
     label: 'Government bonds', basePath: '/yields',

@@ -236,7 +236,7 @@ export const FED_OVERVIEW: BankOverview = {
 const LEVEL: InstrumentUnit = { ...RATE, most: 4 }
 export const FED_CHANGES: EventRow[] = POLICY_MIDDLE.flatMap(({ date, value }, index) => {
   const before = POLICY_MIDDLE[index - 1]
-  return !before || before.value === value ? [] : [{ key: date, date, kind: 'rate_change' as const, due: false, clock: null, since: false, name: value > before.value ? 'Raised' : 'Lowered', href: null, note: null, figure: { text: formatInstrumentValue(value, LEVEL), small: `from ${formatInstrumentValue(before.value, LEVEL)}` } }]
+  return !before || before.value === value ? [] : [{ key: date, date, kind: 'rate_change' as const, due: false, clock: null, since: false, name: value > before.value ? 'Raised' : 'Cut', href: null, note: null, figure: { text: formatInstrumentValue(value, LEVEL), small: `from ${formatInstrumentValue(before.value, LEVEL)}` } }]
 }).reverse()
 
 export const FED_PATH: BankPath = {
