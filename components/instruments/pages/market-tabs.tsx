@@ -14,7 +14,7 @@ import { moneyWords } from '@/lib/instruments/money-words'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Market.module.css'
 
-/** The first chapter of an index, a coin or company credit. The blocks of each kind are in a file of their own, so a page loads what it draws. */
+/** The first chapter of an index, a coin, a commodity or company credit. The blocks of each kind are in a file of their own, so a page loads what it draws. */
 export function StudyChapter({ name, page, label, study, range, money, waiting, bare }: Omit<BlockAt, 'first'> & { label: string; /** Known to have no readings, so its place is only the chart's. */ bare?: boolean; study: StudyAnswer; range: string; money?: string; waiting?: ReactNode }) {
   const around = (inside: ReactNode) => <ResearchChapter id="study" label={label}><div className={styles.study} data-bare={bare || undefined}>{inside}</div></ResearchChapter>
   return (
@@ -24,7 +24,7 @@ export function StudyChapter({ name, page, label, study, range, money, waiting, 
         : around(
           <InstrumentPanel minHeight="20rem">
             {missing === 'no_rate' && money
-              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="coin_in_dollars">{copy.primary}</Link>} />
+              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</Link>} />
               : <MissingValue variant="label" subject={label} reason="Not published" />}
           </InstrumentPanel>,
         ))}

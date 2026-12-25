@@ -1,4 +1,4 @@
-import type { PageView, ViewParam } from '../view-params'
+import type { PageView, PageViews, ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -10,8 +10,8 @@ import type { InstrumentKind } from './kinds'
 /** How a number is written. Changes of yields and rates of inflation are `points`, never `percent`. */
 /** `sent`: the points of a line come rounded to this many digits that count, and none past them is written. */
 export type InstrumentUnit =
-  /** The currency's own decimals, or as many as a low price needs. */
-  | { kind: 'money'; currency: string; decimals?: number; sent?: number }
+  /** The currency's own decimals, or as many as a low price needs. `cents`: the number is of hundredths of it, as grain is quoted: 445.75¢. */
+  | { kind: 'money'; currency: string; decimals?: number; cents?: true; sent?: number }
   /** A large amount: $1.2T. */
   | { kind: 'money-compact'; currency: string }
   /** An exchange rate, four decimals, two from 50 up or as many as a low one needs, with the currency it is quoted in: 1.0690 USD. */
@@ -29,9 +29,10 @@ export type InstrumentDate = string
 
 /**
  * What a change of a price counts. A holder's return is never shown beside a price's without both being named;
- * a price turned into the reader's money says which: `price, in euros`.
+ * a price turned into the reader's money says which: `price, in euros`. The price of a commodity is of its front
+ * contract or the average of a month, and nobody who holds a contract earns its change. One of a single contract names its month: `Feb 2027 contract`.
  */
-export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'without dividends' | 'with payouts' | 'with payouts as cash' | `with payouts, in ${string}` | 'with interest'
+export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'without dividends' | 'with payouts' | 'with payouts as cash' | `with payouts, in ${string}` | 'with interest' | `${string} contract` | 'average of the month'
 
 export type InstrumentChange = {
   value: number
@@ -95,11 +96,11 @@ export type InstrumentIdentity = {
    */
   views?: readonly InstrumentView[]
   /**
-   * The choice whose figures come with the tab: the tab tells the band what they are (`BandSays`), and
+   * The choice, or the choices, whose figures come with the tab: the tab tells the band what they are (`BandSays`), and
    * the band has no value until it does. `value` and `change` are those of the default. `'tab'`: the tab
    * tells it with no choice to follow, when the figures came too late for the band.
    */
-  follows?: PageView | 'tab'
+  follows?: PageView | PageViews | 'tab'
   /** The default's figures came too late for the band: it keeps their place. Without it, no value means there is none. */
   late?: boolean
 }

@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
@@ -23,6 +24,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
@@ -50,11 +52,14 @@ function load(file) {
 }
 
 const read = load('lib/instruments/rates-reader.ts')
+const positions = load('lib/instruments/positions-reader.ts')
 const { BeingBuiltTab } = load('components/instruments/BeingBuiltPage.tsx')
 const { BEING_BUILT } = load('lib/instruments/being-built.ts')
 const curves = load('components/instruments/pages/yields.tsx').default, banks = load('components/instruments/pages/central-bank.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentRatesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+/** The positions the stub backend has of an instrument, or that it has none. */
+const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
@@ -63,6 +68,7 @@ const VALUES = '/v1/instruments/values'
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
+    positions: held,
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -119,12 +125,12 @@ test('a name that is no chapter or block of the tab is a mistake, never a block 
 test('the overview of a government has its figures, and only what no source gives still waits', async () => {
   const { html, content } = await curve('qa-land', 'overview'), text = textOf(html)
   assert.deepEqual(waiting(html), ['10-year, by country', 'Events', '-', 'Closest'])
-  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Related government bonds'])
+  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
   assert.equal(content.mark, undefined)
   assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
   assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope and Gap to the euro area /)
   assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
-  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Changes are worked out from the published yields\./)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
 })
@@ -134,6 +140,9 @@ test('the maturity of the address holds in every block, and another one is no ma
   assert.deepEqual(headings(html).filter((title) => /year/.test(title)), ['30-year yield', '30-year yield, daily change'])
   assert.match(textOf(html), new RegExp(`${yieldOn('yields:qa-land', '30y', '2026-12-22').toFixed(2)}% Dec 22, 2026`))
   assert.ok(headings((await curve('qa-land', 'overview', 'maturity=8y')).html).includes('10-year yield'))
+  // Futures are of some maturities: the page has those of its own, or none.
+  assert.ok(headings(html).includes('Futures positions'))
+  assert.ok(!headings((await curve('qa-land', 'overview', 'maturity=5y')).html).includes('Futures positions'))
 })
 
 test('a curve without bonds that follow prices, and whose yields are no interest, keeps those blocks waiting', async () => {

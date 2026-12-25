@@ -9,7 +9,7 @@ import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrum
 import { identityView } from '@/lib/instruments/identity-view'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import type { InstrumentChange, InstrumentIdentity } from '@/lib/instruments/view'
-import { viewDefault, viewValue } from '@/lib/view-params'
+import { viewOption, type PageViews } from '@/lib/view-params'
 import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
@@ -26,8 +26,8 @@ const Room = ({ className, like, usual }: { className?: string; like: number | n
 
 /** What the tab says of the option in the address. Until it does, only the default's figures are known, and nothing of them is written for another. An option whose figures did not come has no place for them, and says only what kind the page is. */
 function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; follows: NonNullable<InstrumentIdentity['follows']>; draw: (said: Said) => ReactNode }) {
-  const params = useViewParams(), option = follows === 'tab' ? null : viewValue(follows, params?.get(follows.param)), said = useTabSaid()
-  const told = said?.option === option ? said : null, own = follows === 'tab' || option === viewDefault(follows)
+  const params = useViewParams(), said = useTabSaid(), views = follows === 'tab' ? null : [follows].flat() as PageViews, option = views && viewOption(views, (param) => params?.get(param))
+  const told = said?.option === option ? said : null, own = !views || option === viewOption(views, () => null)
   if (told) return draw(told.figures ?? (own ? identity : { value: null, change: null, line: INSTRUMENT_KINDS[identity.kind].label }))
   return draw(own ? known(identity) : { value: null, change: null, line: null, awaited: true })
 }
