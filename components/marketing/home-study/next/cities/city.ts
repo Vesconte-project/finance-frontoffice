@@ -52,6 +52,11 @@ export type City = {
   words?: 'left'
   /** The company whose amount stands under the title, and the way of its line there from its name. */
   number: { symbol: string; way: Readonly<Record<'desk' | 'phone', readonly Turn[]>> }
+  /**
+   * For a page where the gold of the names, their profits, must not be read into the number, which is sales: the number has the
+   * colour of the text, the sentence names the map, and a name that waits for its page stands a step behind those that open.
+   */
+  plain?: true
   desk: readonly Place[]
   phone: readonly Place[]
 }

@@ -1,0 +1,21 @@
+/*
+ * The page's one left edge: where the first screen's title begins, every title, box, map's words, caption and search does
+ * too. 24px from the screen, 20 on a phone; 1352 wide at most, and past a 1920 screen it grows with it, as the drawings do.
+ * The section they stand in is a size container (`container-type: inline-size`).
+ */
+.edge {
+  --margin: 24px;
+  --column: max(min(1352px, 100cqw - 2 * var(--margin)), 100cqw * 1352 / 1920);
+  --left: calc(50cqw - var(--column) / 2);
+}
+
+/* A block that takes the whole of it. */
+.column {
+  composes: edge;
+  width: var(--column);
+  margin-inline: auto;
+}
+
+@media (max-width: 767px) {
+  .edge { --margin: 20px; }
+}

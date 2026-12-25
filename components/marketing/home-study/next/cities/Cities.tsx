@@ -36,7 +36,7 @@ type Stop = { id: CityId; name: string; sky?: Sky; source: ReactNode }
  * One city, and the way to the others. Only the first comes with the page: the names of another and its pictures are
  * fetched when the reader reaches for it, and it comes over the last when they are there.
  */
-export default function Cities({ first, stops, at, hour }: { first: City; stops: readonly Stop[]; at: number; hour?: boolean }) {
+export default function Cities({ first, stops, at, hour, walks }: { first: City; stops: readonly Stop[]; at: number; hour?: boolean; walks?: boolean }) {
   const { reducedMotion } = useScrollRuntime()
   const sea = useRef<HTMLDivElement>(null)
   const asked = useRef(first.id)
@@ -105,7 +105,7 @@ export default function Cities({ first, stops, at, hour }: { first: City; stops:
   return (
     // The names that run along a picture all stand in its lower half: they wait until that is in view.
     <Play className={styles.section} aria-labelledby={id} data-theme-preview={skyOf(city.id)} start={first.along === 'x' ? 0.4 : 0.8} lasts={LASTS}>
-      <div ref={sea} className={styles.sea} data-row={row ? '' : undefined}>
+      <div ref={sea} className={styles.sea} data-row={row ? '' : undefined} data-plain={city.plain ? '' : undefined}>
         {before ? <Plate key={before.id} city={before.id} sky={skyOf(before.id)} /> : null}
         <Plate key={city.id} city={city.id} sky={skyOf(city.id)} className={styles.over} />
         <Words key={`words-${city.id}`} city={city} at={at} id={id} hour={hour} />
@@ -116,8 +116,8 @@ export default function Cities({ first, stops, at, hour }: { first: City; stops:
             ))}
           </div>
         ) : null}
-        <Names key={`desk-${city.id}`} city={city} cut="desk" />
-        <Names key={`phone-${city.id}`} city={city} cut="phone" />
+        <Names key={`desk-${city.id}`} city={city} cut="desk" walks={walks} />
+        <Names key={`phone-${city.id}`} city={city} cut="phone" walks={walks} />
         <Line key={`line-${city.id}`} city={city} />
       </div>
       {/* The captions share one place, as high as the longest of them, so the page keeps its height. */}

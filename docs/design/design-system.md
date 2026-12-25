@@ -28,6 +28,7 @@ The reader chooses System, Light or Dark (founder, 2026-12-22). System is the de
 - **Drawings.** A canvas that reads its colours once repaints through `onThemeChange` (`lib/theme-store.ts`). A component that colours in the render asks `useThemeInForce` (`components/theme/useThemeChoice.ts`).
 - **The change.** The whole page fades once, in 200 ms, with the page's own colour transitions off. Reduced motion changes it at once.
 - **Where the control goes.** On the account page and, in its compact form, in the footer, which also reaches readers who are signed out. The footer leaves it out on the homepage and on the account page, and is no taller for having it: on a phone the control shares the logo's line. It is not in the header or its menus: a menu row is a destination. Use `ThemeControl`; to draw the choice another way, use `useThemeChoice`, and `data-theme-preview="light"` or `"dark"` on an element to show that palette inside it.
+- **One theme on the whole page.** Every picture, map, chart and product window follows the reader's theme. A dark page holds no light map and a light page no dark one, whatever the hour in the place drawn (FV-143).
 - **Paper and forced colours.** Printing always takes the light theme. Under the reader's own forced palette the choice is kept but not applied, so marks and logo match the palette.
 
 ### Reading layers
@@ -201,6 +202,7 @@ Budgets, approved by the founder on 2026-11-30 as starting values to tune after 
 - Page title: 4 words or fewer. No lede or intro paragraph under it by default. The budget is for titles we write: a heading that shows the reader's own words, such as a saved question, keeps them as written.
 - Titles, tabs and labels are the plain name of the thing drawn, as in an index ("Yield curve", "Holdings"), never a question, a teaser or a story (FV-102). `tests/instrument-titles.test.ts` holds it on the instrument pages.
 - A page never tells how it works: what rotates and how often, why this one is shown now, how many we cover, how a drawing was made. It simply changes. A sentence, title or label stays only if a reader who wants to look up a company would miss it (FV-138). Sources a licence asks for stay in one short line, and the rest goes to a page of sources.
+- A feature is shown by its own boxes at work, not by a sentence set large (FV-142). The picture beside it comes from what the feature does: a model is drawn from machine learning, never with a borrowed building, machine or landscape (FV-145).
 - Sentences: 20 words or fewer. Running prose: 40 words or fewer per screen.
 - Buttons: 1–3 words, a verb that says what happens.
 - PromptPanel: status label 1–2 words; title 2–6 words, no final punctuation; at most one sentence of 14 words or fewer; one verb button plus at most one secondary; note 5 words or fewer.

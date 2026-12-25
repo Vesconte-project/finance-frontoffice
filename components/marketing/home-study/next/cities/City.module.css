@@ -462,6 +462,46 @@
   .title h2 { font-size: min(36px, 9.4cqw); }
 }
 
+/* ---- `plain` (city.ts): the gold is the names' alone ---- */
+
+.sea[data-plain] {
+  & .number strong { color: var(--text); }
+  & .company[data-waits]:not([data-great], [data-touched], :hover, :focus-visible) .name { fill: var(--text-muted); }
+  & .company[data-waits][data-great] .name { font-weight: 400; }
+  /* The corners are whole: a part goes on to the outer side of the next, and no edge of one cuts another. */
+  & :is(.way i, .arrives) { box-shadow: none; }
+  & .way i:not(:last-child) { width: calc(hypot(var(--x2) - var(--x1), var(--y2) - var(--y1)) + 1px); }
+  & .arrives { width: calc(var(--x1) - var(--side) - 100% - 9px); }
+}
+
+@media screen and (max-width: 1023px) {
+  .sea[data-plain] {
+    & .reading, & .number > span { font-size: 16px; }
+    & :is(.way i, .arrives) { border-top-width: 2px; }
+  }
+}
+
+/* The sentence takes two lines, so that the line has its way down beside it. */
+@media screen and (max-width: 767px) {
+  .sea[data-plain] {
+    --big: min(56px, 14.36cqw);
+
+    & .reading { font-size: min(15px, 3.85cqw); }
+    & .reading:not(:has(.says)) { max-width: 13em; }
+    & .number > span { font-size: 15px; }
+    & :is(.way i, .arrives) { border-top-width: 1.5px; }
+  }
+}
+
+/* The narrowest phones: the drawing is so small that its words must be larger on it, with the line under those that open a page. */
+@media screen and (max-width: 359px) {
+  .sea[data-plain] {
+    & .name { font-size: 14.7px; }
+    & .leads { transform: scaleX(1.13); transform-box: fill-box; transform-origin: 0 50%; }
+    & .company:has([text-anchor='end']) .leads { transform-origin: 100% 50%; }
+  }
+}
+
 /*
  * ---- On paper ----
  * Always the wide drawing, whole across the sheet: a wide screen has its files already, and the names are placed on them.

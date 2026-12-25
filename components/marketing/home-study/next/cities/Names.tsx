@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent } from 'react'
 import type { City, Place } from './city'
 import styles from './City.module.css'
 
@@ -16,20 +17,41 @@ const CUTS = {
   phone: { viewBox: '0 0 390 700', row: 27, square: 4.6, under: 7.5 },
 }
 
+const STEPS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -Infinity, End: Infinity }
+
+/** False in what the server sends: without scripts no arrow would lead to a name, and each has to be a stop of its own. */
+const useScripts = () => useSyncExternalStore(() => () => undefined, () => true, () => false)
+
 /**
  * The companies of one city: a square on each office, and a line from it to the name. A name leads to the company's page.
  * One that waits for its page can be rested on like the others, and is a mark on the map, not a link. A name that leads
  * somewhere has the thin line of the site's links under it: always in a city where some do not (`data-mixed`), and elsewhere
  * while the reader rests on it.
+ * `walks`: the map is one stop of the Tab key, at first at the company whose amount is shown; the arrows go from name to name.
  */
-export default function Names({ city, cut }: { city: City; cut: keyof typeof CUTS }) {
+export default function Names({ city, cut, walks = false }: { city: City; cut: keyof typeof CUTS; walks?: boolean }) {
   const { viewBox, row, square, under } = CUTS[cut]
   const names = city[cut]
   const at = comesAt(names, city.along)
   const comes = (name: Place) => ({ '--at': `${at(name)}ms` }) as React.CSSProperties
+  const scripts = useScripts()
+  const [stop, setStop] = useState(city.number.symbol)
+  const tab = (symbol: string) => (walks && scripts ? { 'data-stop': symbol, tabIndex: symbol === stop ? 0 : -1 } : undefined)
+  const rest = ({ target }: FocusEvent<SVGSVGElement>) => {
+    const symbol = target.getAttribute('data-stop')
+    if (symbol) setStop(symbol)
+  }
+  const walk = (event: KeyboardEvent<SVGSVGElement>) => {
+    const by = STEPS[event.key]
+    const stops = [...event.currentTarget.querySelectorAll<SVGElement>('[data-stop]')]
+    const from = stops.findIndex((name) => name === document.activeElement)
+    if (!by || from < 0 || event.altKey || event.ctrlKey || event.metaKey) return
+    event.preventDefault()
+    stops[Math.min(Math.max(from + by, 0), stops.length - 1)].focus()
+  }
   const path = ({ tie }: Place) => `M${tie.map((point) => point.join(' ')).join('L')}`
   return (
-    <svg className={`${styles.names} ${styles[cut]}`} data-city={city.id} data-mixed={names.some(({ waits }) => waits) ? '' : undefined} viewBox={viewBox} fill="none" role="group" aria-label={`Map of ${city.name}, each company’s name tied to its head office`}>
+    <svg className={`${styles.names} ${styles[cut]}`} data-city={city.id} data-mixed={names.some(({ waits }) => waits) ? '' : undefined} viewBox={viewBox} fill="none" role="group" aria-label={`Map of ${city.name}, each company’s name tied to its head office`} onFocus={walks ? rest : undefined} onKeyDown={walks ? walk : undefined}>
       {/* Under every line, so that none cuts another. */}
       <g aria-hidden="true">
         {names.map((name) => <path key={name.symbol} className={styles.cut} data-great={name.great ? '' : undefined} pathLength="1" d={path(name)} style={comes(name)} />)}
@@ -51,8 +73,8 @@ export default function Names({ city, cut }: { city: City; cut: keyof typeof CUT
           ),
         }
         return waits
-          ? <g key={symbol} {...mark} role="img" tabIndex={0} aria-label={line} data-waits="" />
-          : <Link key={symbol} {...mark} href={`/stocks/${symbol}`} prefetch={false} aria-label={line} />
+          ? <g key={symbol} {...mark} role="img" tabIndex={0} {...tab(symbol)} aria-label={line} data-waits="" />
+          : <Link key={symbol} {...mark} href={`/stocks/${symbol}`} prefetch={false} {...tab(symbol)} aria-label={line} />
       })}
     </svg>
   )

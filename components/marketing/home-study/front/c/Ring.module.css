@@ -3,9 +3,12 @@
  * is a little larger than on its plate (--scale) and stands to the right (--aside), as far as the plate reaches.
  */
 .section {
-  /* The words stand on the relief: their edge has its tone, not the page's. */
+  /* The words stand on the relief: what is between them and it has its tone, not the page's. */
   --lit: #DFE6F1;
   --edge: 3px 0 var(--lit), -3px 0 var(--lit), 0 3px var(--lit), 0 -3px var(--lit), 2px 2px var(--lit), -2px 2px var(--lit), 2px -2px var(--lit), -2px -2px var(--lit);
+  /* On paper an edge would show as a cut-out: there the drawing itself is fainter under the title, and the letters stand free. */
+  --title-edge: none;
+  --calm: 0.82;
   position: relative;
   container-type: inline-size;
   overflow: hidden;
@@ -14,10 +17,9 @@
   color: var(--text);
 }
 
-.section > * {
+.section > .board {
   --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
   --d: max(0.8px, calc(100cqw / 1920), min(var(--u), calc((100svh - 44px) / 856)));
-  --column: calc(1352 * var(--u));
   --scale: 1.051;
   --plate: calc(1920 * var(--d) * var(--scale));
   --unit: calc(var(--d) * var(--scale));
@@ -25,17 +27,26 @@
   --aside: min(196 * var(--d), var(--plate) / 2 - 50cqw);
   --x: calc(50cqw + var(--aside));
   --y: calc(391 * var(--d));
+  --window: 372px;
+  /* From the top of the window to the middle of its amount, where the line comes in. */
+  --down: 199px;
 }
 
-.board { position: relative; height: calc(856 * var(--d)); overflow: hidden; }
+.board {
+  composes: edge from './edge.module.css';
+  position: relative;
+  height: calc(856 * var(--d));
+  overflow: hidden;
+}
 
 /* ---- The place ---- */
 
-.ground { position: absolute; top: 0; left: 0; }
+.picture { position: absolute; inset: 0; }
+.ground { position: absolute; inset: 0; overflow: hidden; }
 .north, .south { position: absolute; left: calc(var(--x) - var(--plate) / 2); width: var(--plate); max-width: none; }
 .north { top: calc(var(--y) - 372 * var(--unit)); height: calc(372 * var(--unit)); }
 .south { top: var(--y); height: calc(484 * var(--unit)); }
-.hand, .narrow { display: none; }
+.hand, .tall, .phone { display: none; }
 
 /* ---- What was kept, in the light. The mask begins where the costs do, and they go out of it one after the other ---- */
 
@@ -59,7 +70,7 @@
 .ticks line { stroke: var(--text-muted); stroke-width: 1; opacity: 0.75; }
 .ticks line[data-kept] { stroke: var(--accent); stroke-width: 1.6; opacity: 1; }
 .part line { stroke: var(--text); stroke-width: 1.5; }
-.last { stroke: var(--accent); stroke-width: 1.5; }
+.part[data-kept] line { stroke: var(--accent); }
 
 .part text {
   fill: var(--text);
@@ -72,78 +83,94 @@
 }
 
 .much { font-family: var(--font-display); font-size: 27px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.02em; }
+.part[data-kept] .much { fill: var(--accent); }
 
-/* ---- The company's own card ---- */
+/* ---- The words, and the company's own page in a window ---- */
 
-.words {
+.board h2 {
   position: absolute;
-  top: 0;
-  left: calc(50% - var(--column) / 2);
-  width: var(--card, 372px);
-}
-
-.words h2 {
+  z-index: 1;
+  top: calc(56 * var(--d));
+  left: var(--left);
   margin: 0;
-  padding-top: calc(56 * var(--d));
   font-family: var(--font-display);
   font-size: max(46 * var(--u), 36px);
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.1;
   white-space: nowrap;
-  text-shadow: var(--edge);
+  text-shadow: var(--title-edge);
 }
 
-.company { position: absolute; bottom: calc(100% + 14px); left: 0; margin: 0; }
-
-.card {
+.ground::after {
   position: absolute;
-  /* The line goes to the amount. */
-  top: calc(var(--y) - 89px);
-  left: 0;
-  width: var(--card, 372px);
-  padding: 18px 20px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
+  top: calc(-60 * var(--d));
+  left: calc(var(--left) - 130px);
+  width: calc(max(46 * var(--u), 36px) * 12 + 260px);
+  height: calc(280 * var(--d));
+  background: var(--lit);
+  opacity: var(--calm);
+  mask: radial-gradient(closest-side, #000 52%, transparent);
+  content: '';
 }
 
-.company {
-  top: calc(var(--y) - 89px - 40px);
-  bottom: auto;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  font-size: 17px;
-  line-height: 28px;
-  text-shadow: var(--edge);
-}
-
-.company a { padding-block: 2px; color: inherit; font-weight: 500; text-decoration: underline 1px var(--line-strong); text-underline-offset: 4px; }
-.company a:hover { text-decoration-color: var(--accent); }
-.company a:focus-visible, .years button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.company span { color: var(--text); font-family: var(--font-mono); font-size: 14px; }
+.words { position: absolute; top: calc(var(--y) - var(--down)); left: var(--left); width: var(--window); }
 
 .lead {
   position: absolute;
-  top: 88px;
+  top: calc(var(--down) - 1px);
   left: 100%;
-  width: calc(var(--x) - (50cqw - var(--column) / 2) - var(--card, 372px) - 333 * var(--ring) - 8px);
+  width: calc(var(--x) - var(--left) - var(--window) - 345 * var(--ring));
   height: 2px;
   background: var(--accent);
   transform-origin: right;
 }
 
-.cardHead { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
-.cardHead h3 { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 500; line-height: 24px; }
-.cardHead span { color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; }
+.window {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+}
 
-.amount { margin: 14px 0 2px; font-family: var(--font-display); font-size: 34px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.01em; line-height: 42px; }
-.means, .facts { margin: 0; color: var(--text-muted); font-size: 14px; line-height: 21px; }
-.facts { margin-top: 8px; color: var(--text); }
-.facts span { white-space: nowrap; }
+.bar {
+  display: grid;
+  grid-template-columns: minmax(58px, 1fr) minmax(0, auto) minmax(14px, 1fr);
+  align-items: center;
+  height: 34px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
 
-.years { display: flex; height: 158px; margin-top: 6px; }
+.dots { display: flex; gap: 6px; padding-left: 14px; }
+.dots i { width: 8px; height: 8px; border: 1px solid var(--line-strong); border-radius: 50%; }
+.address { color: var(--text-muted); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.address b { color: var(--text); font-weight: 400; }
+
+/* As the head of the company's page has them: its point of the network, its name and its symbol. */
+.company { display: flex; gap: 10px; align-items: center; height: 46px; padding: 6px 20px 0; }
+.company i { width: 16px; height: 16px; border: 2px solid var(--accent); border-radius: 50%; }
+.company h3 { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 500; line-height: 28px; }
+.company span { padding: 1px 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); font-family: var(--font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; line-height: 18px; }
+
+.tabs { display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.tabs a { position: relative; color: var(--text-muted); font-size: 12px; font-weight: 500; line-height: 36px; white-space: nowrap; }
+.tabs a:hover, .tabs a[data-open] { color: var(--text); }
+.tabs a[data-open]::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--accent); content: ''; }
+.tabs a:nth-child(n + 5) { display: none; }
+.tabs a:focus-visible, .years button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 3px; }
+
+.page { padding: 13px 20px 12px; }
+.head { display: flex; align-items: baseline; justify-content: space-between; }
+.head h4 { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 500; line-height: 24px; }
+.head span { color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; }
+
+.amount { margin: 24px 0 4px; font-family: var(--font-display); font-size: 36px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.015em; line-height: 40px; }
+.means, .facts { margin: 0; font-size: 14px; line-height: 21px; }
+.means { color: var(--text-muted); }
+.facts { margin-top: 3px; }
+
+.years { --pale: color-mix(in srgb, var(--accent) 42%, var(--surface)); display: flex; height: 148px; margin-top: 12px; touch-action: pan-y; }
 
 .years button {
   position: relative;
@@ -151,55 +178,61 @@
   min-width: 0;
   padding: 0;
   border: 0;
-  border-radius: 3px;
   background: none;
   color: var(--text-muted);
   cursor: pointer;
 }
 
+.years button[data-early] { display: none; }
+
 .years i {
   position: absolute;
-  right: 2px;
+  right: 3px;
   bottom: 24px;
-  left: 2px;
-  height: calc(124px * var(--tall));
+  left: 3px;
+  height: calc((100% - 26px) * var(--tall));
   min-height: 2px;
   border-radius: 2px 2px 0 0;
-  background: color-mix(in srgb, var(--accent) 42%, var(--surface));
-  transform-origin: bottom;
+  background: var(--pale);
   transition: background-color 160ms;
 }
 
 .years button::after { position: absolute; right: 0; bottom: 23px; left: 0; border-bottom: 1px solid var(--line-strong); content: ''; }
-.years button[aria-checked='true'] i { background: var(--accent); }
+.years button[data-shown] i { background: var(--accent); }
 .years span { position: absolute; bottom: 0; left: 50%; font: 12px/18px var(--font-mono), monospace; transform: translateX(-50%); }
-.years button[aria-checked='true'] span { color: var(--text); }
+.years button:is([data-shown], [aria-checked='true']) span { color: var(--text); }
 
-.open { position: absolute; top: calc(var(--y) + 271px); left: 0; background: var(--bg); }
+.open { margin-top: 16px; background: var(--bg); }
 
 @container (min-width: 1700px) {
-  .board { --scale: 1.09; --card: 344px; }
+  .section > .board { --scale: 1.09; --window: 344px; }
+}
+
+/* There the ring stands so near that the title takes two lines. */
+@container (min-width: 1820px) {
+  .board h2 span { display: block; }
 }
 
 @media screen and (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light']):not(.light)) .section { --lit: var(--bg); }
+  :global(:root:not([data-theme='light']):not(.light)) .section { --lit: var(--bg); --title-edge: var(--edge); --calm: 0; }
 }
 
 @media screen {
-  :global(:root:is([data-theme='dark'], .dark)) .section { --lit: var(--bg); }
+  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --lit: var(--bg); --title-edge: var(--edge); --calm: 0; }
 }
 
-/* ---- The motion: a whole year of sales is in the light; the costs go out of it in their order; the line brings what is left to its card ---- */
+/*
+ * ---- The motion: a whole year of sales is in the light; the costs go out of it in their order; the line brings what is left
+ * to the window. That is whole from the beginning: only the bar of the year turns gold when the line is there ----
+ */
 
 @media screen and (prefers-reduced-motion: no-preference) {
   .section[data-play] .lit { animation: costs 1900ms linear 250ms both; }
   .section[data-play] .veil { animation: veil 1900ms linear 250ms both; }
   .section[data-play] .part { animation: appear 200ms linear calc(700ms + var(--order) * 480ms) both; }
-  .section[data-play] :is(.ticks, .last) { animation: appear 300ms linear 250ms both; }
-  .section[data-play] .lead { animation: run 240ms linear 1950ms both; }
-  .section[data-play] :is(.card, .company) { animation: appear 220ms ease-out 2150ms both; }
-  .section[data-play] .open { animation: appear 220ms ease-out 3000ms both; }
-  .section[data-play] .years i { animation: rise 420ms ease-out calc(2300ms + var(--order) * 24ms) both; }
+  .section[data-play] .ticks { animation: appear 300ms linear 250ms both; }
+  .section[data-play] .lead { animation: run 240ms linear 2000ms both; }
+  .section[data-play] .years button:last-child i { animation: gild 420ms ease-out 2240ms both; }
   .section[data-play='wait'] *, .section[data-play='wait'] *::before, .section[data-play='wait'] *::after { animation-play-state: paused !important; }
 }
 
@@ -212,53 +245,141 @@
 @keyframes veil { from { opacity: 0; } }
 @keyframes appear { from { opacity: 0; } }
 @keyframes run { from { transform: scaleX(0); } }
-@keyframes rise { from { transform: scaleY(0); } }
+@keyframes gild { from { background: var(--pale); } }
+@keyframes fall { from { transform: scaleY(0); } }
 
-/* ---- Narrow: the ring across the screen with its words in the court, and the card under it. The line goes down the column's edge into the card's own ---- */
+/*
+ * ---- Upright, and phones: the picture from edge to edge, and under it the window over the whole column. The line comes down
+ * from the ring, through the window's bar between two of its dots, to the point of the company's name ----
+ */
 
 @container (max-width: 1159px) {
-  .board {
+  .section > .board {
+    /* The plate of a wide screen, drawn so that the ring ends at the column's right edge. */
+    --unit: calc(100cqw / 1306);
+    --plate: calc(1920 * var(--unit));
+    --ring: var(--unit);
+    --x: calc(100cqw - var(--margin) - 355 * var(--unit));
+    --y: calc(372 * var(--unit));
+    --high: calc(840 * var(--unit));
+    --gap: 28px;
+    /* The middle of the name's point, from the window's edge; and how far under the ring's own middle the line begins. */
+    --point: 29px;
+    --below: 0px;
+    height: auto;
+  }
+
+  .picture { position: relative; inset: auto; height: var(--high); border-bottom: 1px solid var(--line); }
+  .wide { display: none; }
+  .tall { display: block; }
+
+  .part text { font-size: 21px; stroke-width: 8px; }
+  .much { font-size: 36px; }
+  .part line { stroke-width: 2; }
+  .ticks line { stroke-width: 1.3; }
+  .ticks line[data-kept] { stroke-width: 2; }
+
+  .board h2 { top: 48px; font-size: max(46 * var(--u), 40px); }
+  .board h2 span { display: block; }
+
+  .words { position: relative; top: auto; left: auto; width: var(--column); margin: 0 auto; padding: var(--gap) 0 32px; }
+  .words::before, .words::after { position: absolute; top: calc(var(--y) + var(--below) - var(--high) - 1px); left: calc(var(--point) - 1px); z-index: 1; background: var(--accent); content: ''; }
+  .words::before { width: 2px; height: calc(var(--high) - var(--y) - var(--below) + var(--gap) + 54px); }
+  .words::after { width: max(0px, var(--x) - var(--margin) - var(--point) + 1px - 355 * var(--ring)); height: 2px; }
+  .lead { display: none; }
+
+  .dots { padding-left: calc(var(--point) - 12px); }
+  .tabs { gap: min(27px, calc((100cqw - 794px) / 10)); }
+  .tabs a:nth-child(n + 5) { display: block; }
+  .tabs a { line-height: 40px; }
+  .page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 0 40px; padding: 20px; }
+  .amount { margin-top: 28px; font-size: 44px; line-height: 48px; }
+  .means, .facts { font-size: 15px; line-height: 23px; }
+  .years { height: 184px; margin-top: 0; }
+  .years button[data-early] { display: block; }
+
+  .section[data-play] .words::before { transform-origin: top; animation: fall 260ms linear 2050ms both; }
+  .section[data-play] .words::after { transform-origin: right; animation: run 180ms linear 1900ms both; }
+}
+
+/* A phone that asks for the wide page shows it 980 across, at less than half its size: the small words are larger, and the tabs fewer. */
+@container (max-width: 1023px) {
+  .address, .head span, .company span { font-size: 14px; }
+  .tabs { gap: min(26px, calc((100cqw - 716px) / 7)); }
+  .tabs a { font-size: 15px; line-height: 44px; }
+  .tabs a:nth-child(n + 9) { display: none; }
+  .means, .facts { font-size: 16px; line-height: 24px; }
+  .years span { font-size: 14px; }
+}
+
+/* Not every year fits beside the words. */
+@container (max-width: 959px) {
+  .tabs a:nth-child(n + 8), .years button[data-early] { display: none; }
+}
+
+/* ---- Phones: the title first, then the ring across the screen, and the window ---- */
+
+@container (max-width: 767px) {
+  .section > .board {
     --unit: max(min(100cqw / 390, 1.5px), 100cqw / 640);
     --plate: calc(640 * var(--unit));
     --ring: calc(var(--unit) * 0.455);
     --x: 50cqw;
     --y: calc(184 * var(--unit));
-    --m: calc(50cqw - 175 * var(--unit));
-    height: auto;
+    --high: calc(398 * var(--unit));
+    --gap: 24px;
+    --point: 25px;
   }
 
-  .ground { position: relative; height: calc(398 * var(--unit)); overflow: hidden; border-bottom: 1px solid var(--line); }
-  .desk, .wide { display: none; }
-  .hand, .narrow { display: block; }
+  .board h2 { position: static; margin: 40px var(--margin) 20px; font-size: 36px; text-shadow: none; }
+  .ground::after { display: none; }
+  .picture { border-top: 1px solid var(--line); }
+  .desk, .tall { display: none; }
+  .hand, .phone { display: block; }
   .north { top: calc(var(--y) - 188 * var(--unit)); height: calc(188 * var(--unit)); }
   .south { height: calc(314 * var(--unit)); }
 
   .part text { font-size: 30px; stroke-width: 12px; }
   .much { font-size: 46px; }
-  .part line, .last { stroke-width: 3; }
+  .part line { stroke-width: 3; }
   .ticks line { stroke-width: 2; }
   .ticks line[data-kept] { stroke-width: 3; }
 
-  .words { position: relative; left: auto; width: auto; margin: 0 var(--m); padding-bottom: 32px; --edge: 0 0 transparent; }
-  .top { position: relative; padding: 24px 0 16px 20px; }
-  .top::before { position: absolute; top: calc(-214 * var(--unit)); bottom: 0; left: 0; width: 2.5px; background: var(--accent); content: ''; }
-  .top::after { position: absolute; top: calc(-214 * var(--unit)); left: 0; width: calc(50cqw - 158 * var(--unit) - var(--m)); height: 2.5px; background: var(--accent); content: ''; }
-  .words h2 { padding-top: 0; font-size: 36px; white-space: normal; text-wrap: balance; }
-  .company { position: static; margin: 6px 0 0; }
-  .card { position: relative; top: 0; width: auto; border-left: 2.5px solid var(--accent); border-radius: 0; }
-  .lead { display: none; }
-  .open { position: static; margin-top: 16px; }
-
-  /* Under the ring there is nothing else to see, so the card is there from the beginning and only its line waits. */
-  .section[data-play] :is(.card, .company, .open) { animation: none; }
-  .section[data-play] .top::before { transform-origin: top; animation: down 260ms linear 2000ms both; }
-  .section[data-play] .top::after { transform-origin: right; animation: run 60ms linear 1950ms both; }
+  .words { padding-bottom: 28px; }
+  .company, .tabs { padding-inline: 16px; }
+  .address, .head span { font-size: 13px; }
+  .company span { font-size: 12px; }
+  .tabs { gap: 18px; }
+  .tabs a { font-size: 12px; line-height: 40px; }
+  .tabs a:nth-child(n + 5) { display: none; }
+  .page { display: block; padding: 14px 16px 12px; }
+  .amount { margin-top: 10px; font-size: 36px; line-height: 40px; }
+  .means, .facts { font-size: 14px; line-height: 21px; }
+  .years { height: 140px; margin-top: 8px; }
+  .years span { font-size: 12px; }
+  .years button[data-early] { display: none; }
 }
 
-@keyframes down { from { transform: scaleY(0); } }
+/* There the ring is over the name's point: the line comes straight down from its edge. */
+@container (max-width: 479px) {
+  .section > .board { --below: calc(103px - 11cqw); }
+  .words::after { display: none; }
+}
 
 @container (max-width: 599px) {
   .north, .south { width: calc(420 * var(--unit)); left: calc(var(--x) - 210 * var(--unit)); }
+}
+
+/* The narrowest phones: the words stay readable, and a bar is still as wide as a finger needs. */
+@container (max-width: 369px) {
+  .part text { font-size: 33px; }
+  .years button:nth-child(-n + 10) { display: none; }
+}
+
+/* On paper: the kept part is cut out, not masked, and the bars are printed as they are. */
+@media print {
+  .section { print-color-adjust: exact; }
+  .lit { mask: none; clip-path: var(--sector); }
 }
 
 /* In the light the roof's own ink is dark: there the costs keep it and the kept part is blue. */

@@ -1,0 +1,131 @@
+/*
+ * The frame is that of one/close: one unit is one pixel from a 1400 screen to a 1920 one, the chart ends at the right edge
+ * of the screen, and the ruled lines go on to the left, under the words. The light is the reader's.
+ */
+.section {
+  position: relative;
+  /* The results of the search open over whatever comes after. */
+  z-index: 1;
+  container-type: inline-size;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.sea {
+  --u: max(min(1px, calc((100cqw - 48px) / 1352)), calc(100cqw / 1920));
+  position: relative;
+  height: calc(856 * var(--u));
+}
+
+.light { display: contents; }
+.dark { display: none; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .light { display: none; }
+  :global(:root:not([data-theme='light']):not(.light)) .dark { display: contents; }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .light, :global(:root.dark) .light { display: none; }
+  :global(:root[data-theme='dark']) .dark, :global(:root.dark) .dark { display: contents; }
+}
+
+/* With the reader's own colours the words take them; the chart keeps its inks, and so its ground. */
+@media (forced-colors: active) {
+  .sea { forced-color-adjust: none; background: var(--bg); }
+  .words { forced-color-adjust: auto; }
+}
+
+@media print {
+  .section { print-color-adjust: exact; }
+}
+
+.lines, .ink {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  height: 100%;
+  pointer-events: none;
+}
+
+.lines { width: 100%; }
+.lines img { position: absolute; right: 0; bottom: 0; width: calc(2000 * var(--u)); max-width: none; height: auto; }
+
+.ink { width: calc(908 * var(--u)); height: calc(856 * var(--u)); }
+.ink.phone { display: none; }
+
+.ink img {
+  position: absolute;
+  top: calc(var(--y) * var(--u));
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--w) * var(--u));
+  max-width: none;
+  height: auto;
+}
+
+/* ---- The words, in open sea ---- */
+
+.words {
+  position: absolute;
+  z-index: 1;
+  top: calc(494 * var(--u));
+  left: var(--left);
+  width: max(392 * var(--u), 316px);
+  transform: translateY(-50%);
+}
+
+.words h2 {
+  max-width: 8em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(46 * var(--u), 36px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-shadow: 3px 0 var(--bg), -3px 0 var(--bg), 0 3px var(--bg), 0 -3px var(--bg), 2px 2px var(--bg), -2px 2px var(--bg), 2px -2px var(--bg), -2px -2px var(--bg);
+}
+
+.search { height: 56px; margin-top: 24px; }
+.search :global(.dock-search__field) { --dock-search-input-height: 56px; }
+
+/* The shared field leaves when the page scrolls, for the header's own. This one is where the page has scrolled to. */
+.search.search :global(.dock-search) {
+  width: 100%;
+  padding: 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---- The motion: the coast is there, and its names are written in along it ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .names { animation: write 160ms linear var(--at) both; }
+  .section[data-play='wait'] .names { animation-play-state: paused; }
+}
+
+@keyframes write { from { opacity: 0; } }
+
+/* ---- Upright: the words above, the chart from edge to edge ---- */
+
+@media (max-width: 959px), (max-width: 1159px) and (orientation: portrait) {
+  .sea { --u: calc(100cqw / 908); height: calc(856 * var(--u) + 240px); }
+  .lines img { width: calc(908 * var(--u)); }
+  .words { top: 56px; width: 392px; transform: none; }
+  .words h2 { font-size: 40px; }
+}
+
+/* ---- Phones: the Atlantic coast only ---- */
+
+@media (max-width: 599px) {
+  .sea { --u: calc(100cqw / 390); height: calc(564 * var(--u) + 214px); }
+  .lines img { right: calc(-85 * var(--u)); width: calc(560 * var(--u)); }
+  .ink { width: calc(390 * var(--u)); height: calc(564 * var(--u)); }
+  .ink.desk { display: none; }
+  .ink.phone { display: block; }
+  .words { top: 40px; width: var(--column); }
+  .words h2 { font-size: 36px; }
+  .search { height: 52px; margin-top: 20px; }
+  .search :global(.dock-search__field) { --dock-search-input-height: 52px; }
+}

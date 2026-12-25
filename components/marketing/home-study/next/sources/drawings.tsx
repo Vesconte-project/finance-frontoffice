@@ -23,7 +23,7 @@ const OF_PLACES: Readonly<Record<PlaceId, readonly ReactNode[]>> = {
   'apple-park': [
     <>Apple Park, Cupertino, California, drawn from a laser survey of April 14, 2020. {surveyed}. It is a drawing from measured heights, not a photograph; the light and the colours are ours.</>,
     <>Streets: {osm}, {odbl}.</>,
-    <>Sales: annual reports, 2009 to 2026. Report: <a href={REPORTS.aapl}>Form&nbsp;10-K, page&nbsp;32</a>, filed November 3, 2026.</>,
+    <>Sales, costs and net income: annual reports, fiscal 2007 to 2026; 2007 to 2009 as restated in 2010. Report: <a href={REPORTS.aapl}>Form&nbsp;10-K, page&nbsp;32</a>, filed November 3, 2026.</>,
   ],
   'tehachapi-loop': [
     <>The Tehachapi Loop, California, drawn from a laser survey of July 2022. {surveyed}.</>,
