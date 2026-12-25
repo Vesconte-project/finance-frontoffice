@@ -1,0 +1,366 @@
+/*
+ * The border at 55% stands level (over the window: upright) in the stream, and is the window's own line between In and Out.
+ * The drawing's own code reads its places from the boxes (.box): the window's edges, where every way ends; the mixed stream
+ * as it comes in, and from where on it parts; the border. `--down: 1` when it runs from the top down.
+ */
+.section {
+  position: relative;
+  container-type: inline-size;
+  overflow: clip;
+  border-top: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+
+  /* What happened: the accent for what beat SPY, a neutral grey for what did not. */
+  --won: #4A74E3;
+  --lost: #83868B;
+  --quiet: 0.2;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light']):not(.light)) .section { --won: #D2A14B; --lost: #8F98A3; --quiet: 0.24; }
+}
+
+@media screen {
+  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --won: #D2A14B; --lost: #8F98A3; --quiet: 0.24; }
+}
+
+.board {
+  --u: max(1px, 100cqw / 1920);
+  --wide: 540px;
+  --top: 132px;
+  --bar: 35px;
+  --title: 44px;
+  --head: 60px;
+  --group: 34px;
+  --row: 44px;
+  --foot: 43px;
+  --pad: 20px;
+  --high: max(836px, 800 * var(--u));
+  --to: calc(var(--left) + var(--wide));
+  --list: calc(var(--bar) + var(--title) + var(--head) + 1px);
+  --tall: calc(var(--list) + 2 * var(--group) + 8 * var(--row) + var(--foot) + 1px);
+  --slide: 460ms cubic-bezier(0.3, 0.75, 0.2, 1);
+  position: relative;
+  height: var(--high);
+  overflow: clip;
+}
+
+.board h2 {
+  position: absolute;
+  z-index: 2;
+  top: 56px;
+  left: var(--left);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: max(46px, 100cqw * 46 / 1920);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- The past, the border, the eight ---- */
+
+.stream {
+  --down: 0;
+  --line: calc(var(--top) + var(--list) + var(--group) + var(--in) * var(--row));
+  position: absolute;
+  top: 0;
+  left: var(--to);
+  width: calc(100cqw - var(--to));
+  height: var(--high);
+}
+
+.stream canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.box { position: absolute; visibility: hidden; pointer-events: none; }
+.box[data-box='line'] { top: var(--line); }
+.box[data-box='ends'] { top: var(--top); left: 0; width: 150px; height: var(--tall); }
+.box[data-box='band'], .box[data-box='before'] { top: 312px; right: 0; width: 40px; height: 412px; }
+.box[data-box='before'] { width: 100px; }
+
+/* What stands there without JavaScript: the same grains, laid beforehand. */
+.still i { position: absolute; inset: 0; mask: var(--grains) 0 0 / 100% 100% no-repeat; }
+.still .won { --grains: url('/front-c-sorted-won-wide.png'); background: var(--won); }
+.still .lost { --grains: url('/front-c-sorted-lost-wide.png'); background: var(--lost); }
+.still .border { --grains: url('/front-c-sorted-line-wide.svg'); background: var(--accent); }
+
+.way { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.way path { fill: none; stroke: var(--bg); stroke-width: 5; stroke-linejoin: round; }
+.way path + path { stroke: var(--text); stroke-width: 2; }
+
+/* `--inside` and `--outside`: how far over or under the border, of the way to the window's edge. */
+.stock { position: absolute; z-index: 1; top: calc(var(--line) - var(--inside) * (var(--line) - var(--top)) + var(--outside) * (var(--top) + var(--tall) - var(--line))); left: calc(98px + var(--place) * 126px); width: 0; height: 0; }
+.stock i { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; margin: -2px; border: 2px solid var(--bg); background: var(--text); box-sizing: content-box; }
+.stock[data-in] i { background: var(--accent); }
+.stock b { position: absolute; top: -8px; right: 7px; padding: 0 3px 0 5px; background: var(--bg); color: var(--text); font-size: 14px; font-weight: 500; line-height: 16px; white-space: nowrap; transition: opacity 200ms; }
+.stock b small { display: none; }
+.stock[data-runs] { z-index: 2; }
+.stock[data-runs] i { scale: 1.4; }
+.stock[data-runs] b { opacity: 0; transition: none; }
+.stock[data-is] { z-index: 3; }
+/* The way of the chosen one runs past the others and in one piece: their names make room for it, and it lies over their squares. */
+.stream[data-chosen] .stock:not([data-is]) { z-index: 0; }
+.stream[data-chosen] .stock:not([data-is]) b { opacity: 0; }
+
+.key { position: absolute; z-index: 1; top: 60px; right: var(--left); margin: 0; color: var(--text-body); font-size: 15px; line-height: 26px; text-align: right; white-space: nowrap; pointer-events: none; }
+.key b { display: block; color: var(--text); font-size: 17px; font-weight: 500; }
+.key i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; background: var(--lost); }
+.key i[data-won] { background: var(--won); }
+.key span + span { margin-left: 14px; }
+
+/* ---- The window ---- */
+
+.window {
+  position: absolute;
+  z-index: 1;
+  top: var(--top);
+  left: var(--left);
+  box-sizing: border-box;
+  width: var(--wide);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; box-sizing: border-box; height: var(--bar); background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar > span { display: flex; gap: 6px; padding-left: 14px; }
+.bar i { width: 8px; height: 8px; border: 1px solid var(--line-strong); border-radius: 50%; }
+.bar p { margin: 0; color: var(--text-muted); font-size: 13px; line-height: 20px; white-space: nowrap; }
+.bar b { color: var(--text); font-weight: 400; }
+
+.window h3 { height: var(--title); margin: 0; padding: 17px var(--pad) 0; font-size: 16px; font-weight: 500; line-height: 24px; }
+
+.head { display: flex; align-items: center; height: var(--head); padding: 0 var(--pad); }
+.head p { margin: 0; color: var(--text-body); font-size: 17px; white-space: nowrap; }
+.head strong { display: inline-block; color: var(--text); font-family: var(--font-display); font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -0.02em; }
+.head em { margin-left: 12px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; font-style: normal; line-height: 22px; }
+.head > div { margin-left: auto; }
+
+.since { position: absolute; top: calc(var(--bar) + 17px); right: var(--pad); margin: 0; color: var(--text-muted); font-size: 13px; line-height: 24px; white-space: nowrap; }
+
+/* In above the line, Out under it. A company that changes goes over it. */
+.list { position: relative; height: calc(2 * var(--group) + 8 * var(--row)); }
+
+.group {
+  position: absolute;
+  top: 0;
+  right: var(--pad);
+  left: var(--pad);
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: var(--group);
+  transition: transform var(--slide);
+}
+
+.group[data-under] { transform: translateY(calc(var(--group) + var(--in) * var(--row) + 1px)); }
+
+.limit { position: absolute; z-index: 3; top: calc(var(--list) - 2px); right: -1px; left: -1px; height: 2px; background: var(--line-strong); transform: translateY(calc(var(--group) + var(--in) * var(--row))); transition: transform var(--slide); }
+.limit::before { position: absolute; inset: 0; background: var(--accent); transform-origin: right; content: ''; }
+
+.list ul { margin: 0; padding: 0; list-style: none; }
+
+.list li {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--row);
+  background: var(--bg);
+  font-size: 15px;
+  /* While it slides, between two pixels, the browser would else draw a seam at its lower edge. */
+  outline: 1px solid transparent;
+  transform: translateY(calc(var(--group) + var(--at) * var(--row) + var(--below) * var(--group)));
+  transition: transform var(--slide), height var(--slide), background-color 240ms, opacity 280ms;
+}
+
+.list button { display: flex; gap: 12px; align-items: center; width: 100%; height: 100%; padding: 0 var(--pad); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.list button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.list li[data-is] { z-index: 1; background: color-mix(in srgb, var(--text-muted) 19%, var(--bg)); }
+
+/* A row that changes sides goes out where it was and comes in where it belongs; it never crosses the others. */
+.list li[data-gone] { opacity: 0; transition: opacity 180ms; pointer-events: none; }
+
+.list li::before { position: absolute; top: 0; right: var(--pad); left: var(--pad); border-top: 1px solid var(--line); content: ''; }
+.list li[data-new] { z-index: 2; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
+.list li[data-new]::before { right: 0; left: 0; }
+.list li[data-new][data-is] { background: color-mix(in srgb, var(--accent) 30%, var(--bg)); }
+.list svg { flex: none; width: 11px; height: 11px; fill: none; stroke: var(--text-muted); stroke-width: 1.4; }
+.list li[data-in] svg { fill: var(--accent); stroke: none; }
+.list b { font-weight: 400; white-space: nowrap; }
+.list b span { font-weight: inherit; }
+.list li[data-in] b { font-weight: 500; }
+.list small { padding: 0 7px; border: 1px solid var(--accent); border-radius: 4px; font-size: 12px; line-height: 19px; white-space: nowrap; }
+.sure { margin-left: auto; color: var(--text-muted); font-family: var(--font-mono); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.list li[data-in] .sure, .list li[data-is] .sure { color: var(--text); }
+
+/* The days, once more under the lists: for a phone alone. */
+.days { display: none; }
+
+.rule { display: flex; gap: 6px 20px; align-items: center; box-sizing: border-box; height: var(--foot); margin: 0; padding: 0 var(--pad); border-top: 1px solid var(--line); color: var(--text-muted); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.rule b { margin-left: 4px; color: var(--text); font-weight: 500; }
+
+a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px); left: var(--left); }
+
+/* ---- The past runs in and the model learns, the eight run after it; the day turns when they arrive ---- */
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .limit::before { animation: along 420ms cubic-bezier(0.2, 0.6, 0.3, 1) 3150ms both; }
+  .section[data-play='run'] .head strong[data-turned] { animation: count 420ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+  .section[data-play='wait'] *, .section[data-play='wait'] *::before { animation-play-state: paused !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group, .limit, .stock b, .list li { transition: none; }
+}
+
+@keyframes along { from { transform: scaleX(0); } }
+@keyframes down { from { transform: scaleY(0); } }
+@keyframes count { from { opacity: 0; transform: translateY(45%); } }
+
+/* ---- Under 1100 the stream falls from the top into the window, and its line parts the window in two: In at the left, Out at the right ---- */
+
+@media (max-width: 1099px) {
+  .board {
+    --wide: var(--column);
+    --top: 930px;
+    --bar: 35px;
+    --title: 50px;
+    --head: 60px;
+    --group: 44px;
+    /* One height on every day: at most five are on one side, and where it is four their rows are taller. */
+    --lists: 240px;
+    --row: calc(var(--lists) / var(--rows));
+    --foot: 48px;
+    --pad: 24px;
+    --leading: 25px;
+    --end: 40px;
+    height: auto;
+    padding: var(--top) var(--left) var(--end);
+  }
+
+  .board h2 { font-size: 40px; }
+  .stream { --down: 1; left: 0; width: 100cqw; height: var(--top); }
+  .still .won { --grains: url('/front-c-sorted-won-980.png'); }
+  .still .lost { --grains: url('/front-c-sorted-lost-980.png'); }
+  .still .border { --grains: url('/front-c-sorted-line-980.svg'); }
+  .box[data-box='line'] { top: 0; left: 50%; }
+  .box[data-box='ends'] { top: auto; bottom: 0; left: var(--left); width: var(--column); height: 150px; }
+  /* The sand begins under the title, over all the width: `band` is its soft beginning, and `before` ends where the first question is asked. */
+  .box[data-box='band'] { top: 194px; right: auto; left: -3cqw; width: 106cqw; height: 210px; }
+  .box[data-box='before'] { top: 0; height: 240px; }
+  .stock { top: calc(100% - 24px - var(--seat) * var(--leading)); left: calc(50% + (var(--under) - var(--over)) * var(--column) / 2); }
+  .stock b { top: -10px; font-size: 16px; line-height: 20px; }
+  .stock:not([data-in]) b { right: auto; left: 7px; padding: 0 5px 0 3px; }
+  .key { top: 118px; right: auto; left: var(--left); font-size: 16px; line-height: 28px; text-align: left; }
+  .key b { font-size: 19px; }
+
+  .window { position: relative; top: auto; left: auto; }
+  .bar { grid-template-columns: auto 1fr; gap: 16px; }
+  .bar p { font-size: 14px; }
+  .window h3 { padding-top: 18px; font-size: 18px; }
+  .since { top: calc(var(--bar) + 18px); font-size: 15px; }
+  .head { align-items: flex-start; }
+  .head p { font-size: 19px; line-height: 40px; }
+  .head strong { font-size: 34px; }
+  .head em { margin-top: 9px; font-size: 14px; }
+  .head > div { --segmented-option-font-size: 15px; --segmented-option-padding: 16px; --segmented-option-height: 38px; margin-top: -4px; }
+
+  /* The border comes down through the frame and between the two lists, and ends with them. */
+  .limit { top: -1px; right: auto; bottom: var(--foot); left: calc(50% - 1px); width: 2px; height: auto; transform: none; }
+  .limit::before { transform-origin: top; }
+  .list { height: calc(var(--group) + var(--lists)); }
+  .group { right: auto; width: calc(50% - 2 * var(--pad)); font-size: 18px; }
+  .group[data-under] { left: calc(50% + var(--pad)); transform: none; }
+  .list li { right: auto; width: calc(50% - 1px); font-size: 18px; transform: translate(calc(var(--below) * (100% + 2px)), calc(var(--group) + var(--seat) * var(--row))); }
+  .list button { gap: 14px; }
+  .list svg { width: 13px; height: 13px; }
+  .list small { font-size: 14px; line-height: 22px; }
+  .sure { font-size: 16px; }
+  .sure span { display: none; }
+  .rule { gap: 6px 28px; font-size: 15px; }
+  a.go { position: static; margin-top: 24px; }
+}
+
+@media screen and (max-width: 1099px) and (prefers-reduced-motion: no-preference) {
+  .section[data-play] .limit::before { animation-name: down; }
+}
+
+@media (max-width: 899px) {
+  .board { --top: 800px; }
+  .still i { mask-position: 0 100%; mask-size: 100% calc(100% - 26px); }
+  .head > div { --segmented-option-font-size: 14px; --segmented-option-padding: 11px; }
+  .list small { padding: 0 5px; }
+}
+
+/* A phone: the days stand under the lists, where the border has ended, and so near the thumb. */
+@media (max-width: 767px) {
+  .board {
+    --top: 570px;
+    --sand: 150px;
+    --leading: 20px;
+    --title: 34px;
+    --head: 40px;
+    --group: 34px;
+    --foot: 52px;
+    --days: 62px;
+    --pad: 12px;
+    --end: 24px;
+  }
+
+  .board h2 { top: 40px; font-size: 36px; }
+  .key { top: 92px; font-size: 13px; line-height: 20px; }
+  .key b { font-size: 14px; line-height: 22px; }
+  .key i { width: 7px; height: 7px; }
+  .still i { mask-size: 100% 100%; }
+  .still .won { --grains: url('/front-c-sorted-won-390.png'); }
+  .still .lost { --grains: url('/front-c-sorted-lost-390.png'); }
+  .still .border { --grains: url('/front-c-sorted-line-390.svg'); }
+  .box[data-box='ends'] { height: 96px; }
+  .box[data-box='band'] { top: var(--sand); height: 110px; }
+  .box[data-box='before'] { height: calc(var(--sand) + 26px); }
+  .stock { top: calc(100% - 18px - var(--seat) * var(--leading)); }
+  .stock b { top: -8px; right: 5px; font-size: 13px; line-height: 16px; }
+  .stock:not([data-in]) b { left: 5px; }
+  .stock i { top: -3px; left: -3px; width: 6px; height: 6px; }
+  .bar { gap: 12px; }
+  .bar p { font-size: 13px; }
+  .bar p span { display: none; }
+  .window h3 { display: grid; grid-template-columns: calc(50% + var(--pad) / 2) 1fr; padding: 11px 0 0 var(--pad); font-size: 14px; }
+  .head p { flex: 0 0 calc(50% + var(--pad)); font-size: 15px; line-height: 32px; }
+  .head strong { font-size: 24px; }
+  .head em { margin: 4px 0 0; font-size: 13px; }
+  .since { top: calc(var(--bar) + var(--title) + 4px); font-size: 12.5px; }
+  .since span { display: none; }
+  .head > div { display: none; }
+  .days { display: grid; align-items: center; box-sizing: border-box; height: var(--days); padding: 0 var(--pad); border-top: 1px solid var(--line); }
+  .days > div { --segmented-option-font-size: 13px; --segmented-option-padding: 0; --segmented-option-height: 32px; display: flex; }
+  .days > div > button { flex: 1; }
+  .limit { bottom: calc(var(--foot) + var(--days)); }
+  .group { font-size: 15px; }
+  .list li { font-size: 14.5px; }
+  .list button { display: grid; grid-template-columns: auto 1fr auto; gap: 0 8px; align-content: center; line-height: 18px; }
+  .list svg { width: 10px; height: 10px; }
+  .list b span { display: block; color: var(--text-muted); font-size: 12.5px; font-weight: 400; }
+  .list li[data-is] b span { color: var(--text-body); }
+  .list small { position: absolute; right: var(--pad); bottom: 4px; padding: 0 5px; font-size: 12px; line-height: 16px; }
+  .sure { align-self: start; font-size: 13px; }
+  .rule { flex-wrap: wrap; gap: 0; align-content: center; font-size: 12.5px; }
+  .rule > span:has(b) { flex-basis: 100%; }
+  a.go { margin-top: 16px; }
+}
+
+/* So narrow that the title takes two lines. */
+@media (max-width: 399px) {
+  .board h2 span { display: block; }
+  .key { top: 132px; }
+  .board { --sand: 190px; }
+}
+
+@media print {
+  .section { break-inside: avoid; print-color-adjust: exact; }
+}
