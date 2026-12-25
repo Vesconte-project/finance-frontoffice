@@ -40,8 +40,8 @@ function changeOf(value: unknown, where: string, period: (from: InstrumentDate) 
 function wordsOf(key: string, one: Raw, where: string, money: string): { label: string; name: string; unit: InstrumentUnit } | null {
   switch (key) {
     case 'usual_day': return { label: 'Daily move', name: 'The middle daily move of the last 3 months, up or down', unit: { kind: 'percent', decimals: 2 } }
-    case 'real_basket': return { label: 'After inflation', name: `Its trade basket after inflation, ${baseOf(one.unit, `${where}.unit`)}`, unit: { kind: 'index', decimals: 1 } }
-    case 'rate_gap': return { label: 'Policy rate gap', name: `Its policy rate less that of the ${oneOfMoney(money)}`, unit: { kind: 'points' } }
+    case 'real_basket': return { label: 'After inflation', name: `Trade basket after inflation, ${baseOf(one.unit, `${where}.unit`)}`, unit: { kind: 'index', decimals: 1 } }
+    case 'rate_gap': return { label: 'Policy rate gap', name: `Policy rate less that of the ${oneOfMoney(money)}`, unit: { kind: 'points' } }
     default: return null
   }
 }

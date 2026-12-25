@@ -59,8 +59,8 @@ test('each reading says what it is, and a monthly one its month', () => {
   const { measures, usualLabel, ranges } = study(MARK, 'EUR').chapter!.view
   assert.deepEqual(measures.map(({ label, name, of }) => [label, name, of]), [
     ['Daily move', 'The middle daily move of the last 3 months, up or down', undefined],
-    ['After inflation', 'Its trade basket after inflation, 2020 = 100', '2026-11'],
-    ['Policy rate gap', 'Its policy rate less that of the US dollar', undefined],
+    ['After inflation', 'Trade basket after inflation, 2020 = 100', '2026-11'],
+    ['Policy rate gap', 'Policy rate less that of the US dollar', undefined],
   ])
   assert.equal(usualLabel, 'Usual range, 20 years; Policy rate gap, 18 years')
   assert.deepEqual(ranges.map(({ key }) => key), ['1W', '1M', '6M', '1Y', '5Y', '10Y', 'All'])
