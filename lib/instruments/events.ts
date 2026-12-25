@@ -1,0 +1,96 @@
+import type { Answer } from './answer'
+import { formatInstrumentDate, listed } from './format'
+import type { IndicatorSources } from './indicator'
+import type { InstrumentDate } from './view'
+
+/**
+ * What happened to an instrument and what is due, as the lists of its page draw it: the releases of indicators and the
+ * changes of policy rates. Every word about them stands here; `events-reader.ts` knows how the backend speaks of them.
+ */
+
+export type EventKind = 'release' | 'rate_change'
+export type EventRow = {
+  key: string
+  date: InstrumentDate
+  kind: EventKind
+  /** Still to come, or its day is not over. */
+  due: boolean
+  /** Its hour, where the agency is. */
+  clock: { time: string; place: string; at: string } | null
+  /** Whose it is. On the page of that instrument, what happened. */
+  name: string
+  href: string | null
+  note: string | null
+  /** Null while there is none to expect. */
+  figure: { text: string; small: string | null } | { missing: string; detail?: string } | null
+}
+
+/** Why there are no events of a kind, or not all of them. */
+export type EventGap = 'nothing_tied' | 'not_collected' | 'no_calendar' | 'no_calendar_then' | 'not_known_then'
+/** One indicator or bank whose events were looked for, or none of its kind. */
+export type EventsOf = { kind: EventKind; name: string | null; from: InstrumentDate | null; missing: EventGap | null; /** Its source was silent for more than a month. */ silence: boolean }
+export type InstrumentEvents = {
+  /** The oldest first. */
+  rows: readonly EventRow[]
+  of: readonly EventsOf[]
+  /** There are older ones that were not sent. */
+  more: boolean
+  /** The past day they are read on. */
+  on: InstrumentDate | null
+  sources: IndicatorSources
+}
+
+const GAPS: Record<Exclude<EventGap, 'nothing_tied'>, (names: string) => string> = {
+  not_collected: (names) => `The figures of ${names} are being built.`,
+  no_calendar: (names) => `The release dates of ${names} are not known.`,
+  no_calendar_then: (names) => `What was due for ${names} is not known for that day.`,
+  not_known_then: (names) => `Nothing of ${names} is kept from that day.`,
+}
+/** Nothing of one kind belongs to the instrument, while something of the other does. */
+const UNTIED: Record<EventKind, string> = { release: 'Only rate changes are listed: no report with dates is followed here.', rate_change: 'Only reports are listed: no central bank is followed here.' }
+/** A rate's day is no day of a decision, and a decision that changed nothing left no trace in the rate. */
+const RATE_DAYS = 'A rate is dated when it came into force, not when it was decided; decisions to hold are left out.'
+
+/** Its figures are on their way: the backend has none of any of it, or does not know the question. */
+export const areBuilt = (events: InstrumentEvents | null): events is InstrumentEvents => events !== null && (events.rows.length > 0 || !events.of.some(({ missing }) => missing === 'not_collected'))
+/** Nothing is tied to the instrument, so that there will never be one of these. */
+export const neverAny = ({ of }: InstrumentEvents) => of.every(({ missing }) => missing === 'nothing_tied')
+/** The same, of an answer that is here: the place of such a block is not on the page. */
+export const isUndated = (came: Answer<InstrumentEvents | null> | null) => came?.state === 'ready' && came.data !== null && neverAny(came.data)
+
+export const comingOf = ({ rows }: InstrumentEvents): readonly EventRow[] => rows.filter(({ due }) => due)
+/** The newest first. */
+export const pastOf = ({ rows }: InstrumentEvents): readonly EventRow[] => rows.filter(({ due }) => !due).reverse()
+
+/** The first day that anything of a kind has dates for. */
+const startOf = ({ of }: Pick<InstrumentEvents, 'of'>, wanted: EventKind) => of.flatMap(({ kind, from }) => (kind === wanted && from ? [from] : [])).sort()[0]
+
+/** What a reader has to know of the rows that are shown: how they are dated, and what is not among them. `own` on the page of the bank or the indicator itself. */
+export function notesOf({ of, more }: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
+  const has = (kind: EventKind) => shown.some((row) => row.kind === kind), named = (pick: (one: EventsOf) => boolean) => of.flatMap((one) => (one.name && pick(one) ? [one.name] : []))
+  const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
+  return [
+    ...(has('rate_change') ? [RATE_DAYS] : []),
+    // It is said of all that the source ever sent, whichever days are shown: a gap can be older than any of them.
+    ...(silent.length ? [`The whole history of ${listed(silent)} has gaps of more than a month in its source: a change may be missing.`] : []),
+    ...(shown.some(({ kind, due }) => kind === 'release' && !due) && starts ? [`Release dates start on ${formatInstrumentDate(starts)}.`] : []),
+    ...(more ? ['Older ones are left out.'] : []),
+    ...(own ? [] : of.flatMap(({ kind, missing }) => (missing === 'nothing_tied' ? [UNTIED[kind]] : []))),
+    ...(Object.keys(GAPS) as (keyof typeof GAPS)[]).flatMap((gap) => { const names = named(({ missing }) => missing === gap); return names.length ? [GAPS[gap](listed(names))] : [] }),
+  ]
+}
+
+/** One line in the place of a list with no row. */
+export function nothingWords(events: InstrumentEvents, name: string, none: string): string {
+  if (neverAny(events)) return events.of.length > 1 ? `No report and no central bank is tied to ${name}.` : `No report is tied to ${name}.`
+  // The reason is what a gap says, where there is one: else there were none.
+  return [none, ...notesOf(events, [])].join(' ')
+}
+
+const KINDS: Record<EventKind, { none: string; dates: string }> = { release: { none: 'report', dates: 'Release dates' }, rate_change: { none: 'rate change', dates: 'Rate changes' } }
+/** The same for one month (`2026-12`): a kind without dates yet at its end was not absent, it was not known. */
+export function noneIn(events: InstrumentEvents, month: { key: string; label: string }): string {
+  const all = (['release', 'rate_change'] as const).flatMap((kind) => { const from = startOf(events, kind); return from ? [{ ...KINDS[kind], from, known: from.slice(0, 7) <= month.key }] : [] })
+  const none = all.filter(({ known }) => known).map((kind) => `no ${kind.none}`).join(' and ')
+  return [...(none ? [`${none[0].toUpperCase()}${none.slice(1)} in ${month.label}.`] : []), ...all.filter(({ known }) => !known).map(({ dates, from }) => `${dates} start on ${formatInstrumentDate(from)}.`)].join(' ')
+}

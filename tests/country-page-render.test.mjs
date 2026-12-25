@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup, renderToString } from 'react-dom/server'
+import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
 
 /* The pages of countries, drawn as the site draws them: which blocks are real, which wait, and what the address changes. */
@@ -24,6 +25,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, useState: (first) => React.useState(kept && first === '10Y' ? kept : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), countryMarket: answer('market'), countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
   '@/lib/instruments/ask': { inTime: (promise) => promise },
   '@/lib/instruments/market-source': { coinMoney: async () => ['USD', 'EUR', 'KRW'] },
@@ -58,6 +60,9 @@ const markets = load('lib/instruments/country-market-reader.ts')
 const countries = load('components/instruments/pages/country.tsx').default, All = load('app/(app)/countries/page.tsx').default
 const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.test'); return structuredClone(instrumentCountriesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
+/** What the stub has of an instrument's events; a backend that does not know the question has none. */
+const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'kind=release&from=2026-12-25&to=2027-01-22' : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
@@ -66,7 +71,7 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 async function country(slug, at = '', more = {}, tab = 'overview') {
   const id = `country:${slug}`, study = (figure) => read.readCountryStudy(sent(`${id}/study${figure ? `?line=${figure}` : ''}`), id)
   Object.assign(answers, {
-    study: (_, figure) => ready(study(figure)), market: (_, money) => ready(markets.readCountryMarket(sent(`${id}/study?line=market${money ? `&currency=${money}` : ''}`), id, money)), related: (_, money) => ready(markets.readCountryRelated(sent(`${id}/related${money ? `?currency=${money}` : ''}`), id, money)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
+    events, study: (_, figure) => ready(study(figure)), market: (_, money) => ready(markets.readCountryMarket(sent(`${id}/study?line=market${money ? `&currency=${money}` : ''}`), id, money)), related: (_, money) => ready(markets.readCountryRelated(sent(`${id}/related${money ? `?currency=${money}` : ''}`), id, money)), links: ready(read.readCountryLinks(sent(`${id}/links`), id)),
     latest: ready(read.readCountryLatest(sent(`values?instrument=${id}&figures=${FIGURE_KEYS.join(',')}&dates=2026-12-25`))),
     sectors: ready(read.readCountrySectors(sent(`values?instrument=${id}&figures=services,manufacturing&every=year`))), ...more,
   })
@@ -138,7 +143,7 @@ test('a block that fails says so where it is, and the others stay', async () => 
   assert.match(text, /Latest figures didn’t load/)
   assert.match(text, /Output by sector didn’t load/)
   assert.match(text, /Qa Reserve/)
-  const limit = textOf((await country('qa-north', '', { study: LIMIT, latest: LIMIT, sectors: LIMIT, links: LIMIT, market: LIMIT, related: LIMIT })).html)
+  const limit = textOf((await country('qa-north', '', { study: LIMIT, latest: LIMIT, sectors: LIMIT, links: LIMIT, market: LIMIT, related: LIMIT, events: LIMIT })).html)
   assert.equal(limit.split('in about 4 minutes').length, 2, 'the limit is said once')
 })
 
@@ -413,4 +418,40 @@ test('related countries stand on the same wheel as currencies, and no heading is
   assert.match(text, /Related countries .*Qa Iceland/)
   assert.match(text, /without dividends, each in its own currency/)
   assert.ok(headings(html).every((title) => !title.includes('?') && title.split(' ').length <= 4))
+})
+
+/* ---------- Events ---------- */
+
+const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from) + from.length))
+test('a country has its newest events on its first tab and all of them on its calendar', async () => {
+  const { html } = await country('qa-north'), recent = textOf(between(html, 'Recent changes</caption>', '</table>'))
+  assert.match(recent, /Dec 18, 2026 .*Not published .*Dec 17, 2026 .*Dec 10, 2026 .*Dec 4, 2026/)
+  assert.doesNotMatch(recent, /2027/)
+  const calendar = (await country('qa-north', '', {}, 'calendar')).html, coming = textOf(between(calendar, 'aria-label="Coming events"', '</section>')), past = textOf(between(calendar, 'aria-label="Past events"', '</section>'))
+  assert.match(coming, /Jan 8, 2027 08:30, New York time Qa Land unemployment/)
+  assert.doesNotMatch(coming, /2026 08:30|Raised|Lowered/)
+  assert.match(past, /Dec 18, 2026 .*Dec 17, 2026/)
+  assert.equal(textOf(calendar).split('not when it was decided').length, 2)
+  assert.ok(calendar.includes('href="/economy/qa-year"') && calendar.includes('href="/central-banks/qa-reserve/rate-changes"'))
+})
+
+test('a report of the money union is never said as the country’s own', async () => {
+  const text = textOf((await country('qa-south', '', {}, 'calendar')).html)
+  assert.match(text, /Jan 8, 2027 11:00, Luxembourg time Qa Union unemployment/)
+  assert.doesNotMatch(text, /Qa South unemployment/)
+})
+
+test('a country that nothing is tied to has no place for changes, and its calendar says so in one line', async () => {
+  const isle = await country('qa-isle')
+  assert.ok(!headings(isle.html).includes('Recent changes') && headings((await country('qa-north')).html).includes('Recent changes'))
+  assert.match(textOf((await country('qa-isle', '', {}, 'calendar')).html), /No report and no central bank is tied to Qa Isle\./)
+})
+
+test('a list that fails, or that nobody has yet, leaves the rest of the page as it is', async () => {
+  const failed = await country('qa-north', '', { events: FAILED }), before = await country('qa-north', '', { events: ready(null) })
+  assert.match(textOf(failed.html), /Recent changes didn’t load/)
+  assert.deepEqual(headings(failed.html), headings(before.html))
+  assert.equal(waiting(before.html).length, waiting(failed.html).length + 1)
+  assert.deepEqual(waiting((await country('hungary', '', {}, 'calendar')).html)[0], 'Events', 'a bank nobody has read yet')
+  assert.deepEqual(waiting((await country('qa-north', '', { events: ready(null) }, 'calendar')).html)[0], 'Events')
 })

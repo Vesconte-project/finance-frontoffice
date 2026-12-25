@@ -7,8 +7,9 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
-import { instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
+import { BANKS, instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
 
@@ -24,6 +25,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
@@ -58,6 +60,9 @@ const { BEING_BUILT } = load('lib/instruments/being-built.ts')
 const curves = load('components/instruments/pages/yields.tsx').default, banks = load('components/instruments/pages/central-bank.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentRatesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
+/** What the stub has of an instrument's events; a backend that does not know the question has none. */
+const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'kind=release&from=2026-12-25&to=2027-01-22' : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 /** The positions the stub backend has of an instrument, or that it has none. */
 const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
@@ -68,7 +73,7 @@ const VALUES = '/v1/instruments/values'
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
-    positions: held,
+    events, positions: held,
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -77,7 +82,7 @@ async function curve(slug, tab, at = '', more = {}) {
 }
 async function bank(slug, at = '', more = {}, tab = 'overview') {
   const id = `central-bank:${slug}`, study = read.readBankStudy(sent(`/v1/instruments/${id}/study`), id)
-  Object.assign(answers, { study: ready(study), moves: ready(read.readBankMoves(sent(`${VALUES}?kind=central-bank&every=month&from=2023-12-01`), id)), rates: ready(read.readBankRates(sent(`${VALUES}?kind=central-bank&dates=2026-12-25,2025-12-25`), id)), ...more })
+  Object.assign(answers, { events, study: ready(study), moves: ready(read.readBankMoves(sent(`${VALUES}?kind=central-bank&every=month&from=2023-12-01`), id)), rates: ready(read.readBankRates(sent(`${VALUES}?kind=central-bank&dates=2026-12-25,2025-12-25`), id)), ...more })
   found = { id, name: study.name, study }
   return drawn(banks, slug, tab, at)
 }
@@ -124,13 +129,13 @@ test('a name that is no chapter or block of the tab is a mistake, never a block 
 
 test('the overview of a government has its figures, and only what no source gives still waits', async () => {
   const { html, content } = await curve('qa-land', 'overview'), text = textOf(html)
-  assert.deepEqual(waiting(html), ['10-year, by country', 'Events', '-', 'Closest'])
-  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
+  assert.deepEqual(waiting(html), ['10-year, by country', '-', 'Closest'])
+  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Events', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
   assert.equal(content.mark, undefined)
   assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
   assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope and Gap to the euro area /)
   assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
-  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
 })
@@ -361,4 +366,34 @@ test('the band of a government or a bank whose figures are late keeps their plac
 test('a notice of the limit has the room of the block it stands for', async () => {
   const frames = (html) => [...html.matchAll(/--panel-min-height:([^";]+)"[^>]*data-instrument-panel="notice"/g)].map((match) => match[1])
   assert.deepEqual(frames((await curve('qa-land', 'overview', '', { study: LIMIT, now: LIMIT, history: LIMIT })).html), ['30rem'])
+})
+
+/* ---------- Events ---------- */
+
+const listOf = (html, label) => { const from = html.indexOf(`${label}</caption>`); return from < 0 ? null : textOf(html.slice(from, html.indexOf('</table>', from))) }
+test('the events of a government are those of the month its chart shows', async () => {
+  const shown = listOf((await curve('qa-land', 'overview')).html, 'Events in Dec 2026')
+  assert.match(shown, /Dec 4, 2026 .*Qa Land unemployment Nov 2026 4\.4% today, not recorded that day/)
+  assert.match(shown, /Dec 10, 2026 Qa Reserve (Raised|Lowered), in force since that day \d\.\d+% from \d\.\d+%/)
+  assert.doesNotMatch(shown, /Nov 12|Jan \d+, 2027/)
+  const older = (await curve('qa-land', 'overview', 'month=2026-10')).html
+  assert.match(listOf(older, 'Events in Oct 2026'), /Oct 14, 2026 .*Sep 2026 2\.6% 2\.7% today/)
+  assert.match(textOf((await curve('qa-land', 'overview', 'month=2026-08')).html), /No rate change in Aug 2026\. Release dates start on Oct 14, 2026\./)
+})
+
+test('a bank has every change of its rate, the newest first, and says once what they are', async () => {
+  const { html } = await bank('qa-union', '', {}, 'rate-changes'), text = textOf(html), { moves } = BANKS['central-bank:qa-union']
+  assert.deepEqual([headings(html), waiting(html)], [['Rate changes'], []])
+  assert.match(text, /In force since Change Rate/)
+  assert.equal(html.split('<tr').length - 1, moves.length, 'the heads and one row for each change after the first level')
+  assert.match(text, /Jun 11, 2025 Lowered 2\.00% from 3\.50% Sep 18, 2024 Lowered/)
+  assert.equal(text.split('not when it was decided').length, 2)
+  assert.ok(!html.includes('href="/central-banks/qa-union/rate-changes"'))
+  assert.match(textOf((await bank('qa-still', '', {}, 'rate-changes')).html), /The whole history of Qa Still Bank has gaps of more than a month in its source: a change may be missing\./)
+  assert.match(textOf((await bank('qa-once', '', {}, 'rate-changes')).html), /The rate has not changed since its first day here\./)
+})
+
+test('rate changes that fail are said where they are, and a backend that does not know them has their place', async () => {
+  assert.match(textOf((await bank('qa-union', '', { events: FAILED }, 'rate-changes')).html), /Rate changes didn’t load/)
+  assert.deepEqual(waiting((await bank('qa-union', '', { events: ready(null) }, 'rate-changes')).html), ['Rate changes'])
 })

@@ -1,0 +1,135 @@
+/* Dated events, a row for each: the day, whose it is and its figure. */
+.list {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.list th,
+.list td {
+  padding: 0.625rem 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.list td {
+  padding-left: 0.75rem;
+}
+
+.list th:last-child,
+.list td:last-child {
+  text-align: right;
+}
+
+.list thead th {
+  padding-block: 0 0.5rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.list thead th + th {
+  padding-left: 0.75rem;
+}
+
+.list tbody tr {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A day is read whole; its hour goes under it. */
+.list time {
+  white-space: nowrap;
+}
+
+.list tbody th {
+  width: 6.75rem;
+}
+
+.list strong {
+  font-weight: 500;
+}
+
+.list small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  color: var(--accent);
+}
+
+/* On a phone the whole height of the row is the link's. */
+@media (max-width: 767.98px) {
+  .link {
+    display: inline-block;
+    margin-block: -0.75rem;
+    padding-block: 0.75rem;
+  }
+}
+
+/* What is due and what has been, side by side where there is room. */
+.sides {
+  container: events / inline-size;
+  min-width: 0;
+}
+
+.sides > div {
+  display: grid;
+  gap: 1.5rem 3rem;
+}
+
+@container events (width >= 40rem) {
+  .sides > [data-both] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sides h3 {
+  margin: 0 0 0.75rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.none,
+.notes {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.notes {
+  max-width: 44rem;
+  margin-top: 0.75rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+/* The room a list is given while it is on its way, kept whatever it turns out to be, so that nothing under it moves. */
+.room {
+  --kept: var(--room);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.room[data-kept] {
+  min-height: var(--kept);
+}
+
+@media (max-width: 767.98px) {
+  .room {
+    --kept: var(--room-phone);
+  }
+}

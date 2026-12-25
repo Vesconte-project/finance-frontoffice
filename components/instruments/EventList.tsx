@@ -1,0 +1,48 @@
+'use client'
+
+import Link from 'next/link'
+import ShowAll from '@/components/instruments/ShowAll'
+import MissingValue from '@/components/ui/MissingValue'
+import type { EventRow } from '@/lib/instruments/events'
+import { formatInstrumentDate } from '@/lib/instruments/format'
+import { lateRows } from '@/lib/instruments/rows'
+import styles from './EventList.module.css'
+
+/**
+ * Dated events, a line for each: its day and hour, whose it is, and its figure. The one list of them on every page:
+ * what changed, what is due, the changes of a rate.
+ *
+ * Usage: `<EventList label="Coming events" rows={comingOf(events)} first={5} />`
+ */
+export default function EventList({ label, rows, heads = ['Day', 'Event', 'Figure'], first = rows.length, wide = first }: {
+  /** What the list is, for a reader who does not see it. */
+  label: string
+  rows: readonly EventRow[]
+  heads?: readonly [day: string, event: string, figure: string]
+  /** How many it opens with, on a phone and on a wide screen. */
+  first?: number
+  wide?: number
+}) {
+  const late = lateRows(rows.length, { first, wide })
+  return (
+    <ShowAll late={late}>
+      <table className={styles.list}>
+        <caption className="sr-only">{label}</caption>
+        <thead><tr>{heads.map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
+        <tbody>
+          {rows.map(({ key, date, clock, name, href, note, figure }, index) => (
+            <tr key={key} data-late={late[index]}>
+              <th scope="row"><time dateTime={clock?.at ?? date}>{formatInstrumentDate(date)}</time>{clock ? <small>{clock.time}, {clock.place}</small> : null}</th>
+              <td>{href ? <Link prefetch={false} href={href} className={styles.link} data-analytics-id="instrument_event">{name}</Link> : name}{note ? <small>{note}</small> : null}</td>
+              <td>
+                {!figure ? <span className="sr-only">To come</span> : 'missing' in figure
+                  ? <MissingValue variant="label" tip={figure.detail !== undefined} reason={figure.missing} detail={figure.detail} subject={`${name}, ${formatInstrumentDate(date)}`} />
+                  : <><strong>{figure.text}</strong>{figure.small ? <small>{figure.small}</small> : null}</>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ShowAll>
+  )
+}

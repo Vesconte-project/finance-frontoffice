@@ -1,12 +1,15 @@
 import { findBeingBuilt, type RealBlock, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
+import { DueEvents } from '@/components/instruments/pages/events'
 import { marketPage } from '@/components/instruments/pages/market'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
-import { BEING_BUILT, INDEX_IN_POINTS } from '@/lib/instruments/being-built'
+import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments/being-built'
+import { isUndated } from '@/lib/instruments/events'
+import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { findMarket, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
 import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
@@ -20,7 +23,7 @@ import { viewDefault, viewValue, type TabChoices } from '@/lib/view-params'
  * and the line of the address is asked for once the answer says that it has one.
  */
 async function find(slug: string): Promise<InstrumentContent | null> {
-  const found = await findMarket('index', slug)
+  const eventsOn = (known?: string) => instrumentEvents(`index:${slug}`, known ?? null, 'due'), early = eventsOn(), found = await findMarket('index', slug)
   if (!found) return findBeingBuilt('index', slug)
   const { id, study } = found, at = { id, kind: 'index', money: OWN_MONEY } as const, unread = !study, first = marketStudy(at)
   const waits: RealBlock = (waiting) => <OfShares study={first}>{waiting}</OfShares>
@@ -29,13 +32,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return choice && own && own !== viewDefault(choice) ? marketStudy({ ...at, line: own }) : came
   })
   const choice = study && dividendsChoice(study.lines)
+  // No report is followed where it is from: none will ever be due.
+  const dated = await inHand(early), undated = isUndated(dated)
   const page = marketPage('index', slug, found, {
     choices: choice ? [choice] : [],
     open: unread ? ['figure'] : [],
     read: ({ figure }) => (unread ? lineAsked(figure) : marketStudy({ ...at, ...(figure ? { line: figure } : {}) })),
-    tabs: study && !study.shares ? { overview: INDEX_IN_POINTS } : BEING_BUILT.index,
+    tabs: study && !study.shares ? { overview: INDEX_IN_POINTS } : { ...BEING_BUILT.index, overview: withoutChapters(BEING_BUILT.index.overview, undated ? ['due'] : []) },
     overview: ({ name, page, asked, study: answer }): { real: RealBlocks; foot: React.ReactNode } => {
-      const here = { name, page, first: answer }
+      const here = { name, page, first: answer }, events = eventsOn(asked.known)
       if (study && !study.shares) return {
         real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" bare /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
         foot: <SourceLines answers={[answer]} />,
@@ -45,11 +50,12 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Growth" study={answer} range="5Y" waiting={waiting} /> },
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
+          ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated !== null} waiting={waiting} /></OfShares> } } }),
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
-          ...(unread ? { moved: { blocks: { 'Return breakdown': waits } }, map: { blocks: { 'Members by size': waits } }, due: { blocks: { 'Events, next four weeks': waits } } } : {}),
+          ...(unread ? { moved: { blocks: { 'Return breakdown': waits } }, map: { blocks: { 'Members by size': waits } } } : {}),
         },
-        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), held, related]} /></>,
+        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), ...(undated ? [] : [events]), held, related]} /></>,
       }
     },
   })

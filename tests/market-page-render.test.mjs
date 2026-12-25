@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
 
@@ -24,6 +25,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
@@ -56,6 +58,9 @@ const { readCoinBeside, readCommodityBeside } = load('lib/instruments/beside-rea
 const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
 const sent = (path, query = '') => structuredClone((instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
+/** What the stub has of an instrument's events; a backend that does not know the question has none. */
+const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'kind=release&from=2026-12-25&to=2027-01-22' : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 /** The positions the stub backend has of an instrument, or that it has none. */
 const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 for (const kept of [FAILED, LIMIT]) kept.then = () => kept
@@ -69,7 +74,7 @@ const studyOf = (id, kind, query, money = 'USD') => read.readMarketStudy(sent(`$
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
-    positions: held,
+    events, positions: held,
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
     deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
@@ -90,7 +95,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
 test('an index of shares has its growth, the markets of the world and its orbit, and the blocks nobody answers wait in their places', async () => {
   const { html, content } = await draw('index', 'qa-prices'), text = textOf(html)
   assert.deepEqual(headings(html), ['Growth', 'Return breakdown', 'Members by size', 'World markets', 'Events, next four weeks', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related indexes'])
-  assert.deepEqual(waiting(html), ['-', '-', '-'])
+  assert.deepEqual(waiting(html), ['-', '-'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'members'])
   assert.match(text, /in 5 years, without dividends/)
   // Its own line has a second sentence; one whose figures are all published ends there.
@@ -139,7 +144,7 @@ test('when the figures of an index in points come late, what is only of shares l
   assert.match(textOf(html), /Source: Qa Exchange[^·]*retrieved from Yahoo Finance\.\s*$/, 'nothing that is not on the page is credited')
   assert.deepEqual([content.identity.late, content.identity.follows, content.identity.value, content.unsure.members.settled, Object.keys(content.later.settled)], [true, 'tab', null, false, []])
   const shares = await draw('index', 'qa-prices', { late: true })
-  assert.deepEqual([waiting(shares.html).length, shares.content.unsure.members.settled, shares.content.later.settled.overview.length], [3, true, 1])
+  assert.deepEqual([waiting(shares.html).length, shares.content.unsure.members.settled, shares.content.later.settled.overview.length], [2, true, 1])
   assert.ok(!headings(shares.html).includes('Days at each level'))
 })
 
@@ -435,4 +440,31 @@ test('positions and months of delivery fail, or reach a limit, by themselves', a
   for (const title of ['Futures positions', 'Price by delivery month']) assert.match(text, new RegExp(`${title} didn.t load`))
   assert.match(text, /in 5 years, front contract/)
   assert.equal(textOf((await draw('commodity', 'qa-oil', { study: LIMIT, positions: LIMIT, deliveries: LIMIT })).html).split('in about 4 minutes').length, 2)
+})
+
+/* ---------- What is due ---------- */
+
+const DUE = 'Events, next four weeks'
+const dueOf = (html) => { const from = html.indexOf(`>${DUE}<`); return from < 0 ? null : textOf(html.slice(from, html.indexOf('<h2', from))) }
+test('an index says which reports are due in four weeks, with their hour, and asks for nothing else', async () => {
+  const asked = [], { html } = await draw('index', 'qa-prices', { events: (...one) => { asked.push(one); return events(...one) } })
+  assert.match(dueOf(html), /Jan 3, 2027 08:30, New York time Qa Land unemployment Dec 2026 .*Jan 8, 2027 .*Qa Land inflation Dec 2026 .*Jan 15, 2027 .*Qa Land inflation Dec 2026, full figures/)
+  assert.doesNotMatch(dueOf(html), /Release dates start|Not published|rate change/)
+  assert.ok(asked.length && asked.every(([id, on, which]) => id === 'index:qa-prices' && on === null && which === 'due'), JSON.stringify(asked))
+  assert.equal(dueOf((await draw('index', 'qa-small')).html).trim().replace(/^.*weeks /, ''), 'No report is due in the next four weeks.')
+})
+
+test('an index that no report is tied to has no place for them, once that is known', async () => {
+  assert.equal(dueOf((await draw('index', 'qa-paid')).html), null)
+  // On its way as the page was laid out, its place stays and says so.
+  const late = await draw('index', 'qa-paid', { events: (...one) => Object.assign(events(...one), { late: true }) })
+  assert.match(dueOf(late.html), /No report is tied to Qa Paid\./)
+})
+
+test('events that fail, or that the backend does not know, are of their block alone', async () => {
+  const failed = await draw('index', 'qa-prices', { events: FAILED }), before = await draw('index', 'qa-prices', { events: ready(null) })
+  assert.match(dueOf(failed.html), /didn’t load/)
+  assert.deepEqual(waiting(failed.html), ['-', '-'])
+  assert.deepEqual([waiting(before.html).length, dueOf(before.html) !== null, /didn’t load/.test(before.html)], [3, true, false])
+  assert.deepEqual(headings(failed.html), headings(before.html))
 })
