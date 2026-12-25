@@ -55,6 +55,18 @@ export function keepClear<T extends Box>(boxes: readonly T[], taken: readonly Bo
   return kept
 }
 
+/** Whether a line passes through a box, also between two of its points. */
+export const crossesBox = (line: readonly Place[], { left, right, top, bottom }: Box): boolean => line.some((to, index) => {
+  const from = line[Math.max(0, index - 1)]
+  // The part of the piece that is inside all four sides, from 0 at its start to 1 at its end.
+  let enters = 0, leaves = 1
+  for (const [step, room] of [[from.x - to.x, from.x - left], [to.x - from.x, right - from.x], [from.y - to.y, from.y - top], [to.y - from.y, bottom - from.y]]) {
+    if (step === 0) { if (room < 0) return false } else if (step < 0) enters = Math.max(enters, room / step)
+    else leaves = Math.min(leaves, room / step)
+  }
+  return enters <= leaves
+})
+
 /** A name to stand beside its mark: the mark's middle, how far it reaches, how wide the words are. */
 export type NamedMark = Place & { key: string; label: string; reach: number; wide: number }
 

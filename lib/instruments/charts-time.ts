@@ -80,8 +80,8 @@ export type CurveSnapshot = Pick<CurveLine, 'date' | 'values'>
 export type OverlayLine = {
   key: string
   label: string
-  /** Steps since the start (days or months) and the value there. */
-  path: readonly { step: number; value: number }[]
+  /** Steps since the start (days or months) and the value there. `opens`: nothing is known just before it, so no line comes to it. */
+  path: readonly { step: number; value: number; opens?: true }[]
   /** Still running: drawn as the subject. */
   current?: boolean
 }
@@ -230,6 +230,10 @@ export type HeatRow = {
   cells: readonly (HeatCell & { date?: InstrumentDate } | null)[]
   /** A fact at the end of the row: its total, or the episode it belongs to. */
   end?: string
+  /** The day of `end`, where it is older than the row's last column. */
+  endOf?: InstrumentDate
+  /** What the row's figures are, where its name says less. Said under the rows, while this one is among them. */
+  note?: string
 }
 
 /** One day: the share of members in each band, in the order of `bands`, adding to 100. */

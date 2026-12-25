@@ -10,7 +10,7 @@ import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, Rank
  */
 
 /** Heat of one measure over dates and maturities: `CurveField`. */
-export type CurveFieldMeasure = { key: string; label: string; unit: InstrumentUnit; /** Around zero. */ signed: boolean; /** One row per term, one value per date. */ rows: readonly (readonly number[])[] }
+export type CurveFieldMeasure = { key: string; label: string; unit: InstrumentUnit; /** Around zero. */ signed: boolean; /** One row per term, one value per date; null for a day without one. */ rows: readonly (readonly (number | null)[])[] }
 /** A line with its ranges, for one choice the reader can make. */
 export type BondLine = { key: string; label: string; series: InstrumentSeries; ranges: readonly SeriesRange[] }
 /** One of a set of choices, by its key. */
@@ -95,15 +95,13 @@ export type BondRisk = { term: string; name: string; value: number }
 export type TermRow = {
   key: string
   name: string
-  yield: number
-  /** Points. */
-  day: number
-  month: number
-  year: number
-  low: number
-  high: number
-  /** Place between them, 0 to 1. */
-  position: number
+  yield: number | null
+  /** Points. Null where one of the two days has no figure. */
+  day: number | null
+  month: number | null
+  year: number | null
+  /** The ends of ten years and the place between them, 0 to 1. */
+  range?: { low: number; high: number; position: number }
 }
 export type YieldsCurve = {
   kinds: readonly CurveKind[]

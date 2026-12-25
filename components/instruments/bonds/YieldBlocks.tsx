@@ -1,0 +1,74 @@
+'use client'
+
+import type { ReactNode } from 'react'
+import Columns from '@/components/charts/Columns'
+import SeriesChart from '@/components/charts/SeriesChart'
+import { ChoiceControl } from '@/components/instruments/Choice'
+import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import { useAddressChoice } from '@/hooks/useAddressChoice'
+import { formatDayMonth } from '@/lib/format-date'
+import type { YieldMonth } from '@/lib/instruments/bonds'
+import { formatSignedInstrumentValue } from '@/lib/instruments/format'
+import type { CurveNow } from '@/lib/instruments/rates'
+import type { InstrumentSeries, SeriesGap, SeriesRange } from '@/lib/instruments/view'
+import { GAP, POINTS } from './looks'
+import styles from './Bonds.module.css'
+
+/** The blocks of a government's Overview, for its real page and for the drawn one. Each stands in the place its page gives it. */
+
+type Pay = CurveNow['pay']
+
+/** What the same money earns a year, by maturity. `selected` is the page's maturity. */
+export function Interest({ pay, selected }: { pay: Pay; selected: string }) {
+  return (
+    <InstrumentPanel title="Interest on $1,000" meta="US$ in a year, by years to repayment" note="Worked out from the yield. Shorter than a year: renewed at the same yield.">
+      <Columns ariaLabel="Interest on $1,000 in a year, by years to repayment" unit={{ kind: 'money', currency: 'USD' }} series={['Interest']} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.earns] }))} />
+    </InstrumentPanel>
+  )
+}
+
+export function YieldChanges({ pay, selected }: { pay: Pay; selected: string }) {
+  return (
+    <InstrumentPanel title="Change in yields" meta="Points, by years to repayment" measure={GAP}>
+      <Columns ariaLabel="Change of the yield in a week and in a month, by years to repayment" unit={POINTS} signed layout="grouped" series={['In 1 week', 'In 1 month']} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.week, item.month] }))} />
+    </InstrumentPanel>
+  )
+}
+
+/** One yield less another, over the years. */
+export function YieldGap({ title, term, ariaLabel, line, gaps, note, children }: { title: string; /** "10-year". */ term: string; ariaLabel: string; line: { series: InstrumentSeries; ranges: readonly SeriesRange[] }; gaps?: readonly SeriesGap[]; /** Whose yield is taken away. */ note?: string; /** The choice of the other one. */ children?: ReactNode }) {
+  return (
+    <InstrumentPanel title={title} meta={`${term} yield, points`} measure={GAP} note={note}>
+      {children}
+      <SeriesChart ariaLabel={ariaLabel} headline="level" unit={POINTS} series={[line.series]} ranges={line.ranges} defaultRange="All" fill="zero" gaps={gaps} />
+    </InstrumentPanel>
+  )
+}
+
+/** The month the reader looks at: the last one, until another is chosen. */
+export function useMonth(months: readonly YieldMonth[]) {
+  const [key, choose] = useAddressChoice('month', months.map((month) => month.key), months[months.length - 1].key)
+  return { month: months.find((month) => month.key === key)!, choose }
+}
+
+export function MonthChoice({ months }: { months: readonly YieldMonth[] }) {
+  const { month, choose } = useMonth(months)
+  return <ChoiceControl analyticsId="yields_month" label="Month" value={month.key} onChange={choose} options={months} />
+}
+
+/** `events` names the mark over a day on which something happened. */
+export function DailyChanges({ months, line, term, events }: { months: readonly YieldMonth[]; line: string; term: string; events: string }) {
+  const { month } = useMonth(months)
+  return (
+    <InstrumentPanel title={`${term} yield, daily change`} meta="Points">
+      <p className={styles.stat}><strong>{formatSignedInstrumentValue(month.total[line], POINTS)}</strong> in {month.label}</p>
+      <Columns
+        ariaLabel={`Daily change of the ${term} yield in ${month.label}`} unit={POINTS} signed series={['Change']} written="never" itemName="Day" eventLabel={events} height="12rem"
+        items={month.days.map((day, index) => ({
+          key: day, label: String(Number(day.slice(8))), name: formatDayMonth(day) ?? day, values: [month.changes[line][index]],
+          event: month.events.filter((event) => event.date === day).map((event) => event.name).join(', ') || undefined,
+        }))}
+      />
+    </InstrumentPanel>
+  )
+}

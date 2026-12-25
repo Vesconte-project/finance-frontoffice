@@ -600,7 +600,7 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
         .map((made) => ({ ...said(made, key === 'All' ? `since ${from.slice(0, 4)}` : PERIOD[key]), series: made.series })),
     }
   })(raw.ranges, 'ranges')
-  const years = new Set<number>()
+  const ranged: { label: string; years: number }[] = []
   const measures = each((item, where): StudyMeasure[] => {
     const one = object(item, where), key = oneOf('below_high', 'usual_day', 'year_return', 'net_assets', 'largest_10')(one.key, `${where}.key`), unit = unitOf(one.unit, `${where}.unit`)
     const whole = orNull(oneOf('whole_fund'))(one.covers, `${where}.covers`) !== null, { of, years: over, ...drawn } = readingOf(one, where)
@@ -608,13 +608,13 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
     const name = [READING[key].name, whole ? 'all share classes' : null, drawn.draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', ')
     const measure: Omit<StudyMeasure, 'unit'> = { key, label: READING[key].label, name, ...drawn }
     if (!unit) return []
-    if (drawn.usual) years.add(over)
+    if (drawn.usual) ranged.push({ label: READING[key].label, years: over })
     return [{ ...measure, unit }]
   })(raw.measures, 'measures').flat()
   if (!series.length || !ranges.length || !unit) return { band, study: null }
   return {
     band, context,
-    study: { series: series.map((item) => ({ ...item, label: 'With payouts' })), unit, ranges, measures, ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
+    study: { series: series.map((item) => ({ ...item, label: 'With payouts' })), unit, ranges, measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 

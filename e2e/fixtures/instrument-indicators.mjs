@@ -17,8 +17,8 @@
  */
 const PERCENT = { kind: 'percent', currency: null }
 const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
-const SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1 (free to use with its name).', figures: ['change_12m'] }
-const PACE_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-2 (free to use with its name).', figures: ['pace_3m'] }
+const SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1 (free to use with its name).', figures: ['change_12m'], ours: ['change_12m'] }
+const PACE_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-2 (free to use with its name).', figures: ['pace_3m'], ours: ['pace_3m'] }
 
 const LAST = '2026-11'
 const back = (month, count) => { const [year, at] = month.split('-').map(Number); return new Date(Date.UTC(year, at - 1 - count, 1)).toISOString().slice(0, 10) }

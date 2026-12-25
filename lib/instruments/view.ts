@@ -16,9 +16,9 @@ export type InstrumentUnit =
   /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
-  | { kind: 'percent'; decimals?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
+  | { kind: 'percent'; decimals?: number; /** More decimals for a value that has them: a policy rate of 4.125%. */ most?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
   /** Percentage points. Two decimals, or as many as the source publishes. */
-  | { kind: 'points'; decimals?: number }
+  | { kind: 'points'; decimals?: number; most?: number }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
   | { kind: 'index'; decimals?: number; after?: string }
   | { kind: 'count' }
@@ -95,9 +95,10 @@ export type InstrumentIdentity = {
   views?: readonly InstrumentView[]
   /**
    * The choice whose figures come with the tab: the tab tells the band what they are (`BandSays`), and
-   * the band has no value until it does. `value` and `change` are those of the default.
+   * the band has no value until it does. `value` and `change` are those of the default. `'tab'`: the tab
+   * tells it with no choice to follow, when the figures came too late for the band.
    */
-  follows?: ViewChoice
+  follows?: ViewChoice | 'tab'
 }
 
 export type InstrumentRange = {

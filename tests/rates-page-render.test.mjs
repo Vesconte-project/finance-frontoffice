@@ -1,0 +1,335 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
+
+/* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
+
+const packages = createRequire(import.meta.url)
+const loaded = new Map()
+const settled = (value) => ({ settled: value })
+let size = 900
+const chart = ({ children }) => children({ width: size, height: 320 })
+/** The address the reader is at, and what the backend has. */
+let address = '', found = null, listed = null
+const answers = {}
+const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? answers[name](...asked) : answers[name])
+const STANDINS = {
+  react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
+  'server-only': {},
+  '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  '@/lib/instruments/listed-page': { listedPage: async () => listed },
+  '@/components/charts/ChartContainer': { default: chart },
+  '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
+  'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
+  'next/dynamic': { default: () => () => null },
+  'next/navigation': { usePathname: () => '/yields/qa', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
+}
+function load(file) {
+  if (loaded.has(file)) return loaded.get(file)
+  const exports = {}
+  loaded.set(file, exports)
+  const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText
+  const require = (name) => {
+    const base = name.startsWith('@/') ? name.slice(2) : name.startsWith('.') ? path.join(path.dirname(file), name) : null
+    const standin = STANDINS[name] ?? (base && STANDINS[`@/${base}`])
+    if (standin) return { __esModule: true, ...standin }
+    if (!base) return packages(name)
+    if (base.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => (key === '__esModule' ? undefined : `${path.basename(base, '.module.css')}.${String(key)}`) })
+    return load([`${base}.tsx`, `${base}.ts`].find((candidate) => existsSync(candidate)) ?? assert.fail(`${file} imports ${name}`))
+  }
+  runInNewContext(code, { exports, require, process: { env: { NODE_ENV: 'production' } }, console, Intl, URL, URLSearchParams, structuredClone, setTimeout, clearTimeout, Promise }, { filename: file })
+  return exports
+}
+
+const read = load('lib/instruments/rates-reader.ts')
+const { BeingBuiltTab } = load('components/instruments/BeingBuiltPage.tsx')
+const { BEING_BUILT } = load('lib/instruments/being-built.ts')
+const curves = load('components/instruments/pages/yields.tsx').default, banks = load('components/instruments/pages/central-bank.tsx').default
+const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentRatesFixture(url.pathname, url.searchParams).body) }
+const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+/** Each block that waits, by its title: its own, or its chapter's. */
+const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
+const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
+const VALUES = '/v1/instruments/values'
+async function curve(slug, tab, at = '', more = {}) {
+  const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
+  Object.assign(answers, {
+    study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days)}`), days)),
+    history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
+  })
+  found = { id, name: own.name, study: own }
+  return drawn(curves, slug, tab, at)
+}
+async function bank(slug, at = '', more = {}, tab = 'overview') {
+  const id = `central-bank:${slug}`, study = read.readBankStudy(sent(`/v1/instruments/${id}/study`), id)
+  Object.assign(answers, { study: ready(study), moves: ready(read.readBankMoves(sent(`${VALUES}?kind=central-bank&every=month&from=2023-12-01`), id)), rates: ready(read.readBankRates(sent(`${VALUES}?kind=central-bank&dates=2026-12-25,2025-12-25`), id)), ...more })
+  found = { id, name: study.name, study }
+  return drawn(banks, slug, tab, at)
+}
+async function drawn(source, slug, tab, at) {
+  const content = await source.find(slug)
+  address = at
+  try { return { content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
+}
+
+/* ---------- Real blocks among those that wait ---------- */
+
+const TAB = { lead: { id: 'study', title: 'Rate', panels: [{ title: 'Rate', says: 'S.', height: { phone: 200, wide: 280 } }], aside: { title: 'Key readings', says: 'R.', height: { phone: 130, wide: 130 } } }, chapters: [{ id: 'pay', title: 'Pay', panels: [{ title: 'One', says: 'A.', height: { phone: 130, wide: 170 } }, { title: 'Two', says: 'B.', height: { phone: 130, wide: 170 } }] }] }
+const tabOf = (props) => renderToStaticMarkup(React.createElement(BeingBuiltTab, { tab: TAB, name: 'Qa', ...props }))
+const REAL = React.createElement('b', null, 'REAL')
+
+test('a tab without a real block has every place', () => {
+  const html = tabOf({})
+  assert.deepEqual(waiting(html), ['-', 'Key readings', 'One', 'Two'])
+  assert.ok(!html.includes('data-mixed'))
+})
+
+test('a real block takes its own place by chapter and title, and its neighbours wait, low', () => {
+  const html = tabOf({ real: { pay: { actions: 'ACTS', measure: 'red', blocks: { Two: () => REAL } } }, foot: 'FOOT' })
+  assert.deepEqual(waiting(html), ['-', 'Key readings', 'One'])
+  assert.match(textOf(html), /Pay ACTS One Being built A\. REAL FOOT/)
+  assert.match(html, /data-mixed="true"/)
+  assert.match(html, /--chapter-measure:red/)
+})
+
+test('a block whose answer has nothing for it draws the place that waits, and a whole chapter is given the place of its card', () => {
+  assert.deepEqual(waiting(tabOf({ real: { pay: { blocks: { Two: (place) => place } } } })), ['-', 'Key readings', 'One', 'Two'])
+  const html = tabOf({ real: { study: { whole: (card) => React.createElement('section', null, 'WHOLE', card) } } })
+  assert.deepEqual(waiting(html), ['Key readings', 'One', 'Two'])
+  assert.match(textOf(html), /^ ?WHOLE Key readings/)
+})
+
+test('a name that is no chapter or block of the tab is a mistake, never a block that waits unseen', () => {
+  assert.throws(() => tabOf({ real: { paid: { blocks: {} } } }), /No chapter «paid»/)
+  assert.throws(() => tabOf({ real: { pay: { blocks: { Three: () => REAL } } } }), /No block «Three» in «pay»/)
+  assert.throws(() => tabOf({ real: { study: { blocks: { Readings: () => REAL } } } }), /No block «Readings»/)
+})
+
+/* ---------- Government bonds ---------- */
+
+test('the overview of a government has its figures, and only what no source gives still waits', async () => {
+  const { html, content } = await curve('qa-land', 'overview'), text = textOf(html)
+  assert.deepEqual(waiting(html), ['10-year, by country', 'Events', '-', 'Closest'])
+  assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Related government bonds'])
+  assert.equal(content.mark, undefined)
+  assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
+  assert.match(text, /· Source: Qa Land Debt Office, table L-1\. · our calculation: Inflation priced in, Slope and Gap to the euro area /)
+  assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\)\. · our calculation /)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Changes are worked out from the published yields\./)
+  assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
+  assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
+})
+
+test('the maturity of the address holds in every block, and another one is no maturity', async () => {
+  const { html } = await curve('qa-land', 'overview', 'maturity=30y')
+  assert.deepEqual(headings(html).filter((title) => /year/.test(title)), ['30-year yield', '30-year yield, daily change'])
+  assert.match(textOf(html), new RegExp(`${yieldOn('yields:qa-land', '30y', '2026-12-22').toFixed(2)}% Dec 22, 2026`))
+  assert.ok(headings((await curve('qa-land', 'overview', 'maturity=8y')).html).includes('10-year yield'))
+})
+
+test('a curve without bonds that follow prices, and whose yields are no interest, keeps those blocks waiting', async () => {
+  const { html } = await curve('qa-coast', 'overview')
+  assert.deepEqual(waiting(html), ['Interest by maturity', '10-year, by country', 'Gap between countries', 'Events', '-', 'Closest'])
+  assert.ok(headings(html).includes('Change in yields'))
+  const lower = await curve('qa-coast', 'curve')
+  assert.deepEqual(waiting(lower.html), ['Break-even yield rise', 'Bond price change', '-'])
+  assert.ok(!textOf(lower.html).includes('Before inflation'), 'one kind is no choice')
+})
+
+test('the curve draws past dates, two kinds, prices and every maturity', async () => {
+  const { html } = await curve('qa-land', 'curve'), text = textOf(html)
+  assert.deepEqual(waiting(html), ['-'])
+  assert.deepEqual(headings(html), ['Yield curve', 'Yield history', 'Yield', 'Yield sensitivity', 'Break-even yield rise', 'Bond price change', 'Expected future rates', 'All maturities', 'Yield and change'])
+  assert.match(text, /Last close, Dec 22, 2026/)
+  assert.match(text, /A month ago, Nov 20, 2026/)
+  // One source needs no list of its figures, but those that are ours are named.
+  assert.match(text, /Source: Qa Land Debt Office, table L-1\. · our calculation: Bond price change and Break-even yield rise Changes and gaps to the 10-year/)
+  assert.match(text, /Before inflation/)
+  assert.ok(!text.includes('10-year range'))
+  assert.equal([...html.matchAll(/aria-label="Qa Land government bond yields by maturity"/g)].length, 2)
+})
+
+test('each choice of the curve opens from the address', async () => {
+  const at = async (address) => textOf((await curve('qa-land', 'curve', address)).html)
+  assert.match(await at('date=1999-08&compare=5Y'), /Chosen date, Aug 1999 .*Last close, Dec 22, 2026 .*5 years ago, Dec 22, 2021/)
+  assert.match(await at('at=1995-03'), /Pressed date, Mar 1995/)
+  assert.match(await at('yield=real&date=1999-08'), /Chosen date, Jan 2003/)
+  const { html } = await curve('qa-land', 'curve', 'held=3&rise=2&shade=gap')
+  for (const label of ["Rise in yield that takes three years' income away, by maturity", "Change of a bond's price if yields rise 2 points, by maturity"]) assert.ok(html.includes(`aria-label="${label.replace(/'/g, '&#x27;')}"`), label)
+  assert.ok(headings(html).includes('Gap to the 10-year'))
+  // What is not there opens as if nothing was asked.
+  assert.ok(!(await at('date=1899-01&compare=9Y&held=7')).includes('Chosen date'))
+})
+
+test('a maturity that was not published is blank in the field, and says so', async () => {
+  const { CurveField, terms, dates, measure } = { CurveField: load('components/charts/CurveField.tsx').default, terms: [{ key: 'a', label: '1Y', name: '1 year', at: 1 }], dates: ['2020-03', '2020-06', '2020-09'], measure: { key: 'yield', label: 'Yield', unit: { kind: 'percent', decimals: 2 }, signed: false, rows: [[1, null, -0.5]] } }
+  const of = (rows) => renderToStaticMarkup(React.createElement(CurveField, { terms, dates, ariaLabel: 'x', measure: { ...measure, rows } }))
+  assert.equal([...of([[1, null, -0.5]]).matchAll(/class="CurveField\.cell"/g)].length, 2)
+  assert.equal([...of([[1, null, 1]]).matchAll(/class="CurveField\.cell"/g)].length, 2, 'a blank parts two cells of one shade')
+  assert.equal([...of([[null, null, 1]]).matchAll(/class="CurveField\.blank"/g)].length, 1, 'one place for all of a hole')
+  assert.match(of([[1, 1, null]]), /aria-valuetext="Sep 2020, 1 year: not published"/)
+  assert.match(textOf(of([[1, null, -0.5]])), /[-−]0\.50% 1\.00%/)
+  assert.match(textOf(of([[1, null, 0.5]])), /0\.00% 1\.00%/)
+})
+
+test('past dates that did not load are said to be missing; the curve stays', async () => {
+  const { html } = await curve('qa-land', 'curve', '', { history: FAILED }), text = textOf(html)
+  assert.match(text, /Past dates didn’t load\. Reload the page to see them\./)
+  assert.match(text, /Last close, Dec 22, 2026/)
+  assert.match(text, /Yield history didn’t load/)
+  assert.ok(!(await curve('qa-coast', 'curve')).html.includes('Past dates'))
+})
+
+test('the changes and the table write what is missing as missing', async () => {
+  const TermTable = load('components/instruments/bonds/TermTable.tsx').default, row = { key: '1y', name: '1 year', yield: 2, day: 0.01, month: null, year: 0.3 }
+  const html = renderToStaticMarkup(React.createElement(TermTable, { ariaLabel: 'x', rows: [row, { ...row, key: '2y', name: '2 years', yield: null }] }))
+  assert.equal(html.split('Not published').length > 2, true)
+  assert.ok(!/NaN|null/.test(textOf(html)))
+})
+
+/* ---------- Central banks ---------- */
+
+test('a bank with many moves has its rate, every bank, its rounds and the other banks', async () => {
+  const { html, content } = await bank('qa-reserve'), text = textOf(html)
+  assert.deepEqual(waiting(html), ['Next meeting', 'World shares', 'Closest'])
+  assert.deepEqual(headings(html), ['Policy rate', 'Rate decisions', 'Rate moves by bank', 'Rate cycles', 'Policy rate', 'Related central banks', 'Rate and change'])
+  assert.match(text, /4\.125% Dec 21, 2026 The rate rose 3\.50 pts in 10 years/)
+  assert.deepEqual([content.identity.value.date, content.identity.change.period], ['2026-12-21', 'in force since Dec 10, 2026'])
+  assert.ok(!/decided/i.test(text))
+  assert.match(text, /Points since before the first cut/)
+  assert.match(textOf((await bank('qa-reserve', 'turn=rises')).html), /Points since before the first rise/)
+  assert.match(text, /Rates by bank/)
+  // The page's own bank is not beside itself.
+  const table = /<table role="table"[^]*?<\/table>/.exec(html)[0]
+  assert.ok(!table.includes('Qa Reserve') && table.includes('href="/central-banks/qa-union"'))
+})
+
+test('a bank without a rate a year ago has its change marked as not published', async () => {
+  const marks = ({ html }) => html.split('Not published').length, whole = marks(await bank('qa-reserve')), { data } = answers.rates.settled
+  const rows = data.rows.map((row) => (row.key === 'central-bank:qa-union' ? { ...row, year: null } : row))
+  assert.notDeepEqual(rows, data.rows)
+  assert.ok(marks(await bank('qa-reserve', '', { rates: ready({ ...data, rows }) })) > whole)
+})
+
+test('the rate is drawn in steps, and holds between two moves', async () => {
+  const { html } = await bank('qa-reserve'), [, line] = /<path d="([^"]*)" class="InstrumentHero\.line"/.exec(html)
+  // Every piece goes along or up and down, never aslant.
+  const places = [...line.matchAll(/([MLHV])(-?[\d.]+)(?:[ ,](-?[\d.]+))?/g)].reduce((list, [, way, one, two]) => { const [x, y] = list.at(-1) ?? []; return [...list, way === 'H' ? [one, y] : way === 'V' ? [x, one] : [one, two]] }, [])
+  assert.ok(places.length > 8, line)
+  assert.ok(places.every(([x, y], index) => !index || x === places[index - 1][0] || y === places[index - 1][1]), line)
+})
+
+test('the months are named by their years, wherever in a year they start', () => {
+  const HeatStrip = load('components/charts/HeatStrip.tsx').default, months = Array.from({ length: 36 }, (_, at) => ({ key: String(at), label: at % 12 === 11 ? String(2024 + (at + 1) / 12) : '' }))
+  const html = renderToStaticMarkup(React.createElement(HeatStrip, { ariaLabel: 'x', columns: months, rows: [{ key: 'a', label: 'A bank', cells: months.map(() => ({ state: 'hold' })) }], scale: { kind: 'states', states: [{ key: 'hold', label: 'Held', mark: 'hold' }] } }))
+  assert.deepEqual([...html.matchAll(/class="HeatStrip\.columnName"([^>]*)><span>(\d+)/g)].map(([, more, year]) => [year, more.includes('data-second')]), [['2025', false], ['2026', false], ['2027', false]])
+})
+
+test('a rate that once moved every day has its newest rounds, and says how many there were', async () => {
+  const id = 'central-bank:qa-reserve', body = sent(`/v1/instruments/${id}/study`), [cut] = body.cycles.turns.filter(({ kind }) => kind === 'cuts')
+  body.cycles.turns.unshift(...Array.from({ length: 200 }, (_, at) => ({ ...cut, newest: false, from: new Date(Date.UTC(1986, 0, 6 + at)).toISOString().slice(0, 10) })))
+  const { html } = await bank('qa-reserve', '', { study: ready(read.readBankStudy(body, id)) })
+  assert.match(textOf(html), /The newest 12 of 204 rounds of cuts\./)
+  assert.equal([...html.matchAll(/class="FallsChart\.case"/g)].length, 12)
+  assert.ok(!textOf((await bank('qa-reserve')).html).includes('The newest'))
+})
+
+test('the line of a round stops where a month has no rate', () => {
+  const OverlayChart = load('components/charts/OverlayChart.tsx').default, line = (opens) => /<path d="([^"]*)" class="FallsChart\.case"/.exec(renderToStaticMarkup(React.createElement(OverlayChart, { ariaLabel: 'x', unit: { kind: 'points' }, stepName: 'month', lines: [{ key: 'a', label: 'A', path: [{ step: 0, value: 1 }, { step: 1, value: 2 }, { step: 4, value: 3, ...opens }, { step: 5, value: 3 }] }] })))[1]
+  assert.deepEqual([line({}).split('M').length - 1, line({ opens: true }).split('M').length - 1], [1, 2])
+})
+
+test('a bank whose source stopped, without a round or a reading, says each of those', async () => {
+  const { html, content } = await bank('qa-still'), text = textOf(html)
+  assert.deepEqual(waiting(html), ['Key readings', 'Next meeting', 'World shares', 'Closest'])
+  assert.match(text, /The rate has not gone a point one way and then a point the other since Aug 2019, so there are no rounds to compare\./)
+  assert.equal(content.identity.value.date, '2026-10-19')
+  assert.match(textOf((await bank('qa-reserve')).html), /Latest rate Qa Reserve \S+ Qa Union Bank \S+ Qa Still Bank Oct 19, 2026 3\.65% Qa Once Bank/)
+})
+
+test('a bank with one level since its first day is whole', async () => {
+  const { html, content } = await bank('qa-once')
+  assert.equal(content.identity.change, null)
+  assert.match(textOf(html), /1\.50% Dec 21, 2026 The rate is unchanged since Feb 1, 2024/)
+})
+
+test('a rate that became the main one says since when, wherever an older day is drawn', async () => {
+  const { html } = await bank('qa-union')
+  assert.equal(headings(html)[0], 'Qa Union deposit rate')
+  assert.ok(textOf(html).split('Its main rate since Sep 18, 2024.').length >= 3)
+  assert.match(textOf((await bank('qa-reserve')).html), /Qa Union Bank: Qa Union deposit rate, its main rate since Sep 18, 2024\./)
+})
+
+test('the note of a bank stands only while its row does', () => {
+  const { BankMoves } = load('components/instruments/economy/BankBlocks.tsx'), rows = (count, at) => Array.from({ length: count }, (_, index) => ({ key: String(index), label: `Bank number ${index}`, href: `/${index}`, cells: [{ state: 'hold' }], ...(index === at ? { note: 'NOTE' } : {}) }))
+  const note = (count, at) => /<p class="HeatStrip\.note"([^>]*)>NOTE/.exec(renderToStaticMarkup(React.createElement(BankMoves, { months: [{ key: 'a', label: '2026' }], banks: rows(count, at) })))[1]
+  assert.deepEqual([note(38, 0), note(38, 10), note(38, 20)], ['', ' data-late="phone"', ' data-late="always"'])
+})
+
+test('a round without a range is not said to be the middle of one', async () => {
+  const id = 'central-bank:qa-reserve', body = sent(`/v1/instruments/${id}/study`)
+  body.rate.name = 'Policy rate of the central bank: Federal Reserve'
+  const cycles = async (at) => textOf((await bank('qa-reserve', at, { study: ready(read.readBankStudy(body, id)) })).html).split('Rate cycles')[1].split('Related central banks')[0]
+  assert.match(await cycles(''), /The middle of the range it sets\./)
+  assert.match(await cycles('cycle=2007-09-19'), /From Dec 16, 2008, the middle of the range it sets\./)
+  assert.doesNotMatch(await cycles('cycle=2001-01-04'), /middle of the range/)
+})
+
+test('no name of a round is crossed by a line, at any width', () => {
+  const { RateCycles } = load('components/instruments/economy/BankBlocks.tsx'), { crossesBox } = load('lib/instruments/charts-time-geometry.ts')
+  // The Federal Reserve's rounds of cuts, from their published months: the case where a name stood on another line.
+  const from = { '1989-06-06': [-0.25, -0.56, -0.75, -0.81, -1, -1.31, -1.5, -1.56, -1.56, -1.56, -1.56, -1.56, -1.56, -1.81, -1.81, -1.81, -2.06, -2.31, -2.81, -3.56, -3.56, -3.81, -4.06, -4.06, -4.06, -4.31, -4.56, -5.06, -5.81, -5.81, -5.81, -5.81, -6.06, -6.06, -6.06, -6.06, -6.81], '1995-07-06': [-0.25, -0.25, -0.25, -0.25, -0.25, -0.5, -0.75, ...Array(13).fill(-0.75), ...Array(17).fill(-0.5)], '2001-01-03': [-1, -1, -1.5, -2, -2.5, -2.75, -2.75, -3, -3.5, -4, -4.5, -4.75, ...Array(10).fill(-4.75), ...Array(7).fill(-5.25), ...Array(8).fill(-5.5)], '2007-09-18': [-0.5, -0.75, -0.75, -1, -2.25, -2.25, -3, -3.25, -3.25, -3.25, -3.25, -3.25, -3.25, -4.25, -4.25, ...Array(22).fill(-5.12)], '2019-08-01': [-0.25, -0.5, -0.75, -0.75, -0.75, -0.75, -0.75, ...Array(24).fill(-2.25), -2, -2, -1.5, -0.75, 0, 0], '2024-09-19': [-0.5, -0.5, -0.75, -1, ...Array(8).fill(-1), -1.25, -1.5, -1.5, -1.75, -1.75] }
+  const cuts = Object.entries(from).map(([key, path], index, all) => ({ key, label: key.slice(0, 4), path: path.map((value, step) => ({ step, value })), ...(index === all.length - 1 ? { current: true } : {}) }))
+  for (const width of [320, 390, 560, 900]) for (const lit of Object.keys(from)) {
+    size = width
+    address = `cycle=${lit}`
+    const html = renderToStaticMarkup(React.createElement(RateCycles, { cycles: { lines: { cuts: cuts.map((line) => ({ ...line, label: `Month ${line.label}` })), rises: [] }, opens: 'cuts' } }))
+    address = ''; size = 900
+    const lines = [...html.matchAll(/<path d="([^"]*)" class="FallsChart\.case"/g)].map(([, d]) => d.split(/[ML]/).filter(Boolean).map((at) => { const [x, y] = at.trim().split(/[ ,]/).map(Number); return { x, y } }))
+    const names = [...html.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" class="FallsChart\.name"[^>]*>([^<]*)/g)].map(([, x, y, label]) => ({ label, left: x - label.length * 3.2, right: Number(x) + label.length * 3.2, top: y - 10, bottom: Number(y) + 1 }))
+    assert.equal(lines.length, 6)
+    assert.ok(names.length >= 4 && names.some(({ label }) => label.endsWith(lit.slice(0, 4))), `${width} ${lit}: ${names.map(({ label }) => label)}`)
+    for (const name of names) assert.ok(!lines.some((line) => crossesBox(line, name)), `${width} ${lit}: ${name.label}`)
+  }
+})
+
+test('each failure is said in its place, and a limit once', async () => {
+  const limit = textOf((await bank('qa-reserve', '', { study: LIMIT, moves: LIMIT, rates: LIMIT })).html)
+  assert.equal(limit.split('in about 4 minutes').length, 2)
+  const failed = textOf((await bank('qa-reserve', '', { moves: FAILED })).html)
+  assert.match(failed, /Rate moves by bank didn’t load/)
+  assert.match(failed, /Policy rate 4\.125%/)
+  const down = await curve('qa-land', 'curve', '', { now: LIMIT, history: LIMIT })
+  assert.equal(textOf(down.html).split('in about 4 minutes').length, 2)
+  // Each later block draws nothing at all, by which the stylesheet takes its chapter away.
+  assert.equal([...down.html.matchAll(/<div class="BeingBuiltPage\.real"><\/div>/g)].length, 4)
+})
+
+test('a tab where every block waits is the one a kind without figures has', async () => {
+  const { html } = await bank('qa-reserve', '', {}, 'path')
+  // Its foot is empty: it tells the band the figures of the page, and draws nothing.
+  assert.equal(html.replace('<div class="InstrumentPage.foot"></div>', ''), renderToStaticMarkup(React.createElement(BeingBuiltTab, { tab: BEING_BUILT['central-bank'].path, name: 'Qa Reserve' })))
+})
+
+test('one the list names without figures keeps the page that waits, and an unknown one has none', async () => {
+  found = null
+  assert.equal(await curves.find('qa-nobody'), null)
+  listed = { name: 'Qa area', code: null, line: 'Government bonds' }
+  const { mark, identity } = await curves.find('qa-area')
+  listed = null
+  assert.ok(mark)
+  assert.equal(identity.value, null)
+})
+
+test('no code of an answer reaches a page', async () => {
+  for (const slug of ['qa-land', 'qa-coast']) for (const tab of ['overview', 'curve', 'stocks']) assert.doesNotMatch(textOf((await curve(slug, tab)).html), /_|undefined|null|NaN|yields:/, `${slug} ${tab}`)
+  for (const slug of ['qa-reserve', 'qa-union', 'qa-still', 'qa-once']) assert.doesNotMatch(textOf((await bank(slug)).html), /_|undefined|null|NaN|central-bank:/, slug)
+})

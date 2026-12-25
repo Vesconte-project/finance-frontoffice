@@ -123,6 +123,27 @@ export function valueAt(points: readonly TimedPoint[], time: number): TimedPoint
   return point && time - point.time <= 100 * DAY_MS ? point : null
 }
 
+/** What a line says on a date. A figure in force (`steps`) holds until the next one, however long that is. */
+export function readAt(points: readonly TimedPoint[], time: number, steps: boolean): TimedPoint | null {
+  return steps ? points.reduce<TimedPoint | null>((found, point) => (point.time <= time ? point : found), null) : valueAt(points, time)
+}
+
+/** A figure in force over a range: it opens on the one already in force that day, which can be years older. */
+export function heldFrom(points: readonly TimedPoint[], from: InstrumentDate): TimedPoint[] {
+  const start = timeOf(from), inside = points.filter((point) => point.time >= start), before = readAt(points, start, true)
+  return before && before.time < start ? [{ time: start, date: from, value: before.value }, ...inside] : inside
+}
+
+/** Past this many days a figure in force is read by the month. */
+const BY_DAY = 200
+/** The dates a figure in force can be read on: each day, or each month and every change. It has a value on all of them but its gaps. */
+export function heldStops(points: readonly TimedPoint[], gaps: readonly SeriesGap[]): SeriesStop[] {
+  const from = points[0].time, to = points[points.length - 1].time, daily = (to - from) / DAY_MS <= BY_DAY, stops = new Map(stopsOf([points], gaps, from).map((stop) => [stop.time, stop]))
+  const start = new Date(from), next = (step: number) => (daily ? from + step * DAY_MS : Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + step, 1))
+  for (let step = 1, time = next(step); time < to; step += 1, time = next(step)) if (!stops.has(time) && !gapAt(gaps, time)) stops.set(time, { time, date: new Date(time).toISOString().slice(0, 10), gap: null })
+  return [...stops.values()].sort((a, b) => a.time - b.time)
+}
+
 const YEAR_STEPS = [1, 2, 5, 10, 20, 50]
 const MONTH_STEPS = [1, 2, 3, 6]
 

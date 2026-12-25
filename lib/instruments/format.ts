@@ -4,8 +4,8 @@ import type { InstrumentChange, InstrumentDate, InstrumentUnit } from './view'
 
 const MINUS = '\u2212'
 
-function decimals(value: number, digits: number): string {
-  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+function decimals(value: number, digits: number, most = digits): string {
+  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, most) })
 }
 
 /** $97123.45 as $97,123.45. The shared company formatter does not group. */
@@ -37,9 +37,9 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
-      return `${decimals(value, unit.decimals ?? 1)}%`
+      return `${decimals(value, unit.decimals ?? 1, unit.most)}%`
     case 'points':
-      return `${decimals(value, unit.decimals ?? 2)}${short ? '' : ' pts'}`
+      return `${decimals(value, unit.decimals ?? 2, unit.most)}${short ? '' : ' pts'}`
     case 'index':
       return `${decimals(value, unit.decimals ?? 1)}${unit.after ?? ''}`
     case 'count':
@@ -104,6 +104,9 @@ export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 
 export function formatInstrumentDate(date: InstrumentDate): string {
   return (/^\d{4}-\d{2}$/.test(date) ? formatMonth(date) : formatFullDay(date)) ?? date
 }
+
+/** "Slope, Inflation and Policy rate". */
+export const listed = (names: readonly string[]): string => names.join(', ').replace(/, ([^,]+)$/, ' and $1')
 
 /** The direction a signed value is coloured by; nothing for a neutral one or zero. */
 export function changeTone(value: number, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {

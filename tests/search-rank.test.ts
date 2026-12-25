@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
-import { WITHOUT_FIGURES, withPagesBeingBuilt } from '../lib/instruments/without-figures'
+import { KINDS_READ, WITHOUT_FIGURES, withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { instrumentHref, type PageKind } from '../lib/instruments/href'
 import { searchHref } from '../lib/search/href'
 import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
@@ -176,23 +176,23 @@ test('the search lists every page that is being built, each of which has its dra
   assert.equal(body.version, 'v')
   const { items } = normalizeTickerIndexPayload(body, null)!
   assert.equal(items.length, WITHOUT_FIGURES.length + 1)
-  const pages = Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
+  // A kind that asks the backend for its figures is found once the backend lists it, and only then.
+  const pages = Object.entries(examplePages()).filter(([kind]) => !KINDS_READ.includes(kind)).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
   // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
   // None of them is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
-  for (const [typed, id] of [['gold', 'commodity:gold'], ['treasuries', 'yields:united-states'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['high yield', 'credit:united-states'], ['portug', 'country:portugal'], ['s&p 500', 'index:sp-500']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
-  // An indicator is found once the backend lists it, and only then.
-  assert.deepEqual(items.filter(({ kind }) => kind === 'macro'), [])
+  assert.deepEqual(items.filter(({ kind }) => KINDS_READ.includes(kind)), [])
 })
 
 test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
   const sent = [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'QAF', kind: 'fund', name: 'Qa Fund' }, ...(Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => kind !== 'company' && kind !== 'fund').map((kind) => ({ id: `${kind}:qa`, kind, slug: 'qa', name: 'Qa' }))]
   const items = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!.items.slice(0, sent.length)
-  assert.deepEqual(items.filter((item) => !item.beingBuilt).map(({ id }) => id), ['QAA', 'QAF', 'macro:qa'])
+  assert.deepEqual(items.filter((item) => !item.beingBuilt).map(({ id }) => id).sort(), ['QAA', 'QAF', ...KINDS_READ.map((kind) => `${kind}:qa`)].sort())
 })
 
 test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {

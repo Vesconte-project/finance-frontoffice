@@ -1,0 +1,98 @@
+'use client'
+
+import { use, type ReactNode } from 'react'
+import Answered from '@/components/instruments/Answered'
+import InstrumentHero from '@/components/instruments/InstrumentHero'
+import { BreakEven, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
+import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from '@/components/instruments/bonds/YieldBlocks'
+import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import type { Answer } from '@/lib/instruments/answer'
+import type { CurveKind } from '@/lib/instruments/bonds'
+import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
+import { stateCopy } from '@/lib/state-copy'
+
+/** The curve is drawn all the same, so the state is a line under it and takes no place of its own. */
+const PAST_FAILED = stateCopy('instrument.past.failed')
+
+/**
+ * The blocks of a government's bonds that have figures, one for each place of `being-built.ts`. Each waits for its own
+ * answer, and draws the place that waits (`waiting`) where the answer has nothing for it.
+ */
+type At = { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first: Promise<Answer<unknown>> }
+type Study = At & { study: Promise<Answer<YieldStudy>>; line: string }
+type Now = At & { now: Promise<Answer<CurveNow>> }
+type Waiting = { waiting: ReactNode }
+
+export function StudyChapter({ name, page, study, line, waiting }: Omit<Study, 'first'> & Waiting) {
+  const label = `${maturityName(line)} yield`
+  return (
+    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
+      {(data) => <InstrumentHero key={line} label={label} view={data.view} level="The yield" defaultRange="10Y" readings={waiting} />}
+    </Answered>
+  )
+}
+
+export function InterestBlock({ now, line, waiting, ...at }: Now & Waiting & { line: string }) {
+  return <Answered answer={now} ticker={at.name} {...at} name="Interest by maturity" limit="instrument" minHeight="20rem">{({ pay }) => (pay.some(({ earns }) => earns !== null) ? <Interest pay={pay} selected={line} /> : waiting)}</Answered>
+}
+
+export function ChangesBlock({ now, line, ...at }: Now & { line: string }) {
+  return <Answered answer={now} ticker={at.name} {...at} name="Change in yields" limit="instrument" minHeight="20rem">{({ pay }) => <YieldChanges pay={pay} selected={line} />}</Answered>
+}
+
+export function GapBlock({ study, line, waiting, ...at }: Study & Waiting) {
+  return (
+    <Answered answer={study} ticker={at.name} {...at} name="Gap between countries" limit="instrument" minHeight="28rem">
+      {({ gap }) => (gap ? <YieldGap key={line} title="Gap to the euro area" term={maturityName(line)} ariaLabel={`${maturityName(line)} yield less the euro area’s`} line={gap} gaps={gap.gaps} note={gap.note} /> : waiting)}
+    </Answered>
+  )
+}
+
+export function MonthActions({ study, ...at }: Omit<Study, 'line'>) {
+  return <Answered answer={study} ticker={at.name} {...at} first={study} limit="instrument" around={() => null}>{({ months }) => (months.length ? <MonthChoice months={months} /> : null)}</Answered>
+}
+
+export function DailyBlock({ study, line, waiting, ...at }: Study & Waiting) {
+  return <Answered answer={study} ticker={at.name} {...at} name="Daily changes" limit="instrument" minHeight="22rem">{({ months }) => (months.length ? <DailyChanges months={months} line={line} term={maturityName(line)} events="Policy rate" /> : waiting)}</Answered>
+}
+
+type History = { history: Promise<Answer<CurveHistory | null>> }
+
+export function CurveBlock({ now, history, real, ...at }: Omit<Now, 'first'> & History & { real: Promise<Answer<CurveHistory | null>> }) {
+  return <Answered answer={now} ticker={at.name} {...at} name="Yield curve" limit="instrument" minHeight="38rem">{(data) => <Curve data={data} history={history} real={real} name={at.name} />}</Answered>
+}
+
+/** The curve waits for its past dates too: a slider that came later would move the page. Without them it has the last close alone. */
+function Curve({ data, history, real, name }: { data: CurveNow; real: Promise<Answer<CurveHistory | null>>; name: string } & History) {
+  const months = { nominal: use(history), real: use(real) }
+  const kinds = data.kinds.map(({ key, label, terms, now, past }): CurveKind => { const came = months[key]; return { key, label, terms, past, history: came.state === 'ready' && came.data ? snapshotsOf(came.data, now) : [{ date: now.date, values: now.values }] } })
+  return <YieldCurve kinds={kinds} of={name} note={data.kinds.some(({ key }) => months[key].state !== 'ready') ? `${PAST_FAILED.title}. ${PAST_FAILED.description}` : undefined} />
+}
+
+export function FieldActions({ history, ...at }: At & History) {
+  return <Answered answer={history} ticker={at.name} {...at} first={history} limit="instrument" around={() => null}>{(came) => (came ? <ShadeChoice measures={came.field.measures} /> : null)}</Answered>
+}
+
+export function FieldBlock({ history, waiting, ...at }: At & History & Waiting) {
+  return (
+    <Answered answer={history} ticker={at.name} {...at} name="Yield history" limit="instrument" minHeight="24rem">
+      {(came) => {
+        if (!came) return waiting
+        const { terms, months, values, field } = came, curves = field.dates.map((date) => { const place = months.indexOf(date.slice(0, 7)); return { date, values: Object.fromEntries(terms.map(({ key }) => [key, values[key][place]])) } })
+        return <YieldField field={{ ...field, curves, opens: fieldOpens(field.dates) }} terms={terms} />
+      }}
+    </Answered>
+  )
+}
+
+export function BreakEvenBlock({ now, waiting, ...at }: Now & Waiting) {
+  return <Answered answer={now} ticker={at.name} {...at} name="Break-even yield rise" limit="instrument" minHeight="20rem">{({ cushion }) => (cushion ? <BreakEven cushion={cushion} /> : waiting)}</Answered>
+}
+
+export function PriceBlock({ now, waiting, ...at }: Now & Waiting) {
+  return <Answered answer={now} ticker={at.name} {...at} name="Bond price change" limit="instrument" minHeight="20rem">{({ fall }) => (fall ? <PriceChange fall={fall} /> : waiting)}</Answered>
+}
+
+export function MaturitiesBlock({ now, ...at }: Now) {
+  return <Answered answer={now} ticker={at.name} {...at} name="All maturities" limit="instrument" minHeight="24rem">{({ rows, kinds }) => <Maturities rows={rows} of={at.name} date={kinds[0].now.date} />}</Answered>
+}

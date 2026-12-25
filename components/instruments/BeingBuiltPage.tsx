@@ -10,47 +10,80 @@ import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page
 import styles from './BeingBuiltPage.module.css'
 
 /** One block's place. `title` is left out where the chapter over it has the same. */
-function Place({ panel, name, heading = 'h3', title = true }: { panel: BuiltPanel; name: string; heading?: 'h2' | 'h3'; title?: boolean }) {
-  return (
-    <div className={styles.place} style={{ '--phone': `${panel.height.phone}px`, '--wide': `${panel.height.wide}px` } as CSSProperties}>
+function Place({ panel, name, heading = 'h3', title = true, real }: { panel: BuiltPanel; name: string; heading?: 'h2' | 'h3'; title?: boolean; real?: RealBlock }) {
+  const waiting = (
+    <div className={styles.place} data-low={panel.low} style={{ '--phone': `${panel.height.phone}px`, '--wide': `${panel.height.wide}px` } as CSSProperties}>
       <BeingBuilt label={title ? named(panel.title, name) : undefined} headingLevel={heading}>
         {panel.says}
       </BeingBuilt>
     </div>
   )
+  return real ? <div className={styles.real}>{real(waiting)}</div> : waiting
 }
 
-function Places({ panels, place, name, heading, inside }: Pick<BuiltChapter, 'panels' | 'place'> & { name: string; heading: 'h2' | 'h3'; inside: boolean }) {
-  const drawn = panels.map((panel) => <Place key={panel.title} panel={panel} name={name} heading={heading} />)
+function Places({ panels, place, name, heading, inside, blocks }: Pick<BuiltChapter, 'panels' | 'place'> & { name: string; heading: 'h2' | 'h3'; inside: boolean; blocks: Readonly<Record<string, RealBlock>> }) {
+  const drawn = panels.map((panel) => <Place key={panel.title} panel={panel} name={name} heading={heading} real={blocks[panel.title]} />)
   if (panels.length === 1) return drawn
   if (place === 'column' || place === 'first-tall') return <div className={styles.places} data-place={place}>{drawn}</div>
   return <PanelPair inside={inside} wide={place === 'first-wide' ? 'first' : place === 'last-wide' ? 'last' : undefined}>{drawn}</PanelPair>
 }
 
-function Chapter({ chapter, name }: { chapter: BuiltChapter; name: string }) {
-  const { id, title, panels, place, aside } = chapter
-  if (!title) return <Places panels={panels} place={place} name={name} heading="h2" inside={false} />
+/** A block with figures, given the place that waits: it draws that instead when its answer has nothing for it. */
+export type RealBlock = (waiting: ReactNode) => ReactNode
+/**
+ * A chapter with figures. `whole` draws it all, heading included, and is given the place of its card. Else `blocks`
+ * has the ones that are real, by title, and the others wait where they are; one block alone has its chapter's title.
+ */
+export type RealChapter = { whole: RealBlock } | {
+  /** The chapter's own controls. */
+  actions?: ReactNode
+  /** The colour of its measure. */
+  measure?: string
+  blocks: Readonly<Record<string, RealBlock>>
+}
+/** By chapter. `lead` and `rail` are the blocks of a tab that stand in no chapter. */
+export type RealBlocks = Readonly<Record<string, RealChapter>>
+
+const NONE: Readonly<Record<string, RealBlock>> = {}
+/** The real blocks of a place. A title that is not there would leave its block waiting for ever, unseen. */
+function blocksIn(id: string, real: RealChapter | undefined, titles: readonly string[]): Readonly<Record<string, RealBlock>> {
+  const blocks = real && 'blocks' in real ? real.blocks : NONE
+  for (const title of Object.keys(blocks)) if (!titles.includes(title)) throw new Error(`No block «${title}» in «${id}»`)
+  return blocks
+}
+
+function Chapter({ chapter, name, real }: { chapter: BuiltChapter; name: string; real?: RealChapter }) {
+  const { id, title, panels, place, aside } = chapter, card = aside ? <Place panel={aside} name={name} /> : undefined
+  if (real && 'whole' in real) return real.whole(card)
+  const blocks = blocksIn(id, real, panels.map((panel) => panel.title))
+  if (!title) return <Places panels={panels} place={place} name={name} heading="h2" inside={false} blocks={blocks} />
   return (
-    <ResearchChapter id={id} label={named(title, name)} aside={aside ? <Place panel={aside} name={name} /> : undefined}>
-      {panels.length === 1 ? <Place panel={panels[0]} name={name} title={false} /> : <Places panels={panels} place={place} name={name} heading="h3" inside />}
+    <ResearchChapter id={id} label={named(title, name)} aside={card} actions={real?.actions} measure={real?.measure}>
+      {panels.length === 1 ? <Place panel={panels[0]} name={name} title={false} real={blocks[panels[0].title]} /> : <Places panels={panels} place={place} name={name} heading="h3" inside blocks={blocks} />}
     </ResearchChapter>
   )
 }
 
 /**
- * A tab whose figures are not there yet: its blocks in their places, each saying what the reader will see
- * (`lib/instruments/being-built.ts`). `/countries` draws its own.
+ * A tab drawn from its description (`lib/instruments/being-built.ts`): each block in its place, real where `real` has it,
+ * else saying what the reader will see. Every kind goes from the one to the other here. `/countries` draws its own.
+ * A place is low, and as tall as a real block beside it. A chapter whose real blocks all draw nothing, as over the
+ * reader's limit, is not on the page.
+ *
+ * Usage: `<BeingBuiltTab tab={tab} name={name} real={{ pay: { blocks: { 'Change in yields': () => <Changes … /> } } }} foot={<Sources … />} />`
  */
-export function BeingBuiltTab({ tab: { lead, rail, chapters }, name }: { tab: BuiltTab; name: string }) {
+export function BeingBuiltTab({ tab: { lead, rail, chapters }, name, real = {}, foot }: { tab: BuiltTab; name: string; real?: RealBlocks; /** The tab's last line: who published the figures. */ foot?: ReactNode }) {
+  const ids = [...(isChapter(lead) ? [lead.id] : ['lead']), ...(rail ? ['rail'] : []), ...chapters.flat().map(({ id }) => id)]
+  for (const id of Object.keys(real)) if (!ids.includes(id)) throw new Error(`No chapter «${id}» on this tab`)
+  const drawn = (chapter: BuiltChapter) => <Chapter key={chapter.id} chapter={chapter} name={name} real={real[chapter.id]} />
   return (
-    <div className={styles.tab}>
+    <div className={styles.tab} data-mixed={Object.keys(real).length ? 'true' : undefined}>
       <InstrumentPage
-        lead={isChapter(lead) ? <Chapter chapter={lead} name={name} /> : <Places panels={lead} name={name} heading="h2" inside={false} />}
-        rail={rail ? <Place panel={rail} name={name} heading="h2" /> : undefined}
+        lead={isChapter(lead) ? drawn(lead) : <Places panels={lead} name={name} heading="h2" inside={false} blocks={blocksIn('lead', real.lead, lead.map((panel) => panel.title))} />}
+        rail={rail ? <Place panel={rail} name={name} heading="h2" real={blocksIn('rail', real.rail, [rail.title])[rail.title]} /> : undefined}
+        foot={foot}
       >
-        {chapters.map((entry): ReactNode => ('id' in entry
-          ? <Chapter key={entry.id} chapter={entry} name={name} />
-          : <ChapterPair key={entry[0].id}>{entry.map((chapter) => <Chapter key={chapter.id} chapter={chapter} name={name} />)}</ChapterPair>))}
+        {chapters.map((entry): ReactNode => ('id' in entry ? drawn(entry) : <ChapterPair key={entry[0].id}>{entry.map(drawn)}</ChapterPair>))}
       </InstrumentPage>
     </div>
   )

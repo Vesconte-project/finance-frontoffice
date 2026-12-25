@@ -1,15 +1,28 @@
-/* Lower blocks than on a drawn page stand closer. */
-.tab [data-research-chapter] > div {
+/* Where every block waits, the low places (being-built.ts) stand closer. */
+.tab:not([data-mixed]) [data-research-chapter] > div {
   padding-block: 1.375rem;
 }
 
 /* The card beside a block is as tall as the block. */
 @container research-chapter (width >= 56rem) {
-  .tab [data-research-chapter] [data-chapter-aside] {
+  .tab:not([data-mixed]) [data-research-chapter] [data-chapter-aside] {
     position: static;
     align-self: stretch;
     align-content: stretch;
   }
+}
+
+/* A real block, in the place it takes. */
+.real {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* One that has nothing to say draws nothing, and a chapter of such blocks alone would be a heading over nothing. */
+.real:empty,
+.tab [data-research-chapter]:has(.real):not(:has(.real:not(:empty))) {
+  display: none;
 }
 
 /* The placeholder fills its place, and grows with its row. */
@@ -17,6 +30,11 @@
   display: grid;
   height: 100%;
   min-width: 0;
+}
+
+.place[data-low] {
+  align-self: start;
+  height: auto;
 }
 
 .place > [data-being-built][data-size] {

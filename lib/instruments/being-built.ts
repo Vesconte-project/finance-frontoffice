@@ -15,6 +15,8 @@ export type BuiltPanel = {
    * same proportion to the others. Every block of the page waits, so none has to keep its full size (FV-140).
    */
   height: { phone: number; wide: number }
+  /** Keeps its own height beside a list many times as tall. */
+  low?: true
 }
 
 export type BuiltChapter = {
@@ -246,7 +248,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Policy rate', 'The bank’s policy rate over the years, with each decision marked.', 'Inflation, jobs and market rates, each beside its usual range.'),
       chapters: [
         group('decisions', 'Rate decisions', [
-          panel('Next meeting', 260, 130, 'The date of the next meeting and what markets expect the bank to do.'),
+          { ...panel('Next meeting', 260, 130, 'The date of the next meeting and what markets expect the bank to do.'), low: true },
           panel('Rate moves by bank', 260, 180, 'When this bank and the others raised and cut, meeting by meeting.'),
         ], 'last-wide'),
         group('turns', 'Rate cycles', [

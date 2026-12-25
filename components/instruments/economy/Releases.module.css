@@ -148,17 +148,3 @@
   color: var(--text-body);
   font-size: 0.875rem;
 }
-
-/* Who published the figures, once, at the foot of a tab. */
-.source {
-  margin: 0;
-  padding-block: 1rem 0.5rem;
-  color: var(--text-small);
-  font-size: 0.75rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.source span {
-  display: block;
-}

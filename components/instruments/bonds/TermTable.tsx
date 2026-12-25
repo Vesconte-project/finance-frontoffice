@@ -3,8 +3,10 @@
 import { useState } from 'react'
 import RangeMark from '@/components/instruments/RangeMark'
 import SortHead from '@/components/instruments/SortHead'
+import MissingValue from '@/components/ui/MissingValue'
 import type { TermRow } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { sortRows } from '@/lib/instruments/rows'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './TermTable.module.css'
 
@@ -15,18 +17,20 @@ const COLUMNS = [
 ] as const
 type Key = (typeof COLUMNS)[number]['key']
 
-/** Every maturity with its yield, its changes in points and its place between ten years' low and high. Any column sorts it. */
+/** Every maturity with its yield, its changes in points and, where the rows have it, its place between ten years' low and high. Any column sorts it. */
 export default function TermTable({ rows, ariaLabel }: { rows: readonly TermRow[]; ariaLabel: string }) {
   const [sort, setSort] = useState<{ key: Key; down: boolean }>({ key: 'term', down: false })
-  const valueOf = (row: TermRow, index: number) => (sort.key === 'term' ? index : row[sort.key])
-  const shown = rows.map((row, index) => ({ row, value: valueOf(row, index) })).sort((a, b) => (sort.down ? b.value - a.value : a.value - b.value))
-  const points = (value: number) => formatSignedInstrumentValue(value, { kind: 'points' }, true)
+  const columns = COLUMNS.filter((column) => column.key !== 'position' || rows.some((row) => row.range))
+  const valueOf = (row: TermRow) => (sort.key === 'term' ? rows.indexOf(row) : sort.key === 'position' ? row.range?.position ?? null : row[sort.key])
+  const shown = sortRows(rows, valueOf, sort.down)
+  const written = (value: number | null, write: (value: number) => string) => (value === null ? <MissingValue reason="Not published" /> : write(value))
+  const points = (value: number | null) => written(value, (known) => formatSignedInstrumentValue(known, { kind: 'points' }, true))
   return (
     <div className={styles.root}>
-      <table className={styles.table} aria-label={ariaLabel}>
+      <table className={styles.table} data-ranged={columns.length === COLUMNS.length || undefined} aria-label={ariaLabel}>
         <thead>
           <tr>
-            {COLUMNS.map((column) => (
+            {columns.map((column) => (
               <SortHead key={column.key} label={column.label} sorted={sort.key === column.key ? (sort.down ? 'down' : 'up') : null} onSort={() => setSort((now) => (now.key === column.key ? { key: column.key, down: !now.down } : { key: column.key, down: column.key !== 'term' }))}>
                 {'short' in column ? <><span className={styles.long}>{column.label}</span><span className={styles.short}>{column.short}</span></> : column.label}
               </SortHead>
@@ -34,14 +38,14 @@ export default function TermTable({ rows, ariaLabel }: { rows: readonly TermRow[
           </tr>
         </thead>
         <tbody>
-          {shown.map(({ row }) => (
+          {shown.map((row) => (
             <tr key={row.key}>
               <th scope="row">{row.name}</th>
-              <td className={styles.yield}>{formatInstrumentValue(row.yield, YIELD)}</td>
+              <td className={styles.yield}>{written(row.yield, (known) => formatInstrumentValue(known, YIELD))}</td>
               <td>{points(row.day)}</td>
               <td>{points(row.month)}</td>
               <td>{points(row.year)}</td>
-              <td><RangeMark label={`${row.name}, 10 years`} range={{ low: row.low, high: row.high, position: row.position, unit: YIELD }} /></td>
+              {row.range ? <td><RangeMark label={`${row.name}, 10 years`} range={{ ...row.range, unit: YIELD }} /></td> : columns.length === COLUMNS.length ? <td /> : null}
             </tr>
           ))}
         </tbody>

@@ -5,6 +5,7 @@ import { marketLimitNotice, marketLimitWait } from '../market-limit'
 import { retryAfterMs } from '../retry-policy'
 import { ready, type Answer } from './answer'
 import { AnswerError } from './contract'
+import { listedInstrument } from './listed-funds'
 
 /** How a page asks the backend about an instrument of any kind, and what each way of failing is to its reader. */
 
@@ -18,8 +19,11 @@ export const later = (ms: number) => new Promise<void>((resolve) => { setTimeout
 export const readPath = (id: string, end: string) => `/v1/instruments/${encodeURIComponent(id)}/${end}`
 export const notFound = (error: unknown) => error instanceof BackendDataError && error.status === 404
 
-export async function ask(id: string, end: string, context: string): Promise<unknown> {
-  const read = () => fetchBackendJson<unknown>(readPath(id, end), { context, timeoutMs: TIMEOUT_MS })
+export const ask = (id: string, end: string, context: string): Promise<unknown> => askAt(readPath(id, end), context)
+
+/** The same of an address that is not one instrument's. */
+export async function askAt(path: string, context: string): Promise<unknown> {
+  const read = () => fetchBackendJson<unknown>(path, { context, timeoutMs: TIMEOUT_MS })
   try {
     return await read()
   } catch (error) {
@@ -41,3 +45,34 @@ export async function failure(kind: string, error: unknown): Promise<Answer<neve
 export async function answered<T>(kind: string, read: () => Promise<T>): Promise<Answer<T>> {
   try { return ready(await read()) } catch (error) { return failure(kind, error) }
 }
+
+/** One answer on an instrument, read. Null for an id the backend does not know, which is no error: it has no page. */
+export const reading = <T,>(kind: string, id: string, end: string, read: (payload: unknown, id: string) => T | null): Promise<Answer<T | null>> => answered(kind, async () => {
+  let payload: unknown
+  try {
+    payload = await ask(id, end, `backend.${kind}.${end.split('?')[0]}`)
+  } catch (error) {
+    if (notFound(error)) return null
+    throw error
+  }
+  return read(payload, id)
+})
+
+/** Any instrument of an address: what the band says of it, or null while that has not come. */
+export type Found<T> = { id: string; name: string; study: T | null }
+
+/**
+ * The instrument of an address, or null when the backend has none of it. The band waits a little for its figures; without
+ * them the page is there all the same when something else knows its name. `named` says what another answer knows of it.
+ */
+export async function foundBy<T extends { name: string }>(id: string, asked: Promise<Answer<T | null>>, first: Answer<T | null> | null, named?: string): Promise<Found<T> | null> {
+  if (first?.state === 'ready') return first.data && { id, name: first.data.name, study: first.data }
+  const name = named ?? (await listedInstrument(id))?.name
+  if (name) return { id, name, study: null }
+  const late = await asked
+  if (late.state === 'ready') return late.data && { id, name: late.data.name, study: late.data }
+  // Nobody can say whether there is such a page: it is not one that does not exist.
+  throw new Error(`${id} could not be read`)
+}
+/** The answer when it comes within the band's wait, else null. */
+export const inTime = <T,>(answer: Promise<T>): Promise<T | null> => Promise.race([answer, later(BAND_MS).then(() => null)])
