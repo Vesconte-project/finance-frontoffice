@@ -74,13 +74,23 @@ test('the events beside the daily changes are those of the month that is chosen'
 for (const width of [1440, 768, 360, 320]) test(`a list that comes long after its page has its room already, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await watched(page)
+  // The height of the room in every frame, each time it is another one.
+  await page.addInitScript(() => {
+    const heights: number[] = []
+    Object.assign(window, { heights })
+    const look = () => {
+      const height = [...document.querySelectorAll('[data-kept]')].reduce((sum, room) => sum + room.getBoundingClientRect().height, 0)
+      if (height !== (heights.at(-1) ?? 0)) heights.push(height)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
   for (const [path, name] of [['/countries/vietnam', 'Recent changes'], ['/countries/vietnam/calendar', 'Past events'], ['/indices/qa-reward', 'Events, next four weeks']]) {
     await page.goto(path, { waitUntil: 'commit' })
-    const block = page.locator('[data-kept]').filter({ visible: true }).first()
-    await expect(block.locator('[aria-busy="true"]'), path).toHaveCount(1)
-    const height = () => block.evaluate((node) => node.getBoundingClientRect().height), before = await height()
+    await expect(page.locator('[data-kept] [aria-busy="true"]').filter({ visible: true }), path).toHaveCount(1)
     await expect(list(page, name), path).toBeVisible()
-    expect(Math.abs(await height() - before), `${path} changed its height`).toBeLessThanOrEqual(1)
+    await streamed(page)
+    expect(await page.evaluate(() => (window as unknown as { heights: number[] }).heights.length), `${path} changed its height`).toBe(1)
     expect(await moved(page), path).toBeLessThan(0.05)
   }
 })
