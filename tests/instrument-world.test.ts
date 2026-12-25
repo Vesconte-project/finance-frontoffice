@@ -26,7 +26,7 @@ const inMoney = (money: string) => ({ currency: money, beside: null, known: null
 const countryPages = (slug: 'portugal' | 'japan', money: string) => {
   const choice = inMoney(money)
   return {
-    overview: country.countryOverview(slug, choice), companies: country.countryCompanies(slug, choice), calendar: country.countryCalendar(slug, choice),
+    identity: country.countryIdentity(slug), overview: country.countryOverview(slug, choice), companies: country.countryCompanies(slug, choice), calendar: country.countryCalendar(slug, choice),
     market: country.marketFrame(slug, money, '2026-12-18', '1Y'), based: country.companyList(slug, choice, 'based', 'All', 'value'),
     listed: country.companyList(slug, choice, 'listed', 'All', 'value'), earns: country.companyList(slug, choice, 'earns', 'All', 'value'), outside: country.outsideEarners(slug, choice),
   }
@@ -53,6 +53,8 @@ for (const [page, value] of Object.entries(PAGES)) {
 }
 
 type Kind = keyof typeof OPEN_PAGES
+/** The name each example page has in its own band, by kind. The gallery is none of them. */
+const BANDS = NODES.flatMap(({ page, node }) => (page !== 'gallery' && typeof node.kind === 'string' && node.kind in OPEN_PAGES && typeof node.line === 'string' ? [{ kind: node.kind, name: node.name }] : []))
 /** The instrument an address opens; a company's, a fund's or an indicator's is none, for they are real and these pages are invented. */
 function instrumentAt(href: string): { kind: Kind; slug: string; tab?: string } | null {
   const [place, slug, tab] = new URL(href, 'https://example.com').pathname.slice(1).split('/')
@@ -66,10 +68,10 @@ test('a link on an example page opens a page that exists, on a tab it draws', ()
     // Every example page can be linked to, and nothing else.
     assert.deepEqual([...OPEN_PAGES[kind]].sort(), Object.keys(drawn[kind]?.pages ?? {}).sort(), kind)
   }
-  let links = 0
+  const linked = new Set<string>()
   for (const { page, node } of NODES) {
     if (typeof node.href !== 'string') continue
-    links += 1
+    linked.add(page)
     assert.equal(surfaceOf(node.href), 'public', `${page}: ${node.href}`)
     const at = instrumentAt(node.href)
     // The pages of companies, funds and indicators are real and what is named here is invented, so its name is never a link.
@@ -79,7 +81,7 @@ test('a link on an example page opens a page that exists, on a tab it draws', ()
     const tabs = drawn[at.kind]?.pages[at.slug] ?? INSTRUMENT_KINDS[at.kind].tabs.map(({ key }) => key)
     if (at.tab) assert.ok(tabs.includes(at.tab), `${page} links to ${node.href}, a tab that does not open`)
   }
-  assert.ok(links > 40, String(links))
+  assert.deepEqual(Object.keys(PAGES).filter((page) => page !== 'gallery' && !linked.has(page)), [], 'a page whose links were not read')
 })
 
 /* ---------- Companies and funds ---------- */
@@ -154,14 +156,17 @@ test('the search and the pages call one thing by one name', () => {
     const at = typeof node.href === 'string' ? instrumentAt(node.href) : null
     if (at && !at.tab && at.kind === node.kind) say(`${at.kind}:${at.slug}`, node.name, page)
   }
-  for (const [id, identity] of [['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY]] as const) say(id, identity.name, 'its page')
   for (const { kind, id } of [...EXAMPLE_ROWS, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
-  let compared = 0
+  for (const { id, name } of EXAMPLE_ROWS) say(id, name, 'its page')
+  // Each example page in the search, and no other, is among those read here, by the name in its band.
+  for (const kind of Object.keys(OPEN_PAGES)) {
+    const named = (rows: readonly { kind: string; name: unknown }[]) => [...new Set(rows.filter((row) => row.kind === kind).map(({ name }) => name))].sort()
+    assert.deepEqual(named(BANDS), named(EXAMPLE_ROWS), kind)
+  }
   const wrong: string[] = []
   for (const row of [...EXAMPLE_ROWS, ...OTHER_ROWS]) {
-    for (const [name, page] of pageNames.get(row.id) ?? []) { compared += 1; if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`) }
+    for (const [name, page] of pageNames.get(row.id) ?? []) if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`)
   }
-  assert.ok(compared >= 20, String(compared))
   assert.deepEqual(wrong, [])
 })
 

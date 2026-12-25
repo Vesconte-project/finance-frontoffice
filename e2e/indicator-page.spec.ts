@@ -92,6 +92,44 @@ test('a past day does not wait for the releases of today', async ({ page }) => {
   await expect(page.getByRole('slider', { name: 'Inflation rate' })).toBeVisible()
 })
 
+test.describe('a tab that turns out not to be there', () => {
+  // Its list of today, which says so, takes 6 seconds.
+  const PAGE = '/economy/qa-brief', DAY = '?known=2026-12-08'
+  const listed = (page: Page) => page.waitForTimeout(7_500)
+
+  test('takes the reader who stays to the page, and back is where they came from', async ({ page }) => {
+    await page.goto('/economy/qa-gap')
+    await page.goto(`${PAGE}/releases${DAY}`)
+    await expect(page).toHaveURL(new RegExp(`${PAGE}\\${DAY}$`), { timeout: 9_000 })
+    await expect(page.getByRole('slider', { name: 'Inflation rate' })).toBeVisible()
+    await page.goBack()
+    await listed(page)
+    await expect(page).toHaveURL(/\/economy\/qa-gap$/)
+  })
+
+  for (const [when, address] of [['a past day', `${PAGE}/releases${DAY}`], ['today', `${PAGE}/releases`]]) {
+    test(`leaves alone the reader who has left it, on ${when}`, async ({ page }) => {
+      await page.goto(address, { waitUntil: 'commit' })
+      await page.locator('a[href="/"]:visible').first().click()
+      await expect(page).toHaveURL(/:\d+\/$/)
+      await listed(page)
+      await expect(page).toHaveURL(/:\d+\/$/)
+    })
+  }
+
+  test('does not undo a choice of today', async ({ page }) => {
+    await page.goto(`${PAGE}/releases${DAY}`, { waitUntil: 'commit' })
+    await band(page).getByRole('button', { name: 'As of: Dec 8, 2026' }).click()
+    await page.getByRole('link', { name: 'Today', exact: true }).click()
+    const seen: string[] = []
+    page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) seen.push(frame.url()) })
+    await expect(page).toHaveURL(new RegExp(`${PAGE}$`), { timeout: 15_000 })
+    await listed(page)
+    await expect(page).toHaveURL(new RegExp(`${PAGE}$`))
+    expect(seen.filter((url) => url.includes('known'))).toEqual([])
+  })
+})
+
 test('the rate leads its chapter whatever period is chosen or month is read', async ({ page }) => {
   await page.goto('/economy/qa-prices')
   const chapter = page.locator('[data-research-chapter="study"]'), lead = chapter.locator('[data-lead-stat]')

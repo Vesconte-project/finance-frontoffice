@@ -156,7 +156,6 @@ export type ScatterItem = {
   trail?: readonly { date: InstrumentDate; x: number; y: number }[]
 }
 
-/** A line through the dots and the usual distance from it, as sent: two ends of a straight line, or more. */
 /* ---------- ExpectedPath ---------- */
 
 /**

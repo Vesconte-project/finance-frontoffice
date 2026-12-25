@@ -2,6 +2,8 @@ import { cache, Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
+import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
+import LeaveWithout from '@/components/instruments/LeaveWithout'
 import { instrumentHref, type PageKind } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
@@ -42,17 +44,17 @@ export async function InstrumentTab({ kind, slug, content, tab, searchParams }: 
   // The first of two, as the browser reads them.
   const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null })
   const page = carryViewParams(instrumentHref(kind, slug), held), has = found.drawn && content.unsure?.[found.drawn.key]
-  // Whether the page has the tab is an answer of today: a past day does not wait for it.
-  const past = held.get('known') !== null
-  if (!found.drawn || (!past && await has === false)) redirect(page)
+  if (!found.drawn) redirect(page)
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
-  return <>{found.drawn.draw(view)}{past && has ? <Suspense><LeaveWithout has={has} to={page} /></Suspense> : null}</>
+  const drawn = found.drawn.draw(view)
+  if (!has) return <>{drawn}</>
+  // Whether the page has the tab is an answer of today: a past day does not wait for it.
+  return <>{held.get('known') !== null ? drawn : <Suspense fallback={<InstrumentLoading />}><Once has={has}>{drawn}</Once></Suspense>}<LeaveWithout has={has} to={page} /></>
 }
 
-/** Sends the reader of a tab already drawn to the page, once the answer is that there is no such tab. */
-async function LeaveWithout({ has, to }: { has: Promise<boolean>; to: string }) {
-  if (!await has) redirect(to)
-  return null
+/** A tab, once the answer is that the page has it. */
+async function Once({ has, children }: { has: Promise<boolean>; children: ReactNode }) {
+  return await has ? <>{children}</> : null
 }
 
 /** `app/(app)/<place>/[slug]/layout.tsx` */

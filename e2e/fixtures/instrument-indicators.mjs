@@ -7,6 +7,7 @@
  * - `qa-gap`     months that were never published, and one reading beside the line
  * - `qa-slow`    figures and one release that come after the band is drawn
  * - `qa-late`    thirteen releases, whose list of today comes long after the one of a past day
+ * - `qa-brief`   one release, whose list of today comes long after the page
  * - `qa-past`    today does not load, a past day does
  * - `qa-limit`   over the reader's limit
  * - `qa-down`    figures that do not load
@@ -15,7 +16,7 @@
  * - `qa-unread`  in the search list, unknown to these reads
  */
 const PERCENT = { kind: 'percent', currency: null }
-const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
+const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
 const SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1 (free to use with its name).', figures: ['change_12m'] }
 const PACE_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-2 (free to use with its name).', figures: ['pace_3m'] }
 
@@ -90,7 +91,7 @@ export function instrumentIndicatorFixture(path, search = new URLSearchParams())
   if (day && day < '2026-12-08') return down(404)
   if (study) return { ...sent(studyOf(slug, { months: 200, last: day ? 1 : 0, known: day })), ...(slug === 'qa-slow' && !day ? { delayMs: 3_200 } : {}) }
   const row = { period: '2026-11-01', date: '2026-12-01', seen: '2026-12-01', first: null, now: figure(rate(0)), later: { date: '2026-12-17', seen: '2026-12-17' } }
-  return { ...sent(releasesOf(slug, day ? [] : [row], day ? { ...NEXT, date: '2026-12-17', period: '2026-11-01' } : NEXT, day, '2026-12-08')), ...(slug === 'qa-slow' && !day ? { delayMs: 3_200 } : {}) }
+  return { ...sent(releasesOf(slug, day ? [] : [row], day ? { ...NEXT, date: '2026-12-17', period: '2026-11-01' } : NEXT, day, '2026-12-08')), ...(!day && slug === 'qa-slow' ? { delayMs: 3_200 } : !day && slug === 'qa-brief' ? { delayMs: 6_000 } : {}) }
 }
 
 /** Their rows in the search list. */
