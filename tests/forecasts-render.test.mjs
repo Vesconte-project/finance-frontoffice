@@ -99,6 +99,13 @@ test('a measure with no figure to compare says why, and a page that is one of ou
   assert.deepEqual(asked, [['macro:qa-year', '2025-12-31']])
 })
 
+test('an indicator left with none of the measure it is about shows what it has, by its name', async () => {
+  const came = answer('macro:qa-jobs').settled.data
+  const { html } = await indicator('qa-jobs', ready({ ...came, forecasts: came.forecasts.filter(({ main }) => !main) }))
+  assert.deepEqual(headings(html), ['Participants of the committee', 'Expected in Dec 2026', 'Expected over time'])
+  assert.match(textOf(html), /PCE inflation without food and energy, fourth quarter to fourth quarter/)
+})
+
 test('one figure an edition has no range in its legend, its table or its words', async () => {
   const { html } = await indicator('qa-union', answer('macro:qa-union')), text = textOf(html)
   assert.ok(!/Central range|Lowest to highest|Median/.test(text))
