@@ -91,12 +91,13 @@ test('whose they are stands right under the title and before anything else, on a
 test('a survey of the rate is chosen by who and by which dates, on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto('/central-banks/qa-asked/path')
-  const now = panel(page, 'Expected rate path'), chart = now.getByRole('slider')
+  const now = panel(page, 'Expected rate path'), chart = now.getByRole('slider'), history = panel(page, 'Expected rate history')
+  await expect(now).toContainText('Policy rate, end of the year, edition of Dec 2026')
+  for (const block of [now, history]) await block.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Survey, by meeting' })
   await expect(now).toContainText('Policy rate, after each meeting, edition of Dec 2026')
   await expect(now).toContainText('Qa Exchange Office: survey of market expectations.')
   await expect(chart).toHaveAttribute('aria-valuetext', /^Longer run: Median \d\.\d%, Middle half of the answers \d\.\d% to \d\.\d%$/)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
-  const history = panel(page, 'Expected rate history')
   await expect(history.getByRole('combobox', { name: 'Meeting' })).toBeVisible()
   await expect(history).toContainText('Older meetings are left out.')
   await expect(now).toContainText('Meetings held since are left out.')
@@ -111,6 +112,7 @@ test('the names under the columns never touch, on the smallest phones too', asyn
     for (const path of ['/central-banks/qa-asked/path', '/central-banks/qa-reserve/path', '/economy/qa-jobs/expected']) {
       await page.goto(path)
       await expect(page.locator('svg text[data-column-name]').first()).toBeVisible()
+      if (path.includes('qa-asked')) for (const title of ['Expected rate path', 'Expected rate history']) await panel(page, title).getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Survey, by meeting' })
       const gaps = await page.locator('svg:has(text[data-column-name])').evaluateAll((all) => all.flatMap((svg) => {
         const boxes = [...svg.querySelectorAll('text[data-column-name]')].map((text) => text.getBoundingClientRect())
         return boxes.flatMap((box, at) => boxes.slice(at + 1).filter((other) => Math.abs(other.top - box.top) < 4).map((other) => Math.max(other.left - box.right, box.left - other.right)))

@@ -138,7 +138,12 @@ const MANY: Readonly<Record<Every, string>> = { year: 'years', quarter: 'quarter
 export const olderTargets = ({ cut, every }: Forecast) => (cut.targets ? `Older ${MANY[every]} are left out.` : null)
 /** Said under the newest edition when what it said of dates that have passed since is not drawn. */
 const PASSED: Readonly<Record<Every, string>> = { year: 'Years that ended since are left out.', quarter: 'Quarters that ended since are left out.', month: 'Months that ended since are left out.', day: 'Meetings held since are left out.' }
-export const passedWords = (forecast: Forecast) => (stillAhead(forecast).length < newestOf(forecast).targets.length ? PASSED[forecast.every] : null)
+/** The same where nothing is still to come, and all of it is drawn. */
+const ALL_PASSED: Readonly<Record<Every, string>> = { year: 'Every year of this edition has ended.', quarter: 'Every quarter of this edition has ended.', month: 'Every month of this edition has ended.', day: 'Every meeting of this edition has been held.' }
+export function passedWords(forecast: Forecast): string | null {
+  const { targets } = newestOf(forecast), ahead = targets.filter(isAhead).length
+  return ahead === targets.length ? null : (ahead ? PASSED : ALL_PASSED)[forecast.every]
+}
 export const olderEditions = ({ cut }: Forecast) => (cut.editions ? 'Older editions are left out.' : null)
 
 const periodIn = { year: 4, quarter: 0, month: 7, day: 10 } as const
@@ -176,9 +181,12 @@ export const CORRECTED = 'Corrected by its source since'
 export const areHeld = (came: InstrumentForecasts | null): came is InstrumentForecasts => came !== null && (came.forecasts.length > 0 || came.missing === 'then')
 
 const LENGTH: Readonly<Record<Every, number>> = { day: 0, month: 1, quarter: 2, year: 3 }
-/** What the page is about before what stands beside it, a longer horizon after the dates near by, the newest edition first, and of one measure those with the shortest targets first. The rest as they came. */
-export function newestFirst<T extends { main: boolean; far: boolean; edition: string; measure: string; every: Every }>(all: readonly T[]): T[] {
-  const measures = [...new Set(all.map(({ measure }) => measure))], rank = ({ main, far, edition, measure, every }: T) => [main ? 0 : 1, far ? 1 : 0, -Number(edition.replace('-', '')), measures.indexOf(measure), LENGTH[every]]
+/**
+ * The one order of forecasts: the publisher's own before a survey, however new the survey is, so that a page opens on the same one all year.
+ * Of each, what the page is about before what stands beside it, then the newest edition, then of one measure the shortest targets. A longer horizon is last of all.
+ */
+export function inOrder<T extends { main: boolean; far: boolean; survey: boolean; edition: string; measure: string; every: Every }>(all: readonly T[]): T[] {
+  const measures = [...new Set(all.map(({ measure }) => measure))], rank = ({ main, far, survey, edition, measure, every }: T) => [far ? 1 : 0, survey ? 1 : 0, main ? 0 : 1, -Number(edition.replace('-', '')), measures.indexOf(measure), LENGTH[every]]
   return [...all].sort((one, other) => { const [a, b] = [rank(one), rank(other)], at = a.findIndex((value, index) => value !== b[index]); return at < 0 ? 0 : a[at] - b[at] })
 }
 
@@ -193,9 +201,10 @@ export function newestOf({ editions, targets, longer }: Forecast): { edition: In
   return { edition, targets: targets.flatMap((target) => { const said = of(target.said); return said ? [{ target, said }] : [] }), longer: of(longer) }
 }
 
+const isAhead = ({ target }: { target: Target }) => target.missing === 'not_ended'
 /** What the newest edition says of the targets still to come; all of it when none is. */
 export function stillAhead(forecast: Forecast) {
-  const { targets } = newestOf(forecast), ahead = targets.filter(({ target }) => target.missing === 'not_ended')
+  const { targets } = newestOf(forecast), ahead = targets.filter(isAhead)
   return ahead.length ? ahead : targets
 }
 

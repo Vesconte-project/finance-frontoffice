@@ -210,22 +210,28 @@ test('an indicator that is assumed says so in its titles, and what it is', async
 })
 
 test('a survey of a rate is a choice beside the committee, and one asked by meeting is drawn whole', async () => {
-  const text = textOf(await bank('qa-asked', answer('central-bank:qa-asked')))
-  // The nearest first, and each by who made it and its rhythm.
-  assert.equal(text.split('Forecast Survey, by meeting Survey, by quarter Committee, by year Survey, by year').length - 1, 3)
-  assert.match(text, /Expected rate path Policy rate, after each meeting, edition of Dec 2026 .*?by year Qa Exchange Office: survey of market expectations\. Qa Exchange Office, Survey of Rates, subject to its terms of use\./)
+  const came = answer('central-bank:qa-asked').settled.data, all = textOf(await bank('qa-asked', ready(came)))
+  // The committee's own first, and each by who made it and its rhythm.
+  assert.match(all, /Expected rate path Policy rate, end of the year, edition of Dec 2026 /)
+  assert.equal(all.split('Forecast Committee, by year Survey, by meeting Survey, by quarter Survey, by year').length - 1, 3)
+  const text = textOf(await bank('qa-asked', ready({ ...came, forecasts: [came.forecasts[1]] })))
+  assert.match(text, /Expected rate path Policy rate, after each meeting, edition of Dec 2026 Qa Exchange Office: survey of market expectations\. Qa Exchange Office, Survey of Rates, subject to its terms of use\./)
   assert.match(text, /Middle half of the answers/)
   assert.ok(!/Central range|Lowest to highest/.test(text))
   assert.match(text, /Each one named the outcome they hold most likely\. Meetings held since are left out\./)
   assert.match(text, /Older meetings are left out\./)
+  // Where every one was held all are drawn, and it is said.
+  const held = { ...came.forecasts[1], targets: came.forecasts[1].targets.map((one) => ({ ...one, missing: 'not_counted' })) }, past = textOf(await bank('qa-asked', ready({ ...came, forecasts: [held] })))
+  assert.match(past, /most likely\. Every meeting of this edition has been held\./)
+  assert.ok(!past.includes('held since'))
 })
 
 test('the path of a bank leaves out the meetings that were held, and a mean is drawn with one decimal in every block', async () => {
-  const came = answer('central-bank:qa-asked').settled.data, [meetings] = came.forecasts
+  const came = answer('central-bank:qa-asked').settled.data, [, meetings] = came.forecasts
   const first = async (forecasts) => tableOf(await bank('qa-asked', ready({ ...came, forecasts })), 'Policy rate, after each meeting: edition of Dec 2026').map((row) => row.Meeting)
   opened = true
   try {
-    const drawn = await first(came.forecasts)
+    const drawn = await first([meetings])
     assert.ok(drawn.includes('Jan 29, 2027') && !drawn.includes('Dec 10, 2026'), drawn.join())
   } finally { opened = false }
   const long = (said) => said.map((one) => ({ ...one, middle: 2.991, inner: { low: 2.881, high: 3.123 } }))
@@ -236,7 +242,7 @@ test('the path of a bank leaves out the meetings that were held, and a mean is d
 })
 
 test('a forecast of one far year is no path of its own', async () => {
-  const came = answer('macro:qa-jobs').settled.data, [, near, far] = came.forecasts, bankCame = answer('central-bank:qa-reserve').settled.data
+  const came = answer('macro:qa-jobs').settled.data, [, , near, far] = came.forecasts, bankCame = answer('central-bank:qa-reserve').settled.data
   const past = async (forecasts) => spoken(await bank('qa-reserve', ready({ ...bankCame, forecasts })))
   assert.ok(Object.keys(await past([far, near])).includes('Past paths: Unemployment rate, average of the year'))
   assert.ok(Object.keys(await past([far])).includes('Past paths: Unemployment rate in the longer term, average of the year'))
