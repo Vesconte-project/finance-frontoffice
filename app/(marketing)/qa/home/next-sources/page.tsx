@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Sources from '@/components/marketing/home-study/next/sources/Sources'
-import { stateGalleryEnabled } from '@/lib/qa/state-gallery'
+import { homeStudyShown } from '@/components/marketing/home-study/shown'
 
 export const metadata: Metadata = {
   title: 'Home study: sources',
@@ -9,6 +9,6 @@ export const metadata: Metadata = {
 }
 
 export default function Page() {
-  if (!stateGalleryEnabled()) notFound()
+  if (!homeStudyShown()) notFound()
   return <Sources />
 }
