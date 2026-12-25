@@ -1,8 +1,9 @@
-import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import { Chapter, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import { Overview, Releases } from '@/components/instruments/pages/indicator-tabs'
+import { ownChapters } from '@/lib/instruments/being-built'
 import { instrumentHref } from '@/lib/instruments/href'
 import { TODAY } from '@/lib/instruments/indicator'
-import { findIndicator, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
+import { findIndicator, indicatorLinks, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
 import { knownOnChoice } from '@/lib/instruments/view-choices'
 import { viewValue, withViewParam } from '@/lib/view-params'
@@ -26,7 +27,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
     ...(tab instanceof Promise ? { unsure: { releases: tab } } : {}),
     tabs: {
-      overview: (view) => <Overview {...from('overview', view)} tab={tab} />,
+      overview: (view) => <Overview {...from('overview', view)} tab={tab} links={indicatorLinks(id)}>{ownChapters('macro', slug).map((chapter) => <Chapter key={chapter.id} chapter={chapter} name={name} />)}</Overview>,
       ...(tab ? { releases: (view: TabView) => <Releases {...from('releases', view)} /> } : {}),
     },
   }

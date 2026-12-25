@@ -349,6 +349,18 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
   },
 }
 
+/** What the page of one instrument will show after the blocks of its kind. A line goes when the backend sends its figures. */
+const OWN: Readonly<Record<string, readonly BuiltChapter[]>> = {
+  'macro:euro-area-unemployment': [chapter('countries', 'Unemployment by country', 200, 160, 'The unemployment rate of each country of the euro area, side by side in the same month.')],
+}
+export const ownChapters = (kind: BeingBuiltKind, slug: string): readonly BuiltChapter[] => OWN[`${kind}:${slug}`] ?? []
+
+/** The tabs of an instrument without figures: those of its kind, and what it alone has at the end of the first one. */
+export function builtTabs(kind: BeingBuiltKind, slug: string): Readonly<Record<string, BuiltTab>> {
+  const { overview, ...others } = BEING_BUILT[kind], own = ownChapters(kind, slug)
+  return own.length ? { overview: { ...overview, chapters: [...overview.chapters, ...own] }, ...others } : BEING_BUILT[kind]
+}
+
 /** The page of an index in points that is no price of shares: it has no return, no members and no market around it. */
 export const INDEX_IN_POINTS: BuiltTab = {
   lead: chapter('study', 'Level', 280, 200, 'The level of the index over the years you choose, with its change in points.'),

@@ -1,10 +1,12 @@
 /**
- * Invented indicators, as the backend sends them (`/v1/instruments/macro:<slug>/study` and `/releases`): no name
+ * Invented indicators, as the backend sends them (`/v1/instruments/macro:<slug>/study`, `/releases` and `/links`): no name
  * and no figure here is a real one.
  *
  * - `qa-prices`  a long history, one release followed since, already out when the history was first read
  * - `qa-year`    thirteen releases, each an early estimate and then the full figures; read on past days too
  * - `qa-gap`     months that were never published, and one reading beside the line
+ * - `qa-jobs`    a rate that is a level and no change, with a month never published, thirteen releases and its country
+ * - `qa-waits`   the same, five seconds late, and with no country
  * - `qa-slow`    figures and one release that come after the band is drawn
  * - `qa-late`    thirteen releases, whose list of today comes long after the one of a past day
  * - `qa-brief`   one release, whose list of today comes long after the page
@@ -16,9 +18,12 @@
  * - `qa-unread`  in the search list, unknown to these reads
  */
 const PERCENT = { kind: 'percent', currency: null }
-const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
+const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-jobs': 'Qa Land jobs', 'qa-waits': 'Qa Waits jobs', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
 const SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1 (free to use with its name).', figures: ['change_12m'], ours: ['change_12m'] }
 const PACE_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-2 (free to use with its name).', figures: ['pace_3m'], ours: ['pace_3m'] }
+const JOBS_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-3 (free to use with its name).', figures: ['rate'] }
+/** Where they are a level, what the backend sends otherwise. */
+const JOBS = (slug) => ({ rate: { name: `Unemployment rate, aged 15 to 70, seasonally adjusted: ${slug === 'qa-jobs' ? 'Qa Land' : 'Qa Waits, its 21 countries'}`, mainFrom: null }, sources: [JOBS_SOURCE] })
 
 const LAST = '2026-11'
 const back = (month, count) => { const [year, at] = month.split('-').map(Number); return new Date(Date.UTC(year, at - 1 - count, 1)).toISOString().slice(0, 10) }
@@ -68,12 +73,13 @@ const sent = (body) => ({ status: 200, body })
 
 /** What the backend answers to a read of one of these, or null for every other path. */
 export function instrumentIndicatorFixture(path, search = new URLSearchParams()) {
-  const [, slug, end] = /^\/v1\/instruments\/macro(?::|%3A)([a-z-]+)\/(study|releases)$/i.exec(path) ?? []
+  const [, slug, end] = /^\/v1\/instruments\/macro(?::|%3A)([a-z-]+)\/(study|releases|links)$/i.exec(path) ?? []
   if (!slug) return null
   const day = search.get('known_on'), study = end === 'study'
   if (!Object.hasOwn(NAMES, slug) || slug === 'qa-unread') return down(404)
   if (slug === 'qa-limit') return down(429, { 'retry-after': '240' })
   if (slug === 'qa-down' || (slug === 'qa-past' && !day)) return down(500)
+  if (end === 'links') return sent({ instrument: { id: `macro:${slug}`, kind: 'macro', name: NAMES[slug] }, counts: {}, links: slug === 'qa-jobs' ? [{ instrument: { id: 'country:qa-north', kind: 'country', name: 'Qa North' }, relation: 'unemployment_rate', basis: 'same_place', date: null, source: { provider: 'qa', attribution: JOBS_SOURCE.attribution } }] : [] })
   if (slug === 'qa-quiet') return sent(study ? { ...studyOf('qa-year', { months: 30 }), instrument: { id: 'macro:qa-quiet', kind: 'macro', name: NAMES[slug] }, value: null, missing: 'no_data', change: null, series: [], ranges: [] } : { ...releasesOf(slug, [], null), says: null, unit: null })
   if (slug === 'qa-broken') return sent(study ? { ...studyOf(slug, { months: 60 }), every: 'fortnight' } : releasesOf(slug, [], NEXT))
   if (slug === 'qa-year' || slug === 'qa-late') {
@@ -87,6 +93,14 @@ export function instrumentIndicatorFixture(path, search = new URLSearchParams())
     if (study) return sent(studyOf(slug, { months: 60, last: day ? 2 : 0, gaps, pace: !day, known: day }))
     const row = { period: '2026-11-01', date: '2026-12-10', seen: '2026-12-10', first: figure(rate(0)), now: figure(rate(0)), later: null }
     return sent(releasesOf(slug, day ? [] : [row], NEXT, day, '2026-12-08'))
+  }
+  if (slug === 'qa-jobs' || slug === 'qa-waits') {
+    if (day && day < '2025-11-20') return down(404)
+    const rows = Array.from({ length: 13 }, (_, count) => ({ period: back(LAST, count), date: on(LAST, count - 1, 4), seen: on(LAST, count - 1, 4), first: figure(rate(count) + (count % 5 === 0 ? 0.1 : 0)), now: figure(rate(count)), later: null })).filter((row) => !day || row.seen <= day)
+    const late = slug === 'qa-waits' ? { delayMs: 5_000 } : {}
+    if (!study) return { ...sent({ ...releasesOf(slug, rows, NEXT, day), says: 'rate', sources: [JOBS_SOURCE] }), ...late }
+    const answer = studyOf(slug, { months: 200, last: day ? 13 - rows.length : 0, known: day, gaps: [{ date: '2025-10-01', without: ['2025-10-01'] }] })
+    return { ...sent({ ...answer, ...JOBS(slug), value: { ...answer.value, says: 'rate' } }), ...late }
   }
   if (day && day < '2026-12-08') return down(404)
   if (study) return { ...sent(studyOf(slug, { months: 200, last: day ? 1 : 0, known: day })), ...(slug === 'qa-slow' && !day ? { delayMs: 3_200 } : {}) }

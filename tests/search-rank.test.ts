@@ -226,15 +226,24 @@ test('the search lists every page that is being built, whether or not its kind a
   const { items } = normalizeTickerIndexPayload(body, null)!
   assert.equal(items.length, WITHOUT_FIGURES.length + 1)
   // One whose kind asks for figures keeps its row and its page until the backend lists it. Indicators have no drawn page.
-  const pages = [...Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug))), '/economy/us-inflation', '/economy/euro-area-inflation']
+  const pages = [...Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug))), '/economy/us-inflation', '/economy/euro-area-inflation', '/economy/us-unemployment', '/economy/euro-area-unemployment']
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
   // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
   // None of them is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
-  for (const [typed, id] of [['gold', 'commodity:gold'], ['high yield', 'credit:united-states'], ['portug', 'country:portugal'], ['s&p 500', 'index:sp-500'], ['treasuries', 'yields:united-states'], ['fed', 'central-bank:federal-reserve'], ['cpi', 'macro:us-inflation']])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['high yield', 'credit:united-states'], ['portug', 'country:portugal'], ['s&p 500', 'index:sp-500'], ['treasuries', 'yields:united-states'], ['fed', 'central-bank:federal-reserve'], ['cpi', 'macro:us-inflation'], ['us unemployment', 'macro:us-unemployment'], ['jobless rate', 'macro:us-unemployment'], ['eurozone unemployment', 'macro:euro-area-unemployment'], ['desemprego', 'macro:euro-area-unemployment']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
+})
+
+test('unemployment has the names of the catalogue, so its row says the same once the backend sends it', () => {
+  // `instruments` of reference_series.json in finance-data-ops.
+  const CATALOGUE = {
+    'macro:us-unemployment': ['US unemployment', 'US unemployment rate', 'unemployment rate', 'United States unemployment', 'American unemployment', 'USA unemployment', 'US jobless rate', 'jobless rate', 'US joblessness'],
+    'macro:euro-area-unemployment': ['Euro area unemployment', 'euro area unemployment rate', 'eurozone unemployment', 'eurozone unemployment rate', 'euro zone unemployment', 'euro area jobless rate', 'eurozone jobless rate'],
+  }
+  assert.deepEqual(Object.fromEntries(WITHOUT_FIGURES.filter(({ id }) => id.endsWith('-unemployment')).map(({ id, name, aliases }) => [id, [name, ...aliases]])), CATALOGUE)
 })
 
 test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {

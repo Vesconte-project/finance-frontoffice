@@ -4,7 +4,7 @@ import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import BeingBuilt, { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
-import { BEING_BUILT, isChapter, named, type BeingBuiltKind, type BuiltChapter, type BuiltPanel, type BuiltTab } from '@/lib/instruments/being-built'
+import { builtTabs, isChapter, named, type BeingBuiltKind, type BuiltChapter, type BuiltPanel, type BuiltTab } from '@/lib/instruments/being-built'
 import { listedPage } from '@/lib/instruments/listed-page'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import styles from './BeingBuiltPage.module.css'
@@ -52,7 +52,8 @@ function blocksIn(id: string, real: RealChapter | undefined, titles: readonly st
   return blocks
 }
 
-function Chapter({ chapter, name, real }: { chapter: BuiltChapter; name: string; real?: RealChapter }) {
+/** One chapter in its place: of a tab drawn whole from its description, or by itself after blocks with figures. */
+export function Chapter({ chapter, name, real }: { chapter: BuiltChapter; name: string; real?: RealChapter }) {
   const { id, title, panels, place, aside } = chapter, card = aside ? <Place panel={aside} name={name} /> : undefined
   const whole = real && 'whole' in real ? real.whole : null, some = real && 'blocks' in real ? real : undefined
   if (whole) return whole(card, <Chapter chapter={chapter} name={name} />)
@@ -101,7 +102,7 @@ export async function findBeingBuilt(kind: BeingBuiltKind, slug: string): Promis
   return {
     // A country's code is how it is found, and its band has none.
     identity: { kind, name, code: kind === 'country' ? null : code, line, value: null, change: null },
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT[kind]).map(([key, tab]) => [key, () => <BeingBuiltTab tab={tab} name={name} />])),
+    tabs: Object.fromEntries(Object.entries(builtTabs(kind, slug)).map(([key, tab]) => [key, () => <BeingBuiltTab tab={tab} name={name} />])),
     mark: <BeingBuiltBadge />,
     description: `${name}: this page is being built.`,
   }

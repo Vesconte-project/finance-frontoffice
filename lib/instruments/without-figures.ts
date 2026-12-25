@@ -39,6 +39,8 @@ export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
   row('yields', 'united-states', 'US government bonds', null, ['US government yields', 'treasuries', '10 year', 'US 10-year Treasury yield']),
   row('macro', 'us-inflation', 'US inflation', null, ['CPI', 'US consumer prices']),
   row('macro', 'euro-area-inflation', 'Euro area inflation', null, ['HICP', 'eurozone inflation']),
+  row('macro', 'us-unemployment', 'US unemployment', null, ['US unemployment rate', 'unemployment rate', 'United States unemployment', 'American unemployment', 'USA unemployment', 'US jobless rate', 'jobless rate', 'US joblessness']),
+  row('macro', 'euro-area-unemployment', 'Euro area unemployment', null, ['euro area unemployment rate', 'eurozone unemployment', 'eurozone unemployment rate', 'euro zone unemployment', 'euro area jobless rate', 'eurozone jobless rate']),
   row('credit', 'united-states', 'US corporate bonds', null, ['corporate debt', 'high yield']),
 ]
 

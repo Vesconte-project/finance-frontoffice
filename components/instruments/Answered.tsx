@@ -25,6 +25,8 @@ type Props<T> = {
   /** What the reader's limit counts, for its words. */
   limit?: 'company' | 'instrument'
   minHeight?: string
+  /** Draws nothing until its answer comes, for a block that may have nothing to say: a place that then goes away moves the page. */
+  quiet?: boolean
   /** What stands around the block in every state: its chapter, its panel's heading. */
   around?: (inside: ReactNode) => ReactNode
   /** The block itself, whole. Null for one with nothing to say: it is then not on the page. */
@@ -38,9 +40,9 @@ type Props<T> = {
  * Usage: `<Answered answer={related} name="Related funds" ticker="TLT" page={page}>{(data) => <Related {...data} />}</Answered>`
  */
 export default function Answered<T>(props: Props<T>) {
-  const { around = (inside) => inside, minHeight } = props
+  const { around = (inside) => inside, minHeight, quiet } = props
   return (
-    <Suspense fallback={around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
+    <Suspense fallback={quiet ? null : around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
       <Came {...props} around={around} />
     </Suspense>
   )
