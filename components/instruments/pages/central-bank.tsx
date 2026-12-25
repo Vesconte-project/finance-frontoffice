@@ -2,9 +2,12 @@ import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBui
 import SourceLines from '@/components/instruments/SourceLines'
 import { CycleActions, CyclesBlock, MovesBlock, RatesBlock, StudyChapter } from '@/components/instruments/pages/bank-tabs'
 import { RateChanges } from '@/components/instruments/pages/events'
+import { RateHistory, RatePath, RatePaths } from '@/components/instruments/pages/forecasts'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
-import { instrumentEvents } from '@/lib/instruments/events-source'
+import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
+import { havePath } from '@/lib/instruments/forecasts'
+import { instrumentForecasts } from '@/lib/instruments/forecasts-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { bankMoves, bankRates, bankStudy, findBank } from '@/lib/instruments/rates-source'
@@ -37,7 +40,21 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         const events = instrumentEvents(id, view.known ?? null), page = instrumentHref('central-bank', slug, 'rate-changes')
         return <BeingBuiltTab tab={changes} name={name} real={{ lead: { blocks: { 'Rate changes': (waiting) => <RateChanges name={name} page={page} events={events} waiting={waiting} /> } } }} foot={<SourceLines answers={[events]} />} />
       },
-      path: () => <BeingBuiltTab tab={path} name={name} />,
+      path: async (view) => {
+        const forecasts = instrumentForecasts(id, view.known ?? null), here = await inHand(forecasts), at = { name, page: instrumentHref('central-bank', slug, 'path'), forecasts, here }
+        if (here?.state === 'ready' && !havePath(here.data)) return <BeingBuiltTab tab={path} name={name} />
+        return (
+          <BeingBuiltTab
+            tab={path} name={name}
+            real={{
+              lead: { blocks: { 'Expected rate path': (waiting) => <RatePath {...at} waiting={waiting} /> } },
+              before: { blocks: { 'Expected rate history': (waiting) => <RateHistory {...at} waiting={waiting} /> } },
+              past: { blocks: { 'Past paths': (waiting) => <RatePaths {...at} waiting={waiting} /> } },
+            }}
+            foot={<SourceLines answers={[forecasts]} />}
+          />
+        )
+      },
     },
   }
 }

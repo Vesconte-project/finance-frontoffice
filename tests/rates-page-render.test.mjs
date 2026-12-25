@@ -28,6 +28,8 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  // The rate path has a test of its own (forecasts-render.test.mjs).
+  '@/lib/instruments/forecasts-source': { instrumentForecasts: () => settled({ state: 'ready', data: null }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },

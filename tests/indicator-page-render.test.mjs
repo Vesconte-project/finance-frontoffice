@@ -24,6 +24,9 @@ const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }), indicatorLinks: (id) => ({ read: 'links', id }), indicatorCountries: (id, on) => ({ read: 'countries', id, on }) },
+  // Its forecasts have a test of their own (forecasts-render.test.mjs).
+  '@/lib/instruments/forecasts-source': { hasForecasts: async () => false },
+  '@/lib/instruments/events-source': { inHand: (answer) => answer },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
