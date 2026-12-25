@@ -1,13 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import ScatterPath from '@/components/charts/ScatterPath'
 import ViewControls from '@/components/charts/ViewControls'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import CountryMap from '@/components/instruments/country/CountryMap'
 import CountryTable from '@/components/instruments/country/CountryTable'
 import styles from '@/components/instruments/country/Country.module.css'
-import ExampleMark from '@/components/instruments/ExampleMark'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { FUNDAMENTALS_MEASURES as COLOURS } from '@/components/stocks/fundamentals/measures'
@@ -21,9 +20,10 @@ const NAMED = ['united-states', 'china', 'japan', 'india', 'turkey', 'argentina'
 /**
  * Every country's market at once, any two measures against each other, and one table.
  *
- * Usage: `<Countries view={view} currency="USD" currencies={codes} example />`, with the figures in that currency.
+ * Usage: `<Countries view={view} currency="USD" currencies={codes} />`, with the figures in that currency.
+ * `mark` stands beside the title and says what the figures are, when they are not real.
  */
-export default function Countries({ view, currency, currencies, example = false }: { view: CountriesView; currency: string; currencies: readonly string[]; example?: boolean }) {
+export default function Countries({ view, currency, currencies, mark }: { view: CountriesView; currency: string; currencies: readonly string[]; mark?: ReactNode }) {
   const [x, setX] = useState('priced')
   const [y, setY] = useState('fiveYears')
   const [region, setRegion] = useState('All')
@@ -43,7 +43,7 @@ export default function Countries({ view, currency, currencies, example = false 
   return (
     <>
       <header className={styles.top}>
-        <div className={styles.title}><h1>Countries</h1>{example ? <ExampleMark /> : null}</div>
+        <div className={styles.title}><h1>Countries</h1>{mark}</div>
         <ViewControls views={[{ param: 'currency', own: 'USD', codes: currencies }]} />
       </header>
       <InstrumentPage lead={<CountryMap view={view} currency={currency} />}>

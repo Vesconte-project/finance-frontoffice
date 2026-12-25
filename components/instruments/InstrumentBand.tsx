@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import VesconteMark from '@/components/brand/VesconteMark'
 import { BRAND_NAME } from '@/components/marketing/site-config'
 import chrome from '@/components/stocks/StockTickerChrome.module.css'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import TickerMobileControls from '@/components/stocks/TickerMobileControls'
-import ExampleMark from '@/components/instruments/ExampleMark'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
 import { BandChoices } from '@/components/instruments/OfferedChoices'
 import { BandDates, BandLine, BandQuote } from '@/components/instruments/BandReading'
@@ -16,8 +16,8 @@ import styles from './InstrumentBand.module.css'
  * the change over a named period and one identity line, then the tabs. It shares the
  * company band's drawing (StockTickerChrome, StockTickerIdentity) and folds with it: on a
  * phone the name and the identity line leave as the page scrolls, and the line keeps only what
- * the page below does not say (`lineEnd` and `releasedOn` are left out). `ExampleMark` stands with
- * the value, which stays. The band carries no watchlist, export or display currency, which take tickers.
+ * the page below does not say (`lineEnd` and `releasedOn` are left out). `mark` stands where
+ * the value does, which stays. The band carries no watchlist, export or display currency, which take tickers.
  *
  * An instrument whose level may not be shown says what one that follows it did (`identity.through`).
  *
@@ -27,11 +27,12 @@ import styles from './InstrumentBand.module.css'
 export default function InstrumentBand({
   identity,
   basePath,
-  example = false,
+  mark,
 }: {
   identity: InstrumentIdentity
   basePath: string
-  example?: boolean
+  /** What it says in the place of figures (`InstrumentContent.mark`). */
+  mark?: ReactNode
 }) {
   const { name, code, lineEnd, value, through, follows } = identity
   return (
@@ -51,9 +52,9 @@ export default function InstrumentBand({
                 <div className={identityStyles.body} data-arrival-part="identity">
                   <h1 className={identityStyles.name} title={name} data-ticker-name="">{name}</h1>
                   <div className={identityStyles.line}>
-                    {code || value || through || follows || example ? (
+                    {code || value || through || follows || mark ? (
                       <span className={identityStyles.quote} data-ticker-quote="">
-                        <BandQuote identity={identity} mark={example ? <ExampleMark /> : null} />
+                        <BandQuote identity={identity} mark={mark} />
                       </span>
                     ) : null}
                     <div className={styles.meta} data-instrument-line="">

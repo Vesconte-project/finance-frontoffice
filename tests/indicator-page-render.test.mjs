@@ -254,10 +254,10 @@ test('the lower pane has no figure in a month its reading lacks', () => {
   assert.doesNotMatch(tip('2026-10'), /Last 3 months/)
 })
 
-test('an indicator the backend does not know has no page, and one it knows is never an example', async () => {
+test('an indicator the backend does not know has no page, and one it knows is not being built', async () => {
   found = null
   for (const slug of ['us-inflation', 'euro-area-inflation']) assert.equal(await macro.find(slug), null, slug)
-  const { identity, example } = await contentOf()
+  const { identity, mark } = await contentOf()
   assert.equal(identity.name, here.name)
-  assert.equal(example, undefined)
+  assert.equal(mark, undefined)
 })

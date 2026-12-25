@@ -7,12 +7,11 @@ import type { PageKind } from '../../lib/instruments/href'
 export type DrawnKind = { pages: Record<string, readonly string[]> }
 
 /**
- * The example pages in the files that draw them (`components/instruments/pages/`), by kind. Read from the
- * source, because the pages import styles. A kind may read some of its instruments from the backend: its
- * examples are the ones it gives to `exampleSource`.
+ * The example pages in the files that draw them (`components/instruments/examples/`), by kind. Read from the
+ * source, because the pages import styles.
  */
 export function examplePages(): Partial<Record<PageKind, DrawnKind>> {
-  const folder = path.join(process.cwd(), 'components/instruments/pages')
+  const folder = path.join(process.cwd(), 'components/instruments/examples')
   const nameOf = (node: ts.ObjectLiteralElementLike) => (node.name && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) ? node.name.text : '')
   const objectIn = (source: ts.Node, wanted: (parent: ts.Node) => boolean): ts.ObjectLiteralExpression[] => {
     const found: ts.ObjectLiteralExpression[] = []

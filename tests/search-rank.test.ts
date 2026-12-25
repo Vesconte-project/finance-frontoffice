@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { INSTRUMENT_KINDS, type InstrumentKind } from '../lib/instruments/kinds'
-import { EXAMPLE_ROWS, withExamplePages } from '../lib/instruments/examples/search'
+import { WITHOUT_FIGURES, withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { instrumentHref, type PageKind } from '../lib/instruments/href'
 import { searchHref } from '../lib/search/href'
 import { prepare, prepareSteps, rankRows, type SearchableRow } from '../lib/search/rank'
@@ -169,19 +169,19 @@ test('one index holds every kind; whoever needs symbols asks for the listings', 
 
 /** The index as the site sends it, over what the backend answers to the question it is asked. */
 const asSent = (answer: (asked: string | null) => Response, held?: string) =>
-  withExamplePages(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
+  withPagesBeingBuilt(new Request('https://example.com/api/tickers/index', held ? { headers: { 'if-none-match': held } } : {}), async (request) => answer(request.headers.get('if-none-match')))
 
-test('the search lists every example page and nothing else that is invented', async () => {
+test('the search lists every page that is being built, each of which has its drawn page in the gallery', async () => {
   const body = await (await asSent(() => Response.json({ version: 'v', items: [{ id: 'QAA', kind: 'company', name: 'Qa A' }] }))).json()
   assert.equal(body.version, 'v')
   const { items } = normalizeTickerIndexPayload(body, null)!
-  assert.equal(items.length, EXAMPLE_ROWS.length + 1)
+  assert.equal(items.length, WITHOUT_FIGURES.length + 1)
   const pages = Object.entries(examplePages()).flatMap(([kind, drawn]) => Object.keys(drawn.pages).map((slug) => instrumentHref(kind as PageKind, slug)))
   assert.deepEqual(items.slice(1).map((item) => searchHref({ item })).sort(), pages.sort())
   // The row says so as it was sent, as the browser reads it, and as the reader's session keeps it.
   const kept = normalizeTickerIndexPayload(JSON.parse(JSON.stringify({ items })), null)!.items
-  for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.example).map(({ id }) => id), EXAMPLE_ROWS.map(({ id }) => id))
-  // No example is a listing, so no list that works with symbols takes one.
+  for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.beingBuilt).map(({ id }) => id), WITHOUT_FIGURES.map(({ id }) => id))
+  // None of them is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
   for (const [typed, id] of [['gold', 'commodity:gold'], ['treasuries', 'yields:united-states'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
@@ -189,17 +189,17 @@ test('the search lists every example page and nothing else that is invented', as
   assert.deepEqual(items.filter(({ kind }) => kind === 'macro'), [])
 })
 
-test("the backend's own row wins over an example, and an error goes through as it came", async () => {
+test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {
   const real = { id: 'commodity:gold', kind: 'commodity', slug: 'gold', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
   const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
   assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
-  assert.equal(items.length, EXAMPLE_ROWS.length)
+  assert.equal(items.length, WITHOUT_FIGURES.length)
   const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
   assert.equal(await asSent(() => refused), refused)
   assert.equal(await (await asSent(() => new Response('not json'))).text(), 'not json')
 })
 
-test('a reader who holds other example rows is sent the index again', async () => {
+test('a reader who holds other rows of ours is sent the index again', async () => {
   const backend = (asked: string | null) => (asked === '"v"' ? new Response(null, { status: 304, headers: { etag: '"v"' } }) : Response.json({ items: [] }, { headers: { etag: '"v"' } }))
   const first = await asSent(backend), etag = first.headers.get('etag')!
   assert.equal(first.status, 200)
