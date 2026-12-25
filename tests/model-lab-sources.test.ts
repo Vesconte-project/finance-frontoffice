@@ -629,10 +629,9 @@ test('ENG-707: the resolve body may carry the draft, checked as the quote checks
 })
 
 test('every reason a stock is left out has its words, and a new one never shows its code', () => {
-  const contract = fs.readFileSync(path.join(process.cwd(), 'docs/api/model-lab.md'), 'utf8')
-  const listed = /The words of `dropped\[\]\.reason` \([^)]*\): ([^.]+)\./.exec(contract)?.[1] ?? ''
-  const reasons = [...listed.matchAll(/`([a-z_]+)`/g)].map((match) => match[1])
-  assert.ok(reasons.length >= 10)
+  // The `Dropped` schema of finance-backend `docs/openapi.json`, copied as it is.
+  const contract = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'tests/fixtures/universe-dropped.json'), 'utf8'))
+  const reasons: string[] = contract.properties.reason.enum
   assert.deepEqual(Object.keys(DROPPED_REASON).sort(), [...reasons].sort())
   const words = reasons.map(droppedReasonText)
   assert.equal(new Set(words).size, words.length, 'two reasons never read the same')
