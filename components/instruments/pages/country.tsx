@@ -33,7 +33,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     }
   }
   return {
-    identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: choice },
+    identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: choice, late: !study },
     choices: { overview: [choice] },
     tabs: Object.fromEntries(Object.entries(BEING_BUILT.country).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview(view) : {})} />])),
     ...(without ? { mark: <BeingBuiltBadge />, description: `${name}: none of the sources has a figure of its economy.` } : {}),

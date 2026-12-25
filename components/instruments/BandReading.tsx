@@ -30,7 +30,7 @@ function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; f
 }
 
 /** The default's figures, or word that they are on their way. */
-const known = (identity: InstrumentIdentity): Said => (identity.value || !identity.follows || identity.follows === 'tab' ? identity : { value: null, change: null, awaited: true })
+const known = (identity: InstrumentIdentity): Said => (identity.late && !identity.value ? { ...identity, awaited: true } : identity)
 
 /** Without views it stays plain markup; with them the default stands until the address is read. */
 function reading(identity: InstrumentIdentity, draw: (said: Said) => ReactNode) {

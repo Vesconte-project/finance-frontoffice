@@ -40,7 +40,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     rates: (view) => { const { money, answer } = from('rates', view); return { foot: said(money, answer) } },
   }
   return {
-    identity: { kind: 'currency', name, code, line: study?.line ?? 'Currency', value: study?.value ?? null, change: study?.change ?? null, follows: choice },
+    identity: { kind: 'currency', name, code, line: study?.line ?? 'Currency', value: study?.value ?? null, change: study?.change ?? null, follows: choice, late: !study },
     choices: { overview: [choice] },
     tabs: Object.fromEntries(Object.entries(BEING_BUILT.currency).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...tabs[key]?.(view)} />])),
   }
