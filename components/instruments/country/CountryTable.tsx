@@ -7,9 +7,10 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MiniLine from '@/components/instruments/MiniLine'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import MissingValue from '@/components/ui/MissingValue'
+import { useAddressList } from '@/hooks/useAddressList'
 import { everyOption } from '@/lib/choice'
 import { COUNTRY_SETS, type CountriesView, type CountryMeasure, type CountryRow, type CountrySet } from '@/lib/instruments/country'
-import { changeTone, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { changeTone, formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import styles from './Country.module.css'
 
 /** As many as stay readable side by side; past it no other box can be ticked. */
@@ -18,15 +19,28 @@ const written = (value: number, measure: CountryMeasure) => (measure.signed ? fo
 
 /**
  * Every country on one set of measures at a time, sorted by any of them, with 2 to 4 of them
- * set side by side on shared scales. Missing values always end the list.
+ * set side by side on shared scales. Missing values always end the list. The ones compared are in the address (`with`).
  *
- * Usage: `<CountryTable view={view} />`
+ * Usage: `<CountryTable view={view} />` for a view with every set; `<CountryTable view={view} set={set} onSet={ask} />` for
+ * one that is asked for set by set.
  */
-export default function CountryTable({ view }: { view: CountriesView }) {
-  const [set, setSet] = useState<CountrySet>('Market')
+export default function CountryTable({ view, sets = COUNTRY_SETS, set: asked, onSet, waits, busy }: {
+  view: Pick<CountriesView, 'measures' | 'rows' | 'years'> & { regions?: CountriesView['regions'] }
+  sets?: readonly CountrySet[]
+  /** The set of `view`, when it holds one; with `onSet`. */
+  set?: CountrySet
+  onSet?: (set: CountrySet) => void
+  /** Why a set cannot be chosen now. It keeps its place. */
+  waits?: Readonly<Partial<Record<CountrySet, string>>>
+  /** Another set was asked for and has not come. */
+  busy?: boolean
+}) {
+  const [own, setOwn] = useState<CountrySet>(sets[0])
+  const set = asked ?? own, setSet = onSet ?? setOwn
   const [region, setRegion] = useState('All')
-  const [ticked, setTicked] = useState<readonly string[]>([])
-  const measures = view.measures.filter((measure) => measure.set === set)
+  const [ticked, setTicked] = useAddressList('with', view.rows.map((row) => row.key), MOST)
+  // While another set is on its way, the one that is here stays.
+  const measures = view.measures.filter((measure) => (onSet ? true : measure.set === set))
   const rows = view.rows.filter((row) => region === 'All' || row.region === region)
   const chosen = ticked.flatMap((key) => view.rows.filter((row) => row.key === key))
   const tick = (key: string) => setTicked(ticked.includes(key) ? ticked.filter((item) => item !== key) : ticked.length < MOST ? [...ticked, key] : ticked)
@@ -44,11 +58,8 @@ export default function CountryTable({ view }: { view: CountriesView }) {
       const seen = rows.flatMap((row) => row.history[measure.key].slice(-10).filter((value): value is number => value !== null))
       const domain = [Math.min(...seen), Math.max(...seen)] as const
       return {
-        key: measure.key, label: measure.short, numeric: true, value: (row) => row.values[measure.key],
-        cell: (row) => {
-          const value = row.values[measure.key]
-          return value === null ? <MissingValue reason={row.missing ?? 'Not known'} /> : <span data-tone={measure.signed === 'price' ? changeTone(value, 'price') : undefined}>{written(value, measure)}</span>
-        },
+        key: measure.key, label: measure.head ?? measure.short, numeric: true, value: (row) => row.values[measure.key],
+        cell: (row) => <Figure row={row} measure={measure} />,
         // Ten years beside the figure, every country on one scale. An amount is a bar: one country's line would flatten all the others.
         drawing: (row) => measure.unit.kind === 'money-compact' ? <span data-bar="" aria-hidden="true"><i style={{ width: `${((row.values[measure.key] ?? 0) / domain[1]) * 100}%` }} /></span> : <MiniLine values={row.history[measure.key].slice(-10)} domain={domain} />,
       }
@@ -57,13 +68,22 @@ export default function CountryTable({ view }: { view: CountriesView }) {
   return (
     <InstrumentPanel>
       <ChoiceRow>
-        <ChoiceControl label="Columns" options={COUNTRY_SETS.map((name) => ({ key: name, label: name }))} value={set} onChange={setSet} />
-        <ChoiceControl listed label="Region" options={everyOption(view.regions)} value={region} onChange={setRegion} />
+        <ChoiceControl label="Columns" options={sets.map((name) => ({ key: name, label: name }))} value={set} onChange={setSet} disabled={waits} />
+        <ChoiceControl listed label="Region" options={everyOption(view.regions ?? [])} value={region} onChange={setRegion} />
       </ChoiceRow>
-      {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} /> : null}
-      <SortTable ariaLabel={`Countries, ${set.toLowerCase()}`} columns={columns} rows={rows} rowKey={(row) => row.key} first="value" />
+      <div className={styles.set} aria-busy={busy || undefined}>
+        {chosen.length > 1 ? <Compared rows={chosen} measures={measures} years={view.years.length} /> : null}
+        <SortTable ariaLabel={`Countries, ${(measures[0]?.set ?? set).toLowerCase()}`} columns={columns} rows={rows} rowKey={(row) => row.key} first={measures.some(({ key }) => key === 'value') ? 'value' : measures[0]?.key} />
+      </div>
     </InstrumentPanel>
   )
+}
+
+/** A figure, with its own period when it is not of its column's. */
+function Figure({ row, measure }: { row: CountryRow; measure: CountryMeasure }) {
+  const value = row.values[measure.key], date = row.dates?.[measure.key]
+  if (value === null) return <MissingValue reason={row.missing ?? 'Not known'} />
+  return <span data-tone={measure.signed === 'price' ? changeTone(value, 'price') : undefined}>{written(value, measure)}{date ? <small className={styles.of}>{formatInstrumentDate(date)}</small> : null}</span>
 }
 
 /** The chosen countries, one small chart a measure and country, each measure on one scale. */
@@ -75,12 +95,12 @@ function Compared({ rows, measures, years }: { rows: readonly CountryRow[]; meas
         const domain = [Math.min(...values), Math.max(...values)] as const
         return (
           <section key={measure.key}>
-            <h3>{measure.short}</h3>
+            <h3>{measure.head ?? measure.short}</h3>
             {rows.map((row) => (
               <p key={row.key}>
                 <span>{row.name}</span>
                 <MiniLine values={row.history[measure.key]} domain={domain} ariaLabel={`${row.name}, ${measure.label}, since 2000`} />
-                <strong>{row.values[measure.key] === null ? <MissingValue reason={row.missing ?? 'Not known'} /> : written(row.values[measure.key]!, measure)}</strong>
+                <strong><Figure row={row} measure={measure} /></strong>
               </p>
             ))}
           </section>

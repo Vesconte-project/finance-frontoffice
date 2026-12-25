@@ -3,7 +3,7 @@
  * bar takes every one of these along to the next tab, so a new page-wide choice starts by
  * being named here. `currency` is the reader's currency, the same on company pages.
  */
-export const VIEW_PARAMS = ['currency', 'against', 'beside', 'known', 'grade', 'maturity', 'market'] as const
+export const VIEW_PARAMS = ['currency', 'against', 'beside', 'known', 'grade', 'maturity', 'market', 'figure'] as const
 export type ViewParam = (typeof VIEW_PARAMS)[number]
 
 /** One page-wide choice with its own options. The default is the first option unless named. */

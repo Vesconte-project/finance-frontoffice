@@ -186,7 +186,7 @@ export type CountryCalendar = {
 
 /* ---------- Countries ---------- */
 
-export const COUNTRY_SETS = ['Market', 'Economy', 'Rates', 'Debt'] as const
+export const COUNTRY_SETS = ['Market', 'Economy', 'Rates', 'Debt', 'Sectors'] as const
 export type CountrySet = (typeof COUNTRY_SETS)[number]
 
 export type CountryMeasure = {
@@ -194,6 +194,8 @@ export type CountryMeasure = {
   label: string
   /** Short, for a column's head. */
   short: string
+  /** The same with the period most of its figures are of: "Inflation, Nov 2026". */
+  head?: string
   set: CountrySet
   unit: InstrumentUnit
   /** `price` takes the up and down colours. */
@@ -205,7 +207,9 @@ export type CountryRow = {
   key: string
   name: string
   href?: string
-  region: string
+  region?: string
+  /** The period of a value that is not of the one in its column's head, by measure key. */
+  dates?: Readonly<Record<string, InstrumentDate | undefined>>
   /** Latest value by measure key; null with its reason in `missing`. */
   values: Readonly<Record<string, number | null>>
   missing?: string

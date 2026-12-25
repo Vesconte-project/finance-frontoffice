@@ -98,8 +98,13 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
   },
   country: {
     overview: {
-      lead: study('Stock market', 'What money in the country’s stock market became, dividends included, over the years you choose.', 'Price against profit, dividends, rates and inflation, each beside its usual range.'),
+      lead: { ...chapter('study', 'Economy', 280, 200, 'The country’s output, prices, rates and debt, one at a time, over the years you choose.'), aside: aside('Latest figures', 'The newest figure of each kind, with its period and how it is counted.') },
       chapters: [
+        [
+          chapter('sectors', 'Output by sector', 200, 160, 'How much of the country’s output manufacturing and services make, year by year.'),
+          chapter('connected', 'Connected to', 200, 160, 'The central bank, the currency and the government bonds of the country, each with the reason.'),
+        ],
+        { ...chapter('stock-market', 'Stock market', 280, 200, 'What money in the country’s stock market became, dividends included, over the years you choose.'), aside: aside('Key readings', 'Price against profit, dividends, rates and inflation, each beside its usual range.') },
         { ...chapter('market-map', 'Market map', 280, 180, 'The companies of the market, grouped by industry and sized by market value.'), aside: aside('Industries', 'Each industry’s part of the market, with its return over a year.') },
         chapter('sources', 'Return by source', 140, 160, 'How much of the return came from profit, dividends, price and currency.'),
         chapter('rankings', 'Company rankings', 230, 220, 'The country’s highest ranked companies, with the reasons for each place.'),
@@ -338,9 +343,9 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
 
 /** The page of every country at once. */
 export const COUNTRIES_BEING_BUILT: BuiltTab = {
-  lead: [panel('Countries by market', 280, 220, 'Every country on the map, coloured by the measure you choose for its stock market.')],
+  lead: [panel('Countries by market', 150, 130, 'Every country on the map, coloured by the measure you choose for its stock market.')],
   chapters: [
     chapter('two-measures', 'Measure comparison', 240, 140, 'Any two measures of each country against each other, and the way it moved.'),
-    chapter('table', 'All countries', 280, 220, 'Every country in one table, by price, profit, return, rates and inflation.'),
+    chapter('table', 'All countries', 280, 220, 'Every country in one table, by output, growth, prices, rates and debt.'),
   ],
 }

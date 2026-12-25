@@ -273,6 +273,35 @@ a.changeItem:focus-visible {
   }
 }
 
+/* A figure that is not of its column's period says its own. */
+.of {
+  display: block;
+  color: var(--text-small);
+  font-family: var(--font-body), sans-serif;
+  font-size: 0.6875rem;
+}
+
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  list-style: none;
+}
+
+.set {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.set[aria-busy] {
+  opacity: 0.55;
+}
+
 /* ---------- Small charts, compared ---------- */
 
 .compare {
