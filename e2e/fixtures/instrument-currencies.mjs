@@ -171,3 +171,6 @@ export function instrumentCurrenciesFixture(path, query = new URLSearchParams())
 /** Their rows in the search list. The list has no field for a currency's code: it is one of its other names. */
 export const instrumentCurrenciesRows = () => [...Object.entries(CURRENCIES).map(([id, { name, code }]) => [id, name, code]), ...Object.entries(FAILING).map(([id, [name, code]]) => [id, name, code])]
   .map(([id, name, code]) => ({ id, kind: 'currency', slug: id.split(':')[1], name, aliases: [`${name}s`, code, `USD/${code}`] }))
+
+/** What the other invented markets are made with (`instrument-markets.mjs`). */
+export { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round, six, weekday }

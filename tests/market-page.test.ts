@@ -1,0 +1,319 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AnswerError } from '../lib/instruments/contract'
+import { formatInstrumentValue } from '../lib/instruments/format'
+import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { readCoinYears, readDailyMove, readMarketRelated, readMarketStudy, readWorldMarkets } from '../lib/instruments/market-reader'
+import { coinYears, dailyMoves, findMarket, marketRelated, marketStudy, worldMarkets } from '../lib/instruments/market-source'
+import { dividendsChoice, type MarketKind } from '../lib/instruments/markets'
+import { withPagesBeingBuilt } from '../lib/instruments/without-figures'
+import { viewDefault, viewValue } from '../lib/view-params'
+// The answers of the stub backend.
+const { instrumentMarketsFixture, instrumentMarketsRows, levelOn } = require('../../e2e/fixtures/instrument-markets.mjs') as { instrumentMarketsFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentMarketsRows: () => Json[]; levelOn: (id: string, line: string, date: string, money?: string) => number } // eslint-disable-line @typescript-eslint/no-require-imports
+
+/* Indexes, coins and company credit on a backend's answers: how they are read, which address has a page, what each failure becomes. */
+
+type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
+type Sent = { status: number; body: unknown; headers?: Record<string, string> }
+const PRICES = 'index:qa-prices', PAID = 'index:qa-paid', SMALL = 'index:qa-small', SWINGS = 'index:qa-swings', BIT = 'crypto:qa-bit', BONDS = 'credit:qa-bonds'
+const FIGURES = 'change_1d,change_1w,change_1m,change_1y,change_5y'
+const kindOf = (id: string) => id.split(':')[0] as MarketKind
+const sent = (path: string, search = ''): Json => structuredClone(instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(search))!.body)
+const read = (id: string, answer: Json, money = 'USD') => readMarketStudy(answer, id, { kind: kindOf(id), money })!
+const study = (id: string, search = '', money = 'USD') => read(id, sent(`${id}/study`, search), money)
+const related = (id: string, answer = sent(`${id}/related`), money = 'USD') => readMarketRelated(answer, id, { kind: kindOf(id), money })
+const world = (answer: Json = sent('values', `kind=index&figures=${FIGURES}&dates=2026-12-25`)) => readWorldMarkets(answer)
+const near = (one: number | null, other: number) => assert.ok(one !== null && Math.abs(one - other) < 1e-9, `${one} is not ${other}`)
+const change = (id: string, line: string, from: string, to: string, money?: string) => Number(((levelOn(id, line, to, money) / levelOn(id, line, from, money) - 1) * 100).toFixed(2))
+
+/* ---------- Indexes of shares ---------- */
+
+test('an index is its level in points, with the day it is of and whether dividends count', () => {
+  const { name, line, value, change: moved, chapter, shares, basis } = study(PRICES)
+  assert.deepEqual([name, line, shares, basis], ['Qa Prices', 'Index', true, 'without dividends'])
+  assert.deepEqual(value, { value: levelOn(PRICES, 'level', '2026-12-24'), unit: { kind: 'index', decimals: 2 }, dateLabel: 'Close', date: '2026-12-24' })
+  assert.deepEqual([moved!.unit, moved!.tone, moved!.period, moved!.basis], ['percent', 'price', 'since Dec 23, 2026', 'without dividends'])
+  near(moved!.value, change(PRICES, 'level', '2026-12-23', '2026-12-24'))
+  assert.deepEqual([chapter!.context, chapter!.level], ['without dividends', undefined])
+  assert.ok(chapter!.view.ranges.every(({ changes }) => changes[0].basis === 'without dividends'))
+})
+
+test('an index of prices is nowhere said to count dividends, and one with them says it in every reading', () => {
+  const named = (id: string, search = '') => JSON.stringify([study(id, search).chapter!.context, study(id, search).chapter!.view.measures.map(({ name }) => name), study(id, search).change])
+  for (const [id, search] of [[PRICES, ''], [PAID, 'line=price_only'], [SMALL, '']]) { assert.doesNotMatch(named(id, search), /with dividends/); assert.match(named(id, search), /without dividends/) }
+  for (const [id, search] of [[PRICES, 'line=total_return'], [PAID, '']]) { assert.doesNotMatch(named(id, search), /without/); assert.match(named(id, search), /Return over 12 months, with dividends/) }
+})
+
+test('the word of an index and the word of its changes have to agree', () => {
+  const answer = sent(`${PRICES}/study`)
+  answer.change.basis = 'payouts'
+  assert.throws(() => read(PRICES, answer), AnswerError)
+  const silent = sent(`${PAID}/study`)
+  silent.ranges[2].changes[0].basis = null
+  assert.throws(() => read(PAID, silent), AnswerError)
+})
+
+test('where an index has both, the reader chooses, and it opens on the one people quote', () => {
+  const of = (id: string) => dividendsChoice(study(id).lines)
+  assert.deepEqual(of(PRICES)!.options, [{ value: 'level', label: 'Without dividends' }, { value: 'total_return', label: 'With dividends' }])
+  assert.deepEqual(of(PAID)!.options, [{ value: 'level', label: 'With dividends' }, { value: 'price_only', label: 'Without dividends' }])
+  assert.deepEqual([viewDefault(of(PAID)!), viewValue(of(PAID)!, 'price_only'), viewValue(of(PAID)!, 'total_return')], ['level', 'price_only', 'level'])
+  assert.deepEqual([of(SMALL), of(SWINGS)], [null, null])
+  assert.equal(study(PAID, 'line=price_only').value!.value, levelOn(PAID, 'price_only', '2026-12-24'))
+})
+
+test('the readings of an index have their words, and one without words here is left out', () => {
+  assert.deepEqual(study(PRICES).chapter!.view.measures.map(({ label, name }) => [label, name]), [
+    ['Below high', 'Below the last high, without dividends'], ['Daily move', 'The middle daily move of the last 3 months, up or down'], ['Past year', 'Change over 12 months, without dividends'],
+  ])
+  const answer = sent(`${PRICES}/study`), keep = console.error, said: string[] = []
+  answer.measures.push({ ...answer.measures[0], key: 'next_thing' })
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try { assert.equal(read(PRICES, answer).chapter!.view.measures.length, 3) } finally { console.error = keep }
+  assert.match(said.join(), /\[index\].*next_thing/)
+})
+
+/* ---------- An index in points ---------- */
+
+test('an index in points has a level and points, never a return, a colour or a word on dividends', () => {
+  const { shares, basis, value, change: moved, chapter, levels } = study(SWINGS)
+  assert.deepEqual([shares, basis, value!.value, value!.unit], [false, null, levelOn(SWINGS, 'level', '2026-12-24'), { kind: 'index', decimals: 2 }])
+  assert.deepEqual([moved!.unit, moved!.tone, moved!.basis], ['points', 'neutral', undefined])
+  assert.deepEqual([chapter!.context, chapter!.level, chapter!.view.measures], [undefined, 'Qa Swings', []])
+  assert.ok(chapter!.view.ranges.every(({ changes }) => changes[0].unit === 'points'))
+  assert.deepEqual(levels!.rows.map(({ label, below, common }) => [label, typeof below, common]), [['1 year', 'number', undefined], ['5 years', 'number', undefined], ['10 years', 'number', undefined], ['Since 1995', 'number', undefined]])
+  assert.equal(levels!.rows[0].below, sent(`${SWINGS}/study`).levels[0].below)
+  assert.equal(related(SWINGS), null)
+})
+
+/* ---------- World markets ---------- */
+
+test('the markets of the world stand apart by whether they count dividends, one row a line', () => {
+  const { date, groups, sources } = world()
+  assert.equal(date, '2026-12-24')
+  assert.deepEqual(groups.map(({ basis }) => basis), ['without dividends', 'with dividends'])
+  const names = groups.map(({ rows }) => rows.map(({ name }) => name))
+  assert.deepEqual(names, [['Qa Paid', 'Qa Partial', 'Qa Prices', 'Qa Small'], ['Qa Paid', 'Qa Prices', 'Qa Reward']])
+  assert.ok(!JSON.stringify(groups).includes('Qa Swings'), 'one in points has no return')
+  const own = groups[1].rows.find(({ name }) => name === 'Qa Prices')!
+  assert.deepEqual([own.href, own.date], ['/indices/qa-prices?figure=total_return', undefined])
+  near(own.changes['1Y'], change(PRICES, 'total_return', '2025-12-24', '2026-12-24'))
+  assert.deepEqual([groups[0].rows.find(({ name }) => name === 'Qa Prices')!.href, groups[1].rows.find(({ name }) => name === 'Qa Reward')!.href], ['/indices/qa-prices', '/indices/qa-reward'])
+  // One whose source is behind says its own day.
+  assert.equal(groups[0].rows.find(({ name }) => name === 'Qa Small')!.date, '2026-12-21')
+  assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['World markets'], ['World markets']]])
+})
+
+test('a market without a word on dividends is refused, and a change nobody has is missing', () => {
+  const quiet = sent('values', `kind=index&figures=${FIGURES}&dates=2026-12-25`)
+  quiet.rows[0].basis = null
+  assert.throws(() => world(quiet), AnswerError)
+  const young = sent('values', `kind=index&figures=${FIGURES}&dates=2026-12-25`), five = young.rows.find((row: Json) => row.figure === 'change_5y' && row.instrument === SMALL)
+  five.newest = null
+  assert.equal(world(young).groups[0].rows.find(({ name }) => name === 'Qa Small')!.changes['5Y'], null)
+})
+
+/* ---------- Related ---------- */
+
+test('the indexes around one are indexes of shares, and one that counts dividends when it does not says so', () => {
+  const { connections, line, counted } = related(PRICES)!, reward = connections.find(({ name }) => name === 'Qa Reward')!, paid = connections.find(({ name }) => name === 'Qa Paid')!
+  assert.equal(counted, 'without dividends')
+  assert.ok(connections.every(({ kind, group, tie }) => kind === 'index' && group === 'Share indexes' && typeof tie === 'number'))
+  assert.deepEqual([reward.change!.basis, reward.basis], ['with dividends', '53 weeks, with dividends'])
+  assert.deepEqual([paid.change!.basis, paid.basis], ['without dividends', '53 weeks'])
+  assert.equal(line!.length, 40)
+  assert.equal(related(PAID)!.counted, 'with dividends')
+  const mixed = sent(`${PRICES}/related`)
+  mixed.peers[0].instrument.kind = 'crypto'
+  assert.throws(() => related(PRICES, mixed), AnswerError)
+})
+
+test('the coins around one are counted in the reader’s money, and one too young has none', () => {
+  const { connections, counted } = related(BIT, sent(`${BIT}/related`, 'currency=EUR'), 'EUR')!
+  assert.deepEqual([connections.map(({ name }) => name), counted], [['Qa Ether', 'Qa Young'], 'in euros'])
+  assert.equal(connections[0].change!.basis, 'price, in euros')
+  assert.throws(() => related(BIT, sent(`${BIT}/related`, 'currency=EUR'), 'USD'), AnswerError)
+  assert.deepEqual(related('crypto:qa-fresh')!.connections, [])
+  assert.equal(related(BIT, sent(`${BIT}/related`, 'currency=JPY'), 'JPY'), null)
+  assert.equal(related(BONDS), null)
+})
+
+/* ---------- Coins ---------- */
+
+test('a coin is its price in the reader’s money, on every day of the week', () => {
+  const { line, value, change: moved, chapter, shares, basis, levels, money } = study(BIT, 'currency=EUR', 'EUR')
+  assert.deepEqual([line, shares, basis, levels, money], ['Crypto', false, null, null, 'EUR'])
+  assert.deepEqual([value!.value, value!.unit, value!.date], [levelOn(BIT, 'price', '2026-12-23', 'EUR'), { kind: 'money', currency: 'EUR' }, '2026-12-23'])
+  assert.deepEqual([moved!.tone, moved!.basis, chapter!.context], ['price', undefined, 'in euros'])
+  near(moved!.value, change(BIT, 'price', '2026-12-22', '2026-12-23', 'EUR'))
+  assert.ok(chapter!.view.series[0].points.some(({ date }) => new Date(date).getUTCDay() === 0), 'a Sunday is a day like any other')
+  assert.equal(chapter!.view.measures.at(-1)!.name, 'Change over 12 months, in euros')
+  assert.throws(() => study(BIT, 'currency=EUR', 'USD'), AnswerError)
+  const none = study(BIT, 'currency=JPY', 'JPY')
+  assert.deepEqual([none.missing, none.value, none.chapter, none.name], ['no_rate', null, null, 'Qa Bit'])
+})
+
+test('what a coin made between the start of a year and the end of another is worked out from the last price of each', () => {
+  const { grid, money } = readCoinYears(sent('values', `instrument=${BIT}&figures=price&every=year&currency=EUR`), BIT, 'EUR'), at = (day: string) => levelOn(BIT, 'price', day, 'EUR')
+  assert.deepEqual([grid!.from, grid!.to, grid!.lastDate, grid!.cells.length, money], [2015, 2026, '2026-12-23', 78, 'EUR'])
+  const cell = (bought: number, sold: number) => grid!.cells.find((one) => one.bought === bought && one.sold === sold)!, one = (value: number) => Number(value.toFixed(1))
+  // The start of a year is the last price of the one before.
+  assert.equal(cell(2020, 2020).value, one((at('2020-12-31') / at('2019-12-31') - 1) * 100))
+  assert.equal(cell(2020, 2022).total, one((at('2022-12-31') / at('2019-12-31') - 1) * 100))
+  assert.equal(cell(2020, 2022).value, one(((at('2022-12-31') / at('2019-12-31')) ** (1 / 3) - 1) * 100))
+  // A year that still runs is not a whole one: what it made so far, and no yearly return made of it.
+  assert.equal(cell(2026, 2026).value, one((at('2026-12-23') / at('2025-12-31') - 1) * 100))
+  assert.equal(cell(2025, 2026).value, one(((at('2026-12-23') / at('2024-12-31')) ** (1 / (1 + 357 / 365)) - 1) * 100))
+})
+
+test('a year without a price leaves its cells empty, and a coin of this year has no grid', () => {
+  const answer = sent('values', `instrument=${BIT}&figures=price&every=year&currency=USD`)
+  answer.rows[0].values[3] = null
+  answer.rows[0].days[3] = null
+  const { grid } = readCoinYears(answer, BIT, 'USD')
+  assert.deepEqual(grid!.cells.filter(({ value }) => value === null).every(({ bought, sold, missing }) => (bought === 2018 || sold === 2017) && missing === 'No price'), true)
+  assert.ok(grid!.cells.some(({ value }) => value === null))
+  assert.equal(readCoinYears(sent('values', 'instrument=crypto:qa-fresh&figures=price&every=year&currency=USD'), 'crypto:qa-fresh', 'USD').grid, null)
+  assert.deepEqual(readCoinYears(sent('values', `instrument=${BIT}&figures=price&every=year&currency=JPY`), BIT, 'JPY'), { grid: null, money: 'JPY', missing: 'no_rate', sources: [] })
+  assert.throws(() => readCoinYears(answer, 'crypto:qa-ether', 'USD'), AnswerError)
+})
+
+test('the usual move of an asset is the last one and the one of five years before, where it is that old', () => {
+  const answer = sent(`${BIT}/study`), { points } = answer.measures.find(({ key }: Json) => key === 'usual_day')
+  const { now, before, date } = readDailyMove(answer, BIT)!
+  assert.deepEqual([now, date], [points.at(-1).value, '2026-12-23'])
+  assert.equal(before, points.filter((point: Json) => point.date <= '2021-12-23').at(-1).value)
+  assert.equal(readDailyMove(sent('crypto:qa-young/study'), 'crypto:qa-young')!.before, null)
+  assert.equal(readDailyMove(sent(`${SWINGS}/study`), SWINGS), null)
+})
+
+/* ---------- Company credit ---------- */
+
+test('company credit is read by month, in points, and its months say how many were lower', () => {
+  const { line, value, change: moved, chapter, levels, shares } = study(BONDS), all = sent(`${BONDS}/study`)
+  assert.deepEqual([line, value!.date, value!.dateLabel, value!.unit, shares], ['Corporate bonds', '2026-11', 'Month', { kind: 'points' }, false])
+  assert.deepEqual([moved!.period, moved!.unit, moved!.tone], ['since Oct 2026', 'points', 'neutral'])
+  assert.deepEqual([chapter!.level, chapter!.context], ['The extra yield', 'over US government bonds'])
+  assert.deepEqual([chapter!.view.series[0].points[0].date, chapter!.view.ranges.at(-1)!.from, chapter!.view.ranges.at(-1)!.changes[0].period], ['1973-01', '1973-01', 'since Jan 1973'])
+  assert.deepEqual(chapter!.view.measures.map(({ label, of }) => [label, of]), [['Beyond defaults', undefined]])
+  const last = levels!.bins.at(-1)!
+  assert.deepEqual([last.key, last.label, last.below], ['All', 'Since 1973', all.levels.at(-1).below])
+  assert.equal(last.bins.reduce((sum, { count }) => sum + count, 0), 647)
+  assert.ok(last.bins.every(({ from }, index) => index === 0 || from === last.bins[index - 1].to) && last.bins.every(({ from, to }) => to > from))
+  const day = sent(`${BONDS}/study`)
+  day.value.date = '2026-11-02'
+  assert.throws(() => read(BONDS, day), AnswerError)
+})
+
+/* ---------- Refusals ---------- */
+
+test('an answer that breaks the contract is refused whole', () => {
+  const broken: [string, string, (answer: Json) => void][] = [
+    ['another line', PRICES, (answer) => { answer.value.says = 'price' }], ['another instrument', PRICES, (answer) => { answer.instrument.id = PAID }], ['another kind', BIT, (answer) => { answer.instrument.kind = 'index' }],
+    ['an index in money', PRICES, (answer) => { answer.unit = { kind: 'money', currency: 'USD' } }], ['a return of one in points', SWINGS, (answer) => { answer.ranges[0].changes[0].unit = 'percent' }], ['a coin in points', BIT, (answer) => { answer.change.unit = 'points' }],
+    ['a word on dividends nobody knows', PRICES, (answer) => { answer.basis = 'net' }], ['the day', PRICES, (answer) => { answer.value.date = '2026-12-23' }], ['a share of over a hundred', SWINGS, (answer) => { answer.levels[0].below = 101 }], ['a reason nobody knows', BIT, (answer) => { answer.missing = 'later' }],
+  ]
+  for (const [name, id, spoil] of broken) {
+    const answer = sent(`${id}/study`)
+    read(id, structuredClone(answer))
+    spoil(answer)
+    assert.throws(() => read(id, answer), AnswerError, name)
+  }
+})
+
+test('a price of a fraction of a cent keeps digits that count', () => {
+  const written = (id: string, money: string) => { const { value } = study(id, `currency=${money}`, money); return formatInstrumentValue(value!.value!, value!.unit) }
+  assert.deepEqual([written('crypto:qa-young', 'EUR'), written(BIT, 'EUR')], ['€0.0001302', `€${levelOn(BIT, 'price', '2026-12-23', 'EUR').toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`])
+})
+
+test('a wheel holds the twenty that move most with it, for or against, and says of how many', () => {
+  const answer = sent(`${PRICES}/related`), [model] = answer.peers, few = related(PRICES)!
+  answer.peers = Array.from({ length: 23 }, (_, place) => ({ ...structuredClone(model), instrument: { ...model.instrument, id: `index:qa-many-${place}`, name: `Qa Many ${place}` } }))
+  const many = related(PRICES, answer)!
+  assert.deepEqual([many.connections.length, many.held, few.held], [20, 23, few.connections.length])
+})
+
+/* ---------- Which addresses get the page, and what each block asks ---------- */
+
+const INDEX = '/v1/instruments/index'
+const whole = (path: string, search: URLSearchParams): Sent => (path === INDEX ? { status: 200, body: { items: instrumentMarketsRows() } } : instrumentMarketsFixture(path, search) ?? { status: 404, body: {} })
+async function withBackend(reply: (path: string, search: URLSearchParams) => Sent | Promise<Sent>, run: (asked: string[], said: string[]) => Promise<void>) {
+  const names = ['BACKEND_BASE_URL', 'CLERK_SECRET_KEY', 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY'] as const, env = names.map((name) => [name, process.env[name]] as const)
+  const keep = { fetch: globalThis.fetch, error: console.error }, asked: string[] = [], said: string[] = []
+  for (const name of names) delete process.env[name]
+  process.env.BACKEND_BASE_URL = 'https://backend.example.test'
+  console.error = (...text) => { said.push(text.join(' ')) }
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input)), path = decodeURIComponent(url.pathname)
+    asked.push(path + decodeURIComponent(url.search))
+    const answer = await reply(path, url.searchParams)
+    return Response.json(answer.body, { status: answer.status, headers: answer.headers })
+  }
+  forgetListedFunds()
+  try { await run(asked, said) } finally {
+    globalThis.fetch = keep.fetch
+    console.error = keep.error
+    for (const [name, value] of env) if (value === undefined) delete process.env[name]; else process.env[name] = value
+    forgetListedFunds()
+  }
+}
+
+test('every kind has its page where the backend has figures, and no other address has one', () => withBackend(whole, async (asked, said) => {
+  for (const [kind, slug, name] of [['index', 'qa-prices', 'Qa Prices'], ['crypto', 'qa-bit', 'Qa Bit'], ['credit', 'qa-bonds', 'Qa company bonds']] as const) {
+    const found = (await findMarket(kind, slug))!
+    assert.deepEqual([found.id, found.name, found.study!.name], [`${kind}:${slug}`, name, name])
+  }
+  for (const slug of ['qa-new', 'qa-nobody']) assert.equal(await findMarket('index', slug), null, slug)
+  asked.length = 0
+  for (const slug of ['QA-PRICES', '../index', 'index:qa-prices']) assert.equal(await findMarket('index', slug), null, slug)
+  assert.deepEqual([asked, said], [[], []])
+}))
+
+test('one the backend lists and has no source of waits', () => withBackend((path, search) => {
+  const answer = whole(path, search)
+  return path.endsWith('/study') ? { ...answer, body: { ...(answer.body as Json), value: null, missing: 'no_source', series: [], ranges: [], measures: [], lines: [] } } : answer
+}, async () => { assert.equal(await findMarket('index', 'qa-prices'), null) }))
+
+test('each block asks once, for the line and the money the reader chose', () => withBackend(whole, async (asked) => {
+  for (const answer of [await marketStudy({ id: PRICES, kind: 'index', money: 'USD', line: 'total_return' }), await marketRelated({ id: PRICES, kind: 'index', money: 'USD' }), await worldMarkets(), await marketStudy({ id: BIT, kind: 'crypto', money: 'EUR' }), await marketRelated({ id: BIT, kind: 'crypto', money: 'EUR' }), await coinYears(BIT, 'EUR'), await marketStudy({ id: BONDS, kind: 'credit', money: 'USD' })]) assert.equal(answer.state, 'ready')
+  assert.deepEqual(asked.filter((path) => path !== INDEX).map((path) => path.replace(/\d{4}-\d{2}-\d{2}/, 'TODAY')), [
+    `/v1/instruments/${PRICES}/study?line=total_return`, `/v1/instruments/${PRICES}/related`, `/v1/instruments/values?kind=index&figures=${FIGURES}&dates=TODAY`,
+    `/v1/instruments/${BIT}/study?currency=EUR`, `/v1/instruments/${BIT}/related?currency=EUR`, `/v1/instruments/values?instrument=${BIT}&figures=price&every=year&currency=EUR`, `/v1/instruments/${BONDS}/study`,
+  ])
+}))
+
+test('a money the backend does not count in leaves the coin in dollars, and says dollars', () => withBackend(whole, async () => {
+  const at = { id: BIT, kind: 'crypto', money: 'CZK' } as const, [price, around, years] = [await marketStudy(at), await marketRelated(at), await coinYears(BIT, 'CZK')]
+  assert.deepEqual([price.state === 'ready' && price.data.chapter!.context, around.state === 'ready' && around.data!.counted, years.state === 'ready' && years.data.money], ['in US dollars', 'in US dollars', 'USD'])
+}))
+
+test('a coin stands beside a few other assets by its usual move, in dollars, and one that fails is left out', () => withBackend((path, search) => {
+  // The same answers under the ids that stand beside a coin.
+  const as = (id: string, from: string) => ({ status: 200, body: { ...(whole(`/v1/instruments/${from}/study`, new URLSearchParams()).body as Json), instrument: { id, kind: kindOf(id), name: `Qa ${id}` } } })
+  if (path === INDEX) return { status: 200, body: { items: [...instrumentMarketsRows(), ...['crypto:bitcoin', 'crypto:ethereum', 'index:sp-500'].map((id) => ({ id, kind: kindOf(id), slug: id.split(':')[1], name: `Qa ${id}`, aliases: [] }))] } }
+  if (path.includes('crypto:bitcoin')) return as('crypto:bitcoin', 'crypto:qa-ether')
+  if (path.includes('crypto:ethereum')) return { status: 500, body: {} }
+  if (path.includes('index:sp-500')) return as('index:sp-500', PRICES)
+  return whole(path, search)
+}, async (asked) => {
+  const answer = await dailyMoves(BIT)
+  assert.ok(answer.state === 'ready')
+  assert.deepEqual(answer.data.rows.map(({ key, name }) => [key, name]), [[BIT, 'Qa Bit'], ['crypto:bitcoin', 'Qa crypto:bitcoin'], ['index:sp-500', 'Qa index:sp-500']])
+  assert.ok(!asked.some((path) => path.includes('currency:euro')), 'one the list has not is not asked for')
+}))
+
+test('each way an answer can fail is its own state, and the page is there all the same', () => withBackend(whole, async (_, said) => {
+  const of = async (slug: string) => [(await findMarket('index', slug))!.study, (await marketStudy({ id: `index:${slug}`, kind: 'index', money: 'USD' })).state]
+  assert.deepEqual(await of('qa-down'), [null, 'failed'])
+  assert.deepEqual(await of('qa-refused'), [null, 'refused'])
+  assert.deepEqual(await of('qa-limit'), [null, 'limit'])
+  assert.deepEqual(await of('qa-broken'), [null, 'failed'])
+  assert.ok(said.some((text) => text.includes('[index] An answer is not what the contract says')))
+  assert.equal((await marketRelated({ id: 'index:qa-partial', kind: 'index', money: 'USD' })).state, 'failed')
+}))
+
+test('the search says none of the three kinds is being built once the backend lists one, and keeps our own rows until it does', async () => {
+  const rows = async (items: unknown[]) => ((await (await withPagesBeingBuilt(new Request('https://x.test/index'), async () => Response.json({ items }))).json()) as { items: { id: string; code?: string; beingBuilt?: boolean }[] }).items
+  assert.deepEqual((await rows(instrumentMarketsRows())).filter(({ id, beingBuilt }) => id.includes(':qa-') && beingBuilt), [])
+  assert.deepEqual((await rows([])).filter(({ id }) => ['index:sp-500', 'crypto:bitcoin', 'credit:united-states'].includes(id)).map(({ id, beingBuilt }) => [id, beingBuilt]), [['index:sp-500', true], ['crypto:bitcoin', true], ['credit:united-states', true]])
+})
