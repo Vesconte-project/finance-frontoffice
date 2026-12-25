@@ -1,11 +1,11 @@
 import 'server-only'
 import { cache } from 'react'
-import { BackendDataError, fetchBackendJson } from '../backend'
+import { fetchBackendJson } from '../backend'
 import { withCurrencyQuery } from '../display-currency'
 import { resolveDisplayCurrency } from '../display-currency-server'
 import { isoCurrency } from '../display-currency'
 import { ready, type Answer } from './answer'
-import { answered, ask, BAND_MS, failure, later, notFound, readPath, TIMEOUT_MS } from './ask'
+import { answered, ask, BAND_MS, failure, later, notFound, readPath, TIMEOUT_MS, unsupportedMoney } from './ask'
 import { isPending, readIncome, readMembers, readMoves, readOverlap, readRelated, readRows, readStudy, readThrough, type FundMembers, type FundStudy } from './fund-reader'
 import type { FundIncome, FundMapSoon, FundMoves, FundOverlap, FundRows, FundThrough, RelatedFunds } from './fund'
 import { hadPart, hadRead, listedFund, sawPart, sawRead, type FundRead, type ListedFund } from './listed-funds'
@@ -74,9 +74,6 @@ export const fundThrough = cache((symbol: string): Promise<Answer<FundThrough>> 
 export const fundOverlap = cache((symbol: string): Promise<Answer<FundOverlap | null>> =>
   answer(async () => readOverlap(await fetched(symbol, 'overlap', 'overlap'), symbol)))
 
-/** The backend does not count in the currency it was asked for. */
-const unsupported = (error: unknown) => error instanceof BackendDataError && error.status === 422
-
 /** In the reader's currency when one is named. One it cannot be counted in leaves it in the fund's own. Either way the page names the one it shows. */
 export const fundStudy = cache((symbol: string, money: string | null): Promise<Answer<FundStudy>> => answer(async () => {
   const own = async () => readStudy(await whole(symbol, 'study', 'study'), symbol, money !== null)
@@ -85,7 +82,7 @@ export const fundStudy = cache((symbol: string, money: string | null): Promise<A
     const study = readStudy(await whole(symbol, withCurrencyQuery('study', money), 'study'), symbol, true)
     return study.study ? study : own()
   } catch (error) {
-    if (unsupported(error)) return own()
+    if (unsupportedMoney(error)) return own()
     throw error
   }
 }))
@@ -98,7 +95,7 @@ export const fundRelated = cache((symbol: string, money: string | null, traded: 
     const related = await read(money)
     return related.missing ? read(traded) : related
   } catch (error) {
-    if (unsupported(error)) return read(traded)
+    if (unsupportedMoney(error)) return read(traded)
     throw error
   }
 }))
@@ -117,7 +114,7 @@ export const fundMoves = cache((symbol: string, money: string | null, traded: st
     const moves = await read(money)
     return moves.missing ? read(traded) : moves
   } catch (error) {
-    if (unsupported(error)) return read(traded)
+    if (unsupportedMoney(error)) return read(traded)
     throw error
   }
 }))
@@ -136,7 +133,7 @@ export const fundIncome = cache((symbol: string, money: string | null): Promise<
     const answer = await added(symbol, 'income', money)
     return answer === null ? null : readIncome(answer, symbol) ?? own()
   } catch (error) {
-    if (unsupported(error)) return own()
+    if (unsupportedMoney(error)) return own()
     throw error
   }
 }))
