@@ -6,14 +6,14 @@ import ViewControls from '@/components/charts/ViewControls'
 import { PageChoices } from '@/hooks/useViewValue'
 import { tabKeyFromPath, tabsInRow, type ResearchTab } from '@/lib/research-tabs'
 import type { Answer } from '@/lib/instruments/answer'
-import type { InstrumentIdentity } from '@/lib/instruments/view'
+import type { BandFigures } from '@/lib/instruments/view'
 import type { PageViews, TabChoices } from '@/lib/view-params'
 import styles from './InstrumentBand.module.css'
 
 const NONE: PageViews = []
 const DrawnViews = createContext<PageViews>(NONE)
-/** What the tab told the band, and the option of the choice it holds for: null where the page has none. */
-type TabSaid = { option: string | null } & Pick<InstrumentIdentity, 'line' | 'value' | 'change'>
+/** What the tab told the band, and the option of the choice it holds for: null where the page has none. No figures: their answer did not bring them. */
+type TabSaid = { option: string | null; figures: BandFigures | null }
 const Told = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
 const ShownTabs = createContext<readonly ResearchTab[]>([])
 
@@ -64,16 +64,16 @@ export default function OfferedChoices({ choices: first, later, tabs, unsure, ba
 export const useTabSaid = () => useContext(Told).said
 
 /** A tab whose figures follow a page-wide choice tells the band what they are (`identity.follows`). Draws nothing. */
-export function BandSays({ option, line, value, change }: TabSaid) {
+export function BandSays({ option, figures }: TabSaid) {
   const { say } = useContext(Told)
-  useEffect(() => say({ option, line, value, change }), [say, option, line, value, change])
+  useEffect(() => say({ option, figures }), [say, option, figures])
   return null
 }
 
-/** The same from an answer, once it comes. Usage: `<Suspense><Said option={option} study={study} /></Suspense>` */
-export function Said({ option, study }: { option: string | null; study: Promise<Answer<Omit<TabSaid, 'option'>>> }) {
+/** The same from an answer, once it comes. Usage: through `says` of the page's content, which `InstrumentTab` draws in every tab. */
+export function Said({ option, study }: { option: string | null; study: Promise<Answer<BandFigures>> }) {
   const came = use(study)
-  return came.state === 'ready' ? <BandSays option={option} line={came.data.line} value={came.data.value} change={came.data.change} /> : null
+  return <BandSays option={option} figures={came.state === 'ready' ? came.data : null} />
 }
 
 /** The choices of this tab in the band. Usage: through `InstrumentBand`. */

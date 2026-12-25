@@ -1,12 +1,11 @@
 'use client'
 
-import { Suspense, use, type ReactNode } from 'react'
+import { use, type ReactNode } from 'react'
 import Link from 'next/link'
 import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { Said } from '@/components/instruments/OfferedChoices'
 import PanelPair from '@/components/instruments/PanelPair'
 import SourceLines from '@/components/instruments/SourceLines'
 import NextRelease from '@/components/instruments/economy/NextRelease'
@@ -21,8 +20,8 @@ import { carryViewParams } from '@/lib/view-params'
 /** What the tabs of an indicator are drawn from, as it comes. `option` is the day the page is read on. */
 type From = { name: string; /** What its rate is called, or its own name until that is known. */ label: string; /** Its own address. */ page: string; /** The address the reader is at: the tab, and the day. */ here: string; option: string; study: Promise<Answer<IndicatorStudy>>; releases: Promise<Answer<IndicatorReleases>> }
 
-/** The last lines of a tab: what the band says on this day, which draws nothing here, and who published the figures. */
-const Foot = ({ option, study, releases }: Pick<From, 'option' | 'study' | 'releases'>) => <><Suspense><Said option={option} study={study} /></Suspense><SourceLines answers={[study, releases]} /></>
+/** The last lines of a tab: who published the figures. */
+const Foot = ({ study, releases }: Pick<From, 'study' | 'releases'>) => <SourceLines answers={[study, releases]} />
 
 /** The next release, with the last figure beside it. */
 function Next({ name, page, option, study, data: { next, unit } }: From & { data: IndicatorReleases }) {

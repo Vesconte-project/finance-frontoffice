@@ -242,7 +242,7 @@ test('the band says no figure of today on a past day, and has room for the ones 
   for (const at of ['known=2026-12-08', 'known=2026-12-01']) assert.doesNotMatch(bandOf(identity, at), /%|Nov 2026/)
   // Its figures were too slow for the band: the tab tells it when they come.
   address = ''
-  assert.match(draw(InstrumentBand, { identity: (await contentOf({ study: null })).identity, basePath: '/economy/qa' }), /data-ticker-quote/)
+  assert.match(draw(InstrumentBand, { identity: (await contentOf({ study: null, late: true })).identity, basePath: '/economy/qa' }), /InstrumentBand\.room/)
 })
 
 test('the lower pane has no figure in a month its reading lacks', () => {

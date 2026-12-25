@@ -17,10 +17,12 @@ const settled = (value) => ({ settled: value })
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has. */
 let address = '', found = null
+/** The range a reader chose on the figure they were at before. */
+let kept = null
 const answers = {}
 const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? answers[name](...asked) : answers[name])
 const STANDINS = {
-  react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
+  react: { ...React, useState: (first) => React.useState(kept && first === '10Y' ? kept : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), hasCountries: async () => answers.has },
   '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
@@ -233,4 +235,40 @@ test('a figure on its way has its room in the band, and nothing of another figur
   const late = await band({ content: { identity: { ...identity, value: null, change: null, line: 'Country', late: true } } })
   assert.equal(late.match(/InstrumentBand\.room"/g)?.length, 3)
   assert.match(textOf(late), /Country/)
+})
+
+/** What the route draws in a tab beside it for the band: the option and the answer of `Said`. */
+const saidIn = (node) => (Array.isArray(node) ? node.flatMap(saidIn) : !node?.props ? [] : node.type === load('components/instruments/OfferedChoices.tsx').Said ? [node.props] : saidIn(node.props.children))
+
+test('every tab tells the band the figure of the address', async () => {
+  const { InstrumentTab } = load('components/instruments/InstrumentRoute.tsx'), { content } = await country('qa-north'), tabs = Object.keys(content.tabs)
+  assert.deepEqual(tabs, ['overview', 'companies', 'calendar'])
+  for (const tab of tabs) {
+    const said = saidIn(await InstrumentTab({ basePath: '/countries/qa-north', content, tab, searchParams: Promise.resolve({ figure: 'policy_rate' }) }))
+    assert.deepEqual([...said].map(({ option, study }) => [option, study.settled.data.figure]), [['policy_rate', 'policy_rate']], tab)
+  }
+})
+
+test('a figure that did not come has no room in the band, and the default is never said for it', async () => {
+  const offered = load('components/instruments/OfferedChoices.tsx'), Band = load('components/instruments/InstrumentBand.tsx').default, { useTabSaid } = offered
+  const { content: { identity } } = await country('qa-north'), late = { ...identity, value: null, change: null, line: 'Country', late: true }
+  const band = async (who, option, study, at) => {
+    const { props } = offered.Said({ option, study })
+    offered.useTabSaid = () => props
+    try { return await drawn(at, () => renderToStaticMarkup(React.createElement(Band, { identity: who, mark: null, basePath: '/countries/qa-north' }))) } finally { offered.useTabSaid = useTabSaid }
+  }
+  for (const study of [FAILED, LIMIT]) {
+    for (const html of [await band(identity, 'policy_rate', study, 'figure=policy_rate'), await band(late, 'output', study, '')]) {
+      assert.doesNotMatch(html, /InstrumentBand\.room|data-instrument-value|\d%/)
+      assert.match(textOf(html), /Qa North Country/)
+      assert.ok(!html.includes('US dollars'))
+    }
+    // The default's figures stay once the band has them.
+    assert.match(await band(identity, 'output', study, ''), /data-instrument-value/)
+  }
+})
+
+test('a figure without the range the reader was at opens on the one of the page', async () => {
+  kept = '1M'
+  try { assert.match((await country('qa-north')).html, /aria-checked="true"[^>]*>(?:<[^>]+>)*10Y/) } finally { kept = null }
 })
