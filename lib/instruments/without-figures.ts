@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { PageKind } from './href'
 import { INSTRUMENT_KINDS } from './kinds'
 import { BEING_BUILT, type BeingBuiltKind } from './being-built'
+import { currencyCode } from './currency-code'
 
 /** An instrument whose page is there and whose figures are not: its row in the search. Its name, code and aliases are true. */
 type WithoutFigures = {
@@ -42,7 +43,7 @@ export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
  * block. This is what the code can read, never which pages are finished: tests/being-built.test.ts holds it to the files in
  * `components/instruments/pages/`.
  */
-export const KINDS_READ: readonly string[] = ['macro', 'yields', 'central-bank']
+export const KINDS_READ: readonly string[] = ['macro', 'yields', 'central-bank', 'currency']
 const WAITING = Object.keys(BEING_BUILT).filter((kind) => !KINDS_READ.includes(kind))
 
 const idOf = (item: unknown) => (item as { id?: unknown } | null)?.id
@@ -63,7 +64,7 @@ function toBackend(request: Request): Request {
 
 /**
  * The index the backend sends, with a row for each page being built that it does not list yet, and the mark of one on
- * each row of a kind without figures. The backend's own row always wins, so an instrument it starts to list needs no change here. An error goes through as it came.
+ * each row of a kind without figures. The row of a currency gets its code, which its page and a pair of codes are found by. The backend's own row always wins, so an instrument it starts to list needs no change here. An error goes through as it came.
  */
 export async function withPagesBeingBuilt(request: Request, read: (request: Request) => Promise<Response>): Promise<Response> {
   const response = await read(toBackend(request))
@@ -74,6 +75,9 @@ export async function withPagesBeingBuilt(request: Request, read: (request: Requ
   let sent: { items?: unknown } | null = null
   try { sent = JSON.parse(text) } catch { /* Not JSON: the reader of the index says so. */ }
   if (!sent || !Array.isArray(sent.items)) return new Response(text, { status: 200, headers })
-  const listed = new Set(sent.items.map(idOf)), rows = sent.items.map((item) => (WAITING.includes(item?.kind) ? { ...item, beingBuilt: true } : item))
+  const listed = new Set(sent.items.map(idOf)), rows = sent.items.map((item) => {
+    const code = item?.kind === 'currency' ? currencyCode(item) : null
+    return WAITING.includes(item?.kind) ? { ...item, beingBuilt: true } : code ? { ...item, code } : item
+  })
   return new Response(JSON.stringify({ ...sent, items: [...rows, ...WITHOUT_FIGURES.filter(({ id }) => !listed.has(id))] }), { status: 200, headers })
 }

@@ -15,7 +15,7 @@ function hill(row: DensityRow, x: (value: number) => number): string {
 
 /**
  * How usual the latest value is: for each window, how often every level was seen, all on one
- * scale, with one line down through today's value. The share of days below it is written.
+ * scale, with one line down through today's value. The share of days below it is written, or the level seen most often.
  *
  * `RangeMark` says where a value sits between two ends; this says how many days were there.
  * Every figure is written, so there is nothing to hover.
@@ -45,7 +45,7 @@ export default function DensityStrips({ rows, value, valueLabel, unit, ariaLabel
               <svg viewBox={`0 0 1000 ${HIGH}`} preserveAspectRatio="none"><path d={hill(row, x)} /></svg>
               <i style={{ left: at(value) }} />
             </span>
-            <span className={styles.share}><strong>{row.below}%</strong> of days lower</span>
+            <span className={styles.share}>{row.below === undefined ? <><strong>{row.common}</strong> most common</> : <><strong>{row.below}%</strong> of days lower</>}</span>
           </li>
         ))}
         <li className={styles.row} aria-hidden="true">

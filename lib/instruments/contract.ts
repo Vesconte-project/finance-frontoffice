@@ -72,6 +72,13 @@ export const dayGaps = (value: unknown, where: string): SeriesGap[] => each((ite
   return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
 })(value, where)
 
+const nextMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
+/** The same of a monthly line: the last month before them and the first one after. */
+export const monthHoles = (value: unknown, where: string): SeriesGap[] => each((item, at): SeriesGap => {
+  const hole = object(item, at), from = nextMonth(month(hole.from, `${at}.from`), 1), to = nextMonth(month(hole.to, `${at}.to`), -1)
+  return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
+})(value, where)
+
 /** A range's length, after the change over it. */
 export const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const
 export const unitOf = (value: unknown, where: string): InstrumentUnit | null => {

@@ -97,7 +97,7 @@ test('6. things that are not companies, and pairs of currencies', () => {
     const [top] = searchIndexItems(index.items, pair)
     assert.equal(top.item.id, 'currency:euro', pair)
     assert.equal(top.against, 'USD', pair)
-    assert.equal(searchHref(top), '/currencies/euro?against=USD', pair)
+    assert.equal(searchHref(top), '/currencies/euro?currency=USD', pair)
   }
 })
 
@@ -111,7 +111,7 @@ test('7. an ambiguous word shows its meanings first', () => {
 
 test('8. a second word opens the tab that answers it', () => {
   for (const [typed, href] of [['apple dividend', '/stocks/AAPL/fundamentals'], ['nvidia earnings', '/stocks/NVDA/events'], ['spy holdings', '/stocks/SPY/holdings'], ['spy dividends', '/stocks/SPY/income'], ['spy exposure', '/stocks/SPY/exposure'],
-    ['germany inflation', '/countries/germany/economy'], ['euro companies', '/currencies/euro/companies'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
+    ['germany inflation', '/countries/germany/economy'], ['euro rates', '/currencies/euro/rates'], ['apple signals', '/stocks/AAPL'], ['apple', '/stocks/AAPL']]) {
     assert.equal(searchHref(searchIndexItems(index.items, typed)[0]), href, typed)
   }
 })
@@ -299,7 +299,7 @@ test('searches that went wrong once open the right page on both shapes', () => {
   for (const [query, page] of [
     ['dollar tr', '/stocks/DLTR'], ['saudi ar', '/stocks/2222.SR'], ['novo-b', '/stocks/NVO'], ['solar', '/stocks/SEDG'], ['bund', '/yields/de'],
     ['gold price today', '/commodities/gold'], ['how much is gold today', '/commodities/gold'], ['price of gold', '/commodities/gold'],
-    ['ouro hoje', '/commodities/gold'], ['preço do ouro hoje', '/commodities/gold'], ['eurusd', '/currencies/eur?against=USD'],
+    ['ouro hoje', '/commodities/gold'], ['preço do ouro hoje', '/commodities/gold'], ['eurusd', '/currencies/eur?currency=USD'],
   ] as const) assert.equal(opens(every, query), page, query)
   const [dividend] = searchIndexItems(every, 'best dividend etf')
   assert.equal(dividend.item.kind, 'fund')
@@ -331,7 +331,7 @@ test('a question with several extra words finds its subject and the tab that ans
   ])
   checkPages(EVERY, [
     ['next ecb meeting', '/economy/ea-depositrate'], ['gold price per ounce', '/commodities/gold'], ['gdp per capita', '/economy/us-gdp'], ['us trade balance', '/countries/us/debt-trade'],
-    ['ienes para euros', '/currencies/jpy?against=EUR'], ['libras em reais', '/currencies/gbp?against=BRL'],
+    ['ienes para euros', '/currencies/jpy?currency=EUR'], ['libras em reais', '/currencies/gbp?currency=BRL'],
   ])
   const both = searchIndexItems(every, 'visa or mastercard').map(({ item }) => item.id)
   assert.deepEqual(new Set(both), new Set(['V', 'MA']))

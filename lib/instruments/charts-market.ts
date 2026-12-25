@@ -16,8 +16,10 @@ export type DensityRow = {
   high: number
   /** How often each level was seen, 0 to 1 of the most frequent, evenly from `low` to `high`. */
   density: readonly number[]
-  /** Share of the days below the latest value, in percent. */
-  below: number
+  /** Share of the days below the latest value, in percent, where it is known. */
+  below?: number
+  /** In its place, the level seen most often: "1.08 to 1.09". */
+  common?: string
 }
 
 /* ---------- CostCurve ---------- */
