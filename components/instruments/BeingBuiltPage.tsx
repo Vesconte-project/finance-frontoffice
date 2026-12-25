@@ -12,13 +12,13 @@ import styles from './BeingBuiltPage.module.css'
 /** One block's place. `title` is left out where the chapter over it has the same. */
 function Place({ panel, name, heading = 'h3', title = true, real }: { panel: BuiltPanel; name: string; heading?: 'h2' | 'h3'; title?: boolean; real?: RealBlock }) {
   const waiting = (
-    <div className={styles.place} style={{ '--phone': `${panel.height.phone}px`, '--wide': `${panel.height.wide}px` } as CSSProperties}>
+    <div className={styles.place} data-low={panel.low} style={{ '--phone': `${panel.height.phone}px`, '--wide': `${panel.height.wide}px` } as CSSProperties}>
       <BeingBuilt label={title ? named(panel.title, name) : undefined} headingLevel={heading}>
         {panel.says}
       </BeingBuilt>
     </div>
   )
-  return real ? real(waiting) : waiting
+  return real ? <div className={styles.real}>{real(waiting)}</div> : waiting
 }
 
 function Places({ panels, place, name, heading, inside, blocks }: Pick<BuiltChapter, 'panels' | 'place'> & { name: string; heading: 'h2' | 'h3'; inside: boolean; blocks: Readonly<Record<string, RealBlock>> }) {
@@ -67,7 +67,8 @@ function Chapter({ chapter, name, real }: { chapter: BuiltChapter; name: string;
 /**
  * A tab drawn from its description (`lib/instruments/being-built.ts`): each block in its place, real where `real` has it,
  * else saying what the reader will see. Every kind goes from the one to the other here. `/countries` draws its own.
- * Beside real blocks a place keeps the size of what will stand in it; on a tab where all wait, they are lower.
+ * A place is low, and as tall as a real block beside it. A chapter whose real blocks all draw nothing, as over the
+ * reader's limit, is not on the page.
  *
  * Usage: `<BeingBuiltTab tab={tab} name={name} real={{ pay: { blocks: { 'Change in yields': () => <Changes … /> } } }} foot={<Sources … />} />`
  */

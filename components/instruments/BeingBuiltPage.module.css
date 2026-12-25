@@ -1,9 +1,4 @@
-/* Where every block waits, none has its full height (being-built.ts), and lower blocks stand closer. Beside real ones a
-   place has the size of what will stand in it, so that nothing moves when that comes. */
-.tab[data-mixed] {
-  --drawn: 2.1;
-}
-
+/* Where every block waits, the low places (being-built.ts) stand closer. */
 .tab:not([data-mixed]) [data-research-chapter] > div {
   padding-block: 1.375rem;
 }
@@ -17,6 +12,19 @@
   }
 }
 
+/* A real block, in the place it takes. */
+.real {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* One that has nothing to say draws nothing, and a chapter of such blocks alone would be a heading over nothing. */
+.real:empty,
+.tab [data-research-chapter]:has(.real):not(:has(.real:not(:empty))) {
+  display: none;
+}
+
 /* The placeholder fills its place, and grows with its row. */
 .place {
   display: grid;
@@ -24,13 +32,18 @@
   min-width: 0;
 }
 
+.place[data-low] {
+  align-self: start;
+  height: auto;
+}
+
 .place > [data-being-built][data-size] {
-  min-height: calc(var(--phone) * var(--drawn, 1));
+  min-height: var(--phone);
 }
 
 @container instrument-page (width >= 44rem) {
   .place > [data-being-built][data-size] {
-    min-height: calc(var(--wide) * var(--drawn, 1));
+    min-height: var(--wide);
   }
 }
 
