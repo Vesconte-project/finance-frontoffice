@@ -7,7 +7,7 @@ import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instrum
 import { knownOnChoice } from '@/lib/instruments/view-choices'
 import { viewValue, withViewParam } from '@/lib/view-params'
 
-/** Every figure is the backend's. An indicator it lists and has no figures of says «Being built»; one it does not know has no page. */
+/** Every figure is the backend's. One without figures that it or the site lists says «Being built»; one nobody knows has no page. */
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findIndicator(slug)
   if (!found) return findBeingBuilt('macro', slug)
