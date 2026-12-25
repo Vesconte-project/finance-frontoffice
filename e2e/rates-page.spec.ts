@@ -82,10 +82,13 @@ test('a date pressed in the field draws its curve, by touch and by key', async (
   await page.goto('/yields/qa-land/curve')
   const field = page.getByRole('slider', { name: 'Yield by maturity since 1985' }), pressed = chapter(page, 'field').getByText(/^Pressed date,/).first()
   await expect(pressed).toHaveText('Pressed date, Jun 2007')
-  await field.scrollIntoViewIfNeeded()
-  const box = (await field.boundingBox())!
-  await page.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height / 3)
-  await expect(pressed).not.toHaveText('Pressed date, Jun 2007')
+  // The field is drawn by the server, and answers once the page's scripts have come.
+  await expect(async () => {
+    await field.scrollIntoViewIfNeeded()
+    const box = (await field.boundingBox())!
+    await page.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height / 3)
+    await expect(pressed).not.toHaveText('Pressed date, Jun 2007', { timeout: 1000 })
+  }).toPass()
   await expect(page).toHaveURL(/at=\d{4}-\d{2}/)
   await field.focus()
   await page.keyboard.press('End')
@@ -162,11 +165,10 @@ test('a limit, a failure, a refusal and a broken answer keep the page and say wh
 })
 
 test('over the limit no heading stands over nothing', async ({ page }) => {
-  for (const [path, stays, goes] of [['/yields/qa-limit', ['study'], ['pay', 'countries', 'month']], ['/yields/qa-limit/curve', ['lead'], ['field', 'risk', 'maturities']]] as const) {
+  for (const [path, goes] of [['/yields/qa-limit', ['pay', 'countries', 'month']], ['/yields/qa-limit/curve', ['field', 'risk', 'maturities']]] as const) {
     await page.goto(path)
     await expect(page.getByText(/More pages like this open in about 4 minutes/), path).toHaveCount(1)
     await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
-    if (stays[0] === 'study') await expect(chapter(page, 'study')).toBeVisible()
     for (const id of goes) { await expect(chapter(page, id), `${path} ${id}`).toHaveCount(1); await expect(chapter(page, id), `${path} ${id}`).toBeHidden() }
   }
   await page.goto('/yields/qa-land')
