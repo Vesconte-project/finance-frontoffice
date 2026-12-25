@@ -8,19 +8,20 @@ import type { InstrumentKind } from './kinds'
  */
 
 /** How a number is written. Changes of yields and rates of inflation are `points`, never `percent`. */
+/** `sent`: the points of a line come rounded to this many digits that count, and none past them is written. */
 export type InstrumentUnit =
   /** The currency's own decimals, or as many as a low price needs. */
-  | { kind: 'money'; currency: string; decimals?: number }
+  | { kind: 'money'; currency: string; decimals?: number; sent?: number }
   /** A large amount: $1.2T. */
   | { kind: 'money-compact'; currency: string }
   /** An exchange rate, four decimals, two from 50 up or as many as a low one needs, with the currency it is quoted in: 1.0690 USD. */
-  | { kind: 'rate'; currency?: string }
+  | { kind: 'rate'; currency?: string; sent?: number }
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
   | { kind: 'percent'; decimals?: number; /** More decimals for a value that has them: a policy rate of 4.125%. */ most?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
   /** Percentage points. Two decimals, or as many as the source publishes. */
   | { kind: 'points'; decimals?: number; most?: number }
   /** A plain number, with what it counts right after it where the name does not say: 417.3M, 2.9M/day. */
-  | { kind: 'index'; decimals?: number; after?: string }
+  | { kind: 'index'; decimals?: number; after?: string; sent?: number }
   | { kind: 'count' }
 
 /** A day (`2026-12-18`) or the period a figure is of: a month (`2026-11`), a quarter (`2026-Q2`), a year (`2025`). In one series all are alike, so they sort as text. */

@@ -1,5 +1,6 @@
 import 'server-only'
 import { cache } from 'react'
+import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
 import { answered, ask, askAt, foundBy, inTime, notFound, unsupportedMoney, type Found } from './ask'
 import { listedInstrument } from './listed-funds'
@@ -36,6 +37,8 @@ export const marketRelated = ({ id, kind, money }: MarketAt): Promise<Answer<Mar
 /** Each row has its own last day, so the day asked for only has to be a late one. */
 export const worldMarkets = cache((): Promise<Answer<WorldMarkets>> => answered('index', async () =>
   readWorldMarkets(await askAt(`/v1/instruments/values?kind=index&figures=${Object.keys(PERIODS).join(',')}&dates=${new Date().toISOString().slice(0, 10)}`, 'backend.index.values'))))
+/** The money a coin can be read in, as every page offers it. Null when the list does not come in time. */
+export const coinMoney = cache(async (): Promise<readonly string[] | null> => (await inTime(getDisplayCurrencies().catch(() => null)))?.currencies.map(({ code }) => code) ?? null)
 export const coinYears = cache((id: string, money: string): Promise<Answer<CoinYears>> => answered('crypto', () => inMoney(money, async (counted) =>
   readCoinYears(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=price&every=year&currency=${counted}`, 'backend.crypto.values'), id, counted))))
 

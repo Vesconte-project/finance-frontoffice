@@ -4,7 +4,7 @@ import type { CurrencyChanges, CurrencyRelated, CurrencyStudy, CurrencyUsers, No
 import { formatInstrumentDate } from './format'
 import { instrumentHref } from './href'
 import { moneyWords, oneOfMoney } from './money-words'
-import { binsOf, changesIn, chapterOf, DAILY_MOVE, hrefOf, lineOf, outlineOf, peersIn, PERIODS, publishers } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, hrefOf, lineOf, outlineOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit, RankedRow } from './view'
 
 /**
@@ -22,7 +22,7 @@ const CHANGES = Object.fromEntries(Object.keys(PERIODS).map((key) => [key, 'Chan
 const within = (name: string) => (name.includes(' ') ? name : name.toLowerCase())
 function wordsOf(key: string, one: Raw, where: string, money: string): { label: string; name: string; unit: InstrumentUnit } | null {
   switch (key) {
-    case 'usual_day': return DAILY_MOVE
+    case 'usual_day': return dailyMove()
     case 'real_basket': return { label: 'After inflation', name: `Its trade basket after inflation, ${baseOf(one.unit, `${where}.unit`)}`, unit: { kind: 'index', decimals: 1 } }
     case 'rate_gap': return { label: 'Policy rate gap', name: `Its policy rate less that of the ${oneOfMoney(money)}`, unit: { kind: 'points' } }
     default: return null

@@ -46,7 +46,8 @@ export function changeOf(value: unknown, where: string, period: (from: Instrumen
 /* ---------- /study ---------- */
 
 type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit'>
-export const DAILY_MOVE: Reading = { label: 'Daily move', name: 'The middle daily move of the last 3 months, up or down', unit: { kind: 'percent', decimals: 2 } }
+/** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
+export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
 const rangesOf = (counting: Counting) => each((item, where): SeriesRange => {
   const range = object(item, where), key = words(range.key, `${where}.key`), period = (from: InstrumentDate) => (Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : sinceDay(from))
@@ -71,6 +72,10 @@ function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: 
   return { measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) }
 }
 
+/** The points of a line of prices, levels or rates come rounded; its newest value comes whole beside them. */
+const SENT = 6
+const asSent = (unit: InstrumentUnit): InstrumentUnit => (unit.kind === 'money' || unit.kind === 'rate' || unit.kind === 'index' ? { ...unit, sent: SENT } : unit)
+
 /** The first chapter of an answer with one line: that line to the day of its value, its ranges and its readings. */
 export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting }: Counting & { kind: InstrumentKind; /** How its values are written. */ writes: InstrumentUnit; label: string; wordsOf: (key: string, one: Raw, where: string) => Reading | null }): { now: InstrumentDate; value: number; line: readonly SeriesPoint[]; view: StudyView; change: InstrumentChange | null } {
   const said = object(raw.value, 'value'), now = dateIn(counting.months)(said.date, 'value.date'), [one, ...others] = each(object)(raw.series, 'series')
@@ -81,7 +86,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: writes, ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes ?? [], 'series[0].holes') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes') },
   }
 }
 

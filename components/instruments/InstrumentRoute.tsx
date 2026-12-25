@@ -46,7 +46,7 @@ export async function InstrumentTab({ basePath, content, tab, searchParams }: { 
   if (!found) notFound()
   const asked = await searchParams
   // The first of two, as the browser reads them.
-  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null })
+  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null }, content.awaited)
   const page = carryViewParams(basePath, held), has = found.drawn && content.unsure?.[found.drawn.key]
   if (!found.drawn) redirect(page)
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))

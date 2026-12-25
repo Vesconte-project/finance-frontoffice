@@ -1,4 +1,5 @@
 import type { ViewChoice } from '../view-params'
+import type { Answer } from './answer'
 import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
 import type { EntryExitData } from './charts-time'
@@ -28,7 +29,7 @@ export type MarketStudy = {
   lines: readonly MarketLine[]
   value: InstrumentIdentity['value']
   change: InstrumentIdentity['change']
-  chapter: { view: StudyView; context?: string; /** What the change is of, where the value leads. */ level?: string } | null
+  chapter: { view: StudyView; context?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
   sources: IndicatorSources
@@ -52,3 +53,13 @@ export type CoinYears = { grid: EntryExitData | null; money: string; missing: 'n
 /** The usual daily move of an asset over 3 months, now and five years before. */
 export type DailyMove = { key: string; name: string; now: number; before: number | null; date: InstrumentDate; sources: IndicatorSources }
 export type DailyMoves = { rows: readonly DailyMove[]; sources: IndicatorSources }
+
+/** What every block of these pages is given beside its own answer. */
+export type BlockAt = {
+  name: string
+  /** The address the reader is at. */
+  page: string
+  /** The tab's first answer, which says for all of them that a limit is reached. */
+  first: Promise<Answer<unknown>>
+}
+export type StudyAnswer = Promise<Answer<MarketStudy>>
