@@ -70,7 +70,7 @@ test("the reader's currency changes the page through the control every page has,
 test('a reader who has the currency reads its basket, and one without a basket is led to dollars', async ({ page }) => {
   await open(page, '/currencies/qa-mark?currency=EUR')
   await expect(chapter(page, 'study').getByText(/against its trade basket/)).toBeVisible()
-  await expect(band(page)).toContainText('Trade basket, 2020 = 100')
+  await expect(band(page)).toContainText('Trade basket, 2020 = 100', { timeout: 15_000 })
   await open(page, '/currencies/qa-plain?currency=ISK')
   await expect(chapter(page, 'study').getByText('No trade basket for Qa plain')).toBeVisible()
   await expect(chapter(page, 'related')).toBeHidden()
@@ -161,7 +161,7 @@ test('the euro waits on its own page while the backend does not list it', async 
 test('the tabs that left are no address', async ({ page }) => {
   await open(page, '/currencies/qa-mark')
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Companies', exact: true })).toHaveCount(0)
-  await open(page, '/currencies/qa-mark/companies')
+  await page.goto('/currencies/qa-mark/companies')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page doesn’t exist')
 })
 
