@@ -114,7 +114,7 @@ test('a fund whose currency nobody has said keeps its changes, and its row says 
   // Its changes are there, and its price is a number in no money.
   assert.deepEqual([own.missing, own.follows!.name, own.money, own.context, own.value!.unit], [null, 'Qa Egypt Shares Fund', null, 'with dividends', { kind: 'index', decimals: 2 }])
   assert.deepEqual(own.view!.ranges.map(({ changes }) => changes[0].value), market(EGYPT)!.view!.ranges.map(({ changes }) => changes[0].value))
-  assert.equal(own.apart, 'The price of a fund in a currency nobody has said, not the country’s own index.')
+  assert.equal(own.apart, 'The price of a fund, not the country’s own index. Its currency is not known.')
   const converted = { ...sent(`${EGYPT}/study`, 'line=market&currency=EUR'), missing: 'currency_unknown', value: null, change: null, series: [], ranges: [], measures: [] }
   assert.equal(readCountryMarket(converted, EGYPT, 'EUR')!.missing, 'currency_unknown')
   const read = world('USD', (body) => { for (const row of body.rows) if (row.instrument === EGYPT && row.line === 'market') Object.assign(row, { missing: 'currency_unknown', newest: null, values: [null] }) })!
@@ -267,4 +267,10 @@ test('a money the backend does not count in is read in the first one, which is s
     assert.ok(around.state === 'ready' && around.data!.counted.endsWith('own currency'))
   })
   await against(() => ({ status: 500, body: {} }), async () => { for (const one of [countryMarket(NORTH, null), countryRelated(NORTH, null), countriesMarket('USD')]) assert.equal((await one).state, 'failed') })
+})
+
+test('what a daily move leaves in doubt is said of a country as of any market', () => {
+  const doubtful = (unknown: number) => { const body = sent(`${NORTH}/study`, 'line=market'); body.measures.find((one: Json) => one.key === 'usual_day').moves = { counted: 60, unknown }; return readCountryMarket(body, NORTH, null)!.view!.measures.find(({ label }) => label === 'Daily move')! }
+  assert.match(doubtful(60).doubt!, /not known/)
+  assert.equal(doubtful(3).doubt, undefined)
 })

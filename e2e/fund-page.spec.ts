@@ -333,7 +333,7 @@ for (const [touch, width] of [[false, 1440], [true, 390]] as const) {
       const week = opened.getByRole('radio', { name: 'By week' })
       if (touch) await week.tap()
       else { await week.focus(); await page.keyboard.press('Enter') }
-      await expect(opened.getByLabel('Weeks of the fund and of Large US companies').first()).toBeVisible()
+      await expect(opened.getByLabel('Weeks of QAFLC and of Large US companies').first()).toBeVisible()
       // Two years of prices have no three: that fund is only in the shortest window.
       await expect(main(page).getByText('Qa Neighbour 3 ETF')).toHaveCount(0)
       await choose(page, '1 year', 'radio')

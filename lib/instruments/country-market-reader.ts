@@ -63,13 +63,13 @@ export function readCountryMarket(payload: unknown, id: string, asked: string | 
   if (object(raw.value, 'value').says !== LINE) refuse('value.says')
   const sent = object(raw.unit, 'unit'), level = oneOf('index', 'money')(sent.kind, 'unit.kind') === 'index', unit: InstrumentUnit = level ? { kind: 'index', decimals: 2 } : unitOf(sent, 'unit') ?? refuse('unit')
   const named = wordsOf(context), read = chapterOf(raw, {
-    kind: 'country', naming: publishers(maybe(each(object))(raw.sources, 'sources') ?? []), writes: unit, label: 'Stock market', wordsOf: (key) => (key === 'usual_day' ? dailyMove(converted ? inMoney : undefined) : named(key)),
+    kind: 'country', naming: publishers(maybe(each(object))(raw.sources, 'sources') ?? []), writes: unit, label: 'Stock market', wordsOf: (key, one, where) => { const says = named(key, one, where); return says && key === 'usual_day' ? { ...says, ...dailyMove(converted ? inMoney : undefined) } : says },
     basis: (one, where) => { const says = dividendsOf(one, where); return says === basis ? says : refuse(`${where}.basis`) },
   })
   return {
     ...head, view: read.view, change: read.change, value: { value: read.value, unit, dateLabel: 'Close', date: read.now }, sources: sourcesIn(raw.sources ?? [], FIGURES),
     apart: [
-      ...(of?.fund ? [`The price of a fund in ${own ? moneyWords(own) : 'a currency nobody has said'}, not the country’s own index.`] : []),
+      ...(of?.fund ? [own ? `The price of a fund in ${moneyWords(own)}, not the country’s own index.` : 'The price of a fund, not the country’s own index. Its currency is not known.'] : []),
       ...(converted ? [`The change includes that of ${own ? `the ${oneOfMoney(own)}` : 'its own currency'} against the ${oneOfMoney(asked)}.`, ...(level ? ['The latest level is the published one, the ones before it are converted.'] : [])] : []),
     ].join(' ') || null,
   }

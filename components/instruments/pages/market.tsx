@@ -19,11 +19,13 @@ export type MarketTab = {
   study: Promise<Answer<MarketStudy>>
 }
 
+type DrawnTab = { real: RealBlocks; foot: React.ReactNode }
+
 /**
  * The page of an index, a coin, a commodity or company credit: its band and its tabs, in the order of `being-built.ts`. The file of a kind says
  * which blocks of the overview are real. Every figure is the backend's.
  */
-export function marketPage(kind: MarketKind, slug: string, { id, name, study, late }: FoundMarket, { choices, open = [], read, tabs, overview }: {
+export function marketPage(kind: MarketKind, slug: string, { id, name, study, late }: FoundMarket, { choices, open = [], read, tabs, overview, others = {} }: {
   /** The page-wide choices its figures follow. */
   choices: PageViews
   /** Those that only the first answer can bring, until it does: what the address names of one is passed on as it is. */
@@ -31,7 +33,9 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
   /** The first answer, under what the reader asked for. */
   read: (asked: Asked) => Promise<Answer<MarketStudy>>
   tabs: Readonly<Record<string, BuiltTab>>
-  overview: (tab: MarketTab) => { real: RealBlocks; foot: React.ReactNode }
+  overview: (tab: MarketTab) => DrawnTab
+  /** The same for the other tabs that have figures. */
+  others?: Readonly<Record<string, (tab: Omit<MarketTab, 'study'>) => DrawnTab>>
 }): InstrumentContent {
   const any = choices.length > 0
   const asked = (view: TabView): Asked => Object.fromEntries([
@@ -43,8 +47,8 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
     ...(any || late ? { says: (view) => ({ option: any ? viewOption(choices, (param) => view[param]) : null, study: read(asked(view)) }) } : {}),
     ...(any ? { choices: { overview: choices } } : {}),
     tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, (view: TabView) => {
-      const chosen = asked(view), page = (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug))
-      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview({ name, id, asked: chosen, page, study: read(chosen) }) : {})} />
+      const chosen = asked(view), at = { name, id, asked: chosen, page: (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug, key)) }
+      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview({ ...at, study: read(chosen) }) : others[key]?.(at))} />
     }])),
   }
 }

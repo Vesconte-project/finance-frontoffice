@@ -254,7 +254,7 @@ function settle(nodes: OrbitNode[], seats: readonly (readonly [number, number])[
   nameThoseWithRoom(nodes, nameAt, middle, { width, height })
 }
 
-/** Where names are still in each other's way, the closest ties keep theirs. */
+/** Where names are still in each other's way, the closer tie is given its place first. Near the centre even that one can have no room. */
 function nameThoseWithRoom(nodes: OrbitNode[], nameAt: (node: OrbitNode) => Rect, middle: Rect, { width, height }: PlotBox): void {
   const kept = [middle]
   for (const node of [...nodes].sort((a, b) => b.correlation - a.correlation)) {

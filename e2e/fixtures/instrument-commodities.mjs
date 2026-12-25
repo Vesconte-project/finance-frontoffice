@@ -4,7 +4,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
 
 /**
  * Invented commodities, and invented positions in the futures of anything, as the backend sends them
- * (`/v1/instruments/<id>/study`, the same with `line=positions`, and `/v1/instruments/values`): no name and no figure here is a real one.
+ * (`/v1/instruments/<id>/study`, the same with `line=positions`, `/v1/instruments/<id>/exposure`, and `/v1/instruments/values`): no name and no figure here is a real one.
  * What an answer is made of is the backend's: `commodity-answers.json` has a few real ones, a line of each grade, and
  * tests/commodity-page.test.ts holds these to them, field by field and code by code.
  *
@@ -16,6 +16,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `commodity:qa-coal`  only the average of each month: no futures and no positions
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
+ * - `qa-many`            the oil, with what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
  * - In won the backend has no rate, and in another money but euros it says no.
  */
 const LAST = '2026-12-24', DAY = 86_400_000, NEGATIVE = '2020-04-20'
@@ -36,7 +37,7 @@ const COMMODITIES = {
   'commodity:qa-coal': { name: 'Qa coal', lines: { monthly: line('Qa coal, average of the month', per('metric ton'), 40, '1970-01-01', 5) } },
   'commodity:qa-partial': { name: 'Qa partial ore', lines: { front: line('Qa ore (QAX), front futures contract, daily close', per('pound'), 1.2, '2001-01-02', 6) } },
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -69,20 +70,29 @@ const change = (key, from, to) => (from.value > 0 && to.value > 0 ? { value: rou
 function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
 const unitIn = (key, unit, money) => (monthlyLine(key) || money === unit.currency ? unit : { kind: 'money', currency: money, per: unit.per })
 
-/** The month of the contract in front, whose own change since the day before is sent. The gas has left the nearest one already; of the corn it is not known. */
-const IN_FRONT = { 'commodity:qa-oil': '2027-02', 'commodity:qa-gas': '2027-02' }
+/**
+ * By grade: the month of the contract in front, whose own change since the day before is sent, or why there is none; whether the price of
+ * a week ago was of another contract, where that is known; and of how many of the 64 daily moves the contract is not known.
+ */
+const IN_FRONT = {
+  'commodity:qa-oil': { front: { delivery: '2027-02', unknown: 61 }, front_brent: { delivery: '2027-03', across: true, unknown: 46 } },
+  'commodity:qa-gas': { front: { delivery: '2027-02', across: true, unknown: 44 }, front_europe: { delivery: '2027-01', across: false, unknown: 45 } },
+  'commodity:qa-corn': { front: { delivery: '2027-03', across: false, unknown: 0 } },
+  'commodity:qa-gold': { front: { noChange: 'contract_unknown', unknown: 64 } },
+  'commodity:qa-partial': { front: { noChange: 'no_price_before', unknown: 64 } },
+}
 
 function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
   const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), weekly = monthly ? all : thinned(all), unit = unitIn(key, own, money)
-  const sinceBefore = change(key, all.at(-2), end), delivery = monthly ? undefined : IN_FRONT[id]
+  const { delivery, noChange, across, unknown } = (monthly ? null : IN_FRONT[id][key]) ?? {}, sinceBefore = noChange ? null : change(key, all.at(-2), end)
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
   const every = monthly ? { every: 'month' } : {}, usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(1.4 + 0.5 * Math.sin(index / 23 + seed), 3) }))
-  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual)])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
+  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual, { moves: { counted: 64, unknown } })])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
   return {
-    instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, unit, series: [{ key: id, name, points: weekly, holes: [] }],
-    ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id }] : [] } }),
-    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one) })), basis: basisOf(key), sources: [credit(key, [roleOf(key), ...measures.map((one) => one.key)], ours)],
+    instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, ...(noChange ? { noChange } : {}), unit, series: [{ key: id, name, points: weekly, holes: [] }],
+    ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id, ...(range === '1W' && across !== undefined ? { acrossContracts: across } : {}) }] : [] } }),
+    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one), title: lines[one].title })), basis: basisOf(key), sources: [credit(key, [roleOf(key), ...measures.map((one) => one.key)], ours)],
   }
 }
 
@@ -150,6 +160,27 @@ function positions(id, asked) {
   }
 }
 
+/** What a commodity moved beside. The oil has it all, with currencies that stand out over ten years and none over five; the gold no quarters, the coal no inflation and no currency that stands out, and the corn no price by month to measure from. */
+function exposure(id) {
+  const source = COMMODITIES[id] ?? COMMODITIES['commodity:qa-oil'], head = { instrument: { id, kind: 'commodity', name: source.name }, traded: 'USD', currency: null, missing: null, others: [], effects: [] }
+  if (id === 'commodity:qa-corn') return { ...head, traded: null, missing: 'no_source' }
+  const many = id === 'commodity:qa-many', ends = [], swing = (place, seed, size) => round(size * Math.sin(place * 1.7 + seed) + size / 3 * Math.sin(place * 0.6 + seed), 2)
+  for (let year = many ? 1980 : 2015; year <= 2026; year += 1) for (const last of ['03', '06', '09', '12']) if (`${year}-${last}` <= '2026-09') ends.push(`${year}-${last}-01`)
+  const fund = (code, name) => ({ id: code, kind: 'fund', name }), rates = ends.map((end) => (end === '2025-12-01' ? null : round(3 + 2.5 * Math.sin(Number(end.slice(0, 4)) + Number(end.slice(5, 7)) / 12), 2)))
+  const beside = [{ key: 'shares', instrument: fund('QAWLD', 'Qa World Shares ETF'), changes: ends.map((_, place) => swing(place, 2, 7)) }, { key: 'bonds', instrument: fund('QABND', 'Qa Broad Bond ETF'), changes: ends.map((_, place) => (place < 8 ? null : swing(place, 4, 3))) }]
+  const named = instrumentCurrenciesRows().filter(({ id: one }) => /:qa-/.test(one)).slice(0, 7), all = many ? [...named, ...Array.from({ length: 20 }, (_, place) => ({ id: `currency:qa-other-${place + 1}`, kind: 'currency', name: `Qa other money ${place + 1}` }))] : named, linked = (months, seed, size) => all.map(({ id: one, kind, name }, place) => {
+    const tie = round(many ? (place % 3 ? 1 : -1) * size * (1.03 - place * 0.029) : size * Math.sin(place * 2 + seed), 3), reach = 1.96 / Math.sqrt(months - 3), at = Math.atanh(tie)
+    return { instrument: { id: one, kind, name }, tie, low: round(Math.tanh(at - reach), 3), high: round(Math.tanh(at + reach), 3), stands: Math.abs(at) * Math.sqrt(months - 3) > 2.69, months }
+  }).sort((a, b) => Math.abs(b.tie) - Math.abs(a.tie))
+  const whole = id !== 'commodity:qa-gold', priced = many || id === 'commodity:qa-oil', parts = [...(whole ? ['quarters'] : []), 'currencies']
+  return {
+    ...head, title: source.lines.monthly.title,
+    ...(whole ? { quarters: { ends, own: ends.map((_, place) => swing(place, 1, 18)), beside, inflation: priced ? { instrument: { id: 'macro:qa-inflation', kind: 'macro', name: 'Qa inflation' }, level: 4, rates, above: rates.map((rate) => (rate === null ? null : rate > 4)) } : null } } : {}),
+    currencies: [{ key: '5Y', to: '2026-11-01', currencies: linked(60, 1, 0.3) }, { key: '10Y', to: '2026-11-01', currencies: linked(120, 2, id === 'commodity:qa-coal' ? 0.15 : 0.6) }],
+    sources: [{ provider: 'world_bank_prices', attribution: PINK, figures: parts, ours: parts }, { provider: 'ecb', attribution: 'Source: Qa Central Bank, reference rates.', figures: ['currencies'], ours: ['currencies'] }],
+  }
+}
+
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const positionsOrNone = (id, asked) => { const body = positions(id, asked); return body ? ok(body) : { status: 422, body: { detail: 'No such line here.' } } }
 const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
@@ -159,23 +190,25 @@ const FAILS = {
   'commodity:qa-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
   'commodity:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
   'commodity:qa-broken': () => ok(as('commodity:qa-broken', { ...study('commodity:qa-oil'), ranges: 'none' })),
-  'commodity:qa-slow': () => ok(as('commodity:qa-slow', study('commodity:qa-oil')), 4000),
+  'commodity:qa-slow': (end) => ok(as('commodity:qa-slow', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 4000),
   // Longer than the site waits for any answer.
-  'commodity:qa-stuck': () => ok(as('commodity:qa-stuck', study('commodity:qa-oil')), 12_000),
+  'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
+  'commodity:qa-many': (end) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
 /** One of another kind that fails: its own invented answers say how. */
-const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings)$/
+const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limit-coin|stuck-bonds|slow-swings|many)$/
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
-  const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
+  const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
   if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null
   if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))
   const instrument = { id, kind: 'commodity', name: COMMODITIES[id].name }
+  if (end === 'exposure') return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : ok(exposure(id))
   if (end === 'related') return ok({ instrument, own: null, peers: [], pending: [] })
   const key = asked ?? undefined, none = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
   if (key && !COMMODITIES[id].lines[key]) return ok({ ...study(id), ...none, missing: 'no_source', line: key, basis: undefined })
