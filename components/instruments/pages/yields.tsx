@@ -1,9 +1,11 @@
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
+import { MonthEvents } from '@/components/instruments/pages/events'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { BreakEvenBlock, ChangesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter } from '@/components/instruments/pages/yield-tabs'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { instrumentEvents } from '@/lib/instruments/events-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
 import { maturityOf } from '@/lib/instruments/rates'
@@ -27,7 +29,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   }
   const tabs: Record<string, (view: TabView) => { real?: RealBlocks; foot: React.ReactNode }> = {
     overview: (view) => {
-      const { line, at: here, answer } = from(view), at = { ...here, first: answer }, now = curveNow(id), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
+      const { line, at: here, answer } = from(view), at = { ...here, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter {...here} study={answer} line={line} waiting={waiting} /> },
@@ -36,10 +38,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             'Change in yields': () => <ChangesBlock {...at} now={now} line={line} />,
           } },
           countries: { measure: RATE, blocks: { 'Gap between countries': (waiting) => <GapBlock {...at} study={answer} line={line} waiting={waiting} /> } },
-          month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} /> } },
+          month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} waiting={waiting} /> } },
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
         },
-        foot: <SourceLines answers={[answer, now, held]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[answer, now, events, held]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {

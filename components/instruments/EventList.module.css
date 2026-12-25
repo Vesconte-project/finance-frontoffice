@@ -1,0 +1,167 @@
+/* Dated events, a row for each: the day, whose it is and its figure. */
+.list {
+  width: 100%;
+  /* A figure stays near its day on a wide page. */
+  max-width: 48rem;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.list th,
+.list td {
+  padding: 0.625rem 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.list td {
+  padding-left: 0.5rem;
+}
+
+.list[data-figures] th:last-child,
+.list[data-figures] td:last-child {
+  text-align: right;
+}
+
+.list thead th {
+  padding-block: 0 0.5rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.list thead th + th {
+  padding-left: 0.5rem;
+}
+
+.list tbody tr {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A day is read whole; its hour goes under it. */
+.list time {
+  white-space: nowrap;
+}
+
+.list tbody th {
+  width: 5.5rem;
+}
+
+/* On the narrowest phone the word for a missing figure takes two lines, as the names do. */
+.list td [data-missing-value] span {
+  white-space: normal;
+}
+
+/* In a card this narrow, a day, a long name and a rate stand side by side only in smaller words. */
+@container (width < 18rem) {
+  .list {
+    font-size: 0.8125rem;
+  }
+
+  .list tbody th {
+    width: 5rem;
+  }
+}
+
+/* Where there is room, the hour is on one line. */
+@container (width >= 26rem) {
+  .list tbody th {
+    width: 9.5rem;
+  }
+}
+
+.list strong {
+  font-weight: 500;
+}
+
+.list small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  color: var(--accent);
+}
+
+/* On a phone the whole height of the row is the link's. */
+@media (max-width: 767.98px) {
+  .link {
+    display: inline-block;
+    margin-block: -0.75rem;
+    padding-block: 0.75rem;
+  }
+}
+
+/* What is due and what has been, side by side where there is room. */
+.sides {
+  container: events / inline-size;
+  min-width: 0;
+}
+
+.sides > div {
+  display: grid;
+  gap: 1.5rem 3rem;
+}
+
+@container events (width >= 40rem) {
+  .sides > [data-both] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.sides section {
+  container-type: inline-size;
+}
+
+.sides h3 {
+  margin: 0 0 0.75rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.none,
+.notes {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.notes {
+  max-width: 44rem;
+  margin-top: 0.75rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+/* The room a list is given while it is on its way, kept whatever it turns out to be, so that nothing under it moves. */
+.room {
+  --notice: 12rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* What waits or is said in it fills it, less the room of its own card. */
+.room[data-kept] {
+  --notice: calc(var(--room) - 4rem);
+  min-height: var(--room);
+}
+
+@media (max-width: 767.98px) {
+  .room[data-kept] {
+    --notice: calc(var(--room-phone) - 4rem);
+    min-height: var(--room-phone);
+  }
+}

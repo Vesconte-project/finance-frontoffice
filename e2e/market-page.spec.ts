@@ -25,7 +25,7 @@ function troubles(page: Page) {
 /** A tab nobody answers waits whole. */
 const whole = (kind: 'index' | 'crypto' | 'credit', tab: string) => blocksOf(BEING_BUILT[kind][tab]).length
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/indices/qa-prices', 3], ['/indices/qa-paid?figure=price_only', 3], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 3], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
+const PAGES = [['/indices/qa-prices', 2], ['/indices/qa-paid?figure=price_only', 2], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 3], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)

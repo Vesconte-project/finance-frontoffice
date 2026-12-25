@@ -1,11 +1,13 @@
 import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { CycleActions, CyclesBlock, MovesBlock, RatesBlock, StudyChapter } from '@/components/instruments/pages/bank-tabs'
+import { RateChanges } from '@/components/instruments/pages/events'
 import { RateHistory, RatePath, RatePaths } from '@/components/instruments/pages/forecasts'
 import { FUNDAMENTALS_MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { havePath } from '@/lib/instruments/forecasts'
-import { inHand, instrumentForecasts } from '@/lib/instruments/forecasts-source'
+import { instrumentForecasts } from '@/lib/instruments/forecasts-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { bankMoves, bankRates, bankStudy, findBank } from '@/lib/instruments/rates-source'
@@ -14,7 +16,7 @@ import { bankMoves, bankRates, bankStudy, findBank } from '@/lib/instruments/rat
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findBank(slug)
   if (!found) return findBeingBuilt('central-bank', slug)
-  const { id, name, study, late } = found, here = { name, page: instrumentHref('central-bank', slug) }, { overview, path } = BEING_BUILT['central-bank']
+  const { id, name, study, late } = found, here = { name, page: instrumentHref('central-bank', slug) }, { overview, 'rate-changes': changes, path } = BEING_BUILT['central-bank']
   return {
     identity: { kind: 'central-bank', name, code: null, line: study?.line ?? 'Central bank', value: study?.value ?? null, change: study?.change ?? null, follows: 'tab', late },
     says: () => ({ option: null, study: bankStudy(id) }),
@@ -33,6 +35,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             foot={<SourceLines answers={[answer, moves, rates]}>Changes are worked out from the published rates.</SourceLines>}
           />
         )
+      },
+      'rate-changes': (view) => {
+        const events = instrumentEvents(id, view.known ?? null), page = instrumentHref('central-bank', slug, 'rate-changes')
+        return <BeingBuiltTab tab={changes} name={name} real={{ lead: { blocks: { 'Rate changes': (waiting) => <RateChanges name={name} page={page} events={events} waiting={waiting} /> } } }} foot={<SourceLines answers={[events]} />} />
       },
       path: async (view) => {
         const forecasts = instrumentForecasts(id, view.known ?? null), here = await inHand(forecasts), at = { name, page: instrumentHref('central-bank', slug, 'path'), forecasts, here }

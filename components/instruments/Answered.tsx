@@ -12,8 +12,8 @@ import { formatInstrumentDate } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
 
 type Props<T> = {
-  /** Sent by the server while it is still being read. */
-  answer: Promise<Answer<T>>
+  /** Sent by the server while it is still being read. One that was here as the page was laid out is given as it is: it is then in the page from the start. */
+  answer: Promise<Answer<T>> | Answer<T>
   /** What does not load, in the state's words: "TLT", or the block's own title. */
   name: string
   /** Whose prices the block is drawn from: what the words name when they may not be shown. */
@@ -41,6 +41,8 @@ type Props<T> = {
  */
 export default function Answered<T>(props: Props<T>) {
   const { around = (inside) => inside, minHeight, quiet } = props
+  // Only a ready one: a limit still waits for what the first block says of it.
+  if ('state' in props.answer && props.answer.state === 'ready') return <Came {...props} around={around} />
   return (
     <Suspense fallback={quiet ? null : around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
       <Came {...props} around={around} />
@@ -49,7 +51,7 @@ export default function Answered<T>(props: Props<T>) {
 }
 
 function Came<T>({ answer, name, ticker, page, first, limit, minHeight, around = (inside) => inside, children }: Props<T>) {
-  const came = use(answer)
+  const came = 'state' in answer ? answer : use(answer)
   if (came.state === 'ready') return children(came.data)
   if (came.state === 'limit') return first && use(first).state === 'limit' ? null : around(
     <InstrumentPanel state="notice" minHeight={minHeight}><MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} /></InstrumentPanel>,

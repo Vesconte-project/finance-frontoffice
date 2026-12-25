@@ -50,7 +50,7 @@ export async function InstrumentTab({ basePath, content, tab, searchParams }: { 
   const page = carryViewParams(basePath, held), has = found.drawn && content.unsure?.[found.drawn.key]
   if (!found.drawn) redirect(page)
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
-  const drawn = <>{found.drawn.draw(view)}{content.says ? <Suspense><Said {...content.says(view)} /></Suspense> : null}</>
+  const drawn = <>{await found.drawn.draw(view)}{content.says ? <Suspense><Said {...content.says(view)} /></Suspense> : null}</>
   if (!has) return drawn
   // Whether the page has the tab is an answer of today: a past day does not wait for it.
   return <>{held.get('known') !== null ? drawn : <Suspense fallback={<InstrumentLoading />}><Once has={has}>{drawn}</Once></Suspense>}<LeaveWithout has={has} to={page} /></>

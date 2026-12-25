@@ -1,12 +1,15 @@
-import { findBeingBuilt, type RealBlock, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
+import { findBeingBuilt, type RealBlock } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
-import { marketPage } from '@/components/instruments/pages/market'
+import { DueEvents } from '@/components/instruments/pages/events'
+import { marketPage, type DrawnTab } from '@/components/instruments/pages/market'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
-import { BEING_BUILT, INDEX_IN_POINTS } from '@/lib/instruments/being-built'
+import { BEING_BUILT, INDEX_IN_POINTS, withoutChapters } from '@/lib/instruments/being-built'
+import { isUndated } from '@/lib/instruments/events'
+import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { findMarket, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
 import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
@@ -34,28 +37,32 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     open: unread ? ['figure'] : [],
     read: ({ figure }) => (unread ? lineAsked(figure) : marketStudy({ ...at, ...(figure ? { line: figure } : {}) })),
     tabs: study && !study.shares ? { overview: INDEX_IN_POINTS } : BEING_BUILT.index,
-    overview: ({ name, page, asked, study: answer }): { real: RealBlocks; foot: React.ReactNode } => {
+    overview: async ({ name, page, asked, study: answer }): Promise<DrawnTab> => {
       const here = { name, page, first: answer }
       if (study && !study.shares) return {
         real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" bare /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
         foot: <SourceLines answers={[answer]} />,
       }
-      const world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
+      const events = instrumentEvents(id, asked.known ?? null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
+      // No report is followed where it is from: none will ever be due.
+      const dated = await inHand(events), undated = isUndated(dated)
       return {
+        tab: withoutChapters(BEING_BUILT.index.overview, undated ? ['due'] : []),
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Growth" study={answer} range="5Y" waiting={waiting} /> },
           beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
+          ...(undated ? {} : { due: { blocks: { 'Events, next four weeks': (waiting: React.ReactNode) => <OfShares study={first}><DueEvents {...here} events={events} here={dated} waiting={waiting} /></OfShares> } } }),
           positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
-          ...(unread ? { moved: { blocks: { 'Return breakdown': waits } }, map: { blocks: { 'Members by size': waits } }, due: { blocks: { 'Events, next four weeks': waits } } } : {}),
+          ...(unread ? { moved: { blocks: { 'Return breakdown': waits } }, map: { blocks: { 'Members by size': waits } } } : {}),
         },
-        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), held, related]} /></>,
+        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), ...(undated ? [] : [events]), held, related]} /></>,
       }
     },
   })
   return unread ? {
     ...page,
-    awaited: ['figure'],
+    awaited: { overview: [{ param: 'figure', label: 'Dividends', options: [{ value: '', label: 'Without dividends' }] }] },
     unsure: { members: first.then((came) => came.state !== 'ready' || came.data.shares) },
     later: first.then((came): TabChoices => { const choice = came.state === 'ready' ? dividendsChoice(came.data.lines) : null; return choice ? { overview: [choice] } : {} }),
   } : page

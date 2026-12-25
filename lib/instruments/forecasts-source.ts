@@ -1,7 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { ready, type Answer } from './answer'
-import { later, reading } from './ask'
+import { reading } from './ask'
 import { areHeld, type InstrumentForecasts } from './forecasts'
 import { readInstrumentForecasts } from './forecasts-reader'
 
@@ -18,7 +18,3 @@ export const instrumentForecasts = cache(async (id: string, on: string | null): 
 
 /** Whether the page has a tab for them, which is an answer of today. The tab is there when they do not load. */
 export const hasForecasts = async (id: string): Promise<boolean> => { const came = await instrumentForecasts(id, null); return came.state !== 'ready' || areHeld(came.data) }
-
-const SETTLE_MS = 200
-/** The answer when it is here as the page is laid out. Null while it is on its way. */
-export const inHand = <T,>(answer: Promise<T>): Promise<T | null> => Promise.race([answer, later(SETTLE_MS).then(() => null)])
