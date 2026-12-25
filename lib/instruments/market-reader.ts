@@ -18,7 +18,7 @@ import type { InstrumentUnit } from './view'
 
 const DIVIDENDS: Readonly<Record<string, Dividends>> = { with_dividends: 'with dividends', without_dividends: 'without dividends' }
 const basisIn = (value: unknown, where: string): Dividends => DIVIDENDS[oneOf('with_dividends', 'without_dividends')(value, where)]
-const PRICE_OF: Readonly<Record<string, PriceOf>> = { front_contract: 'nearest contract', month_average: 'average of the month' }
+const PRICE_OF: Readonly<Record<string, PriceOf>> = { front_contract: 'front contract', month_average: 'average of the month' }
 const priceOf = (value: unknown, where: string): PriceOf => PRICE_OF[oneOf('front_contract', 'month_average')(value, where)]
 /** The backend says `payouts` of a change that counts dividends, and nothing of one that does not. */
 const dividendsOf = (change: Raw, where: string): Dividends => (maybe(oneOf('payouts'))(change.basis, `${where}.basis`) ? 'with dividends' : 'without dividends')
@@ -30,9 +30,9 @@ export function missingIn<T extends string = never>(raw: Raw, ...more: readonly 
   return missing as 'no_rate' | 'no_source' | T | null
 }
 
-const FIGURES = { level: 'Level', total_return: 'Level with dividends', price_only: 'Level without dividends', price: 'Price', spread: 'Extra yield', excess_premium: 'Not explained by defaults', below_high: 'Below high', usual_day: 'Daily move', year_return: 'Past year' }
-/** Each grade of a commodity has its own line. */
-const figureNames = (kind: MarketKind, lines: readonly MarketLine[]) => (kind === 'commodity' ? { ...FIGURES, ...Object.fromEntries(lines.map(({ key }) => [key, 'Price'])) } : FIGURES)
+const FIGURES = { level: 'Level', total_return: 'Level with dividends', price_only: 'Level without dividends', price: 'Price', spread: 'Extra yield', excess_premium: 'Not explained by defaults', below_high: 'Below high', usual_day: 'Daily move', year_return: 'Past year', front: 'Price', monthly: 'Price' }
+/** A month of delivery. */
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const PERCENT: InstrumentUnit = { kind: 'percent' }, POINTS: InstrumentUnit = { kind: 'points' }, LEVEL: InstrumentUnit = { kind: 'index', decimals: 2 }
 
 /** Four digits that count for a coin worth a fraction of the money it is read in: $0.04974. */
@@ -52,11 +52,11 @@ function pricedPer(value: unknown, where: string, prices: readonly number[]): { 
   }
 }
 
-/** The readings a page has words for. `counted` is what its prices count: "without dividends", "in euros". */
+/** The readings a page has words for. `counted` is what its prices count: "without dividends", "in euros", "across front contracts, in euros a barrel". */
 const wordsOf = (counted: string) => (key: string) => {
   switch (key) {
     case 'below_high': return { label: 'Below high', name: `Below the last high, ${counted}`, unit: PERCENT }
-    case 'usual_day': return dailyMove(counted.startsWith('in ') ? counted : undefined)
+    case 'usual_day': return dailyMove(/(^|, )in /.test(counted) ? counted : undefined)
     case 'year_return': return { label: 'Past year', name: `${counted.startsWith('with ') ? 'Return' : 'Change'} over 12 months, ${counted}`, unit: PERCENT }
     case 'excess_premium': return { label: 'Not explained by defaults', name: 'Extra yield not explained by defaults', unit: POINTS }
     default: return null
@@ -65,7 +65,7 @@ const wordsOf = (counted: string) => (key: string) => {
 
 /* ---------- /study ---------- */
 
-/** What a page asks for. Only the price of a coin and of the nearest contract of a commodity is counted in the reader's money. */
+/** What a page asks for. Only the price of a coin and of the front contract of a commodity is counted in the reader's money. */
 export type MarketIn = { kind: MarketKind; money: string }
 
 export function readMarketStudy(payload: unknown, id: string, { kind, money }: MarketIn): MarketStudy | null {
@@ -93,25 +93,33 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
   }
 }
 
-/** The price of a commodity: of its nearest contract, or the average of each month, which stays in its own money. */
+/**
+ * The price of a commodity: of its front contract, or the average of each month, which stays in its own money. The line runs from one
+ * contract to the next, so its last step can be between two. The change since the day before is only that of the contract in front,
+ * and is left out where the backend does not name it.
+ */
 function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name' | 'lines'> & { money: string }): MarketStudy {
   const basis = priceOf(raw.basis, 'basis'), months = maybe(oneOf('month'))(raw.every, 'every') === 'month', said = object(raw.value, 'value'), line = oneOf(...lines.map(({ key }) => key))(raw.line, 'line')
   const sent = each(object)(raw.series, 'series').flatMap((one) => each((point, where) => number(object(point, where).value, `${where}.value`))(one.points, 'series.points')), { unit, currency, counted } = pricedPer(raw.unit, 'unit', sent)
-  if (months !== (basis === 'average of the month') || said.says !== line || lines.find(({ key }) => key === line)?.basis !== basis) refuse('basis')
+  // `says` is what the line is, whatever its grade.
+  oneOf(months ? 'monthly' : 'front')(said.says, 'value.says')
+  if (months !== (basis === 'average of the month') || lines.find(({ key }) => key === line)?.basis !== basis) refuse('basis')
   if (!months && currency !== money) refuse('unit.currency')
   const { now, value, view, change } = chapterOf(raw, {
-    kind: 'commodity', naming: publishers(raw.sources), writes: unit, months, label: 'Price', wordsOf: wordsOf(`${basis}, in ${moneyWords(currency)}`),
+    kind: 'commodity', naming: publishers(raw.sources), writes: unit, months, label: 'Price', wordsOf: wordsOf(`${months ? basis : 'across front contracts'}, ${counted}`),
     basis: (one, where) => (priceOf(one.basis, `${where}.basis`) === basis ? basis : refuse(`${where}.basis`)),
   })
+  const delivery = raw.change === null ? null : maybe(words)(object(raw.change, 'change').delivery, 'change.delivery')
+  if (delivery && (months || !MONTH.test(delivery))) refuse('change.delivery')
   return {
-    name, line: `${counted.charAt(3).toUpperCase()}${counted.slice(4)}`, missing: null, money: currency, shares: false, basis, title: words(raw.title, 'title'), lines, change, levels: null,
-    value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, chapter: { view, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, figureNames('commodity', lines)),
+    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title: words(raw.title, 'title'), lines, levels: null,
+    change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
+    value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, chapter: { view, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
   }
 }
 
 /* ---------- /values ---------- */
 
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const monthsTo = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5))
 
 /** One grade of a commodity by month of delivery, on the last day and a year before. A month without a price that day is a hole, and is counted. */

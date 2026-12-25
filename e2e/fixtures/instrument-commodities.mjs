@@ -5,17 +5,21 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
 /**
  * Invented commodities, and invented positions in the futures of anything, as the backend sends them
  * (`/v1/instruments/<id>/study`, the same with `line=positions`, and `/v1/instruments/values`): no name and no figure here is a real one.
+ * What an answer is made of is the backend's: `commodity-answers.json` has a few real ones, a line of each grade, and
+ * tests/commodity-page.test.ts holds these to them, field by field and code by code.
  *
- * - `commodity:qa-oil`   two grades, each by its nearest contract and by month; a price below zero on one day of 2020; two months of delivery without a price, one contract that ended and prices of a year ago
+ * - `commodity:qa-oil`   two grades, each by its front contract and by month; a price below zero on one day of 2020; two months of delivery without a price, one contract that ended and prices of a year ago
  * - `commodity:qa-corn`  quoted in cents; its contracts are too new to have a year ago
  * - `commodity:qa-gold`  its contracts are followed, and not read yet
+ * - `commodity:qa-gas`   its second grade is quoted in euros: without a money asked for, it comes in its own
+ * - `commodity:qa-cacao` only the average of each month too, and yet it has futures somebody reports on
  * - `commodity:qa-coal`  only the average of each month: no futures and no positions
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
- * - In yen the backend has no rate, and in another money but euros it says no.
+ * - In won the backend has no rate, and in another money but euros it says no.
  */
 const LAST = '2026-12-24', DAY = 86_400_000, NEGATIVE = '2020-04-20'
-const FRONT = 'front_contract', MONTHLY = 'month_average', per = (unit, cents) => ({ kind: 'money', currency: 'USD', per: unit, ...(cents ? { cents: true } : {}) })
+const FRONT = 'front_contract', MONTHLY = 'month_average', per = (unit, cents, currency = 'USD') => ({ kind: 'money', currency, per: unit, ...(cents ? { cents: true } : {}) })
 const line = (title, unit, level, first, seed) => ({ title, unit, level, first, seed })
 const COMMODITIES = {
   'commodity:qa-oil': { name: 'Qa oil', lines: {
@@ -24,22 +28,28 @@ const COMMODITIES = {
   } },
   'commodity:qa-corn': { name: 'Qa corn', lines: { front: line('Qa corn (QAX), front futures contract, daily close', per('bushel', true), 210, '2000-07-17', 3), monthly: line('Qa corn, average of the month', per('metric ton'), 90, '1960-01-01', 3) } },
   'commodity:qa-gold': { name: 'Qa gold', lines: { front: line('Qa gold (QAX), front futures contract, daily close', per('troy ounce'), 280, '2000-08-30', 4), monthly: line('Qa gold, average of the month', per('troy ounce'), 280, '1960-01-01', 4) } },
+  'commodity:qa-gas': { name: 'Qa gas', lines: {
+    front: line('Qa gas (QAX), front futures contract, daily close', per('million Btu'), 3, '2000-08-30', 7), front_europe: line('Qa land gas (QAX), front futures contract, daily close', per('MWh', false, 'EUR'), 24, '2017-10-23', 8),
+    monthly: line('Qa gas, average of the month', per('million Btu'), 3, '1960-01-01', 7), monthly_europe: line('Qa land gas, average of the month', per('million Btu'), 9, '1960-01-01', 8),
+  } },
+  'commodity:qa-cacao': { name: 'Qa cacao', lines: { monthly: line('Qa cacao, average of the month', per('kilogram'), 2, '1960-01-01', 9) } },
   'commodity:qa-coal': { name: 'Qa coal', lines: { monthly: line('Qa coal, average of the month', per('metric ton'), 40, '1970-01-01', 5) } },
   'commodity:qa-partial': { name: 'Qa partial ore', lines: { front: line('Qa ore (QAX), front futures contract, daily close', per('pound'), 1.2, '2001-01-02', 6) } },
 }
 const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore' }
-const monthlyLine = (key) => key.startsWith('monthly'), basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
+/** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
+const roleOf = (key) => key.split('_')[0]
+const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
 /** One euro in dollars, on any day. */
 const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400)), RATES = { USD: () => 1, EUR: euro }
 
-/** The price of a line on a day, or null on a day without one. The average of a month is never converted. */
-export function priceOn(id, key, date, money = 'USD') {
+/** The price of a line on a day, in its own money when none is named, or null on a day without one. The average of a month is never converted. */
+export function priceOn(id, key, date, money = COMMODITIES[id].lines[key].unit.currency) {
   const { level, first, seed, unit } = COMMODITIES[id].lines[key], monthly = monthlyLine(key)
   if (date < first || date > (monthly ? '2026-11-01' : LAST) || (monthly ? !date.endsWith('-01') : !weekday(date))) return null
   const days = (Date.parse(date) - Date.parse('2000-01-03')) / DAY, wave = 0.4 * Math.sin(days / (520 + 30 * seed) + seed) + 0.09 * Math.sin(days / 53 + seed) + 0.013 * Math.sin(days * 1.3 + seed)
   const own = id === 'commodity:qa-oil' && key === 'front' && date === NEGATIVE ? -20.5 : level * Math.exp(wave + days / 365.25 * 0.035)
-  const [counted, dollars] = [monthly || money === 'USD', own / (unit.cents ? 100 : 1)]
-  return counted ? six(own) : six(dollars / RATES[money](date))
+  return monthly || money === unit.currency ? six(own) : six(own / (unit.cents ? 100 : 1) * RATES[unit.currency](date) / RATES[money](date))
 }
 const held = new Map()
 function pointsOf(id, key, money) {
@@ -57,18 +67,22 @@ const credit = (key, figures, ours) => ({ provider: monthlyLine(key) ? 'world_ba
 /** No percent from or to a price of zero or less. */
 const change = (key, from, to) => (from.value > 0 && to.value > 0 ? { value: round((to.value / from.value - 1) * 100), unit: 'percent', from: from.date, to: to.date, basis: basisOf(key) } : null)
 function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
-const unitIn = (key, unit, money) => (monthlyLine(key) || money === 'USD' ? unit : { kind: 'money', currency: money, per: unit.per })
+const unitIn = (key, unit, money) => (monthlyLine(key) || money === unit.currency ? unit : { kind: 'money', currency: money, per: unit.per })
 
-function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = 'USD' } = {}) {
-  const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? 'USD' : money), end = all.at(-1), weekly = monthly ? all : thinned(all), unit = unitIn(key, own, money)
+/** The month of the contract in front, whose own change since the day before is sent. The gas has left the nearest one already; of the corn it is not known. */
+const IN_FRONT = { 'commodity:qa-oil': '2027-02', 'commodity:qa-gas': '2027-02' }
+
+function study(id, { key = Object.keys(COMMODITIES[id].lines)[0], money = COMMODITIES[id].lines[key].unit.currency } = {}) {
+  const { name, lines } = COMMODITIES[id], { title, unit: own, seed } = lines[key], monthly = monthlyLine(key), all = pointsOf(id, key, monthly ? own.currency : money), end = all.at(-1), weekly = monthly ? all : thinned(all), unit = unitIn(key, own, money)
+  const sinceBefore = change(key, all.at(-2), end), delivery = monthly ? undefined : IN_FRONT[id]
   const ago = (months) => on(all, months ? monthsBack(end.date, months) : plus(end.date, -7))
   const ranges = [...RANGES.filter(([range]) => !monthly || !['1W', '1M'].includes(range)).flatMap(([range, back]) => (ago(back) ? [[range, ago(back)]] : [])), ['All', all[0]]]
   const every = monthly ? { every: 'month' } : {}, usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(1.4 + 0.5 * Math.sin(index / 23 + seed), 3) }))
-  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual)])], ours = [...(monthly || money === 'USD' ? [] : [key]), ...measures.map((one) => one.key)]
+  const measures = [measure('below_high', PERCENT, belowHigh(weekly), every), ...(monthly ? [] : [measure('usual_day', PERCENT, usual)])], ours = [...(monthly || money === own.currency ? [] : [roleOf(key)]), ...measures.map((one) => one.key)]
   return {
-    instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: key }, missing: null, change: change(key, all.at(-2), end), unit, series: [{ key: id, name, points: weekly, holes: [] }],
+    instrument: { id, kind: 'commodity', name }, value: { value: end.value, unit, date: end.date, says: roleOf(key) }, missing: null, change: sinceBefore && { ...sinceBefore, ...(delivery ? { delivery } : {}) }, unit, series: [{ key: id, name, points: weekly, holes: [] }],
     ranges: ranges.map(([range, from]) => { const made = change(key, from, end); return { key: range, from: from.date, changes: made ? [{ ...made, series: id }] : [] } }),
-    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one) })), basis: basisOf(key), sources: [credit(key, [key, ...measures.map((one) => one.key)], ours)],
+    measures, pending: [], ...every, title, line: key, lines: Object.keys(lines).map((one) => ({ key: one, basis: basisOf(one) })), basis: basisOf(key), sources: [credit(key, [roleOf(key), ...measures.map((one) => one.key)], ours)],
   }
 }
 
@@ -80,17 +94,21 @@ export const CURVE = {
     curve: [['2026-03', null, 61.5], ['2026-12', null, 60.2], ['2027-01', 71.2, 60], ['2027-02', 70.45, 59.7], ['2027-03', null, 59.4], ['2027-04', 68.9, 59.1], ['2027-05', 68.2, null], ['2027-06', null, 58.7], ['2027-09', 66.05, 58.2], ['2027-12', 64.8, 57.9], ['2028-06', 63.35, null]],
     curve_brent: [['2027-02', 74.9, 63.4], ['2027-03', 74.1, 63], ['2027-04', 73.2, 62.7]],
   },
+  'commodity:qa-gas': { curve: [['2027-01', 3.444, null], ['2027-02', 3.126, null], ['2027-03', 2.336, null]], curve_europe: [['2027-01', 63.84, null], ['2027-02', 63.1, null]] },
   'commodity:qa-corn': { curve: [['2027-03', 441.25, null], ['2027-05', 449, null], ['2027-07', 455.5, null], ['2027-09', 452.75, null], ['2027-12', 461, null]] },
 }
 function curve(id, dates, money) {
   const { name, lines } = COMMODITIES[id], yearAgo = '2025-12-24', instruments = [{ id, kind: 'commodity', name }], empty = { instruments, every: null, dates, knownOn: null, rows: [], sources: [] }
   if (!CURVE[id]) return { ...empty, missing: lines.front ? 'not_yet' : 'no_source' }
-  if (money === 'JPY') return { ...empty, missing: 'no_rate' }
-  const own = lines.front.unit, unit = unitIn('front', own, money), written = (value, date) => (value === null ? null : money === 'USD' ? value : six(value / (own.cents ? 100 : 1) / RATES[money](date)))
-  const rows = Object.entries(CURVE[id]).flatMap(([key, contracts]) => contracts.map(([delivery, now, before]) => ({
+  if (money === 'KRW') return { ...empty, missing: 'no_rate' }
+  const rows = Object.entries(CURVE[id]).flatMap(([key, contracts]) => {
+    const own = lines[key.replace('curve', 'front')].unit, counted = money ?? own.currency, unit = unitIn('front', own, counted)
+    const written = (value, date) => (value === null ? null : counted === own.currency ? value : six(value / (own.cents ? 100 : 1) * RATES[own.currency](date) / RATES[counted](date)))
+    return contracts.map(([delivery, now, before]) => ({
     instrument: id, line: key, delivery, figure: 'curve', unit, values: [written(now, LAST), written(before, yearAgo)], days: [now === null ? null : LAST, before === null ? null : yearAgo], newest: now === null ? null : { date: LAST, value: written(now, LAST) },
-  })))
-  return { ...empty, rows, sources: [credit('front', ['curve'], money === 'USD' ? [] : ['curve'])] }
+    }))
+  })
+  return { ...empty, rows, sources: [credit('front', ['curve'], (money ?? 'USD') === 'USD' ? [] : ['curve'])] }
 }
 
 /* ---------- Positions ---------- */
@@ -100,6 +118,8 @@ const COUNTED = '2026-12-21', PUBLIC = '2026-12-23'
 const HELD = {
   'commodity:qa-oil': { title: 'Qa light oil (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 1_800_000, lines: ['positions'] },
   'commodity:qa-corn': { title: 'Qa corn (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 1_500_000, lines: ['positions'], calendar: false },
+  'commodity:qa-cacao': { title: 'Qa cacao (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 175_000, lines: ['positions'] },
+  'commodity:qa-gas': { title: 'Qa gas (QAX) futures: open contracts', kinds: THINGS, first: '2006-06-13', open: 1_490_000, lines: ['positions'] },
   'currency:qa-mark': { title: 'Qa mark (QAX) futures: open contracts', kinds: MONEY, first: '2006-06-13', open: 700_000, lines: ['positions'] },
   'index:qa-prices': { title: 'Qa Prices (E-mini, QAX) futures: open contracts', kinds: MONEY, first: '2006-06-13', open: 2_000_000, lines: ['positions'] },
   // Younger than the three years a usual range needs.
@@ -132,7 +152,7 @@ function positions(id, asked) {
 
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const positionsOrNone = (id, asked) => { const body = positions(id, asked); return body ? ok(body) : { status: 422, body: { detail: 'No such line here.' } } }
-const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'JPY'] } } }
+const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
 const as = (id, body) => ({ ...body, instrument: { id, kind: 'commodity', name: FAILING[id] } })
 const FAILS = {
   'commodity:qa-limit': () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }),
@@ -149,19 +169,19 @@ const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limi
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
-  const money = query.get('currency') ?? 'USD', asked = query.get('line'), values = path === '/v1/instruments/values'
+  const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
   if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null
-  if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : !RATES[money] && money !== 'JPY' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))
+  if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))
   const instrument = { id, kind: 'commodity', name: COMMODITIES[id].name }
   if (end === 'related') return ok({ instrument, own: null, peers: [], pending: [] })
   const key = asked ?? undefined, none = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], sources: undefined }
   if (key && !COMMODITIES[id].lines[key]) return ok({ ...study(id), ...none, missing: 'no_source', line: key, basis: undefined })
   const converted = !monthlyLine(key ?? Object.keys(COMMODITIES[id].lines)[0])
-  if (converted && money === 'JPY') return ok({ ...study(id, { key }), ...none, missing: 'no_rate' })
-  return !RATES[money] && money !== 'JPY' ? UNSUPPORTED : ok(study(id, { key, money: converted ? money : 'USD' }))
+  if (converted && money === 'KRW') return ok({ ...study(id, { key }), ...none, missing: 'no_rate' })
+  return money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(study(id, { key, money: converted ? money : undefined }))
 }
 
 /** Their rows in the search list. */

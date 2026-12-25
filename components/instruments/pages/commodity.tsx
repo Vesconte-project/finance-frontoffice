@@ -6,50 +6,50 @@ import { DeliveriesChapter, PeriodsBlock } from '@/components/instruments/pages/
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import type { Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
-import { deliveries, findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
+import { coinMoney, deliveries, findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
 import { pricesChoice, type MarketLine } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
 import { longWords } from '@/lib/instruments/positions'
 import { positionsOf } from '@/lib/instruments/positions-source'
 import type { PageViews } from '@/lib/view-params'
 
-const nearest = ({ basis }: MarketLine) => basis === 'nearest contract'
-const MONEY = { param: 'currency', own: OWN_MONEY, note: 'Daily price' } as const
+const front = ({ basis }: MarketLine) => basis === 'front contract'
 /** The average of a month stays in its own money, so one that has nothing else takes no other. */
-function choicesOf(lines: readonly MarketLine[]): PageViews {
+function choicesOf(lines: readonly MarketLine[], money: PageViews[number]): PageViews {
   const prices = pricesChoice(lines)
-  return [...(lines.some(nearest) ? [MONEY] : []), ...(prices ? [prices] : [])]
+  return [...(lines.some(front) ? [money] : []), ...(prices ? [prices] : [])]
 }
 
-/** A commodity, by its nearest contract in the reader's money or by the average of each month. Neither is ever a return. */
+/** A commodity, by its front contract in the reader's money or by the average of each month. Neither is ever a return. */
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findMarket('commodity', slug)
   if (!found) return findBeingBuilt('commodity', slug)
+  const codes = await coinMoney(), currency = { param: 'currency', own: OWN_MONEY, note: 'Daily price', ...(codes ? { codes } : {}) } as const
   const { id, study } = found, unread = !study, first = marketStudy({ id, kind: 'commodity', money: OWN_MONEY })
-  // One that has only the average of each month has no futures to ask about.
-  const traded = !study || study.lines.some(nearest)
+  // One that has only the average of each month has no contracts to ask the months of. Who holds its futures is another source's, and is always asked.
+  const traded = !study || study.lines.some(front)
   /** Asks for a grade once it is known that there is one of that name. */
   const under = <T,>(grade: string | undefined, ask: (grade?: string) => Promise<Answer<T>>): Promise<Answer<T>> => (unread && grade
     ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
     : ask(grade))
   const page = marketPage('commodity', slug, found, {
-    choices: study ? choicesOf(study.lines) : [MONEY], open: unread ? ['grade'] : [],
+    choices: study ? choicesOf(study.lines, currency) : [currency], open: unread ? ['grade'] : [],
     read: ({ currency = OWN_MONEY, grade }) => under(grade, (line) => marketStudy({ id, kind: 'commodity', money: currency, line })),
     tabs: BEING_BUILT.commodity,
     overview: ({ name, asked: { currency: money = OWN_MONEY, grade }, page, study: answer }) => {
-      const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = traded ? positionsOf(id) : null
+      const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = positionsOf(id)
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" study={answer} range="5Y" money={money} waiting={waiting} /> },
           returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} study={answer} /> } },
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
-          positions: { whole: () => held && <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },
+          positions: { whole: () => <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },
         },
-        foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), ...(held ? [held] : [])]} />,
+        foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), held]} />,
       }
     },
   })
-  return unread ? { ...page, awaited: ['grade'], later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines) : [] })) } : page
+  return unread ? { ...page, awaited: ['grade'], later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
 }
 
 const source: InstrumentSource = { kind: 'commodity', find }

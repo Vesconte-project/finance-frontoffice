@@ -13,7 +13,7 @@ export type MarketKind = 'index' | 'crypto' | 'commodity' | 'credit'
 /** Whether an index of shares counts the dividends of its companies. Its level is points either way. */
 export type Dividends = 'with dividends' | 'without dividends'
 /** What the price of a commodity is of. Nobody who holds a contract earns its change, so neither is ever a return. */
-export type PriceOf = 'nearest contract' | 'average of the month'
+export type PriceOf = 'front contract' | 'average of the month'
 export type MarketLine = { key: string; basis: Dividends | PriceOf | null }
 
 export type MarketStudy = {
@@ -51,12 +51,12 @@ const GRADES: Readonly<Record<string, readonly [grade: string, first: string]>> 
 export const gradeOf = (line: string): string => line.split('_').slice(1).join('_')
 const spoken = (grade: string) => GRADES[grade]?.[0] ?? `${grade.charAt(0).toUpperCase()}${grade.slice(1).replace(/_/g, ' ')}`
 
-/** "Price": which grade of a commodity the page is about, and whether by its nearest contract or by month. */
+/** "Price": which grade of a commodity the page is about, and whether by its front contract or by month. */
 export function pricesChoice(lines: readonly MarketLine[]): ViewChoice | null {
   const others = [...new Set(lines.map(({ key }) => gradeOf(key)).filter(Boolean))], first = others.length ? GRADES[others[0]]?.[1] ?? 'Main grade' : null
   const options = lines.map(({ key, basis }) => {
     const grade = gradeOf(key) ? spoken(gradeOf(key)) : first, monthly = basis === 'average of the month'
-    return { value: key, label: grade ? `${grade}${monthly ? ', monthly average' : ''}` : monthly ? 'Monthly average' : 'Nearest contract' }
+    return { value: key, label: grade ? `${grade}${monthly ? ', monthly average' : ''}` : monthly ? 'Monthly average' : 'Front contract' }
   })
   return options.length > 1 ? { param: 'grade', label: 'Price', options } : null
 }
