@@ -118,7 +118,8 @@ test('a word many currencies end in is the one the index calls by it alone, in e
     ['franc', page('swiss-franc')], ['franc euro', page('swiss-franc', 'EUR')], ['franken euro', page('swiss-franc', 'EUR')],
     ['rupee', page('indian-rupee')], ['rupee euro', page('indian-rupee', 'EUR')], ['real', page('brazilian-real')], ['real euro', page('brazilian-real', 'EUR')], ['reais', page('brazilian-real')],
     ['koruna', page('czech-koruna')], ['koruna euro', page('czech-koruna', 'EUR')], ['lira euro', page('turkish-lira', 'EUR')], ['won dollar', page('south-korean-won', 'USD')],
-    ['swedish krona', page('swedish-krona')], ['danish krone', page('danish-krone')], ['mexican peso', page('mexican-peso')],
+    // Two names of one currency are no pair of it with itself.
+    ['pound sterling', page('british-pound')], ['swedish krona', page('swedish-krona')], ['danish krone', page('danish-krone')], ['mexican peso', page('mexican-peso')],
   ]
   // The index gives these words to nobody alone, so every currency that goes by one stands there, in the pair too.
   const several = (rows: typeof served, word: string) => rows.filter(({ name }) => name.endsWith(` ${word}`)).map(({ id }) => id.slice('currency:'.length))
@@ -137,6 +138,16 @@ test('a word many currencies end in is the one the index calls by it alone, in e
   assert.deepEqual(named('coroa euro'), new Set(['danish-krone', 'norwegian-krone', 'swedish-krona', 'icelandic-krona', 'czech-koruna', 'euro'].map((slug) => `currency:${slug}`)))
   // Two words that several go by name no pair at all.
   assert.ok(searchIndexItems(served, 'krone krona').every(({ against }) => against === undefined))
+  // In another language too the money is before a company or a fund that has the word in its name.
+  const beside = [...served, ...normalizeTickerIndexPayload({ items: [
+    { id: 'FNV', kind: 'company', name: 'Franco-Nevada Corporation', exchange: 'NYQ', rank: 400 }, { id: 'LIBR', kind: 'fund', name: 'Libra Income Fund', exchange: 'PCX', rank: 900 }, { id: 'LBRA', kind: 'company', name: 'Libra Holdings', exchange: 'NYQ', rank: 950 },
+  ] }, null)!.items]
+  for (const [query, href] of [['libra', page('british-pound')], ['franco', page('swiss-franc')]]) assert.equal(searchHref(searchIndexItems(beside, query)[0]), href, query)
+})
+
+test('a coin and a currency with one word have it by who has it as a code, whichever is listed first', () => {
+  const rows: SearchableRow[] = [{ id: 'currency:peruvian-sol', kind: 'currency', name: 'Peruvian sol', code: 'PEN', aliases: ['PEN'] }, { id: 'crypto:solana', kind: 'crypto', name: 'Solana', code: 'SOL' }, { id: 'currency:us-dollar', kind: 'currency', name: 'US dollar', code: 'USD', aliases: ['USD', 'dollar'] }]
+  for (const order of [rows, [...rows].reverse()]) assert.deepEqual(rankRows(prepare(order), 'sol usd').slice(0, 1).map(({ row, against }) => [row.id, against?.code]), [['crypto:solana', 'USD']])
 })
 
 test('7. an ambiguous word shows its meanings first', () => {
@@ -240,7 +251,7 @@ test('the backend’s own row of a country takes the place of ours, and no longe
 test("the backend's own row wins over one of a page being built, and an error goes through as it came", async () => {
   const real = { id: 'commodity:gold', kind: 'commodity', slug: 'gold', code: null, name: 'Gold', line: 'Commodity', aliases: [], rank: 3 }
   const { items } = await (await asSent(() => Response.json({ items: [real] }))).json()
-  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [{ ...real, beingBuilt: true }])
+  assert.deepEqual(items.filter(({ id }: { id: string }) => id === 'commodity:gold'), [real])
   assert.equal(items.length, WITHOUT_FIGURES.length)
   const refused = Response.json({ error: 'backend_unreachable' }, { status: 502 })
   assert.equal(await asSent(() => refused), refused)

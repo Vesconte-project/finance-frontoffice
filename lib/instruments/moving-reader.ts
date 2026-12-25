@@ -107,13 +107,15 @@ function endOf(bins: LevelBins, place: number): string {
   while (digits < 12 && Number((bins.step * 10 ** digits).toPrecision(6)) % 1) digits += 1
   return edgeOf(bins, place).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
-export const outlineOf = (bins: LevelBins): DensityRow => {
+const outlineOf = (bins: LevelBins): DensityRow => {
   const { key, label, days, below } = bins, most = Math.max(...days), at = days.indexOf(most)
   return {
     key, label, low: edgeOf(bins, 0), high: edgeOf(bins, days.length), ends: [endOf(bins, 0), endOf(bins, days.length)], density: days.map((held) => held / most),
     ...(below === null ? { common: `${endOf(bins, at)} to ${endOf(bins, at + 1)}` } : { below }),
   }
 }
+/** A window whose step is larger than today's value says nothing of it, and is left out: the old leu was once worth hundreds of dollars. */
+export const outlinesOf = (windows: readonly LevelBins[], now: number) => windows.filter(({ step }) => step <= now).map(outlineOf)
 
 /* ---------- /values ---------- */
 
