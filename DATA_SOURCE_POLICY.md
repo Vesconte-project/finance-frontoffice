@@ -29,6 +29,10 @@ The ticker index must include every field the autocomplete needs. Do not add a b
 
 Stock pages should use backend summary/profile/scorecard/history routes exposed through the local API and server helpers. If a field is missing, render a graceful empty state instead of adding a client-side provider lookup.
 
+## Investor pages
+
+`lib/investor-pages.json` is the one list of outside addresses kept by hand for company pages: the front page of each company's own investor section, by symbol, with the day the list was last confirmed. Every address is confirmed one by one and never filled from a provider: the page was opened or, where the site refuses robots, the company's own link or filing names it. To add one, follow the company's own link to its investor section and write the plain https address, without parameters, under the symbol as the search index writes it, in order; `tests/investor-pages.test.mjs` holds the rules. To check them, run `npm run check:investor-pages`, which opens each address once, lists what it found and changes nothing; after going through the whole list, set `confirmed` to that day. The list is read on the server only (`lib/investor-pages.ts`).
+
 ## Backend Contract Discovery and Gap Ownership
 
 Before changing backend-dependent behavior, check accessible `finance-backend/docs/api-contract.json`, then `finance-backend/docs/openapi.json`, then the owning repository's semantic evidence. Only after that inspect this repository's local routes, helpers, types, tests, and `docs/api/` consumption notes. Owned gaps are recorded as Linear `[Gap] REQ-0NN` issues, indexed in the Notion page "Frontoffice — limites semânticos e referências de contratos" (https://app.notion.com/p/3e48c18836c881659b88d3a18c3be269), not in this repository. Frontend documentation is not primary backend contract truth.
