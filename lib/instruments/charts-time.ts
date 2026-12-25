@@ -189,6 +189,25 @@ export type ExpectedData = {
   earlier?: readonly ExpectedLine[]
 }
 
+/* ---------- RangeColumns ---------- */
+
+export type RangeColumn = {
+  key: string
+  /** Under the column, short. */
+  label: string
+  /** Where it is read, when `label` is not enough. */
+  name?: string
+  middle: number | null
+  /** Most of the range, and all of it. */
+  inner: { low: number; high: number } | null
+  outer: { low: number; high: number } | null
+  /** What came true of this column alone. */
+  met?: number
+  /** Of no date: after the others, behind a rule. */
+  apart?: true
+  note?: string
+}
+
 /* ---------- HeatStrip and SpreadColumns ---------- */
 
 export type HeatMark = 'full' | 'low' | 'missed' | 'up' | 'flat' | 'down'

@@ -8,6 +8,7 @@ import ExpectedPath from '@/components/charts/ExpectedPath'
 import FallsChart from '@/components/charts/FallsChart'
 import HeatStrip from '@/components/charts/HeatStrip'
 import HoldingRanges from '@/components/charts/HoldingRanges'
+import RangeColumns from '@/components/charts/RangeColumns'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SpreadColumns from '@/components/charts/SpreadColumns'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
@@ -101,6 +102,20 @@ export default function ChartsOfTime() {
 
       <InstrumentPanel title="Expected rate path" meta="US policy rate, middle of the range">
         <ExpectedPath ariaLabel="US policy rate, past and expected" unit={{ kind: 'percent' }} data={POLICY_PATH} stepped defaultEdition="2021-12" />
+      </InstrumentPanel>
+      <InstrumentPanel title="Expected rate by year" meta="Median and ranges of one edition">
+        <RangeColumns
+          ariaLabel="Rate expected of each year"
+          unit={{ kind: 'percent', decimals: 1, most: 3 }}
+          head="Year"
+          words={{ middle: 'Median', inner: 'Central range', outer: 'Lowest to highest', met: 'What followed', none: 'Not published' }}
+          columns={[
+            { key: '2025', label: '2025', middle: null, inner: null, outer: null, met: 3.625 },
+            { key: '2026', label: '2026', middle: 3.9, inner: { low: 3.6, high: 4.1 }, outer: { low: 3.1, high: 4.6 } },
+            { key: '2027', label: '2027', middle: 3.4, inner: { low: 3.1, high: 3.9 }, outer: { low: 2.6, high: 4.6 } },
+            { key: 'longer', label: 'Longer run', middle: 3, inner: { low: 2.8, high: 3.5 }, outer: { low: 2.6, high: 3.9 }, apart: true },
+          ]}
+        />
       </InstrumentPanel>
       <InstrumentPanel title="Expected range" meta="US$ for 1 euro">
         <ExpectedPath ariaLabel="Euro rate and the range options price" unit={{ kind: 'rate', currency: 'USD' }} data={EURO_CONE} />

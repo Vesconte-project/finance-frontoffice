@@ -1,0 +1,118 @@
+.root {
+  --measure: var(--chapter-measure, var(--accent));
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  height: calc(clamp(16rem, 13rem + 8vw, 20rem) * var(--plot-scale, 1));
+  min-width: 0;
+  border-radius: 6px;
+  outline-offset: 4px;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+}
+
+.zero {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.rule {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.seen {
+  fill: var(--surface-soft);
+}
+
+.outer {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.inner {
+  fill: color-mix(in srgb, var(--measure) 32%, var(--surface));
+}
+
+.between {
+  fill: none;
+  stroke: var(--measure);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+/* The edge keeps the middle apart from the box behind it. */
+.middle {
+  fill: var(--measure);
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+
+.across {
+  stroke: var(--text-small);
+  stroke-width: 1.75;
+  stroke-dasharray: 5 4;
+}
+
+.met {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 1.75;
+}
+
+/* A line may pass behind a value. */
+.value {
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
+@media (forced-colors: active) {
+  .outer,
+  .between,
+  .across,
+  .rule {
+    stroke: CanvasText;
+  }
+
+  .inner {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .middle {
+    fill: Highlight;
+  }
+}
