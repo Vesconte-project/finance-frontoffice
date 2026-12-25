@@ -170,14 +170,14 @@ test('all countries say «Being built», each block in its place, while the back
 test('two to four countries of the address stand side by side', async () => {
   const compared = (html) => /aria-label="Compared, 27 years"/.test(html)
   assert.ok(!compared(await all('with=qa-north')))
-  const html = await all('with=qa-north,nowhere,qa-south')
+  const html = await all('with=qa-north.nowhere.qa-south')
   assert.ok(compared(html))
   assert.equal([...html.matchAll(/type="checkbox"[^>]*checked/g)].length, 2)
-  assert.equal([...(await all('with=qa-place-1,qa-place-2,qa-place-3,qa-place-4,qa-place-5')).matchAll(/type="checkbox"[^>]*checked/g)].length, 4)
+  assert.equal([...(await all('with=qa-place-1.qa-place-2.qa-place-3.qa-place-4.qa-place-5')).matchAll(/type="checkbox"[^>]*checked/g)].length, 4)
 })
 
 test('each compared country has a way out of the comparison, once, wherever its row is', async () => {
-  const html = await all('with=qa-north,qa-south,qa-place-1')
+  const html = await all('with=qa-north.qa-south.qa-place-1')
   assert.deepEqual([...html.matchAll(/data-remove="([^"]*)" aria-label="([^"]*)"/g)].map(([, key, label]) => [key, label]), [['qa-north', 'Remove Qa North'], ['qa-south', 'Remove Qa South'], ['qa-place-1', 'Remove Qa Place 1']])
   assert.ok(!(await all('with=qa-north')).includes('data-remove'))
 })

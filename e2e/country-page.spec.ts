@@ -15,7 +15,7 @@ function troubles(page: Page) {
   return seen
 }
 
-const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north,qa-south,qa-place-1,qa-isle'] as const
+const PAGES = ['/countries/qa-north', '/countries/qa-north?figure=policy_rate', '/countries/qa-south', '/countries/qa-south?figure=government_debt', '/countries/qa-isle', '/countries', '/countries?columns=debt&with=qa-north.qa-south.qa-place-1.qa-isle'] as const
 for (const width of [1440, 390, 360]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and says nothing went wrong, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -79,12 +79,12 @@ test('columns are asked for one set at a time, and countries compared stay', asy
   await table.getByRole('button', { name: /^Show all/ }).click()
   await table.getByRole('checkbox', { name: 'Compare Qa North' }).check()
   await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
-  await expect(page).toHaveURL(/\?with=qa-north,qa-south$/)
+  await expect(page).toHaveURL(/\?with=qa-north\.qa-south$/)
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Qa South')
   await expect(table.getByRole('radio', { name: 'Market' })).toBeDisabled()
   await table.getByRole('radio', { name: 'Debt' }).click()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
-  await expect(page).toHaveURL(/\?with=qa-north,qa-south&columns=debt$/)
+  await expect(page).toHaveURL(/\?with=qa-north\.qa-south&columns=debt$/)
   await page.reload()
   await expect(table.getByRole('group', { name: /^Compared/ })).toContainText('Government debt, Q2 2026')
   await expect(table.getByRole('group', { name: /^Compared/ }).getByRole('button', { name: 'No source' }).first()).toBeVisible()
@@ -101,12 +101,12 @@ test('the list keeps the focus of the reader who presses a figure', async ({ pag
 })
 
 test('a country compared can be taken out where it is compared', async ({ page }) => {
-  await page.goto('/countries?with=qa-north,qa-south,qa-place-1,qa-place-2')
+  await page.goto('/countries?with=qa-north.qa-south.qa-place-1.qa-place-2')
   const table = chapter(page, 'table'), out = (name: string) => table.getByRole('button', { name: `Remove ${name}`, exact: true })
   await expect(table.getByRole('checkbox', { name: 'Compare Qa Place 18', exact: true })).toBeDisabled()
   await out('Qa South').focus()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\?with=qa-north,qa-place-1,qa-place-2$/)
+  await expect(page).toHaveURL(/\?with=qa-north\.qa-place-1\.qa-place-2$/)
   await expect(out('Qa Place 1')).toBeFocused()
   await expect(table.getByRole('checkbox', { name: 'Compare Qa Place 18', exact: true })).toBeEnabled()
   await out('Qa Place 1').click()

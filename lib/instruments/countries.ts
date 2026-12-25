@@ -89,6 +89,5 @@ export function countriesHref({ set, x, y }: CountriesAsked, from = ''): string 
     if (value === first) query.delete(name)
     else query.set(name, value.toLowerCase())
   }
-  // Commas are kept, so that the address can be read.
-  return `/countries${query.size ? `?${query.toString().replaceAll('%2C', ',')}` : ''}`
+  return `/countries${query.size ? `?${query}` : ''}`
 }

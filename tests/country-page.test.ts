@@ -244,7 +244,7 @@ test('the address says which columns and measures, and anything else opens as th
   assert.deepEqual(countriesAsked({ x: 'growth', y: 'growth' }), { set: 'Economy', x: 'growth', y: 'household_debt' })
   // Written, it keeps the countries compared, and leaves out what the page opens on.
   assert.equal(countriesHref(countriesAsked({})), '/countries')
-  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt' }, 'with=qa-north,qa-south&columns=rates&x=services'), '/countries?with=qa-north,qa-south&columns=debt&x=growth')
+  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt' }, 'with=qa-north.qa-south&columns=rates&x=services'), '/countries?with=qa-north.qa-south&columns=debt&x=growth')
 })
 
 /* ---------- Asked ---------- */
