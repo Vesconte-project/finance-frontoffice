@@ -6,41 +6,45 @@ import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import type { FoundMarket } from '@/lib/instruments/market-source'
 import type { MarketKind, MarketStudy } from '@/lib/instruments/markets'
 import type { InstrumentContent, TabView } from '@/lib/instruments/page'
-import { viewDefault, viewValue, withViewParam, type PageView } from '@/lib/view-params'
+import { viewDefault, viewOption, viewValue, withViewParam, type PageViews, type ViewParam } from '@/lib/view-params'
 
+export type Asked = Readonly<Partial<Record<ViewParam, string>>>
 /** What a tab of one of these pages is drawn from. */
 export type MarketTab = {
   name: string
   id: string
-  /** What the reader chose of the page-wide choice, or null for its default. */
-  asked: string | null
+  /** What the reader chose of the page-wide choices. One that stands at its default is not here. */
+  asked: Asked
   page: string
   study: Promise<Answer<MarketStudy>>
 }
 
 /**
- * The page of an index, a coin or company credit: its band and its tabs, in the order of `being-built.ts`. The file of a kind says
+ * The page of an index, a coin, a commodity or company credit: its band and its tabs, in the order of `being-built.ts`. The file of a kind says
  * which blocks of the overview are real. Every figure is the backend's.
  */
-export function marketPage(kind: MarketKind, slug: string, { id, name, study, late }: FoundMarket, { choice, open, read, tabs, overview }: {
-  /** The page-wide choice its figures follow. */
-  choice: PageView | null
-  /** Where the first answer is what says whether there is such a choice: what the address names of it is passed on as it is until then. */
-  open?: Exclude<PageView['param'], 'currency'>
+export function marketPage(kind: MarketKind, slug: string, { id, name, study, late }: FoundMarket, { choices, open = [], read, tabs, overview }: {
+  /** The page-wide choices its figures follow. */
+  choices: PageViews
+  /** Those that only the first answer can bring, until it does: what the address names of one is passed on as it is. */
+  open?: readonly Exclude<ViewParam, 'currency'>[]
   /** The first answer, under what the reader asked for. */
-  read: (asked: string | null) => Promise<Answer<MarketStudy>>
+  read: (asked: Asked) => Promise<Answer<MarketStudy>>
   tabs: Readonly<Record<string, BuiltTab>>
   overview: (tab: MarketTab) => { real: RealBlocks; foot: React.ReactNode }
 }): InstrumentContent {
-  const chosen = (view: TabView) => (choice ? viewValue(choice, view[choice.param]) : null)
-  const asked = (view: TabView) => { const option = chosen(view); return choice ? (option === viewDefault(choice) ? null : option) : (!study && open && view[open]) || null }
+  const any = choices.length > 0
+  const asked = (view: TabView): Asked => Object.fromEntries([
+    ...choices.flatMap((choice) => { const chosen = viewValue(choice, view[choice.param]); return chosen === viewDefault(choice) ? [] : [[choice.param, chosen]] }),
+    ...open.flatMap((param) => (view[param] ? [[param, view[param]]] : [])),
+  ])
   return {
-    identity: { kind, name, code: null, line: study?.line ?? INSTRUMENT_KINDS[kind].label, value: study?.value ?? null, change: study?.change ?? null, ...(choice ? { follows: choice } : late ? { follows: 'tab' } : {}), late },
-    ...(choice || late ? { says: (view) => ({ option: chosen(view), study: read(asked(view)) }) } : {}),
-    ...(choice ? { choices: { overview: [choice] } } : {}),
+    identity: { kind, name, code: null, line: study?.line ?? INSTRUMENT_KINDS[kind].label, value: study?.value ?? null, change: study?.change ?? null, ...(any ? { follows: choices } : late ? { follows: 'tab' } : {}), late },
+    ...(any || late ? { says: (view) => ({ option: any ? viewOption(choices, (param) => view[param]) : null, study: read(asked(view)) }) } : {}),
+    ...(any ? { choices: { overview: choices } } : {}),
     tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, (view: TabView) => {
-      const option = asked(view), address = instrumentHref(kind, slug), param = choice?.param ?? open
-      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview({ name, id, asked: option, page: param ? withViewParam(address, param, option) : address, study: read(option) }) : {})} />
+      const chosen = asked(view), page = (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug))
+      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview({ name, id, asked: chosen, page, study: read(chosen) }) : {})} />
     }])),
   }
 }

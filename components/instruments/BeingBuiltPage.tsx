@@ -31,10 +31,10 @@ function Places({ panels, place, name, heading, inside, blocks }: Pick<BuiltChap
 /** A block with figures, given the place that waits: it draws that instead when its answer has nothing for it. */
 export type RealBlock = (waiting: ReactNode) => ReactNode
 /**
- * A chapter with figures. `whole` draws it all, heading included, and is given the place of its card, and its own whole one. Else `blocks`
+ * A chapter with figures. `whole` draws it all, heading included, and is given the place of its card, and itself as it waits, for figures that are still to come. Else `blocks`
  * has the ones that are real, by title, and the others wait where they are; one block alone has its chapter's title.
  */
-export type RealChapter = { whole: (card: ReactNode, chapter: ReactNode) => ReactNode } | {
+export type RealChapter = { whole: (card: ReactNode, waiting: ReactNode) => ReactNode } | {
   /** The chapter's own controls. */
   actions?: ReactNode
   /** The colour of its measure. */

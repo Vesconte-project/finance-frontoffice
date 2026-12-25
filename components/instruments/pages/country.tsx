@@ -51,8 +51,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         study: { whole: () => <StudyChapter name={name} page={page} study={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
-        'stock-market': { whole: (card: React.ReactNode, chapter: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={card} waiting={chapter} /> },
-        related: { whole: (_: React.ReactNode, chapter: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={chapter} /> },
+        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={card} waiting={waiting} /> },
+        related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={waiting} /> },
       },
       foot: <SourceLines answers={[answer, latest, sectors, market, related]}>Changes are worked out from the published figures.</SourceLines>,
     }

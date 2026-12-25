@@ -21,7 +21,7 @@ const LOOKS: readonly MarkLook[] = ['measure', 'ink', 'quiet']
  * short end looks crowded. Every term keeps its dot; only the names that fit are written.
  *
  * With `history` a slider moves the first line through past dates on a scale that does not
- * change, so what moves is the curve. A term with no value is crossed by a dashed line.
+ * change, so what moves is the curve. A term with no value is crossed by a dashed line, or by none (`broken`).
  *
  * Narrow (under 520 px): a taller plot with fewer names. The shape is the answer, so it
  * stays a curve; hover becomes a tap or a sideways drag.
@@ -29,7 +29,7 @@ const LOOKS: readonly MarkLook[] = ['measure', 'ink', 'quiet']
  * Usage: `<CurveChart ariaLabel="US government yields by maturity" unit={{ kind: 'percent' }}
  *   terms={terms} lines={[now, yearAgo]} history={snapshots} />`
  */
-export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, history = [], historyLabel = 'Curve on', stepped = false, reference, minorKeys, missing = 'Not issued', date, onDateChange, close = false }: {
+export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, history = [], historyLabel = 'Curve on', stepped = false, reference, minorKeys, missing = 'Not issued', broken = false, date, onDateChange, close = false }: {
   /** Nearest first. */
   terms: readonly CurveTerm[]
   /** One to three. The first is the subject. */
@@ -48,6 +48,8 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
   minorKeys?: readonly string[]
   /** Why a term can have no value, 1–3 words. */
   missing?: string
+  /** The line stops at a term without a value: for prices nobody may read between. */
+  broken?: boolean
   /** The date the slider stands on, when another block can choose it; with `onDateChange`. */
   date?: string
   onDateChange?: (date: string) => void
@@ -158,7 +160,7 @@ export default function CurveChart({ terms, lines, unit, ariaLabel, axisLabel, h
                     if (stepped && points[points.length - 1]) points.push({ x: x(last), y: points[points.length - 1]!.y })
                     return (
                       <g key={line.key} data-line={LOOKS[order]} className={styles.series}>
-                        {curveStretches(points).map((stretch, place) => (
+                        {curveStretches(points).filter(({ dashed }) => !(broken && dashed)).map((stretch, place) => (
                           <path key={place} d={pathOf(stretch.points, stepped)} className={styles.line} data-dashed={stretch.dashed ? 'true' : undefined} />
                         ))}
                         {stepped || (compact && order > 0) ? null : terms.map((item, place) => (points[place] ? <circle key={item.key} cx={points[place]!.x} cy={points[place]!.y} r={order === 0 ? 3.5 : 2.25} className={styles.point} /> : null))}

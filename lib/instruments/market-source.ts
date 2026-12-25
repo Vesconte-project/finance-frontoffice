@@ -4,17 +4,19 @@ import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
 import { answered, ask, askAt, foundBy, inTime, notFound, unsupportedMoney, type Found } from './ask'
 import { listedInstrument } from './listed-funds'
-import { readCoinYears, readDailyMove, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
-import type { CoinYears, DailyMoves, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
+import { readCoinYears, readDailyMove, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
+import type { CoinYears, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
 import { PERIODS } from './moving-reader'
 
-/** Reads what the pages of indexes, coins and company credit draw: one request for each answer, however many blocks use it. */
+/** Reads what the pages of indexes, coins, commodities and company credit draw: one request for each answer, however many blocks use it. */
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
-/** The money a coin is read in when the reader names none. */
+/** The money a coin or a commodity is read in when the reader names none. */
 export const OWN_MONEY = 'USD'
 
-/** One of them, the reader's money, and the line of an index that is not the one people quote. */
+/** Whether its price is counted in the reader's money. */
+const priced = (kind: MarketKind) => kind === 'crypto' || kind === 'commodity'
+/** One of them, the reader's money, and the line that is not the one it opens on. */
 export type MarketAt = { id: string; kind: MarketKind; money: string; line?: string }
 
 /** Read in the reader's money, or in dollars when the backend does not count in it: what is read says which. */
@@ -23,24 +25,32 @@ async function inMoney<T>(money: string, read: (money: string) => Promise<T>): P
 }
 /** Null for an id the backend does not know. */
 const known = async <T,>(read: Promise<T>): Promise<T | null> => { try { return await read } catch (error) { if (notFound(error)) return null; throw error } }
-const asking = (kind: MarketKind, money: string, more: string | undefined) => { const query = [...(kind === 'crypto' ? [`currency=${money}`] : []), ...(more ? [more] : [])].join('&'); return query ? `?${query}` : '' }
+/** The money is always named: a grade quoted in euros comes in euros when it is not. */
+const asking = (kind: MarketKind, money: string, more: string | undefined) => { const query = [...(priced(kind) ? [`currency=${money}`] : []), ...(more ? [more] : [])].join('&'); return query ? `?${query}` : '' }
 
 const study = cache((id: string, kind: MarketKind, money: string, line: string | undefined): Promise<Answer<MarketStudy | null>> => answered(kind, () => known(inMoney(money, async (counted) =>
   readMarketStudy(await ask(id, `study${asking(kind, counted, line && `line=${line}`)}`, `backend.${kind}.study`), id, { kind, money: counted })))))
 /** A block of a page that was found: the backend having none of it is a block that did not load. */
 const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> => { const came = await answer; return came.state === 'ready' && came.data === null ? { state: 'failed' } : came as Answer<T> }
 
-export const marketStudy = ({ id, kind, money, line }: MarketAt): Promise<Answer<MarketStudy>> => held(study(id, kind, kind === 'crypto' ? money : OWN_MONEY, line))
+export const marketStudy = ({ id, kind, money, line }: MarketAt): Promise<Answer<MarketStudy>> => held(study(id, kind, priced(kind) ? money : OWN_MONEY, line))
 /** Ready with null for one that has nothing around it. */
 export const marketRelated = ({ id, kind, money }: MarketAt): Promise<Answer<MarketRelated | null>> => answered(kind, () => inMoney(money, async (counted) =>
   readMarketRelated(await ask(id, `related${asking(kind, counted, undefined)}`, `backend.${kind}.related`), id, { kind, money: counted })))
 /** Each row has its own last day, so the day asked for only has to be a late one. */
 export const worldMarkets = cache((): Promise<Answer<WorldMarkets>> => answered('index', async () =>
   readWorldMarkets(await askAt(`/v1/instruments/values?kind=index&figures=${Object.keys(PERIODS).join(',')}&dates=${new Date().toISOString().slice(0, 10)}`, 'backend.index.values'))))
-/** The money a coin can be read in, as every page offers it. Null when the list does not come in time. */
+/** The money a coin or a commodity can be read in, as every page offers it. Null when the list does not come in time. */
 export const coinMoney = cache(async (): Promise<readonly string[] | null> => (await inTime(getDisplayCurrencies().catch(() => null)))?.currencies.map(({ code }) => code) ?? null)
 export const coinYears = cache((id: string, money: string): Promise<Answer<CoinYears>> => answered('crypto', () => inMoney(money, async (counted) =>
   readCoinYears(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=price&every=year&currency=${counted}`, 'backend.crypto.values'), id, counted))))
+
+const DAY_MS = 86_400_000
+/** What is paid for delivery in each month ahead, for the grade of `line`, and what was paid a year before. */
+export const deliveries = cache((id: string, line: string, money: string): Promise<Answer<Deliveries>> => answered('commodity', () => inMoney(money, async (counted) => {
+  const now = Date.now(), dates = [now, now - 365 * DAY_MS].map((day) => new Date(day).toISOString().slice(0, 10)).join(',')
+  return readDeliveries(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=curve&dates=${dates}&currency=${counted}`, 'backend.commodity.values'), id, { line, money: counted })
+})))
 
 /** What a coin's usual day is read beside: the two largest coins, the shares of large US companies, and a currency. Each is there only when the search list has it. */
 const BESIDE = ['crypto:bitcoin', 'crypto:ethereum', 'index:sp-500', 'currency:euro']

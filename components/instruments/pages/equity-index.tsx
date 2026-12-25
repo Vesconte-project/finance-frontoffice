@@ -1,6 +1,7 @@
 import { findBeingBuilt, type RealBlock, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { marketPage } from '@/components/instruments/pages/market'
+import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { LateLevels, LevelsBlock, OfShares, WorldBlock } from '@/components/instruments/pages/index-tabs'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
@@ -9,6 +10,8 @@ import { BEING_BUILT, INDEX_IN_POINTS } from '@/lib/instruments/being-built'
 import { findMarket, marketRelated, marketStudy, OWN_MONEY, worldMarkets } from '@/lib/instruments/market-source'
 import { dividendsChoice, type WorldMarkets } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
+import { longWords } from '@/lib/instruments/positions'
+import { positionsOf } from '@/lib/instruments/positions-source'
 import { viewDefault, viewValue, type TabChoices } from '@/lib/view-params'
 
 /**
@@ -21,14 +24,15 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   if (!found) return findBeingBuilt('index', slug)
   const { id, study } = found, at = { id, kind: 'index', money: OWN_MONEY } as const, unread = !study, first = marketStudy(at)
   const waits: RealBlock = (waiting) => <OfShares study={first}>{waiting}</OfShares>
-  const lineAsked = (line: string | null) => first.then((came) => {
+  const lineAsked = (line: string | undefined) => first.then((came) => {
     const choice = came.state === 'ready' ? dividendsChoice(came.data.lines) : null, own = choice && viewValue(choice, line)
     return choice && own && own !== viewDefault(choice) ? marketStudy({ ...at, line: own }) : came
   })
+  const choice = study && dividendsChoice(study.lines)
   const page = marketPage('index', slug, found, {
-    choice: study && dividendsChoice(study.lines),
-    open: 'figure',
-    read: (line) => (unread ? lineAsked(line) : marketStudy({ ...at, ...(line ? { line } : {}) })),
+    choices: choice ? [choice] : [],
+    open: unread ? ['figure'] : [],
+    read: ({ figure }) => (unread ? lineAsked(figure) : marketStudy({ ...at, ...(figure ? { line: figure } : {}) })),
     tabs: study && !study.shares ? { overview: INDEX_IN_POINTS } : BEING_BUILT.index,
     overview: ({ name, page, asked, study: answer }): { real: RealBlocks; foot: React.ReactNode } => {
       const here = { name, page, first: answer }
@@ -36,15 +40,16 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" bare /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
         foot: <SourceLines answers={[answer]} />,
       }
-      const world = worldMarkets(), related = marketRelated(at)
+      const world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Growth" study={answer} range="5Y" waiting={waiting} /> },
-          beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked ?? 'level'} world={world} /></OfShares> } },
+          beside: { blocks: { 'World markets': () => <OfShares study={answer}><WorldBlock {...here} id={id} line={asked.figure ?? 'level'} world={world} /></OfShares> } },
+          positions: { whole: () => <PositionsChapter {...here} long={longWords('index', id, name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...here} label="Related indexes" related={related} /> },
           ...(unread ? { moved: { blocks: { 'Return breakdown': waits } }, map: { blocks: { 'Members by size': waits } }, due: { blocks: { 'Events, next four weeks': waits } } } : {}),
         },
-        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), related]} /></>,
+        foot: <>{unread ? <LateLevels {...here} study={answer} /> : null}<SourceLines answers={[answer, first.then<Answer<WorldMarkets | null>>((came) => (came.state === 'ready' && !came.data.shares ? { state: 'ready', data: null } : world)), held, related]} /></>,
       }
     },
   })
