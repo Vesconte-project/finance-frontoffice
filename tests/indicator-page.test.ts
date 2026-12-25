@@ -82,11 +82,13 @@ test('the rate has a name of its own, and a reading of another month says which'
 test('a rate that is a level says what it is a share of, and in whose definition', () => {
   const { label, line, change, value, view, sources } = study('qa-jobs')
   assert.deepEqual([label, line], ['Unemployment rate', 'Share of the labour force, aged 15 to 70, seasonally adjusted'])
+  // The place is in the page's name, but not how many countries it is.
+  assert.equal(study('qa-waits').line, 'Share of the labour force, aged 15 to 70, seasonally adjusted: Qa Waits, its 21 countries')
   assert.deepEqual([value!.date, value!.unit, change!.unit, change!.tone, change!.period], ['2026-11', { kind: 'percent' }, 'points', 'neutral', 'since Oct 2026'])
   assert.deepEqual([view.measures, view.gaps!.map(({ from, reason }) => [from, reason])], [[], [['2025-10', 'Not published']]])
   assert.deepEqual(sources, [{ words: 'Source: Qa Statistics Office, table QA-3 (free to use with its name).', figures: ['Rate'], ours: [] }])
   assert.equal(releases('qa-jobs').rows.length, 13)
-  // One without words here has its publisher's, without the place, which is in the page's name.
+  // One without words here has those of its title.
   const other = sent('qa-jobs', 'study'), read = () => { const { label, line } = readIndicatorStudy(other, 'macro:qa-jobs')!; return [label, line] }
   other.rate.name = 'Vacancy rate, seasonally adjusted: Qa Land'
   assert.deepEqual(read(), ['Vacancy rate', 'Vacancy rate, seasonally adjusted'])
@@ -100,6 +102,8 @@ test('an indicator leads to the country its figures are of, and one of many coun
   assert.deepEqual(none, { state: 'ready', data: { links: [] } })
   assert.deepEqual(asked, ['/v1/instruments/macro:qa-jobs/links', '/v1/instruments/macro:qa-waits/links'])
   assert.equal((await indicatorLinks('macro:qa-down')).state, 'failed')
+  // A backend that has no such read, or no such instrument, knows of no tie: that is no failure.
+  assert.deepEqual(await indicatorLinks('macro:qa-nobody'), { state: 'ready', data: { links: [] } })
   assert.throws(() => readCountryLinks(instrumentIndicatorFixture('/v1/instruments/macro:qa-jobs/links')!.body, 'macro:qa-waits'), AnswerError)
 }))
 

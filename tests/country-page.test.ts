@@ -287,6 +287,8 @@ test('each block has its answer, and each way of failing is its own', async () =
     assert.equal((await read('country:qa-partial')).state, 'failed')
     assert.equal((await read('country:qa-limit')).state, 'limit')
   }
+  // A backend that has no ties to give: the block waits, as with none, and nothing failed.
+  assert.deepEqual(await countryLinks('country:qa-nowhere'), { state: 'ready', data: { links: [] } })
 })
 
 test('the page of all countries asks for one set of columns at a time', async () => {

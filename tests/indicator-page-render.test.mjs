@@ -15,6 +15,8 @@ const packages = createRequire(import.meta.url)
 const loaded = new Map()
 /** An answer that has come, for a server drawing in one pass. */
 const settled = (value) => ({ settled: value })
+/** One that has not. */
+const COMING = new Promise(() => {})
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has at it. */
 let address = '', found = null, listed = null
@@ -161,6 +163,8 @@ test('a rate that is a level leads to its country, and has no reading or word of
   assert.doesNotMatch(text, /inflation|prices|key readings|our calculation/i)
   // Of many countries, it is tied to none: no heading over nothing.
   assert.deepEqual(headings(draw(Overview, from('qa-waits', { tab: true }))), ['Unemployment rate', 'Next release', 'Latest releases'])
+  // Nobody knows yet whether there is one, so nothing stands there to go away again.
+  for (const slug of ['qa-jobs', 'qa-waits']) assert.ok(!headings(draw(Overview, from(slug, { links: COMING }))).includes('Connected to'), slug)
   assert.match(textOf(draw(Overview, from('qa-jobs', { links: FAILED }))), /Connected to Error Connected to didnâ€™t load/)
   assert.ok(!headings(draw(Overview, from('qa-jobs', { study: LIMIT, releases: LIMIT, links: LIMIT }))).includes('Connected to'))
   // A limit is said once for the page, and here when only this block reached it.
@@ -235,6 +239,11 @@ test('a day in the address is the day that is asked for, whatever came of todayâ
       for (const not of [undefined, 'today', 'soon', '2026-13-40']) assert.deepEqual([tabs[tab]({ known: not }).props.option, tabs[tab]({ known: not }).props.study.on], ['today', null], String(not))
     }
   }
+})
+
+test('the page asks for the ties of its own instrument', async () => {
+  const { tabs } = await contentOf({})
+  assert.deepEqual({ ...tabs.overview({}).props.links }, { read: 'links', id: 'macro:qa' })
 })
 
 test('the days that come after the page are offered when they come', async () => {

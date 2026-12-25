@@ -11,12 +11,16 @@ import type { InstrumentChange, InstrumentDate, SeriesRange } from './view'
  * are written here. Its figures are of whole months, sent by their first day.
  */
 
-/** What a rate that is itself the figure is a share of, by the name it is published under. One without a line here keeps its publisher's words. */
+/** What a rate that is itself the figure is a share of, by the name our catalogue gives it. One without a line here keeps that name. */
 const SHARE_OF: Readonly<Record<string, string>> = { 'Unemployment rate': 'Share of the labour force' }
-/** Its publisher writes what it is, whose definition holds and, last, its place: "Unemployment rate, aged 16 and over, seasonally adjusted: United States". */
+/**
+ * Its title in our catalogue says what it is, in which definition and, last, its place: "Unemployment rate, aged 16 and over, seasonally
+ * adjusted: United States". The page's name has the place already, so it stays only where it says more: "euro area, its 21 countries".
+ */
 function levelOf(title: string) {
-  const [label, ...how] = title.split(': ')[0].split(', ')
-  return { line: [Object.hasOwn(SHARE_OF, label) ? SHARE_OF[label] : label, ...how].join(', '), label }
+  const [what, place] = title.split(': '), [label, ...how] = what.split(', ')
+  const line = [Object.hasOwn(SHARE_OF, label) ? SHARE_OF[label] : label, ...how].join(', ')
+  return { line: place?.includes(', ') ? `${line}: ${place}` : line, label }
 }
 /** What each kind of rate is, under the page's name, and what the rate itself is called. */
 const SAYS = {

@@ -209,8 +209,9 @@ export function readCountriesPair(payload: unknown, x: FigureKey, y: FigureKey):
 /* ---------- /links ---------- */
 
 /** What a tie rests on, where what is tied has no words of its own. */
-const BACK = 'The country of these figures'
 const TIES = { same_series: 'Same published figures', same_place: 'Figures of the country', same_currency: 'Same money' } as const
+/** What a country is to an indicator of it. */
+const BACK = 'The country of these figures'
 /** Read from either side: of a country, or of an indicator whose figures are of one. */
 export function readCountryLinks(payload: unknown, id: string): CountryLinks {
   const { raw } = headOf(payload, id, id.startsWith('macro:') ? 'macro' : 'country')

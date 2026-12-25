@@ -10,11 +10,11 @@ import styles from './Connected.module.css'
 
 /**
  * What a country, or an indicator of one, is tied to, each with its reason. One without a page is a name. Where there
- * is no tie it draws `waiting`. `around` is its chapter, on a page that has none for it.
+ * is no tie it draws `waiting`; without one it is on the page only once there is a tie. `around` is its chapter, on a page that has none for it.
  */
-export function ConnectedBlock({ links, waiting = null, around = (inside) => inside, ...at }: { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first: Promise<Answer<unknown>>; links: Promise<Answer<CountryLinks>>; waiting?: ReactNode; around?: (inside: ReactNode) => ReactNode }) {
+export function ConnectedBlock({ links, waiting, around = (inside) => inside, ...at }: { name: string; /** The address the reader is at. */ page: string; /** The tab's first answer, which says for all of them that a limit is reached. */ first: Promise<Answer<unknown>>; links: Promise<Answer<CountryLinks>>; waiting?: ReactNode; around?: (inside: ReactNode) => ReactNode }) {
   return (
-    <Answered answer={links} ticker={at.name} {...at} name="Connected to" limit="instrument" minHeight="12rem" around={around}>
+    <Answered answer={links} ticker={at.name} {...at} name="Connected to" limit="instrument" minHeight="12rem" quiet={waiting === undefined} around={around}>
       {(came) => (came.links.length ? around(
         <InstrumentPanel>
           <ul className={styles.links} aria-label="Connected to">
@@ -27,7 +27,7 @@ export function ConnectedBlock({ links, waiting = null, around = (inside) => ins
             ))}
           </ul>
         </InstrumentPanel>,
-      ) : waiting)}
+      ) : waiting ?? null)}
     </Answered>
   )
 }

@@ -2,10 +2,11 @@ import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
 import { listedOfKind } from './listed-funds'
+import { tiesOf } from './ties-source'
 import { WITHOUT_FIGURES } from './without-figures'
 import { answered, askAt, foundBy, inTime, reading, type Found } from './ask'
-import { FIGURE_KEYS, figuresOf, SECTORS, type CountriesPair, type CountriesTable, type CountryLatest, type CountryLinks, type CountrySectors, type CountryStudy, type FigureKey, type RealSet } from './countries'
-import { readCountriesPair, readCountriesTable, readCountryLatest, readCountryLinks, readCountrySectors, readCountryStudy } from './country-reader'
+import { FIGURE_KEYS, figuresOf, SECTORS, type CountriesPair, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet } from './countries'
+import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy } from './country-reader'
 
 /** Reads what the pages of countries draw: one request for each answer, however many blocks use it. */
 
@@ -14,12 +15,11 @@ const KIND = 'country'
 
 /** `figure` is null for the backend's own first one. */
 const study = cache((id: string, figure: FigureKey | null) => reading<CountryStudy>(KIND, id, figure ? `study?line=${figure}` : 'study', readCountryStudy))
-const links = cache((id: string) => reading<CountryLinks>(KIND, id, 'links', readCountryLinks))
 /** A block of a page that was found: the backend having none of it is a block that did not load. */
 const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> => { const came = await answer; return came.state === 'ready' && came.data === null ? { state: 'failed' } : came as Answer<T> }
 
 export const countryStudy = (id: string, figure: FigureKey | null): Promise<Answer<CountryStudy>> => held(study(id, figure))
-export const countryLinks = (id: string): Promise<Answer<CountryLinks>> => held(links(id))
+export const countryLinks = tiesOf
 
 const values = (query: string) => askAt(`/v1/instruments/values?${query}`, 'backend.country.values')
 const ofOne = (id: string, query: string) => values(`instrument=${encodeURIComponent(id)}&${query}`)

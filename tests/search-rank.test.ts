@@ -237,6 +237,15 @@ test('the search lists every page that is being built, whether or not its kind a
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
 })
 
+test('unemployment has the names of the catalogue, so its row says the same once the backend sends it', () => {
+  // `instruments` of reference_series.json in finance-data-ops.
+  const CATALOGUE = {
+    'macro:us-unemployment': ['US unemployment', 'US unemployment rate', 'unemployment rate', 'United States unemployment', 'American unemployment', 'USA unemployment', 'US jobless rate', 'jobless rate', 'US joblessness'],
+    'macro:euro-area-unemployment': ['Euro area unemployment', 'euro area unemployment rate', 'eurozone unemployment', 'eurozone unemployment rate', 'euro zone unemployment', 'euro area jobless rate', 'eurozone jobless rate'],
+  }
+  assert.deepEqual(Object.fromEntries(WITHOUT_FIGURES.filter(({ id }) => id.endsWith('-unemployment')).map(({ id, name, aliases }) => [id, [name, ...aliases]])), CATALOGUE)
+})
+
 test('a row the backend lists says «Being built» when its kind has no figures, and no other does', async () => {
   const sent = [{ id: 'QAA', kind: 'company', name: 'Qa A' }, { id: 'QAF', kind: 'fund', name: 'Qa Fund' }, ...(Object.keys(INSTRUMENT_KINDS) as InstrumentKind[]).filter((kind) => kind !== 'company' && kind !== 'fund').map((kind) => ({ id: `${kind}:qa`, kind, slug: 'qa', name: 'Qa' }))]
   const items = normalizeTickerIndexPayload(await (await asSent(() => Response.json({ items: sent }))).json(), null)!.items.slice(0, sent.length)
