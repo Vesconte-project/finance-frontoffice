@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AnswerError } from '../lib/instruments/contract'
+import { areHeld, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, newestOf, openOn, openPath, pathsOf, targetDate } from '../lib/instruments/forecasts'
+import { readInstrumentForecasts } from '../lib/instruments/forecasts-reader'
+import { hasForecasts, instrumentForecasts } from '../lib/instruments/forecasts-source'
+import { forgetListedFunds } from '../lib/instruments/listed-funds'
+// The answers of the stub backend.
+const { instrumentForecastsFixture } = require('../../e2e/fixtures/instrument-forecasts.mjs') as { instrumentForecastsFixture: (path: string, search?: URLSearchParams) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports
+type Sent = { status: number; body: unknown; headers?: Record<string, string> }
+
+/* What was expected of an indicator or of a rate: how the answer is read, the words of its codes, and what each failure becomes. */
+
+type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
+const sent = (id: string, on?: string): Json => structuredClone(instrumentForecastsFixture(`/v1/instruments/${id}/forecasts`, new URLSearchParams(on ? { known_on: on } : {}))!.body)
+const read = (id: string, on?: string) => readInstrumentForecasts(sent(id, on), id)
+const JOBS = 'macro:qa-jobs', PRICES = 'macro:qa-prices', BANK = 'central-bank:qa-reserve', UNION = 'central-bank:qa-union'
+
+test('a forecast has its name, how it is counted, who made it and whose it is, from the codes and the credit line', () => {
+  const [jobs, survey, core] = read(JOBS).forecasts
+  assert.deepEqual([jobs.name, jobs.counted, jobs.who, jobs.credit, jobs.middle, jobs.every, jobs.main, jobs.assumed], ['Unemployment rate', 'average of the fourth quarter', 'Participants of the committee', 'Source: Qa Reserve Board, Summary of Projections.', 'Median', 'year', true, false])
+  assert.deepEqual([measureOf(core), core.main], ['PCE inflation without food and energy, fourth quarter to fourth quarter', false])
+  assert.deepEqual([survey.who, survey.every, measureOf(survey)], ['Survey', 'quarter', 'Unemployment rate'])
+  const [union] = read('macro:qa-union').forecasts
+  assert.deepEqual([union.middle, union.who, measureOf(union), assumedWords(union)], ['Expected', 'Staff projections', 'Unemployment rate, average of the year', null])
+})
+
+test('a rate that is assumed says so, and what it is, in the words of its source', () => {
+  const [rate] = read(UNION).forecasts
+  assert.deepEqual([rate.assumed, rate.name, rate.middle, rate.counted], [true, 'Assumed interest rate', 'Assumed', 'average of the year'])
+  assert.equal(assumedWords(rate), 'Taken as given, from what markets expected. Interest rate assumed in the Qa Union projections, not a forecast of the bank: three-month QAIBOR, average of the year.')
+  assert.ok(rate.targets.every(({ followed }) => followed === null))
+})
+
+test('a survey nobody foresaw is read whole: its own title for a measure without words, and only its credit for a forecaster without', () => {
+  const [one] = read('macro:qa-gap').forecasts
+  assert.deepEqual([one.name, one.counted, one.who, one.every], ['Qa rate after the meeting: median projection of those asked', null, null, 'day'])
+  assert.deepEqual(one.targets.map(({ period }) => period), ['2026-10-28', '2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16'])
+  // A way of counting without words is not left unsaid: the title has it.
+  const other = sent(JOBS)
+  other.forecasts[0].counted = 'q3-average'
+  assert.equal(measureOf(readInstrumentForecasts(other, JOBS).forecasts[0]), 'Qa Land unemployment rate, average of the fourth quarter: median projection of those asked')
+})
+
+test('a target is named by its own rhythm', () => {
+  assert.deepEqual([targetDate('2028-01-01', 'year'), targetDate('2028-04-01', 'quarter'), targetDate('2028-10-01', 'quarter'), targetDate('2028-06-01', 'month'), targetDate('2028-06-17', 'day')], ['2028', '2028-Q2', '2028-Q4', '2028-06', '2028-06-17'])
+  assert.deepEqual(read(JOBS).forecasts[1].targets.slice(0, 2).map(({ period }) => period), ['2025-Q1', '2025-Q2'])
+})
+
+test('each edition has its middle and its two ranges, a figure without words is left out, and an edition without a median keeps its ranges', () => {
+  const body = sent(PRICES), [first] = read(PRICES).forecasts, target = first.targets.find(({ period }) => period === '2015')!, raw = body.forecasts[0].targets.find((one: Json) => one.period === '2015-01-01')
+  assert.ok(raw.figures.mystery)
+  // Of 2014 no edition had a median, and the answer leaves the figure out.
+  assert.equal('median' in body.forecasts[0].targets[1].figures, false)
+  assert.ok(first.targets[1].said.every(({ middle, outer }) => middle === null && outer))
+  const early = target.said[0], late = target.said.at(-1)!, end = raw.editions.length - 1
+  assert.deepEqual([early.edition, early.middle, early.outer], ['2013-03', null, { low: raw.figures.low[0], high: raw.figures.high[0] }])
+  assert.deepEqual(late, { edition: '2015-12', corrected: false, middle: raw.figures.median[end], inner: { low: raw.figures['central-low'][end], high: raw.figures['central-high'][end] }, outer: { low: raw.figures.low[end], high: raw.figures.high[end] } })
+  assert.deepEqual(first.targets.find(({ period }) => period === '2025')!.said.filter(({ corrected }) => corrected).map(({ edition }) => edition), ['2024-09'])
+})
+
+test('the longer run stands beside the measure it is of, and of its own forecaster alone', () => {
+  const [rate, growth] = read(BANK).forecasts, now = newestOf(rate)
+  assert.equal(read(BANK).forecasts.length, 2)
+  assert.deepEqual([now.edition, now.targets.map(({ target }) => target.period), now.longer!.middle, newestOf(growth).longer!.middle], ['2026-12', ['2026', '2027', '2028', '2029'], 3, 1.8])
+  assert.deepEqual([followedBefore(rate)!.period, newestOf(read(PRICES).forecasts[0]).longer!.middle, followedBefore(read(PRICES).forecasts[0])], ['2025', 2, null])
+  // Where the year before has none, the one before that does not take its place.
+  assert.equal(followedBefore({ ...rate, targets: rate.targets.map((one) => (one.period === '2025' ? { ...one, followed: null, missing: 'not_complete' as const } : one)) }), null)
+  assert.deepEqual(read(JOBS).forecasts[1].longer, [])
+  assert.deepEqual(read('macro:qa-union').forecasts[0].longer, [])
+  // One nobody has heard of is not drawn as the longer run.
+  const other = sent(BANK)
+  other.forecasts[1].horizon = 'five-years'
+  assert.deepEqual(readInstrumentForecasts(other, BANK).forecasts[0].longer, [])
+})
+
+test('what followed is said with what it is, and where there is none, why', () => {
+  const [jobs, survey] = read(JOBS).forecasts, [rate] = read(BANK).forecasts, [prices] = read(PRICES).forecasts, of = (forecast: typeof jobs, period: string, on: string | null = null) => followedWords(forecast.targets.find((one) => one.period === period)!, forecast, on)
+  assert.match(of(jobs, '2024'), /^What followed: \d\.\d%, our average of the months\.$/)
+  assert.match(of(jobs, '2025'), /our average of the months, with an early estimate\.$/)
+  assert.match(of(rate, '2025'), /^What followed: \d\.\d{1,3}%, the rate at the end of 2025\.$/)
+  assert.equal(of(jobs, '2026'), '2026 has not ended.')
+  assert.equal(of(jobs, '2026', '2026-03-31'), '2026 had not ended on Mar 31, 2026.')
+  assert.equal(of(jobs, '2013'), 'The published figures do not cover all of 2013.')
+  assert.equal(of(prices, '2025'), 'We hold no figure of this measure to set beside it.')
+  assert.equal(of(survey, '2025-Q2'), 'The published figures cannot be counted in this way.')
+  const words = followedWords({ ...jobs.targets[3], followed: { value: 2.4, says: 'change_of_averages', early: false }, missing: null }, jobs, null)
+  assert.equal(words, 'What followed: 2.4%, our average of the months, against the year before.')
+  assert.equal(followedWords({ ...jobs.targets[3], followed: null, missing: 'not_known_then' }, jobs, '2020-02-01'), 'What followed was not known on Feb 1, 2020.')
+  // A rate has the decimals it was set with.
+  assert.match(followedWords({ ...rate.targets[3], followed: { value: 5.375, says: 'level_at_end', early: false }, missing: null }, rate, null), /5\.375%/)
+})
+
+test('a history opens on the last target with what followed, and without any on the first still to end', () => {
+  assert.equal(openOn(read(JOBS).forecasts[0]).period, '2025')
+  assert.equal(openOn(read(PRICES).forecasts[0]).period, '2026')
+  const [rate] = read(BANK).forecasts, paths = pathsOf(rate)
+  assert.equal(paths.length, 46)
+  assert.deepEqual(paths.at(-1)!.points.map(({ date }) => date), ['2026', '2027', '2028', '2029'])
+  // The last edition whose every target ended.
+  assert.equal(openPath(rate), '2023-06')
+  // The editions of before the medians have no path.
+  assert.equal(pathsOf(read(PRICES).forecasts[0])[0].edition, '2015-09')
+})
+
+test('those of one forecaster stand together, and a choice names each by what tells it apart', () => {
+  const { forecasts } = read(JOBS), groups = groupsOf(forecasts)
+  assert.deepEqual(groups.map(({ who, forecasts: all }) => [who, all.map(({ name }) => name)]), [['Participants of the committee', ['Unemployment rate', 'PCE inflation without food and energy']], ['Survey', ['Unemployment rate']]])
+  assert.deepEqual(choicesOf(groups[0].forecasts).map(({ label }) => label), ['Unemployment rate', 'PCE inflation without food and energy'])
+  // The same measure counted in two ways is told apart by how.
+  assert.deepEqual(choicesOf([forecasts[0], { ...forecasts[0], key: 'other', counted: 'average of the year' }]).map(({ label }) => label), ['Unemployment rate, average of the fourth quarter', 'Unemployment rate, average of the year'])
+  const twice = [forecasts[0], { ...forecasts[0], key: 'other', who: 'Survey' }], thrice = [forecasts[0], { ...forecasts[0], key: 'other', credit: 'Source: other.' }]
+  assert.deepEqual(choicesOf(twice).map(({ label }) => label), ['Participants of the committee', 'Survey'])
+  assert.deepEqual(choicesOf(thrice).map(({ label }) => label), ['Unemployment rate, Source: Qa Reserve Board, Summary of Projections.', 'Unemployment rate, Source: other.'])
+})
+
+test('none, still to be collected and not known then are three things', () => {
+  assert.deepEqual([read('macro:qa-quiet'), read('central-bank:qa-still'), read('macro:qa-year', '2025-12-31')].map((came) => [came.missing, came.on, areHeld(came)]), [['none', null, false], ['building', null, false], ['then', '2025-12-31', true]])
+  assert.deepEqual([areHeld(null), areHeld(read(JOBS)), read(JOBS).missing], [false, true, null])
+})
+
+test('an answer that is not the contract is refused whole', () => {
+  const broken: [string, (body: Json) => void][] = [
+    ['every', (body) => { body.forecasts[0].every = 'fortnight' }],
+    ['kind', (body) => { body.forecasts[0].kind = 'guess' }],
+    ['main', (body) => { delete body.forecasts[0].main }],
+    ['editions', (body) => { body.forecasts[0].editions.reverse() }],
+    ['edition', (body) => { body.forecasts[0].editions[0].edition = 'spring' }],
+    ['targets', (body) => { body.forecasts[0].targets.reverse() }],
+    ['median', (body) => { body.forecasts[0].targets[5].figures.median.pop() }],
+    ['central-low', (body) => { body.forecasts[0].targets[5].figures['central-low'][3] = 99 }],
+    ['missing', (body) => { body.forecasts[0].targets[5].missing = 'lost' }],
+    ['missing', (body) => { body.forecasts[0].targets[5].followed = null; body.forecasts[0].targets[5].missing = null }],
+    ['editions', (body) => { body.forecasts[0].targets[5].editions[0] = '1999-01' }],
+    ['targets[5].editions', (body) => { const { editions } = body.forecasts[0].targets[5]; [editions[0], editions[1]] = [editions[1], editions[0]] }],
+    ['forecasts', (body) => { body.forecasts.push(body.forecasts[0]) }],
+    ['says', (body) => { body.forecasts[0].targets[5].followed.says = 'guess' }],
+    ['instrument', (body) => { body.instrument.id = PRICES }],
+  ]
+  for (const [where, change] of broken) {
+    const body = sent(JOBS)
+    change(body)
+    assert.throws(() => readInstrumentForecasts(body, JOBS), (error) => error instanceof AnswerError && error.message.includes(where), where)
+  }
+})
+
+
+async function withBackend(reply: (path: string, search: URLSearchParams) => Sent | Error | Promise<Sent>, run: (asked: string[], said: string[]) => Promise<void>) {
+  const keep = { fetch: globalThis.fetch, base: process.env.BACKEND_BASE_URL, key: process.env.CLERK_SECRET_KEY, open: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, error: console.error }, asked: string[] = [], said: string[] = []
+  delete process.env.CLERK_SECRET_KEY
+  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+  process.env.BACKEND_BASE_URL = 'https://backend.example.test'
+  console.error = (...words) => { said.push(words.join(' ')) }
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input))
+    asked.push(decodeURIComponent(url.pathname) + url.search)
+    const answer = await reply(decodeURIComponent(url.pathname), url.searchParams)
+    if (answer instanceof Error) throw answer
+    return Response.json(answer.body, { status: answer.status, headers: answer.headers })
+  }
+  forgetListedFunds()
+  try { await run(asked, said) } finally {
+    globalThis.fetch = keep.fetch
+    console.error = keep.error
+    for (const [name, value] of [['BACKEND_BASE_URL', keep.base], ['CLERK_SECRET_KEY', keep.key], ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', keep.open]] as const) if (value === undefined) delete process.env[name]; else process.env[name] = value
+    forgetListedFunds()
+  }
+}
+
+const whole = (path: string, search: URLSearchParams): Sent => instrumentForecastsFixture(path, search) ?? { status: 404, body: {} }
+
+test('each way of failing is one the page knows, and one request serves a page', () => withBackend(whole, async (asked, said) => {
+  const stateOf = async (id: string, on: string | null = null) => { const came = await instrumentForecasts(id, on); return came.state === 'ready' ? came.data?.missing ?? (came.data ? 'held' : null) : came.state }
+  assert.deepEqual(await Promise.all([JOBS, 'macro:qa-quiet', 'macro:qa-brief', 'macro:qa-limit', 'macro:qa-down', 'macro:qa-broken'].map((id) => stateOf(id))), ['held', 'none', null, 'limit', 'failed', 'failed'])
+  assert.ok(said.some((line) => /^\[forecasts\].*every/.test(line)), said.join())
+  assert.deepEqual([await stateOf(JOBS, '2016-01-01'), await stateOf(JOBS, '2010-01-01')], ['held', 'unkept'])
+  asked.length = 0
+  for (const id of ['macro:../x', 'JOBS', 'macro:']) assert.equal(await stateOf(id), null, id)
+  assert.equal(await stateOf(JOBS, 'yesterday'), null)
+  assert.deepEqual(asked, [])
+}))
+
+test('a page has the tab for what the backend holds, and when nobody can say', () => withBackend(whole, async () => {
+  assert.deepEqual(await Promise.all([JOBS, 'macro:qa-year', 'macro:qa-quiet', 'macro:qa-brief', 'macro:qa-down', 'macro:qa-limit'].map(hasForecasts)), [true, true, false, false, true, true])
+}))
+
+test('a past day has the editions out by then, and nothing that followed after it', () => {
+  const [jobs] = read(JOBS, '2024-10-01').forecasts
+  assert.deepEqual([jobs.editions.at(-1), jobs.targets.at(-1)!.period, followedWords(jobs.targets.find(({ period }) => period === '2024')!, jobs, '2024-10-01')], ['2024-09', '2027', '2024 had not ended on Oct 1, 2024.'])
+})
