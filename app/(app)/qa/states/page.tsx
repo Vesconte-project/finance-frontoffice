@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long term', sector: 'Health Care', name: 'RSI', wait: 'in about 3 hours' }
+const SAMPLE = { ticker: 'AAPL', count: 120, list: 'Long term', sector: 'Health Care', name: 'RSI', wait: 'in about 3 hours', day: 'Jan 1, 2020' }
 
 /** Where each inline state sits: the block it replaces. */
 const BLOCK: Record<PromptStatus, string> = {

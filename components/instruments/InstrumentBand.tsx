@@ -7,7 +7,7 @@ import TickerMobileControls from '@/components/stocks/TickerMobileControls'
 import ExampleMark from '@/components/instruments/ExampleMark'
 import InstrumentTabs from '@/components/instruments/InstrumentTabs'
 import { BandChoices } from '@/components/instruments/OfferedChoices'
-import { BandDates, BandQuote } from '@/components/instruments/BandReading'
+import { BandDates, BandLine, BandQuote } from '@/components/instruments/BandReading'
 import type { InstrumentIdentity } from '@/lib/instruments/view'
 import styles from './InstrumentBand.module.css'
 
@@ -33,7 +33,7 @@ export default function InstrumentBand({
   basePath: string
   example?: boolean
 }) {
-  const { name, code, line, lineEnd, value, through } = identity
+  const { name, code, lineEnd, value, through, follows } = identity
   return (
     <section className={chrome.chrome} data-ticker-hero="" data-instrument-band={identity.kind} aria-label={`${name} research`}>
       <div className={chrome.content}>
@@ -51,14 +51,14 @@ export default function InstrumentBand({
                 <div className={identityStyles.body} data-arrival-part="identity">
                   <h1 className={identityStyles.name} title={name} data-ticker-name="">{name}</h1>
                   <div className={identityStyles.line}>
-                    {code || value || through || example ? (
+                    {code || value || through || follows || example ? (
                       <span className={identityStyles.quote} data-ticker-quote="">
                         <BandQuote identity={identity} mark={example ? <ExampleMark /> : null} />
                       </span>
                     ) : null}
                     <div className={styles.meta} data-instrument-line="">
                       <p className={styles.words}>
-                        <span>{line}{lineEnd ? <span className={styles.wide}> · {lineEnd}</span> : null}</span>
+                        <span><BandLine identity={identity} />{lineEnd ? <span className={styles.wide}> · {lineEnd}</span> : null}</span>
                         <BandDates identity={identity} />
                       </p>
                       <BandChoices />

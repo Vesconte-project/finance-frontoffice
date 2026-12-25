@@ -1,0 +1,81 @@
+import type { StudyView } from './study'
+import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
+
+/** What the page of an indicator is drawn from: its rate over time, and what each of its releases said. */
+
+/** Who published the figures, in the words they ask for, and which of the page's figures come from each. */
+export type IndicatorSources = readonly { words: string; figures: readonly string[] }[]
+
+export type IndicatorStudy = {
+  name: string
+  /** What its figures are, under its name. */
+  line: string
+  /** The rate's own name: "Inflation rate". */
+  label: string
+  value: InstrumentIdentity['value']
+  change: InstrumentChange | null
+  view: StudyView
+  /** The first day it can be read on, and none before. */
+  from: InstrumentDate | null
+  sources: IndicatorSources
+}
+
+export type ReleaseFigure = { value: number; early: boolean }
+
+/** One month: what came out first, and what it is now. A figure that is missing says why. */
+export type ReleaseRow = {
+  period: InstrumentDate
+  /** The day of the first figure, or the one it was due. Null when nobody knows it. */
+  date: InstrumentDate | null
+  first: ReleaseFigure | { missing: string; detail?: string }
+  now: ReleaseFigure | { missing: string; detail?: string }
+  /** The day the full figures of a month that began with an early estimate came. */
+  full: InstrumentDate | null
+}
+
+export type NextRelease = {
+  date: InstrumentDate
+  period: InstrumentDate
+  /** A figure of that month is out already: this brings its full ones. */
+  again: boolean
+  /** The hour where the agency is, and that place: "11:00", "Luxembourg time". */
+  clock: { time: string; place: string; at: string } | null
+}
+
+export type IndicatorReleases = {
+  name: string
+  unit: InstrumentUnit
+  /** `none` when the calendar has no later date; null when no calendar was held on that day. */
+  next: NextRelease | 'none' | null
+  /** Newest first. */
+  rows: readonly ReleaseRow[]
+  from: InstrumentDate | null
+  /** The days that brought a figure. */
+  brought: readonly InstrumentDate[]
+  sources: IndicatorSources
+}
+
+/** Half a year of releases fills a tab. Fewer are read whole on the overview. */
+export const TAB_FROM = 6
+/** How many the overview keeps once the others have their tab. */
+export const LATEST = 3
+export const TODAY = 'today'
+/** What a first figure is until the full ones of its month come. */
+export const EARLY = 'Early estimate'
+
+/**
+ * The past days on which the page said something else than it does today, newest first. Each day that brought a
+ * figure opens a state, and the last one is today's. Only days that both answers can be read on.
+ */
+export function pastDays(study: Pick<IndicatorStudy, 'from'>, releases: Pick<IndicatorReleases, 'from' | 'brought'>): InstrumentDate[] {
+  if (!study.from || !releases.from) return []
+  const from = study.from > releases.from ? study.from : releases.from
+  return [...new Set([from, ...releases.brought.filter((day) => day > from)])].sort().slice(0, -1).reverse()
+}
+
+/** The sources of both answers, each once. */
+export function sourcesOf(answers: readonly IndicatorSources[]): IndicatorSources {
+  const found = new Map<string, Set<string>>()
+  for (const { words, figures } of answers.flat()) found.set(words, new Set([...found.get(words) ?? [], ...figures]))
+  return [...found].map(([words, figures]) => ({ words, figures: [...figures] }))
+}

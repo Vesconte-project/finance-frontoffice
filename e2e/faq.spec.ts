@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { COMPARE, NOT_ON_SALE, PAGE_TITLE, PLAN_BOXES } from '../components/plans/words'
+
+/** The plans page's own words, which the FAQ repeats. */
+const NOT_SOLD = NOT_ON_SALE.toLowerCase()
+const CSV_ROW = COMPARE.flatMap((group) => group.rows).find((row) => row.label === 'CSV files')!
+const CSV_HOLDS = CSV_ROW.note!.toLowerCase()
 
 const viewports = [
   { name: 'small-mobile', width: 320, height: 568 },
@@ -66,11 +72,15 @@ test('FAQ states the current availability contract', async ({ page }) => {
   await expect(marketWideAnswer).toContainText('Not yet.')
   await expect(marketWideAnswer).toContainText('they stay closed')
 
-  // Paid tiers are described as planned direction, echoing the pricing page.
+  // Paid plans are described as the plans page describes them: not on sale, with what Pro opens.
   const planQuestion = page.getByRole('button', { name: 'What do I get with a paid plan?' })
   await planQuestion.click()
-  await expect(page.locator('#paid-plan')).toContainText('not current entitlements')
-  await expect(page.getByRole('link', { name: 'pricing', exact: true })).toBeVisible()
+  const planAnswer = page.locator('#paid-plan')
+  await expect(planAnswer).toContainText(NOT_SOLD)
+  for (const { lead } of PLAN_BOXES.find(({ id }) => id === 'pro')!.lines) await expect(planAnswer).toContainText(lead, { ignoreCase: true })
+  const plans = planAnswer.getByRole('link', { name: PAGE_TITLE, exact: true })
+  await expect(plans).toBeVisible()
+  await expect(plans).toHaveAttribute('href', '/pricing')
 
   // Alerts are described as unavailable.
   await page.getByRole('button', { name: 'Can I set up alerts?' }).click()
@@ -78,8 +88,10 @@ test('FAQ states the current availability contract', async ({ page }) => {
 
   // No answer asserts an update cadence, and none names the retired route.
   const answers = await page.locator('.faq-accordion__panel').allInnerTexts()
-  const blob = answers.join('\n')
-  expect(blob).not.toMatch(/\bdaily\b/i)
+  // "Daily" is allowed once: what a CSV file holds, in the plans page's words.
+  const blob = answers.join('\n').toLowerCase()
+  expect(blob).toContain(CSV_HOLDS)
+  expect(blob.replace(CSV_HOLDS, '')).not.toMatch(/\bdaily\b/)
   expect(blob).not.toMatch(/signal history page/i)
 })
 
@@ -154,7 +166,9 @@ test('FAQ opens the answer a question anchor points at', async ({ page }) => {
   const exportQuestion = page.getByRole('button', { name: 'Can I export data?' })
   await expect(exportQuestion).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('button', { name: 'What is Vesconte?' })).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.locator('#export-data')).toContainText('reserved for the Pro plan')
+  const exportAnswer = page.locator('#export-data')
+  await expect(exportAnswer).toContainText(`${CSV_ROW.label} are part of Pro, which is ${NOT_SOLD}`)
+  await expect(exportAnswer).toContainText(CSV_HOLDS)
 
   // A later anchor navigation moves focus to the trigger so a reader arriving
   // from a support link lands on the answer, not at the top of the page.
@@ -218,9 +232,9 @@ test('internal marketing headers use the larger search and homepage scroll pill'
 
     expect(initial.searchWidth).toBeGreaterThan(480)
     expect(initial.searchHeight).toBe(48)
-    // Pricing carries its own plan cards straight under the header, so it stays
-    // boxless at rest like the ticker's operational chrome; FAQ keeps the glass
-    // surface from the first frame.
+    // The plans page's own network stands behind the header, so it stays boxless
+    // at rest like the ticker's operational chrome; FAQ keeps the glass surface
+    // from the first frame.
     expect(initial.surfaceOpacity).toBe(route === '/pricing' ? '0' : '1')
 
     await page.evaluate(() => window.scrollTo(0, 240))

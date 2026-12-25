@@ -19,6 +19,8 @@ export type InstrumentContent = {
   unsure?: Readonly<Record<string, Promise<boolean>>>
   /** On which tabs the band draws each page-wide choice. */
   choices?: TabChoices
+  /** The same with every option, when some come after the page. */
+  later?: Promise<TabChoices>
   /** The figures are invented: the band says so on every tab, and search engines are told to leave the page out. */
   example?: boolean
 }

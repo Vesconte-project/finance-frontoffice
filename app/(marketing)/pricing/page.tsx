@@ -1,17 +1,18 @@
 import type { Metadata } from 'next'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
-import PricingPage from '@/components/marketing/PricingPage'
+import PlansPage from '@/components/plans/PlansPage'
+import { PAGE_TITLE } from '@/components/plans/words'
 
 export const metadata: Metadata = {
-  title: 'Pricing',
-  description: 'What is free in Vesconte today, and the paid plans in preparation.',
+  title: PAGE_TITLE,
+  description: 'What Free, Pro and Premium open and what each plan costs. Pro and Premium are not on sale yet.',
 }
 
-export default function Pricing() {
+export default function Plans() {
   return (
     <>
       <TrackEventOnMount eventName="view_pricing" />
-      <PricingPage />
+      <PlansPage />
     </>
   )
 }

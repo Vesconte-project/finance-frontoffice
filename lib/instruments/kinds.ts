@@ -56,7 +56,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   macro: {
     label: 'Indicator', basePath: '/economy',
-    tabs: tabs(['inside', 'Components'], ['expected', 'Forecasts'], ['releases', 'Releases'], ['markets', 'Markets']),
+    tabs: tabs(['inside', 'Components'], ['expected', 'Forecasts'], ['releases', 'Releases']),
   },
   'central-bank': {
     label: 'Central bank', basePath: '/central-banks',

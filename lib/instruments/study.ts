@@ -1,4 +1,4 @@
-import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesMark, SeriesPoint, SeriesRange } from './view'
+import type { InstrumentDate, InstrumentSeries, InstrumentUnit, SeriesGap, SeriesMark, SeriesPoint, SeriesRange } from './view'
 
 /**
  * What the first chapter of an instrument page is drawn from (`InstrumentHero`): the subject
@@ -14,8 +14,12 @@ export type StudyMeasure = {
   /** What is counted, over the lower pane: "Price to expected profit". */
   name: string
   href?: string
+  /** The date of its last value, where that is not the subject's own. */
+  of?: InstrumentDate
   unit: InstrumentUnit
   points: readonly SeriesPoint[]
+  /** Dates without a value: the line stops there. */
+  gaps?: readonly SeriesGap[]
   /** `steps` for a figure in force until the next one. */
   draw?: 'line' | 'steps'
   /** The usual range: one for all dates, or one for each. */
@@ -30,6 +34,8 @@ export type StudyView = {
   unit: InstrumentUnit
   /** Shortest first. */
   ranges: readonly SeriesRange[]
+  /** Dates without a value: the line stops there and the reading says why. One can come after the last value. */
+  gaps?: readonly SeriesGap[]
   /** What happened, read with its day. */
   marks?: readonly SeriesMark[]
   /** What comes next for it: "Storage report". */

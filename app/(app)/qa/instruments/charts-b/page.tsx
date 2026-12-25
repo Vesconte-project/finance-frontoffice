@@ -8,12 +8,10 @@ import ExpectedPath from '@/components/charts/ExpectedPath'
 import FallsChart from '@/components/charts/FallsChart'
 import HeatStrip from '@/components/charts/HeatStrip'
 import HoldingRanges from '@/components/charts/HoldingRanges'
-import OverlayChart from '@/components/charts/OverlayChart'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SpreadColumns from '@/components/charts/SpreadColumns'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import {
-  AFTER_RELEASE,
   BANK_COLUMNS,
   BANK_ROWS,
   COUNTRY_DOTS,
@@ -34,7 +32,6 @@ import {
   PAYMENT_COLUMNS,
   PAYMENT_ROWS,
   POLICY_PATH,
-  RELEASE_DOTS,
   SPREAD_BANDS,
   SPREAD_DAYS,
   SPREAD_LEVEL,
@@ -87,9 +84,6 @@ export default function ChartsOfTime() {
       <InstrumentPanel title="Falls and recoveries" meta="Percent below the last high">
         <FallsChart ariaLabel="Distance below the last high" subject="Qa World Fund" data={FALLS} />
       </InstrumentPanel>
-      <InstrumentPanel title="Release reaction" meta="Move since the close before">
-        <OverlayChart ariaLabel="Closing moves after each release" unit={{ kind: 'percent' }} stepName="trading day" startLabel="release" lines={AFTER_RELEASE} groups={['Above expected', 'Below expected']} />
-      </InstrumentPanel>
 
       <InstrumentPanel title="Growth and inflation" meta="38 countries, latest year">
         <ScatterPath
@@ -101,14 +95,9 @@ export default function ChartsOfTime() {
           chosen="Portugal"
         />
       </InstrumentPanel>
-      <div className={styles.pair}>
-        <InstrumentPanel title="Fund and dollar" meta="520 weeks">
-          <ScatterPath ariaLabel="Weekly moves of the fund and the dollar" itemName="Week" x={{ label: 'Dollar in the week', unit: { kind: 'percent' }, signed: true }} y={{ label: 'Fund in the week', unit: { kind: 'percent' }, signed: true }} items={WEEK_DOTS} />
-        </InstrumentPanel>
-        <InstrumentPanel title="Surprise and yield" meta="48 releases">
-          <ScatterPath ariaLabel="Surprise and the move in the 2-year yield that day" itemName="Release" x={{ label: 'Surprise, usual size = 1', unit: { kind: 'index' }, signed: true }} y={{ label: '2-year yield that day', unit: { kind: 'points' }, signed: true }} items={RELEASE_DOTS} filledLabel="Inflation above 4%" plainLabel="At or below" chosen={RELEASE_DOTS.at(-1)!.key} />
-        </InstrumentPanel>
-      </div>
+      <InstrumentPanel title="Fund and dollar" meta="520 weeks">
+        <ScatterPath ariaLabel="Weekly moves of the fund and the dollar" itemName="Week" x={{ label: 'Dollar in the week', unit: { kind: 'percent' }, signed: true }} y={{ label: 'Fund in the week', unit: { kind: 'percent' }, signed: true }} items={WEEK_DOTS} />
+      </InstrumentPanel>
 
       <InstrumentPanel title="Expected rate path" meta="US policy rate, middle of the range">
         <ExpectedPath ariaLabel="US policy rate, past and expected" unit={{ kind: 'percent' }} data={POLICY_PATH} stepped defaultEdition="2021-12" />

@@ -3,22 +3,31 @@
 import { Suspense, type ReactNode } from 'react'
 import identityStyles from '@/components/stocks/StockTickerIdentity.module.css'
 import MissingValue from '@/components/ui/MissingValue'
+import { useTabSaid } from '@/components/instruments/OfferedChoices'
 import { useViewParams } from '@/hooks/useViewValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { identityView } from '@/lib/instruments/identity-view'
 import type { InstrumentChange, InstrumentIdentity } from '@/lib/instruments/view'
+import { viewDefault, viewValue } from '@/lib/view-params'
 import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
-type Said = Pick<InstrumentIdentity, 'value' | 'change' | 'through'>
+type Said = Pick<InstrumentIdentity, 'value' | 'change' | 'through'> & { line?: string }
 
 /** What the band says under the page-wide choices of the address (`identity.views`). */
 function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said: Said) => ReactNode }) {
   return draw(identityView(identity, useViewParams()))
 }
 
+/** What the tab says of the option in the address. Until it does, only the default's figures are known. */
+function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; follows: NonNullable<InstrumentIdentity['follows']>; draw: (said: Said) => ReactNode }) {
+  const option = viewValue(follows, useViewParams()?.get(follows.param)), said = useTabSaid()
+  return draw(said?.option === option ? said : option === viewDefault(follows) ? identity : { value: null, change: null })
+}
+
 /** Without views it stays plain markup; with them the default stands until the address is read. */
 function reading(identity: InstrumentIdentity, draw: (said: Said) => ReactNode) {
+  if (identity.follows) return <Suspense fallback={draw(identity)}><Followed identity={identity} follows={identity.follows} draw={draw} /></Suspense>
   return identity.views ? <Suspense fallback={draw(identity)}><Viewed identity={identity} draw={draw} /></Suspense> : draw(identity)
 }
 
@@ -57,6 +66,9 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
     </>
   ))
 }
+
+/** What the figures are. Usage: through `InstrumentBand`. */
+export const BandLine = ({ identity }: { identity: InstrumentIdentity }) => reading(identity, ({ line }) => line ?? identity.line)
 
 /** What day the main value belongs to. Usage: through `InstrumentBand`. */
 export function BandDates({ identity }: { identity: InstrumentIdentity }) {

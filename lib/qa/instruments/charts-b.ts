@@ -1,5 +1,5 @@
 import { formatMonth, formatMonthTick, formatMonthYearTick } from '@/lib/format-date'
-import type { CurveLine, CurveSnapshot, CurveTerm, EntryExitData, EventLane, FallsData, ExpectedData, ExpectedPoint, HeatColumn, HeatRow, HoldingRange, LaneEvent, OverlayLine, ScatterItem, SpreadDay } from '@/lib/instruments/charts-time'
+import type { CurveLine, CurveSnapshot, CurveTerm, EntryExitData, EventLane, FallsData, ExpectedData, ExpectedPoint, HeatColumn, HeatRow, HoldingRange, LaneEvent, ScatterItem, SpreadDay } from '@/lib/instruments/charts-time'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { SeriesPoint } from '@/lib/instruments/view'
 import { fallsOf } from '@/lib/instruments/examples/derive'
@@ -121,20 +121,6 @@ export const FORWARDS: CurveLine[] = [
   { key: 'year', label: 'A year ago', date: '2025-12-18', values: Object.fromEntries([3.7, 3.3, 3.3, 3.45, 3.7, 3.95, 4.15, 4.3, 4.4, 4.5].map((value, index) => [index, value])) },
 ]
 
-/** Closes for 20 trading days after each release, above and below what was expected. */
-export const AFTER_RELEASE: OverlayLine[] = Array.from({ length: 16 }, (_, index) => {
-  const random = seeded(300 + index)
-  const above = index % 2 === 0
-  let value = 0
-  return {
-    key: String(index), label: formatMonth(Date.UTC(2025, 8 + index, 1))!, group: above ? 0 as const : 1 as const, current: index === 15,
-    path: Array.from({ length: 21 }, (_, step) => {
-      value += step === 0 ? 0 : (random() - 0.5) * 1.1 + (step === 1 ? (above ? -0.7 : 0.6) : above ? -0.03 : 0.04)
-      return { step, value: round(value, 2) }
-    }),
-  }
-})
-
 /* ---------- Dots ---------- */
 
 const COUNTRIES = ['Portugal', 'Spain', 'France', 'Germany', 'Italy', 'Ireland', 'Netherlands', 'Belgium', 'Austria', 'Finland', 'Sweden', 'Norway', 'Denmark', 'Poland', 'Greece', 'Turkey', 'Switzerland', 'United Kingdom', 'United States', 'Canada', 'Mexico', 'Brazil', 'Chile', 'Japan', 'South Korea', 'China', 'India', 'Indonesia', 'Vietnam', 'Thailand', 'Australia', 'New Zealand', 'South Africa', 'Egypt', 'Nigeria', 'Kenya', 'Israel', 'Saudi Arabia']
@@ -161,14 +147,6 @@ export const WEEK_DOTS: ScatterItem[] = Array.from({ length: 520 }, (_, index) =
   const x = wide() * 0.6
   const date = new Date(Date.parse(LAST_DAY) - (519 - index) * 7 * 86_400_000).toISOString().slice(0, 10)
   return { key: date, name: 'Week', date, x: round(x, 2), y: round(-0.8 * x + wide(), 2) }
-})
-
-/** One dot a release: surprise against the day's move in the yield. */
-export const RELEASE_DOTS: ScatterItem[] = Array.from({ length: 48 }, (_, index) => {
-  const random = seeded(1400 + index)
-  const x = round((random() + random() - 1) * 2.4, 1)
-  const date = formatMonthKey(Date.UTC(2022, 11 + index, 1))
-  return { key: date, name: 'Release', short: formatMonth(date)!, date, x, y: round(x * 0.06 + (random() - 0.5) * 0.14, 2), filled: index < 24 }
 })
 
 /* ---------- Expected ---------- */
@@ -291,13 +269,12 @@ export const SPREAD_DAYS: SpreadDay[] = TWO_YEARS.map((point) => {
 
 export const LANES: EventLane[] = [{ key: 'economy', label: 'Economy' }, { key: 'bank', label: 'Central bank' }, { key: 'debt', label: 'Debt sales' }, { key: 'results', label: 'Results' }, { key: 'closed', label: 'Market closed' }]
 const event = (date: string, lane: string, title: string, more: Partial<LaneEvent> = {}): LaneEvent => ({ key: `${date}-${lane}-${title}`, date, lane, title, ...more })
-const macro = pageHref('macro', 'us-inflation')
 export const EVENTS: LaneEvent[] = [
   event('2026-11-24', 'economy', 'Output, third quarter', { facts: [{ label: 'Published', value: '0.6%' }, { label: 'Expected', value: '0.5%' }] }),
   event('2026-11-26', 'closed', 'Thanksgiving'),
   event('2026-12-04', 'economy', 'Jobs', { major: true, facts: [{ label: 'Published', value: '118,000' }, { label: 'Expected', value: '130,000' }] }),
-  event('2026-12-09', 'bank', 'Rate decision', { major: true, facts: [{ label: 'Decided', value: 'Held, 3.25% to 3.50%' }], source: 'Federal Reserve' }),
-  event('2026-12-10', 'economy', 'Inflation', { major: true, href: macro, facts: [{ label: 'Published', value: '2.7%' }, { label: 'Expected', value: '2.8%' }], source: 'Bureau of Labor Statistics' }),
+  event('2026-12-09', 'bank', 'Rate decision', { major: true, href: pageHref('central-bank', 'federal-reserve'), facts: [{ label: 'Decided', value: 'Held, 3.25% to 3.50%' }], source: 'Federal Reserve' }),
+  event('2026-12-10', 'economy', 'Inflation', { major: true, facts: [{ label: 'Published', value: '2.7%' }, { label: 'Expected', value: '2.8%' }], source: 'Bureau of Labor Statistics' }),
   event('2026-12-10', 'debt', '30-year bonds, $22B'),
   event('2026-12-16', 'economy', 'Retail sales', { facts: [{ label: 'Published', value: '0.3%' }, { label: 'Expected', value: '0.2%' }] }),
   event('2026-12-23', 'economy', 'Household spending', { facts: [{ label: 'Before', value: '0.4%' }, { label: 'Expected', value: '0.3%' }] }),
@@ -306,19 +283,19 @@ export const EVENTS: LaneEvent[] = [
   event('2027-01-08', 'economy', 'Jobs', { major: true, facts: [{ label: 'Before', value: '118,000' }, { label: 'Expected', value: '125,000' }] }),
   event('2027-01-12', 'debt', '10-year notes, $39B'),
   event('2027-01-13', 'debt', '30-year bonds, $22B'),
-  event('2027-01-14', 'economy', 'Inflation', { major: true, href: macro, facts: [{ label: 'Before', value: '2.7%' }, { label: 'Expected', value: '2.7%' }], source: 'Bureau of Labor Statistics' }),
+  event('2027-01-14', 'economy', 'Inflation', { major: true, facts: [{ label: 'Before', value: '2.7%' }, { label: 'Expected', value: '2.7%' }], source: 'Bureau of Labor Statistics' }),
   event('2027-01-14', 'results', 'Qa Harbour Bank'),
   event('2027-01-14', 'results', 'Qa Atlantic Bank'),
   event('2027-01-15', 'economy', 'Retail sales'),
   event('2027-01-18', 'closed', 'Martin Luther King Day'),
   event('2027-01-21', 'results', 'Qa Northern Oil plc'),
   event('2027-01-26', 'results', 'Qa Micro Devices'),
-  event('2027-01-27', 'bank', 'Rate decision', { major: true, facts: [{ label: 'Now', value: '3.25% to 3.50%' }], source: 'Federal Reserve' }),
+  event('2027-01-27', 'bank', 'Rate decision', { major: true, href: pageHref('central-bank', 'federal-reserve'), facts: [{ label: 'Now', value: '3.25% to 3.50%' }], source: 'Federal Reserve' }),
   event('2027-01-28', 'economy', 'Output, fourth quarter', { major: true, facts: [{ label: 'Before', value: '0.6%' }] }),
   event('2027-01-28', 'results', 'Qa Cloud Systems'),
   event('2027-01-28', 'results', 'Qa Handset Company'),
   event('2027-02-05', 'economy', 'Jobs', { major: true }),
-  event('2027-02-10', 'economy', 'Inflation', { major: true, href: macro }),
+  event('2027-02-10', 'economy', 'Inflation', { major: true }),
   event('2027-02-10', 'debt', '10-year notes, $42B'),
   event('2027-02-15', 'closed', 'Presidents Day'),
 ]

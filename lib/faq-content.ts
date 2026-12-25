@@ -13,9 +13,10 @@
  *
  * The copy is transcribed from the accepted Snapshot
  * `snap-sha256-673f5b68ff27616df80d2c37b23794437fd1f91c1b31ddc5c04d43b8d281b38a`
- * (§6.1), not from the mutable Notion page. Two rules the Snapshot fixes, and
- * which `tests/faq-content.test.ts` enforces so future copy cannot quietly undo
- * them:
+ * (§6.1), not from the mutable Notion page. The answers about the rankings, paid
+ * plans and export follow `components/plans/words.ts`. Two rules the Snapshot
+ * fixes, and which `tests/faq-content.test.ts` enforces so future copy cannot
+ * quietly undo them:
  *
  *  - No answer may present the screener or market-wide signal monitoring as an
  *    available surface while `app/(app)/screener/page.tsx` is `noindex`.
@@ -138,11 +139,11 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
         slug: 'top-picks',
         question: 'What are the rankings?',
         answer:
-          'The tracked universe ranked three ways: long term, income, and short term. Each ranking is the same for every reader and orders companies against each other on published criteria; it is not a recommendation for you personally. Where any single company stands is free on its page, and one ranking a week is open to everyone; the full current order will be part of a paid plan.',
+          'The tracked universe ranked three ways: long term, income, and short term. Each ranking is the same for every reader and orders companies against each other on published criteria; it is not a recommendation for you personally. Where any single company stands is free on its page, and one ranking a week is open to everyone. The top 25 of each ranking is part of Pro, which is not on sale yet.',
       },
       {
         slug: 'correlations-atlas',
-        question: 'What is the correlations atlas?',
+        question: 'What is the Correlation map?',
         answer:
           'A map of which names move together, and where one sector actually ends. You reach it from Markets.',
       },
@@ -179,14 +180,15 @@ export const FAQ_GROUPS: readonly FaqGroup[] = [
       {
         slug: 'paid-plan',
         question: 'What do I get with a paid plan?',
-        answer: 'Paid tiers are still being prepared. Free is the current tier, and the plans shown on',
-        link: { href: '/pricing', label: 'pricing', suffix: 'are planned direction, not current entitlements.' },
+        answer:
+          'Pro and Premium are not on sale yet. Pro opens all years of company statements, 52 weeks of the Correlation map and its tools, the top 25 in each of three rankings, and CSV files. Premium is for the Model Lab, which tests ideas on past prices and is not open yet. Until it opens, Premium opens the same as Pro. The prices and the full comparison are on the',
+        link: { href: '/pricing', label: 'Plans', suffix: 'page.' },
       },
       {
         slug: 'export-data',
         question: 'Can I export data?',
         answer:
-          "CSV export of a company's prices and accounts is reserved for the Pro plan. Because paid tiers are not yet available to buy, this is not something a new account can use today.",
+          'CSV files are part of Pro, which is not on sale yet. One file holds a year of daily prices, or one statement, for one company.',
       },
       {
         slug: 'manage-plan',

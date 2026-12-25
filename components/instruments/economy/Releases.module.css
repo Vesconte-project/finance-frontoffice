@@ -1,0 +1,164 @@
+/* What an indicator published, a row for each month. */
+.releases {
+  container: releases / inline-size;
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  padding: 0.625rem 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+/* A month is read whole, whatever its figures say of themselves. */
+.table tbody th {
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 0.625rem 0 0.625rem 0.75rem;
+  text-align: right;
+  vertical-align: top;
+}
+
+.table thead th {
+  padding-block: 0 0.5rem;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+.table thead th + th {
+  padding-left: 0.75rem;
+  text-align: right;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--line-soft);
+}
+
+.table strong {
+  font-weight: 500;
+}
+
+/* The words of a column, and the day of a figure: under it where the list is narrow. */
+.table small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.figure {
+  display: grid;
+  justify-items: end;
+  gap: 0.125rem;
+}
+
+/* With room, a month is one line: the figures stand under each other at its end, each with its day before it. */
+@container releases (width >= 26rem) {
+  .figure {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    gap: 0.625rem;
+  }
+}
+
+.when {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.when span {
+  color: var(--text-body);
+  font-family: var(--font-sans, inherit);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.facts {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.facts dt,
+.facts small {
+  color: var(--text-small);
+}
+
+.facts small {
+  font-size: 0.75rem;
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text);
+  text-align: right;
+}
+
+.link {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+@media (max-width: 767.98px) {
+  .link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+/* Who published the figures, once, at the foot of a tab. */
+.source {
+  margin: 0;
+  padding-block: 1rem 0.5rem;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.source span {
+  display: block;
+}

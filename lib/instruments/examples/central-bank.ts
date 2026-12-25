@@ -208,8 +208,8 @@ const FED_STUDY: StudyView = (() => {
     series, unit: RATE, ranges, usualLabel: 'Usual range, 20 years',
     marks: HAPPENED.map(([date, label]) => ({ key: date, date, label })), next: { label: 'Minutes', date: '2026-12-30' },
     measures: [
-      { key: 'inflation', label: 'Inflation', name: 'US consumer prices over 12 months', href: pageHref('macro', 'us-inflation'), unit: PERCENT, points: INFLATION_12M, ...standing(INFLATION_12M) },
-      { key: 'unemployment', label: 'Unemployment', name: 'US unemployment', href: pageHref('macro', 'us-unemployment'), unit: PERCENT, points: UNEMPLOYMENT, ...standing(UNEMPLOYMENT) },
+      { key: 'inflation', label: 'Inflation', name: 'US consumer prices over 12 months', unit: PERCENT, points: INFLATION_12M, ...standing(INFLATION_12M) },
+      { key: 'unemployment', label: 'Unemployment', name: 'US unemployment', unit: PERCENT, points: UNEMPLOYMENT, ...standing(UNEMPLOYMENT) },
       { key: 'expected', label: 'Expected rate', name: 'Policy rate the market expects in 12 months', href: pageHref('central-bank', 'federal-reserve', 'path'), unit: RATE, points: EXPECTED_YEAR, ...standing(EXPECTED_YEAR) },
       { key: 'tenYear', label: '10-year yield', name: 'US 10-year government bond yield', href: pageHref('yields', 'united-states'), unit: RATE, points: TEN_DAYS, ...standing(TEN_DAYS) },
       { key: 'real', label: 'Real rate', name: 'Policy rate less inflation', unit: RATE, points: real, ...standing(real) },

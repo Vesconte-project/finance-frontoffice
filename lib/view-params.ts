@@ -14,6 +14,8 @@ export type ViewChoice = {
   options: readonly { value: string; label: string }[]
   /** Not written in the address. */
   defaultValue?: string
+  /** A day of the address holds too when it is not among the options, which may not have come. Whoever has the figures says whether it is kept. */
+  days?: true
 }
 
 /** The reader's currency: the same `?currency=` choice as on a company page. */
@@ -72,8 +74,10 @@ export const viewOptions = (choice: ViewChoice): { key: string; label: string }[
 
 export const viewDefault = (choice: ViewChoice): string => choice.defaultValue ?? choice.options[0]?.value ?? ''
 
+const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.startsWith(text) === true
+
 /** What the reader chose. An address that names no option of this choice reads as the default. */
 export function viewValue(choice: ViewChoice, raw: string | readonly string[] | null | undefined): string {
   const asked = typeof raw === 'string' ? raw : raw?.[0]
-  return choice.options.some((option) => option.value === asked) ? asked! : viewDefault(choice)
+  return asked && (choice.options.some((option) => option.value === asked) || (choice.days && isDay(asked))) ? asked : viewDefault(choice)
 }

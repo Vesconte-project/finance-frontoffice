@@ -1,12 +1,14 @@
-import { cache, type ReactNode } from 'react'
+import { cache, Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
+import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
+import LeaveWithout from '@/components/instruments/LeaveWithout'
 import { instrumentHref, type PageKind } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
 import { companyTitle, tickerFromParam } from '@/lib/page-title'
-import { heldIn, VIEW_PARAMS } from '@/lib/view-params'
+import { carryViewParams, heldIn, VIEW_PARAMS } from '@/lib/view-params'
 
 /**
  * The route files of an instrument page, for every kind. The files of a kind under `app/` only name
@@ -38,11 +40,21 @@ function tabOf(content: InstrumentContent, key?: string) {
 export async function InstrumentTab({ kind, slug, content, tab, searchParams }: { kind: PageKind; slug: string; content: InstrumentContent; tab?: string; searchParams: Asked }) {
   const found = tabOf(content, tab)
   if (!found) notFound()
-  if (!found.drawn || await content.unsure?.[found.drawn.key] === false) redirect(instrumentHref(kind, slug))
   const asked = await searchParams
-  const held = heldIn(content.choices ?? {}, { get: (name) => (typeof asked[name] === 'string' ? asked[name] : null) })
+  // The first of two, as the browser reads them.
+  const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null })
+  const page = carryViewParams(instrumentHref(kind, slug), held), has = found.drawn && content.unsure?.[found.drawn.key]
+  if (!found.drawn) redirect(page)
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
-  return <>{found.drawn.draw(view)}</>
+  const drawn = found.drawn.draw(view)
+  if (!has) return <>{drawn}</>
+  // Whether the page has the tab is an answer of today: a past day does not wait for it.
+  return <>{held.get('known') !== null ? drawn : <Suspense fallback={<InstrumentLoading />}><Once has={has}>{drawn}</Once></Suspense>}<LeaveWithout has={has} to={page} /></>
+}
+
+/** A tab, once the answer is that the page has it. */
+async function Once({ has, children }: { has: Promise<boolean>; children: ReactNode }) {
+  return await has ? <>{children}</> : null
 }
 
 /** `app/(app)/<place>/[slug]/layout.tsx` */

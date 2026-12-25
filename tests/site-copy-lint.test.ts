@@ -157,6 +157,14 @@ test('the lint covers every page and component, and the catalog stays clean', ()
   assert.deepEqual(findings.filter((finding) => finding.file.includes('/qa/states/') || finding.file === 'components/ui/PromptPanel.tsx'), [])
 })
 
+test('the words of the plans page keep the same rules as a page', () => {
+  // The status is a fact in the comparison, beside its rows. It takes no content's place, so it is no state of the catalog.
+  assert.deepEqual(
+    lintSite(['components/plans/words.ts']).map(({ rule, text }) => `${rule}: ${text}`),
+    ['state-outside-catalog: Not open yet'],
+  )
+})
+
 test('the Model Lab error prompt draws a PromptPanel from the catalog, one entry per error code and surface', () => {
   // Problem.tsx is imported by every Model Lab page; it may stay off the legacy list only while it does this.
   const source = readRepoFile('components/model-lab/Problem.tsx')
@@ -283,7 +291,7 @@ test('placeholders are filled, and a missing value throws instead of printing a 
   assert.equal(stateCopy('picks.pro-only', { list: 'Income' }).offer, undefined)
   assert.throws(() => stateCopy('research.failed'), /\{ticker\}/)
   for (const [id] of entries) {
-    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income', sector: 'Energy', name: 'RSI', wait: 'in about 3 hours' })
+    const copy = stateCopy(id, { ticker: 'AAPL', count: 3, list: 'Income', sector: 'Energy', name: 'RSI', wait: 'in about 3 hours', day: 'Jan 1, 2020' })
     for (const text of [copy.title, copy.description ?? '', copy.offer?.title ?? '']) assert.doesNotMatch(text, /[{}]/, id)
   }
 })

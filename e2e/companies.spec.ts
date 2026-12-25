@@ -240,6 +240,19 @@ test('a refresh keeps the work; Save, Open saved, Clear and Undo do what they sa
   expect(await visit.evaluate(() => window.localStorage.getItem('vesconte:companies-saved'))).toBeNull()
 })
 
+/** From the next load on, a page has not loaded until this is let go. */
+async function holdLoad(page: Page): Promise<() => void> {
+  const image = Promise.withResolvers<void>()
+  await page.route('**/late.png', async (route) => {
+    await image.promise
+    await route.abort()
+  })
+  await page.addInitScript(() => {
+    new Image().src = '/late.png'
+  })
+  return image.resolve
+}
+
 for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const) {
   test(`on a ${device} a refresh and Back find the place in the list and the number just typed`, async ({ page }) => {
     // The page is opened four times.
@@ -264,17 +277,10 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     await row.getByRole('button').click()
     const stood = await settled()
     // The browser scrolls a page back by itself too, and tries last when everything has loaded: here, after the list is back.
-    const image = Promise.withResolvers<void>()
-    await page.route('**/late.png', async (route) => {
-      await image.promise
-      await route.abort()
-    })
-    await page.addInitScript(() => {
-      new Image().src = '/late.png'
-    })
+    const letGo = await holdLoad(page)
     await page.reload({ waitUntil: 'commit' })
     await settled()
-    image.resolve()
+    letGo()
     await page.waitForLoadState()
     expect(Math.abs((await settled()) - stood), 'after a refresh').toBeLessThanOrEqual(2)
 
@@ -304,6 +310,133 @@ for (const [device, viewport] of [['computer', DESK], ['phone', PHONE]] as const
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 }
+
+/** Where `goDownTheList` ends: some pixels off 9000, as the rows take their real height when they come on screen. */
+const FAR_DOWN = 8500
+
+/** Far down the list, once the page stays there: the last choice still brings its controls into view for a moment. */
+async function goDownTheList(page: Page): Promise<void> {
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, 9000))
+    await page.waitForTimeout(250)
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(FAR_DOWN)
+  }).toPass({ timeout: 10_000 })
+}
+
+test('a refresh cut short costs neither the list nor the pages opened after it their place', async ({ page }) => {
+  // The list is opened nine times.
+  test.slow()
+  const place = () => page.evaluate(() => window.scrollY)
+  // Again if a page that has just opened still goes to its top.
+  const goTo = (top: number) => expect(async () => {
+    await page.evaluate((to) => window.scrollTo(0, to), top)
+    await page.waitForTimeout(100)
+    expect(await place()).toBe(top)
+  }).toPass({ timeout: 10_000 })
+  const refresh = async () => {
+    await page.reload({ waitUntil: 'commit' })
+    await expect(rows(page).first()).toBeAttached()
+    await expect.poll(place).toBeGreaterThan(FAR_DOWN)
+    // The page holds its place for its first frames.
+    await page.waitForTimeout(300)
+  }
+  /** By a link of the foot of the page, without going there. */
+  const follow = async (name: string, path = `/${name.toLowerCase()}`) => {
+    await page.locator('footer').getByRole('link', { name, exact: true }).dispatchEvent('click')
+    await expect(page).toHaveURL(path)
+  }
+  const backFindsThePlace = async () => {
+    await follow('FAQ')
+    await goTo(500)
+    await follow('Plans', '/pricing')
+    await page.goBack()
+    await expect.poll(place).toBe(500)
+    await page.goBack()
+    await expect.poll(place).toBeGreaterThan(FAR_DOWN)
+  }
+  await open(page, { still: false })
+  await goDownTheList(page)
+
+  await test.step('by another refresh', async () => {
+    const letGo = await holdLoad(page)
+    await refresh()
+    await refresh()
+    letGo()
+    await page.waitForLoadState()
+    // At each new size of the window ScrollTrigger sets again what it found when the page opened, a moment later.
+    await page.setViewportSize({ ...DESK, height: 900 })
+    await page.waitForTimeout(500)
+    await backFindsThePlace()
+  })
+  await test.step('by a page opened from it', async () => {
+    const letGo = await holdLoad(page)
+    await refresh()
+    await follow('FAQ')
+    letGo()
+    await page.waitForLoadState()
+    await page.goBack()
+    await expect.poll(place).toBeGreaterThan(FAR_DOWN)
+    await backFindsThePlace()
+  })
+  await test.step('by a page opened from its top', async () => {
+    const letGo = await holdLoad(page)
+    await refresh()
+    await goTo(0)
+    await follow('FAQ')
+    letGo()
+    await page.waitForLoadState()
+    await goTo(500)
+    await page.goBack()
+    await expect(rows(page).first()).toBeAttached()
+    await expect.poll(place).toBe(0)
+  })
+})
+
+test('a refresh at the top leaves the reader where they go before the list is there', async ({ page }) => {
+  const place = () => page.evaluate(() => window.scrollY)
+  await open(page, { still: false, viewport: PHONE })
+  const list = Promise.withResolvers<void>()
+  await page.route('**/api/companies/figures', async (route) => {
+    await list.promise
+    await route.continue()
+  })
+  await page.reload()
+  await expect(rows(page)).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, 150))
+  await expect.poll(place).toBe(150)
+  list.resolve()
+  await expect(rows(page).first()).toBeAttached()
+  // The page holds its place for its first frames.
+  await page.waitForTimeout(300)
+  expect(await place()).toBe(150)
+})
+
+test('a refresh cut short on a phone, where no company is on screen, opens there again', async ({ page }) => {
+  // The list is opened three times.
+  test.slow()
+  const place = () => page.evaluate(() => window.scrollY)
+  await open(page, { still: false, viewport: PHONE })
+  // Five figures without a direction: their controls fill the first screen.
+  for (const name of ['P/E', 'Dividend yield', 'Net margin', 'Revenue growth', 'Market cap']) await figure(page, name).click()
+  await goDownTheList(page)
+  const letGo = await holdLoad(page)
+  const refresh = async () => {
+    await page.reload({ waitUntil: 'commit' })
+    await expect(rows(page).first()).toBeAttached()
+    await page.waitForTimeout(300)
+  }
+  await refresh()
+  await expect.poll(place).toBeGreaterThan(FAR_DOWN)
+  await page.evaluate(() => window.scrollTo(0, 200))
+  await expect.poll(place).toBe(200)
+  await expect(rows(page).first()).not.toBeInViewport()
+  await refresh()
+  expect(await place()).toBe(200)
+  letGo()
+  await page.waitForLoadState()
+  await page.waitForTimeout(300)
+  expect(await place()).toBe(200)
+})
 
 test('"Saved" is said of the ranking this browser has saved, also when another tab changes it', async ({ page }) => {
   // Two tabs, each opened twice.

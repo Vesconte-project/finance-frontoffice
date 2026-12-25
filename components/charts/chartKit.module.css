@@ -190,13 +190,6 @@
   background: var(--text-muted);
 }
 
-.swatch[data-look='tick'] {
-  width: 2px;
-  height: 14px;
-  border: 0;
-  background: var(--text);
-}
-
 .swatch[data-look='dot'] {
   background: var(--text-muted);
 }
