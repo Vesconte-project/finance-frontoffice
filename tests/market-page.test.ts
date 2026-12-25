@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { readCoinBeside } from '../lib/instruments/beside-reader'
+import { readCoinBeside, readCommodityBeside } from '../lib/instruments/beside-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -11,6 +12,8 @@ import { withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { viewDefault, viewValue } from '../lib/view-params'
 // The answers of the stub backend.
 const { instrumentMarketsFixture, instrumentMarketsRows, levelOn } = require('../../e2e/fixtures/instrument-markets.mjs') as { instrumentMarketsFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentMarketsRows: () => Json[]; levelOn: (id: string, line: string, date: string, money?: string) => number } // eslint-disable-line @typescript-eslint/no-require-imports
+
+const { instrumentCommoditiesFixture } = require('../../e2e/fixtures/instrument-commodities.mjs') as { instrumentCommoditiesFixture: (path: string) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports -- a plain module of the stub
 
 /* Indexes, coins and company credit on a backend's answers: how they are read, which address has a page, what each failure becomes. */
 
@@ -265,6 +268,33 @@ test('a coin without a portfolio says why, and only its own youth is said of the
   const { links, portfolio } = besides(BIT, 'KRW')!
   assert.deepEqual([links.found, links.missing, portfolio.mixes, portfolio.why], [null, 'no_rate', null, 'no_rate'])
   assert.equal(besides(BIT, 'USD', (answer) => { answer.missing = 'no_source' }), null)
+})
+
+/** Real answers of the backend, each under what was asked, with most of their points left out. */
+const RECORDED = JSON.parse(readFileSync('e2e/fixtures/calculated-answers.json', 'utf8')) as Record<string, Json>
+const recorded = (path: string): Json => structuredClone(RECORDED[path])
+test('real answers of the backend are read', () => {
+  const coin = readCoinBeside(recorded('crypto:bitcoin/exposure?currency=EUR'), 'crypto:bitcoin', 'EUR')!, young = readCoinBeside(recorded('crypto:sui/exposure?currency=USD'), 'crypto:sui', 'USD')!
+  assert.deepEqual([coin.links.found!.factors.length, coin.portfolio.mixes!.starts.map(({ year }) => year)], [5, [2022, 2023]])
+  assert.deepEqual([young.links.found!.factors.length, young.portfolio.why], [5, 'few_years'])
+  const linked = (id: string) => readCommodityBeside(recorded(`${id}/exposure`), id).currencies!.windows.map(({ currencies }) => currencies.length)
+  assert.deepEqual([linked('commodity:crude-oil'), linked('commodity:natural-gas')], [[0, 6], [0, 0]])
+  assert.equal(readCommodityBeside(recorded('commodity:crude-oil/exposure'), 'commodity:crude-oil').quarters!.beside.length, 2)
+  assert.deepEqual(readDailyMoves(recorded(Object.keys(RECORDED).find((path) => path.startsWith('values'))!), 'crypto:bitcoin').rows.map(({ key }) => key), ['crypto:bitcoin', 'index:sp-500', 'crypto:sui'])
+})
+
+/** What an answer is made of: its fields, the kind of each, and every code that is no name of its own. */
+const CODES = new Set(['kind', 'missing', 'noPortfolio', 'reset', 'without', 'key', 'provider', 'figure', 'figures', 'ours', 'basis', 'every'])
+const madeOf = (value: Json, at = '', code = false): string[] => (Array.isArray(value) ? value.flatMap((one) => madeOf(one, `${at}[]`, code)) : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, one]) => madeOf(one, `${at}.${key}`, CODES.has(key))) : [code ? `${at}=${value}` : `${at}: ${value === null ? 'null' : typeof value}`])
+test('the invented answers are made of what the real ones are', () => {
+  const real = (start: string) => new Set(Object.keys(RECORDED).filter((path) => path.startsWith(start)).flatMap((path) => madeOf(RECORDED[path])))
+  const coins = [...[BIT, 'crypto:qa-young'].map((id) => sent(`${id}/exposure`)), sent(`${BIT}/exposure`, 'currency=EUR')], goods = ['commodity:qa-oil', 'commodity:qa-coal'].map((id) => structuredClone(instrumentCommoditiesFixture(`/v1/instruments/${id}/exposure`)!.body))
+  for (const [start, invented] of [['crypto', coins], ['commodity', goods], ['values', [usual([BIT, PRICES, 'crypto:qa-young'])]]] as const) {
+    const known = real(start)
+    assert.ok(known.size > 10, start)
+    // The contract lets a price have no inflation beside it, and none of the real ones is so.
+    assert.deepEqual([...new Set(invented.flatMap((answer) => madeOf(answer)))].filter((part) => !known.has(part) && part !== '.quarters.inflation: null'), [], start)
+  }
 })
 
 test('ties and portfolios that are not what the page says of them are refused', () => {
