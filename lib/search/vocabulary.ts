@@ -85,7 +85,7 @@ export const TOPICS: Readonly<Record<string, Topic>> = {
   economy: { words: ['inflation', 'inflacao', 'economy', 'economia', 'gdp', 'pib', 'unemployment', 'desemprego', 'growth', 'cpi', 'jobs'], tabs: { country: 'economy', commodity: 'economy' } },
   rates: { words: ['rates', 'rate', 'juros', 'interest'], tabs: { country: 'rates-currency', currency: 'rates', 'central-bank': 'path' } },
   trade: { words: ['debt', 'divida', 'deficit', 'trade', 'exports', 'imports', 'exportacoes', 'importacoes'], tabs: { country: 'debt-trade' } },
-  companies: { words: ['companies', 'stocks', 'empresas', 'acoes', 'shares', 'equities', 'exporters', 'producers', 'miners'], tabs: { country: 'companies', currency: 'companies', commodity: 'companies', crypto: 'funds-companies', yields: 'stocks', credit: 'companies' } },
+  companies: { words: ['companies', 'stocks', 'empresas', 'acoes', 'shares', 'equities', 'exporters', 'producers', 'miners'], tabs: { country: 'companies', commodity: 'companies', crypto: 'funds-companies', yields: 'stocks', credit: 'companies' } },
   supply: { words: ['supply', 'demand', 'production', 'inventories', 'producao', 'oferta', 'procura'], tabs: { commodity: 'supply-demand', crypto: 'supply-use', yields: 'supply' } },
   futures: { words: ['futures', 'futuros'], tabs: { commodity: 'futures', crypto: 'market', index: 'funds' } },
   forecast: { words: ['forecast', 'forecasts', 'consensus', 'expected', 'expectations', 'previsao', 'previsoes'], tabs: { macro: 'expected', 'central-bank': 'path' } },

@@ -72,12 +72,14 @@ export function carryViewParams(href: string, from: { get(name: string): string 
 /** The options of a choice for a control inside a block, where a tab offers it there and not in the band. */
 export const viewOptions = (choice: ViewChoice): { key: string; label: string }[] => choice.options.map(({ value, label }) => ({ key: value, label }))
 
-export const viewDefault = (choice: ViewChoice): string => choice.defaultValue ?? choice.options[0]?.value ?? ''
+export const viewDefault = (choice: PageView): string => choice.param === 'currency' ? choice.own : choice.defaultValue ?? choice.options[0]?.value ?? ''
 
 const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.startsWith(text) === true
 
-/** What the reader chose. An address that names no option of this choice reads as the default. */
-export function viewValue(choice: ViewChoice, raw: string | readonly string[] | null | undefined): string {
+const CODE = /^[A-Z]{3}$/
+/** What the reader chose: an option, or the code of a currency the page takes. An address that names no option of this choice reads as the default. */
+export function viewValue(choice: PageView, raw: string | readonly string[] | null | undefined): string {
   const asked = typeof raw === 'string' ? raw : raw?.[0]
+  if (choice.param === 'currency') return asked && CODE.test(asked) && (!choice.codes || choice.codes.includes(asked)) ? asked : choice.own
   return asked && (choice.options.some((option) => option.value === asked) || (choice.days && isDay(asked))) ? asked : viewDefault(choice)
 }

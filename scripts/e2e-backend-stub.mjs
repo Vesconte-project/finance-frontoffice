@@ -26,6 +26,7 @@ import {
 import { instrumentIndicatorFixture, instrumentIndicatorRows } from '../e2e/fixtures/instrument-indicators.mjs'
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
 import { instrumentRatesFixture, instrumentRatesRows } from '../e2e/fixtures/instrument-rates.mjs'
+import { instrumentCurrenciesFixture, instrumentCurrenciesRows } from '../e2e/fixtures/instrument-currencies.mjs'
 import { instrumentListedRows } from '../e2e/fixtures/instrument-listed.mjs'
 import { instrumentFundFixture, instrumentFundRows } from '../e2e/fixtures/instrument-funds.mjs'
 import {
@@ -379,12 +380,12 @@ const server = createServer((request, response) => {
   // keeps the browser console clean without weakening any assertion.
   if (path === '/v1/instruments/index') {
     const index = instrumentIndexFixture()
-    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows(), ...instrumentRatesRows(), ...instrumentCountriesRows(), ...instrumentListedRows()] })
+    send(response, 200, { ...index, items: [...index.items, ...[...PERSONAL_TICKERS, ...PERSONAL_MORE_TICKERS, ...PERSONAL_WATCHED_TICKERS, LATE_TICKER].map(({ symbol, name }) => ({ id: symbol, kind: 'company', name, exchange: 'FIXTURE', hasSignals: false })), ...instrumentFundRows(), ...instrumentIndicatorRows(), ...instrumentRatesRows(), ...instrumentCountriesRows(), ...instrumentCurrenciesRows(), ...instrumentListedRows()] })
     return
   }
 
-  // Invented funds, indicators, rates and countries, whole (e2e/fixtures/instrument-*.mjs).
-  const invented = instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
+  // Invented funds, indicators, rates, countries and currencies, whole (e2e/fixtures/instrument-*.mjs).
+  const invented = instrumentIndicatorFixture(path, url.searchParams) ?? instrumentCountriesFixture(path, url.searchParams) ?? instrumentRatesFixture(path, url.searchParams) ?? instrumentCurrenciesFixture(path, url.searchParams) ?? instrumentFundFixture(path, url.searchParams)
   if (invented) {
     for (const [name, value] of Object.entries(invented.headers ?? {})) response.setHeader(name, value)
     setTimeout(() => send(response, invented.status, invented.body), invented.delayMs ?? 0)

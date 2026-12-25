@@ -6,6 +6,7 @@ import type { Factor, FundCost, FundHoldings, FundIncome, FundList, FundMap, Fun
 import { count, day, each, flag, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
+import { moneyWords } from './money-words'
 import type { StudyMeasure } from './study'
 import type { ChangeBasis, Connection, InstrumentChange, InstrumentIdentity } from './view'
 
@@ -157,10 +158,6 @@ const names = (type: 'region') => new Intl.DisplayNames(['en'], { type, style: '
 function countryName(code: string | null): string {
   if (!code) return NOT_KNOWN
   try { return names('region').of(code) ?? NOT_KNOWN } catch { return NOT_KNOWN }
-}
-/** "euros", "Japanese yen", as the end of "with payouts, in …". */
-function moneyWords(code: string): string {
-  try { return new Intl.NumberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'name' }).formatToParts(2).find((part) => part.type === 'currency')?.value ?? code } catch { return code }
 }
 /** What a return counts, and in what money where it is not the fund's own. */
 const basisIn = (money: string | null): ChangeBasis => (money ? `with payouts, in ${moneyWords(money)}` : 'with payouts')

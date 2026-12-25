@@ -1,6 +1,7 @@
 import 'server-only'
 import { after } from 'next/server'
 import { BackendDataError, fetchBackendJson } from '../backend'
+import { currencyCode } from './currency-code'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -67,7 +68,7 @@ export function othersOf(payload: unknown): ReadonlyMap<string, ListedInstrument
   const items = (payload as { items?: unknown } | null)?.items
   return new Map((Array.isArray(items) ? items as Record<string, unknown>[] : []).flatMap((item) => {
     const id = word(item?.id), name = word(item?.name)
-    return id?.includes(':') && id === `${item.kind}:${item.slug}` && name ? [[id, { name, code: word(item.code), line: word(item.line) }] as const] : []
+    return id?.includes(':') && id === `${item.kind}:${item.slug}` && name ? [[id, { name, code: word(item.code) ?? currencyCode(item), line: word(item.line) }] as const] : []
   }))
 }
 

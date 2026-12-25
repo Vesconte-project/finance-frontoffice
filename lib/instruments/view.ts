@@ -1,4 +1,4 @@
-import type { ViewChoice, ViewParam } from '../view-params'
+import type { PageView, ViewParam } from '../view-params'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -13,7 +13,7 @@ export type InstrumentUnit =
   | { kind: 'money'; currency: string; decimals?: number }
   /** A large amount: $1.2T. */
   | { kind: 'money-compact'; currency: string }
-  /** An exchange rate, four decimals or two from 50 up, with the currency it is quoted in: 1.0690 USD. */
+  /** An exchange rate, four decimals, two from 50 up or as many as a low one needs, with the currency it is quoted in: 1.0690 USD. */
   | { kind: 'rate'; currency?: string }
   /** One decimal, or as many as the source publishes: two for a policy rate or a yield. */
   | { kind: 'percent'; decimals?: number; /** More decimals for a value that has them: a policy rate of 4.125%. */ most?: number; /** Part of a whole, where one too small to round to a figure is still there: "<0.1%". */ part?: true }
@@ -98,7 +98,7 @@ export type InstrumentIdentity = {
    * the band has no value until it does. `value` and `change` are those of the default. `'tab'`: the tab
    * tells it with no choice to follow, when the figures came too late for the band.
    */
-  follows?: ViewChoice | 'tab'
+  follows?: PageView | 'tab'
   /** The default's figures came too late for the band: it keeps their place. Without it, no value means there is none. */
   late?: boolean
 }

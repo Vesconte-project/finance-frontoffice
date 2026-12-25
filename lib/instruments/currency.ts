@@ -1,5 +1,4 @@
 import type { DensityRow } from './charts-market'
-import type { RiverFlow, RiverNode, RiverStage } from './charts'
 import type { ColumnItem, DotRow } from './charts-rows'
 import type { ExpectedData, ScatterItem } from './charts-time'
 import type { HeadlineGap } from './headline'
@@ -63,11 +62,6 @@ export type CurrencyRates = {
   banks: readonly { key: string; name: string; path: ExpectedData }[]
   /** By maturity: this currency's yield, then the other's, from one source and date. */
   yields: Readonly<Record<string, RateView>>
-  /**
-   * What fixing the exchange rate costs (below zero) or pays, a year, by length: `today`, and one
-   * item a year beside the change of the rate it protects from. `held` is counted in `counted`.
-   */
-  protection: { held: string; counted: string; by: Readonly<Record<string, { today: number; years: readonly ColumnItem[] }>> }
   /** Policy rate and prices: `past` inflation or the survey's `expected` one. */
   afterInflation: Readonly<Record<'past' | 'expected', RateView>>
 }
@@ -91,17 +85,5 @@ export type Exposure = {
 
 /** Average change of each company's shares, less the world's, in the months in which something moved up and down. */
 export type SharesWhenMoved = { up: number; down: number; from: InstrumentDate; rows: readonly DotRow[] }
-
-export type CurrencyCompanies = {
-  moved: SharesWhenMoved
-  exposures: readonly Exposure[]
-  /** Each company's own stated effect of its own stated move, by measure and year. Never rescaled. */
-  stated: Readonly<Record<string, readonly DotRow[]>>
-  /** Growth as reported and without currency, one item a quarter, by company. */
-  growth: readonly { key: string; name: string; quarters: readonly ColumnItem[] }[]
-  sellsWhere: { stages: readonly RiverStage[]; nodes: readonly RiverNode[]; flows: readonly RiverFlow[] }
-  /** Share of each fund's weight in this currency, by where the fund is listed. */
-  funds: Readonly<Record<string, readonly RankedRow[]>>
-}
 
 export type { SeriesPoint }

@@ -20,6 +20,9 @@ function compact(value: number, currency: string): string {
   return withCurrency(new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: digits, useGrouping: true }).format(size), normalized.currency)
 }
 
+/** Four decimals, or as many as a low rate needs for four digits that count: 0.02819. */
+const rateDigits = (value: number) => (value > 0 ? Math.max(4, 3 - Math.floor(Math.log10(value))) : 4)
+
 /** The number without its sign. `short` is for an axis or the ends of a range. */
 function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
   switch (unit.kind) {
@@ -32,8 +35,7 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
     case 'money-compact':
       return compact(value, unit.currency)
     case 'rate': {
-      // Four decimals; a rate near a hundred or past it has none to spare for them.
-      const digits = value >= 50 ? 2 : 4
+      const digits = value >= 50 ? 2 : rateDigits(value)
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
@@ -71,7 +73,7 @@ export function formatAxisValue(value: number, unit: InstrumentUnit): string {
   const size = Math.abs(value)
   const upTo = (min: number, max: number) => size.toLocaleString('en-US', { minimumFractionDigits: min, maximumFractionDigits: max })
   switch (unit.kind) {
-    case 'rate': return `${sign}${size >= 100 ? upTo(0, 1) : upTo(2, 4)}`
+    case 'rate': return `${sign}${size >= 100 ? upTo(0, 1) : upTo(2, rateDigits(size))}`
     // Under one, two decimals would name a line that is not there: 0.125% is not 0.13%.
     case 'percent': return `${sign}${upTo(0, size < 1 ? 3 : 2)}%`
     case 'points':

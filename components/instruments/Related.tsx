@@ -24,7 +24,7 @@ const LISTED = 8
  *
  * Usage: `<Related label="Related countries" name="Portugal" line={lastYear} connections={countries} />`
  */
-export default function Related({ label, name, said = name, line, connections }: {
+export default function Related({ label, name, said = name, line, connections, note }: {
   /** What is around the centre: "Related countries". */
   label: string
   /** The centre: "Portugal", "Oil". */
@@ -34,6 +34,8 @@ export default function Related({ label, name, said = name, line, connections }:
   /** Its own last 12 months, drawn faint behind the line of what is being read. */
   line?: Connection['mini']
   connections: readonly Connection[]
+  /** What the wheel leaves out, and why. */
+  note?: string
 }) {
   const groups = relatedGroups(connections)
   if (!groups.length) return null
@@ -63,6 +65,7 @@ export default function Related({ label, name, said = name, line, connections }:
         />
         <p className={styles.keys}>
           {against ? <><span><i />Moves with {said}</span><span><i data-opposite="" />Moves against {said}</span><span>Nearer is stronger</span></> : <span>The nearer, the more it moves with {said}</span>}
+          {note ? <span>{note}</span> : null}
         </p>
       </ResearchChapter>
     </OrbitFocusProvider>

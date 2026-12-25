@@ -33,7 +33,7 @@ type Props<T> = {
 
 /**
  * One block that waits for its own answer, so a slow one holds back no other. Each way an answer can
- * fail is said in the site's own words, in the block's place.
+ * fail is said in the site's own words, in the block's place and with its room, so that nothing below it moves.
  *
  * Usage: `<Answered answer={related} name="Related funds" ticker="TLT" page={page}>{(data) => <Related {...data} />}</Answered>`
  */
@@ -49,14 +49,16 @@ export default function Answered<T>(props: Props<T>) {
 function Came<T>({ answer, name, ticker, page, first, limit, minHeight, around = (inside) => inside, children }: Props<T>) {
   const came = use(answer)
   if (came.state === 'ready') return children(came.data)
-  if (came.state === 'limit') return first && use(first).state === 'limit' ? null : <MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} />
+  if (came.state === 'limit') return first && use(first).state === 'limit' ? null : around(
+    <InstrumentPanel state="notice" minHeight={minHeight}><MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} /></InstrumentPanel>,
+  )
   if (came.state === 'unkept') return first && use(first).state === 'unkept' ? null : around(
-    <InstrumentPanel minHeight={minHeight}>
+    <InstrumentPanel state="notice" minHeight={minHeight}>
       <StatePrompt id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
     </InstrumentPanel>,
   )
   return around(
-    <InstrumentPanel minHeight={minHeight}>
+    <InstrumentPanel state="notice" minHeight={minHeight}>
       <StatePrompt
         {...(came.state === 'refused' ? { id: 'company.prices.failed', params: { ticker } } : { id: 'company.failed', params: { ticker: name } })}
         actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}

@@ -1,14 +1,12 @@
-import { formatInstrumentDate } from '../format'
-import type { DotRow } from '../charts-rows'
+import { formatAxisValue, formatInstrumentDate } from '../format'
 import type { DensityRow } from '../charts-market'
 import type { ExpectedLine, ScatterItem } from '../charts-time'
-import type { CurrencyCompanies, CurrencyOverview, CurrencyRates, Exposure, ForeignFund, RateView, YourReturn } from '../currency'
+import type { CurrencyOverview, CurrencyRates, ForeignFund, RateView, YourReturn } from '../currency'
 import type { StudyView } from '../study'
-import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
+import type { Connection, InstrumentIdentity, InstrumentSeries, InstrumentUnit, SeriesPoint } from '../view'
 import { bankOf, expectedOn, expectedPath, nextDecision, policyOn } from './banks'
-import { sharesWhenMoved, type Moved } from './moved'
 import { pageHref } from './open'
-import { FUND_NAMES, weightIn } from './companies'
+import { FUND_NAMES } from './companies'
 import { US, yieldToday } from './bonds'
 import { countryFigures, inflationPath } from './countries'
 import { changeOver, latest, PRICE_CHANGE, RATE_CHANGE, rangesFor, standing, STATISTIC_CHANGE, trendOver, usualMoves } from './derive'
@@ -115,13 +113,7 @@ function yieldOf(money: Money, tenor: Tenor): readonly SeriesPoint[] {
   return led
 }
 
-const yearsOf = (points: readonly SeriesPoint[], year: number) => points.filter((point) => point.date.startsWith(String(year)))
 const mean = (points: readonly SeriesPoint[]) => points.reduce((sum, point) => sum + point.value, 0) / points.length
-/** The last value before a year begins, and its last value. */
-function yearChange(points: readonly SeriesPoint[], year: number): number {
-  const before = points.filter((point) => point.date < `${year}`).at(-1)!, end = yearsOf(points, year).at(-1)!
-  return (end.value / before.value - 1) * 100
-}
 const YEARS = Array.from({ length: 12 }, (_, index) => 2015 + index)
 const yearItem = (year: number) => ({ key: String(year), label: String(year), name: year === 2026 ? `2026, to ${formatInstrumentDate(LAST_DAY)}` : String(year) })
 
@@ -185,7 +177,7 @@ function densityOf(points: readonly SeriesPoint[], key: string, label: string): 
   for (const value of values) counts[Math.min(BINS - 1, Math.floor(((value - low) / (high - low)) * BINS))] += 1
   const smooth = counts.map((_, at) => [-2, -1, 0, 1, 2].reduce((sum, by) => sum + (counts[at + by] ?? 0) * [1, 2, 3, 2, 1][by + 2], 0) / 9)
   const most = Math.max(...smooth), now = values[values.length - 1]
-  return { key, label, low, high, density: smooth.map((count) => round(count / most, 3)), below: Math.round((values.filter((value) => value < now).length / values.length) * 100) }
+  return { key, label, low, high, ends: [formatAxisValue(low, { kind: 'rate' }), formatAxisValue(high, { kind: 'rate' })], density: smooth.map((count) => round(count / most, 3)), below: Math.round((values.filter((value) => value < now).length / values.length) * 100) }
 }
 
 /* ---------- With shares ---------- */
@@ -301,22 +293,11 @@ export function euroOverview(reader: Reader): CurrencyOverview {
 /* ---------- Rates tab ---------- */
 
 export function euroRates(reader: Reader): CurrencyRates {
-  const other = otherOf(reader), own = reader === 'EUR'
+  const other = otherOf(reader)
   const lines = (tenor: Tenor): RateView => {
     const series: InstrumentSeries[] = [{ key: 'eur', label: 'EUR', points: yieldOf('EUR', tenor) }, { key: 'other', label: other, points: yieldOf(other, tenor) }]
     return { series, ranges: rangesFor(series, ['1Y', '5Y', '10Y'], RATE_CHANGE), gap: { label: `euro less ${SHORT_NAMES[other]}`, value: round(latest(series[0].points).value - latest(series[1].points).value), unit: { kind: 'points' } } }
   }
-  // What is held is in one currency and counted in another: euros counted in the reader's, or dollars counted in euros.
-  const [held, counted]: [Money, Money] = own ? [other, 'EUR'] : ['EUR', other]
-  const rate = own ? rateBetween(other, 'EUR') : euroIn(other)
-  const at = (money: Money, tenor: '1M' | '3M') => (tenor === '3M' ? latest(yieldOf(money, '3M')).value : policyOn(money, LAST_DAY)!)
-  const inYear = (money: Money, tenor: '1M' | '3M', year: number) => (tenor === '3M'
-    ? mean(yearsOf(yieldOf(money, '3M'), year))
-    : mean(months(`${year}-01`).filter((month) => month.startsWith(String(year))).map((month) => ({ date: month, value: policyOn(money, `${month}-28`)! }))))
-  const protection = (tenor: '1M' | '3M') => ({
-    today: round(at(counted, tenor) - at(held, tenor), 1),
-    years: YEARS.map((year) => ({ ...yearItem(year), values: [round(inYear(counted, tenor, year) - inYear(held, tenor, year), 1), round(yearChange(rate, year), 1)] })),
-  })
   const prices = (points: readonly SeriesPoint[], label: string): RateView => {
     const series: InstrumentSeries[] = [{ key: 'policy', label: 'ECB rate', points: policyMonths, draw: 'steps' }, { key: 'prices', label, points, unit: PERCENT }]
     // The rate is published to two decimals and prices to one: their difference has the one.
@@ -325,128 +306,9 @@ export function euroRates(reader: Reader): CurrencyRates {
   return {
     banks: [pathOf('EUR', 0), pathOf(other, MONEY.indexOf(other))],
     yields: { '3M': lines('3M'), '2Y': lines('2Y'), '10Y': lines('10Y') },
-    protection: { held, counted, by: { '1M': protection('1M'), '3M': protection('3M') } },
     afterInflation: { past: prices(homeInflation, 'Inflation'), expected: prices(homeExpected, 'Inflation expected') },
   }
 }
-
-/* ---------- Companies tab ---------- */
-
-const EURO_AREA = 'Euro area', ABROAD = 'Elsewhere'
-type Line = readonly [code: string, name: string, country: string, sector: string, revenue: number | null, cost: number | null, debt: number | null, filing: string]
-const LEDGER: readonly Line[] = [
-  ['QAE', 'Qa Energia do Tejo', 'Portugal', 'Utilities', 81, 74, 88, 'annual report, 2025'],
-  ['QAB', 'Qa Banco do Atlântico', 'Portugal', 'Banks', 72, 61, 66, 'annual report, 2025'],
-  ['QATL', 'Qa Telecom Loire', 'France', 'Telecom', 64, 70, 79, 'annual report, 2025'],
-  ['QAMR', 'Qa Motoren Rhein', 'Germany', 'Cars', 38, 57, 49, 'annual report, 2025'],
-  ['QALG', 'Qa Leather Goods', 'France', 'Shops', 24, 62, 71, 'annual report, 2025'],
-  ['QAIR', 'Qa Aircraft Iberia', 'Spain', 'Industry', 21, 54, null, 'annual report, 2025'],
-  ['QAQ', 'Qa Fifteen Years of Quarters Inc.', 'Ireland', 'Technology', 22, 31, 40, '10-K, Dec 2025'],
-  ['QANO', 'Qa Northern Oil plc', 'United Kingdom', 'Energy', 24, 18, 29, 'annual report, 2025'],
-  ['QAM', 'Qa Medical', 'Denmark', 'Health care', 24, 27, 58, 'annual report, 2025'],
-  ['QAFD', 'Qa Foods', 'Switzerland', 'Food', 27, 25, 34, 'annual report, 2025'],
-  ['QACN', 'Qa Card Network', 'United States', 'Payments', 17, null, 12, '10-K, Dec 2025'],
-  ['QASW', 'Qa Semiconductor Works', 'United States', 'Technology', 9, 6, 21, '10-K, Sep 2025'],
-  ['QAMO', 'Qa Motors', 'Japan', 'Cars', 12, 8, 5, 'annual report, Mar 2026'],
-]
-const inEuroArea = (country: string) => ['Portugal', 'France', 'Germany', 'Spain', 'Ireland'].includes(country)
-const EXPOSURES: Exposure[] = LEDGER.map(([code, name, country, sector, revenue, cost, debt, filing]) => ({
-  key: code, name, home: inEuroArea(country) ? EURO_AREA : ABROAD, sector: `${sector} · ${country}`, revenue, cost, debt, filing,
-}))
-
-/** Effect of the company's own stated move, in percent of profit or equity, for two years. */
-const STATED: readonly (readonly [code: string, move: string, filing: string, profit: readonly [number, number], equity: readonly [number, number]])[] = [
-  ['QALG', 'Euro 10% stronger', 'annual report', [-9.4, -8.1], [-3.2, -2.9]],
-  ['QAIR', 'Euro 10% stronger', 'annual report', [-7.8, -8.6], [-5.1, -5.6]],
-  ['QAMR', 'Euro 10% stronger', 'annual report', [-6.1, -5.2], [-2.4, -2]],
-  ['QAQ', 'Euro 10% stronger', '10-K', [-2.7, -2.2], [-1.1, -0.9]],
-  ['QASW', 'Euro 10% stronger', '10-K', [1.4, 1.1], [0.4, 0.4]],
-  ['QACN', 'Euro 10% stronger', '10-K', [3.6, 3.3], [1.2, 1]],
-  ['QANO', 'Euro 5% stronger', 'annual report', [0.9, 0.6], [0.3, 0.2]],
-  ['QAM', 'Euro 5% stronger', 'annual report', [1.8, 1.6], [0.7, 0.6]],
-  ['QAFD', 'Euro 5% stronger', 'annual report', [2.2, 2.4], [1.3, 1.5]],
-]
-const companyName = (code: string) => LEDGER.find((line) => line[0] === code)![1]
-function statedRows(measure: 'profit' | 'equity', year: 2025 | 2024): DotRow[] {
-  const shown = (row: (typeof STATED)[number]) => (measure === 'profit' ? row[3] : row[4])[year === 2025 ? 0 : 1]
-  // Each stated move in order: from the most harmed to the most helped, in the year shown.
-  return [...STATED].sort((a, b) => a[1].localeCompare(b[1]) || shown(a) - shown(b)).map((row) => {
-    const [code, move, filing] = row, value = shown(row)
-    return { key: code, label: companyName(code), basis: `${filing}, ${year}`, group: move, marks: [{ key: 'effect', label: move, value, look: 'measureDot' as const }], end: `${value > 0 ? '+' : '\u2212'}${Math.abs(value).toFixed(1)}%` }
-  })
-}
-
-const QUARTERS = Array.from({ length: 12 }, (_, index) => ({ year: 2023 + Math.floor((index + 3) / 4), quarter: ((index + 3) % 4) + 1 }))
-/** Growth without currency; what the currency did to it follows the euro's own quarter. */
-function growthOf(code: string, seed: number, own: readonly number[], abroad: number): CurrencyCompanies['growth'][number] {
-  const random = seeded(seed)
-  return {
-    key: code, name: companyName(code),
-    quarters: QUARTERS.map(({ year, quarter }, index) => {
-      const end = `${year}-${String(quarter * 3).padStart(2, '0')}`, before = `${year - 1}-${String(quarter * 3).padStart(2, '0')}`
-      const at = (month: string) => mean(BASKET.filter((point) => point.date.startsWith(month)))
-      const effect = -(at(end) / at(before) - 1) * 100 * abroad
-      const without = round(own[index % own.length] + (random() - 0.5) * 1.6, 1)
-      return { key: end, label: `Q${quarter} '${String(year).slice(2)}`, name: `Q${quarter} ${year}`, values: [round(without + effect, 1), without] }
-    }),
-  }
-}
-
-/** Companies that report in euros: yearly sales in billions, and where they are made. */
-const SALES: readonly (readonly [code: string, sales: number, places: Readonly<Record<string, number>>])[] = [
-  ['QAMR', 74, { euro: 38, us: 24, china: 22, other: 16 }],
-  ['QAB', 9, { euro: 72, us: 6, other: 22 }],
-  ['QATL', 41, { euro: 64, uk: 9, other: 27 }],
-  ['QALG', 62, { euro: 24, us: 26, china: 27, other: 23 }],
-  ['QAIR', 58, { euro: 21, us: 33, china: 17, other: 29 }],
-  ['QAE', 17, { euro: 81, us: 11, other: 8 }],
-  ['QAQ', 12, { euro: 22, us: 64, china: 8, other: 6 }],
-]
-const PLACES: readonly (readonly [key: string, name: string, slug: string | null])[] = [['euro', 'Euro area', null], ['us', 'United States', 'united-states'], ['uk', 'United Kingdom', 'united-kingdom'], ['china', 'China', 'china'], ['other', 'Other countries', null]]
-const allSales = SALES.reduce((sum, [, sales]) => sum + sales, 0)
-const HOMES = ['Germany', 'France', 'Spain', 'Ireland', 'Portugal']
-const homeOf = (code: string) => LEDGER.find((line) => line[0] === code)![2]
-const salesFlows = SALES.flatMap(([code, sales, places]) => Object.entries(places).map(([place, share]) => ({ path: [homeOf(code), code, place], value: Math.round(sales * share * 1e7) })))
-const through = (key: string) => round(salesFlows.reduce((sum, flow) => (flow.path.includes(key) ? sum + flow.value : sum), 0), 0)
-
-const FUNDS: readonly (readonly [code: string, name: string, listed: 'us' | 'europe', share: number, note: string])[] = [
-  ['QAEUS', 'Qa Euro Stocks ETF', 'europe', 100, 'not hedged'],
-  ['QAEUB', 'Qa Euro Government Bond ETF', 'europe', 100, 'not hedged'],
-  ['QAEZH', 'Qa Euro Area Hedged ETF', 'us', 96, 'hedged to USD'],
-  ['QAEUZ', 'Qa Euro Area ETF', 'us', 96, 'not hedged'],
-  ['QADEV', 'Qa Developed ex US ETF', 'us', 31, 'not hedged'],
-  ['QAWLD', FUND_NAMES.QAWLD, 'us', Math.round(weightIn('euro')), 'not hedged'],
-  ['QAWLH', 'Qa World Euro Hedged ETF', 'europe', Math.round(weightIn('euro')), 'hedged to EUR'],
-  ['QAGBD', 'Qa Global Bond ETF', 'us', 22, 'hedged to USD'],
-]
-const fundRows = (listed: 'all' | 'us' | 'europe'): RankedRow[] => FUNDS.filter((fund) => listed === 'all' || fund[2] === listed).sort((a, b) => b[3] - a[3])
-  .map(([code, name, , share, note]) => ({ key: code, name, value: share, basis: note }))
-
-/** Months in which the euro moved this much against its trade basket, up or down. */
-export const EURO_MOVED = 1
-/** What a stronger euro does to a company's shares follows what it earns and pays in euros. */
-const euroMoved: Moved = sharesWhenMoved('Euro', BASKET, EURO_MOVED, LEDGER.map(([code, name, , , revenue, cost, debt]) => ({
-  code, name, follows: 0.011 * ((revenue ?? 0) - 0.7 * (cost ?? 45) - 0.15 * (debt ?? 40)) - (revenue !== null && revenue < 40 && (cost ?? 0) > 50 ? 0.25 : 0),
-})))
-
-export const EURO_COMPANIES: CurrencyCompanies = {
-  moved: euroMoved,
-  exposures: EXPOSURES,
-  stated: { 'profit/2025': statedRows('profit', 2025), 'profit/2024': statedRows('profit', 2024), 'equity/2025': statedRows('equity', 2025), 'equity/2024': statedRows('equity', 2024) },
-  growth: [growthOf('QALG', 971, [9, 7, 4, 3, 2, 1, 1, 2, 4, 5, 6, 5], 0.76), growthOf('QAMR', 977, [6, 4, 2, -1, -3, -2, 1, 2, 3, 2, 3, 4], 0.62), growthOf('QAFD', 983, [6, 5, 4, 3, 3, 3, 2, 2, 3, 3, 3, 4], 0.35)],
-  sellsWhere: {
-    stages: [{ key: 'home', name: 'Home country' }, { key: 'company', name: 'Companies' }, { key: 'place', name: 'Sales region' }],
-    nodes: [
-      ...HOMES.map((home) => ({ key: home, name: home, stage: 'home', value: through(home), href: pageHref('country', home.toLowerCase()) })),
-      ...[...SALES].sort((a, b) => HOMES.indexOf(homeOf(a[0])) - HOMES.indexOf(homeOf(b[0])) || b[1] - a[1]).map(([code]) => ({ key: code, name: companyName(code), stage: 'company', value: through(code) })),
-      ...PLACES.map(([key, name, slug]) => ({ key, name, stage: 'place', value: through(key), href: slug ? pageHref('country', slug) : undefined, kind: key === 'other' ? 'rest' as const : undefined })),
-    ],
-    flows: salesFlows,
-  },
-  funds: { all: fundRows('all'), us: fundRows('us'), europe: fundRows('europe') },
-}
-/** All of them together, in euros. */
-export const EURO_SALES_TOTAL = allSales * 1e9
 
 const EURO_READERS: CurrencyView = { ...dollarChoice(READERS, 'Daily rate'), exact: true }
 export const EURO_CHOICES: TabChoices = { overview: [EURO_READERS], rates: [EURO_READERS] }

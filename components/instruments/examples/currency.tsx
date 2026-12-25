@@ -1,28 +1,23 @@
 import DensityStrips from '@/components/charts/DensityStrips'
-import DotRows from '@/components/charts/DotRows'
 import Columns from '@/components/charts/Columns'
-import River from '@/components/charts/River'
 import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
-import ChapterPair from '@/components/instruments/ChapterPair'
-import ExposureLedger from '@/components/instruments/ExposureLedger'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import BankPaths from '@/components/instruments/market/BankPaths'
 import ReturnInMoney from '@/components/instruments/market/ReturnInMoney'
-import market from '@/components/instruments/market/Market.module.css'
 import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
-import { formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import { FUND_NAMES } from '@/lib/instruments/examples/companies'
 import type { InstrumentContents, TabView } from '@/lib/instruments/page'
 import { exampleSource } from '@/components/instruments/examples/source'
-import { EURO_CHOICES, EURO_COMPANIES, EURO_IDENTITY, EURO_MOVED, PLURALS, euroOverview, euroRates, otherOf, readerOf } from '@/lib/instruments/examples/currency'
+import { EURO_CHOICES, EURO_IDENTITY, PLURALS, euroOverview, euroRates, otherOf, readerOf } from '@/lib/instruments/examples/currency'
 import styles from './FxCommodity.module.css'
 
 const PERCENT: InstrumentUnit = { kind: 'percent' }
@@ -96,7 +91,6 @@ function Overview({ view }: { view: TabView }) {
 function Rates({ view }: { view: TabView }) {
   const reader = readerOf(view.currency)
   const page = euroRates(reader), other = otherOf(reader)
-  const { held, counted, by } = page.protection
   return (
     <InstrumentPage
       lead={<BankPaths key={reader} banks={page.banks} />}
@@ -107,18 +101,6 @@ function Rates({ view }: { view: TabView }) {
           choices={[{ key: 'length', label: 'Maturity', defaultValue: '2Y', options: options(['3M', '3 months'], ['2Y', '2 years'], ['10Y', '10 years']) }]}
           views={views(Object.keys(page.yields), (length) => (
             <SeriesChart ariaLabel="Yields" headline="level" unit={YIELD} series={page.yields[length].series} ranges={page.yields[length].ranges} defaultRange="10Y" area={{ between: ['eur', 'other'], label: 'EUR pays more', crossed: `${other} pays more` }} gap={page.yields[length].gap} />
-          ))}
-        />
-      </ResearchChapter>
-      <ResearchChapter id="protection" label="Cost of protection" measure={MEASURES.dividends}>
-        <SwitchPanel
-          meta={`Holding ${held}, counting in ${counted}, estimate`}
-          choices={[{ key: 'length', label: 'Period', defaultValue: '3M', options: options(['1M', '1 month'], ['3M', '3 months']) }]}
-          views={views(Object.keys(by), (length) => (
-            <div className={styles.parts}>
-              <p className={market.said}><strong>{formatSignedInstrumentValue(by[length].today, PERCENT)}</strong> <span>{by[length].today < 0 ? 'cost' : 'gain'} a year today</span></p>
-              <Columns ariaLabel="Protection and the exchange rate by year" layout="grouped" itemName="Year" unit={PERCENT} signed series={['Protection', `${held} in ${counted}`]} items={by[length].years} height="15rem" fills history />
-            </div>
           ))}
         />
       </ResearchChapter>
@@ -136,68 +118,12 @@ function Rates({ view }: { view: TabView }) {
   )
 }
 
-function Companies() {
-  const page = EURO_COMPANIES
-  return (
-    <InstrumentPage
-      lead={(
-        <InstrumentPanel title="Revenue, costs and debt" meta="Share in EUR, as filed">
-          <ExposureLedger ariaLabel="Share of revenue, costs and debt in euros" rows={page.exposures} withDebt />
-        </InstrumentPanel>
-      )}
-      rail={(
-        <SwitchPanel
-          title="Funds by euro weight"
-          meta="Weight in EUR"
-          choices={[{ key: 'listed', label: 'Listing', options: options(['all', 'All'], ['us', 'US'], ['europe', 'Europe']) }]}
-          views={views(Object.keys(page.funds), (listed) => <RankedBars ariaLabel="Share of each fund in euros" unit={{ kind: 'percent', decimals: 0 }} max={100} rows={page.funds[listed]} />)}
-        />
-      )}
-    >
-      <ChapterPair>
-        <ResearchChapter id="stated-effect" label="Euro sensitivity" measure={MEASURES.dividends}>
-          <SwitchPanel
-            meta="Each company's own move and filing"
-            choices={[
-              { key: 'measure', label: 'Measure', options: options(['profit', 'Profit'], ['equity', 'Equity']) },
-              { key: 'year', label: 'Year', options: options(['2025', '2025'], ['2024', '2024']) },
-            ]}
-            views={views(Object.keys(page.stated), (key) => (
-              <DotRows ariaLabel={`Stated effect on ${key.split('/')[0]}`} unit={PERCENT} signed zero rowName="Company" endName="Effect" domain={[-10, 5]} rows={page.stated[key]} legend={[{ look: 'measureDot', label: `Effect on ${key.split('/')[0]}` }]} />
-            ))}
-          />
-        </ResearchChapter>
-        <ResearchChapter id="growth" label="Currency effect on sales" measure={MEASURES.revenue}>
-          <SwitchPanel
-            meta="Growth in a year, by quarter"
-            choices={[{ key: 'company', label: 'Company', listed: true, options: page.growth.map((company) => ({ key: company.key, label: company.name })) }]}
-            views={Object.fromEntries(page.growth.map((company) => [company.key, (
-              <Columns key={company.key} ariaLabel={`${company.name}: sales growth`} layout="grouped" itemName="Quarter" unit={PERCENT} signed series={['As reported', 'Without currency']} items={company.quarters} height="15rem" fills history />
-            )]))}
-          />
-        </ResearchChapter>
-      </ChapterPair>
-      <ResearchChapter id="shares-moved" label="Share price reaction" measure={MEASURES.revenue}>
-        <InstrumentPanel meta="Average month in 10 years, less world shares; euro by trade basket">
-          <DotRows ariaLabel="Shares in months the euro moved" unit={PERCENT} signed zero joined rowName="Company" rows={page.moved.rows} legend={[{ look: 'ring', label: `Euro fell ${EURO_MOVED}% or more, ${page.moved.down} months` }, { look: 'measureDot', label: `Euro rose ${EURO_MOVED}% or more, ${page.moved.up} months` }]} />
-        </InstrumentPanel>
-      </ResearchChapter>
-      <ResearchChapter id="sells-where" label="Sales by region" measure={MEASURES.cash}>
-        <InstrumentPanel meta="Sales of companies that report in EUR">
-          <River ariaLabel="Sales by home, company and place" unit={{ kind: 'money-compact', currency: 'EUR' }} stages={page.sellsWhere.stages} nodes={page.sellsWhere.nodes} flows={page.sellsWhere.flows} />
-        </InstrumentPanel>
-      </ResearchChapter>
-    </InstrumentPage>
-  )
-}
-
 const pages: InstrumentContents = {
   euro: {
     identity: EURO_IDENTITY, choices: EURO_CHOICES,
     tabs: {
       overview: (view) => <Overview view={view} />,
       rates: (view) => <Rates view={view} />,
-      companies: () => <Companies />,
     },
   },
 }
