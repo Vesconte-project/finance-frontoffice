@@ -13,9 +13,9 @@ import * as indexFund from '../lib/instruments/examples/index-fund'
 import { besideMarket, FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
 import { OPEN_PAGES } from '../lib/instruments/examples/open'
 import * as gallery from '../lib/instruments/examples/shell'
-import { EXAMPLE_ROWS } from '../lib/instruments/examples/search'
 import * as yields from '../lib/instruments/examples/yields'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
+import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 import { surfaceOf } from '../lib/surfaces'
 import { examplePages } from './fixtures/example-pages'
 import { OTHER_ROWS } from './fixtures/search-rows'
@@ -57,8 +57,8 @@ type Kind = keyof typeof OPEN_PAGES
 const BANDS = NODES.flatMap(({ page, node }) => (page !== 'gallery' && typeof node.kind === 'string' && node.kind in OPEN_PAGES && typeof node.line === 'string' ? [{ kind: node.kind, name: node.name }] : []))
 /** The instrument an address opens; a company's, a fund's or an indicator's is none, for they are real and these pages are invented. */
 function instrumentAt(href: string): { kind: Kind; slug: string; tab?: string } | null {
-  const [place, slug, tab] = new URL(href, 'https://example.com').pathname.slice(1).split('/')
-  const kind = (Object.keys(OPEN_PAGES) as Kind[]).find((key) => INSTRUMENT_KINDS[key].basePath === `/${place}`)
+  const [, place, slug, tab] = new URL(href, 'https://example.com').pathname.split('/qa/instruments').pop()!.split('/')
+  const kind = (Object.keys(OPEN_PAGES) as Kind[]).find((key) => key === place)
   return kind && slug ? { kind, slug, tab } : null
 }
 
@@ -72,10 +72,10 @@ test('a link on an example page opens a page that exists, on a tab it draws', ()
   for (const { page, node } of NODES) {
     if (typeof node.href !== 'string') continue
     linked.add(page)
-    assert.equal(surfaceOf(node.href), 'public', `${page}: ${node.href}`)
+    // An example page is only in the gallery, and links to nothing outside it.
+    assert.match(node.href, /^\/qa\/instruments\//, page)
+    assert.equal(surfaceOf(node.href), 'preview', `${page}: ${node.href}`)
     const at = instrumentAt(node.href)
-    // The pages of companies, funds and indicators are real and what is named here is invented, so its name is never a link.
-    assert.doesNotMatch(node.href, /^\/(stocks|economy)\//, page)
     if (!at) continue
     assert.ok(OPEN_PAGES[at.kind].includes(at.slug), `${page} links to ${node.href}, which does not exist`)
     const tabs = drawn[at.kind]?.pages[at.slug] ?? INSTRUMENT_KINDS[at.kind].tabs.map(({ key }) => key)
@@ -156,15 +156,15 @@ test('the search and the pages call one thing by one name', () => {
     const at = typeof node.href === 'string' ? instrumentAt(node.href) : null
     if (at && !at.tab && at.kind === node.kind) say(`${at.kind}:${at.slug}`, node.name, page)
   }
-  for (const { kind, id } of [...EXAMPLE_ROWS, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
-  for (const { id, name } of EXAMPLE_ROWS) say(id, name, 'its page')
+  for (const { kind, id } of [...WITHOUT_FIGURES, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
+  for (const { id, name } of WITHOUT_FIGURES) say(id, name, 'its page')
   // Each example page in the search, and no other, is among those read here, by the name in its band.
   for (const kind of Object.keys(OPEN_PAGES)) {
     const named = (rows: readonly { kind: string; name: unknown }[]) => [...new Set(rows.filter((row) => row.kind === kind).map(({ name }) => name))].sort()
-    assert.deepEqual(named(BANDS), named(EXAMPLE_ROWS), kind)
+    assert.deepEqual(named(BANDS), named(WITHOUT_FIGURES), kind)
   }
   const wrong: string[] = []
-  for (const row of [...EXAMPLE_ROWS, ...OTHER_ROWS]) {
+  for (const row of [...WITHOUT_FIGURES, ...OTHER_ROWS]) {
     for (const [name, page] of pageNames.get(row.id) ?? []) if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`)
   }
   assert.deepEqual(wrong, [])
@@ -271,7 +271,7 @@ test('the same day has the same date and the same forecast', () => {
   const next = new Map<string, Set<string>>(), forecast = new Map<string, Set<string>>()
   for (const { node } of NODES) {
     if (typeof node.date !== 'string' || node.date <= '2026-12-18' || node.date > '2027-02-10' || node.date.length !== 10) continue
-    const what = node.title === 'US inflation' ? node.title : typeof node.href === 'string' ? /central-banks\/federal-reserve/.exec(node.href)?.[0] : undefined
+    const what = node.title === 'US inflation' ? node.title : typeof node.href === 'string' ? /central-bank\/federal-reserve/.exec(node.href)?.[0] : undefined
     if (!what) continue
     next.set(what, (next.get(what) ?? new Set()).add(node.date))
     for (const fact of (node.facts ?? []) as { label: string; value: string }[]) forecast.set(`${what} ${fact.label}`, (forecast.get(`${what} ${fact.label}`) ?? new Set()).add(fact.value))

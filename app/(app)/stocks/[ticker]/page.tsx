@@ -7,6 +7,7 @@ import { loadStockSummaryState } from '@/lib/stock-summary-state'
 import RetryButton from '@/components/ui/RetryButton'
 import StatePrompt from '@/components/ui/StatePrompt'
 import { findInstrument, fundMetadata, InstrumentTab } from '@/components/instruments/InstrumentRoute'
+import { instrumentHref } from '@/lib/instruments/href'
 import funds from '@/components/instruments/pages/fund'
 import TrackEventOnMount from '@/components/analytics/TrackEventOnMount'
 import MarketLimit from '@/components/stocks/MarketLimit'
@@ -233,7 +234,7 @@ export default async function TickerPage({
   const resolvedParams = await params
   const ticker = resolvedParams.ticker.toUpperCase()
   const fund = await findInstrument(funds, tickerFromParam(ticker))
-  if (fund) return <InstrumentTab kind="fund" slug={ticker} content={fund} searchParams={searchParams} />
+  if (fund) return <InstrumentTab basePath={instrumentHref('fund', ticker)} content={fund} searchParams={searchParams} />
   const resolvedSearchParams = await searchParams
   const requestHeaders = await headers()
   const requestLogContext: BackendRequestLogContext = {
