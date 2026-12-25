@@ -21,7 +21,6 @@ let address = '', found = null
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/components/instruments/pages/macro-example': { default: { find: async () => null } },
   '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }) },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -56,7 +55,7 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const rowsOf = (html) => [...html.matchAll(/<tr>(.*?)<\/tr>/g)].slice(1).map((match) => textOf(match[1]).trim())
 const from = (slug, { on = null, ...other } = {}) => ({
-  name: 'Qa', page: `/economy/${slug}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
+  name: 'Qa', page: `/economy/${slug}`, here: `/economy/${slug}${on ? `?known=${on}` : ''}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
   study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), ...other,
 })
 /** The pieces of the first line: each starts with its own move. */
@@ -186,6 +185,20 @@ test('a day that is not kept is said once, with the way to today', () => {
   assert.match(textOf(draw(Releases, from('qa-prices', { study: unkept, releases: unkept }))), /No figures kept from Jan 1, 2020/)
 })
 
+test('today and an account both lead back to the tab the reader is on, the account to its day too', async () => {
+  const at = async (tab, answers) => {
+    const { type, props } = (await contentOf({ tab: true })).tabs[tab]({ known: '2026-12-01' })
+    return draw(type, { ...props, tab: true, study: answers, releases: answers })
+  }
+  const unkept = settled({ state: 'unkept', day: '2026-12-01' })
+  assert.match(await at('overview', unkept), /href="\/economy\/qa"/)
+  assert.match(await at('releases', unkept), /href="\/economy\/qa\/releases"/)
+  for (const [tab, address] of [['overview', '/economy/qa?known=2026-12-01'], ['releases', '/economy/qa/releases?known=2026-12-01']]) {
+    const html = await at(tab, LIMIT)
+    for (const way of ['sign-up', 'sign-in']) assert.ok(html.includes(`href="/${way}?redirect_url=${encodeURIComponent(address)}"`), `${tab}, ${way}`)
+  }
+})
+
 /* ---------- The page around the tabs: which day it reads, and what its band says ---------- */
 
 const { default: macro } = load('components/instruments/pages/macro.tsx')
@@ -204,6 +217,14 @@ test('a day in the address is the day that is asked for, whatever came of todayâ
       for (const not of [undefined, 'today', 'soon', '2026-13-40']) assert.deepEqual([tabs[tab]({ known: not }).props.option, tabs[tab]({ known: not }).props.study.on], ['today', null], String(not))
     }
   }
+})
+
+test('the days that come after the page are offered when they come', async () => {
+  const offered = (choices) => Object.values(choices).map(([{ options }]) => [...options.map(({ value }) => value)])
+  const { choices, later } = await contentOf({ days: Promise.resolve(['2026-12-08']) })
+  assert.deepEqual(offered(choices), [['today'], ['today']])
+  assert.deepEqual(offered(await later), [['today', '2026-12-08'], ['today', '2026-12-08']])
+  assert.equal((await contentOf({})).later, undefined)
 })
 
 test('releases that are still coming leave their tab unsure', async () => {
@@ -231,4 +252,12 @@ test('the lower pane has no figure in a month its reading lacks', () => {
   const tip = (month) => textOf(draw(MainPane, { ...at(month), view: { ...view, gaps: [] }, lines: [line], marks: [], mark: null, log: false }))
   assert.match(tip('2026-09'), /Last 3 months/)
   assert.doesNotMatch(tip('2026-10'), /Last 3 months/)
+})
+
+test('an indicator the backend does not know has no page, and one it knows is never an example', async () => {
+  found = null
+  for (const slug of ['us-inflation', 'euro-area-inflation']) assert.equal(await macro.find(slug), null, slug)
+  const { identity, example } = await contentOf()
+  assert.equal(identity.name, here.name)
+  assert.equal(example, undefined)
 })

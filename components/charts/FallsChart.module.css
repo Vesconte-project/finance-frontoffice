@@ -114,32 +114,9 @@
   transition: stroke var(--motion-fast, 120ms) linear;
 }
 
-.case[data-look='reference'] {
-  stroke-dasharray: 5 4;
-}
-
 .case[data-lit='true'] {
   stroke: var(--chapter-measure, var(--accent));
   stroke-width: 2.25;
-}
-
-/* Two groups told apart by colour too, and the middle of each over its cases. */
-.case[data-group='0'] {
-  stroke: color-mix(in srgb, var(--chapter-measure, var(--accent)) 42%, var(--surface));
-}
-
-.case[data-group='1'] {
-  stroke: color-mix(in srgb, var(--text-muted) 60%, var(--surface));
-}
-
-.case[data-middle='true'] {
-  stroke: var(--text);
-  stroke-width: 2.75;
-}
-
-.case[data-middle='true'][data-group='0'],
-.case[data-group='0'][data-lit='true'] {
-  stroke: var(--chapter-measure, var(--accent));
 }
 
 .crosshair {

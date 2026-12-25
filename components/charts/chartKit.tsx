@@ -13,7 +13,7 @@ import styles from './chartKit.module.css'
  * keyboard. The date slider and the table have files of their own.
  */
 
-export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'inkBand' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'tick' | 'measureDot' | 'box' | 'quietBox' | 'faded'
+export type MarkLook = 'measure' | 'ink' | 'quiet' | 'reference' | 'expected' | 'down' | 'band' | 'inkBand' | 'outer' | 'outline' | 'faint' | 'dot' | 'ring' | 'inkRing' | 'diamond' | 'smallDot' | 'measureDot' | 'box' | 'quietBox' | 'faded'
 
 export type ReadingRow = { key: string; label?: string; value: ReactNode; look?: MarkLook; /** Of `PartShades`, in place of a look. */ shade?: string; note?: string }
 
@@ -166,8 +166,7 @@ export function useCells({ rows, columns, exists, rest }: { rows: number; column
   const read = (event: { clientX: number; clientY: number; pointerType: string; target: EventTarget }) => {
     const root = ref.current
     if (root && event.pointerType === 'touch') {
-      // Dots lie over each other: the nearest centre wins. Cells that touch are taken where they are.
-      const direct = root.dataset.nearest === undefined ? document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-r]') : null
+      const direct = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-r]')
       if (!direct && (event.target as HTMLElement).closest('a, button')) return
       return show(direct ?? nearestMark(root, '[data-r]', event.clientX, event.clientY))
     }

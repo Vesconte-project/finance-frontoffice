@@ -183,8 +183,10 @@ test('the search lists every example page and nothing else that is invented', as
   for (const rows of [items, kept]) assert.deepEqual(rows.filter((item) => item.example).map(({ id }) => id), EXAMPLE_ROWS.map(({ id }) => id))
   // No example is a listing, so no list that works with symbols takes one.
   for (const rows of [items, kept]) assert.deepEqual(listingsOnly(rows).map(({ symbol }) => symbol), ['QAA'])
-  for (const [typed, id] of [['gold', 'commodity:gold'], ['cpi', 'macro:us-inflation'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
+  for (const [typed, id] of [['gold', 'commodity:gold'], ['treasuries', 'yields:united-states'], ['portug', 'country:portugal'], ['fed', 'central-bank:federal-reserve'], ['s&p 500', 'index:sp-500']])
     assert.equal(searchIndexItems(items, typed)[0]?.item.id, id, typed)
+  // An indicator is found once the backend lists it, and only then.
+  assert.deepEqual(items.filter(({ kind }) => kind === 'macro'), [])
 })
 
 test("the backend's own row wins over an example, and an error goes through as it came", async () => {

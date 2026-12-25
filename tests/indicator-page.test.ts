@@ -216,10 +216,18 @@ test('nobody says a page does not exist when nobody could look', () => withBacke
   await assert.rejects(findIndicator('qa-prices'))
 }))
 
-test('slow releases hold back neither the band nor the page', () => withBackend((path, search) => (path.endsWith('/releases') ? new Promise<Sent>((resolve) => { setTimeout(() => resolve(whole(path, search)), 3_200) }) : whole(path, search)), async () => {
+const slow = (end: string) => (path: string, search: URLSearchParams) => (path.endsWith(end) ? new Promise<Sent>((resolve) => { setTimeout(() => resolve(whole(path, search)), 3_200) }) : whole(path, search))
+test('slow releases hold back neither the band nor the page', () => withBackend(slow('/releases'), async () => {
   const found = await findIndicator('qa-year')
-  assert.ok(found!.study && found!.tab instanceof Promise && !found!.days.length)
+  assert.ok(found!.study && found!.tab instanceof Promise && found!.days instanceof Promise)
   assert.equal(await found!.tab, true)
+  assert.equal((await found!.days)[0], '2026-12-01')
+}))
+
+test('the past days come with figures that are too slow for the band', () => withBackend(slow('/study'), async () => {
+  const found = await findIndicator('qa-prices')
+  assert.ok(!found!.study && found!.days instanceof Promise)
+  assert.deepEqual(await found!.days, ['2026-12-08'])
 }))
 
 test('a list that does not load leaves its tab, which says so', () => withBackend((path, search) => (path.endsWith('/releases') ? { status: 500, body: {} } : whole(path, search)), async () => {

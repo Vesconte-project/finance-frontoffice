@@ -29,6 +29,17 @@ function useTabs(tabs: readonly ResearchTab[], unsure: Unsure | undefined, here:
   return useMemo(() => tabsInRow(tabs, (key) => (unsure && Object.hasOwn(unsure, key) ? has[key] : true), here), [tabs, unsure, here, has])
 }
 
+/** The choices as they are now: whole once those that come after the page are here. */
+function useWhole(choices: TabChoices, later: Promise<TabChoices> | undefined): TabChoices {
+  const [came, setCame] = useState<{ of: Promise<TabChoices>; whole: TabChoices } | null>(null)
+  useEffect(() => {
+    let left = false
+    later?.then((whole) => { if (!left) setCame({ of: later, whole }) }, () => undefined)
+    return () => { left = true }
+  }, [later])
+  return came && came.of === later ? came.whole : choices
+}
+
 /** The page's tabs, for its row and its swipe. Usage: inside `OfferedChoices`. */
 export const useShownTabs = () => useContext(ShownTabs)
 
@@ -37,8 +48,9 @@ export const useShownTabs = () => useContext(ShownTabs)
  * What was chosen is read by the band and the blocks of every tab (`useViewParams`).
  * Usage: through `InstrumentFrame`.
  */
-export default function OfferedChoices({ choices, tabs, unsure, basePath, children }: { choices: TabChoices; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; basePath: string; children: ReactNode }) {
+export default function OfferedChoices({ choices: first, later, tabs, unsure, basePath, children }: { choices: TabChoices; /** `later` of the page's content. */ later?: Promise<TabChoices>; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; basePath: string; children: ReactNode }) {
   const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useTabs(tabs, unsure, tab)
+  const choices = useWhole(first, later)
   const [said, say] = useState<TabSaid | null>(null), told = useMemo(() => ({ said, say }), [said])
   return (
     <PageChoices.Provider value={choices}>

@@ -18,7 +18,7 @@ import { EARLY, LATEST, sourcesOf, TODAY, type IndicatorReleases, type Indicator
 import { carryViewParams } from '@/lib/view-params'
 
 /** What the tabs of an indicator are drawn from, as it comes. `option` is the day the page is read on. */
-type From = { name: string; /** What its rate is called, or its own name until that is known. */ label: string; /** Its own address. */ page: string; option: string; study: Promise<Answer<IndicatorStudy>>; releases: Promise<Answer<IndicatorReleases>> }
+type From = { name: string; /** What its rate is called, or its own name until that is known. */ label: string; /** Its own address. */ page: string; /** The address the reader is at: the tab, and the day. */ here: string; option: string; study: Promise<Answer<IndicatorStudy>>; releases: Promise<Answer<IndicatorReleases>> }
 
 /** The last lines of a tab: what the band says on this day, which draws nothing here, and who published the figures. */
 const Foot = (from: Pick<From, 'option' | 'study' | 'releases'>) => <><Suspense><Said {...from} /></Suspense><Suspense><Sources {...from} /></Suspense></>
@@ -50,14 +50,14 @@ function Next({ name, page, option, study, data: { next, unit } }: From & { data
 const nowOn = (option: string) => (option === TODAY ? 'Today' : `On ${formatInstrumentDate(option)}`)
 
 export function Overview({ tab, ...from }: From & { /** Whether its releases have a tab of their own. */ tab: boolean | Promise<boolean> }) {
-  const { name, label, page, study, releases } = from
+  const { name, label, here, study, releases } = from
   return (
     <InstrumentPage foot={<Foot {...from} />} lead={(
-      <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside: ReactNode) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
+      <Answered answer={study} name={name} ticker={name} page={here} limit="instrument" minHeight="30rem" around={(inside: ReactNode) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
         {(figures) => <InstrumentHero label={figures.label} view={figures.view} level="The rate" defaultRange="10Y" />}
       </Answered>
     )}>
-      <Answered answer={releases} name="Releases" ticker={name} page={page} first={study} limit="instrument" minHeight="14rem">
+      <Answered answer={releases} name="Releases" ticker={name} page={here} first={study} limit="instrument" minHeight="14rem">
         {(data) => <Published {...from} data={data} tab={tab} />}
       </Answered>
     </InstrumentPage>
@@ -82,11 +82,11 @@ function Published({ tab, data, ...from }: From & { data: IndicatorReleases; tab
 
 /** Every release since the site follows them. */
 export function Releases(from: From) {
-  const { name, page, option, releases } = from
+  const { name, here, option, releases } = from
   return (
     <InstrumentPage
       lead={(
-        <Answered answer={releases} name="Releases" ticker={name} page={page} limit="instrument" minHeight="30rem">
+        <Answered answer={releases} name="Releases" ticker={name} page={here} limit="instrument" minHeight="30rem">
           {({ rows, unit }) => (
             <InstrumentPanel title="Releases">
               {rows.length ? <ReleaseTable rows={rows} unit={unit} now={nowOn(option)} /> : <p className={styles.none}>None of these releases was out on {formatInstrumentDate(option)}.</p>}
@@ -95,7 +95,7 @@ export function Releases(from: From) {
         </Answered>
       )}
       rail={(
-        <Answered answer={releases} name="Next release" ticker={name} page={page} first={releases} limit="instrument" around={() => null}>
+        <Answered answer={releases} name="Next release" ticker={name} page={here} first={releases} limit="instrument" around={() => null}>
           {(data) => <Next {...from} data={data} />}
         </Answered>
       )}

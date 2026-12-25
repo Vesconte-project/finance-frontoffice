@@ -19,6 +19,11 @@
   vertical-align: top;
 }
 
+/* A month is read whole, whatever its figures say of themselves. */
+.table tbody th {
+  white-space: nowrap;
+}
+
 .table td {
   padding: 0.625rem 0 0.625rem 0.75rem;
   text-align: right;

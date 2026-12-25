@@ -18,8 +18,8 @@ import styles from './Histogram.module.css'
  * as far as its own count past it (`past`), so the colour adds up to the figure said beside it.
  * Those that have none of it (`none`: no dividend) stand apart, before the axis begins.
  *
- * `Columns` has one column for a named thing; here the columns touch, the axis is the
- * measure itself and the marker stands at its true place. `DotSwarm` names each item.
+ * `Columns` has one column for a named thing; here the columns touch, the axis is the measure
+ * itself and the marker stands at its true place.
  *
  * Reading: hover, tap or the arrow keys.
  *

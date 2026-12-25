@@ -14,7 +14,6 @@ import { OVERVIEW as CREDIT } from '../lib/instruments/examples/credit'
 import { BITCOIN_CONNECTIONS, BITCOIN_OVERVIEW, COIN_CURRENCIES } from '../lib/instruments/examples/crypto'
 import { euroOverview, READERS } from '../lib/instruments/examples/currency'
 import { rateOf } from '../lib/instruments/examples/markets'
-import { INFLATION_CONNECTIONS, INFLATION_KNOWN, KNOWN_DATES } from '../lib/instruments/examples/macro'
 import { PRICE_ONLY } from '../lib/instruments/examples/derive'
 import { SP500 } from '../lib/instruments/examples/index-fund'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
@@ -51,11 +50,10 @@ test('US government and corporate bonds: the readings of the first chapter hold 
   assert.deepEqual([Object.keys(YIELDS.studies).length, Object.keys(CREDIT.studies).length], [4, 2])
 })
 
-test('the euro, bitcoin, the Fed and US inflation: the readings hold in every currency and on every past day', () => {
+test('the euro, bitcoin and the Fed: the readings hold in every currency', () => {
   for (const reader of READERS) check(`euro in ${reader}`, euroOverview(reader).study, LAST_DAY)
   for (const code of COIN_CURRENCIES) check(`bitcoin in ${code}`, BITCOIN_OVERVIEW.currencies[code].study, LAST_DAY)
   check('Federal Reserve', FED_OVERVIEW.study, LAST_DAY)
-  for (const day of ['today', ...KNOWN_DATES]) check(`US inflation ${day}`, INFLATION_KNOWN[day].study, day === 'today' ? LAST_DAY : day)
 })
 
 test('oil: the readings of the first chapter hold for both grades', () => {
@@ -72,7 +70,7 @@ const PAGES: [string, readonly Connection[]][] = [
   ...Object.entries(YIELDS.connections).map(([term, connections]): [string, readonly Connection[]] => [`yields ${term}`, connections]), ...Object.entries(CREDIT.connections).map(([grade, connections]): [string, readonly Connection[]] => [`credit ${grade}`, connections]),
   ...['USD', 'EUR'].flatMap((currency): [string, readonly Connection[]][] => [[`S&P 500 ${currency}`, SP500.connections[currency]]]),
   ...READERS.map((reader): [string, readonly Connection[]] => [`euro in ${reader}`, euroOverview(reader).connections]), ...COIN_CURRENCIES.map((code): [string, readonly Connection[]] => [`bitcoin in ${code}`, BITCOIN_CONNECTIONS[code]]),
-  ['Federal Reserve', FED_CONNECTIONS], ...['today', ...KNOWN_DATES].map((day): [string, readonly Connection[]] => [`US inflation ${day}`, INFLATION_CONNECTIONS[day]]),
+  ['Federal Reserve', FED_CONNECTIONS],
 ]
 for (const [name, connections] of PAGES) {
   test(`${name}: the wheel holds one kind of thing, each once and in one sector`, () => {

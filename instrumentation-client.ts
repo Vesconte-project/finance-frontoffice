@@ -8,6 +8,7 @@
  */
 
 import { installGlobalTelemetry, recordNavigationType } from '@/lib/analytics'
+import { countNavigation } from '@/lib/navigation-start'
 import { showStoredTheme } from '@/lib/theme-store'
 
 try {
@@ -27,11 +28,13 @@ try {
  * emits nothing of its own: the committed `page_view` picks the value up, so a
  * link click is not counted once here and again by the delegated capture.
  * Without this, a back button and a link click would look identical.
+ * It also counts them, for what must not act on a reader who is leaving.
  */
 export function onRouterTransitionStart(
   _url: string,
   navigationType: 'push' | 'replace' | 'traverse'
 ) {
+  countNavigation()
   try {
     recordNavigationType(navigationType)
   } catch {

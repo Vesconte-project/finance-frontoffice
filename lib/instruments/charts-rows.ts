@@ -1,12 +1,11 @@
 /**
- * What the charts of rows and columns are drawn from: `DotRows`, `DotSwarm` and `Columns`.
+ * What the charts of rows and columns are drawn from: `DotRows` and `Columns`.
  * As in `view.ts`, every figure arrives; the charts only place it.
  */
 
 /* ---------- DotRows ---------- */
 
-/** `own` is the page's own mark; `tick` a value that stands for a later or an earlier one. */
-export type DotLook = 'measureDot' | 'dot' | 'ring' | 'tick' | 'smallDot'
+export type DotLook = 'measureDot' | 'dot' | 'ring' | 'smallDot'
 
 export type DotMark = {
   key: string
@@ -14,8 +13,6 @@ export type DotMark = {
   label: string
   value: number
   look: DotLook
-  /** One more fact for the reading: "Mar 2021 to Jun 2023". */
-  note?: string
 }
 
 export type DotRow = {
@@ -34,10 +31,6 @@ export type DotRow = {
   /** Why the row has no marks, 1–3 words. */
   missing?: string
 }
-
-/* ---------- DotSwarm ---------- */
-
-export type SwarmItem = { key: string; name: string; value: number; /** Named at rest. */ named?: boolean }
 
 /* ---------- Columns ---------- */
 

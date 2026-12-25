@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, type KeyboardEvent, type PointerEvent }
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import ChartTable from '@/components/charts/ChartTable'
-import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook } from '@/components/charts/chartKit'
+import { Reading, stepKey, useDismiss } from '@/components/charts/chartKit'
 import type { OverlayLine } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -12,30 +12,25 @@ import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './FallsChart.module.css'
 
 /**
- * Past cases laid over each other from their first day: falls from their peak, prices after
- * a release, every start of a recession. The one still running, or the one chosen, is the
- * subject; the others stay as context. Two named groups take two line styles.
+ * Past cases laid over each other from their first day: falls from their peak, every start of a
+ * recession. The one still running, or the one chosen, is the subject; the others stay as context.
  *
  * Reading: the line nearest the pointer, or the arrow keys: up and down change the case,
  * left and right move along it.
  *
  * Usage: `<OverlayChart ariaLabel="Falls from their peak" unit={{ kind: 'percent' }} stepName="month" lines={falls} />`
  */
-export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, groups, toned = false, counts = 'change' }: {
+export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLabel, chosen, onChoose, counts = 'change' }: {
   lines: readonly OverlayLine[]
   unit: InstrumentUnit
   ariaLabel: string
-  /** One step, singular: "month", "trading day". */
+  /** One step, singular: "month", "day". */
   stepName: string
-  /** What step 0 is: "peak", "release". */
+  /** What step 0 is: "peak", "first cut". */
   startLabel: string
   /** The line lit at rest; the one still running by default. */
   chosen?: string | null
   onChoose?: (key: string | null) => void
-  /** Names of groups 0 and 1. */
-  groups?: readonly [string, string]
-  /** Tells the groups apart by colour as well as by dash, for many crossing lines. */
-  toned?: boolean
   /** `change` since the start: signed, on a scale with zero. `level`: a yearly output or a forecast of one, written plainly on a scale of its own. */
   counts?: 'change' | 'level'
 }) {
@@ -68,10 +63,8 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
     if (next !== undefined) setPlace(next === null ? null : { line, point: next })
   }
 
-  const look = (line: OverlayLine): MarkLook => (line.group === 1 ? 'reference' : 'faint')
   return (
     <div className={styles.overlay}>
-      {groups ? <ChartLegend items={[{ key: '0', label: groups[0], look: toned ? 'measure' : 'faint' }, { key: '1', label: groups[1], look: 'reference' }]} /> : null}
       <div
         ref={ref}
         className={styles.plot}
@@ -132,8 +125,8 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
                       <text x={width - 2} y={y(tick) + 4} textAnchor="end" className={temporal.axisValue}>{formatAxisValue(tick, unit)}</text>
                     </g>
                   ))}
-                  {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit) || Number(a.line.middle ?? false) - Number(b.line.middle ?? false)).map(({ line, index }) => (
-                    <path key={line.key} d={pathOf(drawn[index])} className={styles.case} data-look={look(line)} data-middle={line.middle ? 'true' : undefined} data-group={toned ? line.group : undefined} data-lit={line.key === lit ? 'true' : undefined} />
+                  {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit)).map(({ line, index }) => (
+                    <path key={line.key} d={pathOf(drawn[index])} className={styles.case} data-lit={line.key === lit ? 'true' : undefined} />
                   ))}
                   {names.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor="middle" className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
                   {stepTicks.map((tick) => (

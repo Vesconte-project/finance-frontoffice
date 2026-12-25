@@ -11,7 +11,6 @@ import * as crypto from '../lib/instruments/examples/crypto'
 import * as currency from '../lib/instruments/examples/currency'
 import * as indexFund from '../lib/instruments/examples/index-fund'
 import { besideMarket, FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
-import * as macro from '../lib/instruments/examples/macro'
 import { OPEN_PAGES } from '../lib/instruments/examples/open'
 import * as gallery from '../lib/instruments/examples/shell'
 import { EXAMPLE_ROWS } from '../lib/instruments/examples/search'
@@ -27,14 +26,14 @@ const inMoney = (money: string) => ({ currency: money, beside: null, known: null
 const countryPages = (slug: 'portugal' | 'japan', money: string) => {
   const choice = inMoney(money)
   return {
-    overview: country.countryOverview(slug, choice), companies: country.countryCompanies(slug, choice), calendar: country.countryCalendar(slug, choice),
+    identity: country.countryIdentity(slug), overview: country.countryOverview(slug, choice), companies: country.countryCompanies(slug, choice), calendar: country.countryCalendar(slug, choice),
     market: country.marketFrame(slug, money, '2026-12-18', '1Y'), based: country.companyList(slug, choice, 'based', 'All', 'value'),
     listed: country.companyList(slug, choice, 'listed', 'All', 'value'), earns: country.companyList(slug, choice, 'earns', 'All', 'value'), outside: country.outsideEarners(slug, choice),
   }
 }
 const euro = currency.euroOverview('USD'), rates = currency.euroRates('USD'), oil = commodity.oilOverview('WTI')
 const PAGES: Record<string, object> = {
-  index: { ...indexFund }, inflation: { ...macro }, 'central bank': { ...centralBank }, bitcoin: { ...crypto }, yields: { ...yields }, credit: { ...credit }, gallery: { ...gallery },
+  index: { ...indexFund }, 'central bank': { ...centralBank }, bitcoin: { ...crypto }, yields: { ...yields }, credit: { ...credit }, gallery: { ...gallery },
   euro: { ...currency, euro, rates }, commodity: { ...commodity, oil }, portugal: countryPages('portugal', 'EUR'), japan: countryPages('japan', 'JPY'),
   countries: countriesView('USD', country.OWN_MARKETS, country.dollarYears('USD')),
 }
@@ -54,7 +53,9 @@ for (const [page, value] of Object.entries(PAGES)) {
 }
 
 type Kind = keyof typeof OPEN_PAGES
-/** The instrument an address opens; a company's or a fund's is none, for both are real and these pages are invented. */
+/** The name each example page has in its own band, by kind. The gallery is none of them. */
+const BANDS = NODES.flatMap(({ page, node }) => (page !== 'gallery' && typeof node.kind === 'string' && node.kind in OPEN_PAGES && typeof node.line === 'string' ? [{ kind: node.kind, name: node.name }] : []))
+/** The instrument an address opens; a company's, a fund's or an indicator's is none, for they are real and these pages are invented. */
 function instrumentAt(href: string): { kind: Kind; slug: string; tab?: string } | null {
   const [place, slug, tab] = new URL(href, 'https://example.com').pathname.slice(1).split('/')
   const kind = (Object.keys(OPEN_PAGES) as Kind[]).find((key) => INSTRUMENT_KINDS[key].basePath === `/${place}`)
@@ -64,25 +65,23 @@ function instrumentAt(href: string): { kind: Kind; slug: string; tab?: string } 
 test('a link on an example page opens a page that exists, on a tab it draws', () => {
   const drawn = examplePages(), kinds = Object.keys(OPEN_PAGES) as Kind[]
   for (const kind of kinds) {
-    const { pages = {}, onlyExamples = false } = drawn[kind] ?? {}
-    // Every example page can be linked to. A page in the list that is no example is a real one, so its kind reads more than its examples.
-    for (const slug of Object.keys(pages)) assert.ok(OPEN_PAGES[kind].includes(slug), `${kind}/${slug} is drawn and no page links to it`)
-    if (onlyExamples) assert.deepEqual([...OPEN_PAGES[kind]].sort(), Object.keys(pages).sort(), kind)
+    // Every example page can be linked to, and nothing else.
+    assert.deepEqual([...OPEN_PAGES[kind]].sort(), Object.keys(drawn[kind]?.pages ?? {}).sort(), kind)
   }
-  let links = 0
+  const linked = new Set<string>()
   for (const { page, node } of NODES) {
     if (typeof node.href !== 'string') continue
-    links += 1
+    linked.add(page)
     assert.equal(surfaceOf(node.href), 'public', `${page}: ${node.href}`)
     const at = instrumentAt(node.href)
-    // An invented company or fund has no page, so its name is never a link.
-    assert.doesNotMatch(node.href, /^\/stocks\//, page)
+    // The pages of companies, funds and indicators are real and what is named here is invented, so its name is never a link.
+    assert.doesNotMatch(node.href, /^\/(stocks|economy)\//, page)
     if (!at) continue
     assert.ok(OPEN_PAGES[at.kind].includes(at.slug), `${page} links to ${node.href}, which does not exist`)
     const tabs = drawn[at.kind]?.pages[at.slug] ?? INSTRUMENT_KINDS[at.kind].tabs.map(({ key }) => key)
     if (at.tab) assert.ok(tabs.includes(at.tab), `${page} links to ${node.href}, a tab that does not open`)
   }
-  assert.ok(links > 100, String(links))
+  assert.deepEqual(Object.keys(PAGES).filter((page) => page !== 'gallery' && !linked.has(page)), [], 'a page whose links were not read')
 })
 
 /* ---------- Companies and funds ---------- */
@@ -157,14 +156,17 @@ test('the search and the pages call one thing by one name', () => {
     const at = typeof node.href === 'string' ? instrumentAt(node.href) : null
     if (at && !at.tab && at.kind === node.kind) say(`${at.kind}:${at.slug}`, node.name, page)
   }
-  for (const [id, identity] of [['macro:us-inflation', macro.INFLATION_IDENTITY], ['yields:united-states', yields.IDENTITY], ['currency:euro', currency.EURO_IDENTITY], ['commodity:crude-oil', commodity.OIL_IDENTITY]] as const) say(id, identity.name, 'its page')
   for (const { kind, id } of [...EXAMPLE_ROWS, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
-  let compared = 0
+  for (const { id, name } of EXAMPLE_ROWS) say(id, name, 'its page')
+  // Each example page in the search, and no other, is among those read here, by the name in its band.
+  for (const kind of Object.keys(OPEN_PAGES)) {
+    const named = (rows: readonly { kind: string; name: unknown }[]) => [...new Set(rows.filter((row) => row.kind === kind).map(({ name }) => name))].sort()
+    assert.deepEqual(named(BANDS), named(EXAMPLE_ROWS), kind)
+  }
   const wrong: string[] = []
   for (const row of [...EXAMPLE_ROWS, ...OTHER_ROWS]) {
-    for (const [name, page] of pageNames.get(row.id) ?? []) { compared += 1; if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`) }
+    for (const [name, page] of pageNames.get(row.id) ?? []) if (name !== row.name) wrong.push(`${row.id} is ${row.name} in the search and ${name} (${page})`)
   }
-  assert.ok(compared > 20, String(compared))
   assert.deepEqual(wrong, [])
 })
 
@@ -201,12 +203,11 @@ const agree = (what: string, said: readonly Said[]) => {
 const last = (page: string, points: readonly { date: string; value: number }[]): Said => [page, points[points.length - 1].date, points[points.length - 1].value]
 const every = (page: string, points: readonly { date: string; value: number }[]): Said[] => points.map((point) => [page, point.date, point.value])
 const readingOf = (view: { measures: readonly { key: string; points: readonly Point[] }[] }, key: string) => view.measures.find((measure) => measure.key === key)!.points
-const linesIn = (page: string, label: string) => NODES.filter((entry) => entry.page === page && entry.node.label === label && Array.isArray(entry.node.points)).map((entry) => entry.node.points as { date: string; value: number }[])
 const fedReading = (key: string) => centralBank.FED_OVERVIEW.study.measures.find((measure) => measure.key === key)!.points
 
 test('inflation, policy rates and yields agree', () => {
   agree('US inflation', [
-    ['inflation', macro.INFLATION_IDENTITY.value!.date, macro.INFLATION_IDENTITY.value!.value], ['gallery', gallery.INFLATION.identity.value.date, gallery.INFLATION.identity.value.value],
+    ['gallery', gallery.INFLATION.identity.value.date, gallery.INFLATION.identity.value.value],
     ...every('central bank', fedReading('inflation')), ...every('gallery', gallery.INFLATION.series[0].points), ['countries', '2026-11', countryFigures('united-states').inflation],
   ])
   const day = '2026-12-18', pathOf = (key: string) => rates.banks.find((bank) => bank.key === key)!.path.actual.points
@@ -215,7 +216,7 @@ test('inflation, policy rates and yields agree', () => {
   agree('the euro area policy rate', [last('euro', pathOf('EUR')), ['central bank', day, Number.parseFloat(centralBank.FED_OVERVIEW.banks.find((bank) => bank.key === 'european-central-bank')!.end!)], ['portugal', day, readingOf(country.countryStudy('portugal', inMoney('EUR')), 'policy').at(-1)!.value], ['countries', day, countryFigures('portugal').policy]])
   agree('the US 10-year yield', [
     last('yields', yields.OVERVIEW.studies['10y'].series[0].points), ['countries', day, countryFigures('united-states').tenYear], ['Yields by country', day, yields.OVERVIEW.places['10y'].find((place) => place.key === 'united-states')!.yield],
-    last('central bank', fedReading('tenYear')), ...linesIn('inflation', '10-year yield').flatMap((points) => every('inflation', points)), ...every('yields by month', yields.STOCKS.nominal.points),
+    last('central bank', fedReading('tenYear')), ...every('yields by month', yields.STOCKS.nominal.points),
   ])
 })
 
@@ -262,12 +263,15 @@ test('prices agree', () => {
 })
 
 test('the same day has the same date and the same forecast', () => {
-  const released = [macro.INFLATION_IDENTITY.value!.releasedOn, gallery.INFLATION.identity.value.releasedOn]
-  assert.equal(new Set(released).size, 1)
+  const { date: month, releasedOn } = gallery.INFLATION.identity.value
+  for (const [slug, money] of [['portugal', 'EUR'], ['japan', 'JPY']] as const) {
+    const past = country.countryCalendar(slug, inMoney(money)).history.find((item) => item.key === 'us-inflation')!.items.at(-1)!
+    assert.deepEqual([past.period, past.date], [month, releasedOn], slug)
+  }
   const next = new Map<string, Set<string>>(), forecast = new Map<string, Set<string>>()
   for (const { node } of NODES) {
-    if (typeof node.date !== 'string' || typeof node.href !== 'string' || node.date <= '2026-12-18' || node.date > '2027-02-10' || node.date.length !== 10) continue
-    const what = /economy\/us-inflation|central-banks\/federal-reserve/.exec(node.href)?.[0]
+    if (typeof node.date !== 'string' || node.date <= '2026-12-18' || node.date > '2027-02-10' || node.date.length !== 10) continue
+    const what = node.title === 'US inflation' ? node.title : typeof node.href === 'string' ? /central-banks\/federal-reserve/.exec(node.href)?.[0] : undefined
     if (!what) continue
     next.set(what, (next.get(what) ?? new Set()).add(node.date))
     for (const fact of (node.facts ?? []) as { label: string; value: string }[]) forecast.set(`${what} ${fact.label}`, (forecast.get(`${what} ${fact.label}`) ?? new Set()).add(fact.value))
