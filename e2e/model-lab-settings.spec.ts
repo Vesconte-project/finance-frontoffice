@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { streamed } from './fixtures/streaming'
 
 /*
  * B4.8 (ENG-346): presets and model settings drawn from the platform's settings
@@ -14,6 +15,7 @@ async function open(page: Page, settings: 'on' | 'absent', extra = '') {
     { name: 'model_lab_preview', value: encodeURIComponent(`settings=${settings}${extra}`), url: BASE },
   ])
   await page.goto('/lab/new?step=stocks')
+  await streamed(page)
   await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['FXA1', 'FXA2']) {

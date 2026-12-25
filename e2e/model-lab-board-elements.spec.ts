@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BOARD_VIEWPORTS, auditBoardElements, requiredAt, type BoardPage, type BoardViewport, type FoundElement } from '../lib/model-lab/board-elements'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The board-element guard on the production build (FV-36): every element of a page's round-3
@@ -175,6 +176,7 @@ for (const viewport of Object.keys(BOARD_VIEWPORTS) as BoardViewport[]) {
     await page.setViewportSize({ width: BOARD_VIEWPORTS[viewport], height: 900 })
     for (const step of COMPOSER_STEPS) {
       await page.goto(`/lab/new?step=${step}`)
+      await streamed(page)
       await expect(page.locator(`[data-composer-step="${step}"]`)).toBeVisible()
       // A phone folds a step's board blocks behind "Show N more" (FV-35 length): open them, then every element must be there.
       const more = page.locator('[data-board-more][aria-expanded="false"]')
@@ -207,6 +209,7 @@ test('New thesis Features at 1440 px draws the full catalogue when it is served 
   await page.context().addCookies([{ name: 'model_lab_preview', value: encodeURIComponent('catalogue=on'), url: origin }])
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/lab/new?step=features')
+  await streamed(page)
   await expect(page.locator('[data-composer-step="features"]')).toBeVisible()
   const audit = await expectComposerBoard(page, 'features', 'desktop')
   expect(audit.states['composer-features.catalogue']).toBe('content')

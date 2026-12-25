@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The thesis, results and run screens of the Model Lab on their synthetic fixtures:
@@ -33,6 +34,7 @@ async function preview(page: Page, state: string) {
 
 async function openThesis(page: Page, name: RegExp) {
   await page.goto('/lab')
+  await streamed(page)
   const link = page.getByRole('region', { name: 'Theses', exact: true }).getByRole('link', { name }).first()
   // On a phone each job is a fold (HomePhone), only the first open, and later jobs and theses fold
   // behind "N more": open them all, as a reader would to reach the thesis.
@@ -278,6 +280,7 @@ test('at 320 px an admin\'s thesis stays inside the screen', async ({ page }) =>
 async function startRun(page: Page) {
   test.setTimeout(120_000)
   await page.goto('/lab/new?step=stocks')
+  await streamed(page)
   const search = page.getByLabel('Add a stock')
   for (const symbol of ['AAPL', 'MSFT']) {
     await search.fill(symbol)

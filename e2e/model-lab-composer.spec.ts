@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/source'
+import { streamed } from './fixtures/streaming'
 
 /*
  * The thesis composer as a stepper (FO-3): the thesis sentence on top, a rail of seven
@@ -10,6 +11,7 @@ import { FixtureSource, parseFixtureState } from '../lib/model-lab/fixtures/sour
 
 async function open(page: Page, step?: string) {
   await page.goto(step ? `/lab/new?step=${step}` : '/lab/new')
+  await streamed(page)
   await expect(page.getByRole('heading', { name: 'New thesis', level: 1 })).toBeVisible()
 }
 
