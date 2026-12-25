@@ -5,7 +5,7 @@ import { ConnectedBlock, SectorsBlock, StudyChapter } from '@/components/instrum
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, isChapter, type BuiltTab } from '@/lib/instruments/being-built'
-import { FIGURES, figureChoice, isFigure } from '@/lib/instruments/countries'
+import { FIGURES, figureChoice, isFigure, WITHOUT_MARKET } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { instrumentHref } from '@/lib/instruments/href'
@@ -39,7 +39,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   /** What the band of a page that opens on the market says in the money of the address. */
   const marketIn = async (asked: string): Promise<Answer<BandFigures>> => {
     const came = await (asked === counted?.own ? own : countryMarket(id, asked))
-    return came.state !== 'ready' ? came : { state: 'ready', data: { value: came.data?.value ?? null, change: came.data?.change ? { ...came.data.change, basis: came.data.context ?? undefined } : null, line: study!.line } }
+    if (came.state !== 'ready') return came
+    // Without a figure it says why, on the day of the one in its own money.
+    const missing = came.data?.missing, none = missing && study!.value ? { ...study!.value, value: null, missing: WITHOUT_MARKET[missing] } : null
+    return { state: 'ready', data: { value: came.data?.value ?? none, change: came.data?.change ? { ...came.data.change, basis: came.data.context ?? undefined } : null, line: study!.line } }
   }
   /** The figure of the address, the same on every tab. */
   const from = (view: TabView) => {

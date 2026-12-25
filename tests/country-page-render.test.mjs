@@ -6,7 +6,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToStaticMarkup, renderToString } from 'react-dom/server'
 import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixtures/instrument-countries.mjs'
 
 /* The pages of countries, drawn as the site draws them: which blocks are real, which wait, and what the address changes. */
@@ -77,13 +77,13 @@ async function country(slug, at = '', more = {}, tab = 'overview') {
 async function drawn(at, draw) { address = at; try { return await draw() } finally { address = '' } }
 const WORLD = 'values?kind=country&figures=change_1d,change_1w,change_1m,change_1y,change_5y,output,population&dates=2026-12-25'
 const keysOf = (set) => FIGURE_KEYS.filter((key) => FIGURES[key].set === set).join(',')
-async function all(at = '', more = {}) {
+async function all(at = '', more = {}, write = renderToStaticMarkup) {
   Object.assign(answers, {
     has: true, table: (set) => ready(read.readCountriesTable(sent(`values?kind=country&figures=${keysOf(set)}&every=year&from=2000-01-01`), set)),
     world: (money) => ready(markets.readCountriesMarket(sent(`${WORLD}&currency=${money}`), money, instrumentCountriesRows())),
     pair: (x, y) => ready(read.readCountriesPair(sent(`values?kind=country&figures=${x},${y}&every=year&from=2015-01-01`), x, y)), ...more,
   })
-  return drawn(at, async () => renderToStaticMarkup(await All({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(at))) })))
+  return drawn(at, async () => write(await All({ searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(at))) })))
 }
 
 test('a country has its economy first, and what nobody answers waits in its place', async () => {
@@ -375,6 +375,22 @@ test('the page is drawn when it is known whether there are markets at all', asyn
   assert.equal(done, false)
   settle({ state: 'ready', data: null })
   await page
+})
+
+test('without markets the map is announced at once, with nothing to swap, and no money to choose', async () => {
+  const html = await all('', { world: () => ready(null) }, renderToString)
+  // A block that waits leaves React's mark of a boundary around it: the map's place has none.
+  const lead = html.slice(html.indexOf('</header>'), html.indexOf('id="two-measures"'))
+  assert.match(textOf(lead), /Being built/)
+  assert.ok(!lead.includes('<!--$'), lead.slice(0, 300))
+  assert.ok(!html.includes('aria-label="Currency"'))
+})
+
+test('the money a market cannot be read in is said in the band, in the place of its value', async () => {
+  const { content } = await country('nigeria')
+  answers.market = () => ready(markets.readCountryMarket({ ...sent('country:nigeria/study', 'line=market'), missing: 'no_rate', value: null, change: null, series: [], ranges: [], measures: [], currency: 'USD' }, 'country:nigeria', 'USD'))
+  const { data } = await content.says({ currency: 'USD' }).study
+  assert.deepEqual([data.value.value, data.value.missing, data.value.dateLabel, data.value.date, data.change], [null, 'No exchange rate', 'Close', '2026-12-24', null])
 })
 
 test('the market is a set of columns, those with dividends apart, and those without an index by name', async () => {

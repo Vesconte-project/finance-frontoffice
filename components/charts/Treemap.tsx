@@ -141,6 +141,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
                     'aria-label': spoken(member),
                     onPointerEnter: (event: PointerEvent) => { if (event.pointerType === 'mouse') setActive(index) },
                     onPointerDown: (event: PointerEvent) => tap.press(event, index),
+                    onPointerCancel: tap.cancel,
                     onClick: (event: MouseEvent) => follow(event, index),
                     onFocus: () => { setStop(index); if (!tap.pressing()) setActive(index) },
                   }

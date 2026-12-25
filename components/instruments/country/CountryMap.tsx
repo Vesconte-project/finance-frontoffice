@@ -117,6 +117,7 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
                         tabIndex={stop === bubble.key ? 0 : -1}
                         onPointerEnter={(event) => { if (event.pointerType === 'mouse') setActive(bubble.key) }}
                         onPointerDown={(event) => tap.press(event, bubble.key)}
+                        onPointerCancel={tap.cancel}
                         onFocus={() => { setStop(bubble.key); if (!tap.pressing()) setActive(bubble.key) }}
                         onClick={() => { if (!tap.reads(bubble.key) && active === bubble.key && bubble.href) router.push(bubble.href); else setActive(bubble.key) }}
                         onKeyDown={(event) => { if (event.key === 'Enter' && bubble.href) router.push(bubble.href) }}

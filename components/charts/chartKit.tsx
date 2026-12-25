@@ -77,12 +77,14 @@ export function ChartLegend({ items, label = 'Lines' }: { items: readonly Legend
   )
 }
 
-/** A finger cannot hover: its first tap on a mark reads it, and the next one opens its page. `active` is the mark read now. */
+/** A finger or a pen cannot hover: its first tap on a mark reads it, and the next one opens its page. `active` is the mark read now. */
 export function useFirstTap<Mark>(active: Mark | null) {
   const touched = useRef<Mark | null>(null)
   return {
-    press: (event: PointerEvent, mark: Mark) => { touched.current = event.pointerType === 'touch' && active !== mark ? mark : null },
-    /** Whether a finger is on its way to a mark. The focus it brings is no reading yet. */
+    press: (event: PointerEvent, mark: Mark) => { touched.current = event.pointerType !== 'mouse' && active !== mark ? mark : null },
+    /** The browser took the touch for a scroll: no click follows. */
+    cancel: () => { touched.current = null },
+    /** Whether one is on its way to a mark. The focus it brings is no reading yet. */
     pressing: () => touched.current !== null,
     /** Whether this click only reads. Asked once a click. */
     reads: (mark: Mark) => { const first = touched.current === mark; touched.current = null; return first },

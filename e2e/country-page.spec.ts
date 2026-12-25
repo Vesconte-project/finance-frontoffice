@@ -245,3 +245,17 @@ test('a finger reads a country of the map first, and opens it with the next tap'
   await expect(page).toHaveURL(/\/countries\/iceland$/)
   await context.close()
 })
+
+test('a pen reads first too, and a touch that became a scroll leaves the keys their reading', async ({ page }) => {
+  await page.goto('/countries')
+  const map = page.getByRole('group', { name: 'Countries', exact: true }), reading = map.locator('[data-chart-reading]'), of = (name: string) => map.getByRole('link', { name: new RegExp(`^${name}:`) })
+  const touch = { pointerType: 'pen', bubbles: true, pointerId: 7 }
+  for (const type of ['pointerover', 'pointerenter', 'pointerdown', 'click']) await of('Qa Iceland').dispatchEvent(type, touch)
+  await expect(reading).toContainText('Dec 21, 2026')
+  await expect(page).toHaveURL(/\/countries$/)
+  await page.keyboard.press('Escape')
+  await of('Qa Vietnam').dispatchEvent('pointerdown', { ...touch, pointerType: 'touch' })
+  await of('Qa Vietnam').dispatchEvent('pointercancel', { ...touch, pointerType: 'touch' })
+  await of('Qa Vietnam').focus()
+  await expect(reading).toContainText('No exchange rate')
+})

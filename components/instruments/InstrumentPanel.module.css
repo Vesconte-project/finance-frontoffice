@@ -115,8 +115,10 @@
   justify-items: center;
 }
 
+/* A word alone is read where the block would begin. */
 .failed > [data-reason] {
-  justify-self: center;
+  align-self: start;
+  justify-self: start;
 }
 
 .note {
