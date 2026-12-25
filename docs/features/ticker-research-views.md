@@ -15,7 +15,7 @@ Status: Phase 2 first vertical slice implemented for visual review.
 
 - `/stocks/:ticker/business`; the old `/profile` path redirects permanently.
 - **Companies** have two chapters:
-  - **How the business works:** the reported description, with the company facts and identifiers beside it. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
+  - **How the business works:** the reported description, with the company facts and identifiers beside it. The last fact is a link to the company's own investor page, for companies in `lib/investor-pages.json`. The map of what the company buys, makes and sells is Being built (ENG-160, ENG-163).
   - **What it depends on:** Being built.
 - **Funds** have three chapters: What the fund holds (description, holdings, fund facts), Sector exposure, and Distributions and risk.
 

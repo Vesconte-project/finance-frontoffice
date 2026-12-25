@@ -102,7 +102,16 @@
 }
 
 .facts a {
+  position: relative;
+  display: inline-block;
   color: var(--color-accent);
+}
+
+/* A finger may land anywhere in the height of the row. */
+.facts a::after {
+  position: absolute;
+  inset: -12px 0;
+  content: '';
 }
 
 .chapterGrid {
@@ -446,7 +455,8 @@
 
   .facts div,
   .metricRow {
-    grid-template-columns: minmax(0, 1fr) auto;
+    /* The label keeps room for its longest word, so a long value never runs over it. */
+    grid-template-columns: minmax(min-content, 1fr) auto;
     gap: 12px;
   }
 
