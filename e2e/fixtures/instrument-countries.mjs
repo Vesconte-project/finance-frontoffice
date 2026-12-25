@@ -213,6 +213,8 @@ function links(slug, land) {
   return { instrument: { id: `country:${slug}`, kind: 'country', name: land.name }, counts: {}, links: found }
 }
 
+/** The market of this one comes long after its page. */
+const LATE_MARKET = { vietnam: 1500 }
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
 const DOWN = () => ({ status: 500, body: { detail: 'fixture failure' } })
@@ -246,7 +248,7 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
   const line = query.get('line')
   if (line && line !== 'market' && !LINES.includes(line)) return { status: 422, body: { detail: 'No such line here.' } }
   if (NOTHING[slug]) return ok({ instrument: { id: `country:${slug}`, kind: 'country', name: land.name }, value: null, missing: line === 'market' ? 'no_index' : 'no_source', change: null, unit: null, series: [], ranges: [], measures: [], pending: [], ...(line ? { line } : {}), lines: [] })
-  return ok(study(slug, land, line ?? (linesOf(land).length ? 'output' : 'market'), query.get('currency')))
+  return ok(study(slug, land, line ?? (linesOf(land).length ? 'output' : 'market'), query.get('currency')), line === 'market' ? LATE_MARKET[slug] : 0)
 }
 
 /** Their rows in the search list. */

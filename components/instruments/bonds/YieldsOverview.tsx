@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import DotRows from '@/components/charts/DotRows'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import EventList from '@/components/instruments/EventList'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import PanelPair from '@/components/instruments/PanelPair'
@@ -12,13 +12,11 @@ import Related from '@/components/instruments/Related'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import { useViewValue } from '@/hooks/useViewValue'
 import type { ChoiceOption } from '@/lib/choice'
-import { formatDayMonth } from '@/lib/format-date'
 import type { YieldsOverview as Data } from '@/lib/instruments/bonds'
 import { formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { ViewChoice } from '@/lib/view-params'
 import { DailyChanges, Interest, MonthChoice, useMonth, YieldChanges, YieldGap } from './YieldBlocks'
 import { POINTS, RATE, YIELD } from './looks'
-import styles from './Bonds.module.css'
 
 /** The overview of a government's bonds: how high, against whom, and what moved it this month. */
 export default function YieldsOverview({ data, maturityView, neighbours }: { data: Data; maturityView: ViewChoice; /** Whose yield ours is set against. */ neighbours: readonly ChoiceOption[] }) {
@@ -69,15 +67,10 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
         <PanelPair inside wide="first">
           <DailyChanges months={data.months} line={term} term={own.label} events="Figures, decision or auction" />
           <InstrumentPanel title="Events" meta="Change that day, points">
-            <ul className={styles.events}>
-              {month.events.map((event) => (
-                <li key={event.key}>
-                  <time dateTime={event.date}>{formatDayMonth(event.date)}</time>
-                  {event.href ? <Link prefetch={false} href={event.href} className={styles.link}>{event.name}</Link> : <span>{event.name}</span>}
-                  <strong>{formatSignedInstrumentValue(month.changes[term][month.days.indexOf(event.date)], POINTS, true)}</strong>
-                </li>
-              ))}
-            </ul>
+            <EventList
+              label={`Events in ${month.label}`}
+              rows={month.events.map(({ key, date, name, href = null }) => ({ key, date, kind: 'release', due: false, clock: null, since: false, name, href, note: null, figure: { text: formatSignedInstrumentValue(month.changes[term][month.days.indexOf(date)], POINTS, true), small: null } }))}
+            />
           </InstrumentPanel>
         </PanelPair>
       </ResearchChapter>

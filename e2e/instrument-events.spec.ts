@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test'
+import { BANKS } from './fixtures/instrument-rates.mjs'
+import { streamed } from './fixtures/streaming'
+
+/** The lists of events on every kind of page that has one, on a backend's answers (e2e/fixtures/instrument-events.mjs). */
+
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+const list = (page: Page, name: string) => page.getByRole('table', { name, exact: true }).filter({ visible: true })
+const moved = (page: Page) => page.evaluate(() => (window as unknown as { moved: number }).moved)
+async function open(page: Page, path: string) {
+  await page.goto(path)
+  await streamed(page)
+}
+async function watched(page: Page) {
+  await page.addInitScript(() => {
+    const kept = window as unknown as { moved: number }
+    kept.moved = 0
+    new PerformanceObserver((entries) => { for (const entry of entries.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+  })
+}
+
+/** Each page with a list, and the names of its lists. */
+const PAGES = [
+  ['/countries/qa-north', ['Recent changes']], ['/countries/qa-north/calendar', ['Coming events', 'Past events']], ['/countries/qa-south/calendar', ['Coming events', 'Past events']], ['/countries/egypt/calendar', ['Past events']],
+  ['/yields/qa-land', ['Events in Dec 2026']], ['/indices/qa-prices', ['Events, next four weeks']], ['/central-banks/qa-union/rate-changes', ['Rate changes of Qa Union Bank']],
+] as const
+for (const width of [1440, 360, 320]) for (const colorScheme of width === 320 ? ['light'] as const : ['light', 'dark'] as const) {
+  test(`every list fits its page and moves nothing, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const seen: string[] = []
+    page.on('pageerror', (error) => seen.push(error.message))
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    await watched(page)
+    for (const [path, names] of PAGES) {
+      await open(page, path)
+      for (const name of names) {
+        await expect(list(page, name), `${path} ${name}`).toBeVisible()
+        // The card cuts what is wider than it, so the page never says so.
+        expect(await list(page, name).evaluate((table) => table.getBoundingClientRect().width - table.parentElement!.getBoundingClientRect().width), `${path} ${name} is cut`).toBeLessThanOrEqual(0.5)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
+      expect(await moved(page), `${path} moved`).toBeLessThan(0.05)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+test('a day still to come says its hour where the source is, and leads to its indicator', async ({ page }) => {
+  await open(page, '/countries/qa-north/calendar')
+  await expect(list(page, 'Coming events').getByRole('row').nth(1)).toHaveText('Jan 8, 202708:30, New York timeQa Land unemploymentDec 2026')
+  await list(page, 'Coming events').getByRole('link', { name: 'Qa Land inflation' }).first().click()
+  await expect(page).toHaveURL(/\/economy\/qa-year$/)
+})
+
+test('the rest of a list opens by the keyboard, and a rate change leads to every change of its bank', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(page, '/countries/qa-south/calendar')
+  const rows = list(page, 'Past events').getByRole('row').filter({ visible: true }), before = await rows.count(), more = page.getByRole('region', { name: 'Past events' }).getByRole('button', { name: /^Show all/ })
+  await more.focus()
+  await page.keyboard.press('Enter')
+  expect(await rows.count()).toBeGreaterThan(before)
+  const bank = list(page, 'Past events').getByRole('link', { name: 'Qa Union Bank' }).first()
+  await bank.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/central-banks\/qa-union\/rate-changes$/)
+  await page.getByRole('button', { name: /^Show all/ }).click()
+  await expect(list(page, 'Rate changes of Qa Union Bank').getByRole('row').filter({ visible: true })).toHaveCount(BANKS['central-bank:qa-union'].moves.length)
+})
+
+test('the events beside the daily changes are those of the month that is chosen', async ({ page }) => {
+  await open(page, '/yields/qa-land?month=2026-10')
+  await expect(list(page, 'Events in Oct 2026')).toContainText('2.6%2.7% today')
+  await open(page, '/yields/qa-land?month=2026-08')
+  await expect(chapter(page, 'month')).toContainText('No rate change in Aug 2026. Release dates start on Oct 14, 2026.')
+})
+
+for (const width of [1440, 768, 360, 320]) test(`a list that comes long after its page has its room already, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await watched(page)
+  // The height of the room in every frame, each time it is another one.
+  await page.addInitScript(() => {
+    const heights: number[] = []
+    Object.assign(window, { heights })
+    const look = () => {
+      const height = [...document.querySelectorAll('[data-kept]')].reduce((sum, room) => sum + room.getBoundingClientRect().height, 0)
+      if (height !== (heights.at(-1) ?? 0)) heights.push(height)
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  for (const [path, name] of [['/countries/vietnam', 'Recent changes'], ['/countries/vietnam/calendar', 'Past events'], ['/indices/qa-reward', 'Events, next four weeks']]) {
+    await page.goto(path, { waitUntil: 'commit' })
+    await expect(page.locator('[data-kept] [aria-busy="true"]').filter({ visible: true }), path).toHaveCount(1)
+    await expect(list(page, name), path).toBeVisible()
+    await streamed(page)
+    expect(await page.evaluate(() => (window as unknown as { heights: number[] }).heights.length), `${path} changed its height`).toBe(1)
+    expect(await moved(page), path).toBeLessThan(0.05)
+  }
+})
+
+test('a failure and a limit are said in the block, and a backend without the question has the place that waits', async ({ page }) => {
+  await open(page, '/countries/iceland')
+  await expect(chapter(page, 'changed')).toContainText('didn’t load')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Iceland')
+  // Known as the page was laid out, a failure takes no more room than it needs.
+  expect(await page.locator('[style*="--room"]').filter({ visible: true }).evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(330)
+  await open(page, '/countries/iceland/calendar')
+  await expect(page.getByText('Events didn’t load').filter({ visible: true })).toHaveCount(1)
+  await open(page, '/countries/romania')
+  await expect(chapter(page, 'changed').locator('[data-being-built-badge]')).toHaveCount(1)
+  await open(page, '/countries/romania/calendar')
+  await expect(page.locator('[data-being-built-badge]').first()).toBeVisible()
+  await open(page, '/countries/qa-limit/calendar')
+  await expect(page.getByText(/in about 4 minutes/).filter({ visible: true })).toHaveCount(1)
+})
+
+test('a page that nothing is tied to has no place for events, and a calendar says so', async ({ page }) => {
+  await open(page, '/countries/qa-isle')
+  await expect(chapter(page, 'changed')).toHaveCount(0)
+  await open(page, '/countries/qa-isle/calendar')
+  await expect(page.getByText('No scheduled reports or rate changes for Qa Isle.')).toBeVisible()
+  await open(page, '/indices/qa-paid')
+  await expect(chapter(page, 'due')).toHaveCount(0)
+})

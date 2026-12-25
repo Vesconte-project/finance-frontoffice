@@ -47,6 +47,11 @@ export const isChapter = (lead: BuiltTab['lead']): lead is BuiltChapter => 'pane
 /** A title with the instrument's own name in it. */
 export const named = (title: string, name: string) => title.replace('{name}', name)
 
+/** A tab without some of its chapters: what they draw will never be there for the instrument. */
+export const withoutChapters = ({ chapters, ...tab }: BuiltTab, gone: readonly string[]): BuiltTab => ({
+  ...tab, chapters: chapters.flatMap((entry) => { const all = [entry].flat(), left = all.filter(({ id }) => !gone.includes(id)); return left.length === all.length ? [entry] : left }),
+})
+
 /** Every block of a tab, in the order it is read. */
 export function blocksOf({ lead, rail, chapters }: BuiltTab): readonly BuiltPanel[] {
   const inside = ({ panels, aside }: BuiltChapter) => (aside ? [...panels, aside] : panels)
@@ -84,7 +89,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from profit, from dividends and from the price paid for them.'),
         chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
-        chapter('due', 'Events, next four weeks', 130, 150, 'The results, meetings and reports that can move the index, by day.'),
+        chapter('due', 'Events, next four weeks', 130, 150, 'The reports due where the index is from, each on its day and at its hour.'),
         positions('the index'),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
@@ -113,7 +118,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('rankings', 'Company rankings', 230, 220, 'The country’s highest ranked companies, with the reasons for each place.'),
         chapter('lead', 'Main market driver', 150, 130, 'The industry or the currency that moves this market most, over the years.'),
         chapter('market-economy', 'Market and economy', 240, 170, 'Each sector’s part of the stock market beside its part of the economy.'),
-        chapter('changed', 'Recent changes', 170, 160, 'The latest events in the country, marked on the line of its market.'),
+        chapter('changed', 'Recent changes', 170, 160, 'The latest reports and rate changes that the country has, the newest first.'),
         related('Related countries', 'Other countries, nearer when their markets move more like this one.', 'The markets that move most like this one, with the return of each.'),
       ],
     },
@@ -130,7 +135,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     calendar: {
-      lead: [panel('Events', 230, 220, 'Reports, central bank meetings, results and auctions, each on its day.')],
+      lead: [panel('Events', 230, 220, 'The reports and rate changes that the country has, past and due, each on its day.')],
       chapters: [
         [
           chapter('moves', 'Release-day moves', 260, 220, 'How far the market usually moves on the day each report is published.'),
@@ -257,6 +262,10 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         related('Related central banks', 'Other central banks, nearer when their rates move more like this one’s.', 'The banks whose rates move most like this one’s, with the rate of each.'),
       ],
     },
+    'rate-changes': {
+      lead: [panel('Rate changes', 280, 220, 'Every change of the bank’s rate, with the rate before and after it.')],
+      chapters: [],
+    },
     path: {
       lead: [panel('Expected rate path', 250, 190, 'Where markets and the bank itself expect the rate to go, meeting by meeting.')],
       chapters: [
@@ -283,7 +292,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         ]),
         group('month', 'Daily changes', [
           panel('10-year yield, daily change', 180, 130, 'How far the yield moved each day of the month.'),
-          panel('Events', 180, 130, 'The reports, decisions and auctions of the month, with the move of each day.'),
+          panel('Events', 180, 130, 'The reports and the changes of the policy rate in the month, each on its day.'),
         ], 'first-wide'),
         positions('the bonds'),
         related('Related government bonds', 'Other countries’ bonds, nearer when their yields move more like these.', 'The bonds that move most like these, with the change of each.'),

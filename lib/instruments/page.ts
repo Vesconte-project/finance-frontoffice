@@ -12,7 +12,7 @@ export type TabView = Readonly<Partial<Record<ViewParam, string>>>
 export type InstrumentContent = {
   identity: InstrumentIdentity
   /** By tab key, from `lib/instruments/kinds.ts`. A tab left out is not in the page's tab row (`tabsOf`). */
-  tabs: Readonly<Record<string, (view: TabView) => ReactNode>>
+  tabs: Readonly<Record<string, (view: TabView) => ReactNode | Promise<ReactNode>>>
   /**
    * With `follows` on the identity: the option of the address and its figures, for the band. The route draws it in every
    * tab, because the address keeps the choice on all of them.
@@ -24,8 +24,11 @@ export type InstrumentContent = {
   choices?: TabChoices
   /** The same with every option, when some come after the page. */
   later?: Promise<TabChoices>
-  /** The choices that only `later` can bring: until then a tab is given what the address says, and reads it against the answer. */
-  awaited?: readonly ViewParam[]
+  /**
+   * The choices that only `later` can bring, as wide as they usually are: the band keeps their place, and a tab is given what
+   * the address says of them, and reads it against the answer. Left out where it is known that there are none.
+   */
+  awaited?: TabChoices
   /** What the band says on every tab in the place of figures. Search engines are told to leave out a page that has it. */
   mark?: ReactNode
   /** What search engines and previews of a link say under its title. Without one they say the site's. */

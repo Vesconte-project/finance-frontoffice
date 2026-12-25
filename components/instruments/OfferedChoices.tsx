@@ -2,7 +2,7 @@
 
 import { createContext, use, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import ViewControls from '@/components/charts/ViewControls'
+import { LiveViewControls } from '@/components/charts/ViewControls'
 import { PageChoices } from '@/hooks/useViewValue'
 import { tabKeyFromPath, tabsInRow, type ResearchTab } from '@/lib/research-tabs'
 import type { Answer } from '@/lib/instruments/answer'
@@ -12,6 +12,8 @@ import styles from './InstrumentBand.module.css'
 
 const NONE: PageViews = []
 const DrawnViews = createContext<PageViews>(NONE)
+/** Those that may still come beside them, or that a late answer took away. */
+const Places = createContext<PageViews>(NONE)
 /** What the tab told the band, and the option of the choice it holds for: null where the page has none. No figures: their answer did not bring them. */
 type TabSaid = { option: string | null; figures: BandFigures | null }
 const Told = createContext<{ said: TabSaid | null; say: (said: TabSaid) => void }>({ said: null, say: () => undefined })
@@ -49,13 +51,15 @@ export const useShownTabs = () => useContext(ShownTabs)
  * What was chosen is read by the band and the blocks of every tab (`useViewParams`).
  * Usage: through `InstrumentFrame`.
  */
-export default function OfferedChoices({ choices: first, later, tabs, unsure, basePath, children }: { choices: TabChoices; /** `later` of the page's content. */ later?: Promise<TabChoices>; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; basePath: string; children: ReactNode }) {
+export default function OfferedChoices({ choices: first, later, awaited, tabs, unsure, basePath, children }: { choices: TabChoices; /** `later` of the page's content. */ later?: Promise<TabChoices>; /** `awaited` of the page's content. */ awaited?: TabChoices; tabs: readonly ResearchTab[]; /** `unsure` of the page's content. */ unsure?: Unsure; basePath: string; children: ReactNode }) {
   const tab = tabKeyFromPath(tabs, basePath, usePathname() ?? ''), shown = useTabs(tabs, unsure, tab)
   const choices = useWhole(first, later)
+  const of = (given: TabChoices) => (Object.hasOwn(given, tab) ? given[tab] : NONE), drawn = of(choices)
+  const places = [...of(first), ...of(awaited ?? {})].filter(({ param }) => !drawn.some((view) => view.param === param))
   const [said, say] = useState<TabSaid | null>(null), told = useMemo(() => ({ said, say }), [said])
   return (
     <PageChoices.Provider value={choices}>
-      <DrawnViews.Provider value={Object.hasOwn(choices, tab) ? choices[tab] : NONE}><ShownTabs.Provider value={shown}><Told.Provider value={told}>{children}</Told.Provider></ShownTabs.Provider></DrawnViews.Provider>
+      <DrawnViews.Provider value={drawn}><ShownTabs.Provider value={shown}><Told.Provider value={told}><Places.Provider value={places}>{children}</Places.Provider></Told.Provider></ShownTabs.Provider></DrawnViews.Provider>
     </PageChoices.Provider>
   )
 }
@@ -78,7 +82,7 @@ export function Said({ option, study }: { option: string | null; study: Promise<
 
 /** The choices of this tab in the band. Usage: through `InstrumentBand`. */
 export function BandChoices() {
-  const views = useContext(DrawnViews)
-  if (!views.length) return null
-  return <div className={styles.control}><ViewControls key={views.map((view) => view.param).join()} views={views} /></div>
+  const views = useContext(DrawnViews), places = useContext(Places)
+  if (!views.length && !places.length) return null
+  return <div className={styles.control}><LiveViewControls key={views.map((view) => view.param).join()} views={views} places={places} /></div>
 }
