@@ -41,7 +41,9 @@ export type Forecast = {
   name: string
   /** "fourth quarter to fourth quarter". */
   counted: string | null
-  /** "Participants of the committee"; whose is in `credit`. */
+  /** The institution they are of, by its short name: "Federal Reserve". */
+  whose: string | null
+  /** "Participants of the committee", "Survey of professional forecasters". */
   who: string | null
   /** The line its source asks for. */
   credit: string
@@ -83,13 +85,17 @@ const COUNTED: Readonly<Record<string, string>> = {
   'q4-on-q4': 'fourth quarter to fourth quarter', 'q4-average': 'average of the fourth quarter', 'year-average': 'average of the year', 'year-end': 'end of the year',
 }
 const BY: Readonly<Record<string, string>> = { participants: 'Participants of the committee', staff: 'Staff projections', survey: 'Survey' }
+/** Which survey it is. One without words is told by the title of its figure. */
+const SURVEY: Readonly<Record<string, string>> = { 'market-expectations': 'Survey of market expectations', 'professional-forecasters': 'Survey of professional forecasters' }
 const own = (words: Readonly<Record<string, string>>, code: string | null) => (code !== null && Object.hasOwn(words, code) ? words[code] : null)
 
-export const whoIn = (by: string | null) => own(BY, by)
-/** The name of a forecast and how it is counted. Where either has no words, the figure's own title, which says both. */
-export function namedBy(measure: string, counted: string | null, title: string): Pick<Forecast, 'name' | 'counted'> {
+/** Whose forecasts they are, in one line: "Federal Reserve: participants of the committee". */
+export const whoseAre = ({ whose, who }: Pick<Forecast, 'whose' | 'who'>) => (whose && who ? `${whose}: ${who[0].toLowerCase()}${who.slice(1)}` : whose ?? who)
+export const whoIn = (by: string | null, survey: string | null) => own(SURVEY, survey) ?? own(BY, by)
+/** The name of a forecast and how it is counted. Where either or its survey has no words, the figure's own title, which says all. */
+export function namedBy(measure: string, counted: string | null, survey: string | null, title: string): Pick<Forecast, 'name' | 'counted'> {
   const name = own(MEASURE, measure), way = own(COUNTED, counted)
-  return name && (way || counted === null) ? { name, counted: way } : { name: title, counted: null }
+  return name && (way || counted === null) && (survey === null || own(SURVEY, survey)) ? { name, counted: way } : { name: title, counted: null }
 }
 
 /** "PCE inflation, fourth quarter to fourth quarter". */
@@ -159,10 +165,10 @@ export function openPath(forecast: Forecast): InstrumentDate | undefined {
 }
 
 /** Those of one source and one kind of forecaster, in the order they came: the ones a page is about first. */
-export function groupsOf(forecasts: readonly Forecast[]): readonly { key: string; who: string | null; credit: string; forecasts: readonly Forecast[] }[] {
+export function groupsOf(forecasts: readonly Forecast[]): readonly { key: string; title: string | null; credit: string; forecasts: readonly Forecast[] }[] {
   const groups = new Map<string, Forecast[]>()
   for (const forecast of forecasts) groups.set(`${forecast.who} ${forecast.credit}`, [...(groups.get(`${forecast.who} ${forecast.credit}`) ?? []), forecast])
-  return [...groups.values()].map((all) => ({ key: all[0].key, who: all[0].who, credit: all[0].credit, forecasts: all }))
+  return [...groups.values()].map((all) => ({ key: all[0].key, title: whoseAre(all[0]), credit: all[0].credit, forecasts: all }))
 }
 
 /** A choice of one of several, each by what tells it apart. */

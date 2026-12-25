@@ -1,5 +1,5 @@
 import 'server-only'
-import { day, each, flag, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
+import { day, each, flag, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
 import { middleIs, namedBy, targetDate, whoIn, type Every, type Followed, type FollowedSays, type Forecast, type InstrumentForecasts, type Said, type Target, type TargetGap } from './forecasts'
 import type { InstrumentUnit } from './view'
 
@@ -20,7 +20,7 @@ function itemIn(value: unknown, where: string): Item[] {
   // Another horizon would be drawn as what it is not.
   if (horizon !== null && horizon !== 'longer-run') return []
   const measure = words(raw.measure, `${where}.measure`), by = orNull(words)(raw.by, `${where}.by`), credit = words(raw.source, `${where}.source`), longer = horizon !== null
-  const missing = orNull(oneOf('not_collected', 'not_known_then'))(raw.missing, `${where}.missing`), of = [measure, by, credit].join('|')
+  const missing = orNull(oneOf('not_collected', 'not_known_then'))(raw.missing, `${where}.missing`), survey = maybe(words)(raw.survey, `${where}.survey`), of = [measure, by, survey, credit].join('|')
   if (missing) return [{ of, missing, longer, said: [], forecast: null }]
   const assumed = oneOf('forecast', 'assumption')(raw.kind, `${where}.kind`) === 'assumption', counted = orNull(words)(raw.counted, `${where}.counted`), every = oneOf<Every>('year', 'quarter', 'month', 'day')(raw.every, `${where}.every`)
   const figures = each((item, at) => { const one = object(item, at); return { key: words(one.key, `${at}.key`), title: words(one.title, `${at}.title`) } })(raw.figures, `${where}.figures`)
@@ -60,7 +60,7 @@ function itemIn(value: unknown, where: string): Item[] {
   return [{
     of, missing, longer, said: [],
     forecast: {
-      key: [of, counted, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(measure, counted, title), who: whoIn(by), credit, title, middle: middleIs(middle, assumed), every, unit: precise(unit),
+      key: [of, counted, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(measure, counted, survey, title), whose: maybe(words)(raw.whose, `${where}.whose`), who: whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), every, unit: precise(unit),
       editions: editions.filter((one) => dated.some(({ said }) => said.some((own) => own.edition === one.edition))).map((one) => one.edition), targets: dated, longer: [],
     },
   }]

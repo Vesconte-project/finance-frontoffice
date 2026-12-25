@@ -9,7 +9,7 @@ import DateSlider from '@/components/charts/DateSlider'
 import { ChartLegend, Reading, stepKey, useDismiss, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ExpectedData, ExpectedLine, ExpectedPoint } from '@/lib/instruments/charts-time'
-import { domainOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { domainOf, LEAST_POINTS, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { nearestStop, thin, timed, timeOf, timeTicks, valueAt, type SeriesStop } from '@/lib/instruments/series'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -117,7 +117,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
         ...(eachOf && eachNamed ? [{ key: 'each', label: `${eachOf.label}, each one`, look: 'smallDot' as const }] : []),
         ...ranges.map((label, order) => ({ key: label, label, look: order === ranges.length - 1 ? 'band' as const : 'outer' as const })),
         ...(past ? [{ key: 'past', label: `${past.label}, ${formatInstrumentDate(past.asOf)}`, look: 'reference' as const }] : []),
-        ...(earlier.length > 1 ? [{ key: 'others', label: 'Other dates', look: 'faint' as const }] : []),
+        ...(earlier.length > 1 ? [{ key: 'others', label: `Other ${editionLabel.toLowerCase()}s`, look: 'faint' as const }] : []),
       ]} />
       <div
         ref={ref}
@@ -150,7 +150,7 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
               ...[...expected, ...inView].flatMap(({ points }) => points.flatMap((point) => [...(point.value === undefined ? [] : [point.value]), ...(point.each ?? []), ...(point.ranges?.flatMap((range) => [range.low, range.high]) ?? [])])),
               ...(reference ? [reference.value] : []),
             ]
-            const [floor, ceiling] = domainOf(values)
+            const [floor, ceiling] = domainOf(values, 0.08, unit.kind === 'percent' ? LEAST_POINTS : 0)
             const ticks = niceTicks(floor, ceiling, compact ? 4 : 5)
             const right = Math.max(...ticks.map((tick) => formatAxisValue(tick, unit).length)) * (compact ? 7.9 : 7.3) + 12
             const box = { left: 4, right: width - right, top: 22, bottom: height - 26 }

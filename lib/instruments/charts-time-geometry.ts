@@ -8,8 +8,10 @@ export function scaleOf(from: number, to: number, start: number, end: number): (
   return (value) => (to === from ? (start + end) / 2 : start + ((value - from) / (to - from)) * (end - start))
 }
 
-/** Lowest and highest, widened by a share of their distance. */
-export function domainOf(values: readonly number[], pad = 0.08): [number, number] {
+/** The least that a scale of percent spans where it does not start at zero, in points: a tenth of a point is not to look like a swing. */
+export const LEAST_POINTS = 1
+/** Lowest and highest, widened by a share of their distance. They stand in the middle of a scale that spans `least`. */
+export function domainOf(values: readonly number[], pad = 0.08, least = 0): [number, number] {
   let low = Infinity, high = -Infinity
   for (const value of values) {
     if (!Number.isFinite(value)) continue
@@ -17,6 +19,7 @@ export function domainOf(values: readonly number[], pad = 0.08): [number, number
     high = Math.max(high, value)
   }
   if (low > high) return [0, 1]
+  if (high - low < least) [low, high] = [(low + high - least) / 2, (low + high + least) / 2]
   const spread = high - low || Math.max(1, Math.abs(low) * 0.05)
   return [low - spread * pad, high + spread * pad]
 }
@@ -66,6 +69,24 @@ export const crossesBox = (line: readonly Place[], { left, right, top, bottom }:
   }
   return enters <= leaves
 })
+
+/** A value to stand beside its mark: where the mark is, how far it reaches to each side, how wide the words are. */
+export type ValuedMark = Place & { key: string; reach: number; wide: number }
+
+/**
+ * Values beside their marks, at the height of each: on the right, else on the left, moved up or down only as far as the
+ * mark still touches them. Each covers no line, no other mark and no value already placed, inside `within`; with no free
+ * place it is left out, for the reading to say.
+ */
+export function valuesBeside(marks: readonly ValuedMark[], lines: readonly (readonly Place[])[], taken: readonly Box[], within: Box): (Box & { key: string })[] {
+  const kept: (Box & { key: string })[] = []
+  for (const { key, x, y, reach, wide } of marks) {
+    const free = [x + reach + 2, x - reach - 2 - wide].flatMap((left) => [0, -8, 8].map((moved) => ({ key, left, right: left + wide, top: y + moved - 6, bottom: y + moved + 6 })))
+      .find((box) => keepClear([box], [...taken, ...kept], within).length > 0 && !lines.some((line) => crossesBox(line, box)))
+    if (free) kept.push(free)
+  }
+  return kept
+}
 
 /** A name to stand beside its mark: the mark's middle, how far it reaches, how wide the words are. */
 export type NamedMark = Place & { key: string; label: string; reach: number; wide: number }

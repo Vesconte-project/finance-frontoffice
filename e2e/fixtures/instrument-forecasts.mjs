@@ -35,10 +35,11 @@ function said(key, edition, target, base) {
 const start = { year: (at) => `${at}-01-01`, quarter: (at) => `${Math.floor(at)}-${String(Math.round((at % 1) * 12) + 1).padStart(2, '0')}-01`, day: (at) => at }
 
 /** One item of `forecasts`. `targets` are numbers of years, and `had(target)` the editions that had it. */
-function forecast({ measure, main = true, kind = 'forecast', by, policy = null, counted, every = 'year', source, keys = 'all', title, base, editions, targets, had, followed = () => [null, 'not_held'], corrected = {}, extra = [] }) {
+function forecast({ whose, survey = null, measure, main = true, kind = 'forecast', by, policy = null, counted, every = 'year', source, keys = 'all', title, base, editions, targets, had, followed = () => [null, 'not_held'], corrected = {}, extra = [] }) {
   const used = [...KEYS[keys], ...extra]
   return {
-    measure, main, kind, by, policy, counted, horizon: null, every, unit: PERCENT, source,
+    // One item leaves `whose` and `survey` out, as a backend from before them does.
+    measure, main, kind, by, ...(whose === undefined ? {} : { whose, survey }), policy, counted, horizon: null, every, unit: PERCENT, source,
     figures: used.map((key) => ({ key, title: key === 'figure' ? title : `${title}: ${SAID[key] ?? key} of those asked` })),
     editions: editions.map((edition) => ({ edition, knownFrom: `${edition}-17T19:00:00Z`, corrected: corrected[edition] ?? null })), moreEditions: false,
     targets: targets.map((target) => {
@@ -64,18 +65,18 @@ const over = (year, answer) => (year >= 2026 ? [null, 'not_ended'] : answer)
 const jobs = (year) => 4.4 + 0.9 * Math.sin(year / 1.7), prices = (year) => 2.3 + 0.8 * Math.sin(year / 1.9), rate = (year) => 3.4 + 1.4 * Math.sin(year / 2.6)
 
 const FULL = quarterly('2013-03')
-const COMMITTEE_ITEM = { by: 'participants', policy: 'own', source: COMMITTEE, editions: FULL, targets: years(2013, 2029), had: inYears(FULL) }
+const COMMITTEE_ITEM = { by: 'participants', whose: 'Qa Reserve Board', policy: 'own', source: COMMITTEE, editions: FULL, targets: years(2013, 2029), had: inYears(FULL) }
 const jobsItem = forecast({ ...COMMITTEE_ITEM, measure: 'unemployment_rate_forecast', counted: 'q4-average', title: 'Qa Land unemployment rate, average of the fourth quarter', base: jobs, followed: (year) => (year < 2014 ? [null, 'not_complete'] : over(year, [{ value: round(jobs(year) + 0.1), says: 'average', title: 'Unemployment rate: Qa Land', source: OFFICE, early: year === 2025 }, null])) })
-const pricesItem = forecast({ ...COMMITTEE_ITEM, measure: 'pce_inflation_forecast', counted: 'q4-on-q4', title: 'Qa Land PCE inflation, fourth quarter on fourth quarter', base: prices, followed: (year) => over(year, [null, 'not_held']), corrected: { '2024-09': '2024-10-02T12:00:00Z' }, extra: ['mystery'] })
+const pricesItem = forecast({ ...COMMITTEE_ITEM, whose: undefined, measure: 'pce_inflation_forecast', counted: 'q4-on-q4', title: 'Qa Land PCE inflation, fourth quarter on fourth quarter', base: prices, followed: (year) => over(year, [null, 'not_held']), corrected: { '2024-09': '2024-10-02T12:00:00Z' }, extra: ['mystery'] })
 const coreItem = forecast({ ...COMMITTEE_ITEM, measure: 'core_pce_inflation_forecast', main: false, counted: 'q4-on-q4', title: 'Qa Land PCE inflation without food and energy, fourth quarter on fourth quarter', base: (year) => prices(year) + 0.3, followed: (year) => over(year, [null, 'not_held']) })
 const rateItem = forecast({ ...COMMITTEE_ITEM, measure: 'policy_rate_forecast', counted: 'year-end', title: 'Qa rate at the end of the year', base: rate, editions: quarterly('2015-09'), targets: years(2015, 2029), had: inYears(quarterly('2015-09')), followed: (year) => over(year, [{ value: Math.round((rate(year) + 0.2) * 4) / 4 + 0.125, says: 'level_at_end', title: 'Policy rate of the central bank: Qa Reserve', source: 'Source: Qa Bank of Records, policy rates.', early: false }, null]) })
 const growthItem = forecast({ ...COMMITTEE_ITEM, measure: 'real_gdp_growth_forecast', main: false, counted: 'q4-on-q4', title: 'Growth of Qa Land', base: prices, followed: (year) => over(year, [null, 'not_held']) })
 const SURVEYS = quarterly('2025-02', '2026-11'), quarters = Array.from({ length: 12 }, (_, index) => 2025 + index / 4)
-const surveyItem = forecast({ measure: 'unemployment_rate_forecast', by: 'survey', counted: null, every: 'quarter', source: SURVEY, keys: 'survey', title: 'Qa Land unemployment rate in the quarter', base: jobs, editions: SURVEYS, targets: quarters, had: (at) => SURVEYS.filter((edition) => { const then = Number(edition.slice(0, 4)) + (Number(edition.slice(5)) - 2) / 12; return at - then <= 1.01 && then <= at + 0.01 }), followed: (at) => (at < 2026.7 ? [null, 'not_counted'] : [null, 'not_ended']) })
+const surveyItem = forecast({ measure: 'unemployment_rate_forecast', by: 'survey', whose: 'Qa Survey Office', survey: 'professional-forecasters', counted: null, every: 'quarter', source: SURVEY, keys: 'survey', title: 'Qa Land unemployment rate in the quarter', base: jobs, editions: SURVEYS, targets: quarters, had: (at) => SURVEYS.filter((edition) => { const then = Number(edition.slice(0, 4)) + (Number(edition.slice(5)) - 2) / 12; return at - then <= 1.01 && then <= at + 0.01 }), followed: (at) => (at < 2026.7 ? [null, 'not_counted'] : [null, 'not_ended']) })
 const MEETINGS = ['2026-10-28', '2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-16'], ASKED = ['2026-09', '2026-10', '2026-12']
-const meetingItem = forecast({ measure: 'qa_unheard_measure', by: 'panel', counted: 'after-the-meeting', every: 'day', source: SURVEY, keys: 'survey', title: 'Qa rate after the meeting', base: rate, editions: ASKED, targets: MEETINGS, had: (date) => ASKED.filter((edition) => edition <= date.slice(0, 7)), followed: (date) => (date < NOW ? [null, 'not_counted'] : [null, 'not_ended']) })
+const meetingItem = forecast({ measure: 'qa_unheard_measure', by: 'panel', whose: null, survey: 'qa-unheard-survey', counted: 'after-the-meeting', every: 'day', source: SURVEY, keys: 'survey', title: 'Qa rate after the meeting', base: rate, editions: ASKED, targets: MEETINGS, had: (date) => ASKED.filter((edition) => edition <= date.slice(0, 7)), followed: (date) => (date < NOW ? [null, 'not_counted'] : [null, 'not_ended']) })
 const STAFFED = quarterly('2013-12')
-const staffItem = (more) => forecast({ by: 'staff', policy: 'markets', source: STAFF, keys: 'one', editions: STAFFED, targets: years(2013, 2029), had: (year) => STAFFED.filter((edition) => edition >= `${year - 3}-12` && edition <= `${year}-12`), ...more })
+const staffItem = (more) => forecast({ by: 'staff', whose: 'Qa Union Bank', policy: 'markets', source: STAFF, keys: 'one', editions: STAFFED, targets: years(2013, 2029), had: (year) => STAFFED.filter((edition) => edition >= `${year - 3}-12` && edition <= `${year}-12`), ...more })
 const unionItem = staffItem({ measure: 'unemployment_rate_forecast', counted: 'year-average', title: 'Qa union unemployment rate, average of the year: projection of the staff', base: jobs, followed: (year) => over(year, [{ value: round(jobs(year) - 0.1), says: 'average', title: 'Unemployment rate: Qa union, its 5 countries', source: OFFICE, early: false }, null]) })
 const assumedItem = staffItem({ measure: 'short_term_rate_assumption', kind: 'assumption', counted: 'year-average', title: 'Interest rate assumed in the Qa Union projections, not a forecast of the bank: three-month QAIBOR, average of the year', base: rate, followed: (year) => over(year, [null, 'not_held']) })
 
@@ -88,7 +89,7 @@ const HELD = {
   'macro:qa-year': [pricesItem],
   'macro:qa-broken': [{ ...jobsItem, every: 'fortnight' }],
   'central-bank:qa-reserve': [rateItem, longer(rateItem, 3), growthItem, longer(growthItem, 1.8)],
-  'central-bank:qa-union': [assumedItem, { ...growthItem, by: 'staff', source: STAFF }],
+  'central-bank:qa-union': [assumedItem, { ...growthItem, by: 'staff', whose: 'Qa Union Bank', source: STAFF }],
   'central-bank:qa-still': [{ ...rateItem, editions: [], targets: [], knownFrom: null, missing: 'not_collected' }],
   'central-bank:qa-late': [rateItem, longer(rateItem, 3)],
 }

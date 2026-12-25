@@ -8,13 +8,17 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChartLegend, Reading, stepKey, useDismiss, type LegendItem, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { RangeColumn } from '@/lib/instruments/charts-time'
-import { domainOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { domainOf, LEAST_POINTS, niceTicks, pathOf, scaleOf, valuesBeside, type Box } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './RangeColumns.module.css'
 
 /** The most columns whose values are written at rest. */
 const WRITTEN = 8
+/** How wide a value is, in pixels: its figures are all of one width. */
+const wideOf = (value: string) => [...value].reduce((sum, sign) => sum + (sign === '%' ? 11 : sign === '.' || sign === ',' ? 3.5 : 7.2), 0)
+/** How far a diamond reaches, in pixels. */
+const DIAMOND = 7
 /** About how wide a text of the axis is, in pixels. */
 const widthOf = (text: string) => text.length * 6.4 + 2
 
@@ -24,8 +28,8 @@ const widthOf = (text: string) => text.length * 6.4 + 2
  * line with ends, so none of the three needs its colour to be told apart. What came true is a dashed line through all
  * columns (`across`), or a diamond in its own column (`met`).
  *
- * A column `apart` stands after a rule, and no line runs to it: it is of no date. Values are written at the middles
- * where there is room and they are few, and read by hover, tap or arrow keys everywhere. Narrow: the same drawing with fewer names under it.
+ * A column `apart` stands after a rule, and no line runs to it: it is of no date. Values are written beside the
+ * middles where there is room and they are few, and read by hover, tap or arrow keys everywhere. Narrow: the same drawing with fewer names under it.
  *
  * Usage: `<RangeColumns ariaLabel="Policy rate expected of each year" columns={columns} unit={unit} head="Year" words={words} />`
  */
@@ -85,20 +89,38 @@ export default function RangeColumns({ columns, unit, ariaLabel, head, words, ac
         <ChartContainer className={styles.container} loadingText="">
           {({ width, height }) => {
             const compact = width <= 519
-            const [floor, ceiling] = domainOf([...columns.flatMap(({ middle, inner, outer, met }) => [middle ?? [], inner ? [inner.low, inner.high] : [], outer ? [outer.low, outer.high] : [], met ?? []].flat()), ...(across === undefined ? [] : [across])])
+            const [floor, ceiling] = domainOf([...columns.flatMap(({ middle, inner, outer, met }) => [middle ?? [], inner ? [inner.low, inner.high] : [], outer ? [outer.low, outer.high] : [], met ?? []].flat()), ...(across === undefined ? [] : [across])], 0.08, unit.kind === 'percent' ? LEAST_POINTS : 0)
             const ticks = niceTicks(floor, ceiling, compact ? 4 : 5)
             const right = Math.max(0, ...ticks.map((tick) => formatAxisValue(tick, unit).length)) * (compact ? 7.9 : 7.3) + 12
             // What is of no date stands half a column further on.
             const gaps = columns.map((column, place) => (column.apart && place > 0 ? 0.5 : 0)), slots = columns.length + gaps.reduce<number>((sum, gap) => sum + gap, 0)
-            const wide = (width - right - 4) / Math.max(slots, 1)
+            const written = columns.length <= WRITTEN
+            // The last value stands beside its mark too.
+            const wide = (width - right - 4 - (written && compact ? 10 : 0)) / Math.max(slots, 1), tight = written && wide < 72
             // Every column has its name while its words fit under it, on two lines at most.
             const lines = columns.map(({ label }) => (widthOf(label) <= wide ? [label] : label.split(' '))), named = lines.every((words, place) => words.length <= 2 && words.every((word) => widthOf(word) <= wide * (columns[place].apart ? 1.3 : 1)))
             const deep = named && lines.some((words) => words.length > 1) ? 14 : 0
-            const box = { left: 4, right: width - right, top: 24, bottom: height - 26 - deep }
+            const box = { left: 4, right: width - right, top: 16, bottom: height - 26 - deep }
             const y = scaleOf(floor, ceiling, box.bottom, box.top)
             const centre = (place: number) => box.left + (place + 0.5 + gaps.slice(0, place + 1).reduce<number>((sum, gap) => sum + gap, 0)) * wide
-            const thick = Math.min(26, Math.max(5, wide * 0.5)), bar = Math.min(38, Math.max(8, wide * 0.74)), cap = Math.min(10, thick * 0.7)
+            // Where values are written, the marks leave them the room beside.
+            const thick = Math.min(26, Math.max(5, wide * (tight ? 0.24 : 0.5))), bar = Math.min(38, Math.max(8, wide * (tight ? 0.42 : 0.74))), cap = Math.min(10, thick * 0.7)
             const joined = columns.flatMap((column, place) => (column.middle === null || column.apart ? [] : [{ x: centre(place), y: y(column.middle) }]))
+            const marks: Box[] = columns.flatMap(({ middle, inner, outer, met }, place) => {
+              const x = centre(place), of = (reach: number, high: number, low: number): Box => ({ left: x - reach, right: x + reach, top: y(high) - 2, bottom: y(low) + 2 })
+              return [...(outer ? [of(cap / 2, outer.high, outer.low)] : []), ...(inner ? [of(thick / 2, inner.high, inner.low)] : []), ...(middle === null ? [] : [of(bar / 2, middle, middle)]), ...(met === undefined ? [] : [of(DIAMOND, met, met)])]
+            })
+            const valued = !written ? [] : columns.flatMap(({ key, middle, met }, place) => {
+              const value = middle ?? met
+              return value === undefined || value === null ? [] : [{ key, text: text(value), x: centre(place), y: y(value), reach: (middle === null ? DIAMOND : bar / 2) + (tight ? 0 : 3) }]
+            })
+            const lined = [joined, ...(across === undefined ? [] : [[{ x: box.left, y: y(across) }, { x: box.right, y: y(across) }]])]
+            const besides = (short: boolean) => {
+              const all = valued.map((one) => ({ ...one, text: short ? one.text.replace('%', '') : one.text })).map((one) => ({ ...one, wide: wideOf(one.text) }))
+              return valuesBeside(all, lined, marks, { left: box.left, right: box.right + 6, top: 0, bottom: box.bottom + 8 }).map((at) => ({ ...at, text: all.find(({ key }) => key === at.key)!.text }))
+            }
+            // The scale says the unit where its sign would leave a value without room.
+            const full = besides(false), values = full.length === valued.length ? full : besides(true)
             const labels = named ? [] : placeXLabels(columns.map(({ label }, place) => ({ index: place, label })), columns.map(({ key }, place) => ({ date: key, x: centre(place) })), box.left, box.right - box.left)
             const read = (event: PointerEvent<SVGRectElement>) => {
               const x = event.clientX - event.currentTarget.getBoundingClientRect().left + box.left
@@ -126,10 +148,7 @@ export default function RangeColumns({ columns, unit, ariaLabel, head, words, ac
                   {across === undefined ? null : <line x1={box.left} x2={box.right} y1={y(across)} y2={y(across)} className={styles.across} />}
                   {columns.map(({ key, middle }, place) => (middle === null ? null : <rect key={key} x={centre(place) - bar / 2} y={y(middle) - 2} width={bar} height="4" rx="2" className={styles.middle} data-middle="" />))}
                   {columns.map(({ key, met }, place) => (met === undefined ? null : <rect key={key} x={centre(place) - 4.5} y={y(met) - 4.5} width="9" height="9" transform={`rotate(45 ${centre(place)} ${y(met)})`} className={styles.met} />))}
-                  {columns.length > WRITTEN ? null : columns.map(({ key, middle, inner, outer, met }, place) => {
-                    const value = middle ?? met
-                    return value === undefined || value === null || widthOf(text(value)) > wide ? null : <text key={key} x={centre(place)} y={Math.min(...[outer?.high, inner?.high, value].flatMap((edge) => (edge === undefined ? [] : [y(edge)]))) - 9} textAnchor="middle" className={styles.value}>{text(value)}</text>
-                  })}
+                  {values.map(({ key, left, bottom, text: value }) => <text key={key} x={left} y={bottom - 2} className={styles.value}>{value}</text>)}
                   {named ? lines.map((words, place) => words.map((word, line) => <text key={`${columns[place].key}-${line}`} x={centre(place)} y={height - 6 - deep + line * 14} textAnchor="middle" className={temporal.axisLabel}>{word}</text>)) : null}
                   {labels.map(({ key, x, label }) => <text key={key} x={x} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{label}</text>)}
                   <rect

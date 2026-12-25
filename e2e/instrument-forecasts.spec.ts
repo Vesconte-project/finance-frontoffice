@@ -76,6 +76,18 @@ test('fourteen editions are read one by one by keyboard, by touch and in a table
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
+test('whose they are stands right under the title and before anything else, on a phone too', async ({ page }) => {
+  for (const width of [1440, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/economy/qa-prices/expected')
+    const title = (await page.getByRole('heading', { name: 'Participants of the committee' }).boundingBox())!, credit = (await page.getByText('Source: Qa Reserve Board, Summary of Projections.').first().boundingBox())!, choice = (await page.getByRole('combobox', { name: 'Measure' }).boundingBox())!
+    expect(credit.y - title.y - title.height, String(width)).toBeLessThan(24)
+    expect(credit.y, String(width)).toBeLessThan(choice.y + choice.height)
+    expect(credit.y + credit.height, String(width)).toBeLessThan(width > 768 ? choice.y + choice.height : choice.y)
+    expect(credit.y + credit.height, String(width)).toBeLessThan(800)
+  }
+})
+
 test('past paths open on the last edition whose years all ended, and the slider goes through the others', async ({ page }) => {
   await page.goto('/central-banks/qa-reserve/path')
   const past = panel(page, 'Past paths'), slider = past.locator('input[type="range"]')
@@ -92,7 +104,7 @@ test('a tab stands where there are forecasts and nowhere else', async ({ page })
   await expect(tabs(page).first()).toBeVisible()
   await tabs(page).first().click()
   await expect(page).toHaveURL(/\/economy\/qa-jobs\/expected$/)
-  await expect(page.getByRole('heading', { name: 'Participants of the committee' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Qa Reserve Board: participants of the committee' })).toBeVisible()
   for (const slug of ['qa-past', 'qa-brief']) {
     await page.goto(`/economy/${slug}`)
     await expect(page.locator('[data-instrument-band]')).toBeVisible()
@@ -120,7 +132,7 @@ for (const width of [1440, 360]) {
     test.setTimeout(60_000)
     await page.setViewportSize({ width, height: 900 })
     await watchMoves(page)
-    for (const [path, title] of [['/central-banks/qa-late/path', 'Expected rate path'], ['/economy/qa-waits/expected?known=2026-12-20', 'Participants of the committee']] as const) {
+    for (const [path, title] of [['/central-banks/qa-late/path', 'Expected rate path'], ['/economy/qa-waits/expected?known=2026-12-20', 'Qa Reserve Board: participants of the committee']] as const) {
       await page.goto(path, { waitUntil: 'commit' })
       await expect(page.locator('[data-instrument-panel][aria-busy="true"]').first()).toBeVisible()
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible({ timeout: 15_000 })

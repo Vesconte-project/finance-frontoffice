@@ -81,13 +81,8 @@
   stroke-width: 1.75;
 }
 
-/* A line may pass behind a value. */
 .value {
   fill: var(--text);
-  paint-order: stroke;
-  stroke: var(--surface);
-  stroke-width: 4;
-  stroke-linejoin: round;
   font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;

@@ -10,7 +10,7 @@ import styles from '@/components/instruments/economy/Forecasts.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { RangeColumn } from '@/lib/instruments/charts-time'
 import {
-  assumedWords, choicesOf, CORRECTED, FOLLOWED, followedBefore, followedWords, groupsOf, INNER, LONGER, mainOf, measureOf, newestOf, NO_MIDDLE, openOn, openPath, OUTER, pathsOf, TARGET,
+  assumedWords, choicesOf, CORRECTED, FOLLOWED, followedBefore, followedWords, groupsOf, INNER, LONGER, mainOf, measureOf, newestOf, NO_MIDDLE, openOn, openPath, OUTER, pathsOf, TARGET, whoseAre,
   type Forecast, type InstrumentForecasts, type Said, type Target,
 } from '@/lib/instruments/forecasts'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -71,7 +71,7 @@ function useForecast(forecasts: readonly Forecast[], label: string) {
   return { forecast, choice: <ChoiceControl label={label} listed options={choicesOf(forecasts)} value={forecast.key} onChange={setKey} /> }
 }
 
-const whose = ({ who, credit }: Pick<Forecast, 'who' | 'credit'>) => [who && `${who}.`, credit].filter(Boolean).join(' ')
+const whose = (forecast: Forecast) => { const by = whoseAre(forecast); return [by && `${by}.`, forecast.credit].filter(Boolean).join(' ') }
 const Nothing = ({ on }: { on: string | null }) => <p className={styles.none}>None of these forecasts was known on {formatInstrumentDate(on ?? '')}.</p>
 
 /* ---------- The tab of an indicator ---------- */
@@ -84,7 +84,7 @@ export function Forecasts({ came: { forecasts, on } }: { came: InstrumentForecas
 function By({ id, group, on }: { id: string; group: ReturnType<typeof groupsOf>[number]; on: string | null }) {
   const { forecast, choice } = useForecast(group.forecasts, 'Measure')
   return (
-    <ResearchChapter id={id} label={group.who ?? 'Forecasts'} actions={choice} lead={<p className={styles.whose}>{group.credit}</p>}>
+    <ResearchChapter id={id} label={group.title ?? 'Forecasts'} lead={<div className={styles.under}><p className={styles.whose}>{group.credit}</p>{choice}</div>}>
       <Both key={forecast.key} forecast={forecast} on={on} />
     </ResearchChapter>
   )

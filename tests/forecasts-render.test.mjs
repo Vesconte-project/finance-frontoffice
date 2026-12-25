@@ -76,9 +76,9 @@ const PLACES = ['Expected rate path', 'Expected rate history', 'Past paths', 'Av
 
 test('the forecasts of an indicator: a chapter for each forecaster, with whose they are in sight and how each is counted beside its name', async () => {
   const { html } = await indicator('qa-jobs', answer('macro:qa-jobs')), text = textOf(html)
-  assert.deepEqual(headings(html), ['Participants of the committee', 'Expected in Dec 2026', 'Expected over time', 'Survey', 'Expected in Nov 2026', 'Expected over time'])
-  assert.match(text, /Participants of the committee .*? Source: Qa Reserve Board, Summary of Projections\. Expected in Dec 2026 Unemployment rate, average of the fourth quarter/)
-  assert.match(text, /Survey Source: Qa Survey of Forecasters/)
+  assert.deepEqual(headings(html), ['Qa Reserve Board: participants of the committee', 'Expected in Dec 2026', 'Expected over time', 'Qa Survey Office: survey of professional forecasters', 'Expected in Nov 2026', 'Expected over time'])
+  assert.match(text, /participants of the committee Source: Qa Reserve Board, Summary of Projections\. Measure .*? Expected in Dec 2026 Unemployment rate, average of the fourth quarter/)
+  assert.match(text, /survey of professional forecasters Source: Qa Survey of Forecasters/)
   assert.equal(waiting(html).length, 0)
   assert.match(text, /What followed: \d\.\d%, our average of the months, with an early estimate\./)
   const said = spoken(html)
@@ -90,6 +90,9 @@ test('the forecasts of an indicator: a chapter for each forecaster, with whose t
 
 test('a measure with no figure to compare says why, and a page that is one of our days before says so', async () => {
   const { html } = await indicator('qa-prices', answer('macro:qa-prices'))
+  // Its answer does not say whose they are: the title says who, and the credit line whose.
+  assert.equal(headings(html)[0], 'Participants of the committee')
+  assert.match(textOf(html), /Participants of the committee Source: Qa Reserve Board, Summary of Projections\. Measure/)
   assert.match(textOf(html), /PCE inflation, fourth quarter to fourth quarter/)
   assert.match(textOf(html), /2026 has not ended\./)
   assert.ok(!html.includes('What followed'))
@@ -102,7 +105,7 @@ test('a measure with no figure to compare says why, and a page that is one of ou
 test('an indicator left with none of the measure it is about shows what it has, by its name', async () => {
   const came = answer('macro:qa-jobs').settled.data
   const { html } = await indicator('qa-jobs', ready({ ...came, forecasts: came.forecasts.filter(({ main }) => !main) }))
-  assert.deepEqual(headings(html), ['Participants of the committee', 'Expected in Dec 2026', 'Expected over time'])
+  assert.deepEqual(headings(html), ['Qa Reserve Board: participants of the committee', 'Expected in Dec 2026', 'Expected over time'])
   assert.match(textOf(html), /PCE inflation without food and energy, fourth quarter to fourth quarter/)
 })
 
@@ -139,9 +142,11 @@ test('the rate path of a bank has three real blocks, and what nobody gives still
   const html = await bank('qa-reserve', answer('central-bank:qa-reserve')), text = textOf(html), said = spoken(html)
   assert.deepEqual(waiting(html), STILL)
   assert.deepEqual(headings(html), ['Expected rate path', 'Expected rate history', 'Forecast record', 'Past paths', 'Rate probabilities'])
-  assert.match(text, /Expected rate path Policy rate, end of the year, edition of Dec 2026 Participants of the committee\. Source: Qa Reserve Board/)
+  assert.match(text, /Expected rate path Policy rate, end of the year, edition of Dec 2026 Qa Reserve Board: participants of the committee\. Source: Qa Reserve Board/)
   assert.ok(!/GDP|Growth/.test(text))
   assert.match(text, /What followed: \d\.\d+%, the rate at the end of 2025\./)
+  assert.match(text, /Other editions/)
+  assert.ok(!text.includes('Other dates'))
   assert.match(said['Past paths: Policy rate, end of the year'], /^2025: What followed \d\.\d+%/)
   // The year before it stands first, with the rate that it ended at.
   assert.match(html, /<text[^>]*>2025<\/text><text[^>]*>2026<\/text>[^]*?>Longer run<\/text>/)
@@ -197,6 +202,24 @@ test('the middle, most of the range and all of it are three shapes, and a column
   assert.deepEqual(['middle', 'inner', 'outer', 'met', 'across', 'rule'].map((name) => marks(html, name)), [2, 2, 2, 0, 0, 0])
   assert.deepEqual([...html.matchAll(/data-look="(\w+)"/g)].map((match) => match[1]), ['measure', 'band', 'ink'])
   assert.ok(!/NaN|Infinity/.test(html))
+})
+
+/** The values written in a drawing, with where each is. */
+const written = (html) => [...html.matchAll(/<text x="([\d.]+)" y="([\d.]+)" class="RangeColumns\.value">([^<]*)</g)].map((match) => [match[3], Number(match[1]), Number(match[2])])
+const middles = (html) => [...html.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="4"/g)].map((match) => ({ left: Number(match[1]), right: Number(match[1]) + Number(match[3]), y: Number(match[2]) + 2 }))
+
+test('a value stands beside its middle, never at the end of its range', () => {
+  for (const width of [900, 296, 246]) {
+    const years = ['2026', '2027', '2028', '2029'].map((key, place) => column(key, { middle: [4.1, 4.2, 4.2, 4.2][place], inner: { low: 4, high: 4.4 }, outer: { low: 3.8, high: 4.6 } })), html = draw([...years, column('longer', { label: 'Longer run', apart: true })], {}, width), values = written(html), bars = middles(html)
+    assert.equal(values.length, 5, String(width))
+    values.forEach(([, x, y], place) => { assert.ok(Math.abs(y - 4 - bars[place].y) <= 8, `${width}: ${y} by ${bars[place].y}`); assert.ok(x > bars[place].right || x < bars[place].left, String(width)) })
+  }
+})
+
+test('a scale of percent spans a point at least, and one of prices what it has', () => {
+  const near = (unit) => draw([2.1, 2.3, 2].map((middle, place) => column(`${2023 + place}`, { middle, inner: null, outer: null })), { unit })
+  const spread = (html) => { const all = middles(html).map(({ y }) => y); return Math.max(...all) - Math.min(...all) }
+  assert.ok(spread(near(UNIT)) < 100 && spread(near({ kind: 'rate', currency: 'USD' })) > 200, `${spread(near(UNIT))}`)
 })
 
 test('no line runs to a column of no date, which stands behind a rule', () => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { areHeld, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, newestOf, openOn, openPath, pathsOf, targetDate } from '../lib/instruments/forecasts'
+import { areHeld, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, newestOf, openOn, openPath, pathsOf, targetDate, whoseAre } from '../lib/instruments/forecasts'
 import { readInstrumentForecasts } from '../lib/instruments/forecasts-reader'
 import { hasForecasts, instrumentForecasts } from '../lib/instruments/forecasts-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -20,7 +20,7 @@ test('a forecast has its name, how it is counted, who made it and whose it is, f
   const [jobs, survey, core] = read(JOBS).forecasts
   assert.deepEqual([jobs.name, jobs.counted, jobs.who, jobs.credit, jobs.middle, jobs.every, jobs.main, jobs.assumed], ['Unemployment rate', 'average of the fourth quarter', 'Participants of the committee', 'Source: Qa Reserve Board, Summary of Projections.', 'Median', 'year', true, false])
   assert.deepEqual([measureOf(core), core.main], ['PCE inflation without food and energy, fourth quarter to fourth quarter', false])
-  assert.deepEqual([survey.who, survey.every, measureOf(survey)], ['Survey', 'quarter', 'Unemployment rate'])
+  assert.deepEqual([survey.who, survey.every, measureOf(survey)], ['Survey of professional forecasters', 'quarter', 'Unemployment rate'])
   const [union] = read('macro:qa-union').forecasts
   assert.deepEqual([union.middle, union.who, measureOf(union), assumedWords(union)], ['Expected', 'Staff projections', 'Unemployment rate, average of the year', null])
 })
@@ -40,6 +40,17 @@ test('a survey nobody foresaw is read whole: its own title for a measure without
   const other = sent(JOBS)
   other.forecasts[0].counted = 'q3-average'
   assert.equal(measureOf(readInstrumentForecasts(other, JOBS).forecasts[0]), 'Qa Land unemployment rate, average of the fourth quarter: median projection of those asked')
+})
+
+test('whose they are comes before who made them, and a survey is told by its code or by its title', () => {
+  assert.deepEqual([...read(JOBS).forecasts, ...read('macro:qa-union').forecasts, ...read('macro:qa-gap').forecasts].map(whoseAre), ['Qa Reserve Board: participants of the committee', 'Qa Survey Office: survey of professional forecasters', 'Qa Reserve Board: participants of the committee', 'Qa Union Bank: staff projections', null])
+  // An answer without the field, and one with it empty.
+  assert.deepEqual([read(PRICES).forecasts[0].whose, whoseAre(read(PRICES).forecasts[0])], [null, 'Participants of the committee'])
+  assert.equal(whoseAre({ whose: 'Qa Reserve Board', who: null }), 'Qa Reserve Board')
+  const other = sent(JOBS)
+  other.forecasts[2].survey = 'qa-unheard-survey'
+  const survey = readInstrumentForecasts(other, JOBS).forecasts[1]
+  assert.deepEqual([whoseAre(survey), measureOf(survey)], ['Qa Survey Office: survey', 'Qa Land unemployment rate in the quarter: median projection of those asked'])
 })
 
 test('a target is named by its own rhythm', () => {
@@ -105,7 +116,7 @@ test('a history opens on the last target with what followed, and without any on 
 
 test('those of one forecaster stand together, and a choice names each by what tells it apart', () => {
   const { forecasts } = read(JOBS), groups = groupsOf(forecasts)
-  assert.deepEqual(groups.map(({ who, forecasts: all }) => [who, all.map(({ name }) => name)]), [['Participants of the committee', ['Unemployment rate', 'PCE inflation without food and energy']], ['Survey', ['Unemployment rate']]])
+  assert.deepEqual(groups.map(({ forecasts: all }) => [all[0].who, all.map(({ name }) => name)]), [['Participants of the committee', ['Unemployment rate', 'PCE inflation without food and energy']], ['Survey of professional forecasters', ['Unemployment rate']]])
   assert.deepEqual(choicesOf(groups[0].forecasts).map(({ label }) => label), ['Unemployment rate', 'PCE inflation without food and energy'])
   // The same measure counted in two ways is told apart by how.
   assert.deepEqual(choicesOf([forecasts[0], { ...forecasts[0], key: 'other', counted: 'average of the year' }]).map(({ label }) => label), ['Unemployment rate, average of the fourth quarter', 'Unemployment rate, average of the year'])
