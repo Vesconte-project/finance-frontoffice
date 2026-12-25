@@ -1,0 +1,185 @@
+import { expect, test, type Page } from '@playwright/test'
+import { rateOn } from './fixtures/instrument-currencies.mjs'
+import { streamed } from './fixtures/streaming'
+
+/** The pages of currencies on a backend's answers (e2e/fixtures/instrument-currencies.mjs). */
+
+const band = (page: Page) => page.locator('[data-instrument-band]')
+const value = (page: Page) => band(page).locator('[data-instrument-value]')
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+const waiting = (page: Page) => page.locator('[data-being-built]')
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+async function open(page: Page, path: string) {
+  const response = await page.goto(path)
+  await streamed(page)
+  return response!
+}
+function troubles(page: Page) {
+  const seen: string[] = []
+  page.on('pageerror', (error) => seen.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') seen.push(`${message.text()} ${message.location().url}`) })
+  return seen
+}
+const mark = (money: string) => rateOn('currency:qa-mark', money, '2026-12-24')!
+
+/** Each page with how many of its blocks wait. */
+const PAGES = [['/currencies/qa-mark', 2], ['/currencies/qa-mark?currency=EUR', 2], ['/currencies/qa-mark?currency=JPY', 2], ['/currencies/qa-mark/rates', 3], ['/currencies/qa-dollar', 2], ['/currencies/qa-sen', 2], ['/currencies/qa-peg', 2], ['/currencies/qa-plain?currency=ISK', 2]] as const
+for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const seen = troubles(page)
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      const kept = window as unknown as { moved: number }
+      kept.moved = 0
+      new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+    })
+    for (const [path, waits] of PAGES) {
+      expect((await open(page, path)).status(), path).toBe(200)
+      await expect(waiting(page), path).toHaveCount(waits)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0)
+      await expect(band(page).locator('[data-being-built-badge]'), path).toHaveCount(0)
+      expect(await overflow(page), path).toBeLessThanOrEqual(0)
+      await page.waitForTimeout(300)
+      expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${path} moved`).toBeLessThan(0.05)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+test("the reader's currency changes the page through the control every page has, and goes to the next tab", async ({ page }) => {
+  await open(page, '/currencies/qa-mark')
+  await expect(band(page)).toContainText('1 EUR =')
+  await expect(value(page)).toContainText(mark('USD').toFixed(4))
+  await expect(band(page).locator('time').first()).toHaveText('Dec 24, 2026')
+  await band(page).getByRole('button', { name: 'Currency: USD' }).click()
+  // Only the currencies of the list, and never one that only converts amounts.
+  await expect(page.getByRole('dialog').locator('[data-currency-option]')).toHaveCount(14)
+  await page.getByRole('dialog').locator('[data-currency-option="JPY"]').click()
+  await expect(page).toHaveURL(/\/currencies\/qa-mark\?currency=JPY$/)
+  await expect(value(page)).toContainText(mark('JPY').toFixed(2))
+  await expect(chapter(page, 'study').getByText(/Japanese yen for 1 Qa mark/)).toBeVisible()
+  await page.getByRole('link', { name: 'Rates', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/currencies\/qa-mark\/rates\?currency=JPY$/)
+  await expect(value(page)).toContainText(mark('JPY').toFixed(2))
+})
+
+test('a reader who has the currency reads its basket, and one without a basket is led to dollars', async ({ page }) => {
+  await open(page, '/currencies/qa-mark?currency=EUR')
+  await expect(chapter(page, 'study').getByText(/against its trade basket/)).toBeVisible()
+  await expect(band(page)).toContainText('Trade basket, 2020 = 100')
+  await open(page, '/currencies/qa-plain?currency=ISK')
+  await expect(chapter(page, 'study').getByText('No trade basket for Qa plain')).toBeVisible()
+  await expect(chapter(page, 'related')).toBeHidden()
+  await chapter(page, 'study').getByRole('link', { name: 'See in dollars' }).click()
+  await expect(page).toHaveURL(/\/currencies\/qa-plain$/)
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Exchange rate', exact: true })).toBeVisible()
+})
+
+test('a code without a page is not a currency of this page, and is not said to be', async ({ page }) => {
+  await open(page, '/currencies/qa-mark?currency=EGP')
+  await expect(band(page).getByText('EGP not offered')).toBeVisible()
+  await expect(value(page)).toContainText(mark('USD').toFixed(4))
+})
+
+test('the others are counted in the currency, over a period the reader chooses, and a late one has its day', async ({ page }) => {
+  await open(page, '/currencies/qa-mark')
+  const others = page.getByRole('list', { name: /Change of each currency in euros/ })
+  await expect(page.getByText('Each in euros, to Dec 24, 2026')).toBeVisible()
+  await expect(others.getByRole('listitem')).toHaveCount(6)
+  await expect(others.getByRole('listitem').filter({ hasText: 'Qa late' })).toContainText('to Dec 18, 2026')
+  const before = await others.getByRole('listitem').allTextContents()
+  await page.getByRole('group', { name: 'Period' }).or(page.getByRole('radiogroup', { name: 'Period' })).getByText('5Y', { exact: true }).click()
+  await expect.poll(async () => page.getByRole('list', { name: /Change of each currency in euros, 5Y/ }).getByRole('listitem').allTextContents()).not.toEqual(before)
+})
+
+test('the countries that use a currency lead to their pages, and one tied to none has no such chapter', async ({ page }) => {
+  await open(page, '/currencies/qa-mark')
+  await expect(chapter(page, 'users').getByRole('link')).toHaveText(['Qa Coast', 'Qa Harbour', 'Qa Hills'])
+  await open(page, '/currencies/qa-sen')
+  await expect(chapter(page, 'related')).toBeVisible()
+  await expect(chapter(page, 'users')).toHaveCount(0)
+})
+
+test('one tied to the dollar has no orbit in dollars, and has one in euros', async ({ page }) => {
+  await open(page, '/currencies/qa-peg')
+  await expect(chapter(page, 'related').getByText('Nothing to compare in US dollars')).toBeVisible()
+  await open(page, '/currencies/qa-peg?currency=EUR')
+  await expect(chapter(page, 'related').getByText('Nothing to compare')).toHaveCount(0)
+  await expect(chapter(page, 'related').getByText('Nearer is stronger').first()).toBeAttached()
+  await open(page, '/currencies/qa-mark')
+  await expect(chapter(page, 'related').getByText('Qa peg hardly moves in US dollars, so it is not drawn.')).toBeVisible()
+})
+
+test('figures that come after the band are said in it when they come', async ({ page }) => {
+  await page.goto('/currencies/qa-slow', { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa slow')
+  await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Exchange rate', exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(band(page)).toContainText('1 CZK =')
+})
+
+test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {
+  await open(page, '/currencies/qa-limit')
+  await expect(page.getByText(/More pages like this open in about 4 minutes/)).toHaveCount(1)
+  for (const [slug, name] of [['qa-down', 'Qa down'], ['qa-broken', 'Qa broken'], ['qa-refused', 'Qa refused']]) {
+    await open(page, `/currencies/${slug}`)
+    await expect(page.getByRole('heading', { level: 1 }), slug).toHaveText(name)
+    await expect(chapter(page, 'study').getByRole('button', { name: 'Try again' }), slug).toBeVisible()
+  }
+  // Two answers of three failed: the rate stands.
+  await open(page, '/currencies/qa-partial')
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Exchange rate', exact: true })).toBeVisible()
+  await expect(page.getByText('Change by currency didn’t load')).toBeVisible()
+  await expect(page.getByText('Related currencies didn’t load')).toBeVisible()
+})
+
+test('an answer that never comes is said not to have loaded, and the rest of the page stands', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto('/currencies/qa-stuck', { waitUntil: 'commit' })
+  await expect(chapter(page, 'study').getByText('Qa stuck didn’t load').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa stuck')
+})
+
+test('a currency the backend has in its list and no figure of yet waits, and one nobody has is no page', async ({ page }) => {
+  await open(page, '/currencies/qa-new')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa new')
+  await expect(waiting(page).first()).toBeVisible()
+  for (const slug of ['egyptian-pound', 'qa-nobody']) expect((await page.goto(`/currencies/${slug}`))!.status(), slug).toBe(404)
+})
+
+test('the euro waits on its own page while the backend does not list it', async ({ page }) => {
+  await open(page, '/currencies/euro')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Euro')
+  await expect(waiting(page).first()).toBeVisible()
+  await expect(page.locator('main').getByText('Companies', { exact: true })).toHaveCount(0)
+})
+
+test('the tabs that left are no address', async ({ page }) => {
+  await open(page, '/currencies/qa-mark')
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Companies', exact: true })).toHaveCount(0)
+  await open(page, '/currencies/qa-mark/companies')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This page doesn’t exist')
+})
+
+test('without JavaScript the page has its name, its figure and what waits', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage()
+  await page.goto('/currencies/qa-mark')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa mark')
+  await expect(value(page)).toContainText(mark('USD').toFixed(4))
+  await expect(waiting(page).first()).toBeAttached()
+  await context.close()
+})
+
+test('the search finds a currency by its name and by its code, and a pair opens in the other money', async ({ page }) => {
+  for (const [typed, name, address] of [['qa mark', 'Qa mark', /\/currencies\/qa-mark$/], ['EUR', 'Qa mark', /\/currencies\/qa-mark$/], ['EURJPY', 'Qa mark', /\/currencies\/qa-mark\?currency=JPY$/]] as const) {
+    await open(page, '/countries')
+    await page.getByRole('combobox').first().fill(typed)
+    const row = page.getByRole('option').filter({ hasText: name }).first()
+    await expect(row, typed).not.toContainText('Being built')
+    await row.click()
+    await expect(page, typed).toHaveURL(address)
+  }
+})

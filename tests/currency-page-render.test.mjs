@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import ts from 'typescript'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } from '../e2e/fixtures/instrument-currencies.mjs'
+
+/* The pages of currencies, drawn as the site draws them: which blocks are real, which wait, and what the reader's money changes. */
+
+const packages = createRequire(import.meta.url)
+const loaded = new Map()
+const settled = (value) => ({ settled: value })
+let size = 900
+const chart = ({ children }) => children({ width: size, height: 320 })
+/** The address the reader is at, and what the backend has. */
+let address = '', found = null
+const answers = {}
+const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? answers[name](...asked) : answers[name])
+const STANDINS = {
+  react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
+  'server-only': {},
+  '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
+  '@/components/charts/ChartContainer': { default: chart },
+  '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
+  'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
+  'next/dynamic': { default: () => () => null },
+  'next/navigation': { usePathname: () => '/currencies/qa', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
+}
+function load(file) {
+  if (loaded.has(file)) return loaded.get(file)
+  const exports = {}
+  loaded.set(file, exports)
+  const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText
+  const require = (name) => {
+    const base = name.startsWith('@/') ? name.slice(2) : name.startsWith('.') ? path.join(path.dirname(file), name) : null
+    const standin = STANDINS[name] ?? (base && STANDINS[`@/${base}`])
+    if (standin) return { __esModule: true, ...standin }
+    if (!base) return packages(name)
+    if (base.endsWith('.module.css')) return new Proxy({}, { get: (_, key) => (key === '__esModule' ? undefined : `${path.basename(base, '.module.css')}.${String(key)}`) })
+    return load([`${base}.tsx`, `${base}.ts`].find((candidate) => existsSync(candidate)) ?? assert.fail(`${file} imports ${name}`))
+  }
+  runInNewContext(code, { exports, require, process: { env: { NODE_ENV: 'production' } }, console, Intl, URL, URLSearchParams, structuredClone, setTimeout, clearTimeout, Promise }, { filename: file })
+  return exports
+}
+
+const read = load('lib/instruments/currency-reader.ts'), { currencyCode } = load('lib/instruments/currency-code.ts')
+const page = load('components/instruments/pages/currency.tsx').default
+const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentCurrenciesFixture(url.pathname, url.searchParams).body) }
+const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+/** Each block that waits, by its title: its own, or its chapter's. */
+const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
+const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
+const codes = new Map(instrumentCurrenciesRows().map((row) => [row.id, currencyCode(row)]))
+async function currency(slug, at = '', more = {}, tab = 'overview') {
+  const id = `currency:${slug}`, code = codes.get(id), study = (money) => read.readCurrencyStudy(sent(`/v1/instruments/${id}/study?currency=${money}`), id, { code, money })
+  Object.assign(answers, {
+    study: ({ money }) => ready(study(money)),
+    changes: (own) => ready(read.readCurrencyChanges(sent(`/v1/instruments/values?kind=currency&currency=${own}&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25`))),
+    related: ({ money }) => ready(read.readCurrencyRelated(sent(`/v1/instruments/${id}/related?currency=${money}`), id, { money, codes })),
+    users: () => ready(read.readCurrencyUsers(sent(`/v1/instruments/${id}/links`), id)), ...more,
+  })
+  const own = study('USD')
+  found = { id, name: own.name, study: own, code, codes: [...codes.values()] }
+  const content = await page.find(slug)
+  address = at
+  try { return { content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
+}
+/** The chapter of one block has its title for it. */
+const WAITS = ['Qa mark and shares', '-']
+
+test('a currency has its rate, the others in it, its days at each rate and its orbit, and only what nobody answers waits', async () => {
+  const { html, content } = await currency('qa-mark'), text = textOf(html)
+  assert.deepEqual(waiting(html), WAITS)
+  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Fund return by currency', 'Related currencies', 'Countries that use it'])
+  assert.deepEqual(Object.keys(content.tabs), ['overview', 'rates'])
+  assert.equal(content.identity.value.lead, '1 EUR =')
+  assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
+  assert.match(text, /Each in euros, to [A-Z][a-z]{2} \d+, 2026/)
+  assert.match(text, /\d\.\d+ to \d\.\d+ most common/)
+  assert.match(text, /Qa peg hardly moves in US dollars, so it is not drawn\./)
+  for (const gone of ['Companies', 'Cost of protection', 'Trade balance', 'Next decision', 'Being built soon']) assert.ok(!text.includes(gone), gone)
+  assert.ok(!text.includes('?'), 'no title is a question')
+})
+
+test('a change across two publishers names both, where it is read', async () => {
+  const answer = sent('/v1/instruments/currency:qa-mark/study?currency=USD'), five = answer.ranges.find((range) => range.key === '5Y')
+  five.changes[0].sources = answer.ranges.find((range) => range.key === 'All').changes[0].sources
+  const study = ready(read.readCurrencyStudy(answer, 'currency:qa-mark', { code: 'EUR', money: 'USD' }))
+  assert.match(textOf((await currency('qa-mark', '', { study })).html), /in 5 years, from Qa Board and Qa Union Bank figures/)
+})
+
+test("the reader's money changes the rate, its days and the orbit, and leaves the others counted in the currency", async () => {
+  const dollars = textOf((await currency('qa-mark')).html), yen = textOf((await currency('qa-mark', 'currency=JPY')).html)
+  assert.match(yen, /Japanese yen for 1 qa mark|Japanese yen for 1 Qa mark/)
+  const others = (text) => text.slice(text.indexOf('Change by currency'), text.indexOf('Days at each rate'))
+  assert.equal(others(yen), others(dollars))
+  assert.notEqual(yen, dollars)
+  // A code no page has is not a money of this page.
+  assert.equal(textOf((await currency('qa-mark', 'currency=XXX')).html).includes('US dollars for 1'), true)
+})
+
+test('read in itself a currency shows its basket, and one without a basket says so and leads to dollars', async () => {
+  const own = textOf((await currency('qa-mark', 'currency=EUR')).html)
+  assert.match(own, /[Aa]gainst its trade basket/)
+  const none = await currency('qa-plain', 'currency=ISK'), text = textOf(none.html)
+  assert.match(text, /No trade basket for Qa plain/)
+  assert.match(none.html, /<a href="\/currencies\/qa-plain"[^>]*>See in dollars/)
+  assert.ok(!headings(none.html).includes('Related currencies'), 'nothing to compare is no chapter')
+  assert.ok(headings(none.html).includes('Change by currency'))
+})
+
+test('a money whose rate we may not show is no rate, and never another figure', async () => {
+  const study = read.readCurrencyStudy({ ...sent('/v1/instruments/currency:qa-plain/study?currency=ISK'), missing: 'no_rate' }, 'currency:qa-plain', { code: 'ISK', money: 'GBP' })
+  const text = textOf((await currency('qa-plain', 'currency=EUR', { study: ready(study) })).html)
+  assert.match(text, /No rate in euros/)
+})
+
+test("one tied to the reader's money says there is nothing to compare, instead of an orbit of noise", async () => {
+  const { html } = await currency('qa-peg'), text = textOf(html)
+  assert.match(text, /Nothing to compare in US dollars/)
+  assert.match(html, /href="\/currencies\/qa-peg\?currency=HKD"[^>]*>See its trade basket/)
+  assert.ok(headings(html).includes('Exchange rate'))
+})
+
+test('the countries that use a currency are links, and one tied to none says nothing', async () => {
+  assert.match((await currency('qa-mark')).html, /<a href="\/countries\/qa-coast"[^>]*>Qa Coast<\/a>/)
+  assert.ok(!textOf((await currency('qa-sen')).html).includes('Countries that use it'))
+  assert.match(textOf((await currency('qa-sen', '', { users: FAILED })).html), /Countries that use it didn.t load/)
+})
+
+test('each block fails, or reaches a limit, by itself', async () => {
+  const failed = await currency('qa-mark', '', { changes: FAILED, related: FAILED }), text = textOf(failed.html)
+  assert.match(text, /Change by currency didn.t load/)
+  assert.match(text, /Related currencies didn.t load/)
+  assert.ok(headings(failed.html).includes('Days at each rate'))
+  const limit = textOf((await currency('qa-mark', '', { study: LIMIT, changes: LIMIT, related: LIMIT })).html)
+  assert.equal(limit.split('in about 4 minutes').length, 2, 'a limit is said once')
+})
+
+test('the Rates tab has its places, and nothing in it is a figure', async () => {
+  const { html } = await currency('qa-mark', '', {}, 'rates')
+  assert.equal(waiting(html).length, 3)
+  assert.deepEqual(headings(html), ['Policy rates', 'Yields in both currencies', 'Policy rate after inflation'])
+  assert.ok(!/\d/.test(textOf(html)))
+})
+
+test('the money offered is the money of the list, and all of it while the list is not here', async () => {
+  const { content } = await currency('qa-mark'), [choice] = content.choices.overview
+  assert.deepEqual([choice.param, choice.own, choice.codes.length], ['currency', 'USD', codes.size])
+  found = { ...found, codes: null }
+  assert.equal('codes' in (await page.find('qa-mark')).choices.overview[0], false)
+})
