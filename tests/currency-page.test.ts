@@ -186,6 +186,10 @@ test('the countries that use a currency are the ones the backend ties to it, and
   assert.throws(() => users(MARK, guessed), AnswerError)
 })
 
+test('an orbit in another money than the one asked for is refused', () => {
+  assert.throws(() => readCurrencyRelated(sent(MARK, 'related', 'JPY'), MARK, { money: 'USD', codes: new Map() }), AnswerError)
+})
+
 test('the search gets the code of every currency, so a pair of codes finds one', async () => {
   const read = async () => Response.json({ items: [...instrumentCurrenciesRows(), { id: 'commodity:gold', kind: 'commodity', slug: 'gold', name: 'Gold', aliases: ['XAU'] }] })
   const { items } = await (await withPagesBeingBuilt(new Request('https://site.example.test/api/tickers/index'), read)).json() as { items: Json[] }
