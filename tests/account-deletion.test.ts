@@ -54,11 +54,11 @@ test('the email of the account page is the same request as the rest of the siteâ
   assert.ok(users.some((file) => file.startsWith('components/account/')), users.join(', '))
 })
 
-test('one act ends the account, and one file asks the backend for it', () => {
+test('one act ends the account, and one file asks the backend to delete anything', () => {
   const acts = [...read('lib/account/model.ts').matchAll(/\b(?:delete|close|erase)(?:Account|User)\b/gi)].map(([act]) => act)
   assert.deepEqual(acts, ['deleteAccount'])
   const asks = files().filter(({ text }) => /platform\/removals\b/.test(text)).map(({ file }) => file)
-  assert.deepEqual(asks, ['lib/account/removals.ts'])
+  assert.deepEqual(asks, ['lib/removals.ts'])
 })
 
 test('no code deletes the Clerk user', () => {

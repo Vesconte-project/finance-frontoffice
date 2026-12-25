@@ -69,7 +69,7 @@ import {
   personalRun,
   personalScorecard,
 } from '../e2e/fixtures/personal.mjs'
-import { createRemovals, organizationOf, REMOVAL_STATES } from '../e2e/fixtures/removals.mjs'
+import { createRemovals, organizationOf, REMOVAL_STATES, THINGS } from '../e2e/fixtures/removals.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.E2E_BACKEND_STUB_PORT || 3101)
@@ -189,8 +189,9 @@ function accountAccess(accountId, key) {
 
 // Deleting the signed-in account (e2e/fixtures/removals.mjs): `POST /__qa/removals?state=`, with an
 // optional `eraseAfter=` for a date that moved. `off`, the start, is a backend without the table, so
-// every spec that does not ask for this meets the page it was written against.
-const removals = createRemovals()
+// every spec that does not ask for this meets the page it was written against. The account holds
+// nothing of the Lab here: the Lab's specs run on its own made-up worlds.
+const removals = createRemovals('off', { kinds: ['account', ...THINGS] })
 
 /** The backend's session routes: closed with the account. Every other read answers as to a visitor then. */
 const SESSION_ROUTE = /^\/v1\/(?:watchlist|ai-research|accounts|billing|analytics|model-lab|research|rankings)(?:\/|$)/

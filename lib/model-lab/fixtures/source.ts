@@ -78,11 +78,14 @@ import { parseEvidenceResponse, parseMapResponse, type EvidenceTarget, type Feat
 import { FEATURE_EVIDENCE_SYNTHETIC } from './feature-evidence'
 import { FEATURE_MAP_SYNTHETIC } from './feature-map'
 import { fixtureFeatureUse, withBe40Catalogue, withoutCatalogue } from './feature-use'
-import type { RemovalOutcome, RemovalTarget } from '../removals'
+import { isLabKind, labRemovals, type LabKind, type LabRemovals } from '../removals'
 import { parsePredictionSeries, type PredictionSeries } from '../confidence'
 import { fixturePredictionSeries } from './confidence-example'
 import { withStoredWarnings, type WarningsFixture } from './warnings'
 import { laterFailure, sealedPeriods, trainingFailure, withFailureReasons, withPeriodCounts, type PeriodsFixture } from './test-periods'
+
+const REMOVE_FIXTURES = ['ok', 'off', 'busy', 'proposed', 'read-only', 'often', 'erasing', 'fail', 'signed-out', 'unread', 'slow'] as const
+type RemoveFixture = (typeof REMOVE_FIXTURES)[number]
 
 export type FixtureState = Readonly<{
   /** The access answer: features open to the account, closed to it (404), released and read with no session (sign in), or an answer that cannot be read. Read by `fixtures/access.ts`, which reads `plan` too: on Free the features are open and the account has no right to them. */
@@ -171,10 +174,12 @@ export type FixtureState = Readonly<{
   daily: 'drawn' | 'off'
   /**
    * Delete a run or a thesis: as the platform would (`ok`: gone from every read, refused while a run
-   * is running), refused as if a run were queued or running (`busy`), a thesis refused for a proposed
-   * model, a run or a thesis (`proposed`), the request failing (`fail`), or refused for the session (`signed-out`).
+   * is running, back with undo), refused as if a run were queued or running (`busy`) or a model
+   * proposed (`proposed`), for the role (`read-only`), for the day (`often`) or for the session
+   * (`signed-out`); the request failing (`fail`); undo refused because the erase began (`erasing`);
+   * a platform that deletes only the account (`off`); the list unreadable (`unread`) or late (`slow`).
    */
-  remove: 'ok' | 'busy' | 'proposed' | 'fail' | 'signed-out'
+  remove: RemoveFixture
   /** Run page (ENG-600): the warnings the receipt stores, as the fixture quote gave them, none, the survivorship notice, or several. */
   warnings: WarningsFixture
   /** ENG-1570: the count of test periods and its reasons on results, detail, hold-out and failed runs: not served (an older backend), all scored, some left out, or null with a reason. */
@@ -221,7 +226,7 @@ const CHOICES = {
   models: ['served', 'locked'],
   lineup: ['standard', 'board', 'many'],
   daily: ['drawn', 'off'],
-  remove: ['ok', 'busy', 'proposed', 'fail', 'signed-out'],
+  remove: REMOVE_FIXTURES,
   warnings: ['as-run', 'none', 'survivorship', 'several'],
   periods: ['absent', 'all', 'left-out', 'missing'],
 } as const
@@ -265,12 +270,28 @@ type RunRecord = {
   finalized: boolean
   cancelled: boolean
   thesisId: string | null
-  testId: string | null
+  /** Its own from the start, whatever becomes of it. */
+  testId: string
   isSet: boolean
   key: string
   /** thesis unit: reads of this run so far, for the `stalls` preview. */
   reads: number
 }
+
+type WorldRemoval = {
+  id: string
+  kind: LabKind
+  targetId: string
+  thesisId: string | null
+  title: string | null
+  number: number | null
+  askedAt: string
+  state: 'waiting' | 'undone'
+  putBack: () => void
+}
+
+/** What a delete would take out of the world. `hide` does it, and returns how to put it back. */
+type ToDelete = Pick<WorldRemoval, 'thesisId' | 'title' | 'number'> & { tests: readonly string[]; active: boolean; hide: () => () => void }
 
 type World = {
   specs: ThesisSpec[]
@@ -287,6 +308,8 @@ type World = {
   keeps: Map<string, KeepRecord[]>
   /** Thesis id (the family here) to the one opening of its hold-out (B3.1). */
   holdOuts: Map<string, HoldOutOpening>
+  /** What was deleted, oldest first, with how to put it back. */
+  removals: WorldRemoval[]
   /** Theses deleted with all their runs: gone from every read (a deleted run leaves its thesis's tests). */
   removedTheses: Set<string>
   /** Tests deleted on their own or with their thesis: their models are gone too. */
@@ -385,6 +408,7 @@ function createWorld(): World {
     proposals: new Map(),
     keeps: new Map(),
     holdOuts: new Map(),
+    removals: [],
     removedTheses: new Set(),
     removedTests: new Set(),
     credits: 78,
@@ -878,7 +902,8 @@ export class FixtureSource implements ModelLabSource {
     // The platform answers 500 for a test whose stored results fail verification.
     if (id === resultsId(UNVERIFIABLE)) throw new ModelLabError('failed-verification')
     const found = this.world.results.get(id)
-    if (!found) throw new ModelLabError('not-found')
+    // The platform answers 409 for a run that is there without results.
+    if (!found) throw new ModelLabError([...this.world.runs.values()].some((r) => r.testId === id) ? 'conflict' : 'not-found')
     // A signal test carries its own envelope: no guard or interval is built for the kind yet.
     if (id === signalTestId()) return found
     // The envelope and guards are read with the run, against the thesis's runs as they stand now.
@@ -908,7 +933,7 @@ export class FixtureSource implements ModelLabSource {
     const base = { applied: true, months: null, from, to, seenBefore }
     const holdOut: HoldOut = opening
       // The sealed numbers are served to the internal plan only (`MINIMUM_PLAN.hold_out_results`).
-      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods) : null }
+      ? { status: 'opened', reason: 'opened_once', ...base, opened: opening, results: opening.variantId !== null && opening.testId === results.id && allows(this.state.plan, 'hold_out_results') ? sealedPeriods(sealedNumbers(results, opening.variantId), this.state.periods) : null }
       : { status: 'sealed', reason: 'not_opened', ...base, opened: null, results: null }
     return { ...results, kept, holdOut }
   }
@@ -940,63 +965,152 @@ export class FixtureSource implements ModelLabSource {
     return keeps[keeps.length - 1] ?? null
   }
 
-  /**
-   * Delete a run or a thesis in this world: the run leaves its thesis's tests, its results, its
-   * keep, its model, its hold-out opening and proposal; a thesis leaves every list with all its
-   * runs. A run still queued or running, or whose model is proposed, refuses, as the platform will.
-   */
-  async remove(target: RemovalTarget): Promise<RemovalOutcome> {
-    if (this.state.remove === 'fail') throw new ModelLabError('upstream')
-    if (this.state.remove === 'signed-out') throw new ModelLabError('unauthenticated')
-    const proposed = (testIds: readonly string[]) =>
-      [...this.world.proposals.entries()].some(([modelId, p]) => p.withdrawnAt === null && testIds.some((t) => modelId.startsWith(`${t}-`)))
-    if (target.kind === 'run') {
-      const owner = [...this.world.tests.entries()].find(([thesisId, tests]) => !this.world.removedTheses.has(thesisId) && tests.some((t) => t.id === target.id))
-      if (!owner) {
-        // A run read by its job id (its progress page): refused while queued or running; ended, deleted with its test.
-        const record = this.world.runs.get(target.id)
-        if (!record) throw new ModelLabError('not-found')
-        const run = await this.getRun(target.id)
-        if (this.state.remove === 'busy' || run.state === 'queued' || run.state === 'running') return { outcome: 'refused', reason: 'run_active' }
-        if (record.testId && (this.state.remove === 'proposed' || proposed([record.testId]))) return { outcome: 'refused', reason: 'run_model_proposed' }
-        this.world.runs.delete(target.id)
-        if (record.testId) this.dropTests(record.thesisId, [record.testId])
-        return { outcome: 'removed' }
-      }
-      const [thesisId, tests] = owner
-      if (this.state.remove === 'busy' || tests.find((t) => t.id === target.id)?.status === 'running') return { outcome: 'refused', reason: 'run_active' }
-      if (this.state.remove === 'proposed' || proposed([target.id])) return { outcome: 'refused', reason: 'run_model_proposed' }
-      this.dropTests(thesisId, [target.id])
-      return { outcome: 'removed' }
-    }
-    this.spec(target.id)
-    const active = (this.world.tests.get(target.id) ?? []).some((t) => t.status === 'running') || [...this.world.runs.values()].some((r) => r.thesisId === target.id && !r.finalized && !r.cancelled)
-    if (this.state.remove === 'busy' || active) return { outcome: 'refused', reason: 'thesis_run_active' }
-    const tests = (this.world.tests.get(target.id) ?? []).map((t) => t.id)
-    if (this.state.remove === 'proposed' || proposed(tests)) return { outcome: 'refused', reason: 'thesis_model_proposed' }
-    this.dropTests(target.id, tests)
-    this.world.tests.delete(target.id)
-    this.world.keeps.delete(target.id)
-    for (const [id, r] of this.world.runs) if (r.thesisId === target.id) this.world.runs.delete(id)
-    this.world.removedTheses.add(target.id)
-    return { outcome: 'removed' }
+  /* ---------- Deleting, and bringing back ---------- */
+
+  /** `GET /v1/removals` of this world, in the platform's shape. */
+  async removals(): Promise<LabRemovals> {
+    if (this.state.remove === 'unread') throw new ModelLabError('upstream')
+    if (this.state.remove === 'slow') await new Promise((late) => setTimeout(late, 3_000))
+    const read = labRemovals({
+      // A thing leaves the list when its erase begins.
+      removals: this.world.removals.filter((r) => r.state === 'waiting' && this.state.remove !== 'erasing').map((r) => this.removalRow(r)).reverse(),
+      kinds: this.state.remove === 'off' ? ['account'] : ['account', 'thesis', 'run', 'definition'],
+    })
+    if (!read) throw new ModelLabError('upstream')
+    return read
   }
 
-  /** Every trace of these tests: results, keeps, hold-out openings, proposals; their models then read as gone. */
-  private dropTests(thesisId: string | null, ids: readonly string[]): void {
+  private standing(kind: LabKind, id: string | null): WorldRemoval | undefined {
+    return this.world.removals.find((r) => r.kind === kind && r.targetId === id && r.state === 'waiting')
+  }
+
+  private parentOf(removal: WorldRemoval): WorldRemoval | undefined {
+    return this.standing('thesis', removal.thesisId)
+  }
+
+  private removalRow(r: WorldRemoval) {
+    return {
+      id: r.id, kind: r.kind, target_id: r.targetId, title: r.title, number: r.number, asked_at: r.askedAt,
+      erase_after: new Date(Date.parse(r.askedAt) + 30 * 86_400_000).toISOString(), state: r.state,
+      parent_deleted: r.kind === 'run' && this.parentOf(r) !== undefined,
+    }
+  }
+
+  /**
+   * What the platform answers to `POST /v1/removals` and `/v1/removals/{id}/undo` for this world, in
+   * its own words; null for a request that is not the Lab's.
+   */
+  async answerRemoval(path: readonly string[], body: unknown): Promise<Response | null> {
+    const refuse = (status: number, reason: string) => Response.json({ detail: { reason } }, { status })
+    if (path.length === 2) {
+      const removal = this.world.removals.find((r) => r.id === path[0])
+      if (!removal) return null
+      if (this.state.remove === 'fail') return new Response(null, { status: 503 })
+      if (this.state.remove === 'erasing') return refuse(409, 'erasing')
+      // Taken back and deleted again since: that one is another request.
+      if (removal.state === 'undone' && this.standing(removal.kind, removal.targetId)) return new Response(null, { status: 404 })
+      if (removal.state !== 'undone') {
+        if (removal.kind === 'run' && this.parentOf(removal)) return refuse(409, 'parent_deleted')
+        removal.putBack()
+        removal.state = 'undone'
+      }
+      return Response.json(this.removalRow(removal))
+    }
+    const { kind, id } = (body ?? {}) as { kind?: unknown; id?: unknown }
+    if (path.length !== 0 || !isLabKind(kind) || typeof id !== 'string') return null
+    if (this.state.remove === 'fail' || this.state.remove === 'off') return new Response(null, { status: 503 })
+    if (this.state.remove === 'signed-out') return new Response(null, { status: 401 })
+    if (this.state.remove === 'read-only') return refuse(403, 'read_only_role')
+    const standing = this.standing(kind, id)
+    if (standing) return Response.json(this.removalRow(standing))
+    const found = kind === 'thesis' ? this.thesisToDelete(id) : kind === 'run' ? await this.runToDelete(id) : null
+    if (!found) return new Response(null, { status: 404 })
+    if (this.state.remove === 'busy' || found.active) return refuse(409, kind === 'run' ? 'run_active' : 'thesis_run_active')
+    const proposed = [...this.world.proposals].some(([modelId, p]) => p.withdrawnAt === null && found.tests.includes(modelId.slice(0, modelId.lastIndexOf('-'))))
+    if (this.state.remove === 'proposed' || proposed) return refuse(409, kind === 'run' ? 'run_model_proposed' : 'thesis_model_proposed')
+    if (this.state.remove === 'often') return new Response(null, { status: 429, headers: { 'Retry-After': '86400' } })
+    const removal: WorldRemoval = {
+      id: fixtureId(`removal:${this.world.removals.length}`), kind, targetId: id, thesisId: found.thesisId, title: found.title, number: found.number,
+      askedAt: new Date(this.now()).toISOString(), state: 'waiting', putBack: found.hide(),
+    }
+    this.world.removals.push(removal)
+    return Response.json(this.removalRow(removal), { status: 201 })
+  }
+
+  private thesisToDelete(id: string): ToDelete | null {
+    const spec = this.accountSpecs().find((s) => specId(s.key) === id)
+    if (!spec) return null
+    const tests = this.world.tests.get(id) ?? []
+    const records = [...this.world.runs.values()].filter((r) => r.thesisId === id)
+    return {
+      thesisId: id, title: spec.statement, number: null, tests: tests.map((t) => t.id),
+      active: tests.some((t) => t.status === 'running') || records.some((r) => !r.finalized && !r.cancelled),
+      hide: () => {
+        const putBack = this.hideTests(id, [...tests.map((t) => t.id), ...records.map((r) => r.testId)])
+        this.world.removedTheses.add(id)
+        return () => {
+          this.world.removedTheses.delete(id)
+          putBack()
+        }
+      },
+    }
+  }
+
+  /** By its test id, whatever its state: a failed or cancelled run is in no list of tests. */
+  private async runToDelete(id: string): Promise<ToDelete | null> {
+    const record = [...this.world.runs.values()].find((r) => r.testId === id)
+    const run = record && await this.getRun(record.id)
+    const thesisId = record?.thesisId ?? [...this.world.tests].find(([, tests]) => tests.some((t) => t.id === id))?.[0] ?? null
+    if ((!record && !thesisId) || (thesisId && this.world.removedTheses.has(thesisId))) return null
+    const tests = (thesisId && this.world.tests.get(thesisId)) || []
+    const at = tests.findIndex((t) => t.id === id)
+    const spec = [...this.world.specs, ...MANY_THESIS_SPECS, ...BOARD_THESIS_SPECS, ...MODELS_BOARD_SPECS].find((s) => specId(s.key) === thesisId)
+    // Its number counts the deleted runs before it too.
+    const taken = this.world.removals.flatMap((r) => (r.kind === 'run' && r.thesisId === thesisId && r.state === 'waiting' && r.number !== null ? [r.number] : [])).sort((a, b) => a - b)
+    return {
+      thesisId, title: spec?.statement ?? run?.statement ?? null, tests: [id],
+      number: taken.reduce((number, deleted) => (deleted <= number ? number + 1 : number), at < 0 ? tests.length + 1 : tests.length - at),
+      active: run?.state === 'queued' || run?.state === 'running' || tests[at]?.status === 'running',
+      hide: () => this.hideTests(thesisId, [id]),
+    }
+  }
+
+  /**
+   * Takes these runs out of every read: results, keeps, proposals, progress; their models then read
+   * as gone. An opened hold-out stays opened, without saying by which run. Returns how to put them back.
+   */
+  private hideTests(thesisId: string | null, ids: readonly string[]): () => void {
+    const { world } = this
     const gone = new Set(ids)
-    for (const id of ids) {
-      this.world.removedTests.add(id)
-      this.world.results.delete(id)
+    const pull = <V,>(map: Map<string, V>, isGone: (key: string, value: V) => boolean) => {
+      const out = [...map].filter(([key, value]) => isGone(key, value))
+      for (const [key] of out) map.delete(key)
+      return () => { for (const [key, value] of out) map.set(key, value) }
     }
-    if (thesisId) {
-      const tests = this.world.tests.get(thesisId)
-      if (tests) this.world.tests.set(thesisId, tests.filter((t) => !gone.has(t.id)))
-      const keeps = this.world.keeps.get(thesisId)
-      if (keeps) this.world.keeps.set(thesisId, keeps.filter((k) => !gone.has(k.testId)))
+    const pullFrom = <V,>(map: Map<string, V[]>, idOf: (each: V) => string, dateOf: (each: V) => string, newestFirst: boolean) => {
+      const all = (thesisId && map.get(thesisId)) || []
+      const out = all.filter((each) => gone.has(idOf(each)))
+      if (!thesisId || out.length === 0) return () => {}
+      map.set(thesisId, all.filter((each) => !gone.has(idOf(each))))
+      return () => { map.set(thesisId, [...(map.get(thesisId) ?? []), ...out].sort((a, b) => dateOf(a).localeCompare(dateOf(b)) * (newestFirst ? -1 : 1))) }
     }
-    for (const [key, opening] of this.world.holdOuts) if (gone.has(opening.testId)) this.world.holdOuts.delete(key)
-    for (const modelId of [...this.world.proposals.keys()]) if (gone.has(modelId.slice(0, modelId.lastIndexOf('-')))) this.world.proposals.delete(modelId)
+    const putBack = [
+      pull(world.results, (id) => gone.has(id)),
+      pull(world.runs, (_, record) => gone.has(record.testId)),
+      pull(world.proposals, (modelId) => gone.has(modelId.slice(0, modelId.lastIndexOf('-')))),
+      pullFrom(world.tests, (t) => t.id, (t) => t.at, true),
+      pullFrom(world.keeps, (k) => k.testId, (k) => k.keptAt, false),
+    ]
+    for (const [family, opening] of world.holdOuts) {
+      if (opening.testId === null || !gone.has(opening.testId)) continue
+      world.holdOuts.set(family, { ...opening, testId: null, variantId: null, keepIndex: null })
+      putBack.push(() => { world.holdOuts.set(family, opening) })
+    }
+    for (const id of ids) world.removedTests.add(id)
+    return () => {
+      for (const id of ids) world.removedTests.delete(id)
+      for (const back of putBack) back()
+    }
   }
 
   /** A model whose run or thesis was deleted is gone with it. */
@@ -1170,12 +1284,13 @@ export class FixtureSource implements ModelLabSource {
     const quote = await this.quote(draft)
     if (quote.findings.some((f) => f.severity === 'block')) throw new ModelLabError(quote.total > this.remaining() ? 'quota' : 'invalid')
     const id = fixtureId(`run:${this.world.counter++}`)
+    const isSet = isSetOfTests(draft.values)
     const record: RunRecord = {
       id, draft, quote, startedAt: this.now(),
       failAt: this.state.run === 'fail' || this.state.run === 'fail-kept' ? (trainingFailure(this.state.periods, false) ? FAIL_IN_TRAINING_AT : FAIL_AT) : null,
       finalized: false, cancelled: false,
-      thesisId: draft.thesisId, testId: null,
-      isSet: isSetOfTests(draft.values), key, reads: 0,
+      thesisId: draft.thesisId, testId: isSet ? resultsId(`run-${id}`) : testId(`run-${id}`),
+      isSet, key, reads: 0,
     }
     this.world.runs.set(id, record)
     this.world.idempotency.set(key, { body, runId: id })
@@ -1207,8 +1322,7 @@ export class FixtureSource implements ModelLabSource {
       id = specId(key)
       rec.thesisId = id
     }
-    const tid = rec.isSet ? resultsId(`run-${rec.id}`) : testId(`run-${rec.id}`)
-    rec.testId = tid
+    const tid = rec.testId
     // Every run has results, single ones too (finance-backend serves them for every completed test).
     {
       const spec = this.spec(id)
@@ -1248,6 +1362,7 @@ export class FixtureSource implements ModelLabSource {
     const current = Math.min(4, Math.floor(progress / 20))
     return {
       id: rec.id,
+      testId: rec.testId,
       thesisId: rec.thesisId,
       statement,
       state,

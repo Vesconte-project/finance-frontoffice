@@ -41,7 +41,7 @@ export function isAccountClosing(error: unknown): boolean {
 // The closed allowlist: a path outside its method's list is refused here as a 404 and never sent.
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const reads = new RegExp(`^/(?:me|accounts/${uuid}/access|research/jobs(?:/${uuid}(?:/(?:results|events|artifacts))?)?|artifacts/${uuid}/(?:download|content)|rankings|watchlist|removals|ai-research/runs(?:/${uuid})?|model-lab/(?:viewer|settings|capabilities|features/(?:used-by|evidence)|alerts|compare|theses(?:/${uuid}(?:/evidence)?)?|tests/${uuid}/(?:results|draft|variants/v[0-9]{3}(?:/predictions)?)|runs(?:/${uuid})?|panels/who-can-join|models(?:/${uuid}-v[0-9]{3})?|consents/propose|admin/(?:shared|candidates(?:/${uuid})?)))$`)
-const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|removals|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
+const writes = new RegExp(`^/(?:billing/(?:checkout|portal)|research/jobs(?:/${uuid}/cancel)?|watchlist|removals(?:/${uuid}/undo)?|ai-research/(?:runs|feedback)|analytics/events|model-lab/(?:quotes|runs|alerts/read|universes/resolve|models/${uuid}-v[0-9]{3}/(?:propose|withdraw)|runs/${uuid}/cancel|tests/${uuid}/variants/v[0-9]{3}/(?:keep|holdout/open)|theses/${uuid}/share))$`)
 const patches = new RegExp(`^/ai-research/runs/${uuid}$`)
 
 export function createPlatformClient({ baseUrl, getToken, fetcher = fetch, originHeaders }: Options) {

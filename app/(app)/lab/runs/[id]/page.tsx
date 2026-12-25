@@ -9,15 +9,14 @@ import RunBlocks, { BLOCKS } from '@/components/model-lab/run/RunBlocks'
 import RunReport from '@/components/model-lab/run/report/RunReport'
 import RunWarnings from '@/components/model-lab/run/RunWarnings'
 import KeepVariant from '@/components/model-lab/run/KeepVariant'
-import DeleteAction from '@/components/model-lab/DeleteAction'
+import OfferDelete from '@/components/model-lab/OfferDelete'
 import { PastDataNote } from '@/components/model-lab/ui'
-import { labContext, load } from '@/lib/model-lab/context'
+import { labContext, load, readLabRemovals } from '@/lib/model-lab/context'
 import { ModelLabError } from '@/lib/model-lab/contract'
 import { RUN, labHref } from '@/lib/model-lab/ia'
 import { keptVariantId } from '@/lib/model-lab/results'
 import { isUuid } from '@/lib/model-lab/validate'
 import { holdOutShown } from '@/lib/model-lab/holdout'
-import { removalsShown } from '@/lib/model-lab/removals'
 import { guardsHold } from '@/lib/model-lab/guards'
 import { isSignalRun } from '@/lib/model-lab/signal-view'
 import { evidenceDocumentTitle, leadVariant, runDayTitle, readEvidence, readReportTab } from '@/lib/model-lab/run-report'
@@ -65,16 +64,21 @@ export default async function RunPage({ params, searchParams }: { params: Promis
   const back = { href: labHref.home(), label: 'All theses' }
   const { source, viewer, mode } = await labContext()
   if (!isUuid(id)) return <Problem error={new ModelLabError('not-found')} back={back} />
+  // Asked now and waited for only where it is drawn (`OfferDelete`).
+  void readLabRemovals()
   const results = await readResults(id)
 
   if (!results.ok) {
     // Not a finished run's results: it may be a run still in progress, read by its own id.
     if (results.error.code === 'not-found' || results.error.code === 'conflict') {
       const run = await load(() => source.getRun(id))
-      if (run.ok) return <RunProgress initial={run.data} deletable={removalsShown(mode)} />
+      if (run.ok) {
+        const { testId, thesisId } = run.data
+        return <RunProgress initial={run.data} remove={testId ? <OfferDelete kind="run" id={testId} after={thesisId ? labHref.thesis(thesisId) : labHref.home()} /> : null} />
+      }
       if (results.error.code === 'not-found') return <Problem error={run.error} back={back} />
     }
-    return <ResultsNotShown error={results.error} />
+    return <ResultsNotShown id={id} error={results.error} />
   }
 
   const r = results.data
@@ -108,7 +112,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       <div className="space-y-5">
         <LabPath steps={[{ label: r.statement, href: labHref.thesis(r.thesisId) }, { label: title }]} />
         <h1 className="text-page-title text-content-primary">{title}</h1>
-        <ExpiredResults results={r} deletable={removalsShown(mode)} />
+        <ExpiredResults results={r} />
         <PastDataNote />
       </div>
     )
@@ -132,7 +136,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
             <Link href={labHref.compare({ testId: r.id, variantId: v.id })} className="inline-flex min-h-6 items-center text-label-sm text-[var(--color-accent)] underline underline-offset-2" data-compare-entry="">
               Compare with…
             </Link>
-            {removalsShown(mode) ? <DeleteAction kind="run" id={r.id} after={labHref.thesis(r.thesisId)} /> : null}
+            <OfferDelete kind="run" id={r.id} after={labHref.thesis(r.thesisId)} models={keptId ? 1 : 0} />
           </div>
         </header>
         <RunWarnings receipt={r.receipt} />
@@ -167,7 +171,6 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       capabilities={capabilities.ok ? capabilities.data : null}
       viewer={viewer}
       holdOut={holdOutShown(mode)}
-      deletable={removalsShown(mode)}
       tab={readReportTab(one(query.tab), set)}
       evidencePage={one(query.tab) === 'checks' ? readEvidence(one(query.evidence)) : null}
       title={title}

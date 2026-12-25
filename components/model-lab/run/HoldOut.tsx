@@ -108,7 +108,7 @@ function Log({ h, runId }: { h: HoldOutView; runId: string }) {
               <span className="text-content-muted">{k + 1}</span>
               <span>{formatFullMoment(o.openedAt)}</span>
               <span className="font-sans">by you</span>
-              <span>variant {o.variantId}{o.testId === runId ? '' : ', another run'}</span>
+              {o.variantId === null ? null : <span>variant {o.variantId}{o.testId === runId ? '' : ', another run'}</span>}
               <span>{o.configurationsSeen.toLocaleString('en-US')} configurations seen</span>
               {o.seenBefore ? <span className="font-sans" data-opening-seen-before="">seen before</span> : null}
             </li>
@@ -197,7 +197,7 @@ export default function HoldOut({ h, runId, variantId, kept, canOpen, publicStar
           <>
           {h.seenBefore ? <SeenBefore /> : null}
           {phase === 'sealed' || phase === 'opened' ? <Log h={h} runId={runId} /> : null}
-          {phase === 'opened' && !ownOpening ? <p className="text-caption text-content-muted" data-holdout-other-run="">Opened from another run of the same stocks and rule.</p> : null}
+          {phase === 'opened' && !ownOpening ? <p className="text-caption text-content-muted" data-holdout-other-run="">{h.opened?.testId === null ? 'Opened from a run you have since deleted.' : 'Opened from another run of the same stocks and rule.'}</p> : null}
           {phase === 'opened' && ownOpening && claim ? <JudgedTwice claim={claim} h={h} /> : null}
           {phase === 'opened' && ownOpening && h.results ? (
             <dl className="flex flex-wrap gap-x-8 gap-y-2" data-holdout-sealed="">

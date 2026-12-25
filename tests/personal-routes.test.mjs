@@ -27,6 +27,9 @@ function load(file, imports, env, fetch, globals = {}) {
 // Compiled by `npm test` before this file runs.
 const built = createRequire(import.meta.url)
 const { standingRemoval } = built('../.test-build/lib/account/removals.js')
+const { readRemovals } = built('../.test-build/lib/removals.js')
+/** The Lab reads the backend, so its made-up worlds answer nothing here. */
+const labMode = { modelLabMode: () => 'backend' }
 
 function setup(options = {}) {
   const account = randomUUID(), user = randomUUID(), runId = randomUUID()
@@ -154,7 +157,7 @@ function setup(options = {}) {
   const { default: watchlistPage } = load('app/(app)/dashboard/watchlist/page.tsx', watchlistImports, env, fetch)
   const navigation = load('app/api/navigation/route.ts', { ...imports,
     '@/lib/navigation': { openFeatureLinks: () => surface.openLinks([{ label: 'Gated', href: '/gated' }]) } }, env, fetch)
-  const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform, '@/lib/account/closing': closing,
+  const relay = load('app/api/platform/[...parts]/route.ts', { ...imports, '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode,
     '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
     '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => token }) } }, env, fetch)
   const request = body => new Request('https://example.invalid/api/test', { method: 'POST',
@@ -162,7 +165,7 @@ function setup(options = {}) {
   const removals = load('lib/account-removals.ts', { 'server-only': {}, '@clerk/nextjs/server': clerk, 'next/navigation': { redirect, unstable_rethrow },
     './account/closing': closing, './platform-client': platform, './platform-server': session,
     // The one function it takes from there, which reads a list and nothing else.
-    './account/removals': { standingRemoval } }, env, fetch)
+    './account/removals': { standingRemoval }, './removals': { readRemovals } }, env, fetch)
   return { removals, platform, closing, calls, logs, account, runId, watch, watchlist, ai, feedback, analytics, research, request, session, surface, lab, opened, companies, companiesPage, navigation, relay, released,
     watchlistPage, scorecards, shown, named }
 }
@@ -982,7 +985,7 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
     const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing }, {},
       async () => Response.json(body, { status, headers }))
     const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
-      '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/model-lab/mode': labMode, '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
       '@clerk/nextjs/server': { auth: async () => ({ userId: 'user_synthetic001', getToken: async () => 'synthetic' }) } },
     { BACKEND_BASE_URL: 'https://backend.example.invalid' })
     const request = { method: 'POST', headers: new Headers(), nextUrl: new URL('https://example.invalid/'), body: null }
@@ -992,8 +995,9 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
   }
   // At the top level and with nothing taken out: Clerk's window reads this body, not ours.
   assert.deepEqual(await relay(403, hint), [403, hint, null])
-  for (const reason of ['team_member', 'organization', 'billing_record']) assert.deepEqual(await relay(409, { detail: { reason, note: 'private' } }), [409, { detail: { reason } }, null])
-  assert.deepEqual(await relay(409, { detail: { reason: 'erasing' } }, ['removals', id, 'undo']), [409, { detail: { reason: 'erasing' } }, null])
+  for (const reason of ['team_member', 'organization', 'billing_record', 'run_active', 'thesis_run_active', 'run_model_proposed', 'thesis_model_proposed']) assert.deepEqual(await relay(409, { detail: { reason, note: 'private' } }), [409, { detail: { reason } }, null])
+  for (const reason of ['erasing', 'parent_deleted']) assert.deepEqual(await relay(409, { detail: { reason } }, ['removals', id, 'undo']), [409, { detail: { reason } }, null])
+  assert.deepEqual(await relay(403, { detail: { reason: 'read_only_role', role: 'private' } }), [403, { detail: { reason: 'read_only_role' } }, null])
   for (const detail of ['Account access is unavailable', 'User is unavailable']) assert.deepEqual(await relay(403, { detail }), [403, { detail }, null])
   assert.deepEqual(await relay(201, { id, state: 'waiting' }), [201, { id, state: 'waiting' }, null])
   for (const parts of [['removals'], ['watchlist'], ['removals', id, 'undo']])
@@ -1001,11 +1005,44 @@ test('the relay passes on only what the page acts on, and flattens the rest', as
 
   assert.deepEqual(await relay(429, { detail: 'Too Many Requests' }, ['removals'], { 'Retry-After': '86400' }), [429, FLAT, '86400'])
   for (const [status, body, parts] of [
-    [409, { detail: { reason: 'something_new' } }], [409, { detail: 'private upstream text' }], [403, { detail: 'private upstream text' }],
+    [409, { detail: { reason: 'something_new' } }], [403, { detail: { reason: 'something_new' } }], [409, { detail: { reason: 'read_only_role' } }], [403, { detail: { reason: 'run_active' } }], [409, { detail: 'private upstream text' }], [403, { detail: 'private upstream text' }],
     [403, { clerk_error: { type: 'forbidden', reason: 'another' } }], [503, { detail: 'private upstream text' }], [404, { detail: 'No such request' }],
     // Every other route answers as it did.
     [403, hint, ['watchlist']], [409, { detail: { reason: 'erasing' } }, ['watchlist']], [403, { detail: 'User is unavailable' }, ['watchlist']],
   ]) assert.deepEqual(await relay(status, body, parts), [status, FLAT, null], JSON.stringify([status, body, parts]))
+})
+
+test('on made-up data the Lab’s world answers for what it holds, and only the backend for the rest', async () => {
+  const id = randomUUID()
+  const relay = async (mode, userId, made, parts = ['removals'], body = { kind: 'run', id }, site = 'same-origin') => {
+    const asked = [], sent = []
+    const closing = load('lib/account/closing.ts', {})
+    const platform = load('lib/platform-client.ts', { './retry-policy': load('lib/retry-policy.ts', {}), './account/closing': closing }, {},
+      async url => { sent.push(new URL(url).pathname); return Response.json({ from: 'backend' }) })
+    const route = load('app/api/platform/[...parts]/route.ts', { 'next/server': { NextResponse: class extends Response { static json(value, init) { return Response.json(value, init) } } },
+      '@/lib/platform-client': platform, '@/lib/account/closing': closing, '@/lib/backend-origin': { backendOriginHeaders: async () => ({}) },
+      '@/lib/model-lab/mode': { modelLabMode: () => mode },
+      '@/lib/model-lab/server': { answerFixtureRemoval: async (path, read) => { asked.push([Array.from(path), { ...read }]); return made() } },
+      '@clerk/nextjs/server': { auth: async () => ({ userId, getToken: async () => (userId ? 'synthetic' : null) }) } },
+    { BACKEND_BASE_URL: 'https://backend.example.invalid' }, undefined, { Buffer, Uint8Array })
+    const request = new Request('https://example.invalid/', { method: 'POST', headers: { 'sec-fetch-site': site }, body: JSON.stringify(body) })
+    const answer = await route.POST({ method: 'POST', headers: request.headers, nextUrl: new URL('https://example.invalid/'), body: request.body }, { params: Promise.resolve({ parts }) })
+    return { status: answer.status, body: await answer.json(), asked, sent }
+  }
+  const deleted = () => Response.json({ id, state: 'waiting' }, { status: 201 })
+  const none = () => null
+  // No session is needed, and the backend hears nothing.
+  assert.deepEqual(await relay('fixtures', null, deleted), { status: 201, body: { id, state: 'waiting' }, asked: [[[], { kind: 'run', id }]], sent: [] })
+  // Its refusals go through the same closed list.
+  assert.deepEqual((await relay('fixtures', null, () => Response.json({ detail: { reason: 'run_active', note: 'private' } }, { status: 409 }))).body, { detail: { reason: 'run_active' } })
+  assert.deepEqual((await relay('fixtures', null, () => Response.json({ detail: { reason: 'new' } }, { status: 409 }))).body, { error: 'Platform request refused or unavailable' })
+  // What that world does not hold is the backend's, for a session alone.
+  assert.deepEqual((await relay('fixtures', 'user_synthetic001', none, ['removals'], { kind: 'account' })).sent, ['/v1/removals'])
+  const nobody = await relay('fixtures', null, none, ['removals'], { kind: 'account' })
+  assert.deepEqual([nobody.status, nobody.sent], [401, []])
+  // Every other route, another origin, and the Lab on the backend never reach that world.
+  for (const args of [['fixtures', null, deleted, ['watchlist']], ['fixtures', null, deleted, ['removals'], undefined, 'cross-site'], ['backend', null, deleted], ['backend', 'user_synthetic001', deleted]]) assert.deepEqual((await relay(...args)).asked, [], JSON.stringify(args))
+  assert.equal((await relay('backend', null, deleted)).status, 401)
 })
 
 test('the relay changes nothing for a page of another origin', async () => {

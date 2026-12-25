@@ -1,11 +1,12 @@
 /* The Lab home's stage: the market universe turns behind the site header and the
    home's head (counts, key, coins), as it does behind a company, a ranking and the
    calendar. The stage runs up under the fixed header by the space the app shell
-   (72px) and the Lab frame (1rem, 2.5rem from 768px) reserve above it, and out to
-   both edges of the window; its padding puts the content back exactly where the
-   Lab frame had it. The app shell clips the sideways overhang of a scrollbar. */
+   (72px), the Lab frame (1rem, 2.5rem from 768px) and the line of RemovalNotice,
+   when there is one, reserve above it, and out to both edges of the window; its
+   padding puts the content back exactly where the Lab frame had it. The app shell
+   clips the sideways overhang of a scrollbar. */
 .stage {
-  --lab-stage-rise: calc(72px + 1rem);
+  --lab-stage-rise: calc(72px + 1rem + var(--lab-notice, 0px));
   position: relative;
   isolation: isolate;
   margin-top: calc(var(--lab-stage-rise) * -1);
@@ -16,7 +17,7 @@
 
 @media (min-width: 768px) {
   .stage {
-    --lab-stage-rise: calc(72px + 2.5rem);
+    --lab-stage-rise: calc(72px + 2.5rem + var(--lab-notice, 0px));
   }
 }
 

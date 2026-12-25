@@ -29,6 +29,7 @@ import {
   type VariantDetail,
 } from './contract'
 import { PlatformError } from '../platform-client'
+import { readRemovals } from '../removals'
 import {
   parseCandidateReview,
   parseCandidates,
@@ -50,7 +51,7 @@ import { parsePredictionSeries, type PredictionSeries } from './confidence'
 import { runsQueryString, type RunsQuery, type UniverseRule } from './read-models'
 import { parseUniverseResolution, type UniverseResolution } from './universes'
 import type { PlatformSession } from '../platform-server'
-import { removalRefusal, type RemovalOutcome, type RemovalTarget } from './removals'
+import { labRemovals, type LabRemovals } from './removals'
 import { parseRunSettings, runSettingsRefusal, type RunSettingsOutcome } from './run-settings'
 import { parseFeatureUse, type FeatureUse } from './feature-use'
 import type { FeatureBoard } from './feature-board'
@@ -233,16 +234,17 @@ export class BackendSource implements ModelLabSource {
     }
   }
 
-  /** `POST /model-lab/removals` (agreed 2026-12-07): any 2xx is a removal, its body is not read; a 409 with a reason is a refusal. */
-  async remove(target: RemovalTarget): Promise<RemovalOutcome> {
+  /** The whole site's list, so it is not under `/model-lab` and names no account: it is the session's. */
+  async removals(): Promise<LabRemovals> {
+    let body: unknown
     try {
-      await this.session.request('/model-lab/removals', { method: 'POST', body: { account_id: this.session.account.id, kind: target.kind, id: target.id } })
-      return { outcome: 'removed' }
+      body = await readRemovals((path) => this.session.request(path))
     } catch (error) {
-      const refused = error instanceof PlatformError ? removalRefusal(error.status, error.detail) : null
-      if (refused) return refused
       throw toModelLabError(error)
     }
+    const read = labRemovals(body)
+    if (!read) throw new ModelLabError('upstream')
+    return read
   }
 
   /** BE-41: read raw, so the draft's `hyper` keys keep the catalogue's spelling (`run-settings.ts`). */
