@@ -84,6 +84,11 @@
 }
 
 .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
   margin-left: auto;
 }
 

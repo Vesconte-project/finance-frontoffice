@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
 
@@ -24,6 +24,8 @@ test('a scale is straight, and an empty domain sits in the middle', () => {
 test('a domain ignores what is not a number and never collapses', () => {
   assert.deepEqual(domainOf([0, 10, Number.NaN], 0.1), [-1, 11])
   assert.deepEqual(domainOf([]), [0, 1])
+  assert.deepEqual(domainOf([2, 2.5], 0, 1), [1.75, 2.75])
+  assert.deepEqual(domainOf([2, 5], 0, 1), [2, 5])
   const [low, high] = domainOf([5, 5])
   assert.ok(low < 5 && high > 5)
 })
@@ -110,4 +112,34 @@ test('arrow keys skip cells that do not exist and stop at the edge', () => {
   assert.deepEqual(stepInGrid({ r: 1, c: 1 }, 'ArrowLeft', exists, 3, 3), { r: 1, c: 1 })
   assert.deepEqual(stepInGrid({ r: 2, c: 2 }, 'Home', exists, 3, 3), { r: 2, c: 2 })
   assert.equal(stepInGrid({ r: 0, c: 0 }, 'a', exists, 3, 3), null)
+})
+
+test('a value stands beside its mark, clear of lines, other marks and values, or is left out', () => {
+  const within = { left: 0, right: 200, top: 0, bottom: 100 }, mark = { key: 'a', x: 50, y: 50, reach: 10, wide: 20 }, at = (lines: Parameters<typeof valuesBeside>[1], taken: Parameters<typeof valuesBeside>[2] = [], room = within) => valuesBeside([mark], lines, taken, room).map(({ left, top }) => [left, top])
+  assert.deepEqual(at([]), [[62, 44]])
+  // A line that goes down on the right leaves room above it, one that goes up below it.
+  assert.deepEqual(at([[{ x: 50, y: 50 }, { x: 150, y: 90 }]]), [[62, 36]])
+  assert.deepEqual(at([[{ x: 50, y: 50 }, { x: 150, y: 10 }]]), [[62, 52]])
+  // With another mark on the right it goes to the left.
+  assert.deepEqual(at([], [{ left: 70, right: 80, top: 0, bottom: 100 }]), [[18, 44]])
+  assert.deepEqual(at([], [], { ...within, left: 40, right: 70 }), [])
+  assert.equal(valuesBeside([mark, { ...mark, key: 'b' }], [], [], within).map(({ left }) => left).join(), '62,18')
+})
+
+test('two values never read as one', () => {
+  const within = { left: 0, right: 200, top: 0, bottom: 100 }, of = (key: string, x: number) => ({ key, x, y: 50, reach: 5, wide: 20 })
+  assert.deepEqual(valuesBeside([of('a', 50), of('b', 76)], [], [], within).map(({ left }) => left), [57, 83])
+  // Any nearer they would run together, so the second is left to the reading.
+  assert.deepEqual(valuesBeside([of('a', 50), of('b', 73)], [], [], within).map(({ key }) => key), ['a'])
+})
+
+test('the first name and the last are always there, and so is the last before one that stands apart', () => {
+  const names = Array.from({ length: 10 }, (_, index) => ({ key: index, x: 10 + index * 20, wide: 40 })), keys = (ends: number[], width = 200) => namesUnder(names, ends, 0, width).map(({ key }) => key)
+  assert.deepEqual(keys([9]), [0, 3, 6, 9])
+  // The last one goes before one nearer the first.
+  assert.deepEqual(namesUnder(names.slice(0, 9), [8], 0, 180).map(({ key }) => key), [0, 3, 8])
+  assert.deepEqual(keys([9, 8]).filter((key) => key > 7), [9])
+  assert.deepEqual(namesUnder(names.map((one) => ({ ...one, wide: 12 })), [9, 8], 0, 200).length, 10)
+  const placed = namesUnder(names, [9], 0, 200)
+  assert.deepEqual([placed[0].x, placed.at(-1)!.x], [20, 180])
 })

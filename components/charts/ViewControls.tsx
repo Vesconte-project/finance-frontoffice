@@ -45,10 +45,10 @@ export default function ViewControls({ views }: { views: PageViews }) {
  * paint: React may send what is inside one after the page, and capsules that come later move it.
  * `places` are those that may still come: each keeps the place of its capsule, whether or not it does.
  */
-export function LiveViewControls({ views, places = [] }: { views: PageViews; places?: PageViews }) {
+export function LiveViewControls({ views, places = [], className }: { views: PageViews; places?: PageViews; /** Of the capsules' own box, which is there only with one in it. */ className?: string }) {
   const shown = views.filter((view) => drawn(view) || (!isCurrency(view) && view.days))
   if (shown.length === 0 && places.length === 0) return null
-  return <Controls views={shown} places={places} />
+  return <Controls views={shown} places={places} className={className} />
 }
 
 /** A day of the address stands among the options, newest first, so that the reader sees it and can leave it. */
@@ -59,7 +59,7 @@ function withAsked(view: ViewChoice, raw: string | null | undefined): ViewChoice
   return { ...view, options: [first, ...[...days, { value, label: formatInstrumentDate(value) }].sort((a, b) => (a.value < b.value ? 1 : -1))] }
 }
 
-function Controls({ views: given, places }: { views: readonly View[]; places: readonly View[] }) {
+function Controls({ views: given, places, className }: { views: readonly View[]; places: readonly View[]; className?: string }) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const asked = useDisplayCurrencyParam()
@@ -137,7 +137,7 @@ function Controls({ views: given, places }: { views: readonly View[]; places: re
   const listed = views.filter((view) => sheet || view.param === open)
 
   return (
-    <div className={styles.root} data-view-controls={views.length}>
+    <div className={cn(styles.root, className)} data-view-controls={views.length}>
       {views.map((view) => (
         <button
           key={view.param}

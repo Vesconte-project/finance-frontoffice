@@ -20,6 +20,9 @@ function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said:
   return draw(identityView(identity, useViewParams()))
 }
 
+/** How long a figure and its change usually read, in digits. A bank's rate is short, and its change says since when. */
+const USUAL = { value: 14, change: 25 }, USUAL_OF: Partial<Record<InstrumentIdentity['kind'], typeof USUAL>> = { 'central-bank': { value: 5, change: 37 } }
+
 /** The room of a figure on its way, as wide as the default's, or as a usual one while that is not known either. It says nothing. */
 const Room = ({ className, like, usual }: { className?: string; like: number | null; usual: number }) =>
   <span className={cn(className, styles.room)} style={{ inlineSize: `${like ?? usual}ch` }} aria-hidden="true" />
@@ -54,7 +57,7 @@ const lengthOf = ({ lead, value, unit }: NonNullable<Said['value']>) => (lead?.l
 
 /** The code, the main value, `mark` beside it, and its change. Usage: through `InstrumentBand`. */
 export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; mark: ReactNode }) {
-  const { name, code } = identity
+  const { name, code } = identity, usual = USUAL_OF[identity.kind] ?? USUAL
   return reading(identity, ({ value, change, through, awaited }) => (
     <>
       {code || value || awaited ? <span className={cn(identityStyles.quoteLead, styles.quoteLead)}>
@@ -71,11 +74,11 @@ export function BandQuote({ identity, mark }: { identity: InstrumentIdentity; ma
               )}
           </span>
         ) : awaited ? (
-          <span className={styles.value}><Room className={identityStyles.price} usual={14} like={identity.value && lengthOf(identity.value)} /></span>
+          <span className={styles.value}><Room className={identityStyles.price} usual={usual.value} like={identity.value && lengthOf(identity.value)} /></span>
         ) : null}
       </span> : null}
       {mark}
-      {change ? <Change change={change} /> : awaited ? <Room className={cn(identityStyles.delta, styles.change)} usual={25} like={identity.change && `${formatInstrumentChange(identity.change)} ${identity.change.period}`.length} /> : null}
+      {change ? <Change change={change} /> : awaited ? <Room className={cn(identityStyles.delta, styles.change)} usual={usual.change} like={identity.change && `${formatInstrumentChange(identity.change)} ${identity.change.period}`.length} /> : null}
       {/* The basis is said once, after the last one. */}
       {through?.changes.map((item, index) => <Change key={item.period} change={item} basis={index === through.changes.length - 1} />)}
     </>

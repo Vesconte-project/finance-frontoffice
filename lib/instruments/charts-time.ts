@@ -177,6 +177,8 @@ export type ExpectedLine = {
   /** When it was published. */
   asOf: InstrumentDate
   points: readonly ExpectedPoint[]
+  /** The date of what happened that its first point comes right after, null when there is none: then nothing joins them. Without it a path starts where that line stood on the day it was published. */
+  after?: InstrumentDate | null
 }
 
 export type ExpectedData = {
@@ -187,6 +189,25 @@ export type ExpectedData = {
   rangeLabels?: readonly string[]
   /** Earlier editions, oldest first: one is lit, the others stay faint behind what happened. */
   earlier?: readonly ExpectedLine[]
+}
+
+/* ---------- RangeColumns ---------- */
+
+export type RangeColumn = {
+  key: string
+  /** Under the column, short. */
+  label: string
+  /** Where it is read, when `label` is not enough. */
+  name?: string
+  middle: number | null
+  /** Most of the range, and all of it. */
+  inner: { low: number; high: number } | null
+  outer: { low: number; high: number } | null
+  /** What came true of this column alone. */
+  met?: number
+  /** Of no date: after the others, behind a rule. */
+  apart?: true
+  note?: string
 }
 
 /* ---------- HeatStrip and SpreadColumns ---------- */

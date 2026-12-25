@@ -83,6 +83,5 @@ export function Said({ option, study }: { option: string | null; study: Promise<
 /** The choices of this tab in the band. Usage: through `InstrumentBand`. */
 export function BandChoices() {
   const views = useContext(DrawnViews), places = useContext(Places)
-  if (!views.length && !places.length) return null
-  return <div className={styles.control}><LiveViewControls key={views.map((view) => view.param).join()} views={views} places={places} /></div>
+  return <LiveViewControls key={views.map((view) => view.param).join()} className={styles.control} views={views} places={places} />
 }
