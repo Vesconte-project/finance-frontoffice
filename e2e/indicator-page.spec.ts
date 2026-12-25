@@ -216,7 +216,7 @@ for (const width of [1440, 360]) {
     // The country says that this rate is of each month: its own list has the one of each year.
     await page.getByRole('list', { name: 'Connected to' }).getByRole('link', { name: 'Qa North' }).press('Enter')
     await expect(page).toHaveURL(/\/countries\/qa-north$/)
-    const back = page.getByRole('list', { name: 'Connected to' }).getByRole('listitem').filter({ hasText: 'Monthly unemployment rate' })
+    const back = page.getByRole('list', { name: 'Connected to' }).getByRole('listitem').filter({ hasText: 'Has its monthly unemployment rate' })
     await back.getByRole('link', { name: 'Qa Land jobs' }).click()
     await expect(page).toHaveURL(/\/economy\/qa-jobs$/)
     expect(errors).toEqual([])
@@ -234,7 +234,28 @@ test('figures five seconds late come to the band and the tab, and of many countr
 
 test('the page of the euro area keeps the place of its countries', async ({ page }) => {
   await page.goto('/economy/euro-area-unemployment')
-  await expect(page.locator('[data-research-chapter="countries"]')).toContainText(/Unemployment by country.*Being built/)
+  await expect(page.locator('[data-research-chapter="countries"]')).toContainText(/Unemployment rate by country.*Being built/)
   await page.goto('/economy/us-unemployment')
   await expect(page.locator('[data-research-chapter="countries"]')).toHaveCount(0)
 })
+
+for (const width of [1440, 360]) {
+  test(`countries side by side: their order, their pages and one of them over the years, ${width} wide`, async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/economy/qa-union')
+    const chapter = page.locator('[data-research-chapter="countries"]'), rows = chapter.getByRole('table', { name: 'Unemployment rate by country' }).getByRole('rowheader')
+    await expect(rows).toHaveCount(6, { timeout: 12_000 })
+    await expect(rows.last()).toHaveText('Latvia')
+    await expect(page.getByRole('heading', { name: 'Connected to' })).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await chapter.getByRole('combobox', { name: 'Country' }).selectOption({ label: 'Estonia' })
+    await expect(page).toHaveURL(/country=EE/)
+    await expect(chapter.getByRole('slider', { name: 'Unemployment rate, Estonia and Qa union' })).toBeVisible()
+    await chapter.getByRole('link', { name: 'Qa North' }).click()
+    await expect(page).toHaveURL(/\/countries\/qa-north$/)
+    expect(errors).toEqual([])
+  })
+}

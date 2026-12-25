@@ -3,7 +3,7 @@ import { Overview, Releases } from '@/components/instruments/pages/indicator-tab
 import { ownChapters } from '@/lib/instruments/being-built'
 import { instrumentHref } from '@/lib/instruments/href'
 import { TODAY } from '@/lib/instruments/indicator'
-import { findIndicator, indicatorLinks, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
+import { findIndicator, indicatorCountries, indicatorLinks, indicatorReleases, indicatorStudy } from '@/lib/instruments/indicator-source'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
 import { knownOnChoice } from '@/lib/instruments/view-choices'
 import { viewValue, withViewParam } from '@/lib/view-params'
@@ -12,13 +12,13 @@ import { viewValue, withViewParam } from '@/lib/view-params'
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findIndicator(slug)
   if (!found) return findBeingBuilt('macro', slug)
-  const { id, name, study, late, days, tab } = found, page = instrumentHref('macro', slug)
+  const { id, name, study, late, days, tab } = found, [own] = ownChapters('macro', slug), page = instrumentHref('macro', slug)
   const knownOf = (offered: readonly string[]) => ({ ...knownOnChoice(offered), days: true as const }), known = knownOf(days instanceof Promise ? [] : days)
   const choices = (choice: typeof known) => ({ overview: [choice], releases: [choice] })
   /** Both tabs read the two answers of the day in the address. */
   const from = (tab: string, view: TabView) => {
     const option = viewValue(known, view.known), on = option === TODAY ? null : option
-    return { name, label: study?.label ?? name, page, here: withViewParam(instrumentHref('macro', slug, tab), 'known', on), option, study: indicatorStudy(id, on), releases: indicatorReleases(id, on) }
+    return { name, label: study?.label ?? name, page, here: withViewParam(instrumentHref('macro', slug, tab), 'known', on), option, study: indicatorStudy(id, on), releases: indicatorReleases(id, on), countries: indicatorCountries(id, on) }
   }
   return {
     identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known, late },
@@ -27,7 +27,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
     ...(tab instanceof Promise ? { unsure: { releases: tab } } : {}),
     tabs: {
-      overview: (view) => <Overview {...from('overview', view)} tab={tab} links={indicatorLinks(id)}>{ownChapters('macro', slug).map((chapter) => <Chapter key={chapter.id} chapter={chapter} name={name} />)}</Overview>,
+      overview: (view) => <Overview {...from('overview', view)} tab={tab} links={indicatorLinks(id)} waits={own && { title: own.title!, place: <Chapter chapter={own} name={name} /> }} />,
       ...(tab ? { releases: (view: TabView) => <Releases {...from('releases', view)} /> } : {}),
     },
   }

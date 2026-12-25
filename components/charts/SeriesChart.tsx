@@ -221,7 +221,7 @@ export default function SeriesChart({
   }
   const spoken = (index: number) => {
     const gap = sharedGap(index)
-    const values = rowsAt(index).map((row) => (series.length > 1 ? `${row.label} ${row.value}` : row.value)).join(', ')
+    const values = rowsAt(index).map((row) => `${series.length > 1 ? `${row.label} ` : ''}${row.value}${row.otherDate ? ` (${row.otherDate})` : ''}`).join(', ')
     const mark = markAt(index, (to - from) * 0.012)
     return `${dateAt(index)}: ${gap ? gap.reason : values}${bandAt(index) ? `, ${area!.label} ${bandAt(index)}` : ''}${mark ? `. ${mark.label}` : ''}`
   }
