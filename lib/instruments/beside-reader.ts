@@ -2,7 +2,7 @@ import 'server-only'
 import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { linksIn } from './links-reader'
 import { missingIn } from './market-reader'
-import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, QuartersBeside } from './markets'
+import type { CoinBeside, CoinMix, CoinMixes, CommodityBeside, LinkedCurrencies, NoMixes, QuartersBeside } from './markets'
 import { hrefOf } from './moving-reader'
 import type { InstrumentDate } from './view'
 
@@ -57,7 +57,7 @@ export function readCommodityBeside(payload: unknown, id: string): CommodityBesi
   const title = words(raw.title, 'title')
   const quarters = maybe((value) => quartersIn(value, title))(raw.quarters, 'quarters'), windows = maybe(each(windowIn))(raw.currencies, 'currencies')?.filter(({ compared }) => compared)
   return {
-    quarters: quarters?.beside.length ? { ...quarters, sources: creditsOf(raw, 'quarters', 'Shares and bonds by quarter') } : null,
+    quarters: quarters?.beside.length ? { ...quarters, sources: creditsOf(raw, 'quarters', 'Price and inflation by quarter') } : null,
     currencies: windows?.length ? { title, windows, sources: creditsOf(raw, 'currencies', 'Linked currencies') } : null,
   }
 }
@@ -66,6 +66,13 @@ export function readCommodityBeside(payload: unknown, id: string): CommodityBesi
 
 const WHY = { few_years: 'few_years', price_gap: 'price_gap', fund_not_listed: 'fund', fund_no_price: 'fund', fund_stopped: 'fund', fund_few_years: 'fund', no_rate: 'no_rate' } as const
 const WEEK_MS = 7 * 86_400_000
+/** A reason without words here closes the portfolio alone: what the coin moved with is whole without it. */
+const whyIn = (value: unknown, where: string): NoMixes => {
+  const reason = words(value, where)
+  if (Object.hasOwn(WHY, reason)) return WHY[reason as keyof typeof WHY]
+  console.error('[crypto]', `A reason for no portfolio without words here: ${reason}`)
+  return 'other'
+}
 
 function mixIn(value: unknown, where: string): CoinMix {
   const raw = object(value, where)
@@ -100,10 +107,10 @@ export function readCoinBeside(payload: unknown, id: string, money: string): Coi
   if (missing === 'no_source') return null
   if (missing) return { links: { found: null, money, missing, sources: [] }, portfolio: { mixes: null, why: missing, money, sources: [] } }
   if (raw.currency !== money) refuse('currency')
-  const mixes = maybe((value) => mixesIn(value, money))(raw.portfolio, 'portfolio'), why = maybe(oneOf(...Object.keys(WHY) as (keyof typeof WHY)[]))(raw.noPortfolio, 'noPortfolio')
+  const mixes = maybe((value) => mixesIn(value, money))(raw.portfolio, 'portfolio'), why = maybe(whyIn)(raw.noPortfolio, 'noPortfolio')
   if (Boolean(mixes) === Boolean(why)) refuse('portfolio')
   return {
     links: { found: linksIn(raw.others, name), money, missing: null, sources: creditsOf(raw, 'others', 'Correlation') },
-    portfolio: { ...(mixes ? { mixes, why: null } : { mixes: null, why: WHY[why!] }), money, sources: creditsOf(raw, 'portfolio', `Portfolio with ${name}`) },
+    portfolio: { ...(mixes ? { mixes, why: null } : { mixes: null, why: why! }), money, sources: creditsOf(raw, 'portfolio', `Portfolio with ${name}`) },
   }
 }

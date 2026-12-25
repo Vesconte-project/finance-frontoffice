@@ -205,7 +205,7 @@ test('a fund with a part of the coin says what happened, what it leaves out, and
   const { html } = await draw('crypto', 'qa-bit', { at: 'currency=EUR' }), slice = chapterOf(html, 'slice'), { mixes } = sent('crypto:qa-bit/exposure', 'currency=EUR').portfolio.starts.find(({ year }) => year === 2021)
   assert.match(slice, /Part of Qa Bit in Qa World Shares ETF, in euros, Dec 30, 2020 to Dec 18, 2026/)
   assert.match(slice, /What happened in these years, not a forecast and not advice\. Qa Bit is brought back to its part each quarter\. Costs and taxes are left out\./)
-  const order = ['Worst fall', 'Weeks below a high', 'Return per year', 'Swings from the coin'].map((question) => slice.indexOf(question))
+  const order = ['Worst fall', 'Longest time below a high, weeks', 'Return per year', 'Swings from the coin'].map((question) => slice.indexOf(question))
   assert.ok(order.every((at, index) => at > (order[index - 1] ?? 0)), 'what it cost comes before what it brought')
   for (const part of ['0%', '1%', '2%', '5%', '10%']) assert.ok(slice.includes(` ${part} `), part)
   for (const { yearly, worst } of mixes) for (const value of [yearly, worst.value]) assert.ok(slice.includes(load('lib/instruments/format.ts').formatInstrumentValue(value, { kind: 'percent' })), String(value))
@@ -217,7 +217,7 @@ test('a fund with a part of the coin says what happened, what it leaves out, and
 test('a coin without a portfolio says why, and what we lack is not said of the coin', async () => {
   const slice = async (slug, more) => chapterOf((await draw('crypto', slug, more)).html, 'slice'), without = (why) => ({ portfolio: () => ready({ mixes: null, why, money: 'EUR', sources: [] }) })
   assert.match(await slice('qa-young'), /Too new .*Qa Young does not have three whole calendar years of prices yet\./)
-  for (const [why, said] of [['price_gap', /We are missing some recent prices of Qa Bit\./], ['fund', /We are missing prices of the world shares fund/], ['no_rate', /We are missing some exchange rates in euros/]]) {
+  for (const [why, said] of [['other', /We cannot show this for Qa Bit right now\./], ['price_gap', /We are missing some recent prices of Qa Bit\./], ['fund', /We are missing prices of the world shares fund/], ['no_rate', /We are missing some exchange rates in euros/]]) {
     const text = await slice('qa-bit', without(why))
     assert.match(text, said)
     assert.doesNotMatch(text, /Too new|does not have|\d%/, why)
@@ -331,7 +331,7 @@ test('the months of delivery are the prices of one day, with their holes counted
 test('each quarter stands beside shares or bonds, says what each axis counts, and is given no cause', async () => {
   const chapter = async (slug, more) => { const { html } = await draw('commodity', slug, more); return between(textOf(html), `${slug.replace('qa-', 'Qa ')} and other assets`, 'Related companies') }
   const oil = await chapter('qa-oil')
-  assert.match(oil, /One dot for each quarter\. Qa light oil, average of the month/)
+  assert.match(oil, /One dot for each quarter\. Qa light oil, average of the month\. Inflation is not known in 1 of them/)
   for (const said of ['Shares', 'Bonds', 'Qa World Shares ETF, return', 'Qa oil, price change', 'Qa inflation above 4%', 'Not above, or not known']) assert.ok(oil.includes(said), said)
   const last = sent('commodity:qa-oil/exposure').quarters
   // The price moves three times as far as the shares here: its scale is the one that stands up.
@@ -340,6 +340,11 @@ test('each quarter stands beside shares or bonds, says what each axis counts, an
   assert.equal(marked.length, last.inflation.above.filter((above) => !above).length)
   await draw('commodity', 'qa-partial', { deliveries: FAILED, positions: FAILED, quarters: () => assert.fail('one without a price by month is not asked') })
   assert.doesNotMatch(await chapter('qa-coal'), /above|not known/)
+  // Of the bonds, which are younger, the quarters without it are counted among their own.
+  const early = structuredClone(last), { readCommodityBeside } = load('lib/instruments/beside-reader.ts')
+  early.inflation.above[0] = null
+  const { quarters } = readCommodityBeside({ ...sent('commodity:qa-oil/exposure'), quarters: early }, 'commodity:qa-oil')
+  assert.deepEqual(quarters.beside.map(({ unknown }) => unknown), [2, 1])
   // One without a price by month keeps its place, and says nothing of the others.
   for (const slug of ['qa-corn', 'qa-gold']) assert.match(await chapter(slug), /Being built/, slug)
   assert.doesNotMatch(oil, /because|cause|drives?|moves? the|Being built/i)
@@ -356,12 +361,16 @@ test('only the currencies that stand out are drawn, with how many were compared,
     if (stands) assert.ok(textOf(block).includes(`${tie < 0 ? '\u2212' : '+'}${Math.abs(tie).toFixed(2)}`), instrument.id)
   }
   assert.match(textOf(block), /7 currencies compared, each in US dollars, by month, to Nov 2026\. Qa light oil, average of the month/)
-  assert.match(textOf(block), new RegExp(`${raw.filter(({ stands }) => stands).length} of the 7 moved with the price in these 10 years, more than chance explains`))
+  assert.match(textOf(block), new RegExp(`${raw.filter(({ stands }) => stands).length} of the 7 moved with or against the price in these 10 years, more than chance explains`))
   assert.doesNotMatch(block, /data-tone="(up|down)"/)
   assert.doesNotMatch(textOf(block), /because|cause|drives?|moves? the|closest/i)
   assert.match(text, /Linked currencies · Source: Qa Central Bank/)
   assert.equal(waiting(html).length, waiting((await draw('commodity', 'qa-corn', { tab: 'economy' })).html).length - 1)
   assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'economy', currencies: LIMIT })).html), /in about 4 minutes/)
+  // However many stand out, a wide screen opens on eight and a phone on five.
+  const many = (await draw('commodity', 'qa-many', { tab: 'economy' })).html
+  assert.match(textOf(many), /22 of the 27 moved with or against the price in these 10 years/)
+  assert.deepEqual([many.match(/data-late="phone"/g)?.length, many.match(/data-late="always"/g)?.length], [3, 14])
   // Where none stands out, no name and no figure is said, not even that of the closest.
   const none = (await draw('commodity', 'qa-coal', { tab: 'economy' })).html, said = none.slice(none.indexOf('data-research-chapter="currencies"'), none.indexOf('data-research-chapter="inflation"'))
   assert.match(textOf(said), /No currency was clearly linked to the price in these 10 years\. We compared 7\./)

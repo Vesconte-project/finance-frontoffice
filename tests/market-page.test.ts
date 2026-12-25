@@ -261,6 +261,13 @@ test('a fund with each part of the coin is read by the year it starts, with its 
   assert.deepEqual([never.worst, never.below, never.swings], [0, null, null])
 })
 
+test('a reason without words here closes the portfolio alone, and is logged', (t) => {
+  const logged = t.mock.method(console, 'error', () => undefined), { links, portfolio } = besides('crypto:qa-young', 'USD', (answer) => { answer.noPortfolio = 'unheard_of' })!
+  assert.deepEqual([portfolio.mixes, portfolio.why, links.found!.factors.length], [null, 'other', 4])
+  assert.match(String(logged.mock.calls[0].arguments), /unheard_of/)
+  assert.throws(() => besides(BIT, 'USD', (answer) => { answer.noPortfolio = 'unheard_of' }), AnswerError, 'a portfolio and a reason for none')
+})
+
 test('a coin without a portfolio says why, and only its own youth is said of the coin', () => {
   const why = (id: string, reason?: string) => besides(id, 'USD', (answer) => { if (reason) answer.noPortfolio = reason })!.portfolio.why
   assert.deepEqual([why('crypto:qa-young'), why('crypto:qa-ether')], ['few_years', 'price_gap'])
@@ -301,7 +308,7 @@ test('ties and portfolios that are not what the page says of them are refused', 
   const changes: ((answer: Json) => void)[] = [
     (a) => { a.portfolio.reset = 'month' }, (a) => { a.portfolio.without = ['costs'] }, (a) => { a.portfolio.currency = 'EUR' }, (a) => { a.currency = 'EUR' }, (a) => { a.portfolio.shares = [1, 2, 5, 10, 20] },
     (a) => { a.portfolio.starts[0].mixes.pop() }, (a) => { a.portfolio.starts[0].mixes.reverse() }, (a) => { a.portfolio.starts = [] }, (a) => { a.portfolio.starts[0].mixes[1].longest.to = '2020-01-03' },
-    (a) => { a.noPortfolio = 'few_years' }, (a) => { delete a.portfolio }, (a) => { delete a.portfolio; a.noPortfolio = 'unheard_of' },
+    (a) => { a.noPortfolio = 'few_years' }, (a) => { delete a.portfolio }, (a) => { delete a.portfolio; a.noPortfolio = 7 },
     (a) => { a.others[0].windows[0].low = 0.99 }, (a) => { delete a.others[0].windows[0].high }, (a) => { a.others[0].weeks.own.pop() }, (a) => { a.others[0].instrument.kind = 'crypto' },
   ]
   for (const change of changes) assert.throws(() => besides(BIT, 'USD', change), AnswerError, String(change))

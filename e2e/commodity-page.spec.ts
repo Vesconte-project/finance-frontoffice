@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { CURVE, instrumentCommoditiesFixture, priceOn } from './fixtures/instrument-commodities.mjs'
+import { heightOf } from './fixtures/late-room'
 import { streamed } from './fixtures/streaming'
 
 /** The pages of commodities, and the positions of every kind that has them, on a backend's answers (e2e/fixtures/instrument-commodities.mjs). */
@@ -133,7 +134,7 @@ test('the reader sets the price beside shares or bonds, and opens a currency tha
   await expect(quarters.getByText('Qa World Shares ETF, return')).toHaveCount(0)
   await open(page, '/commodities/qa-oil/economy')
   const currencies = chapter(page, 'currencies')
-  await expect(currencies.getByText(/6 of the 7 moved with the price in these 10 years, more than chance explains/)).toBeVisible()
+  await expect(currencies.getByText(/6 of the 7 moved with or against the price in these 10 years, more than chance explains/)).toBeVisible()
   await expect(currencies.getByRole('link')).toHaveCount(6)
   await currencies.getByRole('radio', { name: '5 years' }).or(currencies.getByRole('button', { name: '5 years' })).first().click()
   await expect(currencies.getByText('No currency was clearly linked to the price in these 5 years. We compared 7.')).toBeVisible()
@@ -180,6 +181,27 @@ test('figures that come after the band bring the choice with them, and those tha
   await expect(band(page).getByRole('button', { name: /Price/ })).toBeVisible()
   await page.goto('/commodities/qa-stuck', { waitUntil: 'commit' })
   await expect(chapter(page, 'study').getByText('Qa stuck ore didn’t load').first()).toBeVisible({ timeout: 20_000 })
+})
+
+for (const width of [390, 1440]) test(`quarters and many currencies that come late take the room that was kept for them, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/commodities/qa-many', { waitUntil: 'commit' })
+  const quarters = await heightOf(page, 'when-others-fall', true)
+  await expect(chapter(page, 'when-others-fall').getByText('Qa World Shares ETF, return').first()).toBeVisible({ timeout: 10_000 })
+  await expect.poll(async () => Math.abs(await heightOf(page, 'when-others-fall', false) - quarters) / quarters).toBeLessThan(0.06)
+  // Among so many small dots the ones above the level are full, and the others a thinner ring.
+  const look = (open: boolean) => chapter(page, 'when-others-fall').locator(`circle[data-quiet][data-open="${open}"]`).first().evaluate((dot) => { const { fill, stroke } = getComputedStyle(dot); return { fill, stroke } })
+  const [full, ring] = [await look(false), await look(true)]
+  expect([ring.fill, full.fill === ring.fill, full.fill === ring.stroke]).toEqual(['rgba(0, 0, 0, 0)', false, false])
+  await page.goto('/commodities/qa-many/economy', { waitUntil: 'commit' })
+  const block = chapter(page, 'currencies'), kept = await heightOf(page, 'currencies', true)
+  await expect(block.getByText(/22 of the 27 moved with or against the price in these 10 years/)).toBeVisible({ timeout: 10_000 })
+  await expect.poll(async () => Math.abs(await heightOf(page, 'currencies', false) - kept) / kept).toBeLessThan(0.06)
+  // The rest waits behind one button, the strongest first.
+  await expect(block.getByRole('link')).toHaveCount(width < 768 ? 5 : 8)
+  await block.getByRole('button', { name: 'Show all 22' }).click()
+  await expect(block.getByRole('link')).toHaveCount(22)
 })
 
 test('one the backend lists and has no figure of waits, and one nobody has is no page', async ({ page }) => {

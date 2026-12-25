@@ -76,13 +76,14 @@ const NO_MIXES: Readonly<Record<NoMixes, (name: string, money: string) => readon
   few_years: (name) => ['Too new', `${name} does not have three whole calendar years of prices yet.`],
   price_gap: (name) => [MISSING_REASON.notAvailableNow, `We are missing some recent prices of ${name}.`],
   fund: () => [MISSING_REASON.notAvailableNow, 'We are missing prices of the world shares fund that this is measured with.'],
+  other: (name) => [MISSING_REASON.notAvailableNow, `We cannot show this for ${name} right now.`],
   no_rate: (_, money) => ['No rate', `We are missing some exchange rates in ${money}.`],
 }
 const PERCENT = { kind: 'percent' } as const
 /** The falls and the waits before the return: what a part of the coin cost comes before what it brought. */
 const QUESTIONS: readonly { title: string; unit: InstrumentUnit; of: (mix: CoinMix) => number | null; /** Still running. */ open?: (mix: CoinMix) => boolean }[] = [
   { title: 'Worst fall', unit: PERCENT, of: ({ worst }) => worst },
-  { title: 'Weeks below a high', unit: { kind: 'count' }, of: ({ below }) => below?.weeks ?? 0, open: ({ below }) => below?.over === false },
+  { title: 'Longest time below a high, weeks', unit: { kind: 'count' }, of: ({ below }) => below?.weeks ?? 0, open: ({ below }) => below?.over === false },
   { title: 'Return per year', unit: PERCENT, of: ({ yearly }) => yearly },
   { title: 'Swings from the coin', unit: PERCENT, of: ({ swings }) => swings },
 ]
@@ -91,7 +92,7 @@ const QUESTIONS: readonly { title: string; unit: InstrumentUnit; of: (mix: CoinM
 export function PortfolioBlock({ name, page, first, portfolio, waiting }: BlockAt & { portfolio: Promise<Answer<CoinPortfolio | null>>; waiting: ReactNode }) {
   const title = `Portfolio with ${name}`
   return (
-    <Answered answer={portfolio} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="36rem">
+    <Answered answer={portfolio} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--mixes-room)" around={(inside) => <div className={styles.mixesRoom}>{inside}</div>}>
       {(data) => {
         if (!data) return waiting
         if (!data.mixes) {

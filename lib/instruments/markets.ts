@@ -126,7 +126,7 @@ export type CoinMix = {
 /** `year`: the first whole year. The first mix is the fund alone. */
 export type CoinMixes = { fund: string; money: string; to: InstrumentDate; starts: readonly { year: number; from: InstrumentDate; mixes: readonly CoinMix[] }[] }
 /** Why there is none. Only `few_years` is about the coin: the others are figures that we lack. */
-export type NoMixes = 'few_years' | 'price_gap' | 'fund' | 'no_rate'
+export type NoMixes = 'few_years' | 'price_gap' | 'fund' | 'no_rate' | 'other'
 export type CoinPortfolio = { money: string; sources: IndicatorSources } & ({ mixes: CoinMixes; why: null } | { mixes: null; why: NoMixes })
 /** What a coin moved with. */
 export type CoinLinks = { found: Links | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }

@@ -12,7 +12,7 @@ import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round
  * - `crypto:qa-bit`     every reading; in won the backend has no rate, and in another money it says no
  * - `crypto:qa-ether`, `crypto:qa-young` (since 2024), `crypto:qa-fresh` (since this year: no year has ended)
  * - What each of them moved with, and a fund with a part of it: `qa-bit` has both, `qa-young` and `qa-fresh` are too young for the fund, prices of
- *   `qa-ether` are missing, and `qa-no-fund` and `qa-no-rates` are `qa-bit` without what the fund needs. `qa-late-ties` sends them late, `qa-no-ties` never
+ *   `qa-ether` are missing, and `qa-no-fund` and `qa-no-rates` are `qa-bit` without what the fund needs, and `qa-unheard` for a reason without words here. `qa-late-ties` sends them late, `qa-no-ties` never
  * - `credit:qa-bonds`   the one market of company bonds, by month
  * - `index:qa-crowd`    23 others around it, most of them close and with long names
  * - `qa-partial`        its first chapter comes, and nothing else
@@ -33,7 +33,7 @@ const MARKETS = {
   'crypto:qa-fresh': { name: 'Qa Fresh', first: '2026-02-10', last: '2026-12-23', level: 12, seed: 10, grows: -0.5 },
   'credit:qa-bonds': { name: 'Qa company bonds', first: '1973-01-01', last: '2026-11-01', level: 1.6, seed: 11, grows: 0, points: true, months: true, lines: { spread: null, excess_premium: null } },
 }
-const FAILING = { 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'index:qa-crowd': 'Qa Crowd', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
+const FAILING = { 'crypto:qa-late-ties': 'Qa Late Ties', 'crypto:qa-no-ties': 'Qa No Ties', 'crypto:qa-no-fund': 'Qa No Fund', 'crypto:qa-no-rates': 'Qa No Rates', 'crypto:qa-unheard': 'Qa Unheard', 'index:qa-crowd': 'Qa Crowd', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** One euro in dollars, on any day. */
 const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400))
@@ -182,6 +182,8 @@ const FAILS = {
   'crypto:qa-late-ties': bitWith('crypto:qa-late-ties', ({ currency }) => ok(as('crypto:qa-late-ties', exposure('crypto:qa-bit', currency)), 5000)),
   'crypto:qa-no-ties': bitWith('crypto:qa-no-ties', () => ({ status: 500, body: { detail: 'fixture failure' } })),
   'crypto:qa-no-fund': bitWith('crypto:qa-no-fund', ({ currency }) => ok(as('crypto:qa-no-fund', exposure('crypto:qa-bit', currency, 'fund_stopped')))),
+  // A reason the site has no words for.
+  'crypto:qa-unheard': bitWith('crypto:qa-unheard', ({ currency }) => ok(as('crypto:qa-unheard', exposure('crypto:qa-bit', currency, 'unheard_of')))),
   'crypto:qa-no-rates': bitWith('crypto:qa-no-rates', ({ currency }) => ok(as('crypto:qa-no-rates', exposure('crypto:qa-bit', currency, 'no_rate')))),
   'index:qa-crowd': (end) => ok(as('index:qa-crowd', end === 'study' ? study('index:qa-prices') : crowd())),
   'index:qa-limit': LIMIT, 'crypto:qa-limit-coin': LIMIT,

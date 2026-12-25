@@ -344,7 +344,10 @@ test('a part the backend has not is null, and the other stays', () => {
   assert.equal(beside(OIL, (answer) => { answer.quarters.beside = [] }).quarters, null)
   assert.equal(beside(OIL, (answer) => { for (const one of answer.currencies) one.currencies = [] }).currencies, null)
   // Each part is credited to who gave its figures, and to nobody else.
-  assert.deepEqual([beside(OIL).quarters!.sources.length, beside(OIL).currencies!.sources.length], [1, 2])
+  const { quarters, currencies } = beside(OIL), said = JSON.stringify(quarters!.sources)
+  assert.deepEqual([quarters!.sources.length, currencies!.sources.length], [1, 2])
+  // The World Bank gives no share and no bond: its price is what is credited.
+  assert.ok(said.includes('Price and inflation by quarter') && !/shares|bonds/i.test(said), said)
 })
 
 test('when the rates of a fund could not be read, what does not need them stays', () => {

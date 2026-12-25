@@ -61,10 +61,10 @@ const BESIDE = { shares: 'Shares', bonds: 'Bonds' } as const
 export function QuartersBlock({ name, page, first, quarters, waiting }: BlockAt & { quarters: Promise<Answer<QuartersBeside | null>>; waiting: ReactNode }) {
   const title = `${name} and other assets`
   return (
-    <Answered answer={quarters} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="32rem">
+    <Answered answer={quarters} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--quarters-room)" around={(inside) => <div className={styles.quartersRoom}>{inside}</div>}>
       {(data) => (data ? (
         <SwitchPanel
-          meta={`One dot for each quarter. ${data.title}`}
+          metas={Object.fromEntries(data.beside.map(({ key, unknown }) => [key, `One dot for each quarter. ${data.title}${unknown ? `. Inflation is not known in ${unknown} of them` : ''}`]))}
           choices={[{ key: 'other', label: 'Compare', options: data.beside.map(({ key }) => ({ key, label: BESIDE[key] })) }]}
           views={Object.fromEntries(data.beside.map(({ key, name: fund, quarters: held, unknown }) => [key, (
             <ScatterPath
@@ -81,19 +81,19 @@ export function QuartersBlock({ name, page, first, quarters, waiting }: BlockAt 
 }
 
 const YEARS = { '5Y': '5 years', '10Y': '10 years' } as const
-/** The currencies that moved with the price beyond what chance finds among so many, or that there is none. Neither is said to move the other. */
+/** The currencies that moved with or against the price beyond what chance finds among so many, or that there is none. Neither is said to move the other. */
 export function CurrenciesBlock({ name, page, currencies, waiting }: Omit<BlockAt, 'first'> & { currencies: Promise<Answer<LinkedCurrencies | null>>; waiting: ReactNode }) {
   const title = 'Linked currencies'
   return (
-    <Answered answer={currencies} name={title} ticker={name} page={page} limit="instrument" minHeight="22rem">
+    <Answered answer={currencies} name={title} ticker={name} page={page} limit="instrument" minHeight="var(--currencies-room)" around={(inside) => <div className={styles.currenciesRoom}>{inside}</div>}>
       {(data) => (data ? (
         <SwitchPanel
           metas={Object.fromEntries(data.windows.map(({ key, to, compared }) => [key, `${compared} currencies compared, each in US dollars, by month, to ${formatInstrumentDate(to)}. ${data.title}`]))}
           choices={[{ key: 'years', label: 'Period', defaultValue: data.windows[data.windows.length - 1].key, options: data.windows.map(({ key }) => ({ key, label: YEARS[key] })) }]}
           views={Object.fromEntries(data.windows.map(({ key, compared, currencies: held }) => [key, held.length ? (
             <div key={key} className={styles.said}>
-              <p>{held.length} of the {compared} moved with the price in these {YEARS[key]}, more than chance explains. 1 is always together, −1 always opposite.</p>
-              <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} rows={held.map(({ id, name: label, href, tie }) => ({ key: id, name: label, href, value: tie }))} />
+              <p>{held.length} of the {compared} moved with or against the price in these {YEARS[key]}, more than chance explains. 1 is always together, −1 always opposite.</p>
+              <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} wide={8} rows={held.map(({ id, name: label, href, tie }) => ({ key: id, name: label, href, value: tie }))} />
             </div>
           ) : <p key={key} className={styles.none}>No currency was clearly linked to the price in these {YEARS[key]}. We compared {compared}.</p>]))}
         />

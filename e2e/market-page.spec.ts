@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BEING_BUILT, blocksOf } from '../lib/instruments/being-built'
 import { levelOn } from './fixtures/instrument-markets.mjs'
+import { heightOf } from './fixtures/late-room'
 import { streamed } from './fixtures/streaming'
 
 /** The pages of indexes, coins and company credit on a backend's answers (e2e/fixtures/instrument-markets.mjs). */
@@ -171,11 +172,13 @@ test('the reader chooses the year a fund with a part of the coin starts, and ope
 })
 
 test('a coin without a portfolio says why, and a slow or failed calculation leaves the rest of the page', async ({ page }) => {
-  for (const [slug, words] of [['qa-young', /Qa Young does not have three whole calendar years/], ['qa-ether', /We are missing some recent prices/], ['qa-no-fund', /We are missing prices of the world shares fund/], ['qa-no-rates', /We are missing some exchange rates/]] as const) {
+  for (const [slug, words] of [['qa-young', /Qa Young does not have three whole calendar years/], ['qa-ether', /We are missing some recent prices/], ['qa-no-fund', /We are missing prices of the world shares fund/], ['qa-no-rates', /We are missing some exchange rates/], ['qa-unheard', /We cannot show this for Qa Unheard right now/]] as const) {
     await open(page, `/crypto/${slug}`)
     await expect(chapter(page, 'slice').getByText(words), slug).toBeVisible()
     await expect(chapter(page, 'slice').getByText('Too new'), slug).toHaveCount(slug === 'qa-young' ? 1 : 0)
   }
+  // The last one closes the portfolio alone.
+  await expect(chapter(page, 'others').getByRole('button', { name: /Large US companies/ })).toBeVisible()
   await open(page, '/crypto/qa-no-ties')
   await expect(page.getByText('Portfolio with Qa No Ties didn’t load')).toBeVisible()
   await expect(page.getByText('Correlation didn’t load')).toBeVisible()
@@ -189,6 +192,27 @@ test('a coin without a portfolio says why, and a slow or failed calculation leav
     return Boolean(at('study', '[role="slider"][aria-label="Price"]')) && (at('slice', '[aria-busy="true"]')?.getBoundingClientRect().height ?? 0) > 200
   }).catch(() => false), { intervals: [50] }).toBe(true)
   await expect(chapter(page, 'slice').getByText(/not a forecast and not advice/)).toBeVisible({ timeout: 10_000 })
+})
+
+for (const width of [390, 1440]) test(`a portfolio that comes late takes the room that was kept for it, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/crypto/qa-late-ties', { waitUntil: 'commit' })
+  const kept = await heightOf(page, 'slice', true)
+  await expect(chapter(page, 'slice').getByText(/not a forecast and not advice/)).toBeVisible({ timeout: 10_000 })
+  await expect(chapter(page, 'slice').locator('[data-chart-table], svg').first()).toBeAttached()
+  await expect.poll(async () => Math.abs(await heightOf(page, 'slice', false) - kept) / kept).toBeLessThan(0.06)
+})
+
+test('the weeks of a link are fetched only when they are asked for', async ({ page }) => {
+  await open(page, '/crypto/qa-bit')
+  const others = chapter(page, 'others'), scripts: string[] = []
+  await others.getByRole('button', { name: /Large US companies/ }).click()
+  await expect(others.getByText('Margin of error')).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(request.url()) })
+  await others.getByRole('radio', { name: 'By week' }).click()
+  await expect(others.getByLabel('Weeks of Qa Bit and of Large US companies').first()).toBeVisible()
+  expect(scripts.length).toBeGreaterThan(0)
 })
 
 test('a money without a rate says so and leads to dollars, and one the backend does not count in leaves dollars', async ({ page }) => {
