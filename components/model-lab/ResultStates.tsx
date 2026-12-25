@@ -3,15 +3,15 @@ import StatePrompt from '@/components/ui/StatePrompt'
 import { buttonClass } from '@/components/ui/Button'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ModelLabError, TestResults } from '@/lib/model-lab/contract'
-import { reasonText, reasonWord } from '@/lib/model-lab/results'
+import { keptVariantId, reasonText, reasonWord } from '@/lib/model-lab/results'
 import Problem from './Problem'
-import DeleteAction from './DeleteAction'
+import OfferDelete from './OfferDelete'
 import { labHref } from '@/lib/model-lab/ia'
 
 const BACK = { href: labHref.home(), label: 'All theses' } as const
 
 /** Retention removed the results: the settings that were tested stay beside the state. */
-export function ExpiredResults({ results, deletable = false }: { results: TestResults; deletable?: boolean }) {
+export function ExpiredResults({ results }: { results: TestResults }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <StatePrompt
@@ -21,7 +21,7 @@ export function ExpiredResults({ results, deletable = false }: { results: TestRe
             <Link href={labHref.testAgain(results.id)} className={buttonClass()} data-test-again="">{copy.primary}</Link>
             <Link href={labHref.thesis(results.thesisId)} className={buttonClass({ variant: 'secondary' })}>{copy.secondary}</Link>
             {/* The old runs the founder most wants gone: deleted from here, back to the thesis. */}
-            {deletable ? <DeleteAction kind="run" id={results.id} after={labHref.thesis(results.thesisId)} /> : null}
+            <OfferDelete kind="run" id={results.id} after={labHref.thesis(results.thesisId)} models={keptVariantId(results) ? 1 : 0} />
           </>
         )}
       />
@@ -49,9 +49,20 @@ export function ExpiredResults({ results, deletable = false }: { results: TestRe
 
 /**
  * On this route a 409 means the run has not completed, not that something changed:
- * it has its own words. Every other failure (verification, outage, not found) is the Lab's.
+ * it has its own words. Every list leads here to a run that failed or was cancelled, so it can be
+ * deleted from here too. Every other failure (verification, outage, not found) is the Lab's.
  */
-export function ResultsNotShown({ error }: { error: ModelLabError }) {
+export function ResultsNotShown({ id, error }: { id: string; error: ModelLabError }) {
   if (error.code !== 'conflict') return <Problem error={error} back={BACK} />
-  return <StatePrompt id="lab.results.not-completed" actions={(copy) => <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>} />
+  return (
+    <StatePrompt
+      id="lab.results.not-completed"
+      actions={(copy) => (
+        <>
+          <Link href={BACK.href} className={buttonClass({ variant: 'secondary' })}>{copy.primary}</Link>
+          <OfferDelete kind="run" id={id} after={BACK.href} />
+        </>
+      )}
+    />
+  )
 }

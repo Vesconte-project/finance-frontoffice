@@ -4,7 +4,6 @@ import { parseAlertsRead, parseDraft, isUuid } from './validate'
 import { isModelId, parseProposeBody } from './models'
 import { parseRunsQuery, parseUniverseResolveBody } from './read-models'
 import { isFeatureId } from './feature-lab'
-import { parseRemovalBody } from './removals'
 import { lastRunConfidence } from './confidence'
 import { readJob } from './jobs'
 
@@ -94,7 +93,6 @@ async function post(source: BffSource, p: readonly string[], body: unknown, key:
     if (!/^v[0-9]{3}$/.test(p[3] ?? '')) throw new ModelLabError('not-found')
     return source.openHoldOut(id(b), p[3]!)
   }
-  if (p.length === 1 && a === 'removals') return source.remove(parseRemovalBody(body))
   if (a === 'models' && p.length === 3 && c === 'propose') return source.proposeModel(modelId(b), parseProposeBody(body))
   if (a === 'models' && p.length === 3 && c === 'withdraw') return source.withdrawModel(modelId(b))
   throw new ModelLabError('not-found')

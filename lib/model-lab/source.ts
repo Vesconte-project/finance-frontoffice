@@ -24,7 +24,7 @@ import type { EvidenceTarget, FeatureEvidence, FeatureMap } from './feature-stat
 import type { PanelJoin } from './panel-join'
 import type { RatingKey, RatingsComparison, RatingsRead, RatingsWindow } from './ratings'
 import type { ModelDaily, PanelPreview } from './daily'
-import type { RemovalOutcome, RemovalTarget } from './removals'
+import type { LabRemovals } from './removals'
 import type { CandidateList, CandidateReview, ConsentText, ModelCard, ModelSummary, ProposeBody, ProposeOutcome, SharedThesis, WithdrawOutcome } from './models'
 
 /**
@@ -58,8 +58,8 @@ export interface ModelLabSource extends LabReadModels {
   keepVariant(testId: string, variantId: string): Promise<KeepOutcome>
   /** Open the kept variant's hold-out, once (B3.1). A refusal is an answer with its closed reason, not an error. */
   openHoldOut(testId: string, variantId: string): Promise<HoldOutOutcome>
-  /** Delete a run (by its test id) or a thesis and all its runs, for good. A refusal is an answer with its reason, not an error. */
-  remove(target: RemovalTarget): Promise<RemovalOutcome>
+  /** What was deleted and can come back, and what can be deleted now. The browser asks for both acts itself (`lib/removals.ts`). */
+  removals(): Promise<LabRemovals>
 
   quote(draft: Draft): Promise<Quote>
   submitRun(draft: Draft, idempotencyKey: string): Promise<Run>

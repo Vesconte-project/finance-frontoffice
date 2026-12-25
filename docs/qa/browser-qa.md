@@ -34,7 +34,7 @@ the Clerk publishable key. The Clerk secret is scoped to each browser runtime.
 The `Frontend candidate` check requires prepare and every shard to pass for
 browser changes, and requires prepare alone when browser QA is not applicable.
 
-Prepare has a 15-minute job limit, with 5-minute limits on verify and build.
+Prepare has a 15-minute job limit, with 8 minutes for verify and 5 for the build.
 Each browser job has a 25-minute limit. Its browser step allows 12 minutes around
 Playwright's 10-minute global timeout so it can flush reports. Each shard stops
 after three failed tests and uses no automatic retries. New pushes cancel

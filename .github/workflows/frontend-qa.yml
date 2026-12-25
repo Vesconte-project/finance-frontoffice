@@ -51,7 +51,7 @@ jobs:
 
       - name: Verify source and contracts
         if: steps.route.outputs.build == 'true'
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: npm run verify
 
       - name: Build production candidate

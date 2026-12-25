@@ -6,6 +6,7 @@ import type { AccountDeletion, Read } from './account/model'
 import { standingRemoval, type ClosingAnswer } from './account/removals'
 import { isAccountClosing, PlatformError } from './platform-client'
 import { NoActiveAccount, platformEnabled, platformIdentity } from './platform-server'
+import { readRemovals } from './removals'
 
 /**
  * Whether the backend deletes accounts yet. Until its table is installed it answers 503, and an
@@ -15,7 +16,7 @@ export async function readDeletion(): Promise<Read<AccountDeletion>> {
   try {
     if (!platformEnabled()) return { status: 'ready', value: 'support' }
     const { request } = await platformIdentity()
-    const removals = standingRemoval(await (await request('/removals')).json())
+    const removals = standingRemoval(await readRemovals(request))
     return removals === undefined ? { status: 'failed' } : { status: 'ready', value: 'here' }
   } catch (error) {
     unstable_rethrow(error)
@@ -39,7 +40,7 @@ async function askClosing(): Promise<ClosingAnswer | 'open'> {
     const { account, request } = await platformIdentity()
     // An organization's session is refused outright while the reader's own account is closed.
     if (orgId || account.status === 'active') return 'open'
-    const removal = standingRemoval(await (await request('/removals')).json())
+    const removal = standingRemoval(await readRemovals(request))
     if (!removal) return { state: 'failed' }
     const { id, eraseAfter, state } = removal
     return state === 'waiting' ? { state, id, eraseAfter: Date.parse(eraseAfter) > Date.now() ? eraseAfter : null } : { state }

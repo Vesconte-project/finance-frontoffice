@@ -199,9 +199,9 @@ export function keptVariantId(results: TestResults): string | null {
 
 const HOLDOUT_STATUSES = new Set(['not_available', 'sealed', 'opened'])
 
-/** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. */
+/** An opening as the platform serves it (`HoldoutOpening`); false when any field is off. The run it names is null once that run is deleted. */
 export function isHoldOutOpening(o: unknown): boolean {
-  return isRecord(o) && isText(o.testId) && isText(o.variantId) && isCount(o.keepIndex) && isText(o.openedBy) && isText(o.openedAt) && !Number.isNaN(Date.parse(o.openedAt))
+  return isRecord(o) && textOrNull(o.testId) && textOrNull(o.variantId) && (o.keepIndex === null || isCount(o.keepIndex)) && isText(o.openedBy) && isText(o.openedAt) && !Number.isNaN(Date.parse(o.openedAt))
     && isDay(o.from) && isDay(o.to) && isCount(o.configurationsSeen) && typeof o.seenBefore === 'boolean'
 }
 

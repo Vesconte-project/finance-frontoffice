@@ -15,12 +15,18 @@ export type Opened = Readonly<{ mode: ModelLabMode; source: ModelLabSource; fixt
  */
 export async function openModelLab(session: PlatformSession | null): Promise<Opened> {
   const mode = modelLabMode()
-  if (mode === 'fixtures') {
-    const raw = (await cookies()).get(FIXTURE_STATE_COOKIE)?.value
-    const state = parseFixtureState(raw)
-    // `world=<name>` in the same cookie picks a world of its own (one per e2e spec); none, the shared one.
-    return { mode, source: new FixtureSource(state, worldNamed(fixtureWorldName(raw))), fixtureState: state }
-  }
+  if (mode === 'fixtures') return { mode, ...(await fixtures()) }
   if (!session) throw new ModelLabError('unavailable')
   return { mode, source: BackendSource.open(session), fixtureState: null }
 }
+
+/** The made-up world this request reads, by its preview cookie. */
+async function fixtures() {
+  const raw = (await cookies()).get(FIXTURE_STATE_COOKIE)?.value
+  const fixtureState = parseFixtureState(raw)
+  // `world=<name>` in the same cookie picks a world of its own (one per e2e spec); none, the shared one.
+  return { source: new FixtureSource(fixtureState, worldNamed(fixtureWorldName(raw))), fixtureState }
+}
+
+/** On fixtures, that world's own answer to a delete or an undo of the Lab; null for a request that is not the Lab's. */
+export const answerFixtureRemoval = async (path: readonly string[], body: unknown) => (await fixtures()).source.answerRemoval(path, body)
