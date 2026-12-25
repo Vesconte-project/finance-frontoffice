@@ -343,6 +343,10 @@ test('a market that comes after the page keeps the place of its money in the ban
   assert.ok(!band((await country('qa-isle')).content).includes('data-view-place'))
   assert.deepEqual(names((await country('qa-north', '', { market: FAILED })).content.awaited), ['currency'])
   assert.ok(!band({ choices: { companies: [] }, awaited: content.awaited }).includes('data-view-place="figure"'))
+  // With nothing to choose there is no box either: at some widths it would take a line of its own.
+  const one = (options, more = {}) => ({ choices: { overview: [{ param: 'figure', label: 'Figure', options, ...more }] } }), alone = [{ value: '', label: 'Inflation' }]
+  for (const given of [{ choices: {} }, one([]), one(alone), one(alone, { days: true })]) assert.equal(band(given), '')
+  assert.match(band(one([...alone, { value: 'jobs', label: 'Unemployment' }])), /^<div class="[^"]*InstrumentBand\.control[^"]*" data-view-controls="1"/)
 })
 
 test('without an index, without a rate and failed are said apart, and a backend without markets has its places', async () => {
@@ -493,6 +497,16 @@ test('a list that is in hand is in the page from the start, and only one on its 
     const { content } = await country('qa-north', '', { events: (...one) => Object.assign(events(...one), late ? { late: true } : {}) })
     assert.equal(/<!--\$--><div class="EventList\.room"/.test(renderToString(await content.tabs.calendar({}))), late)
   }
+})
+
+test('an answer in hand is in the page as it is, and a limit in hand still waits for what the first block says', () => {
+  const Answered = load('components/instruments/Answered.tsx').default, first = new Promise(() => {})
+  const drawn = (answer) => renderToString(React.createElement(Answered, { answer, first, name: 'Qa', ticker: 'QA', page: '/qa', around: (inside) => React.createElement('section', null, inside) }, () => React.createElement('b', null, 'whole')))
+  assert.equal(drawn({ state: 'ready', data: 1 }), '<b>whole</b>')
+  // Its loading state stands meanwhile, in what stands around the block, and the rest of the page is not held back.
+  const limit = drawn({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+  assert.match(limit, /^<!--\$[?!]-->[^]*<section>[^]*aria-busy="true"/)
+  assert.doesNotMatch(limit, /4 minutes/)
 })
 
 test('a list with nothing but what is to come has no column for figures', async () => {

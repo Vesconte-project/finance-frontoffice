@@ -43,7 +43,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" bare /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
         foot: <SourceLines answers={[answer]} />,
       }
-      const events = instrumentEvents(id, asked.known ?? null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
+      // An index offers no past day to be read on.
+      const events = instrumentEvents(id, null, 'due'), world = worldMarkets(), related = marketRelated(at), held = positionsOf(id)
       // No report is followed where it is from: none will ever be due.
       const dated = await inHand(events), undated = isUndated(dated)
       return {
