@@ -56,6 +56,12 @@ type Field = { row: number; type: FieldType; size: number; length: number; text:
 
 type Money = { row: number; code: string }
 
+/** Who goes by one name of money, and how surely. More than one only where neither the names nor the ranks choose: "krone" is Danish and Norwegian. */
+type Named = { claim: number; rank: number; owners: Money[] }
+
+/** What gives a currency a name, the surer first: the index's own names and code; its name in another language; the last word of a longer name ("Australian dollar"). */
+const CLAIM = { index: 3, spoken: 2, lastWord: 1 } as const
+
 export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   rows: readonly Row[]
   terms: string[]
@@ -70,8 +76,10 @@ export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   postings: Posting[][]
   fields: Field[]
   wanted: Float64Array
-  /** Every whole name of a currency, and its code. */
-  money: Map<string, Money>
+  /** Every whole name of a currency, and the word for its money. */
+  money: Map<string, Named>
+  /** The words for the money of each currency, by row: "dollar", "dolar". */
+  moneyWords: Map<number, ReadonlySet<string>>
   kinds: Set<string>
   /** Each row's own names, a space before every word. */
   names: string[]
@@ -147,8 +155,14 @@ export function prepare<Row extends SearchableRow>(rows: readonly Row[]): Prepar
 export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): Generator<void, PreparedIndex<Row>, void> {
   const byTerm = new Map<string, Posting[]>()
   const fields: Field[] = []
-  const money = new Map<string, Money>()
-  const moneyWords = new Set<string>()
+  const money = new Map<string, Named>()
+  const moneyWords = new Map<number, ReadonlySet<string>>()
+  const translated = new Map<string, ReadonlySet<string>>()
+  const nameMoney = (name: string, claim: number, rank: number, owner: Money) => {
+    const known = money.get(name)
+    if (!known || claim > known.claim || (claim === known.claim && rank < known.rank)) money.set(name, { claim, rank, owners: [owner] })
+    else if (claim === known.claim && rank === known.rank && !known.owners.some(({ row }) => row === owner.row)) known.owners.push(owner)
+  }
   const nameTexts: string[] = []
 
   const post = (term: string, posting: Posting) => {
@@ -241,18 +255,19 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     if (row.kind === 'country') for (const name of countryNames.get(row.id) ?? []) aliases.add(name)
     if (row.kind === 'country' && row.code) for (const name of COUNTRY_ADJECTIVES[row.code] ?? []) addField(r, 'adjective', fold(name))
     if (row.kind === 'currency' && row.code) {
-      const spoken = displayNames('currency', row.code)
+      const owner = { row: r, code: row.code }, rank = row.rank ?? Infinity, spoken = displayNames('currency', row.code)
       for (const { name } of spoken) aliases.add(name)
-      const short = [...names.map((name): SpokenName => ({ name, language: 'en' })), ...spoken].map(moneyWord)
-      for (const name of short) moneyWords.add(name)
-      for (const name of [row.code.toLowerCase(), ...own, ...aliases, ...short]) {
-        const known = money.get(name)
-        if (known === undefined || (rows[known.row].rank ?? Infinity) > (row.rank ?? Infinity)) money.set(name, { row: r, code: row.code })
-      }
+      const english = new Set([...names.map((name): SpokenName => ({ name, language: 'en' })), ...spoken.filter(({ language }) => language === 'en')].map(moneyWord))
+      const elsewhere = new Set(spoken.map(moneyWord).filter((word) => !english.has(word)))
+      moneyWords.set(r, new Set([...english, ...elsewhere]))
+      for (const name of [row.code.toLowerCase(), ...own, ...given]) if (name) nameMoney(name, CLAIM.index, rank, owner)
+      for (const name of aliases) if (name) nameMoney(name, CLAIM.spoken, rank, owner)
+      for (const word of english) nameMoney(word, CLAIM.lastWord, rank, owner)
+      for (const word of elsewhere) translated.set(word, new Set([...translated.get(word) ?? [], ...english]))
     }
     if ((row.kind === 'crypto' || row.kind === 'commodity') && row.code?.length === 3) {
       const code = row.code.toLowerCase()
-      if (!money.has(code)) money.set(code, { row: r, code: row.code })
+      if (!money.has(code)) nameMoney(code, CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
     }
     for (const alias of aliases) if (alias && !own.has(alias)) addField(r, given.has(alias) ? 'alias' : 'lent', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
@@ -261,8 +276,13 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     if (row.venue && row.venue !== row.exchange) addField(r, 'venue', fold(row.venue))
   }
 
-  // "dollar", "real", "peso": the word alone is the most wanted currency that goes by it.
-  for (const word of moneyWords) addField(money.get(word)!.row, 'lent', word)
+  // "Dólar" is whoever goes by "dollar" alone; "coroa" is all that go by "krona", "krone" or "koruna".
+  for (const [word, english] of translated) {
+    if (money.has(word)) continue
+    for (const { row, code } of [...english].flatMap((one) => money.get(one)?.owners ?? [])) nameMoney(word, CLAIM.lastWord, rows[row].rank ?? Infinity, { row, code })
+  }
+  // "dollar", "real", "peso": the word alone is the currency that has the best claim to it.
+  for (const word of new Set([...moneyWords.values()].flatMap((all) => [...all]))) for (const { row } of money.get(word)?.owners ?? []) addField(row, 'lent', word)
 
   yield
   const terms = [...byTerm.keys()].sort()
@@ -288,6 +308,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     fields,
     wanted: Float64Array.from(rows, wantedShare),
     money,
+    moneyWords,
     kinds: new Set(rows.map(({ kind }) => kind)),
     names: nameTexts,
   }
@@ -618,24 +639,29 @@ function readings(query: string, ended: boolean, known: (word: string) => boolea
 }
 
 /** "euros", "dolares", "reais" too. */
-function moneyNamed(index: PreparedIndex, name: string): Money | undefined {
-  return index.money.get(name) ?? index.money.get(name.replace(/ais$/, 'al').replace(/(?<=r)es$|s$/, ''))
+function moneyNamed(index: PreparedIndex, name: string): readonly Money[] {
+  return (index.money.get(name) ?? index.money.get(name.replace(/ais$/, 'al').replace(/(?<=r)es$|s$/, '')))?.owners ?? []
 }
 
 type Pair = { base: Money; against: Money }
 
-/** "eurusd", "eur/usd", "usd to eur", "euro dollar". The dollar is what the others are quoted in, so a pair with it is the other currency's page. */
-function readPair(index: PreparedIndex, rawQuery: string): Pair | null {
+/**
+ * "eurusd", "eur/usd", "usd to eur", "euro dollar". The dollar is what the others are quoted in, so a pair with it is the other
+ * currency's page; so is a pair with a word that several go by, one pair for each. "Kiwi dollar" is no pair: a dollar is what the kiwi is.
+ */
+function readPairs(index: PreparedIndex, rawQuery: string): Pair[] {
   const text = fold(rawQuery).replace(/^\d+ /, '').replace(/ x$/, '')
   const compact = /^([a-z]{3})([a-z]{3})$/.exec(text)
   const spoken = words(text).filter((word) => !BETWEEN_PAIR.has(word))
   const splits = compact ? [[compact[1], compact[2]]] : spoken.slice(1).map((_, i) => [spoken.slice(0, i + 1).join(' '), spoken.slice(i + 1).join(' ')])
   for (const [first, second] of splits) {
-    const base = moneyNamed(index, first)
-    const against = moneyNamed(index, second)
-    if (base && against && base.row !== against.row) return base.code === 'USD' ? { base: against, against: base } : { base, against }
+    const bases = moneyNamed(index, first), others = moneyNamed(index, second)
+    if (bases.length === 0 || others.length === 0 || Math.min(bases.length, others.length) > 1) continue
+    if (bases.some(({ row }) => index.moneyWords.get(row)?.has(second) || others.some((other) => other.row === row))) continue
+    const turned = others.length > 1 || (bases.length === 1 && bases[0].code === 'USD')
+    return turned ? others.map((base) => ({ base, against: bases[0] })) : bases.map((base) => ({ base, against: others[0] }))
   }
-  return null
+  return []
 }
 
 /* ---- The answer ---- */
@@ -735,14 +761,12 @@ export function rankRows<Row extends SearchableRow>(index: PreparedIndex<Row>, r
   if (list.length === 0) return []
 
   let found = candidates(index, list)
-  const pair = readPair(index, rawQuery)
-  if (found.size === 0 && !pair) found = closest(index, words(query))
-  if (pair) {
-    const reading: Reading = { words: words(query), weight: 1, open: false, note: 'a pair of currencies' }
-    // The other currency stays in the list, right under the pair.
-    found.set(pair.against.row, { row: pair.against.row, sure: WEIGHTS.pairOther, slips: 0, field: -1, whole: true, reading, weight: 1 })
-    found.set(pair.base.row, { row: pair.base.row, sure: 1, slips: 0, field: -1, whole: true, reading, weight: 1, against: pair.against })
-  }
+  const pairs = readPairs(index, rawQuery)
+  if (found.size === 0 && pairs.length === 0) found = closest(index, words(query))
+  const paired: Reading = { words: words(query), weight: 1, open: false, note: 'a pair of currencies' }
+  // The other currency stays in the list, right under the pair.
+  for (const { against } of pairs) found.set(against.row, { row: against.row, sure: WEIGHTS.pairOther, slips: 0, field: -1, whole: true, reading: paired, weight: 1 })
+  for (const { base, against } of pairs) found.set(base.row, { row: base.row, sure: 1, slips: 0, field: -1, whole: true, reading: paired, weight: 1, against })
 
   let cleanest = 0
   for (const { sure, slips } of found.values()) if (slips === 0 && sure > cleanest) cleanest = sure

@@ -27,7 +27,7 @@ function Lines({ answers, elsewhere = [], children }: { answers: Answers; elsewh
   if (!sources.length) return null
   return (
     <p className={styles.source}>
-      {sources.map((source) => <span key={source.words}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.words}{oursOf(source)}</span>)}
+      {sources.map((source) => <span key={source.words}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.ours.length ? source.words.replace(/\.$/, '') : source.words}{oursOf(source)}</span>)}
       {children ? <span>{children}</span> : null}
     </p>
   )

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import type { TabChoices, ViewParam } from '../view-params'
 import type { PageKind } from './href'
 import { INSTRUMENT_KINDS, type InstrumentTab } from './kinds'
-import type { InstrumentIdentity } from './view'
+import type { Answer } from './answer'
+import type { BandFigures, InstrumentIdentity } from './view'
 
 /** The page-wide choices in the address, for a tab whose figures change with them. Read one with `viewValue`. */
 export type TabView = Readonly<Partial<Record<ViewParam, string>>>
@@ -12,12 +13,19 @@ export type InstrumentContent = {
   identity: InstrumentIdentity
   /** By tab key, from `lib/instruments/kinds.ts`. A tab left out is not in the page's tab row (`tabsOf`). */
   tabs: Readonly<Record<string, (view: TabView) => ReactNode>>
+  /**
+   * With `follows` on the identity: the option of the address and its figures, for the band. The route draws it in every
+   * tab, because the address keeps the choice on all of them.
+   */
+  says?: (view: TabView) => { option: string | null; study: Promise<Answer<BandFigures>> }
   /** Those of `tabs` that may have nothing to draw, each with the answer. The page does not wait for it: the row adds the tab when it comes. */
   unsure?: Readonly<Record<string, Promise<boolean>>>
   /** On which tabs the band draws each page-wide choice. */
   choices?: TabChoices
   /** The same with every option, when some come after the page. */
   later?: Promise<TabChoices>
+  /** The choices that only `later` can bring: until then a tab is given what the address says, and reads it against the answer. */
+  awaited?: readonly ViewParam[]
   /** What the band says on every tab in the place of figures. Search engines are told to leave out a page that has it. */
   mark?: ReactNode
   /** What search engines and previews of a link say under its title. Without one they say the site's. */

@@ -11,7 +11,7 @@ import { viewValue, withViewParam } from '@/lib/view-params'
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findIndicator(slug)
   if (!found) return findBeingBuilt('macro', slug)
-  const { id, name, study, days, tab } = found, page = instrumentHref('macro', slug)
+  const { id, name, study, late, days, tab } = found, page = instrumentHref('macro', slug)
   const knownOf = (offered: readonly string[]) => ({ ...knownOnChoice(offered), days: true as const }), known = knownOf(days instanceof Promise ? [] : days)
   const choices = (choice: typeof known) => ({ overview: [choice], releases: [choice] })
   /** Both tabs read the two answers of the day in the address. */
@@ -20,7 +20,8 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     return { name, label: study?.label ?? name, page, here: withViewParam(instrumentHref('macro', slug, tab), 'known', on), option, study: indicatorStudy(id, on), releases: indicatorReleases(id, on) }
   }
   return {
-    identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known, late: !study },
+    identity: { kind: 'macro', name, code: null, line: study?.line ?? 'Indicator', value: study?.value ?? null, change: study?.change ?? null, follows: known, late },
+    says: (view) => { const { option, study } = from('overview', view); return { option, study } },
     choices: choices(known),
     ...(days instanceof Promise ? { later: days.then((offered) => choices(knownOf(offered))) } : {}),
     ...(tab instanceof Promise ? { unsure: { releases: tab } } : {}),

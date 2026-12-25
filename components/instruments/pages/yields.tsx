@@ -1,6 +1,4 @@
-import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
-import { Said } from '@/components/instruments/OfferedChoices'
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
@@ -21,16 +19,15 @@ const RISK = ['Bond price change', 'Break-even yield rise']
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findCurve(slug)
   if (!found) return findBeingBuilt('yields', slug)
-  const { id, name, study } = found, maturity = maturityOf(study?.lines)
+  const { id, name, study, late } = found, maturity = maturityOf(study?.lines)
   /** The maturity of the address, on the tab the reader is at. */
-  const from = (tab: string, view: TabView) => {
+  const from = (view: TabView, tab?: string) => {
     const line = viewValue(maturity, view.maturity), own = line === viewDefault(maturity) ? null : line
     return { line, at: { name, page: withViewParam(instrumentHref('yields', slug, tab), 'maturity', own) }, answer: yieldStudy(id, own) }
   }
-  const said = (line: string, answer: ReturnType<typeof yieldStudy>) => <Suspense><Said option={line} study={answer} /></Suspense>
   const tabs: Record<string, (view: TabView) => { real?: RealBlocks; foot: React.ReactNode }> = {
     overview: (view) => {
-      const { line, at: here, answer } = from('overview', view), at = { ...here, first: answer }, now = curveNow(id), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
+      const { line, at: here, answer } = from(view), at = { ...here, first: answer }, now = curveNow(id), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter {...here} study={answer} line={line} waiting={waiting} /> },
@@ -42,11 +39,11 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} /> } },
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
         },
-        foot: <>{said(line, answer)}<SourceLines answers={[answer, now, held]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines></>,
+        foot: <SourceLines answers={[answer, now, held]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {
-      const { line, at: here, answer } = from('curve', view), now = curveNow(id), at = { ...here, first: now }, history = curveHistory(id, 'yield'), real = curveHistory(id, 'real_yield')
+      const { at: here } = from(view, 'curve'), now = curveNow(id), at = { ...here, first: now }, history = curveHistory(id, 'yield'), real = curveHistory(id, 'real_yield')
       return {
         real: {
           lead: { blocks: { 'Yield curve': () => <CurveBlock {...here} now={now} history={history} real={real} /> } },
@@ -57,13 +54,13 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           maturities: { measure: RATE, blocks: { 'All maturities': () => <MaturitiesBlock {...at} now={now} /> } },
         },
-        foot: <>{said(line, answer)}<SourceLines answers={[now]}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines></>,
+        foot: <SourceLines answers={[now]}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines>,
       }
     },
-    stocks: (view) => { const { line, answer } = from('stocks', view); return { foot: said(line, answer) } },
   }
   return {
-    identity: { kind: 'yields', name, code: null, line: study?.line ?? 'Government bonds', value: study?.value ?? null, change: study?.change ?? null, follows: maturity, late: !study },
+    identity: { kind: 'yields', name, code: null, line: study?.line ?? 'Government bonds', value: study?.value ?? null, change: study?.change ?? null, follows: maturity, late },
+    says: (view) => { const { line, answer } = from(view); return { option: line, study: answer } },
     choices: { overview: [maturity] },
     tabs: Object.fromEntries(Object.entries(BEING_BUILT.yields).map(([key, tab]) => [key, (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...tabs[key]?.(view)} />])),
   }

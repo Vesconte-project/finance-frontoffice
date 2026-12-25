@@ -89,7 +89,9 @@ test('a currency has its rate, the others in it, its days at each rate and its o
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
   assert.match(text, /Each in euros, to [A-Z][a-z]{2} \d+, 2026/)
   assert.match(text, /\d\.\d+ to \d\.\d+ most common/)
-  assert.match(text, /Qa peg hardly moves in US dollars, so it is not drawn\./)
+  assert.match(text, /In US dollars, Qa peg moves less than 0\.1% in a typical week, so it is not drawn\./)
+  // A fall is drawn to the left of zero.
+  assert.match(text, /← Fell\s*Rose →/)
   for (const gone of ['Companies', 'Cost of protection', 'Trade balance', 'Next decision', 'Being built soon']) assert.ok(!text.includes(gone), gone)
   assert.ok(!text.includes('?'), 'no title is a question')
 })
@@ -121,6 +123,13 @@ test('read in itself a currency shows its basket, and one without a basket says 
   assert.ok(headings(none.html).includes('Change by currency'))
 })
 
+test('one known to have no basket says so before its own answer comes', async () => {
+  const never = { study: () => new Promise(() => undefined), changes: () => new Promise(() => undefined), related: () => new Promise(() => undefined), users: () => new Promise(() => undefined) }
+  const chapterOf = (html) => textOf(html.split('Currency comparison')[0])
+  assert.match(chapterOf((await currency('qa-plain', 'currency=ISK', never)).html), /No trade basket for Qa plain/)
+  for (const [slug, at] of [['qa-mark', 'currency=EUR'], ['qa-plain', 'currency=EUR'], ['qa-plain', '']]) assert.doesNotMatch(chapterOf((await currency(slug, at, never)).html), /No trade basket/, `${slug} ${at}`)
+})
+
 test('a money whose rate we may not show is no rate, and never another figure', async () => {
   const study = read.readCurrencyStudy({ ...sent('/v1/instruments/currency:qa-plain/study?currency=ISK'), missing: 'no_rate' }, 'currency:qa-plain', { code: 'ISK', money: 'GBP' })
   const text = textOf((await currency('qa-plain', 'currency=EUR', { study: ready(study) })).html)
@@ -140,6 +149,24 @@ test('the countries that use a currency are links, and one tied to none says not
   assert.match(textOf((await currency('qa-sen', '', { users: FAILED })).html), /Countries that use it didn.t load/)
 })
 
+test('every tab tells the band the rate in the reader’s money', async () => {
+  const { InstrumentTab } = load('components/instruments/InstrumentRoute.tsx'), { Said } = load('components/instruments/OfferedChoices.tsx'), { content } = await currency('qa-mark')
+  const saidIn = (node) => (Array.isArray(node) ? node.flatMap(saidIn) : !node?.props ? [] : node.type === Said ? [node.props] : saidIn(node.props.children))
+  for (const tab of ['overview', 'rates']) {
+    const said = saidIn(await InstrumentTab({ basePath: '/currencies/qa-mark', content, tab, searchParams: Promise.resolve({ currency: 'JPY' }) }))
+    assert.deepEqual([...said].map(({ option, study }) => [option, study.settled.data.value.unit.currency]), [['JPY', 'JPY']], tab)
+  }
+})
+
+test('a currency keeps a place in the band only for a rate on its way', async () => {
+  await currency('qa-mark')
+  const { find } = load('components/instruments/pages/currency.tsx').default, known = found
+  for (const late of [true, false]) {
+    found = { ...known, study: null, late }
+    assert.equal((await find('qa-mark')).identity.late, late)
+  }
+})
+
 test('the band keeps the place of a rate on its way, and never says the one in dollars for it', () => {
   const band = (identity, at) => { address = at; try { return renderToStaticMarkup(React.createElement(load('components/instruments/InstrumentBand.tsx').default, { identity, basePath: '/currencies/qa-mark' })) } finally { address = '' } }
   const follows = { param: 'currency', own: 'USD', note: 'Daily rate', exact: true, codes: ['USD', 'EUR'] }
@@ -149,8 +176,9 @@ test('the band keeps the place of a rate on its way, and never says the one in d
   assert.doesNotMatch(band(here, ''), /aria-hidden="true" style|inline-size/)
   // One known to have no figure keeps no place for it.
   assert.doesNotMatch(band({ ...late, late: false }, ''), /inline-size/)
-  for (const html of [band(late, ''), band(here, 'currency=EUR')]) {
-    assert.equal(html.match(/inline-size:[\d.]+ch/g)?.length, 3)
+  // Under another money the line is on its way too.
+  for (const [html, rooms] of [[band(late, ''), 3], [band(here, 'currency=EUR'), 4]]) {
+    assert.equal(html.match(/inline-size:[\d.]+ch/g)?.length, rooms)
     assert.doesNotMatch(html, /1\.0695|Dec 2/)
   }
 })

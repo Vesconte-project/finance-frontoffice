@@ -47,8 +47,9 @@ function NoRate({ missing, name, money, home }: { missing: NoFigure } & Pick<At,
   )
 }
 
-export function RateChapter({ name, money, home, page, study, waiting }: Omit<At, 'first'> & { study: Promise<Answer<CurrencyStudy>>; waiting: ReactNode }) {
+export function RateChapter({ name, money, home, page, study, none, waiting }: Omit<At, 'first'> & { study: Promise<Answer<CurrencyStudy>>; /** It is known to have no basket to be read against: that is said at once, with nothing to wait for. */ none: boolean; waiting: ReactNode }) {
   const around = (inside: ReactNode) => <ResearchChapter id="study" label="Exchange rate"><div className={styles.rate}>{inside}</div></ResearchChapter>
+  if (none) return around(<NoRate missing="no_basket" name={name} money={money} home={home} />)
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="var(--rate-height)" around={around}>
       {({ chapter, missing }) => (chapter ? <InstrumentHero label="Exchange rate" view={chapter.view} context={chapter.context} defaultRange="5Y" readings={waiting} /> : around(<NoRate missing={missing ?? 'no_rate'} name={name} money={money} home={home} />))}
@@ -77,8 +78,8 @@ export function LevelsBlock({ name, page, first, study }: At & { study: Promise<
   const title = 'Days at each rate'
   return (
     <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
-      {({ levels, missing, chapter }) => (
-        <InstrumentPanel title={title} meta={chapter?.context.replace(/^against its t/, 'T')}>
+      {({ levels, missing }) => (
+        <InstrumentPanel title={title} meta={levels?.of}>
           {levels ? <DensityStrips ariaLabel={title} unit={levels.unit} value={levels.value} valueLabel={formatInstrumentDate(levels.date)} rows={levels.rows} /> : <MissingValue variant="label" subject={title} reason={WHY[missing ?? 'no_rate']} />}
         </InstrumentPanel>
       )}
@@ -92,7 +93,7 @@ export function RelatedChapter({ name, money, page, first, related, code }: At &
     <Answered answer={related} name={label} ticker={name} page={page} first={first} limit="instrument" minHeight="40rem" around={around}>
       {({ connections, line, own, still }) => {
         if (!own) return around(<InstrumentPanel><StatePrompt id="currency.related.tied" params={{ name: inMoney }} actions={(copy) => (code ? <Link prefetch={false} href={withViewParam(page, 'currency', code)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="currency_in_basket">{copy.primary}</Link> : null)} /></InstrumentPanel>)
-        return <Related label={label} name={name} said={`the ${name.includes(' ') ? name : name.toLowerCase()}`} line={line ?? undefined} connections={connections} note={still.length ? `${listed(still)} hardly ${still.length > 1 ? 'move' : 'moves'} in ${inMoney}, so ${still.length > 1 ? 'they are' : 'it is'} not drawn.` : undefined} />
+        return <Related label={label} name={name} said={`the ${name.includes(' ') ? name : name.toLowerCase()}`} line={line ?? undefined} connections={connections} note={still.length ? `In ${inMoney}, ${listed(still)} ${still.length > 1 ? 'move' : 'moves'} less than 0.1% in a typical week, so ${still.length > 1 ? 'they are' : 'it is'} not drawn.` : undefined} />
       }}
     </Answered>
   )

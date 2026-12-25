@@ -1,7 +1,7 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
 import { count, day, dayGaps, each, maybe, monthHoles, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, usualWords, words, type Raw } from './contract'
-import { formatAxisValue, formatInstrumentDate, listed } from './format'
+import { formatInstrumentDate, listed } from './format'
 import { instrumentHref, type PageKind } from './href'
 import type { InstrumentKind } from './kinds'
 import type { StudyMeasure, StudyView } from './study'
@@ -46,7 +46,8 @@ export function changeOf(value: unknown, where: string, period: (from: Instrumen
 /* ---------- /study ---------- */
 
 type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit'>
-export const DAILY_MOVE: Reading = { label: 'Daily move', name: 'The middle daily move of the last 3 months, up or down', unit: { kind: 'percent', decimals: 2 } }
+/** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
+export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
 const rangesOf = (counting: Counting) => each((item, where): SeriesRange => {
   const range = object(item, where), key = words(range.key, `${where}.key`), period = (from: InstrumentDate) => (Object.hasOwn(PERIOD, key) ? PERIOD[key as keyof typeof PERIOD] : sinceDay(from))
@@ -71,6 +72,10 @@ function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: 
   return { measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) }
 }
 
+/** The points of a line of prices, levels or rates come rounded; its newest value comes whole beside them. */
+const SENT = 6
+const asSent = (unit: InstrumentUnit): InstrumentUnit => (unit.kind === 'money' || unit.kind === 'rate' || unit.kind === 'index' ? { ...unit, sent: SENT } : unit)
+
 /** The first chapter of an answer with one line: that line to the day of its value, its ranges and its readings. */
 export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting }: Counting & { kind: InstrumentKind; /** How its values are written. */ writes: InstrumentUnit; label: string; wordsOf: (key: string, one: Raw, where: string) => Reading | null }): { now: InstrumentDate; value: number; line: readonly SeriesPoint[]; view: StudyView; change: InstrumentChange | null } {
   const said = object(raw.value, 'value'), now = dateIn(counting.months)(said.date, 'value.date'), [one, ...others] = each(object)(raw.series, 'series')
@@ -81,7 +86,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: writes, ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes ?? [], 'series[0].holes') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes') },
   }
 }
 
@@ -96,12 +101,17 @@ export const binsOf = (first: InstrumentDate) => each((item, where): LevelBins =
   return { key, label: REACH[key] ?? `Since ${first.slice(0, 4)}`, step, from, days, below }
 })
 export const edgeOf = ({ from, step }: LevelBins, place: number) => Number((from + step * place).toPrecision(12))
-/** The outline runs through the middle of each step. */
-export const outlineOf = (unit: InstrumentUnit) => (bins: LevelBins): DensityRow => {
-  const { key, label, from, days, below } = bins, most = Math.max(...days), at = days.indexOf(most), alone = days.length === 1, edge = (place: number) => edgeOf(bins, place)
+/** The end of a step as it is written, with the decimals of the step: "0.13378", "50". */
+function endOf(bins: LevelBins, place: number): string {
+  let digits = 0
+  while (digits < 12 && Number((bins.step * 10 ** digits).toPrecision(6)) % 1) digits += 1
+  return edgeOf(bins, place).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+export const outlineOf = (bins: LevelBins): DensityRow => {
+  const { key, label, days, below } = bins, most = Math.max(...days), at = days.indexOf(most)
   return {
-    key, label, low: alone ? from : edge(0.5), high: alone ? edge(1) : edge(days.length - 0.5), density: alone ? [1, 1] : days.map((held) => held / most),
-    ...(below === null ? { common: `${formatAxisValue(edge(at), unit)} to ${formatAxisValue(edge(at + 1), unit)}` } : { below }),
+    key, label, low: edgeOf(bins, 0), high: edgeOf(bins, days.length), ends: [endOf(bins, 0), endOf(bins, days.length)], density: days.map((held) => held / most),
+    ...(below === null ? { common: `${endOf(bins, at)} to ${endOf(bins, at + 1)}` } : { below }),
   }
 }
 

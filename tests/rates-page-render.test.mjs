@@ -27,6 +27,7 @@ const STANDINS = {
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
+  '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
@@ -127,8 +128,8 @@ test('the overview of a government has its figures, and only what no source give
   assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
   assert.equal(content.mark, undefined)
   assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
-  assert.match(text, /· Source: Qa Land Debt Office, table L-1\. · our calculation: Inflation priced in, Slope and Gap to the euro area /)
-  assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\)\. · our calculation /)
+  assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope and Gap to the euro area /)
+  assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
   assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only\. · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
@@ -160,7 +161,7 @@ test('the curve draws past dates, two kinds, prices and every maturity', async (
   assert.match(text, /Last close, Dec 22, 2026/)
   assert.match(text, /A month ago, Nov 20, 2026/)
   // One source needs no list of its figures, but those that are ours are named.
-  assert.match(text, /Source: Qa Land Debt Office, table L-1\. · our calculation: Bond price change and Break-even yield rise Changes and gaps to the 10-year/)
+  assert.match(text, /Source: Qa Land Debt Office, table L-1 · our calculation: Bond price change and Break-even yield rise Changes and gaps to the 10-year/)
   assert.match(text, /Before inflation/)
   assert.ok(!text.includes('10-year range'))
   assert.equal([...html.matchAll(/aria-label="Qa Land government bond yields by maturity"/g)].length, 2)
@@ -341,4 +342,15 @@ test('one the list names without figures keeps the page that waits, and an unkno
 test('no code of an answer reaches a page', async () => {
   for (const slug of ['qa-land', 'qa-coast']) for (const tab of ['overview', 'curve', 'stocks']) assert.doesNotMatch(textOf((await curve(slug, tab)).html), /_|undefined|null|NaN|yields:/, `${slug} ${tab}`)
   for (const slug of ['qa-reserve', 'qa-union', 'qa-still', 'qa-once']) assert.doesNotMatch(textOf((await bank(slug)).html), /_|undefined|null|NaN|central-bank:/, slug)
+})
+
+test('the band of a government whose figures are late keeps their place', async () => {
+  await curve('qa-land', 'overview')
+  const Band = load('components/instruments/InstrumentBand.tsx').default, known = found
+  // One whose figures are known to have failed has nothing to wait for.
+  for (const [late, rooms] of [[true, 3], [false, 0]]) {
+    found = { ...known, study: null, late }
+    const { identity } = await curves.find('qa-land')
+    assert.equal(renderToStaticMarkup(React.createElement(Band, { identity, basePath: '/yields/qa-land' })).split('InstrumentBand.room"').length - 1, rooms)
+  }
 })

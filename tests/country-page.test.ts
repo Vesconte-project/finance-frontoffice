@@ -61,23 +61,25 @@ test('each figure says its own period and how it is counted, when the answer doe
   assert.equal(readCountryStudy(silent, NORTH)!.line, 'Share of output')
 })
 
-test('a way of counting that the page has no words for is refused, never left unsaid', () => {
+test('a way of counting that the page has no words for is never left unsaid: alone it is refused, in a list it is left out', () => {
   const body = sent(`${NORTH}/study`); body.basis = 'constant_prices'
   assert.throws(() => readCountryStudy(body, NORTH), AnswerError)
-  const values = sent('values', `instrument=${NORTH}&${LATEST}`); values.rows[0].basis = 'constant_prices'
-  assert.throws(() => readCountryLatest(values), AnswerError)
+  const values = sent('values', `instrument=${NORTH}&${LATEST}`), all = readCountryLatest(values).rows.map(({ key }) => key)
+  assert.equal(values.rows[0].figure, all[0])
+  values.rows[0].basis = 'constant_prices'
+  assert.deepEqual(readCountryLatest(values).rows.map(({ key }) => key), all.slice(1))
 })
 
-test('the policy rate is in force since a day, in steps, by the name of its bank', () => {
+test('the policy rate moved on a day, in steps, by the name of its bank', () => {
   const { value, change, view, line } = study(NORTH, 'policy_rate')!
-  assert.deepEqual([value!.date, value!.dateLabel, value!.lead, line], ['2026-12-21', 'As of', 'Policy rate', 'Qa Reserve policy rate'])
+  assert.deepEqual([value!.date, value!.dateLabel, value!.lead, line], ['2026-12-21', 'As of', 'Policy rate', 'Set by the central bank'])
   const moves = countryPoints('qa-north', 'policy_rate'), moved = moves.filter((point, at) => at > 0 && point.value !== moves[at - 1].value)
-  assert.equal(change!.period, `in force since ${formatInstrumentDate(last(moved).date)}`)
+  assert.equal(change!.period, `on ${formatInstrumentDate(last(moved).date)}`)
   assert.equal(view!.series[0].draw, 'steps')
   const federal = sent(`${NORTH}/study`, 'line=policy_rate'); federal.rate.name = 'Policy rate of the central bank: Federal Reserve'
   // The band has the name alone, and the chapter the whole of it.
   const { line: short, counts } = readCountryStudy(federal, NORTH)!
-  assert.deepEqual([short, counts], ['Federal Reserve policy rate', 'Federal Reserve policy rate, middle of its target range'])
+  assert.deepEqual([short, counts], ['Set by the central bank', 'Federal Reserve policy rate, middle of its target range'])
 })
 
 test('a year without a figure stops the line and says so', () => {
@@ -172,7 +174,8 @@ test('the table has every country, each figure with its period, and what is miss
 test('a rate is of its month in the table, and one that stopped before says its day', () => {
   const body = sent('values', `kind=country&figures=${FIGURES_OF('Rates')}&every=year&from=2000-01-01`)
   body.rows.find((row: Json) => row.figure === 'policy_rate' && row.instrument === NORTH).newest.date = '2026-10-19'
-  const { measures, rows } = readCountriesTable(body, 'Rates')!
+  const { measures, rows, counts } = readCountriesTable(body, 'Rates')!
+  assert.deepEqual(counts, ['Policy rate: as each central bank sets it', 'House prices: change in 12 months, after inflation', 'Debt payments: share of the income of households and companies'])
   assert.equal(measures.find(({ key }) => key === 'policy_rate')!.head, 'Policy rate, Dec 2026')
   assert.equal(rows.find(({ key }) => key === 'qa-north')!.dates!.policy_rate, '2026-10-19')
   assert.equal(rows.find(({ key }) => key === 'qa-place-1')!.dates!.policy_rate, undefined)
@@ -184,10 +187,52 @@ test('two measures are of one year, the last that has both, with the five before
   assert.equal(x.label, 'Growth')
   assert.deepEqual([north.date, north.x, north.trail!.map(({ date }) => date)], ['2025', last(countryPoints('qa-north', 'growth')).value, ['2020', '2021', '2022', '2023', '2024']])
   assert.equal(items.find(({ key }) => key === 'qa-place-1')!.date, '2025')
-  // One that lacks a measure has no place, and says why.
+  // One that lacks a measure has no place, and says which: the source of the other is there.
   const south = pair('unemployment', 'inflation').items.find(({ key }) => key === 'qa-south')!
-  assert.deepEqual([south.x, south.y, south.missing], [null, null, 'No source'])
+  assert.deepEqual([south.x, south.y, south.missing], [null, null, 'No unemployment figure'])
+  assert.equal(pair('inflation', 'unemployment').items.find(({ key }) => key === 'qa-south')!.missing, 'No unemployment figure')
+  assert.equal(pair('government_debt', 'policy_rate').items.find(({ key }) => key === 'qa-south')!.missing, 'No source', 'neither has one')
+  const apart = sent('values', 'kind=country&figures=growth,inflation&every=year&from=2015-01-01')
+  for (const row of apart.rows.filter((row: Json) => row.instrument === NORTH)) row.values = row.values.map((value: number, at: number) => (at % 2 === (row.figure === 'growth' ? 0 : 1) ? value : null))
+  assert.equal(readCountriesPair(apart, 'growth', 'inflation')!.items.find(({ key }) => key === 'qa-north')!.missing, 'No year with both')
   assert.ok(items.filter(({ standsOut }) => standsOut).length >= 2)
+})
+
+test('two measures say how each is counted, and of which day of its year a figure is', () => {
+  const notes = (x: FigureKey, y: FigureKey) => readCountriesPair(sent('values', `kind=country&figures=${x},${y}&every=year&from=2015-01-01`), x, y)!.notes
+  assert.deepEqual(notes('government_debt', 'household_debt'), ['Household debt: share of output, at market value.', 'Government debt: share of output, at face value.', 'Each dot is the last year with both figures.', 'A monthly or quarterly figure is the last one of that year.'])
+  assert.deepEqual(notes('growth', 'unemployment').slice(2), ['Each dot is the last year with both figures.'])
+  assert.deepEqual(notes('growth', 'policy_rate'), ['Policy rate: as each central bank sets it.', 'Growth: change in a year, after inflation.', 'Each dot is the last year with both figures.', 'A policy rate is the last one of that year.'])
+})
+
+test('a column is headed by the period most countries have, and by the newer of two as common', () => {
+  const headed = (older: number) => {
+    const body = sent('values', `kind=country&figures=${FIGURES_OF('Debt')}&every=year&from=2000-01-01`), rows = body.rows.filter((row: Json) => row.figure === 'government_debt')
+    rows.forEach((row: Json, at: number) => { row.newest.date = at < older ? '2026-01-01' : '2026-04-01' })
+    const { measures, rows: drawn } = readCountriesTable(body, 'Debt')!, dates = drawn.flatMap(({ dates }) => dates?.government_debt ?? [])
+    return [measures.find(({ key }) => key === 'government_debt')!.head, dates.length, [...new Set(dates)].join(), rows.length]
+  }
+  const all = headed(0)[3] as number
+  assert.deepEqual(headed(1).slice(0, 3), ['Government debt, Q2 2026', 1, '2026-Q1'])
+  // The newest is not what most have: it is the one that says its own.
+  assert.deepEqual(headed(all - 1).slice(0, 3), ['Government debt, Q1 2026', 1, '2026-Q2'])
+  assert.equal(headed(Math.floor(all / 2))[0], 'Government debt, Q2 2026')
+})
+
+test('a row counted in a way without words here is left out and logged, and the others stay', () => {
+  const said: string[] = [], log = console.error
+  console.error = (...words: unknown[]) => { said.push(words.join(' ')) }
+  try {
+    const body = sent('values', `kind=country&figures=${FIGURES_OF('Debt')}&every=year&from=2000-01-01`)
+    body.rows.find((row: Json) => row.instrument === NORTH && row.figure === 'government_debt').basis = 'nominal_value'
+    const { rows, counts } = readCountriesTable(body, 'Debt')!, north = rows.find(({ key }) => key === 'qa-north')!
+    assert.equal(north.values.government_debt, null)
+    assert.notEqual(north.values.household_debt, null)
+    assert.notEqual(rows.find(({ key }) => key === 'qa-place-1')!.values.government_debt, null)
+    assert.equal(counts[0], 'Government debt: share of output, at face value')
+    assert.equal(said.length, 1)
+    assert.match(said[0], /country:qa-north government_debt nominal_value/)
+  } finally { console.error = log }
 })
 
 test('the address says which columns and measures, and anything else opens as the page does', () => {
@@ -199,7 +244,7 @@ test('the address says which columns and measures, and anything else opens as th
   assert.deepEqual(countriesAsked({ x: 'growth', y: 'growth' }), { set: 'Economy', x: 'growth', y: 'household_debt' })
   // Written, it keeps the countries compared, and leaves out what the page opens on.
   assert.equal(countriesHref(countriesAsked({})), '/countries')
-  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt' }, 'with=qa-north,qa-south&columns=rates&x=services'), '/countries?with=qa-north,qa-south&columns=debt&x=growth')
+  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt' }, 'with=qa-north.qa-south&columns=rates&x=services'), '/countries?with=qa-north.qa-south&columns=debt&x=growth')
 })
 
 /* ---------- Asked ---------- */

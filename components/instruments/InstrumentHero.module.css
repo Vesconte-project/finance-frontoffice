@@ -319,6 +319,20 @@
   white-space: nowrap;
 }
 
+/* The name and the value, and under them the place across the whole row. */
+.reading[data-long] {
+  row-gap: 0.25rem;
+  padding-block: 0.625rem;
+}
+
+.reading[data-long] strong {
+  grid-column: 1 / 3;
+}
+
+.reading[data-long] .place {
+  grid-area: 2 / 1 / auto / -1;
+}
+
 .value {
   font-family: var(--font-mono);
   font-size: 0.875rem;

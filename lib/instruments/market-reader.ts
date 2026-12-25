@@ -7,7 +7,7 @@ import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
 import { gradeOf, type CoinYears, type DailyMove, type Deliveries, type Dividends, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
-import { binsOf, changesIn, chapterOf, DAILY_MOVE, edgeOf, hrefOf, lineOf, outlineOf, peersIn, PERIODS, publishers } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlineOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit } from './view'
 
 /**
@@ -30,7 +30,7 @@ export function missingIn<T extends string = never>(raw: Raw, ...more: readonly 
   return missing as 'no_rate' | 'no_source' | T | null
 }
 
-const FIGURES = { level: 'Level', total_return: 'Level with dividends', price_only: 'Level without dividends', price: 'Price', spread: 'Extra yield', excess_premium: 'Beyond defaults', below_high: 'Below high', usual_day: 'Daily move', year_return: 'Past year' }
+const FIGURES = { level: 'Level', total_return: 'Level with dividends', price_only: 'Level without dividends', price: 'Price', spread: 'Extra yield', excess_premium: 'Not explained by defaults', below_high: 'Below high', usual_day: 'Daily move', year_return: 'Past year' }
 /** Each grade of a commodity has its own line. */
 const figureNames = (kind: MarketKind, lines: readonly MarketLine[]) => (kind === 'commodity' ? { ...FIGURES, ...Object.fromEntries(lines.map(({ key }) => [key, 'Price'])) } : FIGURES)
 const PERCENT: InstrumentUnit = { kind: 'percent' }, POINTS: InstrumentUnit = { kind: 'points' }, LEVEL: InstrumentUnit = { kind: 'index', decimals: 2 }
@@ -56,9 +56,9 @@ function pricedPer(value: unknown, where: string, prices: readonly number[]): { 
 const wordsOf = (counted: string) => (key: string) => {
   switch (key) {
     case 'below_high': return { label: 'Below high', name: `Below the last high, ${counted}`, unit: PERCENT }
-    case 'usual_day': return DAILY_MOVE
+    case 'usual_day': return dailyMove(counted.startsWith('in ') ? counted : undefined)
     case 'year_return': return { label: 'Past year', name: `${counted.startsWith('with ') ? 'Return' : 'Change'} over 12 months, ${counted}`, unit: PERCENT }
-    case 'excess_premium': return { label: 'Beyond defaults', name: 'Extra yield beyond what defaults explain', unit: POINTS }
+    case 'excess_premium': return { label: 'Not explained by defaults', name: 'Extra yield not explained by defaults', unit: POINTS }
     default: return null
   }
 }
@@ -87,8 +87,8 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
   return {
     name, line, missing, money: coin ? money : null, shares, basis, title: null, lines, change,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
-    chapter: { view, ...(shares || coin ? { context: counted } : kind === 'credit' ? { level: 'The extra yield', context: 'over US government bonds' } : { level: name }) },
-    levels: bins && { value, date: now, unit, rows: bins.map(outlineOf(unit)), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
+    chapter: { view, ...(coin ? { counted: `In ${moneyWords(money)}` } : {}), ...(shares || coin ? { context: counted } : kind === 'credit' ? { over: 'over US government bonds' } : { over: 'expected swings in share prices' }) },
+    levels: bins && { value, date: now, unit, rows: bins.map(outlineOf), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
     sources: sourcesIn(raw.sources, FIGURES),
   }
 }

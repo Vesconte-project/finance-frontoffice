@@ -23,20 +23,24 @@ function compact(value: number, currency: string): string {
 /** Four decimals, or as many as a low rate needs for four digits that count: 0.02819. */
 const rateDigits = (value: number) => (value > 0 ? Math.max(4, 3 - Math.floor(Math.log10(value))) : 4)
 
+/** How many decimals a value has when only its first digits were sent: 26305.6 has one of six. */
+const roomIn = (value: number, sent: number | undefined) => (sent && value > 0 ? Math.max(0, sent - 1 - Math.floor(Math.log10(value))) : Infinity)
+
 /** The number without its sign. `short` is for an axis or the ends of a range. */
 function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
   switch (unit.kind) {
     case 'money': {
       if (unit.cents) return `${decimals(value, unit.decimals ?? 2)}¢`
       if (short && value >= 10_000) return compact(value, unit.currency)
-      if (unit.decimals === undefined) return grouped(formatMoney(value, unit.currency))
-      const normalized = normalizeMoneyValue(value, unit.currency)
-      return withCurrency(decimals(normalized.value, unit.decimals), normalized.currency)
+      const normalized = normalizeMoneyValue(value, unit.currency), room = roomIn(normalized.value, unit.sent)
+      // An amount has all of its cents or none.
+      if (unit.decimals === undefined) return room < 2 ? withCurrency(decimals(normalized.value, 0), normalized.currency) : grouped(formatMoney(value, unit.currency))
+      return withCurrency(decimals(normalized.value, Math.min(unit.decimals, room)), normalized.currency)
     }
     case 'money-compact':
       return compact(value, unit.currency)
     case 'rate': {
-      const digits = value >= 50 ? 2 : rateDigits(value)
+      const digits = Math.min(value >= 50 ? 2 : rateDigits(value), roomIn(value, unit.sent))
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
@@ -44,7 +48,7 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
     case 'points':
       return `${decimals(value, unit.decimals ?? 2, unit.most)}${short ? '' : ' pts'}`
     case 'index':
-      return `${decimals(value, unit.decimals ?? 1)}${unit.after ?? ''}`
+      return `${decimals(value, Math.min(unit.decimals ?? 1, roomIn(value, unit.sent)))}${unit.after ?? ''}`
     case 'count':
       return short && value >= 10_000
         ? value.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })

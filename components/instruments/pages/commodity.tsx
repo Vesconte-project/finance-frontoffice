@@ -2,7 +2,9 @@ import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { marketPage } from '@/components/instruments/pages/market'
-import { DeliveriesChapter, PeriodsBlock, StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { DeliveriesChapter, PeriodsBlock } from '@/components/instruments/pages/commodity-tabs'
+import { StudyChapter } from '@/components/instruments/pages/market-tabs'
+import type { Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { deliveries, findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
 import { pricesChoice, type MarketLine } from '@/lib/instruments/markets'
@@ -23,15 +25,19 @@ function choicesOf(lines: readonly MarketLine[]): PageViews {
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findMarket('commodity', slug)
   if (!found) return findBeingBuilt('commodity', slug)
-  const { id, study } = found, late = !study, first = marketStudy({ id, kind: 'commodity', money: OWN_MONEY })
+  const { id, study } = found, unread = !study, first = marketStudy({ id, kind: 'commodity', money: OWN_MONEY })
   // One that has only the average of each month has no futures to ask about.
   const traded = !study || study.lines.some(nearest)
+  /** Asks for a grade once it is known that there is one of that name. */
+  const under = <T,>(grade: string | undefined, ask: (grade?: string) => Promise<Answer<T>>): Promise<Answer<T>> => (unread && grade
+    ? first.then((came) => (came.state === 'ready' ? ask(pricesChoice(came.data.lines)?.options.find(({ value }) => value === grade)?.value) : came))
+    : ask(grade))
   const page = marketPage('commodity', slug, found, {
-    choices: study ? choicesOf(study.lines) : [MONEY], unlisted: late ? ['grade'] : [],
-    read: ({ currency = OWN_MONEY, grade }) => marketStudy({ id, kind: 'commodity', money: currency, line: grade }),
+    choices: study ? choicesOf(study.lines) : [MONEY], open: unread ? ['grade'] : [],
+    read: ({ currency = OWN_MONEY, grade }) => under(grade, (line) => marketStudy({ id, kind: 'commodity', money: currency, line })),
     tabs: BEING_BUILT.commodity,
-    overview: ({ name, asked: { currency: money = OWN_MONEY, grade = 'front' }, page, study: answer }) => {
-      const at = { name, page, first: answer }, ahead = traded ? deliveries(id, grade, money) : null, held = traded ? positionsOf(id) : null
+    overview: ({ name, asked: { currency: money = OWN_MONEY, grade }, page, study: answer }) => {
+      const at = { name, page, first: answer }, ahead = traded ? under(grade, (line = 'front') => deliveries(id, line, money)) : null, held = traded ? positionsOf(id) : null
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" study={answer} range="5Y" money={money} waiting={waiting} /> },
@@ -43,7 +49,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       }
     },
   })
-  return late ? { ...page, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines) : [] })) } : page
+  return unread ? { ...page, awaited: ['grade'], later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines) : [] })) } : page
 }
 
 const source: InstrumentSource = { kind: 'commodity', find }

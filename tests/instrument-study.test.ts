@@ -91,14 +91,32 @@ test('no name on a wheel covers another name or a ball, on a wide page or a phon
     // The letters alone, without the room around them.
     const names = nodes.map((node) => {
       const { side, dx, dy } = nameFrom(node, true), wide = (node.symbol.length * 6.9) / size, from = node.x + dx / size, left = side === 'start' ? from + 4 / size : side === 'end' ? from - wide - 4 / size : from - wide / 2
-      return { left, right: left + wide, top: node.y + (dy - 5) / size, bottom: node.y + (dy + 5) / size }
+      return { unnamed: node.unnamed, left, right: left + wide, top: node.y + (dy - 5) / size, bottom: node.y + (dy + 5) / size }
     })
+    assert.ok(names.filter(({ unnamed }) => unnamed).length <= names.length / 4, `${name}, ${box.width}: too many without a name`)
     names.forEach((one, index) => nodes.forEach((node, other) => {
-      if (other === index) return
+      if (other === index || one.unnamed) return
       const second = names[other], away = Math.hypot(node.x - Math.max(one.left, Math.min(one.right, node.x)), node.y - Math.max(one.top, Math.min(one.bottom, node.y)))
       assert.ok(away >= node.radius * 0.7, `${name}, ${box.width}: ${nodes[index].symbol} covers the ball of ${node.symbol}`)
-      assert.ok(one.right <= second.left || second.right <= one.left || one.bottom <= second.top || second.bottom <= one.top, `${name}, ${box.width}: ${nodes[index].symbol} covers ${node.symbol}`)
+      assert.ok(second.unnamed || one.right <= second.left || second.right <= one.left || one.bottom <= second.top || second.bottom <= one.top, `${name}, ${box.width}: ${nodes[index].symbol} covers ${node.symbol}`)
     }))
+  }
+})
+
+test('where names have no room, the closest keep theirs and none covers another', () => {
+  const long = ['Dow Jones Industrial Average', 'S&P/TSX Composite', 'STOXX Europe 600', 'OMX Stockholm 30', 'SMI', 'CAC 40', 'MSCI ACWI', 'Nasdaq Composite', 'EURO STOXX 50', 'FTSE All-Share']
+  const ties = long.flatMap((symbol, at) => [0.95, 0.7].map((from, half) => ({ symbol: half ? `${symbol} B` : symbol, zoneId: 'a', correlation: from - at * 0.02 })))
+  const { nodes } = orbitGeometry({ zoneId: '', ties, hidden: 0, scale: 'even', name: 'S&P 500' }, COMPACT_BOX), named = nodes.filter((node) => !node.unnamed)
+  assert.ok(named.length >= 8 && named.length < 20, `${named.length} have a name`)
+  const rectOf = (node: (typeof nodes)[number]) => { const { side, dx, dy } = nameFrom(node, true), wide = (node.symbol.length * 7 + 9) / 0.56, x = node.x + dx / 0.56, left = side === 'start' ? x : side === 'end' ? x - wide : x - wide / 2; return { left, right: left + wide, top: node.y + (dy - 8.5) / 0.56, bottom: node.y + (dy + 8.5) / 0.56 } }
+  type Rect = ReturnType<typeof rectOf>
+  const meet = (one: Rect, two: Rect) => one.right > two.left && two.right > one.left && one.bottom > two.top && two.bottom > one.top
+  const balls = nodes.map((node) => ({ node, rect: { left: node.x - node.radius, right: node.x + node.radius, top: node.y - node.radius, bottom: node.y + node.radius } }))
+  for (const node of nodes) {
+    const rect = rectOf(node), closer = named.filter((other) => other !== node && other.correlation >= node.correlation), outside = rect.left < 0 || rect.right > COMPACT_BOX.width
+    const inTheWay = outside || closer.some((other) => meet(rect, rectOf(other))) || balls.some((ball) => ball.node !== node && meet(rect, ball.rect))
+    if (node.unnamed) assert.ok(inTheWay || Math.hypot(node.x - COMPACT_BOX.width / 2, node.y - COMPACT_BOX.height / 2) < 120, `${node.symbol} had room`)
+    else assert.ok(!inTheWay, `${node.symbol} is in the way`)
   }
 })
 

@@ -81,7 +81,7 @@ test('the markets of the world are put in order each beside its own sort, and le
 
 test('an index in points has its level and its days, and no tab or block of an index of shares', async ({ page }) => {
   await open(page, '/indices/qa-swings')
-  await expect(chapter(page, 'study').getByText(/Qa Swings (rose|fell) [\d.]+ pts in 5 years/)).toBeVisible()
+  await expect(chapter(page, 'study').getByText(/(Up|Down) [\d.]+ pts in 5 years/)).toBeVisible()
   await expect(chapter(page, 'levels').getByText(/of days lower/)).toHaveCount(4)
   for (const id of ['related', 'beside', 'map']) await expect(chapter(page, id)).toHaveCount(0)
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
@@ -105,6 +105,48 @@ test('figures that come after the band are said in it when they come, with the c
   await expect(band(page)).toContainText('without dividends', { timeout: 15_000 })
 })
 
+for (const tab of ['', '/members']) test(`the line of the address is the one said and drawn when the figures come late, on ${tab || 'the overview'}`, async ({ page }) => {
+  await page.goto(`/indices/qa-slow${tab}?figure=total_return`, { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow')
+  await expect(value(page)).toContainText(levelOn('index:qa-prices', 'total_return', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), { timeout: 20_000 })
+  await expect(band(page)).toContainText('with dividends')
+  if (tab) return
+  await expect(band(page).getByRole('button', { name: 'Dividends: With dividends' })).toBeVisible()
+  await expect(chapter(page, 'study').getByText(/in 5 years, with dividends/)).toBeVisible()
+})
+
+test('no name on the wheel covers another, a ball or the edge, on any width, and one without room is written when it is read', async ({ page }) => {
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, '/indices/qa-crowd')
+    const wheel = chapter(page, 'related').locator('[data-relationship-orbit]')
+    await wheel.scrollIntoViewIfNeeded()
+    const balls = wheel.locator('a[aria-label], button[aria-label]').filter({ visible: true })
+    await expect(balls).toHaveCount(20)
+    // Its name, or word that it has none, once everything has come in.
+    await expect.poll(() => balls.evaluateAll((all) => {
+      const names = all.flatMap((ball) => { const name = ball.querySelector('span')!; return ball.hasAttribute('data-unnamed') ? [] : [{ ball, text: name.textContent, box: name.getBoundingClientRect() }] })
+      const covers = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+      return names.flatMap((one, index) => [
+        ...names.slice(index + 1).filter((two) => covers(one.box, two.box)).map((two) => `${one.text} covers ${two.text}`),
+        ...(one.box.left < 0 || one.box.right > window.innerWidth ? [`${one.text} runs over the edge`] : []),
+      ])
+    }), `${width}`).toEqual([])
+    if (width === 1440) continue
+    const quiet = wheel.locator('[data-unnamed]').filter({ visible: true }).first()
+    await expect(quiet.locator('span')).toHaveCSS('opacity', '0')
+    await quiet.focus()
+    await expect(quiet.locator('span')).toHaveCSS('opacity', '1')
+  }
+})
+
+test('a money no page offers is not chosen over dollars', async ({ page }) => {
+  await open(page, '/crypto/qa-bit?currency=XYZ')
+  await expect(value(page)).toContainText('$')
+  await expect(chapter(page, 'study').getByText('in 5 years, in US dollars')).toBeVisible()
+  await expect(band(page).getByRole('button', { name: /Currency/ })).not.toHaveAccessibleName(/XYZ/)
+})
+
 test("a coin follows the reader's currency, and its years and its orbit with it", async ({ page }) => {
   await open(page, '/crypto/qa-bit?currency=EUR')
   await expect(value(page)).toContainText('€')
@@ -118,8 +160,8 @@ test("a coin follows the reader's currency, and its years and its orbit with it"
 })
 
 test('a money without a rate says so and leads to dollars, and one the backend does not count in leaves dollars', async ({ page }) => {
-  await open(page, '/crypto/qa-bit?currency=JPY')
-  await expect(chapter(page, 'study').getByText('No rate in Japanese yen')).toBeVisible()
+  await open(page, '/crypto/qa-bit?currency=KRW')
+  await expect(chapter(page, 'study').getByText('No rate in South Korean won')).toBeVisible()
   await chapter(page, 'study').getByRole('link', { name: 'See in dollars' }).click()
   await expect(page).toHaveURL(/\/crypto\/qa-bit$/)
   await open(page, '/crypto/qa-bit?currency=CZK')

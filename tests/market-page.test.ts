@@ -34,7 +34,7 @@ test('an index is its level in points, with the day it is of and whether dividen
   assert.deepEqual(value, { value: levelOn(PRICES, 'level', '2026-12-24'), unit: { kind: 'index', decimals: 2 }, dateLabel: 'Close', date: '2026-12-24' })
   assert.deepEqual([moved!.unit, moved!.tone, moved!.period, moved!.basis], ['percent', 'price', 'since Dec 23, 2026', 'without dividends'])
   near(moved!.value, change(PRICES, 'level', '2026-12-23', '2026-12-24'))
-  assert.deepEqual([chapter!.context, chapter!.level], ['without dividends', undefined])
+  assert.deepEqual([chapter!.context, chapter!.over], ['without dividends', undefined])
   assert.ok(chapter!.view.ranges.every(({ changes }) => changes[0].basis === 'without dividends'))
 })
 
@@ -73,13 +73,34 @@ test('the readings of an index have their words, and one without words here is l
   assert.match(said.join(), /\[index\].*next_thing/)
 })
 
+test('a point of the chart has no more digits than were sent, and the band has them all', () => {
+  const answer = sent(`${PRICES}/study`), end = answer.series[0].points.at(-1)
+  answer.value.value = 26305.62
+  end.value = 26305.6
+  const { value, chapter } = read(PRICES, answer), { unit, series } = chapter!.view
+  assert.equal(formatInstrumentValue(value!.value!, value!.unit), '26,305.62')
+  assert.equal(formatInstrumentValue(series[0].points.at(-1)!.value, unit), '26,305.6')
+  assert.deepEqual([1005.19, 340.5, 16.2, 123456, 1234567].map((one) => formatInstrumentValue(one, unit)), ['1,005.19', '340.50', '16.20', '123,456', '1,234,567'])
+  // A price has its cents, or none: 82,341.2 is no amount.
+  const coin = study(BIT).chapter!.view.unit
+  assert.deepEqual([82341.2, 9341.25, 0.41, 0].map((one) => formatInstrumentValue(one, coin)), ['$82,341', '$9,341.25', '$0.41', '$0.00'])
+})
+
+test('days without a figure are asked of every answer, and one that does not say is refused', () => {
+  const answer = sent(`${PRICES}/study`)
+  answer.series[0].holes = [{ from: '2020-03-02', to: '2020-03-31' }]
+  assert.equal(read(PRICES, answer).chapter!.view.gaps!.length, 1)
+  delete answer.series[0].holes
+  assert.throws(() => read(PRICES, answer), AnswerError)
+})
+
 /* ---------- An index in points ---------- */
 
 test('an index in points has a level and points, never a return, a colour or a word on dividends', () => {
   const { shares, basis, value, change: moved, chapter, levels } = study(SWINGS)
   assert.deepEqual([shares, basis, value!.value, value!.unit], [false, null, levelOn(SWINGS, 'level', '2026-12-24'), { kind: 'index', decimals: 2 }])
   assert.deepEqual([moved!.unit, moved!.tone, moved!.basis], ['points', 'neutral', undefined])
-  assert.deepEqual([chapter!.context, chapter!.level, chapter!.view.measures], [undefined, 'Qa Swings', []])
+  assert.deepEqual([chapter!.context, chapter!.over, chapter!.view.measures], [undefined, 'expected swings in share prices', []])
   assert.ok(chapter!.view.ranges.every(({ changes }) => changes[0].unit === 'points'))
   assert.deepEqual(levels!.rows.map(({ label, below, common }) => [label, typeof below, common]), [['1 year', 'number', undefined], ['5 years', 'number', undefined], ['10 years', 'number', undefined], ['Since 1995', 'number', undefined]])
   assert.equal(levels!.rows[0].below, sent(`${SWINGS}/study`).levels[0].below)
@@ -102,6 +123,15 @@ test('the markets of the world stand apart by whether they count dividends, one 
   // One whose source is behind says its own day.
   assert.equal(groups[0].rows.find(({ name }) => name === 'Qa Small')!.date, '2026-12-21')
   assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['World markets'], ['World markets']]])
+})
+
+test('the day of the table is the one most markets have, not the first or the last', () => {
+  const answer = sent('values', `kind=index&figures=${FIGURES}&dates=2026-12-25`)
+  for (const row of answer.rows) row.newest.date = row.instrument === PAID ? '2026-12-25' : row.instrument === SMALL ? '2026-12-21' : '2026-12-24'
+  answer.rows.sort((a: Json, b: Json) => Number(b.instrument === SMALL) - Number(a.instrument === SMALL))
+  const { date, groups } = world(answer), dates = Object.fromEntries(groups[0].rows.map(({ name, date: own }) => [name, own]))
+  assert.equal(date, '2026-12-24')
+  assert.deepEqual([dates['Qa Paid'], dates['Qa Small'], dates['Qa Prices']], ['2026-12-25', '2026-12-21', undefined])
 })
 
 test('a market without a word on dividends is refused, and a change nobody has is missing', () => {
@@ -128,13 +158,22 @@ test('the indexes around one are indexes of shares, and one that counts dividend
   assert.throws(() => related(PRICES, mixed), AnswerError)
 })
 
+test('the wheel holds the twenty that move most with it, for or against, and says how many there were', () => {
+  const answer = sent(`${PRICES}/related`), [one] = answer.peers
+  // Sent weakest first, and every third one moves against it.
+  answer.peers = Array.from({ length: 23 }, (_, place) => ({ ...one, instrument: { id: `index:qa-${place}`, kind: 'index', name: `Qa ${place}` }, tie: (place % 3 ? 1 : -1) * (0.2 + place * 0.03) }))
+  const { connections, held } = related(PRICES, answer)!
+  assert.equal(held, 23)
+  assert.deepEqual(connections.map(({ name }) => name), Array.from({ length: 20 }, (_, place) => `Qa ${22 - place}`))
+})
+
 test('the coins around one are counted in the reader’s money, and one too young has none', () => {
   const { connections, counted } = related(BIT, sent(`${BIT}/related`, 'currency=EUR'), 'EUR')!
   assert.deepEqual([connections.map(({ name }) => name), counted], [['Qa Ether', 'Qa Young'], 'in euros'])
   assert.equal(connections[0].change!.basis, 'price, in euros')
   assert.throws(() => related(BIT, sent(`${BIT}/related`, 'currency=EUR'), 'USD'), AnswerError)
   assert.deepEqual(related('crypto:qa-fresh')!.connections, [])
-  assert.equal(related(BIT, sent(`${BIT}/related`, 'currency=JPY'), 'JPY'), null)
+  assert.equal(related(BIT, sent(`${BIT}/related`, 'currency=KRW'), 'KRW'), null)
   assert.equal(related(BONDS), null)
 })
 
@@ -149,7 +188,7 @@ test('a coin is its price in the reader’s money, on every day of the week', ()
   assert.ok(chapter!.view.series[0].points.some(({ date }) => new Date(date).getUTCDay() === 0), 'a Sunday is a day like any other')
   assert.equal(chapter!.view.measures.at(-1)!.name, 'Change over 12 months, in euros')
   assert.throws(() => study(BIT, 'currency=EUR', 'USD'), AnswerError)
-  const none = study(BIT, 'currency=JPY', 'JPY')
+  const none = study(BIT, 'currency=KRW', 'KRW')
   assert.deepEqual([none.missing, none.value, none.chapter, none.name], ['no_rate', null, null, 'Qa Bit'])
 })
 
@@ -174,7 +213,7 @@ test('a year without a price leaves its cells empty, and a coin of this year has
   assert.deepEqual(grid!.cells.filter(({ value }) => value === null).every(({ bought, sold, missing }) => (bought === 2018 || sold === 2017) && missing === 'No price'), true)
   assert.ok(grid!.cells.some(({ value }) => value === null))
   assert.equal(readCoinYears(sent('values', 'instrument=crypto:qa-fresh&figures=price&every=year&currency=USD'), 'crypto:qa-fresh', 'USD').grid, null)
-  assert.deepEqual(readCoinYears(sent('values', `instrument=${BIT}&figures=price&every=year&currency=JPY`), BIT, 'JPY'), { grid: null, money: 'JPY', missing: 'no_rate', sources: [] })
+  assert.deepEqual(readCoinYears(sent('values', `instrument=${BIT}&figures=price&every=year&currency=KRW`), BIT, 'KRW'), { grid: null, money: 'KRW', missing: 'no_rate', sources: [] })
   assert.throws(() => readCoinYears(answer, 'crypto:qa-ether', 'USD'), AnswerError)
 })
 
@@ -193,9 +232,9 @@ test('company credit is read by month, in points, and its months say how many we
   const { line, value, change: moved, chapter, levels, shares } = study(BONDS), all = sent(`${BONDS}/study`)
   assert.deepEqual([line, value!.date, value!.dateLabel, value!.unit, shares], ['Corporate bonds', '2026-11', 'Month', { kind: 'points' }, false])
   assert.deepEqual([moved!.period, moved!.unit, moved!.tone], ['since Oct 2026', 'points', 'neutral'])
-  assert.deepEqual([chapter!.level, chapter!.context], ['The extra yield', 'over US government bonds'])
+  assert.deepEqual([chapter!.over, chapter!.context], ['over US government bonds', undefined])
   assert.deepEqual([chapter!.view.series[0].points[0].date, chapter!.view.ranges.at(-1)!.from, chapter!.view.ranges.at(-1)!.changes[0].period], ['1973-01', '1973-01', 'since Jan 1973'])
-  assert.deepEqual(chapter!.view.measures.map(({ label, of }) => [label, of]), [['Beyond defaults', undefined]])
+  assert.deepEqual(chapter!.view.measures.map(({ label, of }) => [label, of]), [['Not explained by defaults', undefined]])
   const last = levels!.bins.at(-1)!
   assert.deepEqual([last.key, last.label, last.below], ['All', 'Since 1973', all.levels.at(-1).below])
   assert.equal(last.bins.reduce((sum, { count }) => sum + count, 0), 647)
@@ -222,9 +261,9 @@ test('an answer that breaks the contract is refused whole', () => {
 })
 
 test('rates that cannot be read now are a block that did not load, not a money without a rate', () => {
-  const answer = sent(`${BIT}/study`, 'currency=JPY')
+  const answer = sent(`${BIT}/study`, 'currency=KRW')
   answer.missing = 'fx_rates_unavailable'
-  assert.throws(() => read(BIT, answer, 'JPY'), /exchange rates/)
+  assert.throws(() => read(BIT, answer, 'KRW'), /exchange rates/)
 })
 
 test('a price of a fraction of a cent keeps digits that count', () => {

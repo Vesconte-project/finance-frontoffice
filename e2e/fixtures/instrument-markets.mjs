@@ -9,9 +9,10 @@ import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round
  * - `index:qa-small`    of prices, one line, and its source is three days behind the others
  * - `index:qa-reward`   with dividends, one line
  * - `index:qa-swings`   in points: no index of shares, so no return, no dividends and nothing around it
- * - `crypto:qa-bit`     every reading; in yen the backend has no rate, and in another money it says no
+ * - `crypto:qa-bit`     every reading; in won the backend has no rate, and in another money it says no
  * - `crypto:qa-ether`, `crypto:qa-young` (since 2024), `crypto:qa-fresh` (since this year: no year has ended)
  * - `credit:qa-bonds`   the one market of company bonds, by month
+ * - `index:qa-crowd`    23 others around it, most of them close and with long names
  * - `qa-partial`        its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-slow-swings`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  */
@@ -30,7 +31,7 @@ const MARKETS = {
   'crypto:qa-fresh': { name: 'Qa Fresh', first: '2026-02-10', last: '2026-12-23', level: 12, seed: 10, grows: -0.5 },
   'credit:qa-bonds': { name: 'Qa company bonds', first: '1973-01-01', last: '2026-11-01', level: 1.6, seed: 11, grows: 0, points: true, months: true, lines: { spread: null, excess_premium: null } },
 }
-const FAILING = { 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
+const FAILING = { 'index:qa-crowd': 'Qa Crowd', 'index:qa-limit': 'Qa Limit', 'index:qa-down': 'Qa Down', 'index:qa-refused': 'Qa Refused', 'index:qa-broken': 'Qa Broken', 'index:qa-slow': 'Qa Slow', 'index:qa-slow-swings': 'Qa Slow Swings', 'index:qa-stuck': 'Qa Stuck', 'index:qa-new': 'Qa New', 'crypto:qa-limit-coin': 'Qa Limit Coin', 'credit:qa-stuck-bonds': 'Qa Stuck Bonds' }
 const kindOf = (id) => id.split(':')[0], isCoin = (id) => kindOf(id) === 'crypto', ends = (id) => MARKETS[id].last ?? LAST
 /** One euro in dollars, on any day. */
 const euro = (date) => six(1.1 + 0.08 * Math.sin(Date.parse(date) / DAY / 400))
@@ -125,15 +126,22 @@ function related(id, currency) {
 
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
-const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'JPY'] } } }
+const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
 const as = (id, body) => ({ ...body, instrument: { id, kind: kindOf(id), name: FAILING[id] } })
 const answer = (id, end, asked = {}) => (end === 'study' ? study(id, asked) : related(id, asked.currency ?? 'USD'))
+const CROWD = ['Qa World', 'Qa Europe Six Hundred', 'Qa Industrial Average', 'Qa Composite', 'Qa North 30', 'Qa Harbour Exchange Benchmark', 'Qa All Shares', 'Qa Mid 250', 'Qa Straits', 'Qa Top 40', 'Qa Coast 25', 'Qa Growth 100']
+/** The same index with many around it: the weaker ones are sent first. */
+function crowd() {
+  const { peers, ...sent } = related('index:qa-prices', 'USD')
+  return { ...sent, peers: Array.from({ length: 23 }, (_, place) => ({ ...peers[0], instrument: { id: `index:qa-crowd-${place}`, kind: 'index', name: `${CROWD[place % CROWD.length]}${place < CROWD.length ? '' : ' Two'}` }, tie: round(0.4 + place * 0.025, 3) })) }
+}
 const FAILS = {
+  'index:qa-crowd': (end) => ok(as('index:qa-crowd', end === 'study' ? study('index:qa-prices') : crowd())),
   'index:qa-limit': LIMIT, 'crypto:qa-limit-coin': LIMIT,
   'index:qa-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
   'index:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
   'index:qa-broken': () => ok(as('index:qa-broken', { ...study('index:qa-prices'), ranges: 'none' })),
-  'index:qa-slow': (end) => ok(as('index:qa-slow', answer('index:qa-prices', end)), end === 'study' ? 4000 : 800),
+  'index:qa-slow': (end, asked) => ok(as('index:qa-slow', answer('index:qa-prices', end, asked)), end === 'study' ? 4000 : 800),
   'index:qa-slow-swings': (end) => ok(as('index:qa-slow-swings', answer('index:qa-swings', end)), end === 'study' ? 4000 : 0),
   // Longer than the site waits for any answer.
   'index:qa-stuck': () => ok(as('index:qa-stuck', study('index:qa-prices')), 12_000), 'credit:qa-stuck-bonds': () => ok(as('credit:qa-stuck-bonds', study('credit:qa-bonds')), 12_000),
@@ -147,15 +155,15 @@ export function instrumentMarketsFixture(path, query = new URLSearchParams()) {
     const id = query.get('instrument')
     if (query.get('kind') === 'index') return ok(markets(query))
     if (!id || !MARKETS[id] || !isCoin(id)) return null
-    return currency === 'JPY' ? ok({ instruments: [], every: 'year', dates: [], knownOn: null, missing: 'no_rate', rows: [], sources: [] }) : RATES[currency] ? ok(yearEnds(id, currency)) : UNSUPPORTED
+    return currency === 'KRW' ? ok({ instruments: [], every: 'year', dates: [], knownOn: null, missing: 'no_rate', rows: [], sources: [] }) : RATES[currency] ? ok(yearEnds(id, currency)) : UNSUPPORTED
   }
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related)$/) ?? [], id = decodeURIComponent(name)
-  if (FAILS[id]) return FAILS[id](end)
+  if (FAILS[id]) return FAILS[id](end, { line })
   if (!MARKETS[id]) return null
   if (id === 'index:qa-partial' && end === 'related') return { status: 500, body: { detail: 'fixture failure' } }
   const none = { value: null, change: null, unit: null, series: [], ranges: [], measures: [], levels: undefined }
   if (line && !Object.hasOwn(MARKETS[id].lines ?? {}, line)) return ok({ ...study(id), ...none, missing: 'no_source', line, basis: undefined, sources: undefined })
-  if (isCoin(id) && currency === 'JPY') return ok(end === 'study' ? { ...study(id), ...none, missing: 'no_rate', sources: undefined } : { ...related(id, 'USD'), own: { currency, missing: 'no_rate', change: null, line: null }, peers: [], sources: undefined })
+  if (isCoin(id) && currency === 'KRW') return ok(end === 'study' ? { ...study(id), ...none, missing: 'no_rate', sources: undefined } : { ...related(id, 'USD'), own: { currency, missing: 'no_rate', change: null, line: null }, peers: [], sources: undefined })
   if (isCoin(id) && !RATES[currency]) return UNSUPPORTED
   return ok(answer(id, end, { line, ...(isCoin(id) ? { currency } : {}) }))
 }
