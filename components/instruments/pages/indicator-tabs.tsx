@@ -14,9 +14,10 @@ import styles from '@/components/instruments/economy/Releases.module.css'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
+import CountriesOf from '@/components/instruments/economy/CountriesOf'
 import type { CountryLinks } from '@/lib/instruments/countries'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import { EARLY, LATEST, TODAY, type IndicatorReleases, type IndicatorStudy } from '@/lib/instruments/indicator'
+import { EARLY, LATEST, TODAY, type IndicatorCountries, type IndicatorReleases, type IndicatorStudy } from '@/lib/instruments/indicator'
 import { carryViewParams } from '@/lib/view-params'
 
 /** What the tabs of an indicator are drawn from, as it comes. `option` is the day the page is read on. */
@@ -35,10 +36,10 @@ function Next({ name, page, option, study, data: { next, unit } }: From & { data
 
 const nowOn = (option: string) => (option === TODAY ? 'Today' : `On ${formatInstrumentDate(option)}`)
 
-export function Overview({ tab, links, children, ...from }: From & { /** Whether its releases have a tab of their own. */ tab: boolean | Promise<boolean>; links: Promise<Answer<CountryLinks>>; /** The places of its blocks without figures. */ children?: ReactNode }) {
+export function Overview({ tab, links, countries, waits, ...from }: From & { /** Whether its releases have a tab of their own. */ tab: boolean | Promise<boolean>; links: Promise<Answer<CountryLinks>>; countries: Promise<Answer<IndicatorCountries | null>>; /** For one that will have its countries: what stands there until then. */ waits?: { title: string; place: ReactNode } }) {
   const { name, label, here, study, releases } = from
   return (
-    <InstrumentPage foot={<Foot {...from} />} lead={(
+    <InstrumentPage foot={<SourceLines answers={[study, releases, countries]} />} lead={(
       <Answered answer={study} name={name} ticker={name} page={here} limit="instrument" minHeight="30rem" around={(inside: ReactNode) => <ResearchChapter id="study" label={label}>{inside}</ResearchChapter>}>
         {(figures) => <InstrumentHero label={figures.label} view={figures.view} level="The rate" defaultRange="10Y" />}
       </Answered>
@@ -46,7 +47,10 @@ export function Overview({ tab, links, children, ...from }: From & { /** Whether
       <Answered answer={releases} name="Releases" ticker={name} page={here} first={study} limit="instrument" minHeight="14rem">
         {(data) => <Published {...from} data={data} tab={tab} />}
       </Answered>
-      {children}
+      {/* Without `waits` nobody knows that there is such a block until it comes. */}
+      <Answered answer={countries} name={waits?.title ?? 'Countries'} ticker={name} page={here} first={study} limit="instrument" minHeight="24rem" quiet={!waits} around={(inside: ReactNode) => (waits ? <ResearchChapter id="countries" label={waits.title}>{inside}</ResearchChapter> : null)}>
+        {(came) => (came ? <ResearchChapter id="countries" label={came.title}><CountriesOf {...came} /></ResearchChapter> : waits?.place ?? null)}
+      </Answered>
       <ConnectedBlock name={name} page={here} first={study} links={links} around={(inside) => <ResearchChapter id="connected" label="Connected to">{inside}</ResearchChapter>} />
     </InstrumentPage>
   )

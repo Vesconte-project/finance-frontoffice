@@ -1,5 +1,5 @@
 import type { StudyView } from './study'
-import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
+import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /** What the page of an indicator is drawn from: its rate over time, and what each of its releases said. */
 
@@ -32,6 +32,26 @@ export type ReleaseRow = {
   /** The day the full figures of a month that began with an early estimate came. */
   full: InstrumentDate | null
 }
+
+/** One country, or the `whole` they make up, in the month that is compared. */
+export type IndicatorCountry = {
+  key: string
+  name: string
+  href: string | null
+  whole: boolean
+  /** Its figures ended: it is beside no other, and has only its own last month. */
+  stopped: boolean
+  /** Null when no month is of all of them, and where it ended. */
+  value: number | null
+  /** That figure is an early estimate. */
+  early: boolean
+  change: InstrumentChange | null
+  /** Its own newest month, which can be a later one. */
+  newest: { value: number; of: InstrumentDate; early: boolean }
+  points: readonly SeriesPoint[]
+  gaps: readonly SeriesGap[]
+}
+export type IndicatorCountries = { title: string; label: string; unit: InstrumentUnit; month: InstrumentDate | null; /** The month its changes are since; null where none has one. */ before: InstrumentDate | null; rows: readonly IndicatorCountry[]; sources: IndicatorSources }
 
 export type NextRelease = {
   date: InstrumentDate

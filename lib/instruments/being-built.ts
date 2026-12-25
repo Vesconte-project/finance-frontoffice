@@ -349,9 +349,9 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
   },
 }
 
-/** What the page of one instrument will show after the blocks of its kind. A line goes when the backend sends its figures. */
+/** What the page of one instrument will show after the blocks of its kind. A line goes once the backend in production sends its figures. */
 const OWN: Readonly<Record<string, readonly BuiltChapter[]>> = {
-  'macro:euro-area-unemployment': [chapter('countries', 'Unemployment by country', 200, 160, 'The unemployment rate of each country of the euro area, side by side in the same month.')],
+  'macro:euro-area-unemployment': [chapter('countries', 'Unemployment rate by country', 200, 160, 'The unemployment rate of each country of the euro area, side by side in the same month.')],
 }
 export const ownChapters = (kind: BeingBuiltKind, slug: string): readonly BuiltChapter[] => OWN[`${kind}:${slug}`] ?? []
 

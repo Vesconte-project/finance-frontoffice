@@ -1,8 +1,9 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
-import { day, each, flag, headOf, month, monthGaps as gapsOf, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { day, each, flag, headOf, maybe, month, monthGaps as gapsOf, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { formatInstrumentDate } from './format'
-import { EARLY, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
+import { instrumentHref } from './href'
+import { EARLY, type IndicatorCountries, type IndicatorCountry, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
 import type { StudyMeasure } from './study'
 import type { InstrumentChange, InstrumentDate, SeriesRange } from './view'
 
@@ -107,4 +108,41 @@ export function readIndicatorReleases(payload: unknown, id: string): IndicatorRe
   const next = orNull(nextOf)(raw.next, 'next'), planned = orNull(day)(raw.calendarFrom, 'calendarFrom'), on = orNull(day)(raw.knownOn, 'knownOn')
   if (rows.some((row, index) => index > 0 && row.period >= rows[index - 1].period)) refuse('releases')
   return { name, unit: percentOf(raw.unit, 'unit'), next: next ?? (planned && (!on || planned <= on) ? 'none' : null), rows, from: orNull(day)(raw.knownFrom, 'knownFrom'), brought: [...seen], sources: sourcesIn(raw.sources, FIGURE) }
+}
+
+/** The short names the site writes countries by. Throws for what is no code. */
+const REGION = new Intl.DisplayNames(['en'], { type: 'region', style: 'short', fallback: 'none' })
+function countryNamed(code: string, where: string): string {
+  try { return REGION.of(code) ?? refuse(where) } catch { return refuse(where) }
+}
+const wholeNamed = (title: string) => { const place = title.split(': ').at(-1)!.split(', ')[0]; return `${place[0].toUpperCase()}${place.slice(1)}` }
+/** Its countries side by side, the whole first. Null for one that has none, or whose backend knows of none. */
+export function readIndicatorCountries(payload: unknown, id: string): IndicatorCountries | null {
+  const raw = object(payload, 'answer'), dates = each(month)(raw.dates, 'dates'), sent = each(object)(raw.rows, 'rows')
+  if (sent.length < 2) return null
+  oneOf('month')(raw.every, 'every')
+  const shared = maybe(month)(raw.newestOfAll, 'newestOfAll')
+  const read = (value: unknown, where: string) => { const one = object(value, where); return { value: number(one.value, `${where}.value`), of: month(one.date, `${where}.date`), early: flag(one.early, `${where}.early`), change: maybe((change, from) => changeOf(change, from))(one.change, `${where}.change`) ?? null } }
+  const kinds = new Set(sent.map((one, index) => SAYS[saysOf(one.figure, `rows[${index}].figure`)](one).label))
+  if (kinds.size > 1 || (shared && !dates.includes(shared))) refuse('rows')
+  const [label] = kinds
+  const rows = sent.map((one, index): IndicatorCountry => {
+    const where = `rows[${index}]`, line = orNull(words)(one.line, `${where}.line`), values = each(orNull(number))(one.values, `${where}.values`), key = line ?? 'whole'
+    if (one.instrument !== id || values.length !== dates.length || (line === null) !== (index === 0)) refuse(where)
+    const page = maybe(object)(one.country, `${where}.country`), stopped = maybe(flag)(one.stopped, `${where}.stopped`) ?? false, then = shared && !stopped ? read(one.atNewestOfAll, `${where}.atNewestOfAll`) : null, { value: latest, of, early: rough } = read(one.newest, `${where}.newest`)
+    if (then && then.of !== shared) refuse(`${where}.atNewestOfAll`)
+    const held = values.flatMap((value, month) => (value === null ? [] : [month]))
+    return {
+      key, whole: line === null, stopped,
+      // What they make up has no code: its title names it.
+      name: page ? words(page.name, `${where}.country.name`) : line ? countryNamed(line, `${where}.line`) : wholeNamed(words(object(one.rate, `${where}.rate`).name, `${where}.rate.name`)),
+      href: page && flag(page.hasPage, `${where}.country.hasPage`) ? instrumentHref('country', words(page.id, `${where}.country.id`).split(':')[1]) : null,
+      value: then?.value ?? null, early: then?.early ?? false, change: then?.change ?? null, newest: { value: latest, of, early: rough },
+      points: values.flatMap((value, index) => (value === null ? [] : [{ date: dates[index], value }])),
+      gaps: values.flatMap((value, index) => (value === null && index > held[0] && index < held[held.length - 1] ? [{ from: dates[index], to: dates[index], reason: NOT_PUBLISHED, series: key }] : [])),
+    }
+  })
+  const since = new Set(sent.flatMap((one, index) => { const change = shared && rows[index].change ? object(object(one.atNewestOfAll, 'atNewestOfAll').change, 'change') : null; return change ? [month(change.from, `rows[${index}].atNewestOfAll.change.from`)] : [] }))
+  if (since.size > 1) refuse('rows')
+  return { title: `${label} by country`, label, unit: percentOf(sent[0].unit, 'rows[0].unit'), month: shared ?? null, before: [...since][0] ?? null, rows, sources: sourcesIn(raw.sources, FIGURE) }
 }

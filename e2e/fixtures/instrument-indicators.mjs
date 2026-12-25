@@ -6,7 +6,8 @@
  * - `qa-year`    thirteen releases, each an early estimate and then the full figures; read on past days too
  * - `qa-gap`     months that were never published, and one reading beside the line
  * - `qa-jobs`    a rate that is a level and no change, with a month never published, thirteen releases and its country
- * - `qa-waits`   the same, five seconds late, and with no country
+ * - `qa-waits`   the same, five seconds late, and tied to no country
+ * - `qa-union`   the same of a union of five countries, each with its own newest month (`/values`), two of them with a page, the last one with figures that ended (`LV`)
  * - `qa-slow`    figures and one release that come after the band is drawn
  * - `qa-late`    thirteen releases, whose list of today comes long after the one of a past day
  * - `qa-brief`   one release, whose list of today comes long after the page
@@ -18,12 +19,12 @@
  * - `qa-unread`  in the search list, unknown to these reads
  */
 const PERCENT = { kind: 'percent', currency: null }
-const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-jobs': 'Qa Land jobs', 'qa-waits': 'Qa Waits jobs', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
+const NAMES = { 'qa-prices': 'Qa Land prices', 'qa-year': 'Qa Isles prices', 'qa-gap': 'Qa Coast prices', 'qa-jobs': 'Qa Land jobs', 'qa-waits': 'Qa Waits jobs', 'qa-union': 'Qa Union jobs', 'qa-slow': 'Qa Slow prices', 'qa-late': 'Qa Late prices', 'qa-brief': 'Qa Brief prices', 'qa-past': 'Qa Past prices', 'qa-limit': 'Qa Limit prices', 'qa-down': 'Qa Down prices', 'qa-broken': 'Qa Broken prices', 'qa-quiet': 'Qa Quiet prices', 'qa-unread': 'Qa Unread prices' }
 const SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-1 (free to use with its name).', figures: ['change_12m'], ours: ['change_12m'] }
 const PACE_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-2 (free to use with its name).', figures: ['pace_3m'], ours: ['pace_3m'] }
 const JOBS_SOURCE = { provider: 'qa', attribution: 'Source: Qa Statistics Office, table QA-3 (free to use with its name).', figures: ['rate'] }
 /** Where they are a level, what the backend sends otherwise. */
-const JOBS = (slug) => ({ rate: { name: `Unemployment rate, aged 15 to 70, seasonally adjusted: ${slug === 'qa-jobs' ? 'Qa Land' : 'Qa Waits, its 21 countries'}`, mainFrom: null }, sources: [JOBS_SOURCE] })
+const JOBS = (slug) => ({ rate: { name: `Unemployment rate, aged 15 to 70, seasonally adjusted: ${{ 'qa-jobs': 'Qa Land', 'qa-waits': 'Qa Waits, its 21 countries' }[slug] ?? 'Qa union, its 5 countries'}`, mainFrom: null }, sources: [JOBS_SOURCE] })
 
 const LAST = '2026-11'
 const back = (month, count) => { const [year, at] = month.split('-').map(Number); return new Date(Date.UTC(year, at - 1 - count, 1)).toISOString().slice(0, 10) }
@@ -71,14 +72,37 @@ function yearOn(day) {
 const down = (status, headers) => ({ status, body: { detail: 'fixture' }, headers })
 const sent = (body) => ({ status: 200, body })
 
+/** The union and its countries, month by month: `ahead` is how many months of the last its newest is behind. */
+const MEMBERS = [[null, 'Qa union, its 5 countries', 1, null, 0], ['QN', 'Qa North', 0, 'qa-north', 3], ['QS', 'Qa South', 2, 'qa-south', 7], ['EE', 'Estonia', 1, null, 12], ['HR', 'Croatia', 1, null, 20], ['LV', 'Latvia', 30, null, 15]]
+function membersOf(slug, day, from) {
+  const last = day ? 1 : 0, months = Array.from({ length: 170 - last }, (_, index) => back(LAST, 169 - index)).filter((date) => !from || date >= from)
+  const rateOf = (seed, date) => round(6 + 0.3 * seed ** 0.7 + 2 * Math.sin((months.indexOf(date) - months.length) / 11 + seed))
+  const rows = (slug === 'qa-union' ? MEMBERS : [[null, 'Qa Land', 0, null, 0]]).map(([line, name, behind, page, seed]) => {
+    const values = months.map((date, index) => (index > months.length - 1 - behind || (line === 'EE' && date === '2025-10-01') ? null : rateOf(seed, date)))
+    const read = (at) => ({ date: months[at], value: values[at], early: line === 'QN' && at === months.length - 1, change: { value: round(values[at] - values[at - 1]), unit: 'points', from: months[at - 1], to: months[at], basis: null } })
+    return { instrument: `macro:${slug}`, line, ...(page ? { country: { id: `country:${page}`, kind: 'country', name, hasPage: true } } : {}), every: 'month', figure: 'rate', unit: PERCENT, rate: { name: `Unemployment rate, aged 15 to 70, seasonally adjusted: ${name}`, mainFrom: null }, values, days: null, newest: read(months.length - 1 - behind), ...(slug !== 'qa-union' ? {} : line === 'LV' ? { stopped: true } : { atNewestOfAll: read(months.length - 3) }) }
+  })
+  return { instruments: [{ id: `macro:${slug}`, kind: 'macro', name: NAMES[slug] }], every: 'month', dates: months, knownOn: day, ...(slug === 'qa-union' ? { newestOfAll: months.at(-3) } : {}), rows, sources: [JOBS_SOURCE] }
+}
+
 /** What the backend answers to a read of one of these, or null for every other path. */
 export function instrumentIndicatorFixture(path, search = new URLSearchParams()) {
+  const asked = path === '/v1/instruments/values' && /^macro:(qa-[a-z]+)$/.exec(search.get('instrument') ?? '')?.[1]
+  if (asked) {
+    const day = search.get('known_on')
+    if (asked === 'qa-limit') return down(429, { 'retry-after': '240' })
+    if (asked === 'qa-down') return down(500)
+    if (!Object.hasOwn(NAMES, asked) || (day && day < '2025-11-20')) return down(404)
+    // An indicator of prices has no countries, and a backend that knows of none sends no row.
+    return sent(asked === 'qa-union' || asked === 'qa-jobs' ? membersOf(asked, day, search.get('from')) : { ...membersOf('qa-jobs', day, null), instruments: [{ id: `macro:${asked}`, kind: 'macro', name: NAMES[asked] }], dates: [], rows: [], sources: [] })
+  }
   const [, slug, end] = /^\/v1\/instruments\/macro(?::|%3A)([a-z-]+)\/(study|releases|links)$/i.exec(path) ?? []
   if (!slug) return null
   const day = search.get('known_on'), study = end === 'study'
   if (!Object.hasOwn(NAMES, slug) || slug === 'qa-unread') return down(404)
   if (slug === 'qa-limit') return down(429, { 'retry-after': '240' })
   if (slug === 'qa-down' || (slug === 'qa-past' && !day)) return down(500)
+  if (end === 'links' && slug === 'qa-union') return sent({ instrument: { id: 'macro:qa-union', kind: 'macro', name: NAMES[slug] }, counts: {}, links: ['north', 'south'].map((one) => ({ instrument: { id: `country:qa-${one}`, kind: 'country', name: `Qa ${one}` }, relation: 'unemployment_rate', basis: 'same_place', date: null, source: { provider: 'qa', attribution: JOBS_SOURCE.attribution } })) })
   if (end === 'links') return sent({ instrument: { id: `macro:${slug}`, kind: 'macro', name: NAMES[slug] }, counts: {}, links: slug === 'qa-jobs' ? [{ instrument: { id: 'country:qa-north', kind: 'country', name: 'Qa North' }, relation: 'unemployment_rate', basis: 'same_place', date: null, source: { provider: 'qa', attribution: JOBS_SOURCE.attribution } }] : [] })
   if (slug === 'qa-quiet') return sent(study ? { ...studyOf('qa-year', { months: 30 }), instrument: { id: 'macro:qa-quiet', kind: 'macro', name: NAMES[slug] }, value: null, missing: 'no_data', change: null, series: [], ranges: [] } : { ...releasesOf(slug, [], null), says: null, unit: null })
   if (slug === 'qa-broken') return sent(study ? { ...studyOf(slug, { months: 60 }), every: 'fortnight' } : releasesOf(slug, [], NEXT))
@@ -94,7 +118,7 @@ export function instrumentIndicatorFixture(path, search = new URLSearchParams())
     const row = { period: '2026-11-01', date: '2026-12-10', seen: '2026-12-10', first: figure(rate(0)), now: figure(rate(0)), later: null }
     return sent(releasesOf(slug, day ? [] : [row], NEXT, day, '2026-12-08'))
   }
-  if (slug === 'qa-jobs' || slug === 'qa-waits') {
+  if (slug === 'qa-jobs' || slug === 'qa-waits' || slug === 'qa-union') {
     if (day && day < '2025-11-20') return down(404)
     const rows = Array.from({ length: 13 }, (_, count) => ({ period: back(LAST, count), date: on(LAST, count - 1, 4), seen: on(LAST, count - 1, 4), first: figure(rate(count) + (count % 5 === 0 ? 0.1 : 0)), now: figure(rate(count)), later: null })).filter((row) => !day || row.seen <= day)
     const late = slug === 'qa-waits' ? { delayMs: 5_000 } : {}
