@@ -23,22 +23,23 @@ export default function EventList({ label, rows, heads = ['Day', 'Event', 'Figur
   first?: number
   wide?: number
 }) {
-  const late = lateRows(rows.length, { first, wide })
+  // What is all still to come has no figure to give a column.
+  const late = lateRows(rows.length, { first, wide }), figures = rows.some(({ figure }) => figure !== null)
   return (
     <ShowAll late={late}>
-      <table className={styles.list}>
+      <table className={styles.list} data-figures={figures || undefined}>
         <caption className="sr-only">{label}</caption>
-        <thead><tr>{heads.map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
+        <thead><tr>{heads.slice(0, figures ? 3 : 2).map((head) => <th key={head} scope="col">{head}</th>)}</tr></thead>
         <tbody>
-          {rows.map(({ key, date, clock, name, href, note, figure }, index) => (
+          {rows.map(({ key, date, clock, since, name, href, note, figure }, index) => (
             <tr key={key} data-late={late[index]}>
-              <th scope="row"><time dateTime={clock?.at ?? date}>{formatInstrumentDate(date)}</time>{clock ? <small>{clock.time}, {clock.place}</small> : null}</th>
+              <th scope="row"><time dateTime={clock?.at ?? date}>{formatInstrumentDate(date)}</time>{clock ? <small>{clock.time}, {clock.place}</small> : since ? <small>in force since</small> : null}</th>
               <td>{href ? <Link prefetch={false} href={href} className={styles.link} data-analytics-id="instrument_event">{name}</Link> : name}{note ? <small>{note}</small> : null}</td>
-              <td>
+              {figures ? <td>
                 {!figure ? <span className="sr-only">To come</span> : 'missing' in figure
                   ? <MissingValue variant="label" tip={figure.detail !== undefined} reason={figure.missing} detail={figure.detail} subject={`${name}, ${formatInstrumentDate(date)}`} />
                   : <><strong>{figure.text}</strong>{figure.small ? <small>{figure.small}</small> : null}</>}
-              </td>
+              </td> : null}
             </tr>
           ))}
         </tbody>

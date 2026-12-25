@@ -21,18 +21,18 @@ type At = {
   /** The tab's first answer, which says for all of them that a limit is reached. */
   first?: Promise<Answer<unknown>>
   events: Events
-  /** They were here as the page was laid out: the list takes the height it has. */
-  here?: boolean
+  /** The same, when it was here as the page was laid out: the list then takes the height it has. */
+  here?: Answer<InstrumentEvents | null> | null
   /** The place that waits, drawn where the backend has none of it. */
   waiting: ReactNode
 }
 
 type Room = { phone: string; wide: string }
 /** `room` is the height a list on its way is given and keeps, whatever it turns out to be, so that an answer that comes late moves nothing. */
-function Block({ title, room, events, here = false, waiting, children, ...at }: At & { title: string; room: Room; children: (events: InstrumentEvents) => ReactNode }) {
+function Block({ title, room, events, here = null, waiting, children, ...at }: At & { title: string; room: Room; children: (events: InstrumentEvents) => ReactNode }) {
   return (
     <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties} data-kept={!here || undefined}>
-      <Answered answer={events} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--kept)">{(came) => (areBuilt(came) ? children(came) : waiting)}</Answered>
+      <Answered answer={here ?? events} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)">{(came) => (areBuilt(came) ? children(came) : waiting)}</Answered>
     </div>
   )
 }
@@ -47,7 +47,7 @@ function Listed({ events, rows, name, none, label, own, ...list }: { events: Ins
 /** Everything of a country, what is due beside what has been. */
 export function AllEvents(at: At) {
   return (
-    <Block {...at} title="Events" room={{ phone: '78rem', wide: '46rem' }}>
+    <Block {...at} title="Events" room={{ phone: '78rem', wide: '48rem' }}>
       {(events) => {
         const sides = [{ title: 'Coming', rows: comingOf(events) }, { title: 'Past', rows: pastOf(events) }].filter(({ rows }) => rows.length)
         return (
@@ -82,7 +82,7 @@ export function DueEvents(at: At) {
 
 /** Those of the month that the chart beside them shows. */
 export function MonthEvents({ study, ...at }: At & { study: Promise<Answer<YieldStudy>> }) {
-  return <Block {...at} title="Events" room={{ phone: '27rem', wide: '24rem' }}>{(events) => <OfMonth events={events} study={study} name={at.name} />}</Block>
+  return <Block {...at} title="Events" room={{ phone: '30rem', wide: '28rem' }}>{(events) => <OfMonth events={events} study={study} name={at.name} />}</Block>
 }
 function OfMonth({ events, study, name }: { events: InstrumentEvents; study: Promise<Answer<YieldStudy>>; name: string }) {
   const came = use(study), months = came.state === 'ready' ? came.data.months : []

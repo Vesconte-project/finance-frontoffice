@@ -69,7 +69,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
           <InstrumentPanel title="Events" meta="Change that day, points">
             <EventList
               label={`Events in ${month.label}`}
-              rows={month.events.map(({ key, date, name, href = null }) => ({ key, date, kind: 'release', due: false, clock: null, name, href, note: null, figure: { text: formatSignedInstrumentValue(month.changes[term][month.days.indexOf(date)], POINTS, true), small: null } }))}
+              rows={month.events.map(({ key, date, name, href = null }) => ({ key, date, kind: 'release', due: false, clock: null, since: false, name, href, note: null, figure: { text: formatSignedInstrumentValue(month.changes[term][month.days.indexOf(date)], POINTS, true), small: null } }))}
             />
           </InstrumentPanel>
         </PanelPair>

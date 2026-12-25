@@ -35,7 +35,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const eventsOn = (view: TabView) => instrumentEvents(`country:${slug}`, view.known ?? null), early = eventsOn({}), found = await findCountry(slug)
   if (!found) return findBeingBuilt('country', slug)
   const { id, name, study, late } = found, choice = figureChoice(study?.lines), without = study !== null && !study.lines.length, bare = without && !study.opens
-  const dated = await inHand(early), eventsHere = dated !== null
+  const dated = await inHand(early), hereOf = (view: TabView) => (view.known ? null : dated)
   /** Nothing of it is dated, and nothing will be. */
   const undated = isUndated(dated)
   /** The market in its own money, which says what that is. The money is a choice only where there is one. */
@@ -63,14 +63,14 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
         'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={card} waiting={waiting} /> },
-        ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={eventsHere} waiting={waiting} /> } } }),
+        ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={hereOf(view)} waiting={waiting} /> } } }),
         related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={waiting} /> },
       },
       foot: <SourceLines answers={[answer, latest, sectors, market, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
     }
   }
   const calendar = (view: TabView) => { const events = eventsOn(view); return {
-    real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={instrumentHref('country', slug, 'calendar')} events={events} here={eventsHere} waiting={waiting} /> } } },
+    real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={instrumentHref('country', slug, 'calendar')} events={events} here={hereOf(view)} waiting={waiting} /> } } },
     foot: <SourceLines answers={[events]} />,
   } }
   const shown = (tab: BuiltTab) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), undated ? ['changed'] : []) }

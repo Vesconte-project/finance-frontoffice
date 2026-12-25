@@ -373,8 +373,8 @@ test('a notice of the limit has the room of the block it stands for', async () =
 const listOf = (html, label) => { const from = html.indexOf(`${label}</caption>`); return from < 0 ? null : textOf(html.slice(from, html.indexOf('</table>', from))) }
 test('the events of a government are those of the month its chart shows', async () => {
   const shown = listOf((await curve('qa-land', 'overview')).html, 'Events in Dec 2026')
-  assert.match(shown, /Dec 4, 2026 .*Qa Land unemployment Nov 2026 4\.4% today, not recorded that day/)
-  assert.match(shown, /Dec 10, 2026 Qa Reserve (Raised|Lowered), in force since that day \d\.\d+% from \d\.\d+%/)
+  assert.match(shown, /Dec 4, 2026 .*Qa Land unemployment Nov 2026 4\.4% today only/)
+  assert.match(shown, /Dec 10, 2026 in force since Qa Reserve (Raised|Lowered) \d\.\d+% from \d\.\d+%/)
   assert.doesNotMatch(shown, /Nov 12|Jan \d+, 2027/)
   const older = (await curve('qa-land', 'overview', 'month=2026-10')).html
   assert.match(listOf(older, 'Events in Oct 2026'), /Oct 14, 2026 .*Sep 2026 2\.6% 2\.7% today/)
@@ -388,6 +388,7 @@ test('a bank has every change of its rate, the newest first, and says once what 
   assert.equal(html.split('<tr').length - 1, moves.length, 'the heads and one row for each change after the first level')
   assert.match(text, /Jun 11, 2025 Lowered 2\.00% from 3\.50% Sep 18, 2024 Lowered/)
   assert.equal(text.split('not when it was decided').length, 2)
+  assert.doesNotMatch(text, /Only rate changes are listed/, 'on the page of a bank there is nothing else to list')
   assert.ok(!html.includes('href="/central-banks/qa-union/rate-changes"'))
   assert.match(textOf((await bank('qa-still', '', {}, 'rate-changes')).html), /The whole history of Qa Still Bank has gaps of more than a month in its source: a change may be missing\./)
   assert.match(textOf((await bank('qa-once', '', {}, 'rate-changes')).html), /The rate has not changed since its first day here\./)

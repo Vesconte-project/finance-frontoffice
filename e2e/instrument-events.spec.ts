@@ -44,7 +44,7 @@ for (const width of [1440, 360, 320]) for (const colorScheme of width === 320 ? 
 
 test('a day still to come says its hour where the source is, and leads to its indicator', async ({ page }) => {
   await open(page, '/countries/qa-north/calendar')
-  await expect(list(page, 'Coming events').getByRole('row').nth(1)).toContainText('Jan 8, 202708:30, New York timeQa Land unemploymentDec 2026')
+  await expect(list(page, 'Coming events').getByRole('row').nth(1)).toHaveText('Jan 8, 202708:30, New York timeQa Land unemploymentDec 2026')
   await list(page, 'Coming events').getByRole('link', { name: 'Qa Land inflation' }).first().click()
   await expect(page).toHaveURL(/\/economy\/qa-year$/)
 })
@@ -89,6 +89,8 @@ test('a failure and a limit are said in the block, and a backend without the que
   await open(page, '/countries/iceland')
   await expect(chapter(page, 'changed')).toContainText('didn’t load')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Iceland')
+  // Known as the page was laid out, a failure takes no more room than it needs.
+  expect(await page.locator('[style*="--room"]').filter({ visible: true }).evaluate((node) => node.getBoundingClientRect().height)).toBeLessThan(330)
   await open(page, '/countries/iceland/calendar')
   await expect(page.getByText('Events didn’t load').filter({ visible: true })).toHaveCount(1)
   await open(page, '/countries/romania')

@@ -17,12 +17,14 @@ export type EventRow = {
   due: boolean
   /** Its hour, where the agency is. */
   clock: { time: string; place: string; at: string } | null
+  /** The day is the first of a rate that was in force from then on. */
+  since: boolean
   /** Whose it is. On the page of that instrument, what happened. */
   name: string
   href: string | null
   note: string | null
   /** Null while there is none to expect. */
-  figure: { text: string; small: string | null } | { missing: string; detail?: string } | null
+  figure: { text: string; small: string | null; /** It is not the one of its day, which nobody recorded. */ late?: true } | { missing: string; detail?: string } | null
 }
 
 /** Why there are no events of a kind, or not all of them. */
@@ -62,11 +64,14 @@ export const comingOf = ({ rows }: InstrumentEvents): readonly EventRow[] => row
 /** The newest first. */
 export const pastOf = ({ rows }: InstrumentEvents): readonly EventRow[] => rows.filter(({ due }) => !due).reverse()
 
+/** How the figures of today are called on a page that is read on a past day. */
+export const todayOf = (on: InstrumentDate | null) => (on ? `on ${formatInstrumentDate(on)}` : 'today')
+
 /** The first day that anything of a kind has dates for. */
 const startOf = ({ of }: Pick<InstrumentEvents, 'of'>, wanted: EventKind) => of.flatMap(({ kind, from }) => (kind === wanted && from ? [from] : [])).sort()[0]
 
 /** What a reader has to know of the rows that are shown: how they are dated, and what is not among them. `own` on the page of the bank or the indicator itself. */
-export function notesOf({ of, more }: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
+export function notesOf({ of, more, on }: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
   const has = (kind: EventKind) => shown.some((row) => row.kind === kind), named = (pick: (one: EventsOf) => boolean) => of.flatMap((one) => (one.name && pick(one) ? [one.name] : []))
   const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
   return [
@@ -74,6 +79,7 @@ export function notesOf({ of, more }: InstrumentEvents, shown: readonly EventRow
     // It is said of all that the source ever sent, whichever days are shown: a gap can be older than any of them.
     ...(silent.length ? [`The whole history of ${listed(silent)} has gaps of more than a month in its source: a change may be missing.`] : []),
     ...(shown.some(({ kind, due }) => kind === 'release' && !due) && starts ? [`Release dates start on ${formatInstrumentDate(starts)}.`] : []),
+    ...(shown.some(({ figure }) => figure && 'late' in figure) ? [`A figure marked “${todayOf(on)} only” was not recorded as it came out.`] : []),
     ...(more ? ['Older ones are left out.'] : []),
     ...(own ? [] : of.flatMap(({ kind, missing }) => (missing === 'nothing_tied' ? [UNTIED[kind]] : []))),
     ...(Object.keys(GAPS) as (keyof typeof GAPS)[]).flatMap((gap) => { const names = named(({ missing }) => missing === gap); return names.length ? [GAPS[gap](listed(names))] : [] }),

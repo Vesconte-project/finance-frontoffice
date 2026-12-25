@@ -1,7 +1,7 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
 import { day, each, flag, month, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw, type Read } from './contract'
-import type { EventGap, EventKind, EventRow, EventsOf, InstrumentEvents } from './events'
+import { todayOf, type EventGap, type EventKind, type EventRow, type EventsOf, type InstrumentEvents } from './events'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref, type PageKind } from './href'
 import { EARLY } from './indicator'
@@ -45,7 +45,7 @@ function releaseOf(value: unknown, where: string, on: string | null, before: (pe
   const missing = orNull(oneOf('not_yet', 'not_out', 'not_kept', 'no_rate', 'not_collected'))(raw.missing, `${where}.missing`)
   const published = orNull(figure)(raw.published, `${where}.published`), now = orNull(figure)(raw.now, `${where}.now`), text = ({ value: held }: Figure) => formatInstrumentValue(held, unit)
   if ((published === null) !== (missing !== null)) refuse(`${where}.missing`)
-  const today = on ? `on ${formatInstrumentDate(on)}` : 'today'
+  const today = todayOf(on)
   // Of two days still to come for one month, the backend can only say that nothing is out before either.
   const period = month(raw.period, `${where}.period`), second = before(period), again = flag(raw.again, `${where}.again`) || second ? 'full figures' : published?.early ? EARLY.toLowerCase() : null
   return {
@@ -53,7 +53,7 @@ function releaseOf(value: unknown, where: string, on: string | null, before: (pe
     figure: published ? { text: text(published), small: now && text(now) !== text(published) ? `${text(now)} ${today}` : null }
       : missing === null || missing === 'not_yet' ? null
         // The figure of that day is not known, and the one of the month is.
-        : missing === 'not_kept' && now ? { text: text(now), small: `${today}, not recorded that day` } : MISSING[missing],
+        : missing === 'not_kept' && now ? { text: text(now), small: `${today} only`, late: true } : MISSING[missing],
   }
 }
 
@@ -61,7 +61,7 @@ function changeOf(value: unknown, where: string, own: boolean): Pick<EventRow, '
   const raw = object(value, where), before = number(raw.before, `${where}.before`), after = number(raw.after, `${where}.after`)
   if (before === after) refuse(where)
   const moved = after > before ? 'Raised' : 'Lowered'
-  return { due: false, moved, note: own ? null : `${moved}, in force since that day`, figure: { text: formatInstrumentValue(after, RATE), small: `from ${formatInstrumentValue(before, RATE)}` } }
+  return { due: false, moved, note: own ? null : moved, figure: { text: formatInstrumentValue(after, RATE), small: `from ${formatInstrumentValue(before, RATE)}` } }
 }
 
 /** What happened to the instrument and what is due. */
@@ -76,7 +76,7 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
     // The figures of a country itself stand under its name in the backend, which does not say what they are.
     const name = own ? moved ?? words(one.title, `${where}.title`) : head.name
     return {
-      key: `${date} ${head.id} ${said.note ?? ''}`, date, kind, clock: clockOf(one, date, where), name, ...said,
+      key: `${date} ${head.id} ${said.note ?? ''}`, date, kind, clock: clockOf(one, date, where), since: kind === 'rate_change' && !own, name, ...said,
       href: own || !head.hasPage ? null : instrumentHref(head.kind, head.id.slice(head.id.indexOf(':') + 1), kind === 'rate_change' ? 'rate-changes' : undefined),
     }
   })(raw.events, 'events')

@@ -19,8 +19,8 @@
   padding-left: 0.75rem;
 }
 
-.list th:last-child,
-.list td:last-child {
+.list[data-figures] th:last-child,
+.list[data-figures] td:last-child {
   text-align: right;
 }
 
@@ -45,6 +45,13 @@
 
 .list tbody th {
   width: 6.75rem;
+}
+
+/* Where there is room, the hour is on one line. */
+@container (width >= 26rem) {
+  .list tbody th {
+    width: 9.5rem;
+  }
 }
 
 .list strong {
@@ -95,6 +102,10 @@
   }
 }
 
+.sides section {
+  container-type: inline-size;
+}
+
 .sides h3 {
   margin: 0 0 0.75rem;
   color: var(--text);
@@ -118,18 +129,21 @@
 
 /* The room a list is given while it is on its way, kept whatever it turns out to be, so that nothing under it moves. */
 .room {
-  --kept: var(--room);
+  --notice: 12rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
+/* What waits or is said in it fills it, less the room of its own card. */
 .room[data-kept] {
-  min-height: var(--kept);
+  --notice: calc(var(--room) - 4rem);
+  min-height: var(--room);
 }
 
 @media (max-width: 767.98px) {
-  .room {
-    --kept: var(--room-phone);
+  .room[data-kept] {
+    --notice: calc(var(--room-phone) - 4rem);
+    min-height: var(--room-phone);
   }
 }

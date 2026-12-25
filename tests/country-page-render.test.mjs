@@ -25,7 +25,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, useState: (first) => React.useState(kept && first === '10Y' ? kept : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), countryMarket: answer('market'), countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
   '@/lib/instruments/ask': { inTime: (promise) => promise },
   '@/lib/instruments/market-source': { coinMoney: async () => ['USD', 'EUR', 'KRW'] },
@@ -454,4 +454,23 @@ test('a list that fails, or that nobody has yet, leaves the rest of the page as 
   assert.equal(waiting(before.html).length, waiting(failed.html).length + 1)
   assert.deepEqual(waiting((await country('hungary', '', {}, 'calendar')).html)[0], 'Events', 'a bank nobody has read yet')
   assert.deepEqual(waiting((await country('qa-north', '', { events: ready(null) }, 'calendar')).html)[0], 'Events')
+})
+
+test('a list that is in hand is in the page from the start, and only one on its way has a room kept for it', async () => {
+  const drawnBy = async (late) => {
+    const own = (...one) => Object.assign(events(...one), late ? { late: true } : {})
+    return (await country('qa-north', '', { events: own }, 'calendar')).html
+  }
+  assert.deepEqual([(await drawnBy(false)).includes('data-kept'), (await drawnBy(true)).includes('data-kept')], [false, true])
+  // React sends a large part that may wait after the page, behind its loading state: one in hand is no such part.
+  for (const late of [false, true]) {
+    const { content } = await country('qa-north', '', { events: (...one) => Object.assign(events(...one), late ? { late: true } : {}) })
+    assert.equal(/EventList\.room"[^>]*><!--\$-->/.test(renderToString(content.tabs.calendar({}))), late)
+  }
+})
+
+test('a list with nothing but what is to come has no column for figures', async () => {
+  const { html } = await country('qa-north', '', {}, 'calendar')
+  assert.doesNotMatch(between(html, 'Coming events</caption>', '</table>'), /Figure/)
+  assert.match(between(html, 'Past events</caption>', '</table>'), /Figure/)
 })

@@ -31,7 +31,7 @@ test('a day without its figure says why, and the figure of the month when there 
   const { rows } = read('country:qa-north')
   assert.deepEqual(on(rows, '2026-11-12').figure, { missing: 'Not published' })
   assert.deepEqual(on(rows, '2026-12-18').figure, { missing: 'Not published', detail: 'The day passed without a figure' })
-  assert.deepEqual(on(rows, '2026-12-04').figure, { text: '4.4%', small: 'today, not recorded that day' })
+  assert.deepEqual(on(rows, '2026-12-04').figure, { text: '4.4%', small: 'today only', late: true })
   const alone = read('country:qa-north', (body) => { const row = body.events.find((one: Json) => one.date === '2026-12-04'); row.release.now = null })
   assert.equal((on(alone.rows, '2026-12-04').figure as { missing: string }).missing, 'Not recorded')
   const unread = read('country:qa-north', (body) => { body.events.find((one: Json) => one.date === '2026-12-18').release.missing = 'not_collected' })
@@ -50,7 +50,8 @@ test('a rate change says the level before and after and since when it is in forc
   const change = pastOf(read('country:qa-south')).find(({ kind }) => kind === 'rate_change')!
   assert.equal(change.name, 'Qa Union Bank')
   assert.equal(change.href, '/central-banks/qa-union/rate-changes')
-  assert.match(change.note!, /^(Raised|Lowered), in force since that day$/)
+  assert.match(change.note!, /^(Raised|Lowered)$/)
+  assert.deepEqual([change.since, change.clock], [true, null])
   assert.match((change.figure as { small: string }).small, /^from −?\d+\.\d{2,4}%$/)
   // On the bank's own page its name is not said again, and nothing leads to where the reader is.
   const own = pastOf(read('central-bank:qa-union'))
@@ -71,7 +72,8 @@ test('a country of a money union has the changes since it joined, and the report
 test('what the rows leave out is said once, and only of what is shown', () => {
   const north = read('country:qa-north'), egypt = read('country:egypt'), notes = notesOf(north, north.rows)
   assert.equal(notes.filter((note) => /came into force, not when it was decided; decisions to hold are left out/.test(note)).length, 1)
-  assert.ok(notes.includes('Release dates start on Oct 14, 2026.'))
+  assert.ok(notes.includes('Release dates start on Oct 14, 2026.') && notes.includes('A figure marked “today only” was not recorded as it came out.'))
+  assert.doesNotMatch(notesOf(north, north.rows.filter(({ date }) => date !== '2026-12-04')).join(' '), /today only/)
   assert.deepEqual(notesOf(north, comingOf(north)), [])
   assert.match(notesOf(egypt, egypt.rows).join(' '), /The whole history of Qa Still Bank has gaps of more than a month in its source: a change may be missing\./)
   // Days without a change say it too: one of theirs may be the one that is missing.
