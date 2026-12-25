@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { readCoinBeside, readCommodityBeside } from '../lib/instruments/beside-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
-import { readCoinYears, readDailyMove, readMarketRelated, readMarketStudy, readWorldMarkets } from '../lib/instruments/market-reader'
-import { coinYears, dailyMoves, findMarket, marketRelated, marketStudy, worldMarkets } from '../lib/instruments/market-source'
+import { readCoinYears, readDailyMoves, readMarketRelated, readMarketStudy, readWorldMarkets } from '../lib/instruments/market-reader'
+import { coinLinks, coinPortfolio, coinYears, dailyMoves, findMarket, marketRelated, marketStudy, worldMarkets } from '../lib/instruments/market-source'
 import { dividendsChoice, type MarketKind } from '../lib/instruments/markets'
 import { withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { viewDefault, viewValue } from '../lib/view-params'
 // The answers of the stub backend.
 const { instrumentMarketsFixture, instrumentMarketsRows, levelOn } = require('../../e2e/fixtures/instrument-markets.mjs') as { instrumentMarketsFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentMarketsRows: () => Json[]; levelOn: (id: string, line: string, date: string, money?: string) => number } // eslint-disable-line @typescript-eslint/no-require-imports
+
+const { instrumentCommoditiesFixture } = require('../../e2e/fixtures/instrument-commodities.mjs') as { instrumentCommoditiesFixture: (path: string) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports -- a plain module of the stub
 
 /* Indexes, coins and company credit on a backend's answers: how they are read, which address has a page, what each failure becomes. */
 
@@ -217,13 +221,97 @@ test('a year without a price leaves its cells empty, and a coin of this year has
   assert.throws(() => readCoinYears(answer, 'crypto:qa-ether', 'USD'), AnswerError)
 })
 
-test('the usual move of an asset is the last one and the one of five years before, where it is that old', () => {
-  const answer = sent(`${BIT}/study`), { points } = answer.measures.find(({ key }: Json) => key === 'usual_day')
-  const { now, before, date } = readDailyMove(answer, BIT)!
-  assert.deepEqual([now, date], [points.at(-1).value, '2026-12-23'])
-  assert.equal(before, points.filter((point: Json) => point.date <= '2021-12-23').at(-1).value)
-  assert.equal(readDailyMove(sent('crypto:qa-young/study'), 'crypto:qa-young')!.before, null)
-  assert.equal(readDailyMove(sent(`${SWINGS}/study`), SWINGS), null)
+const usual = (ids: string[]): Json => sent('values', `instrument=${ids.join(',')}&figures=usual_day&dates=2026-12-25,2021-12-25`)
+test('the usual move of each asset is that of the two days asked for, and of an index that of its own line', () => {
+  const answer = usual([BIT, PRICES, 'crypto:qa-young', SWINGS]), of = (id: string) => answer.rows.find((row: Json) => row.instrument === id && row.line !== 'total_return').values
+  assert.deepEqual(readDailyMoves(answer, BIT).rows.map(({ key, name, now, before }) => [key, name, now, before]), [
+    [BIT, 'Qa Bit', ...of(BIT)], [PRICES, 'Qa Prices', ...of(PRICES)], ['crypto:qa-young', 'Qa Young', of('crypto:qa-young')[0], null],
+  ])
+  assert.notEqual(of(PRICES)[0], answer.rows.find((row: Json) => row.line === 'total_return').values[0])
+  // Without the coin itself there is nothing to compare.
+  answer.rows[0].values = [null, null]
+  assert.deepEqual(readDailyMoves(answer, BIT), { rows: [], sources: [] })
+  assert.throws(() => readDailyMoves(answer, 'crypto:qa-ether'), AnswerError)
+})
+
+/* ---------- What a coin moved with, and a fund with a part of it ---------- */
+
+const besides = (id: string, money = 'USD', change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/exposure`, `currency=${money}`); change(answer); return readCoinBeside(answer, id, money) }
+
+test('what a coin moved with has its window, its range and its page, in the money asked for', () => {
+  const { found, money, sources } = besides(BIT, 'EUR')!.links, raw = sent(`${BIT}/exposure`, 'currency=EUR').others
+  assert.deepEqual([money, found!.windows.map(({ key }) => key), found!.ownAxis.label], ['EUR', ['1Y', '3Y', '10Y'], 'Qa Bit'])
+  assert.deepEqual(found!.factors.map(({ name, code, href }) => [name, code, href]), [
+    ['Large US companies', 'SPY', '/stocks/SPY'], ['US bonds', 'AGG', '/stocks/AGG'], ['Gold', 'GLD', '/stocks/GLD'], ['Qa Dollar', 'against other currencies', '/currencies/qa-dollar'],
+  ])
+  const { key, ...first } = raw[0].windows[0]
+  assert.deepEqual([key, { ...found!.factors[0].link['1Y'] }], ['1Y', first])
+  assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['Correlation'], ['Correlation']]])
+  // One of this year has moved with nothing for long enough.
+  assert.deepEqual([besides('crypto:qa-fresh')!.links.found, besides('crypto:qa-fresh')!.links.missing], [null, null])
+})
+
+test('a fund with each part of the coin is read by the year it starts, with its falls, its waits and its return', () => {
+  const { mixes, money } = besides(BIT, 'EUR')!.portfolio, raw = sent(`${BIT}/exposure`, 'currency=EUR').portfolio, { starts, fund, to } = mixes!, last = starts.at(-1)!, sentLast = raw.starts.at(-1)
+  assert.deepEqual([money, fund, to, starts.length, last.year, last.from], ['EUR', 'Qa World Shares ETF', '2026-12-18', raw.starts.length, 2023, '2022-12-30'])
+  assert.deepEqual(last.mixes.map(({ share }) => share), [0, 1, 2, 5, 10])
+  assert.deepEqual({ ...last.mixes[2], below: { ...last.mixes[2].below } }, { share: 2, yearly: sentLast.mixes[2].yearly, worst: sentLast.mixes[2].worst.value, swings: sentLast.mixes[2].swings, below: { weeks: 102, over: true } })
+  assert.deepEqual(last.mixes.map(({ below }) => below!.over), [true, true, true, true, false])
+  const never = besides(BIT, 'USD', (answer) => { Object.assign(answer.portfolio.starts[0].mixes[0], { worst: null, longest: null, swings: null }) })!.portfolio.mixes!.starts[0].mixes[0]
+  assert.deepEqual([never.worst, never.below, never.swings], [0, null, null])
+})
+
+test('a reason without words here closes the portfolio alone, and is logged', (t) => {
+  const logged = t.mock.method(console, 'error', () => undefined), { links, portfolio } = besides('crypto:qa-young', 'USD', (answer) => { answer.noPortfolio = 'unheard_of' })!
+  assert.deepEqual([portfolio.mixes, portfolio.why, links.found!.factors.length], [null, 'other', 4])
+  assert.match(String(logged.mock.calls[0].arguments), /unheard_of/)
+  assert.throws(() => besides(BIT, 'USD', (answer) => { answer.noPortfolio = 'unheard_of' }), AnswerError, 'a portfolio and a reason for none')
+})
+
+test('a coin without a portfolio says why, and only its own youth is said of the coin', () => {
+  const why = (id: string, reason?: string) => besides(id, 'USD', (answer) => { if (reason) answer.noPortfolio = reason })!.portfolio.why
+  assert.deepEqual([why('crypto:qa-young'), why('crypto:qa-ether')], ['few_years', 'price_gap'])
+  for (const reason of ['fund_not_listed', 'fund_no_price', 'fund_stopped', 'fund_few_years']) assert.equal(why('crypto:qa-young', reason), 'fund', reason)
+  const { links, portfolio } = besides(BIT, 'KRW')!
+  assert.deepEqual([links.found, links.missing, portfolio.mixes, portfolio.why], [null, 'no_rate', null, 'no_rate'])
+  assert.equal(besides(BIT, 'USD', (answer) => { answer.missing = 'no_source' }), null)
+})
+
+/** Real answers of the backend, each under what was asked, with most of their points left out. */
+const RECORDED = JSON.parse(readFileSync('e2e/fixtures/calculated-answers.json', 'utf8')) as Record<string, Json>
+const recorded = (path: string): Json => structuredClone(RECORDED[path])
+test('real answers of the backend are read', () => {
+  const coin = readCoinBeside(recorded('crypto:bitcoin/exposure?currency=EUR'), 'crypto:bitcoin', 'EUR')!, young = readCoinBeside(recorded('crypto:sui/exposure?currency=USD'), 'crypto:sui', 'USD')!
+  assert.deepEqual([coin.links.found!.factors.length, coin.portfolio.mixes!.starts.map(({ year }) => year)], [5, [2022, 2023]])
+  assert.deepEqual([young.links.found!.factors.length, young.portfolio.why], [5, 'few_years'])
+  const linked = (id: string) => readCommodityBeside(recorded(`${id}/exposure`), id).currencies!.windows.map(({ currencies }) => currencies.length)
+  assert.deepEqual([linked('commodity:crude-oil'), linked('commodity:natural-gas')], [[0, 6], [0, 0]])
+  assert.equal(readCommodityBeside(recorded('commodity:crude-oil/exposure'), 'commodity:crude-oil').quarters!.beside.length, 2)
+  assert.deepEqual(readDailyMoves(recorded(Object.keys(RECORDED).find((path) => path.startsWith('values'))!), 'crypto:bitcoin').rows.map(({ key }) => key), ['crypto:bitcoin', 'index:sp-500', 'crypto:sui'])
+})
+
+/** What an answer is made of: its fields, the kind of each, and every code that is no name of its own. */
+const CODES = new Set(['kind', 'missing', 'noPortfolio', 'reset', 'without', 'key', 'provider', 'figure', 'figures', 'ours', 'basis', 'every'])
+const madeOf = (value: Json, at = '', code = false): string[] => (Array.isArray(value) ? value.flatMap((one) => madeOf(one, `${at}[]`, code)) : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, one]) => madeOf(one, `${at}.${key}`, CODES.has(key))) : [code ? `${at}=${value}` : `${at}: ${value === null ? 'null' : typeof value}`])
+test('the invented answers are made of what the real ones are', () => {
+  const real = (start: string) => new Set(Object.keys(RECORDED).filter((path) => path.startsWith(start)).flatMap((path) => madeOf(RECORDED[path])))
+  const coins = [...[BIT, 'crypto:qa-young'].map((id) => sent(`${id}/exposure`)), sent(`${BIT}/exposure`, 'currency=EUR')], goods = ['commodity:qa-oil', 'commodity:qa-coal'].map((id) => structuredClone(instrumentCommoditiesFixture(`/v1/instruments/${id}/exposure`)!.body))
+  for (const [start, invented] of [['crypto', coins], ['commodity', goods], ['values', [usual([BIT, PRICES, 'crypto:qa-young'])]]] as const) {
+    const known = real(start)
+    assert.ok(known.size > 10, start)
+    // The contract lets a price have no inflation beside it, and none of the real ones is so.
+    assert.deepEqual([...new Set(invented.flatMap((answer) => madeOf(answer)))].filter((part) => !known.has(part) && part !== '.quarters.inflation: null'), [], start)
+  }
+})
+
+test('ties and portfolios that are not what the page says of them are refused', () => {
+  const changes: ((answer: Json) => void)[] = [
+    (a) => { a.portfolio.reset = 'month' }, (a) => { a.portfolio.without = ['costs'] }, (a) => { a.portfolio.currency = 'EUR' }, (a) => { a.currency = 'EUR' }, (a) => { a.portfolio.shares = [1, 2, 5, 10, 20] },
+    (a) => { a.portfolio.starts[0].mixes.pop() }, (a) => { a.portfolio.starts[0].mixes.reverse() }, (a) => { a.portfolio.starts = [] }, (a) => { a.portfolio.starts[0].mixes[1].longest.to = '2020-01-03' },
+    (a) => { a.noPortfolio = 'few_years' }, (a) => { delete a.portfolio }, (a) => { delete a.portfolio; a.noPortfolio = 7 },
+    (a) => { a.others[0].windows[0].low = 0.99 }, (a) => { delete a.others[0].windows[0].high }, (a) => { a.others[0].weeks.own.pop() }, (a) => { a.others[0].instrument.kind = 'crypto' },
+  ]
+  for (const change of changes) assert.throws(() => besides(BIT, 'USD', change), AnswerError, String(change))
 })
 
 /* ---------- Company credit ---------- */
@@ -332,19 +420,29 @@ test('a money the backend does not count in leaves the coin in dollars, and says
   assert.deepEqual([price.state === 'ready' && price.data.chapter!.context, around.state === 'ready' && around.data!.counted, years.state === 'ready' && years.data.money], ['in US dollars', 'in US dollars', 'USD'])
 }))
 
-test('a coin stands beside a few other assets by its usual move, in dollars, and one that fails is left out', () => withBackend((path, search) => {
-  // The same answers under the ids that stand beside a coin.
-  const as = (id: string, from: string) => ({ status: 200, body: { ...(whole(`/v1/instruments/${from}/study`, new URLSearchParams()).body as Json), instrument: { id, kind: kindOf(id), name: `Qa ${id}` } } })
-  if (path === INDEX) return { status: 200, body: { items: [...instrumentMarketsRows(), ...['crypto:bitcoin', 'crypto:ethereum', 'index:sp-500'].map((id) => ({ id, kind: kindOf(id), slug: id.split(':')[1], name: `Qa ${id}`, aliases: [] }))] } }
-  if (path.includes('crypto:bitcoin')) return as('crypto:bitcoin', 'crypto:qa-ether')
-  if (path.includes('crypto:ethereum')) return { status: 500, body: {} }
-  if (path.includes('index:sp-500')) return as('index:sp-500', PRICES)
-  return whole(path, search)
+test('a coin stands beside a few other assets by its usual move, asked for at once, and never one the list has not', () => withBackend((path, search) => {
+  if (path === INDEX) return { status: 200, body: { items: [...instrumentMarketsRows(), ...['crypto:bitcoin', 'index:sp-500'].map((id) => ({ id, kind: kindOf(id), slug: id.split(':')[1], name: `Qa ${id}`, aliases: [] }))] } }
+  // The stub's own figures, under the ids that stand beside a coin.
+  const real: Record<string, string> = { 'crypto:bitcoin': 'crypto:qa-ether', 'index:sp-500': PRICES }, called = new URLSearchParams(search), ids = search.get('instrument')!.split(',')
+  called.set('instrument', ids.map((id) => real[id] ?? id).join(','))
+  const { status, body } = whole(path, called) as { status: number; body: Json }, back = (id: string) => ids.find((one) => (real[one] ?? one) === id)
+  return { status, body: { ...body, instruments: body.instruments.map((one: Json) => ({ ...one, id: back(one.id) })), rows: body.rows.map((row: Json) => ({ ...row, instrument: back(row.instrument) })) } }
 }, async (asked) => {
   const answer = await dailyMoves(BIT)
   assert.ok(answer.state === 'ready')
-  assert.deepEqual(answer.data.rows.map(({ key, name }) => [key, name]), [[BIT, 'Qa Bit'], ['crypto:bitcoin', 'Qa crypto:bitcoin'], ['index:sp-500', 'Qa index:sp-500']])
-  assert.ok(!asked.some((path) => path.includes('currency:euro')), 'one the list has not is not asked for')
+  assert.deepEqual(answer.data.rows.map(({ key }) => key), [BIT, 'crypto:bitcoin', 'index:sp-500'])
+  const figures = asked.filter((path) => path !== INDEX), today = new Date().toISOString().slice(0, 10)
+  assert.equal(figures.length, 1)
+  assert.ok(figures[0].startsWith(`/v1/instruments/values?instrument=${BIT},crypto:bitcoin,index:sp-500&figures=usual_day&dates=${today},${Number(today.slice(0, 4)) - 5}-`), figures[0])
+}))
+
+test('what a coin moved with and its portfolio are one answer, in the money of the reader or in dollars', () => withBackend(whole, async (asked) => {
+  const [links, portfolio] = [await coinLinks(BIT, 'CZK'), await coinPortfolio(BIT, 'CZK')]
+  assert.deepEqual([links.state === 'ready' && links.data!.money, portfolio.state === 'ready' && portfolio.data!.money], ['USD', 'USD'])
+  // Outside a request nothing is kept, so each part asks: the money it may not have, and then dollars.
+  assert.deepEqual([...new Set(asked)], [`/v1/instruments/${BIT}/exposure?currency=CZK`, `/v1/instruments/${BIT}/exposure?currency=USD`])
+  assert.deepEqual([(await coinLinks('crypto:qa-no-ties', 'USD')).state, (await coinPortfolio('crypto:qa-no-ties', 'USD')).state], ['failed', 'failed'])
+  assert.deepEqual(await coinPortfolio('crypto:qa-nobody', 'USD'), { state: 'ready', data: null })
 }))
 
 test('each way an answer can fail is its own state, and the page is there all the same', () => withBackend(whole, async (_, said) => {

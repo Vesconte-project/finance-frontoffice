@@ -4,6 +4,7 @@ import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData } from './charts-time'
 import type { IndicatorSources } from './indicator'
+import type { Links } from './links'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
 
@@ -14,7 +15,9 @@ export type MarketKind = 'index' | 'crypto' | 'commodity' | 'credit'
 export type Dividends = 'with dividends' | 'without dividends'
 /** What the price of a commodity is of. Nobody who holds a contract earns its change, so neither is ever a return. */
 export type PriceOf = 'front contract' | 'average of the month'
-export type MarketLine = { key: string; basis: Dividends | PriceOf | null }
+export type MarketLine = { key: string; basis: Dividends | PriceOf | null; /** What its publisher calls it, where that is sent. */ title: string | null }
+/** Why the price of a commodity has no change since the day before: which contract it was of is not known, or that contract had no price then. */
+export type NoChange = 'contract_unknown' | 'no_price_before'
 
 export type MarketStudy = {
   name: string
@@ -33,6 +36,9 @@ export type MarketStudy = {
   lines: readonly MarketLine[]
   value: InstrumentIdentity['value']
   change: InstrumentIdentity['change']
+  noChange: NoChange | null
+  /** The periods, by key, that start on the price of another contract than the one now in front. One of which it is not known is not here. */
+  across: readonly string[]
   chapter: { view: StudyView; context?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
@@ -45,18 +51,22 @@ export function dividendsChoice(lines: readonly MarketLine[]): ViewChoice | null
   return options.length > 1 ? { param: 'figure', label: 'Dividends', options } : null
 }
 
-/** What people call the grades of one commodity: the one after the word of its line, and the one its first line is of. */
-const GRADES: Readonly<Record<string, readonly [grade: string, first: string]>> = { brent: ['Brent', 'WTI'], europe: ['Europe', 'US'], hard_red: ['Hard red', 'Soft red'], robusta: ['Robusta', 'Arabica'] }
+/** What a change says whose two prices are of two contracts. */
+export const BETWEEN = 'between two contracts'
+
 /** The grade of a line: `brent` of `monthly_brent`, nothing of the first. */
 export const gradeOf = (line: string): string => line.split('_').slice(1).join('_')
-const spoken = (grade: string) => GRADES[grade]?.[0] ?? `${grade.charAt(0).toUpperCase()}${grade.slice(1).replace(/_/g, ' ')}`
+/** "Brent crude oil" of "Brent crude oil (NYMEX), front futures contract, daily close": a title without its exchange and its way of counting. */
+const named = (title: string) => title.replace(/, (front futures contract, daily close|average of the month)$/, '').replace(/ \([^()]*\)$/, '')
+/** The words of a line's own key, for one sent without a title. */
+const spelled = (grade: string) => (grade ? `${grade.charAt(0).toUpperCase()}${grade.slice(1).replace(/_/g, ' ')}` : 'Main grade')
 
 /** "Price": which grade of a commodity the page is about, and whether by its front contract or by month. */
 export function pricesChoice(lines: readonly MarketLine[]): ViewChoice | null {
-  const others = [...new Set(lines.map(({ key }) => gradeOf(key)).filter(Boolean))], first = others.length ? GRADES[others[0]]?.[1] ?? 'Main grade' : null
-  const options = lines.map(({ key, basis }) => {
-    const grade = gradeOf(key) ? spoken(gradeOf(key)) : first, monthly = basis === 'average of the month'
-    return { value: key, label: grade ? `${grade}${monthly ? ', monthly average' : ''}` : monthly ? 'Monthly average' : 'Front contract' }
+  const several = lines.some(({ key }) => gradeOf(key))
+  const options = lines.map(({ key, basis, title }) => {
+    const monthly = basis === 'average of the month'
+    return { value: key, label: several ? `${title === null ? spelled(gradeOf(key)) : named(title)}${monthly ? ', monthly average' : ''}` : monthly ? 'Monthly average' : 'Front contract' }
   })
   return options.length > 1 ? { param: 'grade', label: 'Price', options } : null
 }
@@ -76,6 +86,52 @@ export type Deliveries = {
   sources: IndicatorSources
 }
 
+/** The change of a commodity's price in each quarter, beside what shares and bonds returned in the same one. */
+export type QuartersBeside = {
+  /** Which price it is, as its publisher calls it. */
+  title: string
+  /** What marks a quarter: "US inflation above 4%". Null where no inflation is known. */
+  high: string | null
+  beside: readonly {
+    key: 'shares' | 'bonds'
+    /** The fund that stands for them. */
+    name: string
+    /** `high` is null where inflation was not published: neither above nor below. */
+    quarters: readonly { quarter: InstrumentDate; own: number; other: number; high: boolean | null }[]
+    /** How many quarters have no inflation. */
+    unknown: number
+  }[]
+  sources: IndicatorSources
+}
+/** The currencies that moved with a commodity by month, each in US dollars, beyond what chance finds among so many. A link, never a cause. */
+export type LinkedCurrencies = {
+  title: string
+  windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; tie: number }[] }[]
+  sources: IndicatorSources
+}
+export type CommodityBeside = { quarters: QuartersBeside | null; currencies: LinkedCurrencies | null }
+
+/** A fund with `share` percent of a coin in it, over the same years as the others beside it. */
+export type CoinMix = {
+  share: number
+  /** Percent a year. */
+  yearly: number
+  /** The deepest fall, in percent: 0 for one that never fell. */
+  worst: number
+  /** The longest it stood under a high it had reached. `over` is false for one that still does. */
+  below: { weeks: number; over: boolean } | null
+  /** Part of its ups and downs that came from the coin, in percent. */
+  swings: number | null
+}
+/** `year`: the first whole year. The first mix is the fund alone. */
+export type CoinMixes = { fund: string; money: string; to: InstrumentDate; starts: readonly { year: number; from: InstrumentDate; mixes: readonly CoinMix[] }[] }
+/** Why there is none. Only `few_years` is about the coin: the others are figures that we lack. */
+export type NoMixes = 'few_years' | 'price_gap' | 'fund' | 'no_rate' | 'other'
+export type CoinPortfolio = { money: string; sources: IndicatorSources } & ({ mixes: CoinMixes; why: null } | { mixes: null; why: NoMixes })
+/** What a coin moved with. */
+export type CoinLinks = { found: Links | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }
+export type CoinBeside = { links: CoinLinks; portfolio: CoinPortfolio }
+
 export type WorldRow = { key: string; id: string; name: string; href: string; /** By period. Null where it is not that old. */ changes: Readonly<Record<string, number | null>>; /** Its last day, where that is not the table's. */ date?: InstrumentDate }
 /** Every index of shares, those that count dividends apart from those that do not: a row is only beside its own sort. */
 export type WorldMarkets = { date: InstrumentDate; periods: readonly string[]; groups: readonly { basis: Dividends; rows: readonly WorldRow[] }[]; sources: IndicatorSources }
@@ -86,7 +142,7 @@ export type MarketRelated = { /** Those that move most with it, for or against. 
 export type CoinYears = { grid: EntryExitData | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }
 
 /** The usual daily move of an asset over 3 months, now and five years before. */
-export type DailyMove = { key: string; name: string; now: number; before: number | null; date: InstrumentDate; sources: IndicatorSources }
+export type DailyMove = { key: string; name: string; now: number; before: number | null }
 export type DailyMoves = { rows: readonly DailyMove[]; sources: IndicatorSources }
 
 /** What every block of these pages is given beside its own answer. */

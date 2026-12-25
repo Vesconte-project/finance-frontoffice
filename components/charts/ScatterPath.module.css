@@ -98,6 +98,11 @@
   stroke: none;
 }
 
+/* Among many small dots of two kinds, the filled ones are the stronger, and a ring hides none of them. */
+.dot:where([data-quiet='true'])[data-open='false'] {
+  fill: var(--text-muted);
+}
+
 .dot[data-sized='true'] {
   fill: color-mix(in srgb, var(--own) 45%, transparent);
   stroke: var(--own);
@@ -112,6 +117,12 @@
 .dot[data-open='true'] {
   fill: var(--surface);
   stroke: var(--text-muted);
+}
+
+.dot:where([data-quiet='true'])[data-open='true'] {
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--text-muted) 70%, var(--surface));
+  stroke-width: 1;
 }
 
 .dot[data-own='true'] {

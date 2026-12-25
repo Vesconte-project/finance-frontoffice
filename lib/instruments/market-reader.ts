@@ -2,10 +2,10 @@ import 'server-only'
 import { formatMonthYearTick } from '../format-date'
 import { withViewParam } from '../view-params'
 import type { EntryExitCell } from './charts-time'
-import { day, each, flag, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
+import { count, day, each, flag, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
-import { gradeOf, type CoinYears, type DailyMove, type Deliveries, type Dividends, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
+import { BETWEEN, gradeOf, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit } from './view'
@@ -52,11 +52,20 @@ function pricedPer(value: unknown, where: string, prices: readonly number[]): { 
   }
 }
 
+/** When the contract is known of none of the moves of a day, any can be the step from one contract to the next, which is no move of any price. Where it is known of some, "across front contracts" says enough. */
+function doubtOf(value: unknown, where: string): { doubt?: string } {
+  const raw = maybe(object)(value, where)
+  if (!raw) return {}
+  const counted = count(raw.counted, `${where}.counted`), unknown = count(raw.unknown, `${where}.unknown`)
+  if (unknown > counted) refuse(where)
+  return counted && unknown === counted ? { doubt: 'which contract each day was of is not known, so some moves can be steps between two contracts' } : {}
+}
+
 /** The readings a page has words for. `counted` is what its prices count: "without dividends", "in euros", "across front contracts, in euros a barrel". */
-const wordsOf = (counted: string) => (key: string) => {
+const wordsOf = (counted: string) => (key: string, one: Raw, where: string) => {
   switch (key) {
     case 'below_high': return { label: 'Below high', name: `Below the last high, ${counted}`, unit: PERCENT }
-    case 'usual_day': return dailyMove(/(^|, )in /.test(counted) ? counted : undefined)
+    case 'usual_day': return { ...dailyMove(/(^|, )in /.test(counted) ? counted : undefined), ...doubtOf(one.moves, `${where}.moves`) }
     case 'year_return': return { label: 'Past year', name: `${counted.startsWith('with ') ? 'Return' : 'Change'} over 12 months, ${counted}`, unit: PERCENT }
     case 'excess_premium': return { label: 'Not explained by defaults', name: 'Extra yield not explained by defaults', unit: POINTS }
     default: return null
@@ -70,8 +79,8 @@ export type MarketIn = { kind: MarketKind; money: string }
 
 export function readMarketStudy(payload: unknown, id: string, { kind, money }: MarketIn): MarketStudy | null {
   const { raw, name } = headOf(payload, id, kind), goods = kind === 'commodity', line = INSTRUMENT_KINDS[kind].label, missing = missingIn(raw)
-  const lines = (maybe(each((item, where): MarketLine => { const one = object(item, where); return { key: words(one.key, `${where}.key`), basis: one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`) } }))(raw.lines, 'lines') ?? [])
-  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, chapter: null, levels: null, sources: [] }
+  const lines = (maybe(each((item, where): MarketLine => { const one = object(item, where); return { key: words(one.key, `${where}.key`), basis: one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`), title: maybe(words)(one.title, `${where}.title`) } }))(raw.lines, 'lines') ?? [])
+  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], chapter: null, levels: null, sources: [] }
   if (goods) return readCommodity(raw, { name, lines, money })
   const basis = maybe(basisIn)(raw.basis, 'basis'), shares = basis !== null, coin = kind === 'crypto', months = maybe(oneOf('month'))(raw.every, 'every') === 'month', sent = object(raw.unit, 'unit')
   if (shares && kind !== 'index') refuse('basis')
@@ -85,7 +94,7 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
   })
   const bins = maybe(binsOf(drawn[0].date))(raw.levels, 'levels')
   return {
-    name, line, missing, money: coin ? money : null, shares, basis, title: null, lines, change,
+    name, line, missing, money: coin ? money : null, shares, basis, title: null, lines, change, noChange: null, across: [],
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
     chapter: { view, ...(coin ? { counted: `In ${moneyWords(money)}` } : {}), ...(shares || coin ? { context: counted } : kind === 'credit' ? { over: 'over US government bonds' } : { over: 'expected swings in share prices' }) },
     levels: bins && { value, date: now, unit, rows: outlinesOf(bins, value), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
@@ -111,10 +120,14 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   })
   const delivery = raw.change === null ? null : maybe(words)(object(raw.change, 'change').delivery, 'change.delivery')
   if (delivery && (months || !MONTH.test(delivery))) refuse('change.delivery')
+  const noChange = maybe(oneOf('contract_unknown', 'no_price_before'))(raw.noChange, 'noChange')
+  if (noChange && change) refuse('noChange')
+  const across = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), crosses: each((one, at) => maybe(flag)(object(one, at).acrossContracts, `${at}.acrossContracts`) === true)(range.changes, `${where}.changes`).some(Boolean) } })(raw.ranges, 'ranges').flatMap(({ key, crosses }) => (crosses ? [key] : []))
   return {
     name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title: words(raw.title, 'title'), lines, levels: null,
     change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
-    value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, chapter: { view, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
+    value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,
+    chapter: { view: { ...view, ranges: view.ranges.map((range) => (across.includes(range.key) ? { ...range, changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : range)) }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
   }
 }
 
@@ -190,15 +203,20 @@ export function readCoinYears(payload: unknown, id: string, money: string): Coin
   return { grid: cells.some(({ value }) => value !== null) ? { from: years[1], to, ...(whole ? {} : { lastDate: last }), cells } : null, money, missing: null, sources: sourcesIn(raw.sources, { price: 'Returns by holding period' }) }
 }
 
-const FIVE_YEARS = 5
-/** From the `/study` of an asset of any kind, or null for one without it. */
-export function readDailyMove(payload: unknown, id: string): DailyMove | null {
-  const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument'), one = each(object)(raw.measures, 'measures').find(({ key }) => key === 'usual_day')
-  if (head.id !== id) refuse('instrument.id')
-  if (!one) return null
-  const points = each((item, where) => { const point = object(item, where); return { date: day(point.date, `${where}.date`), value: number(point.value, `${where}.value`) } })(one.points, 'usual_day.points'), last = points.at(-1) ?? refuse('usual_day.points')
-  const then = `${Number(last.date.slice(0, 4)) - FIVE_YEARS}${last.date.slice(4)}`
-  return { key: id, name: words(head.name, 'instrument.name'), now: last.value, before: points.filter(({ date }) => date <= then).at(-1)?.value ?? null, date: last.date, sources: sourcesIn(raw.sources, { usual_day: 'Usual daily move' }) }
+/** The usual day of several assets of any kind, `id` first, on two days five years apart. Nothing when that one has none; another without it is left out. */
+export function readDailyMoves(payload: unknown, id: string): DailyMoves {
+  const raw = object(payload, 'answer'), names = each((item, where) => { const one = object(item, where); return [words(one.id, `${where}.id`), words(one.name, `${where}.name`)] as const })(raw.instruments, 'instruments')
+  if (names[0]?.[0] !== id || each(day)(raw.dates, 'dates').length !== 2) refuse('instruments')
+  const held = new Map(each((item, where): readonly [string, readonly (number | null)[]][] => {
+    const one = object(item, where), values = each(orNull(number))(one.values, `${where}.values`)
+    oneOf('usual_day')(one.figure, `${where}.figure`)
+    oneOf('percent')(object(one.unit, `${where}.unit`).kind, `${where}.unit.kind`)
+    if (values.length !== 2) refuse(`${where}.values`)
+    // Of an index, the line its page opens on.
+    return (maybe(words)(one.line, `${where}.line`) ?? 'level') === 'level' ? [[words(one.instrument, `${where}.instrument`), values]] : []
+  })(raw.rows, 'rows').flat())
+  const rows = names.flatMap(([key, name]): DailyMove[] => { const [now, before] = held.get(key) ?? []; return typeof now === 'number' ? [{ key, name, now, before: before ?? null }] : [] })
+  return rows[0]?.key === id ? { rows, sources: sourcesIn(raw.sources ?? [], { usual_day: 'Usual daily move' }) } : { rows: [], sources: [] }
 }
 
 /* ---------- /related ---------- */

@@ -76,3 +76,102 @@
   font-weight: 500;
   letter-spacing: -0.02em;
 }
+
+/* What a figure says, over it or in its place. */
+.said {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.said > p,
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Small charts of the same few things, one question each. */
+.questions {
+  display: grid;
+  gap: 1.5rem 2.5rem;
+  min-width: 0;
+}
+
+.questions > section {
+  min-width: 0;
+}
+
+.questions h3 {
+  margin: 0 0 0.25rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.questions p {
+  margin: 0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+@container research-chapter (width >= 40rem) {
+  .questions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+ * While they are read, the blocks measured from our own figures keep the room they end with: the
+ * heights here are those of the drawn blocks, by the width that changes what stands in them.
+ * Currencies are five rows on a phone and eight on a wide screen, however many stand out.
+ */
+.mixesRoom,
+.quartersRoom,
+.currenciesRoom {
+  --mixes-room: 76.5rem;
+  --quarters-room: 33rem;
+  --currencies-room: 31rem;
+  display: grid;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .currenciesRoom {
+    --currencies-room: 37rem;
+  }
+}
+
+@container research-chapter (width >= 32.5rem) {
+  .mixesRoom {
+    --mixes-room: 73.5rem;
+  }
+
+  .quartersRoom {
+    --quarters-room: 31.5rem;
+  }
+
+  .currenciesRoom {
+    --currencies-room: 27rem;
+  }
+}
+
+/* The height of a ScatterPath, and what is written around it. */
+@container research-chapter (width >= 40rem) {
+  .mixesRoom {
+    --mixes-room: 42.5rem;
+  }
+
+  .quartersRoom {
+    --quarters-room: calc(clamp(20rem, 16rem + 10vw, 27rem) + 12.5rem);
+  }
+}
+
+@media (min-width: 768px) {
+  @container research-chapter (width >= 32.5rem) {
+    .currenciesRoom {
+      --currencies-room: 34rem;
+    }
+  }
+}

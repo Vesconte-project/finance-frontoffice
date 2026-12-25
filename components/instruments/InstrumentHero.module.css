@@ -391,6 +391,12 @@
   font-size: 0.75rem;
 }
 
+.doubt {
+  margin: 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
 .key i {
   width: 22px;
   height: 10px;

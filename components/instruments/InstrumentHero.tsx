@@ -88,6 +88,7 @@ export default function InstrumentHero({ label, view, level, over, context, coun
               </li>
             ))}
           </ul>
+          {view.measures.map(({ key, label: of, doubt }) => (doubt ? <p key={key} className={styles.doubt}>{of}: {doubt}</p> : null))}
           {view.usualLabel ? <p className={styles.key}><i aria-hidden="true" />{view.usualLabel}</p> : null}
         </ChapterCard>
       ) : readings}

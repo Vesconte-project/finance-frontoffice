@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { BEING_BUILT } from '../lib/instruments/being-built'
+import { readCommodityBeside } from '../lib/instruments/beside-reader'
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
-import { deliveries, findMarket, marketStudy } from '../lib/instruments/market-source'
+import { deliveries, findMarket, linkedCurrencies, marketStudy, quartersBeside } from '../lib/instruments/market-source'
 import { pricesChoice } from '../lib/instruments/markets'
 import { longWords } from '../lib/instruments/positions'
 import { readPositions } from '../lib/instruments/positions-reader'
@@ -82,13 +83,18 @@ test('a size of more than one is said with "per"', () => {
 })
 
 test('the change since the day before is of one contract, which is named, or is not said', () => {
-  assert.equal(study(CORN).change, null, 'two contracts can be behind it')
+  assert.deepEqual([study(GOLD).change, study(GOLD).noChange, study('commodity:qa-partial').noChange, study(GAS).noChange], [null, 'contract_unknown', 'no_price_before', null])
+  // Where the backend does not say which contract it is, two can be behind the change.
+  const unnamed = sent(`${CORN}/study`)
+  delete unnamed.change.delivery
+  assert.deepEqual([read(CORN, unnamed).change, read(CORN, unnamed).noChange], [null, null])
   assert.equal(study(GAS).change!.basis, 'Feb 2027 contract')
   assert.match(study(GAS).change!.period, /^since Dec 23, 2026$/)
   // By period it always runs over several contracts, so it is not of the one now in front.
   assert.ok(study(GAS).chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'front contract')))
   // Nor is there one where the backend says why it has none, in words the page does not need.
   assert.equal(read(GAS, { ...sent(`${GAS}/study`), change: null, noChange: 'contract_unknown' }).change, null)
+  assert.throws(() => read(GAS, { ...sent(`${GAS}/study`), noChange: 'contract_unknown' }), AnswerError, 'a change and a reason for none')
   const answer = sent(`${GAS}/study`)
   answer.change.delivery = 'February'
   assert.throws(() => read(GAS, answer), AnswerError)
@@ -97,6 +103,33 @@ test('the change since the day before is of one contract, which is named, or is 
 /* ---------- The backend's own words ---------- */
 
 const REAL = Object.entries(RECORDED), kept = (path: string) => { const [at, search = ''] = path.split('?'); return { id: at.split('/')[0], query: new URLSearchParams(search) } }
+test('a grade has the name its own title begins with', () => {
+  const names = (slug: string) => pricesChoice(readMarketStudy(structuredClone(RECORDED[`commodity:${slug}/study?currency=USD`]), `commodity:${slug}`, { kind: 'commodity', money: 'USD' })!.lines)!.options.map(({ label }) => label)
+  assert.deepEqual(names('crude-oil'), ['WTI crude oil', 'Brent crude oil', 'Crude oil, WTI, monthly average', 'Crude oil, Brent, monthly average'])
+  assert.deepEqual(names('natural-gas'), ['US natural gas, Henry Hub', 'European natural gas, Dutch TTF', 'Natural gas, US, monthly average', 'Natural gas, Europe, monthly average'])
+  assert.deepEqual(names('coffee'), ['Arabica coffee', 'Coffee, Arabica, monthly average', 'Coffee, Robusta, monthly average'])
+  // One that has a single grade says how it is counted.
+  assert.deepEqual(names('corn'), ['Front contract', 'Monthly average'])
+})
+
+test('a period that starts on another contract says so, and one of which it is not known says nothing', () => {
+  const week = (id: string, search = '', change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`, search); change(answer); const one = read(id, answer); return [one.across, one.chapter!.view.ranges.map(({ changes }) => changes[0]?.period)[0]] }
+  assert.deepEqual(week(GAS), [['1W'], 'in 1 week, between two contracts'])
+  assert.deepEqual(week(CORN), [[], 'in 1 week'])
+  assert.deepEqual(week(OIL), [[], 'in 1 week'])
+  assert.throws(() => week(GAS, '', (answer) => { answer.ranges[0].changes[0].acrossContracts = 'yes' }), AnswerError)
+  assert.deepEqual(study(COAL).across, [])
+})
+
+test('a daily move says that the contract is not known, when it is known of none of its days', () => {
+  const said = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/study`); change(answer); return read(id, answer).chapter!.view.measures.map(({ doubt }) => doubt) }
+  assert.deepEqual(said(GOLD), [undefined, 'which contract each day was of is not known, so some moves can be steps between two contracts'])
+  for (const id of [GAS, CORN]) assert.deepEqual(said(id), [undefined, undefined], id)
+  assert.match(study(GAS).chapter!.view.measures[1].name, /across front contracts/)
+  assert.deepEqual(said(GOLD, (answer) => { delete answer.measures[1].moves }), [undefined, undefined])
+  assert.throws(() => said(GAS, (answer) => { answer.measures[1].moves.unknown = 65 }), AnswerError)
+})
+
 test('real answers of the backend are read: every grade, in the money that is asked for', () => {
   const read = REAL.filter(([path]) => /\/study\?currency/.test(path)).map(([path, answer]) => {
     const { id, query } = kept(path), money = query.get('currency')!, one = readMarketStudy(structuredClone(answer), id, { kind: 'commodity', money })!, line = query.get('line') ?? answer.lines[0].key
@@ -120,11 +153,11 @@ test('the invented answers are made of what the real ones are', () => {
   const pairs = [
     ...['', '&line=front_brent', '&line=monthly', '&line=monthly_brent'].map((line) => [`commodity:crude-oil/study?currency=USD${line}`, OIL]),
     ...['', '&line=front_europe', '&line=monthly', '&line=monthly_europe'].map((line) => [`commodity:natural-gas/study?currency=USD${line}`, GAS]),
-    ['commodity:natural-gas/study?currency=EUR&line=front_europe', GAS], ['commodity:corn/study?currency=USD', CORN], ['commodity:coal/study?currency=USD', COAL],
+    ['commodity:natural-gas/study?currency=EUR&line=front_europe', GAS], ['commodity:corn/study?currency=USD', CORN], ['commodity:iron-ore/study?currency=USD', GOLD], ['commodity:lumber/study?currency=USD', 'commodity:qa-partial'], ['commodity:coal/study?currency=USD', COAL],
     ['commodity:cocoa/study?line=positions', CACAO], ['commodity:coal/study?line=positions', COAL],
   ]
-  // The month of the contract in front is not in the kept answers. A hole, a null or a list can be in one and not in the other.
-  const loose = /delivery|\.holes|\.released|\.spread|\.weekChange|: null$/, words = (answer: Json) => [...new Set(madeOf(answer))].filter((one) => !loose.test(one)).sort()
+  // A hole, a null or a list can be in one and not in the other.
+  const loose = /\.holes|\.released|\.spread|\.weekChange|: null$/, words = (answer: Json) => [...new Set(madeOf(answer))].filter((one) => !loose.test(one)).sort()
   for (const [path, id] of pairs) {
     const [at, search] = path.split('?'), real = RECORDED[path]
     assert.deepEqual(words(sent(at.replace(/^[^/]+/, id), search)), words(real), path)
@@ -153,10 +186,10 @@ test('the words of the price and of its changes have to agree', () => {
 
 test('several grades are named, one is chosen by what its price is of, and one line offers no choice', () => {
   const labels = (id: string) => pricesChoice(study(id).lines)?.options.map(({ label }) => label)
-  assert.deepEqual(labels(OIL), ['WTI', 'Brent', 'WTI, monthly average', 'Brent, monthly average'])
+  assert.deepEqual(labels(OIL), ['Qa light oil', 'Qa sea oil', 'Qa light oil, monthly average', 'Qa sea oil, monthly average'])
   assert.deepEqual(labels(CORN), ['Front contract', 'Monthly average'])
   assert.equal(labels(COAL), undefined)
-  assert.deepEqual(pricesChoice([{ key: 'front', basis: 'front contract' }, { key: 'front_new_kind', basis: 'front contract' }])!.options.map(({ label }) => label), ['Main grade', 'New kind'])
+  assert.deepEqual(pricesChoice([{ key: 'front', basis: 'front contract', title: null }, { key: 'front_new_kind', basis: 'front contract', title: null }])!.options.map(({ label }) => label), ['Main grade', 'New kind'])
 })
 
 test('the band and the tab say the same word for the same choices', () => {
@@ -269,6 +302,65 @@ test('all five kinds that can have positions keep one place for them', () => {
   assert.deepEqual(having.sort(), ['commodity', 'crypto', 'currency', 'index', 'yields'])
 })
 
+/* ---------- What it moved beside ---------- */
+
+const beside = (id: string, change: (answer: Json) => void = () => {}) => { const answer = sent(`${id}/exposure`); change(answer); return readCommodityBeside(answer, id) }
+
+test('each quarter is the one its last month ends, with the changes of that same quarter', () => {
+  const raw = sent(`${OIL}/exposure`).quarters, { quarters } = beside(OIL), [shares, bonds] = quarters!.beside
+  assert.deepEqual([shares.key, bonds.key, shares.name], ['shares', 'bonds', 'Qa World Shares ETF'])
+  assert.deepEqual({ ...shares.quarters.at(-1) }, { quarter: '2026-Q3', own: raw.own.at(-1), other: raw.beside[0].changes.at(-1), high: raw.inflation.above.at(-1) })
+  assert.deepEqual(shares.quarters.map(({ own }) => own), raw.own)
+  // The bonds are younger: their first quarter is their own, never an empty one or that of the shares.
+  assert.deepEqual([bonds.quarters.length, bonds.quarters[0].quarter, bonds.quarters[0].own], [raw.own.length - 8, '2017-Q1', raw.own[8]])
+})
+
+test('a quarter without inflation is neither above nor below, and is counted', () => {
+  const { quarters } = beside(OIL), [shares] = quarters!.beside
+  assert.equal(quarters!.high, 'Qa inflation above 4%')
+  assert.equal(shares.quarters.find(({ quarter }) => quarter === '2025-Q4')!.high, null)
+  assert.equal(shares.unknown, 1)
+  const none = beside(COAL).quarters!
+  assert.deepEqual([none.high, none.beside[0].unknown, none.beside[0].quarters[0].high], [null, 0, null])
+})
+
+test('only the currencies that stand out among all that were compared are said, with their sign and their page', () => {
+  const raw = sent(`${OIL}/exposure`).currencies, { windows, title } = beside(OIL).currencies!, [five, ten] = windows
+  assert.deepEqual([windows.map(({ key }) => key), ten.to, title], [['5Y', '10Y'], '2026-11', 'Qa light oil, average of the month'])
+  // None over five years, although some have a range of their own without zero.
+  assert.deepEqual([five.currencies, five.compared, ten.compared], [[], 7, 7])
+  assert.ok(raw[0].currencies.some(({ low, high }: Json) => low > 0 || high < 0))
+  const held = raw[1].currencies.filter(({ stands }: Json) => stands)
+  assert.ok(held.length > 2 && held.length < 7)
+  assert.deepEqual(ten.currencies.map((one) => ({ ...one })), held.map(({ instrument: { id, name }, tie }: Json) => ({ id, name, href: `/currencies/${id.split(':')[1]}`, tie })))
+  assert.ok(ten.currencies.some(({ tie }) => tie < 0))
+  assert.deepEqual(beside(COAL).currencies!.windows.map(({ currencies, compared }) => [currencies.length, compared]), [[0, 7], [0, 7]])
+})
+
+test('a part the backend has not is null, and the other stays', () => {
+  assert.deepEqual(beside(CORN), { quarters: null, currencies: null })
+  assert.equal(beside(GOLD).quarters, null)
+  assert.ok(beside(GOLD).currencies)
+  assert.equal(beside(OIL, (answer) => { answer.quarters.beside = [] }).quarters, null)
+  assert.equal(beside(OIL, (answer) => { for (const one of answer.currencies) one.currencies = [] }).currencies, null)
+  // Each part is credited to who gave its figures, and to nobody else.
+  const { quarters, currencies } = beside(OIL), said = JSON.stringify(quarters!.sources)
+  assert.deepEqual([quarters!.sources.length, currencies!.sources.length], [1, 2])
+  // The World Bank gives no share and no bond: its price is what is credited.
+  assert.ok(said.includes('Price and inflation by quarter') && !/shares|bonds/i.test(said), said)
+})
+
+test('when the rates of a fund could not be read, what does not need them stays', () => {
+  const { quarters, currencies } = beside(OIL, (a) => { a.missing = 'fx_rates_unavailable'; a.quarters.beside.pop() })
+  assert.deepEqual([quarters!.beside.length, currencies!.windows.length], [1, 2])
+  assert.deepEqual(beside(OIL, (a) => { a.missing = 'no_source' }), { quarters: null, currencies: null })
+})
+
+test('quarters and links that do not add up are refused', () => {
+  const changes: ((answer: Json) => void)[] = [(a) => { a.quarters.own.pop() }, (a) => { a.quarters.beside[0].changes.pop() }, (a) => { a.quarters.inflation.above.pop() }, (a) => { a.quarters.ends[3] = '2015-11-01' }, (a) => { a.quarters.ends.reverse() }, (a) => { a.quarters.beside[0].key = 'gold' }, (a) => { Object.assign(a.currencies[0].currencies[0], { tie: 1.2, low: 0.9, high: 1.3 }) }, (a) => { delete a.currencies[0].currencies[0].stands }, (a) => { a.currencies[0].key = '3Y' }, (a) => { a.currencies[0].currencies[0].instrument.kind = 'fund' }]
+  for (const change of changes) assert.throws(() => beside(OIL, change), AnswerError, String(change))
+})
+
 /* ---------- What is asked, and what fails ---------- */
 
 const asked: string[] = [], original = { fetch: globalThis.fetch, url: process.env.BACKEND_BASE_URL }
@@ -310,6 +402,13 @@ test('positions and prices by month fail on their own, each with its state', asy
   assert.deepEqual(await states(OIL), ['ready', 'ready'])
   assert.deepEqual(await positionsOf('yields:qa-land', 'positions_7y'), { state: 'ready', data: null })
   assert.match(((await positionsOf('yields:qa-land', 'positions_30y')) as Json).data.title, /Qa Land/)
+})
+
+test('what it moved beside is one answer for two blocks, and one the backend has not is no failure', async () => {
+  const [quarters, currencies] = [await quartersBeside(OIL), await linkedCurrencies(OIL)] as Json[]
+  assert.deepEqual([quarters.state, quarters.data.beside.length, currencies.state, currencies.data.windows.length], ['ready', 2, 'ready', 2])
+  assert.deepEqual([(await quartersBeside('commodity:qa-partial')).state, (await linkedCurrencies('commodity:qa-limit')).state], ['failed', 'limit'])
+  assert.deepEqual(await quartersBeside('commodity:qa-new'), { state: 'ready', data: null })
 })
 
 test('a commodity the backend lists has its page, and one it does not list yet keeps the page that waits', async () => {

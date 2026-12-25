@@ -45,7 +45,7 @@ export function changeOf(value: unknown, where: string, period: (from: Instrumen
 
 /* ---------- /study ---------- */
 
-type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit'>
+type Reading = Pick<StudyMeasure, 'label' | 'name' | 'unit' | 'doubt'>
 /** `counted`: the money the price it is of is read in, where the reader chooses it: "in euros". */
 export const dailyMove = (counted?: string): Reading => ({ label: 'Daily move', name: `The middle daily move of the last 3 months, up or down${counted ? `, ${counted}` : ''}`, unit: { kind: 'percent', decimals: 2 } })
 
