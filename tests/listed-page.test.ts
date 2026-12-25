@@ -48,7 +48,8 @@ test('a list that cannot be read says of no page that it does not exist, and the
   await withList(() => (down ? Response.json({}, { status: 503 }) : list(row('central-bank', 'one'))()), async () => {
     await assert.rejects(listedPage('central-bank', 'one'))
     // One the site knows by itself keeps its page.
-    assert.equal((await listedPage('country', 'portugal'))?.name, 'Portugal')
+    for (const [kind, slug, name] of [['country', 'portugal', 'Portugal'], ['central-bank', 'federal-reserve', 'Federal Reserve'], ['yields', 'united-states', 'US government bonds'], ['macro', 'us-inflation', 'US inflation']] as const)
+      assert.equal((await listedPage(kind, slug))?.name, name)
     down = false
     assert.equal((await listedPage('central-bank', 'one'))?.name, 'Qa one')
   })

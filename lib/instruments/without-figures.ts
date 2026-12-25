@@ -22,7 +22,8 @@ const row = (kind: WithoutFigures['kind'], slug: string, name: string, code: str
 /**
  * The instruments without figures that the backend does not list yet. A line here is the page and its row in the
  * search; one the backend lists needs none (`listed-page.ts`). What the page will show is its kind's, in
- * `being-built.ts`. A line goes when the backend lists the instrument.
+ * `being-built.ts`. A line goes once the backend in production lists the instrument, never when the page only learns
+ * to read figures: until then the page would not exist and nobody would find it (FV-140).
  */
 export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
   row('index', 'sp-500', 'S&P 500', null, ['SPX', 'US stocks']),
@@ -33,12 +34,16 @@ export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
   row('commodity', 'gold', 'Gold', null, ['XAU']),
   row('commodity', 'wheat', 'Wheat'),
   row('crypto', 'bitcoin', 'Bitcoin', 'BTC'),
+  row('central-bank', 'federal-reserve', 'Federal Reserve', null, ['Fed', 'FOMC', 'US interest rates']),
+  row('yields', 'united-states', 'US government bonds', null, ['US government yields', 'treasuries', '10 year', 'US 10-year Treasury yield']),
+  row('macro', 'us-inflation', 'US inflation', null, ['CPI', 'US consumer prices']),
+  row('macro', 'euro-area-inflation', 'Euro area inflation', null, ['HICP', 'eurozone inflation']),
   row('credit', 'united-states', 'US corporate bonds', null, ['corporate debt', 'high yield']),
 ]
 
 /**
- * The kinds whose page asks the backend for figures. No row of theirs says «Being built» in the search: the backend's list
- * does not say which instruments have figures, and only the answer to a block does, so there the page says it, block by
+ * The kinds whose page asks the backend for figures. A row of theirs that the backend sends does not say «Being built» in the
+ * search: its list does not say which instruments have figures, and only the answer to a block does, so there the page says it, block by
  * block. This is what the code can read, never which pages are finished: tests/being-built.test.ts holds it to the files in
  * `components/instruments/pages/`.
  */
