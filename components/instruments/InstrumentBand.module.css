@@ -44,9 +44,14 @@
   min-width: 0;
 }
 
-/* A figure on its way: its place is kept. */
-.held {
-  visibility: hidden;
+/* The place of a figure on its way: a line of it, empty. */
+.room {
+  display: inline-block;
+  max-inline-size: 100%;
+}
+
+.room::before {
+  content: '\00a0';
 }
 
 .words {

@@ -24,6 +24,7 @@ const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
+  '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
@@ -131,6 +132,19 @@ test('the countries that use a currency are links, and one tied to none says not
   assert.match((await currency('qa-mark')).html, /<a href="\/countries\/qa-coast"[^>]*>Qa Coast<\/a>/)
   assert.ok(!textOf((await currency('qa-sen')).html).includes('Countries that use it'))
   assert.match(textOf((await currency('qa-sen', '', { users: FAILED })).html), /Countries that use it didn.t load/)
+})
+
+test('the band keeps the place of a rate on its way, and never says the one in dollars for it', () => {
+  const band = (identity, at) => { address = at; try { return renderToStaticMarkup(React.createElement(load('components/instruments/InstrumentBand.tsx').default, { identity, basePath: '/currencies/qa-mark' })) } finally { address = '' } }
+  const follows = { param: 'currency', own: 'USD', note: 'Daily rate', exact: true, codes: ['USD', 'EUR'] }
+  const late = { kind: 'currency', name: 'Qa mark', code: 'EUR', line: 'Currency', value: null, change: null, follows }
+  const here = { ...late, value: { value: 1.0695, unit: { kind: 'rate', currency: 'USD' }, dateLabel: 'Daily rate', date: '2026-12-24' }, change: { value: 0.2, unit: 'percent', period: 'since Dec 23, 2026', tone: 'price' } }
+  assert.match(band(here, ''), /1\.0695 USD/)
+  assert.doesNotMatch(band(here, ''), /aria-hidden="true" style|inline-size/)
+  for (const html of [band(late, ''), band(here, 'currency=EUR')]) {
+    assert.equal(html.match(/inline-size:[\d.]+ch/g)?.length, 3)
+    assert.doesNotMatch(html, /1\.0695|Dec 2/)
+  }
 })
 
 test('each block fails, or reaches a limit, by itself', async () => {
