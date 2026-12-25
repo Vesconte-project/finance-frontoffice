@@ -378,7 +378,7 @@ test('Fundamentals and Financials follow the accepted ticker Spec (PRD-78, phase
   assert.doesNotMatch(reading, /\.value\s*[-/]\s*[\w.]+\.value|growth\s*=/i)
 })
 
-test('Valuation preserves chapter order and uses owned current analyst consensus', () => {
+test('Valuation preserves chapter order and shows no rating or price target', () => {
   const valuation = readRepoFile('components/stocks/StockValuationResearch.tsx')
   const multiples = readRepoFile('components/stocks/valuation/MultiplesChapter.tsx')
   const assumes = readRepoFile('components/stocks/valuation/PriceAssumesChapter.tsx')
@@ -386,17 +386,14 @@ test('Valuation preserves chapter order and uses owned current analyst consensus
   const page = readRepoFile('app/(app)/stocks/[ticker]/valuation/page.tsx')
 
   // Chapters in the Spec's order.
-  const analysts = readRepoFile('components/stocks/valuation/AnalystsChapter.tsx')
-  const order = ['<MultiplesChapter', 'id="peers"', '<PriceAssumesChapter', '<AnalystsChapter'].map((token) => valuation.indexOf(token))
+  const order = ['<MultiplesChapter', 'id="peers"', '<PriceAssumesChapter'].map((token) => valuation.indexOf(token))
   assert.ok(order.every((index) => index > 0), 'every Valuation chapter is rendered')
   assert.deepEqual([...order].sort((a, b) => a - b), order)
   assert.match(multiples, /label="Multiples over time"/)
   assert.match(multiples, /title="All four"/)
   assert.match(assumes, /label="What the price assumes"/)
   assert.match(valuation, /label="Against its peers"/)
-  assert.match(analysts, /label="What analysts expect"/)
-  assert.match(analysts, /id="analysts"/)
-  assert.match(analysts, /data.summary.analystConsensus/)
+  assert.doesNotMatch(valuation, /AnalystsChapter|analystConsensus/)
   // The four multiples of "All four", from market metrics.
   for (const metric of ['trailing_pe', 'price_to_sales', 'price_to_free_cash_flow', 'enterprise_value_to_ebitda']) assert.match(reading, new RegExp(metric))
   assert.doesNotMatch(reading, /price_to_book/)

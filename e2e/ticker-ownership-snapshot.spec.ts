@@ -3,8 +3,6 @@ import { expect, test } from '@playwright/test'
 test('aggregate ownership reads independently and fits the chapter at every width', async ({ page }, info) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('/stocks/QAS/valuation')
-  await expect(page.locator('#analysts')).toContainText('$400.00')
   await page.goto('/stocks/QAS/ownership')
   const chapter = page.locator('#who-owns')
   await expect(chapter.locator('[data-ownership-reading="institutions"]')).toContainText('90%')

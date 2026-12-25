@@ -87,7 +87,10 @@ test('the index is asked for once in a tab, and recent picks lead the list', asy
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
-  await page.addInitScript(() => localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(['AMD'])))
+  await page.addInitScript(() => {
+    localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(['AMD']))
+    localStorage.setItem('spy_recent_tickers_saved_v1', String(Date.now()))
+  })
   const index = await serveIndex(page)
   let release = () => {}
   index.held = new Promise((resolve) => { release = resolve })

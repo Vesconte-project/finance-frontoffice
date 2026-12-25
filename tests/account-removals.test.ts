@@ -243,7 +243,8 @@ test('what stays with us is named, the count of kept models and the backups incl
   assert.match(kept.models, /How many you kept, without your name/)
   // No page shows that count, so it is ours and not "public".
   assert.doesNotMatch(kept.models, /public/)
-  assert.match(kept.backups, /up to 12 months/)
+  // The Privacy policy says the same: a few copies stay longer than a year.
+  assert.match(kept.backups, /about 12 months, and a few recovery copies stay longer/)
   assert.match(kept.backups, /old backup is ever restored, your account is deleted again/)
   // A backup can bring a deleted account back for a moment, so no sentence says it never does.
   assert.doesNotMatch(JSON.stringify(ACCOUNT_COPY.deletion), /never use|nobody can|cannot be brought back/i)

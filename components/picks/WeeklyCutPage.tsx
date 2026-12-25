@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import RetryButton from '@/components/ui/RetryButton'
 import PickCard from '@/components/picks/PickCard'
+import { researchDisclosure } from '@/lib/legal/research'
 import PickDisclosure from '@/components/picks/PickDisclosure'
 import PickReadingRail from '@/components/picks/PickReadingRail'
 import { RankingsHeader, RankingsStage } from '@/components/picks/RankingsChrome'
@@ -93,7 +94,7 @@ export default async function WeeklyCutPage() {
             </div>
             <PickReadingRail reading={week.reading} filters={week.ranking.filters} />
           </div>
-          <PickDisclosure asOfLabel={asOfLabel} />
+          <PickDisclosure asOfLabel={asOfLabel} research={researchDisclosure()} />
         </>
       ) : (
         <div data-analytics-id="picks_weekly_unavailable">

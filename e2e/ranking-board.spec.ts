@@ -38,7 +38,9 @@ async function openBoard(page: Page, { reader = 'pro', recent = [] as string[], 
     return route.fulfill({ json: { ...company(symbol), ...(symbol === 'QZFAR' ? outside : {}) } })
   })
   await page.addInitScript((symbols) => {
-    if (symbols.length) window.localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(symbols))
+    if (!symbols.length) return
+    window.localStorage.setItem('spy_recent_tickers_v1', JSON.stringify(symbols))
+    window.localStorage.setItem('spy_recent_tickers_saved_v1', String(Date.now()))
   }, recent)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/qa/rankings?reader=${reader}${counts ? '' : '&counts=none'}`)

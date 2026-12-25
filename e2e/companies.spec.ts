@@ -38,11 +38,10 @@ test('nothing is chosen on arrival, and nothing the reader does leaves the brows
   expect(asked.filter((request) => /POST|netMargin|priceToEarnings|weight/.test(request) && !request.includes('/api/analytics'))).toEqual([])
   expect(new URL(page.url()).search).toBe('')
 
-  // The site measures presses. The first one it hears of is outside the page, after all the others.
+  // The site measures no press, not even one outside the page. An event would be sent within 1.5 seconds.
   await page.locator('.site-header .site-nav__trigger').first().click()
-  await expect.poll(() => measured.join()).toContain('button_click')
-  expect(measured.join().match(/button_click/g)).toHaveLength(1)
-  expect(measured.join()).not.toMatch(/margin|p\/e|priceTo|revenue|higher|lower|weight|saved?"/i)
+  await page.waitForTimeout(2_000)
+  expect(measured).toEqual([])
 })
 
 test('the order is the rule: the share of the others behind, averaged by the weights', async ({ page }) => {

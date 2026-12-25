@@ -170,6 +170,12 @@ test('opening a hold-out is one closed write, and a refusal carries its detail',
   assert.equal(seen.length, 2)
 })
 
+test('no usage event passes to the backend', async () => {
+  const client = createPlatformClient({ baseUrl: 'https://api.example.com', getToken: async () => 'fixture',
+    fetcher: async () => assert.fail('nothing is sent') })
+  await assert.rejects(client('/analytics/events', { method: 'POST', body: {} }), (error: unknown) => error instanceof PlatformError && error.status === 404)
+})
+
 test('deleting the account is a closed list of one read and two writes, and Clerk’s hint is kept whole', async () => {
   const id = '3f2b8c1e-6d4a-4b7e-9c10-2a5d7e8f9b01'
   const seen: string[] = []

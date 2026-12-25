@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureId } from '../lib/model-lab/fixtures/random'
 import { streamed } from './fixtures/streaming'
+import { pageLength } from './fixtures/page-length'
 import { openByAddress, RUN_ADDRESS, THESIS_ADDRESS } from './fixtures/open-by-address'
 
 /*
@@ -245,7 +246,7 @@ for (const plan of ['free', 'pro', 'internal'] as const) {
       await page.goto(`/lab/compare?runs=${set}:v001,${set}:v002`)
       await streamed(page)
       await expect(page.getByRole('heading', { level: 1, name: 'Compare runs' })).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollHeight), `${plan} at ${width}`).toBeLessThanOrEqual(max)
+      expect(await pageLength(page, width), `${plan} at ${width}`).toBeLessThanOrEqual(max)
     }
   })
 }
