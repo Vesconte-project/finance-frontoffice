@@ -356,7 +356,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
 
 /** The page of every country at once. */
 export const COUNTRIES_BEING_BUILT: BuiltTab = {
-  lead: [panel('Countries by market', 280, 220, 'Every country on the map, coloured by the measure you choose for its stock market.')],
+  lead: [panel('Countries by market', 150, 130, 'Every country on the map, coloured by the measure you choose for its stock market.')],
   chapters: [
     chapter('two-measures', 'Measure comparison', 240, 140, 'Any two measures of each country against each other, and the way it moved.'),
     chapter('table', 'All countries', 280, 220, 'Every country in one table, by output, growth, prices, rates and debt.'),

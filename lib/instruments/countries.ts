@@ -72,7 +72,7 @@ export type CountriesPair = { x: ScatterAxis; y: ScatterAxis; items: readonly Sc
 
 type Asked = Readonly<Record<string, string | readonly string[] | undefined>>
 export type CountriesAsked = { set: RealSet; x: FigureKey; y: FigureKey }
-const OPENS = { x: 'inflation', y: 'policy_rate' } as const
+const OPENS = { x: 'government_debt', y: 'household_debt' } as const
 /** What the address of all countries asks for. */
 export function countriesAsked(asked: Asked): CountriesAsked {
   const one = (name: string) => { const value = asked[name]; return typeof value === 'string' ? value : value?.[0] ?? '' }

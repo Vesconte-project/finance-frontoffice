@@ -24,10 +24,11 @@ type At = { name: string; /** The address the reader is at. */ page: string; /**
 /** The figure of the address over the years, with the newest of every other beside it. */
 export function StudyChapter({ name, page, study, title, latest }: Omit<At, 'first'> & { study: Promise<Answer<CountryStudy>>; title: string; latest: Promise<Answer<CountryLatest>> }) {
   const around = (label: string, inside: ReactNode, aside?: ReactNode) => <ResearchChapter id="study" label={label} aside={aside}>{inside}</ResearchChapter>
+  const card = (chosen: FigureKey | null) => <LatestCard name={name} page={page} first={study} latest={latest} chosen={chosen} />
   return (
-    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside) => around(title, inside)}>
+    <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="30rem" around={(inside) => around(title, inside, card(null))}>
       {({ view, figure, lines, title: label, value, counts }) => {
-        const readings = lines.length ? <LatestCard name={name} page={page} first={study} latest={latest} chosen={figure} /> : undefined
+        const readings = lines.length ? card(figure) : undefined
         return view && value
           ? <InstrumentHero key={figure} label={label} view={view} level={value.lead} context={counts} defaultRange="10Y" readings={readings} />
           : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} />, readings)
@@ -55,7 +56,7 @@ function LatestCard({ name, page, first, latest, chosen }: At & { latest: Promis
             <li key={key}>
               <Link prefetch={false} replace scroll={false} href={withViewParam(page, 'figure', key === 'output' ? null : key)} aria-current={key === chosen ? 'true' : undefined} data-analytics-id="country_figure">
                 <strong>{label}</strong>
-                <span className={styles.value}>{formatInstrumentValue(value, unit, unit.kind === 'count')}</span>
+                <span className={styles.value}>{formatInstrumentValue(value, unit)}</span>
                 <small><time>{formatInstrumentDate(of)}</time>{counts ? ` · ${counts}` : null}</small>
               </Link>
             </li>

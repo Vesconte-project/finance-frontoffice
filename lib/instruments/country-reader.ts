@@ -20,7 +20,7 @@ import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesGap, Serie
 /** How often a figure comes. A rate has a value for every day. */
 type Every = 'day' | 'month' | 'quarter' | 'year'
 const MONTHS = { month: 1, quarter: 3, year: 12 } as const
-const everyOf = (raw: Raw, where: string): Every => maybe(oneOf('month', 'quarter', 'year'))(raw.every, `${where}.every`) ?? 'day'
+const everyOf = (raw: Raw, where: string): Every => maybe(oneOf('day', 'month', 'quarter', 'year'))(raw.every, `${where}.every`) ?? 'day'
 /** A period, which is sent by its first day. */
 function periodOf(date: string, every: Every, where: string): InstrumentDate {
   if (every === 'day') return date
@@ -52,9 +52,9 @@ function unitIn(figure: FigureKey, value: unknown, where: string): InstrumentUni
 
 /* ---------- /study ---------- */
 
-function changeOf(value: unknown, where: string, period: (from: string, to: string) => string, money: string | null): InstrumentChange {
-  const raw = object(value, where), size = number(raw.value, `${where}.value`), unit = oneOf('points', 'percent')(raw.unit, `${where}.unit`), said = period(day(raw.from, `${where}.from`), day(raw.to, `${where}.to`))
-  return { value: size, unit, tone: 'neutral', period: money ? `${said}, in ${money}` : said, ...(unit === 'points' ? { decimals: 1 } : {}) }
+function changeOf(value: unknown, where: string, period: (from: string, to: string) => string): InstrumentChange {
+  const raw = object(value, where), size = number(raw.value, `${where}.value`), unit = oneOf('points', 'percent')(raw.unit, `${where}.unit`)
+  return { value: size, unit, tone: 'neutral', period: period(day(raw.from, `${where}.from`), day(raw.to, `${where}.to`)), ...(unit === 'points' ? { decimals: 1 } : {}) }
 }
 /** A rate has the decimals its bank sets it with. */
 const asRate = (change: InstrumentChange): InstrumentChange => ({ ...change, decimals: decimalsOf(change.value) })
@@ -74,7 +74,7 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   const [one] = drawn, said = object(raw.value, 'value'), every = everyOf(raw, 'answer'), rate = asked === 'policy_rate', unit = unitIn(asked, raw.unit, 'unit')
   if (words(said.says, 'value.says') !== asked) refuse('value.says')
   if (rate !== (every === 'day')) refuse('every')
-  const money = asked === 'output' ? 'US dollars' : null, written = (date: string, where: string) => formatInstrumentDate(periodOf(date, every, where)), key = words(one.key, 'series[0].key')
+  const written = (date: string, where: string) => formatInstrumentDate(periodOf(date, every, where)), key = words(one.key, 'series[0].key')
   const ofRate = (change: InstrumentChange) => (rate ? asRate(change) : change)
   const list = inPeriods(points(one.points, 'series[0].points'), every, 'series[0].points')
   const ranges = each((item, where): SeriesRange => {
@@ -82,8 +82,8 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
     const period = (since: string) => (Object.hasOwn(PERIOD, length) ? PERIOD[length as keyof typeof PERIOD] : `since ${written(since, where)}`)
     const start = list.find((point) => point.date >= from)
     return {
-      key: length, from, changes: each((change, at) => ({ ...ofRate(changeOf(change, at, period, null)), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`),
-      ...(money && start && start.value > 0 && list[list.length - 1].value / start.value >= MANY_TIMES ? { log: true } : {}),
+      key: length, from, changes: each((change, at) => ({ ...ofRate(changeOf(change, at, period)), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`),
+      ...(asked === 'output' && start && start.value > 0 && list[list.length - 1].value / start.value >= MANY_TIMES ? { log: true } : {}),
     }
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
@@ -93,9 +93,9 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   })(one.holes, 'series[0].holes')
   const counts = countsOf(asked, raw, 'answer')
   return {
-    name, lines: known, figure: asked, title: titleOf(asked), line: counts, counts,
+    name, lines: known, figure: asked, title: titleOf(asked), line: rate ? rateName(raw.rate, 'answer.rate').full.split(',')[0] : counts, counts,
     value: { value: number(said.value, 'value.value'), unit, lead: FIGURES[asked].label, dateLabel: rate ? 'As of' : 'Latest', date: periodOf(day(said.date, 'value.date'), every, 'value.date') },
-    change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `in force since ${formatInstrumentDate(to)}` : `since ${written(from, where)}`), money)))(raw.change, 'change'),
+    change: orNull((sent, where) => ofRate(changeOf(sent, where, (from, to) => (rate ? `in force since ${formatInstrumentDate(to)}` : `since ${written(from, where)}`))))(raw.change, 'change'),
     view: { series: [{ key, label: FIGURES[asked].label, points: list, ...(maybe(oneOf('steps'))(one.draw, 'series[0].draw') ? { draw: 'steps' as const } : {}) }], unit, ranges, measures: [], gaps },
     sources: sourcesIn(raw.sources, NAMES),
   }

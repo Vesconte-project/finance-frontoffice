@@ -7,7 +7,7 @@ const band = (page: Page) => page.locator('[data-instrument-band]')
 const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
 const waiting = (page: Page) => page.locator('[data-being-built]')
 const latest = (page: Page) => page.getByRole('list', { name: 'Latest figures' })
-const percent = (slug: string, line: string) => `${(countryPoints(slug, line).at(-1)!.value as number).toFixed(1)}%`
+const percent = (slug: string, line: string) => `${Number(countryPoints(slug, line).at(-1)!.value).toFixed(1)}%`
 function troubles(page: Page) {
   const seen: string[] = []
   page.on('pageerror', (error) => seen.push(error.message))
@@ -69,6 +69,7 @@ test('a late figure keeps its period, one that is not there says so, and never a
 test('columns are asked for one set at a time, and countries compared stay', async ({ page }) => {
   await page.goto('/countries')
   const table = chapter(page, 'table')
+  await table.getByRole('button', { name: 'Show all 21' }).click()
   await table.getByRole('checkbox', { name: 'Compare Qa North' }).check()
   await table.getByRole('checkbox', { name: 'Compare Qa South' }).check()
   await expect(page).toHaveURL(/\?with=qa-north,qa-south$/)
@@ -85,9 +86,9 @@ test('columns are asked for one set at a time, and countries compared stay', asy
 test('two measures are chosen in the address', async ({ page }) => {
   await page.goto('/countries')
   const pair = chapter(page, 'two-measures')
-  await expect(pair.getByRole('group', { name: 'Policy rate and Inflation by country' })).toBeVisible()
+  await expect(pair.getByRole('group', { name: 'Household debt and Government debt by country' })).toBeVisible()
   await pair.getByRole('combobox', { name: 'Vertical' }).selectOption({ label: 'Growth' })
-  await expect(pair.getByRole('group', { name: 'Growth and Inflation by country' })).toBeVisible()
+  await expect(pair.getByRole('group', { name: 'Growth and Government debt by country' })).toBeVisible()
   await expect(page).toHaveURL(/\?y=growth$/)
 })
 
@@ -118,9 +119,9 @@ test('figures that come after the band are said in it when they come, and one th
 
 test('without JavaScript the pages have their figures', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage()
-  await page.goto('/countries/qa-north?figure=inflation')
+  await page.goto('/countries/qa-north')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa North')
-  await expect(band(page).locator('[data-instrument-value]')).toContainText(percent('qa-north', 'inflation'))
+  await expect(band(page).locator('time').first()).toHaveText('2025')
   expect((await page.goto('/countries'))!.status()).toBe(200)
   await context.close()
 })

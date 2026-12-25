@@ -39,7 +39,7 @@ test('a country opens on its output, in US dollars of its own year, with its per
   const { name, figure, title, value, change, line, lines, counts, view } = study(NORTH)!, points = countryPoints('qa-north', 'output')
   assert.deepEqual([name, figure, title, line, counts], ['Qa North', 'output', 'Economic output', 'US dollars of each year', 'US dollars of each year'])
   assert.deepEqual(value, { value: last(points).value, unit: { kind: 'money-compact', currency: 'USD' }, lead: 'Output', dateLabel: 'Latest', date: '2025' })
-  assert.deepEqual([change!.unit, change!.tone, change!.period], ['percent', 'neutral', 'since 2024, in US dollars'])
+  assert.deepEqual([change!.unit, change!.tone, change!.period], ['percent', 'neutral', 'since 2024'])
   assert.equal(lines.length, 13)
   assert.deepEqual(view!.ranges.map(({ key, from, changes }) => [key, from, changes[0].period]), [['5Y', '2020', 'in 5 years'], ['10Y', '2015', 'in 10 years'], ['All', '1960', 'since 1960']])
   // A line that rose many times over keeps its first years in sight.
@@ -71,10 +71,13 @@ test('a way of counting that the page has no words for is refused, never left un
 test('the policy rate is in force since a day, in steps, by the name of its bank', () => {
   const { value, change, view, line } = study(NORTH, 'policy_rate')!
   assert.deepEqual([value!.date, value!.dateLabel, value!.lead, line], ['2026-12-21', 'As of', 'Policy rate', 'Qa Reserve policy rate'])
-  assert.match(change!.period, /^in force since [A-Z][a-z]{2} \d+, \d{4}$/)
+  const moves = countryPoints('qa-north', 'policy_rate'), moved = moves.filter((point, at) => at > 0 && point.value !== moves[at - 1].value)
+  assert.equal(change!.period, `in force since ${formatInstrumentDate(last(moved).date)}`)
   assert.equal(view!.series[0].draw, 'steps')
   const federal = sent(`${NORTH}/study`, 'line=policy_rate'); federal.rate.name = 'Policy rate of the central bank: Federal Reserve'
-  assert.equal(readCountryStudy(federal, NORTH)!.line, 'Federal Reserve policy rate, middle of its target range')
+  // The band has the name alone, and the chapter the whole of it.
+  const { line: short, counts } = readCountryStudy(federal, NORTH)!
+  assert.deepEqual([short, counts], ['Federal Reserve policy rate', 'Federal Reserve policy rate, middle of its target range'])
 })
 
 test('a year without a figure stops the line and says so', () => {
@@ -188,15 +191,15 @@ test('two measures are of one year, the last that has both, with the five before
 })
 
 test('the address says which columns and measures, and anything else opens as the page does', () => {
-  assert.deepEqual(countriesAsked({}), { set: 'Economy', x: 'inflation', y: 'policy_rate' })
+  assert.deepEqual(countriesAsked({}), { set: 'Economy', x: 'government_debt', y: 'household_debt' })
   assert.deepEqual(countriesAsked({ columns: 'debt', x: 'growth', y: 'output' }), { set: 'Debt', x: 'growth', y: 'output' })
-  assert.deepEqual(countriesAsked({ columns: 'market', x: 'nope', y: ['growth', 'output'] }), { set: 'Economy', x: 'inflation', y: 'growth' })
+  assert.deepEqual(countriesAsked({ columns: 'market', x: 'nope', y: ['growth', 'output'] }), { set: 'Economy', x: 'government_debt', y: 'growth' })
   // One measure against itself says nothing.
-  assert.deepEqual(countriesAsked({ x: 'policy_rate' }), { set: 'Economy', x: 'policy_rate', y: 'inflation' })
-  assert.deepEqual(countriesAsked({ x: 'growth', y: 'growth' }), { set: 'Economy', x: 'growth', y: 'policy_rate' })
+  assert.deepEqual(countriesAsked({ x: 'household_debt' }), { set: 'Economy', x: 'household_debt', y: 'government_debt' })
+  assert.deepEqual(countriesAsked({ x: 'growth', y: 'growth' }), { set: 'Economy', x: 'growth', y: 'household_debt' })
   // Written, it keeps the countries compared, and leaves out what the page opens on.
   assert.equal(countriesHref(countriesAsked({})), '/countries')
-  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'policy_rate' }, 'with=qa-north,qa-south&columns=rates&x=services'), '/countries?with=qa-north,qa-south&columns=debt&x=growth')
+  assert.equal(countriesHref({ set: 'Debt', x: 'growth', y: 'household_debt' }, 'with=qa-north,qa-south&columns=rates&x=services'), '/countries?with=qa-north,qa-south&columns=debt&x=growth')
 })
 
 /* ---------- Asked ---------- */

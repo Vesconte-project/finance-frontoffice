@@ -60,7 +60,7 @@ export function TableBlock({ table, asked, page, waiting }: Omit<At, 'first'> & 
       {(view) => (view ? (
         <>
           <CountryTable view={view} set={set} onSet={(next) => ask({ set: next as RealSet })} waits={WAITS} busy={busy} />
-          <ul className={styles.counts} aria-label="How each is counted">{view.counts.map((said) => <li key={said}>{said}</li>)}</ul>
+          <ul className={styles.counts} aria-label="Ways of counting">{view.counts.map((said) => <li key={said}>{said}</li>)}</ul>
         </>
       ) : waiting)}
     </Answered>

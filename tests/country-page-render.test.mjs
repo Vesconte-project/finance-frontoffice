@@ -83,6 +83,7 @@ test('a country has its economy first, and what nobody answers waits in its plac
   assert.ok(waits.includes('Key readings') && waits.length >= 8, waits.join())
   for (const real of ['Output by sector', 'Connected to', 'Latest figures']) assert.ok(!waits.includes(real), real)
   assert.equal(content.mark, undefined)
+  assert.equal(content.identity.follows.param, 'figure', 'the band says the figure that is drawn')
   assert.match(text, /\$3\.37T? ?.*2025/)
   assert.match(text, /Inflation [-\d.]+% Nov 2026 · Change of consumer prices in 12 months/)
   assert.match(text, /Government debt [\d.]+% Q2 2026 · Share of output, at face value/)
@@ -115,6 +116,8 @@ test('a country without a figure says so, without a zero, and keeps its ties', a
   assert.deepEqual([content.identity.value, content.identity.change], [null, null])
   assert.ok(!/[$%]|\b0\b/.test(text), text)
   assert.match(text, /Currency QQI Money of the country/)
+  // Without either sector, their place waits.
+  assert.match(text, /Output by sector Being built/)
   // One that lacks only the figure asked for keeps the others beside it.
   const south = textOf((await country('qa-south', 'figure=government_debt')).html)
   assert.match(south, /Inflation [-\d.]+% Q3 2025/)
@@ -140,7 +143,7 @@ test('the other tabs of a country wait whole', async () => {
 test('all countries: the map waits, two measures and the table are real', async () => {
   const html = await all(), text = textOf(html)
   assert.deepEqual(waiting(html), ['Countries by market'])
-  assert.match(text, /Policy rate/)
+  assert.ok(html.includes('aria-label="Household debt and Government debt by country"'))
   assert.match(text, /Inflation, Nov 2026/)
   assert.match(text, /Qa South .*No source/)
   assert.match(text, /Q3 2025/)

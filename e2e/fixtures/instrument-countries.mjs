@@ -123,7 +123,7 @@ function values(query) {
       const point = held.findLast((item) => item.date <= date) ?? null
       return point && (rate || monthsFrom(point.date, date) < STANDS[often]) ? point : null
     })
-    return { instrument: `country:${slug}`, line: null, figure, unit: unitOf(figure), values: found.map((point) => point?.value ?? null), days: every && often === 'year' ? null : found.map((point) => point?.date ?? null), newest: { date: held.at(-1).date, value: held.at(-1).value }, ...meaning(land, figure) }
+    return { instrument: `country:${slug}`, line: null, figure, unit: unitOf(figure), values: found.map((point) => point?.value ?? null), days: every && often === 'year' ? null : found.map((point) => point?.date ?? null), newest: { date: held.at(-1).date, value: held.at(-1).value }, ...meaning(land, figure), ...(rate ? { every: 'day' } : {}) }
   }))
   return { instruments: lands.map((slug) => ({ id: `country:${slug}`, kind: 'country', name: COUNTRIES[slug].name })), every, dates, knownOn: null, rows, sources: sourcesOf(figures.filter((figure) => rows.some((row) => row.figure === figure))) }
 }
