@@ -315,6 +315,20 @@
   opacity: 0.45;
 }
 
+/* No room for its name among the others: it is written over them while its ball is read. */
+.node[data-unnamed]:not([data-state='on']) .ticker {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.node[data-unnamed][data-state='on'] {
+  z-index: 1;
+}
+
+.node[data-unnamed][data-state='on'] .ticker {
+  background: var(--bg);
+}
+
 .centreLabel {
   position: absolute;
   font-family: var(--font-mono);

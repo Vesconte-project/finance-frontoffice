@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, normalize } from 'node:path'
 import test from 'node:test'
 import ts from 'typescript'
-import { blocksOf, BEING_BUILT, COUNTRIES_BEING_BUILT, named, type BeingBuiltKind } from '../lib/instruments/being-built'
+import { blocksOf, BEING_BUILT, COUNTRIES_BEING_BUILT, INDEX_IN_POINTS, named, type BeingBuiltKind } from '../lib/instruments/being-built'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 import { KINDS_READ, WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 import { examplePages } from './fixtures/example-pages'
@@ -46,7 +46,7 @@ test('nothing outside the gallery reaches an invented figure', () => {
 })
 
 const KINDS = Object.keys(BEING_BUILT) as BeingBuiltKind[]
-const TABS = [...KINDS.flatMap((kind) => Object.entries(BEING_BUILT[kind]).map(([key, tab]) => ({ where: `${kind} ${key}`, tab }))), { where: 'countries', tab: COUNTRIES_BEING_BUILT }]
+const TABS = [...KINDS.flatMap((kind) => Object.entries(BEING_BUILT[kind]).map(([key, tab]) => ({ where: `${kind} ${key}`, tab }))), { where: 'countries', tab: COUNTRIES_BEING_BUILT }, { where: 'index in points', tab: INDEX_IN_POINTS }]
 
 test('every instrument without figures has the blocks of its kind, on tabs the kind has', () => {
   for (const { id, kind } of WITHOUT_FIGURES) assert.ok(Object.hasOwn(BEING_BUILT, kind), id)

@@ -1,0 +1,61 @@
+import 'server-only'
+import { cache } from 'react'
+import { getDisplayCurrencies } from '../display-currency-server'
+import type { Answer } from './answer'
+import { answered, ask, askAt, foundBy, inTime, notFound, unsupportedMoney, type Found } from './ask'
+import { listedInstrument } from './listed-funds'
+import { readCoinYears, readDailyMove, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
+import type { CoinYears, DailyMoves, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
+import { PERIODS } from './moving-reader'
+
+/** Reads what the pages of indexes, coins and company credit draw: one request for each answer, however many blocks use it. */
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+/** The money a coin is read in when the reader names none. */
+export const OWN_MONEY = 'USD'
+
+/** One of them, the reader's money, and the line of an index that is not the one people quote. */
+export type MarketAt = { id: string; kind: MarketKind; money: string; line?: string }
+
+/** Read in the reader's money, or in dollars when the backend does not count in it: what is read says which. */
+async function inMoney<T>(money: string, read: (money: string) => Promise<T>): Promise<T> {
+  try { return await read(money) } catch (error) { if (money !== OWN_MONEY && unsupportedMoney(error)) return read(OWN_MONEY); throw error }
+}
+/** Null for an id the backend does not know. */
+const known = async <T,>(read: Promise<T>): Promise<T | null> => { try { return await read } catch (error) { if (notFound(error)) return null; throw error } }
+const asking = (kind: MarketKind, money: string, more: string | undefined) => { const query = [...(kind === 'crypto' ? [`currency=${money}`] : []), ...(more ? [more] : [])].join('&'); return query ? `?${query}` : '' }
+
+const study = cache((id: string, kind: MarketKind, money: string, line: string | undefined): Promise<Answer<MarketStudy | null>> => answered(kind, () => known(inMoney(money, async (counted) =>
+  readMarketStudy(await ask(id, `study${asking(kind, counted, line && `line=${line}`)}`, `backend.${kind}.study`), id, { kind, money: counted })))))
+/** A block of a page that was found: the backend having none of it is a block that did not load. */
+const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> => { const came = await answer; return came.state === 'ready' && came.data === null ? { state: 'failed' } : came as Answer<T> }
+
+export const marketStudy = ({ id, kind, money, line }: MarketAt): Promise<Answer<MarketStudy>> => held(study(id, kind, kind === 'crypto' ? money : OWN_MONEY, line))
+/** Ready with null for one that has nothing around it. */
+export const marketRelated = ({ id, kind, money }: MarketAt): Promise<Answer<MarketRelated | null>> => answered(kind, () => inMoney(money, async (counted) =>
+  readMarketRelated(await ask(id, `related${asking(kind, counted, undefined)}`, `backend.${kind}.related`), id, { kind, money: counted })))
+/** Each row has its own last day, so the day asked for only has to be a late one. */
+export const worldMarkets = cache((): Promise<Answer<WorldMarkets>> => answered('index', async () =>
+  readWorldMarkets(await askAt(`/v1/instruments/values?kind=index&figures=${Object.keys(PERIODS).join(',')}&dates=${new Date().toISOString().slice(0, 10)}`, 'backend.index.values'))))
+/** The money a coin can be read in, as every page offers it. Null when the list does not come in time. */
+export const coinMoney = cache(async (): Promise<readonly string[] | null> => (await inTime(getDisplayCurrencies().catch(() => null)))?.currencies.map(({ code }) => code) ?? null)
+export const coinYears = cache((id: string, money: string): Promise<Answer<CoinYears>> => answered('crypto', () => inMoney(money, async (counted) =>
+  readCoinYears(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=price&every=year&currency=${counted}`, 'backend.crypto.values'), id, counted))))
+
+/** What a coin's usual day is read beside: the two largest coins, the shares of large US companies, and a currency. Each is there only when the search list has it. */
+const BESIDE = ['crypto:bitcoin', 'crypto:ethereum', 'index:sp-500', 'currency:euro']
+const moveOf = async (id: string) => readDailyMove(await ask(id, 'study', 'backend.crypto.beside'), id)
+/** The usual daily move of a coin and of a few other assets, all in dollars. One of the others that does not come is left out. */
+export const dailyMoves = cache((id: string): Promise<Answer<DailyMoves>> => answered('crypto', async () => {
+  const listed = await Promise.all(BESIDE.map(async (one) => (one !== id && await listedInstrument(one) ? [one] : [])))
+  const [own, ...others] = await Promise.all([moveOf(id), ...listed.flat().map((one) => moveOf(one).catch(() => null))]), rows = own ? [own, ...others.flatMap((one) => one ?? [])] : []
+  return { rows, sources: rows.flatMap(({ sources }) => sources) }
+}))
+
+export type FoundMarket = Found<MarketStudy>
+/** The instrument of an address, as its page opens, or null when the backend has no figure of it. */
+export const findMarket = cache(async (kind: MarketKind, slug: string): Promise<FoundMarket | null> => {
+  if (!SLUG.test(slug)) return null
+  const id = `${kind}:${slug}`, asked = study(id, kind, OWN_MONEY, undefined), found = await foundBy(id, asked, await inTime(asked))
+  return found?.study?.missing === 'no_source' ? null : found
+})

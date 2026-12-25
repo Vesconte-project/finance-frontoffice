@@ -77,11 +77,11 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
   },
   index: {
     overview: {
-      lead: study('Growth', 'What money in the index became, dividends included, over the years you choose.', 'Price against profit, dividends and size, each beside its usual range.'),
+      lead: study('Growth', 'How the index grew over the years you choose, and whether that counts dividends.', 'Price against profit, dividends and size, each beside its usual range.'),
       chapters: [
         chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from profit, from dividends and from the price paid for them.'),
         chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
-        chapter('beside', 'World markets', 260, 200, 'The index and the other large markets of the world, on one chart.'),
+        chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The results, meetings and reports that can move the index, by day.'),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
@@ -339,6 +339,12 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
   },
+}
+
+/** The page of an index in points that is no price of shares: it has no return, no members and no market around it. */
+export const INDEX_IN_POINTS: BuiltTab = {
+  lead: chapter('study', 'Level', 280, 200, 'The level of the index over the years you choose, with its change in points.'),
+  chapters: [chapter('levels', 'Days at each level', 200, 160, 'How many days the index stood at each level, and how many were lower than the last one.')],
 }
 
 /** The page of every country at once. */

@@ -24,7 +24,7 @@ const LISTED = 8
  *
  * Usage: `<Related label="Related countries" name="Portugal" line={lastYear} connections={countries} />`
  */
-export default function Related({ label, name, said = name, line, connections, note }: {
+export default function Related({ label, name, said = name, line, connections, counted: of, note }: {
   /** What is around the centre: "Related countries". */
   label: string
   /** The centre: "Portugal", "Oil". */
@@ -34,13 +34,15 @@ export default function Related({ label, name, said = name, line, connections, n
   /** Its own last 12 months, drawn faint behind the line of what is being read. */
   line?: Connection['mini']
   connections: readonly Connection[]
+  /** What the subject's own change counts: "without dividends". One of the others that counts something else says so. */
+  counted?: string
   /** What the wheel leaves out, and why. */
   note?: string
 }) {
   const groups = relatedGroups(connections)
   if (!groups.length) return null
   // "price, in euros": what every change of the list is counted in, where it is not the page's own money.
-  const counted = connections[0].change?.basis?.split(', ')[1]
+  const counted = of ?? connections[0].change?.basis?.split(', ')[1]
   const zones: Record<string, OrbitZone> = Object.fromEntries(groups.map(({ key }) => [key, { label: key, hue: hueOf(key) }]))
   const ties = groups.flatMap(({ key, items }) => items.map((item): OrbitCompany & { item: Connection } => ({
     // A code opens by its code, a word cut short by its whole name.
@@ -55,7 +57,7 @@ export default function Related({ label, name, said = name, line, connections, n
         aside={(
           <>
             <OrbitReading variant="aside" />
-            <ChapterCard title="Closest" meta={counted ? `12 months, ${counted}` : '12 months'}><Closest ties={ties.slice(0, LISTED)} /></ChapterCard>
+            <ChapterCard title="Closest" meta={counted ? `12 months, ${counted}` : '12 months'}><Closest ties={ties.slice(0, LISTED)} counted={of} /></ChapterCard>
           </>
         )}
       >
@@ -73,16 +75,16 @@ export default function Related({ label, name, said = name, line, connections, n
 }
 
 /** The strongest ties, with what each did in a year. Pointing at a row reads it on the orbit. */
-function Closest({ ties }: { ties: readonly (OrbitCompany & { item: Connection })[] }) {
+function Closest({ ties, counted }: { ties: readonly (OrbitCompany & { item: Connection })[]; counted?: string }) {
   const { zones, setActive } = useOrbitFocus()
   return (
     <ul className={styles.rows} onPointerLeave={() => setActive(null)}>
       {ties.map((tie) => {
-        const { change } = tie.item
+        const { change } = tie.item, other = counted && change?.basis && !change.basis.endsWith(counted) ? change.basis : null
         const row = (
           <>
             <i style={hueStyle(zones, tie.zoneId)} data-opposite={tie.opposite || undefined} aria-hidden="true" />
-            <span>{tie.item.name}</span>
+            <span>{tie.item.name}{other ? <small>{other}</small> : null}</span>
             {change ? <strong data-tone={changeTone(change.value, change.tone)}>{formatInstrumentChange(change)}</strong> : null}
           </>
         )

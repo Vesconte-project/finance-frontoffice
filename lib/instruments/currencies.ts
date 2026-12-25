@@ -24,9 +24,6 @@ export type CurrencyStudy = {
   sources: IndicatorSources
 }
 
-/** The periods a change is measured over, by the backend's name of each. */
-export const PERIODS = { change_1d: '1D', change_1w: '1W', change_1m: '1M', change_1y: '1Y', change_5y: '5Y' } as const
-
 /** What every other currency did, counted in this one. */
 export type CurrencyChanges = {
   missing: NoFigure | null

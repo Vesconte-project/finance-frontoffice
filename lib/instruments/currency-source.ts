@@ -2,9 +2,10 @@ import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
 import { answered, askAt, foundBy, inTime, reading, type Found } from './ask'
-import { PERIODS, type CurrencyChanges, type CurrencyRelated, type CurrencyStudy, type CurrencyUsers } from './currencies'
+import type { CurrencyChanges, CurrencyRelated, CurrencyStudy, CurrencyUsers } from './currencies'
 import { readCurrencyChanges, readCurrencyRelated, readCurrencyStudy, readCurrencyUsers } from './currency-reader'
 import { listedOfKind } from './listed-funds'
+import { PERIODS } from './moving-reader'
 
 /** Reads what the page of a currency draws: one request for each answer, however many blocks use it. */
 

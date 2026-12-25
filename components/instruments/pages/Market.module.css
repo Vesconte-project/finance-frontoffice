@@ -1,0 +1,78 @@
+/* While the line is read its place is as high as the chart and its readings, which stand under it until the page is wide. */
+.study {
+  --study-height: 42rem;
+}
+
+.study[data-bare] {
+  --study-height: 26rem;
+}
+
+@container research-chapter (width >= 32.5rem) {
+  .study[data-bare] {
+    --study-height: 35rem;
+  }
+}
+
+@container research-chapter (width >= 56rem) {
+  .study {
+    --study-height: 35rem;
+  }
+}
+
+.group {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: 1.75rem;
+}
+
+.group > h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* One width in both tables, so the periods of one stand under those of the other. */
+.group thead th:not(:first-child) {
+  width: 13%;
+}
+
+.market {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.625rem;
+  min-height: 44px;
+}
+
+.market strong {
+  font-weight: 650;
+}
+
+.market small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.stat strong {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}

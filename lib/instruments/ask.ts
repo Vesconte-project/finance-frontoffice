@@ -18,6 +18,8 @@ export const BAND_MS = 2_500
 export const later = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) })
 export const readPath = (id: string, end: string) => `/v1/instruments/${encodeURIComponent(id)}/${end}`
 export const notFound = (error: unknown) => error instanceof BackendDataError && error.status === 404
+/** The backend does not count in the money that was asked for. */
+export const unsupportedMoney = (error: unknown) => error instanceof BackendDataError && error.status === 422
 
 export const ask = (id: string, end: string, context: string): Promise<unknown> => askAt(readPath(id, end), context)
 

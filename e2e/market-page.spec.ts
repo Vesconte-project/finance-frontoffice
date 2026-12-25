@@ -1,0 +1,245 @@
+import { expect, test, type Page } from '@playwright/test'
+import { BEING_BUILT, blocksOf } from '../lib/instruments/being-built'
+import { levelOn } from './fixtures/instrument-markets.mjs'
+import { streamed } from './fixtures/streaming'
+
+/** The pages of indexes, coins and company credit on a backend's answers (e2e/fixtures/instrument-markets.mjs). */
+
+const band = (page: Page) => page.locator('[data-instrument-band]')
+const value = (page: Page) => band(page).locator('[data-instrument-value]')
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+const waiting = (page: Page) => page.locator('[data-being-built]')
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+async function open(page: Page, path: string) {
+  const response = await page.goto(path)
+  await streamed(page)
+  return response!
+}
+function troubles(page: Page) {
+  const seen: string[] = []
+  page.on('pageerror', (error) => seen.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') seen.push(`${message.text()} ${message.location().url}`) })
+  return seen
+}
+/** A tab nobody answers waits whole. */
+const whole = (kind: 'index' | 'crypto' | 'credit', tab: string) => blocksOf(BEING_BUILT[kind][tab]).length
+/** Each page with how many of its blocks wait. */
+const PAGES = [['/indices/qa-prices', 3], ['/indices/qa-paid?figure=price_only', 3], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 2], ['/crypto/qa-young', 2], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 3], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
+for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const seen = troubles(page)
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      const kept = window as unknown as { moved: number }
+      kept.moved = 0
+      new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+    })
+    for (const [path, waits] of PAGES) {
+      expect((await open(page, path)).status(), path).toBe(200)
+      await expect(waiting(page), path).toHaveCount(waits)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0)
+      await expect(band(page).locator('[data-being-built-badge]'), path).toHaveCount(0)
+      expect(await overflow(page), path).toBeLessThanOrEqual(0)
+      await page.waitForTimeout(300)
+      expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${path} moved`).toBeLessThan(0.05)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+test('the reader chooses whether an index counts dividends, and the band, the chapter and the address follow', async ({ page }) => {
+  await open(page, '/indices/qa-prices')
+  await expect(value(page)).toContainText(levelOn('index:qa-prices', 'level', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+  await expect(band(page)).toContainText('without dividends')
+  await expect(band(page).locator('time').first()).toHaveText('Dec 24, 2026')
+  await band(page).getByRole('button', { name: /Dividends/ }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'With dividends' }).click()
+  await expect(page).toHaveURL(/\/indices\/qa-prices\?figure=total_return$/)
+  await expect(value(page)).toContainText(levelOn('index:qa-prices', 'total_return', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+  await expect(band(page)).toContainText('with dividends')
+  await expect(chapter(page, 'study').getByText(/in 5 years, with dividends/)).toBeVisible()
+  await page.getByRole('link', { name: 'Members', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/indices\/qa-prices\/members\?figure=total_return$/)
+  await expect(value(page)).toContainText(levelOn('index:qa-prices', 'total_return', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+})
+
+test('the markets of the world are put in order each beside its own sort, and lead to their pages', async ({ page }) => {
+  await open(page, '/indices/qa-small')
+  const prices = page.getByRole('table', { name: 'World markets, without dividends' }), paid = page.getByRole('table', { name: 'World markets, with dividends' })
+  await expect(prices.getByRole('row')).toHaveCount(5)
+  await expect(paid.getByRole('row')).toHaveCount(4)
+  await expect(prices.getByRole('row').filter({ hasText: 'Qa Small' })).toContainText('to Dec 21, 2026')
+  const before = await prices.getByRole('rowheader').allTextContents()
+  await prices.getByRole('button', { name: '5Y' }).click()
+  await expect.poll(() => prices.getByRole('rowheader').allTextContents()).not.toEqual(before)
+  await paid.getByRole('link', { name: 'Qa Prices' }).click()
+  await expect(page).toHaveURL(/\/indices\/qa-prices\?figure=total_return$/)
+})
+
+test('an index in points has its level and its days, and no tab or block of an index of shares', async ({ page }) => {
+  await open(page, '/indices/qa-swings')
+  await expect(chapter(page, 'study').getByText(/(Up|Down) [\d.]+ pts in 5 years/)).toBeVisible()
+  await expect(chapter(page, 'levels').getByText(/of days lower/)).toHaveCount(4)
+  for (const id of ['related', 'beside', 'map']) await expect(chapter(page, id)).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
+})
+
+test('the same when its figures come after the band', async ({ page }) => {
+  await page.goto('/indices/qa-slow-swings', { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow Swings')
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Level', exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(chapter(page, 'levels')).toBeVisible()
+  for (const id of ['related', 'beside', 'map', 'due', 'moved']) await expect(chapter(page, id)).toBeHidden()
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Members', exact: true })).toHaveCount(0)
+  await expect(band(page)).toContainText('pts')
+})
+
+test('figures that come after the band are said in it when they come, with the choice', async ({ page }) => {
+  await page.goto('/indices/qa-slow', { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow')
+  await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Growth', exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(band(page)).toContainText('without dividends', { timeout: 15_000 })
+})
+
+for (const tab of ['', '/members']) test(`the line of the address is the one said and drawn when the figures come late, on ${tab || 'the overview'}`, async ({ page }) => {
+  await page.goto(`/indices/qa-slow${tab}?figure=total_return`, { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Slow')
+  await expect(value(page)).toContainText(levelOn('index:qa-prices', 'total_return', '2026-12-24')!.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), { timeout: 20_000 })
+  await expect(band(page)).toContainText('with dividends')
+  if (tab) return
+  await expect(band(page).getByRole('button', { name: 'Dividends: With dividends' })).toBeVisible()
+  await expect(chapter(page, 'study').getByText(/in 5 years, with dividends/)).toBeVisible()
+})
+
+test('no name on the wheel covers another, a ball or the edge, on any width, and one without room is written when it is read', async ({ page }) => {
+  for (const width of [1440, 390, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, '/indices/qa-crowd')
+    const wheel = chapter(page, 'related').locator('[data-relationship-orbit]')
+    await wheel.scrollIntoViewIfNeeded()
+    const balls = wheel.locator('a[aria-label], button[aria-label]').filter({ visible: true })
+    await expect(balls).toHaveCount(20)
+    // Its name, or word that it has none, once everything has come in.
+    await expect.poll(() => balls.evaluateAll((all) => {
+      const names = all.flatMap((ball) => { const name = ball.querySelector('span')!; return ball.hasAttribute('data-unnamed') ? [] : [{ ball, text: name.textContent, box: name.getBoundingClientRect() }] })
+      const covers = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+      return names.flatMap((one, index) => [
+        ...names.slice(index + 1).filter((two) => covers(one.box, two.box)).map((two) => `${one.text} covers ${two.text}`),
+        ...(one.box.left < 0 || one.box.right > window.innerWidth ? [`${one.text} runs over the edge`] : []),
+      ])
+    }), `${width}`).toEqual([])
+    if (width === 1440) continue
+    const quiet = wheel.locator('[data-unnamed]').filter({ visible: true }).first()
+    await expect(quiet.locator('span')).toHaveCSS('opacity', '0')
+    await quiet.focus()
+    await expect(quiet.locator('span')).toHaveCSS('opacity', '1')
+  }
+})
+
+test('a money no page offers is not chosen over dollars', async ({ page }) => {
+  await open(page, '/crypto/qa-bit?currency=XYZ')
+  await expect(value(page)).toContainText('$')
+  await expect(chapter(page, 'study').getByText('in 5 years, in US dollars')).toBeVisible()
+  await expect(band(page).getByRole('button', { name: /Currency/ })).not.toHaveAccessibleName(/XYZ/)
+})
+
+test("a coin follows the reader's currency, and its years and its orbit with it", async ({ page }) => {
+  await open(page, '/crypto/qa-bit?currency=EUR')
+  await expect(value(page)).toContainText('€')
+  await expect(band(page).locator('time').first()).toHaveText('Dec 23, 2026')
+  await expect(chapter(page, 'study').getByText(/in 5 years, in euros/)).toBeVisible()
+  await expect(chapter(page, 'entry').getByText('In euros')).toBeVisible()
+  await expect(chapter(page, 'related').getByText('12 months, in euros')).toBeVisible()
+  await expect(chapter(page, 'others').getByText('In US dollars, over 3 months')).toBeVisible()
+  // The wheel has coins and nothing else.
+  await expect(chapter(page, 'related').getByText('Qa Prices')).toHaveCount(0)
+})
+
+test('a money without a rate says so and leads to dollars, and one the backend does not count in leaves dollars', async ({ page }) => {
+  await open(page, '/crypto/qa-bit?currency=KRW')
+  await expect(chapter(page, 'study').getByText('No rate in South Korean won')).toBeVisible()
+  await chapter(page, 'study').getByRole('link', { name: 'See in dollars' }).click()
+  await expect(page).toHaveURL(/\/crypto\/qa-bit$/)
+  await open(page, '/crypto/qa-bit?currency=CZK')
+  await expect(chapter(page, 'study').getByText('in 5 years, in US dollars')).toBeVisible()
+})
+
+test('a coin without a year that ended has no return by year, and says why', async ({ page }) => {
+  await open(page, '/crypto/qa-fresh')
+  await expect(chapter(page, 'entry').getByText('Too new')).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toBeVisible()
+})
+
+test('company credit says how many of its months were lower, over the range the reader chooses', async ({ page }) => {
+  await open(page, '/credit/qa-bonds')
+  await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
+  const said = chapter(page, 'earned').getByText(/of months .* were lower than Nov 2026/)
+  await expect(said).toContainText('since 1973')
+  await chapter(page, 'earned').getByRole('radio', { name: '10Y', exact: true }).click()
+  await expect(said).toContainText('over 10 years')
+  await expect(chapter(page, 'related').locator('[data-being-built]').first()).toBeVisible()
+})
+
+test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {
+  for (const path of ['/indices/qa-limit', '/crypto/qa-limit-coin']) {
+    await open(page, path)
+    await expect(page.getByText(/More pages like this open in about 4 minutes/), path).toHaveCount(1)
+  }
+  for (const [slug, name] of [['qa-down', 'Qa Down'], ['qa-broken', 'Qa Broken'], ['qa-refused', 'Qa Refused']]) {
+    await open(page, `/indices/${slug}`)
+    await expect(page.getByRole('heading', { level: 1 }), slug).toHaveText(name)
+    await expect(chapter(page, 'study').getByRole('button', { name: 'Try again' }), slug).toBeVisible()
+  }
+  await open(page, '/indices/qa-partial')
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Growth', exact: true })).toBeVisible()
+  await expect(page.getByText('Related indexes didn’t load')).toBeVisible()
+})
+
+test('an answer that never comes is said not to have loaded, and the rest of the page stands', async ({ page }) => {
+  test.setTimeout(60_000)
+  for (const [path, name] of [['/indices/qa-stuck', 'Qa Stuck'], ['/credit/qa-stuck-bonds', 'Qa Stuck Bonds']]) {
+    await page.goto(path, { waitUntil: 'commit' })
+    await expect(chapter(page, 'study').getByText(`${name} didn’t load`).first()).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+  }
+})
+
+test('one the backend lists and has no figure of waits, and one nobody has is no page', async ({ page }) => {
+  for (const [path, name] of [['/indices/qa-new', 'Qa New'], ['/indices/sp-500', 'S&P 500'], ['/crypto/bitcoin', 'Bitcoin'], ['/credit/united-states', 'US corporate bonds']]) {
+    await open(page, path)
+    await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(name)
+    await expect(waiting(page).first(), path).toBeVisible()
+  }
+  for (const path of ['/indices/qa-nobody', '/crypto/qa-nobody', '/credit/qa-nobody']) expect((await page.goto(path))!.status(), path).toBe(404)
+})
+
+test('without JavaScript the page has its name, its figure and what waits', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage()
+  for (const [path, name] of [['/indices/qa-prices', 'Qa Prices'], ['/crypto/qa-bit', 'Qa Bit'], ['/credit/qa-bonds', 'Qa company bonds']]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(name)
+    await expect(value(page), path).toContainText(/\d/)
+    await expect(waiting(page).first(), path).toBeAttached()
+  }
+  await context.close()
+})
+
+test('the search finds one of each kind by its name, and does not say that it is being built', async ({ page }) => {
+  for (const [name, address] of [['Qa Prices', /\/indices\/qa-prices$/], ['Qa Ether', /\/crypto\/qa-ether$/], ['Qa company bonds', /\/credit\/qa-bonds$/]] as const) {
+    await open(page, '/countries')
+    await page.getByRole('combobox').first().fill(name)
+    const row = page.getByRole('option').filter({ hasText: name }).first()
+    await expect(row, name).not.toContainText('Being built')
+    await row.click()
+    await expect(page, name).toHaveURL(address)
+  }
+})
+
+test('nothing runs over the edge of the narrowest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  for (const path of ['/indices/qa-prices', '/indices/qa-swings', '/crypto/qa-young', '/credit/qa-bonds']) { await open(page, path); expect(await overflow(page), path).toBeLessThanOrEqual(0) }
+})
