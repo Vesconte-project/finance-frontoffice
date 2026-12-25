@@ -211,7 +211,7 @@ test('an answer that breaks the contract is refused whole', () => {
   const broken: [string, string, (answer: Json) => void][] = [
     ['another line', PRICES, (answer) => { answer.value.says = 'price' }], ['another instrument', PRICES, (answer) => { answer.instrument.id = PAID }], ['another kind', BIT, (answer) => { answer.instrument.kind = 'index' }],
     ['an index in money', PRICES, (answer) => { answer.unit = { kind: 'money', currency: 'USD' } }], ['a return of one in points', SWINGS, (answer) => { answer.ranges[0].changes[0].unit = 'percent' }], ['a coin in points', BIT, (answer) => { answer.change.unit = 'points' }],
-    ['a word on dividends nobody knows', PRICES, (answer) => { answer.basis = 'net' }], ['the day', PRICES, (answer) => { answer.value.date = '2026-12-23' }], ['a share of over a hundred', SWINGS, (answer) => { answer.levels[0].below = 101 }], ['a reason nobody knows', BIT, (answer) => { answer.missing = 'later' }],
+    ['a word on dividends nobody knows', PRICES, (answer) => { answer.basis = 'net' }], ['the day', PRICES, (answer) => { answer.value.date = '2026-12-23' }], ['a share of over a hundred', SWINGS, (answer) => { answer.levels[0].below = 101 }], ['dividends of a coin', BIT, (answer) => { answer.basis = 'without_dividends' }], ['a reason nobody knows', BIT, (answer) => { answer.missing = 'later' }],
   ]
   for (const [name, id, spoil] of broken) {
     const answer = sent(`${id}/study`)
@@ -219,6 +219,12 @@ test('an answer that breaks the contract is refused whole', () => {
     spoil(answer)
     assert.throws(() => read(id, answer), AnswerError, name)
   }
+})
+
+test('rates that cannot be read now are a block that did not load, not a money without a rate', () => {
+  const answer = sent(`${BIT}/study`, 'currency=JPY')
+  answer.missing = 'fx_rates_unavailable'
+  assert.throws(() => read(BIT, answer, 'JPY'), /exchange rates/)
 })
 
 test('a price of a fraction of a cent keeps digits that count', () => {

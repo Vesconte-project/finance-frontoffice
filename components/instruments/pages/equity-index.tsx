@@ -24,7 +24,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     overview: ({ name, page, study: answer }): { real: RealBlocks; foot: React.ReactNode } => {
       const here = { name, page, first: answer }
       if (study && !study.shares) return {
-        real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
+        real: { study: { whole: () => <StudyChapter name={name} page={page} label="Level" study={answer} range="5Y" bare /> }, levels: { blocks: { 'Days at each level': () => <LevelsBlock {...here} study={answer} /> } } },
         foot: <SourceLines answers={[answer]} />,
       }
       const world = worldMarkets(), related = marketRelated(at)

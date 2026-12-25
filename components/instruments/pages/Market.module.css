@@ -3,6 +3,16 @@
   --study-height: 42rem;
 }
 
+.study[data-bare] {
+  --study-height: 26rem;
+}
+
+@container research-chapter (width >= 32.5rem) {
+  .study[data-bare] {
+    --study-height: 35rem;
+  }
+}
+
 @container research-chapter (width >= 56rem) {
   .study {
     --study-height: 35rem;

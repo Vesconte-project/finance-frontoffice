@@ -35,8 +35,8 @@ type Study = Promise<Answer<MarketStudy>>
 const MOVE = { kind: 'percent', decimals: 2 } as const
 
 /** The first chapter: the line of one, with its readings. `money` is the reader's, for a coin. */
-export function StudyChapter({ name, page, label, study, range, money, waiting }: Omit<At, 'first'> & { label: string; study: Study; range: string; money?: string; waiting?: ReactNode }) {
-  const around = (inside: ReactNode) => <ResearchChapter id="study" label={label}><div className={styles.study}>{inside}</div></ResearchChapter>
+export function StudyChapter({ name, page, label, study, range, money, waiting, bare }: Omit<At, 'first'> & { label: string; /** Known to have no readings, so its place is only the chart's. */ bare?: boolean; study: Study; range: string; money?: string; waiting?: ReactNode }) {
+  const around = (inside: ReactNode) => <ResearchChapter id="study" label={label}><div className={styles.study} data-bare={bare || undefined}>{inside}</div></ResearchChapter>
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight="var(--study-height)" around={around}>
       {({ chapter, shares, missing }) => (chapter
@@ -94,7 +94,7 @@ export function WorldBlock({ name, page, first, id, world }: At & { id: string; 
 export function LevelsBlock({ name, page, first, study }: At & { study: Study }) {
   const title = 'Days at each level'
   return (
-    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="20rem">
+    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="23rem">
       {({ levels }) => (
         <InstrumentPanel>
           {levels ? <DensityStrips ariaLabel={title} unit={levels.unit} value={levels.value} valueLabel={formatInstrumentDate(levels.date)} rows={levels.rows} /> : <MissingValue variant="label" subject={title} reason="Not published" />}
@@ -117,7 +117,7 @@ function Late(props: At & { study: Study }) {
 export function MonthsBlock({ name, page, first, study }: At & { study: Study }) {
   const title = 'Months by extra yield'
   return (
-    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
+    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="33rem">
       {({ levels }) => (levels ? <Months title={title} levels={levels} /> : <InstrumentPanel title={title}><MissingValue variant="label" subject={title} reason="Not published" /></InstrumentPanel>)}
     </Answered>
   )
