@@ -5,7 +5,7 @@ import type { EntryExitCell } from './charts-time'
 import { day, each, flag, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
-import { gradeOf, type CoinYears, type DailyMove, type Deliveries, type Dividends, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
+import { gradeOf, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit } from './view'
@@ -182,15 +182,20 @@ export function readCoinYears(payload: unknown, id: string, money: string): Coin
   return { grid: cells.some(({ value }) => value !== null) ? { from: years[1], to, ...(whole ? {} : { lastDate: last }), cells } : null, money, missing: null, sources: sourcesIn(raw.sources, { price: 'Returns by holding period' }) }
 }
 
-const FIVE_YEARS = 5
-/** From the `/study` of an asset of any kind, or null for one without it. */
-export function readDailyMove(payload: unknown, id: string): DailyMove | null {
-  const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument'), one = each(object)(raw.measures, 'measures').find(({ key }) => key === 'usual_day')
-  if (head.id !== id) refuse('instrument.id')
-  if (!one) return null
-  const points = each((item, where) => { const point = object(item, where); return { date: day(point.date, `${where}.date`), value: number(point.value, `${where}.value`) } })(one.points, 'usual_day.points'), last = points.at(-1) ?? refuse('usual_day.points')
-  const then = `${Number(last.date.slice(0, 4)) - FIVE_YEARS}${last.date.slice(4)}`
-  return { key: id, name: words(head.name, 'instrument.name'), now: last.value, before: points.filter(({ date }) => date <= then).at(-1)?.value ?? null, date: last.date, sources: sourcesIn(raw.sources, { usual_day: 'Usual daily move' }) }
+/** The usual day of several assets of any kind, `id` first, on two days five years apart. Nothing when that one has none; another without it is left out. */
+export function readDailyMoves(payload: unknown, id: string): DailyMoves {
+  const raw = object(payload, 'answer'), names = each((item, where) => { const one = object(item, where); return [words(one.id, `${where}.id`), words(one.name, `${where}.name`)] as const })(raw.instruments, 'instruments')
+  if (names[0]?.[0] !== id || each(day)(raw.dates, 'dates').length !== 2) refuse('instruments')
+  const held = new Map(each((item, where): readonly [string, readonly (number | null)[]][] => {
+    const one = object(item, where), values = each(orNull(number))(one.values, `${where}.values`)
+    oneOf('usual_day')(one.figure, `${where}.figure`)
+    oneOf('percent')(object(one.unit, `${where}.unit`).kind, `${where}.unit.kind`)
+    if (values.length !== 2) refuse(`${where}.values`)
+    // Of an index, the line its page opens on.
+    return (maybe(words)(one.line, `${where}.line`) ?? 'level') === 'level' ? [[words(one.instrument, `${where}.instrument`), values]] : []
+  })(raw.rows, 'rows').flat())
+  const rows = names.flatMap(([key, name]): DailyMove[] => { const [now, before] = held.get(key) ?? []; return typeof now === 'number' ? [{ key, name, now, before: before ?? null }] : [] })
+  return rows[0]?.key === id ? { rows, sources: sourcesIn(raw.sources ?? [], { usual_day: 'Usual daily move' }) } : { rows: [], sources: [] }
 }
 
 /* ---------- /related ---------- */

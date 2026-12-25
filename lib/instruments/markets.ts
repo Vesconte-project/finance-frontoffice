@@ -4,6 +4,7 @@ import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
 import type { CurveLine, CurveTerm, EntryExitData } from './charts-time'
 import type { IndicatorSources } from './indicator'
+import type { Links } from './links'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
 
@@ -76,6 +77,52 @@ export type Deliveries = {
   sources: IndicatorSources
 }
 
+/** The change of a commodity's price in each quarter, beside what shares and bonds returned in the same one. */
+export type QuartersBeside = {
+  /** Which price it is, as its publisher calls it. */
+  title: string
+  /** What marks a quarter: "US inflation above 4%". Null where no inflation is known. */
+  high: string | null
+  beside: readonly {
+    key: 'shares' | 'bonds'
+    /** The fund that stands for them. */
+    name: string
+    /** `high` is null where inflation was not published: neither above nor below. */
+    quarters: readonly { quarter: InstrumentDate; own: number; other: number; high: boolean | null }[]
+    /** How many quarters have no inflation. */
+    unknown: number
+  }[]
+  sources: IndicatorSources
+}
+/** The currencies that moved with a commodity by month, each in US dollars, beyond what chance finds among so many. A link, never a cause. */
+export type LinkedCurrencies = {
+  title: string
+  windows: readonly { key: '5Y' | '10Y'; to: InstrumentDate; /** How many were measured to find them. */ compared: number; currencies: readonly { id: string; name: string; href: string; tie: number }[] }[]
+  sources: IndicatorSources
+}
+export type CommodityBeside = { quarters: QuartersBeside | null; currencies: LinkedCurrencies | null }
+
+/** A fund with `share` percent of a coin in it, over the same years as the others beside it. */
+export type CoinMix = {
+  share: number
+  /** Percent a year. */
+  yearly: number
+  /** The deepest fall, in percent: 0 for one that never fell. */
+  worst: number
+  /** The longest it stood under a high it had reached. `over` is false for one that still does. */
+  below: { weeks: number; over: boolean } | null
+  /** Part of its ups and downs that came from the coin, in percent. */
+  swings: number | null
+}
+/** `year`: the first whole year. The first mix is the fund alone. */
+export type CoinMixes = { fund: string; money: string; to: InstrumentDate; starts: readonly { year: number; from: InstrumentDate; mixes: readonly CoinMix[] }[] }
+/** Why there is none. Only `few_years` is about the coin: the others are figures that we lack. */
+export type NoMixes = 'few_years' | 'price_gap' | 'fund' | 'no_rate'
+export type CoinPortfolio = { money: string; sources: IndicatorSources } & ({ mixes: CoinMixes; why: null } | { mixes: null; why: NoMixes })
+/** What a coin moved with. */
+export type CoinLinks = { found: Links | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }
+export type CoinBeside = { links: CoinLinks; portfolio: CoinPortfolio }
+
 export type WorldRow = { key: string; id: string; name: string; href: string; /** By period. Null where it is not that old. */ changes: Readonly<Record<string, number | null>>; /** Its last day, where that is not the table's. */ date?: InstrumentDate }
 /** Every index of shares, those that count dividends apart from those that do not: a row is only beside its own sort. */
 export type WorldMarkets = { date: InstrumentDate; periods: readonly string[]; groups: readonly { basis: Dividends; rows: readonly WorldRow[] }[]; sources: IndicatorSources }
@@ -86,7 +133,7 @@ export type MarketRelated = { /** Those that move most with it, for or against. 
 export type CoinYears = { grid: EntryExitData | null; money: string; missing: 'no_rate' | null; sources: IndicatorSources }
 
 /** The usual daily move of an asset over 3 months, now and five years before. */
-export type DailyMove = { key: string; name: string; now: number; before: number | null; date: InstrumentDate; sources: IndicatorSources }
+export type DailyMove = { key: string; name: string; now: number; before: number | null }
 export type DailyMoves = { rows: readonly DailyMove[]; sources: IndicatorSources }
 
 /** What every block of these pages is given beside its own answer. */

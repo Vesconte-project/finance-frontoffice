@@ -2,10 +2,11 @@ import 'server-only'
 import { cache } from 'react'
 import { getDisplayCurrencies } from '../display-currency-server'
 import type { Answer } from './answer'
+import { readCoinBeside, readCommodityBeside } from './beside-reader'
 import { answered, ask, askAt, foundBy, inTime, notFound, unsupportedMoney, type Found } from './ask'
 import { listedInstrument } from './listed-funds'
-import { readCoinYears, readDailyMove, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
-import type { CoinYears, DailyMoves, Deliveries, MarketKind, MarketRelated, MarketStudy, WorldMarkets } from './markets'
+import { readCoinYears, readDailyMoves, readDeliveries, readMarketRelated, readMarketStudy, readWorldMarkets } from './market-reader'
+import type { CoinBeside, CoinLinks, CoinPortfolio, CoinYears, CommodityBeside, DailyMoves, Deliveries, LinkedCurrencies, MarketKind, MarketRelated, MarketStudy, QuartersBeside, WorldMarkets } from './markets'
 import { PERIODS } from './moving-reader'
 
 /** Reads what the pages of indexes, coins, commodities and company credit draw: one request for each answer, however many blocks use it. */
@@ -51,14 +52,23 @@ export const deliveries = cache((id: string, line: string, money: string): Promi
   return readDeliveries(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=curve&dates=${dates}${counted === OWN_MONEY ? '' : `&currency=${counted}`}`, 'backend.commodity.values'), id, { line, money: counted })
 })))
 
+/** One of the parts of an answer that a commodity's or a coin's blocks share. Ready with null where the backend has none of it. */
+const partOf = async <T, K extends keyof T>(answer: Promise<Answer<T | null>>, part: K): Promise<Answer<T[K] | null>> => { const came = await answer; return came.state === 'ready' ? { state: 'ready', data: came.data && came.data[part] } : came }
+const commodityBeside = cache((id: string): Promise<Answer<CommodityBeside | null>> => answered('commodity', () => known((async () => readCommodityBeside(await ask(id, 'exposure', 'backend.commodity.exposure'), id))())))
+export const quartersBeside = (id: string): Promise<Answer<QuartersBeside | null>> => partOf(commodityBeside(id), 'quarters')
+export const linkedCurrencies = (id: string): Promise<Answer<LinkedCurrencies | null>> => partOf(commodityBeside(id), 'currencies')
+const coinBeside = cache((id: string, money: string): Promise<Answer<CoinBeside | null>> => answered('crypto', () => known(inMoney(money, async (counted) =>
+  readCoinBeside(await ask(id, `exposure${asking('crypto', counted, undefined)}`, 'backend.crypto.exposure'), id, counted)))))
+export const coinLinks = (id: string, money: string): Promise<Answer<CoinLinks | null>> => partOf(coinBeside(id, money), 'links')
+export const coinPortfolio = (id: string, money: string): Promise<Answer<CoinPortfolio | null>> => partOf(coinBeside(id, money), 'portfolio')
+
 /** What a coin's usual day is read beside: the two largest coins, the shares of large US companies, and a currency. Each is there only when the search list has it. */
 const BESIDE = ['crypto:bitcoin', 'crypto:ethereum', 'index:sp-500', 'currency:euro']
-const moveOf = async (id: string) => readDailyMove(await ask(id, 'study', 'backend.crypto.beside'), id)
-/** The usual daily move of a coin and of a few other assets, all in dollars. One of the others that does not come is left out. */
+/** The usual daily move of a coin and of a few other assets, all in dollars, now and five years ago: one answer for them all. */
 export const dailyMoves = cache((id: string): Promise<Answer<DailyMoves>> => answered('crypto', async () => {
-  const listed = await Promise.all(BESIDE.map(async (one) => (one !== id && await listedInstrument(one) ? [one] : [])))
-  const [own, ...others] = await Promise.all([moveOf(id), ...listed.flat().map((one) => moveOf(one).catch(() => null))]), rows = own ? [own, ...others.flatMap((one) => one ?? [])] : []
-  return { rows, sources: rows.flatMap(({ sources }) => sources) }
+  const listed = await Promise.all(BESIDE.map(async (one) => (one !== id && await listedInstrument(one) ? [one] : []))), now = new Date(), then = new Date(now)
+  then.setUTCFullYear(now.getUTCFullYear() - 5)
+  return readDailyMoves(await askAt(`/v1/instruments/values?instrument=${[id, ...listed.flat()].map(encodeURIComponent).join(',')}&figures=usual_day&dates=${[now, then].map((date) => date.toISOString().slice(0, 10)).join(',')}`, 'backend.crypto.beside'), id)
 }))
 
 export type FoundMarket = Found<MarketStudy>

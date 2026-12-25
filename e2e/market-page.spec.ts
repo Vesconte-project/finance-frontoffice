@@ -24,7 +24,7 @@ function troubles(page: Page) {
 /** A tab nobody answers waits whole. */
 const whole = (kind: 'index' | 'crypto' | 'credit', tab: string) => blocksOf(BEING_BUILT[kind][tab]).length
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/indices/qa-prices', 3], ['/indices/qa-paid?figure=price_only', 3], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 2], ['/crypto/qa-young', 2], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 3], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
+const PAGES = [['/indices/qa-prices', 3], ['/indices/qa-paid?figure=price_only', 3], ['/indices/qa-prices/members', whole('index', 'members')], ['/indices/qa-swings', 0], ['/crypto/qa-bit?currency=EUR', 0], ['/crypto/qa-young', 0], ['/crypto/qa-ether', 0], ['/crypto/qa-fresh', 0], ['/crypto/qa-bit/funds-companies', whole('crypto', 'funds-companies')], ['/credit/qa-bonds', 3], ['/credit/qa-bonds/refinancing', whole('credit', 'refinancing')]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -159,6 +159,38 @@ test("a coin follows the reader's currency, and its years and its orbit with it"
   await expect(chapter(page, 'related').getByText('Qa Prices')).toHaveCount(0)
 })
 
+test('the reader chooses the year a fund with a part of the coin starts, and opens what the coin moved with', async ({ page }) => {
+  await open(page, '/crypto/qa-bit')
+  const slice = chapter(page, 'slice'), others = chapter(page, 'others')
+  await expect(slice.getByText(/in US dollars, Dec 30, 2020 to/)).toBeVisible()
+  await slice.getByLabel('Start').selectOption('2023')
+  await expect(slice.getByText(/in US dollars, Dec 30, 2022 to/)).toBeVisible()
+  await expect(slice.getByText(/not a forecast and not advice/)).toBeVisible()
+  await others.getByRole('button', { name: /Large US companies/ }).click()
+  await expect(page.getByText(/^Between .* with about 95% confidence$/)).toBeVisible()
+})
+
+test('a coin without a portfolio says why, and a slow or failed calculation leaves the rest of the page', async ({ page }) => {
+  for (const [slug, words] of [['qa-young', /Qa Young does not have three whole calendar years/], ['qa-ether', /We are missing some recent prices/], ['qa-no-fund', /We are missing prices of the world shares fund/], ['qa-no-rates', /We do not have enough exchange rates/]] as const) {
+    await open(page, `/crypto/${slug}`)
+    await expect(chapter(page, 'slice').getByText(words), slug).toBeVisible()
+    await expect(chapter(page, 'slice').getByText('Too new'), slug).toHaveCount(slug === 'qa-young' ? 1 : 0)
+  }
+  await open(page, '/crypto/qa-no-ties')
+  await expect(page.getByText('Portfolio with Qa No Ties didn’t load')).toBeVisible()
+  await expect(page.getByText('Correlation didn’t load')).toBeVisible()
+  await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toBeVisible()
+  await expect(chapter(page, 'others').getByText('In US dollars, over 3 months')).toBeVisible()
+  await expect(chapter(page, 'entry').getByRole('combobox')).toBeVisible()
+  await page.goto('/crypto/qa-late-ties', { waitUntil: 'commit' })
+  // While it is waited for, its room is kept and the price is there.
+  await expect.poll(() => page.evaluate(() => {
+    const at = (id: string, what: string) => document.querySelector(`[data-research-chapter="${id}"] ${what}`)
+    return Boolean(at('study', '[role="slider"][aria-label="Price"]')) && (at('slice', '[aria-busy="true"]')?.getBoundingClientRect().height ?? 0) > 200
+  }).catch(() => false), { intervals: [50] }).toBe(true)
+  await expect(chapter(page, 'slice').getByText(/not a forecast and not advice/)).toBeVisible({ timeout: 10_000 })
+})
+
 test('a money without a rate says so and leads to dollars, and one the backend does not count in leaves dollars', async ({ page }) => {
   await open(page, '/crypto/qa-bit?currency=KRW')
   await expect(chapter(page, 'study').getByText('No rate in South Korean won')).toBeVisible()
@@ -217,13 +249,13 @@ test('one the backend lists and has no figure of waits, and one nobody has is no
   for (const path of ['/indices/qa-nobody', '/crypto/qa-nobody', '/credit/qa-nobody']) expect((await page.goto(path))!.status(), path).toBe(404)
 })
 
-test('without JavaScript the page has its name, its figure and what waits', async ({ browser }) => {
+test('without JavaScript the page has its name, its figure and what waits, or what is calculated in its place', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage()
   for (const [path, name] of [['/indices/qa-prices', 'Qa Prices'], ['/crypto/qa-bit', 'Qa Bit'], ['/credit/qa-bonds', 'Qa company bonds']]) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 }), path).toHaveText(name)
     await expect(value(page), path).toContainText(/\d/)
-    await expect(waiting(page).first(), path).toBeAttached()
+    await expect(path.startsWith('/crypto') ? page.getByText(/not a forecast and not advice/) : waiting(page).first(), path).toBeAttached()
   }
   await context.close()
 })

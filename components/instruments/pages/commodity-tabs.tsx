@@ -1,15 +1,18 @@
 'use client'
 
 import CurveChart from '@/components/charts/CurveChart'
+import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
+import SwitchPanel from '@/components/instruments/SwitchPanel'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ReactNode } from 'react'
+import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import type { BlockAt, Deliveries, StudyAnswer } from '@/lib/instruments/markets'
+import type { BlockAt, Deliveries, LinkedCurrencies, QuartersBeside, StudyAnswer } from '@/lib/instruments/markets'
 
 const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
 /** How far the price of a commodity moved over each period. No percent is made from or to a price of zero or less, so a period can have none.
@@ -43,6 +46,54 @@ export function DeliveriesChapter({ name, page, first, deliveries, waiting }: Bl
           {missing ? <MissingValue variant="label" subject={title} reason="No rate" /> : <CurveChart ariaLabel={`${name}, price by delivery month`} axisLabel="Delivery month" unit={unit} terms={terms} minorKeys={terms.flatMap(({ key }) => (key.endsWith('-01') ? [] : [key]))} lines={lines} missing="No price" broken />}
         </InstrumentPanel>
       )))}
+    </Answered>
+  )
+}
+
+const PERCENT = { kind: 'percent' } as const, LINK = { kind: 'index', decimals: 2 } as const
+const BESIDE = { shares: 'Shares', bonds: 'Bonds' } as const
+
+/** Each quarter as a dot: what shares or bonds returned, and how far the price moved. That two fell together says nothing of why. */
+export function QuartersBlock({ name, page, first, quarters, waiting }: BlockAt & { quarters: Promise<Answer<QuartersBeside | null>>; waiting: ReactNode }) {
+  const title = `${name} and other assets`
+  return (
+    <Answered answer={quarters} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="32rem">
+      {(data) => (data ? (
+        <SwitchPanel
+          meta={`One dot for each quarter. ${data.title}`}
+          choices={[{ key: 'other', label: 'Compare', options: data.beside.map(({ key }) => ({ key, label: BESIDE[key] })) }]}
+          views={Object.fromEntries(data.beside.map(({ key, name: fund, quarters: held, unknown }) => [key, (
+            <ScatterPath
+              key={key} ariaLabel={`${name} and ${key}, by quarter`} itemName="Quarter"
+              items={held.map(({ quarter, own, other, high }) => ({ key: quarter, name: formatInstrumentDate(quarter), x: other, y: own, filled: high === true }))}
+              x={{ label: `${fund}, return`, unit: PERCENT, signed: true }} y={{ label: `${name}, price change`, unit: PERCENT, signed: true }}
+              {...(data.high ? { filledLabel: data.high, plainLabel: unknown ? 'Not above, or not known' : 'Other quarters' } : {})}
+            />
+          )]))}
+        />
+      ) : waiting)}
+    </Answered>
+  )
+}
+
+const YEARS = { '5Y': '5 years', '10Y': '10 years' } as const
+/** The currencies that moved with the price beyond what chance finds among so many, or that there is none. Neither is said to move the other. */
+export function CurrenciesBlock({ name, page, currencies, waiting }: Omit<BlockAt, 'first'> & { currencies: Promise<Answer<LinkedCurrencies | null>>; waiting: ReactNode }) {
+  const title = 'Linked currencies'
+  return (
+    <Answered answer={currencies} name={title} ticker={name} page={page} limit="instrument" minHeight="22rem">
+      {(data) => (data ? (
+        <SwitchPanel
+          metas={Object.fromEntries(data.windows.map(({ key, to, compared }) => [key, `${compared} currencies compared, each in US dollars, by month, to ${formatInstrumentDate(to)}. ${data.title}`]))}
+          choices={[{ key: 'years', label: 'Period', defaultValue: data.windows[data.windows.length - 1].key, options: data.windows.map(({ key }) => ({ key, label: YEARS[key] })) }]}
+          views={Object.fromEntries(data.windows.map(({ key, compared, currencies: held }) => [key, held.length ? (
+            <div key={key} className={styles.said}>
+              <p>{held.length} of the {compared} moved with the price in these {YEARS[key]}, more than chance explains. 1 is always together, −1 always opposite.</p>
+              <RankedBars ariaLabel={`Correlation of currencies with ${name}`} unit={LINK} signed="neutral" max={1} rows={held.map(({ id, name: label, href, tie }) => ({ key: id, name: label, href, value: tie }))} />
+            </div>
+          ) : <p key={key} className={styles.none}>No currency was clearly linked to the price in these {YEARS[key]}. We compared {compared}.</p>]))}
+        />
+      ) : waiting)}
     </Answered>
   )
 }

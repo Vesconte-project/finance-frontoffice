@@ -76,3 +76,48 @@
   font-weight: 500;
   letter-spacing: -0.02em;
 }
+
+/* What a figure says, over it or in its place. */
+.said {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.said > p,
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+/* Small charts of the same few things, one question each. */
+.questions {
+  display: grid;
+  gap: 1.5rem 2.5rem;
+  min-width: 0;
+}
+
+.questions > section {
+  min-width: 0;
+}
+
+.questions h3 {
+  margin: 0 0 0.25rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.questions p {
+  margin: 0.5rem 0 0;
+  color: var(--text-small);
+  font-size: 0.8125rem;
+}
+
+@container research-chapter (width >= 40rem) {
+  .questions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
