@@ -7,9 +7,10 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
 
-/* The pages of indexes, coins and company credit, drawn as the site draws them: which blocks are real, which wait, and what a choice changes. */
+/* The pages of indexes, coins, commodities and company credit, drawn as the site draws them: which blocks are real, which wait, and what a choice changes. */
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
@@ -23,7 +24,8 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), dailyMoves: answer('moves') },
+  '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
+  '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), dailyMoves: answer('moves'), deliveries: answer('deliveries') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -49,9 +51,12 @@ function load(file) {
 }
 
 const read = load('lib/instruments/market-reader.ts')
-const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
-const sent = (path, query = '') => structuredClone(instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query)).body)
+const positions = load('lib/instruments/positions-reader.ts')
+const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
+const sent = (path, query = '') => structuredClone((instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+/** The positions the stub backend has of an instrument, or that it has none. */
+const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 for (const kept of [FAILED, LIMIT]) kept.then = () => kept
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
@@ -61,9 +66,11 @@ const between = (text, from, to) => text.slice(text.indexOf(from), to ? text.ind
 const studyOf = (id, kind, query, money = 'USD') => read.readMarketStudy(sent(`${id}/study`, query), id, { kind, money })
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
-  const id = `${kind}:${slug}`, coin = kind === 'crypto', asked = (money) => (coin ? `currency=${money}` : '')
+  const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
-    study: ({ money, line }) => { const value = ready(studyOf(id, kind, line ? `line=${line}` : asked(money), money)); return { ...value, then: (next) => { const came = next(value.settled); return { ...settled(came), then: undefined } } } },
+    positions: held,
+    deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
+    study: ({ money, line }) => { const value = ready(studyOf(id, kind, [line && `line=${line}`, asked(money)].filter(Boolean).join('&'), money)); return { ...value, then: (next) => { const came = next(value.settled); return { ...settled(came), then: undefined } } } },
     related: ({ money }) => ready(read.readMarketRelated(sent(`${id}/related`, asked(money)), id, { kind, money })),
     world: () => ready(read.readWorldMarkets(sent('values', 'kind=index&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25'))),
     years: (_, money) => ready(read.readCoinYears(sent('values', `instrument=${id}&figures=price&every=year&currency=${money}`), id, money)),
@@ -78,7 +85,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
 
 test('an index of shares has its growth, the markets of the world and its orbit, and the blocks nobody answers wait in their places', async () => {
   const { html, content } = await draw('index', 'qa-prices'), text = textOf(html)
-  assert.deepEqual(headings(html), ['Growth', 'Return breakdown', 'Members by size', 'World markets', 'Events, next four weeks', 'Related indexes'])
+  assert.deepEqual(headings(html), ['Growth', 'Return breakdown', 'Members by size', 'World markets', 'Events, next four weeks', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related indexes'])
   assert.deepEqual(waiting(html), ['-', '-', '-'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'members'])
   assert.match(text, /in 5 years, without dividends/)
@@ -101,7 +108,7 @@ test('the markets of the world are two tables, and none holds an index of the ot
 test('the reader chooses whether dividends count, and the chapter says which it is', async () => {
   const { content } = await draw('index', 'qa-prices'), [choice] = content.choices.overview
   assert.deepEqual([choice.param, choice.label, choice.options.length], ['figure', 'Dividends', 2])
-  assert.equal(content.identity.follows, choice)
+  assert.deepEqual([content.identity.follows.length, content.identity.follows[0]], [1, choice])
   const chapter = async (at) => between(textOf((await draw('index', 'qa-prices', { at })).html), 'Growth', 'Return breakdown')
   assert.match(await chapter('figure=total_return'), /in 5 years, with dividends/)
   assert.doesNotMatch(await chapter('figure=total_return'), /without dividends/)
@@ -140,7 +147,7 @@ test('the orbit says what each change counts, and marks the one that counts some
 
 test('a coin is read in the reader’s money, with its years, its usual move and its orbit', async () => {
   const { html, content } = await draw('crypto', 'qa-bit', { at: 'currency=EUR' }), text = textOf(html)
-  assert.deepEqual(headings(html), ['Price', 'Portfolio with Qa Bit', 'Returns by holding period', 'Return per year', 'Qa Bit and other assets', 'Correlation', 'Usual daily move', 'Related coins'].filter((title) => headings(html).includes(title)))
+  assert.deepEqual(headings(html), ['Price', 'Portfolio with Qa Bit', 'Returns by holding period', 'Return per year', 'Qa Bit and other assets', 'Correlation', 'Usual daily move', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related coins'].filter((title) => headings(html).includes(title)))
   for (const title of ['Price', 'Returns by holding period', 'Qa Bit and other assets', 'Related coins']) assert.ok(headings(html).includes(title), title)
   assert.deepEqual(waiting(html), ['-', 'Correlation'])
   assert.match(text, /in 5 years, in euros/)
@@ -182,4 +189,78 @@ test('each block fails, or reaches a limit, by itself', async () => {
   assert.match(text, /in 5 years, without dividends/)
   const limit = textOf((await draw('crypto', 'qa-bit', { study: LIMIT, related: LIMIT, years: LIMIT, moves: LIMIT })).html)
   assert.equal(limit.split('in about 4 minutes').length, 2, 'a limit is said once')
+})
+
+test('a commodity has its price, its change by period, its months of delivery and who holds them, and the rest waits', async () => {
+  const { html, content } = await draw('commodity', 'qa-oil'), text = textOf(html), changes = between(text, 'Change by period', 'Price by delivery month')
+  assert.deepEqual(headings(html), ['Price', 'Change by period', 'Price by delivery month', 'Deepest falls', 'Qa oil and other assets', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related companies'])
+  assert.match(text, /in 5 years, nearest contract, in US dollars a barrel/)
+  for (const period of ['1 week', '1 month', '6 months', '1 year', '5 years', '10 years', 'Since 2000']) assert.ok(changes.includes(period), period)
+  assert.match(changes, /Qa light oil \(QAX\), front futures contract, daily close, to Dec 24, 2026/)
+  assert.doesNotMatch(text, /\breturns?\b.*Deepest falls/i)
+  assert.deepEqual([content.identity.line, content.identity.change.basis], ['US dollars a barrel', 'nearest contract'])
+  assert.deepEqual([...content.choices.overview].map(({ param }) => param), ['currency', 'grade'])
+  assert.match(text, /Source: Yahoo Finance\./)
+  assert.match(text, /Source: Qa Futures Commission/)
+  assert.ok(!text.includes('?'), 'no title is a question')
+})
+
+test('the months of delivery are the prices of one day, with their holes counted, and never a forecast or a change', async () => {
+  const months = between(textOf((await draw('commodity', 'qa-oil')).html), 'Price by delivery month', 'Deepest falls')
+  assert.match(months, /Paid on one day, in US dollars a barrel\. Not a forecast/)
+  assert.match(months, /2 months without a price that day/)
+  assert.match(months, /Latest close/)
+  assert.match(months, /A year before/)
+  assert.doesNotMatch(months, /%|rise|gain|return|expected/i)
+  const corn = between(textOf((await draw('commodity', 'qa-corn')).html), 'Price by delivery month', 'Deepest falls')
+  assert.match(corn, /No prices kept from a year before/)
+  assert.match(corn, /in US cents a bushel/)
+})
+
+test('contracts not read yet wait in their place, and a commodity without futures has no such blocks and no other money', async () => {
+  const gold = await draw('commodity', 'qa-gold'), coal = await draw('commodity', 'qa-coal')
+  assert.ok(waiting(gold.html).includes('-') && headings(gold.html).includes('Price by delivery month'))
+  assert.equal(waiting(gold.html).length, waiting((await draw('commodity', 'qa-oil')).html).length + 1)
+  for (const title of ['Price by delivery month', 'Futures positions']) assert.ok(!textOf(coal.html).includes(title), title)
+  assert.match(textOf(coal.html), /average of the month, in US dollars a metric ton/)
+  assert.equal(coal.content.choices, undefined)
+  assert.equal(coal.content.identity.value.date, '2026-11')
+})
+
+test('the grade and the money a reader chooses are of every block of a commodity', async () => {
+  const text = textOf((await draw('commodity', 'qa-oil', { at: 'currency=EUR&grade=front_brent' })).html)
+  assert.match(text, /in 5 years, nearest contract, in euros a barrel/)
+  assert.match(between(text, 'Change by period'), /Qa sea oil \(QAX\)/)
+  assert.match(between(text, 'Price by delivery month'), /Paid on one day, in euros a barrel/)
+  const late = await draw('commodity', 'qa-oil', { late: true, at: 'grade=monthly_brent' })
+  assert.match(textOf(late.html), /average of the month, in US dollars a barrel/)
+  assert.deepEqual([...late.content.later.settled.overview].map(({ param }) => param), ['currency', 'grade'])
+  assert.match(textOf((await draw('commodity', 'qa-corn', { at: 'currency=JPY' })).html), /No rate in Japanese yen/)
+})
+
+test('a period that starts from a price below zero says so and has no percent', async () => {
+  const answer = studyOf('commodity:qa-oil', 'commodity', ''), ranges = answer.chapter.view.ranges.map((range) => (range.key === '5Y' ? { ...range, changes: [] } : range))
+  const { html } = await draw('commodity', 'qa-oil', { study: ready({ ...answer, chapter: { ...answer.chapter, view: { ...answer.chapter.view, ranges } } }) })
+  assert.match(between(textOf(html), 'Change by period', 'Price by delivery month'), /5 years ?[^%]*Price below zero/)
+})
+
+test('positions say who, on which days, what long means, and colour no side', async () => {
+  const chapter = async (kind, slug, more) => { const { html } = await draw(kind, slug, more); return html.slice(html.indexOf('data-research-chapter="positions"')).split('data-research-chapter="', 2)[0] || html.slice(html.indexOf('data-research-chapter="positions"'), html.indexOf('data-research-chapter="', html.indexOf('data-research-chapter="positions"') + 40)) }
+  const oil = await chapter('commodity', 'qa-oil'), text = textOf(oil)
+  assert.match(text, /Long gains when the price rises, short when it falls\./)
+  assert.match(text, /1,800,000 open\. Counted Dec 21, 2026, public Dec 23, 2026/)
+  assert.match(text, /Usual range, 20 years/)
+  for (const said of ['Producers and users', 'Hedge funds', '+24.5%', '801,000', '360,000', '566,100 toward long', 'The highest in 20 years']) assert.ok(text.includes(said), said)
+  assert.doesNotMatch(oil, /data-tone="(up|down)"/)
+  assert.doesNotMatch(textOf(await chapter('commodity', 'qa-corn')), /public/)
+  assert.match(textOf(await chapter('index', 'qa-prices')), /Long gains when the index rises/)
+  const young = textOf(await chapter('crypto', 'qa-bit'))
+  assert.doesNotMatch(young, /Usual range|Higher than/)
+})
+
+test('positions and months of delivery fail, or reach a limit, by themselves', async () => {
+  const text = textOf((await draw('commodity', 'qa-oil', { positions: FAILED, deliveries: FAILED })).html)
+  for (const title of ['Futures positions', 'Price by delivery month']) assert.match(text, new RegExp(`${title} didn.t load`))
+  assert.match(text, /in 5 years, nearest contract/)
+  assert.equal(textOf((await draw('commodity', 'qa-oil', { study: LIMIT, positions: LIMIT, deliveries: LIMIT })).html).split('in about 4 minutes').length, 2)
 })

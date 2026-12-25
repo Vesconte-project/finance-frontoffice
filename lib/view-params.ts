@@ -77,6 +77,9 @@ export const viewDefault = (choice: PageView): string => choice.param === 'curre
 const isDay = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.startsWith(text) === true
 
 const CODE = /^[A-Z]{3}$/
+/** What an address chooses of several page-wide choices, in one word: the band and the tab say with it that they speak of the same figures. */
+export const viewOption = (choices: PageViews, from: (param: ViewParam) => string | null | undefined): string => choices.map((choice) => viewValue(choice, from(choice.param))).join(' ')
+
 /** What the reader chose: an option, or the code of a currency the page takes. An address that names no option of this choice reads as the default. */
 export function viewValue(choice: PageView, raw: string | readonly string[] | null | undefined): string {
   const asked = typeof raw === 'string' ? raw : raw?.[0]

@@ -1,3 +1,50 @@
-import { beingBuiltSource } from '@/components/instruments/BeingBuiltPage'
+import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
+import SourceLines from '@/components/instruments/SourceLines'
+import { PositionsChapter } from '@/components/instruments/market/Positions'
+import { marketPage } from '@/components/instruments/pages/market'
+import { DeliveriesChapter, PeriodsBlock, StudyChapter } from '@/components/instruments/pages/market-tabs'
+import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { deliveries, findMarket, marketStudy, OWN_MONEY } from '@/lib/instruments/market-source'
+import { pricesChoice, type MarketLine } from '@/lib/instruments/markets'
+import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
+import { longWords } from '@/lib/instruments/positions'
+import { positionsOf } from '@/lib/instruments/positions-source'
+import type { PageViews } from '@/lib/view-params'
 
-export default beingBuiltSource('commodity')
+const nearest = ({ basis }: MarketLine) => basis === 'nearest contract'
+const MONEY = { param: 'currency', own: OWN_MONEY, note: 'Daily price' } as const
+/** The average of a month stays in its own money, so one that has nothing else takes no other. */
+function choicesOf(lines: readonly MarketLine[]): PageViews {
+  const prices = pricesChoice(lines)
+  return [...(lines.some(nearest) ? [MONEY] : []), ...(prices ? [prices] : [])]
+}
+
+/** A commodity, by its nearest contract in the reader's money or by the average of each month. Neither is ever a return. */
+async function find(slug: string): Promise<InstrumentContent | null> {
+  const found = await findMarket('commodity', slug)
+  if (!found) return findBeingBuilt('commodity', slug)
+  const { id, study } = found, late = !study, first = marketStudy({ id, kind: 'commodity', money: OWN_MONEY })
+  // One that has only the average of each month has no futures to ask about.
+  const traded = !study || study.lines.some(nearest)
+  const page = marketPage('commodity', slug, found, {
+    choices: study ? choicesOf(study.lines) : [MONEY], unlisted: late ? ['grade'] : [],
+    read: ({ currency = OWN_MONEY, grade }) => marketStudy({ id, kind: 'commodity', money: currency, line: grade }),
+    tabs: BEING_BUILT.commodity,
+    overview: ({ name, asked: { currency: money = OWN_MONEY, grade = 'front' }, page, study: answer }) => {
+      const at = { name, page, first: answer }, ahead = traded ? deliveries(id, grade, money) : null, held = traded ? positionsOf(id) : null
+      return {
+        real: {
+          study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" study={answer} range="5Y" money={money} waiting={waiting} /> },
+          returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} study={answer} /> } },
+          deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
+          positions: { whole: () => held && <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },
+        },
+        foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), ...(held ? [held] : [])]} />,
+      }
+    },
+  })
+  return late ? { ...page, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines) : [] })) } : page
+}
+
+const source: InstrumentSource = { kind: 'commodity', find }
+export default source

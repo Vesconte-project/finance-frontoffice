@@ -2,12 +2,16 @@ import { Suspense } from 'react'
 import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
 import { Said } from '@/components/instruments/OfferedChoices'
 import SourceLines from '@/components/instruments/SourceLines'
+import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { ChangesBlock, LevelsBlock, RateChapter, RelatedChapter, UsersChapter } from '@/components/instruments/pages/currency-tabs'
 import { FUNDAMENTALS_MEASURES as MEASURES } from '@/components/stocks/fundamentals/measures'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { currencyChanges, currencyRelated, currencyStudy, currencyUsers, findCurrency, OWN_MONEY } from '@/lib/instruments/currency-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
+import { oneOfMoney } from '@/lib/instruments/money-words'
+import { longWords } from '@/lib/instruments/positions'
+import { positionsOf } from '@/lib/instruments/positions-source'
 import { viewValue, withViewParam, type CurrencyView } from '@/lib/view-params'
 
 /** Every figure is the backend's, in the reader's money. A block it has nothing for says «Being built», in its place. */
@@ -24,7 +28,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const said = (money: string, answer: ReturnType<typeof currencyStudy>) => <Suspense><Said option={money} study={answer} /></Suspense>
   const tabs: Record<string, (view: TabView) => { real?: RealBlocks; foot: React.ReactNode }> = {
     overview: (view) => {
-      const { money, at: here, answer } = from('overview', view), at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money })
+      const { money, at: here, answer } = from('overview', view), at = { ...here, first: answer }, changes = currencyChanges(code), related = currencyRelated({ id, code, money }), held = positionsOf(id)
       return {
         real: {
           study: { whole: (waiting) => <RateChapter {...here} study={answer} waiting={waiting} /> },
@@ -32,9 +36,10 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             'Change by currency': () => <ChangesBlock {...at} changes={changes} code={code} />,
             'Days at each rate': () => <LevelsBlock {...at} study={answer} />,
           } },
+          positions: { whole: () => <PositionsChapter {...here} first={answer} long={longWords('currency', id, code ? oneOfMoney(code) : name)} positions={held} /> },
           related: { whole: () => <RelatedChapter {...at} code={code} related={related} /> },
         },
-        foot: <><UsersChapter {...at} users={currencyUsers(id)} />{said(money, answer)}<SourceLines answers={[answer, changes, related]} /></>,
+        foot: <><UsersChapter {...at} users={currencyUsers(id)} />{said(money, answer)}<SourceLines answers={[answer, changes, held, related]} /></>,
       }
     },
     rates: (view) => { const { money, answer } = from('rates', view); return { foot: said(money, answer) } },

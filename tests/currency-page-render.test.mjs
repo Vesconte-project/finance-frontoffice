@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } from '../e2e/fixtures/instrument-currencies.mjs'
 
 /* The pages of currencies, drawn as the site draws them: which blocks are real, which wait, and what the reader's money changes. */
@@ -23,6 +24,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -49,9 +51,12 @@ function load(file) {
 }
 
 const read = load('lib/instruments/currency-reader.ts'), { currencyCode } = load('lib/instruments/currency-code.ts')
+const positions = load('lib/instruments/positions-reader.ts')
 const page = load('components/instruments/pages/currency.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentCurrenciesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
+/** The positions the stub backend has of an instrument, or that it has none. */
+const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
@@ -60,6 +65,7 @@ const codes = new Map(instrumentCurrenciesRows().map((row) => [row.id, currencyC
 async function currency(slug, at = '', more = {}, tab = 'overview') {
   const id = `currency:${slug}`, code = codes.get(id), study = (money) => read.readCurrencyStudy(sent(`/v1/instruments/${id}/study?currency=${money}`), id, { code, money })
   Object.assign(answers, {
+    positions: held,
     study: ({ money }) => ready(study(money)),
     changes: (own) => ready(read.readCurrencyChanges(sent(`/v1/instruments/values?kind=currency&currency=${own}&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25`))),
     related: ({ money }) => ready(read.readCurrencyRelated(sent(`/v1/instruments/${id}/related?currency=${money}`), id, { money, codes })),
@@ -77,7 +83,7 @@ const WAITS = ['Qa mark and shares', '-']
 test('a currency has its rate, the others in it, its days at each rate and its orbit, and only what nobody answers waits', async () => {
   const { html, content } = await currency('qa-mark'), text = textOf(html)
   assert.deepEqual(waiting(html), WAITS)
-  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Fund return by currency', 'Related currencies', 'Countries that use it'])
+  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Fund return by currency', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'rates'])
   assert.equal(content.identity.value.lead, '1 EUR =')
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))

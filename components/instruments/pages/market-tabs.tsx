@@ -2,6 +2,7 @@
 
 import { Suspense, use, useState, type ReactNode } from 'react'
 import Link from 'next/link'
+import CurveChart from '@/components/charts/CurveChart'
 import DensityStrips from '@/components/charts/DensityStrips'
 import DotRows from '@/components/charts/DotRows'
 import EntryExitGrid from '@/components/charts/EntryExitGrid'
@@ -10,6 +11,7 @@ import Answered from '@/components/instruments/Answered'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import RankedBars from '@/components/instruments/RankedBars'
 import Related from '@/components/instruments/Related'
 import SortTable, { type SortColumn } from '@/components/instruments/SortTable'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
@@ -18,12 +20,12 @@ import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import type { CoinYears, DailyMoves, MarketRelated, MarketStudy, WorldMarkets, WorldRow } from '@/lib/instruments/markets'
+import type { CoinYears, DailyMoves, Deliveries, MarketRelated, MarketStudy, WorldMarkets, WorldRow } from '@/lib/instruments/markets'
 import { moneyWords } from '@/lib/instruments/money-words'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Market.module.css'
 
-/** The blocks of indexes, coins and company credit that have figures, one for each place of `being-built.ts`. Each waits for its own answer. */
+/** The blocks of indexes, coins, commodities and company credit that have figures, one for each place of `being-built.ts`. Each waits for its own answer. */
 type At = {
   name: string
   /** The address the reader is at. */
@@ -34,7 +36,7 @@ type At = {
 type Study = Promise<Answer<MarketStudy>>
 const MOVE = { kind: 'percent', decimals: 2 } as const
 
-/** The first chapter: the line of one, with its readings. `money` is the reader's, for a coin. */
+/** The first chapter: the line of one, with its readings. `money` is the reader's, for a coin and a commodity. */
 export function StudyChapter({ name, page, label, study, range, money, waiting, bare }: Omit<At, 'first'> & { label: string; /** Known to have no readings, so its place is only the chart's. */ bare?: boolean; study: Study; range: string; money?: string; waiting?: ReactNode }) {
   const around = (inside: ReactNode) => <ResearchChapter id="study" label={label}><div className={styles.study} data-bare={bare || undefined}>{inside}</div></ResearchChapter>
   return (
@@ -44,10 +46,45 @@ export function StudyChapter({ name, page, label, study, range, money, waiting, 
         : around(
           <InstrumentPanel minHeight="20rem">
             {missing === 'no_rate' && money
-              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="coin_in_dollars">{copy.primary}</Link>} />
+              ? <StatePrompt id="currency.rate.none" params={{ name: moneyWords(money) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'currency', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="price_in_dollars">{copy.primary}</Link>} />
               : <MissingValue variant="label" subject={label} reason="Not published" />}
           </InstrumentPanel>,
         ))}
+    </Answered>
+  )
+}
+
+const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
+/** How far the price of a commodity moved over each period. No percent is made from or to a price of zero or less, so a period can have none. */
+export function PeriodsBlock({ name, page, first, study }: At & { study: Study }) {
+  const title = 'Change by period'
+  return (
+    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="21rem">
+      {({ chapter, title: of, value }) => (
+        <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined}>
+          {chapter ? <RankedBars
+            ariaLabel="Change of the price by period" unit={{ kind: 'percent' }} signed="price"
+            rows={chapter.view.ranges.map(({ key, from, changes: [change] }) => ({ key, name: SPAN[key] ?? `Since ${from.slice(0, 4)}`, value: change?.value ?? null, missing: 'Price below zero' }))}
+          /> : <MissingValue variant="label" subject={title} reason="No rate" />}
+        </InstrumentPanel>
+      )}
+    </Answered>
+  )
+}
+
+/**
+ * What is paid on one day for each month of delivery. It is no forecast and no gain, so no change is made between two of them.
+ * A commodity without contracts by month has no such chapter; for one whose contracts are not read yet, `waiting` stands in it.
+ */
+export function DeliveriesChapter({ name, page, first, deliveries, waiting }: At & { deliveries: Promise<Answer<Deliveries>>; waiting: ReactNode }) {
+  const title = 'Price by delivery month', around = (inside: ReactNode) => <ResearchChapter id="deliveries" label={title}>{inside}</ResearchChapter>
+  return (
+    <Answered answer={deliveries} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="29rem" around={around}>
+      {({ missing, terms, lines, unit, counted, without }) => (missing === 'no_source' ? null : around(missing === 'not_yet' ? waiting : (
+        <InstrumentPanel meta={counted ? `Paid on one day, ${counted}. Not a forecast` : undefined} note={[...(without ? [`${without} ${without === 1 ? 'month' : 'months'} without a price that day`] : []), ...(lines.length === 1 ? ['No prices kept from a year before'] : [])].join('. ') || undefined}>
+          {missing ? <MissingValue variant="label" subject={title} reason="No rate" /> : <CurveChart ariaLabel={`${name}, price by delivery month`} axisLabel="Delivery month" unit={unit} terms={terms} lines={lines} missing="No price" broken />}
+        </InstrumentPanel>
+      )))}
     </Answered>
   )
 }

@@ -60,6 +60,8 @@ const group = (id: string, title: string | undefined, panels: readonly BuiltPane
 const aside = (title: string, says: string): BuiltPanel => panel(title, 130, 130, says)
 /** The first chapter of an overview, with its readings beside the chart. */
 const study = (title: string, says: string, readings: string): BuiltChapter => ({ ...chapter('study', title, 280, 200, says), aside: aside('Key readings', readings) })
+/** Who holds which side of its futures: one block, whatever the kind. */
+const positions = (what: string): BuiltChapter => chapter('positions', 'Futures positions', 240, 200, `Who is long and who is short in US futures on ${what}, each beside its usual range.`)
 /** The last one, with the closest of them in a list. */
 const related = (title: string, says: string, closest: string): BuiltChapter => ({ ...chapter('related', title, 260, 160, says), aside: aside('Closest', closest) })
 
@@ -83,6 +85,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The results, meetings and reports that can move the index, by day.'),
+        positions('the index'),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
     },
@@ -147,6 +150,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('{name} and shares', 150, 170, 'How stock markets did in months when the currency rose and when it fell.'),
         ], 'first-over'),
         chapter('your-return', 'Fund return by currency', 270, 220, 'One fund’s return for a reader in this currency and in another, year by year.'),
+        positions('the currency'),
         related('Related currencies', 'Other currencies, nearer when they move more like this one.', 'The currencies that move most like this one, with the change of each.'),
       ],
     },
@@ -163,8 +167,10 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Price', 'The price over the years you choose, with the events that moved it.', 'Stocks, demand and the price after inflation, each beside its usual range.'),
       chapters: [
         chapter('returns', 'Change by period', 150, 130, 'How far the price rose or fell in each year, as traded and after inflation.'),
+        chapter('deliveries', 'Price by delivery month', 220, 180, 'What is paid today for delivery in each month ahead, beside the same a year ago.'),
         chapter('falls', 'Deepest falls', 280, 220, 'The largest drops from a peak, how long each lasted and how long recovery took.'),
         chapter('when-others-fall', '{name} and other assets', 270, 160, 'How the price did in the months when shares and bonds fell.'),
+        positions('the commodity'),
         related('Related companies', 'Companies whose shares move with the price, nearer when the tie is stronger.', 'The companies that move most with the price, with the return of each.'),
       ],
     },
@@ -213,6 +219,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('Correlation', 200, 140, 'How closely the coin has moved with shares, gold and the dollar.'),
           panel('Usual daily move', 200, 150, 'How far the coin moves on a usual day, beside other assets.'),
         ], 'first-wide'),
+        positions('the coin'),
         related('Related coins', 'Other coins, nearer when they move more like this one.', 'The coins that move most like this one, with the return of each.'),
       ],
     },
@@ -278,6 +285,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
           panel('10-year yield, daily change', 180, 130, 'How far the yield moved each day of the month.'),
           panel('Events', 180, 130, 'The reports, decisions and auctions of the month, with the move of each day.'),
         ], 'first-wide'),
+        positions('the bonds'),
         related('Related government bonds', 'Other countries’ bonds, nearer when their yields move more like these.', 'The bonds that move most like these, with the change of each.'),
       ],
     },

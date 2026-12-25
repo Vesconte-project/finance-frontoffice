@@ -8,7 +8,7 @@ import { useViewParams } from '@/hooks/useViewValue'
 import { changeTone, formatInstrumentChange, formatInstrumentDate, formatInstrumentRange, formatInstrumentValue } from '@/lib/instruments/format'
 import { identityView } from '@/lib/instruments/identity-view'
 import type { InstrumentChange, InstrumentIdentity } from '@/lib/instruments/view'
-import { viewDefault, viewValue } from '@/lib/view-params'
+import { viewOption, type PageViews } from '@/lib/view-params'
 import { cn } from '@/lib/utils'
 import styles from './InstrumentBand.module.css'
 
@@ -25,8 +25,8 @@ const Room = ({ className, like, usual }: { className?: string; like: number | n
 
 /** What the tab says of the option in the address. Until it does, only the default's figures are known. */
 function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; follows: NonNullable<InstrumentIdentity['follows']>; draw: (said: Said) => ReactNode }) {
-  const params = useViewParams(), option = follows === 'tab' ? null : viewValue(follows, params?.get(follows.param)), said = useTabSaid()
-  return draw(said && said.option === option ? said : follows === 'tab' || option === viewDefault(follows) ? known(identity) : { value: null, change: null, awaited: true })
+  const params = useViewParams(), said = useTabSaid(), views = follows === 'tab' ? null : [follows].flat() as PageViews, option = views && viewOption(views, (param) => params?.get(param))
+  return draw(said && said.option === option ? said : !views || option === viewOption(views, () => null) ? known(identity) : { value: null, change: null, awaited: true })
 }
 
 /** The default's figures, or word that they are on their way. */

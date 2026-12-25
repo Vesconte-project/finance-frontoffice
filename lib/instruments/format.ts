@@ -27,6 +27,7 @@ const rateDigits = (value: number) => (value > 0 ? Math.max(4, 3 - Math.floor(Ma
 function magnitude(value: number, unit: InstrumentUnit, short: boolean): string {
   switch (unit.kind) {
     case 'money': {
+      if (unit.cents) return `${decimals(value, unit.decimals ?? 2)}¢`
       if (short && value >= 10_000) return compact(value, unit.currency)
       if (unit.decimals === undefined) return grouped(formatMoney(value, unit.currency))
       const normalized = normalizeMoneyValue(value, unit.currency)
@@ -81,7 +82,7 @@ export function formatAxisValue(value: number, unit: InstrumentUnit): string {
     default: {
       const text = formatInstrumentValue(value, unit, true)
       // The decimals of a low price, down to the last one that counts.
-      return unit.kind === 'money' && unit.decimals ? text.replace(/(\.\d*?)0+(?=\D*$)/, '$1').replace(/\.(?=\D*$)/, '') : text.replace(/\.00(?=\D*$)/, '')
+      return unit.kind === 'money' && (unit.decimals || unit.cents) ? text.replace(/(\.\d*?)0+(?=\D*$)/, '$1').replace(/\.(?=\D*$)/, '') : text.replace(/\.00(?=\D*$)/, '')
     }
   }
 }

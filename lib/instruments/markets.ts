@@ -1,17 +1,19 @@
 import type { ViewChoice } from '../view-params'
 import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
-import type { EntryExitData } from './charts-time'
+import type { CurveLine, CurveTerm, EntryExitData } from './charts-time'
 import type { IndicatorSources } from './indicator'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit } from './view'
 
-/** What the pages of indexes, coins and company credit are drawn from, once `market-reader.ts` has read the backend's answers. */
+/** What the pages of indexes, coins, commodities and company credit are drawn from, once `market-reader.ts` has read the backend's answers. */
 
-export type MarketKind = 'index' | 'crypto' | 'credit'
+export type MarketKind = 'index' | 'crypto' | 'commodity' | 'credit'
 /** Whether an index of shares counts the dividends of its companies. Its level is points either way. */
 export type Dividends = 'with dividends' | 'without dividends'
-export type MarketLine = { key: string; basis: Dividends | null }
+/** What the price of a commodity is of. Nobody who holds a contract earns its change, so neither is ever a return. */
+export type PriceOf = 'nearest contract' | 'average of the month'
+export type MarketLine = { key: string; basis: Dividends | PriceOf | null }
 
 export type MarketStudy = {
   name: string
@@ -23,7 +25,9 @@ export type MarketStudy = {
   money: string | null
   /** An index of shares. One in points of anything else has no return, no dividends and no market around it. */
   shares: boolean
-  basis: Dividends | null
+  basis: Dividends | PriceOf | null
+  /** What a commodity's price is of, as its publisher names it: the grade, the exchange. */
+  title: string | null
   /** Its lines, the one people quote first. */
   lines: readonly MarketLine[]
   value: InstrumentIdentity['value']
@@ -36,8 +40,39 @@ export type MarketStudy = {
 
 /** "Dividends": which line of an index the page is about, for one that has both. */
 export function dividendsChoice(lines: readonly MarketLine[]): ViewChoice | null {
-  const options = lines.flatMap(({ key, basis }) => (basis ? [{ value: key, label: basis === 'with dividends' ? 'With dividends' : 'Without dividends' }] : []))
+  const options = lines.flatMap(({ key, basis }) => (basis === 'with dividends' || basis === 'without dividends' ? [{ value: key, label: basis === 'with dividends' ? 'With dividends' : 'Without dividends' }] : []))
   return options.length > 1 ? { param: 'figure', label: 'Dividends', options } : null
+}
+
+/** What people call the grades of one commodity: the one after the word of its line, and the one its first line is of. */
+const GRADES: Readonly<Record<string, readonly [grade: string, first: string]>> = { brent: ['Brent', 'WTI'], europe: ['Europe', 'US'], hard_red: ['Hard red', 'Soft red'], robusta: ['Robusta', 'Arabica'] }
+/** The grade of a line: `brent` of `monthly_brent`, nothing of the first. */
+export const gradeOf = (line: string): string => line.split('_').slice(1).join('_')
+const spoken = (grade: string) => GRADES[grade]?.[0] ?? `${grade.charAt(0).toUpperCase()}${grade.slice(1).replace(/_/g, ' ')}`
+
+/** "Price": which grade of a commodity the page is about, and whether by its nearest contract or by month. */
+export function pricesChoice(lines: readonly MarketLine[]): ViewChoice | null {
+  const others = [...new Set(lines.map(({ key }) => gradeOf(key)).filter(Boolean))], first = others.length ? GRADES[others[0]]?.[1] ?? 'Main grade' : null
+  const options = lines.map(({ key, basis }) => {
+    const grade = gradeOf(key) ? spoken(gradeOf(key)) : first, monthly = basis === 'average of the month'
+    return { value: key, label: grade ? `${grade}${monthly ? ', monthly average' : ''}` : monthly ? 'Monthly average' : 'Nearest contract' }
+  })
+  return options.length > 1 ? { param: 'grade', label: 'Price', options } : null
+}
+
+/** What is paid on one day for a commodity handed over in each month ahead, beside the same a year before. */
+export type Deliveries = {
+  /** `not_yet`: its contracts are followed, and the first day they were read is ahead. `no_source`: it has none. */
+  missing: 'not_yet' | 'no_source' | 'no_rate' | null
+  terms: readonly CurveTerm[]
+  /** The latest day, then a year before it where that is known. */
+  lines: readonly CurveLine[]
+  /** How many of the months had no price that day. */
+  without: number
+  unit: InstrumentUnit
+  /** "in US cents a bushel". */
+  counted: string
+  sources: IndicatorSources
 }
 
 export type WorldRow = { key: string; id: string; name: string; href: string; /** By period. Null where it is not that old. */ changes: Readonly<Record<string, number | null>>; /** Its last day, where that is not the table's. */ date?: InstrumentDate }

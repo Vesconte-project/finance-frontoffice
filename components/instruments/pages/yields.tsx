@@ -3,11 +3,14 @@ import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/ins
 import { Said } from '@/components/instruments/OfferedChoices'
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
+import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { BreakEvenBlock, ChangesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter } from '@/components/instruments/pages/yield-tabs'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
 import { maturityOf } from '@/lib/instruments/rates'
+import { longWords } from '@/lib/instruments/positions'
+import { positionsOf } from '@/lib/instruments/positions-source'
 import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
@@ -27,7 +30,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const said = (line: string, answer: ReturnType<typeof yieldStudy>) => <Suspense><Said option={line} study={answer} /></Suspense>
   const tabs: Record<string, (view: TabView) => { real?: RealBlocks; foot: React.ReactNode }> = {
     overview: (view) => {
-      const { line, at: here, answer } = from('overview', view), at = { ...here, first: answer }, now = curveNow(id)
+      const { line, at: here, answer } = from('overview', view), at = { ...here, first: answer }, now = curveNow(id), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter {...here} study={answer} line={line} waiting={waiting} /> },
@@ -37,8 +40,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           countries: { measure: RATE, blocks: { 'Gap between countries': (waiting) => <GapBlock {...at} study={answer} line={line} waiting={waiting} /> } },
           month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} /> } },
+          positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
         },
-        foot: <>{said(line, answer)}<SourceLines answers={[answer, now]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines></>,
+        foot: <>{said(line, answer)}<SourceLines answers={[answer, now, held]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines></>,
       }
     },
     curve: (view) => {

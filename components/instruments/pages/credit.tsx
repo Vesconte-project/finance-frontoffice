@@ -11,7 +11,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findMarket('credit', slug)
   if (!found) return findBeingBuilt('credit', slug)
   return marketPage('credit', slug, found, {
-    choice: null,
+    choices: [],
     read: () => marketStudy({ id: found.id, kind: 'credit', money: OWN_MONEY }),
     tabs: BEING_BUILT.credit,
     overview: ({ name, page, study }) => ({
