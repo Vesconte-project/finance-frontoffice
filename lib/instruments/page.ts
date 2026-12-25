@@ -13,6 +13,8 @@ export type InstrumentContent = {
   identity: InstrumentIdentity
   /** By tab key, from `lib/instruments/kinds.ts`. A tab left out is not in the page's tab row (`tabsOf`). */
   tabs: Readonly<Record<string, (view: TabView) => ReactNode | Promise<ReactNode>>>
+  /** What a tab is called on this page, by its key, where the kind's own word does not hold. Known as the page is laid out: a name never changes in front of the reader. */
+  labels?: Readonly<Record<string, string>>
   /**
    * With `follows` on the identity: the option of the address and its figures, for the band. The route draws it in every
    * tab, because the address keeps the choice on all of them.
@@ -36,8 +38,8 @@ export type InstrumentContent = {
 }
 
 /** The tabs a page shows: the ones it draws, in its kind's order. The first is at the page's own address. */
-export const tabsOf = ({ identity, tabs }: InstrumentContent): readonly InstrumentTab[] =>
-  INSTRUMENT_KINDS[identity.kind].tabs.filter(({ key }) => Object.hasOwn(tabs, key))
+export const tabsOf = ({ identity, tabs, labels = {} }: InstrumentContent): readonly InstrumentTab[] =>
+  INSTRUMENT_KINDS[identity.kind].tabs.flatMap((tab) => (Object.hasOwn(tabs, tab.key) ? [Object.hasOwn(labels, tab.key) ? { ...tab, label: labels[tab.key] } : tab] : []))
 
 /** Pages, by slug. */
 export type InstrumentContents = Readonly<Record<string, InstrumentContent>>

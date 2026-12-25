@@ -1,3 +1,4 @@
+import { bankWithMeetings, MEETING_BANKS, MEETING_SOURCE } from './instrument-meetings.mjs'
 import { BANKS } from './instrument-rates.mjs'
 
 /**
@@ -12,6 +13,7 @@ import { BANKS } from './instrument-rates.mjs'
  * - `qa-limit` of each kind, `country:iceland` (a failure), `romania` (no answer at all): each way a list can fail or wait
  * - `index:qa-prices`     what is due in four weeks; `qa-paid` nothing is ever due; `qa-small` nothing is due in these weeks; `qa-reward` comes long after the page
  * - `central-bank:qa-*`   every change of each bank, as its page draws them
+ * - `central-bank:qa-vote`, `qa-council`, `qa-slow`   banks with meetings (`instrument-meetings.mjs`); every other bank has none, as of a backend that does not know them
  * - any other: the backend does not know the question
  */
 const PERCENT = { kind: 'percent', currency: null }, DAY = 86_400_000
@@ -19,7 +21,7 @@ const plus = (date, days) => new Date(Date.parse(date) + days * DAY).toISOString
 const round = (value) => Number(value.toFixed(4))
 const head = (id, name, hasPage = true) => ({ id, kind: id.split(':')[0], name, hasPage })
 const PRICES = head('macro:qa-year', 'Qa Land inflation'), JOBS = head('macro:qa-jobs', 'Qa Land unemployment', false), UNION_JOBS = head('macro:qa-union-jobs', 'Qa Union unemployment', false)
-const SOURCE = { [PRICES.id]: ['Source: Qa Land Statistics, prices (P-1).', 'change_12m'], [JOBS.id]: ['Source: Qa Land Statistics, work (W-1).', 'rate'], [UNION_JOBS.id]: ['Source: Qa Union Statistics, work (U-1).', 'rate'], 'country:egypt': ['Source: Qa Nile Statistics (N-1).', 'rate'], bank: ['Source: Qa Bank of Records, policy rates.', 'policy_rate'] }
+const SOURCE = { [PRICES.id]: ['Source: Qa Land Statistics, prices (P-1).', 'change_12m'], [JOBS.id]: ['Source: Qa Land Statistics, work (W-1).', 'rate'], [UNION_JOBS.id]: ['Source: Qa Union Statistics, work (U-1).', 'rate'], 'country:egypt': ['Source: Qa Nile Statistics (N-1).', 'rate'], bank: ['Source: Qa Bank of Records, policy rates.', 'policy_rate'], meetings: [MEETING_SOURCE, 'meetings'] }
 
 const figure = (value, early = false) => ({ value, early })
 const release = (of, date, period, said, { time = '08:30', timezone = 'America/New_York' } = {}) => ({
@@ -69,8 +71,9 @@ const ANSWERS = {
   'index:qa-small': () => answer('index:qa-small', 'Qa Small', [], REPORTED),
   'index:qa-paid': () => answer('index:qa-paid', 'Qa Paid', [], [of('release', null)]),
   ...Object.fromEntries(Object.entries(BANKS).map(([id, { name, holes }]) => [id, () => answer(id, name, changesOf(id), [of('release', null), bankOf(id, undefined, holes ? { leavesOut: ['unchanged_decisions', 'changes_in_a_silence'] } : {})])])),
+  ...Object.fromEntries(Object.keys(MEETING_BANKS).map((id) => [id, () => { const { name, rows, of: looked } = bankWithMeetings(id); return answer(id, name, rows, looked) }])),
 }
-const LATE = { 'country:vietnam': 1500, 'index:qa-reward': 1500 }
+const LATE = { 'country:vietnam': 1500, 'index:qa-reward': 1500, 'central-bank:qa-slow': 1500 }
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
 const FAILS = {
   'country:qa-limit': LIMIT, 'yields:qa-limit': LIMIT, 'central-bank:qa-limit': LIMIT, 'index:qa-limit': LIMIT,
@@ -84,7 +87,10 @@ export function instrumentEventsFixture(path, query = new URLSearchParams()) {
   if (!Object.hasOwn(ANSWERS, id)) return { status: 404, body: { detail: 'Not Found' } }
   const known = query.get('known_on')
   if (known && known < '2026-12-01') return { status: 404, body: { detail: 'Nothing is known of that day.', knownFrom: '2026-12-01' } }
-  const from = query.get('from'), to = query.get('to'), kind = query.get('kind'), whole = ANSWERS[id](from ?? '2026-12-25')
+  const from = query.get('from'), to = query.get('to'), kind = query.get('kind')
+  // A backend from before the meetings refuses the question.
+  if (kind === 'meeting' && !MEETING_BANKS[id]) return { status: 422, body: { detail: 'Input should be release or rate_change' } }
+  const whole = ANSWERS[id](from ?? '2026-12-25')
   const body = { ...whole, knownOn: known, of: whole.of.filter((one) => !kind || one.kind === kind), events: whole.events.filter((one) => (!kind || one.kind === kind) && (!from || one.date >= from) && (!to || one.date <= to)) }
   return { status: 200, body, delayMs: LATE[id] ?? 0 }
 }

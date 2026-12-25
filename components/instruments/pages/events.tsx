@@ -11,10 +11,10 @@ import { areBuilt, comingOf, noneIn, notesOf, nothingWords, pastOf, type EventRo
 import { formatInstrumentDate } from '@/lib/instruments/format'
 import type { YieldStudy } from '@/lib/instruments/rates'
 
-/** The lists of events of every kind of page, one for each place of `being-built.ts`. */
+/** The lists of events of every kind of page, one for each place of `being-built.ts`. Those of a central bank's own page are in `decisions.tsx`. */
 
 type Events = Promise<Answer<InstrumentEvents | null>>
-type At = {
+export type At = {
   name: string
   /** The address the reader is at. */
   page: string
@@ -29,7 +29,7 @@ type At = {
 
 type Room = { phone: string; wide: string }
 /** `room` is the height a list on its way is given and keeps, whatever it turns out to be, so that an answer that comes late moves nothing. */
-function Block({ title, room, events, here = null, waiting, children, ...at }: At & { title: string; room: Room; children: (events: InstrumentEvents) => ReactNode }) {
+export function Block({ title, room, events, here = null, waiting, children, ...at }: At & { title: string; room: Room; children: (events: InstrumentEvents) => ReactNode }) {
   // One that says nothing, as the limit is said once for the tab, has no room either.
   const inRoom = (inside: ReactNode) => <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
   return (
@@ -39,10 +39,10 @@ function Block({ title, room, events, here = null, waiting, children, ...at }: A
   )
 }
 
-const asOf = ({ on }: InstrumentEvents) => (on ? `As of ${formatInstrumentDate(on)}` : undefined)
+export const asOf = ({ on }: InstrumentEvents) => (on ? `As of ${formatInstrumentDate(on)}` : undefined)
 const Notes = ({ of }: { of: readonly string[] }) => (of.length ? <p className={styles.notes}>{of.join(' ')}</p> : null)
 /** A list with its notes, or the one line that stands in its place. */
-function Listed({ events, rows, name, none, label, own, ...list }: { events: InstrumentEvents; rows: readonly EventRow[]; name: string; none: string; label: string; own?: boolean } & Pick<Parameters<typeof EventList>[0], 'heads' | 'first' | 'wide'>) {
+export function Listed({ events, rows, name, none, label, own, ...list }: { events: InstrumentEvents; rows: readonly EventRow[]; name: string; none: string; label: string; own?: boolean } & Pick<Parameters<typeof EventList>[0], 'heads' | 'first' | 'wide'>) {
   return rows.length ? <><EventList label={label} rows={rows} cut={events.more} {...list} /><Notes of={notesOf(events, rows, { own })} /></> : <p className={styles.none}>{nothingWords(events, name, none)}</p>
 }
 
@@ -79,7 +79,7 @@ export function RecentEvents(at: At) {
 
 /** What is due in the weeks that were asked for. */
 export function DueEvents(at: At) {
-  return <Block {...at} title="Events, next four weeks" room={{ phone: '20.5rem', wide: '20rem' }}>{(events) => <InstrumentPanel meta={asOf(events)}><Listed events={events} rows={comingOf(events)} name={at.name} none="No report is due in the next four weeks." label="Events, next four weeks" /></InstrumentPanel>}</Block>
+  return <Block {...at} title="Events, next four weeks" room={{ phone: '20.5rem', wide: '20rem' }}>{(events) => <InstrumentPanel meta={asOf(events)}><Listed own events={events} rows={comingOf(events)} name={at.name} none={events.of.some(({ kind, missing }) => kind === 'meeting' && missing === null) ? 'No report or meeting is due in the next four weeks.' : 'No report is due in the next four weeks.'} label="Events, next four weeks" /></InstrumentPanel>}</Block>
 }
 
 /** Those of the month that the chart beside them shows. */
@@ -92,14 +92,5 @@ function OfMonth({ events, study, name }: { events: InstrumentEvents; study: Pro
 }
 function Chosen({ events, months, name }: { events: InstrumentEvents; months: YieldStudy['months']; name: string }) {
   const { month } = useMonth(months)
-  return <InstrumentPanel title="Events" meta={asOf(events) ?? month.label}><Listed events={events} rows={events.rows.filter(({ date }) => date.startsWith(month.key))} name={name} none={noneIn(events, month)} label={`Events in ${month.label}`} /></InstrumentPanel>
-}
-
-/** Every change of the rate of a bank. */
-export function RateChanges(at: At) {
-  return (
-    <Block {...at} title="Rate changes" room={{ phone: '38rem', wide: '38rem' }}>
-      {(events) => <InstrumentPanel title="Rate changes" meta={asOf(events)}><Listed own events={events} rows={pastOf(events)} name={at.name} none="The rate has not changed since its first day here." label={`Rate changes of ${at.name}`} heads={['In force since', 'Change', 'Rate']} first={8} wide={12} /></InstrumentPanel>}
-    </Block>
-  )
+  return <InstrumentPanel title="Events" meta={asOf(events) ?? month.label}><Listed events={events} rows={events.rows.filter(({ date, decided }) => [date, ...(decided?.inForce ?? [])].some((one) => one.startsWith(month.key)))} name={name} none={noneIn(events, month)} label={`Events in ${month.label}`} /></InstrumentPanel>
 }

@@ -165,3 +165,17 @@
     min-height: var(--room-phone);
   }
 }
+
+/* The votes of a meeting: the count, then who was against and in which words. */
+.votes span {
+  display: block;
+}
+
+.votes span:first-child {
+  color: var(--text-body);
+}
+
+.votes b {
+  color: var(--text-body);
+  font-weight: 500;
+}

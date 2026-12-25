@@ -50,14 +50,14 @@ test('a rate change says the level before and after and since when it is in forc
   const change = pastOf(read('country:qa-south')).find(({ kind }) => kind === 'rate_change')!
   assert.equal(change.name, 'Qa Union Bank')
   assert.equal(change.href, '/central-banks/qa-union/rate-changes')
-  assert.match(change.note!, /^(Raised|Lowered)$/)
+  assert.match(change.note!, /^(Raised|Cut)$/)
   assert.deepEqual([change.since, change.clock], [true, null])
   assert.match((change.figure as { small: string }).small, /^from\u00a0−?\d+\.\d{2,4}%$/)
   // On the bank's own page its name is not said again, and nothing leads to where the reader is.
   const own = pastOf(read('central-bank:qa-union'))
-  for (const row of own) assert.deepEqual([/^(Raised|Lowered)$/.test(row.name), row.note, row.href], [true, null, null])
+  for (const row of own) assert.deepEqual([/^(Raised|Cut)$/.test(row.name), row.note, row.href], [true, null, null])
   const quarter = read('central-bank:qa-union', (body) => { body.events.at(-1).rate = { before: 3.875, after: 3.625, change: -0.25 } }).rows.at(-1)!
-  assert.deepEqual([quarter.name, quarter.figure], ['Lowered', { text: '3.625%', small: 'from\u00a03.875%' }])
+  assert.deepEqual([quarter.name, quarter.figure], ['Cut', { text: '3.625%', small: 'from\u00a03.875%' }])
 })
 
 test('a country of a money union has the changes since it joined, and the report of the union under the name of the union', () => {
@@ -125,7 +125,7 @@ test('a place waits while nothing of it is collected, and is not on the page whe
 })
 
 test('a kind without words here is left out, and an answer that breaks the contract is refused whole', () => {
-  const more = read('country:qa-north', (body) => { body.events.push({ kind: 'meeting', date: '2030-01-01' }); body.of.push({ kind: 'meeting' }) })
+  const more = read('country:qa-north', (body) => { body.events.push({ kind: 'a_new_kind', date: '2030-01-01' }); body.of.push({ kind: 'a_new_kind' }) })
   assert.equal(more.rows.length, read('country:qa-north').rows.length)
   const breaks: ((body: Json) => void)[] = [
     (body) => { body.instrument.id = 'country:other' },
@@ -158,7 +158,7 @@ test('one request, on the day of the page, and a backend that does not know the 
     assert.equal(await ready('country:unknown', null), null)
     const due = await ready('index:qa-prices', '2026-12-20', 'due') as { rows: readonly EventRow[] }
     assert.equal(due.rows.length, 3)
-    assert.match(asked.at(-1)!, /events\?kind=release&from=2026-12-20&to=2027-01-17&known_on=2026-12-20$/)
+    assert.match(asked.at(-1)!, /events\?from=2026-12-20&to=2027-01-17&known_on=2026-12-20$/)
     asked.length = 0
     // What is no address or no day is not asked for.
     assert.deepEqual([await ready('country:../x', null), await ready('country:qa-north', 'soon'), asked], [null, null, []])

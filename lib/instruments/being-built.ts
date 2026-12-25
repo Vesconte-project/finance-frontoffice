@@ -89,7 +89,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from profit, from dividends and from the price paid for them.'),
         chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
-        chapter('due', 'Events, next four weeks', 130, 150, 'The reports due where the index is from, each on its day and at its hour.'),
+        chapter('due', 'Events, next four weeks', 130, 150, 'The reports and meetings due where the index is from, each on its day.'),
         positions('the index'),
         related('Related indexes', 'Other indexes, nearer when they move more like this one.', 'The indexes that move most like this one, with the return of each.'),
       ],
@@ -118,7 +118,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('rankings', 'Company rankings', 230, 220, 'The country’s highest ranked companies, with the reasons for each place.'),
         chapter('lead', 'Main market driver', 150, 130, 'The industry or the currency that moves this market most, over the years.'),
         chapter('market-economy', 'Market and economy', 240, 170, 'Each sector’s part of the stock market beside its part of the economy.'),
-        chapter('changed', 'Recent changes', 170, 160, 'The latest reports and rate changes that the country has, the newest first.'),
+        chapter('changed', 'Recent changes', 170, 160, 'The latest reports, meetings and rate changes that the country has, the newest first.'),
         related('Related countries', 'Other countries, nearer when their markets move more like this one.', 'The markets that move most like this one, with the return of each.'),
       ],
     },
@@ -135,7 +135,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       ],
     },
     calendar: {
-      lead: [panel('Events', 230, 220, 'The reports and rate changes that the country has, past and due, each on its day.')],
+      lead: [panel('Events', 230, 220, 'The reports, meetings and rate changes that the country has, past and due, each on its day.')],
       chapters: [
         [
           chapter('moves', 'Release-day moves', 260, 220, 'How far the market usually moves on the day each report is published.'),
@@ -252,7 +252,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Policy rate', 'The bank’s policy rate over the years, with each decision marked.', 'Inflation, jobs and market rates, each beside its usual range.'),
       chapters: [
         group('decisions', 'Rate decisions', [
-          { ...panel('Next meeting', 260, 130, 'The date of the next meeting and what markets expect the bank to do.'), low: true },
+          { ...panel('Next meeting', 260, 130, 'The day on which the bank next decides its rate.'), low: true },
           panel('Rate moves by bank', 260, 180, 'When this bank and the others raised and cut, meeting by meeting.'),
         ], 'last-wide'),
         group('turns', 'Rate cycles', [

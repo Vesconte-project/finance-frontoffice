@@ -181,6 +181,8 @@ const FAILS = {
   'central-bank:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
   'central-bank:qa-broken': () => ok({ ...bankStudy('central-bank:qa-reserve'), instrument: { id: 'central-bank:qa-broken', kind: 'central-bank', name: 'Qa Broken Bank' }, ranges: 'none' }),
   'central-bank:qa-late': () => ok({ ...bankStudy('central-bank:qa-still'), instrument: { id: 'central-bank:qa-late', kind: 'central-bank', name: 'Qa Late Bank' } }, 7000),
+  // Two banks with meetings (instrument-meetings.mjs), and one whose meetings come late.
+  ...Object.fromEntries([['qa-vote', 'Qa Vote Bank', 'qa-reserve'], ['qa-council', 'Qa Council Bank', 'qa-union'], ['qa-slow', 'Qa Slow Bank', 'qa-reserve']].map(([slug, name, like]) => [`central-bank:${slug}`, () => ok({ ...bankStudy(`central-bank:${like}`), instrument: { id: `central-bank:${slug}`, kind: 'central-bank', name } })])),
   // Longer than the site waits for any answer.
   'central-bank:qa-stuck': () => ok({ ...bankStudy('central-bank:qa-still'), instrument: { id: 'central-bank:qa-stuck', kind: 'central-bank', name: 'Qa Stuck Bank' } }, 12_000),
 }
@@ -205,5 +207,5 @@ export function instrumentRatesFixture(path, query = new URLSearchParams()) {
 
 /** Their rows in the search list. */
 export const instrumentRatesRows = () => [
-  ...Object.entries(CURVES).map(([id, { name }]) => [id, name]), ...Object.entries(BANKS).map(([id, { name }]) => [id, name]), ...Object.entries(FAILING), ['central-bank:qa-empty', 'Qa Empty Bank'],
+  ...Object.entries(CURVES).map(([id, { name }]) => [id, name]), ...Object.entries(BANKS).map(([id, { name }]) => [id, name]), ...Object.entries(FAILING), ['central-bank:qa-empty', 'Qa Empty Bank'], ['central-bank:qa-vote', 'Qa Vote Bank'], ['central-bank:qa-council', 'Qa Council Bank'], ['central-bank:qa-slow', 'Qa Slow Bank'],
 ].map(([id, name]) => ({ id, kind: id.split(':')[0], slug: id.split(':')[1], name, code: null, aliases: [] }))

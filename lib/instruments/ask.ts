@@ -50,13 +50,13 @@ export async function answered<T>(kind: string, read: () => Promise<T>): Promise
   try { return ready(await read()) } catch (error) { return failure(kind, error) }
 }
 
-/** One answer on an instrument, read. Null for an id the backend does not know, which is no error: it has no page. */
-export const reading = <T,>(kind: string, id: string, end: string, read: (payload: unknown, id: string) => T | null): Promise<Answer<T | null>> => answered(kind, async () => {
+/** One answer on an instrument, read. Null for an id the backend does not know, which is no error: it has no page. `none` is one more way of having nothing, and `asks` how it is asked for. */
+export const reading = <T,>(kind: string, id: string, end: string, read: (payload: unknown, id: string) => T | null, { none = () => false, asks = ask }: { none?: (error: unknown) => boolean; asks?: typeof ask } = {}): Promise<Answer<T | null>> => answered(kind, async () => {
   let payload: unknown
   try {
-    payload = await ask(id, end, `backend.${kind}.${end.split('?')[0]}`)
+    payload = await asks(id, end, `backend.${kind}.${end.split('?')[0]}`)
   } catch (error) {
-    if (notFound(error)) return null
+    if (notFound(error) || none(error)) return null
     throw error
   }
   return read(payload, id)

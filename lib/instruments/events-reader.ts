@@ -6,16 +6,18 @@ import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref, type PageKind } from './href'
 import { EARLY } from './indicator'
 import { INSTRUMENT_KINDS } from './kinds'
+import { DID, LEVEL, meetingRow, type Meeting, type Moved } from './meetings'
+import { meetingIn } from './meetings-reader'
+import { rateName } from './rates-reader'
 
 /** The one file that knows how the backend speaks of events (`/events`), of an instrument of any kind. */
 
 /** The names of the figures, beside who published each. */
-const FIGURE = { change_12m: 'Inflation', rate: 'Unemployment', policy_rate: 'Policy rate' } as const
-const KNOWN: readonly string[] = ['release', 'rate_change'] satisfies EventKind[]
-const ofKind = oneOf<EventKind>('release', 'rate_change')
+const FIGURE = { change_12m: 'Inflation', rate: 'Unemployment', policy_rate: 'Policy rate', meetings: 'Meetings' } as const
+const KNOWN: readonly string[] = ['release', 'rate_change', 'meeting'] satisfies EventKind[]
+const ofKind = oneOf<EventKind>('release', 'rate_change', 'meeting')
 const gap = oneOf<EventGap>('nothing_tied', 'not_collected', 'no_calendar', 'no_calendar_then', 'not_known_then')
 const PAGES = Object.keys(INSTRUMENT_KINDS).filter((kind) => kind !== 'company') as PageKind[]
-const RATE = { kind: 'percent', decimals: 2, most: 4 } as const
 
 type Figure = { value: number; early: boolean }
 const figure: Read<Figure> = (value, where) => { const raw = object(value, where); return { value: number(raw.value, `${where}.value`), early: flag(raw.early, `${where}.early`) } }
@@ -24,11 +26,11 @@ const headIn: Read<{ id: string; kind: PageKind; name: string; hasPage: boolean 
   return { id: words(raw.id, `${where}.id`), kind: oneOf(...PAGES)(raw.kind, `${where}.kind`), name: words(raw.name, `${where}.name`), hasPage: flag(raw.hasPage, `${where}.hasPage`) }
 }
 
-const ZONE = /^[A-Za-z_]+(\/[A-Za-z_-]+)+$/, CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
+const ZONE = /^(UTC|[A-Za-z_]+(\/[A-Za-z_-]+)+)$/, CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/
 function clockOf(raw: Raw, date: string, where: string): EventRow['clock'] {
   const time = orNull(words)(raw.time, `${where}.time`), zone = orNull(words)(raw.timezone, `${where}.timezone`)
   if ((time && !CLOCK.test(time)) || (zone && !ZONE.test(zone))) refuse(`${where}.time`)
-  return time && zone ? { time, place: `${timeZonePlace(zone)} time`, at: instantIn(date, time, zone) ?? refuse(`${where}.timezone`) } : null
+  return time && zone ? { time, place: zone === 'UTC' ? zone : `${timeZonePlace(zone)} time`, at: instantIn(date, time, zone) ?? refuse(`${where}.timezone`) } : null
 }
 
 /** Why a day of the calendar has no figure of its own. `not_yet` is none of these: it is to come. */
@@ -57,11 +59,11 @@ function releaseOf(value: unknown, where: string, on: string | null, before: (pe
   }
 }
 
-function changeOf(value: unknown, where: string, own: boolean): Pick<EventRow, 'due' | 'note' | 'figure'> & { moved: string } {
+function changeOf(value: unknown, where: string, own: boolean): Pick<EventRow, 'due' | 'note' | 'figure'> & { moved: { name: string; before: number; after: number } } {
   const raw = object(value, where), before = number(raw.before, `${where}.before`), after = number(raw.after, `${where}.after`)
   if (before === after) refuse(where)
-  const moved = after > before ? 'Raised' : 'Lowered'
-  return { due: false, moved, note: own ? null : moved, figure: { text: formatInstrumentValue(after, RATE), small: `from\u00a0${formatInstrumentValue(before, RATE)}` } }
+  const name = after > before ? DID.raised : DID.cut
+  return { due: false, moved: { name, before, after }, note: own ? null : name, figure: { text: formatInstrumentValue(after, LEVEL), small: `from\u00a0${formatInstrumentValue(before, LEVEL)}` } }
 }
 
 /** What happened to the instrument and what is due. */
@@ -70,17 +72,32 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
   if (object(raw.instrument, 'instrument').id !== id) refuse('instrument.id')
   const ours = <T,>(read: Read<T>): Read<T[]> => (value, where) => each((item, at) => (KNOWN.includes(words(object(item, at).kind, `${at}.kind`)) ? [read(item, at)] : []))(value, where).flat()
   const months = new Set<string>(), before = (of: string) => (period: string) => { const month = `${of} ${period}`, had = months.has(month); months.add(month); return had }
-  const rows = ours((item, where): EventRow => {
+  const today = on ?? new Date().toISOString().slice(0, 10), meetings: Meeting[] = [], changes: { date: string; before: number; after: number }[] = []
+  // Which rate of a bank its changes are of, and the days on which its meetings moved that one.
+  const outcomes: { bank: string; rates: readonly Moved[] }[] = [], followed = new Map<string, string>(), decided = new Set<string>()
+  const sent = ours((item, where): { date: string; bank: string; change?: true; row: () => EventRow } => {
     const one = object(item, where), date = day(one.date, `${where}.date`), kind = ofKind(one.kind, `${where}.kind`), head = headIn(one.instrument, `${where}.instrument`), own = head.id === id
-    const { moved, ...said } = kind === 'release' ? { ...releaseOf(one.release, `${where}.release`, on, before(head.id)), moved: null } : changeOf(one.rate, `${where}.rate`, own)
-    // The figures of a country itself stand under its name in the backend, which does not say what they are.
-    const name = own ? moved ?? words(one.title, `${where}.title`) : head.name
-    return {
-      key: `${date} ${head.id} ${said.note ?? ''}`, date, kind, clock: clockOf(one, date, where), since: kind === 'rate_change' && !own, name, ...said,
-      href: own || !head.hasPage ? null : instrumentHref(head.kind, head.id.slice(head.id.indexOf(':') + 1), kind === 'rate_change' ? 'rate-changes' : undefined),
+    const href = own || !head.hasPage ? null : instrumentHref(head.kind, head.id.slice(head.id.indexOf(':') + 1), kind === 'release' ? undefined : 'rate-changes')
+    if (kind === 'meeting') {
+      const meeting = meetingIn(one.meeting, `${where}.meeting`, date, clockOf(one, date, where), today)
+      if (own) meetings.push(meeting)
+      if (meeting.outcome) outcomes.push({ bank: head.id, rates: meeting.outcome.rates })
+      return { date, bank: head.id, row: () => meetingRow(meeting, { bank: head.name, own, href, key: `${date} ${head.id} meeting`, followed: followed.get(head.id) ?? null }) }
     }
+    const { moved, ...said } = kind === 'release' ? { ...releaseOf(one.release, `${where}.release`, on, before(head.id)), moved: null } : changeOf(one.rate, `${where}.rate`, own)
+    if (own && moved) changes.push({ date, before: moved.before, after: moved.after })
+    // The figures of a country itself stand under its name in the backend, which does not say what they are.
+    const name = own ? moved?.name ?? words(one.title, `${where}.title`) : head.name
+    if (kind === 'rate_change') followed.set(head.id, rateName({ name: one.title, mainFrom: null }, `${where}.title`).full)
+    const row = { key: `${date} ${head.id} ${said.note ?? ''}`, date, kind, clock: clockOf(one, date, where), since: kind === 'rate_change' && !own, name, ...said, href }
+    return { date, bank: head.id, ...(kind === 'rate_change' ? { change: true as const } : {}), row: () => row }
   })(raw.events, 'events')
-  if (rows.some((row, index) => index > 0 && row.date < rows[index - 1].date)) refuse('events')
+  if (sent.some((one, index) => index > 0 && one.date < sent[index - 1].date)) refuse('events')
+  // Without a change to tell by, it is the main one of the newest meeting.
+  for (const { bank, rates } of [...outcomes].reverse()) if (!followed.has(bank)) followed.set(bank, rates[0].rate)
+  for (const { bank, rates } of outcomes) for (const { rate, inForce } of rates) if (inForce && rate === followed.get(bank)) decided.add(`${inForce} ${bank}`)
+  // A change and the meeting that decided it are one piece of news, on the day it was decided.
+  const rows = sent.flatMap(({ date, bank, change, row }): EventRow[] => (!change ? [row()] : decided.has(`${date} ${bank}`) ? [] : [{ ...row(), since: row().since || meetings.length > 0 }]))
   const of = ours((item, where): EventsOf => {
     const one = object(item, where), head = orNull(headIn)(one.instrument, `${where}.instrument`)
     return {
@@ -88,5 +105,5 @@ export function readInstrumentEvents(payload: unknown, id: string): InstrumentEv
       silence: each(words)(one.leavesOut, `${where}.leavesOut`).includes('changes_in_a_silence'),
     }
   })(raw.of, 'of')
-  return { rows, of, more: flag(raw.more, 'more'), on, sources: sourcesIn(raw.sources, FIGURE) }
+  return { rows, of, meetings, changes, rate: followed.get(id) ?? null, more: flag(raw.more, 'more'), on, sources: sourcesIn(raw.sources, FIGURE) }
 }

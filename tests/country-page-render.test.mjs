@@ -62,7 +62,7 @@ const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.t
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
-const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'kind=release&from=2026-12-25&to=2027-01-22' : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
+const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'from=2026-12-25&to=2027-01-22' : which === 'meetings' ? `kind=meeting&from=${on ?? '2026-12-25'}` : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
@@ -444,7 +444,7 @@ test('a country has its newest events on its first tab and all of them on its ca
   assert.doesNotMatch(recent, /2027/)
   const calendar = (await country('qa-north', '', {}, 'calendar')).html, coming = textOf(between(calendar, 'aria-label="Coming events"', '</section>')), past = textOf(between(calendar, 'aria-label="Past events"', '</section>'))
   assert.match(coming, /Jan 8, 2027 08:30, New York time Qa Land unemployment/)
-  assert.doesNotMatch(coming, /2026 08:30|Raised|Lowered/)
+  assert.doesNotMatch(coming, /2026 08:30|Raised|Cut/)
   assert.match(past, /Dec 18, 2026 .*Dec 17, 2026/)
   assert.equal(textOf(calendar).split('not when it was decided').length, 2)
   assert.ok(calendar.includes('href="/economy/qa-year"') && calendar.includes('href="/central-banks/qa-reserve/rate-changes"'))
