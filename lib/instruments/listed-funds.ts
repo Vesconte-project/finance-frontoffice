@@ -1,6 +1,7 @@
 import 'server-only'
 import { after } from 'next/server'
 import { BackendDataError, fetchBackendJson } from '../backend'
+import type { InstrumentKind } from './kinds'
 
 /**
  * What the search list says of every instrument but companies. Which tickers are funds, for the address that funds and companies share. Every company page asks
@@ -128,6 +129,12 @@ export const listedFund = async (symbol: string, { hold = finishLater }: { hold?
 
 /** An instrument that is no listing, by its id, or null when nobody lists it or the list is not here yet. */
 export const listedInstrument = async (id: string, { hold = finishLater }: { hold?: Hold } = {}): Promise<ListedInstrument | null> => (await listed(hold))?.others.get(id) ?? null
+
+/** Every instrument of a kind, or null when the list is not here yet. */
+export async function listedOfKind(kind: InstrumentKind, { hold = finishLater }: { hold?: Hold } = {}): Promise<({ id: string } & ListedInstrument)[] | null> {
+  const others = (await listed(hold))?.others
+  return others ? [...others].flatMap(([id, one]) => (id.startsWith(`${kind}:`) ? [{ id, ...one }] : [])) : null
+}
 
 /**
  * The same for an address that nothing else knows: null only when a list just read does not have it. The search

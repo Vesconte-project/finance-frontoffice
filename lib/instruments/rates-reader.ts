@@ -17,10 +17,10 @@ import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, Ser
 
 const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }, POINTS: InstrumentUnit = { kind: 'points' }
 /** Two decimals, or as many as the bank's own rate has. */
-const RATE: InstrumentUnit = { kind: 'percent', decimals: 2, most: 4 }, MONTHLY: InstrumentUnit = { kind: 'percent', decimals: 1 }
+export const RATE: InstrumentUnit = { kind: 'percent', decimals: 2, most: 4 }, MONTHLY: InstrumentUnit = { kind: 'percent', decimals: 1 }
 const round = (value: number, digits = 2) => { const read = Number(value.toFixed(digits)); return read === 0 ? 0 : read }
 const less = (one: number | null | undefined, other: number | null | undefined) => (one === null || one === undefined || other === null || other === undefined ? null : round(one - other))
-const decimalsOf = (value: number) => Math.min(4, Math.max(2, (String(Math.abs(value)).split('.')[1] ?? '').length))
+export const decimalsOf = (value: number) => Math.min(4, Math.max(2, (String(Math.abs(value)).split('.')[1] ?? '').length))
 
 /* ---------- What each thing is called ---------- */
 
@@ -36,14 +36,14 @@ const MIDDLE_OF = 'The middle of the range it sets.'
 const BANKS_RATE = 'Policy rate of the central bank: '
 
 type RateName = { /** On its own page. */ label: string; /** Beside other figures. */ full: string; bank: string | null; mainFrom: InstrumentDate | null }
-function rateName(value: unknown, where: string): RateName {
+export function rateName(value: unknown, where: string): RateName {
   const raw = object(value, where), name = words(raw.name, `${where}.name`), mainFrom = orNull(day)(raw.mainFrom, `${where}.mainFrom`)
   const bank = name.startsWith(BANKS_RATE) ? name.slice(BANKS_RATE.length) : null
   if (bank) return { label: 'Policy rate', full: `${bank} policy rate${middleSince(bank) ? `, ${MIDDLE}` : ''}`, bank, mainFrom }
   return { label: name, full: name, bank: null, mainFrom }
 }
 /** A rate that became the bank's main one: what it was before, too. */
-const mainSince = ({ full, mainFrom }: RateName) => (mainFrom ? `${full}, its main rate since ${formatInstrumentDate(mainFrom)}` : full)
+export const mainSince = ({ full, mainFrom }: RateName) => (mainFrom ? `${full}, its main rate since ${formatInstrumentDate(mainFrom)}` : full)
 
 type Words = { label: string; name: string; unit: InstrumentUnit }
 const LINE = (line: string) => `${Number.parseInt(line)}-${line.endsWith('m') ? 'month' : 'year'}`
