@@ -15,13 +15,15 @@ const packages = createRequire(import.meta.url)
 const loaded = new Map()
 /** An answer that has come, for a server drawing in one pass. */
 const settled = (value) => ({ settled: value })
+/** One that has not. */
+const COMING = new Promise(() => {})
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has at it. */
 let address = '', found = null, listed = null
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }) },
+  '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }), indicatorLinks: (id) => ({ read: 'links', id }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -49,6 +51,7 @@ function load(file) {
 
 const { Overview, Releases } = load('components/instruments/pages/indicator-tabs.tsx')
 const read = load('lib/instruments/indicator-reader.ts')
+const { readCountryLinks } = load('lib/instruments/country-reader.ts')
 const answer = (slug, end, on) => structuredClone(instrumentIndicatorFixture(`/v1/instruments/macro:${slug}/${end}`, new URLSearchParams(on ? { known_on: on } : {})).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const draw = (Tab, props) => renderToStaticMarkup(React.createElement(Tab, props))
@@ -57,7 +60,7 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 const rowsOf = (html) => [...html.matchAll(/<tr>(.*?)<\/tr>/g)].slice(1).map((match) => textOf(match[1]).trim())
 const from = (slug, { on = null, ...other } = {}) => ({
   name: 'Qa', page: `/economy/${slug}`, here: `/economy/${slug}${on ? `?known=${on}` : ''}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
-  study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), ...other,
+  study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), links: ready(readCountryLinks(answer(slug, 'links'), `macro:${slug}`)), ...other,
 })
 /** The pieces of the first line: each starts with its own move. */
 const pieces = (html) => [...html.matchAll(/<path d="([^"]*)" class="InstrumentHero\.line"/g)].map((match) => match[1].split('M').length - 1)
@@ -151,8 +154,25 @@ test('each failure is said once, in words that fit an indicator', () => {
   assert.match(textOf(draw(Overview, from('qa-prices', { releases: FAILED }))), /Releases didn’t load/)
 })
 
+test('a rate that is a level leads to its country, and has no reading or word of prices', () => {
+  const html = draw(Overview, from('qa-jobs', { tab: true })), text = textOf(html)
+  assert.deepEqual(headings(html), ['Unemployment rate', 'Next release', 'Latest releases', 'Connected to'])
+  assert.match(text, /Connected to Country Qa North The country of these figures/)
+  assert.match(html, /href="\/countries\/qa-north"/)
+  assert.match(text, /\d\.\d% Nov 2026 The rate (rose|fell) \d\.\d pts in 10 years/)
+  assert.doesNotMatch(text, /inflation|prices|key readings|our calculation/i)
+  // Of many countries, it is tied to none: no heading over nothing.
+  assert.deepEqual(headings(draw(Overview, from('qa-waits', { tab: true }))), ['Unemployment rate', 'Next release', 'Latest releases'])
+  // Nobody knows yet whether there is one, so nothing stands there to go away again.
+  for (const slug of ['qa-jobs', 'qa-waits']) assert.ok(!headings(draw(Overview, from(slug, { links: COMING }))).includes('Connected to'), slug)
+  assert.match(textOf(draw(Overview, from('qa-jobs', { links: FAILED }))), /Connected to Error Connected to didn’t load/)
+  assert.ok(!headings(draw(Overview, from('qa-jobs', { study: LIMIT, releases: LIMIT, links: LIMIT }))).includes('Connected to'))
+  // A limit is said once for the page, and here when only this block reached it.
+  assert.match(textOf(draw(Overview, from('qa-jobs', { links: LIMIT }))), /Connected to .*More pages like this open in about 4 minutes/)
+})
+
 test('no code of an answer reaches the page', () => {
-  for (const slug of ['qa-prices', 'qa-year', 'qa-gap']) for (const Tab of [Overview, Releases]) assert.doesNotMatch(textOf(draw(Tab, from(slug))), /_|undefined|null|NaN|flash|macro:/, slug)
+  for (const slug of ['qa-prices', 'qa-year', 'qa-gap', 'qa-jobs']) for (const Tab of [Overview, Releases]) assert.doesNotMatch(textOf(draw(Tab, from(slug))), /_|undefined|null|NaN|flash|macro:/, slug)
 })
 
 const { default: ReleaseTable } = load('components/instruments/economy/ReleaseTable.tsx')
@@ -221,6 +241,11 @@ test('a day in the address is the day that is asked for, whatever came of today�
   }
 })
 
+test('the page asks for the ties of its own instrument', async () => {
+  const { tabs } = await contentOf({})
+  assert.deepEqual({ ...tabs.overview({}).props.links }, { read: 'links', id: 'macro:qa' })
+})
+
 test('the days that come after the page are offered when they come', async () => {
   const offered = (choices) => Object.values(choices).map(([{ options }]) => [...options.map(({ value }) => value)])
   const { choices, later } = await contentOf({ days: Promise.resolve(['2026-12-08']) })
@@ -270,4 +295,17 @@ test('an indicator the backend does not know has no page, and one it knows is no
   const { identity, mark } = await contentOf()
   assert.equal(identity.name, here.name)
   assert.equal(mark, undefined)
+})
+
+test('the page of the euro area says that its countries are being built, and no other does', async () => {
+  const PLACE = /Unemployment by country Being built The unemployment rate of each country of the euro area/
+  const pageOf = async (slug) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = (await macro.find(slug)).tabs.overview({}); return textOf(draw(type, { ...props, tab: false, study: ready(here.study), releases: FAILED, links: ready({ links: [] }) })) }
+  assert.match(await pageOf('euro-area-unemployment'), PLACE)
+  for (const slug of ['us-unemployment', 'euro-area-inflation']) assert.doesNotMatch(await pageOf(slug), /Being built/, slug)
+  // Before it has figures too, after the blocks of every indicator.
+  found = null; listed = { name: 'Euro area unemployment', code: null, line: 'Indicator' }
+  const waiting = await macro.find('euro-area-unemployment'), html = renderToStaticMarkup(waiting.tabs.overview({}))
+  listed = null
+  assert.match(textOf(html), PLACE)
+  assert.equal(html.split('data-being-built="true"').length - 1, 5)
 })

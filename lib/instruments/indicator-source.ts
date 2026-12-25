@@ -4,6 +4,7 @@ import type { Answer } from './answer'
 import { foundBy, inTime, reading, type Found } from './ask'
 import { pastDays, TAB_FROM, type IndicatorReleases, type IndicatorStudy } from './indicator'
 import { readIndicatorReleases, readIndicatorStudy } from './indicator-reader'
+import { tiesOf } from './ties-source'
 
 /** Reads what an indicator's page draws, one request for each answer however many blocks use it. */
 
@@ -21,6 +22,9 @@ const held = async <T,>(read: (id: string, on: string | null) => Promise<Answer<
 }
 export const indicatorStudy = (id: string, on: string | null): Promise<Answer<IndicatorStudy>> => held(study, id, on)
 export const indicatorReleases = (id: string, on: string | null): Promise<Answer<IndicatorReleases>> => held(releases, id, on)
+
+/** The country its figures are of; none for one of many countries. The same on any past day. */
+export const indicatorLinks = tiesOf
 
 export type FoundIndicator = Found<IndicatorStudy> & {
   /** The past days its page offers. Not known until both answers come, and none without them: a day in the address holds all the same. */

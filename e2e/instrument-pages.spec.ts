@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { BEING_BUILT, blocksOf } from '../lib/instruments/being-built'
+import { BEING_BUILT, blocksOf, builtTabs } from '../lib/instruments/being-built'
 import { examplePath, OPEN_PAGES } from '../lib/instruments/examples/open'
 import { instrumentHref } from '../lib/instruments/href'
 import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
@@ -16,7 +16,7 @@ function troubles(page: Page) {
 }
 
 /** Every address of a page that is being built: each tab of each instrument. */
-const BUILT = WITHOUT_FIGURES.flatMap(({ kind, slug, name }) => Object.entries(BEING_BUILT[kind]).map(([key, tab]) => ({ path: instrumentHref(kind, slug, key), name, blocks: blocksOf(tab).length })))
+const BUILT = WITHOUT_FIGURES.flatMap(({ kind, slug, name }) => Object.entries(builtTabs(kind, slug)).map(([key, tab]) => ({ path: instrumentHref(kind, slug, key), name, blocks: blocksOf(tab).length })))
 const SCREENS = [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
 
 for (const { path, name, blocks } of BUILT) {

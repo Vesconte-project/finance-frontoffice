@@ -215,14 +215,17 @@ export function readCountriesPair(payload: unknown, x: FigureKey, y: FigureKey):
 
 /** What a tie rests on, where what is tied has no words of its own. */
 const TIES = { same_series: 'Same published figures', same_place: 'Figures of the country', same_currency: 'Same money' } as const
+/** What a country is to an indicator of it. */
+const BACK = 'The country of these figures'
+/** Read from either side: of a country, or of an indicator whose figures are of one. */
 export function readCountryLinks(payload: unknown, id: string): CountryLinks {
-  const { raw } = headOf(payload, id, 'country')
+  const { raw } = headOf(payload, id, id.startsWith('macro:') ? 'macro' : 'country')
   return { links: each((item, where): CountryLink => {
     const link = object(item, where), relation = words(link.relation, `${where}.relation`), basis = oneOf('same_series', 'same_place', 'same_currency')(link.basis, `${where}.basis`), since = orNull(day)(link.date, `${where}.date`), code = maybe(words)(link.currency, `${where}.currency`)
-    const reason = relation === 'central_bank_policy_rate' ? 'Sets the policy rate' : relation === 'currency' ? 'Money of the country' : relation === 'government_bond_yield' ? 'Bonds of the country' : relation === 'share_index' ? 'Its stock market' : TIES[basis]
+    const reason = relation === 'central_bank_policy_rate' ? 'Sets the policy rate' : relation === 'currency' ? 'Money of the country' : relation === 'government_bond_yield' ? 'Bonds of the country' : relation === 'unemployment_rate' ? 'Monthly unemployment rate' : relation === 'share_index' ? 'Its stock market' : TIES[basis]
     const dated = since ? `${reason}, since ${formatInstrumentDate(since)}` : reason
     if (link.instrument === null) return { key: code ?? refuse(where), kind: INSTRUMENT_KINDS.currency.label, name: opening(oneOfMoney(code ?? refuse(where))), href: null, reason: dated }
     const head = object(link.instrument, `${where}.instrument`), key = words(head.id, `${where}.instrument.id`), kind = oneOf(...Object.keys(INSTRUMENT_KINDS).filter((one) => one !== 'company') as PageKind[])(head.kind, `${where}.instrument.kind`)
-    return { key, kind: INSTRUMENT_KINDS[kind].label, name: words(head.name, `${where}.instrument.name`), href: instrumentHref(kind, slugOf(key)), reason: relation === 'currency' && code ? `${dated}, ${code}` : dated }
+    return { key, kind: INSTRUMENT_KINDS[kind].label, name: words(head.name, `${where}.instrument.name`), href: instrumentHref(kind, slugOf(key)), reason: kind === 'country' ? BACK : relation === 'currency' && code ? `${dated}, ${code}` : dated }
   })(raw.links, 'links') }
 }
