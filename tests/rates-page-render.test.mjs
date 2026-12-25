@@ -398,3 +398,8 @@ test('rate changes that fail are said where they are, and a backend that does no
   assert.match(textOf((await bank('qa-union', '', { events: FAILED }, 'rate-changes')).html), /Rate changes didn’t load/)
   assert.deepEqual(waiting((await bank('qa-union', '', { events: ready(null) }, 'rate-changes')).html), ['Rate changes'])
 })
+
+test('over the limit, which the first block says, the events draw nothing and keep no room', async () => {
+  assert.doesNotMatch((await curve('qa-land', 'overview', '', { study: LIMIT, events: LIMIT })).html, /EventList\.room/)
+  assert.match((await curve('qa-land', 'overview', '', { events: LIMIT })).html, /EventList\.room"[^]*?in about 4 minutes/)
+})

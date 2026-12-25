@@ -52,12 +52,12 @@ test('a rate change says the level before and after and since when it is in forc
   assert.equal(change.href, '/central-banks/qa-union/rate-changes')
   assert.match(change.note!, /^(Raised|Lowered)$/)
   assert.deepEqual([change.since, change.clock], [true, null])
-  assert.match((change.figure as { small: string }).small, /^from −?\d+\.\d{2,4}%$/)
+  assert.match((change.figure as { small: string }).small, /^from\u00a0−?\d+\.\d{2,4}%$/)
   // On the bank's own page its name is not said again, and nothing leads to where the reader is.
   const own = pastOf(read('central-bank:qa-union'))
   for (const row of own) assert.deepEqual([/^(Raised|Lowered)$/.test(row.name), row.note, row.href], [true, null, null])
   const quarter = read('central-bank:qa-union', (body) => { body.events.at(-1).rate = { before: 3.875, after: 3.625, change: -0.25 } }).rows.at(-1)!
-  assert.deepEqual([quarter.name, quarter.figure], ['Lowered', { text: '3.625%', small: 'from 3.875%' }])
+  assert.deepEqual([quarter.name, quarter.figure], ['Lowered', { text: '3.625%', small: 'from\u00a03.875%' }])
 })
 
 test('a country of a money union has the changes since it joined, and the report of the union under the name of the union', () => {

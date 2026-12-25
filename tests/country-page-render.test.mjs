@@ -465,7 +465,7 @@ test('a list that is in hand is in the page from the start, and only one on its 
   // React sends a large part that may wait after the page, behind its loading state: one in hand is no such part.
   for (const late of [false, true]) {
     const { content } = await country('qa-north', '', { events: (...one) => Object.assign(events(...one), late ? { late: true } : {}) })
-    assert.equal(/EventList\.room"[^>]*><!--\$-->/.test(renderToString(content.tabs.calendar({}))), late)
+    assert.equal(/<!--\$--><div class="EventList\.room"/.test(renderToString(content.tabs.calendar({}))), late)
   }
 })
 

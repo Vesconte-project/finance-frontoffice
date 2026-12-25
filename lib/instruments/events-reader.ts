@@ -61,7 +61,7 @@ function changeOf(value: unknown, where: string, own: boolean): Pick<EventRow, '
   const raw = object(value, where), before = number(raw.before, `${where}.before`), after = number(raw.after, `${where}.after`)
   if (before === after) refuse(where)
   const moved = after > before ? 'Raised' : 'Lowered'
-  return { due: false, moved, note: own ? null : moved, figure: { text: formatInstrumentValue(after, RATE), small: `from ${formatInstrumentValue(before, RATE)}` } }
+  return { due: false, moved, note: own ? null : moved, figure: { text: formatInstrumentValue(after, RATE), small: `from\u00a0${formatInstrumentValue(before, RATE)}` } }
 }
 
 /** What happened to the instrument and what is due. */

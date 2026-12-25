@@ -30,10 +30,12 @@ type At = {
 type Room = { phone: string; wide: string }
 /** `room` is the height a list on its way is given and keeps, whatever it turns out to be, so that an answer that comes late moves nothing. */
 function Block({ title, room, events, here = null, waiting, children, ...at }: At & { title: string; room: Room; children: (events: InstrumentEvents) => ReactNode }) {
+  // One that says nothing, as the limit is said once for the tab, has no room either.
+  const inRoom = (inside: ReactNode) => <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
   return (
-    <div className={styles.room} style={{ '--room': room.wide, '--room-phone': room.phone } as CSSProperties} data-kept={!here || undefined}>
-      <Answered answer={here ?? events} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)">{(came) => (areBuilt(came) ? children(came) : waiting)}</Answered>
-    </div>
+    <Answered answer={here ?? events} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={inRoom}>
+      {(came) => inRoom(areBuilt(came) ? children(came) : waiting)}
+    </Answered>
   )
 }
 

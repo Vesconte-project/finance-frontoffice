@@ -1,6 +1,8 @@
 /* Dated events, a row for each: the day, whose it is and its figure. */
 .list {
   width: 100%;
+  /* A figure stays near its day on a wide page. */
+  max-width: 48rem;
   border-collapse: collapse;
   color: var(--text);
   font-size: 0.875rem;

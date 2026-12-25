@@ -9,7 +9,7 @@ import { BANKS } from './instrument-rates.mjs'
  * - `country:qa-isle`     nothing is tied to it
  * - `country:hungary`     a bank that nobody has collected yet
  * - `country:vietnam`     its answer comes long after the page
- * - `country:qa-limit`, `iceland` (a failure), `romania` (no answer at all): each way a list can fail or wait
+ * - `qa-limit` of each kind, `country:iceland` (a failure), `romania` (no answer at all): each way a list can fail or wait
  * - `index:qa-prices`     what is due in four weeks; `qa-paid` nothing is ever due; `qa-small` nothing is due in these weeks; `qa-reward` comes long after the page
  * - `central-bank:qa-*`   every change of each bank, as its page draws them
  * - any other: the backend does not know the question
@@ -71,8 +71,9 @@ const ANSWERS = {
   ...Object.fromEntries(Object.entries(BANKS).map(([id, { name, holes }]) => [id, () => answer(id, name, changesOf(id), [of('release', null), bankOf(id, undefined, holes ? { leavesOut: ['unchanged_decisions', 'changes_in_a_silence'] } : {})])])),
 }
 const LATE = { 'country:vietnam': 1500, 'index:qa-reward': 1500 }
+const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
 const FAILS = {
-  'country:qa-limit': () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }),
+  'country:qa-limit': LIMIT, 'yields:qa-limit': LIMIT, 'central-bank:qa-limit': LIMIT, 'index:qa-limit': LIMIT,
   'country:iceland': () => ({ status: 500, body: { detail: 'fixture failure' } }),
 }
 
