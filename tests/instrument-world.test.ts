@@ -15,7 +15,7 @@ import { OPEN_PAGES } from '../lib/instruments/examples/open'
 import * as gallery from '../lib/instruments/examples/shell'
 import * as yields from '../lib/instruments/examples/yields'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
-import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
+import { KINDS_READ, WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 import { surfaceOf } from '../lib/surfaces'
 import { examplePages } from './fixtures/example-pages'
 import { OTHER_ROWS } from './fixtures/search-rows'
@@ -158,10 +158,11 @@ test('the search and the pages call one thing by one name', () => {
   }
   for (const { kind, id } of [...WITHOUT_FIGURES, ...OTHER_ROWS]) if (kind === 'country') say(id, countryFigures(id.split(':')[1]).name, 'countries')
   for (const { id, name } of WITHOUT_FIGURES) say(id, name, 'its page')
-  // Each example page in the search, and no other, is among those read here, by the name in its band.
-  for (const kind of Object.keys(OPEN_PAGES)) {
-    const named = (rows: readonly { kind: string; name: unknown }[]) => [...new Set(rows.filter((row) => row.kind === kind).map(({ name }) => name))].sort()
-    assert.deepEqual(named(BANDS), named(WITHOUT_FIGURES), kind)
+  // Each example page is among those read here, by the name in its band, and those the site lists itself have that name in the search.
+  for (const [kind, slugs] of Object.entries(OPEN_PAGES)) {
+    const named = (rows: readonly { kind: string; name: unknown }[]) => [...new Set(rows.filter((row) => row.kind === kind).map(({ name }) => name))].sort(), ours = named(WITHOUT_FIGURES)
+    assert.equal(named(BANDS).length, slugs.length, kind)
+    if (!KINDS_READ.includes(kind)) assert.deepEqual(named(BANDS), ours, kind)
   }
   const wrong: string[] = []
   for (const row of [...WITHOUT_FIGURES, ...OTHER_ROWS]) {

@@ -1,0 +1,305 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { AnswerError, usualWords } from '../lib/instruments/contract'
+import { formatInstrumentValue } from '../lib/instruments/format'
+import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { fieldOpens, maturityOf, snapshotsOf } from '../lib/instruments/rates'
+import { curveQuery, readBankMoves, readBankRates, readBankStudy, readCurveHistory, readCurveNow, readYieldStudy } from '../lib/instruments/rates-reader'
+import { bankMoves, bankRates, bankStudy, curveHistory, curveNow, findBank, findCurve, yieldStudy } from '../lib/instruments/rates-source'
+import { heldFrom, heldStops, readAt, runsOf, timed } from '../lib/instruments/series'
+// The answers of the stub backend.
+const { instrumentRatesFixture, instrumentRatesRows, yieldOn } = require('../../e2e/fixtures/instrument-rates.mjs') as { instrumentRatesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentRatesRows: () => Json[]; yieldOn: (id: string, line: string, date: string) => number | null } // eslint-disable-line @typescript-eslint/no-require-imports
+
+/* Government bonds and central banks on a backend's answers: how they are read, which address has a page, what each failure becomes. */
+
+type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
+type Sent = { status: number; body: unknown; headers?: Record<string, string> }
+const LAND = 'yields:qa-land', COAST = 'yields:qa-coast'
+const sent = (id: string, line?: string): Json => structuredClone(instrumentRatesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(line ? { line } : {}))!.body)
+const valuesSent = (query: string): Json => structuredClone(instrumentRatesFixture('/v1/instruments/values', new URLSearchParams(query))!.body)
+const curve = (id: string, line?: string) => readYieldStudy(sent(id, line), id)!
+const bank = (slug: string) => readBankStudy(sent(`central-bank:${slug}`), `central-bank:${slug}`)!
+const nowOf = (id: string) => { const { days } = curve(id); return readCurveNow(valuesSent(`instrument=${id}&${curveQuery(days)}`), days) }
+const historyOf = (id: string, figure = 'yield') => readCurveHistory(valuesSent(`instrument=${id}&every=month&figures=${figure}`))
+const near = (one: number | null, other: number) => assert.ok(one !== null && Math.abs(one - other) < 1e-9, `${one} is not ${other}`)
+
+test('a yield is said by its maturity, with the day it is of and its change in points', () => {
+  const { name, line, value, change, view, lines } = curve(LAND, '2y')
+  assert.deepEqual([name, line, value.lead, value.dateLabel, value.date, value.value], ['Qa Land government bond yields', 'Government bonds', '2-year', 'Daily yield', '2026-12-22', yieldOn(LAND, '2y', '2026-12-22')])
+  assert.deepEqual([change!.unit, change!.tone, change!.period], ['points', 'neutral', 'since Dec 21, 2026'])
+  near(change!.value, Number((yieldOn(LAND, '2y', '2026-12-22')! - yieldOn(LAND, '2y', '2026-12-21')!).toFixed(2)))
+  assert.deepEqual(view.ranges.map(({ key, changes }) => [key, changes[0].period]).at(-1), ['All', 'since Jan 2, 1985'])
+  assert.deepEqual(maturityOf(lines).options.map((option) => option.value), ['2y', '5y', '10y', '30y'])
+  assert.deepEqual(maturityOf(['3m', '10y']).options.map((option) => option.label), ['10-year'])
+})
+
+test('each reading says what it is, and the gap to another area has a chart of its own', () => {
+  const land = curve(LAND), coast = curve(COAST)
+  assert.deepEqual(land.view.measures.map(({ label, name }) => `${label}: ${name}`), [
+    'After inflation: Yield above inflation, on bonds that follow prices', 'Inflation priced in: Yearly inflation at which both kinds of bond pay the same', 'Slope: 10-year yield less the 2-year',
+    'Policy rate: Qa Reserve policy rate',
+  ])
+  assert.equal(curve(LAND, '2y').view.measures.find(({ key }) => key === 'slope')!.name, '2-year yield less the 3-month')
+  assert.deepEqual(coast.view.measures.map(({ label, name }) => `${label}: ${name}`), [
+    'Slope: 10-year yield less the 2-year', 'Policy rate: Qa Union deposit rate, its main rate since Sep 18, 2024', 'Less inflation: 10-year yield less inflation of the last 12 months',
+  ])
+  assert.equal(coast.view.measures[2].of, '2026-11')
+  assert.ok(land.gap && land.gap.series.points[0].date >= '2004-09-06' && land.gap.ranges.at(-1)!.from === land.gap.series.points[0].date)
+  assert.equal(coast.gap, null)
+})
+
+test('a maturity that was not published for years leaves a hole that says so', () => {
+  const { view } = curve(LAND, '20y')
+  assert.deepEqual(view.gaps, [{ from: '1987-01-01', to: '1993-10-05', reason: 'Not published' }])
+  assert.equal(runsOf(timed(view.series[0].points, -Infinity), view.gaps!).length, 2)
+})
+
+test('only months with every day of theirs are read day by day, with the bank’s moves on their day', () => {
+  const { months } = curve(LAND), december = months.at(-1)!
+  assert.deepEqual([months[0].key, months.length, december.label], ['2026-01', 12, 'Dec 2026'])
+  assert.equal(december.days[0], '2026-12-01')
+  near(december.total['10y'], Number((yieldOn(LAND, '10y', '2026-12-22')! - yieldOn(LAND, '10y', '2026-11-30')!).toFixed(2)))
+  near(december.changes['10y'][0], Number((yieldOn(LAND, '10y', '2026-12-01')! - yieldOn(LAND, '10y', '2026-11-30')!).toFixed(2)))
+  assert.deepEqual(december.events, [{ key: '2026-12-10', date: '2026-12-10', kind: 'decision', name: 'Policy rate of 4.125% in force' }])
+  // Held by the week alone, a line has no month to read by the day.
+  const weekly = sent(LAND)
+  weekly.series[0].points = weekly.series[0].points.filter((_: unknown, index: number) => index % 7 === 0)
+  assert.deepEqual(readYieldStudy(weekly, LAND)!.months, [])
+})
+
+test('the curve today stands beside those of a week, a month and years ago', () => {
+  const { kinds, pay, rows, fall, cushion } = nowOf(LAND), on = (line: string, date: string) => yieldOn(LAND, line, date)!
+  assert.deepEqual(kinds.map(({ key, terms }) => [key, terms.map((term) => term.label).join(' ')]), [['nominal', '1M 3M 6M 1Y 2Y 3Y 5Y 7Y 10Y 20Y 30Y'], ['real', '5Y 7Y 10Y 20Y 30Y']])
+  assert.deepEqual(kinds[0].past.map(({ label, date }) => [label, date]), [['A week ago', '2026-12-15'], ['A month ago', '2026-11-20'], ['A year ago', '2025-12-22'], ['5 years ago', '2021-12-22'], ['10 years ago', '2016-12-21']])
+  assert.equal(kinds[0].now.values['10y'], on('10y', '2026-12-22'))
+  const five = pay.find(({ key }) => key === '5y')!, row = rows.find(({ key }) => key === '5y')!
+  near(five.earns, Number((on('5y', '2026-12-22') * 10).toFixed(2)))
+  near(five.week, Number((on('5y', '2026-12-22') - on('5y', '2026-12-15')).toFixed(2)))
+  near(row.year, Number((on('5y', '2026-12-22') - on('5y', '2025-12-22')).toFixed(2)))
+  near(row.day, Number((on('5y', '2026-12-22') - on('5y', '2026-12-21')).toFixed(2)))
+  // Nothing shorter than two years, and nothing repaid before the time held is over.
+  assert.deepEqual([fall!['1'][0].term, cushion!['1'][0].term, cushion!['3'][0].term], ['2Y', '2Y', '5Y'])
+  assert.ok(fall!['1'].every(({ value }) => value < 0))
+})
+
+test('where a yield is no bond’s own interest, nothing is said of interest or prices', () => {
+  const { kinds, pay, fall, cushion } = nowOf(COAST)
+  assert.deepEqual([kinds.length, fall, cushion], [1, null, null])
+  assert.ok(pay.every(({ earns, week }) => earns === null && week !== null))
+})
+
+test('a day without a figure is no figure, never a zero', () => {
+  const { days } = curve(LAND), answer = valuesSent(`instrument=${LAND}&${curveQuery(days)}`)
+  answer.rows.find((row: Json) => row.figure === 'yield' && row.line === '20y').values[2] = null
+  const { pay, rows, kinds } = readCurveNow(answer, days)
+  assert.equal(answer.dates[2], '2026-12-15')
+  assert.deepEqual([pay.find(({ key }) => key === '20y')!.week, kinds[0].past[0].values['20y']], [null, null])
+  assert.notEqual(rows.find(({ key }) => key === '20y')!.day, null)
+})
+
+test('every month since the first is a curve, and the last one is the last close', () => {
+  const history = historyOf(LAND), now = nowOf(LAND).kinds[0].now, curves = snapshotsOf(history, now)
+  assert.deepEqual([history.months[0], history.months.length, curves.length, curves[0].date, curves.at(-1)!.date], ['1985-01', 504, 504, '1985-01', '2026-12-22'])
+  assert.equal(curves.at(-2)!.values['10y'], yieldOn(LAND, '10y', '2026-11-30'))
+  assert.equal(curves.find(({ date }) => date === '1990-06')!.values['20y'], null)
+  // Bonds that follow prices start later, and so do their curves.
+  assert.equal(historyOf(LAND, 'real_yield').months[0], '2003-01')
+})
+
+test('the field has a date each quarter, a blank where nothing was published, and the gap to the 10-year', () => {
+  const { field } = historyOf(LAND), [level, gap] = field.measures, twenty = field.terms.findIndex(({ key }) => key === '20y'), at = field.dates.indexOf('1990-06')
+  assert.deepEqual([field.terms[0].key, field.dates[0], field.dates.at(-2), field.dates.at(-1)], ['30y', '1985-03', '2026-09', '2026-12-22'])
+  assert.deepEqual([level.rows[twenty][at], gap.rows[twenty][at]], [null, null])
+  assert.ok(gap.rows[field.terms.findIndex(({ key }) => key === '10y')].every((value) => value === 0))
+  near(gap.rows[0].at(-1)!, Number((level.rows[0].at(-1)! - level.rows[field.terms.findIndex(({ key }) => key === '10y')].at(-1)!).toFixed(2)))
+  assert.deepEqual([fieldOpens(field.dates), fieldOpens(['2020-03', '2020-06'])], ['2007-06', '2020-06'])
+})
+
+test('a bank’s rate is in force since a day, keeps its decimals and is named as it is', () => {
+  const { value, change, line, label, note, view } = bank('qa-reserve')
+  assert.deepEqual([value.value, value.date, value.dateLabel, formatInstrumentValue(value.value!, value.unit)], [4.125, '2026-12-21', 'As of', '4.125%'])
+  assert.deepEqual([change!.value, change!.period, line, label, note], [0.25, 'in force since Dec 10, 2026', 'Policy rate', 'Policy rate', null])
+  assert.equal(view.series[0].draw, 'steps')
+  const union = bank('qa-union')
+  assert.deepEqual([union.label, union.note], ['Qa Union deposit rate', 'Its main rate since Sep 18, 2024.'])
+  const named = (name: string, mainFrom: string | null) => { const answer = sent('central-bank:qa-union'); answer.rate = { name, mainFrom }; return readBankStudy(answer, 'central-bank:qa-union')! }
+  assert.equal(named('ECB deposit facility rate', '2024-09-18').note, 'Its main rate since Sep 18, 2024. Until then that was the main refinancing rate.')
+  assert.deepEqual([named('Policy rate of the central bank: Federal Reserve', null).line, named('Policy rate of the central bank: Federal Reserve', null).note], ['Policy rate, middle of its target range', 'The middle of the range it sets.'])
+})
+
+test('a rate reads as many decimals as it has, and never less than two', () => {
+  const rate = { kind: 'percent', decimals: 2, most: 4 } as const
+  assert.deepEqual([4.125, 9.8125, 2, 0.5].map((value) => formatInstrumentValue(value, rate)), ['4.125%', '9.8125%', '2.00%', '0.50%'])
+  assert.equal(formatInstrumentValue(4.125, { kind: 'percent', decimals: 2 }), '4.13%')
+})
+
+test('rounds are told apart by where they went, and the newest says how the chapter opens', () => {
+  const { cycles, newest } = bank('qa-reserve')
+  assert.deepEqual([cycles.cuts.length, cycles.rises.length, newest], [4, 4, 'cuts'])
+  const last = cycles.cuts.at(-1)!
+  assert.deepEqual([last.label, last.current, last.path[0]], ['Sep 2024', true, { step: 0, value: -0.5 }])
+  assert.deepEqual([bank('qa-still').newest, bank('qa-once').newest, bank('qa-once').change], [null, null, null])
+})
+
+test('a month without a rate breaks the line of a round, and rounds that start in one month are named by their day', () => {
+  const answer = sent('central-bank:qa-reserve'), cuts = answer.cycles.turns.filter(({ kind }: Json) => kind === 'cuts')
+  cuts[0].path = [-0.75, null, null, -1.5, -2]
+  cuts[1].from = `${cuts[0].from.slice(0, 7)}-28`
+  const { cycles } = readBankStudy(answer, 'central-bank:qa-reserve')!
+  assert.deepEqual(cycles.cuts[0].path, [{ step: 0, value: -0.75 }, { step: 3, value: -1.5, opens: true }, { step: 4, value: -2 }])
+  assert.deepEqual(cycles.cuts.map(({ label }) => label), ['Jan 4, 2001', 'Jan 28, 2001', 'Mar 2020', 'Sep 2024'])
+})
+
+test('a bank with few figures keeps its page: no reading, no round, a hole that says so', () => {
+  const still = bank('qa-still')
+  assert.deepEqual([still.view.measures.length, still.view.usualLabel, still.value.date], [0, undefined, '2026-10-19'])
+  assert.deepEqual(still.view.gaps, [{ from: '2025-03-20', to: '2025-04-19', reason: 'Not published' }])
+  assert.deepEqual(still.view.ranges.map(({ key }) => key), ['1W', '1M', '6M', '1Y', '5Y', 'All'])
+})
+
+/* ---------- A figure in force ---------- */
+
+const steps = timed([{ date: '2020-01-01', value: 1 }, { date: '2023-05-10', value: 2 }, { date: '2024-01-31', value: 2 }], -Infinity)
+
+test('a rate holds until the next one, however long, and a range opens on the one in force', () => {
+  const day = (date: string) => Date.parse(date)
+  assert.equal(readAt(steps, day('2023-05-09'), true)!.value, 1)
+  assert.equal(readAt(steps, day('2023-05-09'), false), null)
+  assert.deepEqual(heldFrom(steps, '2022-06-15').map(({ date, value }) => [date, value]), [['2022-06-15', 1], ['2023-05-10', 2], ['2024-01-31', 2]])
+  assert.deepEqual(heldFrom(steps, '2020-01-01').length, 3)
+  assert.deepEqual(heldFrom(steps, '2019-01-01').map(({ date }) => date)[0], '2020-01-01')
+})
+
+test('it can be read between two moves, but on no day it is not known', () => {
+  const months = heldStops(steps, []), days = heldStops(heldFrom(steps, '2024-01-01'), [])
+  assert.deepEqual([months.length, months[1].date, months.at(-1)!.date], [51, '2020-02-01', '2024-01-31'])
+  assert.deepEqual([days.length, days[1].date], [31, '2024-01-02'])
+  const holed = heldStops(steps, [{ from: '2020-02-15', to: '2020-05-20', reason: 'Not published' }])
+  assert.deepEqual(holed.slice(1, 4).map(({ date, gap }) => [date, gap?.reason ?? null]), [['2020-02-01', null], ['2020-02-15', 'Not published'], ['2020-06-01', null]])
+})
+
+/* ---------- Every bank ---------- */
+
+const MOVES = 'kind=central-bank&every=month&from=2023-12-01'
+test('the bank of the page is first, and each month says raised, held, cut or not published', () => {
+  const { months, banks, notes } = readBankMoves(valuesSent(MOVES), 'central-bank:qa-still'), [own, reserve] = banks
+  assert.deepEqual(months.filter(({ label }) => label).map(({ key, label }) => [key, label]), [['2024-01', '2024'], ['2025-01', '2025'], ['2026-01', '2026']])
+  assert.deepEqual([months.length, months[0].key, own.label, own.href, own.end], [36, '2024-01', 'Qa Still Bank', '/central-banks/qa-still', '3.65%'])
+  const cell = (row: typeof own, key: string) => row.cells[months.findIndex((month) => month.key === key)]
+  assert.deepEqual(cell(own, '2025-05'), { state: 'cut', strength: 0.35 + 0.15 * 0.65, note: 'By 0.15 pts, to 3.65%' })
+  assert.deepEqual([cell(own, '2025-06'), cell(own, '2026-12')], [{ state: 'hold' }, { missing: 'Not published yet' }])
+  assert.equal(cell(reserve, '2026-12')!.state, 'raise')
+  assert.equal(reserve.end, '4.125%')
+  assert.deepEqual(notes, ['Qa Union Bank: Qa Union deposit rate, its main rate since Sep 18, 2024.'])
+  const once = banks.find(({ label }) => label === 'Qa Once Bank')!
+  assert.deepEqual([cell(once, '2024-01'), cell(once, '2024-02'), cell(once, '2024-03')], [{ missing: 'Not published' }, { missing: 'Not published' }, { state: 'hold' }])
+})
+
+test('a late bank keeps its last rate with its day, and no change over a year', () => {
+  const { rows } = readBankRates(valuesSent('kind=central-bank&dates=2026-12-25,2025-12-25'), 'central-bank:qa-reserve')
+  assert.deepEqual(rows.map(({ name, rate, year, of }) => [name, rate, year, of]), [['Qa Reserve', 4.125, 0.5, null], ['Qa Union Bank', 2.25, 0.25, null], ['Qa Still Bank', 3.65, null, '2026-10-19'], ['Qa Once Bank', 1.5, 0, null]])
+})
+
+test('a date without a figure has no day of its own either', () => {
+  const answer = valuesSent('kind=central-bank&dates=2026-12-25,2025-12-25'), still = answer.rows.find((row: Json) => row.instrument === 'central-bank:qa-still')
+  still.days = [null, '2025-12-24']
+  assert.equal(readBankRates(answer, 'central-bank:qa-still').rows[0].of, '2026-10-19')
+})
+
+test('usual ranges of different lengths say the shortest and the longest', () => {
+  assert.deepEqual([[20], [20, 5], [1]].map(usualWords), ['Usual range, 20 years', 'Usual range, 5 to 20 years', 'Usual range, 1 year'])
+})
+
+test('an answer that breaks the contract is refused whole', () => {
+  const studies: [string, string, (answer: Json) => void][] = [
+    [LAND, 'value.says', (answer) => { answer.value.says = 'close' }], [LAND, 'instrument.id', (answer) => { answer.instrument.id = COAST }], [LAND, 'unit', (answer) => { answer.unit.kind = 'money' }],
+    [LAND, 'line', (answer) => { delete answer.line }], [LAND, 'change', (answer) => { answer.change.unit = 'percent' }], [LAND, 'series', (answer) => { answer.series[0].points.reverse() }], [LAND, 'lines', (answer) => { delete answer.lines }],
+    ['central-bank:qa-reserve', 'rate', (answer) => { delete answer.rate }], ['central-bank:qa-reserve', 'cycles.least', (answer) => { answer.cycles.least = 2 }], ['central-bank:qa-reserve', 'turns.kind', (answer) => { answer.cycles.turns[0].kind = 'holds' }],
+  ]
+  for (const [id, name, change] of studies) {
+    const answer = sent(id)
+    change(answer)
+    assert.throws(() => (id === LAND ? readYieldStudy : readBankStudy)(answer, id), AnswerError, name)
+  }
+  const short = valuesSent(MOVES)
+  short.rows[0].values.pop()
+  assert.throws(() => readBankMoves(short, 'x'), AnswerError)
+  const { days } = curve(LAND), other = valuesSent(`instrument=${LAND}&${curveQuery(days)}`)
+  assert.throws(() => readCurveNow(other, { ...days, last: '2026-12-01' }), AnswerError)
+})
+
+test('a reading without words here is left out and logged; the chart stays', () => {
+  const answer = sent(LAND), keep = console.error, said: string[] = []
+  answer.measures.push({ ...answer.measures[0], key: 'next_thing' })
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try { assert.equal(readYieldStudy(answer, LAND)!.view.measures.length, 4) } finally { console.error = keep }
+  assert.deepEqual(said.map((text) => text.includes('next_thing')), [true])
+})
+
+/* ---------- Which addresses get the page ---------- */
+
+const INDEX = '/v1/instruments/index'
+const whole = (path: string, search: URLSearchParams): Sent => (path === INDEX ? { status: 200, body: { items: instrumentRatesRows() } } : instrumentRatesFixture(path, search) ?? { status: 404, body: {} })
+async function withBackend(reply: (path: string, search: URLSearchParams) => Sent | Promise<Sent>, run: (asked: string[], said: string[]) => Promise<void>) {
+  const keep = { fetch: globalThis.fetch, base: process.env.BACKEND_BASE_URL, key: process.env.CLERK_SECRET_KEY, open: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, error: console.error }, asked: string[] = [], said: string[] = []
+  delete process.env.CLERK_SECRET_KEY
+  delete process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+  process.env.BACKEND_BASE_URL = 'https://backend.example.test'
+  console.error = (...text) => { said.push(text.join(' ')) }
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input)), path = decodeURIComponent(url.pathname)
+    asked.push(path + decodeURIComponent(url.search))
+    const answer = await reply(path, url.searchParams)
+    return Response.json(answer.body, { status: answer.status, headers: answer.headers })
+  }
+  forgetListedFunds()
+  try { await run(asked, said) } finally {
+    globalThis.fetch = keep.fetch
+    console.error = keep.error
+    for (const [name, value] of [['BACKEND_BASE_URL', keep.base], ['CLERK_SECRET_KEY', keep.key], ['NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY', keep.open]] as const) if (value === undefined) delete process.env[name]; else process.env[name] = value
+    forgetListedFunds()
+  }
+}
+
+test('a curve and a bank the backend knows have their page; every other address has none', () => withBackend(whole, async (asked, said) => {
+  assert.equal((await findCurve('qa-land'))!.study!.value.lead, '10-year')
+  assert.equal((await findBank('qa-union'))!.name, 'Qa Union Bank')
+  // One without a figure held of it is a page that waits, which another file draws.
+  for (const slug of ['qa-empty', 'qa-nobody']) assert.equal(await findBank(slug), null, slug)
+  asked.length = 0
+  for (const slug of ['QA-LAND', '../index', 'qa:land']) assert.equal(await findCurve(slug), null, slug)
+  assert.deepEqual([asked, said], [[], []])
+}))
+
+test('each block asks once for what it draws', () => withBackend(whole, async (asked) => {
+  assert.equal((await yieldStudy(LAND, '2y')).state, 'ready')
+  const now = await curveNow(LAND), months = await curveHistory(LAND, 'yield'), real = await curveHistory(COAST, 'real_yield')
+  assert.ok(now.state === 'ready' && months.state === 'ready' && real.state === 'ready')
+  assert.equal(real.data, null)
+  assert.deepEqual(asked, [
+    `/v1/instruments/${LAND}/study?line=2y`, `/v1/instruments/${LAND}/study`,
+    `/v1/instruments/values?instrument=${LAND}&dates=2026-12-22,2026-12-21,2026-12-15,2026-11-20,2025-12-22,2021-12-22,2016-12-21&figures=yield,real_yield,price_if_up_0_5,price_if_up_1,price_if_up_2,rise_to_zero_1y,rise_to_zero_3y`,
+    `/v1/instruments/values?instrument=${LAND}&every=month&figures=yield`, `/v1/instruments/values?instrument=${COAST}&every=month&figures=real_yield`,
+  ])
+  asked.length = 0
+  await Promise.all([bankMoves('central-bank:qa-once'), bankRates('central-bank:qa-once')])
+  assert.match(asked[0], /\/values\?kind=central-bank&every=month&from=\d{4}-\d{2}-01$/)
+  assert.match(asked[1], /\/values\?kind=central-bank&dates=(\d{4})-\d{2}-\d{2},\d{4}-\d{2}-\d{2}$/)
+}))
+
+test('figures that do not load leave the page, and each failure is one the page knows', () => withBackend(whole, async (_, said) => {
+  for (const [slug, state] of [['qa-down', 'failed'], ['qa-broken', 'failed'], ['qa-limit', 'limit'], ['qa-refused', 'refused']] as const) {
+    const found = await findBank(slug)
+    assert.deepEqual([found!.study, found!.name.startsWith('Qa ')], [null, true], slug)
+    assert.equal((await bankStudy(`central-bank:${slug}`)).state, state, slug)
+  }
+  assert.ok(said.some((line) => /^\[rates\].*ranges/.test(line)), said.join())
+  // One without a figure is no page of its own, so a block of a page that asks for it did not load.
+  assert.equal((await bankStudy('central-bank:qa-empty')).state, 'failed')
+  assert.equal((await curveNow('yields:qa-partial')).state, 'failed')
+  assert.ok((await findCurve('qa-partial'))!.study)
+}))
+
+test('nobody says a page does not exist when nobody could look', () => withBackend(() => ({ status: 500, body: {} }), async () => {
+  await assert.rejects(findCurve('qa-land'))
+}))

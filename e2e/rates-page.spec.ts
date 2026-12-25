@@ -1,0 +1,191 @@
+import { expect, test, type Page } from '@playwright/test'
+import { yieldOn } from './fixtures/instrument-rates.mjs'
+
+/** The pages of government bonds and central banks on a backend's answers (e2e/fixtures/instrument-rates.mjs). */
+
+const band = (page: Page) => page.locator('[data-instrument-band]')
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+const waiting = (page: Page) => page.locator('[data-being-built]')
+function troubles(page: Page) {
+  const seen: string[] = []
+  page.on('pageerror', (error) => seen.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') seen.push(`${message.text()} ${message.location().url}`) })
+  return seen
+}
+const land = (line: string, date: string) => `${yieldOn('yields:qa-land', line, date)!.toFixed(2)}%`
+
+/** Each page with how many of its blocks wait. */
+const PAGES = [['/yields/qa-land', 4], ['/yields/qa-land/curve', 1], ['/yields/qa-coast', 6], ['/yields/qa-coast/curve', 3], ['/central-banks/qa-reserve', 3], ['/central-banks/qa-union', 3], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4]] as const
+for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(120_000)
+    const seen = troubles(page)
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      const kept = window as unknown as { moved: number }
+      kept.moved = 0
+      new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) kept.moved += entry.value }).observe({ type: 'layout-shift', buffered: true })
+    })
+    for (const [path, waits] of PAGES) {
+      expect((await page.goto(path))!.status(), path).toBe(200)
+      await expect(waiting(page), path).toHaveCount(waits)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      await expect(page.locator('meta[name="robots"][content*="noindex"]'), path).toHaveCount(0)
+      await expect(band(page).locator('[data-being-built-badge]'), path).toHaveCount(0)
+      expect(await overflow(page), path).toBeLessThanOrEqual(0)
+      await page.waitForTimeout(300)
+      expect(await page.evaluate(() => (window as unknown as { moved: number }).moved), `${path} moved`).toBeLessThan(0.05)
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+test('the maturity in the address changes the band and every block, on each tab', async ({ page }) => {
+  await page.goto('/yields/qa-land')
+  await expect(band(page).locator('[data-instrument-value]')).toContainText(land('10y', '2026-12-22'))
+  await band(page).getByRole('button', { name: 'Maturity: 10-year' }).click()
+  await page.getByRole('link', { name: '2-year', exact: true }).click()
+  await expect(page).toHaveURL(/\/yields\/qa-land\?maturity=2y$/)
+  await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
+  await expect(page.getByRole('heading', { name: '2-year yield', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '2-year yield, daily change' })).toBeVisible()
+  await page.getByRole('link', { name: 'Curve', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/yields\/qa-land\/curve\?maturity=2y$/)
+  await expect(band(page).locator('[data-instrument-value]')).toContainText(land('2y', '2026-12-22'))
+})
+
+test('two dates of the curve live in the address, and a link opens on them', async ({ page }) => {
+  await page.goto('/yields/qa-land/curve')
+  const slider = page.getByRole('slider', { name: 'Date', exact: true })
+  const steps = await page.evaluate(() => window.history.length)
+  await slider.focus()
+  for (let step = 0; step < 12; step += 1) await page.keyboard.press('ArrowLeft')
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Dec 2025')
+  await expect(page).toHaveURL(/date=2025-12/)
+  await page.getByRole('combobox', { name: 'Compare' }).first().selectOption({ label: '10 years ago' })
+  await expect(page).toHaveURL(/compare=10Y/)
+  expect(await page.evaluate(() => window.history.length), 'no step to go back through').toBe(steps)
+  await page.goto(page.url())
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Dec 2025')
+  await expect(page.getByText(/Chosen date, Dec 2025/)).toBeVisible()
+  await expect(page.getByText(/10 years ago, Dec 21, 2016/).first()).toBeVisible()
+  // The last date is how the page opens, so it is not written.
+  await slider.focus()
+  await page.keyboard.press('End')
+  await expect(page).not.toHaveURL(/date=/)
+})
+
+test('a date pressed in the field draws its curve, by touch and by key', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage()
+  await page.goto('/yields/qa-land/curve')
+  const field = page.getByRole('slider', { name: 'Yield by maturity since 1985' }), pressed = chapter(page, 'field').getByText(/^Pressed date,/).first()
+  await expect(pressed).toHaveText('Pressed date, Jun 2007')
+  await field.scrollIntoViewIfNeeded()
+  const box = (await field.boundingBox())!
+  await page.touchscreen.tap(box.x + box.width * 0.4, box.y + box.height / 3)
+  await expect(pressed).not.toHaveText('Pressed date, Jun 2007')
+  await expect(page).toHaveURL(/at=\d{4}-\d{2}/)
+  await field.focus()
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await expect(pressed).toHaveText('Pressed date, Dec 22, 2026')
+  await context.close()
+})
+
+test('what a rise in yields does to a price, and how long a bond is held, are choices of the address', async ({ page }) => {
+  await page.goto('/yields/qa-land/curve')
+  await chapter(page, 'risk').getByRole('radio', { name: '+2 pts' }).click()
+  await chapter(page, 'risk').getByRole('radio', { name: 'Held 3 years' }).click()
+  await expect(page).toHaveURL(/\?rise=2&held=3$/)
+  await page.reload()
+  await expect(chapter(page, 'risk').getByRole('radio', { name: '+2 pts' })).toBeChecked()
+  await expect(chapter(page, 'risk').getByRole('radio', { name: 'Held 3 years' })).toBeChecked()
+  await chapter(page, 'risk').getByRole('radio', { name: '+1 pts' }).click()
+  await expect(page).toHaveURL(/\?held=3$/)
+})
+
+test('a cycle of the bank is chosen by its side and its month', async ({ page }) => {
+  await page.goto('/central-banks/qa-reserve')
+  const cycles = chapter(page, 'turns')
+  await expect(cycles.getByText('Points since before the first cut')).toBeVisible()
+  await cycles.getByRole('radio', { name: 'Rises' }).click()
+  await expect(cycles.getByText('Points since before the first rise')).toBeVisible()
+  await cycles.getByRole('combobox', { name: 'Cycle' }).selectOption({ label: 'Jun 2004' })
+  await expect(page).toHaveURL(/\?turn=rises&cycle=2004-06-30$/)
+  // A side without that round opens on its newest.
+  await cycles.getByRole('radio', { name: 'Cuts' }).click()
+  await expect(cycles.getByRole('combobox', { name: 'Cycle' })).toHaveValue('2024-09-19')
+})
+
+test('a rate between two moves reads the one in force, by keyboard', async ({ page }) => {
+  await page.goto('/central-banks/qa-reserve')
+  const chart = page.getByRole('slider', { name: 'Policy rate', exact: true })
+  await expect(chart).toHaveAttribute('aria-valuetext', 'Dec 21, 2026: 4.125%')
+  await chart.focus()
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowLeft')
+  await expect(chart).toHaveAttribute('aria-valuetext', 'Nov 1, 2026: 3.875%')
+})
+
+test('the banks open short, and all of them on request', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/central-banks/qa-reserve')
+  await expect(page.getByRole('grid', { name: 'Rate moves by bank' }).getByRole('rowheader')).toHaveText(['Qa Reserve', 'Qa Union Bank', 'Qa Still Bank', 'Qa Once Bank'])
+  await page.getByRole('table', { name: 'Policy rates of other central banks' }).getByRole('link', { name: 'Qa Still Bank' }).click()
+  await expect(page).toHaveURL(/\/central-banks\/qa-still$/)
+  await expect(band(page).locator('time').first()).toHaveText('Oct 19, 2026')
+  await expect(page.getByText('The rate has not gone a point one way and then a point the other since Aug 2019, so there are no rounds to compare.')).toBeVisible()
+})
+
+test('figures that come after the band are said in it when they come', async ({ page }) => {
+  await page.goto('/central-banks/qa-late', { waitUntil: 'commit' })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Late Bank')
+  await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
+  await expect(chapter(page, 'study').getByText('3.65%').first()).toBeVisible({ timeout: 10_000 })
+  await expect(band(page).locator('[data-instrument-value]')).toContainText('3.65%')
+})
+
+test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {
+  await page.goto('/central-banks/qa-limit')
+  await expect(page.getByText(/More pages like this open in about 4 minutes/)).toHaveCount(1)
+  for (const [slug, words] of [['qa-down', 'Qa Down Bank didn’t load'], ['qa-broken', 'Qa Broken Bank didn’t load'], ['qa-refused', 'Qa Refused Bank']]) {
+    await page.goto(`/central-banks/${slug}`)
+    await expect(chapter(page, 'study').getByText(words).first(), slug).toBeVisible()
+    await expect(chapter(page, 'study').getByRole('button', { name: 'Try again' }), slug).toBeVisible()
+    // The other blocks have answers of their own.
+    await expect(page.getByRole('grid', { name: 'Rate moves by bank' }), slug).toBeVisible()
+  }
+  await page.goto('/yields/qa-partial')
+  await expect(page.getByText('Change in yields didn’t load')).toBeVisible()
+  await expect(page.getByRole('slider', { name: '10-year yield', exact: true })).toBeVisible()
+})
+
+test('an answer that never comes is said not to have loaded, and the rest of the page stands', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.goto('/central-banks/qa-stuck', { waitUntil: 'commit' })
+  await expect(page.getByRole('grid', { name: 'Rate moves by bank' })).toBeVisible()
+  await expect(chapter(page, 'study').getByText('Qa Stuck Bank didn’t load').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Stuck Bank')
+})
+
+test('without JavaScript the page has its name, its figure and what waits', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false }), page = await context.newPage()
+  await page.goto('/yields/qa-land')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa Land government bond yields')
+  await expect(band(page).locator('[data-instrument-value]')).toContainText(land('10y', '2026-12-22'))
+  expect((await page.goto('/central-banks/qa-reserve'))!.status()).toBe(200)
+  await expect(band(page).locator('[data-instrument-value]')).toContainText('4.125%')
+  await context.close()
+})
+
+test('the search opens a curve and a bank, and says nothing waits before the page does', async ({ page }) => {
+  for (const [typed, name, address] of [['qa coast', 'Qa Coast government bond yields', '/yields/qa-coast'], ['qa union', 'Qa Union Bank', '/central-banks/qa-union']]) {
+    await page.goto('/countries')
+    await page.getByRole('combobox').first().fill(typed)
+    const row = page.getByRole('option').filter({ hasText: name }).first()
+    await expect(row).not.toContainText('Being built')
+    await row.click()
+    await expect(page).toHaveURL(new RegExp(`${address}$`))
+  }
+})

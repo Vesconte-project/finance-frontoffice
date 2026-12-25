@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { BEING_BUILT, blocksOf, COUNTRIES_BEING_BUILT } from '../lib/instruments/being-built'
-import { examplePath } from '../lib/instruments/examples/open'
+import { examplePath, OPEN_PAGES } from '../lib/instruments/examples/open'
 import { instrumentHref } from '../lib/instruments/href'
 import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 import { instrumentListedRows } from './fixtures/instrument-listed.mjs'
@@ -72,9 +72,11 @@ test('the search opens a central bank that only the backend lists', async ({ pag
   await search.click()
   await search.fill('qa land central')
   const row = page.getByRole('option').filter({ hasText: 'Qa Land Central Bank' }).first()
-  await expect(row).toContainText('Being built')
+  // Whether it has figures is an answer of the page, block by block, and the search does not guess.
+  await expect(row).not.toContainText('Being built')
   await row.click()
   await expect(page).toHaveURL(/\/central-banks\/qa-land$/)
+  await expect(page.locator('[data-instrument-band] [data-being-built-badge]')).toBeVisible()
 })
 
 test('the search says which pages are being built', async ({ page }) => {
@@ -94,7 +96,7 @@ test('a tab the page does not have opens the page', async ({ page }) => {
 
 /* The drawn pages, on invented figures, are in the gallery alone. */
 
-const DRAWN = [...WITHOUT_FIGURES.map(({ kind, slug }) => examplePath(kind, slug)), '/qa/instruments/countries']
+const DRAWN = [...Object.entries(OPEN_PAGES).flatMap(([kind, slugs]) => slugs.map((slug) => examplePath(kind, slug))), '/qa/instruments/countries']
 
 for (const path of DRAWN) {
   test(`${path} opens, says its figures are examples, and fits a phone`, async ({ page }) => {
