@@ -1,15 +1,17 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import Link from 'next/link'
-import ScatterPath from '@/components/charts/ScatterPath'
 import SeriesChart from '@/components/charts/SeriesChart'
 import RankedBars from '@/components/instruments/RankedBars'
 import { ChoiceControl, ChoiceRow } from '@/components/instruments/Choice'
+import LoadingPulse from '@/components/ui/LoadingPulse'
 import { formatInstrumentDate, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { Factor, Link as Tie, Links } from '@/lib/instruments/links'
 import styles from './MovedWith.module.css'
 
+/** Fetched when a reader first asks for the weeks. The other chart is one that these pages already draw. */
+const ScatterPath = lazy(() => import('@/components/charts/ScatterPath'))
 const LINK = { kind: 'index', decimals: 2 } as const
 const VIEWS = [{ key: 'time', label: 'Over time' }, { key: 'weeks', label: 'By week' }] as const
 type View = (typeof VIEWS)[number]['key']
@@ -71,5 +73,9 @@ function Weeks({ factor: { name, axis, weeks }, ownAxis, count }: Pick<Links, 'o
     const first = weeks.dates.length - count
     return weeks.dates.slice(-count).flatMap((date, index) => ((count - 1 - index) % step ? [] : [{ key: date, name: `Week to ${formatInstrumentDate(date)}`, x: weeks.other[first + index], y: weeks.own[first + index] }]))
   }, [weeks, count])
-  return <ScatterPath ariaLabel={`Weeks of ${ownAxis.label} and of ${name}`} itemName="Week" x={axis} y={ownAxis} items={dots} />
+  return (
+    <Suspense fallback={<div className={styles.coming}><LoadingPulse label="Loading weeks" /></div>}>
+      <ScatterPath ariaLabel={`Weeks of ${ownAxis.label} and of ${name}`} itemName="Week" x={axis} y={ownAxis} items={dots} />
+    </Suspense>
+  )
 }
