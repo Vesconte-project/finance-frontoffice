@@ -21,7 +21,7 @@ type Pay = CurveNow['pay']
 /** What the same money earns a year, by maturity. `selected` is the page's maturity. */
 export function Interest({ pay, selected }: { pay: Pay; selected: string }) {
   return (
-    <InstrumentPanel title="Interest on $1,000" meta="US$ in a year, by years to repayment" note="Shorter than a year: renewed at the same yield.">
+    <InstrumentPanel title="Interest on $1,000" meta="US$ in a year, by years to repayment" note="Worked out from the yield. Shorter than a year: renewed at the same yield.">
       <Columns ariaLabel="Interest on $1,000 in a year, by years to repayment" unit={{ kind: 'money', currency: 'USD' }} series={['Interest']} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.earns] }))} />
     </InstrumentPanel>
   )
@@ -36,9 +36,9 @@ export function YieldChanges({ pay, selected }: { pay: Pay; selected: string }) 
 }
 
 /** One yield less another, over the years. */
-export function YieldGap({ title, term, ariaLabel, line, gaps, children }: { title: string; /** "10-year". */ term: string; ariaLabel: string; line: { series: InstrumentSeries; ranges: readonly SeriesRange[] }; gaps?: readonly SeriesGap[]; /** The choice of the other one. */ children?: ReactNode }) {
+export function YieldGap({ title, term, ariaLabel, line, gaps, note, children }: { title: string; /** "10-year". */ term: string; ariaLabel: string; line: { series: InstrumentSeries; ranges: readonly SeriesRange[] }; gaps?: readonly SeriesGap[]; /** Whose yield is taken away. */ note?: string; /** The choice of the other one. */ children?: ReactNode }) {
   return (
-    <InstrumentPanel title={title} meta={`${term} yield, points`} measure={GAP}>
+    <InstrumentPanel title={title} meta={`${term} yield, points`} measure={GAP} note={note}>
       {children}
       <SeriesChart ariaLabel={ariaLabel} headline="level" unit={POINTS} series={[line.series]} ranges={line.ranges} defaultRange="All" fill="zero" gaps={gaps} />
     </InstrumentPanel>

@@ -26,11 +26,11 @@ export function StudyChapter({ name, page, study, label, waiting }: Omit<At, 'fi
 }
 
 export function MovesBlock({ moves, ...at }: At & { moves: Promise<Answer<Moves>> }) {
-  return <Answered answer={moves} ticker={at.name} {...at} name="Rate moves by bank" limit="instrument" minHeight="40rem">{({ months, banks, notes }) => <BankMoves months={months} banks={banks} note={notes.join(' ') || undefined} />}</Answered>
+  return <Answered answer={moves} ticker={at.name} {...at} name="Rate moves by bank" limit="instrument" minHeight="40rem">{({ months, banks }) => <BankMoves months={months} banks={banks} />}</Answered>
 }
 
 /** Its rounds, for a bank that has had one. */
-const cyclesOf = ({ cycles, rounds, newest }: BankStudy): Cycles | null => (newest ? { lines: cycles, opens: newest, rounds } : null)
+const cyclesOf = ({ cycles, rounds, roundNotes, newest }: BankStudy): Cycles | null => (newest ? { lines: cycles, opens: newest, rounds, notes: roundNotes } : null)
 
 export function CycleActions({ study, ...at }: At & { study: Promise<Answer<BankStudy>> }) {
   return <Answered answer={study} ticker={at.name} {...at} first={study} limit="instrument" around={() => null}>{(data) => { const cycles = cyclesOf(data); return cycles ? <CycleChoice cycles={cycles} /> : null }}</Answered>
@@ -41,7 +41,7 @@ export function CyclesBlock({ study, ...at }: At & { study: Promise<Answer<BankS
     <Answered answer={study} ticker={at.name} {...at} name="Rate cycles" limit="instrument" minHeight="24rem">
       {(data) => {
         const cycles = cyclesOf(data)
-        if (cycles) return <RateCycles cycles={cycles} note={data.note ?? undefined} />
+        if (cycles) return <RateCycles cycles={cycles} />
         return <InstrumentPanel title="Policy rate"><p className={styles.none}>The rate has not gone a point one way and then a point the other{data.from ? ` since ${formatInstrumentDate(data.from.slice(0, 7))}` : ''}, so there are no rounds to compare.</p></InstrumentPanel>
       }}
     </Answered>

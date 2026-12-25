@@ -105,6 +105,9 @@ export function formatInstrumentDate(date: InstrumentDate): string {
   return (/^\d{4}-\d{2}$/.test(date) ? formatMonth(date) : formatFullDay(date)) ?? date
 }
 
+/** "Slope, Inflation and Policy rate". */
+export const listed = (names: readonly string[]): string => names.join(', ').replace(/, ([^,]+)$/, ' and $1')
+
 /** The direction a signed value is coloured by; nothing for a neutral one or zero. */
 export function changeTone(value: number, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {
   return tone === 'price' && value !== 0 ? (value > 0 ? 'up' : 'down') : undefined

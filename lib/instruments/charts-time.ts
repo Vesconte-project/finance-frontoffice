@@ -230,6 +230,10 @@ export type HeatRow = {
   cells: readonly (HeatCell & { date?: InstrumentDate } | null)[]
   /** A fact at the end of the row: its total, or the episode it belongs to. */
   end?: string
+  /** The day of `end`, where it is older than the row's last column. */
+  endOf?: InstrumentDate
+  /** What the row's figures are, where its name says less. Said under the rows, while this one is among them. */
+  note?: string
 }
 
 /** One day: the share of members in each band, in the order of `bands`, adding to 100. */

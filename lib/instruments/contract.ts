@@ -1,7 +1,7 @@
 import 'server-only'
 import type { StudyMeasure } from './study'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
-import { formatInstrumentDate } from './format'
+import { formatInstrumentDate, listed } from './format'
 import type { InstrumentKind } from './kinds'
 
 /**
@@ -49,10 +49,10 @@ export function headOf(payload: unknown, id: string, kind: InstrumentKind): { ra
   return { raw, name: words(head.name, 'instrument.name') }
 }
 
-/** Who published the figures, in the words they ask for, and the site's names of the ones that came from each. */
+/** Who published the figures, in the words they ask for, and the site's names of the ones that came from each; of those, the ones the backend worked out. */
 export const sourcesIn = (value: unknown, names: Readonly<Record<string, string>>) => each((item, at) => {
-  const source = object(item, at)
-  return { words: words(source.attribution, `${at}.attribution`), figures: [...new Set(each(words)(source.figures, `${at}.figures`).flatMap((key) => (Object.hasOwn(names, key) ? [names[key]] : [])))] }
+  const source = object(item, at), named = (keys: readonly string[]) => [...new Set(keys.flatMap((key) => (Object.hasOwn(names, key) ? [names[key]] : [])))]
+  return { words: words(source.attribution, `${at}.attribution`), figures: named(each(words)(source.figures, `${at}.figures`)), ours: named(maybe(each(words))(source.ours, `${at}.ours`) ?? []) }
 })(value, 'sources').filter(({ figures }) => figures.length)
 
 /* A figure of a whole month is sent by its first day. */
@@ -80,8 +80,11 @@ export const unitOf = (value: unknown, where: string): InstrumentUnit | null => 
   return kind === 'percent' ? { kind } : currency ? { kind, currency } : kind === 'money' ? { kind: 'index', decimals: 2 } : null
 }
 
-/** The readings do not all go back as far: "Usual range, 5 to 20 years". */
-export const usualWords = (years: readonly number[]) => { const least = Math.min(...years), most = Math.max(...years); return `Usual range, ${least < most ? `${least} to ` : ''}${most} ${most === 1 ? 'year' : 'years'}` }
+/** The readings do not all go back as far: "Usual range, 20 years; Inflation, 5 years". */
+export function usualWords(readings: readonly { label: string; years: number }[]): string {
+  const [most, ...fewer] = [...new Set(readings.map(({ years }) => years))].sort((a, b) => b - a), length = (years: number) => `${years} ${years === 1 ? 'year' : 'years'}`
+  return [`Usual range, ${length(most)}`, ...fewer.map((years) => `${listed(readings.filter((one) => one.years === years).map(({ label }) => label))}, ${length(years)}`)].join('; ')
+}
 
 /** One reading of `/study`: its history, and where its last value stands. `of` is the day of that value, `years` how far back its usual range goes. */
 export function readingOf(one: Raw, where: string): Pick<StudyMeasure, 'points' | 'place' | 'usual'> & { draw: 'line' | 'steps'; of: string; years: number } {

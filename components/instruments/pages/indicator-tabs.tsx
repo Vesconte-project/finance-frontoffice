@@ -22,7 +22,7 @@ import { carryViewParams } from '@/lib/view-params'
 type From = { name: string; /** What its rate is called, or its own name until that is known. */ label: string; /** Its own address. */ page: string; /** The address the reader is at: the tab, and the day. */ here: string; option: string; study: Promise<Answer<IndicatorStudy>>; releases: Promise<Answer<IndicatorReleases>> }
 
 /** The last lines of a tab: what the band says on this day, which draws nothing here, and who published the figures. */
-const Foot = ({ option, study, releases }: Pick<From, 'option' | 'study' | 'releases'>) => <><Suspense><Said option={option} study={study} /></Suspense><SourceLines answers={[study, releases]}>Rates worked out from the published index.</SourceLines></>
+const Foot = ({ option, study, releases }: Pick<From, 'option' | 'study' | 'releases'>) => <><Suspense><Said option={option} study={study} /></Suspense><SourceLines answers={[study, releases]} /></>
 
 /** The next release, with the last figure beside it. */
 function Next({ name, page, option, study, data: { next, unit } }: From & { data: IndicatorReleases }) {

@@ -2,27 +2,32 @@
 
 import { Suspense, use, type ReactNode } from 'react'
 import type { Answer } from '@/lib/instruments/answer'
+import { listed } from '@/lib/instruments/format'
 import { sourcesOf, type IndicatorSources } from '@/lib/instruments/indicator'
 import styles from './SourceLines.module.css'
 
 type Answers = readonly Promise<Answer<{ sources: IndicatorSources } | null>>[]
 
+/** After who published them, the figures that are not as published: all of them, or which. */
+const oursOf = ({ figures, ours }: IndicatorSources[number]) => (!ours.length ? null : ` · our calculation${ours.length < figures.length ? `: ${listed(ours)}` : ''}`)
+
 /**
- * The last line of a tab: who published its figures, each source once, whatever the blocks that use it. `children` says
- * what was worked out from them.
+ * The last line of a tab: who published its figures, each source once, whatever the blocks that use it, and which of them
+ * the backend worked out. `children` says what the page itself subtracts.
  *
- * Usage: `foot={<SourceLines answers={[study, releases]}>Rates worked out from the published index.</SourceLines>}`
+ * Usage: `foot={<SourceLines answers={[answer, now]}>Changes are worked out from the published yields.</SourceLines>}`
  */
-export default function SourceLines(props: { answers: Answers; children?: ReactNode }) {
+export default function SourceLines(props: { answers: Answers; /** Figures an answer has for another tab, by the site's names: not said on this one. */ elsewhere?: readonly string[]; children?: ReactNode }) {
   return <Suspense><Lines {...props} /></Suspense>
 }
 
-function Lines({ answers, children }: { answers: Answers; children?: ReactNode }) {
-  const sources = sourcesOf(answers.map((answer) => use(answer)).flatMap((answer) => (answer.state === 'ready' && answer.data ? [answer.data.sources] : [])))
+function Lines({ answers, elsewhere = [], children }: { answers: Answers; elsewhere?: readonly string[]; children?: ReactNode }) {
+  const here = (names: readonly string[]) => names.filter((name) => !elsewhere.includes(name))
+  const sources = sourcesOf(answers.map((answer) => use(answer)).flatMap((answer) => (answer.state === 'ready' && answer.data ? [answer.data.sources] : []))).map(({ words, figures, ours }) => ({ words, figures: here(figures), ours: here(ours) }))
   if (!sources.length) return null
   return (
     <p className={styles.source}>
-      {sources.map(({ words, figures }) => <span key={words}>{sources.length > 1 ? `${figures.join(', ').replace(/, ([^,]+)$/, ' and $1')} · ` : ''}{words}</span>)}
+      {sources.map((source) => <span key={source.words}>{sources.length > 1 ? `${listed(source.figures)} · ` : ''}{source.words}{oursOf(source)}</span>)}
       {children ? <span>{children}</span> : null}
     </p>
   )

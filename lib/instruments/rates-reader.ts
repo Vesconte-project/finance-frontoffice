@@ -24,19 +24,22 @@ const decimalsOf = (value: number) => Math.min(4, Math.max(2, (String(Math.abs(v
 
 /* ---------- What each thing is called ---------- */
 
-/** What the source of a curve says its bonds are, where the instrument's name says less. */
-const WHOSE: Readonly<Record<string, string>> = { 'yields:euro-area': 'Governments rated AAA' }
-/** The Federal Reserve sets a range, and its line is the middle of it. */
-const MIDDLE = 'middle of its target range', IN_MIDDLE: readonly string[] = ['Federal Reserve']
+/** Whose bonds a line is of, from the title of its series: "Par yield of euro area central governments rated AAA, 10y, …". One that names no owner says itself. */
+const whoseOf = (value: unknown, where: string) => words(value, where).split(', ')[0].replace(/^(?:\S+ )*?yields? of /i, '')
+const opening = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`
+/** The Federal Reserve sets a range since a day, and its line is the middle of it. */
+const MIDDLE = 'middle of its target range', IN_MIDDLE: Readonly<Record<string, InstrumentDate>> = { 'Federal Reserve': '2008-12-16' }
+const middleSince = (bank: string | null) => (bank !== null && Object.hasOwn(IN_MIDDLE, bank) ? IN_MIDDLE[bank] : null)
 /** What the bank's main rate was until this one became it. */
 const BEFORE: Readonly<Record<string, string>> = { 'ECB deposit facility rate': 'main refinancing rate' }
+const MIDDLE_OF = 'The middle of the range it sets.'
 const BANKS_RATE = 'Policy rate of the central bank: '
 
 type RateName = { /** On its own page. */ label: string; /** Beside other figures. */ full: string; bank: string | null; mainFrom: InstrumentDate | null }
 function rateName(value: unknown, where: string): RateName {
   const raw = object(value, where), name = words(raw.name, `${where}.name`), mainFrom = orNull(day)(raw.mainFrom, `${where}.mainFrom`)
   const bank = name.startsWith(BANKS_RATE) ? name.slice(BANKS_RATE.length) : null
-  if (bank) return { label: 'Policy rate', full: `${bank} policy rate${IN_MIDDLE.includes(bank) ? `, ${MIDDLE}` : ''}`, bank, mainFrom }
+  if (bank) return { label: 'Policy rate', full: `${bank} policy rate${middleSince(bank) ? `, ${MIDDLE}` : ''}`, bank, mainFrom }
   return { label: name, full: name, bank: null, mainFrom }
 }
 /** A rate that became the bank's main one: what it was before, too. */
@@ -51,13 +54,13 @@ function wordsOf(key: string, one: Raw, where: string, line: string | null): Wor
     case 'priced_in': return { label: 'Inflation priced in', name: 'Yearly inflation at which both kinds of bond pay the same', unit: YIELD }
     case 'slope': return { label: 'Slope', name: `${LINE(line!)} yield less the ${LINE(words(one.against, `${where}.against`))}`, unit: POINTS }
     case 'policy_rate': return { label: 'Policy rate', name: mainSince(rateName(one.rate, `${where}.rate`)), unit: RATE }
-    case 'ten_year_yield': return { label: '10-year yield', name: '10-year government bond yield', unit: YIELD }
+    case 'ten_year_yield': return { label: '10-year yield', name: `10-year government bonds: ${whoseOf(one.title, `${where}.title`)}`, unit: YIELD }
     case 'inflation_12m': return { label: 'Inflation', name: 'Change in consumer prices over 12 months', unit: MONTHLY }
     case 'less_inflation': return { label: 'Less inflation', name: `${line ? `${LINE(line)} yield` : 'Rate'} less inflation of the last 12 months`, unit: MONTHLY }
     default: return null
   }
 }
-const YIELD_FIGURES = { yield: 'Yields', real_yield: 'After inflation', priced_in: 'Inflation priced in', slope: 'Slope', policy_rate: 'Policy rate', less_inflation: 'Less inflation', over_euro_area: 'Gap to the euro area' }
+const YIELD_FIGURES = { yield: 'Yields', real_yield: 'After inflation', priced_in: 'Inflation priced in', slope: 'Slope', policy_rate: 'Policy rate', less_inflation: 'Less inflation', over_euro_area: 'Gap to the euro area', price_if_up_0_5: 'Bond price change', price_if_up_1: 'Bond price change', price_if_up_2: 'Bond price change', rise_to_zero_1y: 'Break-even yield rise', rise_to_zero_3y: 'Break-even yield rise' }
 const BANK_FIGURES = { policy_rate: 'Policy rate', ten_year_yield: '10-year yield', inflation_12m: 'Inflation', less_inflation: 'Less inflation' }
 const ALL_BANKS = { policy_rate: 'Rates by bank' }
 
@@ -83,7 +86,7 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
     return { key: name, from: day(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, period), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
-  const now = day(said.date, 'value.date'), years = new Set<number>()
+  const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = []
   const read = each((item, where) => {
     const measure = object(item, where), name = words(measure.key, `${where}.key`), steps = maybe(oneOf('month'))(measure.every, `${where}.every`) === 'month'
     const { points: held, place, usual, draw, of, years: over } = readingOf(measure, where)
@@ -96,12 +99,12 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
       if (name !== 'over_euro_area') console.error('[rates]', `A reading without words here is left out: ${name}`)
       return []
     }
-    if (usual) years.add(over)
+    if (usual) ranged.push({ label: said.label, years: over })
     return [{ key: name, ...said, ...(of === now ? {} : { of }), ...reading, ...(usual ? { usual } : {}) }]
   })
   return {
     now, value: { value: number(said.value, 'value.value'), unit }, read,
-    view: { series: [series], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
+    view: { series: [series], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 
@@ -132,10 +135,10 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
   const { now, value, view, read } = study, change = orNull((sent, where) => changeOf(sent, where, (from) => `since ${formatInstrumentDate(from)}`))(raw.change, 'change')
   const over = read.find(({ key }) => key === 'over_euro_area'), first = over?.points[0].date ?? ''
   return {
-    name, line: WHOSE[id] ?? 'Government bonds', value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
+    name, line: opening(whoseOf(raw.title, 'title')), value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
     lines: each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines'),
     days: { last: now, before: orNull((sent, where) => day(object(sent, where).from, `${where}.from`))(raw.change, 'change'), ranges: Object.fromEntries(view.ranges.map(({ key, from }) => [key, from])) },
-    gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps } : null,
+    gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
     months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, YIELD_FIGURES),
   }
 }
@@ -147,7 +150,7 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
   const { raw, name } = headOf(payload, id, 'central-bank'), study = studyOf(raw, null, RATE)
   if (!study) return null
   oneOf('policy_rate')(object(raw.value, 'value').says, 'value.says')
-  const rate = rateName(raw.rate, 'rate'), { now, value, view } = study, middle = rate.bank !== null && IN_MIDDLE.includes(rate.bank)
+  const rate = rateName(raw.rate, 'rate'), { now, value, view } = study, middle = middleSince(rate.bank)
   const cycles: Record<Turn, OverlayLine[]> = { cuts: [], rises: [] }
   let newest: Turn | null = null
   each((item, where) => {
@@ -162,9 +165,16 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
   const told = (list: readonly OverlayLine[]) => list.map((line) => (list.filter(({ label }) => label === line.label).length > 1 ? { ...line, label: formatInstrumentDate(line.key) } : line))
   // Another number would make the words of the chapter untrue.
   if (number(object(raw.cycles, 'cycles').least, 'cycles.least') !== 1) refuse('cycles.least')
+  const note = rate.mainFrom ? `Its main rate since ${formatInstrumentDate(rate.mainFrom)}.${Object.hasOwn(BEFORE, rate.full) ? ` Until then that was the ${BEFORE[rate.full]}.` : ''}` : middle ? MIDDLE_OF : null
+  /** What a round's rate is: of a bank that took to a range, only where the round has a month with one. */
+  const noteOf = ({ key, path }: OverlayLine): string | null => {
+    if (!middle || rate.mainFrom) return note
+    const end = new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) + path[path.length - 1].step, 0)).toISOString().slice(0, 10)
+    return key >= middle ? note : end >= middle ? `From ${formatInstrumentDate(middle)}, ${MIDDLE_OF[0].toLowerCase()}${MIDDLE_OF.slice(1)}` : null
+  }
   return {
     name, label: rate.label, line: middle ? `Policy rate, ${MIDDLE}` : rate.label,
-    note: rate.mainFrom ? `Its main rate since ${formatInstrumentDate(rate.mainFrom)}.${Object.hasOwn(BEFORE, rate.full) ? ` Until then that was the ${BEFORE[rate.full]}.` : ''}` : middle ? 'The middle of the range it sets.' : null,
+    note, roundNotes: Object.fromEntries([...cycles.cuts, ...cycles.rises].flatMap((line) => { const said = noteOf(line); return said ? [[line.key, said]] : [] })),
     value: { ...value, dateLabel: 'As of', date: now }, change: orNull((sent, where) => changeOf(sent, where, (_, to) => `in force since ${formatInstrumentDate(to)}`))(raw.change, 'change'),
     view, cycles: { cuts: told(cycles.cuts.slice(-ROUNDS)), rises: told(cycles.rises.slice(-ROUNDS)) }, rounds: { cuts: cycles.cuts.length, rises: cycles.rises.length }, newest, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, BANK_FIGURES),
   }
@@ -274,8 +284,11 @@ export function readBankMoves(payload: unknown, own: string): BankMoves {
   return {
     // Each January is named by its year, and so is the first month when it stands clear of the next.
     months: months.slice(1).map((key, at, shown) => ({ key, label: key.endsWith('-01') || (at === 0 && !shown.slice(1, 5).some((next) => next.endsWith('-01'))) ? key.slice(0, 4) : '', date: key })),
-    banks: held.map((row) => ({ key: row.instrument, label: nameOf(answer, row.instrument), href: bankHref(row.instrument), cells: months.slice(1).map((_, at) => cell(row, at + 1)), end: row.newest ? formatInstrumentValue(row.newest.value, RATE) : undefined })),
-    notes: held.flatMap(({ instrument, rate }) => (rate?.mainFrom ? [`${nameOf(answer, instrument)}: ${mainSince({ ...rate, full: rate.label })}.`] : [])),
+    banks: held.map((row) => ({ key: row.instrument, label: nameOf(answer, row.instrument), href: bankHref(row.instrument), cells: months.slice(1).map((_, at) => cell(row, at + 1)), end: row.newest ? formatInstrumentValue(row.newest.value, RATE) : undefined,
+      // Its source stopped before the last month here.
+      ...(row.newest && row.values[months.length - 1] === null ? { endOf: row.newest.date } : {}),
+      ...(row.rate?.mainFrom ? { note: `${nameOf(answer, row.instrument)}: ${mainSince({ ...row.rate, full: row.rate.label })}.` } : {}),
+    })),
     sources: sourcesIn(answer.raw.sources, ALL_BANKS),
   }
 }

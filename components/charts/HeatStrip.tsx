@@ -130,11 +130,12 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
                       </td>
                     )
                   })}
-                  {ends ? <td className={styles.end}>{row.end}</td> : null}
+                  {ends ? <td className={styles.end}>{row.endOf ? <small>{formatInstrumentDate(row.endOf)} </small> : null}{row.end}</td> : null}
                 </tr>
               ))}
             </tbody>
           </table>
+          {rows.map((row, r) => (row.note ? <p key={row.key} className={styles.note} data-late={late[r]}>{row.note}</p> : null))}
         </ShowAll>
         {place && read?.cell ? (
           <Reading

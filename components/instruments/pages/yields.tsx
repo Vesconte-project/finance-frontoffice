@@ -11,6 +11,9 @@ import { maturityOf } from '@/lib/instruments/rates'
 import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
+/** What the answer about the whole curve has for the Curve tab alone. */
+const RISK = ['Bond price change', 'Break-even yield rise']
+
 /** Every figure is the backend's. A block it has nothing for says «Being built», in its place. */
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findCurve(slug)
@@ -35,7 +38,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           countries: { measure: RATE, blocks: { 'Gap between countries': (waiting) => <GapBlock {...at} study={answer} line={line} waiting={waiting} /> } },
           month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} /> } },
         },
-        foot: <>{said(line, answer)}<SourceLines answers={[answer, now]}>Changes and gaps are worked out from the published yields.</SourceLines></>,
+        foot: <>{said(line, answer)}<SourceLines answers={[answer, now]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines></>,
       }
     },
     curve: (view) => {
@@ -50,7 +53,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           maturities: { measure: RATE, blocks: { 'All maturities': () => <MaturitiesBlock {...at} now={now} /> } },
         },
-        foot: <>{said(line, answer)}<SourceLines answers={[now]}>Changes and gaps are worked out from the published yields.</SourceLines></>,
+        foot: <>{said(line, answer)}<SourceLines answers={[now]}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines></>,
       }
     },
     stocks: (view) => { const { line, answer } = from('stocks', view); return { foot: said(line, answer) } },

@@ -41,21 +41,21 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
     return { key, from: month(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, key), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
-  const years = new Set<number>()
+  const ranged: { label: string; years: number }[] = []
   const now = month(said.date, 'value.date')
   const measures = each((item, where): StudyMeasure[] => {
     const one = object(item, where), key = words(one.key, `${where}.key`)
     // The backend can have a reading before the page has words for it.
     if (!isReading(key)) { console.error('[indicator]', `A reading without words here is left out: ${key}`); return [] }
     const { points: held, place, usual, draw, of, years: over } = readingOf(one, where), last = month(of, `${where}.place.date`)
-    if (usual) years.add(over)
+    if (usual) ranged.push({ label: READING[key].label, years: over })
     return [{ key, ...READING[key], ...(last === now ? {} : { of: last }), unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), place, ...(usual ? { usual } : {}) }]
   })(raw.measures, 'measures').flat()
   return {
     name, ...SAYS[says], from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, FIGURE),
     value: { value: number(said.value, 'value.value'), unit: percentOf(said.unit, 'value.unit'), dateLabel: flag(said.early, 'value.early') ? EARLY : 'Month', date: now },
     change: orNull((value, where) => changeOf(value, where))(raw.change, 'change'),
-    view: { series, unit, ranges, measures, gaps, ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
+    view: { series, unit, ranges, measures, gaps, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 

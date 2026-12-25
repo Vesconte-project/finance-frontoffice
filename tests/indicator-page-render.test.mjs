@@ -129,7 +129,8 @@ test('without a planned date the panel says so; without a calendar it is not the
 
 test('two sources say which figure each is for, and one says nothing more', () => {
   assert.match(textOf(draw(Overview, from('qa-gap'))), /Inflation rate · Source: Qa Statistics Office, table QA-1 .* Last 3 months · Source: Qa Statistics Office, table QA-2/)
-  assert.ok(!textOf(draw(Overview, from('qa-prices'))).includes('·'))
+  assert.match(textOf(draw(Overview, from('qa-prices'))), / Source: Qa Statistics Office, table QA-1 \(free to use with its name\)\. · our calculation $/)
+  assert.ok(!textOf(draw(Overview, from('qa-prices'))).includes('Inflation rate · Source'))
 })
 
 test('a saved date is the hour of the release, wherever the reader is', () => {

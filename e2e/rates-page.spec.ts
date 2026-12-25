@@ -161,6 +161,29 @@ test('a limit, a failure, a refusal and a broken answer keep the page and say wh
   await expect(page.getByRole('slider', { name: '10-year yield', exact: true })).toBeVisible()
 })
 
+test('over the limit no heading stands over nothing', async ({ page }) => {
+  for (const [path, stays, goes] of [['/yields/qa-limit', ['study'], ['pay', 'countries', 'month']], ['/yields/qa-limit/curve', ['lead'], ['field', 'risk', 'maturities']]] as const) {
+    await page.goto(path)
+    await expect(page.getByText(/More pages like this open in about 4 minutes/), path).toHaveCount(1)
+    await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+    if (stays[0] === 'study') await expect(chapter(page, 'study')).toBeVisible()
+    for (const id of goes) { await expect(chapter(page, id), `${path} ${id}`).toHaveCount(1); await expect(chapter(page, id), `${path} ${id}`).toBeHidden() }
+  }
+  await page.goto('/yields/qa-land')
+  for (const id of ['pay', 'countries', 'month']) await expect(chapter(page, id), id).toBeVisible()
+})
+
+test('a place that waits is low, also beside the list of banks', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/yields/qa-coast')
+  const heights = await waiting(page).evaluateAll((places) => places.map((place) => [place.closest('[data-research-chapter]')?.id ?? place.closest('[data-research-chapter]')?.getAttribute('data-research-chapter'), Math.round(place.getBoundingClientRect().height)] as const))
+  // A chapter where all waits has nothing to be as tall as.
+  for (const [id, height] of heights) if (id === 'countries') expect(height).toBeLessThan(320)
+  expect(heights.length).toBe(6)
+  await page.goto('/central-banks/qa-reserve')
+  expect(await page.evaluate(() => [...document.querySelectorAll('[data-being-built]')].find((place) => place.textContent!.includes('Next meeting'))!.getBoundingClientRect().height)).toBeLessThan(300)
+})
+
 test('an answer that never comes is said not to have loaded, and the rest of the page stands', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/central-banks/qa-stuck', { waitUntil: 'commit' })

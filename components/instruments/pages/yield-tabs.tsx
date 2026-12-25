@@ -43,7 +43,7 @@ export function ChangesBlock({ now, line, ...at }: Now & { line: string }) {
 export function GapBlock({ study, line, waiting, ...at }: Study & Waiting) {
   return (
     <Answered answer={study} ticker={at.name} {...at} name="Gap between countries" limit="instrument" minHeight="28rem">
-      {({ gap }) => (gap ? <YieldGap key={line} title="Gap to the euro area" term={maturityName(line)} ariaLabel={`${maturityName(line)} yield less the euro area’s`} line={gap} gaps={gap.gaps} /> : waiting)}
+      {({ gap }) => (gap ? <YieldGap key={line} title="Gap to the euro area" term={maturityName(line)} ariaLabel={`${maturityName(line)} yield less the euro area’s`} line={gap} gaps={gap.gaps} note={gap.note} /> : waiting)}
     </Answered>
   )
 }

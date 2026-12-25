@@ -14,7 +14,8 @@ import { instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rate
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
 const settled = (value) => ({ settled: value })
-const chart = ({ children }) => children({ width: 900, height: 320 })
+let size = 900
+const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
 let address = '', found = null, listed = null
 const answers = {}
@@ -85,13 +86,13 @@ const TAB = { lead: { id: 'study', title: 'Rate', panels: [{ title: 'Rate', says
 const tabOf = (props) => renderToStaticMarkup(React.createElement(BeingBuiltTab, { tab: TAB, name: 'Qa', ...props }))
 const REAL = React.createElement('b', null, 'REAL')
 
-test('a tab without a real block has every place, lower than what will stand there', () => {
+test('a tab without a real block has every place', () => {
   const html = tabOf({})
   assert.deepEqual(waiting(html), ['-', 'Key readings', 'One', 'Two'])
   assert.ok(!html.includes('data-mixed'))
 })
 
-test('a real block takes its own place by chapter and title, and its neighbours wait at their full size', () => {
+test('a real block takes its own place by chapter and title, and its neighbours wait, low', () => {
   const html = tabOf({ real: { pay: { actions: 'ACTS', measure: 'red', blocks: { Two: () => REAL } } }, foot: 'FOOT' })
   assert.deepEqual(waiting(html), ['-', 'Key readings', 'One'])
   assert.match(textOf(html), /Pay ACTS One Being built A\. REAL FOOT/)
@@ -120,7 +121,10 @@ test('the overview of a government has its figures, and only what no source give
   assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Related government bonds'])
   assert.equal(content.mark, undefined)
   assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
-  assert.match(text, /Source: Qa Land Debt Office, table L-1\./)
+  assert.match(text, /· Source: Qa Land Debt Office, table L-1\. · our calculation: Inflation priced in, Slope and Gap to the euro area /)
+  assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\)\. · our calculation /)
+  assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Changes are worked out from the published yields\./)
+  assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
 })
 
@@ -146,6 +150,8 @@ test('the curve draws past dates, two kinds, prices and every maturity', async (
   assert.deepEqual(headings(html), ['Yield curve', 'Yield history', 'Yield', 'Yield sensitivity', 'Break-even yield rise', 'Bond price change', 'Expected future rates', 'All maturities', 'Yield and change'])
   assert.match(text, /Last close, Dec 22, 2026/)
   assert.match(text, /A month ago, Nov 20, 2026/)
+  // One source needs no list of its figures, but those that are ours are named.
+  assert.match(text, /Source: Qa Land Debt Office, table L-1\. · our calculation: Bond price change and Break-even yield rise Changes and gaps to the 10-year/)
   assert.match(text, /Before inflation/)
   assert.ok(!text.includes('10-year range'))
   assert.equal([...html.matchAll(/aria-label="Qa Land government bond yields by maturity"/g)].length, 2)
@@ -246,7 +252,7 @@ test('a bank whose source stopped, without a round or a reading, says each of th
   assert.deepEqual(waiting(html), ['Key readings', 'Next meeting', 'World shares', 'Closest'])
   assert.match(text, /The rate has not gone a point one way and then a point the other since Aug 2019, so there are no rounds to compare\./)
   assert.equal(content.identity.value.date, '2026-10-19')
-  assert.match(textOf((await bank('qa-reserve')).html), /Qa Still Bank .*Oct 19, 2026 3\.65%/)
+  assert.match(textOf((await bank('qa-reserve')).html), /Latest rate Qa Reserve \S+ Qa Union Bank \S+ Qa Still Bank Oct 19, 2026 3\.65% Qa Once Bank/)
 })
 
 test('a bank with one level since its first day is whole', async () => {
@@ -262,6 +268,39 @@ test('a rate that became the main one says since when, wherever an older day is 
   assert.match(textOf((await bank('qa-reserve')).html), /Qa Union Bank: Qa Union deposit rate, its main rate since Sep 18, 2024\./)
 })
 
+test('the note of a bank stands only while its row does', () => {
+  const { BankMoves } = load('components/instruments/economy/BankBlocks.tsx'), rows = (count, at) => Array.from({ length: count }, (_, index) => ({ key: String(index), label: `Bank number ${index}`, href: `/${index}`, cells: [{ state: 'hold' }], ...(index === at ? { note: 'NOTE' } : {}) }))
+  const note = (count, at) => /<p class="HeatStrip\.note"([^>]*)>NOTE/.exec(renderToStaticMarkup(React.createElement(BankMoves, { months: [{ key: 'a', label: '2026' }], banks: rows(count, at) })))[1]
+  assert.deepEqual([note(38, 0), note(38, 10), note(38, 20)], ['', ' data-late="phone"', ' data-late="always"'])
+})
+
+test('a round without a range is not said to be the middle of one', async () => {
+  const id = 'central-bank:qa-reserve', body = sent(`/v1/instruments/${id}/study`)
+  body.rate.name = 'Policy rate of the central bank: Federal Reserve'
+  const cycles = async (at) => textOf((await bank('qa-reserve', at, { study: ready(read.readBankStudy(body, id)) })).html).split('Rate cycles')[1].split('Related central banks')[0]
+  assert.match(await cycles(''), /The middle of the range it sets\./)
+  assert.match(await cycles('cycle=2007-09-19'), /From Dec 16, 2008, the middle of the range it sets\./)
+  assert.doesNotMatch(await cycles('cycle=2001-01-04'), /middle of the range/)
+})
+
+test('no name of a round is crossed by a line, at any width', () => {
+  const { RateCycles } = load('components/instruments/economy/BankBlocks.tsx'), { crossesBox } = load('lib/instruments/charts-time-geometry.ts')
+  // The Federal Reserve's rounds of cuts, from their published months: the case where a name stood on another line.
+  const from = { '1989-06-06': [-0.25, -0.56, -0.75, -0.81, -1, -1.31, -1.5, -1.56, -1.56, -1.56, -1.56, -1.56, -1.56, -1.81, -1.81, -1.81, -2.06, -2.31, -2.81, -3.56, -3.56, -3.81, -4.06, -4.06, -4.06, -4.31, -4.56, -5.06, -5.81, -5.81, -5.81, -5.81, -6.06, -6.06, -6.06, -6.06, -6.81], '1995-07-06': [-0.25, -0.25, -0.25, -0.25, -0.25, -0.5, -0.75, ...Array(13).fill(-0.75), ...Array(17).fill(-0.5)], '2001-01-03': [-1, -1, -1.5, -2, -2.5, -2.75, -2.75, -3, -3.5, -4, -4.5, -4.75, ...Array(10).fill(-4.75), ...Array(7).fill(-5.25), ...Array(8).fill(-5.5)], '2007-09-18': [-0.5, -0.75, -0.75, -1, -2.25, -2.25, -3, -3.25, -3.25, -3.25, -3.25, -3.25, -3.25, -4.25, -4.25, ...Array(22).fill(-5.12)], '2019-08-01': [-0.25, -0.5, -0.75, -0.75, -0.75, -0.75, -0.75, ...Array(24).fill(-2.25), -2, -2, -1.5, -0.75, 0, 0], '2024-09-19': [-0.5, -0.5, -0.75, -1, ...Array(8).fill(-1), -1.25, -1.5, -1.5, -1.75, -1.75] }
+  const cuts = Object.entries(from).map(([key, path], index, all) => ({ key, label: key.slice(0, 4), path: path.map((value, step) => ({ step, value })), ...(index === all.length - 1 ? { current: true } : {}) }))
+  for (const width of [320, 390, 560, 900]) for (const lit of Object.keys(from)) {
+    size = width
+    address = `cycle=${lit}`
+    const html = renderToStaticMarkup(React.createElement(RateCycles, { cycles: { lines: { cuts: cuts.map((line) => ({ ...line, label: `Month ${line.label}` })), rises: [] }, opens: 'cuts' } }))
+    address = ''; size = 900
+    const lines = [...html.matchAll(/<path d="([^"]*)" class="FallsChart\.case"/g)].map(([, d]) => d.split(/[ML]/).filter(Boolean).map((at) => { const [x, y] = at.trim().split(/[ ,]/).map(Number); return { x, y } }))
+    const names = [...html.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" class="FallsChart\.name"[^>]*>([^<]*)/g)].map(([, x, y, label]) => ({ label, left: x - label.length * 3.2, right: Number(x) + label.length * 3.2, top: y - 10, bottom: Number(y) + 1 }))
+    assert.equal(lines.length, 6)
+    assert.ok(names.length >= 4 && names.some(({ label }) => label.endsWith(lit.slice(0, 4))), `${width} ${lit}: ${names.map(({ label }) => label)}`)
+    for (const name of names) assert.ok(!lines.some((line) => crossesBox(line, name)), `${width} ${lit}: ${name.label}`)
+  }
+})
+
 test('each failure is said in its place, and a limit once', async () => {
   const limit = textOf((await bank('qa-reserve', '', { study: LIMIT, moves: LIMIT, rates: LIMIT })).html)
   assert.equal(limit.split('in about 4 minutes').length, 2)
@@ -270,6 +309,8 @@ test('each failure is said in its place, and a limit once', async () => {
   assert.match(failed, /Policy rate 4\.125%/)
   const down = await curve('qa-land', 'curve', '', { now: LIMIT, history: LIMIT })
   assert.equal(textOf(down.html).split('in about 4 minutes').length, 2)
+  // Each later block draws nothing at all, by which the stylesheet takes its chapter away.
+  assert.equal([...down.html.matchAll(/<div class="BeingBuiltPage\.real"><\/div>/g)].length, 4)
 })
 
 test('a tab where every block waits is the one a kind without figures has', async () => {

@@ -4,7 +4,7 @@ import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentUn
 /** What the page of an indicator is drawn from: its rate over time, and what each of its releases said. */
 
 /** Who published the figures, in the words they ask for, and which of the page's figures come from each. */
-export type IndicatorSources = readonly { words: string; figures: readonly string[] }[]
+export type IndicatorSources = readonly { words: string; figures: readonly string[]; /** Those of `figures` that are worked out from what it published. */ ours: readonly string[] }[]
 
 export type IndicatorStudy = {
   name: string
@@ -75,7 +75,7 @@ export function pastDays(study: Pick<IndicatorStudy, 'from'>, releases: Pick<Ind
 
 /** The sources of both answers, each once. */
 export function sourcesOf(answers: readonly IndicatorSources[]): IndicatorSources {
-  const found = new Map<string, Set<string>>()
-  for (const { words, figures } of answers.flat()) found.set(words, new Set([...found.get(words) ?? [], ...figures]))
-  return [...found].map(([words, figures]) => ({ words, figures: [...figures] }))
+  const found = new Map<string, IndicatorSources[number]>(), both = (one: readonly string[] = [], other: readonly string[]) => [...new Set([...one, ...other])]
+  for (const { words, figures, ours } of answers.flat()) found.set(words, { words, figures: both(found.get(words)?.figures, figures), ours: both(found.get(words)?.ours, ours) })
+  return [...found.values()]
 }

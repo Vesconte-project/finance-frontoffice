@@ -34,7 +34,7 @@ export type YieldStudy = Study & {
   /** The dates its curve is compared on: the last day, the one before it, and the start of each range. */
   days: { last: InstrumentDate; before: InstrumentDate | null; ranges: Readonly<Record<string, InstrumentDate>> }
   /** This yield less another area's, over the years. */
-  gap: { series: InstrumentSeries; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] } | null
+  gap: { series: InstrumentSeries; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[]; /** Whose yield is taken away, and how the two are counted. */ note: string } | null
   /** Newest last. Only months with a figure for every working day. */
   months: readonly YieldMonth[]
 }
@@ -67,6 +67,8 @@ export type BankStudy = Study & {
   label: string
   /** What the rate is, where its name alone would mislead. */
   note: string | null
+  /** The same for each round of `cycles`, by its key, where it holds for that round. */
+  roundNotes: ByChoice<string>
   /** Rounds of a point or more, by where they went; each counted from the day before its first move. */
   cycles: Readonly<Record<Turn, readonly OverlayLine[]>>
   /** How many there were on each side. `cycles` has the newest. */
@@ -77,7 +79,7 @@ export type BankStudy = Study & {
 }
 
 /** Every bank's moves, month by month. */
-export type BankMoves = { months: readonly HeatColumn[]; banks: readonly HeatRow[]; /** Rates whose name needs saying. */ notes: readonly string[]; sources: IndicatorSources }
+export type BankMoves = { months: readonly HeatColumn[]; banks: readonly HeatRow[]; sources: IndicatorSources }
 export type BankRate = { key: string; name: string; href: string; rate: number; /** Points, over a year. Null where the source is late. */ year: number | null; /** The day of the rate, where it is not of the last days. */ of: InstrumentDate | null }
 export type BankRates = { rows: readonly BankRate[]; sources: IndicatorSources }
 
