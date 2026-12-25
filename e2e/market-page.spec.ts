@@ -171,7 +171,7 @@ test('the reader chooses the year a fund with a part of the coin starts, and ope
 })
 
 test('a coin without a portfolio says why, and a slow or failed calculation leaves the rest of the page', async ({ page }) => {
-  for (const [slug, words] of [['qa-young', /Qa Young does not have three whole calendar years/], ['qa-ether', /We are missing some recent prices/], ['qa-no-fund', /We are missing prices of the world shares fund/], ['qa-no-rates', /We do not have enough exchange rates/]] as const) {
+  for (const [slug, words] of [['qa-young', /Qa Young does not have three whole calendar years/], ['qa-ether', /We are missing some recent prices/], ['qa-no-fund', /We are missing prices of the world shares fund/], ['qa-no-rates', /We are missing some exchange rates/]] as const) {
     await open(page, `/crypto/${slug}`)
     await expect(chapter(page, 'slice').getByText(words), slug).toBeVisible()
     await expect(chapter(page, 'slice').getByText('Too new'), slug).toHaveCount(slug === 'qa-young' ? 1 : 0)

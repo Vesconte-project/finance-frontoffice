@@ -217,7 +217,7 @@ test('a fund with a part of the coin says what happened, what it leaves out, and
 test('a coin without a portfolio says why, and what we lack is not said of the coin', async () => {
   const slice = async (slug, more) => chapterOf((await draw('crypto', slug, more)).html, 'slice'), without = (why) => ({ portfolio: () => ready({ mixes: null, why, money: 'EUR', sources: [] }) })
   assert.match(await slice('qa-young'), /Too new .*Qa Young does not have three whole calendar years of prices yet\./)
-  for (const [why, said] of [['price_gap', /We are missing some recent prices of Qa Bit\./], ['fund', /We are missing prices of the world shares fund/], ['no_rate', /We do not have enough exchange rates in euros/]]) {
+  for (const [why, said] of [['price_gap', /We are missing some recent prices of Qa Bit\./], ['fund', /We are missing prices of the world shares fund/], ['no_rate', /We are missing some exchange rates in euros/]]) {
     const text = await slice('qa-bit', without(why))
     assert.match(text, said)
     assert.doesNotMatch(text, /Too new|does not have|\d%/, why)

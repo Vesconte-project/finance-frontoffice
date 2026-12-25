@@ -13,6 +13,7 @@ import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate, formatInstrumentValue, listed } from '@/lib/instruments/format'
 import type { BlockAt, CoinLinks, CoinMix, CoinPortfolio, CoinYears, DailyMoves, NoMixes } from '@/lib/instruments/markets'
 import { moneyWords } from '@/lib/instruments/money-words'
+import { MISSING_REASON } from '@/lib/missing-value'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './Market.module.css'
 
@@ -63,7 +64,7 @@ export function LinksBlock({ name, page, first, links, waiting }: BlockAt & { li
     <Answered answer={links} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="26rem">
       {(data) => (data ? (
         <InstrumentPanel title={title} meta={`Weekly moves, in ${moneyWords(data.money)}`}>
-          {data.found ? <MovedWith {...data.found} /> : <MissingValue variant="label" subject={title} reason={data.missing ? 'No rate' : 'Not available now'} />}
+          {data.found ? <MovedWith {...data.found} /> : <MissingValue variant="label" subject={title} reason={data.missing ? 'No rate' : MISSING_REASON.notAvailableNow} />}
         </InstrumentPanel>
       ) : waiting)}
     </Answered>
@@ -73,9 +74,9 @@ export function LinksBlock({ name, page, first, links, waiting }: BlockAt & { li
 /** Why a coin has no portfolio. What we lack is never said of the coin. */
 const NO_MIXES: Readonly<Record<NoMixes, (name: string, money: string) => readonly [reason: string, why: string]>> = {
   few_years: (name) => ['Too new', `${name} does not have three whole calendar years of prices yet.`],
-  price_gap: (name) => ['Not available now', `We are missing some recent prices of ${name}.`],
-  fund: () => ['Not available now', 'We are missing prices of the world shares fund that this is measured with.'],
-  no_rate: (_, money) => ['No rate', `We do not have enough exchange rates in ${money} for this.`],
+  price_gap: (name) => [MISSING_REASON.notAvailableNow, `We are missing some recent prices of ${name}.`],
+  fund: () => [MISSING_REASON.notAvailableNow, 'We are missing prices of the world shares fund that this is measured with.'],
+  no_rate: (_, money) => ['No rate', `We are missing some exchange rates in ${money}.`],
 }
 const PERCENT = { kind: 'percent' } as const
 /** The falls and the waits before the return: what a part of the coin cost comes before what it brought. */
@@ -112,7 +113,7 @@ export function PortfolioBlock({ name, page, first, portfolio, waiting }: BlockA
                     <Columns
                       ariaLabel={question} unit={unit} series={[question]} height="11rem" itemName={`Part in ${name}`}
                       items={mixes.map((mix) => ({
-                        key: String(mix.share), label: `${mix.share}%`, name: mix.share ? `With ${mix.share}%` : 'Fund alone', values: [of(mix)], missing: 'Not known', quiet: mix.share === 0,
+                        key: String(mix.share), label: `${mix.share}%`, name: mix.share ? `With ${mix.share}%` : 'Fund alone', values: [of(mix)], missing: MISSING_REASON.notKnown, quiet: mix.share === 0,
                         ...(open?.(mix) ? { open: 'not back yet' } : {}),
                       }))}
                     />
