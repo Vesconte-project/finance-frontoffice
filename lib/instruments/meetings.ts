@@ -66,7 +66,7 @@ function votesOf({ votes, votesMissing, against, namesMissing }: Meeting): Event
  */
 export function looseFrom(meetings: readonly Meeting[], { bank, own }: { bank: string; own: boolean }): { dates: ReadonlySet<InstrumentDate>; words: string } | null {
   const sure = meetings.filter(({ state }) => state === 'held' || state === 'scheduled').map(({ date }) => date).sort().at(-1)
-  const dates = meetings.flatMap(({ state, date }) => (state === 'tentative' && (!sure || date > sure) ? [date] : []))
+  const dates = meetings.flatMap(({ state, due, date }) => (state === 'tentative' && due && (!sure || date > sure) ? [date] : []))
   if (dates.length < 2) return null
   const whose = own ? 'The days' : `${bank} meetings`
   return { dates: new Set(dates), words: `${whose}${sure ? ` after ${formatInstrumentDate(sure)}` : ''} may still move.` }
@@ -83,7 +83,7 @@ export function meetingRow(meeting: Meeting, { bank, own, href, key, followed, l
   const facts = [
     // Named first where it is one of two: which rate went which way.
     other && mixed ? `${other} ${did!.toLowerCase()}` : did, other && !mixed ? other : null, main?.inForce ? `in force ${formatInstrumentDate(main.inForce)}` : null,
-    unscheduled ? 'unscheduled' : null, off ? 'called off' : null, state === 'tentative' && !loose ? 'day may still move' : null,
+    unscheduled ? 'unscheduled' : null, off ? 'called off' : null, state === 'tentative' && due && !loose ? 'day may still move' : null,
   ].filter((fact) => fact !== null).join(', ')
   return {
     // The hour of a meeting that has been says nothing.
@@ -102,7 +102,7 @@ export function meetingRow(meeting: Meeting, { bank, own, href, key, followed, l
 export const haveMeetings = (events: InstrumentEvents | null): events is InstrumentEvents =>
   events !== null && events.of.some(({ kind, name, missing }) => kind === 'meeting' && name !== null && (missing === null || missing === 'no_calendar_then'))
 
-/** The first that is due and was not called off. */
+/** The first that is still to come and was not called off. */
 export const nextMeeting = ({ meetings }: InstrumentEvents): Meeting | null => meetings.find(({ due, state }) => due && (state === 'scheduled' || state === 'tentative')) ?? null
 
 export type Decision = {

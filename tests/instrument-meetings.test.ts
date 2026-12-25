@@ -151,6 +151,29 @@ test('a bank has its article inside a sentence, where its name takes one', () =>
   assert.match(notesOf(gone, []).join(' '), /What was due for the Federal Reserve is not known/)
 })
 
+test('a meeting whose day has passed is never said to be coming, though nobody has said that it was held', () => {
+  // The next one was to be on Dec 23, and the page is read on Dec 25.
+  const late = (state: string) => (body: Json) => { body.knownOn = '2026-12-25'; for (const one of body.events) if (one.date === '2027-01-27') { one.date = '2026-12-23'; one.meeting.state = state } }
+  for (const state of ['scheduled', 'tentative']) for (const events of [read(VOTE, late(state)), country(VOTE, late(state))]) {
+    const row = on(events.rows, '2026-12-23')
+    assert.deepEqual([row.due, row.note, row.clock, row.figure], [false, null, null, { missing: 'Not out yet' }], state)
+    assert.ok(!comingOf(events).includes(row) && pastOf(events)[0] === row)
+  }
+  assert.equal(nextMeeting(read(VOTE, late('scheduled')))!.date, '2027-03-17')
+  // On the day itself it is still to come.
+  assert.equal(on(read(VOTE, (body) => { late('scheduled')(body); body.knownOn = '2026-12-23' }).rows, '2026-12-23').due, true)
+  // One that passed is not among the days that can still move.
+  assert.equal(on(read(VOTE, late('tentative')).rows, '2027-03-17').note, 'Day may still move')
+})
+
+test('a day before the first meeting that is kept lacks the meetings alone, beside the changes of the rate', () => {
+  const gone = (kinds: string[]) => { const events = read(VOTE, (body) => { for (const one of body.of) if (kinds.includes(one.kind)) one.missing = 'not_known_then' }); return notesOf(events, events.rows.filter(({ kind }) => kind === 'rate_change'), { own: true }).join(' ') }
+  assert.match(gone(['meeting']), /No meeting of Qa Vote Bank is kept from that day\./)
+  assert.doesNotMatch(gone(['meeting']), /Nothing of/)
+  assert.match(gone(['meeting', 'rate_change']), /Nothing of Qa Vote Bank is kept from that day\./)
+  assert.doesNotMatch(gone(['meeting', 'rate_change']), /No meeting of/)
+})
+
 test('the next meeting is the first that is due and was not called off', () => {
   assert.equal(nextMeeting(read(VOTE, undefined, 'kind=meeting&from=2026-12-25'))!.date, '2027-01-27')
   assert.equal(nextMeeting(read(VOTE, (body) => { meeting(body, '2027-01-27').state = 'cancelled' }))!.date, '2027-03-17')
@@ -261,9 +284,9 @@ test('the next meeting is asked for by itself, from today, and a backend that re
 })
 
 test('a history longer than one answer holds is asked for in parts, and no day is lost or twice', async () => {
-  const asked: URLSearchParams[] = [], real = globalThis.fetch, base = process.env.BACKEND_BASE_URL, whole = sent(COUNCIL), MOST = 100
+  const asked: URLSearchParams[] = [], real = globalThis.fetch, base = process.env.BACKEND_BASE_URL, whole = sent(COUNCIL)
   process.env.BACKEND_BASE_URL = 'https://backend.example.test'
-  let failing = false
+  let failing = false, MOST = 100
   globalThis.fetch = (async (input: unknown) => {
     const query = new URL(String(input instanceof Request ? input.url : input)).searchParams, to = query.get('to'); asked.push(query)
     if (to && failing) return new Response('{}', { status: 500 })
@@ -279,5 +302,10 @@ test('a history longer than one answer holds is asked for in parts, and no day i
     const part = await instrumentEvents(COUNCIL, null)
     assert.ok(part.state === 'ready' && part.data!.more && part.data!.rows.length <= MOST)
     assert.match(notesOf(part.data!, pastOf(part.data!), { own: true }).join(' '), /Older ones are left out\./)
+    // It is not asked for without end: five answers, and what they lack is said.
+    failing = false; MOST = 10; asked.length = 0
+    const long = await instrumentEvents(COUNCIL, null)
+    assert.ok(long.state === 'ready' && long.data!.more && long.data!.rows.length > MOST)
+    assert.equal(asked.length, 5)
   } finally { globalThis.fetch = real; if (base === undefined) delete process.env.BACKEND_BASE_URL; else process.env.BACKEND_BASE_URL = base }
 })

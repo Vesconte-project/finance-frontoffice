@@ -37,7 +37,7 @@ export function meetingIn(value: unknown, where: string, date: string, clock: Ev
   if ((outcome === null) !== (outcomeMissing !== null)) refuse(`${where}.outcomeMissing`)
   return {
     date, clock, state, votes, votesMissing, startsOn: orNull(day)(raw.startsOn, `${where}.startsOn`), unscheduled: flag(raw.unscheduled, `${where}.unscheduled`),
-    due: state === 'tentative' || state === 'scheduled' || (state !== 'held' && date >= today),
+    due: state !== 'held' && date >= today,
     against: each((one, at) => { const person = object(one, at); return { name: words(person.name, `${at}.name`), side: words(person.side, `${at}.side`), wanted: orNull(words)(person.wanted, `${at}.wanted`) } })(raw.names, `${where}.names`).flatMap(({ name, side, wanted }) => (side === 'against' ? [{ name, wanted }] : [])),
     namesMissing: orNull(unvoted)(raw.namesMissing, `${where}.namesMissing`),
     ...(outcome === 'unknown' ? { outcome: null, outcomeMissing: 'unknown' } : { outcome, outcomeMissing }),

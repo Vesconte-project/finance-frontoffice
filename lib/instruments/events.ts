@@ -64,6 +64,8 @@ const GAPS: Record<Exclude<EventGap, 'nothing_tied'>, (names: string) => string>
   no_calendar_then: (names) => `What was due for ${names} is not known for that day.`,
   not_known_then: (names) => `Nothing of ${names} is kept from that day.`,
 }
+/** Of a bank whose rate is kept from that day, while its meetings are not. */
+const NO_MEETING_THEN = (names: string) => `No meeting of ${names} is kept from that day.`
 /** Nothing of one kind belongs to the instrument, while something of the other does. */
 const UNTIED: Partial<Record<EventKind, string>> = { release: 'Only rate changes are listed: no report with dates is followed here.', rate_change: 'Only reports are listed: no central bank is followed here.' }
 /** A rate's day is no day of a decision, and a decision that changed nothing left no trace in the rate. */
@@ -101,6 +103,7 @@ export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { 
   const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
   // What is to come has no figure to miss: only a past day of the report does.
   const lacks = (name: string | null) => shown.some((row) => row.name === name && row.figure && 'unread' in row.figure)
+  const bare = (one: EventsOf) => one.kind === 'meeting' && one.missing === 'not_known_then' && !of.some(({ kind, name, missing }) => kind !== 'meeting' && name === one.name && missing === 'not_known_then'), unmet = named(bare)
   const decided = shown.flatMap((row) => row.decided ?? []), rates = [...new Set(decided.flatMap(({ rate }) => rate ?? []))], silentVotes = shown.some(({ kind, due }) => kind === 'meeting' && !due) && meetings.some(({ due, votesMissing }) => !due && votesMissing === 'not_published')
   return [
     ...looseOf(shown),
@@ -114,7 +117,8 @@ export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { 
     ...(shown.some(({ figure }) => figure && 'late' in figure) ? [`Where it says “${standsOf(on)}”, the figure first published was not recorded.`] : []),
     ...(more ? ['Older ones are left out.'] : []),
     ...(own ? [] : of.flatMap(({ kind, missing }) => (missing === 'nothing_tied' ? UNTIED[kind] ?? [] : []))),
-    ...(Object.keys(GAPS) as (keyof typeof GAPS)[]).flatMap((gap) => { const names = named((one) => one.missing === gap && (gap !== 'not_collected' || one.kind === 'rate_change' || (one.kind === 'release' && lacks(one.name)))); return names.length ? [GAPS[gap](listed([...new Set(names)]))] : [] }),
+    ...(Object.keys(GAPS) as (keyof typeof GAPS)[]).flatMap((gap) => { const names = named((one) => one.missing === gap && !bare(one) && (gap !== 'not_collected' || one.kind === 'rate_change' || (one.kind === 'release' && lacks(one.name)))); return names.length ? [GAPS[gap](listed([...new Set(names)]))] : [] }),
+    ...(unmet.length ? [NO_MEETING_THEN(listed(unmet))] : []),
   ]
 }
 
