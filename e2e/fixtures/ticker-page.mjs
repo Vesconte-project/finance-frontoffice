@@ -229,14 +229,11 @@ export function tickerSummaryFixture(ticker) {
   const asOf = (ticker==='QA30'?modelCaptureTime():new Date(LAST_DATE)).toISOString()
   const asOfDate = asOf.slice(0, 10)
   const observedAt = new Date().toISOString()
+  // Still in the backend summary. No page may show it or send it to the browser (no-analyst-ratings.spec.ts).
   const analystConsensus = ticker === 'QAS' ? {
     version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
     currency:'USD',targets:{low:300,median:400,mean:410,high:480},analystOpinionCount:12,
     recommendation:'buy',referencePrice:{value:320,currency:'USD',asOf:observedAt},medianUpside:.25,
-  } : ticker === 'QAM' ? {
-    version:'analyst_consensus.v1',symbol:ticker,source:'yahoo_finance',observedAt,providerAsOf:null,
-    currency:'EUR',targets:{low:75,median:null,mean:100,high:120},analystOpinionCount:null,
-    recommendation:null,referencePrice:null,medianUpside:null,
   } : null
   return {
     ticker, analystConsensus,

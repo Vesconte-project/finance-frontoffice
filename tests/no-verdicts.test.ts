@@ -18,7 +18,6 @@ const LABEL_WORDS = 4
 
 /** Words that are not the site's verdict on a share. Each one must still need its place here. */
 const EXCEPTIONS: readonly { file: string; text: RegExp; why: string }[] = [
-  { file: 'lib/analyst-consensus.ts', text: /^(Strong buy|Buy|Outperform|Underperform|Sell|Strong sell)$/, why: 'ratings published by analysts, named as theirs' },
   { file: 'components/marketing/ProductPage.tsx', text: /not the best share to buy/, why: 'says what a first place is not' },
   { file: 'lib/model-lab/fixtures/capabilities-v1.ts', text: /fair value/i, why: 'a question the reader tests in the Model Lab, marked as not built' },
   { file: 'lib/model-lab/fixtures/capabilities-rich.ts', text: /fair value/i, why: 'the same question, in the sample catalogue' },

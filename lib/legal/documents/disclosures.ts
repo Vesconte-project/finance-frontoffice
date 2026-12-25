@@ -75,12 +75,11 @@ export const disclosures: LegalDocument = {
           ],
         },
         {
-          id: 'analyst-opinions',
-          title: 'Opinions of other analysts',
+          id: 'estimates-of-results',
+          title: 'Estimates of results',
           blocks: [
-            { kind: 'text', text: 'The Valuation tab of a company can show a summary of what analysts at other firms think. It has one overall rating, which can say to buy, hold or sell, and the lowest, middle and highest of their price targets, the prices they expect the share to reach. It comes from the provider named in [Data sources](/legal/data-sources), and the page shows the day we collected it, not the day of each opinion.' },
-            { kind: 'text', text: 'These are not our opinions, and we have not checked them. The summary does not name the firms, so we cannot tell you where they state their own interests. The analysts may have interests that we cannot see. We calculate only the distance between the middle target (the median) and the share price.' },
-            { kind: 'text', text: 'The estimates of results on the Events tab are not ours either. They come from the same provider.' },
+            { kind: 'text', text: 'The Events tab of a company can show the profit and the revenue that analysts at other firms expected for a quarter, next to what the company reported. They come from the provider named in [Data sources](/legal/data-sources).' },
+            { kind: 'text', text: 'These estimates are not ours, and we have not checked them. We do not know which firms made them, or what interests they may have in the company.' },
           ],
         },
         {
@@ -223,12 +222,11 @@ export const disclosures: LegalDocument = {
             ],
           },
           {
-            id: 'analyst-opinions',
-            title: 'Opiniões de outros analistas',
+            id: 'estimates-of-results',
+            title: 'Estimativas de resultados',
             blocks: [
-              { kind: 'text', text: 'O separador Valuation (avaliação) de uma empresa pode mostrar um resumo do que pensam analistas de outras entidades. Tem uma recomendação geral, que pode ser de comprar, manter ou vender, e o mais baixo, o do meio e o mais alto dos seus preços-alvo, os preços a que esperam que a ação chegue. Vem do fornecedor indicado em [Fontes de dados](/pt/legal/data-sources), e a página mostra o dia em que o recolhemos, não o dia de cada opinião.' },
-              { kind: 'text', text: 'Não são opiniões nossas e não as verificámos. O resumo não diz que entidades são, por isso não te podemos indicar onde declaram os seus próprios interesses. Os analistas podem ter interesses que não conseguimos ver. Só calculamos a distância entre o preço-alvo do meio (a mediana) e o preço da ação.' },
-              { kind: 'text', text: 'As estimativas de resultados no separador Events (acontecimentos) também não são nossas. Vêm do mesmo fornecedor.' },
+              { kind: 'text', text: 'O separador Events (acontecimentos) de uma empresa pode mostrar o lucro e as receitas que analistas de outras entidades esperavam num trimestre, ao lado do que a empresa apresentou. Vêm do fornecedor indicado em [Fontes de dados](/pt/legal/data-sources).' },
+              { kind: 'text', text: 'Estas estimativas não são nossas e não as verificámos. Não sabemos que entidades as fizeram, nem que interesses podem ter na empresa.' },
             ],
           },
           {
