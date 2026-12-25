@@ -525,7 +525,7 @@ export const STATE_COPY = {
     title: 'No rate in {name}',
     description: 'The source has no rate in this currency.',
     primary: 'See in dollars',
-    where: 'Currency page: read in a currency whose rate we may not show',
+    where: 'Currency and coin pages: read in a currency whose rate we may not show',
   },
   'currency.related.tied': {
     status: 'empty',

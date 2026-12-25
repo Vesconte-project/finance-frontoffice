@@ -48,7 +48,7 @@ export const WITHOUT_FIGURES: readonly WithoutFigures[] = [
  * block. This is what the code can read, never which pages are finished: tests/being-built.test.ts holds it to the files in
  * `components/instruments/pages/`.
  */
-export const KINDS_READ: readonly string[] = ['macro', 'yields', 'central-bank', 'country', 'currency']
+export const KINDS_READ: readonly string[] = ['macro', 'yields', 'central-bank', 'country', 'currency', 'index', 'crypto', 'credit']
 const WAITING = Object.keys(BEING_BUILT).filter((kind) => !KINDS_READ.includes(kind))
 
 const idOf = (item: unknown) => (item as { id?: unknown } | null)?.id

@@ -65,6 +65,12 @@
   white-space: nowrap;
 }
 
+.rows small {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.75rem;
+}
+
 .rows strong {
   color: var(--text);
   font-family: var(--font-mono);
