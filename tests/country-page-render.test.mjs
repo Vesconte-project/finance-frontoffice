@@ -249,6 +249,15 @@ test('every tab tells the band the figure of the address', async () => {
   }
 })
 
+test('a country keeps a place in the band only for a figure on its way', async () => {
+  await country('qa-north')
+  const known = found
+  for (const late of [true, false]) {
+    found = { ...known, study: null, late }
+    assert.equal((await countries.find('qa-north')).identity.late, late)
+  }
+})
+
 test('a figure that did not come has no room in the band, and the default is never said for it', async () => {
   const offered = load('components/instruments/OfferedChoices.tsx'), Band = load('components/instruments/InstrumentBand.tsx').default, { useTabSaid } = offered
   const { content: { identity } } = await country('qa-north'), late = { ...identity, value: null, change: null, line: 'Country', late: true }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { foundBy } from '../lib/instruments/ask'
 import { AnswerError } from '../lib/instruments/contract'
 import { currencyCode } from '../lib/instruments/currency-code'
 import { readCurrencyChanges, readCurrencyRelated, readCurrencyStudy, readCurrencyUsers } from '../lib/instruments/currency-reader'
@@ -88,10 +89,10 @@ test('the days at each rate keep their steps, and say the most common one', () =
   assert.deepEqual(rows[0].density, [3 / 40, 6 / 40, 1, 12 / 40])
   assert.deepEqual([rows[1].density, rows[1].low, rows[1].high], [[1], 0.94, 0.96])
   assert.deepEqual(rows.map(({ ends }) => ends), [['1.06', '1.10'], ['0.94', '0.96'], ['0.94', '0.98'], ['0.80', '0.90']])
-  // As many decimals as the step has: the krone in euros, the rupiah and the old leu in dollars.
+  // As many decimals as the step has: the krone in euros, the rupiah in dollars. A step larger than the rate itself is left out: the old leu in dollars.
   answer.levels = [{ key: '1Y', step: 0.00001, from: 0.13376, days: [31, 40, 43] }, { key: '5Y', step: 5e-7, from: 5.4e-5, days: [21, 10, 33, 43] }, { key: 'All', step: 50, from: 0, days: [7176, 113] }]
   assert.deepEqual(readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' })!.levels!.rows.map(({ common, ends }) => [common, ...ends]),
-    [['0.13378 to 0.13379', '0.13376', '0.13379'], ['0.0000555 to 0.0000560', '0.0000540', '0.0000560'], ['0 to 50', '0', '100']])
+    [['0.13378 to 0.13379', '0.13376', '0.13379'], ['0.0000555 to 0.0000560', '0.0000540', '0.0000560']])
   answer.levels[0].days = [0, 0]
   assert.throws(() => readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' }), AnswerError)
 })
@@ -282,6 +283,12 @@ test('each block asks once, in the reader’s money, and the table in the curren
     `/v1/instruments/${MARK}/study?currency=JPY`, '/v1/instruments/values?kind=currency&currency=EUR&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=TODAY', `/v1/instruments/${MARK}/related?currency=JPY`,
   ])
 }))
+
+test('figures are late while they are on their way, and not once they failed', async () => {
+  const never = new Promise<never>(() => undefined), failed = { state: 'failed' } as const
+  assert.deepEqual(await foundBy('country:qa', never, null, 'Qa'), { id: 'country:qa', name: 'Qa', study: null, late: true })
+  assert.deepEqual(await foundBy('country:qa', Promise.resolve(failed), failed, 'Qa'), { id: 'country:qa', name: 'Qa', study: null, late: false })
+})
 
 test('a currency tied to no country, and a backend that has no answer on it, are none and no failure', () => withBackend(whole, async (asked) => {
   const [mark, sen, down] = [await currencyUsers(MARK), await currencyUsers(SEN), await currencyUsers('currency:qa-down')]

@@ -335,13 +335,21 @@ test('no code of an answer reaches a page', async () => {
   for (const slug of ['qa-reserve', 'qa-union', 'qa-still', 'qa-once']) assert.doesNotMatch(textOf((await bank(slug)).html), /_|undefined|null|NaN|central-bank:/, slug)
 })
 
-test('the band of a government whose figures are late keeps their place', async () => {
-  await curve('qa-land', 'overview')
-  const Band = load('components/instruments/InstrumentBand.tsx').default, known = found
-  // One whose figures are known to have failed has nothing to wait for.
-  for (const [late, rooms] of [[true, 3], [false, 0]]) {
-    found = { ...known, study: null, late }
-    const { identity } = await curves.find('qa-land')
-    assert.equal(renderToStaticMarkup(React.createElement(Band, { identity, basePath: '/yields/qa-land' })).split('InstrumentBand.room"').length - 1, rooms)
+test('the band of a government or a bank whose figures are late keeps their place', async () => {
+  const Band = load('components/instruments/InstrumentBand.tsx').default
+  for (const [open, slug, find] of [[curve, 'qa-land', () => curves.find('qa-land')], [bank, 'qa-reserve', () => banks.find('qa-reserve')]]) {
+    await open(slug, 'overview')
+    const known = found
+    // One whose figures are known to have failed has nothing to wait for.
+    for (const [late, rooms] of [[true, 3], [false, 0]]) {
+      found = { ...known, study: null, late }
+      const { identity } = await find()
+      assert.equal(renderToStaticMarkup(React.createElement(Band, { identity, basePath: `/qa/${slug}` })).split('InstrumentBand.room"').length - 1, rooms, slug)
+    }
   }
+})
+
+test('a notice of the limit has the room of the block it stands for', async () => {
+  const frames = (html) => [...html.matchAll(/--panel-min-height:([^";]+)"[^>]*data-instrument-panel="notice"/g)].map((match) => match[1])
+  assert.deepEqual(frames((await curve('qa-land', 'overview', '', { study: LIMIT, now: LIMIT, history: LIMIT })).html), ['30rem'])
 })

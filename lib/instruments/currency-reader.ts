@@ -61,14 +61,16 @@ function edgesOf(from: number, step: number): (place: number) => string {
   while (digits < 12 && Number((step * 10 ** digits).toPrecision(6)) % 1) digits += 1
   return (place) => (from + step * place).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 }
-const levelsOf = (first: InstrumentDate) => each((item, where): DensityRow => {
+/** A window whose step is larger than today's rate says nothing of it, and is left out: the old leu was once worth hundreds of dollars. */
+const levelsOf = (first: InstrumentDate, now: number) => each((item, where): DensityRow[] => {
   const raw = object(item, where), key = words(raw.key, `${where}.key`), step = number(raw.step, `${where}.step`), from = number(raw.from, `${where}.from`), days = each(count)(raw.days, `${where}.days`), most = Math.max(...days)
   if (!(step > 0) || !(most > 0)) refuse(`${where}.days`)
+  if (step > now) return []
   const edge = edgesOf(from, step), at = days.indexOf(most)
-  return {
+  return [{
     key, label: REACH[key] ?? `Since ${first.slice(0, 4)}`, low: from, high: from + step * days.length, ends: [edge(0), edge(days.length)],
     density: days.map((held) => held / most), common: `${edge(at)} to ${edge(at + 1)}`,
-  }
+  }]
 })
 
 /** What a page asks for: the currency's own code, which the search list knows, and the reader's money. */
@@ -110,7 +112,7 @@ export function readCurrencyStudy(payload: unknown, id: string, { code, money }:
       context: basket ? 'against its trade basket' : pair,
       view: { series: [{ key: words(one.key, 'series[0].key'), label: basket ? 'Trade basket' : 'Rate', points: line }], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
     },
-    levels: { value: number(said.value, 'value.value'), date: now, unit, of: basket ? 'Trade basket' : pair[0].toUpperCase() + pair.slice(1), rows: levelsOf(line[0].date)(raw.levels, 'levels') },
+    levels: { value: number(said.value, 'value.value'), date: now, unit, of: basket ? 'Trade basket' : pair[0].toUpperCase() + pair.slice(1), rows: levelsOf(line[0].date, number(said.value, 'value.value'))(raw.levels, 'levels').flat() },
     basket: raw.lines === undefined ? null : each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines').includes('basket'),
     sources: sourcesIn(raw.sources, FIGURES),
   }
