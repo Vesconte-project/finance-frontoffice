@@ -1,0 +1,26 @@
+.root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.whole {
+  font-weight: 650;
+}
+
+/* As wide as the words under an early figure, so that every bar starts on one line. */
+.rate {
+  display: inline-block;
+  min-width: 5.25rem;
+}
+
+.rate small {
+  display: block;
+  font-family: var(--font-sans), sans-serif;
+  white-space: nowrap;
+}
+
+:is(.rate, .newest) small {
+  color: var(--text-small);
+  font-size: 0.75rem;
+}

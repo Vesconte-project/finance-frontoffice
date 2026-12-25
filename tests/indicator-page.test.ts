@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { instantIn, timeZonePlace } from '../lib/format-date'
-import { findIndicator, indicatorLinks, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
+import { findIndicator, indicatorCountries, indicatorLinks, indicatorReleases, indicatorStudy } from '../lib/instruments/indicator-source'
 import { readCountryLinks } from '../lib/instruments/country-reader'
-import { readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
+import { readIndicatorCountries, readIndicatorReleases, readIndicatorStudy } from '../lib/instruments/indicator-reader'
 import { pastDays } from '../lib/instruments/indicator'
 import { AnswerError } from '../lib/instruments/contract'
 import { forgetListedFunds, othersOf } from '../lib/instruments/listed-funds'
@@ -105,6 +105,85 @@ test('an indicator leads to the country its figures are of, and one of many coun
   // A backend that has no such read, or no such instrument, knows of no tie: that is no failure.
   assert.deepEqual(await indicatorLinks('macro:qa-nobody'), { state: 'ready', data: { links: [] } })
   assert.throws(() => readCountryLinks(instrumentIndicatorFixture('/v1/instruments/macro:qa-jobs/links')!.body, 'macro:qa-waits'), AnswerError)
+}))
+
+const UNION = 'macro:qa-union', countriesOf = (query = ''): Json => structuredClone(instrumentIndicatorFixture('/v1/instruments/values', new URLSearchParams(`instrument=${UNION}&every=month${query}`))!.body)
+test('countries are compared in the month they all have, and each says its own newest', () => {
+  const came = readIndicatorCountries(countriesOf(), UNION)!
+  assert.deepEqual([came.title, came.label, came.month], ['Unemployment rate by country', 'Unemployment rate', '2026-09'])
+  assert.deepEqual(came.rows.map(({ key, name, href, whole }) => [key, name, href, whole]), [
+    ['whole', 'Qa union', null, true], ['QN', 'Qa North', '/countries/qa-north', false], ['QS', 'Qa South', '/countries/qa-south', false], ['EE', 'Estonia', null, false], ['HR', 'Croatia', null, false], ['LV', 'Latvia', null, false],
+  ])
+  const raw = countriesOf(), north = came.rows[1]
+  assert.deepEqual([north.value, north.change!.value, north.change!.tone], [raw.rows[1].atNewestOfAll.value, raw.rows[1].atNewestOfAll.change.value, 'neutral'])
+  raw.rows[1].atNewestOfAll.early = true
+  assert.deepEqual(readIndicatorCountries(raw, UNION)!.rows.map(({ early }) => early), [false, true, false, false, false, false])
+  assert.deepEqual(north.newest, { value: raw.rows[1].newest.value, of: '2026-11', early: true })
+  // Nothing is said to be missing from before a country's first month.
+  const late = countriesOf()
+  late.rows[2].values.fill(null, 0, 40)
+  assert.deepEqual(readIndicatorCountries(late, UNION)!.rows[2].gaps, [])
+  const east = came.rows[3]
+  assert.deepEqual([east.gaps, east.points.at(-1)!.date], [[{ from: '2025-10', to: '2025-10', reason: 'Not published', series: 'EE' }], '2026-10'])
+})
+
+test('a country whose figures ended stands beside none, and says its own last month', () => {
+  const answer = countriesOf(), latvia = () => readIndicatorCountries(answer, UNION)!.rows[5]
+  assert.deepEqual([latvia().stopped, latvia().value, latvia().change, latvia().newest.of], [true, null, null, '2024-05'])
+  assert.deepEqual(readIndicatorCountries(answer, UNION)!.rows.filter(({ stopped }) => stopped).length, 1)
+  assert.equal(readIndicatorCountries(answer, UNION)!.before, '2026-08')
+  // One that goes on has a figure in the month of all of them.
+  delete answer.rows[5].stopped
+  assert.throws(latvia, AnswerError)
+})
+
+test('a country without a page is named from its code, never from a title', () => {
+  const answer = countriesOf()
+  answer.rows[3].rate.name = 'Unemployment rate, north and south: other words'
+  assert.equal(readIndicatorCountries(answer, UNION)!.rows[3].name, 'Estonia')
+  for (const code of ['??', 'QZ']) {
+    answer.rows[3].line = code
+    assert.throws(() => readIndicatorCountries(answer, UNION), AnswerError, code)
+  }
+})
+
+test('a country without a page has no link, and an answer of one line has no countries', () => {
+  const answer = countriesOf(), read = () => readIndicatorCountries(answer, UNION)
+  answer.rows[1].country.hasPage = false
+  assert.deepEqual([read()!.rows[1].name, read()!.rows[1].href], ['Qa North', null])
+  // Without a month of all, nothing is compared: each keeps its newest.
+  delete answer.newestOfAll
+  for (const row of answer.rows) delete row.atNewestOfAll
+  assert.deepEqual([read()!.month, read()!.rows.map(({ value }) => value)], [null, [null, null, null, null, null, null]])
+  answer.newestOfAll = '2026-09-01'
+  assert.throws(read, AnswerError)
+  const mixed = countriesOf()
+  mixed.rows[1].atNewestOfAll.change.from = '2026-07-01'
+  assert.throws(() => readIndicatorCountries(mixed, UNION), AnswerError, 'changes over different times')
+  const other = countriesOf()
+  other.rows[1].atNewestOfAll.date = '2026-08-01'
+  assert.throws(() => readIndicatorCountries(other, UNION), AnswerError)
+  answer.rows.splice(1)
+  assert.equal(read(), null)
+  answer.rows = []
+  assert.equal(read(), null)
+  assert.throws(() => readIndicatorCountries(countriesOf(), 'macro:other'), AnswerError)
+})
+
+test('the countries are asked for on the day of the page, from the year the comparison begins', () => withBackend(whole, async (asked) => {
+  assert.equal((await indicatorCountries(UNION, '2026-12-01')).state, 'ready')
+  assert.deepEqual(asked, [`/v1/instruments/values?instrument=${encodeURIComponent(UNION)}&every=month&from=2000-01-01&known_on=2026-12-01`])
+  assert.deepEqual(await indicatorCountries(UNION, '2020-01-01'), { state: 'unkept', day: '2020-01-01' })
+  for (const slug of ['qa-jobs', 'qa-prices', 'qa-nobody']) assert.deepEqual(await indicatorCountries(`macro:${slug}`, null), { state: 'ready', data: null }, slug)
+  assert.equal((await indicatorCountries('macro:qa-down', null)).state, 'failed')
+}))
+
+test('a day before a backend has countries at all is no day that is not kept', () => withBackend(() => ({ status: 404, body: {} }), async () => {
+  assert.deepEqual(await indicatorCountries(UNION, '2020-01-01'), { state: 'ready', data: null })
+}))
+
+test('of many countries, the table of them is the way to each', () => withBackend(whole, async () => {
+  assert.deepEqual(await indicatorLinks(UNION), { state: 'ready', data: { links: [] } })
 }))
 
 test('a reading nobody here knows is left out and logged; the chart stays', () => {

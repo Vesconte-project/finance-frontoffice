@@ -191,6 +191,10 @@
     overflow-wrap: anywhere;
   }
 
+  .table tbody td[data-numeric='true'] {
+    text-align: left;
+  }
+
   .table tbody td {
     order: 3;
     line-height: 1.6;

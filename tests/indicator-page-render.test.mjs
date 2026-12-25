@@ -23,7 +23,7 @@ let address = '', found = null, listed = null
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }), indicatorLinks: (id) => ({ read: 'links', id }) },
+  '@/lib/instruments/indicator-source': { findIndicator: async () => found, indicatorStudy: (id, on) => ({ read: 'study', on }), indicatorReleases: (id, on) => ({ read: 'releases', on }), indicatorLinks: (id) => ({ read: 'links', id }), indicatorCountries: (id, on) => ({ read: 'countries', id, on }) },
   '@/lib/instruments/listed-page': { listedPage: async () => listed },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
@@ -60,7 +60,7 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 const rowsOf = (html) => [...html.matchAll(/<tr>(.*?)<\/tr>/g)].slice(1).map((match) => textOf(match[1]).trim())
 const from = (slug, { on = null, ...other } = {}) => ({
   name: 'Qa', page: `/economy/${slug}`, here: `/economy/${slug}${on ? `?known=${on}` : ''}`, option: on ?? 'today', tab: false, label: 'Inflation rate',
-  study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), links: ready(readCountryLinks(answer(slug, 'links'), `macro:${slug}`)), ...other,
+  study: ready(read.readIndicatorStudy(answer(slug, 'study', on), `macro:${slug}`)), releases: ready(read.readIndicatorReleases(answer(slug, 'releases', on), `macro:${slug}`)), countries: ready(read.readIndicatorCountries(instrumentIndicatorFixture('/v1/instruments/values', new URLSearchParams(`instrument=macro:${slug}&every=month${on ? `&known_on=${on}` : ''}`)).body, `macro:${slug}`)), links: ready(readCountryLinks(answer(slug, 'links'), `macro:${slug}`)), ...other,
 })
 /** The pieces of the first line: each starts with its own move. */
 const pieces = (html) => [...html.matchAll(/<path d="([^"]*)" class="InstrumentHero\.line"/g)].map((match) => match[1].split('M').length - 1)
@@ -244,6 +244,7 @@ test('a day in the address is the day that is asked for, whatever came of todayâ
 test('the page asks for the ties of its own instrument', async () => {
   const { tabs } = await contentOf({})
   assert.deepEqual({ ...tabs.overview({}).props.links }, { read: 'links', id: 'macro:qa' })
+  assert.deepEqual({ ...tabs.overview({ known: '2026-12-01' }).props.countries }, { read: 'countries', id: 'macro:qa', on: '2026-12-01' })
 })
 
 test('the days that come after the page are offered when they come', async () => {
@@ -298,8 +299,8 @@ test('an indicator the backend does not know has no page, and one it knows is no
 })
 
 test('the page of the euro area says that its countries are being built, and no other does', async () => {
-  const PLACE = /Unemployment by country Being built The unemployment rate of each country of the euro area/
-  const pageOf = async (slug) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = (await macro.find(slug)).tabs.overview({}); return textOf(draw(type, { ...props, tab: false, study: ready(here.study), releases: FAILED, links: ready({ links: [] }) })) }
+  const PLACE = /Unemployment rate by country Being built The unemployment rate of each country of the euro area/
+  const pageOf = async (slug) => { found = { ...here, id: `macro:${slug}` }; const { type, props } = (await macro.find(slug)).tabs.overview({}); return textOf(draw(type, { ...props, tab: false, study: ready(here.study), releases: FAILED, links: ready({ links: [] }), countries: ready(null) })) }
   assert.match(await pageOf('euro-area-unemployment'), PLACE)
   for (const slug of ['us-unemployment', 'euro-area-inflation']) assert.doesNotMatch(await pageOf(slug), /Being built/, slug)
   // Before it has figures too, after the blocks of every indicator.
@@ -308,4 +309,51 @@ test('the page of the euro area says that its countries are being built, and no 
   listed = null
   assert.match(textOf(html), PLACE)
   assert.equal(html.split('data-being-built="true"').length - 1, 5)
+})
+
+test('the countries stand side by side in one month, the whole among them, each with the way to its page', () => {
+  const html = draw(Overview, from('qa-union', { tab: true, links: ready({ links: [] }) })), text = textOf(html), table = /<table[^>]*aria-label="Unemployment rate by country"[^]*?<\/table>/.exec(html)[0]
+  assert.deepEqual(headings(html), ['Unemployment rate', 'Next release', 'Latest releases', 'Unemployment rate by country', 'Unemployment rate over time'])
+  assert.match(text, /Rate, Sep 2026.*Change, Aug to Sep 2026.*Newest figure/)
+  const { countries } = from('qa-union', {}), over = draw(Overview, from('qa-union', { tab: true, countries: ready({ ...countries.settled.data, month: '2026-01', before: '2025-12' }) }))
+  assert.match(textOf(over), /Change, Dec 2025 to Jan 2026/)
+  const names = [...table.matchAll(/<th scope="row"[^>]*>(.*?)<\/th>/g)].map((match) => textOf(match[1]).trim())
+  assert.deepEqual([...names].sort(), ['Croatia', 'Estonia', 'Latvia', 'Qa North', 'Qa South', 'Qa union'])
+  const values = [...table.matchAll(/data-lead="true"([^]*?)<\/td>/g)].flatMap((match) => [.../(\d+\.\d)%/.exec(textOf(match[1])) ?? []].slice(1).map(Number))
+  assert.equal(values.length, 5)
+  assert.deepEqual(values, [...values].sort((a, b) => b - a), 'the highest first')
+  assert.equal(names.at(-1), 'Latvia', 'one that ended is last, with its own month')
+  assert.match(textOf(table), /Latvia .*Ended .*\d% May 2024/)
+  assert.equal(table.match(/data-bar/g).length, 5, 'no bar where there is no figure')
+  assert.match(table, /<strong[^>]*>Qa union<\/strong>/)
+  assert.deepEqual([...table.matchAll(/href="([^"]*)"/g)].map((match) => match[1]).sort(), ['/countries/qa-north', '/countries/qa-south'])
+  assert.match(textOf(table), /% Nov 2026 Early estimate/)
+  assert.doesNotMatch(text, /Being built/)
+})
+
+test('an early rate says so where it is ranked, and one that ended is never the country drawn first', () => {
+  const { countries } = from('qa-union'), data = countries.settled.data, shown = (change, more = {}) => draw(Overview, from('qa-union', { countries: ready({ ...data, ...more, rows: data.rows.map((row) => ({ ...row, ...change(row) })) }) }))
+  const early = shown((row) => (row.key === 'QN' ? { early: true } : {}))
+  assert.equal(early.match(/data-lead="true"[^]*?<\/td>/g).filter((cell) => /Early estimate/.test(cell)).length, 1)
+  // Its last figure is the highest of all.
+  const drawn = shown((row) => (row.stopped ? { newest: { ...row.newest, value: 40 } } : {}))
+  assert.match(drawn, /aria-label="Unemployment rate, Croatia and Qa union"/)
+  // All of one month: its own newest is said only where one is early.
+  const all = (one) => textOf(draw(Overview, from('qa-union', { countries: ready({ ...data, rows: data.rows.filter((row) => !row.stopped).map((row) => ({ ...row, newest: { value: row.value, of: data.month, early: one && row.key === 'QN' } })) }) })))
+  assert.match(all(true), /Newest figure/)
+  assert.doesNotMatch(all(false), /Newest figure/)
+})
+
+test('a line that has no figure in the last month is read with its own month', () => {
+  const { countries } = from('qa-union')
+  const html = draw(Overview, from('qa-union', { countries: ready({ ...countries.settled.data, rows: countries.settled.data.rows.filter((row) => row.whole || row.key === 'QN') }) }))
+  assert.match(html, /aria-valuetext="Nov 2026: Qa North \d+\.\d%, Qa union \d+\.\d% \(Oct 2026\)"/)
+})
+
+test('an indicator without countries keeps no place for them, and one that will have them does', () => {
+  const none = ready(null), drawn = (countries, waits) => draw(Overview, from('qa-prices', { countries, ...(waits ? { waits: { title: 'Qa by country', place: 'the place' } } : {}) }))
+  for (const countries of [none, COMING, FAILED]) assert.doesNotMatch(textOf(drawn(countries)), /by country|Countries/)
+  assert.match(drawn(none, true), /the place/)
+  for (const countries of [COMING, FAILED]) assert.ok(headings(drawn(countries, true)).includes('Qa by country'))
+  assert.match(textOf(drawn(FAILED, true)), /didnâ€™t load/)
 })
