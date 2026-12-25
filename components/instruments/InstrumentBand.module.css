@@ -87,6 +87,12 @@
     gap: 6px;
   }
 
+  /* A choice is drawn once the address is read: its line is there before it. */
+  .control {
+    min-inline-size: 8.25rem;
+    min-block-size: 44px;
+  }
+
   .lead {
     font-size: 12px;
   }
