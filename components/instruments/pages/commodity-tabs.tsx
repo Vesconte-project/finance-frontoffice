@@ -20,9 +20,9 @@ const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month'
 export function PeriodsBlock({ name, page, first, study }: BlockAt & { study: StudyAnswer }) {
   const title = 'Change by period'
   return (
-    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="21rem">
-      {({ chapter, title: of, value }) => (
-        <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined}>
+    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
+      {({ chapter, title: of, value, basis }) => (
+        <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined} note={chapter && basis === 'front contract' ? 'These changes include the step in price when the front contract changes month, and nobody earns that step.' : undefined}>
           {chapter ? <RankedBars
             ariaLabel="Change of the price by period" unit={{ kind: 'percent' }} signed="price"
             rows={chapter.view.ranges.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, changes: [change] }) => ({ key, name: SPAN[key], value: change?.value ?? null, missing: 'Price below zero' }))}

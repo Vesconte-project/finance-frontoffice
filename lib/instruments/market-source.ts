@@ -26,7 +26,8 @@ async function inMoney<T>(money: string, read: (money: string) => Promise<T>): P
 }
 /** Null for an id the backend does not know. */
 const known = async <T,>(read: Promise<T>): Promise<T | null> => { try { return await read } catch (error) { if (notFound(error)) return null; throw error } }
-const asking = (kind: MarketKind, money: string, more: string | undefined) => { const query = [...(priced(kind) && (kind === 'crypto' || money !== OWN_MONEY) ? [`currency=${money}`] : []), ...(more ? [more] : [])].join('&'); return query ? `?${query}` : '' }
+/** The money is always named: a grade quoted in euros comes in euros when it is not. */
+const asking = (kind: MarketKind, money: string, more: string | undefined) => { const query = [...(priced(kind) ? [`currency=${money}`] : []), ...(more ? [more] : [])].join('&'); return query ? `?${query}` : '' }
 
 const study = cache((id: string, kind: MarketKind, money: string, line: string | undefined): Promise<Answer<MarketStudy | null>> => answered(kind, () => known(inMoney(money, async (counted) =>
   readMarketStudy(await ask(id, `study${asking(kind, counted, line && `line=${line}`)}`, `backend.${kind}.study`), id, { kind, money: counted })))))
@@ -40,7 +41,7 @@ export const marketRelated = ({ id, kind, money }: MarketAt): Promise<Answer<Mar
 /** Each row has its own last day, so the day asked for only has to be a late one. */
 export const worldMarkets = cache((): Promise<Answer<WorldMarkets>> => answered('index', async () =>
   readWorldMarkets(await askAt(`/v1/instruments/values?kind=index&figures=${Object.keys(PERIODS).join(',')}&dates=${new Date().toISOString().slice(0, 10)}`, 'backend.index.values'))))
-/** The money a coin can be read in, as every page offers it. Null when the list does not come in time. */
+/** The money a coin or a commodity can be read in, as every page offers it. Null when the list does not come in time. */
 export const coinMoney = cache(async (): Promise<readonly string[] | null> => (await inTime(getDisplayCurrencies().catch(() => null)))?.currencies.map(({ code }) => code) ?? null)
 export const coinYears = cache((id: string, money: string): Promise<Answer<CoinYears>> => answered('crypto', () => inMoney(money, async (counted) =>
   readCoinYears(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=price&every=year&currency=${counted}`, 'backend.crypto.values'), id, counted))))
@@ -49,7 +50,7 @@ const DAY_MS = 86_400_000
 /** What is paid for delivery in each month ahead, for the grade of `line`, and what was paid a year before. */
 export const deliveries = cache((id: string, line: string, money: string): Promise<Answer<Deliveries>> => answered('commodity', () => inMoney(money, async (counted) => {
   const now = Date.now(), dates = [now, now - 365 * DAY_MS].map((day) => new Date(day).toISOString().slice(0, 10)).join(',')
-  return readDeliveries(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=curve&dates=${dates}${counted === OWN_MONEY ? '' : `&currency=${counted}`}`, 'backend.commodity.values'), id, { line, money: counted })
+  return readDeliveries(await askAt(`/v1/instruments/values?instrument=${encodeURIComponent(id)}&figures=curve&dates=${dates}&currency=${counted}`, 'backend.commodity.values'), id, { line, money: counted })
 })))
 
 /** One of the parts of an answer that a commodity's or a coin's blocks share. Ready with null where the backend has none of it. */

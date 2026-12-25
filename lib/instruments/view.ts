@@ -29,10 +29,10 @@ export type InstrumentDate = string
 
 /**
  * What a change of a price counts. A holder's return is never shown beside a price's without both being named;
- * a price turned into the reader's money says which: `price, in euros`. The price of a commodity is of its nearest
- * contract or the average of a month, and nobody who holds a contract earns its change.
+ * a price turned into the reader's money says which: `price, in euros`. The price of a commodity is of its front
+ * contract or the average of a month, and nobody who holds a contract earns its change. One of a single contract names its month: `Feb 2027 contract`.
  */
-export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'without dividends' | 'with payouts' | 'with payouts as cash' | `with payouts, in ${string}` | 'with interest' | 'nearest contract' | 'average of the month'
+export type ChangeBasis = 'price' | `price, in ${string}` | 'with dividends' | 'without dividends' | 'with payouts' | 'with payouts as cash' | `with payouts, in ${string}` | 'with interest' | `${string} contract` | 'average of the month'
 
 export type InstrumentChange = {
   value: number

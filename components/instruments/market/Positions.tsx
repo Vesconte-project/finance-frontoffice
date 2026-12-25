@@ -19,7 +19,7 @@ const contracts = (count: number) => count.toLocaleString('en-US')
 /**
  * Who holds which side of the futures of an instrument of any kind, by type of holder, each beside its own usual range.
  * `long` says what a long position gains from, which is not plain of a currency or a bond. No side is a colour: neither
- * is good news. An instrument whose futures nobody reports on has no such chapter.
+ * is good news. The market is named above the rows: a page can be of another grade than the one it counts. An instrument whose futures nobody reports on has no such chapter.
  *
  * Usage: `<PositionsChapter {...at} long={longWords('commodity', id, name)} positions={positionsOf(id)} />`
  */
@@ -36,7 +36,7 @@ function Positions({ data: { title, open, date, released, years, holders }, long
   const usual = years && `Usual range, ${years}`, counted = formatInstrumentDate(date)
   return (
     <PanelPair inside>
-      <InstrumentPanel title="Net position by holder" meta="Long less short, share of open contracts" note={`${title}, ${contracts(open)} open. Counted ${counted}${released ? `, public ${formatInstrumentDate(released)}` : ''}.`}>
+      <InstrumentPanel title="Net position by holder" meta={`${title}: long less short, share of open contracts`} note={`${contracts(open)} contracts open. Counted ${counted}${released ? `, public ${formatInstrumentDate(released)}` : ''}.`}>
         <p className={styles.long}>{long}</p>
         <DotRows
           ariaLabel="Net position by holder" unit={SHARE} signed zero rowName="Holder"

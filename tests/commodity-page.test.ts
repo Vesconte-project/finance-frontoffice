@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { BEING_BUILT } from '../lib/instruments/being-built'
 import { readCommodityBeside } from '../lib/instruments/beside-reader'
@@ -17,11 +18,14 @@ import { viewOption } from '../lib/view-params'
 // The answers of the stub backend.
 const { instrumentCommoditiesFixture, instrumentCommoditiesRows, priceOn, CURVE } = require('../../e2e/fixtures/instrument-commodities.mjs') as { instrumentCommoditiesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentCommoditiesRows: () => Json[]; priceOn: (id: string, line: string, date: string, money?: string) => number; CURVE: Json } // eslint-disable-line @typescript-eslint/no-require-imports
 
+/** Real answers of the backend, each under what was asked, with most of their points left out. */
+const RECORDED = JSON.parse(readFileSync('e2e/fixtures/commodity-answers.json', 'utf8')) as Record<string, Json>
+
 /* Commodities, and positions in the futures of anything, on a backend's answers. */
 
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 type Sent = { status: number; body: unknown; headers?: Record<string, string> }
-const OIL = 'commodity:qa-oil', CORN = 'commodity:qa-corn', GOLD = 'commodity:qa-gold', COAL = 'commodity:qa-coal'
+const OIL = 'commodity:qa-oil', CORN = 'commodity:qa-corn', GOLD = 'commodity:qa-gold', COAL = 'commodity:qa-coal', GAS = 'commodity:qa-gas', CACAO = 'commodity:qa-cacao'
 const sent = (path: string, search = ''): Json => structuredClone(instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(search))!.body)
 const read = (id: string, answer: Json, money = 'USD') => readMarketStudy(answer, id, { kind: 'commodity', money })!
 const study = (id: string, search = '', money = 'USD') => read(id, sent(`${id}/study`, search), money)
@@ -38,23 +42,28 @@ const held = (id: string, line = 'positions', change: (answer: Json) => void = (
 
 /* ---------- The price ---------- */
 
-test('a commodity is the price of its nearest contract, in words people use, and never a return', () => {
+test('a commodity is the price of its front contract, in words people use, and never a return', () => {
   const oil = study(OIL)
-  assert.deepEqual([oil.name, oil.line, oil.basis, oil.title], ['Qa oil', 'US dollars a barrel', 'nearest contract', 'Qa light oil (QAX), front futures contract, daily close'])
+  assert.deepEqual([oil.name, oil.line, oil.basis, oil.title], ['Qa oil', 'Front contract, US dollars a barrel', 'front contract', 'Qa light oil (QAX), front futures contract, daily close'])
   assert.deepEqual([oil.value!.value, oil.value!.dateLabel, oil.value!.date], [priceOn(OIL, 'front', '2026-12-24'), 'Close', '2026-12-24'])
-  assert.equal(oil.change!.basis, 'nearest contract')
-  assert.equal(oil.chapter!.context, 'nearest contract, in US dollars a barrel')
-  assert.ok(oil.chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'nearest contract')))
+  assert.equal(oil.change!.basis, 'Feb 2027 contract')
+  assert.equal(oil.chapter!.context, 'front contract, in US dollars a barrel')
+  assert.ok(oil.chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'front contract')))
   assert.doesNotMatch(JSON.stringify([oil.chapter!.view.measures, oil.change, oil.chapter!.context]), /return|dividend/i)
 })
 
 test('a price quoted in cents is written in cents, and in another money it is counted in that money', () => {
   const corn = study(CORN), euros = study(CORN, 'currency=EUR', 'EUR')
-  assert.equal(corn.line, 'US cents a bushel')
+  assert.equal(corn.line, 'Front contract, US cents a bushel')
   assert.match(formatInstrumentValue(corn.value!.value!, corn.value!.unit), /^\d+\.\d\d¢$/)
-  assert.equal(euros.line, 'Euros a bushel')
+  assert.equal(euros.line, 'Front contract, euros a bushel')
   assert.match(formatInstrumentValue(euros.value!.value!, euros.value!.unit), /^€\d\.\d{3}$/)
   assert.throws(() => study(CORN, '', 'EUR'), AnswerError)
+  // The words under the chart are those of the chart: no cents above dollars.
+  const [high, day] = corn.chapter!.view.measures
+  assert.equal(high.name, 'Below the last high, across front contracts, in US cents a bushel')
+  assert.equal(day.name, 'The middle daily move of the last 3 months, up or down, across front contracts, in US cents a bushel')
+  assert.equal(study(COAL).chapter!.view.measures[0].name, 'Below the last high, average of the month, in US dollars a metric ton')
 })
 
 test('the average of a month has its month, its own money and its own words', () => {
@@ -70,7 +79,57 @@ test('the average of a month has its month, its own money and its own words', ()
 test('a size of more than one is said with "per"', () => {
   const answer = sent(`${OIL}/study`)
   answer.unit.per = '1000 board feet'
-  assert.equal(read(OIL, answer).line, 'US dollars per 1,000 board feet')
+  assert.equal(read(OIL, answer).line, 'Front contract, US dollars per 1,000 board feet')
+})
+
+test('the change since the day before is of one contract, which is named, or is not said', () => {
+  assert.equal(study(CORN).change, null, 'two contracts can be behind it')
+  assert.equal(study(GAS).change!.basis, 'Feb 2027 contract')
+  assert.match(study(GAS).change!.period, /^since Dec 23, 2026$/)
+  // By period it always runs over several contracts, so it is not of the one now in front.
+  assert.ok(study(GAS).chapter!.view.ranges.every(({ changes }) => changes.every(({ basis }) => basis === 'front contract')))
+  const answer = sent(`${GAS}/study`)
+  answer.change.delivery = 'February'
+  assert.throws(() => read(GAS, answer), AnswerError)
+})
+
+/* ---------- The backend's own words ---------- */
+
+const REAL = Object.entries(RECORDED), kept = (path: string) => { const [at, search = ''] = path.split('?'); return { id: at.split('/')[0], query: new URLSearchParams(search) } }
+test('real answers of the backend are read: every grade, in the money that is asked for', () => {
+  const read = REAL.filter(([path]) => /\/study\?currency/.test(path)).map(([path, answer]) => {
+    const { id, query } = kept(path), money = query.get('currency')!, one = readMarketStudy(structuredClone(answer), id, { kind: 'commodity', money })!, line = query.get('line') ?? answer.lines[0].key
+    assert.equal(one.basis, line.startsWith('front') ? 'front contract' : 'average of the month', path)
+    assert.equal(one.money, line.startsWith('front') ? money : 'USD', path)
+    assert.ok(one.sources.length === 1 && one.chapter!.view.series[0].points.length, path)
+    return `${id.split(':')[1]} ${line}`
+  })
+  for (const line of ['crude-oil front_brent', 'crude-oil monthly_brent', 'natural-gas front_europe', 'natural-gas monthly_europe', 'wheat front_hard_red', 'wheat monthly_hard_red', 'coffee monthly_robusta']) assert.ok(read.includes(line), line)
+  for (const [path, answer] of REAL.filter(([path]) => path.startsWith('values'))) for (const { key, basis } of RECORDED[`${kept(path).query.get('instrument')}/study?currency=USD`].lines) {
+    const { missing, lines } = readDeliveries(structuredClone(answer), kept(path).query.get('instrument')!, { line: key, money: 'USD' })
+    assert.ok(missing === null ? lines.length : missing === 'no_source', `${path} ${key} ${basis}`)
+  }
+  assert.equal(readPositions(structuredClone(RECORDED['commodity:cocoa/study?line=positions']), 'commodity:cocoa', 'commodity')!.title, 'Cocoa (ICE) futures')
+})
+
+/** What an answer is made of: its fields, the kind of each, and every code that is no name of its own. */
+const CODES = new Set(['says', 'basis', 'every', 'kind', 'missing', 'provider', 'draw', 'cents', 'figure', 'figures', 'ours'])
+const madeOf = (value: Json, at = ''): string[] => (Array.isArray(value) ? value.flatMap((one) => madeOf(one, `${at}[]`)) : value && typeof value === 'object' ? Object.entries(value).flatMap(([key, one]) => [`${at}.${key}`, ...(CODES.has(key) ? [`${at}.${key}=${one}`] : madeOf(one, `${at}.${key}`))]) : [`${at}: ${value === null ? 'null' : typeof value}`])
+test('the invented answers are made of what the real ones are', () => {
+  const pairs = [
+    ...['', '&line=front_brent', '&line=monthly', '&line=monthly_brent'].map((line) => [`commodity:crude-oil/study?currency=USD${line}`, OIL]),
+    ...['', '&line=front_europe', '&line=monthly', '&line=monthly_europe'].map((line) => [`commodity:natural-gas/study?currency=USD${line}`, GAS]),
+    ['commodity:natural-gas/study?currency=EUR&line=front_europe', GAS], ['commodity:corn/study?currency=USD', CORN], ['commodity:coal/study?currency=USD', COAL],
+    ['commodity:cocoa/study?line=positions', CACAO], ['commodity:coal/study?line=positions', COAL],
+  ]
+  // The month of the contract in front is not in the kept answers. A hole, a null or a list can be in one and not in the other.
+  const loose = /delivery|\.holes|\.released|\.spread|\.weekChange|: null$/, words = (answer: Json) => [...new Set(madeOf(answer))].filter((one) => !loose.test(one)).sort()
+  for (const [path, id] of pairs) {
+    const [at, search] = path.split('?'), real = RECORDED[path]
+    assert.deepEqual(words(sent(at.replace(/^[^/]+/, id), search)), words(real), path)
+  }
+  // Without a money the backend answers in the one a grade is quoted in, and so does the stub.
+  assert.equal(sent(`${GAS}/study`, 'line=front_europe').unit.currency, 'EUR')
 })
 
 test('a price below zero is drawn, and no percent is made from it', () => {
@@ -94,9 +153,9 @@ test('the words of the price and of its changes have to agree', () => {
 test('several grades are named, one is chosen by what its price is of, and one line offers no choice', () => {
   const labels = (id: string) => pricesChoice(study(id).lines)?.options.map(({ label }) => label)
   assert.deepEqual(labels(OIL), ['WTI', 'Brent', 'WTI, monthly average', 'Brent, monthly average'])
-  assert.deepEqual(labels(CORN), ['Nearest contract', 'Monthly average'])
+  assert.deepEqual(labels(CORN), ['Front contract', 'Monthly average'])
   assert.equal(labels(COAL), undefined)
-  assert.deepEqual(pricesChoice([{ key: 'front', basis: 'nearest contract' }, { key: 'front_new_kind', basis: 'nearest contract' }])!.options.map(({ label }) => label), ['Main grade', 'New kind'])
+  assert.deepEqual(pricesChoice([{ key: 'front', basis: 'front contract' }, { key: 'front_new_kind', basis: 'front contract' }])!.options.map(({ label }) => label), ['Main grade', 'New kind'])
 })
 
 test('the band and the tab say the same word for the same choices', () => {
@@ -125,13 +184,21 @@ test('the curve is of the grade on the page, in its money', () => {
   assert.throws(() => curve(CORN, 'front', 'EUR', (answer) => { answer.rows[0].unit.currency = 'USD' }), AnswerError)
 })
 
+test('a grade quoted in euros is asked for in the reader’s money, and read in it', async () => {
+  assert.equal(study(GAS, 'line=front_europe&currency=USD').money, 'USD')
+  for (const money of ['USD', 'EUR']) {
+    const one = await marketStudy({ id: GAS, kind: 'commodity', money, line: 'front_europe' }) as Json, months = await deliveries(GAS, 'front_europe', money) as Json
+    assert.deepEqual([one.state, one.data?.money, months.state, months.data?.unit.currency], ['ready', money, 'ready', money])
+  }
+})
+
 test('contracts too new for a year before have one line, and nothing takes its place', () => {
   assert.deepEqual(curve(CORN).lines.map(({ label }) => label), ['Latest close'])
 })
 
 test('a commodity without prices by month says which of the reasons it is', () => {
   assert.deepEqual([curve(GOLD).missing, curve(COAL).missing, curve(CORN, 'front_brent').missing], ['not_yet', 'no_source', 'no_source'])
-  assert.equal(curve(OIL, 'front', 'JPY').missing, 'no_rate')
+  assert.equal(curve(OIL, 'front', 'KRW').missing, 'no_rate')
   assert.equal(curve(OIL, 'front', 'USD', (answer) => { for (const row of answer.rows) row.values[0] = null }).missing, 'not_yet')
 })
 
@@ -154,6 +221,23 @@ test('positions are each holder in plain words, on both days, against its own us
   assert.equal(first.points.at(-1)!.value, first.share)
   assert.ok(first.ranges.every(({ changes }) => changes.length === 1 && changes[0].series === 'producer' && changes[0].unit === 'points' && changes[0].tone !== 'price'))
   assert.deepEqual(held('index:qa-prices').holders.map(({ name }) => name), ['Dealers', 'Asset managers', 'Hedge funds', 'Other large holders', 'Small holders'])
+})
+
+test('each kind of holder is said by its own name, and who that is', () => {
+  const said = (id: string) => held(id).holders.map(({ key, name, who }) => [key, name, who])
+  assert.deepEqual(said(OIL), [
+    ['producer', 'Producers and users', 'Make it, use it or trade it'], ['swap_dealer', 'Swap dealers', 'Banks that pass on clients’ bets'], ['managed_money', 'Hedge funds', 'And funds that follow trends'],
+    ['other_reportable', 'Other large holders', 'Large, and none of the others'], ['small', 'Small holders', 'Too small to report'],
+  ])
+  assert.deepEqual(said('index:qa-prices').slice(0, 3), [['dealer', 'Dealers', 'Banks that serve clients on both sides'], ['asset_manager', 'Asset managers', 'Pension and mutual funds, insurers'], ['leveraged_fund', 'Hedge funds', 'And funds that follow trends']])
+})
+
+test('no share of the reports is rounded to all of them or to none', () => {
+  const standing = (below: number) => held(OIL, 'positions', (answer) => { answer.positions.holders[1].below = below }).holders[1].standing
+  assert.deepEqual([99.9, 99.5, 99.4, 1, 0.5, 0.4, 0].map(standing), [
+    'More than 99% of reports in 20 years were lower', 'More than 99% of reports in 20 years were lower', 'Higher than 99% of reports in 20 years', 'Higher than 1% of reports in 20 years', 'Higher than 1% of reports in 20 years',
+    'Less than 1% of reports in 20 years were lower', 'Less than 1% of reports in 20 years were lower',
+  ])
 })
 
 test('a young history has no usual range and stands nowhere', () => {
@@ -261,12 +345,17 @@ test('a commodity is found by its slug, and one nobody lists has no page of figu
   assert.equal(await findMarket('commodity', 'qa-nothing'), null)
 })
 
-test('the reader’s money and grade are asked for, and dollars are not', async () => {
+test('the reader’s money and grade are always asked for, dollars too', async () => {
   await marketStudy({ id: OIL, kind: 'commodity', money: 'USD' })
   await marketStudy({ id: OIL, kind: 'commodity', money: 'EUR', line: 'front_brent' })
   const studies = asked.filter((path) => path.includes('/study')).map((path) => decodeURIComponent(path))
-  assert.ok(studies.some((path) => path.endsWith(`${OIL}/study`)), studies.join())
+  assert.ok(studies.some((path) => path.endsWith(`${OIL}/study?currency=USD`)), studies.join())
   assert.ok(studies.some((path) => /line=front_brent/.test(path) && /currency=EUR/.test(path)))
+  await deliveries(OIL, 'front', 'USD')
+  const curves = new URLSearchParams(asked.find((path) => path.includes('figures=curve'))!.split('?')[1]), [now, before] = curves.get('dates')!.split(',')
+  assert.equal(curves.get('currency'), 'USD')
+  assert.equal(Date.parse(now) - Date.parse(before), 365 * 86_400_000, 'a year before, to the day')
+  assert.ok(Math.abs(Date.now() - Date.parse(now)) < 2 * 86_400_000)
 })
 
 test('positions and prices by month fail on their own, each with its state', async () => {

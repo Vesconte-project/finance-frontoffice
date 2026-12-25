@@ -25,7 +25,8 @@ function troubles(page: Page) {
 /** Each page with the chapters it has of those that are new. */
 const PAGES: readonly (readonly [path: string, deliveries: number, positions: number])[] = [
   ['/commodities/qa-oil', 1, 1], ['/commodities/qa-oil?currency=EUR&grade=front_brent', 1, 1], ['/commodities/qa-corn', 1, 1], ['/commodities/qa-gold', 1, 0], ['/commodities/qa-coal', 0, 0],
-  ['/commodities/qa-oil/economy', 0, 0], ['/currencies/qa-mark', 0, 1], ['/indices/qa-prices', 0, 1], ['/crypto/qa-bit', 0, 1], ['/yields/qa-land', 0, 1], ['/indices/qa-small', 0, 0],
+  ['/commodities/qa-oil/economy', 0, 0], ['/commodities/qa-cacao', 0, 1], ['/commodities/qa-gas?grade=front_europe', 1, 1], ['/commodities/qa-gas?grade=monthly_europe', 1, 1],
+  ['/currencies/qa-mark', 0, 1], ['/indices/qa-prices', 0, 1], ['/crypto/qa-bit', 0, 1], ['/yields/qa-land', 0, 1], ['/indices/qa-small', 0, 0],
 ]
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -55,7 +56,8 @@ for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as 
 test('the reader chooses the grade and the money, and the band, the chapters and the address follow', async ({ page }) => {
   await open(page, '/commodities/qa-oil')
   await expect(value(page)).toContainText(two(priceOn(OIL, 'front', LAST)!))
-  await expect(band(page)).toContainText('nearest contract')
+  await expect(band(page)).toContainText('Front contract, US dollars a barrel')
+  await expect(band(page)).toContainText('Feb 2027 contract')
   await band(page).getByRole('button', { name: /Price/ }).click()
   await page.getByRole('dialog').getByRole('link', { name: 'Brent', exact: true }).click()
   await expect(page).toHaveURL(/\/commodities\/qa-oil\?grade=front_brent$/)
@@ -65,11 +67,22 @@ test('the reader chooses the grade and the money, and the band, the chapters and
   await expect(page).toHaveURL(/currency=EUR/)
   await expect(page).toHaveURL(/grade=front_brent/)
   await expect(value(page)).toContainText(two(priceOn(OIL, 'front_brent', LAST, 'EUR')!))
-  await expect(chapter(page, 'study').getByText(/nearest contract, in euros a barrel/)).toBeVisible()
+  await expect(chapter(page, 'study').getByText(/^in 5 years, front contract, in euros a barrel/)).toBeVisible()
   await expect(chapter(page, 'deliveries').getByText(/in euros a barrel/)).toBeVisible()
   await open(page, '/commodities/qa-oil?currency=EUR&grade=monthly')
   await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
-  await expect(chapter(page, 'study').getByText(/average of the month, in US dollars a barrel/)).toBeVisible()
+  await expect(chapter(page, 'study').getByText(/^in 5 years, average of the month, in US dollars a barrel/)).toBeVisible()
+})
+
+test('a change that can run from one contract to the next is not said in the band, and a money nobody counts in is not said to be chosen', async ({ page }) => {
+  await open(page, '/commodities/qa-corn')
+  await expect(value(page)).toContainText('¢')
+  await expect(band(page)).not.toContainText(/since|%/)
+  await expect(chapter(page, 'returns').getByText(/when the front contract changes month, and nobody earns that step/)).toBeVisible()
+  await open(page, '/commodities/qa-corn?currency=ZZZ')
+  await expect(value(page)).toContainText('¢')
+  await expect(band(page)).toContainText('CurrencyUSD')
+  await expect(band(page).getByText('ZZZ not offered')).toBeVisible()
 })
 
 test('the months of delivery say their holes, and every figure is in the table', async ({ page }) => {
@@ -103,7 +116,7 @@ test('the reader looks at each holder over time, by keyboard too', async ({ page
   await choice.selectOption({ label: 'Hedge funds' })
   await expect(held.getByRole('slider', { name: /Hedge funds/ })).toBeVisible()
   await expect(held.getByText('The highest in 20 years')).toHaveCount(0)
-  await expect(held.getByText(/^Higher than \d+% of reports in 20 years$/)).toBeVisible()
+  await expect(held.getByText(/^(Higher|More|Less) than \d+% of reports in 20 years/)).toBeVisible()
 })
 
 test('the reader sets the price beside shares or bonds, and opens a currency that moved with it', async ({ page }) => {
@@ -153,8 +166,8 @@ test('a limit, a failure, a refusal and a broken answer keep the page and say wh
   await expect(page.getByText('Price by delivery month didn’t load')).toBeVisible()
   // It has no price by month to be set beside anything.
   await expect(chapter(page, 'when-others-fall').locator('[data-being-built]')).toHaveCount(1)
-  await open(page, '/commodities/qa-corn?currency=JPY')
-  await expect(chapter(page, 'study').getByText('No rate in Japanese yen')).toBeVisible()
+  await open(page, '/commodities/qa-corn?currency=KRW')
+  await expect(chapter(page, 'study').getByText('No rate in South Korean won')).toBeVisible()
 })
 
 test('figures that come after the band bring the choice with them, and those that never come are said not to have loaded', async ({ page }) => {
@@ -197,5 +210,5 @@ test('the search finds a commodity by its name, and does not say that it is bein
 
 test('nothing runs over the edge of the narrowest phone', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 })
-  for (const path of ['/commodities/qa-oil', '/commodities/qa-corn?currency=EUR', '/commodities/qa-coal', '/commodities/qa-oil/economy', '/yields/qa-land', '/currencies/qa-mark']) { await open(page, path); expect(await overflow(page), path).toBeLessThanOrEqual(0) }
+  for (const path of ['/commodities/qa-oil', '/commodities/qa-corn?currency=EUR', '/commodities/qa-coal', '/commodities/qa-oil/economy', '/commodities/qa-gas?grade=front_europe&currency=EUR', '/yields/qa-land', '/currencies/qa-mark']) { await open(page, path); expect(await overflow(page), path).toBeLessThanOrEqual(0) }
 })

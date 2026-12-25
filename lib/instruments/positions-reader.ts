@@ -1,6 +1,5 @@
 import 'server-only'
 import { count, day, dayGaps, each, headOf, number, object, oneOf, orNull, PERIOD, points, refuse, sourcesIn, words, type Raw } from './contract'
-import { formatInstrumentValue } from './format'
 import type { InstrumentKind } from './kinds'
 import { missingIn } from './market-reader'
 import { changeOf, sinceDay } from './moving-reader'
@@ -21,7 +20,8 @@ const HOLDERS: Readonly<Record<string, readonly [name: string, who: string]>> = 
   other_reportable: ['Other large holders', 'Large, and none of the others'],
   small: ['Small holders', 'Too small to report'],
 }
-const SHARE = { kind: 'percent' } as const
+/** A share that rounds to all of the reports, or to none of them, is of neither: this report is one of them. */
+const standingOf = (below: number, years: string) => (below >= 100 ? `More than 99% of reports in ${years} were lower` : below < 1 ? `Less than 1% of reports in ${years} were lower` : `Higher than ${below}% of reports in ${years}`)
 
 /** Null for an instrument whose futures nobody reports on. */
 export function readPositions(payload: unknown, id: string, kind: InstrumentKind): Positions | null {
@@ -50,7 +50,7 @@ function holderOf(raw: Raw, where: string, { series, ranges, date }: { series: r
     week: week && { from: day(week.from, `${where}.weekChange.from`), net: number(week.net, `${where}.weekChange.net`) },
     usual: usual && { low: number(usual.low, `${where}.place.usual.low`), high: number(usual.high, `${where}.place.usual.high`) },
     // The newest report is one of those counted, so the highest there ever was is just under 100 and never 100.
-    standing: below === null ? null : share === high ? `The highest in ${years}` : share === low ? `The lowest in ${years}` : `Higher than ${formatInstrumentValue(below, { ...SHARE, decimals: 0 })} of reports in ${years}`,
+    standing: below === null ? null : share === high ? `The highest in ${years}` : share === low ? `The lowest in ${years}` : standingOf(Math.round(below), years),
     ranges: ranges.map((range, index) => {
       const at = `ranges[${index}]`, label = words(range.key, `${at}.key`)
       const changes = each(object)(range.changes, `${at}.changes`).filter((one) => one.series === key)
