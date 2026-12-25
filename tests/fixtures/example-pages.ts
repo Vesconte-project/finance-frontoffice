@@ -3,16 +3,15 @@ import path from 'node:path'
 import ts from 'typescript'
 import type { PageKind } from '../../lib/instruments/href'
 
-/** What the file of a kind says: the tabs its example pages draw, by slug, and whether every page it has is an example. */
-export type DrawnKind = { pages: Record<string, readonly string[]>; onlyExamples: boolean }
+/** What the file of a kind says: the tabs its example pages draw, by slug. */
+export type DrawnKind = { pages: Record<string, readonly string[]> }
 
 /**
- * The example pages in the files that draw them (`components/instruments/pages/`), by kind. Read from the
- * source, because the pages import styles. A kind may read some of its instruments from the backend: its
- * examples are the ones it gives to `exampleSource`.
+ * The example pages in the files that draw them (`components/instruments/examples/`), by kind. Read from the
+ * source, because the pages import styles.
  */
 export function examplePages(): Partial<Record<PageKind, DrawnKind>> {
-  const folder = path.join(process.cwd(), 'components/instruments/pages')
+  const folder = path.join(process.cwd(), 'components/instruments/examples')
   const nameOf = (node: ts.ObjectLiteralElementLike) => (node.name && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) ? node.name.text : '')
   const objectIn = (source: ts.Node, wanted: (parent: ts.Node) => boolean): ts.ObjectLiteralExpression[] => {
     const found: ts.ObjectLiteralExpression[] = []
@@ -29,6 +28,6 @@ export function examplePages(): Partial<Record<PageKind, DrawnKind>> {
       const own = objectIn(page, isNamed('tabs')), tabs = own.length ? own : objectIn(source, isNamed('tabs'))
       return [nameOf(page), tabs.flatMap((list) => list.properties.map(nameOf))]
     }))
-    return [[kind, { pages, onlyExamples: /^export default exampleSource\(/m.test(code) }]]
+    return [[kind, { pages }]]
   }))
 }

@@ -172,16 +172,6 @@
   background: color-mix(in srgb, var(--own) 60%, var(--surface));
 }
 
-.mark[data-look='tick'] {
-  z-index: 3;
-  width: 2px;
-  height: 18px;
-  border: 0;
-  border-radius: 1px;
-  background: var(--text);
-}
-
-.mark[data-lit='true'],
 .mark:focus-visible {
   z-index: 4;
   outline: 2px solid var(--text);

@@ -196,7 +196,8 @@
   gap: 1rem;
 }
 
-.stage {
+/* Over the site's rule for headings, whichever of the two styles loads first. */
+.phone .stage {
   margin: 0;
   padding-bottom: 0.25rem;
   border-bottom: 1px solid var(--line);

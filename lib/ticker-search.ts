@@ -37,8 +37,8 @@ type IndexRowFields = {
   aliases?: string[]
   /** How wanted the row is, 1 the most, over every kind. Absent until the backend sends it. */
   rank?: number
-  /** Its page shows invented figures. The search says so. Never a listing. */
-  example?: true
+  /** Its page is there and its figures are not. The search says so. Never a listing. */
+  beingBuilt?: true
 }
 
 export type TickerIndexItem = IndexRowFields & TickerEntityFields & {
@@ -249,7 +249,7 @@ export function readOwnLogoPath(value: unknown): string | null {
   return OWN_LOGO_PATH.test(path) && !path.includes('..') ? path : null
 }
 
-function readRowFields(row: Record<string, unknown>): Pick<IndexRowFields, 'line' | 'aliases' | 'rank' | 'example'> {
+function readRowFields(row: Record<string, unknown>): Pick<IndexRowFields, 'line' | 'aliases' | 'rank' | 'beingBuilt'> {
   const line = readString(row, ['line'])
   const aliases = readStringList(row.aliases)
   const rank = typeof row.rank === 'number' && Number.isFinite(row.rank) && row.rank >= 1 ? row.rank : null
@@ -257,7 +257,7 @@ function readRowFields(row: Record<string, unknown>): Pick<IndexRowFields, 'line
     ...(line !== null ? { line } : {}),
     ...(aliases.length > 0 ? { aliases } : {}),
     ...(rank !== null ? { rank } : {}),
-    ...(row.example === true ? { example: true as const } : {}),
+    ...(row.beingBuilt === true ? { beingBuilt: true as const } : {}),
   }
 }
 

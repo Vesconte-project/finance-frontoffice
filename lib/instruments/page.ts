@@ -4,9 +4,6 @@ import type { PageKind } from './href'
 import { INSTRUMENT_KINDS, type InstrumentTab } from './kinds'
 import type { InstrumentIdentity } from './view'
 
-/** What a page, and its row in the search, say of invented figures. */
-export const EXAMPLE_WORDS = 'Example data'
-
 /** The page-wide choices in the address, for a tab whose figures change with them. Read one with `viewValue`. */
 export type TabView = Readonly<Partial<Record<ViewParam, string>>>
 
@@ -19,8 +16,10 @@ export type InstrumentContent = {
   unsure?: Readonly<Record<string, Promise<boolean>>>
   /** On which tabs the band draws each page-wide choice. */
   choices?: TabChoices
-  /** The figures are invented: the band says so on every tab, and search engines are told to leave the page out. */
-  example?: boolean
+  /** The same with every option, when some come after the page. */
+  later?: Promise<TabChoices>
+  /** What the band says on every tab in the place of figures. Search engines are told to leave out a page that has it. */
+  mark?: ReactNode
 }
 
 /** The tabs a page shows: the ones it draws, in its kind's order. The first is at the page's own address. */

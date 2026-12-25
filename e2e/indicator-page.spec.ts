@@ -58,6 +58,7 @@ test('a day in the address is never today in silence', async ({ page }) => {
   await expect(page.getByText('No figures kept from Jan 1, 2020')).toHaveCount(1)
   await expect(band(page)).not.toContainText('%')
   await page.getByRole('link', { name: 'See today' }).click()
+  await expect(page).toHaveURL(/\/economy\/qa-year\/releases$/)
   await expect(band(page).locator('time').first()).toHaveText('Nov 2026')
 })
 
@@ -73,6 +74,60 @@ test('figures that come after the band are said in it when they come', async ({ 
   await page.goto('/economy/qa-slow')
   await expect(band(page).locator('[data-instrument-value]')).toHaveText(/%$/)
   await expect(band(page).getByText('Change in prices over 12 months')).toBeVisible()
+  // So are the days it can be read on.
+  await band(page).getByRole('button', { name: 'As of: Today' }).click()
+  await page.getByRole('link', { name: 'Dec 8, 2026' }).click()
+  await expect(band(page).locator('time').first()).toHaveText('Oct 2026')
+})
+
+test('a past day does not wait for the releases of today', async ({ page }) => {
+  // Its list of today takes 7 seconds.
+  const from = Date.now()
+  await page.goto('/economy/qa-late/releases?known=2026-12-01', { waitUntil: 'commit' })
+  await expect(table(page).locator('tbody tr')).toHaveCount(13)
+  expect(Date.now() - from).toBeLessThan(6_000)
+  // Once that list says that there is no such tab, the reader goes to the page, on the same day.
+  await page.goto('/economy/qa-slow/releases?known=2026-12-08', { waitUntil: 'commit' })
+  await expect(page).toHaveURL(/\/economy\/qa-slow\?known=2026-12-08$/)
+  await expect(page.getByRole('slider', { name: 'Inflation rate' })).toBeVisible()
+})
+
+test.describe('a tab that turns out not to be there', () => {
+  // Its list of today, which says so, takes 6 seconds.
+  const PAGE = '/economy/qa-brief', DAY = '?known=2026-12-08'
+  const listed = (page: Page) => page.waitForTimeout(7_500)
+
+  test('takes the reader who stays to the page, and back is where they came from', async ({ page }) => {
+    await page.goto('/economy/qa-gap')
+    await page.goto(`${PAGE}/releases${DAY}`)
+    await expect(page).toHaveURL(new RegExp(`${PAGE}\\${DAY}$`), { timeout: 9_000 })
+    await expect(page.getByRole('slider', { name: 'Inflation rate' })).toBeVisible()
+    await page.goBack()
+    await listed(page)
+    await expect(page).toHaveURL(/\/economy\/qa-gap$/)
+  })
+
+  for (const [when, address] of [['a past day', `${PAGE}/releases${DAY}`], ['today', `${PAGE}/releases`]]) {
+    test(`leaves alone the reader who has left it, on ${when}`, async ({ page }) => {
+      await page.goto(address, { waitUntil: 'commit' })
+      await page.locator('a[href="/"]:visible').first().click()
+      await expect(page).toHaveURL(/:\d+\/$/)
+      await listed(page)
+      await expect(page).toHaveURL(/:\d+\/$/)
+    })
+  }
+
+  test('does not undo a choice of today', async ({ page }) => {
+    await page.goto(`${PAGE}/releases${DAY}`, { waitUntil: 'commit' })
+    await band(page).getByRole('button', { name: 'As of: Dec 8, 2026' }).click()
+    await page.getByRole('link', { name: 'Today', exact: true }).click()
+    const seen: string[] = []
+    page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) seen.push(frame.url()) })
+    await expect(page).toHaveURL(new RegExp(`${PAGE}$`), { timeout: 15_000 })
+    await listed(page)
+    await expect(page).toHaveURL(new RegExp(`${PAGE}$`))
+    expect(seen.filter((url) => url.includes('known'))).toEqual([])
+  })
 })
 
 test('the rate leads its chapter whatever period is chosen or month is read', async ({ page }) => {
@@ -97,6 +152,16 @@ test('on a phone the source ends the tab, and a month takes two lines at most', 
   for (const row of await table(page).locator('tbody tr').all()) expect((await row.boundingBox())!.height).toBeLessThan(45)
 })
 
+test('a month is written on one line beside figures that say what they are', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const known of ['', '?known=2026-12-01']) {
+    await page.goto(`/economy/qa-year/releases${known}`)
+    await expect(table(page).locator('tbody tr')).toHaveCount(13)
+    const lines = await table(page).locator('tbody th').evaluateAll((heads) => heads.map((head) => { const text = document.createRange(); text.selectNodeContents(head); return text.getClientRects().length }))
+    expect(lines).toEqual(Array(13).fill(1))
+  }
+})
+
 test('a month that was never published says so when it is read', async ({ page }) => {
   await page.goto('/economy/qa-gap')
   const chart = page.getByRole('slider', { name: 'Inflation rate' })
@@ -110,7 +175,7 @@ test('a month that was never published says so when it is read', async ({ page }
 })
 
 test('an address the backend does not know has no page', async ({ page }) => {
-  for (const slug of ['qa-unread', 'qa-quiet', 'qa-nobody']) expect((await page.goto(`/economy/${slug}`))!.status(), slug).toBe(404)
+  for (const slug of ['us-inflation', 'qa-unread', 'qa-quiet', 'qa-nobody']) expect((await page.goto(`/economy/${slug}`))!.status(), slug).toBe(404)
   // A tab it does not have leads to the page.
   await page.goto('/economy/qa-prices/releases')
   await expect(page).toHaveURL(/\/economy\/qa-prices$/)

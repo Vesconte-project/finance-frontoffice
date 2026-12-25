@@ -40,7 +40,6 @@ export default function RankedBars({
   ariaLabel,
   signed,
   max,
-  min,
   selected,
   onSelect,
   reference,
@@ -55,8 +54,6 @@ export default function RankedBars({
   ariaLabel: string
   signed?: 'price' | 'neutral'
   max?: number
-  /** Lowest value of the scale, so that a list of falls shares it with a list of rises. */
-  min?: number
   selected?: string
   onSelect?: (key: string) => void
   /** One value to hold every row against, named and written above them: "Trade basket". */
@@ -71,7 +68,7 @@ export default function RankedBars({
 }) {
   const values = rows.flatMap((row) => (row.value === null || row.rest ? [] : [row.value]))
   const high = Math.max(0, max ?? 0, reference?.value ?? 0, ...values)
-  const low = Math.min(0, min ?? 0, reference?.value ?? 0, ...values)
+  const low = Math.min(0, reference?.value ?? 0, ...values)
   const span = high - low || 1
   const zero = (-low / span) * 100
   const named = rows.filter((row) => !row.rest)

@@ -20,7 +20,6 @@ import * as crypto from '../lib/instruments/examples/crypto'
 import { EURO_CHOICES, EURO_IDENTITY } from '../lib/instruments/examples/currency'
 import { binsOf, fallsOf } from '../lib/instruments/examples/derive'
 import { SP500, SP500_CHOICES } from '../lib/instruments/examples/index-fund'
-import * as macro from '../lib/instruments/examples/macro'
 import { FUND_PRICE, marketIn } from '../lib/instruments/examples/markets'
 import { OIL_PRICE } from '../lib/instruments/examples/prices'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
@@ -34,13 +33,13 @@ const last = <T,>(items: readonly T[]) => items[items.length - 1]
 const IDENTITIES: Record<string, InstrumentIdentity> = {
   'index/sp-500': SP500.identity, 'country/portugal': country.countryIdentity('portugal'), 'country/japan': country.countryIdentity('japan'),
   'currency/euro': EURO_IDENTITY, 'commodity/crude-oil': commodity.OIL_IDENTITY, 'commodity/gold': commodity.GOLD_IDENTITY, 'commodity/wheat': commodity.WHEAT_IDENTITY, 'crypto/bitcoin': crypto.BITCOIN_IDENTITY,
-  'macro/us-inflation': macro.INFLATION_IDENTITY, 'central-bank/federal-reserve': FED_IDENTITY, 'yields/united-states': YIELDS, 'credit/united-states': credit.IDENTITY,
+  'central-bank/federal-reserve': FED_IDENTITY, 'yields/united-states': YIELDS, 'credit/united-states': credit.IDENTITY,
 }
 
 /** The page-wide choices of the pages that have some. */
 const CHOICES: Record<string, TabChoices> = {
   'index/sp-500': SP500_CHOICES, 'country/portugal': country.countryTabChoices('portugal'), 'country/japan': country.countryTabChoices('japan'),
-  'currency/euro': EURO_CHOICES, 'commodity/crude-oil': commodity.OIL_CHOICES, 'crypto/bitcoin': crypto.BITCOIN_CHOICES, 'macro/us-inflation': macro.INFLATION_CHOICES, 'yields/united-states': YIELDS_CHOICES, 'credit/united-states': credit.CREDIT_CHOICES,
+  'currency/euro': EURO_CHOICES, 'commodity/crude-oil': commodity.OIL_CHOICES, 'crypto/bitcoin': crypto.BITCOIN_CHOICES, 'yields/united-states': YIELDS_CHOICES, 'credit/united-states': credit.CREDIT_CHOICES,
 }
 
 test('a large figure is a level with its date, or a return with its basis', () => {
@@ -161,27 +160,6 @@ function later(data: unknown, day: string): string[] {
   walk(data, '')
   return found
 }
-
-test('US inflation: every block of every tab holds only what was out on the page’s day', () => {
-  for (const [key, day] of [['today', LAST_DAY], ...macro.KNOWN_DATES.map((date) => [date, date])]) {
-    const view = macro.INFLATION_KNOWN[key], overview = macro.INFLATION_OVERVIEWS[key]
-    const blocks = {
-      known: { ...view }, overview, connections: macro.INFLATION_CONNECTIONS[key], releases: macro.INFLATION_RELEASES[key], markets: macro.INFLATION_MARKETS[key], shares: macro.INFLATION_SHARES[key],
-      mentions: macro.INFLATION_MENTIONS[key], climates: macro.INFLATION_CLIMATES[key], calendar: macro.INFLATION_CALENDARS[key],
-    }
-    for (const [name, block] of Object.entries(blocks)) assert.deepEqual(later(block, day).slice(0, 3), [], `${name} on ${day}`)
-    // One figure for the last month, wherever it stands.
-    const now = last(view.study.series[0].points)
-    assert.equal(last(overview.countries.find((item) => item.key === 'us')!.points).value, now.value)
-    assert.equal(last(view.study.measures.find((item) => item.key === 'three')!.points).date, now.date)
-    assert.equal(macro.INFLATION_CALENDARS[key].today, day)
-    assert.ok(macro.INFLATION_CALENDARS[key].events.some((event) => event.lane === 'fed'), `no decisions after ${day}`)
-    for (const asset of Object.values(macro.INFLATION_MARKETS[key].assets)) for (const { period } of asset.after) {
-      const out = macro.RELEASES.find((release) => release.period === period)!.releasedOn
-      assert.ok(Date.parse(out) + 28 * 86_400_000 <= Date.parse(day), `${period} had not had 20 trading days`)
-    }
-  }
-})
 
 test('countries: a past date holds nothing learned later, on every tab', () => {
   for (const slug of ['portugal', 'japan'] as const) for (const known of [null, ...country.COUNTRY_CHOICES[slug].known]) {

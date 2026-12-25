@@ -17,8 +17,7 @@ import { beside as movesWith, changeOver, commonStart, latest, PRICE_CHANGE, PRI
 import { inMoney as ofMoney } from './reader-money'
 import { rankedCompanies, type RankedCompanies } from './ranking'
 import { MONEY_NAMES, readerQuote } from './reader-money'
-import { EXPECTED_INFLATION, INFLATION_12M } from './economy'
-import { inflationAsOf, RELEASES } from './macro'
+import { expectedInflation, INFLATION_12M, inflationOutOn } from './economy'
 import { addDays, BESIDE, besideMarket, datesOf, DAY, inMoney, localMarket, marketIn, MARKETS, rateOf, remember, RULES, upTo, weekdayAfter, weekdayOn, type CountrySlug, type ReleaseRule } from './markets'
 import { rateBetween } from './prices'
 import { LAST_DAY, monthlySeries, seeded, withPayouts } from './seed'
@@ -533,7 +532,7 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
       { date: '2026-10-09', title: 'Credit rating raised', figure: 'A to A+' },
       { date: '2026-10-29', title: 'Policy rate cut', figure: rateMove('EUR', '2026-10-29'), href: pageHref('central-bank', 'european-central-bank') },
       { date: '2026-11-16', title: 'Qa Hotéis do Algarve split', figure: '4 shares for 1' },
-      { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027', href: pageHref('macro', 'portugal-public-debt') },
+      { date: '2026-12-10', title: 'Debt forecast lowered', figure: '91% to 89% in 2027' },
     ],
     before: [
       { date: '2024-10-10', title: 'State budget presented', figure: '0.3% surplus' }, { date: '2024-10-17', title: 'Policy rate cut', figure: rateMove('EUR', '2024-10-17'), href: pageHref('central-bank', 'european-central-bank') },
@@ -557,7 +556,7 @@ const CHANGED: Record<CountrySlug, { now: readonly Omit<LineMark, 'key'>[]; befo
 /** What changed since a day: the events above, and growth on the days the release record says it came out. */
 function changes(slug: CountrySlug, choice: CountryChoice, from: string): LineMark[] {
   const growth = releaseHistory(slug, choice).find((item) => item.key === 'growth')!.items.filter((item) => item.date >= from)
-  return [...CHANGED[slug][choice.known ? 'before' : 'now'], ...growth.map((item) => ({ date: item.date, title: 'Growth published', figure: formatInstrumentValue(item.published, PERCENT), href: pageHref('macro', `${slug}-growth`) }))]
+  return [...CHANGED[slug][choice.known ? 'before' : 'now'], ...growth.map((item) => ({ date: item.date, title: 'Growth published', figure: formatInstrumentValue(item.published, PERCENT) }))]
     .map((mark) => ({ ...mark, key: mark.date })).sort((a, b) => a.date.localeCompare(b.date))
 }
 /** The countries around each market: why each is there, and how closely the two markets moved over a year. */
@@ -676,11 +675,11 @@ export const countryStudy = remember((slug: CountrySlug, choice: CountryChoice):
   // The reader's own money says nothing about itself: it is then read against the dollar. Yen are counted for one of the other.
   const against = currency === own ? 'USD' : currency, [one, other] = own === 'JPY' ? [against, own] : [own, against]
   const priced = upTo(pricedDaily(slug), known), rate = upTo(Object.entries(rateOf(one, other)).map(([date, value]) => ({ date, value })), known)
-  const figure = (key: Statistic) => asKnown(slug, key, known), page = (name: string) => pageHref('macro', `${slug}-${name}`)
+  const figure = (key: Statistic) => asKnown(slug, key, known)
   const measures: StudyMeasure[] = [
     { key: 'priced', label: 'Valuation', name: 'Price to expected profit', unit: { kind: 'index', decimals: 1 }, points: priced, ...standing(priced) },
-    { key: 'growth', label: 'Growth', name: 'Output over 12 months', href: page('growth'), unit: PERCENT, draw: 'steps', points: figure('growth'), ...standing(figure('growth')) },
-    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', href: page('inflation'), unit: PERCENT, draw: 'steps', points: figure('inflation'), ...standing(figure('inflation')) },
+    { key: 'growth', label: 'Growth', name: 'Output over 12 months', unit: PERCENT, draw: 'steps', points: figure('growth'), ...standing(figure('growth')) },
+    { key: 'inflation', label: 'Inflation', name: 'Consumer prices over 12 months', unit: PERCENT, draw: 'steps', points: figure('inflation'), ...standing(figure('inflation')) },
     { key: 'policy', label: 'Policy rate', name: bankOf(own).name, href: pageHref('central-bank', bankOf(own).slug), unit: RATE, draw: 'steps', points: upTo(stepsOf(own).map(([date, value]) => ({ date, value })), day), ...standing(figure('policy')) },
     { key: 'tenYear', label: '10-year yield', name: '10-year government bond yield', href: pageHref('yields', slug), unit: RATE, points: figure('tenYear'), ...standing(figure('tenYear')) },
     { key: 'currency', label: ONE_OF[one].replace(/^./, (letter) => letter.toUpperCase()), name: `1 ${ONE_OF[one]} in ${MONEY_NAMES[other]}`, href: pageHref('currency', own === 'JPY' ? 'japanese-yen' : 'euro'), unit: { kind: 'rate' }, points: rate, ...standing(rate) },
@@ -722,13 +721,13 @@ function eventsOf(slug: CountrySlug, { beside, known }: CountryChoice): LaneEven
   // The US rate is set as a range, and is written as one.
   const range = POLICY_RATE.filter((point) => point.date <= today.slice(0, 7)).at(-1)!, target = formatInstrumentRange(range.value, range.to!, RATE)
   const own = slug === 'portugal' ? 'Statistics Portugal' : 'Statistics Bureau of Japan'
-  const outNow = RELEASES.find((release) => release.releasedOn <= today)!
+  const prices = inflationOutOn(today)
   const events: LaneEvent[] = []
   for (const rule of RULES[slug]) {
     const bank = rule.key === 'ecb' || rule.key === 'boj' || rule.key === 'us-rate'
     const figures: Record<string, { before: string; expected?: string; source: string }> = {
       ecb: { before: last('policy'), expected: last('policy'), source: 'European Central Bank' }, boj: { before: last('policy'), expected: last('policy'), source: 'Bank of Japan' },
-      'us-rate': { before: target, expected: target, source: 'Federal Reserve' }, 'us-inflation': { before: text(inflationAsOf(today).value), expected: text(known ? RELEASES[RELEASES.indexOf(outNow) - 1].expected : EXPECTED_INFLATION), source: 'US Bureau of Labor Statistics' },
+      'us-rate': { before: target, expected: target, source: 'Federal Reserve' }, 'us-inflation': { before: text(prices.value), expected: text(expectedInflation(monthsAfter(prices.date, 1))), source: 'US Bureau of Labor Statistics' },
       'us-jobs': { before: known ? '4.2%' : text(countryFigures('united-states').unemployment), source: 'US Bureau of Labor Statistics' }, inflation: { before: last('inflation'), expected: last('inflation'), source: own }, growth: { before: last('growth'), source: own }, jobs: { before: last('unemployment'), source: own }, survey: { before: '14 points', expected: '13 points', source: 'Bank of Japan' },
     }
     const { before, expected, source } = figures[rule.key]
@@ -800,8 +799,8 @@ function releaseHistory(slug: CountrySlug, choice: CountryChoice): ReleaseHistor
   const surprise = decisions.items.length - 6
   const own = slug === 'portugal' ? 'Portugal' : 'Japan'
   return [
-    // What was expected and first published is the indicator's own record.
-    { ...usPrices, items: usPrices.items.map((entry) => { const out = RELEASES.find((release) => release.period === entry.period); return out ? { ...entry, published: out.first, expected: out.expected } : entry }) },
+    // What was expected of a month is the same on every country's page.
+    { ...usPrices, items: usPrices.items.map((entry) => ({ ...entry, expected: expectedInflation(entry.period) })) },
     { ...decisions, items: decisions.items.map((entry, index) => (index === surprise ? { ...entry, expected: entry.published + 0.25 } : entry)) },
     item('inflation', `${own} inflation`, asKnown(slug, 'inflation', choice.known), 1, 0.2),
     item('growth', `${own} growth`, asKnown(slug, 'growth', choice.known), 2, 0.4),

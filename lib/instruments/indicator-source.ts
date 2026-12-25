@@ -37,12 +37,14 @@ export type FoundIndicator = {
   name: string
   /** What the band says; null while its figures have not come. */
   study: IndicatorStudy | null
-  /** The past days its page offers. None while they are not known: a day in the address holds all the same. */
-  days: readonly string[]
+  /** The past days its page offers. Not known until both answers come, and none without them: a day in the address holds all the same. */
+  days: readonly string[] | Promise<readonly string[]>
   /** Whether its releases fill a tab of their own. Not known until they come: the tab is there when they do not load. */
   tab: boolean | Promise<boolean>
 }
 
+type Came = readonly [Answer<IndicatorStudy | null>, Answer<IndicatorReleases | null>]
+const daysOf = ([figures, list]: Came) => (figures.state === 'ready' && figures.data && list.state === 'ready' && list.data ? pastDays(figures.data, list.data) : [])
 const fills = (answer: Answer<IndicatorReleases | null>) => (answer.state === 'ready' ? (answer.data?.rows.length ?? 0) >= TAB_FROM : true)
 
 /** The indicator of an address, or null when the backend has none of it. The band waits a little for its figures. */
@@ -50,7 +52,7 @@ export const findIndicator = cache(async (slug: string): Promise<FoundIndicator 
   if (!SLUG.test(slug)) return null
   const id = `macro:${slug}`, asked = [study(id, null), releases(id, null)] as const, wait = later(BAND_MS).then(() => null)
   const [first, list] = await Promise.all([Promise.race([asked[0], wait]), Promise.race([asked[1], wait])])
-  const found = (figures: IndicatorStudy | null, name: string): FoundIndicator => ({ id, name, study: figures, days: figures && list?.state === 'ready' && list.data ? pastDays(figures, list.data) : [], tab: list ? fills(list) : asked[1].then(fills) })
+  const found = (figures: IndicatorStudy | null, name: string): FoundIndicator => ({ id, name, study: figures, days: first && list ? daysOf([first, list]) : Promise.all(asked).then(daysOf), tab: list ? fills(list) : asked[1].then(fills) })
   if (first?.state === 'ready') return first.data && found(first.data, first.data.name)
   // Its figures did not come, or not yet. It has its page all the same when something else knows its name.
   const name = (list?.state === 'ready' ? list.data?.name : null) ?? await listedIndicator(id)

@@ -1,8 +1,10 @@
-import { cache, type ReactNode } from 'react'
+import { cache, Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import InstrumentFrame from '@/components/instruments/InstrumentFrame'
-import { instrumentHref, type PageKind } from '@/lib/instruments/href'
+import { InstrumentLoading } from '@/components/instruments/InstrumentTabs'
+import LeaveWithout from '@/components/instruments/LeaveWithout'
+import { instrumentHref } from '@/lib/instruments/href'
 import { INSTRUMENT_KINDS } from '@/lib/instruments/kinds'
 import { tabsOf, type InstrumentContent, type InstrumentSource, type TabView } from '@/lib/instruments/page'
 import { companyTitle, tickerFromParam } from '@/lib/page-title'
@@ -34,16 +36,28 @@ function tabOf(content: InstrumentContent, key?: string) {
   return INSTRUMENT_KINDS[content.identity.kind].tabs.some((tab) => tab.key === key) ? { missing: true as const } : null
 }
 
-/** One tab, with the page-wide choices of the address: the same reading as the band's and the blocks'. */
-export async function InstrumentTab({ kind, slug, content, tab, searchParams }: { kind: PageKind; slug: string; content: InstrumentContent; tab?: string; searchParams: Asked }) {
+/**
+ * One tab, with the page-wide choices of the address: the same reading as the band's and the blocks'.
+ * `basePath` is the page's own address, without a tab, as in `InstrumentFrame`.
+ */
+export async function InstrumentTab({ basePath, content, tab, searchParams }: { basePath: string; content: InstrumentContent; tab?: string; searchParams: Asked }) {
   const found = tabOf(content, tab)
   if (!found) notFound()
   const asked = await searchParams
   // The first of two, as the browser reads them.
   const held = heldIn(content.choices ?? {}, { get: (name) => [asked[name]].flat()[0] ?? null })
-  if (!found.drawn || await content.unsure?.[found.drawn.key] === false) redirect(carryViewParams(instrumentHref(kind, slug), held))
+  const page = carryViewParams(basePath, held), has = found.drawn && content.unsure?.[found.drawn.key]
+  if (!found.drawn) redirect(page)
   const view: TabView = Object.fromEntries(VIEW_PARAMS.flatMap((param) => { const value = held.get(param); return value === null ? [] : [[param, value]] }))
-  return <>{found.drawn.draw(view)}</>
+  const drawn = found.drawn.draw(view)
+  if (!has) return <>{drawn}</>
+  // Whether the page has the tab is an answer of today: a past day does not wait for it.
+  return <>{held.get('known') !== null ? drawn : <Suspense fallback={<InstrumentLoading />}><Once has={has}>{drawn}</Once></Suspense>}<LeaveWithout has={has} to={page} /></>
+}
+
+/** A tab, once the answer is that the page has it. */
+async function Once({ has, children }: { has: Promise<boolean>; children: ReactNode }) {
+  return await has ? <>{children}</> : null
 }
 
 /** `app/(app)/<place>/[slug]/layout.tsx` */
@@ -62,17 +76,22 @@ export function instrumentPage(source: InstrumentSource) {
     const { slug, tab = [] } = await params
     const content = tab.length > 1 ? null : await findInstrument(source, slug)
     if (!content) notFound()
-    return <InstrumentTab kind={source.kind} slug={slug} content={content} tab={tab[0]} searchParams={searchParams} />
+    return <InstrumentTab basePath={instrumentHref(source.kind, slug)} content={content} tab={tab[0]} searchParams={searchParams} />
   }
 }
 
 /** The title of that page: "Euro", then "Euro Rates". */
 export async function instrumentMetadata(source: InstrumentSource, params: TabParams): Promise<Metadata> {
-  const { slug, tab = [] } = await params
-  const content = tab.length > 1 ? null : await findInstrument(source, slug), found = content && tabOf(content, tab[0])
+  const { slug, tab } = await params
+  return tabMetadata(await findInstrument(source, slug), tab)
+}
+
+/** The same of a page that is already found, or null. */
+export function tabMetadata(content: InstrumentContent | null, tab: readonly string[] = []): Metadata {
+  const found = content && tab.length <= 1 ? tabOf(content, tab[0]) : null
   if (!content || !found) return { title: 'Not found', ...NOT_INDEXED }
   const { name } = content.identity
-  return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.example ? NOT_INDEXED : {}) }
+  return { title: !found.drawn || found.drawn.first ? name : `${name} ${found.drawn.label}`, ...(content.mark ? NOT_INDEXED : {}) }
 }
 
 export type FundProps = { params: Promise<{ ticker: string }>; searchParams: Asked }
@@ -90,7 +109,7 @@ export function fundTabPage(source: InstrumentSource, tab: string) {
   return async function FundTabPage({ params, searchParams }: FundProps) {
     const ticker = tickerFromParam((await params).ticker), content = await findInstrument(source, ticker)
     if (!content) redirect(instrumentHref('fund', ticker))
-    return <InstrumentTab kind="fund" slug={ticker} content={content} tab={tab} searchParams={searchParams} />
+    return <InstrumentTab basePath={instrumentHref('fund', ticker)} content={content} tab={tab} searchParams={searchParams} />
   }
 }
 

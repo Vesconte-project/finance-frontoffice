@@ -71,10 +71,10 @@ test('ticker index route uses /v1 and Access without forwarding an obsolete shar
 
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('cache-control'), 'private, no-store')
-    // The backend's etag, marked with the example rows the site added (lib/instruments/examples/search.ts).
+    // The backend's etag, marked with the rows the site added (lib/instruments/without-figures.ts).
     const etag = response.headers.get('etag')
     assert.match(etag ?? '', /^"instrument-index-v1\+[0-9a-f]{8}"$/)
-    assert.deepEqual(payload.items.filter((item: { example?: true }) => !item.example).map((item: { id: string }) => item.id), ['GME'])
+    assert.deepEqual(payload.items.filter((item: { beingBuilt?: true }) => !item.beingBuilt).map((item: { id: string }) => item.id), ['GME'])
     assert.equal(requestedUrl, 'https://backend.example.test/v1/instruments/index')
     assert.ok(requestedHeaders)
     assert.equal(requestedHeaders.get('accept'), 'application/json')
