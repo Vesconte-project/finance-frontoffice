@@ -4,7 +4,7 @@ import type { CurrencyChanges, CurrencyRelated, CurrencyStudy, CurrencyUsers, No
 import { formatInstrumentDate } from './format'
 import { instrumentHref } from './href'
 import { moneyWords, oneOfMoney } from './money-words'
-import { binsOf, changesIn, chapterOf, dailyMove, hrefOf, lineOf, outlineOf, peersIn, PERIODS, publishers } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit, RankedRow } from './view'
 
 /**
@@ -23,8 +23,8 @@ const within = (name: string) => (name.includes(' ') ? name : name.toLowerCase()
 function wordsOf(key: string, one: Raw, where: string, money: string): { label: string; name: string; unit: InstrumentUnit } | null {
   switch (key) {
     case 'usual_day': return dailyMove()
-    case 'real_basket': return { label: 'After inflation', name: `Its trade basket after inflation, ${baseOf(one.unit, `${where}.unit`)}`, unit: { kind: 'index', decimals: 1 } }
-    case 'rate_gap': return { label: 'Policy rate gap', name: `Its policy rate less that of the ${oneOfMoney(money)}`, unit: { kind: 'points' } }
+    case 'real_basket': return { label: 'After inflation', name: `Trade basket after inflation, ${baseOf(one.unit, `${where}.unit`)}`, unit: { kind: 'index', decimals: 1 } }
+    case 'rate_gap': return { label: 'Policy rate gap', name: `Policy rate less that of the ${oneOfMoney(money)}`, unit: { kind: 'points' } }
     default: return null
   }
 }
@@ -51,7 +51,7 @@ export function readCurrencyStudy(payload: unknown, id: string, { code, money }:
     name, missing, line: basket ? `Trade basket, ${baseOf(sent, 'unit')}` : 'Currency', change,
     value: { value, unit, date: now, dateLabel: basket ? 'Daily index' : 'Daily rate', ...(basket ? {} : { lead: `1 ${code ?? own} =` }) },
     chapter: { context: basket ? 'against its trade basket' : pair, view },
-    levels: { value, date: now, unit, of: basket ? 'Trade basket' : pair[0].toUpperCase() + pair.slice(1), rows: binsOf(line[0].date)(raw.levels, 'levels').map(outlineOf) },
+    levels: { value, date: now, unit, of: basket ? 'Trade basket' : pair[0].toUpperCase() + pair.slice(1), rows: outlinesOf(binsOf(line[0].date)(raw.levels, 'levels'), value) },
     basket: raw.lines === undefined ? null : each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines').includes('basket'),
     sources: sourcesIn(raw.sources, FIGURES),
   }

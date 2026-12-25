@@ -11,9 +11,9 @@ import { bankMoves, bankRates, bankStudy, findBank } from '@/lib/instruments/rat
 async function find(slug: string): Promise<InstrumentContent | null> {
   const found = await findBank(slug)
   if (!found) return findBeingBuilt('central-bank', slug)
-  const { id, name, study } = found, here = { name, page: instrumentHref('central-bank', slug) }, { overview, path } = BEING_BUILT['central-bank']
+  const { id, name, study, late } = found, here = { name, page: instrumentHref('central-bank', slug) }, { overview, path } = BEING_BUILT['central-bank']
   return {
-    identity: { kind: 'central-bank', name, code: null, line: study?.line ?? 'Central bank', value: study?.value ?? null, change: study?.change ?? null, follows: 'tab' },
+    identity: { kind: 'central-bank', name, code: null, line: study?.line ?? 'Central bank', value: study?.value ?? null, change: study?.change ?? null, follows: 'tab', late },
     says: () => ({ option: null, study: bankStudy(id) }),
     tabs: {
       overview: () => {

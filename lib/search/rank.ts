@@ -1,6 +1,6 @@
 import { ADDS_NOTHING, COMPANY_FORMS, KIND_WORDS, SAME_WORD, TOPICS } from './vocabulary'
 import { COMPANY_NAMES, COUNTRY_ADJECTIVES, COUNTRY_NAMES, EURO_AREA_NAMES, THING_NAMES } from './other-names'
-import { displayNames, moneyWord, type SpokenName } from './spoken-names'
+import { displayNames, moneyWord } from './spoken-names'
 import { FINGER_SLIP, bitCount, fold, isJoining, letterMask, typingDistance, words } from './text'
 import { WEIGHTS } from './weights'
 
@@ -59,8 +59,8 @@ type Money = { row: number; code: string }
 /** Who goes by one name of money, and how surely. More than one only where neither the names nor the ranks choose: "krone" is Danish and Norwegian. */
 type Named = { claim: number; rank: number; owners: Money[] }
 
-/** What gives a currency a name, the surer first: the index's own names and code; its name in another language; the last word of a longer name ("Australian dollar"). */
-const CLAIM = { index: 3, spoken: 2, lastWord: 1 } as const
+/** What gives money a name, the surer first: the index's own names and code; the last word of a longer name ("Australian dollar"), or a name in another language. */
+const CLAIM = { index: 2, lent: 1 } as const
 
 export type PreparedIndex<Row extends SearchableRow = SearchableRow> = {
   rows: readonly Row[]
@@ -257,18 +257,14 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
     if (row.kind === 'currency' && row.code) {
       const owner = { row: r, code: row.code }, rank = row.rank ?? Infinity, spoken = displayNames('currency', row.code)
       for (const { name } of spoken) aliases.add(name)
-      const english = new Set([...names.map((name): SpokenName => ({ name, language: 'en' })), ...spoken.filter(({ language }) => language === 'en')].map(moneyWord))
+      const english = new Set(names.map((name) => moneyWord({ name, language: 'en' })))
       const elsewhere = new Set(spoken.map(moneyWord).filter((word) => !english.has(word)))
       moneyWords.set(r, new Set([...english, ...elsewhere]))
       for (const name of [row.code.toLowerCase(), ...own, ...given]) if (name) nameMoney(name, CLAIM.index, rank, owner)
-      for (const name of aliases) if (name) nameMoney(name, CLAIM.spoken, rank, owner)
-      for (const word of english) nameMoney(word, CLAIM.lastWord, rank, owner)
+      for (const name of [...aliases, ...english]) if (name) nameMoney(name, CLAIM.lent, rank, owner)
       for (const word of elsewhere) translated.set(word, new Set([...translated.get(word) ?? [], ...english]))
     }
-    if ((row.kind === 'crypto' || row.kind === 'commodity') && row.code?.length === 3) {
-      const code = row.code.toLowerCase()
-      if (!money.has(code)) nameMoney(code, CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
-    }
+    if ((row.kind === 'crypto' || row.kind === 'commodity') && row.code?.length === 3) nameMoney(row.code.toLowerCase(), CLAIM.index, row.rank ?? Infinity, { row: r, code: row.code })
     for (const alias of aliases) if (alias && !own.has(alias)) addField(r, given.has(alias) ? 'alias' : 'lent', alias)
     for (const subject of subjects) if (!own.has(subject) && !aliases.has(subject)) addField(r, 'subject', subject)
 
@@ -279,7 +275,7 @@ export function* prepareSteps<Row extends SearchableRow>(rows: readonly Row[]): 
   // "Dólar" is whoever goes by "dollar" alone; "coroa" is all that go by "krona", "krone" or "koruna".
   for (const [word, english] of translated) {
     if (money.has(word)) continue
-    for (const { row, code } of [...english].flatMap((one) => money.get(one)?.owners ?? [])) nameMoney(word, CLAIM.lastWord, rows[row].rank ?? Infinity, { row, code })
+    for (const { row, code } of [...english].flatMap((one) => money.get(one)?.owners ?? [])) nameMoney(word, CLAIM.lent, rows[row].rank ?? Infinity, { row, code })
   }
   // "dollar", "real", "peso": the word alone is the currency that has the best claim to it.
   for (const word of new Set([...moneyWords.values()].flatMap((all) => [...all]))) for (const { row } of money.get(word)?.owners ?? []) addField(row, 'lent', word)

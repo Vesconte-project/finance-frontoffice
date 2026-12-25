@@ -5,7 +5,7 @@ import { day, each, headOf, maybe, number, object, oneOf, orNull, refuse, source
 import { INSTRUMENT_KINDS } from './kinds'
 import type { CoinYears, DailyMove, Dividends, MarketKind, MarketLine, MarketRelated, MarketStudy, WorldMarkets, WorldRow } from './markets'
 import { moneyWords } from './money-words'
-import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlineOf, peersIn, PERIODS, publishers } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit } from './view'
 
 /**
@@ -70,7 +70,7 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
     name, line, missing, money: coin ? money : null, shares, basis, lines, change,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
     chapter: { view, ...(coin ? { counted: `In ${moneyWords(money)}` } : {}), ...(shares || coin ? { context: counted } : kind === 'credit' ? { over: 'over US government bonds' } : { over: 'expected swings in share prices' }) },
-    levels: bins && { value, date: now, unit, rows: bins.map(outlineOf), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
+    levels: bins && { value, date: now, unit, rows: outlinesOf(bins, value), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
     sources: sourcesIn(raw.sources, FIGURES),
   }
 }
