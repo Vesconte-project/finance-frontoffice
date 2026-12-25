@@ -44,7 +44,7 @@ export const INSTRUMENT_KINDS: Record<InstrumentKind, InstrumentKindInfo> = {
   },
   currency: {
     label: 'Currency', basePath: '/currencies',
-    tabs: tabs(['rates', 'Rates'], ['value', 'Value'], ['companies', 'Companies'], ['market', 'Market']),
+    tabs: tabs(['rates', 'Rates'], ['value', 'Value'], ['market', 'Market']),
   },
   commodity: {
     label: 'Commodity', basePath: '/commodities',

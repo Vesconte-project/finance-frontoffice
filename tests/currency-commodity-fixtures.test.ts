@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { WHEAT_SUPPLY, GOLD_SUPPLY, OIL_COMPANIES, OIL_ECONOMY, OIL_IDENTITY, OIL_SUPPLY, US_CRUDE, GRADES, oilOverview } from '../lib/instruments/examples/commodity'
-import { EURO_COMPANIES, EURO_SALES_TOTAL, READERS, euroOverview, euroRates } from '../lib/instruments/examples/currency'
+import { READERS, euroOverview, euroRates } from '../lib/instruments/examples/currency'
 import { INFLATION } from '../lib/instruments/examples/shell'
 import { euroIn, rateBetween } from '../lib/instruments/examples/prices'
 import { LAST_DAY } from '../lib/instruments/examples/seed'
@@ -48,21 +48,12 @@ test('a return in money: the exchange rate prints its own change, and the two mu
         near(year.values[1]!, own(`${Number(year.key) - 1}-12-31`, year.key === '2026' ? LAST_DAY : `${year.key}-12-31`), 0.051, `${fund.name} ${year.key}`)
         near(year.total!, both(year.values[0]!, year.values[1]!), 0.16, `${fund.name} ${year.key}`)
       }
-      // The Rates tab prints the same change of the rate for the same year.
-      for (const { years } of Object.values(euroRates(reader).protection.by)) assert.deepEqual(years.map((year) => year.values[1]), fund.years.map((year) => year.values[1]), reader)
     }
   }
 })
 
-test('protection costs the difference between two short rates, whoever holds what', () => {
-  const inDollars = euroRates('USD'), inEuros = euroRates('EUR')
-  inDollars.protection.by['3M'].years.forEach((year, index) => near(year.values[0]!, -inEuros.protection.by['3M'].years[index].values[0]!, 0.051, year.label))
-  const [eur, usd] = inDollars.yields['3M'].series.map((line) => line.points.at(-1)!.value)
-  near(inDollars.protection.by['3M'].today, usd - eur, 0.051, 'today')
-})
-
 test('stated effects stand in order inside each stated move, in every year', () => {
-  for (const [name, stated] of [...Object.entries(EURO_COMPANIES.stated), ...Object.entries(OIL_COMPANIES.stated)]) {
+  for (const [name, stated] of Object.entries(OIL_COMPANIES.stated)) {
     for (const group of new Set(stated.map((row) => row.group))) {
       const rows = stated.filter((row) => row.group === group)
       const values = rows.map((row) => row.marks[0].value), up = [...values].sort((a, b) => a - b)
@@ -71,19 +62,12 @@ test('stated effects stand in order inside each stated move, in every year', () 
   }
 })
 
-test('sales flow from home to company to place without loss', () => {
-  const { stages, nodes, flows } = EURO_COMPANIES.sellsWhere
-  for (const stage of stages) near(sum(nodes.filter((node) => node.stage === stage.key).map((node) => node.value)), EURO_SALES_TOTAL, 1e7, stage.name)
-  near(sum(flows.map((flow) => flow.value)), EURO_SALES_TOTAL, 1e7, 'flows')
-})
-
 test('shares when something moved: every covered company, up months and down months counted', () => {
-  for (const { moved, exposures } of [EURO_COMPANIES, OIL_COMPANIES]) {
-    assert.deepEqual(new Set(moved.rows.map((row) => row.key)), new Set(exposures.map((row) => row.key)))
-    const gaps = moved.rows.slice(0, 5).map((row) => row.marks[1].value - row.marks[0].value)
-    assert.ok(gaps.some((gap) => gap > 0) && gaps.some((gap) => gap < 0), 'the first five hold both sides')
-    assert.ok(moved.up > 10 && moved.down > 10 && moved.up + moved.down <= 120, `${moved.up} and ${moved.down}`)
-  }
+  const { moved, exposures } = OIL_COMPANIES
+  assert.deepEqual(new Set(moved.rows.map((row) => row.key)), new Set(exposures.map((row) => row.key)))
+  const gaps = moved.rows.slice(0, 5).map((row) => row.marks[1].value - row.marks[0].value)
+  assert.ok(gaps.some((gap) => gap > 0) && gaps.some((gap) => gap < 0), 'the first five hold both sides')
+  assert.ok(moved.up > 10 && moved.down > 10 && moved.up + moved.down <= 120, `${moved.up} and ${moved.down}`)
 })
 
 test('the oil page agrees with itself in both grades and both kinds of money', () => {

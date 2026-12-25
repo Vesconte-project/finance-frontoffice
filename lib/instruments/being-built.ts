@@ -25,8 +25,8 @@ export type BuiltChapter = {
   title?: string
   /** One block takes the chapter's own title. More stand side by side, unless `place` says otherwise. */
   panels: readonly BuiltPanel[]
-  /** Which of two is the wider; or all in one column; or the first beside the others, as tall as they are. */
-  place?: 'first-wide' | 'last-wide' | 'column' | 'first-tall'
+  /** Which of two is the wider; or all in one column; or the first over the others, across their width. */
+  place?: 'first-wide' | 'last-wide' | 'column' | 'first-over'
   /** The card beside the chart. */
   aside?: BuiltPanel
 }
@@ -137,32 +137,19 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: study('Exchange rate', 'What one unit of the currency buys in another, over the years you choose.', 'Rates, inflation and buying power, each beside its usual range.'),
       chapters: [
         group('against-others', 'Currency comparison', [
-          panel('Change by currency', 280, 160, 'How the currency moved against each of the others, over the period you choose.'),
+          panel('Change by currency', 280, 160, 'What each other currency did against this one, over the period you choose.'),
           panel('Days at each rate', 130, 150, 'How many days the currency spent at each rate, and where it stands now.'),
           panel('{name} and shares', 150, 170, 'How stock markets did in months when the currency rose and when it fell.'),
-        ], 'first-tall'),
+        ], 'first-over'),
         chapter('your-return', 'Fund return by currency', 270, 220, 'One fund’s return for a reader in this currency and in another, year by year.'),
         related('Related currencies', 'Other currencies, nearer when they move more like this one.', 'The currencies that move most like this one, with the change of each.'),
       ],
     },
     rates: {
-      lead: [panel('Expected rate path', 260, 200, 'The policy rates of two central banks, so far and as markets expect them.')],
+      lead: [panel('Policy rates', 260, 200, 'The policy rates of two central banks, over the years you choose.')],
       chapters: [
         chapter('pays', 'Yields in both currencies', 230, 160, 'What government bonds pay in each of two currencies, and the gap between them.'),
-        chapter('protection', 'Cost of protection', 210, 150, 'What it costs a year to be protected from changes in the exchange rate.'),
         chapter('after-inflation', 'Policy rate after inflation', 230, 160, 'What the policy rate leaves once inflation is taken off, in both places.'),
-      ],
-    },
-    companies: {
-      lead: [panel('Revenue, costs and debt', 280, 220, 'How much of each large company’s revenue, costs and debt is in the currency.')],
-      rail: aside('Funds by currency weight', 'The funds that hold the most and the least in this currency.'),
-      chapters: [
-        [
-          chapter('stated-effect', '{name} sensitivity', 260, 180, 'What companies say a move of the currency does to their profit.'),
-          chapter('growth', 'Currency effect on sales', 260, 130, 'How much of each company’s sales growth came from the exchange rate.'),
-        ],
-        chapter('shares-moved', 'Share price reaction', 280, 170, 'How share prices moved in months when the currency moved a lot.'),
-        chapter('sells-where', 'Sales by region', 280, 220, 'Where companies that report in this currency make their sales.'),
       ],
     },
   },

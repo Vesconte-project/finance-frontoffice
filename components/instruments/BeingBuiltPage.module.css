@@ -53,13 +53,13 @@
   min-width: 0;
 }
 
-/* A tall block beside a column of the others. */
+/* A long block over the others, which stand side by side. */
 @container instrument-page (width >= 60rem) {
-  .places[data-place='first-tall'] {
+  .places[data-place='first-over'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .places[data-place='first-tall'] > :first-child {
-    grid-row: 1 / span 2;
+  .places[data-place='first-over'] > :first-child {
+    grid-column: 1 / -1;
   }
 }
