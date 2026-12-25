@@ -21,8 +21,8 @@ function Viewed({ identity, draw }: { identity: InstrumentIdentity; draw: (said:
 
 /** What the tab says of the option in the address. Until it does, only the default's figures are known. */
 function Followed({ identity, follows, draw }: { identity: InstrumentIdentity; follows: NonNullable<InstrumentIdentity['follows']>; draw: (said: Said) => ReactNode }) {
-  const option = viewValue(follows, useViewParams()?.get(follows.param)), said = useTabSaid()
-  return draw(said?.option === option ? said : option === viewDefault(follows) ? identity : { value: null, change: null })
+  const params = useViewParams(), option = follows === 'tab' ? null : viewValue(follows, params?.get(follows.param)), said = useTabSaid()
+  return draw(said && said.option === option ? said : follows === 'tab' || option === viewDefault(follows) ? identity : { value: null, change: null })
 }
 
 /** Without views it stays plain markup; with them the default stands until the address is read. */

@@ -1,10 +1,10 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
-import { day, each, flag, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { day, each, flag, headOf, month, monthGaps as gapsOf, monthly, NOT_PUBLISHED, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, unitOf, usualWords, words, type Read } from './contract'
 import { formatInstrumentDate } from './format'
 import { EARLY, type IndicatorReleases, type IndicatorStudy, type NextRelease, type ReleaseFigure, type ReleaseRow } from './indicator'
 import type { StudyMeasure } from './study'
-import type { InstrumentChange, InstrumentDate, SeriesGap, SeriesPoint, SeriesRange } from './view'
+import type { InstrumentChange, InstrumentDate, SeriesRange } from './view'
 
 /**
  * The one file that knows how the backend speaks of an indicator. It sends codes and figures; the words
@@ -17,25 +17,8 @@ const READING = { pace_3m: { label: 'Last 3 months', name: 'Prices over the last
 /** The names of its figures, beside who published each. */
 const FIGURE = { change_12m: SAYS.change_12m.label, pace_3m: READING.pace_3m.label } as const
 const isReading = (key: string): key is keyof typeof READING => Object.hasOwn(READING, key)
-const NOT_PUBLISHED = 'Not published'
 const DECIMALS = 1
 
-const month: Read<InstrumentDate> = (value, where) => { const read = day(value, where); return read.endsWith('-01') ? read.slice(0, 7) : refuse(where) }
-const monthly = (list: readonly SeriesPoint[]): SeriesPoint[] => list.map(({ date, value }) => ({ date: date.slice(0, 7), value }))
-/** The months a line has no figure of. A figure can need another month than its own: the same one a year before. */
-const gapsOf = (value: unknown, where: string, series?: string): SeriesGap[] => each((item, at): SeriesGap => {
-  const gap = object(item, at), date = month(gap.date, `${at}.date`), without = each(month)(gap.without, `${at}.without`)
-  const reason = without.includes(date) || !without.length ? NOT_PUBLISHED : `${without.map(formatInstrumentDate).join(' and ')} ${without.length > 1 ? 'were' : 'was'} not published`
-  return { from: date, to: date, reason, ...(series ? { series } : {}) }
-})(value, where)
-
-function headOf(payload: unknown, id: string): { raw: Raw; name: string } {
-  const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument')
-  if (head.id !== id) refuse('instrument.id')
-  oneOf('macro')(head.kind, 'instrument.kind')
-  return { raw, name: words(head.name, 'instrument.name') }
-}
-const sourcesOf = (raw: Raw) => each((item, at) => { const source = object(item, at); return { words: words(source.attribution, `${at}.attribution`), figures: each(words)(source.figures, `${at}.figures`).flatMap((key) => (Object.hasOwn(FIGURE, key) ? [FIGURE[key as keyof typeof FIGURE]] : [])) } })(raw.sources, 'sources').filter(({ figures }) => figures.length)
 const percentOf = (value: unknown, where: string) => { const unit = unitOf(value, where); return unit?.kind === 'percent' ? unit : refuse(where) }
 
 function changeOf(value: unknown, where: string, key?: string): InstrumentChange {
@@ -47,7 +30,7 @@ function changeOf(value: unknown, where: string, key?: string): InstrumentChange
 
 /** The first chapter of its page, and what its band says. Null when no figure of it is held. */
 export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy | null {
-  const { raw, name } = headOf(payload, id), lines = each(object)(raw.series, 'series')
+  const { raw, name } = headOf(payload, id, 'macro'), lines = each(object)(raw.series, 'series')
   if (!lines.length) return null
   oneOf('month')(raw.every, 'every')
   const unit = percentOf(raw.unit, 'unit'), said = object(raw.value, 'value'), says = oneOf('change_12m')(said.says, 'value.says')
@@ -69,7 +52,7 @@ export function readIndicatorStudy(payload: unknown, id: string): IndicatorStudy
     return [{ key, ...READING[key], ...(last === now ? {} : { of: last }), unit: percentOf(one.unit, `${where}.unit`), draw, points: monthly(held), gaps: gapsOf(one.gaps, `${where}.gaps`), place, ...(usual ? { usual } : {}) }]
   })(raw.measures, 'measures').flat()
   return {
-    name, ...SAYS[says], from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesOf(raw),
+    name, ...SAYS[says], from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, FIGURE),
     value: { value: number(said.value, 'value.value'), unit: percentOf(said.unit, 'value.unit'), dateLabel: flag(said.early, 'value.early') ? EARLY : 'Month', date: now },
     change: orNull((value, where) => changeOf(value, where))(raw.change, 'change'),
     view: { series, unit, ranges, measures, gaps, ...(years.size ? { usualLabel: usualWords([...years]) } : {}) },
@@ -88,7 +71,7 @@ function nextOf(value: unknown, where: string): NextRelease {
 
 /** What it published since its releases are followed, and what comes next. Null when nothing of it is held. */
 export function readIndicatorReleases(payload: unknown, id: string): IndicatorReleases | null {
-  const { raw, name } = headOf(payload, id), says = orNull(oneOf('change_12m'))(raw.says, 'says')
+  const { raw, name } = headOf(payload, id, 'macro'), says = orNull(oneOf('change_12m'))(raw.says, 'says')
   if (!says) return null
   const seen = new Set<InstrumentDate>()
   const rows = each((item, where): ReleaseRow => {
@@ -108,5 +91,5 @@ export function readIndicatorReleases(payload: unknown, id: string): IndicatorRe
   })(raw.releases, 'releases')
   const next = orNull(nextOf)(raw.next, 'next'), planned = orNull(day)(raw.calendarFrom, 'calendarFrom'), on = orNull(day)(raw.knownOn, 'knownOn')
   if (rows.some((row, index) => index > 0 && row.period >= rows[index - 1].period)) refuse('releases')
-  return { name, unit: percentOf(raw.unit, 'unit'), next: next ?? (planned && (!on || planned <= on) ? 'none' : null), rows, from: orNull(day)(raw.knownFrom, 'knownFrom'), brought: [...seen], sources: sourcesOf(raw) }
+  return { name, unit: percentOf(raw.unit, 'unit'), next: next ?? (planned && (!on || planned <= on) ? 'none' : null), rows, from: orNull(day)(raw.knownFrom, 'knownFrom'), brought: [...seen], sources: sourcesIn(raw.sources, FIGURE) }
 }

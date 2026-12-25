@@ -80,8 +80,8 @@ export type CurveSnapshot = Pick<CurveLine, 'date' | 'values'>
 export type OverlayLine = {
   key: string
   label: string
-  /** Steps since the start (days or months) and the value there. */
-  path: readonly { step: number; value: number }[]
+  /** Steps since the start (days or months) and the value there. `opens`: nothing is known just before it, so no line comes to it. */
+  path: readonly { step: number; value: number; opens?: true }[]
   /** Still running: drawn as the subject. */
   current?: boolean
 }

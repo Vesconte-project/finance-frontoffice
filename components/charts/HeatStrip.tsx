@@ -30,7 +30,7 @@ const NARROW = 272, NAMES = 48, DIGIT = 7
  *
  * Usage: `<HeatStrip ariaLabel="Return by month" scale={{ kind: 'signed', unit, full: 8, tone: 'price' }} columns={months} rows={years} />`
  */
-export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel, endLabel }: {
+export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel, endLabel, wide }: {
   rows: readonly HeatRow[]
   /** At most 60. */
   columns: readonly HeatColumn[]
@@ -40,6 +40,8 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   valueLabel?: string
   /** Names the facts at the end of the rows: "Year". */
   endLabel?: string
+  /** Rows a list of pages opens with on a wide screen. All of them without it. */
+  wide?: number
 }) {
   const { ref, place, stop, handlers, home } = useCells({
     rows: rows.length,
@@ -50,9 +52,10 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
   const written = scale.kind !== 'states' && columns.length <= WRITTEN
   const short = rows.every((row) => row.label.length <= 5)
   // Rows with pages of their own are a list, and a phone opens it on five; a scale is read whole.
-  const late = !short && rows.some((row) => row.href) ? lateRows(rows.length) : []
+  const late = !short && rows.some((row) => row.href) ? lateRows(rows.length, { wide }) : []
   const ends = rows.some((row) => row.end)
-  const step = Math.ceil(columns.length / 13)
+  // Columns some of which have no name are named where the page chose, such as each January by its year.
+  const chosen = columns.some((column) => !column.label), step = chosen ? 1 : Math.ceil(columns.length / 13)
   const stateOf = (cell: HeatCell) => (scale.kind === 'states' ? scale.states.find((state) => state.key === cell.state) : undefined)
   const wordsOf = (cell: HeatCell): string | null => {
     if (scale.kind === 'states') return stateOf(cell)?.label ?? null
@@ -93,7 +96,7 @@ export default function HeatStrip({ rows, columns, scale, ariaLabel, valueLabel,
                 <td className={styles.nameCell} />
                 {columns.map((column, c) => (
                   <th key={column.key} scope="col" className={styles.column}>
-                    {c % step === 0 ? <span className={styles.columnName} data-second={(c / step) % 2 === 1 && !written ? 'true' : undefined} data-last={c > 0 && c === columns.length - 1 && !written ? 'true' : undefined}><span className={column.short ? styles.long : undefined}>{column.label}</span>{column.short ? <span className={styles.short} aria-hidden="true">{column.short}</span> : null}</span> : <span className="sr-only">{column.label}</span>}
+                    {c % step === 0 ? <span className={styles.columnName} data-second={!chosen && (c / step) % 2 === 1 && !written ? 'true' : undefined} data-last={c > 0 && c === columns.length - 1 && !written ? 'true' : undefined}><span className={column.short ? styles.long : undefined}>{column.label}</span>{column.short ? <span className={styles.short} aria-hidden="true">{column.short}</span> : null}</span> : <span className="sr-only">{column.label}</span>}
                   </th>
                 ))}
                 {ends ? <th scope="col" className={styles.endHead}>{endLabel}</th> : null}

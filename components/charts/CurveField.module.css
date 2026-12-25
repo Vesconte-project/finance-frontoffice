@@ -39,6 +39,12 @@
   fill: color-mix(in oklab, var(--text-muted) var(--tint), var(--surface));
 }
 
+.blank {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-dasharray: 3 3;
+}
+
 .chosen {
   fill: none;
   stroke: var(--text);

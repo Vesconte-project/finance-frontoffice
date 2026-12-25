@@ -4,8 +4,8 @@ import type { InstrumentChange, InstrumentDate, InstrumentUnit } from './view'
 
 const MINUS = '\u2212'
 
-function decimals(value: number, digits: number): string {
-  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+function decimals(value: number, digits: number, most = digits): string {
+  return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, most) })
 }
 
 /** $97123.45 as $97,123.45. The shared company formatter does not group. */
@@ -37,9 +37,9 @@ function magnitude(value: number, unit: InstrumentUnit, short: boolean): string 
       return `${decimals(value, digits)}${unit.currency && !short ? ` ${unit.currency}` : ''}`
     }
     case 'percent':
-      return `${decimals(value, unit.decimals ?? 1)}%`
+      return `${decimals(value, unit.decimals ?? 1, unit.most)}%`
     case 'points':
-      return `${decimals(value, unit.decimals ?? 2)}${short ? '' : ' pts'}`
+      return `${decimals(value, unit.decimals ?? 2, unit.most)}${short ? '' : ' pts'}`
     case 'index':
       return `${decimals(value, unit.decimals ?? 1)}${unit.after ?? ''}`
     case 'count':

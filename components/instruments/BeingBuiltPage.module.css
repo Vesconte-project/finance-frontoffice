@@ -1,11 +1,16 @@
-/* Lower blocks than on a drawn page stand closer. */
-.tab [data-research-chapter] > div {
+/* Where every block waits, none has its full height (being-built.ts), and lower blocks stand closer. Beside real ones a
+   place has the size of what will stand in it, so that nothing moves when that comes. */
+.tab[data-mixed] {
+  --drawn: 2.1;
+}
+
+.tab:not([data-mixed]) [data-research-chapter] > div {
   padding-block: 1.375rem;
 }
 
 /* The card beside a block is as tall as the block. */
 @container research-chapter (width >= 56rem) {
-  .tab [data-research-chapter] [data-chapter-aside] {
+  .tab:not([data-mixed]) [data-research-chapter] [data-chapter-aside] {
     position: static;
     align-self: stretch;
     align-content: stretch;
@@ -20,12 +25,12 @@
 }
 
 .place > [data-being-built][data-size] {
-  min-height: var(--phone);
+  min-height: calc(var(--phone) * var(--drawn, 1));
 }
 
 @container instrument-page (width >= 44rem) {
   .place > [data-being-built][data-size] {
-    min-height: var(--wide);
+    min-height: calc(var(--wide) * var(--drawn, 1));
   }
 }
 

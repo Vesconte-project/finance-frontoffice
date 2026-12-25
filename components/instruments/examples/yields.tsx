@@ -12,7 +12,7 @@ const pages: InstrumentContents = {
     identity: IDENTITY, choices: YIELDS_CHOICES,
     tabs: {
       overview: () => <Suspense><YieldsOverview data={OVERVIEW} maturityView={MATURITY_VIEW} neighbours={NEIGHBOUR_OPTIONS} /></Suspense>,
-      curve: () => <YieldsCurve data={CURVE} />,
+      curve: () => <Suspense><YieldsCurve data={CURVE} /></Suspense>,
       stocks: () => <Suspense><YieldsStocks data={STOCKS} maturityView={MATURITY_VIEW} /></Suspense>,
     },
   },

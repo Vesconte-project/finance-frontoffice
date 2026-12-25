@@ -6,38 +6,23 @@ import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPage from '@/components/instruments/InstrumentPage'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
-import { BandSays } from '@/components/instruments/OfferedChoices'
+import { Said } from '@/components/instruments/OfferedChoices'
 import PanelPair from '@/components/instruments/PanelPair'
+import SourceLines from '@/components/instruments/SourceLines'
 import NextRelease from '@/components/instruments/economy/NextRelease'
 import ReleaseTable from '@/components/instruments/economy/ReleaseTable'
 import styles from '@/components/instruments/economy/Releases.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import { EARLY, LATEST, sourcesOf, TODAY, type IndicatorReleases, type IndicatorStudy } from '@/lib/instruments/indicator'
+import { EARLY, LATEST, TODAY, type IndicatorReleases, type IndicatorStudy } from '@/lib/instruments/indicator'
 import { carryViewParams } from '@/lib/view-params'
 
 /** What the tabs of an indicator are drawn from, as it comes. `option` is the day the page is read on. */
 type From = { name: string; /** What its rate is called, or its own name until that is known. */ label: string; /** Its own address. */ page: string; /** The address the reader is at: the tab, and the day. */ here: string; option: string; study: Promise<Answer<IndicatorStudy>>; releases: Promise<Answer<IndicatorReleases>> }
 
 /** The last lines of a tab: what the band says on this day, which draws nothing here, and who published the figures. */
-const Foot = (from: Pick<From, 'option' | 'study' | 'releases'>) => <><Suspense><Said {...from} /></Suspense><Suspense><Sources {...from} /></Suspense></>
-
-function Said({ option, study }: Pick<From, 'option' | 'study'>) {
-  const figures = use(study)
-  return figures.state === 'ready' ? <BandSays option={option} line={figures.data.line} value={figures.data.value} change={figures.data.change} /> : null
-}
-
-function Sources({ study, releases }: Pick<From, 'study' | 'releases'>) {
-  const sources = sourcesOf([use(study), use(releases)].flatMap((answer) => (answer.state === 'ready' ? [answer.data.sources] : [])))
-  if (!sources.length) return null
-  return (
-    <p className={styles.source}>
-      {sources.map(({ words, figures }) => <span key={words}>{sources.length > 1 ? `${figures.join(' and ')} · ` : ''}{words}</span>)}
-      <span>Rates worked out from the published index.</span>
-    </p>
-  )
-}
+const Foot = ({ option, study, releases }: Pick<From, 'option' | 'study' | 'releases'>) => <><Suspense><Said option={option} study={study} /></Suspense><SourceLines answers={[study, releases]}>Rates worked out from the published index.</SourceLines></>
 
 /** The next release, with the last figure beside it. */
 function Next({ name, page, option, study, data: { next, unit } }: From & { data: IndicatorReleases }) {

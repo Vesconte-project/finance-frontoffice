@@ -1,0 +1,93 @@
+import type { ViewChoice } from '../view-params'
+import type { BondRisk, ByChoice, CurveFieldMeasure, TermPay, TermRow, YieldMonth } from './bonds'
+import type { CurveLine, CurveSnapshot, CurveTerm, HeatColumn, HeatRow, OverlayLine } from './charts-time'
+import type { IndicatorSources } from './indicator'
+import type { StudyView } from './study'
+import type { InstrumentChange, InstrumentDate, InstrumentIdentity, InstrumentSeries, SeriesGap, SeriesRange } from './view'
+
+/** What the pages of government bonds and of central banks are drawn from, once `rates-reader.ts` has read the backend's answers. */
+
+/** The maturities an overview can be read by. Every other one is on the curve. */
+export const MATURITY: ViewChoice = {
+  param: 'maturity', label: 'Maturity', defaultValue: '10y',
+  options: ['2y', '5y', '10y', '30y'].map((value) => ({ value, label: `${Number.parseInt(value)}-year` })),
+}
+/** "10-year" of `10y`. */
+export const maturityName = (line: string) => MATURITY.options.find(({ value }) => value === line)?.label ?? line
+
+/** The same for a curve that has not all of them. */
+export const maturityOf = (lines?: readonly string[]): ViewChoice => (lines ? { ...MATURITY, options: MATURITY.options.filter(({ value }) => lines.includes(value)) } : MATURITY)
+
+type Study = {
+  name: string
+  /** What its figures are, under its name. */
+  line: string
+  value: NonNullable<InstrumentIdentity['value']>
+  change: InstrumentChange | null
+  view: StudyView
+  sources: IndicatorSources
+}
+
+export type YieldStudy = Study & {
+  /** The maturities its curve has. */
+  lines: readonly string[]
+  /** The dates its curve is compared on: the last day, the one before it, and the start of each range. */
+  days: { last: InstrumentDate; before: InstrumentDate | null; ranges: Readonly<Record<string, InstrumentDate>> }
+  /** This yield less another area's, over the years. */
+  gap: { series: InstrumentSeries; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[] } | null
+  /** Newest last. Only months with a figure for every working day. */
+  months: readonly YieldMonth[]
+}
+
+/** The curve today and on the days it is compared with. */
+export type CurveNow = {
+  kinds: readonly { key: 'nominal' | 'real'; label: string; terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[] }[]
+  /** `earns` is there only where the yield is the interest of a bond sold at its face value. */
+  pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { earns: number | null; week: number | null; month: number | null })[]
+  rows: readonly TermRow[]
+  /** The rise in yields that takes the interest of so many years, and the price after a rise. Null where the source's yields do not allow the arithmetic. */
+  cushion: ByChoice<readonly BondRisk[]> | null
+  fall: ByChoice<readonly BondRisk[]> | null
+  sources: IndicatorSources
+}
+
+/** Every month since the first: the curve of its last day. */
+export type CurveHistory = {
+  terms: readonly CurveTerm[]
+  months: readonly InstrumentDate[]
+  /** By term, a value for each month. */
+  values: ByChoice<readonly (number | null)[]>
+  /** The field's own dates, a quarter apart, and what it can shade. */
+  field: { terms: readonly CurveTerm[]; dates: readonly InstrumentDate[]; measures: readonly CurveFieldMeasure[] }
+}
+
+export type Turn = 'cuts' | 'rises'
+export type BankStudy = Study & {
+  /** The rate's own name: "Policy rate". */
+  label: string
+  /** What the rate is, where its name alone would mislead. */
+  note: string | null
+  /** Rounds of a point or more, by where they went; each counted from the day before its first move. */
+  cycles: Readonly<Record<Turn, readonly OverlayLine[]>>
+  /** How many there were on each side. `cycles` has the newest. */
+  rounds: Readonly<Record<Turn, number>>
+  newest: Turn | null
+  /** The first day of its figures. */
+  from: InstrumentDate | null
+}
+
+/** Every bank's moves, month by month. */
+export type BankMoves = { months: readonly HeatColumn[]; banks: readonly HeatRow[]; /** Rates whose name needs saying. */ notes: readonly string[]; sources: IndicatorSources }
+export type BankRate = { key: string; name: string; href: string; rate: number; /** Points, over a year. Null where the source is late. */ year: number | null; /** The day of the rate, where it is not of the last days. */ of: InstrumentDate | null }
+export type BankRates = { rows: readonly BankRate[]; sources: IndicatorSources }
+
+const LAST_OF = (dates: readonly string[]) => dates[dates.length - 1]
+/** The months as the curves a slider moves through; the running month is the last close itself. */
+export function snapshotsOf({ months, values }: Pick<CurveHistory, 'months' | 'values'>, now: CurveLine): CurveSnapshot[] {
+  const keys = Object.keys(now.values), last = { date: now.date, values: now.values }
+  const past = months.map((date, at): CurveSnapshot => ({ date, values: Object.fromEntries(keys.map((key) => [key, values[key]?.[at] ?? null])) }))
+    .filter(({ date, values: held }) => date < now.date.slice(0, 7) && Object.values(held).some((value) => value !== null))
+  return [...past, last]
+}
+/** The date the field opens on: the summer before the crisis of 2008, or the last. */
+export const fieldOpens = (dates: readonly InstrumentDate[]) => (dates.includes('2007-06') ? '2007-06' : LAST_OF(dates))

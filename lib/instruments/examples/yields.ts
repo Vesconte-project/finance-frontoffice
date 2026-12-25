@@ -213,7 +213,7 @@ export const CURVE: YieldsCurve = {
   terms: TERMS.map(([key, , name]): TermRow => {
     const { low, high, position } = rangeOver(US[key], '10Y', YIELD)
     const by = (period: '1D' | '1M' | '1Y') => changeOver(US[key], period, RATE_CHANGE)!.value
-    return { key, name, yield: latest(US[key]).value, day: by('1D'), month: by('1M'), year: by('1Y'), low, high, position }
+    return { key, name, yield: latest(US[key]).value, day: by('1D'), month: by('1M'), year: by('1Y'), range: { low, high, position } }
   }),
 }
 

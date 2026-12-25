@@ -1,6 +1,8 @@
 import 'server-only'
 import type { StudyMeasure } from './study'
-import type { InstrumentUnit, SeriesPoint } from './view'
+import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
+import { formatInstrumentDate } from './format'
+import type { InstrumentKind } from './kinds'
 
 /**
  * How the backend's answers on an instrument are read, field by field, and the parts that several of them
@@ -39,6 +41,37 @@ export const points: Read<SeriesPoint[]> = (value, where) => {
   return read.length && read.every((point, index) => index === 0 || point.date > read[index - 1].date) ? read : refuse(where)
 }
 
+/** Who the answer is about: the instrument it was asked for, and its name. */
+export function headOf(payload: unknown, id: string, kind: InstrumentKind): { raw: Raw; name: string } {
+  const raw = object(payload, 'answer'), head = object(raw.instrument, 'instrument')
+  if (head.id !== id) refuse('instrument.id')
+  oneOf(kind)(head.kind, 'instrument.kind')
+  return { raw, name: words(head.name, 'instrument.name') }
+}
+
+/** Who published the figures, in the words they ask for, and the site's names of the ones that came from each. */
+export const sourcesIn = (value: unknown, names: Readonly<Record<string, string>>) => each((item, at) => {
+  const source = object(item, at)
+  return { words: words(source.attribution, `${at}.attribution`), figures: [...new Set(each(words)(source.figures, `${at}.figures`).flatMap((key) => (Object.hasOwn(names, key) ? [names[key]] : [])))] }
+})(value, 'sources').filter(({ figures }) => figures.length)
+
+/* A figure of a whole month is sent by its first day. */
+export const month: Read<InstrumentDate> = (value, where) => { const read = day(value, where); return read.endsWith('-01') ? read.slice(0, 7) : refuse(where) }
+export const monthly = (list: readonly SeriesPoint[]): SeriesPoint[] => list.map(({ date, value }) => ({ date: date.slice(0, 7), value }))
+export const NOT_PUBLISHED = 'Not published'
+/** The months a line has no figure of. A figure can need another month than its own: the same one a year before. */
+export const monthGaps = (value: unknown, where: string, series?: string): SeriesGap[] => each((item, at): SeriesGap => {
+  const gap = object(item, at), date = month(gap.date, `${at}.date`), without = each(month)(gap.without, `${at}.without`)
+  const reason = without.includes(date) || !without.length ? NOT_PUBLISHED : `${without.map(formatInstrumentDate).join(' and ')} ${without.length > 1 ? 'were' : 'was'} not published`
+  return { from: date, to: date, reason, ...(series ? { series } : {}) }
+})(value, where)
+const nextDay = (date: string, by: number) => new Date(Date.parse(date) + by * 86_400_000).toISOString().slice(0, 10)
+/** The days a daily line has no figure of. The backend names the last day before them and the first one after. */
+export const dayGaps = (value: unknown, where: string): SeriesGap[] => each((item, at): SeriesGap => {
+  const hole = object(item, at), from = nextDay(day(hole.from, `${at}.from`), 1), to = nextDay(day(hole.to, `${at}.to`), -1)
+  return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
+})(value, where)
+
 /** A range's length, after the change over it. */
 export const PERIOD = { '1W': 'in 1 week', '1M': 'in 1 month', '6M': 'in 6 months', '1Y': 'in 1 year', '5Y': 'in 5 years', '10Y': 'in 10 years' } as const
 export const unitOf = (value: unknown, where: string): InstrumentUnit | null => {
@@ -47,8 +80,8 @@ export const unitOf = (value: unknown, where: string): InstrumentUnit | null => 
   return kind === 'percent' ? { kind } : currency ? { kind, currency } : kind === 'money' ? { kind: 'index', decimals: 2 } : null
 }
 
-/** The readings do not all go back as far: "Usual range, up to 20 years". */
-export const usualWords = (years: readonly number[]) => { const most = Math.max(...years); return `Usual range, ${years.length > 1 ? 'up to ' : ''}${most} ${most === 1 ? 'year' : 'years'}` }
+/** The readings do not all go back as far: "Usual range, 5 to 20 years". */
+export const usualWords = (years: readonly number[]) => { const least = Math.min(...years), most = Math.max(...years); return `Usual range, ${least < most ? `${least} to ` : ''}${most} ${most === 1 ? 'year' : 'years'}` }
 
 /** One reading of `/study`: its history, and where its last value stands. `of` is the day of that value, `years` how far back its usual range goes. */
 export function readingOf(one: Raw, where: string): Pick<StudyMeasure, 'points' | 'place' | 'usual'> & { draw: 'line' | 'steps'; of: string; years: number } {

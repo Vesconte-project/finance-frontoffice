@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import BankOverview from '@/components/instruments/economy/BankOverview'
 import BankPath from '@/components/instruments/economy/BankPath'
 import type { InstrumentContents } from '@/lib/instruments/page'
@@ -8,7 +9,7 @@ const pages: InstrumentContents = {
   'federal-reserve': {
     identity: FED_IDENTITY,
     tabs: {
-      overview: () => <BankOverview data={FED_OVERVIEW} connections={FED_CONNECTIONS} />,
+      overview: () => <Suspense><BankOverview data={FED_OVERVIEW} connections={FED_CONNECTIONS} /></Suspense>,
       path: () => <BankPath data={FED_PATH} />,
     },
   },

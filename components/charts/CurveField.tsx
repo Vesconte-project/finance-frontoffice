@@ -4,6 +4,7 @@ import { memo, useCallback, useMemo, useState, type CSSProperties, type Keyboard
 import ChartContainer from '@/components/charts/ChartContainer'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { Reading, useDismiss } from '@/components/charts/chartKit'
+import MissingValue from '@/components/ui/MissingValue'
 import type { CurveFieldMeasure } from '@/lib/instruments/bonds'
 import type { CurveTerm } from '@/lib/instruments/charts-time'
 import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
@@ -13,15 +14,18 @@ import styles from './CurveField.module.css'
 const LEVELS = 12
 const tint = (level: number) => ({ '--tint': `${Math.round(5 + (level / LEVELS) * 90)}%` }) as CSSProperties
 type Side = 'above' | 'below'
-type Run = { from: number; to: number; level: number; side: Side }
+/** `level` is null where nothing was published. */
+type Run = { from: number; to: number; level: number | null; side: Side }
 
 /** The colours alone: neighbours of one shade are one mark, and they are not drawn again while the reader moves. */
 const Cells = memo(function Cells({ runs, columnWide, rowTall, left }: { runs: readonly (readonly Run[])[]; columnWide: number; rowTall: number; left: number }) {
   return (
     <g>
-      {runs.map((row, r) => row.map((run) => (
+      {runs.map((row, r) => row.map((run) => (run.level === null ? (
+        <rect key={`${r}-${run.from}`} x={left + run.from * columnWide + 0.5} width={Math.max(1, (run.to - run.from) * columnWide - 1)} y={r * rowTall + 0.5} height={rowTall - 2} rx={2} className={styles.blank} />
+      ) : (
         <rect key={`${r}-${run.from}`} x={left + run.from * columnWide} width={(run.to - run.from) * columnWide + 0.4} y={r * rowTall} height={rowTall - 1} className={styles.cell} data-side={run.side} style={tint(run.level)} />
-      )))}
+      ))))}
     </g>
   )
 })
@@ -34,11 +38,12 @@ const Cells = memo(function Cells({ runs, columnWide, rowTall, left }: { runs: r
  * many columns as there are dates and only its shade speaks at rest.
  *
  * Reading: hover, tap, or the arrow keys (left and right a date, up and down a maturity);
- * Enter chooses the date.
+ * Enter chooses the date. A maturity without a value on a date has the dashed place of a missing
+ * value there, never the pale shade of a low one.
  *
  * Usage: `<CurveField ariaLabel="Yields since 1990" terms={terms} dates={dates} measure={measure} date={date} onChoose={setDate} />`
  */
-export default function CurveField({ terms, dates, measure, ariaLabel, date, onChoose }: {
+export default function CurveField({ terms, dates, measure, ariaLabel, date, onChoose, missing = 'Not published' }: {
   /** In the order of the rows, top first. */
   terms: readonly CurveTerm[]
   /** Oldest first. */
@@ -48,20 +53,26 @@ export default function CurveField({ terms, dates, measure, ariaLabel, date, onC
   /** The chosen date, marked. */
   date?: InstrumentDate
   onChoose?: (date: InstrumentDate) => void
+  /** Why a cell can be blank, 1–3 words. */
+  missing?: string
 }) {
   const [place, setPlace] = useState<{ r: number; c: number } | null>(null)
   const clear = useCallback(() => setPlace(null), [])
   const ref = useDismiss<HTMLDivElement>(place !== null, clear)
-  const full = useMemo(() => measure.rows.flat().reduce((most, value) => Math.max(most, Math.abs(value)), 0), [measure])
-  const deepest = useMemo(() => measure.rows.flat().reduce((least, value) => Math.min(least, value), 0), [measure])
+  const full = useMemo(() => measure.rows.flat().reduce<number>((most, value) => Math.max(most, Math.abs(value ?? 0)), 0), [measure])
+  const deepest = useMemo(() => measure.rows.flat().reduce<number>((least, value) => Math.min(least, value ?? 0), 0), [measure])
   const runs = useMemo(() => measure.rows.map((row) => row.reduce<Run[]>((list, value, c) => {
-    const level = Math.round((Math.abs(value) / full) * LEVELS), side: Side = value < 0 ? 'below' : 'above'
+    const level = value === null ? null : Math.round((Math.abs(value) / (full || 1)) * LEVELS), side: Side = value !== null && value < 0 ? 'below' : 'above'
     const last = list[list.length - 1]
     if (last && last.level === level && last.side === side) last.to = c + 1
     else list.push({ from: c, to: c + 1, level, side })
     return list
   }, [])), [measure, full])
+  /** A yield can fall below zero too: the key then starts under it. */
+  const both = measure.signed || deepest < 0
   const write = (value: number) => (measure.signed ? formatSignedInstrumentValue(value, measure.unit) : formatInstrumentValue(value, measure.unit))
+  const spoken = (value: number | null) => (value === null ? missing.toLowerCase() : write(value))
+  const valueOf = (value: number | null) => (value === null ? <MissingValue variant="label" reason={missing} /> : write(value))
   const last = { r: 0, c: dates.length - 1 }
   const at = place ?? last
   const chosen = date ? dates.reduce((found, item, c) => (item <= date ? c : found), 0) : -1
@@ -76,10 +87,10 @@ export default function CurveField({ terms, dates, measure, ariaLabel, date, onC
   return (
     <div className={styles.root}>
       <p className={styles.key}>
-        {measure.signed ? <span>{write(deepest)}</span> : <span>{write(0)}</span>}
+        {both ? <span>{write(deepest)}</span> : <span>{write(0)}</span>}
         <span className={styles.ramp} aria-hidden="true">
-          {measure.signed ? [Math.abs(deepest) / full, Math.abs(deepest) / full / 2].map((share) => <i key={share} data-side="below" style={tint(share * LEVELS)} />) : null}
-          {(measure.signed ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((share) => <i key={share} style={tint(share * LEVELS)} />)}
+          {both ? [Math.abs(deepest) / full, Math.abs(deepest) / full / 2].map((share) => <i key={share} data-side="below" style={tint(share * LEVELS)} />) : null}
+          {(both ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((share) => <i key={share} style={tint(share * LEVELS)} />)}
         </span>
         <span>{write(full)}</span>
       </p>
@@ -92,7 +103,7 @@ export default function CurveField({ terms, dates, measure, ariaLabel, date, onC
         aria-valuemin={0}
         aria-valuemax={dates.length - 1}
         aria-valuenow={at.c}
-        aria-valuetext={`${formatInstrumentDate(dates[at.c])}, ${terms[at.r].name}: ${write(measure.rows[at.r][at.c])}`}
+        aria-valuetext={`${formatInstrumentDate(dates[at.c])}, ${terms[at.r].name}: ${spoken(measure.rows[at.r][at.c])}`}
         onKeyDown={onKeyDown}
         onBlur={clear}
         data-swipe-ignore=""
@@ -130,7 +141,7 @@ export default function CurveField({ terms, dates, measure, ariaLabel, date, onC
                     onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}
                   />
                 </svg>
-                {place ? <Reading at={{ x: left + (place.c + 0.5) * columnWide, y: (place.r + 0.5) * rowTall }} bounds={{ width, height }} title={formatInstrumentDate(dates[place.c])} rows={[{ key: 'value', label: terms[place.r].name, value: write(measure.rows[place.r][place.c]) }]} /> : null}
+                {place ? <Reading at={{ x: left + (place.c + 0.5) * columnWide, y: (place.r + 0.5) * rowTall }} bounds={{ width, height }} title={formatInstrumentDate(dates[place.c])} rows={[{ key: 'value', label: terms[place.r].name, value: valueOf(measure.rows[place.r][place.c]) }]} /> : null}
               </div>
             )
           }}

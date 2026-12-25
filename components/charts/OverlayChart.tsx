@@ -11,6 +11,9 @@ import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } f
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './FallsChart.module.css'
 
+/** The places of a line between two holes. */
+const pieces = (path: OverlayLine['path']) => path.reduce<number[][]>((found, { opens }, at) => (at && !opens ? [...found.slice(0, -1), [...found[found.length - 1], at]] : [...found, [at]]), [])
+
 /**
  * Past cases laid over each other from their first day: falls from their peak, every start of a
  * recession. The one still running, or the one chosen, is the subject; the others stay as context.
@@ -126,7 +129,7 @@ export default function OverlayChart({ lines, unit, ariaLabel, stepName, startLa
                     </g>
                   ))}
                   {lines.map((line, index) => ({ line, index })).sort((a, b) => Number(a.line.key === lit) - Number(b.line.key === lit)).map(({ line, index }) => (
-                    <path key={line.key} d={pathOf(drawn[index])} className={styles.case} data-lit={line.key === lit ? 'true' : undefined} />
+                    <path key={line.key} d={pieces(line.path).map((piece) => pathOf(piece.map((at) => drawn[index][at]))).join('')} className={styles.case} data-lit={line.key === lit ? 'true' : undefined} />
                   ))}
                   {names.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor="middle" className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
                   {stepTicks.map((tick) => (
