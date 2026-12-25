@@ -4,7 +4,7 @@ import { AnswerError } from '../lib/instruments/contract'
 import { comingOf, noneIn, notesOf, pastOf, type EventRow } from '../lib/instruments/events'
 import { readInstrumentEvents } from '../lib/instruments/events-reader'
 import { instrumentEvents } from '../lib/instruments/events-source'
-import { decisionsOf, haveMeetings, nextMeeting } from '../lib/instruments/meetings'
+import { decisionsOf, haveMeetings, lineSince, nextMeeting } from '../lib/instruments/meetings'
 // The answers of the stub backend.
 const { instrumentEventsFixture } = require('../../e2e/fixtures/instrument-events.mjs') as { instrumentEventsFixture: (path: string, query?: URLSearchParams) => { status: number; body: unknown } | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
@@ -109,6 +109,9 @@ test('only the change of the rate that is followed is one with its meeting', () 
   const { rows } = read(COUNCIL), changes = rows.filter(({ kind }) => kind === 'rate_change')
   // The one whose meeting nobody can be sure of stays a row of its own.
   assert.deepEqual(changes.map(({ date }) => date), ['2001-09-18'])
+  // Without any change to tell by, it is the main one of the newest meeting.
+  const none = read(COUNCIL, (body) => { body.events = body.events.filter(({ kind }: Json) => kind !== 'rate_change') })
+  assert.deepEqual([none.rate, on(none.rows, '2025-06-05').note, on(none.rows, '2009-05-28').note], ['Qa Union deposit rate', 'In force Jun 11, 2025', 'Qa Union main rate, in force Jun 3, 2009'])
   // A change of the other rate on the day of a change that no meeting is said to have made explains nothing.
   const other = read(COUNCIL, (body) => { meeting(body, '2025-06-05').outcome.rates[0].rate = 'Qa Union main rate' })
   assert.equal(on(other.rows, '2025-06-11').kind, 'rate_change')
@@ -155,6 +158,13 @@ test('the drawing has each meeting that was held on its day, with the level of t
   // The line starts with the first meeting, on the level of that day, and steps on the day a change came into force.
   assert.deepEqual([line[0], line.at(-1)], [{ date: '2021-01-27', value: 0.125 }, { date: '2026-12-10', value: 4.125 }])
   assert.ok(line.some(({ date, value }) => date === '2022-03-17' && value === 0.375))
+})
+
+test('the line of the last years opens on its first day, at a level set long before', () => {
+  const { line } = decisionsOf(read(COUNCIL))!
+  assert.deepEqual(lineSince(line, '2017-02-01').slice(0, 2), [{ date: '2017-02-01', value: -0.1 }, { date: '2019-09-18', value: -0.5 }])
+  assert.deepEqual(lineSince(line, line[0].date), line)
+  assert.deepEqual(lineSince([], '2017-02-01'), [])
 })
 
 test('the drawing marks what moved its own line, and what was done to another rate is in the words', () => {

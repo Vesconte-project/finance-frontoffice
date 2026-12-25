@@ -179,3 +179,10 @@
   color: var(--text-body);
   font-weight: 500;
 }
+
+/* In a narrow card they go on under the figure, which is never taller than what stands above them. */
+@container (width < 26rem) {
+  .list[data-figures] .votes span + span {
+    margin-right: -3.75rem;
+  }
+}

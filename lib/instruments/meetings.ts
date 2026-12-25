@@ -118,3 +118,9 @@ export function decisionsOf({ meetings, changes, rate }: InstrumentEvents): Deci
   const start = levelOn(first), line = [...(start === null ? [] : [{ date: first, value: start }]), ...changes.flatMap(({ date, after }) => (date > first ? [{ date, value: after }] : []))]
   return { points, line, rate, votes: points.some((point) => point.votes !== null) }
 }
+
+/** The line from a day on, opening at the level of that day, however long before it was set. */
+export function lineSince(line: readonly SeriesPoint[], date: InstrumentDate): SeriesPoint[] {
+  const opens = line.filter((point) => point.date <= date).at(-1)
+  return [...(opens ? [{ date, value: opens.value }] : []), ...line.filter((point) => point.date > date)]
+}

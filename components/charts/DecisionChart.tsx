@@ -8,8 +8,8 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import { domainOf, nearestOf, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { LEVEL, type Decision, type Decisions } from '@/lib/instruments/meetings'
-import { timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import { LEVEL, lineSince, type Decision, type Decisions } from '@/lib/instruments/meetings'
+import { timed, timeOf, timeTicks } from '@/lib/instruments/series'
 import styles from './DecisionChart.module.css'
 
 const YEARS = 10, RANGES = [{ key: '10Y', label: '10Y' }, { key: 'All', label: 'All' }] as const
@@ -37,7 +37,7 @@ export default function DecisionChart({ data: { points: all, line, rate, votes }
   const ref = useDismiss<HTMLDivElement>(index !== null, clear)
   const newest = all[all.length - 1].date, cut = `${Number(newest.slice(0, 4)) - YEARS}${newest.slice(4)}`, long = all[0].date < cut
   const shown = useMemo(() => (long && range !== 'All' ? all.filter(({ date }) => date >= cut) : all).map((point) => ({ ...point, time: timeOf(point.date) })), [all, cut, long, range])
-  const steps = useMemo(() => timed(line, -Infinity), [line])
+  const levels = useMemo(() => timed(lineSince(line, shown[0].date), -Infinity), [line, shown])
   const times = shown.map(({ time }) => time), last = shown.length - 1, read = index === null ? null : shown[index] ?? null
   const spoken = (point: Decision) => `${formatInstrumentDate(point.date)}: ${rowsOf(point).map(({ label, value }) => `${label} ${String(value)}`).join(', ')}`
   const went = (way: Decision['way']) => shown.some((point) => point.way === way)
@@ -70,8 +70,7 @@ export default function DecisionChart({ data: { points: all, line, rate, votes }
       >
         <ChartContainer className={styles.container} loadingText="">
           {({ width, height }) => {
-            const compact = width <= 519, from = times[0], to = Math.max(times[last], steps.at(-1)?.time ?? -Infinity)
-            const opens = valueAt(steps, from), levels = [...(opens ? [{ time: from, value: opens.value }] : []), ...steps.filter(({ time }) => time > from)]
+            const compact = width <= 519, from = times[0], to = Math.max(times[last], levels.at(-1)?.time ?? -Infinity)
             const drawn = [...levels, ...(levels.length ? [{ time: to, value: levels[levels.length - 1].value }] : [])]
             const [floor, ceiling] = domainOf([...levels.map(({ value }) => value), ...shown.flatMap(({ level }) => level ?? [])]), ticks = niceTicks(floor, ceiling, compact ? 4 : 5)
             const right = Math.max(...ticks.map((tick) => formatAxisValue(tick, LEVEL).length)) * (compact ? 7.9 : 7.3) + 12

@@ -24,3 +24,9 @@
   letter-spacing: -0.01em;
   line-height: 1.3;
 }
+
+/* A card with a day in it is no taller than that, whatever stands beside it. */
+.short {
+  align-self: start;
+  min-width: 0;
+}

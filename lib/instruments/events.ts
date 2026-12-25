@@ -96,7 +96,7 @@ export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { 
   const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
   // What is to come has no figure to miss: only a past day of the report does.
   const lacks = (name: string | null) => shown.some((row) => row.name === name && row.figure && 'unread' in row.figure)
-  const decided = shown.flatMap((row) => row.decided ?? []), rates = [...new Set(decided.flatMap(({ rate }) => rate ?? []))], silentVotes = own && shown.some(({ kind, due }) => kind === 'meeting' && !due) && meetings.some(({ due, votesMissing }) => !due && votesMissing === 'not_published')
+  const decided = shown.flatMap((row) => row.decided ?? []), rates = [...new Set(decided.flatMap(({ rate }) => rate ?? []))], silentVotes = shown.some(({ kind, due }) => kind === 'meeting' && !due) && meetings.some(({ due, votesMissing }) => !due && votesMissing === 'not_published')
   return [
     ...(rates.length ? [`At a meeting, the rate shown is the ${rates.join(' and the ')}${decided.some(({ rate }) => rate === null) ? ', where no other is named' : ''}.`] : []),
     ...(decided.length ? ['What each meeting did to the rate is our calculation.'] : []),

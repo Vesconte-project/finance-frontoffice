@@ -29,7 +29,7 @@ function Decided({ events, name }: { events: InstrumentEvents; name: string }) {
   return (
     <div className={styles.decided}>
       {drawn ? <InstrumentPanel title={title} meta={asOf(events)}><DecisionChart ariaLabel={`${title} of ${name}`} data={drawn} /></InstrumentPanel> : null}
-      {coming.length ? <PanelPair wide="first">{list}<InstrumentPanel title="Coming meetings"><EventList label={`Coming meetings of ${name}`} rows={coming} first={4} wide={8} /></InstrumentPanel></PanelPair> : list}
+      {coming.length ? <PanelPair wide="first">{list}<div><InstrumentPanel title="Coming meetings"><EventList label={`Coming meetings of ${name}`} rows={coming} first={4} wide={8} /></InstrumentPanel></div></PanelPair> : list}
     </div>
   )
 }
@@ -46,7 +46,7 @@ export function NextMeeting(at: At) {
 function Next({ events, name }: { events: InstrumentEvents; name: string }) {
   const next = nextMeeting(events), unknown = next ? [] : notesOf(events, [], { own: true })
   return (
-    <InstrumentPanel title="Next meeting" meta={asOf(events)}>
+    <div className={styles.short}><InstrumentPanel title="Next meeting" meta={asOf(events)}>
       {next ? (
         <div className={styles.next}>
           <p><time dateTime={next.clock?.at ?? next.date}><span>{formatWeekday(next.date, 'long')}</span> <strong>{formatInstrumentDate(next.date)}</strong></time></p>
@@ -56,6 +56,6 @@ function Next({ events, name }: { events: InstrumentEvents; name: string }) {
           {next.state === 'tentative' ? <p>The day may still move.</p> : null}
         </div>
       ) : <p className={styles.none}>{unknown.length ? unknown.join(' ') : `No coming meeting of ${name} is published.`}</p>}
-    </InstrumentPanel>
+    </InstrumentPanel></div>
   )
 }
