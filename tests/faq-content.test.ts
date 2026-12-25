@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import { COMPARE, NOT_ON_SALE, PAGE_TITLE, PLAN_BOXES } from '../components/plans/words'
 import { FAQ_GROUPS, FAQ_ITEMS, faqAnswerText, faqPageJsonLd } from '../lib/faq-content'
 
 function readRepoFile(relativePath: string): string {
@@ -9,6 +10,18 @@ function readRepoFile(relativePath: string): string {
 }
 
 const ANSWERS = FAQ_ITEMS.map((item) => faqAnswerText(item))
+
+function answerOf(slug: string): string {
+  const item = FAQ_ITEMS.find((candidate) => candidate.slug === slug)
+  assert.ok(item, `the ${slug} answer is expected to exist`)
+  return faqAnswerText(item)
+}
+
+const ROWS = COMPARE.flatMap((group) => group.rows)
+
+/** What a CSV file holds, in the plans page's own words. */
+const CSV_ROW = ROWS.find((row) => row.label === 'CSV files')
+const CSV_HOLDS = CSV_ROW?.note?.toLowerCase() ?? ''
 
 /**
  * The guard that would have caught A1. The FAQ told readers to "use the screener
@@ -73,10 +86,13 @@ test('no answer asserts a data update cadence', () => {
     /\btimes per (?:day|week)\b/,
   ]
 
+  assert.ok(CSV_HOLDS, 'the plans page is expected to say what a CSV file holds')
   for (const answer of ANSWERS) {
+    // What a downloaded file holds is no cadence: that one phrase of the plans page, and nothing around it.
+    const claimed = answer === answerOf('export-data') ? answer.toLowerCase().replace(CSV_HOLDS, '') : answer.toLowerCase()
     for (const claim of cadenceClaims) {
       assert.equal(
-        claim.test(answer.toLowerCase()),
+        claim.test(claimed),
         false,
         `an answer asserts an update cadence (${claim}): ${answer}`
       )
@@ -86,32 +102,55 @@ test('no answer asserts a data update cadence', () => {
 
 /**
  * The FAQ contradicted itself two answers apart: it offered a Pro CSV export as a
- * current entitlement while also saying paid access was being prepared, and while
- * the pricing page calls its plans planned direction rather than entitlements.
+ * current entitlement while also saying paid access was being prepared. The plans
+ * page holds the words (`components/plans/words.ts`), and the answers are read
+ * against them: when a plan goes on sale, or opens something else, this fails.
  */
-test('no answer presents a paid tier as a current entitlement', () => {
-  const pricing = readRepoFile('components/marketing/PricingPage.tsx')
-  assert.match(
-    pricing,
-    /not current entitlements/,
-    'pricing is expected to still describe its plans as planned direction'
-  )
+test('no answer presents a paid plan as something that can be bought today', () => {
+  const notOnSale = NOT_ON_SALE.toLowerCase()
+  assert.match(notOnSale, /^not on sale/, 'the plans page is expected to still sell no paid plan')
 
-  const exportAnswer = FAQ_ITEMS.find((item) => item.slug === 'export-data')
-  assert.ok(exportAnswer, 'the export answer is expected to exist')
-  assert.match(
-    exportAnswer.answer,
-    /not yet available to buy|cannot use today|is not something a new account can use today/,
-    'the export answer must say the Pro capability is not purchasable today'
-  )
+  const paidNames = PLAN_BOXES.filter((box) => box.id !== 'free').map((box) => box.name)
+  assert.deepEqual(paidNames, ['Pro', 'Premium'])
+  const namesPaidPlan = new RegExp(`\\b(?:${paidNames.join('|')})\\b`)
+  const offers = /\b(?:subscribe|upgrade|checkout|check out|purchase|free trial|available to buy|on sale (?:now|today)|buy (?:a|the|your|pro|premium)\b)/i
 
-  const planAnswer = FAQ_ITEMS.find((item) => item.slug === 'paid-plan')
-  assert.ok(planAnswer, 'the paid plan answer is expected to exist')
-  assert.match(
-    faqAnswerText(planAnswer),
-    /not current entitlements/,
-    'the paid plan answer must echo the pricing page wording so the two cannot drift'
-  )
+  const named = FAQ_ITEMS.filter((item) => namesPaidPlan.test(faqAnswerText(item))).map((item) => item.slug)
+  assert.deepEqual(named, ['top-picks', 'paid-plan', 'export-data'], 'an answer that names a paid plan is read here')
+  for (const slug of named) assert.ok(answerOf(slug).includes(notOnSale), `${slug} must say that the plan is not on sale`)
+  for (const answer of ANSWERS) assert.doesNotMatch(answer, offers)
+})
+
+test('the paid plan answer says what the plans page says', () => {
+  const answer = answerOf('paid-plan')
+  const pro = PLAN_BOXES.find((box) => box.id === 'pro')
+  const premium = PLAN_BOXES.find((box) => box.id === 'premium')
+  assert.ok(pro && premium)
+
+  assert.ok(answer.startsWith(`${pro.name} and ${premium.name} are ${NOT_ON_SALE.toLowerCase()}.`))
+  for (const line of pro.lines) assert.ok(answer.toLowerCase().includes(line.lead.toLowerCase()), `the answer leaves out "${line.lead}"`)
+  // Premium's own line waits for the Model Lab, and the page says what it opens until then.
+  const until = `Until it opens, ${premium.name} opens the same as ${pro.name}.`
+  assert.ok(premium.note?.endsWith(until))
+  assert.ok(answer.includes(until))
+
+  const link = FAQ_ITEMS.find((item) => item.slug === 'paid-plan')?.link
+  assert.deepEqual([link?.href, link?.label], ['/pricing', PAGE_TITLE])
+})
+
+test('the rankings answer says how much of each ranking a paid plan opens', () => {
+  const rankings = ROWS.find((row) => row.label === 'Long term, Income and Short term')
+  assert.ok(typeof rankings?.pro === 'string')
+  assert.deepEqual([rankings.visitor, rankings.free], [null, null])
+  assert.ok(answerOf('top-picks').endsWith(` The ${rankings.pro.toLowerCase()} of each ranking is part of Pro, which is ${NOT_ON_SALE.toLowerCase()}.`))
+})
+
+test('the export answer says which plan has the files and what one holds', () => {
+  const answer = answerOf('export-data')
+  assert.ok(CSV_ROW)
+  assert.deepEqual([CSV_ROW.visitor, CSV_ROW.free, CSV_ROW.pro, CSV_ROW.premium], [null, null, true, true])
+  assert.ok(answer.startsWith(`${CSV_ROW.label} are part of Pro, which is ${NOT_ON_SALE.toLowerCase()}.`))
+  assert.ok(answer.includes(CSV_HOLDS))
 })
 
 test('no answer names the retired Signal History route', () => {
