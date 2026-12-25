@@ -87,7 +87,7 @@ export const disclosures: LegalDocument = {
           id: 'your-own-value',
           title: 'A value you work out yourself',
           blocks: [
-            { kind: 'text', text: 'The Valuation tab can also work out a value per share. It starts from the company’s profit per share over the last 12 months. You enter the growth, the future P/E (price divided by profit per share), the yearly return you want and the number of years. We fill in none of them. A table then repeats the sum with growth and P/E a little above and below the ones you entered. We choose those steps.' },
+            { kind: 'text', text: 'The Valuation tab can also work out a value per share. It starts from the company’s profit per share over the last 12 months. You enter the growth, the future P/E (price divided by profit per share), the yearly return you want and the number of years. We fill in none of them. A table then repeats the calculation with growth and P/E a little above and a little below the ones you entered. We choose how far above and below.' },
             { kind: 'text', text: 'The formula is ours, and it leaves out dividends. The result depends on the numbers you enter. It is not our estimate or a forecast.' },
           ],
         },
@@ -129,7 +129,7 @@ export const disclosures: LegalDocument = {
               items: [
                 'Each figure in the “Figures” block shows the period it covers or the day of its price. Company accounts can be months old.',
                 'The Companies page shows one date for the whole list. Some of its prices can be older.',
-                'When the price or the accounts behind a figure in the “Figures” block are too old, we do not show the figure. We say that it is out of date. The same goes for these figures on the Companies page and in the watchlist.',
+                'When the price behind a figure in the “Figures” block is too old, we do not show the figure. We say that it is out of date. We do the same when the accounts are too old, except for the P/E and the “Payout ratio” (the part of the profit paid as dividends). For those two, the profit comes from Yahoo Finance without the date of the accounts. All this also applies to the same figures on the Companies page and in the watchlist.',
                 'New prices and accounts normally arrive on weekdays, so the same choice can give another order on another day. The site does not keep the order of an earlier day.',
                 'A company that we pause, for example because of a problem with its data, leaves the Companies page. If you saved it, it stays in your watchlist, marked as paused.',
                 'The technical readings are calculated again each time you open the page, from the prices we have then. They show the date of the last one.',
@@ -235,7 +235,7 @@ export const disclosures: LegalDocument = {
             id: 'your-own-value',
             title: 'Um valor calculado por ti',
             blocks: [
-              { kind: 'text', text: 'O separador Valuation também pode calcular um valor por ação. Parte do lucro por ação da empresa nos últimos 12 meses. És tu que indicas o crescimento, o P/E futuro (preço a dividir pelo lucro por ação), a rentabilidade anual que queres e o número de anos. Não preenchemos nenhum deles. Depois, uma tabela repete a conta com crescimentos e P/E um pouco acima e abaixo dos que indicaste. Esses passos são escolhidos por nós.' },
+              { kind: 'text', text: 'O separador Valuation também pode calcular um valor por ação. Parte do lucro por ação da empresa nos últimos 12 meses. És tu que indicas o crescimento, o P/E futuro (preço a dividir pelo lucro por ação), a rentabilidade anual que queres e o número de anos. Não preenchemos nenhum deles. Depois, uma tabela repete o cálculo com crescimentos e P/E um pouco acima e um pouco abaixo dos que indicaste. Somos nós que escolhemos essas diferenças.' },
               { kind: 'text', text: 'A fórmula é nossa e deixa de fora os dividendos. O resultado depende dos números que indicares. Não é uma estimativa nossa nem uma previsão.' },
             ],
           },
@@ -277,7 +277,7 @@ export const disclosures: LegalDocument = {
                 items: [
                   'Cada número do bloco «Figures» mostra o período a que diz respeito ou o dia do preço que usa. As contas das empresas podem ter meses.',
                   'A página Companies mostra uma só data para toda a lista. Alguns dos preços podem ser mais antigos.',
-                  'Quando o preço ou as contas em que se baseia um número do bloco «Figures» são demasiado antigos, não mostramos o número. Dizemos que está desatualizado. O mesmo vale para esses números na página Companies e na Watchlist.',
+                  'Quando o preço em que se baseia um número do bloco «Figures» é demasiado antigo, não mostramos o número. Dizemos que está desatualizado. Fazemos o mesmo quando as contas são demasiado antigas, exceto no P/E e no «Payout ratio» (a parte do lucro paga em dividendos). Nesses dois, o lucro vem do Yahoo Finance sem a data das contas. Tudo isto vale também para os mesmos números na página Companies e na Watchlist.',
                   'Em regra, os preços e as contas novas chegam de segunda a sexta-feira, por isso a mesma escolha pode dar outra ordem noutro dia. O site não guarda a ordem de um dia anterior.',
                   'Uma empresa que pusermos em pausa, por exemplo por um problema nos seus dados, sai da página Companies. Se a tiveres guardado, continua na tua Watchlist, com a indicação de que está em pausa.',
                   'As leituras técnicas são calculadas de novo sempre que abres a página, com os preços que temos nesse momento. Mostram a data do último preço.',

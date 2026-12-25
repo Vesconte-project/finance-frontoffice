@@ -1,4 +1,4 @@
-import { readLegalEntity } from './entity'
+import { legalEntityIn, readLegalEntity } from './entity'
 import { legalPath, openLegalDocument } from './index'
 import { disclosures } from './documents/disclosures'
 
@@ -9,5 +9,5 @@ export type ResearchDisclosure = { author: string | null; href: string | null }
 export function researchDisclosure(env: Readonly<Record<string, string | undefined>> = process.env): ResearchDisclosure {
   if (!openLegalDocument(disclosures, env)) return { author: null, href: null }
   const read = readLegalEntity(env)
-  return { author: ('entity' in read && read.entity.author) || null, href: legalPath(disclosures.slug) }
+  return { author: ('entity' in read && legalEntityIn(read.entity, 'en').author) || null, href: legalPath(disclosures.slug) }
 }

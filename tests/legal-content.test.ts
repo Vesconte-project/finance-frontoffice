@@ -138,11 +138,11 @@ test('a document that identifies a person stays out of search engines', () => {
 })
 
 test('a ranking names the person responsible only when the disclosures page is open', () => {
-  const author = { LEGAL_RESEARCH_AUTHOR: 'Example Author, example role' }
+  const author = { LEGAL_RESEARCH_AUTHOR: 'Autor de exemplo, função | Example Author, example role' }
   const open = openLegalDocuments({ ...PRODUCTION, ...OPERATOR }).some(({ slug }) => slug === 'disclosures')
   assert.deepEqual(researchDisclosure({ ...PRODUCTION, ...author }), { author: null, href: null })
   assert.deepEqual(researchDisclosure({ ...PRODUCTION, ...OPERATOR, ...author }), open
-    ? { author: author.LEGAL_RESEARCH_AUTHOR, href: '/legal/disclosures' }
+    ? { author: 'Example Author, example role', href: '/legal/disclosures' }
     : { author: null, href: null })
   assert.deepEqual(researchDisclosure({ VERCEL_ENV: 'preview' }), { author: null, href: '/legal/disclosures' })
 })

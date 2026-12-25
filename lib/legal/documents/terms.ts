@@ -207,7 +207,7 @@ export const terms: LegalDocument = {
             title: 'Se mudares de ideias nos primeiros 14 dias',
             blocks: [
               { kind: 'text', text: 'Se fores consumidor, podes desistir deste contrato no prazo de 14 dias a contar do dia em que ele começa. A lei chama a isto direito de livre resolução. Não precisas de dar um motivo e não pagas nada.' },
-              { kind: 'text', text: 'Antes do fim dos 14 dias, envia qualquer declaração clara para [{email}](mailto:{email}) ou, por carta, para a morada que está na [Informação legal](/pt/legal/notice). Por exemplo: «Desisto do meu contrato para uma conta na Vesconte.» Também podes usar este formulário, adaptado do modelo do Decreto-Lei n.º 24/2014, mas não tens de o fazer:' },
+              { kind: 'text', text: 'Antes do fim dos 14 dias, envia-nos qualquer declaração clara, por exemplo por email para [{email}](mailto:{email}) ou por carta para a morada que está na [Informação legal](/pt/legal/notice). Podes escrever: «Desisto do meu contrato para uma conta na Vesconte.» Também podes usar este formulário, adaptado do modelo do Decreto-Lei n.º 24/2014, mas não tens de o fazer:' },
               {
                 kind: 'list',
                 items: [
@@ -478,7 +478,7 @@ export const terms: LegalDocument = {
           title: 'If you change your mind in the first 14 days',
           blocks: [
             { kind: 'text', text: 'If you are a consumer, you can withdraw from this agreement within 14 days of the day it starts. The law calls this the right of withdrawal. You do not need a reason and it costs nothing.' },
-            { kind: 'text', text: 'Before the 14 days end, send any clear statement to [{email}](mailto:{email}) or, by letter, to the address in the [Legal notice](/legal/notice). For example: “I withdraw from my agreement for a Vesconte account.” You can also use this form, adapted from the model in Decree-Law 24/2014, but you do not have to:' },
+            { kind: 'text', text: 'Before the 14 days end, send us any clear statement, for example by email to [{email}](mailto:{email}) or by letter to the address in the [Legal notice](/legal/notice). You can write: “I withdraw from my agreement for a Vesconte account.” You can also use this form, adapted from the model in Decree-Law 24/2014, but you do not have to:' },
             {
               kind: 'list',
               items: [

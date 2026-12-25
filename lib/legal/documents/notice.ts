@@ -31,7 +31,7 @@ export const notice: LegalDocument = {
                   ['Número de identificação fiscal (NIF)', '{taxId}'],
                   ['Registo comercial', '{registry}'],
                   ['Email', '[{email}](mailto:{email})'],
-                  ['Telefone', '{phone} (chamada para a rede móvel nacional)'],
+                  ['Telefone', '{phone} (Chamada para rede móvel nacional)'],
                 ],
               },
               { kind: 'text', text: 'Vesconte é o nome deste site e deste produto. A pessoa ou empresa indicada acima é responsável por eles.' },
