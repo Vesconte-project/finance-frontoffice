@@ -17,7 +17,7 @@ export type Said = {
   corrected: boolean
   /** The median, the average or the one figure there is. */
   middle: number | null
-  /** Without the ends of the range. */
+  /** The middle part of the range (`Forecast.inner` says which). */
   inner: Spread | null
   /** From the lowest to the highest. */
   outer: Spread | null
@@ -51,10 +51,16 @@ export type Forecast = {
   title: string
   /** What the middle is: "Median". */
   middle: string
+  /** What the part of the range around it is: "Central range". */
+  inner: string
+  /** What those of a survey were asked for: "Each one named the outcome they hold most likely." */
+  asked: string | null
   every: Every
   unit: InstrumentUnit
   /** Oldest first. */
   editions: readonly InstrumentDate[]
+  /** Older targets were left out, and older editions. */
+  cut: { targets: boolean; editions: boolean }
   /** Oldest first, each with an edition at least. */
   targets: readonly Target[]
   /** Of no date: where the figure settles in the end. */
@@ -75,6 +81,10 @@ export type InstrumentForecasts = {
 const MEASURE: Readonly<Record<string, string>> = {
   policy_rate_forecast: 'Policy rate',
   short_term_rate_assumption: 'Assumed interest rate',
+  policy_rate_assumption: 'Assumed policy rate',
+  oil_price_assumption: 'Assumed oil price',
+  exchange_rate_assumption: 'Assumed exchange rate',
+  real_gdp_growth_forecast: 'Growth of real GDP',
   pce_inflation_forecast: 'PCE inflation',
   core_pce_inflation_forecast: 'PCE inflation without food and energy',
   hicp_inflation_forecast: 'HICP inflation',
@@ -82,29 +92,44 @@ const MEASURE: Readonly<Record<string, string>> = {
   unemployment_rate_forecast: 'Unemployment rate',
 }
 const COUNTED: Readonly<Record<string, string>> = {
-  'q4-on-q4': 'fourth quarter to fourth quarter', 'q4-average': 'average of the fourth quarter', 'year-average': 'average of the year', 'year-end': 'end of the year',
+  'q4-on-q4': 'fourth quarter to fourth quarter', 'q4-average': 'average of the fourth quarter', 'year-average': 'average of the year', 'year-end': 'end of the year', 'quarter-end': 'end of the quarter',
 }
 const BY: Readonly<Record<string, string>> = { participants: 'Participants of the committee', staff: 'Staff projections', survey: 'Survey' }
 /** Which survey it is. One without words is told by the title of its figure. */
 const SURVEY: Readonly<Record<string, string>> = { 'market-expectations': 'Survey of market expectations', 'professional-forecasters': 'Survey of professional forecasters' }
+/** How far ahead a forecast looks, where that is no matter of its dates. */
+const HORIZON: Readonly<Record<string, string>> = { 'longer-run': 'in the longer run', 'longer-term': 'in the longer term' }
+const SAYS: Readonly<Record<string, string>> = { 'most-likely': 'Each one named the outcome they hold most likely.' }
 const own = (words: Readonly<Record<string, string>>, code: string | null) => (code !== null && Object.hasOwn(words, code) ? words[code] : null)
 
 /** Whose forecasts they are, in one line: "Federal Reserve: participants of the committee". */
 export const whoseAre = ({ whose, who }: Pick<Forecast, 'whose' | 'who'>) => (whose && who ? `${whose}: ${who[0].toLowerCase()}${who.slice(1)}` : whose ?? who)
 export const whoIn = (by: string | null, survey: string | null) => own(SURVEY, survey) ?? own(BY, by)
-/** The name of a forecast and how it is counted. Where either or its survey has no words, the figure's own title, which says all. */
-export function namedBy(measure: string, counted: string | null, survey: string | null, title: string): Pick<Forecast, 'name' | 'counted'> {
-  const name = own(MEASURE, measure), way = own(COUNTED, counted)
-  return name && (way || counted === null) && (survey === null || own(SURVEY, survey)) ? { name, counted: way } : { name: title, counted: null }
+type Codes = { measure: string; counted: string | null; by: string | null; survey: string | null; says: string | null; horizon: string | null }
+/** The codes that have no words here. */
+export const wordless = ({ measure, counted, by, survey, says, horizon }: Codes): string[] =>
+  ([['measure', measure, MEASURE], ['counted', counted, COUNTED], ['by', by, BY], ['survey', survey, SURVEY], ['says', says, SAYS], ['horizon', horizon, HORIZON]] as const).flatMap(([field, code, words]) => (code === null || own(words, code) ? [] : [`${field} ${code}`]))
+/** The name of a forecast and how it is counted. Where a code that it needs has no words, the figure's own title, which says all. One for a day and counted in no way is of a meeting. */
+export function namedBy(codes: Codes, every: Every, title: string): Pick<Forecast, 'name' | 'counted' | 'asked'> {
+  if (wordless({ ...codes, by: null }).length) return { name: title, counted: null, asked: null }
+  const { measure, counted, says, horizon } = codes
+  return { name: [MEASURE[measure], own(HORIZON, horizon)].filter(Boolean).join(' '), counted: own(COUNTED, counted) ?? (every === 'day' ? 'after each meeting' : null), asked: own(SAYS, says) }
 }
 
 /** "PCE inflation, fourth quarter to fourth quarter". */
 export const measureOf = ({ name, counted }: Forecast) => [name, counted].filter(Boolean).join(', ')
-export const middleIs = (key: 'median' | 'average' | 'figure', assumed: boolean) => (key === 'median' ? 'Median' : key === 'average' ? 'Average' : assumed ? 'Assumed' : 'Expected')
-export const INNER = 'Central range', OUTER = 'Lowest to highest', FOLLOWED = 'What followed', LONGER = 'Longer run'
+export type Middle = 'median' | 'mean' | 'average' | 'figure'
+export const middleIs = (key: Middle, assumed: boolean) => (key === 'median' ? 'Median' : key === 'mean' || key === 'average' ? 'Average' : assumed ? 'Assumed' : 'Expected')
+export const CENTRAL = 'Central range', HALF = 'Middle half of the answers', OUTER = 'Lowest to highest', FOLLOWED = 'What followed', LONGER = 'Longer run'
 export const NO_MIDDLE = 'Not published'
 /** What one target is, before the list of them. */
-export const TARGET: Readonly<Record<Every, string>> = { year: 'Year', quarter: 'Quarter', month: 'Month', day: 'Date' }
+export const TARGET: Readonly<Record<Every, string>> = { year: 'Year', quarter: 'Quarter', month: 'Month', day: 'Meeting' }
+/** The rhythm of a forecast, where its name is that of another. */
+const RHYTHM: Readonly<Record<Every, string>> = { year: 'by year', quarter: 'by quarter', month: 'by month', day: 'by meeting' }
+const MANY: Readonly<Record<Every, string>> = { year: 'years', quarter: 'quarters', month: 'months', day: 'meetings' }
+/** Said under a list that does not go back to the first. */
+export const olderTargets = ({ cut, every }: Forecast) => (cut.targets ? `Older ${MANY[every]} are left out.` : null)
+export const olderEditions = ({ cut }: Forecast) => (cut.editions ? 'Older editions are left out.' : null)
 
 const periodIn = { year: 4, quarter: 0, month: 7, day: 10 } as const
 /** A target as the site writes its dates: "2028", "Q2 2028", "Jun 2028", "Jun 17, 2028". */
@@ -122,8 +147,12 @@ export function followedWords({ period, followed, missing }: Target, { unit }: F
   return missing === 'not_counted' ? 'The published figures cannot be counted in this way.' : 'We hold no figure of this measure to set beside it.'
 }
 
+/** What is expected is not what is assumed: the one word of every title and of every drawing's name. */
+export const saidTo = ({ assumed }: Pick<Forecast, 'assumed'>) => (assumed ? 'Assumed' : 'Expected')
 /** The line of a figure that nobody forecast. */
 export const assumedWords = ({ assumed, markets, title }: Forecast) => (assumed ? `${markets ? 'Taken as given, from what markets expected. ' : ''}${title}.` : null)
+/** Which figure it is, in every other block of the same: the name alone does not tell it from the one the page is about. */
+export const assumedTitle = ({ assumed, title }: Forecast) => (assumed ? `${title}.` : null)
 /** Said of an edition whose source changed it. */
 export const CORRECTED = 'Corrected by its source since'
 
@@ -131,6 +160,13 @@ export const CORRECTED = 'Corrected by its source since'
 
 /** Whether the backend has anything to draw: without it the place still waits. */
 export const areHeld = (came: InstrumentForecasts | null): came is InstrumentForecasts => came !== null && (came.forecasts.length > 0 || came.missing === 'then')
+
+const LENGTH: Readonly<Record<Every, number>> = { day: 0, month: 1, quarter: 2, year: 3 }
+/** The nearest first: what the page is about before what stands beside it, a longer horizon after the dates near by, and of one measure those with the shortest targets first. The rest as they came. */
+export function nearestFirst<T extends { main: boolean; far: boolean; measure: string; every: Every }>(all: readonly T[]): T[] {
+  const measures = [...new Set(all.map(({ measure }) => measure))], rank = ({ main, far, measure, every }: T) => [main ? 0 : 1, far ? 1 : 0, measures.indexOf(measure), LENGTH[every]]
+  return [...all].sort((one, other) => { const [a, b] = [rank(one), rank(other)], at = a.findIndex((value, index) => value !== b[index]); return at < 0 ? 0 : a[at] - b[at] })
+}
 
 /** The ones the page is about. */
 export const mainOf = ({ forecasts }: InstrumentForecasts) => forecasts.filter(({ main }) => main)
@@ -174,6 +210,8 @@ export function groupsOf(forecasts: readonly Forecast[]): readonly { key: string
 /** A choice of one of several, each by what tells it apart. */
 export function choicesOf(forecasts: readonly Forecast[]): readonly { key: string; label: string }[] {
   const apart = (label: (forecast: Forecast) => string) => new Set(forecasts.map(label)).size === forecasts.length
-  const label = [({ name }: Forecast) => name, measureOf, ({ name, who }: Forecast) => who ?? name].find(apart) ?? (({ name, credit }: Forecast) => `${name}, ${credit}`)
+  const whoOf = ({ name, who }: Forecast) => who ?? name, rhythm = (of: (forecast: Forecast) => string) => (forecast: Forecast) => `${of(forecast)}, ${RHYTHM[forecast.every]}`
+  const all = (forecast: Forecast) => [measureOf(forecast), forecast.who, RHYTHM[forecast.every]].filter(Boolean).join(', ')
+  const label = [({ name }: Forecast) => name, measureOf, whoOf, rhythm(whoOf), all, ({ name, credit }: Forecast) => `${name}, ${credit}`].find(apart) ?? ((forecast: Forecast) => `${all(forecast)}, ${forecast.credit}`)
   return forecasts.map((forecast) => ({ key: forecast.key, label: label(forecast) }))
 }

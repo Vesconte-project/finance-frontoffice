@@ -20,7 +20,7 @@ const watchMoves = (page: Page) => page.addInitScript(() => {
 })
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/economy/qa-jobs/expected', 0], ['/economy/qa-prices/expected', 0], ['/economy/qa-union/expected', 0], ['/economy/qa-gap/expected', 0], ['/central-banks/qa-reserve/path', 2], ['/central-banks/qa-union/path', 2], ['/central-banks/qa-still/path', 5], ['/central-banks/qa-once/path', 5]] as const
+const PAGES = [['/economy/qa-jobs/expected', 0], ['/economy/qa-prices/expected', 0], ['/economy/qa-union/expected', 0], ['/economy/qa-gap/expected', 0], ['/central-banks/qa-reserve/path', 2], ['/central-banks/qa-union/path', 2], ['/central-banks/qa-asked/path', 2], ['/central-banks/qa-still/path', 5], ['/central-banks/qa-once/path', 5]] as const
 for (const width of [1440, 768, 360, 320]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`the forecasts fit and stand still, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -43,13 +43,13 @@ for (const width of [1440, 768, 360, 320]) for (const colorScheme of ['light', '
 test('the year chosen changes its history alone, and says what followed', async ({ page }) => {
   await page.goto('/economy/qa-jobs/expected')
   const history = page.locator('#forecasts-1 [data-instrument-panel]').nth(1), chart = history.getByRole('slider')
-  await expect(chart).toHaveAttribute('aria-label', /expected for 2025, by edition$/)
+  await expect(chart).toHaveAttribute('aria-label', /: expected for 2025, by edition$/)
   await expect(history).toContainText(/What followed: \d\.\d%, our average of the months, with an early estimate\./)
   await history.getByRole('combobox', { name: 'Year' }).selectOption('2027')
-  await expect(chart).toHaveAttribute('aria-label', /expected for 2027, by edition$/)
+  await expect(chart).toHaveAttribute('aria-label', /: expected for 2027, by edition$/)
   await expect(history).toContainText('2027 has not ended.')
   await page.locator('#forecasts-1').getByRole('combobox', { name: 'Measure' }).selectOption({ label: 'PCE inflation without food and energy' })
-  await expect(chart).toHaveAttribute('aria-label', /^PCE inflation without food and energy, fourth quarter to fourth quarter expected for 2026/)
+  await expect(chart).toHaveAttribute('aria-label', /^PCE inflation without food and energy, fourth quarter to fourth quarter: expected for 2026/)
 })
 
 test('fourteen editions are read one by one by keyboard, by touch and in a table, on a phone', async ({ page }) => {
@@ -88,6 +88,22 @@ test('whose they are stands right under the title and before anything else, on a
   }
 })
 
+test('a survey of the rate is chosen by who and by which dates, on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/central-banks/qa-asked/path')
+  const now = panel(page, 'Expected rate path'), chart = now.getByRole('slider')
+  await expect(now).toContainText('Policy rate, after each meeting, edition of Dec 2026')
+  await expect(now).toContainText('Qa Exchange Office: survey of market expectations.')
+  await expect(chart).toHaveAttribute('aria-valuetext', /^Longer run: Median \d\.\d%, Middle half of the answers \d\.\d% to \d\.\d%$/)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+  const history = panel(page, 'Expected rate history')
+  await expect(history.getByRole('combobox', { name: 'Meeting' })).toBeVisible()
+  await expect(history).toContainText('Older meetings are left out.')
+  await now.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Participants of the committee, by year' })
+  await expect(now).toContainText('Policy rate, end of the year, edition of Dec 2026')
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
 test('past paths open on the last edition whose years all ended, and the slider goes through the others', async ({ page }) => {
   await page.goto('/central-banks/qa-reserve/path')
   const past = panel(page, 'Past paths'), slider = past.locator('input[type="range"]')
@@ -95,6 +111,10 @@ test('past paths open on the last edition whose years all ended, and the slider 
   await slider.focus()
   await page.keyboard.press('ArrowRight')
   await expect(past).toContainText('Edition, Sep 2023')
+  // The table has the edition on show beside the newest one.
+  await past.getByText('Table', { exact: true }).click()
+  await expect(past.getByRole('row', { name: /^2024 Edition Sep 2023/ })).toBeVisible()
+  await expect(past.getByRole('row', { name: /^2027 Newest edition Dec 2026/ })).toBeVisible()
 })
 
 test('a tab stands where there are forecasts and nowhere else', async ({ page }) => {

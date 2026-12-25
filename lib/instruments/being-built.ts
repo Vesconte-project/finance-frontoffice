@@ -272,7 +272,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         group('before', undefined, [panel('Expected rate history', 220, 150, 'How the rate expected for one date changed as that date came closer.')]),
         group('past', 'Forecast record', [
           panel('Past paths', 260, 160, 'The paths markets expected in the past, over the rate that followed.'),
-          panel('Average error', 260, 130, 'How far those expectations missed, by how far ahead they looked.'),
+          panel('Average error', 260, 130, 'How far past paths were from the rate that followed, by how far ahead they looked.'),
         ], 'first-wide'),
         chapter('outcomes', 'Rate probabilities', 230, 220, 'How likely markets think each level of the rate is, quarter by quarter.'),
       ],

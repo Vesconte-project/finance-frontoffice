@@ -17,7 +17,9 @@ const settled = (value) => ({ settled: value })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** What the backend has at the address. */
-let found = null, held = null, tab = false, late = false
+let found = null, held = null, tab = false, late = false, opened = false
+/** A table as it is when the reader opens it. */
+const Table = ({ caption, head, rows }) => (opened ? React.createElement('table', null, React.createElement('caption', null, caption), rows().map(({ key, cells }) => React.createElement('tr', { key }, cells.map((cell, at) => React.createElement('td', { key: head[at], 'data-head': head[at] }, cell))))) : null)
 const asked = []
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
@@ -28,6 +30,7 @@ const STANDINS = {
   '@/lib/instruments/rates-source': { findBank: async () => found, bankStudy: () => null, bankMoves: () => null, bankRates: () => null },
   '@/lib/instruments/listed-page': { listedPage: async () => null },
   '@/components/stocks/TickerMobileControls': { default: () => null },
+  '@/components/charts/ChartTable': { default: Table },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
   'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
@@ -77,13 +80,13 @@ const PLACES = ['Expected rate path', 'Expected rate history', 'Past paths', 'Av
 
 test('the forecasts of an indicator: a chapter for each forecaster, with whose they are in sight and how each is counted beside its name', async () => {
   const { html } = await indicator('qa-jobs', answer('macro:qa-jobs')), text = textOf(html)
-  assert.deepEqual(headings(html), ['Qa Reserve Board: participants of the committee', 'Expected in Dec 2026', 'Expected over time', 'Qa Survey Office: survey of professional forecasters', 'Expected in Nov 2026', 'Expected over time'])
+  assert.deepEqual(headings(html), ['Qa Reserve Board: participants of the committee', 'Expected in Dec 2026', 'Expected over time', 'Qa Survey Office: survey of professional forecasters', 'Expected in Oct 2026', 'Expected over time'])
   assert.match(text, /participants of the committee Source: Qa Reserve Board, Summary of Projections\. Measure .*? Expected in Dec 2026 Unemployment rate, average of the fourth quarter/)
   assert.match(text, /survey of professional forecasters Source: Qa Survey of Forecasters/)
   assert.equal(waiting(html).length, 0)
   assert.match(text, /What followed: \d\.\d%, our average of the months, with an early estimate\./)
   const said = spoken(html)
-  assert.deepEqual(Object.keys(said), ['Unemployment rate, average of the fourth quarter: edition of Dec 2026', 'Unemployment rate, average of the fourth quarter expected for 2025, by edition', 'Unemployment rate: edition of Nov 2026', 'Unemployment rate expected for Q4 2026, by edition'])
+  assert.deepEqual(Object.keys(said), ['Unemployment rate, average of the fourth quarter: edition of Dec 2026', 'Unemployment rate, average of the fourth quarter: expected for 2025, by edition', 'Unemployment rate, average of the year: edition of Oct 2026', 'Unemployment rate, average of the year: expected for 2025, by edition'])
   assert.match(Object.values(said)[0], /^Longer run: Median 4\.2%, Central range 4\.0% to 4\.4%, Lowest to highest 3\.8% to 4\.8%$/)
   assert.match(Object.values(said)[1], /^Dec 2025: Median \d\.\d%, Central range .* What followed \d\.\d%$/)
   assert.match(text, /Qa Statistics Office, table QA-3 \(free to use with its name\) · our calculation/)
@@ -158,6 +161,10 @@ test('a rate that is assumed is never called expected, and its paths stand witho
   assert.deepEqual(headings(html).slice(0, 2), ['Assumed rate path', 'Assumed rate history'])
   assert.match(text, /Taken as given, from what markets expected\. Interest rate assumed in the Qa Union projections, not a forecast of the bank: three-month QAIBOR, average of the year\./)
   assert.match(text, /We hold no figure of this measure to set beside it\./)
+  // Each of the three blocks says which rate it is, and none calls it expected.
+  assert.equal(text.split('three-month QAIBOR').length - 1, 3)
+  assert.deepEqual(Object.keys(spoken(html)), ['Assumed interest rate, average of the year: edition of Dec 2026', 'Assumed interest rate, average of the year: assumed for 2026, by edition', 'Past paths: Assumed interest rate, average of the year'])
+  assert.ok(!/xpected/.test(text.replace('from what markets expected.', '')), text)
   assert.ok(!text.includes('What followed'))
   assert.match(spoken(html)['Past paths: Assumed interest rate, average of the year'], /^2023: Edition \d\.\d%/)
   assert.ok(!/NaN|Infinity/.test(html))
@@ -191,7 +198,81 @@ test('a limit is said once for the tab, and one that did not load in each place'
   assert.equal(textOf(day).split('Jan 1, 2010').length - 1, 1)
 })
 
+test('an indicator that is assumed says so in its titles, and what it is', async () => {
+  const [assumed] = answer('central-bank:qa-union').settled.data.forecasts, came = answer('macro:qa-union').settled.data
+  const { html } = await indicator('qa-union', ready({ ...came, forecasts: [assumed] }))
+  assert.deepEqual(headings(html).slice(1), ['Assumed in Dec 2026', 'Assumed over time'])
+  assert.match(textOf(html), /Taken as given, from what markets expected\. Interest rate assumed in the Qa Union projections/)
+  // With a rate that followed, the part of the past paths still to come is assumed too.
+  const known = { ...assumed, targets: assumed.targets.map((target) => (target.period < '2026' ? { ...target, followed: { value: 2, says: 'average', early: false }, missing: null } : target)) }, paths = await bank('qa-union', ready({ ...came, forecasts: [known] }))
+  assert.match(paths, />Assumed<\/text>/)
+  assert.ok(!/>Expected<\/text>/.test(paths))
+})
+
+test('a survey of a rate is a choice beside the committee, and one asked by meeting is drawn whole', async () => {
+  const text = textOf(await bank('qa-asked', answer('central-bank:qa-asked')))
+  // The nearest first, and each by who made it and its rhythm.
+  assert.equal(text.split('Forecast Survey of market expectations, by meeting Survey of market expectations, by quarter Participants of the committee, by year Survey of market expectations, by year').length - 1, 3)
+  assert.match(text, /Expected rate path Policy rate, after each meeting, edition of Dec 2026 .*?by year Qa Exchange Office: survey of market expectations\. Qa Exchange Office, Survey of Rates, subject to its terms of use\./)
+  assert.match(text, /Middle half of the answers/)
+  assert.ok(!/Central range|Lowest to highest/.test(text))
+  assert.match(text, /Each one named the outcome they hold most likely\./)
+  assert.match(text, /Older meetings are left out\./)
+})
+
+test('a forecast of one far year is no path of its own', async () => {
+  const came = answer('macro:qa-jobs').settled.data, [, near, far] = came.forecasts, bankCame = answer('central-bank:qa-reserve').settled.data
+  const past = async (forecasts) => spoken(await bank('qa-reserve', ready({ ...bankCame, forecasts })))
+  assert.ok(Object.keys(await past([far, near])).includes('Past paths: Unemployment rate, average of the year'))
+  assert.ok(Object.keys(await past([far])).includes('Past paths: Unemployment rate in the longer term, average of the year'))
+})
+
+test('what followed is that of the year on show, and what the source corrected is said', async () => {
+  const sent = instrumentForecastsFixture('/v1/instruments/macro:qa-jobs/forecasts').body.forecasts[0], of = (year) => sent.targets.find(({ period }) => period === `${year}-01-01`)
+  assert.notEqual(of(2025).followed.value, of(2024).followed.value)
+  const { html } = await indicator('qa-jobs', answer('macro:qa-jobs')), value = `${of(2025).followed.value.toFixed(1)}%`
+  assert.ok(Object.values(spoken(html))[1].endsWith(`What followed ${value}`), Object.values(spoken(html))[1])
+  assert.ok(textOf(html).includes(`What followed: ${value}, our average`))
+  // The diamond before the newest edition stands at the same figure.
+  const plot = html.slice(html.indexOf('edition of Dec 2026"'), html.indexOf('Expected over time'))
+  near(diamonds(plot)[0], scale(plot)(of(2025).followed.value))
+  const came = answer('macro:qa-jobs').settled.data, [first] = came.forecasts, touched = { ...first, targets: first.targets.map((target) => ({ ...target, said: target.said.map((one) => ({ ...one, corrected: true })) })) }
+  assert.match(Object.values(spoken((await indicator('qa-jobs', ready({ ...came, forecasts: [touched] }))).html))[1], /\. Corrected by its source since$/)
+})
+
+test('on a past day the history says what had not ended by then', async () => {
+  const { html } = await indicator('qa-prices', answer('macro:qa-prices', '2024-10-01'), { known: '2024-10-01' })
+  assert.match(textOf(html), /2024 had not ended on Oct 1, 2024\./)
+  assert.match(textOf(await bank('qa-union', answer('central-bank:qa-union', '2014-01-15'), { known: '2014-01-15' })), /had not ended on Jan 15, 2014\./)
+})
+
+test('the newest edition is not among the past ones, and the table has it and the one on show', async () => {
+  const came = answer('central-bank:qa-reserve').settled.data
+  opened = true
+  try {
+    const html = await bank('qa-reserve', ready({ ...came, forecasts: came.forecasts.slice(0, 1) })), past = html.slice(html.indexOf('>Past paths<'))
+    assert.deepEqual([marksOf(past, 'ExpectedPath.faint'), marksOf(past, 'ExpectedPath.past')], [44, 1])
+    const rows = tableOf(past, 'Past paths: Policy rate, end of the year'), of = (label) => rows.filter((row) => row.Source === label)
+    assert.deepEqual(of('Newest edition').map((row) => [row.Date, row.Edition]), ['2026', '2027', '2028', '2029'].map((year) => [year, 'Dec 2026']))
+    assert.deepEqual(of('Edition').map((row) => [row.Date, row.Edition]), ['2023', '2024', '2025'].map((year) => [year, 'Jun 2023']))
+    const [first] = came.forecasts
+    assert.deepEqual(of('Edition').map((row) => row.Value), ['2023', '2024', '2025'].map((year) => `${first.targets.find(({ period }) => period === year).said.find(({ edition }) => edition === '2023-06').middle.toFixed(1)}%`))
+    assert.ok(!/ublished/.test(textOf(past)))
+  } finally { opened = false }
+})
+
 /* ---------- The drawing ---------- */
+
+/** Where a value stands in a drawing, by two lines of its scale and the values written on them. */
+function scale(html) {
+  const ticks = [...html.matchAll(/<line x1="[\d.]+" x2="[\d.]+" y1="([\d.]+)" y2="[\d.]+" class="[^"]*"><\/line><text[^>]*>([^<]*)<\/text>/g)].map((match) => [Number(match[1]), Number(match[2].replace('%', ''))]), [a, b] = [ticks[0], ticks.at(-1)]
+  assert.ok(ticks.length > 1 && a[1] !== b[1])
+  return (value) => a[0] + ((value - a[1]) / (b[1] - a[1])) * (b[0] - a[0])
+}
+const near = (is, should, what = '') => assert.ok(Math.abs(is - should) < 0.6, `${what} ${is} and not ${should}`)
+const diamonds = (html) => [...html.matchAll(/<rect x="[\d.]+" y="([\d.]+)" width="9" height="9"/g)].map((match) => Number(match[1]) + 4.5)
+const marksOf = (html, name) => html.split(`class="${name}"`).length - 1
+const tableOf = (html, caption) => { const from = html.indexOf(`<caption>${caption}</caption>`); return [...html.slice(from, html.indexOf('</table>', from)).matchAll(/<tr>(.*?)<\/tr>/g)].map((row) => Object.fromEntries([...row[1].matchAll(/<td data-head="([^"]*)">(.*?)<\/td>/g)].map((cell) => [cell[1], textOf(cell[2]).trim()]))) }
 
 const UNIT = { kind: 'percent', decimals: 1, most: 3 }, WORDS = { middle: 'Median', inner: 'Central range', outer: 'Lowest to highest', met: 'What followed', none: 'Not published' }
 const column = (key, more = {}) => ({ key, label: key, middle: 3, inner: { low: 2.5, high: 3.5 }, outer: { low: 1, high: 5 }, ...more })
@@ -221,6 +302,36 @@ test('a scale of percent spans a point at least, and one of prices what it has',
   const near = (unit) => draw([2.1, 2.3, 2].map((middle, place) => column(`${2023 + place}`, { middle, inner: null, outer: null })), { unit })
   const spread = (html) => { const all = middles(html).map(({ y }) => y); return Math.max(...all) - Math.min(...all) }
   assert.ok(spread(near(UNIT)) < 100 && spread(near({ kind: 'rate', currency: 'USD' })) > 200, `${spread(near(UNIT))}`)
+})
+
+test('each mark stands at its figure on the scale', () => {
+  for (const width of [900, 260]) {
+    const columns = [column('2025', { middle: null, inner: null, outer: null, met: 4.125 }), column('2026', { middle: 3.1, inner: { low: 2.4, high: 3.6 }, outer: { low: 1.2, high: 5.3 } }), column('2027', { middle: 2.2, inner: { low: 1.9, high: 2.9 }, outer: { low: 0.7, high: 4.4 } })]
+    const html = draw(columns, {}, width), at = scale(html), bars = middles(html), said = columns.slice(1)
+    const boxes = [...html.matchAll(/y="([\d.]+)" width="[\d.]+" height="([\d.]+)" rx="2" class="RangeColumns\.inner"/g)].map((match) => [Number(match[1]), Number(match[1]) + Number(match[2])])
+    const lines = [...html.matchAll(/<path d="M[-\d.]+ ([\d.]+)H[\d.]+M0 ([\d.]+)V([\d.]+)M[-\d.]+ ([\d.]+)H[\d.]+" class="RangeColumns\.outer"/g)].map((match) => match.slice(1).map(Number))
+    assert.deepEqual([bars.length, boxes.length, lines.length], [2, 2, 2])
+    said.forEach(({ middle, inner, outer }, place) => {
+      near(bars[place].y, at(middle), 'middle')
+      near(boxes[place][0], at(inner.high), 'inner high'); near(boxes[place][1], at(inner.low), 'inner low')
+      const [top, from, to, low] = lines[place]
+      for (const [is, should, what] of [[top, outer.high, 'upper end'], [from, outer.high, 'line from'], [to, outer.low, 'line to'], [low, outer.low, 'lower end']]) near(is, at(should), what)
+    })
+    near(diamonds(html)[0], at(4.125), 'what followed')
+    // The line between the middles goes through them.
+    const [, line] = /<path d="([^"]*)" class="RangeColumns\.between"/.exec(html)
+    ;[...line.matchAll(/[ML][\d.]+[ ,]([\d.]+)/g)].forEach((match, place) => near(Number(match[1]), at(said[place].middle), 'line'))
+    const across = draw(said, { across: 4.375 }, width), [, y1, y2] = /y1="([\d.]+)" y2="([\d.]+)" class="RangeColumns\.across"/.exec(across)
+    near(Number(y1), scale(across)(4.375), 'across'); near(Number(y2), scale(across)(4.375), 'across')
+  }
+})
+
+test('the table has each figure in its own column', () => {
+  opened = true
+  try {
+    const html = draw([column('2026', { inner: { low: 2.4, high: 3.6 }, outer: { low: 1.2, high: 5.3 }, note: 'Corrected by its source since' })], { across: 4.375 })
+    assert.deepEqual(tableOf(html, 'Qa'), [{ Year: '2026 Corrected by its source since', Median: '3.0%', 'Central range': '2.4% to 3.6%', 'Lowest to highest': '1.2% to 5.3%', 'What followed': '4.375%' }])
+  } finally { opened = false }
 })
 
 test('no line runs to a column of no date, which stands behind a rule', () => {

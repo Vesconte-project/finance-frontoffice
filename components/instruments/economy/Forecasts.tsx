@@ -10,7 +10,7 @@ import styles from '@/components/instruments/economy/Forecasts.module.css'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { RangeColumn } from '@/lib/instruments/charts-time'
 import {
-  assumedWords, choicesOf, CORRECTED, FOLLOWED, followedBefore, followedWords, groupsOf, INNER, LONGER, mainOf, measureOf, newestOf, NO_MIDDLE, openOn, openPath, OUTER, pathsOf, TARGET, whoseAre,
+  assumedTitle, assumedWords, choicesOf, CORRECTED, FOLLOWED, followedBefore, followedWords, groupsOf, LONGER, mainOf, measureOf, newestOf, NO_MIDDLE, olderEditions, olderTargets, openOn, openPath, OUTER, pathsOf, saidTo, TARGET, whoseAre,
   type Forecast, type InstrumentForecasts, type Said, type Target,
 } from '@/lib/instruments/forecasts'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -20,7 +20,7 @@ import { formatInstrumentDate } from '@/lib/instruments/format'
  * the newest edition says, how the figure of one target moved from edition to edition, and past editions over what followed.
  */
 
-const words = (forecast: Forecast) => ({ middle: forecast.middle, inner: INNER, outer: OUTER, met: FOLLOWED, none: NO_MIDDLE })
+const words = (forecast: Forecast) => ({ middle: forecast.middle, inner: forecast.inner, outer: OUTER, met: FOLLOWED, none: NO_MIDDLE })
 const columnOf = (key: string, label: string, { middle, inner, outer, corrected }: Said): RangeColumn => ({ key, label, middle, inner, outer, ...(corrected ? { note: CORRECTED } : {}) })
 
 /** Every target the newest edition has, after the figure that followed the one before, and the longer run apart. */
@@ -47,14 +47,14 @@ function Editions({ forecast, target, on }: { forecast: Forecast; target: Target
     <>
       <RangeColumns
         key={target.period}
-        ariaLabel={`${measureOf(forecast)} expected for ${formatInstrumentDate(target.period)}, by edition`}
+        ariaLabel={`${measureOf(forecast)}: ${saidTo(forecast).toLowerCase()} for ${formatInstrumentDate(target.period)}, by edition`}
         unit={forecast.unit}
         head="Edition"
         words={words(forecast)}
         columns={target.said.map((said) => columnOf(said.edition, formatInstrumentDate(said.edition), said))}
         across={target.followed?.value}
       />
-      <p className={styles.said}>{followedWords(target, forecast, on)}</p>
+      <p className={styles.said}>{[followedWords(target, forecast, on), assumedTitle(forecast), olderTargets(forecast)].filter(Boolean).join(' ')}</p>
     </>
   )
 }
@@ -72,6 +72,8 @@ function useForecast(forecasts: readonly Forecast[], label: string) {
 }
 
 const whose = (forecast: Forecast) => { const by = whoseAre(forecast); return [by && `${by}.`, forecast.credit].filter(Boolean).join(' ') }
+/** What a figure that is no plain forecast is, under the newest edition. */
+const notes = (forecast: Forecast) => assumedWords(forecast) ?? forecast.asked
 const Nothing = ({ on }: { on: string | null }) => <p className={styles.none}>None of these forecasts was known on {formatInstrumentDate(on ?? '')}.</p>
 
 /* ---------- The tab of an indicator ---------- */
@@ -93,8 +95,8 @@ function Both({ forecast, on }: { forecast: Forecast; on: string | null }) {
   const { target, choice } = useTarget(forecast)
   return (
     <PanelPair inside>
-      <InstrumentPanel title={`Expected in ${formatInstrumentDate(newestOf(forecast).edition)}`} meta={measureOf(forecast)} note={assumedWords(forecast)}><Newest forecast={forecast} /></InstrumentPanel>
-      <InstrumentPanel title="Expected over time" meta={measureOf(forecast)} actions={choice}><Editions forecast={forecast} target={target} on={on} /></InstrumentPanel>
+      <InstrumentPanel title={`${saidTo(forecast)} in ${formatInstrumentDate(newestOf(forecast).edition)}`} meta={measureOf(forecast)} note={notes(forecast)}><Newest forecast={forecast} /></InstrumentPanel>
+      <InstrumentPanel title={`${saidTo(forecast)} over time`} meta={measureOf(forecast)} actions={choice}><Editions forecast={forecast} target={target} on={on} /></InstrumentPanel>
     </PanelPair>
   )
 }
@@ -105,12 +107,12 @@ export function PathNow({ came }: { came: InstrumentForecasts }) {
   return came.forecasts.length ? <Now forecasts={mainOf(came)} /> : <InstrumentPanel title="Expected rate path"><Nothing on={came.on} /></InstrumentPanel>
 }
 function Now({ forecasts }: { forecasts: readonly Forecast[] }) {
-  const { forecast, choice } = useForecast(forecasts, 'Forecast'), assumed = assumedWords(forecast)
+  const { forecast, choice } = useForecast(forecasts, 'Forecast'), note = notes(forecast)
   return (
-    <InstrumentPanel title={forecast.assumed ? 'Assumed rate path' : 'Expected rate path'} meta={`${measureOf(forecast)}, edition of ${formatInstrumentDate(newestOf(forecast).edition)}`} actions={choice}>
+    <InstrumentPanel title={`${saidTo(forecast)} rate path`} meta={`${measureOf(forecast)}, edition of ${formatInstrumentDate(newestOf(forecast).edition)}`} actions={choice}>
       <p className={styles.whose}>{whose(forecast)}</p>
       <Newest key={forecast.key} forecast={forecast} />
-      {assumed ? <p className={styles.said}>{assumed}</p> : null}
+      {note ? <p className={styles.said}>{note}</p> : null}
     </InstrumentPanel>
   )
 }
@@ -122,7 +124,7 @@ export function PathHistory({ came }: { came: InstrumentForecasts }) {
 function History({ forecasts, on }: { forecasts: readonly Forecast[]; on: string | null }) {
   const { forecast, choice } = useForecast(forecasts, 'Forecast'), { target, choice: targets } = useTarget(forecast)
   return (
-    <InstrumentPanel title={forecast.assumed ? 'Assumed rate history' : 'Expected rate history'} meta={measureOf(forecast)} actions={<>{choice}{targets}</>}>
+    <InstrumentPanel title={`${saidTo(forecast)} rate history`} meta={measureOf(forecast)} actions={<>{choice}{targets}</>}>
       <Editions forecast={forecast} target={target} on={on} />
     </InstrumentPanel>
   )
@@ -132,11 +134,14 @@ export function PathsPast({ came }: { came: InstrumentForecasts }) {
   const forecasts = mainOf(came)
   return forecasts.length ? <Past forecasts={forecasts} /> : <InstrumentPanel title="Past paths"><Nothing on={came.on} /></InstrumentPanel>
 }
-function Past({ forecasts }: { forecasts: readonly Forecast[] }) {
+function Past({ forecasts: all }: { forecasts: readonly Forecast[] }) {
+  // An edition with one target has no path.
+  const some = all.filter((forecast) => pathsOf(forecast).some(({ points }) => points.length > 1)), forecasts = some.length ? some : all
   const { forecast, choice } = useForecast(forecasts, 'Forecast'), paths = pathsOf(forecast), newest = paths[paths.length - 1]
   const line = (label: string) => ({ edition, points }: (typeof paths)[number]) => ({ key: edition, label, asOf: edition, points })
   const followed = forecast.targets.flatMap(({ period, followed: came }) => (came ? [{ date: period, value: came.value }] : []))
   const why = followed.length ? null : [...forecast.targets].reverse().find(({ missing }) => missing !== 'not_ended')
+  const under = [why ? followedWords(why, forecast, null) : null, assumedTitle(forecast), olderEditions(forecast)].filter(Boolean).join(' ')
   return (
     <InstrumentPanel title="Past paths" meta={measureOf(forecast)} actions={choice}>
       <ExpectedPath
@@ -145,9 +150,10 @@ function Past({ forecasts }: { forecasts: readonly Forecast[] }) {
         unit={forecast.unit}
         data={{ actual: { label: FOLLOWED, points: followed }, expected: newest ? [line('Newest edition')(newest)] : [], earlier: paths.slice(0, -1).map(line('Edition')) }}
         editionLabel="Edition"
+        ahead={saidTo(forecast)}
         defaultEdition={openPath(forecast)}
       />
-      {why ? <p className={styles.said}>{followedWords(why, forecast, null)}</p> : null}
+      {under ? <p className={styles.said}>{under}</p> : null}
     </InstrumentPanel>
   )
 }

@@ -1,32 +1,40 @@
 import 'server-only'
 import { day, each, flag, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
-import { middleIs, namedBy, targetDate, whoIn, type Every, type Followed, type FollowedSays, type Forecast, type InstrumentForecasts, type Said, type Target, type TargetGap } from './forecasts'
+import { CENTRAL, HALF, middleIs, namedBy, nearestFirst, targetDate, whoIn, wordless, type Every, type Followed, type FollowedSays, type Forecast, type InstrumentForecasts, type Said, type Target, type TargetGap } from './forecasts'
 import type { InstrumentUnit } from './view'
 
 /** The one file that knows how the backend speaks of forecasts (`/forecasts`), of an instrument of any kind. */
 
 const FIGURES = { forecast: 'Forecasts', followed: 'What followed' } as const
-const MIDDLES = ['median', 'figure', 'average'] as const
+const MIDDLES = ['median', 'mean', 'average', 'figure'] as const
+/** The ends of the part around the middle, and what it is called. */
+const INNERS = [['central-low', 'central-high', CENTRAL], ['percentile-25', 'percentile-75', HALF]] as const
+const ENDS = ['low', 'high'] as const
+const KNOWN: readonly string[] = [...MIDDLES, ...INNERS.flatMap(([low, high]) => [low, high]), ...ENDS]
+const tell = (what: string) => console.error('[forecasts]', what)
 const EDITION = /^\d{4}-(0[1-9]|1[0-2])$/
 const edition = (value: unknown, where: string) => { const read = words(value, where); return EDITION.test(read) ? read : refuse(where) }
 const gapIn = orNull(oneOf<TargetGap | 'no_target'>('not_ended', 'not_held', 'not_counted', 'not_complete', 'not_known_then', 'no_target'))
 const rising = (list: readonly string[], where: string) => { if (list.some((one, index) => index > 0 && one <= list[index - 1])) refuse(where) }
 
 /** One item of `forecasts`: a measure by a forecaster, for dated targets or for the longer run. */
-type Item = { of: string; missing: 'not_collected' | 'not_known_then' | null; longer: boolean; said: readonly Said[]; forecast: Forecast | null }
+type Item = { of: string; measure: string; far: boolean; missing: 'not_collected' | 'not_known_then' | null; longer: boolean; said: readonly Said[]; forecast: Forecast | null }
 
 function itemIn(value: unknown, where: string): Item[] {
-  const raw = object(value, where), horizon = orNull(words)(raw.horizon, `${where}.horizon`)
-  // Another horizon would be drawn as what it is not.
-  if (horizon !== null && horizon !== 'longer-run') return []
-  const measure = words(raw.measure, `${where}.measure`), by = orNull(words)(raw.by, `${where}.by`), credit = words(raw.source, `${where}.source`), longer = horizon !== null
+  const raw = object(value, where), horizon = orNull(words)(raw.horizon, `${where}.horizon`), counted = orNull(words)(raw.counted, `${where}.counted`)
+  const measure = words(raw.measure, `${where}.measure`), by = orNull(words)(raw.by, `${where}.by`), credit = words(raw.source, `${where}.source`), longer = horizon !== null && counted === null
   const missing = orNull(oneOf('not_collected', 'not_known_then'))(raw.missing, `${where}.missing`), survey = maybe(words)(raw.survey, `${where}.survey`), of = [measure, by, survey, credit].join('|')
-  if (missing) return [{ of, missing, longer, said: [], forecast: null }]
-  const assumed = oneOf('forecast', 'assumption')(raw.kind, `${where}.kind`) === 'assumption', counted = orNull(words)(raw.counted, `${where}.counted`), every = oneOf<Every>('year', 'quarter', 'month', 'day')(raw.every, `${where}.every`)
+  const says = maybe(words)(raw.says, `${where}.says`), codes = { measure, counted, by, survey, says, horizon }, unsaid = wordless(codes), item = { of, measure, far: horizon !== null, missing, longer }
+  if (missing) return [{ ...item, said: [], forecast: null }]
+  const assumed = oneOf('forecast', 'assumption')(raw.kind, `${where}.kind`) === 'assumption', every = oneOf<Every>('year', 'quarter', 'month', 'day')(raw.every, `${where}.every`)
   const figures = each((item, at) => { const one = object(item, at); return { key: words(one.key, `${at}.key`), title: words(one.title, `${at}.title`) } })(raw.figures, `${where}.figures`)
   const middle = MIDDLES.find((key) => figures.some((figure) => figure.key === key))
-  // Figures without a middle have no name here: they are left out, as a figure without words is.
-  if (!middle) return []
+  const left = figures.filter(({ key }) => !KNOWN.includes(key)).map(({ key }) => key)
+  if (left.length) tell(`A figure without words here is left out: ${measure} ${left.join(', ')}`)
+  // Without its middle it cannot be drawn, and of no date with another horizon it would be drawn as what it is not.
+  if (!middle || (longer && horizon !== 'longer-run')) { tell(`A forecast is left out: ${[measure, by, survey, horizon, ...figures.map(({ key }) => key)].filter(Boolean).join(' ')}`); return [] }
+  if (unsaid.length) tell(`A code without words here: ${unsaid.join(', ')}`)
+  const [from, to, inner] = INNERS.find(([low]) => figures.some(({ key }) => key === low)) ?? INNERS[0]
   const title = figures.find(({ key }) => key === middle)!.title
   const editions = each((item, at) => { const one = object(item, at); return { edition: edition(one.edition, `${at}.edition`), corrected: orNull(words)(one.corrected, `${at}.corrected`) !== null } })(raw.editions, `${where}.editions`)
   rising(editions.map((one) => one.edition), `${where}.editions`)
@@ -40,15 +48,15 @@ function itemIn(value: unknown, where: string): Item[] {
       const list = each(orNull(number))(all[key], `${at}.figures.${key}`)
       return list.length === names.length ? list : refuse(`${at}.figures.${key}`)
     }
-    const [mid, low, high, least, most] = [middle, 'central-low', 'central-high', 'low', 'high'].map(listOf)
-    const spread = (from: number | null, to: number | null, place: string) => (from === null || to === null ? null : from <= to ? { low: from, high: to } : refuse(`${at}.figures.${place}`))
+    const [mid, low, high, least, most] = [middle, from, to, ...ENDS].map(listOf)
+    const spread = (start: number | null, end: number | null, place: string) => (start === null || end === null ? null : start <= end ? { low: start, high: end } : refuse(`${at}.figures.${place}`))
     return names.flatMap((name, index) => {
-      const said = { edition: name, corrected: corrected.get(name) ?? refuse(`${at}.editions`), middle: mid[index], inner: spread(low[index], high[index], 'central-low'), outer: spread(least[index], most[index], 'low') }
+      const said = { edition: name, corrected: corrected.get(name) ?? refuse(`${at}.editions`), middle: mid[index], inner: spread(low[index], high[index], from), outer: spread(least[index], most[index], 'low') }
       return said.middle === null && !said.inner && !said.outer ? [] : [said]
     })
   }
   const targets = each((item, at) => ({ raw: object(item, at), at }))(raw.targets, `${where}.targets`)
-  if (longer) return [{ of, missing, longer, said: targets.flatMap((target) => saidIn(target.raw, target.at)), forecast: null }]
+  if (longer) return [{ ...item, said: targets.flatMap((target) => saidIn(target.raw, target.at)), forecast: null }]
   const dated = targets.flatMap(({ raw: target, at }): Target[] => {
     const said = saidIn(target, at), followed = orNull(followedIn)(target.followed, `${at}.followed`), why = gapIn(target.missing, `${at}.missing`)
     if ((followed === null) !== (why !== null) || why === 'no_target') refuse(`${at}.missing`)
@@ -58,10 +66,11 @@ function itemIn(value: unknown, where: string): Item[] {
   if (!dated.length) return []
   const unit = unitOf(raw.unit, `${where}.unit`) ?? refuse(`${where}.unit`)
   return [{
-    of, missing, longer, said: [],
+    ...item, said: [],
     forecast: {
-      key: [of, counted, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(measure, counted, survey, title), whose: maybe(words)(raw.whose, `${where}.whose`), who: whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), every, unit: precise(unit),
+      key: [of, counted, horizon, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(codes, every, title), whose: maybe(words)(raw.whose, `${where}.whose`), who: whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), inner, every, unit: precise(unit),
       editions: editions.filter((one) => dated.some(({ said }) => said.some((own) => own.edition === one.edition))).map((one) => one.edition), targets: dated, longer: [],
+      cut: { targets: maybe(flag)(raw.moreTargets, `${where}.moreTargets`) ?? false, editions: flag(raw.moreEditions, `${where}.moreEditions`) },
     },
   }]
 }
@@ -80,7 +89,8 @@ export function readInstrumentForecasts(payload: unknown, id: string): Instrumen
   orNull(oneOf('no_forecasts'))(raw.missing, 'missing')
   const items = each(itemIn)(raw.forecasts, 'forecasts').flat()
   // The longer run of a measure is a row apart there, and stands beside its dated targets here.
-  const forecasts = items.flatMap(({ of, forecast }) => (forecast ? [{ ...forecast, longer: items.find((item) => item.longer && item.of === of)?.said ?? [] }] : []))
+  const dated = items.flatMap(({ of, measure, far, forecast }) => (forecast ? [{ measure, far, main: forecast.main, every: forecast.every, forecast: { ...forecast, longer: items.find((item) => item.longer && item.of === of)?.said ?? [] } }] : []))
+  const forecasts = nearestFirst(dated).map(({ forecast }) => forecast)
   if (new Set(forecasts.map(({ key }) => key)).size !== forecasts.length) refuse('forecasts')
   const gap = (missing: Item['missing']) => items.some((item) => item.missing === missing)
   return { forecasts, missing: forecasts.length ? null : gap('not_known_then') ? 'then' : gap('not_collected') ? 'building' : 'none', on: orNull(day)(raw.knownOn, 'knownOn'), sources: sourcesIn(raw.sources, FIGURES) }
