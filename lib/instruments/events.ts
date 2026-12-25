@@ -24,7 +24,7 @@ export type EventRow = {
   href: string | null
   note: string | null
   /** Null while there is none to expect. */
-  figure: { text: string; small: string | null; /** It is not the one of its day, which nobody recorded. */ late?: true } | { missing: string; detail?: string } | null
+  figure: { text: string; small: string | null; /** It is not the one of its day, which nobody recorded. */ late?: true } | { missing: string; detail?: string; /** Nobody has read the figures of its report yet. */ unread?: true } | null
 }
 
 /** Why there are no events of a kind, or not all of them. */
@@ -67,6 +67,9 @@ export const pastOf = ({ rows }: InstrumentEvents): readonly EventRow[] => rows.
 /** How the figures of today are called on a page that is read on a past day. */
 export const todayOf = (on: InstrumentDate | null) => (on ? `on ${formatInstrumentDate(on)}` : 'today')
 
+/** The figure of a month as it is now, where nobody recorded the one of the day. */
+export const standsOf = (on: InstrumentDate | null) => (on ? `as it stood ${todayOf(on)}` : 'as it stands today')
+
 /** The first day that anything of a kind has dates for. */
 const startOf = ({ of }: Pick<InstrumentEvents, 'of'>, wanted: EventKind) => of.flatMap(({ kind, from }) => (kind === wanted && from ? [from] : [])).sort()[0]
 
@@ -74,21 +77,23 @@ const startOf = ({ of }: Pick<InstrumentEvents, 'of'>, wanted: EventKind) => of.
 export function notesOf({ of, more, on }: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
   const has = (kind: EventKind) => shown.some((row) => row.kind === kind), named = (pick: (one: EventsOf) => boolean) => of.flatMap((one) => (one.name && pick(one) ? [one.name] : []))
   const starts = startOf({ of }, 'release'), silent = named(({ silence }) => silence)
+  // What is to come has no figure to miss: only a past day of the report does.
+  const lacks = (name: string | null) => shown.some((row) => row.name === name && row.figure && 'unread' in row.figure)
   return [
     ...(has('rate_change') ? [RATE_DAYS] : []),
     // It is said of all that the source ever sent, whichever days are shown: a gap can be older than any of them.
     ...(silent.length ? [`The whole history of ${listed(silent)} has gaps of more than a month in its source: a change may be missing.`] : []),
     ...(shown.some(({ kind, due }) => kind === 'release' && !due) && starts ? [`Release dates start on ${formatInstrumentDate(starts)}.`] : []),
-    ...(shown.some(({ figure }) => figure && 'late' in figure) ? [`A figure marked “${todayOf(on)} only” was not recorded as it came out.`] : []),
+    ...(shown.some(({ figure }) => figure && 'late' in figure) ? [`Where it says “${standsOf(on)}”, the figure first published was not recorded.`] : []),
     ...(more ? ['Older ones are left out.'] : []),
     ...(own ? [] : of.flatMap(({ kind, missing }) => (missing === 'nothing_tied' ? [UNTIED[kind]] : []))),
-    ...(Object.keys(GAPS) as (keyof typeof GAPS)[]).flatMap((gap) => { const names = named(({ missing }) => missing === gap); return names.length ? [GAPS[gap](listed(names))] : [] }),
+    ...(Object.keys(GAPS) as (keyof typeof GAPS)[]).flatMap((gap) => { const names = named((one) => one.missing === gap && (gap !== 'not_collected' || one.kind !== 'release' || lacks(one.name))); return names.length ? [GAPS[gap](listed(names))] : [] }),
   ]
 }
 
 /** One line in the place of a list with no row. */
 export function nothingWords(events: InstrumentEvents, name: string, none: string): string {
-  if (neverAny(events)) return events.of.length > 1 ? `No report and no central bank is tied to ${name}.` : `No report is tied to ${name}.`
+  if (neverAny(events)) return events.of.length > 1 ? `No scheduled reports or rate changes for ${name}.` : `No scheduled reports for ${name}.`
   // The reason is what a gap says, where there is one: else there were none.
   return [none, ...notesOf(events, [])].join(' ')
 }

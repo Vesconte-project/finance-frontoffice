@@ -43,7 +43,7 @@ const asOf = ({ on }: InstrumentEvents) => (on ? `As of ${formatInstrumentDate(o
 const Notes = ({ of }: { of: readonly string[] }) => (of.length ? <p className={styles.notes}>{of.join(' ')}</p> : null)
 /** A list with its notes, or the one line that stands in its place. */
 function Listed({ events, rows, name, none, label, own, ...list }: { events: InstrumentEvents; rows: readonly EventRow[]; name: string; none: string; label: string; own?: boolean } & Pick<Parameters<typeof EventList>[0], 'heads' | 'first' | 'wide'>) {
-  return rows.length ? <><EventList label={label} rows={rows} {...list} /><Notes of={notesOf(events, rows, { own })} /></> : <p className={styles.none}>{nothingWords(events, name, none)}</p>
+  return rows.length ? <><EventList label={label} rows={rows} cut={events.more} {...list} /><Notes of={notesOf(events, rows, { own })} /></> : <p className={styles.none}>{nothingWords(events, name, none)}</p>
 }
 
 /** Everything of a country, what is due beside what has been. */
@@ -51,14 +51,14 @@ export function AllEvents(at: At) {
   return (
     <Block {...at} title="Events" room={{ phone: '78rem', wide: '48rem' }}>
       {(events) => {
-        const sides = [{ title: 'Coming', rows: comingOf(events) }, { title: 'Past', rows: pastOf(events) }].filter(({ rows }) => rows.length)
+        const sides = [{ title: 'Coming', rows: comingOf(events), cut: false }, { title: 'Past', rows: pastOf(events), cut: events.more }].filter(({ rows }) => rows.length)
         return (
           <InstrumentPanel title="Events" meta={asOf(events)}>
             {sides.length ? (
               <>
                 <div className={styles.sides}>
                   <div data-both={sides.length > 1 || undefined}>
-                    {sides.map(({ title, rows }) => <section key={title} aria-label={`${title} events`}><h3>{title}</h3><EventList label={`${title} events`} rows={rows} first={5} wide={6} /></section>)}
+                    {sides.map(({ title, rows, cut }) => <section key={title} aria-label={`${title} events`}><h3>{title}</h3><EventList label={`${title} events`} rows={rows} first={5} wide={6} cut={cut} /></section>)}
                   </div>
                 </div>
                 <Notes of={notesOf(events, events.rows)} />

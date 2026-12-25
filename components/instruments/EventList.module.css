@@ -18,7 +18,7 @@
 }
 
 .list td {
-  padding-left: 0.75rem;
+  padding-left: 0.5rem;
 }
 
 .list[data-figures] th:last-child,
@@ -33,7 +33,7 @@
 }
 
 .list thead th + th {
-  padding-left: 0.75rem;
+  padding-left: 0.5rem;
 }
 
 .list tbody tr {
@@ -46,7 +46,23 @@
 }
 
 .list tbody th {
-  width: 6.75rem;
+  width: 5.5rem;
+}
+
+/* On the narrowest phone the word for a missing figure takes two lines, as the names do. */
+.list td [data-missing-value] span {
+  white-space: normal;
+}
+
+/* In a card this narrow, a day, a long name and a rate stand side by side only in smaller words. */
+@container (width < 18rem) {
+  .list {
+    font-size: 0.8125rem;
+  }
+
+  .list tbody th {
+    width: 5rem;
+  }
 }
 
 /* Where there is room, the hour is on one line. */

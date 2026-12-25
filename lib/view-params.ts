@@ -48,8 +48,8 @@ type Address = { get(name: string): string | null } | null | undefined
  * all of them, whether or not the tab draws its control. One the page never offers says nothing;
  * one that its first figures may still bring (`awaited`) is read as the address has it.
  */
-export const heldIn = (choices: TabChoices, from: Address, awaited: readonly ViewParam[] = []): { get(name: string): string | null } => ({
-  get: (name) => (awaited.some((param) => param === name) || Object.values(choices).some((views) => views.some((view) => view.param === name)) ? from?.get(name) ?? null : null),
+export const heldIn = (choices: TabChoices, from: Address, awaited: TabChoices = {}): { get(name: string): string | null } => ({
+  get: (name) => ([choices, awaited].flatMap((given) => Object.values(given)).some((views) => views.some((view) => view.param === name)) ? from?.get(name) ?? null : null),
 })
 
 export function withViewParam(href: string, param: ViewParam, value: string | null): string {

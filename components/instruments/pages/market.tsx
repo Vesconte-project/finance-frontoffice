@@ -19,7 +19,7 @@ export type MarketTab = {
   study: Promise<Answer<MarketStudy>>
 }
 
-type DrawnTab = { real: RealBlocks; foot: React.ReactNode }
+export type DrawnTab = { /** The tab without a chapter it will never have. */ tab?: BuiltTab; real: RealBlocks; foot: React.ReactNode }
 
 /**
  * The page of an index, a coin, a commodity or company credit: its band and its tabs, in the order of `being-built.ts`. The file of a kind says
@@ -33,7 +33,7 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
   /** The first answer, under what the reader asked for. */
   read: (asked: Asked) => Promise<Answer<MarketStudy>>
   tabs: Readonly<Record<string, BuiltTab>>
-  overview: (tab: MarketTab) => DrawnTab
+  overview: (tab: MarketTab) => DrawnTab | Promise<DrawnTab>
   /** The same for the other tabs that have figures. */
   others?: Readonly<Record<string, (tab: Omit<MarketTab, 'study'>) => DrawnTab>>
 }): InstrumentContent {
@@ -46,9 +46,9 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
     identity: { kind, name, code: null, line: study?.line ?? INSTRUMENT_KINDS[kind].label, value: study?.value ?? null, change: study?.change ?? null, ...(any ? { follows: choices } : late ? { follows: 'tab' } : {}), late },
     ...(any || late ? { says: (view) => ({ option: any ? viewOption(choices, (param) => view[param]) : null, study: read(asked(view)) }) } : {}),
     ...(any ? { choices: { overview: choices } } : {}),
-    tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, (view: TabView) => {
+    tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, async (view: TabView) => {
       const chosen = asked(view), at = { name, id, asked: chosen, page: (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug, key)) }
-      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? overview({ ...at, study: read(chosen) }) : others[key]?.(at))} />
+      return <BeingBuiltTab tab={tab} name={name} {...(key === 'overview' ? await overview({ ...at, study: read(chosen) }) : others[key]?.(at))} />
     }])),
   }
 }

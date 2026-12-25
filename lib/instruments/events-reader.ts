@@ -1,7 +1,7 @@
 import 'server-only'
 import { instantIn, timeZonePlace } from '../format-date'
 import { day, each, flag, month, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw, type Read } from './contract'
-import { todayOf, type EventGap, type EventKind, type EventRow, type EventsOf, type InstrumentEvents } from './events'
+import { standsOf, todayOf, type EventGap, type EventKind, type EventRow, type EventsOf, type InstrumentEvents } from './events'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref, type PageKind } from './href'
 import { EARLY } from './indicator'
@@ -36,7 +36,7 @@ const MISSING = {
   not_out: { missing: 'Not published', detail: 'The day passed without a figure' },
   not_kept: { missing: 'Not recorded', detail: 'The figure of that day was not seen as it came out' },
   no_rate: { missing: 'Not published' },
-  not_collected: { missing: 'Not available', detail: 'The figures of this report are being built' },
+  not_collected: { missing: 'Not available', detail: 'The figures of this report are being built', unread: true },
 } as const
 
 /** `on` is the past day the figures of "today" are read on, and `before` says that the list has an earlier day of the same month. */
@@ -53,7 +53,7 @@ function releaseOf(value: unknown, where: string, on: string | null, before: (pe
     figure: published ? { text: text(published), small: now && text(now) !== text(published) ? `${text(now)} ${today}` : null }
       : missing === null || missing === 'not_yet' ? null
         // The figure of that day is not known, and the one of the month is.
-        : missing === 'not_kept' && now ? { text: text(now), small: `${today} only`, late: true } : MISSING[missing],
+        : missing === 'not_kept' && now ? { text: text(now), small: standsOf(on), late: true } : MISSING[missing],
   }
 }
 

@@ -89,7 +89,7 @@ async function bank(slug, at = '', more = {}, tab = 'overview') {
 async function drawn(source, slug, tab, at) {
   const content = await source.find(slug)
   address = at
-  try { return { content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
+  try { return { content, html: renderToStaticMarkup(await content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
 }
 
 /* ---------- Real blocks among those that wait ---------- */
@@ -373,8 +373,8 @@ test('a notice of the limit has the room of the block it stands for', async () =
 const listOf = (html, label) => { const from = html.indexOf(`${label}</caption>`); return from < 0 ? null : textOf(html.slice(from, html.indexOf('</table>', from))) }
 test('the events of a government are those of the month its chart shows', async () => {
   const shown = listOf((await curve('qa-land', 'overview')).html, 'Events in Dec 2026')
-  assert.match(shown, /Dec 4, 2026 .*Qa Land unemployment Nov 2026 4\.4% today only/)
-  assert.match(shown, /Dec 10, 2026 in force since Qa Reserve (Raised|Lowered) \d\.\d+% from \d\.\d+%/)
+  assert.match(shown, /Dec 4, 2026 .*Qa Land unemployment Nov 2026 4\.4% as it stands today/)
+  assert.match(shown, /Dec 10, 2026 first day in force Qa Reserve (Raised|Lowered) \d\.\d+% from \d\.\d+%/)
   assert.doesNotMatch(shown, /Nov 12|Jan \d+, 2027/)
   const older = (await curve('qa-land', 'overview', 'month=2026-10')).html
   assert.match(listOf(older, 'Events in Oct 2026'), /Oct 14, 2026 .*Sep 2026 2\.6% 2\.7% today/)
@@ -392,6 +392,31 @@ test('a bank has every change of its rate, the newest first, and says once what 
   assert.ok(!html.includes('href="/central-banks/qa-union/rate-changes"'))
   assert.match(textOf((await bank('qa-still', '', {}, 'rate-changes')).html), /The whole history of Qa Still Bank has gaps of more than a month in its source: a change may be missing\./)
   assert.match(textOf((await bank('qa-once', '', {}, 'rate-changes')).html), /The rate has not changed since its first day here\./)
+})
+
+test('a past day is asked for as it is, and today as none', async () => {
+  for (const at of ['', 'known=2026-12-20']) for (const page of [(more) => bank('qa-union', at, more, 'rate-changes'), (more) => curve('qa-land', 'overview', at, more)]) {
+    const asked = []
+    await page({ events: (...one) => { asked.push(one[1]); return events(...one) } })
+    assert.ok(asked.length && asked.every((on) => on === (at ? '2026-12-20' : null)), JSON.stringify([at, asked]))
+  }
+})
+
+test('a list opens short, and one whose older rows were not sent does not promise them all', async () => {
+  const rowsOf = (html) => [...html.matchAll(/<tr data-late="(\w+)"/g)].map((match) => match[1])
+  const more = async (cut) => (await bank('qa-union', '', { events: (...one) => { const { settled: came } = events(...one), [row] = came.data.rows; return ready({ ...came.data, more: cut, rows: Array.from({ length: 20 }, (_, index) => ({ ...row, key: `${index}` })) }) } }, 'rate-changes')).html
+  assert.deepEqual(rowsOf(await more(false)), [...Array(4).fill('phone'), ...Array(8).fill('always')])
+  assert.match(await more(false), />Show all 20</)
+  assert.match(await more(true), />Show 20 most recent</)
+})
+
+test('an answer that is here and is no list is said in its place', async () => {
+  const { default: Answered } = load('components/instruments/Answered.tsx')
+  const drawnOf = (answer, more = {}) => textOf(renderToStaticMarkup(React.createElement(Answered, { answer, name: 'Events', ticker: 'Qa', page: '/countries/qa', limit: 'instrument', ...more }, () => 'the list')))
+  assert.match(drawnOf(FAILED.settled), /Events didn’t load/)
+  assert.match(drawnOf(LIMIT.settled), /in about 4 minutes/)
+  assert.equal(drawnOf(LIMIT.settled, { first: LIMIT }).trim(), '', 'the first block says it for the page')
+  assert.equal(drawnOf({ state: 'ready', data: 1 }), 'the list')
 })
 
 test('rate changes that fail are said where they are, and a backend that does not know them has their place', async () => {

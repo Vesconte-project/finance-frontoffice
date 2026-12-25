@@ -72,6 +72,18 @@
   flex: none;
 }
 
+/* Here a name, a figure and the choices fill about one line. The choices have one of their own, under the other two, so that
+   neither a wider letter nor a choice that comes later breaks it. */
+@media (768px <= width < 1024px) {
+  [data-instrument-band] div:has(> .meta > .control) {
+    display: contents;
+  }
+
+  .meta:has(> .control) {
+    flex-basis: 100%;
+  }
+}
+
 @media (max-width: 767.98px) {
   /* Said again further down the page. */
   .wide {
@@ -85,12 +97,6 @@
 
   .value {
     gap: 6px;
-  }
-
-  /* A choice is drawn once the address is read: its line is there before it, as high as its capsule. */
-  .control {
-    min-inline-size: 8.25rem;
-    min-block-size: 36px;
   }
 
   .lead {

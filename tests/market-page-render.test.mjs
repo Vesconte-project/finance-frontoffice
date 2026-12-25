@@ -89,7 +89,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
   const content = await PAGES[kind].find(slug)
   address = at
   const route = load('lib/view-params.ts').heldIn(content.choices ?? {}, new URLSearchParams(at), content.awaited), view = Object.fromEntries(['figure', 'currency', 'grade'].flatMap((param) => (route.get(param) === null ? [] : [[param, route.get(param)]])))
-  try { return { content, html: renderToStaticMarkup(content.tabs[tab](view)) } } finally { address = '' }
+  try { return { content, html: renderToStaticMarkup(await content.tabs[tab](view)) } } finally { address = '' }
 }
 
 test('an index of shares has its growth, the markets of the world and its orbit, and the blocks nobody answers wait in their places', async () => {
@@ -323,7 +323,7 @@ test('the months of delivery are the prices of one day, with their holes counted
   for (const [at, said] of [['grade=front_brent', /Qa sea oil \(QAX\)/], ['grade=front_none', /Qa light oil \(QAX\)/]]) {
     const { html, content } = await draw('commodity', 'qa-oil', { at, late: true })
     assert.match(between(textOf(html), 'Change by period', 'Futures positions'), said, at)
-    assert.deepEqual([...content.awaited], ['grade'])
+    assert.deepEqual([...content.awaited.overview].map(({ param }) => param), ['grade'])
   }
   const none = await draw('commodity', 'qa-oil', { deliveries: ready({ missing: 'no_source', terms: [], lines: [], without: 0, unit: { kind: 'money', currency: 'USD' }, counted: '', sources: [] }) })
   assert.doesNotMatch(none.html, /data-research-chapter="deliveries"/)
@@ -458,7 +458,36 @@ test('an index that no report is tied to has no place for them, once that is kno
   assert.equal(dueOf((await draw('index', 'qa-paid')).html), null)
   // On its way as the page was laid out, its place stays and says so.
   const late = await draw('index', 'qa-paid', { events: (...one) => Object.assign(events(...one), { late: true }) })
-  assert.match(dueOf(late.html), /No report is tied to Qa Paid\./)
+  assert.match(dueOf(late.html), /No scheduled reports for Qa Paid\./)
+})
+
+test('a report whose day has passed is not among those that are due, and the members ask for none', async () => {
+  const passed = (...one) => { const { settled: came } = events(...one), [first, ...rest] = came.data.rows; return ready({ ...came.data, rows: [{ ...first, name: 'Qa passed', due: false }, ...rest] }) }
+  const { html } = await draw('index', 'qa-prices', { events: passed })
+  assert.ok(!dueOf(html).includes('Qa passed') && /Jan 8, 2027/.test(dueOf(html)))
+  const asked = []
+  await draw('index', 'qa-prices', { tab: 'members', events: (...one) => { asked.push(one); return events(...one) } })
+  assert.deepEqual(asked, [])
+})
+
+test('a control that only a late answer brings has its place in the band, on the tab that draws it', async () => {
+  const names = (choices) => [...choices.overview].map(({ param }) => param)
+  assert.deepEqual(names((await draw('index', 'qa-prices', { late: true })).content.awaited), ['figure'])
+  assert.deepEqual(names((await draw('commodity', 'qa-oil', { late: true })).content.awaited), ['grade'])
+  assert.equal((await draw('index', 'qa-prices')).content.awaited, undefined)
+  const { default: Offered, BandChoices } = load('components/instruments/OfferedChoices.tsx')
+  const band = async (given, base = '/indices/qa') => renderToStaticMarkup(React.createElement(Offered, { ...given, tabs: [{ key: 'overview', path: '' }, { key: 'members', path: 'members' }], basePath: base }, React.createElement(BandChoices)))
+  const { content } = await draw('index', 'qa-prices', { late: true })
+  assert.match(await band({ choices: {}, awaited: content.awaited }), /data-view-place="figure" aria-hidden="true"/)
+  assert.equal(await band({ choices: {}, awaited: { members: content.awaited.overview } }), '')
+})
+
+test('the padding of a panel is said in one file, so that the order the files load in decides nothing', () => {
+  const own = readFileSync('components/instruments/InstrumentPanel.module.css', 'utf8'), shared = readFileSync('components/stocks/fundamentals/Fundamentals.module.css', 'utf8')
+  const alone = (css, name) => [...css.matchAll(new RegExp(`(?:^|\\n) *\\.${name} \\{([^}]*)\\}`, 'g'))].map((match) => match[1]).join('')
+  assert.match(alone(shared, 'chartPanel'), /padding:[^]*|gap:/)
+  assert.ok(alone(own, 'panel').includes('container:'))
+  assert.doesNotMatch(alone(own, 'panel'), /\b(?:gap|padding)[\w-]*:/)
 })
 
 test('events that fail, or that the backend does not know, are of their block alone', async () => {

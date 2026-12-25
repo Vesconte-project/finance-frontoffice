@@ -259,3 +259,31 @@ test('a pen reads first too, and a touch that became a scroll leaves the keys th
   await of('Qa Vietnam').focus()
   await expect(reading).toContainText('No exchange rate')
 })
+
+for (const width of [1440, 1024, 900, 768, 360]) test(`the band is as high from the first paint, whatever comes after it on a slow machine, ${width} wide`, async ({ page, context }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width, height: 900 })
+  const slow = await context.newCDPSession(page)
+  await slow.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await slow.send('Network.enable')
+  await slow.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 400_000, uploadThroughput: 200_000 })
+  // Where the page under the band starts, each time it is another place, with what the band had by then.
+  await page.addInitScript(() => {
+    const seen: { top: number; had: string }[] = []
+    Object.assign(window, { seen })
+    const look = () => {
+      const content = document.querySelector('[data-arrival-part="content"]'), top = content && Math.round(content.getBoundingClientRect().top)
+      if (top !== null && top !== seen.at(-1)?.top) seen.push({ top, had: [...document.querySelectorAll('[data-instrument-band] [data-view-controls] > *')].map((one) => one.textContent).join(', ') })
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  // Its market comes long after the page, and says that there is a money to choose.
+  await page.goto('/countries/vietnam', { waitUntil: 'commit' })
+  await expect(band(page).locator('[data-view-controls="1"]')).toHaveCount(1, { timeout: 30_000 })
+  await expect(band(page).locator('[data-view-controls="2"]')).toHaveCount(1, { timeout: 30_000 })
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForTimeout(500)
+  const seen = await page.evaluate(() => (window as unknown as { seen: { top: number; had: string }[] }).seen)
+  expect(seen, JSON.stringify(seen)).toHaveLength(1)
+})

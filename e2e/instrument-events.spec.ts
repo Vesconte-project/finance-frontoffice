@@ -34,7 +34,11 @@ for (const width of [1440, 360, 320]) for (const colorScheme of width === 320 ? 
     await watched(page)
     for (const [path, names] of PAGES) {
       await open(page, path)
-      for (const name of names) await expect(list(page, name), `${path} ${name}`).toBeVisible()
+      for (const name of names) {
+        await expect(list(page, name), `${path} ${name}`).toBeVisible()
+        // The card cuts what is wider than it, so the page never says so.
+        expect(await list(page, name).evaluate((table) => table.getBoundingClientRect().width - table.parentElement!.getBoundingClientRect().width), `${path} ${name} is cut`).toBeLessThanOrEqual(0.5)
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
       expect(await moved(page), `${path} moved`).toBeLessThan(0.05)
     }
@@ -115,7 +119,7 @@ test('a page that nothing is tied to has no place for events, and a calendar say
   await open(page, '/countries/qa-isle')
   await expect(chapter(page, 'changed')).toHaveCount(0)
   await open(page, '/countries/qa-isle/calendar')
-  await expect(page.getByText('No report and no central bank is tied to Qa Isle.')).toBeVisible()
+  await expect(page.getByText('No scheduled reports or rate changes for Qa Isle.')).toBeVisible()
   await open(page, '/indices/qa-paid')
   await expect(chapter(page, 'due')).toHaveCount(0)
 })

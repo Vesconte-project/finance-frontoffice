@@ -59,7 +59,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       }
     } } : {},
   })
-  return unread ? { ...page, awaited: ['grade'], later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
+  return unread ? { ...page, awaited: { overview: [{ param: 'grade', label: 'Price', options: [{ value: '', label: 'Front contract' }] }] }, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
 }
 
 const source: InstrumentSource = { kind: 'commodity', find }

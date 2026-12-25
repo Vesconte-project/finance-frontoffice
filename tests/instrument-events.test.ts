@@ -31,7 +31,7 @@ test('a day without its figure says why, and the figure of the month when there 
   const { rows } = read('country:qa-north')
   assert.deepEqual(on(rows, '2026-11-12').figure, { missing: 'Not published' })
   assert.deepEqual(on(rows, '2026-12-18').figure, { missing: 'Not published', detail: 'The day passed without a figure' })
-  assert.deepEqual(on(rows, '2026-12-04').figure, { text: '4.4%', small: 'today only', late: true })
+  assert.deepEqual(on(rows, '2026-12-04').figure, { text: '4.4%', small: 'as it stands today', late: true })
   const alone = read('country:qa-north', (body) => { const row = body.events.find((one: Json) => one.date === '2026-12-04'); row.release.now = null })
   assert.equal((on(alone.rows, '2026-12-04').figure as { missing: string }).missing, 'Not recorded')
   const unread = read('country:qa-north', (body) => { body.events.find((one: Json) => one.date === '2026-12-18').release.missing = 'not_collected' })
@@ -72,8 +72,8 @@ test('a country of a money union has the changes since it joined, and the report
 test('what the rows leave out is said once, and only of what is shown', () => {
   const north = read('country:qa-north'), egypt = read('country:egypt'), notes = notesOf(north, north.rows)
   assert.equal(notes.filter((note) => /came into force, not when it was decided; decisions to hold are left out/.test(note)).length, 1)
-  assert.ok(notes.includes('Release dates start on Oct 14, 2026.') && notes.includes('A figure marked “today only” was not recorded as it came out.'))
-  assert.doesNotMatch(notesOf(north, north.rows.filter(({ date }) => date !== '2026-12-04')).join(' '), /today only/)
+  assert.ok(notes.includes('Release dates start on Oct 14, 2026.') && notes.includes('Where it says “as it stands today”, the figure first published was not recorded.'))
+  assert.doesNotMatch(notesOf(north, north.rows.filter(({ date }) => date !== '2026-12-04')).join(' '), /as it stands/)
   assert.deepEqual(notesOf(north, comingOf(north)), [])
   assert.match(notesOf(egypt, egypt.rows).join(' '), /The whole history of Qa Still Bank has gaps of more than a month in its source: a change may be missing\./)
   // Days without a change say it too: one of theirs may be the one that is missing.
@@ -86,14 +86,28 @@ test('what the rows leave out is said once, and only of what is shown', () => {
 
 test('each reason of the backend has its words, and a list with nothing says why', () => {
   const north = read('country:qa-north'), told = (missing: string) => { const events = read('country:qa-north', (body) => { body.of[0].missing = missing }); return notesOf(events, comingOf(events)) }
-  assert.deepEqual(told('not_collected'), ['The figures of Qa Land inflation are being built.'])
+  assert.deepEqual(told('not_collected'), [], 'a list of what is to come has no figure to miss')
   assert.deepEqual(told('no_calendar'), ['The release dates of Qa Land inflation are not known.'])
   assert.deepEqual(told('no_calendar_then'), ['What was due for Qa Land inflation is not known for that day.'])
   assert.deepEqual(told('not_known_then'), ['Nothing of Qa Land inflation is kept from that day.'])
   assert.throws(() => told('a_new_reason'), AnswerError)
-  assert.equal(nothingWords(read('country:qa-isle'), 'Qa Isle', 'Nothing.'), 'No report and no central bank is tied to Qa Isle.')
-  assert.equal(nothingWords(read('index:qa-paid', undefined, 'kind=release'), 'Qa Paid', 'Nothing.'), 'No report is tied to Qa Paid.')
+  assert.equal(nothingWords(read('country:qa-isle'), 'Qa Isle', 'Nothing.'), 'No scheduled reports or rate changes for Qa Isle.')
+  assert.equal(nothingWords(read('index:qa-paid', undefined, 'kind=release'), 'Qa Paid', 'Nothing.'), 'No scheduled reports for Qa Paid.')
   assert.equal(nothingWords({ ...north, rows: [] }, 'Qa North', 'Nothing is due.'), 'Nothing is due.')
+})
+
+test('that figures are being built is said only beside a past row that has none for it', () => {
+  const WORDS = 'The figures of Qa Land unemployment are being built.'
+  const north = read('country:qa-north', (body) => {
+    body.of[1].missing = 'not_collected'
+    for (const { instrument, release } of body.events) if (instrument.id === 'macro:qa-jobs' && release.missing !== 'not_yet') Object.assign(release, { missing: 'not_collected', now: null })
+  })
+  const of = (pick: (row: EventRow) => boolean) => notesOf(north, north.rows.filter(pick)).includes(WORDS)
+  assert.deepEqual([of(() => true), of(({ due }) => !due), of(({ due }) => due), of(({ date }) => date === '2026-12-10'), of(({ date }) => date === '2026-12-04')], [true, true, false, false, true])
+  assert.doesNotMatch(nothingWords({ ...north, rows: [] }, 'Qa North', 'None.'), /being built/)
+  // A bank that nobody has read has no row at all to say it.
+  const bank = read('country:qa-north', (body) => { body.of[2].missing = 'not_collected'; body.events = body.events.filter((one: Json) => one.release) })
+  assert.ok(notesOf(bank, bank.rows).includes('The figures of Qa Reserve are being built.'))
 })
 
 test('a month without rows says which kind had none, and which had no dates yet', () => {
@@ -158,4 +172,7 @@ test('one request, on the day of the page, and a backend that does not know the 
 test('the figures of other days are said on the day the page is read on', () => {
   const { rows } = read('country:qa-north', undefined, 'known_on=2026-12-20')
   assert.deepEqual(on(rows, '2026-10-14').figure, { text: '2.6%', small: '2.7% on Dec 20, 2026' })
+  const { rows: past, ...rest } = read('country:qa-north', undefined, 'known_on=2026-12-20')
+  assert.deepEqual(on(past, '2026-12-04').figure, { text: '4.4%', small: 'as it stood on Dec 20, 2026', late: true })
+  assert.ok(notesOf({ ...rest, rows: past }, past).includes('Where it says “as it stood on Dec 20, 2026”, the figure first published was not recorded.'))
 })
