@@ -1,6 +1,6 @@
 import 'server-only'
 import { day, each, flag, maybe, number, object, oneOf, orNull, refuse, sourcesIn, unitOf, words, type Raw } from './contract'
-import { CENTRAL, HALF, middleIs, namedBy, nearestFirst, targetDate, whoIn, wordless, type Every, type Followed, type FollowedSays, type Forecast, type InstrumentForecasts, type Said, type Target, type TargetGap } from './forecasts'
+import { CENTRAL, HALF, middleIs, namedBy, newestFirst, targetDate, whoIn, wordless, type Every, type Followed, type FollowedSays, type Forecast, type InstrumentForecasts, type Said, type Target, type TargetGap } from './forecasts'
 import type { InstrumentUnit } from './view'
 
 /** The one file that knows how the backend speaks of forecasts (`/forecasts`), of an instrument of any kind. */
@@ -68,7 +68,7 @@ function itemIn(value: unknown, where: string): Item[] {
   return [{
     ...item, said: [],
     forecast: {
-      key: [of, counted, horizon, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(codes, every, title), whose: maybe(words)(raw.whose, `${where}.whose`), ...whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), inner, every, unit: precise(unit),
+      key: [of, counted, horizon, every].join('|'), main: flag(raw.main, `${where}.main`), assumed, markets: raw.policy === 'markets', ...namedBy(codes, every, title), whose: maybe(words)(raw.whose, `${where}.whose`), ...whoIn(by, survey), credit, title, middle: middleIs(middle, assumed), inner, every, unit: precise(unit), drawnUnit: middle === 'mean' ? { ...precise(unit), ...(unit.kind === 'percent' ? { most: 1 } : {}) } : precise(unit),
       editions: editions.filter((one) => dated.some(({ said }) => said.some((own) => own.edition === one.edition))).map((one) => one.edition), targets: dated, longer: [],
       cut: { targets: maybe(flag)(raw.moreTargets, `${where}.moreTargets`) ?? false, editions: flag(raw.moreEditions, `${where}.moreEditions`) },
     },
@@ -89,8 +89,8 @@ export function readInstrumentForecasts(payload: unknown, id: string): Instrumen
   orNull(oneOf('no_forecasts'))(raw.missing, 'missing')
   const items = each(itemIn)(raw.forecasts, 'forecasts').flat()
   // The longer run of a measure is a row apart there, and stands beside its dated targets here.
-  const dated = items.flatMap(({ of, measure, far, forecast }) => (forecast ? [{ measure, far, main: forecast.main, every: forecast.every, forecast: { ...forecast, longer: items.find((item) => item.longer && item.of === of)?.said ?? [] } }] : []))
-  const forecasts = nearestFirst(dated).map(({ forecast }) => forecast)
+  const dated = items.flatMap(({ of, measure, far, forecast }) => (forecast ? [{ measure, far, main: forecast.main, every: forecast.every, edition: forecast.editions[forecast.editions.length - 1], forecast: { ...forecast, longer: items.find((item) => item.longer && item.of === of)?.said ?? [] } }] : []))
+  const forecasts = newestFirst(dated).map(({ forecast }) => forecast)
   if (new Set(forecasts.map(({ key }) => key)).size !== forecasts.length) refuse('forecasts')
   const gap = (missing: Item['missing']) => items.some((item) => item.missing === missing)
   return { forecasts, missing: forecasts.length ? null : gap('not_known_then') ? 'then' : gap('not_collected') ? 'building' : 'none', on: orNull(day)(raw.knownOn, 'knownOn'), sources: sourcesIn(raw.sources, FIGURES) }

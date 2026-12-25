@@ -73,19 +73,28 @@ export const crossesBox = (line: readonly Place[], { left, right, top, bottom }:
 /** A value to stand beside its mark: where the mark is, how far it reaches to each side, how wide the words are. */
 export type ValuedMark = Place & { key: string; reach: number; wide: number }
 
+/** The least room between two values side by side, in pixels, so that they read as two. */
+const BETWEEN = 5
 /**
  * Values beside their marks, at the height of each: on the right, else on the left, moved up or down only as far as the
- * mark still touches them. Each covers no line, no other mark and no value already placed, inside `within`; with no free
+ * mark still touches them. Each covers no line, no other mark and no value already placed, and keeps `BETWEEN` from those, inside `within`; with no free
  * place it is left out, for the reading to say.
  */
 export function valuesBeside(marks: readonly ValuedMark[], lines: readonly (readonly Place[])[], taken: readonly Box[], within: Box): (Box & { key: string })[] {
   const kept: (Box & { key: string })[] = []
   for (const { key, x, y, reach, wide } of marks) {
     const free = [x + reach + 2, x - reach - 2 - wide].flatMap((left) => [0, -8, 8].map((moved) => ({ key, left, right: left + wide, top: y + moved - 6, bottom: y + moved + 6 })))
-      .find((box) => keepClear([box], [...taken, ...kept], within).length > 0 && !lines.some((line) => crossesBox(line, box)))
+      .find((box) => keepClear([box], [...taken, ...kept.map((one) => ({ ...one, left: one.left - BETWEEN, right: one.right + BETWEEN }))], within).length > 0 && !lines.some((line) => crossesBox(line, box)))
     if (free) kept.push(free)
   }
   return kept
+}
+
+/** Names under their columns, in reading order: the first and those of `ends` always, then the others from the left, each where it keeps clear. */
+export function namesUnder<T extends { x: number; wide: number }>(names: readonly T[], ends: readonly number[], left: number, right: number): T[] {
+  const boxes = names.map((name, index) => { const x = Math.max(left + name.wide / 2, Math.min(right - name.wide / 2, name.x)); return { name: { ...name, x }, index, left: x - name.wide / 2 - BETWEEN / 2, right: x + name.wide / 2 + BETWEEN / 2, top: 0, bottom: 1 } })
+  const first = [0, ...ends], order = [...first.flatMap((index) => boxes[index] ?? []), ...boxes.filter(({ index }) => !first.includes(index))]
+  return keepClear(order).sort((a, b) => a.index - b.index).map(({ name }) => name)
 }
 
 /** A name to stand beside its mark: the mark's middle, how far it reaches, how wide the words are. */

@@ -40,9 +40,11 @@ function pointAt(points: readonly Placed[], time: number): Placed | null {
  *
  * Usage: `<ExpectedPath ariaLabel="Policy rate, past and expected" unit={{ kind: 'percent' }} data={rate} stepped />`
  */
-export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'Date', defaultEdition, edition: givenEdition, onEdition, ahead = 'Expected', legendBelow = false, eachNamed = true }: {
+export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, reference, editionLabel = 'Date', defaultEdition, edition: givenEdition, onEdition, ahead = 'Expected', legendBelow = false, eachNamed = true, drawnUnit = unit }: {
   data: ExpectedData
   unit: InstrumentUnit
+  /** How the paths are written in a reading, when the table has more decimals. */
+  drawnUnit?: InstrumentUnit
   ariaLabel: string
   stepped?: boolean
   reference?: { value: number; label: string }
@@ -93,11 +95,11 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
       const point = pointAt(points, time)
       if (!point) return
       const asOf = `${named ? `${editionLabel.toLowerCase()} of` : 'published'} ${formatInstrumentDate(line.asOf)}`
-      if (point.value !== undefined) rows.push({ key: line.key, label: line.label, look, value: formatInstrumentValue(point.value, unit), note: asOf })
+      if (point.value !== undefined) rows.push({ key: line.key, label: line.label, look, value: formatInstrumentValue(point.value, drawnUnit), note: asOf })
       point.ranges?.forEach((range, order) => rows.push({
         key: `${line.key}-${order}`,
         label: data.rangeLabels?.[order] ?? 'Range',
-        value: `${formatInstrumentValue(range.low, unit)} to ${formatInstrumentValue(range.high, unit)}`,
+        value: `${formatInstrumentValue(range.low, drawnUnit)} to ${formatInstrumentValue(range.high, drawnUnit)}`,
       }))
     }
     if (time > now) expected.forEach(({ line, points }, order) => add(line, points, looks[order]))
@@ -161,16 +163,16 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
             const x = scaleOf(from, to, box.left, box.right - 4), y = scaleOf(floor, ceiling, box.bottom, box.top)
             const joined = (points: readonly Placed[]) => points.flatMap((point) => (point.value === undefined ? [] : [{ x: x(point.time), y: y(point.value) }]))
             const lastActual = shown.at(-1)
-            // A path starts where the actual line stood on the day it was published.
+            const startOf = (line: ExpectedLine) => (line.after === undefined ? valueAt(actual, Math.min(now, timeOf(line.asOf))) : actual.find((point) => point.date === line.after) ?? null)
             const withStart = (line: ExpectedLine, points: readonly Placed[]) => {
-              const start = valueAt(actual, Math.min(now, timeOf(line.asOf)))
+              const start = startOf(line)
               const drawn = joined(points)
               return start && start.time >= from && points[0]?.value !== undefined && points[0].time > start.time ? [{ x: x(start.time), y: y(start.value) }, ...drawn] : drawn
             }
             const fan = (line: ExpectedLine, points: readonly Placed[], order: number) => {
               const banded = points.filter((point) => point.ranges?.[order])
               if (banded.length === 0) return null
-              const start = valueAt(actual, Math.min(now, timeOf(line.asOf)))
+              const start = startOf(line)
               const mouth = start && start.time >= from && banded[0].time > start.time ? [{ x: x(start.time), y: y(start.value) }] : []
               const high = [...mouth, ...banded.map((point) => ({ x: x(point.time), y: y(point.ranges![order].high) }))]
               const low = [...mouth, ...banded.map((point) => ({ x: x(point.time), y: y(point.ranges![order].low) }))]
@@ -229,6 +231,8 @@ export default function ExpectedPath({ data, unit, ariaLabel, stepped = false, r
                   {lastActual ? <text x={divide - 6} y={box.top - 5} textAnchor="end" className={styles.label}>{formatInstrumentDate(lastActual.date)}</text> : null}
                   {lastActual ? <text x={divide + 6} y={box.top - 5} className={styles.label}>{divide + 60 < width ? ahead : ''}</text> : null}
                   <path d={pathOf((stepped ? shown : thin(shown, (time) => Math.round(x(time)))).map((point) => ({ x: x(point.time), y: y(point.value) })), stepped)} className={styles.actual} />
+                  {/* One point alone makes no line. */}
+                  {shown.length === 1 ? <circle cx={x(shown[0].time)} cy={y(shown[0].value)} r="4.5" className={styles.dot} data-only="" /> : null}
                   {expected.map(({ line, points }) => points.flatMap((point) => {
                     // Equal numbers stand side by side.
                     const beside = new Map<number, number>()

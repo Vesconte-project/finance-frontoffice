@@ -58,7 +58,10 @@ export type Forecast = {
   /** What those of a survey were asked for: "Each one named the outcome they hold most likely." */
   asked: string | null
   every: Every
+  /** Whole, for a table. */
   unit: InstrumentUnit
+  /** As it is drawn and read: a mean of answers has decimals that nobody gave. */
+  drawnUnit: InstrumentUnit
   /** Oldest first. */
   editions: readonly InstrumentDate[]
   /** Older targets were left out, and older editions. */
@@ -133,6 +136,9 @@ const RHYTHM: Readonly<Record<Every, string>> = { year: 'by year', quarter: 'by 
 const MANY: Readonly<Record<Every, string>> = { year: 'years', quarter: 'quarters', month: 'months', day: 'meetings' }
 /** Said under a list that does not go back to the first. */
 export const olderTargets = ({ cut, every }: Forecast) => (cut.targets ? `Older ${MANY[every]} are left out.` : null)
+/** Said under the newest edition when what it said of dates that have passed since is not drawn. */
+const PASSED: Readonly<Record<Every, string>> = { year: 'Years that ended since are left out.', quarter: 'Quarters that ended since are left out.', month: 'Months that ended since are left out.', day: 'Meetings held since are left out.' }
+export const passedWords = (forecast: Forecast) => (stillAhead(forecast).length < newestOf(forecast).targets.length ? PASSED[forecast.every] : null)
 export const olderEditions = ({ cut }: Forecast) => (cut.editions ? 'Older editions are left out.' : null)
 
 const periodIn = { year: 4, quarter: 0, month: 7, day: 10 } as const
@@ -151,6 +157,7 @@ export function followedWords({ period, followed, missing }: Target, { unit, eve
   }
   if (missing === 'not_complete') return `The published figures do not cover all of ${target}.`
   if (missing === 'not_known_then') return `What followed was not known on ${formatInstrumentDate(on ?? '')}.`
+  if (missing === 'not_counted' && every === 'day') return 'The rate after each meeting is not set beside it yet.'
   return missing === 'not_counted' ? 'The published figures cannot be counted in this way.' : 'We hold no figure of this measure to set beside it.'
 }
 
@@ -169,9 +176,9 @@ export const CORRECTED = 'Corrected by its source since'
 export const areHeld = (came: InstrumentForecasts | null): came is InstrumentForecasts => came !== null && (came.forecasts.length > 0 || came.missing === 'then')
 
 const LENGTH: Readonly<Record<Every, number>> = { day: 0, month: 1, quarter: 2, year: 3 }
-/** The nearest first: what the page is about before what stands beside it, a longer horizon after the dates near by, and of one measure those with the shortest targets first. The rest as they came. */
-export function nearestFirst<T extends { main: boolean; far: boolean; measure: string; every: Every }>(all: readonly T[]): T[] {
-  const measures = [...new Set(all.map(({ measure }) => measure))], rank = ({ main, far, measure, every }: T) => [main ? 0 : 1, far ? 1 : 0, measures.indexOf(measure), LENGTH[every]]
+/** What the page is about before what stands beside it, a longer horizon after the dates near by, the newest edition first, and of one measure those with the shortest targets first. The rest as they came. */
+export function newestFirst<T extends { main: boolean; far: boolean; edition: string; measure: string; every: Every }>(all: readonly T[]): T[] {
+  const measures = [...new Set(all.map(({ measure }) => measure))], rank = ({ main, far, edition, measure, every }: T) => [main ? 0 : 1, far ? 1 : 0, -Number(edition.replace('-', '')), measures.indexOf(measure), LENGTH[every]]
   return [...all].sort((one, other) => { const [a, b] = [rank(one), rank(other)], at = a.findIndex((value, index) => value !== b[index]); return at < 0 ? 0 : a[at] - b[at] })
 }
 
@@ -186,10 +193,17 @@ export function newestOf({ editions, targets, longer }: Forecast): { edition: In
   return { edition, targets: targets.flatMap((target) => { const said = of(target.said); return said ? [{ target, said }] : [] }), longer: of(longer) }
 }
 
-/** The target just before those of the newest edition, when a figure followed it. An older one would look as if it were just before. */
-export function followedBefore(forecast: Forecast): Target | null {
-  const [first] = newestOf(forecast).targets, before = first && forecast.targets[forecast.targets.indexOf(first.target) - 1]
-  return before?.followed ? before : null
+/** What the newest edition says of the targets still to come; all of it when none is. */
+export function stillAhead(forecast: Forecast) {
+  const { targets } = newestOf(forecast), ahead = targets.filter(({ target }) => target.missing === 'not_ended')
+  return ahead.length ? ahead : targets
+}
+
+const orderOf = (period: string, every: Every) => (every === 'year' ? Number(period) : Number(period.slice(0, 4)) * (every === 'quarter' ? 4 : 12) + Number(period.slice(every === 'quarter' ? 6 : 5)))
+/** The target right before one, when a figure followed it. An older one would look as if it were right before. */
+export function followedBefore({ targets, every }: Pick<Forecast, 'targets' | 'every'>, period: InstrumentDate): Target | null {
+  const before = targets[targets.findIndex((one) => one.period === period) - 1]
+  return before?.followed && (every === 'day' || orderOf(period, every) - orderOf(before.period, every) === 1) ? before : null
 }
 
 /** The target a history opens on: the last with what followed, else the first still to end, else the last. */

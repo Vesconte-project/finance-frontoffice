@@ -177,6 +177,8 @@ export type ExpectedLine = {
   /** When it was published. */
   asOf: InstrumentDate
   points: readonly ExpectedPoint[]
+  /** The date of what happened that its first point comes right after, null when there is none: then nothing joins them. Without it a path starts where that line stood on the day it was published. */
+  after?: InstrumentDate | null
 }
 
 export type ExpectedData = {

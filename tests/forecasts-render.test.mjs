@@ -216,8 +216,23 @@ test('a survey of a rate is a choice beside the committee, and one asked by meet
   assert.match(text, /Expected rate path Policy rate, after each meeting, edition of Dec 2026 .*?by year Qa Exchange Office: survey of market expectations\. Qa Exchange Office, Survey of Rates, subject to its terms of use\./)
   assert.match(text, /Middle half of the answers/)
   assert.ok(!/Central range|Lowest to highest/.test(text))
-  assert.match(text, /Each one named the outcome they hold most likely\./)
+  assert.match(text, /Each one named the outcome they hold most likely\. Meetings held since are left out\./)
   assert.match(text, /Older meetings are left out\./)
+})
+
+test('the path of a bank leaves out the meetings that were held, and a mean is drawn with one decimal in every block', async () => {
+  const came = answer('central-bank:qa-asked').settled.data, [meetings] = came.forecasts
+  const first = async (forecasts) => tableOf(await bank('qa-asked', ready({ ...came, forecasts })), 'Policy rate, after each meeting: edition of Dec 2026').map((row) => row.Meeting)
+  opened = true
+  try {
+    const drawn = await first(came.forecasts)
+    assert.ok(drawn.includes('Jan 29, 2027') && !drawn.includes('Dec 10, 2026'), drawn.join())
+  } finally { opened = false }
+  const long = (said) => said.map((one) => ({ ...one, middle: 2.991, inner: { low: 2.881, high: 3.123 } }))
+  const mean = { ...meetings, drawnUnit: { ...meetings.unit, most: 1 }, targets: meetings.targets.map((one) => ({ ...one, said: long(one.said) })), longer: long(meetings.longer) }
+  const read = Object.entries(spoken(await bank('qa-asked', ready({ ...came, forecasts: [mean] })))).filter(([name]) => name.includes('Policy rate'))
+  assert.equal(read.length, 3)
+  for (const [name, text] of read) assert.ok(/3\.0%/.test(text) && !/2\.991|2\.881/.test(text), `${name}: ${text}`)
 })
 
 test('a forecast of one far year is no path of its own', async () => {
@@ -353,7 +368,10 @@ test('on a phone every year of a path has its name and its value, and fourteen e
   const editions = draw(Array.from({ length: 14 }, (_, index) => column(`e${index}`, { label: `Dec ${2010 + index}` })), {}, 260), places = [...editions.matchAll(/<g transform="translate\(([\d.]+) 0\)"/g)].map((match) => Number(match[1]))
   assert.deepEqual([places.length, marks(editions, 'middle'), marks(editions, 'value')], [14, 14, 0])
   assert.ok(places.every((place, index) => index === 0 || place - places[index - 1] >= 14))
-  assert.ok(editions.includes('>Dec 2010</text>') && editions.includes('>Dec 2023</text>'))
+  assert.ok(editions.includes('>2010</text>') && editions.includes('>2023</text>'))
+  // Of a path by meeting the first day, the last one and the longer run have their names.
+  const days = ['Jan 27, 2027', 'Mar 17, 2027', 'Apr 28, 2027', 'Jun 9, 2027', 'Jul 28, 2027'].map((key) => column(key)), byDay = draw([...days, column('longer', { label: 'Longer run', apart: true })], {}, 262)
+  for (const name of ['Jan 27', 'Jul 28', '2027', 'Longer', 'run']) assert.ok(byDay.includes(`>${name}</text>`), name)
 })
 
 test('a value keeps its sign unless every one has room without it', () => {
@@ -361,6 +379,35 @@ test('a value keeps its sign unless every one has room without it', () => {
   const steep = draw([4.0, 4.3, 4.4, 4.5, 4.5, 4.5, 4.4, 4.2].map((middle, index) => column(`e${index}`, { label: `Dec ${2010 + index}`, middle, inner: { low: middle - 0.5, high: middle + 0.4 }, outer: null })), {}, 260)
   const values = [...steep.matchAll(/RangeColumns\.value"[^>]*>([^<]+)</g)].map((match) => match[1])
   assert.deepEqual(values.filter((value) => !value.endsWith('%')), [])
+})
+
+test('a path is joined to what followed only right before it', () => {
+  const at = (date, value) => ({ date, value }), path = (after) => ({ key: `p${after}`, label: 'Newest edition', asOf: '2026-10', points: [at('2027', 4), at('2028', 5)], ...(after === undefined ? {} : { after }) })
+  const drawn = (after) => /ExpectedPath\.expected"[^>]*><path d="([^"]*)"/.exec(renderToStaticMarkup(React.createElement(ExpectedPath, { ariaLabel: 'Qa', unit: UNIT, data: { actual: { label: 'What followed', points: [at('2024', 2), at('2025', 3)] }, expected: [path(after)] } })))[1]
+  const points = (d) => d.match(/[ML]/g).length
+  assert.deepEqual([points(drawn(null)), points(drawn('2025')), points(drawn('2020')), points(drawn(undefined))], [2, 3, 2, 3])
+  // One figure alone makes no line, and has its dot.
+  const alone = (points) => renderToStaticMarkup(React.createElement(ExpectedPath, { ariaLabel: 'Qa', unit: UNIT, data: { actual: { label: 'What followed', points }, expected: [path(null)] } })).includes('data-only')
+  assert.deepEqual([alone([at('2025', 3)]), alone([at('2024', 2), at('2025', 3)])], [true, false])
+})
+
+test('a survey that begins two years after the last figure has no line to it, on the page too', async () => {
+  const came = answer('central-bank:qa-reserve').settled.data, [rate] = came.forecasts, before = await bank('qa-reserve', ready(came))
+  // The newest edition says nothing of this year.
+  const later = { ...rate, targets: rate.targets.map((one) => (one.period === '2026' ? { ...one, said: one.said.filter(({ edition }) => edition !== '2026-12') } : one)) }
+  const after = await bank('qa-reserve', ready({ ...came, forecasts: [later] })), points = (html) => /ExpectedPath\.expected"[^>]*><path d="([^"]*)"/.exec(html)[1].match(/[ML]/g).length
+  assert.deepEqual([points(before), points(after)], [5, 3])
+})
+
+test('a mean is written with one decimal in the drawing and whole in its table', () => {
+  const more = { drawnUnit: { ...UNIT, most: 1 } }
+  opened = true
+  try {
+    const html = draw([column('2025', { middle: null, inner: null, outer: null, met: 3.375 }), column('2026', { middle: 2.991, inner: null, outer: null })], more)
+    assert.deepEqual(written(html).map(([value]) => value), ['3.375%', '3.0%'])
+    assert.match(html, /aria-valuetext="[^"]*Median 3\.0%/)
+    assert.equal(tableOf(html, 'Qa')[1].Median, '2.991%')
+  } finally { opened = false }
 })
 
 test('paths with nothing that happened are read on their own dates', () => {

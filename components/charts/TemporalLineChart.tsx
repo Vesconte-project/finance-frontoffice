@@ -66,10 +66,9 @@ export function placeXLabels(
   renderedPoints: Array<{ date: string; x: number }>,
   plotLeft: number,
   plotWidth: number,
-  // Approximate half-width of a 12px label; it keeps every label inside the plot.
-  half: (label: string) => number = (label) => label.length * 3 + 2,
 ): PlacedXLabel[] {
-  const halfWidth = (label: string) => Math.min(plotWidth / 2, half(label))
+  // Approximate half-width of a 12px label; it keeps every label inside the plot.
+  const halfWidth = (label: string) => Math.min(plotWidth / 2, label.length * 3 + 2)
   const placed = ticks.flatMap(({ index, label }) => {
     const point = renderedPoints[index]
     if (!point) return []

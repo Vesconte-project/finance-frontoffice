@@ -99,6 +99,7 @@ test('a survey of the rate is chosen by who and by which dates, on a phone', asy
   const history = panel(page, 'Expected rate history')
   await expect(history.getByRole('combobox', { name: 'Meeting' })).toBeVisible()
   await expect(history).toContainText('Older meetings are left out.')
+  await expect(now).toContainText('Meetings held since are left out.')
   await now.getByRole('combobox', { name: 'Forecast' }).selectOption({ label: 'Committee, by year' })
   await expect(now).toContainText('Policy rate, end of the year, edition of Dec 2026')
   expect(await overflow(page)).toBeLessThanOrEqual(0)

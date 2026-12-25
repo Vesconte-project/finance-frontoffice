@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, nearestFirst, newestOf, olderEditions, olderTargets, openOn, openPath, pathsOf, targetDate, whoseAre } from '../lib/instruments/forecasts'
+import { areHeld, assumedTitle, assumedWords, choicesOf, followedBefore, followedWords, groupsOf, measureOf, newestFirst, newestOf, olderEditions, olderTargets, openOn, openPath, passedWords, pathsOf, stillAhead, targetDate, whoseAre } from '../lib/instruments/forecasts'
 import { readInstrumentForecasts } from '../lib/instruments/forecasts-reader'
 import { hasForecasts, instrumentForecasts } from '../lib/instruments/forecasts-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -77,9 +77,13 @@ test('the longer run stands beside the measure it is of, and of its own forecast
   const [rate, growth] = read(BANK).forecasts, [meetings, quarters, , ends] = read(ASKED).forecasts, now = newestOf(rate)
   assert.equal(read(BANK).forecasts.length, 2)
   assert.deepEqual([now.edition, now.targets.map(({ target }) => target.period), now.longer!.middle, newestOf(growth).longer!.middle], ['2026-12', ['2026', '2027', '2028', '2029'], 3, 1.8])
-  assert.deepEqual([followedBefore(rate)!.period, newestOf(read(PRICES).forecasts[0]).longer!.middle, followedBefore(read(PRICES).forecasts[0])], ['2025', 2, null])
+  assert.deepEqual([followedBefore(rate, '2026')!.period, newestOf(read(PRICES).forecasts[0]).longer!.middle, followedBefore(read(PRICES).forecasts[0], '2026')], ['2025', 2, null])
   // Where the year before has none, the one before that does not take its place.
-  assert.equal(followedBefore({ ...rate, targets: rate.targets.map((one) => (one.period === '2025' ? { ...one, followed: null, missing: 'not_complete' as const } : one)) }), null)
+  assert.equal(followedBefore({ ...rate, targets: rate.targets.map((one) => (one.period === '2025' ? { ...one, followed: null, missing: 'not_complete' as const } : one)) }, '2026'), null)
+  const without = (period: string) => ({ ...rate, targets: rate.targets.filter((one) => one.period !== period) })
+  assert.deepEqual([followedBefore(without('2025'), '2026'), followedBefore(rate, '2027'), followedBefore(rate, rate.targets[0].period)], [null, null, null])
+  const followed = { value: 3, says: 'level_at_end' as const, early: false }, of = (every: 'quarter' | 'month' | 'day', ...periods: string[]) => followedBefore({ every, targets: periods.map((period) => ({ period, said: [], followed, missing: null })) }, periods[1])?.period
+  assert.deepEqual([of('quarter', '2026-Q4', '2027-Q1'), of('quarter', '2026-Q3', '2027-Q1'), of('month', '2026-12', '2027-01'), of('month', '2026-11', '2027-01'), of('day', '2026-10-28', '2026-12-09')], ['2026-Q4', undefined, '2026-12', undefined, '2026-10-28'])
   // One survey has one longer run, whatever the rhythm of its other targets.
   assert.deepEqual([meetings, quarters, ends].map((one) => newestOf(one).longer!.middle), [3.1, 3.1, 3.1])
   assert.deepEqual(read(JOBS).forecasts[1].longer, [])
@@ -102,7 +106,7 @@ test('what followed is said with what it is, and where there is none, why', () =
   assert.equal(of(jobs, '2026', '2026-03-31'), '2026 had not ended on Mar 31, 2026.')
   assert.equal(of(jobs, '2013'), 'The published figures do not cover all of 2013.')
   assert.equal(of(prices, '2025'), 'We hold no figure of this measure to set beside it.')
-  assert.equal(of(meetings, '2025-06-18'), 'The published figures cannot be counted in this way.')
+  assert.equal(of(meetings, '2025-06-18'), 'The rate after each meeting is not set beside it yet.')
   assert.match(of(quarters, '2025-Q2'), /^What followed: \d\.\d+%, the rate at the end of Q2 2025\.$/)
   const words = followedWords({ ...jobs.targets[3], followed: { value: 2.4, says: 'change_of_averages', early: false }, missing: null }, jobs, null)
   assert.equal(words, 'What followed: 2.4%, our average of the months, against the year before.')
@@ -153,10 +157,24 @@ test('the surveys by their own codes: the mean of the answers, or the median wit
   assert.deepEqual([far.middle, now.targets.map(({ target }) => target.period), now.longer, far.targets.map(({ said }) => said.length)], ['Average', ['2030'], null, [4, 4, 4, 4, 4, 4, 4]])
 })
 
-test('the page has its own order: the nearest first, a longer horizon after it and what stands beside last', () => {
-  const one = (key: string, main: boolean, far: boolean, measure: string, every: 'year' | 'quarter' | 'month' | 'day') => ({ key, main, far, measure, every })
-  const all = [one('far core', false, true, 'core', 'year'), one('core', false, false, 'core', 'year'), one('far', true, true, 'rate', 'year'), one('years', true, false, 'rate', 'year'), one('other', true, false, 'price', 'month'), one('quarters', true, false, 'rate', 'quarter'), one('more years', true, false, 'rate', 'year'), one('meetings', true, false, 'rate', 'day')]
-  assert.deepEqual(nearestFirst(all).map(({ key }) => key), ['meetings', 'quarters', 'years', 'more years', 'other', 'far', 'core', 'far core'])
+test('of a path only what is still to come is drawn, and that the rest is left out is said', () => {
+  const [meetings] = read(ASKED).forecasts, [rate] = read(BANK).forecasts, said = newestOf(meetings).targets, ahead = stillAhead(meetings)
+  assert.ok(ahead.length < said.length && ahead.every(({ target }) => target.missing === 'not_ended'))
+  assert.deepEqual([passedWords(meetings), passedWords(rate), stillAhead(rate).length], ['Meetings held since are left out.', null, 4])
+  // One whose dates have all passed is drawn whole.
+  const past = { ...meetings, targets: meetings.targets.map((one) => ({ ...one, missing: 'not_counted' as const })) }
+  assert.deepEqual([stillAhead(past).length, passedWords(past)], [said.length, null])
+})
+
+test('the mean of the answers is drawn with one decimal, and every other figure as it was given', () => {
+  const [rate] = read(BANK).forecasts, [, , far] = read(JOBS).forecasts
+  assert.deepEqual([far.unit, far.drawnUnit, rate.drawnUnit], [{ kind: 'percent', decimals: 1, most: 3 }, { kind: 'percent', decimals: 1, most: 1 }, rate.unit])
+})
+
+test('the page has its own order: the newest edition first, a longer horizon after it and what stands beside last', () => {
+  const one = (key: string, main: boolean, far: boolean, measure: string, every: 'year' | 'quarter' | 'month' | 'day', edition = '2026-12') => ({ key, main, far, measure, every, edition })
+  const all = [one('far core', false, true, 'core', 'year'), one('core', false, false, 'core', 'year'), one('far', true, true, 'rate', 'year'), one('years', true, false, 'rate', 'year'), one('other', true, false, 'price', 'month'), one('quarters', true, false, 'rate', 'quarter'), one('more years', true, false, 'rate', 'year'), one('meetings', true, false, 'rate', 'day'), one('older meetings', true, false, 'rate', 'day', '2026-10'), one('last year', true, false, 'rate', 'day', '2025-12')]
+  assert.deepEqual(newestFirst(all).map(({ key }) => key), ['meetings', 'quarters', 'years', 'more years', 'other', 'older meetings', 'last year', 'far', 'core', 'far core'])
   assert.deepEqual(read(JOBS).forecasts.map(measureOf), ['Unemployment rate, average of the fourth quarter', 'Unemployment rate, average of the year', 'Unemployment rate in the longer term, average of the year', 'PCE inflation without food and energy, fourth quarter to fourth quarter'])
 })
 

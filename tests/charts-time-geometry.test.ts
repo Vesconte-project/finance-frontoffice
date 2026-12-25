@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
 
@@ -124,4 +124,22 @@ test('a value stands beside its mark, clear of lines, other marks and values, or
   assert.deepEqual(at([], [{ left: 70, right: 80, top: 0, bottom: 100 }]), [[18, 44]])
   assert.deepEqual(at([], [], { ...within, left: 40, right: 70 }), [])
   assert.equal(valuesBeside([mark, { ...mark, key: 'b' }], [], [], within).map(({ left }) => left).join(), '62,18')
+})
+
+test('two values never read as one', () => {
+  const within = { left: 0, right: 200, top: 0, bottom: 100 }, of = (key: string, x: number) => ({ key, x, y: 50, reach: 5, wide: 20 })
+  assert.deepEqual(valuesBeside([of('a', 50), of('b', 76)], [], [], within).map(({ left }) => left), [57, 83])
+  // Any nearer they would run together, so the second is left to the reading.
+  assert.deepEqual(valuesBeside([of('a', 50), of('b', 73)], [], [], within).map(({ key }) => key), ['a'])
+})
+
+test('the first name and the last are always there, and so is the last before one that stands apart', () => {
+  const names = Array.from({ length: 10 }, (_, index) => ({ key: index, x: 10 + index * 20, wide: 40 })), keys = (ends: number[], width = 200) => namesUnder(names, ends, 0, width).map(({ key }) => key)
+  assert.deepEqual(keys([9]), [0, 3, 6, 9])
+  // The last one goes before one nearer the first.
+  assert.deepEqual(namesUnder(names.slice(0, 9), [8], 0, 180).map(({ key }) => key), [0, 3, 8])
+  assert.deepEqual(keys([9, 8]).filter((key) => key > 7), [9])
+  assert.deepEqual(namesUnder(names.map((one) => ({ ...one, wide: 12 })), [9, 8], 0, 200).length, 10)
+  const placed = namesUnder(names, [9], 0, 200)
+  assert.deepEqual([placed[0].x, placed.at(-1)!.x], [20, 180])
 })
