@@ -185,7 +185,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: [panel('{name} in storage', 280, 220, 'How much is stored today, against the usual level for the time of year.')],
       chapters: [
         chapter('producers', 'Producing countries', 240, 130, 'The countries that produce the most, on a map and in a list.'),
-        chapter('balance', 'Supply and use', 220, 150, 'What the world produced and used each year, and what was left over.'),
+        chapter('balance', 'Supply and use', 220, 150, 'What the world produced and used each year, and how its stocks changed.'),
         [
           chapter('forecast', 'Demand forecasts', 240, 150, 'How forecasts for each year changed, and how close they came.'),
           chapter('coming', 'Future supply', 240, 130, 'New supply that is planned, by the year it starts.'),
@@ -209,7 +209,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
       lead: [panel('{name} and consumer prices', 240, 220, 'The price beside inflation, and how long one takes to follow the other.')],
       chapters: [
         [
-          chapter('net-exports', 'Net exports by country', 280, 150, 'Which countries sell more than they buy, as a part of their economy.'),
+          chapter('net-exports', 'Net exports by country', 280, 150, 'Which countries sell more than they buy, and what part of world trade that is.'),
           chapter('currencies', 'Linked currencies', 280, 170, 'The currencies that rise and fall with the price.'),
         ],
         chapter('inflation', 'Contribution to inflation', 190, 140, 'How much of each month’s inflation came from this price.'),

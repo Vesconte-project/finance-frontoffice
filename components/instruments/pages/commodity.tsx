@@ -4,10 +4,13 @@ import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { marketPage, type OtherTab } from '@/components/instruments/pages/market'
 import { CurrenciesBlock, DeliveriesChapter, FallsBlock, PeriodsBlock, QuartersBlock } from '@/components/instruments/pages/commodity-tabs'
 import { SellersBlock } from '@/components/instruments/pages/companies'
+import { BalanceBlock, NetExportsBlock, ProducersBlock, StocksBlock, SupplyCredit, TradeCredit } from '@/components/instruments/pages/commodity-supply'
 import { StudyChapter } from '@/components/instruments/pages/market-tabs'
 import { mapAnswer, ready, type Answer } from '@/lib/instruments/answer'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
+import { supplyOf } from '@/lib/instruments/commodity-supply-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
+import { inHand } from '@/lib/instruments/events-source'
 import { coinMoney, deliveries, findMarket, linkedCurrencies, marketStudy, OWN_MONEY, quartersBeside } from '@/lib/instruments/market-source'
 import { monthlyOf, periodsOf, pricesChoice, type ByMonth, type MarketLine, type StudyAnswer } from '@/lib/instruments/markets'
 import type { InstrumentContent, InstrumentSource } from '@/lib/instruments/page'
@@ -43,11 +46,26 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     const real: RealBlocks = shown ? { lead: { blocks: { '{name} sellers': () => <SellersBlock name={name} page={page} came={shown} /> } } } : {}
     return { real, foot: null }
   }
-  const economy: OtherTab = ({ name, page }) => {
-    const currencies = linkedCurrencies(id)
+  /** One answer decides the tab: without it every block says what it will show. */
+  const supplyDemand: OtherTab = async ({ name }) => {
+    const supply = await supplyOf(id)
+    if (!supply) return { real: {}, foot: null }
+    const at = { name, supply }, real: RealBlocks = {
+      lead: { blocks: { '{name} in storage': () => <StocksBlock {...at} /> } },
+      producers: { blocks: { 'Producing countries': () => <ProducersBlock {...at} /> } },
+      balance: { blocks: { 'Supply and use': () => <BalanceBlock {...at} /> } },
+    }
+    return { real, foot: <SupplyCredit supply={supply} /> }
+  }
+  const economy: OtherTab = async ({ name, page }) => {
+    // Asked for together, before either is waited for.
+    const currencies = byMonth ? linkedCurrencies(id) : null, trade = supplyOf(id).then((supply) => ({ supply })), here = await inHand(trade)
     return {
-      real: { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } },
-      foot: <SourceLines answers={[currencies]} />,
+      real: {
+        ...(here && !here.supply ? {} : { 'net-exports': { blocks: { 'Net exports by country': (waiting) => <NetExportsBlock name={name} trade={here ?? trade} waiting={waiting} /> } } }),
+        ...(currencies ? { currencies: { blocks: { 'Linked currencies': (waiting) => <CurrenciesBlock name={name} page={page} currencies={currencies} waiting={waiting} /> } } } : {}),
+      },
+      foot: <>{currencies ? <SourceLines answers={[currencies]} /> : null}<TradeCredit trade={here ?? trade} /></>,
     }
   }
   const page = marketPage('commodity', slug, found, {
@@ -73,7 +91,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         foot: <SourceLines answers={[answer, ...(ahead ? [ahead] : []), held, ...(months ? [months] : []), ...(quarters ? [quarters] : [])]} />,
       }
     },
-    others: byMonth ? { companies, economy } : { companies },
+    others: { 'supply-demand': supplyDemand, companies, economy },
   })
   return unread ? { ...page, awaited: { overview: [{ param: 'grade', label: 'Price', options: [{ value: '', label: 'Front contract' }] }] }, later: first.then((came) => ({ overview: came.state === 'ready' ? choicesOf(came.data.lines, currency) : [] })) } : page
 }

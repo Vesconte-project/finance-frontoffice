@@ -11,6 +11,7 @@ import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-fund
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentCommoditySupplyFixture } from '../e2e/fixtures/instrument-commodity-supply.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
 
 /* The pages of indexes, coins, commodities and company credit, drawn as the site draws them: which blocks are real, which wait, and what a choice changes. */
@@ -33,6 +34,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/dependence-source': { companiesOf: async (id) => { const came = await answers.companies(id); return came.settled ?? came } },
+  '@/lib/instruments/commodity-supply-source': { supplyOf: async (id) => answers.supply(id) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
@@ -64,7 +66,7 @@ const read = load('lib/instruments/market-reader.ts')
 const positions = load('lib/instruments/positions-reader.ts')
 const { readCoinBeside, readCommodityBeside } = load('lib/instruments/beside-reader.ts')
 const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
-const sent = (path, query = '') => structuredClone((instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
+const sent = (path, query = '') => structuredClone((instrumentCommoditySupplyFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -81,11 +83,13 @@ const studyOf = (id, kind, query, money = 'USD') => read.readMarketStudy(sent(`$
 const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
 /** The companies the stub has of an instrument: too few, or a backend that does not know the question, are none. */
 const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
+/** What the stub has of a commodity's supply: nothing for one that no answer knows. */
+const supply = (id) => { const came = instrumentCommoditySupplyFixture(`/v1/instruments/${id}/supply`); return came?.status === 200 ? load('lib/instruments/commodity-supply-reader.ts').readSupply(structuredClone(came.body), id) : null }
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
-    events, companies, positions: held,
+    events, companies, supply, positions: held,
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
     deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
@@ -665,4 +669,58 @@ test('the two funds of company credit say which companies they lend to, and wait
   assert.equal(waiting(before).length, waiting(html).length + 1)
   const missing = textOf((await draw('credit', 'qa-loans-new', { tab: 'companies' })).html)
   assert.match(missing, /Qa Riskier Company Bond ETF Riskier companies No public list Average years/)
+})
+
+test('the supply of a crop fills three blocks of its tab, with one crop year on each, and the rest wait', async () => {
+  const { html } = await draw('commodity', 'qa-maize', { tab: 'supply-demand' }), text = textOf(html)
+  assert.deepEqual(headings(html), ['Stocks at year end', 'Producing countries', 'Supply and use', 'Demand forecasts', 'Future supply'])
+  assert.match(html, /<h3>Change in stocks<\/h3>/)
+  assert.equal(waiting(html).length, 2)
+  assert.equal(text.match(/rop year 2026\/27, projection/g).length, 3)
+  assert.match(text, /World without China/)
+  assert.match(text, /Rest of the world/)
+  assert.match(html, /<a [^>]*href="\/countries\/china"/)
+  assert.doesNotMatch(html, /href="\/countries\/(united-states|vietnam)"/)
+  assert.doesNotMatch(text, /surplus|shortage|deficit|grown|\bwe\b|\?/i)
+  assert.equal(text.match(/Source: Qa Farm Office/g).length, 1)
+  assert.match(text, /World total: our calculation\. ?Shares, the rest of the world and stocks as % of use: our calculation\. Figures as read on Dec 27, 2026\./)
+  assert.match(html, /<a href="https:\/\/example\.test\/licence"[^>]*>Licence<\/a>/)
+})
+
+test('without supply, for whatever reason, the four blocks say what they will show', async () => {
+  const PLACES = ['Producing countries', 'Supply and use', 'Demand forecasts', 'Future supply']
+  for (const slug of ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks']) {
+    const { html } = await draw('commodity', slug, { tab: 'supply-demand' }), name = `Qa ${slug.slice(3)}`
+    assert.deepEqual(headings(html), [`${name} in storage`, ...PLACES], slug)
+    assert.deepEqual([waiting(html).length, /\d/.test(textOf(html)), html.includes('data-mixed')], [5, false, false], slug)
+    const { html: economy } = await draw('commodity', slug, { tab: 'economy' })
+    assert.match(textOf(economy), /Which countries sell more than they buy, and what part of world trade that is\./, slug)
+    assert.doesNotMatch(economy, /Farm Office/, slug)
+  }
+})
+
+test('who sells and who buys stand on the tab of the economy, in the unit of the crop and as a part of world trade', async () => {
+  const { html } = await draw('commodity', 'qa-berries', { tab: 'economy' }), text = textOf(html), block = textOf(html.slice(html.indexOf('data-research-chapter="net-exports"'), html.indexOf('data-research-chapter="currencies"')))
+  assert.match(block, /Million bags, crop year 2026\/27, projection/)
+  assert.match(block, /Imports more.*Exports more.*Brazil.*of world trade.*\+41\.0.*European Union.*\u221244\.0.*Rest of the world/)
+  assert.match(block, /Exports less imports\. World trade is all that the world exports\. Each is a bag of 60 kg\./)
+  assert.match(text, /Net exports by country · Source: Qa Farm Office.*Net exports, shares and the rest of the world: our calculation\./)
+  // One without a price by month has the block too, and nobody asks for its currencies.
+  const { html: bare } = await draw('commodity', 'qa-partial', { tab: 'economy', supply: () => supply('commodity:qa-berries'), currencies: () => assert.fail('nothing to compare by month') })
+  assert.match(textOf(bare), /Imports more/)
+})
+
+test('net exports on their way keep the room of a full list, and nothing in it is read', async () => {
+  const { html } = await draw('commodity', 'qa-maize', { tab: 'economy', supply: () => new Promise(() => {}) }), block = html.slice(html.indexOf('data-research-chapter="net-exports"'), html.indexOf('data-research-chapter="currencies"'))
+  assert.match(block, /<div class="InPlaceOf\.place" aria-hidden="true">/)
+  assert.match(block, /role="status" aria-label="Loading /)
+  const late = (await draw('commodity', 'qa-maize', { tab: 'supply-demand', supply: () => new Promise(() => {}) })).html
+  assert.match(late, /^<div class="Market\.awaited">/)
+})
+
+test('a world without countries says so in both places, and what adds up to more than the world says that its shares are not worked out', async () => {
+  const husks = textOf((await draw('commodity', 'qa-husks', { tab: 'supply-demand' })).html)
+  assert.match(husks, /Producing countries: No figures by country/)
+  assert.match(textOf((await draw('commodity', 'qa-husks', { tab: 'economy' })).html), /Net exports by country: No figures by country/)
+  assert.match(textOf((await draw('commodity', 'qa-chaff', { tab: 'supply-demand' })).html), /410\.0 million tonnes ?Not calculated/)
 })

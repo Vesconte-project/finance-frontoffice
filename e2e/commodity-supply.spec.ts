@@ -1,0 +1,132 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** What the world makes, uses, stores and trades of a commodity (e2e/fixtures/instrument-commodity-supply.mjs). */
+
+const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter="${id}"]`)
+const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
+const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
+const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
+/** Letters a fiftieth of their size further apart, because they are wider on some machines. */
+const wider = (page: Page) => page.addInitScript(() => {
+  const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
+  add()
+})
+/** The top of every chapter each time it changes, once the fonts are here. */
+const watched = (page: Page) => page.addInitScript(() => {
+  const kept = window as unknown as { tops: Record<string, number[]> }
+  kept.tops = {}
+  const look = () => {
+    if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
+      if (!node.offsetParent) continue
+      const top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[node.dataset.researchChapter!] ??= [])
+      if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
+    }
+    requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
+})
+
+for (const width of [1440, 1024, 768, 390, 320]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`no tab is wider than the screen, and no word leaves its row, ${width} wide, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(90_000)
+    const seen: string[] = []
+    page.on('pageerror', (error) => seen.push(error.message))
+    await wider(page)
+    await page.emulateMedia({ colorScheme })
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of CROPS.flatMap((slug) => [supplyTab(slug), economyTab(slug)])) {
+      expect((await page.goto(path))!.status(), path).toBe(200)
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
+      const out = await page.locator('[data-ranked-bars] li > * > span, dl dd, dl dt').evaluateAll((cells) => cells.filter((cell) => cell.getClientRects().length && !cell.querySelector('[data-missing-value]') && cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent))
+      expect(out, path).toEqual([])
+    }
+    expect(seen).toEqual([])
+  })
+}
+
+for (const width of [1440, 768, 390, 320]) {
+  test(`an answer that comes late moves no chapter, whatever it says, ${width} wide`, async ({ page }) => {
+    test.setTimeout(170_000)
+    await page.setViewportSize({ width, height: 900 })
+    await wider(page)
+    await watched(page)
+    const moved: Record<string, unknown> = {}
+    // Its supply late, and its currencies later still: with figures, without, and failing. What stands under the currencies keeps the place that their own room gives it (commodity-page.spec.ts).
+    for (const slug of ['qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late', 'qa-maize-later', 'qa-fibre-later', 'qa-weeds-later']) {
+      const path = economyTab(slug)
+      await page.goto(path, { waitUntil: 'commit' })
+      await expect(chapter(page, 'net-exports').locator('[aria-busy="true"]'), path).toBeVisible()
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
+      await page.waitForTimeout(300)
+      const tops = await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops), away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(slug.endsWith('-later') && ['inflation', 'rules'].includes(id)))
+      expect(Object.keys(tops), path).toEqual(expect.arrayContaining(['net-exports', 'currencies', 'inflation', 'rules']))
+      if (away.length) moved[path] = away
+    }
+    // The tab that one answer decides comes whole.
+    for (const slug of ['qa-maize-late', 'qa-weeds-later']) {
+      const path = supplyTab(slug)
+      await page.goto(path, { waitUntil: 'commit' })
+      await expect(chapter(page, 'balance'), path).toBeVisible({ timeout: 20_000 })
+      await page.waitForTimeout(300)
+      const tops = await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops), away = Object.entries(tops).filter(([, seen]) => seen.length > 1)
+      if (away.length) moved[path] = away
+    }
+    expect(moved).toEqual({})
+  })
+}
+
+test('the four blocks have the figures of one crop year, and the rest of both tabs waits', async ({ page }) => {
+  await page.goto(supplyTab('qa-maize'))
+  await expect(stocks(page)).toContainText('World20.3%usual 24.1%')
+  await expect(stocks(page)).toContainText('World without China10.9%')
+  await expect(page.locator('[data-being-built]')).toHaveCount(2)
+  for (const block of [stocks(page), chapter(page, 'producers'), chapter(page, 'balance')]) await expect(block).toContainText('rop year 2026/27, projection')
+  const list = chapter(page, 'producers').getByRole('list', { name: 'Countries that produce the most Qa maize' })
+  await expect(list.getByRole('listitem')).toHaveCount(8)
+  await expect(list.getByRole('listitem').last()).toContainText('Rest of the world')
+  await expect(list.getByRole('link', { name: /China/ })).toHaveAttribute('href', '/countries/china')
+  await expect(list.getByRole('link', { name: /US/ })).toHaveCount(0)
+  await expect(page.getByText('Source: Qa Farm Office')).toHaveCount(1)
+  await page.goto(economyTab('qa-maize'))
+  const trade = chapter(page, 'net-exports')
+  await expect(trade).toContainText('Million tonnes, crop year 2026/27, projection')
+  await expect(trade.getByRole('listitem')).toHaveCount(9)
+  await expect(trade.getByRole('listitem').first()).toContainText('US39.3% of world trade+81.0')
+  await expect(page.getByText('Source: Qa Farm Office')).toHaveCount(1)
+})
+
+test('a phone shows every row of both lists without a press', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [path, id, rows] of [[supplyTab('qa-maize'), 'producers', 8], [economyTab('qa-maize'), 'net-exports', 9]] as const) {
+    await page.goto(path)
+    const items = chapter(page, id).getByRole('listitem')
+    await expect(items).toHaveCount(rows)
+    for (const item of await items.all()) await expect(item).toBeVisible()
+  }
+})
+
+test('the charts are read by keyboard, and say which years are not over', async ({ page }) => {
+  await page.goto(supplyTab('qa-maize'))
+  const said = (name: string | RegExp) => page.getByRole('slider', { name })
+  await expect(said('Qa maize, stocks as a part of a year’s use')).toHaveAttribute('aria-valuetext', '2026/27, projection: World 20.3%, World without China 10.9%')
+  const lines = said('Qa maize produced and used by the world')
+  await expect(lines).toHaveAttribute('aria-valuetext', '2026/27, projection: Produced, 1,270.0; Used, 1,308.0')
+  await lines.focus()
+  await page.keyboard.press('Home')
+  await expect(lines).toHaveAttribute('aria-valuetext', /^2002\/03: Produced, /)
+  await expect(said('Qa maize, change in stocks')).toHaveAttribute('aria-valuetext', /^2026\/27, projection: Change in stocks \u2212/)
+  await expect(said('Qa maize output by country, on a map')).toHaveAttribute('aria-valuetext', 'US: Output 410.0 million tonnes')
+  // The last two years are an estimate and a projection: each line comes to both dashed.
+  await expect(chapter(page, 'balance').locator('path[data-dashed]')).toHaveCount(4)
+})
+
+test('without supply, whatever the reason, both tabs are as they were', async ({ page }) => {
+  for (const slug of WITHOUT) {
+    await page.goto(supplyTab(slug))
+    await expect(page.locator('[data-being-built]'), slug).toHaveCount(5)
+    await expect(page.getByText(/Farm Office|didn’t load/), slug).toHaveCount(0)
+    await page.goto(economyTab(slug))
+    await expect(chapter(page, 'net-exports').locator('[data-being-built]'), slug).toHaveCount(1)
+  }
+})
