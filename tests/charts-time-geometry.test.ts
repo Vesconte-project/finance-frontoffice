@@ -63,6 +63,13 @@ test('a term without a value is crossed by a dashed stretch, never at the ends',
   assert.deepEqual(curveStretches([null, a, b, null, c, null]).map((stretch) => [stretch.dashed, stretch.points.length]), [[false, 2], [true, 2], [false, 1]])
 })
 
+test('a line comes to an estimate dashed, and only a stretch without a value is said to be across one', () => {
+  const [a, b, c, d] = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2, open: true }, { x: 3, y: 3, open: true }], across = (points: Parameters<typeof curveStretches>[0]) => curveStretches(points).map((stretch) => [stretch.dashed, stretch.across ?? false, stretch.points.map(({ x }) => x)])
+  assert.deepEqual(across([a, b, c, d]), [[false, false, [0, 1]], [true, false, [1, 2]], [false, false, [2]], [true, false, [2, 3]], [false, false, [3]]])
+  assert.deepEqual(across([a, null, c]), [[false, false, [0]], [true, true, [0, 2]], [false, false, [2]]])
+  assert.deepEqual(across([c]), [[false, false, [2]]])
+})
+
 test('a stepped path holds its value until the next date', () => {
   assert.equal(pathOf([{ x: 0, y: 5 }, { x: 10, y: 8 }], true), 'M0.0 5.0H10.0V8.0')
   assert.equal(pathOf([{ x: 0, y: 5 }, { x: 10, y: 8 }]), 'M0.0 5.0L10.0 8.0')

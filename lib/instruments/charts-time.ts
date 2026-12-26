@@ -62,6 +62,8 @@ export type CurveTerm = {
   at: number
   /** Where its step ends, on the same scale, for a value that holds over a stretch. */
   to?: number
+  /** Its values are estimates or projections: the lines come to them dashed. */
+  open?: boolean
 }
 
 export type CurveLine = {
@@ -74,6 +76,8 @@ export type CurveLine = {
 }
 
 /** A past date of the first line, for the slider. */
+/** A line whose terms are themselves in time, as crop years are: it is of no one day. */
+export type UndatedLine = Omit<CurveLine, 'date'> & { date?: undefined }
 export type CurveSnapshot = Pick<CurveLine, 'date' | 'values'>
 
 /* ---------- FallsChart and OverlayChart ---------- */
