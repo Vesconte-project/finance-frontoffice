@@ -347,6 +347,8 @@ test('the change by period is as traded at once, whatever becomes of the price b
     const TWO = /As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation\./
     const said = await real('qa-oil', 'commodity:qa-oil', FAILED)
     assert.match(said, /Change after inflation didn.t load/)
+    // It speaks of figures: without them it is not said.
+    assert.doesNotMatch(said, TWO)
     assert.match(await real('qa-gold', 'commodity:qa-gold', ready(studyOf('commodity:qa-gold', 'commodity', 'line=monthly'))), /Being built How far the price moved over each period once inflation is taken out\./)
     const came = textOf((await draw('commodity', 'qa-oil')).html), after = between(came, 'Change by period', 'Price by delivery month')
     assert.match(after, /Qa light oil, average of the month, in US dollars, after Qa inflation, to Oct 2026\. 1 month without an index left out/)

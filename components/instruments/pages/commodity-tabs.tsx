@@ -39,10 +39,10 @@ function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; acro
   )
 }
 
-/** What the change after inflation is of, once it is here. */
-function RealMeta({ beside }: { beside: Promise<Answer<ByMonth | null>> }) {
+/** What is said beside or under the change after inflation, once it is here. */
+function OfReal({ beside, note }: { beside: Promise<Answer<ByMonth | null>>; note?: string }) {
   const came = use(beside), data = came.state === 'ready' ? came.data : null
-  return data?.real?.to ? afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without) : null
+  return !data?.real?.to ? null : note ?? afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without)
 }
 /** The daily price and the average of a month are two prices of one thing. */
 const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
@@ -57,8 +57,8 @@ export function PeriodsBlock({ name, page, first, periods, beside }: BlockAt & {
         const own = traded ? <Bars changes={traded.changes} across={across} /> : <MissingValue variant="label" subject={title} reason="No rate" />
         return (
           <SwitchPanel
-            metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><RealMeta beside={beside} /></Suspense> : undefined }}
-            notes={{ [TRADED]: traded && front ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined, [REAL]: front ? TWO_PRICES : undefined }}
+            metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><OfReal beside={beside} /></Suspense> : undefined }}
+            notes={{ [TRADED]: traded && front ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined, [REAL]: beside && front ? <Suspense><OfReal beside={beside} note={TWO_PRICES} /></Suspense> : undefined }}
             choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
             views={{
               [TRADED]: own,

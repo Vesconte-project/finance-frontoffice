@@ -242,7 +242,7 @@ test('figures that come after the band bring the choice with them, and those tha
   test.setTimeout(60_000)
   await page.goto('/commodities/qa-slow', { waitUntil: 'commit' })
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Qa slow ore')
-  await expect(chapter(page, 'study').locator('[aria-busy="true"]')).toBeVisible()
+  await expect(page.locator('main').getByRole('status', { name: /^Loading/ }).first()).toBeVisible()
   await expect(chapter(page, 'study').getByRole('slider', { name: 'Price', exact: true })).toBeVisible({ timeout: 15_000 })
   await expect(band(page).getByRole('button', { name: /Price/ })).toBeVisible()
   await page.goto('/commodities/qa-stuck', { waitUntil: 'commit' })
