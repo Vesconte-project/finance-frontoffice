@@ -11,22 +11,6 @@
   }
 }
 
-/* ---------- Companies from abroad ---------- */
-
-.dots {
-  display: none;
-}
-
-@container instrument-panel (width >= 44rem) {
-  .dots {
-    display: block;
-  }
-
-  .bars {
-    display: none;
-  }
-}
-
 /* A phone's agenda has no window to choose. */
 .wideOnly {
   display: none;

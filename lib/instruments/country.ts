@@ -122,24 +122,6 @@ export type CompanyList = {
   largest: number
 }
 
-/** A company based elsewhere, by what it sells in this country. */
-export type OutsideCompany = {
-  key: string
-  name: string
-  href?: string
-  sector: string
-  based: string
-  /** Of all its sales, in percent. */
-  share: number
-  /** Its sales here and its market value, in the reader's currency. */
-  money: number
-  value: number
-  /** Its value against the largest of them all, 0 to 1. */
-  size: number
-}
-/** Most sales here first. */
-export type OutsideEarners = { rows: readonly OutsideCompany[]; sectors: readonly string[] }
-
 /** `smaller`: the smallest sectors as one, two of them and up, for a map without room for their names. */
 export type MarketFrame = { date: InstrumentDate; groups: readonly TreemapGroup[]; smaller: readonly TreemapGroup[] }
 
