@@ -142,7 +142,10 @@ const fallsOf = (value: unknown, where: string, { since, to, below, gaps }: { si
   falls: each((item, at): Fall => {
     const raw = object(item, at), from = month(raw.from, `${at}.from`), low = month(raw.low, `${at}.low`), recovered = orNull(month)(raw.recovered, `${at}.recovered`), depth = number(raw.change, `${at}.change`), until = recovered === null ? maybe(month)(raw.until, `${at}.until`) ?? to : null
     if (depth >= 0 || from < since || low <= from || (recovered !== null && recovered <= low) || (until !== null && until < low)) refuse(at)
-    const path = below.filter(({ date }) => date >= from && (recovered === null || date <= recovered)).map(({ date, value }) => ({ step: monthsTo(from, date), value }))
+    const path = below.filter(({ date }) => date >= from && (recovered === null || date <= recovered)).map(({ date, value }, place, all) => ({
+      step: monthsTo(from, date), value,
+      ...(place > 0 && gaps?.some((gap) => gap.from > all[place - 1].date && gap.from <= date) ? { opens: true as const } : {}),
+    }))
     return {
       key: from, label: `Low in ${formatInstrumentDate(low)}`, depth, from, low, recovered, monthsDown: monthsTo(from, low), monthsBack: recovered === null ? null : monthsTo(low, recovered),
       ...(until ? { until } : {}), now: recovered === null ? below.at(-1)?.value ?? null : null, ...(path.length ? { path } : {}),
