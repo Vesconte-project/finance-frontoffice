@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { GET } from '../app/api/instruments/[id]/yield-gap/route'
 import { AnswerError } from '../lib/instruments/contract'
 import { countriesAsked, countriesHref, FIGURES, figureChoice, REAL_SETS, type FigureKey } from '../lib/instruments/countries'
 import { readCountriesPair, readCountriesTable, readCountryLatest, readCountryLinks, readCountrySectors, readCountryStudy, readYieldsByCountry } from '../lib/instruments/country-reader'
 import { countriesPair, countriesTable, countryLatest, countryLinks, countrySectors, countryStudy, findCountry, hasCountries, yieldsByCountry } from '../lib/instruments/country-source'
 import { formatInstrumentDate, formatInstrumentValue } from '../lib/instruments/format'
+import { readBondsRelated, readCountryGap } from '../lib/instruments/yield-gap-reader'
+import { bondsRelated, countryGap } from '../lib/instruments/yield-gap-source'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { gapAt, runsOf, timed } from '../lib/instruments/series'
 // The answers of the stub backend.
 const { countryPoints, instrumentCountriesFixture, instrumentCountriesRows } = require('../../e2e/fixtures/instrument-countries.mjs') as { countryPoints: (slug: string, line: string) => { date: string; value: number }[]; instrumentCountriesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentCountriesRows: () => Json[] } // eslint-disable-line @typescript-eslint/no-require-imports
 
 const { instrumentRatesFixture } = require('../../e2e/fixtures/instrument-rates.mjs') as { instrumentRatesFixture: (path: string, search?: URLSearchParams) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports
+const { gapPoints, instrumentYieldGapsFixture } = require('../../e2e/fixtures/instrument-yield-gaps.mjs') as { gapPoints: (id: string, against: string) => { date: string; value: number }[]; instrumentYieldGapsFixture: (path: string, search?: URLSearchParams) => Sent | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* Countries on a backend's answers: how they are read, which address has a page, what each failure becomes. */
 
@@ -61,6 +65,19 @@ test('each figure says its own period and how it is counted, when the answer doe
   // What the answer does not say is not said for it.
   const silent = sent(`${NORTH}/study`, 'line=government_debt'); delete silent.basis
   assert.equal(readCountryStudy(silent, NORTH)!.line, 'Share of output')
+})
+
+test('the lines of a chapter that the page does not have are passed over in silence, and a name that nobody knows is logged', () => {
+  const HOMES = ['house_price_index', 'house_price_index_real', 'new_home_loan_rate', 'home_loan_rate', 'new_home_loans', 'price_to_income'], keep = console.error, said: string[] = []
+  const readWith = (...more: string[]) => { const body = sent(`${NORTH}/study`); body.lines.push(...more.map((key) => ({ ...body.lines[0], key }))); return readCountryStudy(body, NORTH) }
+  console.error = (...words: unknown[]) => { said.push(words.join(' ')) }
+  try {
+    const plain = readWith()
+    assert.deepEqual(readWith(...HOMES), plain)
+    assert.deepEqual(said, [])
+    assert.deepEqual(readWith('qa_made_up'), plain)
+    assert.deepEqual(said, ['[country] A figure without words here is left out: qa_made_up'])
+  } finally { console.error = keep }
 })
 
 test('a way of counting that the page has no words for is never left unsaid: alone it is refused, in a list it is left out', () => {
@@ -407,4 +424,92 @@ test('a set or a pair that no country has is none, never an empty table', () => 
 
 test('an amount of people is written whole', () => {
   assert.equal(formatInstrumentValue(study(NORTH, 'population')!.value!.value!, { kind: 'count' }), last(countryPoints('qa-north', 'population')).value.toLocaleString('en-US'))
+})
+
+/* ---------- Two governments' yields ---------- */
+
+const COMPARED = 'line=ten_year_yield'
+const gapsSent = (path: string, query: string): Json => structuredClone(instrumentYieldGapsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))!.body)
+const gapSent = (against: string, own = NORTH) => gapsSent(`${own}/study`, `${COMPARED}&against=${against}`), relatedSent = (id = NORTH) => gapsSent(`${id}/related`, COMPARED)
+
+test('a gap is the first country less the other, month by month, and a month that one lacks breaks it', () => {
+  const HOLED = 'country:qa-place-3', { own, against, missing, gap } = readCountryGap(gapSent(HOLED), NORTH, HOLED)!, points = gapPoints(NORTH, HOLED)
+  assert.deepEqual([own, against, missing], ['Qa North', 'Qa Place 3', null])
+  assert.deepEqual(gap!.series.points, points.map(({ date, value }) => ({ date: date.slice(0, 7), value })))
+  const [month] = points.slice(-1), of = (id: string) => countryPoints(id, 'ten_year_yield').find(({ date }) => date === month.date)!.value
+  assert.ok(Math.abs(month.value - (of('qa-north') - of('qa-place-3'))) < 1e-4, 'this one less the other')
+  assert.deepEqual(gap!.gaps, [{ from: '2015-01', to: '2015-03', reason: 'Not published' }])
+  assert.equal(runsOf(timed(gap!.series.points, -Infinity), gap!.gaps).length, 2, 'the line stops there')
+  assert.deepEqual(gap!.ranges.map(({ key, changes }) => [key, changes.length]), [['1Y', 0], ['5Y', 0], ['10Y', 0], ['All', 0]])
+})
+
+test('a range starts where the gap does, and one from before it is left out', () => {
+  const body = gapSent('country:iceland')
+  body.measures[0].points = body.measures[0].points.filter(({ date }: { date: string }) => date >= '2018-03-01')
+  const { gap } = readCountryGap(body, NORTH, 'country:iceland')!
+  assert.deepEqual(gap!.ranges.map(({ key, from }) => [key, from]), [['1Y', '2025-10'], ['5Y', '2021-10'], ['All', '2018-03']], 'counted back from the last month both have, October, and not from this country’s November')
+})
+
+test('without a gap the answer says why, and one that is not of these two is refused', () => {
+  const FEW = 'country:qa-place-7', few = readCountryGap(gapSent(FEW), NORTH, FEW)!
+  assert.deepEqual([few.missing, few.gap], ['few_in_common', null])
+  const none = gapSent(FEW); none.against.missing = null
+  assert.throws(() => readCountryGap(none, NORTH, FEW), AnswerError, 'neither a gap nor a reason')
+  assert.throws(() => readCountryGap(gapSent(FEW), NORTH, 'country:iceland'), AnswerError)
+  for (const change of [(body: Json) => { body.measures[0].against = 'country:hungary' }, (body: Json) => { body.measures[0].unit.kind = 'percent' }, (body: Json) => { body.line = 'inflation' }, (body: Json) => { body.every = 'quarter' }]) {
+    const body = gapSent('country:iceland'); change(body)
+    assert.throws(() => readCountryGap(body, NORTH, 'country:iceland'), AnswerError)
+  }
+  // A backend from before the question answers with the country alone.
+  assert.equal(readCountryGap(sent(`${NORTH}/study`, COMPARED), NORTH, FEW), null)
+})
+
+test('the related bonds are countries by part of the world, each with its change in points and its broken line', () => {
+  const body = relatedSent(), { own, missing, connections, line, from, to } = readBondsRelated(body, NORTH)!
+  assert.deepEqual([own, missing, from, to, connections.length], ['Qa North', null, '2021-10', '2026-10', body.peers.length])
+  assert.deepEqual(line, body.own.line.values)
+  const [first] = connections, [raw] = body.peers
+  assert.deepEqual(first, { key: raw.instrument.id, kind: 'country', name: raw.instrument.name, short: raw.instrument.name, href: `/countries/${raw.instrument.id.split(':')[1]}`, group: 'Other countries', tie: raw.tie, basis: '60 months', mini: raw.line.values, change: { value: raw.change.value, unit: 'points', decimals: 2, period: 'in 12 months', tone: 'neutral' } })
+  assert.equal(connections.find(({ key }) => key === 'country:iceland')!.group, 'Europe')
+  const late = connections.find(({ key }) => key === 'country:qa-place-7')!
+  assert.deepEqual([late.change, late.mini, late.basis], [undefined, undefined, '58 months'])
+  body.peers[1].line.values[4] = null
+  assert.equal(readBondsRelated(body, NORTH)!.connections[1].mini![4], null)
+  const few = readBondsRelated(relatedSent('country:qa-place-8'), 'country:qa-place-8')!
+  assert.deepEqual([few.missing, few.connections], ['few_countries', []])
+  // The answer about its stock market, from a backend that knows no other.
+  assert.equal(readBondsRelated(sent(`${NORTH}/related`), NORTH), null)
+})
+
+test('bonds are compared through the one country they are of, and a backend without the question is no failure', async () => {
+  const answered = (path: string, query: URLSearchParams) => { const at = decodeURIComponent(path), found = instrumentYieldGapsFixture(at, query) ?? instrumentRatesFixture(at, query); return found ? Response.json(found.body, { status: found.status, headers: found.headers }) : null }
+  backend(answered)
+  const land = await bondsRelated('yields:qa-land'), shared = await bondsRelated('yields:qa-coast')
+  assert.ok(land.state === 'ready' && land.data!.connections.length > 5)
+  assert.deepEqual(shared, { state: 'ready', data: null })
+  assert.equal(asked.filter((path) => path.includes('/related')).length, 1, 'nothing is asked for a curve that several share')
+  assert.equal((await countryGap(NORTH, 'country:iceland'))!.gap!.series.points.length, gapPoints(NORTH, 'country:iceland').length)
+  assert.ok(decodeURIComponent(asked.at(-1)!).endsWith(`/v1/instruments/${NORTH}/study?line=ten_year_yield&against=country:iceland`))
+  backend((path, query) => (path.includes('/related') ? new Response('{}', { status: 422 }) : answered(path, query)))
+  assert.deepEqual(await bondsRelated('yields:qa-land'), { state: 'ready', data: null })
+  backend((path, query) => (path.includes('/related') ? new Response('{}', { status: 500 }) : answered(path, query)))
+  assert.equal((await bondsRelated('yields:qa-land')).state, 'failed')
+})
+
+test('the site’s own address for a gap takes two countries, and says what went wrong', async () => {
+  const get = (id: string, against: string) => GET(new Request(`https://x.test/api/instruments/${id}/yield-gap?against=${against}`), { params: Promise.resolve({ id }) })
+  backend((path, query) => { const found = instrumentYieldGapsFixture(decodeURIComponent(path), query); return found ? Response.json(found.body, { status: found.status, headers: found.headers }) : null })
+  const keep = console.error; console.error = () => {}
+  try {
+    const came = await get(NORTH, 'country:iceland')
+    assert.deepEqual([came.status, came.headers.get('cache-control'), (await came.json()).against], [200, 'private, no-store', 'Qa Iceland'])
+    const before = asked.length
+    for (const [id, against] of [[NORTH, NORTH], ['yields:qa-land', 'country:iceland'], [NORTH, 'country:../x'], [NORTH, '']]) assert.equal((await get(id, against)).status, 400, `${id} ${against}`)
+    assert.equal(asked.length, before, 'nothing is asked')
+    const limit = await get(NORTH, 'country:romania')
+    assert.deepEqual([limit.status, limit.headers.get('retry-after')], [429, '240'])
+    assert.deepEqual([(await get(NORTH, 'country:qa-place-4')).status, (await get(NORTH, 'country:nowhere')).status], [503, 404])
+    backend()
+    assert.equal((await get(NORTH, 'country:iceland')).status, 502, 'a backend without the question')
+  } finally { console.error = keep }
 })

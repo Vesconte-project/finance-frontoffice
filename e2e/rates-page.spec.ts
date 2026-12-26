@@ -17,7 +17,7 @@ function troubles(page: Page) {
 const land = (line: string, date: string) => `${yieldOn('yields:qa-land', line, date)!.toFixed(2)}%`
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/yields/qa-land', 2], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 4], ['/yields/qa-older', 4], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4], ['/central-banks/qa-calm', 3]] as const
+const PAGES = [['/yields/qa-land', 0], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 4], ['/yields/qa-older', 4], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4], ['/central-banks/qa-calm', 3]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -68,6 +68,152 @@ test('the yields by country open short on a phone, with the page’s own marked,
   await expect(rows).toHaveCount(19)
   await rows.first().getByRole('link').click()
   await expect(page).toHaveURL(/\/countries\/qa-place-4$/)
+})
+
+const gapPlace = (page: Page) => chapter(page, 'countries').locator('[data-instrument-panel]').filter({ hasText: 'yield, points' }).filter({ visible: true })
+const against = (page: Page) => page.getByRole('combobox', { name: 'Country' })
+
+test('another country takes the place of the gap, in the address too, and only the chosen one is asked for', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (request) => { if (request.url().includes('/yield-gap')) asked.push(new URL(request.url()).searchParams.get('against')!) })
+  await page.goto('/yields/qa-land')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Gap to the euro area')
+  await against(page).selectOption('iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Iceland')
+  await expect(gapPlace(page)).toContainText('Above zero, the first country pays more.')
+  await expect(page).toHaveURL(/\?gap=iceland$/)
+  await against(page).selectOption('euro-area')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Gap to the euro area')
+  await expect(page).not.toHaveURL(/gap=/)
+  await against(page).selectOption('iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Iceland')
+  expect(asked).toEqual(['country:iceland'])
+  await page.goto('/yields/qa-land?gap=qa-place-1')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Place 1')
+  await expect(against(page)).toHaveValue('qa-place-1')
+})
+
+for (const width of [1440, 360]) test(`a gap that is late, cannot be drawn or fails moves nothing, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-land?gap=iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Iceland')
+  const height = await chapter(page, 'countries').evaluate((place) => place.getBoundingClientRect().height)
+  const stands = async (what: string) => expect(Math.abs(await chapter(page, 'countries').evaluate((place) => place.getBoundingClientRect().height) - height), what).toBeLessThanOrEqual(1)
+  await against(page).selectOption('qa-place-5')
+  await expect(chapter(page, 'countries').locator('[aria-busy="true"]')).toHaveCount(1)
+  await expect(gapPlace(page).getByRole('heading'), 'the one that is drawn keeps its name').toHaveText('Qa North minus Qa Iceland')
+  await stands('while it is read')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa North minus Qa Place 5')
+  await stands('late')
+  for (const [key, said] of [['qa-place-7', 'Too few shared months'], ['romania', 'in about 4 minutes'], ['qa-place-4', 'Qa North minus Qa Place 4 didn’t load']]) {
+    await against(page).selectOption(key)
+    await expect(gapPlace(page), key).toContainText(said)
+    await stands(key)
+    expect(await overflow(page), key).toBeLessThanOrEqual(0)
+  }
+  const again = page.waitForRequest((request) => request.url().includes('qa-place-4'))
+  await gapPlace(page).getByRole('button', { name: 'Try again' }).click()
+  await again
+  await expect(gapPlace(page)).toContainText('didn’t load')
+})
+
+test('the choice of a country keeps the focus of the keyboard, and what then stands is said', async ({ page }) => {
+  await page.goto('/yields/qa-land')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Gap to the euro area')
+  const said = chapter(page, 'countries').getByRole('status').filter({ hasText: /minus|Gap to/ })
+  await expect(said, 'nothing as the page opens').toHaveCount(0)
+  await against(page).focus()
+  for (const [key, title] of [['iceland', 'Qa North minus Qa Iceland'], ['euro-area', 'Gap to the euro area'], ['qa-place-7', 'Qa North minus Qa Place 7']]) {
+    await against(page).selectOption(key)
+    await expect(gapPlace(page).getByRole('heading')).toHaveText(title)
+    await expect(against(page), key).toBeFocused()
+    await expect(said).toContainText(title)
+  }
+  await expect(said).toContainText('Too few shared months')
+  await against(page).selectOption('qa-place-5')
+  await expect(chapter(page, 'countries').locator('[aria-busy="true"]')).toHaveCount(1)
+  await expect(chapter(page, 'countries').locator('[aria-busy="true"] select, [aria-busy="true"] [role="status"]')).toHaveCount(0)
+})
+
+test('a country held back by the limit is asked for again when it is chosen again', async ({ page }) => {
+  let asked = 0
+  page.on('request', (request) => { if (request.url().includes('romania')) asked += 1 })
+  await page.goto('/yields/qa-land')
+  for (const times of [1, 2]) {
+    await against(page).selectOption('romania')
+    await expect(gapPlace(page)).toContainText('in about 4 minutes')
+    await expect.poll(() => asked).toBe(times)
+    await against(page).selectOption('iceland')
+    await expect(gapPlace(page).getByRole('heading').first()).toHaveText('Qa North minus Qa Iceland')
+  }
+})
+
+for (const width of [1440, 360]) test(`the gap to the euro area is drawn before the countries come, and they move nothing, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-tardy', { waitUntil: 'commit' })
+  const place = chapter(page, 'countries'), tall = () => place.evaluate((all) => all.getBoundingClientRect().height)
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Gap to the euro area', { timeout: 4000 })
+  await expect(against(page)).toBeDisabled()
+  await expect(place.getByRole('list', { name: '10-year yield by country' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const height = await tall()
+  await expect(against(page)).toBeEnabled({ timeout: 10_000 })
+  expect(Math.abs(await tall() - height)).toBeLessThanOrEqual(1)
+  await against(page).selectOption('iceland')
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa Place 9 minus Qa Iceland')
+})
+
+for (const width of [320, 390, 560, 1024, 1440]) test(`each of 18 countries has its name on the wheel, and no name covers a ball or another, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-land')
+  const wheel = chapter(page, 'related').locator('[data-relationship-orbit]')
+  await wheel.scrollIntoViewIfNeeded()
+  await expect(wheel.locator('a[aria-label]').filter({ visible: true })).toHaveCount(18)
+  // Once everything has come in.
+  await expect.poll(() => wheel.evaluate((all) => {
+    const seen = (part: Element) => part.getClientRects().length > 0, box = (part: Element) => part.getBoundingClientRect()
+    const balls = [...all.querySelectorAll('[data-orbit-ball]')].filter(seen).map((ball) => ({ of: ball.getAttribute('data-orbit-ball'), box: box(ball) }))
+    const names = [...all.querySelectorAll('a[aria-label]')].filter(seen).map((ball) => { const name = ball.querySelector('span')!; return { of: name.textContent, box: box(name), shown: getComputedStyle(name).opacity === '1' } })
+    const centre = [...all.querySelectorAll('[data-orbit-centre]')].filter(seen).map((name) => ({ of: 'the centre', box: box(name), shown: true }))
+    // Every ball has taken its place.
+    if (all.getAnimations({ subtree: true }).some((one) => one.playState !== 'finished' && one.effect?.getComputedTiming().iterations === 1)) return ['still coming in']
+    // The ground of a name may reach its own ball, which is round, but its letters may not.
+    const touches = (name: DOMRect, ball: DOMRect) => Math.hypot(...([[name.left + 4, name.right - 4, ball.left + ball.width / 2], [name.top + 3, name.bottom - 3, ball.top + ball.height / 2]] as const).map(([low, high, middle]) => middle - Math.min(Math.max(middle, low), high))) < ball.width / 2
+    const covers = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+    return [
+      ...(balls.length === 18 ? [] : [`${balls.length} balls`]),
+      ...names.filter(({ shown }) => !shown).map(({ of }) => `${of} has no name`),
+      ...names.filter((name) => name.box.left < 0 || name.box.right > innerWidth).map(({ of }) => `${of} runs over the edge`),
+      ...[...names, ...centre].flatMap((name, index, every) => [
+        ...balls.filter((ball) => (ball.of === name.of ? touches : covers)(name.box, ball.box)).map((ball) => `${name.of} covers the ball of ${ball.of}`),
+        ...every.slice(index + 1).filter((other) => covers(name.box, other.box)).map((other) => `${name.of} covers ${other.of}`),
+      ]),
+    ]
+  })).toEqual([])
+  // The name of the centre stands where the drawing is large enough to keep it off the balls.
+  await expect(wheel.locator('[data-orbit-centre]').filter({ visible: true })).toHaveCount(width === 1440 ? 1 : 0)
+})
+
+test('the related bonds open the pages of countries, by pointer and by key', async ({ page }) => {
+  await page.goto('/yields/qa-land')
+  const rows = chapter(page, 'related').getByRole('listitem').filter({ hasText: 'pts' })
+  await expect(rows).toHaveCount(8)
+  await expect(chapter(page, 'related')).toContainText('How alike the yields moved from month to month, Oct 2021 to Oct 2026.')
+  await rows.first().getByRole('link').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/countries\/[a-z0-9-]+$/)
+})
+
+for (const width of [1440, 768, 360]) test(`a gap and related bonds that come late move nothing over them, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-slow', { waitUntil: 'commit' })
+  // The whole chapter, both of its blocks: how tall it is once its styles and fonts are here, and once all has come.
+  const tall = (waits: boolean) => page.evaluate((busy) => { const place = document.querySelector('[data-research-chapter="countries"]'); return document.fonts.status === 'loaded' && place && Boolean(place.querySelector('[data-instrument-panel][aria-busy="true"]')) === busy ? place.getBoundingClientRect().height : 0 }, waits).catch(() => 0)
+  let kept = 0
+  await expect.poll(async () => (kept = await tall(true)), { intervals: [50] }).toBeGreaterThan(300)
+  await expect(gapPlace(page).getByRole('heading')).toHaveText('Qa Place 2 minus Qa Hungary', { timeout: 15_000 })
+  expect(Math.abs(await tall(false) - kept)).toBeLessThanOrEqual(2)
+  await expect(chapter(page, 'related').getByRole('listitem').filter({ hasText: 'pts' })).toHaveCount(8, { timeout: 15_000 })
 })
 
 test('two dates of the curve live in the address, and a link opens on them', async ({ page }) => {

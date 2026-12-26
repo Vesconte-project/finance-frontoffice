@@ -11,6 +11,7 @@ import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
+import { gapPoints, instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
 import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
@@ -32,6 +33,7 @@ const STANDINS = {
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking') },
+  '@/lib/instruments/yield-gap-source': { bondsRelated: answer('near'), gapAnswer: answer('gap') },
   '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
   // The rate path has a test of its own (forecasts-render.test.mjs).
   '@/lib/instruments/forecasts-source': { instrumentForecasts: () => settled({ state: 'ready', data: null }) },
@@ -81,7 +83,7 @@ const VALUES = '/v1/instruments/values'
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
-    events, positions: held, ranking: ready(null),
+    events, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug === 'qa-older' ? [] : undefined)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -166,6 +168,93 @@ test('the bonds of a country have what every government pays, the highest first,
   // Bonds that several countries share are those of none, and a page that counts otherwise does not say that it counts twice.
   const shared = await curve('qa-coast', 'overview', '', { ranking: ranked(null) })
   assert.ok(!listIn(shared.html).includes('aria-current') && !textOf(shared.html).includes('twice a year, as markets'))
+})
+
+/* ---------- One government beside others ---------- */
+
+const GAPS = load('lib/instruments/yield-gap-reader.ts'), NORTH = 'country:qa-north'
+const comparedSent = (id, end, query = '') => structuredClone(instrumentYieldGapsFixture(`/v1/instruments/${id}/${end}`, new URLSearchParams(`line=ten_year_yield${query}`)).body)
+const near = (id = NORTH, change = () => {}) => { const body = comparedSent(id, 'related'); change(body); return ready(GAPS.readBondsRelated(body, id)) }
+const gapOf = (id, against) => ready(GAPS.readCountryGap(comparedSent(id, 'study', `&against=${against}`), id, against))
+const optionsIn = (html, label) => { const [, list] = new RegExp(`<span>${label}</span><select[^>]*>(.*?)</select>`).exec(html) ?? []; return list ? [...list.matchAll(/<option value="([^"]*)"( selected="")?>(.*?)<\/option>/g)].map(([, key, chosen, name]) => ({ key, name, chosen: Boolean(chosen) })) : null }
+
+test('the gap of the page’s own curve opens first, and every other country can take its place', async () => {
+  const { html } = await curve('qa-land', 'overview', '', { ranking: ranked(), near: near() }), options = optionsIn(html, 'Country')
+  assert.ok(headings(html).includes('Gap to the euro area'))
+  assert.match(textOf(html), /not the difference of the two as published\. Above zero, this page’s yield is the higher one\./)
+  assert.equal(options.length, 19, 'the euro area and the 18 others')
+  assert.deepEqual(options.slice(0, 3), [{ key: 'euro-area', name: 'Euro area', chosen: true }, { key: 'hungary', name: 'Qa Hungary', chosen: false }, { key: 'iceland', name: 'Qa Iceland', chosen: false }])
+  assert.ok(!options.some(({ key }) => key === 'qa-north'), 'never less itself')
+  assert.match(textOf(html), /10-year yield, points/)
+})
+
+test('the gap to the euro area waits for nothing but its own curve, with room for the countries', async () => {
+  const never = new Promise(() => {})
+  const { html } = await curve('qa-land', 'overview', '', { ranking: ranked(), near: never })
+  assert.ok(headings(html).includes('Gap to the euro area'))
+  assert.match(html, /<span>Country<\/span><select[^>]*disabled=""[^>]*><option value="euro-area" selected="">Euro area<\/option>/)
+})
+
+test('without a curve to compare with, the gap opens on a country and says what is taken from what', async () => {
+  const asked = []
+  const { html } = await curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2'), near: near('country:qa-place-2'), gap: (...ids) => { asked.push(ids); return gapOf(...ids) } }), text = textOf(html), [last] = gapPoints('country:qa-place-2', 'country:hungary').slice(-1)
+  assert.deepEqual(asked, [['country:qa-place-2', 'country:hungary']], 'one gap is asked for, and no other')
+  assert.ok(headings(html).includes('Qa Place 2 minus Qa Hungary'))
+  assert.match(text, /Average of each month, with interest counted once a year in both countries\. Above zero, the first country pays more\./)
+  assert.ok(text.includes(`${last.value < 0 ? '−' : ''}${Math.abs(last.value).toFixed(2)}`) && text.includes('Oct 2026'))
+  assert.deepEqual(optionsIn(html, 'Country').filter(({ chosen }) => chosen).map(({ key }) => key), ['hungary'])
+})
+
+test('the gap opens on Germany, or on the United States, where one of them is among the countries', async () => {
+  const asked = [], as = (names) => (body) => { for (const [from, to] of Object.entries(names)) for (const one of [...body.rows, ...body.instruments]) for (const key of ['instrument', 'id']) if (one[key] === from) one[key] = to }
+  const at = (own, names) => curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked(own, as(names)), near: near('country:qa-place-2'), gap: (...ids) => { asked.push(ids[1]); return FAILED } })
+  await at('country:qa-place-2', { 'country:qa-place-5': 'country:germany', 'country:qa-place-6': 'country:united-states' })
+  await at('country:germany', { 'country:qa-place-5': 'country:germany', 'country:qa-place-6': 'country:united-states' })
+  assert.deepEqual(asked, ['country:germany', 'country:united-states'])
+})
+
+test('a month without a gap is said under the line', async () => {
+  const { html } = await curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2'), near: near('country:qa-place-2'), gap: () => gapOf('country:qa-place-2', 'country:qa-place-3') })
+  assert.match(textOf(html), /Jan 2015 to Mar 2015: not published/)
+})
+
+test('a gap that cannot be drawn says why in its place, and the choice of another stays', async () => {
+  const at = (gap) => curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2'), near: near('country:qa-place-2'), gap: () => gap })
+  const few = await at(gapOf('country:qa-place-2', 'country:qa-place-7')), failed = await at(FAILED), limit = await at(LIMIT)
+  assert.match(textOf(few.html), /Too few shared months/)
+  assert.match(textOf(failed.html), /Qa Place 2 minus Qa Hungary didn.t load/)
+  assert.match(textOf(limit.html), /in about 4 minutes/)
+  for (const { html } of [few, failed, limit]) assert.equal(optionsIn(html, 'Country').length, 18)
+})
+
+test('the countries are offered only where the backend can answer, and a page of none waits', async () => {
+  const older = await curve('qa-land', 'overview', '', { ranking: ranked() }), shared = await curve('qa-coast', 'overview', '', { ranking: ranked(null) })
+  assert.equal(optionsIn(older.html, 'Country'), null)
+  assert.ok(headings(older.html).includes('Gap to the euro area'), 'the block of before')
+  assert.deepEqual(waiting(shared.html), ['Gap between countries', 'Events', '-', 'Closest'])
+  // Its country is known and the backend is one without the question.
+  assert.ok(waiting((await curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2') })).html).includes('Gap between countries'))
+  const failed = await curve('qa-coast', 'overview', '', { ranking: FAILED })
+  assert.match(textOf(failed.html), /Gap between countries didn.t load/)
+})
+
+test('the related bonds are countries alone, with how alike they moved said plainly', async () => {
+  const { html } = await curve('qa-land', 'overview', '', { ranking: ranked(), near: near() }), text = textOf(html), list = html.slice(html.indexOf('Closest')).split('</ul>')[0]
+  assert.deepEqual(waiting(html), [])
+  assert.match(text, /The nearer, the more it moves with|Moves with the Qa North 10-year/)
+  assert.match(text, /How alike the yields moved from month to month, Oct 2021 to Oct 2026\./)
+  assert.equal(list.split('<li').length - 1, 8)
+  assert.ok([...list.matchAll(/href="([^"]+)"/g)].every(([, href]) => href.startsWith('/countries/')))
+  assert.match(textOf(list), /Qa Place 1 \+0\.04 pts/)
+  assert.ok(!/correlat/i.test(text))
+  assert.match(text, /Related government bonds · Source: Qa Bank of Records/)
+})
+
+test('a list of too few countries says so, one that failed keeps its room, and one that nobody can ask for waits', async () => {
+  const few = await curve('qa-land', 'overview', '', { near: near('country:qa-place-8') }), failed = await curve('qa-land', 'overview', '', { near: FAILED })
+  assert.match(textOf(few.html), /Related government bonds Too few countries|Related government bonds: Too few countries/)
+  assert.match(textOf(failed.html), /Related government bonds didn.t load/)
+  assert.deepEqual(waiting((await curve('qa-land', 'overview')).html).slice(-2), ['-', 'Closest'])
 })
 
 test('on a phone the list opens on seven rows, wherever the page’s own country stands', async () => {

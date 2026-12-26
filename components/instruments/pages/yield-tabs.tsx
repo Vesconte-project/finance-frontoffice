@@ -7,7 +7,7 @@ import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MovedWith from '@/components/instruments/MovedWith'
 import { BreakEven, Implied, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
-import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap, YieldRanking } from '@/components/instruments/bonds/YieldBlocks'
+import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldRanking } from '@/components/instruments/bonds/YieldBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
 import type { CurveKind } from '@/lib/instruments/bonds'
@@ -56,14 +56,6 @@ export function CountriesBlock({ ranking, twice, waiting, ...at }: At & Waiting 
   const room = <YieldRanking date="2026-01" rows={ROOM} own={null} unit={{ kind: 'percent', decimals: 2 }} twice={twice} />
   const around = (inside: ReactNode) => <InPlaceOf place={room}>{inside}</InPlaceOf>
   return <Answered answer={ranking} ticker={at.name} {...at} name="10-year, by country" limit="instrument" around={around}>{(came) => (came ? <YieldRanking {...came} /> : around(waiting))}</Answered>
-}
-
-export function GapBlock({ study, line, waiting, ...at }: Study & Waiting) {
-  return (
-    <Answered answer={study} ticker={at.name} {...at} name="Gap between countries" limit="instrument" minHeight="28rem">
-      {({ gap }) => (gap ? <YieldGap key={line} title="Gap to the euro area" term={maturityName(line)} ariaLabel={`${maturityName(line)} yield less the euro area’s`} line={gap} gaps={gap.gaps} note={gap.note} /> : waiting)}
-    </Answered>
-  )
 }
 
 export function MonthActions({ study, ...at }: Omit<Study, 'line'>) {
