@@ -5,7 +5,7 @@ import { reachOf, spreadBubbles } from '../lib/instruments/bubbles'
 import { COMPANY_SETS } from '../lib/instruments/country'
 import { countriesView, countryFigures, COUNTRY_CURRENCIES } from '../lib/instruments/examples/countries'
 import {
-  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryMap, countryOverview, countryQuote, countryStudy, dollarYears, FREE_ROWS, marketFrame, outsideEarners, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
+  biggestDays, companyList, COUNTRY_CHOICES, countryCalendar, countryCompanies, countryIdentity, countryMap, countryOverview, countryQuote, countryStudy, dollarYears, FREE_ROWS, marketFrame, OWN_MARKETS, releaseMoves, returnDates, returnWindow, WINDOWS, windowStart,
   type CountryChoice, type CountrySlug,
 } from '../lib/instruments/examples/country'
 import { policyOn } from '../lib/instruments/examples/banks'
@@ -82,7 +82,7 @@ for (const slug of SLUGS) {
       assert.ok(list.rows.length <= FREE_ROWS && list.total >= list.rows.length)
       assert.ok(list.rows.every((row) => /^QA[A-Z0-9]+$/.test(row.key)))
     }
-    assert.ok(outsideEarners(slug, choice).rows.length > 5)
+    assert.ok(companyList(slug, choice, 'earns', 'All', 'value').rows.length > 5)
   })
 
   test(`${slug}: the days a release came out move the market more than an ordinary day`, () => {
@@ -171,10 +171,8 @@ for (const slug of SLUGS) {
     const now = countryCompanies(slug, own), then = countryCompanies(slug, past)
     assert.notEqual(now.earned[0].shares[0], then.earned[0].shares[0])
     assert.notDeepEqual(now.owners.rows[0].shares, then.owners.rows[0].shares)
-    const shares = (choice: CountryChoice) => Object.fromEntries(outsideEarners(slug, choice).rows.map((row) => [row.key, row.share]))
+    const shares = (choice: CountryChoice) => Object.fromEntries(companyList(slug, choice, 'earns', 'All', 'value').rows.map((row) => [row.key, row.salesHere]))
     assert.notDeepEqual(shares(own), shares(past))
-    const list = Object.fromEntries(companyList(slug, past, 'earns', 'All', 'value').rows.map((row) => [row.key, row.salesHere]))
-    assert.deepEqual(list, shares(past))
   })
 }
 

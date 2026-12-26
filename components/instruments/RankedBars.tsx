@@ -33,6 +33,9 @@ import styles from './RankedBars.module.css'
  * `flows` runs a list across two columns where the panel has the width, down the first and then
  * the second: a list whose length varies then never leaves a tall empty card.
  *
+ * `even` keeps every bar as thick as the others, for a list that stands alone and whose rows run to
+ * different heights: a longer note is then no thicker bar.
+ *
  * Usage: `<RankedBars ariaLabel="Largest holdings" unit={{ kind: 'percent' }} rows={rows} />`
  */
 export default function RankedBars({
@@ -47,6 +50,7 @@ export default function RankedBars({
   miniDomain,
   miniLabel,
   flows = false,
+  even = false,
   ends,
   bothEnds = false,
   wide,
@@ -64,6 +68,7 @@ export default function RankedBars({
   miniLabel?: string
   /** Two columns on a wide panel. */
   flows?: boolean
+  even?: boolean
   ends?: readonly [left: string, right: string]
   /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
   bothEnds?: boolean
@@ -79,7 +84,7 @@ export default function RankedBars({
   const minis = rows.some((row) => row.mini)
   const list = (
     <ShowAll late={late}>
-      <ol data-spreads={flows ? undefined : ''} className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%`, '--rows': rows.length } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
+      <ol data-spreads={flows || even ? undefined : ''} className={styles.list} aria-label={ariaLabel} style={{ '--zero': `${zero}%`, '--rows': rows.length } as CSSProperties} data-ranked-bars={signed ?? 'plain'} data-minis={minis ? 'true' : undefined} data-flows={flows ? 'true' : undefined} data-some-missing={rows.some((row) => row.value === null) ? 'true' : undefined}>
         {rows.map((row) => {
           const bar = row.rest ? null : row.value
           const body = (

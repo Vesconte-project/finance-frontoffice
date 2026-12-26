@@ -28,7 +28,7 @@ const countryPages = (slug: 'portugal' | 'japan', money: string) => {
   return {
     identity: country.countryIdentity(slug), overview: country.countryOverview(slug, choice), companies: country.countryCompanies(slug, choice), calendar: country.countryCalendar(slug, choice),
     market: country.marketFrame(slug, money, '2026-12-18', '1Y'), based: country.companyList(slug, choice, 'based', 'All', 'value'),
-    listed: country.companyList(slug, choice, 'listed', 'All', 'value'), earns: country.companyList(slug, choice, 'earns', 'All', 'value'), outside: country.outsideEarners(slug, choice),
+    listed: country.companyList(slug, choice, 'listed', 'All', 'value'), earns: country.companyList(slug, choice, 'earns', 'All', 'value'),
   }
 }
 const euro = currency.euroOverview('USD'), rates = currency.euroRates('USD'), oil = commodity.oilOverview('WTI')

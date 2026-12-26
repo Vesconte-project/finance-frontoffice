@@ -1,0 +1,69 @@
+/* A long name takes a second line before the other columns do. */
+.name {
+  max-width: 24rem;
+}
+
+.name a {
+  padding-block: 0.375rem;
+}
+
+/* What the share counts, under the company in every width. */
+.name small {
+  display: block;
+  margin: -0.5rem 0 0.625rem;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.amount {
+  display: inline-block;
+}
+
+.amount small {
+  display: block;
+  max-width: 13rem;
+  color: var(--text-small);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* Where the table has no columns the others go on beside the amount. */
+@container sort-table (width < 44rem) {
+  .name {
+    margin-bottom: 0.25rem;
+  }
+
+  .amount small {
+    display: inline;
+    margin-left: 0.375rem;
+  }
+}
+
+/* The share is what the list is about, so its bars have more room than a column's. */
+.list {
+  --bar: 18rem;
+  --bar-narrow: 12rem;
+  --figure: 3.25rem;
+  min-width: 0;
+}
+
+@media (max-width: 1199.98px) {
+  .list {
+    --bar: 9rem;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .list {
+    --bar-narrow: 5rem;
+  }
+}
+
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}

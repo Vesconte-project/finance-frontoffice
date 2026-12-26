@@ -1,3 +1,4 @@
+import WhatItDependsOn, { type DependsOn } from '@/components/stocks/WhatItDependsOn'
 import ResearchViewShell, { ResearchAdPlacement } from '@/components/stocks/ResearchViewShell'
 import BeingBuilt from '@/components/stocks/research/BeingBuilt'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
@@ -78,8 +79,8 @@ function Facts({ rows, investorPage = null }: { rows: TickerFinancialRow[]; inve
 /**
  * Business (formerly Profile): how the company works. The description and the
  * profile facts are what the backend reports today. The map of what it buys,
- * makes and sells, and what it depends on, wait on segment, cost and
- * concentration data (ENG-160, ENG-163) and are being built.
+ * makes and sells waits on segment and cost data (ENG-160, ENG-163) and is being
+ * built. What it depends on is what its annual report says (`WhatItDependsOn`).
  */
 function BusinessDescription({ data }: { data: StockResearchData }) {
   const source = data.fundamentals.aboutSource
@@ -98,7 +99,7 @@ function BusinessDescription({ data }: { data: StockResearchData }) {
   )
 }
 
-function CompanyBusiness({ data }: { data: StockResearchData }) {
+function CompanyBusiness({ data, dependsOn }: { data: StockResearchData; dependsOn?: DependsOn }) {
   const facts = [...listingFacts(data), ...data.profileFacts, ...data.identifiers]
   const investorPage = investorPageOf(data.ticker)
   return (
@@ -123,11 +124,16 @@ function CompanyBusiness({ data }: { data: StockResearchData }) {
           What the company buys, what it makes and who pays for it, business by business and region by region, is being added.
         </BeingBuilt>
       </ResearchChapter>
-      <ResearchChapter id="depends-on" label="What it depends on" band>
-        <BeingBuilt>
-          Its main suppliers, its exposure to energy and other inputs, and how concentrated its customers are, each with the number behind it, are being added.
-        </BeingBuilt>
-      </ResearchChapter>
+      <WhatItDependsOn
+        ticker={data.ticker}
+        name={data.name}
+        {...dependsOn}
+        waiting={(
+          <BeingBuilt>
+            Its main suppliers, its exposure to energy and other inputs, and how concentrated its customers are, each with the number behind it, are being added.
+          </BeingBuilt>
+        )}
+      />
     </>
   )
 }
@@ -192,11 +198,11 @@ function FundBusiness({ data }: { data: StockResearchData }) {
   )
 }
 
-export default function StockBusinessResearch({ data }: { data: StockResearchData }) {
+export default function StockBusinessResearch({ data, dependsOn }: { data: StockResearchData; /** What a company says it depends on. Not asked of a fund. */ dependsOn?: DependsOn }) {
   return (
     <ResearchViewShell data={data} title="Business" showHeader={false}>
       <div className={business.chapters} data-business="">
-        {data.kind === 'fund' ? <FundBusiness data={data} /> : <CompanyBusiness data={data} />}
+        {data.kind === 'fund' ? <FundBusiness data={data} /> : <CompanyBusiness data={data} dependsOn={dependsOn} />}
       </div>
       <ResearchAdPlacement />
     </ResearchViewShell>

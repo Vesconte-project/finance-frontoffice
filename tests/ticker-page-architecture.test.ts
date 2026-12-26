@@ -201,7 +201,7 @@ test('Phase 2 research views preserve local state and do not simulate statement 
   assert.match(tabs, /Suspense/)
   assert.doesNotMatch(shell, /Research breadcrumb|assetContext/)
   assert.match(business, /label="How the business works"/)
-  assert.match(business, /label="What it depends on"/)
+  assert.match(readRepoFile('components/stocks/WhatItDependsOn.tsx'), /label="What it depends on"/)
   assert.match(business, /label="What the fund holds"/)
   assert.match(fundamentals, /FundChapters/)
   assert.doesNotMatch(fundamentals, /Math\.random|mock|fake/i)
@@ -419,7 +419,7 @@ test('Business and Ownership & Capital follow the accepted ticker Spec (PRD-78, 
   assert.doesNotMatch(nav, /label: 'Profile'/)
 
   // Business: how the business works, then what it depends on.
-  assert.ok(business.indexOf('label="How the business works"') < business.indexOf('label="What it depends on"'))
+  assert.ok(business.indexOf('label="How the business works"') > 0 && business.indexOf('label="How the business works"') < business.indexOf('<WhatItDependsOn'))
 
   // Ownership chapters in the Spec's order, with the buybacks the cash-flow statements report.
   const chapters = ['id="who-owns"', 'id="insiders"', '<BuybacksChapter', '<PricePaysForChapter', '<PriceHistoryChapter'].map((token) => ownership.indexOf(token))

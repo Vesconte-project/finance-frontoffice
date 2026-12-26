@@ -25,6 +25,8 @@ type Props<T> = {
   /** What the reader's limit counts, for its words. */
   limit?: 'company' | 'instrument'
   minHeight?: string
+  /** Says what went wrong in one band, for a place that is not tall. */
+  compact?: boolean
   /** Draws nothing until its answer comes, for a block that may have nothing to say: a place that then goes away moves the page. */
   quiet?: boolean
   /** What stands around the block in every state: its chapter, its panel's heading. */
@@ -50,20 +52,21 @@ export default function Answered<T>(props: Props<T>) {
   )
 }
 
-function Came<T>({ answer, name, ticker, page, first, limit, minHeight, around = (inside) => inside, children }: Props<T>) {
+function Came<T>({ answer, name, ticker, page, first, limit, minHeight, compact, around = (inside) => inside, children }: Props<T>) {
   const came = 'state' in answer ? answer : use(answer)
   if (came.state === 'ready') return children(came.data)
   if (came.state === 'limit') return first && use(first).state === 'limit' ? null : around(
-    <InstrumentPanel state="notice" minHeight={minHeight}><MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} /></InstrumentPanel>,
+    <InstrumentPanel state="notice" minHeight={minHeight}><MarketLimit wait={came.wait} signedIn={came.signedIn} page={page} of={limit} compact={compact} /></InstrumentPanel>,
   )
   if (came.state === 'unkept') return first && use(first).state === 'unkept' ? null : around(
     <InstrumentPanel state="notice" minHeight={minHeight}>
-      <StatePrompt id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
+      <StatePrompt compact={compact} id="instrument.day.unkept" params={{ day: formatInstrumentDate(came.day) }} actions={(copy) => <Link prefetch={false} href={withViewParam(page, 'known', null)} className={buttonClass({ variant: 'primary', size: 'sm' })} data-analytics-id="instrument_block_today">{copy.primary}</Link>} />
     </InstrumentPanel>,
   )
   return around(
     <InstrumentPanel state="notice" minHeight={minHeight}>
       <StatePrompt
+        compact={compact}
         {...(came.state === 'refused' ? { id: 'company.prices.failed', params: { ticker } } : { id: 'company.failed', params: { ticker: name } })}
         actions={(copy) => <RetryButton feedback={false} variant="primary" size="sm" analyticsId="instrument_block_retry">{copy.primary}</RetryButton>}
       />

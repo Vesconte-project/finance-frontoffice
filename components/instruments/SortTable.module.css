@@ -86,16 +86,16 @@
   gap: 0.75rem;
 }
 
-/* The drawing stands before its figure, and both take one width in every row: bars start on one line. */
+/* The drawing stands before its figure, and both take one width in every row: bars start on one line. A list that is about its bars can give them more (`--bar`, `--bar-narrow`, `--figure`). */
 .value > :is([data-mini-line], [data-bar]) + span {
-  min-width: 4.25rem;
+  min-width: var(--figure, 4.25rem);
   text-align: right;
 }
 
 .value > [data-mini-line],
 .value > [data-bar] {
   flex: none;
-  width: 6rem;
+  width: var(--bar, 6rem);
 }
 
 .value > [data-mini-line] {
@@ -206,7 +206,7 @@
   }
 
   .table tbody td[data-lead='true'] .value > :is([data-mini-line], [data-bar]) {
-    width: 3.5rem;
+    width: var(--bar-narrow, 3.5rem);
   }
 
   .table tbody td[data-lead='true'] .label,
