@@ -7,7 +7,7 @@
  * - `country:qa-century`  seven, that lost money together, as the first answer was: in dollars, without returns, days and versions
  * - `country:iceland`     none
  * - `country:qa-harbor`   no country of the kind that has companies
- * - `country:vietnam`, `country:qa-place-1`, `country:qa-place-2`   5,700, three and none, two seconds late
+ * - `country:vietnam`, `country:qa-place-1`, `country:qa-place-2`, `country:qa-place-5`   5,700, three, none and ten, two seconds late: ten is the most that a phone's list opens on
  * - `country:qa-place-3`, `country:qa-place-4`   no such answer, and a failure, one second late
  * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, one second late
  * - `country:qa-bent`     not what the contract says
@@ -83,9 +83,9 @@ function answerOf(id, name, rows, query) {
   }
 }
 
-const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2' }
-const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [] }
-const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2'])
+const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Qa Century', nigeria: 'Qa Nigeria', iceland: 'Qa Iceland', vietnam: 'Qa Vietnam', 'qa-place-1': 'Qa Place 1', 'qa-place-2': 'Qa Place 2', 'qa-place-5': 'Qa Place 5' }
+const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP') }
+const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5'])
 
 /** `{ status, body, headers?, delayMs? }`, or null for another address. */
 export function instrumentMarketCompaniesFixture(path, query) {

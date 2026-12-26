@@ -1,6 +1,7 @@
 /*
  * While they are read, the blocks have the room they end with, and keep it: nothing under a late one moves. The heights
- * are those of the drawn blocks with every sector and 5,700 companies, by the width that changes what stands in them.
+ * are those of the tallest drawn blocks, by the width that changes what stands in them: every sector and 5,700 companies
+ * or, in the list, the most rows that it opens on without leaving any out, ten and from 768px seventeen.
  */
 .room {
   --notice: 12rem;
@@ -15,8 +16,13 @@
 }
 
 .mapRoom {
-  --room: calc(61rem + 83vw);
+  --room: calc(62rem + 83vw);
   --around: 9rem;
+}
+
+.marketRoom {
+  --room: 74.5rem;
+  --around: 11rem;
 }
 
 .readingsRoom {
@@ -38,24 +44,28 @@
 }
 
 .listRoom {
-  --room: 95.5rem;
+  --room: 107.5rem;
 }
 
 @media (min-width: 360px) {
   .listRoom {
-    --room: 90rem;
+    --room: 101rem;
   }
 }
 
 @media (min-width: 430px) {
+  .marketRoom {
+    --room: 72.5rem;
+  }
+
   .listRoom {
-    --room: 84rem;
+    --room: 94.5rem;
   }
 }
 
 @media (min-width: 480px) {
   .listRoom {
-    --room: 75rem;
+    --room: 83rem;
   }
 }
 
@@ -66,7 +76,7 @@
   }
 
   .listRoom {
-    --room: 71.5rem;
+    --room: 81rem;
   }
 }
 
@@ -78,28 +88,37 @@
 
 /* From here the list opens on more rows, on two lines each until the table has the width for its columns. */
 @media (min-width: 768px) {
+  .marketRoom {
+    --room: 84.5rem;
+    --around: 15rem;
+  }
+
   .mapRoom {
     --room: calc(45rem + 69vw);
   }
 
   .listRoom {
-    --room: 105.5rem;
+    --room: 110rem;
   }
 }
 
 @media (min-width: 840px) {
   .listRoom {
-    --room: 63.5rem;
+    --room: 66rem;
   }
 }
 
 @media (min-width: 900px) {
   .listRoom {
-    --room: 60.5rem;
+    --room: 63.5rem;
   }
 }
 
 @media (min-width: 960px) {
+  .marketRoom {
+    --room: 55.5rem;
+  }
+
   .mapRoom {
     --room: 56rem;
   }

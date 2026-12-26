@@ -6,8 +6,8 @@ const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter
 const list = (page: Page) => page.locator('[data-company-list]')
 const names = (page: Page) => list(page).getByRole('link').allTextContents()
 const TABS = ['', '/companies'] as const
-/** Many, three, none, and one that failed. At the reader's limit there is one message for the tab, and its other blocks go. */
-const LATE = ['vietnam', 'qa-place-1', 'qa-place-2', 'egypt']
+/** Many, three, none, ten, and one that failed. At the reader's limit there is one message for the tab, and its other blocks go. */
+const LATE = ['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5', 'egypt']
 
 for (const width of [1440, 768, 360]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`many, three, none and no answer fit, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -31,7 +31,7 @@ for (const width of [1440, 768, 360]) for (const colorScheme of ['light', 'dark'
   })
 }
 
-for (const width of [1440, 768, 320]) {
+for (const width of [1440, 768, 700, 320]) {
   test(`an answer that comes late moves nothing, whatever it says, ${width} wide`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })

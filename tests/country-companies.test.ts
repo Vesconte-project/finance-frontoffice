@@ -197,6 +197,12 @@ test('what was not read is never said to be missing of the company, and of all o
   const gone = (body: Json, reason: string) => { for (const row of body.list.rows) { row.change = null; row.nextResults = null; row.without.change = reason } return body }
   assert.equal(unreadWords(readAs(gone(sent('qa-north'), 'no_rate')).list), 'Returns need an exchange rate that is missing. The calendar has no next results.')
   assert.equal(unreadWords(readAs(gone(sent('qa-north'), 'unavailable')).list, 'change'), 'No returns are known.')
+  // One reason is said only where it is that of every row; where they differ, what is true of them all.
+  const mixed = (key: string, ...reasons: (string | undefined)[]) => { const body = sent('qa-north'); body.list.rows.forEach((row: Json, at: number) => { row[key] = null; delete row.without[key]; const why = reasons[at % reasons.length]; if (why) row.without[key] = why }); return unreadWords(readAs(body).list) }
+  assert.equal(mixed('change', 'no_rate', 'unavailable'), 'None of these companies has a return to show.')
+  assert.equal(mixed('change', 'not_read', 'no_rate'), 'None of these companies has a return to show.')
+  assert.equal(mixed('change', 'unavailable', 'checking'), 'No returns are known.')
+  assert.equal(mixed('nextResults', 'not_read', undefined), 'None of these companies has next results to show.')
   assert.equal(unreadWords(readCountryCompanies(sent('qa-century'), 'country:qa-century')!.list), null, 'an answer that never had them')
 })
 
@@ -207,14 +213,14 @@ test('the country of a company has its name, and the end of the scale of its mul
   assert.equal(usa()!.priceToProfit.high, null)
 })
 
-test('why there are too few is the true reason: few companies, no rate, or few with a value', () => {
+test('why there are too few is the true reason: few companies, no rate, or few with the figure', () => {
   assert.equal(whyFew({ of: 2, without: { no_rate: 1 } }, 3), 'Fewer than 5 companies')
   assert.equal(whyFew({ of: 0, without: { no_rate: 5300, unavailable: 400 } }, 5700), 'No exchange rate')
-  assert.equal(whyFew({ of: 3, without: { unavailable: 5697 } }, 5700), 'Too few with a value')
-  assert.equal(whyFew({ of: 1, without: { no_rate: 1, unavailable: 98 } }, 100), 'Too few with a value')
+  assert.equal(whyFew({ of: 3, without: { unavailable: 5697 } }, 5700), 'Too few with the figure')
+  assert.equal(whyFew({ of: 1, without: { no_rate: 1, unavailable: 98 } }, 100), 'Too few with the figure')
   assert.equal(whyFew({ of: 7, without: {} }, 7, 10), 'Fewer than 10 companies')
   assert.equal(whyFew({ of: 7, without: { no_rate: 20 } }, 27, 10), 'No exchange rate')
-  assert.equal(whyFew({ of: 7, without: { checking: 20 } }, 27, 10), 'Too few with a value')
+  assert.equal(whyFew({ of: 7, without: { checking: 20 } }, 27, 10), 'Too few with the figure')
   const came = readCountryCompanies(sent('qa-north', 'currency=CHF'), 'country:qa-north', 'CHF')!
   assert.deepEqual([came.value.of, came.value.without.no_rate, countryMap(came)], [0, 240, null])
   // Profits and dividends need no rate.

@@ -57,7 +57,7 @@ const TooFew = ({ of, came }: { of: string; came: CountryCompanies<MapRow> }) =>
 function Block<Row>({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place<Row> & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list'; around?: (inside: ReactNode) => ReactNode; children: (came: CountryCompanies<Row>) => ReactNode }) {
   const inRoom = (inside: ReactNode) => <div className={cn(styles.room, styles[`${room}Room`])} data-kept={!here || undefined}>{inside}</div>
   return (
-    <Answered answer={here ?? companies} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={(inside) => inRoom(around(inside))}>
+    <Answered answer={here ?? companies} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" compact={room === 'readings'} around={(inside) => inRoom(around(inside))}>
       {(came) => inRoom(came ? children(came) : waiting)}
     </Answered>
   )
