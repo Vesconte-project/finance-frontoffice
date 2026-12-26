@@ -36,16 +36,16 @@ function on({ points, draw, gaps = [] }: Line, date: InstrumentDate) {
   if (draw !== 'steps') return points.find((point) => point.date === date)?.value
   return gaps.some(({ from, to }) => from < date && date < to) ? undefined : points.filter((point) => point.date <= date).at(-1)?.value
 }
-/** The date is said where it is not the last one of both lines, which the chart writes. No decimal of a rate is lost. */
-const less = (codes: readonly string[], sent: number, date: InstrumentDate, lines: readonly Line[], { decimals, counted = '' }: { decimals?: number; counted?: string } = {}): RateView['gap'] => {
+/** The difference and the figures of both lines on its date, which are what the reader sees beside it. No decimal of a rate is lost. */
+function less(codes: readonly string[], sent: number, lines: readonly Line[], date: InstrumentDate, { decimals, counted = '' }: { decimals?: number; counted?: string } = {}): RateView['gap'] {
   const value = round(sent)
-  return { label: `${codes.map(oneOfMoney).join(' less ')}${counted}${lines.every(({ points }) => last(points).date === date) ? '' : `, ${formatInstrumentDate(date)}`}`, value, unit: { kind: 'points', decimals: decimals ?? decimalsOf(value) } }
+  return { label: `${codes.map(oneOfMoney).join(' less ')}${counted}`, value, unit: { kind: 'points', decimals: decimals ?? decimalsOf(value) }, on: Object.fromEntries(lines.map((line, at) => [KEYS[at], { date, value: on(line, date)! }])) }
 }
-/** The difference on the last date that both lines have. */
+/** The difference on the last date that both lines have. One written with fewer decimals than were sent is of the figures as written. */
 function gapOf(lines: readonly Line[], codes: readonly string[], decimals?: number): RateView['gap'] {
   const [own, other] = lines, date = own.draw === 'steps' ? lines.map(({ points }) => last(points).date).sort()[0] : own.points.filter((point) => on(other, point.date) !== undefined).at(-1)?.date
-  const [one, two] = date ? [on(own, date), on(other, date)] : []
-  return date === undefined || one === undefined || two === undefined ? undefined : less(codes, one - two, date, lines, { decimals })
+  const [one, two] = date ? [on(own, date), on(other, date)] : [], written = (value: number) => (decimals === undefined ? value : Number(value.toFixed(decimals)))
+  return date === undefined || one === undefined || two === undefined ? undefined : less(codes, written(one) - written(two), lines, date, { decimals })
 }
 
 const pairOf = (places: readonly Place[], lines: readonly Line[], unit: InstrumentUnit, gap: RateView['gap'], note: string | null): PairView => ({
@@ -60,8 +60,8 @@ function yieldsOf(places: readonly Place[], curve: YieldStudy | null): PairView 
   const lines = held.map(({ bonds, ten }): Line => ({ label: bonds!.of, points: ten!.points, gaps: ten!.gaps })), codes = places.map(({ code }) => code), [own, other] = held.map(({ bonds }) => bonds!), unit = held[0].ten!.unit
   if (own.counted !== null && own.counted === other.counted) return pairOf(places, lines, unit, gapOf(lines, codes), null)
   // It comes less the yield of the place it is against, and is read from the page's own currency.
-  const sent = curve?.gap && own.of !== other.of && [own.of, other.of].includes(curve.gap.against) ? last(curve.gap.series.points) : null
-  return pairOf(places, lines, unit, sent ? less(codes, curve!.gap!.against === own.of ? -sent.value : sent.value, sent.date, lines, { decimals: 2, counted: ', counted the same way' }) : undefined, 'The yields are as published, and the two do not count a year the same way.')
+  const sent = curve?.gap && own.of !== other.of && [own.of, other.of].includes(curve.gap.against) ? curve.gap.series.points.filter(({ date }) => lines.every((line) => on(line, date) !== undefined)).at(-1) : undefined
+  return pairOf(places, lines, unit, sent ? less(codes, curve!.gap!.against === own.of ? -sent.value : sent.value, lines, sent.date, { decimals: 2, counted: ', counted the same way' }) : undefined, 'The yields are as published, and the two do not count a year the same way.')
 }
 
 /** `curve` is the page of the bonds whose gap to the other place's is worked out. */
@@ -72,11 +72,13 @@ export function twoPlaces(own: Place, other: Place, curve: YieldStudy | null): T
   const yields = yieldsOf(places, curve), afterInflation = left.every((one) => one !== undefined)
     ? ((lines: readonly Line[]) => pairOf(places, lines, left[0]!.unit, gapOf(lines, codes, 1), 'The rate at the end of each month, less the rise in consumer prices over the 12 months before.'))(left.map((one, at) => ({ label: places[at].bank.full, points: one!.points, gaps: one!.gaps })))
     : null
-  const drawn = new Set(['Policy rate', ...(yields ? ['10-year yield'] : []), ...(yields?.gap ? ['Gap to the euro area'] : []), ...(afterInflation ? ['Less inflation'] : [])])
-  const kept = (names: readonly string[]) => names.filter((name) => drawn.has(name))
+  /** By the names the banks' pages have for them, the blocks of this one. */
+  const blocks: Readonly<Record<string, string | null>> = { 'Policy rate': 'Policy rates', '10-year yield': yields && 'Yields in both currencies', 'Gap to the euro area': yields?.gap ? 'Yields in both currencies' : null, 'Less inflation': afterInflation && 'Policy rate after inflation' }
+  const drawn = (names: readonly string[]) => [...new Set(names.flatMap((name) => blocks[name] ?? []))]
   return {
     policy: pairOf(places, rates, own.bank.view.unit, gapOf(rates, codes), places.flatMap(({ bank }) => bank.main ?? []).join(' ') || null),
     yields, afterInflation,
-    sources: [...own.bank.sources, ...other.bank.sources, ...(curve && yields?.gap ? curve.sources : [])].map(({ words, figures, ours }) => ({ words, figures: kept(figures), ours: kept(ours) })).filter(({ figures }) => figures.length),
+    // The yields are as published, and the page says of every gap at once whose it is.
+    sources: [...own.bank.sources, ...other.bank.sources, ...(curve && yields?.gap ? curve.sources : [])].map(({ words, figures, ours }) => ({ words, figures: drawn(figures), ours: drawn(ours.filter((name) => name !== 'Gap to the euro area')) })).filter(({ figures }) => figures.length),
   }
 }

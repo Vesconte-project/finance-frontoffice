@@ -251,7 +251,7 @@ export default function SeriesChart({
   })()
   const letters = useSharedLabels(scale ? Math.max(...scale.labels.map((label) => label.length)) : 0)
 
-  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date })
+  const head = headlineOf({ headline, series, range, unit, expectedFrom: expectedFrom?.date, on: gapToday?.on })
   // A line is named once: on its row in the head, or in the legend when it has none.
   const unnamed = series.length === 1
     ? (reference || band || area || shownSpans.length > 0 || expectedFrom ? [0] : [])

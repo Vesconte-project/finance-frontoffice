@@ -46,4 +46,4 @@ export type CurrencyRelated = {
 }
 
 /** The countries whose money it is. */
-export type CurrencyUsers = readonly { id: string; name: string; href: string }[]
+export type CurrencyUsers = readonly { name: string; href: string }[]

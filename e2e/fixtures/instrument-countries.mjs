@@ -204,10 +204,7 @@ function values(query) {
   return { instruments: lands.map((slug) => ({ id: `country:${slug}`, kind: 'country', name: COUNTRIES[slug].name })), every, dates, knownOn: null, missing: null, rows: [...rows, ...moves], sources: [...sourcesOf(figures.filter((figure) => rows.some((row) => row.figure === figure))), ...(moves.length ? quoted(figures.filter((figure) => Object.hasOwn(CHANGES, figure))) : [])] }
 }
 
-/** The countries that use one of the invented currencies (`instrument-currencies.mjs`), of which only the ties are read. The first of the mark's has none to a bank. */
-const USERS = { 'qa-coast': ['Qa Coast', []], 'qa-harbour': ['Qa Harbour', ['central-bank:qa-union']], 'qa-hills': ['Qa Hills', ['central-bank:qa-union']], 'qa-plains': ['Qa Plains', ['central-bank:qa-still']], 'qa-cape': ['Qa Cape', ['central-bank:qa-slow']], 'qa-port': ['Qa Port', ['central-bank:qa-late']] }
 const LINKED = {
-  ...Object.fromEntries([['qa-union', 'Qa Union Bank'], ['qa-still', 'Qa Still Bank'], ['qa-slow', 'Qa Slow Bank'], ['qa-late', 'Qa Late Bank']].map(([slug, name]) => [`central-bank:${slug}`, [name, 'central_bank_policy_rate', 'same_series', '1999-01-01']])),
   'central-bank:qa-reserve': ['Qa Reserve', 'central_bank_policy_rate', 'same_series', '2005-01-12'], 'currency:qa-crown': ['Qa crown', 'currency', 'same_currency', null], 'macro:qa-jobs': ['Qa Land jobs', 'unemployment_rate', 'same_place', null], 'yields:qa-land': ['Qa Land government bond yields', 'government_bond_yield', 'same_place', null],
 }
 function links(slug, land) {
@@ -242,7 +239,6 @@ export function instrumentCountriesFixture(path, query = new URLSearchParams()) 
   }
   const [, id = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|links|related)$/) ?? [], slug = decodeURIComponent(id).match(/^country:(.+)$/)?.[1]
   if (!slug) return null
-  if (USERS[slug] && end === 'links') return ok(links(slug, { name: USERS[slug][0], links: USERS[slug][1] }))
   if (FAILS[slug]) return end !== 'links' || slug === 'qa-limit' ? FAILS[slug]() : ok(links(slug, { name: FAILING[slug] }))
   if (slug === 'qa-partial' && (end !== 'study' || query.get('line') === 'market')) return DOWN()
   const land = COUNTRIES[slug] ?? NOTHING[slug]

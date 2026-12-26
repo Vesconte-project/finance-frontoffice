@@ -80,7 +80,7 @@ async function currency(slug, at = '', more = {}, tab = 'overview') {
     study: ({ money }) => ready(study(money)),
     changes: (own) => ready(read.readCurrencyChanges(sent(`/v1/instruments/values?kind=currency&currency=${own}&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25`))),
     related: ({ money }) => ready(read.readCurrencyRelated(sent(`/v1/instruments/${id}/related?currency=${money}`), id, { money, codes })),
-    users: () => ready(read.readCurrencyUsers(sent(`/v1/instruments/${id}/links`), id)), ...more,
+    users: () => ready(read.readCurrencyUsers(sent(`/v1/instruments/${id}/links?kind=country`), id)), ...more,
   })
   const own = study('USD')
   found = { id, name: own.name, study: own, code, codes: [...codes.values()] }
@@ -206,11 +206,14 @@ const RATES = ['Policy rates', 'Yields in both currencies', 'Policy rate after i
 test('the Rates tab has the rates of both places, each line named, and the gap of the page’s currency to the other', async () => {
   const { html, content } = await currency('qa-mark', '', {}, 'rates'), text = textOf(html), parts = RATES.map((title) => text.slice(text.indexOf(title)))
   assert.deepEqual([waiting(html), headings(html)], [[], RATES])
-  assert.match(parts[0], /^Policy rates −2\.125 pts euro less US dollar, Dec 21, 2026 Qa Union deposit rate 2\.25% Dec 22, 2026 Qa Reserve policy rate 4\.125% Dec 21, 2026/)
+  assert.match(parts[0], /^Policy rates −2\.125 pts euro less US dollar Qa Union deposit rate 2\.00% Qa Reserve policy rate 4\.125% Dec 21, 2026/)
   assert.match(parts[0], /Qa Union deposit rate, its main rate since Sep 18, 2024\./)
   assert.match(parts[1], /10-year government bonds [+−]\d\.\d+ pts euro less US dollar, counted the same way Coast governments rated QQ \d\.\d+% Qa Land Treasury \d\.\d+%/)
   assert.match(parts[2], /[+−]\d\.\d pts euro less US dollar Qa Union deposit rate −?\d\.\d% Qa Reserve policy rate −?\d\.\d%/)
-  assert.match(text, /our calculation: /)
+  const said = text.slice(text.lastIndexOf('Policy rates and'))
+  assert.match(said, /^Policy rates and Policy rate after inflation · Source: Qa Bank of Records, policy rates · our calculation: Policy rate after inflation/)
+  assert.match(said, /Yields in both currencies · Source: Qa Coast Statistics, curves \(QC\)\. .*The gaps are our calculation\. ?$/)
+  assert.doesNotMatch(said, /Less inflation|Gap to/)
   assert.deepEqual(content.choices.rates, content.choices.overview)
   assert.doesNotMatch(text, /_|undefined|null|NaN|central-bank:/)
 })
@@ -240,6 +243,10 @@ test('a limit is said once on the Rates tab, and a failure in each block', async
   const limit = textOf((await currency('qa-mark', '', { rates: LIMIT }, 'rates')).html), failed = textOf((await currency('qa-mark', '', { rates: FAILED }, 'rates')).html)
   assert.equal(limit.split('in about 4 minutes').length, 2)
   for (const title of RATES) assert.match(failed, new RegExp(`${title} didn.t load`))
+  // Late, each place is already on the page: one that said nothing would stand empty.
+  const { PolicyRatesBlock, YieldsBlock } = load('components/instruments/pages/currency-pair.tsx'), { createElement } = packages('react'), came = LIMIT
+  const late = (Block) => renderToStaticMarkup(createElement(Block, { name: 'Qa mark', page: '/', answer: { state: 'limit', wait: 'in about 4 minutes', signedIn: false }, here: null, first: came, waiting: null }))
+  for (const Block of [PolicyRatesBlock, YieldsBlock]) assert.match(textOf(late(Block)), /in about 4 minutes/)
 })
 
 test('a block that is late has its room from the start, and one that was here has its own height', async () => {

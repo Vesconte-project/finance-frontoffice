@@ -91,7 +91,6 @@ export function readCurrencyUsers(payload: unknown, id: string): CurrencyUsers {
     const link = object(item, where), one = object(link.instrument, `${where}.instrument`)
     oneOf('same_currency')(link.basis, `${where}.basis`)
     oneOf('country')(one.kind, `${where}.instrument.kind`)
-    const country = words(one.id, `${where}.instrument.id`)
-    return { id: country, name: words(one.name, `${where}.instrument.name`), href: instrumentHref('country', country.split(':')[1] ?? refuse('instrument')) }
+    return { name: words(one.name, `${where}.instrument.name`), href: instrumentHref('country', words(one.id, `${where}.instrument.id`).split(':')[1] ?? refuse('instrument')) }
   })(headOf(payload, id, 'currency').raw.links, 'links')
 }

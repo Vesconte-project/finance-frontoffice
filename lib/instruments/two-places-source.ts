@@ -1,50 +1,37 @@
 import 'server-only'
 import { cache } from 'react'
 import { ready, type Answer } from './answer'
-import { currencyUsers } from './currency-source'
+import type { CountryLinks } from './countries'
 import { listedOfKind } from './listed-funds'
 import type { YieldStudy } from './rates'
 import { bankIfAny, yieldStudy } from './rates-source'
 import { tiesOf } from './ties-source'
 import { twoPlaces, type Place, type TwoPlaces } from './two-places'
 
-/**
- * Finds the central bank of a currency by the ties the backend says, and reads the two that a page sets side by side. A
- * currency is tied to the countries that use it, and a country to its bank: some of those that share one have no tie to it.
- */
-type Tied = { bank: string; /** The page of the country's bonds, if it has one. */ yields: string | null }
+/** Reads the rates that a page sets side by side. A currency is tied to what is of its place: its central bank and the page of its bonds are both in one answer. */
+const ofKind = (links: CountryLinks['links'], kind: string) => links.flatMap(({ key }) => (key.startsWith(`${kind}:`) ? [key] : []))
+type Tied = { /** Null where the currency has no bank here, or more than one. */ bank: string | null; yields: readonly string[] }
+const tiedTo = async (currency: string): Promise<Answer<Tied>> => {
+  const ties = await tiesOf(currency)
+  if (ties.state !== 'ready') return ties
+  const [bank = null, ...others] = ofKind(ties.data.links, 'central-bank')
+  return ready({ bank: others.length ? null : bank, yields: ofKind(ties.data.links, 'yields') })
+}
 
-/** What a currency was found tied to does not change in a day: it stays in this server's memory for an hour, and one tied to no bank is asked again. */
-const FRESH_MS = 60 * 60_000
-const held = new Map<string, Tied & { at: number }>()
-/** For tests: a server that has just started. */
-export const forgetTies = () => held.clear()
-
-const tiedTo = cache(async (currency: string): Promise<Answer<Tied | null>> => {
-  const known = held.get(currency)
-  if (known && Date.now() - known.at < FRESH_MS) return ready(known)
-  const users = await currencyUsers(currency)
-  if (users.state !== 'ready') return users
-  let failed: Answer<never> | null = null
-  for (const { id } of users.data) {
-    const ties = await tiesOf(id)
-    if (ties.state === 'limit') return ties
-    if (ties.state !== 'ready') { failed ??= ties; continue }
-    const of = (kind: string) => ties.data.links.find(({ key }) => key.startsWith(`${kind}:`))?.key ?? null, bank = of('central-bank')
-    if (!bank) continue
-    const found = { bank, yields: of('yields') }
-    held.set(currency, { ...found, at: Date.now() })
-    return ready(found)
-  }
-  return failed ?? ready(null)
-})
-
-type Side = { place: Place; yields: string | null }
+type Side = { place: Place; bank: string; yields: readonly string[] }
 async function sideOf(id: string, code: string): Promise<Answer<Side | null>> {
   const tied = await tiedTo(id)
-  if (tied.state !== 'ready' || !tied.data) return tied as Answer<null>
-  const bank = await bankIfAny(tied.data.bank)
-  return bank.state === 'ready' ? ready(bank.data && { place: { code, bank: bank.data }, yields: tied.data.yields }) : bank
+  if (tied.state !== 'ready') return tied
+  const { bank: of, yields } = tied.data
+  if (!of) return ready(null)
+  const bank = await bankIfAny(of)
+  return bank.state === 'ready' ? ready(bank.data && { place: { code, bank: bank.data }, bank: of, yields }) : bank
+}
+/** The page of its bonds. Where its currency has several, the one of the bank's own place, or none. */
+async function bondsOf({ bank, yields }: Side): Promise<string | null> {
+  if (yields.length < 2) return yields[0] ?? null
+  const ties = await tiesOf(bank), own = ties.state === 'ready' ? ofKind(ties.data.links, 'yields').filter((one) => yields.includes(one)) : []
+  return own.length === 1 ? own[0] : null
 }
 
 /** The rates of two currencies, by their codes. Null where one of the two has no central bank here. */
@@ -61,13 +48,10 @@ export const ratesOfTwo = cache(async (own: string | null, other: string): Promi
   return ready(twoPlaces(sides[0].place, sides[1].place, await gapBetween(sides)))
 })
 
-/** Only two yields that do not count a year alike need their gap worked out: it is on the page of the bonds of one of the two. */
+/** Only two yields that do not count a year alike need their gap worked out: it is on the page of the other bonds, and only ever to the euro area's. */
 async function gapBetween(sides: readonly Side[]): Promise<YieldStudy | null> {
-  const [own, other] = sides.map(({ place }) => place.bank.bonds)
-  if (!own || !other || (own.counted !== null && own.counted === other.counted)) return null
-  for (const { yields } of sides) {
-    const curve = yields ? await yieldStudy(yields, null) : null
-    if (curve?.state === 'ready' && curve.data.gap) return curve.data
-  }
-  return null
+  const [own, other] = sides.map(({ place }) => place.bank.bonds), side = sides.find(({ place }) => place.code !== 'EUR')
+  if (!own || !other || !side || (own.counted !== null && own.counted === other.counted) || !sides.some(({ place }) => place.code === 'EUR')) return null
+  const bonds = await bondsOf(side), curve = bonds ? await yieldStudy(bonds, null) : null
+  return curve?.state === 'ready' && curve.data.gap ? curve.data : null
 }

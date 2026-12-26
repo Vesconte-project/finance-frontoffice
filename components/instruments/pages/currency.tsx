@@ -56,7 +56,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           pays: { measure: MEASURES.revenue, blocks: { 'Yields in both currencies': (waiting) => <YieldsBlock {...at} first={answer} waiting={waiting} /> } },
           'after-inflation': { measure: MEASURES.revenue, blocks: { 'Policy rate after inflation': (waiting) => <AfterInflationBlock {...at} first={answer} waiting={waiting} /> } },
         },
-        foot: <SourceLines answers={[answer]} />,
+        foot: <SourceLines answers={[answer]}>The gaps are our calculation.</SourceLines>,
       }
     },
   }

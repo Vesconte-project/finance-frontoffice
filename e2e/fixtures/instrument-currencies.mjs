@@ -133,15 +133,19 @@ function related(id, money) {
   return { ...head, own: { ...counted, ...year(id) }, peers: peers.sort((a, b) => Number(a.tie === null) - Number(b.tie === null) || Math.abs(b.tie) - Math.abs(a.tie)), pending: [], sources: credit({ [ECB]: { figures: ['change_1y'], ours: ['change_1y'] }, ...(own ? { [BIS]: { figures: ['change_1y'], ours: ['change_1y'] } } : {}) }) }
 }
 
-/** The countries that use each, whose ties lead to a bank (`instrument-countries.mjs`). No country is tied to the sen. */
-const PLACES = {
-  'currency:qa-mark': [['qa-coast', 'Qa Coast'], ['qa-harbour', 'Qa Harbour'], ['qa-hills', 'Qa Hills']], 'currency:qa-dollar': [['qa-isle', 'Qa Isle'], ['qa-north', 'Qa North']],
-  'currency:qa-plain': [['qa-plains', 'Qa Plains']], 'currency:qa-partial': [['qa-cape', 'Qa Cape']], 'currency:qa-peg': [['qa-port', 'Qa Port']],
+/** What shares the currency of each: the countries that use the mark, and the central bank and the bonds of the place. The sen has none. */
+const TIED = {
+  'currency:qa-mark': [['central-bank:qa-union', 'Qa Union Bank'], ['country:qa-coast', 'Qa Coast'], ['country:qa-harbour', 'Qa Harbour'], ['country:qa-hills', 'Qa Hills'], ['yields:qa-coast', 'Qa Coast government bond yields']],
+  'currency:qa-dollar': [['central-bank:qa-reserve', 'Qa Reserve'], ['yields:qa-land', 'Qa Land government bond yields']],
+  'currency:qa-plain': [['central-bank:qa-still', 'Qa Still Bank']], 'currency:qa-partial': [['central-bank:qa-slow', 'Qa Slow Bank']], 'currency:qa-peg': [['central-bank:qa-late', 'Qa Late Bank']],
 }
-const links = (id) => ({
-  instrument: { id, kind: 'currency', name: CURRENCIES[id].name }, counts: PLACES[id] ? { country: PLACES[id].length } : {},
-  links: (PLACES[id] ?? []).map(([slug, name]) => ({ instrument: { id: `country:${slug}`, kind: 'country', name }, relation: 'currency', basis: 'same_currency', date: null, source: null, currency: CURRENCIES[id].code })),
-})
+const links = (id, kind) => {
+  const tied = (TIED[id] ?? []).map(([one, name]) => ({ id: one, kind: one.split(':')[0], name })).filter((one) => !kind || one.kind === kind), kinds = tied.map((one) => one.kind)
+  return {
+    instrument: { id, kind: 'currency', name: CURRENCIES[id].name }, counts: Object.fromEntries(kinds.map((one) => [one, kinds.filter((other) => other === one).length])),
+    links: tied.map((instrument) => ({ instrument, relation: 'currency', basis: 'same_currency', date: null, source: null, currency: CURRENCIES[id].code })),
+  }
+}
 
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const LIMIT = () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } })
@@ -162,8 +166,7 @@ export function instrumentCurrenciesFixture(path, query = new URLSearchParams())
   const money = query.get('currency') ?? 'USD'
   if (path === '/v1/instruments/values') return query.get('kind') !== 'currency' ? null : money === 'CHF' ? { status: 500, body: { detail: 'fixture failure' } } : ok(values(query))
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|links)$/) ?? [], id = decodeURIComponent(name)
-  // Only the mark has its code in the registry; of the others the backend has the page and no tie.
-  if (end === 'links') return CURRENCIES[id] ? ok(links(id)) : FAILS[id] ? { status: 404, body: { detail: 'Not Found' } } : null
+  if (end === 'links') return CURRENCIES[id] ? ok(links(id, query.get('kind'))) : FAILS[id] ? { status: 404, body: { detail: 'Not Found' } } : null
   if (FAILS[id]) return FAILS[id](end, money)
   if (!CURRENCIES[id]) return null
   if (id === 'currency:qa-partial' && end === 'related') return { status: 500, body: { detail: 'fixture failure' } }
