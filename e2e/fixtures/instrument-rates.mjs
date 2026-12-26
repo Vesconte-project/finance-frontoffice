@@ -5,7 +5,8 @@
  * - `yields:qa-land`      every kind of figure: bonds that follow inflation, prices, a gap to another area, a maturity
  *                         that was not published for some years
  * - `yields:qa-coast`     yields alone, some of them below zero, beside a rate that was not always the main one
- * - `yields:qa-older`     the same land on a backend that does not know the interest on 1,000: it refuses a question that names it
+ * - `yields:qa-older`     the same land on a backend that knows neither the interest on 1,000 nor the implied rates: it refuses a question that names one
+ * - `yields:qa-gaps`      the same land without one maturity five years ago, and with a curve of ten years ago that implies no rates
  * - `yields:qa-partial`   its first chapter comes, and nothing of its curve
  * - `yields:qa-slow`      a curve that comes after the band
  * - `yields:qa-limit`     every read is over the reader's limit
@@ -37,6 +38,7 @@ const CURVES = {
   'yields:qa-coast': { name: 'Qa Coast government bond yields', lines: COAST, first: '2004-09-06', base: 1.4, linked: null, provider: 'qa_coast', attribution: 'Source: Qa Coast Statistics, curves (QC).', title: 'Par yield of coast governments rated QQ', counts: 'compounded continuously', money: 'EUR' },
 }
 CURVES['yields:qa-older'] = { ...CURVES['yields:qa-land'], name: 'Qa Older government bond yields' }
+CURVES['yields:qa-gaps'] = { ...CURVES['yields:qa-land'], name: 'Qa Gaps government bond yields', without: ['7y', '2021-12-22'], none: '2016-12-21' }
 CURVES['yields:qa-partial'] = { ...CURVES['yields:qa-land'], name: 'Qa Partial government bond yields' }
 /** The one address whose bonds stand beside shares (lib/instruments/shares-and-bonds.ts), with an invented name and figures. */
 CURVES['yields:united-states'] = { ...CURVES['yields:qa-land'], name: 'Qa States government bond yields' }
@@ -47,6 +49,7 @@ const titleOf = (id, line) => `${CURVES[id].title}, ${line}, ${CURVES[id].counts
 export function yieldOn(id, line, date) {
   const { base, first, lines } = CURVES[id], years = monthsOf(line) / 12, days = (at(date) - at(first)) / DAY
   if (date < first || date > LAST || !lines.includes(line) || !weekday(date)) return null
+  if (CURVES[id].without?.join() === [line, date].join()) return null
   // One maturity stopped being sold for some years.
   if (line === '20y' && date >= '1987-01-01' && date < '1993-10-01') return null
   const level = base + 2.1 * Math.sin(days / 1450) + 0.45 * Math.cos(days / 210) + 0.06 * Math.sin(days * 1.7)
@@ -168,7 +171,20 @@ export function interestOn(id, line, date) {
   const paid = yieldOn(id, line, date)
   return paid === null ? null : round((CURVES[id].counts.endsWith('continuously') ? 200 * (Math.exp(paid / 200) - 1) : paid) * 10, 4)
 }
+const IMPLIED = 'implied_1y'
+/** The maturities that end a stretch of the implied rates, to year 10. */
+const endsOf = (id) => CURVES[id].lines.filter((line) => line.endsWith('y') && monthsOf(line) <= 120)
+/** The first year of the stretch that a maturity ends. */
+export const fromYearOf = (id, line) => { const ends = endsOf(id), place = ends.indexOf(line); return place ? monthsOf(ends[place - 1]) / 12 + 1 : 1 }
+const whyNone = (id, date) => (endsOf(id).every((line) => yieldOn(id, line, date) === null) ? null : endsOf(id).some((line) => yieldOn(id, line, date) === null) ? 'maturity_missing' : CURVES[id].none === date ? 'no_such_rate' : null)
+/** The shape of the rate that a stretch implies, not the arithmetic: all of a day have one or none has. */
+export function impliedOn(id, line, date) {
+  if (yieldOn(id, line, date) === null || whyNone(id, date)) return null
+  const ends = endsOf(id), before = ends[ends.indexOf(line) - 1], years = monthsOf(line) / 12, held = before ? monthsOf(before) / 12 : 0
+  return round((yieldOn(id, line, date) * years - (before ? yieldOn(id, before, date) * held : 0)) / (years - held), 4)
+}
 function curveFigure(id, figure, line, date) {
+  if (figure === IMPLIED) return endsOf(id).includes(line) ? impliedOn(id, line, date) : null
   if (figure === 'yield') return yieldOn(id, line, date)
   const years = monthsOf(line) / 12, { linked } = CURVES[id]
   if (figure === 'real_yield') return realOn(id, line, date)
@@ -187,7 +203,8 @@ function valuesOf(query) {
   const row = (instrument, line, figure, read, end, extra = {}) => {
     const days = dates.map((date) => { const day = asked(date); return kind ? day : open(day > LAST ? LAST : day) }), values = days.map((day) => read(day))
     if (values.every((value) => value === null) && read(end) === null) return []
-    return [{ instrument, line, figure, unit: figure === INTEREST ? { kind: 'money', currency: CURVES[id].money } : figure.startsWith('rise_') ? POINTS : PERCENT, ...extra, values, days: every || days.every((day, index) => day === dates[index]) ? null : days.map((day, index) => (values[index] === null ? null : day)), newest: { date: end, value: read(end) } }]
+    const why = figure === IMPLIED ? days.map((day) => whyNone(id, day)) : []
+    return [{ instrument, line, figure, unit: figure === INTEREST ? { kind: 'money', currency: CURVES[id].money } : figure.startsWith('rise_') ? POINTS : PERCENT, ...extra, ...(figure === IMPLIED ? { fromYear: fromYearOf(id, line), ...(why.some(Boolean) ? { noValue: why } : {}) } : {}), values, days: every || days.every((day, index) => day === dates[index]) ? null : days.map((day, index) => (values[index] === null ? null : day)), newest: { date: end, value: read(end) } }]
   }
   const rows = kind
     ? banks.flatMap((key) => row(key, null, 'policy_rate', (date) => rateOn(BANKS[key], date), BANKS[key].last, { rate: RATE_OF(BANKS[key].rate, BANKS[key].mainFrom) }))
@@ -220,7 +237,8 @@ export function instrumentRatesFixture(path, query = new URLSearchParams()) {
     const id = query.get('instrument')
     if (id === 'yields:qa-limit') return LIMIT()
     if (id === 'yields:qa-partial') return { status: 500, body: { detail: 'fixture failure' } }
-    if (id === 'yields:qa-older' && query.get('figures')?.split(',').includes(INTEREST)) return { status: 422, body: { detail: `No figure '${INTEREST}' here.` } }
+    const unknown = id === 'yields:qa-older' && query.get('figures')?.split(',').find((figure) => [INTEREST, IMPLIED].includes(figure))
+    if (unknown) return { status: 422, body: { detail: `No figure '${unknown}' here.` } }
     if (id ? !CURVES[id] : query.get('kind') !== 'central-bank') return null
     return ok(valuesOf(query), id === 'yields:qa-slow' ? 1500 : 0)
   }

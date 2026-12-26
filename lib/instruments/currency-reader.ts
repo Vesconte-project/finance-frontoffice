@@ -1,15 +1,16 @@
 import 'server-only'
-import { each, headOf, maybe, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
-import type { CurrencyChanges, CurrencyRelated, CurrencyStudy, CurrencyUsers, NoFigure } from './currencies'
-import { formatInstrumentDate } from './format'
+import { count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
+import { MIDDLE_CHANGE, type CurrencyChanges, type CurrencyRelated, type CurrencyShares, type CurrencyStudy, type CurrencyUsers, type MonthsOf, type NoFigure, type ShareMarket } from './currencies'
+import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
+import { DIVIDENDS } from './markets'
 import { moneyWords, oneOfMoney } from './money-words'
 import { binsOf, changesIn, chapterOf, dailyMove, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
 import type { InstrumentUnit, RankedRow } from './view'
 
 /**
  * The one file that knows how the backend speaks of currencies: `/study` for one in the reader's money, `/values` for all of them
- * in one, `/related` for those that move with it, `/links` for the countries that have it. It sends codes and figures; the words are written here, and nothing is worked out.
+ * in one, `/related` for those that move with it, `/exposure` for what stock markets did in its months, `/links` for the countries that have it. It sends codes and figures; the words are written here, and nothing is worked out.
  */
 
 const NONE = oneOf<NoFigure>('no_rate', 'no_basket')
@@ -93,4 +94,41 @@ export function readCurrencyUsers(payload: unknown, id: string): CurrencyUsers {
     oneOf('country')(one.kind, `${where}.instrument.kind`)
     return { name: words(one.name, `${where}.instrument.name`), href: instrumentHref('country', words(one.id, `${where}.instrument.id`).split(':')[1] ?? refuse('instrument')) }
   })(headOf(payload, id, 'currency').raw.links, 'links')
+}
+
+/* ---------- /exposure ---------- */
+
+const NO_SHARES: Readonly<Record<string, string>> = { held: 'Held currency', no_basket: 'No trade basket', no_rate: 'No rate', no_market: 'No stock market' }
+const NOT_KNOWN = 'Not known'
+/** The words of a code. One that the backend has before the page does costs its own line, and is logged. */
+function said(known: Readonly<Record<string, string>>, code: string, of: string): string | null {
+  if (Object.hasOwn(known, code)) return known[code]
+  console.error('[currency]', `${of} without words here: ${code}`)
+  return null
+}
+
+/** The backend tells the sides apart before anything is rounded: two middles that the page writes the same have no better side. */
+function shareMarket(value: unknown, where: string): ShareMarket {
+  const one = object(value, where), head = object(one.instrument, `${where}.instrument`), id = words(head.id, `${where}.instrument.id`)
+  oneOf('index')(head.kind, `${where}.instrument.kind`)
+  const missing = maybe(words)(one.missing, `${where}.missing`), basis = maybe(words)(one.basis, `${where}.basis`)
+  const market = { key: id, name: words(head.name, `${where}.instrument.name`), href: hrefOf('index', id), money: moneyWords(words(one.currency, `${where}.currency`)), basis: basis === null ? null : said(DIVIDENDS, basis, 'A way of counting') as ShareMarket['basis'] }
+  if (missing) return { ...market, missing: said({ few_months: 'Too few months' }, missing, 'A reason for no figures of a market') ?? NOT_KNOWN, months: null }
+  const side = (key: 'rose' | 'fell'): MonthsOf => { const raw = object(one[key], `${where}.${key}`); return { months: count(raw.months, `${where}.${key}.months`), middle: number(raw.middle, `${where}.${key}.middle`) } }
+  const since = month(one.since, `${where}.since`), until = month(one.until, `${where}.until`), rose = side('rose'), fell = side('fell')
+  const apart = flag(one.stands, `${where}.stands`) && formatInstrumentValue(rose.middle, MIDDLE_CHANGE) !== formatInstrumentValue(fell.middle, MIDDLE_CHANGE)
+  if (until < since) refuse(`${where}.until`)
+  return { ...market, missing: null, months: { since, until, leftOut: count(one.leftOut, `${where}.leftOut`), rose, fell, better: !apart ? null : rose.middle > fell.middle ? 'rose' : 'fell' } }
+}
+
+/** Null for a backend that has neither the markets nor a reason for none: it does not know the question. */
+export function readCurrencyShares(payload: unknown, id: string): CurrencyShares | null {
+  const { raw } = headOf(payload, id, 'currency'), shares = maybe(object)(raw.shares, 'shares'), why = maybe(words)(raw.noShares, 'noShares')
+  const sources = sourcesIn(raw.sources ?? [], { shares: 'Stock markets by month' })
+  if (shares && why) refuse('noShares')
+  if (shares) { const markets = each(shareMarket)(shares.markets, 'shares.markets'); return { markets: markets.length ? markets : refuse('shares.markets'), none: null, sources } }
+  if (!why) return null
+  if (why !== 'held') return { markets: [], none: { reason: said(NO_SHARES, why, 'A reason for no stock markets') ?? NOT_KNOWN, note: null }, sources }
+  const to = oneOfMoney(oneOf('USD', 'EUR')(raw.heldTo, 'heldTo')), since = day(raw.heldSince, 'heldSince').slice(0, 4)
+  return { markets: [], none: { reason: NO_SHARES.held, note: `It was held to the ${to} for most of the time since ${since}. How it moved was then mostly how the ${to} moved.` }, sources }
 }

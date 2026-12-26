@@ -31,7 +31,7 @@ const STANDINS = {
   '@/lib/instruments/dependence-source': { companiesOf: answer('companies') },
   '@/lib/instruments/events-source': { inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
-  '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
+  '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyShares: answer('shares'), currencyUsers: answer('users') },
   '@/lib/instruments/two-places-source': { ratesOfTwo: answer('rates') },
   '@/lib/instruments/fund-in-moneys-source': { fundInTwo: answer('returns') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
@@ -64,7 +64,7 @@ const page = load('components/instruments/pages/currency.tsx').default
 const sent = (address) => { const url = new URL(address, 'https://x.test'); return structuredClone(instrumentCurrenciesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 /** The positions the stub backend has of an instrument, or that it has none. */
-const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)); return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
+const held = (id, line = 'positions') => { const { status, body } = instrumentCommoditiesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(`line=${line}`)) ?? { status: 404 }; return ready(status === 200 ? positions.readPositions(structuredClone(body), id, id.split(':')[0]) : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
@@ -79,6 +79,8 @@ const returnsOf = (own, other) => { const code = own === 'USD' ? other : own, { 
 const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
 /** The companies the stub has: too few, or a backend that does not know the question, are none. */
 const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
+/** The room that keeps the height of the shares: laid out, and neither seen nor read. */
+const ROOM = /<div class="InPlaceOf\.place" aria-hidden="true"><section[^]*?<\/section><\/div>/
 async function currency(slug, at = '', more = {}, tab = 'overview') {
   const id = `currency:${slug}`, code = codes.get(id), study = (money) => read.readCurrencyStudy(sent(`/v1/instruments/${id}/study?currency=${money}`), id, { code, money })
   Object.assign(answers, {
@@ -86,20 +88,20 @@ async function currency(slug, at = '', more = {}, tab = 'overview') {
     study: ({ money }) => ready(study(money)),
     changes: (own) => ready(read.readCurrencyChanges(sent(`/v1/instruments/values?kind=currency&currency=${own}&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25`))),
     related: ({ money }) => ready(read.readCurrencyRelated(sent(`/v1/instruments/${id}/related?currency=${money}`), id, { money, codes })),
+    shares: () => ready(read.readCurrencyShares(sent(`/v1/instruments/${id}/exposure`), id)),
     users: () => ready(read.readCurrencyUsers(sent(`/v1/instruments/${id}/links?kind=country`), id)), ...more,
   })
   const own = study('USD')
   found = { id, name: own.name, study: own, code, codes: [...codes.values()] }
   const content = await page.find(slug)
   address = at
-  try { return { content, html: renderToStaticMarkup(await content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
+  try { const whole = renderToStaticMarkup(await content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))); return { content, whole, html: whole.replace(ROOM, '') } } finally { address = '' }
 }
-const WAITS = ['Qa mark and shares']
 
 test('a currency has its rate, the others in it, its days at each rate and its orbit, and only what nobody answers waits', async () => {
   const { html, content } = await currency('qa-mark'), text = textOf(html)
-  assert.deepEqual(waiting(html), WAITS)
-  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it', 'Fund return by currency'])
+  assert.deepEqual(waiting(html), [])
+  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Qa mark and shares', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it', 'Fund return by currency'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'rates'])
   assert.equal(content.identity.value.lead, '1 EUR =')
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
@@ -110,6 +112,41 @@ test('a currency has its rate, the others in it, its days at each rate and its o
   assert.match(text, /← Fell\s*Rose →/)
   for (const gone of ['Companies', 'Cost of protection', 'Trade balance', 'Next decision', 'Being built soon']) assert.ok(!text.includes(gone), gone)
   assert.ok(!text.includes('?'), 'no title is a question')
+})
+
+const sharesIn = (html) => { const [, block] = html.match(/(<section[^>]*aria-label="Qa \w+ and shares"[^]*?<\/section>)/); return textOf(block) }
+
+test('each market shows its two middles, their months and its own money, and a side only where it stands', async () => {
+  const text = sharesIn((await currency('qa-mark')).html)
+  assert.match(text, /^ ?Qa mark and shares Middle monthly change Qa Harbour 50 In euros, without dividends Feb 1999 to Nov 2026 Qa mark rose 161 months \+0\.4% Qa mark fell 173 months \+1\.5% Did better in the months the Qa mark fell\./)
+  assert.match(text, /Qa 500 In US dollars, without dividends May 1996 to Nov 2026, 3 months left out Qa mark rose 178 months \+1\.1% Qa mark fell 189 months \+1\.3% These months do not tell the two sides apart\./)
+  assert.match(text, /Each market is counted in its own money\. Qa mark is counted against its trade basket\./)
+  assert.doesNotMatch(text, /because|due to|will |expect|\?/i)
+  // All the bars of a block are on one scale: the sizes of two equal changes are equal.
+  const { html } = await currency('qa-dollar'), sizes = [...html.slice(html.indexOf('Qa dollar and shares')).matchAll(/--size:([\d.]+)%/g)].map(([, size]) => Number(size)).slice(-6)
+  assert.ok(Math.abs(sizes[1] / sizes[0] - 1.8034 / 0.6218) < 0.01 && Math.abs(sizes[4] / sizes[0] - 1.3307 / 0.6218) < 0.01, sizes.join())
+  assert.match(sharesIn((await currency('qa-sen')).html), /Qa Sen 225 In Japanese yen, with dividends Qa Sen 225: Too few months Qa 500/)
+})
+
+test('a currency without such months says why in the place of its shares', async () => {
+  assert.match(sharesIn((await currency('qa-peg')).html), /Held currency It was held to the US dollar for most of the time since 1996\. How it moved was then mostly how the US dollar moved\. ?$/)
+  assert.match(sharesIn((await currency('qa-plain')).html), /No trade basket ?$/)
+  assert.match(sharesIn((await currency('qa-late')).html), /No stock market ?$/)
+  assert.deepEqual(waiting((await currency('qa-mark', '', { shares: ready(null) })).html), ['Qa mark and shares'])
+  const failed = await currency('qa-mark', '', { shares: FAILED })
+  assert.match(textOf(failed.html), /Qa mark and shares didn.t load/)
+  assert.ok(headings(failed.html).includes('Days at each rate'))
+  // Over the limit the page says it once, and keeps no empty place for the shares.
+  const limit = await currency('qa-mark', '', { study: LIMIT, shares: LIMIT })
+  assert.doesNotMatch(limit.whole, /CurrencyShares/)
+  assert.equal(textOf(limit.html).split('in about 4 minutes').length, 2)
+})
+
+test('while its shares are read or did not load, the place is as tall as with every market, and what comes takes its own height', async () => {
+  const roomOf = ({ whole }) => { const [room] = whole.match(ROOM); return room.split('<li class="CurrencyShares.market"').length - 1 }
+  for (const [slug, count] of [['qa-mark', 2], ['qa-dollar', 3]]) for (const shares of [FAILED, () => new Promise(() => {})]) assert.equal(roomOf(await currency(slug, '', { shares })), count, slug)
+  const drawn = async (slug, answers) => (await currency(slug, '', answers)).whole.split('<li class="CurrencyShares.market"').length - 1
+  assert.deepEqual([await drawn('qa-mark'), await drawn('qa-dollar'), await drawn('qa-mark', { shares: ready({ ...read.readCurrencyShares(sent('/v1/instruments/currency:qa-slow/exposure'), 'currency:qa-slow') }) }), await drawn('qa-peg'), await drawn('qa-mark', { shares: ready(null) })], [2, 3, 1, 0, 0])
 })
 
 test('a change across two publishers names both, where it is read', async () => {
@@ -246,7 +283,7 @@ test('a pair without one side waits, block by block', async () => {
   const rate = await currency('qa-plain', '', {}, 'rates')
   assert.equal(waiting(rate.html).length, 2)
   assert.match(textOf(rate.html), /Qa Still Bank policy rate 3\.65%/)
-  assert.deepEqual(waiting((await currency('qa-mark', '', { returns: ready(null) })).html), [...WAITS, '-'])
+  assert.deepEqual(waiting((await currency('qa-mark', '', { returns: ready(null) })).html), ['-'])
 })
 
 test('a limit is said once on the Rates tab, and a failure in each block', async () => {

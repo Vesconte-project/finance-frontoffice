@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import ts from 'typescript'
+import { BEING_BUILT, blocksOf, isChapter, named } from '../lib/instruments/being-built'
 import { INSTRUMENT_KINDS } from '../lib/instruments/kinds'
 
 /**
@@ -79,7 +80,12 @@ test('the rule knows a question and a story from a name (FV-102)', () => {
   assert.deepEqual(read.map((title) => title.text), ['Where money goes', 'What … became', 'Who pays …', 'Its index'])
 })
 
-const TITLES = PLACES.flatMap(filesIn).flatMap((file) => titlesIn(file, readFileSync(join(ROOT, file), 'utf8')))
+/** The pages of `being-built.ts` are data, whose headings no element names: every chapter and block of every tab. */
+const BUILT = Object.entries(BEING_BUILT).flatMap(([kind, tabs]) => Object.entries(tabs).flatMap(([key, tab]): Title[] => {
+  const chapters = [...(isChapter(tab.lead) ? [tab.lead] : []), ...tab.chapters.flat()].flatMap(({ title }) => (title ? [title] : []))
+  return [...new Set([...chapters, ...blocksOf(tab).map(({ title }) => title)])].map((title) => ({ where: `being-built.ts, ${kind}/${key}`, text: named(title, '…'), heading: true }))
+}))
+const TITLES = [...PLACES.flatMap(filesIn).flatMap((file) => titlesIn(file, readFileSync(join(ROOT, file), 'utf8'))), ...BUILT]
 
 test('every title of the instrument pages is a plain name (FV-102)', () => {
   assert.ok(TITLES.length > 1000, `only ${TITLES.length} titles read`)

@@ -1,6 +1,7 @@
 import type { DensityRow } from './charts-market'
 import type { ColumnItem, DotRow } from './charts-rows'
-import type { ExpectedData, ScatterItem } from './charts-time'
+import type { ExpectedData } from './charts-time'
+import type { ShareMarket } from './currencies'
 import type { HeadlineGap } from './headline'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentSeries, RankedRow, SeriesPoint, SeriesRange } from './view'
@@ -49,8 +50,7 @@ export type CurrencyOverview = {
   others: Readonly<Record<string, { rows: readonly RankedRow[]; basket: number }>>
   funds: readonly ForeignFund[]
   levels: { value: number; date: InstrumentDate; rows: readonly DensityRow[] }
-  /** One dot a month; the ten worst share months of the window are `filled`. */
-  withShares: Readonly<Record<string, readonly ScatterItem[]>>
+  shares: readonly ShareMarket[]
   /** Its own last 12 months, behind those of each currency around it. */
   lastYear: Connection['mini']
   /** Other currencies, in the reader's. */

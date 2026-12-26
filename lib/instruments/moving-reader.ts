@@ -1,6 +1,6 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
-import { count, day, dayGaps, each, maybe, monthHoles, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, usualWords, words, type Raw } from './contract'
+import { count, day, dayGaps, each, maybe, monthHoles, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, listed } from './format'
 import { instrumentHref, type PageKind } from './href'
 import type { InstrumentKind } from './kinds'
@@ -66,7 +66,9 @@ function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: 
       console.error(`[${kind}]`, `A reading without words here is left out: ${key}`)
       return []
     }
-    const steps = maybe(oneOf('month'))(measure.every, `${where}.every`) === 'month', { points: held, of, years, usual, ...reading } = readingOf(measure, where)
+    const every = rhythmOf(measure, key, where, kind)
+    if (!every) return []
+    const steps = every === 'month', { points: held, of, years, usual, ...reading } = readingOf(measure, where)
     if (usual) ranged.push({ label: named.label, years })
     const last = steps ? of.slice(0, 7) : of
     return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: steps ? monthly(held) : held, ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: (steps ? monthHoles : dayGaps)(measure.holes, `${where}.holes`) }) }]

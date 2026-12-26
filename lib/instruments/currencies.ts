@@ -1,5 +1,6 @@
 import type { DensityRow } from './charts-market'
 import type { IndicatorSources } from './indicator'
+import type { Dividends } from './markets'
 import type { StudyView } from './study'
 import type { Connection, InstrumentDate, InstrumentIdentity, InstrumentUnit, RankedRow } from './view'
 
@@ -44,6 +45,33 @@ export type CurrencyRelated = {
   still: readonly string[]
   sources: IndicatorSources
 }
+
+export type MonthsOf = { months: number; /** The middle change of the market in those months, percent. */ middle: number }
+/** How the middle change of a month is written: the bars and the sentence under them read the same figure. */
+export const MIDDLE_CHANGE: InstrumentUnit = { kind: 'percent' }
+/** What a stock market did in the months the currency rose and in those it fell, in the market's own money. */
+export type ShareMarket = {
+  key: string
+  name: string
+  href?: string
+  /** "euros". */
+  money: string
+  basis: Dividends | null
+  /** Why it has no figures, in up to three words. */
+  missing: string | null
+  months: {
+    since: InstrumentDate
+    until: InstrumentDate
+    /** Months between them that lack days. */
+    leftOut: number
+    rose: MonthsOf
+    fell: MonthsOf
+    /** The side on which the market did better. Null when these months do not tell. */
+    better: 'rose' | 'fell' | null
+  } | null
+}
+/** The markets, the one of its own place first; or why there is none, with what else is to be said of it. */
+export type CurrencyShares = { markets: readonly ShareMarket[]; none: { reason: string; note: string | null } | null; sources: IndicatorSources }
 
 /** The countries whose money it is. */
 export type CurrencyUsers = readonly { name: string; href: string }[]

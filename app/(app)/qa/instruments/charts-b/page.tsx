@@ -77,7 +77,7 @@ export default function ChartsOfTime() {
         <InstrumentPanel title="Oil by delivery" meta="US$ per barrel, close">
           <CurveChart ariaLabel="Oil price by delivery month" axisLabel="Delivery month" unit={{ kind: 'money', currency: 'USD' }} terms={OIL_TERMS} lines={OIL_CURVES} />
         </InstrumentPanel>
-        <InstrumentPanel title="Expected future rates" meta="1-year rate, implied">
+        <InstrumentPanel title="Implied 1-year rates" meta="Percent a year">
           <CurveChart ariaLabel="Implied 1-year rate for each coming year" axisLabel="Year" unit={{ kind: 'percent' }} terms={FORWARD_TERMS} lines={FORWARDS} stepped reference={{ value: 3.55, label: 'Rate today' }} />
         </InstrumentPanel>
       </div>

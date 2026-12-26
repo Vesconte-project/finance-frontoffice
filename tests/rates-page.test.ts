@@ -10,13 +10,13 @@ import { curveQuery, readBankMoves, readBankRates, readBankStudy, readCurveHisto
 import { bankMoves, bankRates, bankStudy, curveHistory, curveNow, findBank, findCurve, yieldStudy } from '../lib/instruments/rates-source'
 import { heldFrom, heldStops, readAt, runsOf, timed } from '../lib/instruments/series'
 // The answers of the stub backend.
-const { instrumentRatesFixture, instrumentRatesRows, interestOn, yieldOn } = require('../../e2e/fixtures/instrument-rates.mjs') as { instrumentRatesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentRatesRows: () => Json[]; interestOn: (id: string, line: string, date: string) => number | null; yieldOn: (id: string, line: string, date: string) => number | null } // eslint-disable-line @typescript-eslint/no-require-imports
+const { fromYearOf, impliedOn, instrumentRatesFixture, instrumentRatesRows, interestOn, yieldOn } = require('../../e2e/fixtures/instrument-rates.mjs') as { fromYearOf: (id: string, line: string) => number; impliedOn: (id: string, line: string, date: string) => number | null; instrumentRatesFixture: (path: string, search?: URLSearchParams) => Sent | null; instrumentRatesRows: () => Json[]; interestOn: (id: string, line: string, date: string) => number | null; yieldOn: (id: string, line: string, date: string) => number | null } // eslint-disable-line @typescript-eslint/no-require-imports
 
 /* Government bonds and central banks on a backend's answers: how they are read, which address has a page, what each failure becomes. */
 
 type Json = any // eslint-disable-line @typescript-eslint/no-explicit-any -- answers with whatever one test changes in them
 type Sent = { status: number; body: unknown; headers?: Record<string, string> }
-const LAND = 'yields:qa-land', COAST = 'yields:qa-coast', OLDER = 'yields:qa-older'
+const LAND = 'yields:qa-land', COAST = 'yields:qa-coast', OLDER = 'yields:qa-older', GAPS = 'yields:qa-gaps'
 const sent = (id: string, line?: string): Json => structuredClone(instrumentRatesFixture(`/v1/instruments/${id}/study`, new URLSearchParams(line ? { line } : {}))!.body)
 const valuesSent = (query: string): Json => structuredClone(instrumentRatesFixture('/v1/instruments/values', new URLSearchParams(query))!.body)
 const curve = (id: string, line?: string) => readYieldStudy(sent(id, line), id)!
@@ -122,6 +122,59 @@ test('interest that cannot be read did not load, costs nothing else, and is logg
   assert.equal(said.length, 3)
 })
 
+const IMPLIED = (rows: Json[]) => rows.filter((row: Json) => row.figure === 'implied_1y')
+
+test('the implied rates are the backend’s, a step for each stretch between two maturities', () => {
+  for (const [id, labels] of [[LAND, '1 2 3 4–5 6–7 8–10'], [COAST, '1 2 3–5 6–7 8–10']] as const) {
+    const { terms, now, past } = got(nowOf(id).implied)!
+    assert.equal(terms.map(({ label }) => label).join(' '), labels, id)
+    // Each begins where the one before it ends, and the last one ends with year 10.
+    assert.deepEqual(terms.map(({ at, to }) => [at + 1, to]), terms.map(({ key }) => [fromYearOf(id, key), Number.parseInt(key)]))
+    assert.deepEqual([terms[0].at, terms.at(-1)!.to], [0, 10])
+    for (const { key } of terms) { assert.equal(now.values[key], impliedOn(id, key, '2026-12-22')); assert.equal(past.find((day) => day.key === '1Y')!.values[key], impliedOn(id, key, '2025-12-22')) }
+    // The days offered are those of the curve itself.
+    assert.deepEqual(past.map(({ key, label, date }) => [key, label, date]), nowOf(id).kinds[0].past.map(({ key, label, date }) => [key, label, date]))
+    assert.ok([now, ...past].every((day) => day.why === undefined))
+  }
+  assert.deepEqual(got(nowOf(LAND).implied)!.terms.map(({ name }) => name).slice(2, 4), ['Year 3', 'Years 4 to 5'])
+})
+
+test('a day without implied rates says why, in plain words', () => {
+  const { past } = got(nowOf(GAPS).implied)!, why = Object.fromEntries(past.map((day) => [day.key, day.why]))
+  assert.deepEqual(why, { '1W': undefined, '1M': undefined, '1Y': undefined, '5Y': 'a maturity has no yield that day', '10Y': 'the yields of that day imply no possible rate' })
+  const { days } = curve(LAND), keep = console.error, said: string[] = []
+  const reads = (change: (rows: Json[]) => void) => { const answer = valuesSent(`instrument=${LAND}&${curveQuery(days)}`); change(IMPLIED(answer.rows)); return got(readCurveNow(answer, days).implied) }
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try {
+    const none = (reason: string | null) => (rows: Json[]) => rows.forEach((row) => { row.values[0] = null; row.newest = null; row.noNewest = reason; if (reason) row.noValue = row.values.map((_: unknown, place: number) => (place ? null : reason)) })
+    assert.equal(reads(none('maturity_missing'))!.now.why, 'a maturity has no yield that day')
+    assert.equal(reads(none(null))!.now.why, 'there are no yields of that day')
+    assert.deepEqual(said, [])
+    // The backend can have a reason before the page has words for it.
+    assert.equal(reads(none('moon_phase'))!.now.why, 'the reason is not known')
+    assert.deepEqual([said.length, /^\[rates\].*moon_phase/.test(said[0])], [1, true])
+    // A rate that nothing gives ends the steps, and those before it stay.
+    const cut = reads((rows) => rows.slice(4).forEach((row) => { row.values[0] = null; row.noValue = row.values.map((_: unknown, place: number) => (place ? null : 'no_such_rate')) }))!.now
+    assert.deepEqual([Object.values(cut.values).map((value) => value === null), cut.why], [[false, false, false, false, true, true], 'the yields of that day imply no possible rate'])
+  } finally { console.error = keep }
+})
+
+test('implied rates that cannot be read did not load and cost nothing else, and a backend without them has none', () => {
+  const { days } = curve(LAND), keep = console.error, said: string[] = []
+  const reads = (change: (rows: Json[]) => void) => { const answer = valuesSent(`instrument=${LAND}&${curveQuery(days)}`); change(answer.rows); return readCurveNow(answer, days) }
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try {
+    const breaks: ((rows: Json[]) => void)[] = [(rows) => { delete rows[0].fromYear }, (rows) => { rows[1].fromYear = 3 }, (rows) => { rows[3].fromYear = 5 }, (rows) => { rows[3].fromYear = 3 }, (rows) => { rows[0].noValue = 'maturity_missing' }, (rows) => { rows[0].noValue = ['maturity_missing'] }]
+    for (const change of breaks) {
+      const { implied, interest, pay } = reads((rows) => change(IMPLIED(rows)))
+      assert.deepEqual([implied, interest.state, pay.length], [{ state: 'failed' }, 'ready', 11], String(change))
+    }
+    assert.deepEqual([said.length, said.every((text) => text.startsWith('[rates]'))], [breaks.length, true])
+  } finally { console.error = keep }
+  const without = valuesSent(`instrument=${LAND}&${curveQuery(days, ['interest_on_1000'])}`)
+  assert.equal(got(readCurveNow(without, days).implied), null)
+})
+
 test('a day without a figure is no figure, never a zero', () => {
   const { days } = curve(LAND), answer = valuesSent(`instrument=${LAND}&${curveQuery(days)}`)
   answer.rows.find((row: Json) => row.figure === 'yield' && row.line === '20y').values[2] = null
@@ -207,6 +260,32 @@ test('shares that cannot be read, or are not one for each month, did not load an
     assert.deepEqual([lines.basis, lines.lines.cuts.length], [null, 4])
   } finally { console.error = keep }
   assert.ok(said.length === 5 && said[4].includes('next_word'))
+})
+
+test('a reading by the quarter is left out and logged, and the rest of the bank stands with the monthly ones', () => {
+  const keep = console.error, id = 'central-bank:qa-reserve'
+  /** The bank with these readings by the quarter, and what was logged. */
+  const by = (keys: readonly string[], change: (one: Json) => void = () => undefined) => {
+    const answer = sent(id), said: string[] = []
+    answer.measures = answer.measures.map((one: Json) => { if (keys.includes(one.key)) { one.every = 'quarter'; one.points = one.points.filter(({ date }: Json) => /-(01|04|07|10)-01$/.test(date)); change(one) } return one })
+    console.error = (...text) => { said.push(text.join(' ')) }
+    try { return { study: readBankStudy(answer, id)!, said } } finally { console.error = keep }
+  }
+  const whole = bank('qa-reserve'), keysOf = ({ view }: { view: { measures: readonly { key: string }[] } }) => view.measures.map(({ key }) => key), named = (study: { sources: readonly { figures: readonly string[] }[] }) => study.sources.flatMap(({ figures }) => figures)
+  const one = by(['less_inflation']), both = by(['inflation_12m', 'less_inflation'])
+  assert.deepEqual(keysOf(one.study), keysOf(whole).filter((key) => key !== 'less_inflation'))
+  assert.deepEqual(one.study.view.measures.find(({ key }) => key === 'inflation_12m'), whole.view.measures.find(({ key }) => key === 'inflation_12m'))
+  assert.deepEqual(keysOf(both.study), keysOf(whole).filter((key) => !['inflation_12m', 'less_inflation'].includes(key)))
+  assert.deepEqual([both.study.value, both.study.cycles, both.study.view.series], [whole.value, whole.cycles, whole.view.series])
+  assert.deepEqual(both.said.map((text) => /^\[rates\] .*left out: (\w+ \w+)$/.exec(text)?.[1]), ['inflation_12m quarter', 'less_inflation quarter'])
+  // What is not on the page has no source on it.
+  assert.deepEqual([named(whole), named(one.study), named(both.study)].map((names) => [names.includes('Inflation'), names.includes('Less inflation')]), [[true, true], [true, false], [false, false]])
+  // A month that is none is still refused, and so is a rhythm that is no word.
+  for (const change of [(answer: Json) => { answer.place.date = '2026-11-15' }, (answer: Json) => { answer.points[0].date = 'soon' }, (answer: Json) => { answer.every = 3 }]) {
+    const answer = sent(id)
+    change(answer.measures.find(({ key }: Json) => key === 'inflation_12m'))
+    assert.throws(() => readBankStudy(answer, id), AnswerError)
+  }
 })
 
 test('a month without a rate breaks the line of a round, and rounds that start in one month are named by their day', () => {
@@ -299,9 +378,9 @@ test('whose bonds they are comes from the title of the series, on every curve', 
 test('each source says which of its figures are our calculation', () => {
   const of = (sources: readonly { words: string; ours: readonly string[] }[]) => sources.map(({ words, ours }) => [words.slice(8, 16), ours.join(', ')])
   assert.deepEqual(of(curve(LAND).sources), [['Qa Land ', 'Inflation priced in, Slope, Gap to the euro area'], ['Qa Coast', 'Gap to the euro area'], ['Qa Bank ', '']])
-  assert.deepEqual(of(nowOf(LAND).sources), [['Qa Land ', 'Bond price change, Break-even yield rise, Interest']])
-  assert.deepEqual(nowOf(LAND).sources[0].figures, ['Yields', 'After inflation', 'Bond price change', 'Break-even yield rise', 'Interest'])
-  assert.deepEqual(sourcesOf([curve(LAND).sources, nowOf(LAND).sources])[0].ours, ['Inflation priced in', 'Slope', 'Gap to the euro area', 'Bond price change', 'Break-even yield rise', 'Interest'])
+  assert.deepEqual(of(nowOf(LAND).sources), [['Qa Land ', 'Bond price change, Break-even yield rise, Interest, Implied 1-year rates']])
+  assert.deepEqual(nowOf(LAND).sources[0].figures, ['Yields', 'After inflation', 'Bond price change', 'Break-even yield rise', 'Interest', 'Implied 1-year rates'])
+  assert.deepEqual(sourcesOf([curve(LAND).sources, nowOf(LAND).sources])[0].ours, ['Inflation priced in', 'Slope', 'Gap to the euro area', 'Bond price change', 'Break-even yield rise', 'Interest', 'Implied 1-year rates'])
   const none = sent(LAND)
   none.sources[0].ours = null
   assert.deepEqual(readYieldStudy(none, LAND)!.sources[0].ours, [])
@@ -389,7 +468,7 @@ test('each block asks once for what it draws', () => withBackend(whole, async (a
   assert.equal(real.data, null)
   assert.deepEqual(asked, [
     `/v1/instruments/${LAND}/study?line=2y`, `/v1/instruments/${LAND}/study`,
-    `/v1/instruments/values?instrument=${LAND}&dates=2026-12-22,2026-12-21,2026-12-15,2026-11-20,2025-12-22,2021-12-22,2016-12-21&figures=yield,real_yield,price_if_up_0_5,price_if_up_1,price_if_up_2,rise_to_zero_1y,rise_to_zero_3y,interest_on_1000`,
+    `/v1/instruments/values?instrument=${LAND}&dates=2026-12-22,2026-12-21,2026-12-15,2026-11-20,2025-12-22,2021-12-22,2016-12-21&figures=yield,real_yield,price_if_up_0_5,price_if_up_1,price_if_up_2,rise_to_zero_1y,rise_to_zero_3y,interest_on_1000,implied_1y`,
     `/v1/instruments/values?instrument=${LAND}&every=month&figures=yield`, `/v1/instruments/values?instrument=${COAST}&every=month&figures=real_yield`,
   ])
   asked.length = 0
@@ -398,13 +477,20 @@ test('each block asks once for what it draws', () => withBackend(whole, async (a
   assert.match(asked[1], /\/values\?kind=central-bank&dates=(\d{4})-\d{2}-\d{2},\d{4}-\d{2}-\d{2}$/)
 }))
 
-test('a backend that does not know the interest gives the rest of the curve all the same', () => withBackend(whole, async (asked, said) => {
-  const now = await curveNow(OLDER), values = asked.filter((path) => path.startsWith('/v1/instruments/values'))
-  assert.ok(now.state === 'ready')
-  assert.deepEqual([got(now.data.interest), now.data.pay.length, now.data.fall !== null], [null, 11, true])
-  assert.deepEqual(values.map((path) => path.includes('interest_on_1000')), [true, false])
-  assert.deepEqual(said, [])
-}))
+test('a backend that does not know the newest figures gives the rest of the curve all the same, with those it knows', async () => {
+  await withBackend(whole, async (asked, said) => {
+    const now = await curveNow(OLDER), values = asked.filter((path) => path.startsWith('/v1/instruments/values'))
+    assert.ok(now.state === 'ready')
+    assert.deepEqual([got(now.data.implied), got(now.data.interest), now.data.pay.length, now.data.fall !== null], [null, null, 11, true])
+    assert.deepEqual(values.map((path) => ['interest_on_1000', 'implied_1y'].map((figure) => path.includes(figure))), [[true, true], [true, false], [false, false]])
+    assert.deepEqual(said, [])
+  })
+  await withBackend((path, search) => (search.get('figures')?.includes('implied_1y') ? { status: 422, body: {} } : whole(path, search)), async () => {
+    const now = await curveNow(LAND)
+    assert.ok(now.state === 'ready')
+    assert.deepEqual([got(now.data.implied), got(now.data.interest)!.items.length], [null, 11])
+  })
+})
 
 test('figures that do not load leave the page, and each failure is one the page knows', () => withBackend(whole, async (_, said) => {
   for (const [slug, state] of [['qa-down', 'failed'], ['qa-broken', 'failed'], ['qa-limit', 'limit'], ['qa-refused', 'refused']] as const) {

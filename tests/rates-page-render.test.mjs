@@ -80,7 +80,7 @@ async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
     events, positions: held,
-    study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug !== 'qa-older')}`), days)),
+    study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug === 'qa-older' ? [] : undefined)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
   found = { id, name: own.name, study: own }
@@ -161,7 +161,7 @@ test('a curve without bonds that follow prices, and whose yields are no price of
   assert.deepEqual(waiting(html), ['10-year, by country', 'Gap between countries', 'Events', '-', 'Closest'])
   assert.ok(headings(html).includes('Change in yields'))
   const lower = await curve('qa-coast', 'curve')
-  assert.deepEqual(waiting(lower.html), ['Break-even yield rise', 'Bond price change', '-'])
+  assert.deepEqual(waiting(lower.html), ['Break-even yield rise', 'Bond price change'])
   assert.ok(!textOf(lower.html).includes('Before inflation'), 'one kind is no choice')
 })
 
@@ -182,15 +182,35 @@ test('the interest of a year is said in the money of the bonds, and waits on a b
 
 test('the curve draws past dates, two kinds, prices and every maturity', async () => {
   const { html } = await curve('qa-land', 'curve'), text = textOf(html)
-  assert.deepEqual(waiting(html), ['-'])
-  assert.deepEqual(headings(html), ['Yield curve', 'Yield history', 'Yield', 'Yield sensitivity', 'Break-even yield rise', 'Bond price change', 'Expected future rates', 'All maturities', 'Yield and change'])
+  assert.deepEqual(waiting(html), [])
+  assert.deepEqual(headings(html), ['Yield curve', 'Yield history', 'Yield', 'Yield sensitivity', 'Break-even yield rise', 'Bond price change', 'Implied 1-year rates', 'All maturities', 'Yield and change'])
   assert.match(text, /Last close, Dec 22, 2026/)
   assert.match(text, /A month ago, Nov 20, 2026/)
   // One source needs no list of its figures, but those that are ours are named.
-  assert.match(text, /Source: Qa Land Debt Office, table L-1 · our calculation: Bond price change and Break-even yield rise Changes and gaps to the 10-year/)
+  assert.match(text, /Source: Qa Land Debt Office, table L-1 · our calculation: Bond price change, Break-even yield rise and Implied 1-year rates Changes and gaps to the 10-year/)
   assert.match(text, /Before inflation/)
   assert.ok(!text.includes('10-year range'))
   assert.equal([...html.matchAll(/aria-label="Qa Land government bond yields by maturity"/g)].length, 2)
+})
+
+test('the implied rates say what they are, beside the past day that the curve is compared with', async () => {
+  const part = async (slug, at = '') => { const { html } = await curve(slug, 'curve', at), from = html.indexOf('data-research-chapter="ahead"'); return html.slice(from, html.indexOf('data-research-chapter="maturities"', from)) }
+  const html = await part('qa-land'), text = textOf(html)
+  assert.match(text, /Implied 1-year rates Percent a year, paid in two halves Last close, Dec 22, 2026 A month ago, Nov 20, 2026/)
+  assert.match(text, /The rate that the yields of a day imply for those years, not a forecast\./)
+  assert.doesNotMatch(text, /expected|No rates/i)
+  for (const line of ['measure', 'ink']) assert.equal(html.split(`<g data-line="${line}"`).length, 2, line)
+  // The steps run from today to the end of year 10.
+  const xs = [...html.match(/<path d="([^"]+)"/)[1].matchAll(/[MH]([\d.]+)/g)].map(([, x]) => Number(x)), [, left, right] = html.match(/<line x1="([\d.]+)" x2="([\d.]+)"/)
+  assert.deepEqual([xs[0], xs.at(-1)].map(Math.round), [left, right].map((x) => Math.round(Number(x))))
+  assert.equal(Math.round(xs.at(-2)), Math.round(Number(left) + (Number(right) - Number(left)) * 0.7), 'the last step is three years long')
+  assert.match(textOf(await part('qa-land', 'compare=5Y')), /5 years ago, Dec 22, 2021/)
+  for (const [at, why] of [['compare=5Y', 'No rates on Dec 22, 2021: a maturity has no yield that day.'], ['compare=10Y', 'No rates on Dec 21, 2016: the yields of that day imply no possible rate.']]) {
+    const gone = await part('qa-gaps', at)
+    assert.ok(textOf(gone).includes(why), why)
+    assert.equal(gone.split('<g data-line="ink"').length, 1)
+  }
+  assert.deepEqual(waiting((await curve('qa-older', 'curve')).html), ['-'])
 })
 
 test('each choice of the curve opens from the address', async () => {
@@ -366,7 +386,7 @@ test('each failure is said in its place, and a limit once', async () => {
   const down = await curve('qa-land', 'curve', '', { now: LIMIT, history: LIMIT })
   assert.equal(textOf(down.html).split('in about 4 minutes').length, 2)
   // Each later block draws nothing at all, by which the stylesheet takes its chapter away.
-  assert.equal([...down.html.matchAll(/<div class="BeingBuiltPage\.real"><\/div>/g)].length, 4)
+  assert.equal([...down.html.matchAll(/<div class="BeingBuiltPage\.real"><\/div>/g)].length, 5)
 })
 
 test('a tab where every block waits is the one a kind without figures has', async () => {
@@ -559,6 +579,14 @@ test('a stretch nobody published that is open as the range starts leaves the lin
 
 test('interest and world shares that are not what the contract says did not load, and those nobody sent wait', () => {
   const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/pages/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
+  for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: part } } }), said)
+  const bare = { terms: [], now: { key: 'now', label: 'Last close', date: '2026-12-22', values: { 1: null }, why: 'there are no yields of that day' }, past: [] }
+  assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: bare } } } }), /No rates No rates on Dec 22, 2026: there are no yields of that day\./)
+  // Without the choice of a past day nothing is said of one.
+  const past = [{ key: '5Y', label: '5 years ago', date: '2021-12-22', values: { 1: null }, why: 'a maturity has no yield that day' }]
+  assert.doesNotMatch(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: { ...bare, past } } } } }), /2021/)
+  const some = { ...bare, terms: [{ key: '1y', label: '1', name: 'Year 1', at: 0, to: 1 }, { key: '2y', label: '2', name: 'Year 2', at: 1, to: 2 }], now: { ...bare.now, values: { '1y': 3, '2y': null }, why: 'the yields of that day imply no possible rate' } }
+  assert.match(block('yield-tabs', 'ImpliedBlock', { now: { state: 'ready', data: { implied: { state: 'ready', data: some } } } }), /No rates for the later years on Dec 22, 2026: the yields of that day imply no possible rate\./)
   const { cycles } = read.readBankStudy(sent('/v1/instruments/central-bank:qa-reserve/study'), 'central-bank:qa-reserve')
   for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) {
     assert.match(block('yield-tabs', 'InterestBlock', { now: { state: 'ready', data: { interest: part } }, line: '10y' }), said)

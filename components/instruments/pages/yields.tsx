@@ -4,7 +4,7 @@ import { GAP, RATE } from '@/components/instruments/bonds/looks'
 import { MonthEvents } from '@/components/instruments/pages/events'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
-import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter } from '@/components/instruments/pages/yield-tabs'
+import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter } from '@/components/instruments/pages/yield-tabs'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
 import { instrumentEvents } from '@/lib/instruments/events-source'
 import { fundMoves } from '@/lib/instruments/fund-source'
@@ -18,7 +18,7 @@ import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
 /** What the answer about the whole curve has for one tab alone. */
-const RISK = ['Bond price change', 'Break-even yield rise'], PAY = ['Interest']
+const SHAPE = ['Bond price change', 'Break-even yield rise', 'Implied 1-year rates'], PAY = ['Interest']
 
 /** Every figure is the backend's. A block it has nothing for says «Being built», in its place. */
 async function find(slug: string): Promise<InstrumentContent | null> {
@@ -44,7 +44,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           month: { measure: RATE, actions: <MonthActions {...at} study={answer} />, blocks: { '10-year yield, daily change': (waiting) => <DailyBlock {...at} study={answer} line={line} waiting={waiting} />, Events: (waiting) => <MonthEvents {...at} study={answer} events={events} waiting={waiting} /> } },
           positions: { whole: () => <PositionsChapter {...at} long={longWords('yields', id, name)} positions={held} /> },
         },
-        foot: <SourceLines answers={[answer, now, events, held]} elsewhere={RISK}>Changes are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[answer, now, events, held]} elsewhere={SHAPE}>Changes are worked out from the published yields.</SourceLines>,
       }
     },
     curve: (view) => {
@@ -57,6 +57,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
             'Break-even yield rise': (waiting) => <BreakEvenBlock {...at} now={now} waiting={waiting} />,
             'Bond price change': (waiting) => <PriceBlock {...at} now={now} waiting={waiting} />,
           } },
+          ahead: { measure: RATE, blocks: { 'Implied 1-year rates': (waiting) => <ImpliedBlock {...at} now={now} waiting={waiting} /> } },
           maturities: { measure: RATE, blocks: { 'All maturities': () => <MaturitiesBlock {...at} now={now} /> } },
         },
         foot: <SourceLines answers={[now]} elsewhere={PAY}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines>,

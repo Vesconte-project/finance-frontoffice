@@ -60,6 +60,8 @@ export type CurveTerm = {
   name: string
   /** Distance from today on one true scale (years, months or days to maturity). */
   at: number
+  /** Where its step ends, on the same scale, for a value that holds over a stretch. */
+  to?: number
 }
 
 export type CurveLine = {

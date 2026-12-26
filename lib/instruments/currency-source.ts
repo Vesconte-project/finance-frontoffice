@@ -2,8 +2,8 @@ import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
 import { answered, askAt, foundBy, inTime, reading, type Found } from './ask'
-import type { CurrencyChanges, CurrencyRelated, CurrencyStudy, CurrencyUsers } from './currencies'
-import { readCurrencyChanges, readCurrencyRelated, readCurrencyStudy, readCurrencyUsers } from './currency-reader'
+import type { CurrencyChanges, CurrencyRelated, CurrencyShares, CurrencyStudy, CurrencyUsers } from './currencies'
+import { readCurrencyChanges, readCurrencyRelated, readCurrencyShares, readCurrencyStudy, readCurrencyUsers } from './currency-reader'
 import { listedOfKind } from './listed-funds'
 import { PERIODS } from './moving-reader'
 
@@ -28,6 +28,8 @@ const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> =
 
 export const currencyStudy = ({ id, code, money }: CurrencyIn): Promise<Answer<CurrencyStudy>> => held(study(id, code, money))
 export const currencyRelated = ({ id, money }: CurrencyIn): Promise<Answer<CurrencyRelated>> => held(related(id, money))
+/** What stock markets did in its months, whatever the reader's money. Null for a backend that does not know the question. */
+export const currencyShares = cache((id: string): Promise<Answer<CurrencyShares | null>> => reading<CurrencyShares>(KIND, id, 'exposure', readCurrencyShares))
 /** None for one the backend ties to no country. */
 export const currencyUsers = cache(async (id: string): Promise<Answer<CurrencyUsers>> => { const came = await reading<CurrencyUsers>(KIND, id, 'links?kind=country', readCurrencyUsers); return came.state === 'ready' ? { state: 'ready', data: came.data ?? [] } : came })
 /** Every other currency counted in this one. Its last day is each row's own, so the day asked for only has to be a late one. */

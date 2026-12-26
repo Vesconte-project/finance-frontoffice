@@ -1,5 +1,5 @@
 /**
- * Invented currencies, as the backend sends them (`/v1/instruments/<id>/study`, `/related` and `/v1/instruments/values`):
+ * Invented currencies, as the backend sends them (`/v1/instruments/<id>/study`, `/related`, `/exposure` and `/v1/instruments/values`):
  * no name and no figure here is a real one. Their codes are real, because the reader's money is one.
  *
  * - `currency:qa-dollar`  the money the others are counted in: it has no rate and opens on its trade basket
@@ -133,6 +133,26 @@ function related(id, money) {
   return { ...head, own: { ...counted, ...year(id) }, peers: peers.sort((a, b) => Number(a.tie === null) - Number(b.tie === null) || Math.abs(b.tie) - Math.abs(a.tie)), pending: [], sources: credit({ [ECB]: { figures: ['change_1y'], ours: ['change_1y'] }, ...(own ? { [BIS]: { figures: ['change_1y'], ours: ['change_1y'] } } : {}) }) }
 }
 
+const MARKET = { harbour: ['index:qa-harbour-50', 'Qa Harbour 50', 'EUR', 'without_dividends'], five: ['index:qa-500', 'Qa 500', 'USD', 'without_dividends'], sen: ['index:qa-sen-225', 'Qa Sen 225', 'JPY', 'with_dividends'] }
+const NO_FIGURES = { since: null, until: null, leftOut: null, rose: null, fell: null, tie: null, low: null, high: null, stands: null }
+const few = (key) => [key, { missing: 'few_months', ...NO_FIGURES }]
+const beside = (key, since, [roseMonths, rose], [fellMonths, fell], [tie, low, high], stands, leftOut = 0) => [key, { missing: null, since, until: '2026-11-01', leftOut, rose: { months: roseMonths, middle: rose }, fell: { months: fellMonths, middle: fell }, tie, low, high, stands }]
+/** What markets did in the months a currency rose and fell. The sen has a market of few months, `qa-slow` has one market, and each other one has a reason for none. */
+const SHARES = {
+  'currency:qa-mark': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], [-0.061, -0.17, 0.05], false, 3)],
+  'currency:qa-dollar': [beside('five', '1996-05-01', [184, 0.6218], [183, 1.8034], [-0.284, -0.38, -0.18], true), beside('harbour', '1999-02-01', [169, 0.9106], [165, 0.8821], [0.022, -0.09, 0.13], false), beside('sen', '1996-05-01', [184, 1.3307], [183, -0.4119], [0.262, 0.16, 0.36], true)],
+  'currency:qa-sen': [few('sen'), beside('five', '1996-05-01', [170, 0.7703], [194, 1.6118], [-0.202, -0.3, -0.1], true, 1)],
+  'currency:qa-partial': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], [-0.061, -0.17, 0.05], false, 3)],
+}
+const NO_SHARES = { 'currency:qa-peg': { noShares: 'held', heldTo: 'USD', heldSince: '1996-04-01' }, 'currency:qa-plain': { noShares: 'no_basket' }, 'currency:qa-late': { noShares: 'no_market' } }
+const exposure = (id) => ({
+  instrument: { id, kind: 'currency', name: CURRENCIES[id].name }, currency: null, missing: null, others: [], effects: [],
+  ...(NO_SHARES[id] ?? {
+    shares: { markets: SHARES[id].map(([key, figures]) => { const [market, name, currency, basis] = MARKET[key]; return { instrument: { id: market, kind: 'index', name }, currency, basis, ...figures } }) },
+    sources: [{ provider: BIS, attribution: CREDIT[BIS], figures: ['shares'], ours: ['shares'] }, { provider: 'qa_shares', attribution: 'Source: Qa Exchange, index levels.', figures: ['shares'], ours: ['shares'] }],
+  }),
+})
+
 /** What shares the currency of each: the countries that use the mark, and the central bank and the bonds of the place. The sen has none. */
 const TIED = {
   'currency:qa-mark': [['central-bank:qa-union', 'Qa Union Bank'], ['country:qa-coast', 'Qa Coast'], ['country:qa-harbour', 'Qa Harbour'], ['country:qa-hills', 'Qa Hills'], ['yields:qa-coast', 'Qa Coast government bond yields']],
@@ -155,10 +175,10 @@ const FAILS = {
   'currency:qa-limit': LIMIT,
   'currency:qa-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
   'currency:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
-  'currency:qa-broken': () => ok(as('currency:qa-broken', { ...study('currency:qa-mark', 'USD'), ranges: 'none' })),
-  'currency:qa-slow': (end, money) => ok(as('currency:qa-slow', (end === 'study' ? study : related)('currency:qa-mark', money)), end === 'study' ? 4000 : 800),
+  'currency:qa-broken': (end) => ok(end === 'exposure' ? as('currency:qa-broken', { ...exposure('currency:qa-mark'), shares: 'none' }) : as('currency:qa-broken', { ...study('currency:qa-mark', 'USD'), ranges: 'none' })),
+  'currency:qa-slow': (end, money) => ok(as('currency:qa-slow', end === 'exposure' ? { ...exposure('currency:qa-mark'), shares: { markets: exposure('currency:qa-mark').shares.markets.slice(0, 1) } } : (end === 'study' ? study : related)('currency:qa-mark', money)), end === 'study' ? 4000 : 800),
   // Longer than the site waits for any answer.
-  'currency:qa-stuck': () => ok(as('currency:qa-stuck', study('currency:qa-mark', 'USD')), 12_000),
+  'currency:qa-stuck': (end) => ok(as('currency:qa-stuck', end === 'exposure' ? exposure('currency:qa-mark') : study('currency:qa-mark', 'USD')), 12_000),
   'currency:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),
 }
 
@@ -166,11 +186,13 @@ const FAILS = {
 export function instrumentCurrenciesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? 'USD'
   if (path === '/v1/instruments/values') return query.get('kind') !== 'currency' ? null : money === 'CHF' ? { status: 500, body: { detail: 'fixture failure' } } : ok(values(query))
-  const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|links)$/) ?? [], id = decodeURIComponent(name)
+  const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|links|exposure)$/) ?? [], id = decodeURIComponent(name)
   if (end === 'links') return CURRENCIES[id] ? ok(links(id, query.get('kind'))) : FAILS[id] ? { status: 404, body: { detail: 'Not Found' } } : null
   if (FAILS[id]) return FAILS[id](end, money)
   if (!CURRENCIES[id]) return null
   if (id === 'currency:qa-partial' && end === 'related') return { status: 500, body: { detail: 'fixture failure' } }
+  // The figures of its shares come after the page.
+  if (end === 'exposure') return ok(exposure(id), id === 'currency:qa-partial' ? 3000 : 0)
   // A money whose rate may only convert amounts.
   if (!idOf(money)) return ok(end === 'study' ? { ...study(id, 'USD'), value: null, change: null, unit: null, series: [], ranges: [], measures: [], levels: undefined, missing: 'no_rate', sources: [] } : { ...related(id, 'USD'), own: { currency: money, missing: 'no_rate', change: null, line: null }, peers: [], sources: undefined })
   return ok((end === 'study' ? study : related)(id, money))

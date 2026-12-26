@@ -65,8 +65,8 @@ test('the search says a kind is being built for as long as its page asks for no 
   assert.deepEqual(KINDS.filter((kind) => !KINDS_READ.includes(kind)).sort(), waiting.sort())
 })
 
-/** The maturity a government bond is named by is a name. Any other digit would read as a figure. */
-const withoutNames = (text: string) => text.replace(/\b10-year\b/gi, '')
+/** The maturity a government bond or a rate is named by is a name. Any other digit would read as a figure. */
+const withoutNames = (text: string) => text.replace(/\b(1|10)-year\b/gi, '')
 
 test('each block says in one short sentence what the reader will see, and no figure', () => {
   const ids = new Map<string, string>()

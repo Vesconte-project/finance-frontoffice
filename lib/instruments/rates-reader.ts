@@ -1,8 +1,8 @@
 import 'server-only'
 import { ready } from './answer'
-import type { BondRisk, YieldMonth } from './bonds'
+import type { BondRisk, ImpliedDay, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
-import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, usualWords, words, type Raw } from './contract'
+import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
 import { DIVIDENDS } from './markets'
@@ -64,7 +64,7 @@ function wordsOf(key: string, one: Raw, where: string, line: string | null): Wor
     default: return null
   }
 }
-const YIELD_FIGURES = { yield: 'Yields', real_yield: 'After inflation', priced_in: 'Inflation priced in', slope: 'Slope', policy_rate: 'Policy rate', less_inflation: 'Less inflation', over_euro_area: 'Gap to the euro area', price_if_up_0_5: 'Bond price change', price_if_up_1: 'Bond price change', price_if_up_2: 'Bond price change', rise_to_zero_1y: 'Break-even yield rise', rise_to_zero_3y: 'Break-even yield rise', interest_on_1000: 'Interest' }
+const YIELD_FIGURES = { yield: 'Yields', implied_1y: 'Implied 1-year rates', real_yield: 'After inflation', priced_in: 'Inflation priced in', slope: 'Slope', policy_rate: 'Policy rate', less_inflation: 'Less inflation', over_euro_area: 'Gap to the euro area', price_if_up_0_5: 'Bond price change', price_if_up_1: 'Bond price change', price_if_up_2: 'Bond price change', rise_to_zero_1y: 'Break-even yield rise', rise_to_zero_3y: 'Break-even yield rise', interest_on_1000: 'Interest' }
 const BANK_FIGURES = { policy_rate: 'Policy rate', ten_year_yield: '10-year yield', inflation_12m: 'Inflation', less_inflation: 'Less inflation', world_shares: 'World shares' }
 const ALL_BANKS = { policy_rate: 'Rates by bank' }
 
@@ -90,12 +90,13 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
     return { key: name, from: day(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, period), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
-  const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = []
+  const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = [], left = new Set<string>()
   const read = each((item, where) => {
-    const measure = object(item, where), name = words(measure.key, `${where}.key`), steps = maybe(oneOf('month'))(measure.every, `${where}.every`) === 'month'
+    const measure = object(item, where), name = words(measure.key, `${where}.key`), every = rhythmOf(measure, name, where, 'rates'), steps = every === 'month'
+    if (!every) { left.add(name); return [] }
     const { points: held, place, usual, draw, of, years: over } = readingOf(measure, where)
-    return { key: name, raw: measure, where, points: steps ? monthly(held) : held, gaps: steps ? monthGaps(measure.gaps, `${where}.gaps`) : dayGaps(measure.holes, `${where}.holes`), place, usual, draw, of: steps ? month(of, `${where}.place.date`) : of, over }
-  })(raw.measures, 'measures')
+    return [{ key: name, raw: measure, where, points: steps ? monthly(held) : held, gaps: steps ? monthGaps(measure.gaps, `${where}.gaps`) : dayGaps(measure.holes, `${where}.holes`), place, usual, draw, of: steps ? month(of, `${where}.place.date`) : of, over }]
+  })(raw.measures, 'measures').flat()
   const measures = read.flatMap(({ key: name, raw: measure, where, usual, of, over, ...reading }): StudyMeasure[] => {
     const said = wordsOf(name, measure, where, line)
     if (!said) {
@@ -108,6 +109,8 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
   })
   return {
     now, value: { value: number(said.value, 'value.value'), unit }, read,
+    /** The names of the figures a source is said of: not those of a reading that is left out. */
+    named: (names: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(names).filter(([key]) => !left.has(key))),
     view: { series: [series], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
@@ -143,7 +146,7 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
     lines: each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines'),
     days: { last: now, before: orNull((sent, where) => day(object(sent, where).from, `${where}.from`))(raw.change, 'change'), ranges: Object.fromEntries(view.ranges.map(({ key, from }) => [key, from])) },
     gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, against: bondsOf(over.raw.title, `${over.where}.title`).of, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
-    months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, YIELD_FIGURES),
+    months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, study.named(YIELD_FIGURES)),
   }
 }
 
@@ -197,7 +200,7 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
     name, label: rate.label, full: rate.full, main: rate.mainFrom ? `${mainSince(rate)}.` : null, bonds: ten ? bondsOf(ten.raw.title, `${ten.where}.title`) : null, line: middle ? `Policy rate, ${MIDDLE}` : rate.label,
     note, roundNotes: Object.fromEntries([...drawn.cuts, ...drawn.rises].flatMap((line) => { const said = noteOf(line); return said ? [[line.key, said]] : [] })),
     value: { ...value, dateLabel: 'As of', date: now }, change: orNull((sent, where) => changeOf(sent, where, (_, to) => `in force since ${formatInstrumentDate(to)}`))(raw.change, 'change'),
-    view, cycles: drawn, shares: apart('rates', () => sharesOf(cycles.shares, rounds)), rounds: { cuts: turns.filter(({ kind }) => kind === 'cuts').length, rises: turns.filter(({ kind }) => kind === 'rises').length }, newest: turns.find(({ raw: turn }) => turn.newest === true)?.kind ?? null, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, BANK_FIGURES),
+    view, cycles: drawn, shares: apart('rates', () => sharesOf(cycles.shares, rounds)), rounds: { cuts: turns.filter(({ kind }) => kind === 'cuts').length, rises: turns.filter(({ kind }) => kind === 'rises').length }, newest: turns.find(({ raw: turn }) => turn.newest === true)?.kind ?? null, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, study.named(BANK_FIGURES)),
   }
 }
 
@@ -205,7 +208,11 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
 
 /** What 1,000 of a money is paid in a year. */
 const INTEREST = 'interest_on_1000'
-type Row = { instrument: string; line: string | null; figure: string; values: readonly (number | null)[]; days: readonly (InstrumentDate | null)[] | null; newest: { date: InstrumentDate; value: number } | null; rate: RateName | null; /** Of a figure that is money, still as it was sent. */ unit: unknown }
+/** The one-year rate for the years that end with a maturity. */
+const IMPLIED = 'implied_1y'
+/** What a backend may not know yet, the newest last. */
+export const CURVE_NEWER = [INTEREST, IMPLIED] as const
+type Row = { instrument: string; line: string | null; figure: string; values: readonly (number | null)[]; days: readonly (InstrumentDate | null)[] | null; newest: { date: InstrumentDate; value: number } | null; rate: RateName | null; /** Of a figure that is money, still as it was sent. */ unit: unknown; /** Of an implied rate, as sent: where its years begin, and why a date has none. */ fromYear: unknown; noValue: unknown }
 type Values = { dates: readonly InstrumentDate[]; names: ReadonlyMap<string, string>; rows: readonly Row[]; raw: Raw }
 
 function valuesOf(payload: unknown): Values {
@@ -218,7 +225,7 @@ function valuesOf(payload: unknown): Values {
     return {
       instrument: words(one.instrument, `${where}.instrument`), line: orNull(words)(one.line, `${where}.line`), figure, values, days,
       newest: orNull((sent, at) => { const read = object(sent, at); return { date: day(read.date, `${at}.date`), value: number(read.value, `${at}.value`) } })(one.newest, `${where}.newest`),
-      rate: one.rate === undefined ? null : orNull(rateName)(one.rate, `${where}.rate`), unit: one.unit,
+      rate: one.rate === undefined ? null : orNull(rateName)(one.rate, `${where}.rate`), unit: one.unit, fromYear: one.fromYear, noValue: one.noValue,
     }
   })(raw.rows, 'rows')
   return { dates, names, rows, raw }
@@ -236,10 +243,10 @@ const PAST = [['1W', 'A week ago'], ['1M', 'A month ago'], ['1Y', 'A year ago'],
 export const PRICE_KEYS = ['0.5', '1', '2'] as const, HELD_KEYS = ['1', '3'] as const
 const priceFigure = (size: string) => `price_if_up_${size.replace('.', '_')}`, heldFigure = (years: string) => `rise_to_zero_${years}y`
 
-/** What to ask `/values` for the curve of today and before. A backend that does not know the interest refuses all of a question that names it. */
-export function curveQuery(days: YieldStudy['days'], interest = true): string {
+/** What to ask `/values` for the curve of today and before. A backend refuses all of a question that names a figure it does not know. */
+export function curveQuery(days: YieldStudy['days'], newer: readonly string[] = CURVE_NEWER): string {
   const dates = [...new Set([days.last, ...(days.before ? [days.before] : []), ...PAST.flatMap(([key]) => (Object.hasOwn(days.ranges, key) ? [days.ranges[key]] : []))])]
-  return `dates=${dates.join(',')}&figures=${['yield', 'real_yield', ...PRICE_KEYS.map(priceFigure), ...HELD_KEYS.map(heldFigure), ...(interest ? [INTEREST] : [])].join(',')}`
+  return `dates=${dates.join(',')}&figures=${['yield', 'real_yield', ...PRICE_KEYS.map(priceFigure), ...HELD_KEYS.map(heldFigure), ...newer].join(',')}`
 }
 
 /** One money for all of them, or the block waits: the rest of the answer does not hang on it. */
@@ -247,6 +254,30 @@ const interestOf = (held: readonly Row[], place: number): CurveNow['interest'] =
   const [currency, ...others] = new Set(held.map(({ unit }, index) => { const at = `${INTEREST}[${index}].unit`, sent = object(unit, at); oneOf('money')(sent.kind, `${at}.kind`); return words(sent.currency, `${at}.currency`) }))
   if (others.length) refuse(`${INTEREST}.unit.currency`)
   return { currency, items: termsOf(held).map(({ key, label, name }) => ({ key, label, name, value: held.find(({ line }) => line === key)!.values[place] })) }
+}))
+
+const WHY_NONE: Readonly<Record<string, string>> = { maturity_missing: 'a maturity has no yield that day', no_such_rate: 'the yields of that day imply no possible rate' }
+/** Why a day has no rate for some of the years, or for any. Null where it has them all. */
+function whyNone(held: readonly Row[], place: number): string | null {
+  if (held.every((row) => row.values[place] !== null)) return null
+  const reason = held.map((row, index) => maybe(each(orNull(words)))(row.noValue, `${IMPLIED}[${index}].noValue`)?.[place]).find(Boolean)
+  if (!reason) return 'there are no yields of that day'
+  if (Object.hasOwn(WHY_NONE, reason)) return WHY_NONE[reason]
+  console.error('[rates]', `A reason for no implied rates without words here: ${reason}`)
+  return 'the reason is not known'
+}
+/** A step for each stretch between two maturities: each begins where the one before it ends, the first one today. */
+const impliedOf = (held: readonly Row[], lineOf: (key: string, label: string, place: number) => CurveLine, last: number, past: readonly { key: string; label: string; place: number }[]): CurveNow['implied'] => (!held.length ? ready(null) : apart('rates', () => {
+  let end = 0
+  const terms = termsOf(held).map(({ key, at: to }): CurveTerm => {
+    const from = number(held.find(({ line }) => line === key)!.fromYear, `${IMPLIED}.fromYear`)
+    if (from !== end + 1 || to < from) refuse(`${IMPLIED}.fromYear`)
+    end = to
+    return { key, label: from === to ? `${to}` : `${from}–${to}`, name: from === to ? `Year ${to}` : `Years ${from} to ${to}`, at: from - 1, to }
+  })
+  held.forEach(({ noValue, values }, index) => { if (noValue !== undefined && noValue !== null && each(orNull(words))(noValue, `${IMPLIED}[${index}].noValue`).length !== values.length) refuse(`${IMPLIED}[${index}].noValue`) })
+  const dayOf = (key: string, label: string, place: number): ImpliedDay => { const why = whyNone(held, place); return { ...lineOf(key, label, place), ...(why ? { why } : {}) } }
+  return { terms, now: dayOf('now', 'Last close', last), past: past.map(({ key, label, place }) => dayOf(key, label, place)) }
 }))
 
 export function readCurveNow(payload: unknown, days: YieldStudy['days']): CurveNow {
@@ -271,6 +302,7 @@ export function readCurveNow(payload: unknown, days: YieldStudy['days']): CurveN
   return {
     kinds: [kind('nominal', 'Before inflation', nominal), ...(linked.length ? [kind('real', 'After inflation', linked)] : [])],
     pay: terms.map(({ key, label, name }) => ({ key, label, name, week: since(key, days.ranges['1W']), month: since(key, days.ranges['1M']) })), interest: interestOf(of(INTEREST), last),
+    implied: impliedOf(of(IMPLIED), (key, label, place) => lineOn(of(IMPLIED), key, label, place), last, past),
     rows: terms.map(({ key, name }) => ({ key, name, yield: valueOn(key, days.last), day: since(key, days.before), month: since(key, days.ranges['1M']), year: since(key, days.ranges['1Y']) })),
     fall: atFace ? fall : null, cushion: Object.values(cushion).every((list) => list.length > 0) ? cushion : null, sources: sourcesIn(raw.sources, YIELD_FIGURES),
   }

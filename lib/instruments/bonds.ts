@@ -92,6 +92,10 @@ export type CurveFieldData = {
 }
 /** What a bond's owner can take, by maturity. `value` is null for one repaid within the time held. */
 export type BondRisk = { term: string; name: string; value: number }
+/** The rates that a curve implies on one day. `why` says why some of the years, or all, have none. */
+export type ImpliedDay = CurveLine & { why?: string }
+/** The one-year rate that a curve implies for each stretch of years, to year 10: today, and on the days the curve is compared with. */
+export type ImpliedRates = { terms: readonly CurveTerm[]; now: ImpliedDay; past: readonly ImpliedDay[] }
 export type TermRow = {
   key: string
   name: string
@@ -110,7 +114,7 @@ export type YieldsCurve = {
   cushion: ByChoice<readonly BondRisk[]>
   /** Change of price in percent if yields rise by so many points. */
   fall: ByChoice<readonly BondRisk[]>
-  forwards: { terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[]; today: number }
+  implied: ImpliedRates
   terms: readonly TermRow[]
 }
 

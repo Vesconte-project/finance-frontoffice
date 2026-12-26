@@ -1,0 +1,18 @@
+/* The height of a CurveChart, and what is written around it: on a phone its legend and its note take a line more each. */
+.impliedRoom {
+  --implied-room: calc(clamp(17rem, 14rem + 8vw, 22rem) + 15.25rem);
+  display: grid;
+  min-width: 0;
+}
+
+@media (min-width: 452px) {
+  .impliedRoom {
+    --implied-room: calc(clamp(17rem, 14rem + 8vw, 22rem) + 12.625rem);
+  }
+}
+
+@media (min-width: 768px) {
+  .impliedRoom {
+    --implied-room: calc(clamp(17rem, 14rem + 8vw, 22rem) + 14.75rem);
+  }
+}

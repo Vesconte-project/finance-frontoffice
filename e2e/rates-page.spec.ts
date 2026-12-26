@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { yieldOn } from './fixtures/instrument-rates.mjs'
+import { impliedOn, yieldOn } from './fixtures/instrument-rates.mjs'
+import { heightOf } from './fixtures/late-room'
 
 /** The pages of government bonds and central banks on a backend's answers (e2e/fixtures/instrument-rates.mjs). */
 
@@ -16,7 +17,7 @@ function troubles(page: Page) {
 const land = (line: string, date: string) => `${yieldOn('yields:qa-land', line, date)!.toFixed(2)}%`
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/yields/qa-land', 3], ['/yields/qa-land/curve', 1], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 5], ['/yields/qa-older', 5], ['/yields/qa-coast/curve', 3], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4]] as const
+const PAGES = [['/yields/qa-land', 3], ['/yields/qa-land/curve', 0], ['/yields/united-states/stocks', 5], ['/yields/qa-land/stocks', 6], ['/yields/qa-coast', 5], ['/yields/qa-older', 5], ['/yields/qa-coast/curve', 2], ['/central-banks/qa-reserve', 2], ['/central-banks/qa-union', 3], ['/central-banks/qa-union/rate-changes', 0], ['/central-banks/qa-still', 4], ['/central-banks/qa-once', 4]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -71,10 +72,32 @@ test('two dates of the curve live in the address, and a link opens on them', asy
   await expect(slider).toHaveAttribute('aria-valuetext', 'Dec 2025')
   await expect(page.getByText(/Chosen date, Dec 2025/)).toBeVisible()
   await expect(page.getByText(/10 years ago, Dec 21, 2016/).first()).toBeVisible()
+  // The rates that the curve implies stand beside the same day.
+  await expect(chapter(page, 'ahead').getByText(/10 years ago, Dec 21, 2016/).first()).toBeVisible()
   // The last date is how the page opens, so it is not written.
   await slider.focus()
   await page.keyboard.press('End')
   await expect(page).not.toHaveURL(/date=/)
+})
+
+test('the implied rates are read step by step, and a past day without them says why', async ({ page }) => {
+  await page.goto('/yields/qa-gaps/curve')
+  const ahead = chapter(page, 'ahead'), steps = ahead.getByRole('slider', { name: 'Implied 1-year rates' }), rate = (line: string, date: string) => `${impliedOn('yields:qa-gaps', line, date)!.toFixed(2)}%`
+  await steps.focus()
+  await page.keyboard.press('End')
+  await expect(steps).toHaveAttribute('aria-valuetext', `Years 8 to 10: Last close, Dec 22, 2026, ${rate('10y', '2026-12-22')}; A month ago, Nov 20, 2026, ${rate('10y', '2026-11-20')}`)
+  await ahead.getByRole('combobox', { name: 'Compare' }).selectOption({ label: '5 years ago' })
+  await expect(page).toHaveURL(/compare=5Y/)
+  await expect(ahead.getByText(/No rates on Dec 22, 2021: a maturity has no yield that day\./)).toBeVisible()
+  await expect(steps).toHaveAttribute('aria-valuetext', `Years 8 to 10: Last close, Dec 22, 2026, ${rate('10y', '2026-12-22')}`)
+})
+
+for (const width of [1440, 768, 360]) test(`the implied rates come in a place as tall as they are, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-slow/curve', { waitUntil: 'commit' })
+  const kept = await heightOf(page, 'ahead', true)
+  await expect(chapter(page, 'ahead').getByRole('slider', { name: 'Implied 1-year rates' })).toBeVisible({ timeout: 10_000 })
+  expect(Math.abs(await heightOf(page, 'ahead', false) - kept)).toBeLessThanOrEqual(4)
 })
 
 test('a date pressed in the field draws its curve, by touch and by key', async ({ browser }) => {

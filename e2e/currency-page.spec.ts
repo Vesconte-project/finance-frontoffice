@@ -23,7 +23,7 @@ function troubles(page: Page) {
 const mark = (money: string) => rateOn('currency:qa-mark', money, '2026-12-24')!
 
 /** Each page with how many of its blocks wait. */
-const PAGES = [['/currencies/qa-mark', 1], ['/currencies/qa-mark?currency=EUR', 1], ['/currencies/qa-mark?currency=JPY', 1], ['/currencies/qa-mark/rates', 0], ['/currencies/qa-plain/rates', 2], ['/currencies/qa-sen/rates', 3], ['/currencies/qa-dollar', 1], ['/currencies/qa-dollar/rates', 0], ['/currencies/qa-sen', 1], ['/currencies/qa-peg', 1], ['/currencies/qa-plain?currency=ISK', 1]] as const
+const PAGES = [['/currencies/qa-mark', 0], ['/currencies/qa-mark?currency=EUR', 0], ['/currencies/qa-mark?currency=JPY', 0], ['/currencies/qa-mark/rates', 0], ['/currencies/qa-plain/rates', 2], ['/currencies/qa-sen/rates', 3], ['/currencies/qa-dollar', 0], ['/currencies/qa-dollar/rates', 0], ['/currencies/qa-sen', 0], ['/currencies/qa-peg', 0], ['/currencies/qa-plain?currency=ISK', 0]] as const
 for (const width of [1440, 390]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`every page fits, stands still and has its figures, ${width} wide, ${colorScheme}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -140,19 +140,30 @@ for (const width of [1440, 768, 360]) test(`nothing being read moves when a late
   await page.setViewportSize({ width, height: 900 })
   await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = '* { overflow-anchor: none !important }'; document.head.append(style) }))
   const tops = () => page.locator('[data-research-chapter]').evaluateAll((all) => all.map((one) => [one.getAttribute('data-research-chapter'), Math.round(one.getBoundingClientRect().top + window.scrollY)]))
-  // The fund's answer in the currency of this page takes three seconds. Its place is the last, and is there from the start.
+  // The fund's answer in the currency of this page takes three seconds, and so do its shares. The place of the fund is the last, that of the shares has chapters under it, and both are there from the start.
   await page.goto('/currencies/qa-partial', { waitUntil: 'commit' })
   const fund = chapter(page, 'your-return'), busy = fund.locator('[aria-busy="true"]')
   // The page comes in parts, and one is in it twice while it is put in its place.
   await expect(fund).toHaveCount(1)
   await expect(busy).toBeVisible()
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(1)
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(2)
+  await expect(chapter(page, 'against-others').locator('[aria-busy="true"]')).toBeVisible()
   const before = await tops(), low = (await fund.boundingBox())!.height
   expect(before.at(-1)![0]).toBe('your-return')
-  await expect(busy).toHaveCount(0, { timeout: 20_000 })
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
+  await expect(page.getByRole('region', { name: 'Qa partial and shares' })).toContainText('Did better in the months the Qa partial fell.')
   await expect(fund.getByRole('group', { name: 'Return by year in each currency' }).or(fund.locator('[data-instrument-panel]')).first()).toBeVisible()
   expect(await tops()).toEqual(before)
   expect((await fund.boundingBox())!.height).toBeGreaterThan(low)
+
+  // One market takes the height of one: where the block stands alone in its row, nothing is under its note.
+  if (width === 360) {
+    await open(page, '/currencies/qa-slow')
+    const block = page.getByRole('region', { name: 'Qa slow and shares' }), note = block.getByText(/^Each market is counted in its own money/)
+    await expect(block.getByRole('heading', { level: 3 })).toHaveCount(1)
+    const [outer, last] = [(await block.boundingBox())!, (await note.boundingBox())!]
+    expect(outer.y + outer.height - last.y - last.height).toBeLessThan(40)
+  }
 
   // The bank of the peg's place takes seven: the tab waits as one, with the band as it stays, and is drawn once.
   await page.goto('/currencies/qa-peg/rates', { waitUntil: 'commit' })

@@ -1,6 +1,6 @@
 import type { ViewChoice } from '../view-params'
 import type { Answer } from './answer'
-import type { BondRisk, ByChoice, CurveFieldMeasure, TermPay, TermRow, YieldMonth } from './bonds'
+import type { BondRisk, ByChoice, CurveFieldMeasure, ImpliedRates, TermPay, TermRow, YieldMonth } from './bonds'
 import type { CurveLine, CurveSnapshot, CurveTerm, HeatColumn, HeatRow, OverlayLine } from './charts-time'
 import type { IndicatorSources } from './indicator'
 import type { Dividends } from './markets'
@@ -49,6 +49,8 @@ export type CurveNow = {
   pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { week: number | null; month: number | null })[]
   /** What 1,000 of a money is paid in a year. Null where the backend has none of it. */
   interest: Answer<InterestByTerm | null>
+  /** Null where the backend has none of them. */
+  implied: Answer<ImpliedRates | null>
   rows: readonly TermRow[]
   /** The rise in yields that takes the interest of so many years, and the price after a rise. Null where the source's yields do not allow the arithmetic. */
   cushion: ByChoice<readonly BondRisk[]> | null

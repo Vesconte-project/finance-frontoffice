@@ -144,6 +144,18 @@ export function curveStretches(points: readonly (Place | null)[]): { points: Pla
   return stretches
 }
 
+/** Steps that touch are one line; one without a value leaves its stretch empty. For `pathOf` with `stepped`. */
+export function stepRuns(steps: readonly { from: number; to: number; y: number | null }[]): Place[][] {
+  const runs: Place[][] = []
+  steps.forEach(({ from, to, y }, index) => {
+    if (y === null) return
+    const run = index > 0 && steps[index - 1].y !== null ? runs[runs.length - 1] : (runs.push([]), runs[runs.length - 1])
+    run.push({ x: from, y })
+    if ((steps[index + 1]?.y ?? null) === null) run.push({ x: to, y })
+  })
+  return runs
+}
+
 /** `stepped` holds each value until the next one: a rate set on a date. */
 export function pathOf(points: readonly Place[], stepped = false): string {
   return points.map(({ x, y }, index) => {

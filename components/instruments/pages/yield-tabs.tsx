@@ -5,7 +5,7 @@ import Answered from '@/components/instruments/Answered'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import MovedWith from '@/components/instruments/MovedWith'
-import { BreakEven, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
+import { BreakEven, Implied, Maturities, PriceChange, ShadeChoice, YieldCurve, YieldField } from '@/components/instruments/bonds/CurveBlocks'
 import { DailyChanges, Interest, MonthChoice, YieldChanges, YieldGap } from '@/components/instruments/bonds/YieldBlocks'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import type { Answer } from '@/lib/instruments/answer'
@@ -13,6 +13,7 @@ import type { CurveKind } from '@/lib/instruments/bonds'
 import type { FundMoves } from '@/lib/instruments/fund'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
 import { stateCopy } from '@/lib/state-copy'
+import styles from './Yields.module.css'
 
 /** The curve is drawn all the same, so the state is a line under it and takes no place of its own. */
 const PAST_FAILED = stateCopy('instrument.past.failed')
@@ -95,6 +96,11 @@ export function BreakEvenBlock({ now, waiting, ...at }: Now & Waiting) {
 
 export function PriceBlock({ now, waiting, ...at }: Now & Waiting) {
   return <Answered answer={now} ticker={at.name} {...at} name="Bond price change" limit="instrument" minHeight="20rem">{({ fall }) => (fall ? <PriceChange fall={fall} /> : waiting)}</Answered>
+}
+
+export function ImpliedBlock({ now, waiting, ...at }: Now & Waiting) {
+  const said = { ...at, ticker: at.name, name: 'Implied 1-year rates', limit: 'instrument', minHeight: 'var(--implied-room)', around: (inside: ReactNode) => <div className={styles.impliedRoom}>{inside}</div> } as const
+  return <Answered answer={now} {...said}>{({ implied }) => <Answered answer={implied} {...said}>{(came) => (came ? <Implied {...came} /> : waiting)}</Answered>}</Answered>
 }
 
 export function MaturitiesBlock({ now, ...at }: Now) {
