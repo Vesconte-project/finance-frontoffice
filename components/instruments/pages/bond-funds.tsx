@@ -51,7 +51,7 @@ function Funds({ groups, beside }: { groups: BondFundGroups; beside: string | nu
               { label: 'Yearly cost', cell: (fund) => <Cost {...fund} /> },
               { label: 'Size', cell: (fund) => <Size {...fund} /> },
               { label: '1 year, with payouts', cell: ({ change, line, name }) => {
-                if (!change) return <MissingValue subject={`1 year of ${name}`} reason="Not known" detail="We do not have its prices for the whole year." />
+                if (!change) return <MissingValue subject={`1 year of ${name}`} reason="Not known" detail="Its prices do not cover the whole year." />
                 const written = formatInstrumentChange(change)
                 return <span className={styles.year}>{line ? <MiniLine values={line} domain={domain} /> : null}<strong data-tone={changeTone(written, change.tone)}>{written}</strong></span>
               } },
