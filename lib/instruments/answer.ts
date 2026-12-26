@@ -17,3 +17,6 @@ export const ready = <T,>(data: T): Answer<T> => ({ state: 'ready', data })
 
 /** The same answer, seen another way. */
 export const mapAnswer = <T, U>(answer: Answer<T>, view: (data: T) => U): Answer<U> => (answer.state === 'ready' ? ready(view(answer.data)) : answer)
+
+/** Whether an answer is here and has nothing: its block then stays as it waits. One that is still to come is null. */
+export const hasNothing = <T,>(here: Answer<T | null> | null): boolean => here !== null && (here.state !== 'ready' || here.data === null)

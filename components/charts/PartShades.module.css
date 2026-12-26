@@ -4,10 +4,11 @@
  * up and down colours. Every shade is read with its name beside it.
  *
  * `s0` to `s6` are for parts with an order of their own: one colour, the chapter's, from
- * light to strong. `--edge` is the outline of a shade that is under 3:1 against the card.
+ * light to strong. `--edge` is the outline of a shade that is under 3:1 against the card, and `--outline` that of a
+ * part drawn hollow, which every shade has.
  */
-.shade { --edge: transparent; }
-.shade:is([data-shade='1'], [data-shade='2'], [data-shade='5'], [data-shade='6'], [data-shade='7'], [data-shade='8'], [data-shade='9'], [data-shade='rest'], [data-shade='unknown'], [data-shade='s0'], [data-shade='s1'], [data-shade='s2'], [data-shade='s3']) { --edge: color-mix(in srgb, var(--text) 50%, var(--surface)); }
+.shade { --edge: transparent; --outline: var(--shade); }
+.shade:is([data-shade='1'], [data-shade='2'], [data-shade='5'], [data-shade='6'], [data-shade='7'], [data-shade='8'], [data-shade='9'], [data-shade='rest'], [data-shade='unknown'], [data-shade='s0'], [data-shade='s1'], [data-shade='s2'], [data-shade='s3']) { --edge: color-mix(in srgb, var(--text) 50%, var(--surface)); --outline: var(--edge); }
 .shade[data-shade='s0'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 18%, var(--surface)); }
 .shade[data-shade='s1'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 31%, var(--surface)); }
 .shade[data-shade='s2'] { --shade: color-mix(in srgb, var(--chapter-measure, var(--accent)) 45%, var(--surface)); }

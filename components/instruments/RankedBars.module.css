@@ -117,6 +117,11 @@
   background: var(--down);
 }
 
+.bar[data-shade] {
+  background: var(--shade);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
 .item[data-rest='true'] .nameText {
   font-weight: 400;
   color: var(--text-body);
@@ -303,5 +308,10 @@ button.row:focus-visible {
   .bar {
     background: CanvasText !important;
     forced-color-adjust: none;
+  }
+
+  .bar[data-shade] {
+    border: 1px solid CanvasText;
+    background: var(--shade) !important;
   }
 }

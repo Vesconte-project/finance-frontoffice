@@ -59,6 +59,8 @@ export type ColumnItem = {
   tick?: number
   /** Drawn lighter: the other side of a comparison. */
   quiet?: boolean
+  /** Not of the same thing as the ones before it, in words: a gap and a dashed line stand between them. */
+  apart?: string
   /** What happened then, marked at the head of the plot and named in the reading: "Jobs". */
   event?: string
 }

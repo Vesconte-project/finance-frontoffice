@@ -68,7 +68,7 @@
 
 .column[data-open='true'] rect {
   fill: color-mix(in srgb, var(--shade, var(--measure)) 35%, var(--surface));
-  stroke: var(--shade, var(--measure));
+  stroke: var(--outline, var(--measure));
   stroke-dasharray: 3 2;
 }
 
@@ -93,6 +93,12 @@
   fill: var(--surface);
   stroke: var(--text);
   stroke-width: 1.5;
+}
+
+.apart {
+  stroke: var(--text-small);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
 }
 
 .tick {

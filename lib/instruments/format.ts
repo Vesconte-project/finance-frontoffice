@@ -69,6 +69,7 @@ export function formatInstrumentValue(value: number, unit: InstrumentUnit, short
     const least = `${decimals(10 ** -(unit.decimals ?? 1), unit.decimals ?? 1)}%`
     return value > 0 ? `<${least}` : `>${MINUS}${least}`
   }
+  if (unit.kind === 'points' && unit.least && !/[1-9]/.test(text)) return `<${magnitude(10 ** -(unit.decimals ?? 2), unit, short)}`
   return value < 0 && /[1-9]/.test(text) ? `${MINUS}${text}` : text
 }
 
