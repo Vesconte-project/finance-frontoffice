@@ -35,10 +35,13 @@ for (const width of [1440, 768, 700, 320]) {
   test(`an answer that comes late moves nothing, whatever it says, ${width} wide`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })
+    // In letters a fiftieth of their size further apart than here, because they are wider on some machines: the room has to hold there too.
     // The top of every chapter, each time one of them changes, once the fonts are here.
     await page.addInitScript(() => {
       const kept = window as unknown as { tops: Record<string, number[]> }
       kept.tops = {}
+      const wider = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(wider) }
+      wider()
       const look = () => {
         if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
           if (!node.offsetParent) continue

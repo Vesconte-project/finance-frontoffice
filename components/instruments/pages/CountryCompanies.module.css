@@ -2,17 +2,22 @@
  * While they are read, the blocks have the room they end with, and keep it: nothing under a late one moves. The heights
  * are those of the tallest drawn blocks, by the width that changes what stands in them: every sector and 5,700 companies
  * or, in the list, the most rows that it opens on without leaving any out, ten and from 768px seventeen.
+ * Letters are not as wide on every machine, and a line that just fits on one wraps on another: over that height a room
+ * has `--lines` of text, two, six in the list of a phone, where every row wraps by
+ * itself, and four in the market, which has the room of the readings in it.
  */
 .room {
   --notice: 12rem;
+  --around: 4rem;
+  --lines: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
 .room[data-kept] {
-  --notice: calc(var(--room) - var(--around, 4rem));
-  min-height: var(--room);
+  --notice: calc(var(--room) - var(--around));
+  min-height: calc(var(--room) + var(--lines) * 1.35rem);
 }
 
 .mapRoom {
@@ -22,6 +27,7 @@
 
 .marketRoom {
   --room: 74.5rem;
+  --lines: 4;
   --around: 11rem;
 }
 
@@ -45,6 +51,7 @@
 
 .listRoom {
   --room: 107.5rem;
+  --lines: 6;
 }
 
 @media (min-width: 360px) {
@@ -99,6 +106,7 @@
 
   .listRoom {
     --room: 110rem;
+    --lines: 2;
   }
 }
 
