@@ -83,6 +83,13 @@ test('the name of a fund is a link only when its answer says that it has a page'
   assert.equal(of((follows) => { delete follows.hasPage }), null)
 })
 
+test('a market whose change starts before the period does says since when, in the table and on the map', () => {
+  assert.ok(world()!.map.bubbles.every(({ late }) => late === undefined))
+  const read = world('USD', (body) => { body.rows.find((row: Json) => row.instrument === EGYPT && row.figure === 'change_1w').newest.from = '2026-12-04' })!, late = { '1W': 'since Dec 4, 2026' }
+  assert.deepEqual(read.groups.flatMap(({ rows }) => rows).filter((row) => row.late).map(({ id, late }) => [id, late]), [[EGYPT, late]])
+  assert.deepEqual(read.map.bubbles.filter((bubble) => bubble.late).map(({ name, late }) => [name, late]), [['Qa Egypt', late]])
+})
+
 test('a fund whose prices are not right has no figures now, on its page and among the others', async () => {
   const wrong = (url: URL) => (url.searchParams.get('line') === 'market' || url.pathname.endsWith('/related') ? { status: 409, body: { detail: 'unavailable' } } : stub(url))
   await against(wrong, async () => {

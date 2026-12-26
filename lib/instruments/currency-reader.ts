@@ -67,7 +67,7 @@ export function readCurrencyChanges(payload: unknown): CurrencyChanges {
   const list = (figure: string) => names.map(([id, name]): RankedRow => {
     const newest = rows.find((row) => row.id === id && row.figure === figure)?.newest, head = { key: id, name, href: hrefOf('currency', id) }
     if (!newest) return { ...head, value: null, missing: 'Not published' }
-    const basis = [...(newest.date === date ? [] : [`to ${formatInstrumentDate(newest.date)}`]), ...(newest.by ? [naming(newest.by)] : [])].join(', ')
+    const basis = [...(newest.late ? [newest.late] : []), ...(newest.date === date ? [] : [`to ${formatInstrumentDate(newest.date)}`]), ...(newest.by ? [naming(newest.by)] : [])].join(', ')
     return { ...head, value: newest.value, ...(basis ? { basis } : {}) }
   }).sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || 0)
   return { missing, date, periods: Object.fromEntries(Object.entries(PERIODS).map(([figure, period]) => [period, list(figure)])), sources: sourcesIn(raw.sources, CHANGES) }

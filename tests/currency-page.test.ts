@@ -134,6 +134,14 @@ test('every other currency is counted in this one, the largest rise first, and o
   assert.deepEqual(sources.map(({ figures, ours }) => [figures, ours]), [[['Change by currency'], ['Change by currency']], [['Change by currency'], ['Change by currency']]])
 })
 
+test('a currency whose change starts before the period does says since when', () => {
+  const answer = valuesSent('EUR'), day = answer.rows.filter((row: Json) => row.figure === 'change_1d'), sen = day.find((row: Json) => row.instrument === SEN), late = day.find((row: Json) => row.instrument === LATE)
+  sen.newest.from = '2026-12-14'
+  Object.assign(late.newest, { from: '2026-12-01' })
+  const { periods } = readCurrencyChanges(answer), of = (id: string, period = '1D') => periods[period].find(({ key }) => key === id)!.basis
+  assert.deepEqual([of(SEN), of(LATE), of(DOLLAR), of(SEN, '1W')], ['since Dec 14, 2026', 'since Dec 1, 2026, to Dec 18, 2026', undefined, undefined])
+})
+
 test('a change without a figure is last and says so, and one of two publishers names them', () => {
   const answer = valuesSent('EUR'), five = answer.rows.filter((row: Json) => row.figure === 'change_5y')
   answer.rows = answer.rows.filter((row: Json) => row !== five[0])

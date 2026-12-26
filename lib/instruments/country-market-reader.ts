@@ -8,7 +8,7 @@ import { instrumentHref } from './href'
 import { basisIn, dividendsOf, wordsOf } from './market-reader'
 import type { MarketRelated, WorldRow } from './markets'
 import { moneyWords, oneOfMoney } from './money-words'
-import { changesIn, chapterOf, dailyMove, lineOf, peersIn, PERIODS, publishers } from './moving-reader'
+import { changesIn, chapterOf, dailyMove, lineOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
 import type { ChangeBasis, InstrumentUnit } from './view'
 
 /**
@@ -108,7 +108,7 @@ export function readCountriesMarket(payload: unknown, money: string, listed: rea
     if (!missing && one.currency !== money) refuse(`${where}.currency`)
     const says = [...(of ? [called(of)] : []), ...(marked ? [basis] : [])].join(', ')
     const { row, dates } = found.get(id) ?? { dates: [], row: { key: slugOf(id), id, name: names.find(([own]) => own === id)?.[1] ?? refuse(`${where}.instrument`), href: instrumentHref('country', slugOf(id)), changes: Object.fromEntries(periods.map((period) => [period, null])), ...(says ? { says } : {}) } }
-    found.set(id, { marked, dates: newest ? [...dates, newest.date] : dates, row: { ...row, ...(missing ? { why: missing === NOT_READ ? 'Rate not loaded' : WITHOUT_MARKET[reasonOf(missing)] } : {}), changes: { ...row.changes, [PERIODS[figure]]: newest?.value ?? null } } })
+    found.set(id, { marked, dates: newest ? [...dates, newest.date] : dates, row: { ...withChange(row, PERIODS[figure], newest), ...(missing ? { why: missing === NOT_READ ? 'Rate not loaded' : WITHOUT_MARKET[reasonOf(missing)] } : {}) } })
   }
   // The last day of one that is behind the others, said beside its name.
   for (const one of found.values()) { const last = [...one.dates].sort().at(-1); if (last && last !== date) one.row = { ...one.row, date: last } }
@@ -118,7 +118,7 @@ export function readCountriesMarket(payload: unknown, money: string, listed: rea
   const bubbles = lands.flatMap(([id, name]): CountryBubble[] => {
     const place = placeOf(slugOf(id)), own = found.get(id)
     return place ? [{
-      key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}),
+      key: slugOf(id), name, href: instrumentHref('country', slugOf(id)), code: place.code, region: place.region, longitude: place.longitude, latitude: place.latitude, marked: own?.marked ?? false, ...(own?.row.date ? { date: own.row.date } : {}), ...(own?.row.says ? { says: own.row.says } : {}), ...(own?.row.late ? { late: own.row.late } : {}),
       sizes: Object.fromEntries(SIZES.map(([key]) => [key, [size(id, key)]])), shades: Object.fromEntries(periods.map((period) => [period, [own?.row.changes[period] ?? null]])),
       missing: Object.fromEntries(periods.flatMap((period) => (own && own.row.changes[period] !== null ? [] : [[period, own ? own.row.why ?? NOT_OLD : WITHOUT_MARKET.no_figures]]))),
     }] : []

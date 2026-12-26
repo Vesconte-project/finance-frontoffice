@@ -3,6 +3,12 @@ import test from 'node:test'
 import { BEING_BUILT, type BeingBuiltKind } from '../lib/instruments/being-built'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { listedPage } from '../lib/instruments/listed-page'
+import { findCountry } from '../lib/instruments/country-source'
+import { findCurrency } from '../lib/instruments/currency-source'
+import { findIndicator } from '../lib/instruments/indicator-source'
+import { findMarket } from '../lib/instruments/market-source'
+import { findBank, findCurve } from '../lib/instruments/rates-source'
+import { WITHOUT_FIGURES } from '../lib/instruments/without-figures'
 
 /** FV-140: an instrument the search lists has a page, whatever its kind; a slug nobody knows has none. */
 
@@ -72,5 +78,20 @@ test('an instrument that is new in the list has its page a minute later, and a l
     passing(61_000)
     assert.equal((await listedPage('currency', 'new'))?.name, 'Qa new')
     await assert.rejects(listedPage('currency', 'other'))
+  })
+})
+
+test('a site that starts while the backend is down says of no page that it is being built, whatever its kind', () => {
+  const kinds: Record<BeingBuiltKind, (slug: string) => Promise<unknown>> = {
+    country: findCountry, currency: findCurrency, macro: findIndicator, yields: findCurve, 'central-bank': findBank,
+    index: (slug) => findMarket('index', slug), commodity: (slug) => findMarket('commodity', slug), crypto: (slug) => findMarket('crypto', slug), credit: (slug) => findMarket('credit', slug),
+  }
+  assert.deepEqual(Object.keys(kinds).sort(), Object.keys(BEING_BUILT).sort())
+  return withList(() => new Response('{}', { status: 502 }), async () => {
+    for (const [kind, find] of Object.entries(kinds)) {
+      const ours = WITHOUT_FIGURES.filter((one) => one.kind === kind).map(({ slug }) => slug)
+      // One of ours, whose page waits for its figures, and one nobody here knows.
+      for (const slug of [...ours.slice(0, 1), 'nobody-knows']) await assert.rejects(find(slug), /could not be read/, `${kind} ${slug}`)
+    }
   })
 })

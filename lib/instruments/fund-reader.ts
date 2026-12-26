@@ -3,7 +3,7 @@ import type { DatedFrame, DatedRow, RiverFlow, RiverNode, TreemapGroup, TreemapM
 import { NOT_KNOWN, type MemberColumn, type MemberOthers, type MemberRow } from './charts-funds'
 import type { ColumnItem } from './charts-rows'
 import type { FundCost, FundHoldings, FundIncome, FundList, FundMap, FundMoves, FundOverlap, FundOverview, FundRiver, FundRows, FundTable, FundThrough, RelatedFunds, SizedFund } from './fund'
-import { count, day, each, flag, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
+import { count, day, each, flag, holesOf, maybe, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, unitOf, usualWords, words, type Raw, type Read } from './contract'
 import { instrumentHref } from './href'
 import { formatInstrumentDate } from './format'
 import { linksIn } from './links-reader'
@@ -589,7 +589,8 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
   const moved = orNull(change)(raw.change, 'change')
   const band: FundValue = { value: price ? { ...price, dateLabel: 'Close' } : null, change: price && moved ? said(moved, 'in 1 day') : null }
 
-  const series = each((item, where) => { const one = object(item, where); return { key: words(one.key, `${where}.key`), points: points(one.points, `${where}.points`) } })(raw.series, 'series')
+  const holes = maybe((value, where) => holesOf(value, where, 'day', 'No prices'))
+  const series = each((item, where) => { const one = object(item, where); return { key: words(one.key, `${where}.key`), points: points(one.points, `${where}.points`), gaps: holes(one.holes, `${where}.holes`) } })(raw.series, 'series')
   const ranges = each((item, where) => {
     const one = object(item, where), key = oneOf('1W', '1M', '6M', '1Y', '5Y', '10Y', 'All')(one.key, `${where}.key`), from = day(one.from, `${where}.from`)
     return {
@@ -603,16 +604,17 @@ export function readStudy(payload: unknown, symbol: string, named: boolean): Fun
     const one = object(item, where), key = oneOf('below_high', 'usual_day', 'year_return', 'net_assets', 'largest_10')(one.key, `${where}.key`), unit = unitOf(one.unit, `${where}.unit`)
     const whole = orNull(oneOf('whole_fund'))(one.covers, `${where}.covers`) !== null, { of, years: over, ...drawn } = readingOf(one, where)
     // A figure of the holdings list says the day of that list: the line beside it goes on to today.
-    const name = [READING[key].name, whole ? 'all share classes' : null, drawn.draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', ')
-    const measure: Omit<StudyMeasure, 'unit'> = { key, label: READING[key].label, name, ...drawn }
+    const name = [READING[key].name, whole ? 'all share classes' : null, drawn.draw === 'steps' ? formatInstrumentDate(of) : null].filter(Boolean).join(', '), gaps = holes(one.holes, `${where}.holes`)
+    const measure: Omit<StudyMeasure, 'unit'> = { key, label: READING[key].label, name, ...drawn, ...(gaps ? { gaps } : {}) }
     if (!unit) return []
     if (drawn.usual) ranged.push({ label: READING[key].label, years: over })
     return [{ ...measure, unit }]
   })(raw.measures, 'measures').flat()
   if (!series.length || !ranges.length || !unit) return { band, study: null }
+  const gaps = series.flatMap((item) => item.gaps ?? [])
   return {
     band, context,
-    study: { series: series.map((item) => ({ ...item, label: 'With payouts' })), unit, ranges, measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
+    study: { series: series.map(({ key, points }) => ({ key, points, label: 'With payouts' })), unit, ranges, measures, ...(gaps.length ? { gaps } : {}), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 

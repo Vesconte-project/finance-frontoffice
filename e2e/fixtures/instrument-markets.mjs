@@ -96,7 +96,7 @@ function markets(query) {
   const figures = query.get('figures').split(','), dates = query.get('dates').split(','), ids = Object.keys(MARKETS).filter((id) => kindOf(id) === 'index')
   const rows = figures.flatMap((figure) => ids.filter((id) => !MARKETS[id].points).flatMap((id) => Object.entries(MARKETS[id].lines).map(([line, basis]) => {
     const all = lineOf(id, line), end = all.at(-1), back = CHANGES[figure], from = back === null ? all.at(-2) : on(all, back ? monthsBack(end.date, back) : plus(end.date, -7)), { value } = change(id, line, from, end)
-    return { instrument: id, line, basis, figure, unit: PERCENT, values: dates.map(() => value), days: dates.map(() => end.date), newest: { date: end.date, value } }
+    return { instrument: id, line, basis, figure, unit: PERCENT, values: dates.map(() => value), days: dates.map(() => end.date), newest: { date: end.date, value, from: from.date } }
   })))
   return { instruments: ids.map((id) => ({ id, kind: 'index', name: MARKETS[id].name })), every: null, dates, knownOn: null, rows, sources: [credit('yfinance', PUBLISHED.yfinance, figures, figures)] }
 }
