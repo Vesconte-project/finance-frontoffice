@@ -147,7 +147,7 @@ a.name:focus-visible {
   left: min(var(--from), 100% - 5px);
   min-width: 5px;
   border-radius: 3px;
-  background: color-mix(in oklch, var(--chapter-measure, var(--accent)) 60%, var(--surface));
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 60%, var(--surface));
 }
 
 .average {
@@ -163,7 +163,7 @@ a.name:focus-visible {
   width: 1.125rem;
   height: 8px;
   border-radius: 3px;
-  background: color-mix(in oklch, var(--chapter-measure, var(--accent)) 60%, var(--surface));
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 60%, var(--surface));
 }
 
 .markKey {
