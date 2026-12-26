@@ -147,7 +147,7 @@ a.name:focus-visible {
   left: min(var(--from), 100% - 5px);
   min-width: 5px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 60%, var(--surface));
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 71%, var(--surface));
 }
 
 .average {
@@ -163,7 +163,7 @@ a.name:focus-visible {
   width: 1.125rem;
   height: 8px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 60%, var(--surface));
+  background: color-mix(in oklab, var(--chapter-measure, var(--accent)) 71%, var(--surface));
 }
 
 .markKey {
@@ -189,6 +189,7 @@ a.name:focus-visible {
 /* The side its figures keep to, for one that is drawn as a line and a number. */
 .figure {
   --side: flex-end;
+  position: relative;
   min-width: 0;
   color: var(--text);
   font-family: var(--font-mono), monospace;
@@ -197,8 +198,14 @@ a.name:focus-visible {
   text-align: right;
 }
 
+/* Read out with each figure. On a wide screen it is seen once, over the first. */
 .figure b {
-  display: none;
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Under the names there is still one scale, over the first bar. */
@@ -238,7 +245,13 @@ a.name:focus-visible {
   }
 
   .figure b {
+    position: static;
     display: block;
+    overflow: visible;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    white-space: normal;
     color: var(--text-small);
     font-family: var(--font-sans, inherit);
     font-size: 0.6875rem;
