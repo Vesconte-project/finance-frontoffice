@@ -107,6 +107,7 @@ function said(known: Readonly<Record<string, string>>, code: string, of: string)
   return null
 }
 
+/** The backend tells the sides apart before it rounds them: two middles that come out the same have no better side. */
 function shareMarket(value: unknown, where: string): ShareMarket {
   const one = object(value, where), head = object(one.instrument, `${where}.instrument`), id = words(head.id, `${where}.instrument.id`)
   oneOf('index')(head.kind, `${where}.instrument.kind`)
@@ -116,8 +117,7 @@ function shareMarket(value: unknown, where: string): ShareMarket {
   const side = (key: 'rose' | 'fell'): MonthsOf => { const raw = object(one[key], `${where}.${key}`); return { months: count(raw.months, `${where}.${key}.months`), middle: number(raw.middle, `${where}.${key}.middle`) } }
   const since = month(one.since, `${where}.since`), until = month(one.until, `${where}.until`), rose = side('rose'), fell = side('fell'), stands = flag(one.stands, `${where}.stands`)
   if (until < since) refuse(`${where}.until`)
-  if (stands && rose.middle === fell.middle) refuse(`${where}.stands`)
-  return { ...market, missing: null, months: { since, until, leftOut: count(one.leftOut, `${where}.leftOut`), rose, fell, better: !stands ? null : rose.middle > fell.middle ? 'rose' : 'fell' } }
+  return { ...market, missing: null, months: { since, until, leftOut: count(one.leftOut, `${where}.leftOut`), rose, fell, better: !stands || rose.middle === fell.middle ? null : rose.middle > fell.middle ? 'rose' : 'fell' } }
 }
 
 /** Null for a backend that has neither the markets nor a reason for none: it does not know the question. */

@@ -95,8 +95,8 @@ const inSentence = (name: string) => `the ${name.includes(' ') ? name : name.toL
 const ROOM: ShareMarket = { key: 'room', name: 'Stock market', money: moneyWords('USD'), basis: 'without dividends', missing: null, months: { since: '1996-09', until: '2026-09', leftOut: 10, rose: { months: 100, middle: -1 }, fell: { months: 100, middle: 1 }, better: null } }
 
 /**
- * The answer is its own and can be the last to come, with chapters under it: the block is as tall from the start as with all the
- * markets the backend can send, the dollar's three or the two of any other, and keeps that height whatever comes.
+ * The answer is its own and can be the last to come, with chapters under it: while it is read, and if it does not load, the block is
+ * as tall as with all the markets the backend can send, the dollar's three or the two of any other.
  */
 export function SharesBlock({ name, page, first, shares, code, waiting }: At & { shares: Promise<Answer<Shares | null>>; code: string | null; waiting: ReactNode }) {
   const title = `${name} and shares`, said = inSentence(name)
@@ -104,7 +104,7 @@ export function SharesBlock({ name, page, first, shares, code, waiting }: At & {
   const around = (inside: ReactNode) => <InPlaceOf place={room}>{inside}</InPlaceOf>
   return (
     <Answered answer={shares} name={title} ticker={name} page={page} first={first} limit="instrument" around={around}>
-      {(came) => around(came ? <CurrencyShares name={name} said={said} {...came} /> : waiting)}
+      {(came) => (came ? <CurrencyShares name={name} said={said} {...came} /> : waiting)}
     </Answered>
   )
 }

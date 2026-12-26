@@ -13,6 +13,7 @@ import type { CurveKind } from '@/lib/instruments/bonds'
 import type { FundMoves } from '@/lib/instruments/fund'
 import { fieldOpens, maturityName, snapshotsOf, type CurveHistory, type CurveNow, type YieldStudy } from '@/lib/instruments/rates'
 import { stateCopy } from '@/lib/state-copy'
+import styles from './Yields.module.css'
 
 /** The curve is drawn all the same, so the state is a line under it and takes no place of its own. */
 const PAST_FAILED = stateCopy('instrument.past.failed')
@@ -98,7 +99,7 @@ export function PriceBlock({ now, waiting, ...at }: Now & Waiting) {
 }
 
 export function ImpliedBlock({ now, waiting, ...at }: Now & Waiting) {
-  const said = { ...at, ticker: at.name, name: 'Implied 1-year rates', limit: 'instrument', minHeight: '24rem' } as const
+  const said = { ...at, ticker: at.name, name: 'Implied 1-year rates', limit: 'instrument', minHeight: 'var(--implied-room)', around: (inside: ReactNode) => <div className={styles.impliedRoom}>{inside}</div> } as const
   return <Answered answer={now} {...said}>{({ implied }) => <Answered answer={implied} {...said}>{(came) => (came ? <Implied {...came} /> : waiting)}</Answered>}</Answered>
 }
 

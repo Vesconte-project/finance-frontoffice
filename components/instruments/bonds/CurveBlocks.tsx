@@ -96,7 +96,7 @@ const lackOf = (day: ImpliedDay) => (day.why ? `No rates ${anyOf(day) ? 'for the
 export function Implied({ terms, now, past }: ImpliedRates) {
   const keys = past.map(({ key }) => key), [pastKey, setPast] = useAddressChoice('compare', keys, keys[1] ?? keys[0] ?? ''), before = past.find(({ key }) => key === pastKey), title = 'Implied 1-year rates'
   return (
-    <InstrumentPanel meta="Percent a year, paid in two halves" note={<>{lackOf(now)}{before ? lackOf(before) : null}The rate that the yields of a day imply for those years, not a forecast.</>}>
+    <InstrumentPanel meta="Percent a year, paid in two halves" note={<>{lackOf(now)}{before && anyOf(now) ? lackOf(before) : null}The rate that the yields of a day imply for those years, not a forecast.</>}>
       {anyOf(now) ? (
         <>
           <CurveChart ariaLabel={title} unit={YIELD} axisLabel="Years from now" stepped missing="No rate" terms={terms} lines={before && anyOf(before) ? [now, before] : [now]} />

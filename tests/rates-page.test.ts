@@ -262,6 +262,32 @@ test('shares that cannot be read, or are not one for each month, did not load an
   assert.ok(said.length === 5 && said[4].includes('next_word'))
 })
 
+test('a reading by the quarter is left out and logged, and the rest of the bank stands with the monthly ones', () => {
+  const keep = console.error, id = 'central-bank:qa-reserve'
+  /** The bank with these readings by the quarter, and what was logged. */
+  const by = (keys: readonly string[], change: (one: Json) => void = () => undefined) => {
+    const answer = sent(id), said: string[] = []
+    answer.measures = answer.measures.map((one: Json) => { if (keys.includes(one.key)) { one.every = 'quarter'; one.points = one.points.filter(({ date }: Json) => /-(01|04|07|10)-01$/.test(date)); change(one) } return one })
+    console.error = (...text) => { said.push(text.join(' ')) }
+    try { return { study: readBankStudy(answer, id)!, said } } finally { console.error = keep }
+  }
+  const whole = bank('qa-reserve'), keysOf = ({ view }: { view: { measures: readonly { key: string }[] } }) => view.measures.map(({ key }) => key), named = (study: { sources: readonly { figures: readonly string[] }[] }) => study.sources.flatMap(({ figures }) => figures)
+  const one = by(['less_inflation']), both = by(['inflation_12m', 'less_inflation'])
+  assert.deepEqual(keysOf(one.study), keysOf(whole).filter((key) => key !== 'less_inflation'))
+  assert.deepEqual(one.study.view.measures.find(({ key }) => key === 'inflation_12m'), whole.view.measures.find(({ key }) => key === 'inflation_12m'))
+  assert.deepEqual(keysOf(both.study), keysOf(whole).filter((key) => !['inflation_12m', 'less_inflation'].includes(key)))
+  assert.deepEqual([both.study.value, both.study.cycles, both.study.view.series], [whole.value, whole.cycles, whole.view.series])
+  assert.deepEqual(both.said.map((text) => /^\[rates\] .*left out: (\w+ \w+)$/.exec(text)?.[1]), ['inflation_12m quarter', 'less_inflation quarter'])
+  // What is not on the page has no source on it.
+  assert.deepEqual([named(whole), named(one.study), named(both.study)].map((names) => [names.includes('Inflation'), names.includes('Less inflation')]), [[true, true], [true, false], [false, false]])
+  // A month that is none is still refused, and so is a rhythm that is no word.
+  for (const change of [(answer: Json) => { answer.place.date = '2026-11-15' }, (answer: Json) => { answer.points[0].date = 'soon' }, (answer: Json) => { answer.every = 3 }]) {
+    const answer = sent(id)
+    change(answer.measures.find(({ key }: Json) => key === 'inflation_12m'))
+    assert.throws(() => readBankStudy(answer, id), AnswerError)
+  }
+})
+
 test('a month without a rate breaks the line of a round, and rounds that start in one month are named by their day', () => {
   const answer = sent('central-bank:qa-reserve'), cuts = answer.cycles.turns.filter(({ kind }: Json) => kind === 'cuts')
   cuts[0].path = [-0.75, null, null, -1.5, -2]

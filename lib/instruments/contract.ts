@@ -102,6 +102,17 @@ export function usualWords(readings: readonly { label: string; years: number }[]
   return [`Usual range, ${length(most)}`, ...fewer.map((years) => `${listed(readings.filter((one) => one.years === years).map(({ label }) => label))}, ${length(years)}`)].join('; ')
 }
 
+/**
+ * How often a reading of `/study` comes: by the day, unless it says by the month. Null for a rhythm the backend has before the
+ * page has words for it: the reading is then left out, and logged.
+ */
+export function rhythmOf(one: Raw, key: string, where: string, kind: string): 'day' | 'month' | null {
+  const every = maybe(words)(one.every, `${where}.every`) ?? 'day'
+  if (every === 'day' || every === 'month') return every
+  console.error(`[${kind}]`, `A reading with a rhythm without words here is left out: ${key} ${every}`)
+  return null
+}
+
 /** One reading of `/study`: its history, and where its last value stands. `of` is the day of that value, `years` how far back its usual range goes. */
 export function readingOf(one: Raw, where: string): Pick<StudyMeasure, 'points' | 'place' | 'usual'> & { draw: 'line' | 'steps'; of: string; years: number } {
   const place = object(one.place, `${where}.place`), usual = orNull(object)(place.usual, `${where}.place.usual`)

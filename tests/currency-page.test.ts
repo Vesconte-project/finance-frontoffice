@@ -73,6 +73,14 @@ test('each reading says what it is, and a monthly one its month', () => {
   assert.deepEqual(study(PLAIN, 'ISK').chapter!.view.measures.map(({ label }) => label), ['Daily move'])
 })
 
+test('a reading of a currency by the quarter is left out and logged, and the others stand', () => {
+  const answer = sent(MARK, 'study', 'USD'), keep = console.error, said: string[] = []
+  answer.measures.find(({ key }: Json) => key === 'real_basket').every = 'quarter'
+  console.error = (...text) => { said.push(text.join(' ')) }
+  try { assert.deepEqual(readCurrencyStudy(answer, MARK, { code: 'EUR', money: 'USD' })!.chapter!.view.measures.map(({ label }) => label), ['Daily move', 'Policy rate gap']) } finally { console.error = keep }
+  assert.deepEqual(said, ['[currency] A reading with a rhythm without words here is left out: real_basket quarter'])
+})
+
 test('a change measured between two publishers names both', () => {
   const periods = (id: string, code: string) => study(id, code).chapter!.view.ranges.map(({ changes }) => changes[0].period)
   assert.equal(periods(MARK, 'EUR').at(-1), 'since Jan 4, 1999, from Qa Board and Qa Union Bank figures')
@@ -224,6 +232,9 @@ test('each market is told by its months, in its own money, and only what stands 
   assert.deepEqual(harbour.months, { since: '1999-02', until: '2026-11', leftOut: 0, rose: { months: 161, middle: 0.4127 }, fell: { months: 173, middle: 1.4902 }, better: 'fell' })
   assert.deepEqual([five.money, five.months!.leftOut, five.months!.better], ['US dollars', 3, null])
   assert.deepEqual(shares(DOLLAR)!.markets.map(({ name, months }) => [name, months!.better]), [['Qa 500', 'fell'], ['Qa Harbour 50', null], ['Qa Sen 225', 'rose']])
+  const better = (rose: number, fell: number) => shares(MARK, (answer) => { const [market] = answer.shares.markets; market.rose.middle = rose; market.fell.middle = fell })!.markets[0].months!.better
+  // Of two falls the smaller is the better, and two that are the same once rounded have no better one.
+  assert.deepEqual([better(-0.4, -1.2), better(-1.2, -0.4), better(0.4127, 0.4127)], ['rose', 'fell', null])
 })
 
 test('a market of few months has no figures and says so, and what has no words here costs its own line alone', () => {
@@ -255,7 +266,7 @@ test('a currency without such figures says why, and one that was held says to wh
 test('shares that are not what the contract says are refused whole', () => {
   const breaks: [string, string, (answer: Json) => void][] = [
     ['both', MARK, (answer) => { answer.noShares = 'no_rate' }], ['no market', MARK, (answer) => { answer.shares.markets = [] }], ['months', MARK, (answer) => { answer.shares.markets[0].rose.months = 1.5 }], ['side', MARK, (answer) => { answer.shares.markets[0].fell = null }],
-    ['stands', MARK, (answer) => { delete answer.shares.markets[0].stands }], ['equal', MARK, (answer) => { answer.shares.markets[0].rose.middle = answer.shares.markets[0].fell.middle }], ['until', MARK, (answer) => { answer.shares.markets[0].until = '1998-01-01' }],
+    ['stands', MARK, (answer) => { delete answer.shares.markets[0].stands }], ['until', MARK, (answer) => { answer.shares.markets[0].until = '1998-01-01' }],
     ['held to', PEG, (answer) => { delete answer.heldTo }], ['held to another', PEG, (answer) => { answer.heldTo = 'JPY' }], ['held since', PEG, (answer) => { delete answer.heldSince }], ['instrument', MARK, (answer) => { answer.instrument.id = SEN }],
   ]
   for (const [name, id, change] of breaks) assert.throws(() => shares(id, change), AnswerError, name)

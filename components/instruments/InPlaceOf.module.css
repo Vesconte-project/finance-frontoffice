@@ -14,7 +14,7 @@
   visibility: hidden;
 }
 
-.root > [data-instrument-panel]:not([data-instrument-panel='ready']) {
+.root > [data-instrument-panel] {
   align-content: center;
 }
 

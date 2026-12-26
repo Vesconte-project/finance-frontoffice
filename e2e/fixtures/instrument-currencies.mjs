@@ -137,12 +137,12 @@ const MARKET = { harbour: ['index:qa-harbour-50', 'Qa Harbour 50', 'EUR', 'witho
 const NO_FIGURES = { since: null, until: null, leftOut: null, rose: null, fell: null, tie: null, low: null, high: null, stands: null }
 const few = (key) => [key, { missing: 'few_months', ...NO_FIGURES }]
 const beside = (key, since, [roseMonths, rose], [fellMonths, fell], [tie, low, high], stands, leftOut = 0) => [key, { missing: null, since, until: '2026-11-01', leftOut, rose: { months: roseMonths, middle: rose }, fell: { months: fellMonths, middle: fell }, tie, low, high, stands }]
-/** What markets did in the months a currency rose and fell. Two say so, one has a market of few months, and each other one has a reason for none. */
+/** What markets did in the months a currency rose and fell. The sen has a market of few months, `qa-slow` has one market, and each other one has a reason for none. */
 const SHARES = {
   'currency:qa-mark': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], [-0.061, -0.17, 0.05], false, 3)],
   'currency:qa-dollar': [beside('five', '1996-05-01', [184, 0.6218], [183, 1.8034], [-0.284, -0.38, -0.18], true), beside('harbour', '1999-02-01', [169, 0.9106], [165, 0.8821], [0.022, -0.09, 0.13], false), beside('sen', '1996-05-01', [184, 1.3307], [183, -0.4119], [0.262, 0.16, 0.36], true)],
   'currency:qa-sen': [few('sen'), beside('five', '1996-05-01', [170, 0.7703], [194, 1.6118], [-0.202, -0.3, -0.1], true, 1)],
-  'currency:qa-partial': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true)],
+  'currency:qa-partial': [beside('harbour', '1999-02-01', [161, 0.4127], [173, 1.4902], [-0.311, -0.42, -0.19], true), beside('five', '1996-05-01', [178, 1.0541], [189, 1.2713], [-0.061, -0.17, 0.05], false, 3)],
 }
 const NO_SHARES = { 'currency:qa-peg': { noShares: 'held', heldTo: 'USD', heldSince: '1996-04-01' }, 'currency:qa-plain': { noShares: 'no_basket' }, 'currency:qa-late': { noShares: 'no_market' } }
 const exposure = (id) => ({
@@ -176,7 +176,7 @@ const FAILS = {
   'currency:qa-down': () => ({ status: 500, body: { detail: 'fixture failure' } }),
   'currency:qa-refused': () => ({ status: 409, body: { detail: 'fixture refusal' } }),
   'currency:qa-broken': (end) => ok(end === 'exposure' ? as('currency:qa-broken', { ...exposure('currency:qa-mark'), shares: 'none' }) : as('currency:qa-broken', { ...study('currency:qa-mark', 'USD'), ranges: 'none' })),
-  'currency:qa-slow': (end, money) => ok(as('currency:qa-slow', end === 'exposure' ? { ...exposure('currency:qa-plain'), noShares: 'no_rate' } : (end === 'study' ? study : related)('currency:qa-mark', money)), end === 'study' ? 4000 : 800),
+  'currency:qa-slow': (end, money) => ok(as('currency:qa-slow', end === 'exposure' ? { ...exposure('currency:qa-mark'), shares: { markets: exposure('currency:qa-mark').shares.markets.slice(0, 1) } } : (end === 'study' ? study : related)('currency:qa-mark', money)), end === 'study' ? 4000 : 800),
   // Longer than the site waits for any answer.
   'currency:qa-stuck': (end) => ok(as('currency:qa-stuck', end === 'exposure' ? exposure('currency:qa-mark') : study('currency:qa-mark', 'USD')), 12_000),
   'currency:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),

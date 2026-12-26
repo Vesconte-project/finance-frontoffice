@@ -2,7 +2,7 @@ import 'server-only'
 import { ready } from './answer'
 import type { BondRisk, ImpliedDay, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
-import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, usualWords, words, type Raw } from './contract'
+import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
 import { DIVIDENDS } from './markets'
@@ -90,12 +90,13 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
     return { key: name, from: day(range.from, `${where}.from`), changes: each((change, at) => ({ ...changeOf(change, at, period), series: words(object(change, at).series, `${at}.series`) }))(range.changes, `${where}.changes`) }
   })(raw.ranges, 'ranges')
   if (!ranges.length) refuse('ranges')
-  const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = []
+  const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = [], left = new Set<string>()
   const read = each((item, where) => {
-    const measure = object(item, where), name = words(measure.key, `${where}.key`), steps = maybe(oneOf('month'))(measure.every, `${where}.every`) === 'month'
+    const measure = object(item, where), name = words(measure.key, `${where}.key`), every = rhythmOf(measure, name, where, 'rates'), steps = every === 'month'
+    if (!every) { left.add(name); return [] }
     const { points: held, place, usual, draw, of, years: over } = readingOf(measure, where)
-    return { key: name, raw: measure, where, points: steps ? monthly(held) : held, gaps: steps ? monthGaps(measure.gaps, `${where}.gaps`) : dayGaps(measure.holes, `${where}.holes`), place, usual, draw, of: steps ? month(of, `${where}.place.date`) : of, over }
-  })(raw.measures, 'measures')
+    return [{ key: name, raw: measure, where, points: steps ? monthly(held) : held, gaps: steps ? monthGaps(measure.gaps, `${where}.gaps`) : dayGaps(measure.holes, `${where}.holes`), place, usual, draw, of: steps ? month(of, `${where}.place.date`) : of, over }]
+  })(raw.measures, 'measures').flat()
   const measures = read.flatMap(({ key: name, raw: measure, where, usual, of, over, ...reading }): StudyMeasure[] => {
     const said = wordsOf(name, measure, where, line)
     if (!said) {
@@ -108,6 +109,8 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
   })
   return {
     now, value: { value: number(said.value, 'value.value'), unit }, read,
+    /** The names of the figures a source is said of: not those of a reading that is left out. */
+    named: (names: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(names).filter(([key]) => !left.has(key))),
     view: { series: [series], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
@@ -143,7 +146,7 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
     lines: each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines'),
     days: { last: now, before: orNull((sent, where) => day(object(sent, where).from, `${where}.from`))(raw.change, 'change'), ranges: Object.fromEntries(view.ranges.map(({ key, from }) => [key, from])) },
     gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, against: bondsOf(over.raw.title, `${over.where}.title`).of, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
-    months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, YIELD_FIGURES),
+    months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, study.named(YIELD_FIGURES)),
   }
 }
 
@@ -197,7 +200,7 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
     name, label: rate.label, full: rate.full, main: rate.mainFrom ? `${mainSince(rate)}.` : null, bonds: ten ? bondsOf(ten.raw.title, `${ten.where}.title`) : null, line: middle ? `Policy rate, ${MIDDLE}` : rate.label,
     note, roundNotes: Object.fromEntries([...drawn.cuts, ...drawn.rises].flatMap((line) => { const said = noteOf(line); return said ? [[line.key, said]] : [] })),
     value: { ...value, dateLabel: 'As of', date: now }, change: orNull((sent, where) => changeOf(sent, where, (_, to) => `in force since ${formatInstrumentDate(to)}`))(raw.change, 'change'),
-    view, cycles: drawn, shares: apart('rates', () => sharesOf(cycles.shares, rounds)), rounds: { cuts: turns.filter(({ kind }) => kind === 'cuts').length, rises: turns.filter(({ kind }) => kind === 'rises').length }, newest: turns.find(({ raw: turn }) => turn.newest === true)?.kind ?? null, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, BANK_FIGURES),
+    view, cycles: drawn, shares: apart('rates', () => sharesOf(cycles.shares, rounds)), rounds: { cuts: turns.filter(({ kind }) => kind === 'cuts').length, rises: turns.filter(({ kind }) => kind === 'rises').length }, newest: turns.find(({ raw: turn }) => turn.newest === true)?.kind ?? null, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, study.named(BANK_FIGURES)),
   }
 }
 

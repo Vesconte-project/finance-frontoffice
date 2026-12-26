@@ -142,9 +142,11 @@ test('a currency without such months says why in the place of its shares', async
   assert.equal(textOf(limit.html).split('in about 4 minutes').length, 2)
 })
 
-test('the place of the shares is as tall from the start as with every market, three of them for the dollar', async () => {
+test('while its shares are read or did not load, the place is as tall as with every market, and what comes takes its own height', async () => {
   const roomOf = ({ whole }) => { const [room] = whole.match(ROOM); return room.split('<li class="CurrencyShares.market"').length - 1 }
-  for (const [slug, count] of [['qa-mark', 2], ['qa-dollar', 3]]) for (const shares of [undefined, FAILED, ready(null), () => new Promise(() => {})]) assert.equal(roomOf(await currency(slug, '', shares ? { shares } : {})), count, slug)
+  for (const [slug, count] of [['qa-mark', 2], ['qa-dollar', 3]]) for (const shares of [FAILED, () => new Promise(() => {})]) assert.equal(roomOf(await currency(slug, '', { shares })), count, slug)
+  const drawn = async (slug, answers) => (await currency(slug, '', answers)).whole.split('<li class="CurrencyShares.market"').length - 1
+  assert.deepEqual([await drawn('qa-mark'), await drawn('qa-dollar'), await drawn('qa-mark', { shares: ready({ ...read.readCurrencyShares(sent('/v1/instruments/currency:qa-slow/exposure'), 'currency:qa-slow') }) }), await drawn('qa-peg'), await drawn('qa-mark', { shares: ready(null) })], [2, 3, 1, 0, 0])
 })
 
 test('a change across two publishers names both, where it is read', async () => {

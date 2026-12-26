@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { impliedOn, yieldOn } from './fixtures/instrument-rates.mjs'
+import { heightOf } from './fixtures/late-room'
 
 /** The pages of government bonds and central banks on a backend's answers (e2e/fixtures/instrument-rates.mjs). */
 
@@ -89,6 +90,14 @@ test('the implied rates are read step by step, and a past day without them says 
   await expect(page).toHaveURL(/compare=5Y/)
   await expect(ahead.getByText(/No rates on Dec 22, 2021: a maturity has no yield that day\./)).toBeVisible()
   await expect(steps).toHaveAttribute('aria-valuetext', `Years 8 to 10: Last close, Dec 22, 2026, ${rate('10y', '2026-12-22')}`)
+})
+
+for (const width of [1440, 768, 360]) test(`the implied rates come in a place as tall as they are, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/yields/qa-slow/curve', { waitUntil: 'commit' })
+  const kept = await heightOf(page, 'ahead', true)
+  await expect(chapter(page, 'ahead').getByRole('slider', { name: 'Implied 1-year rates' })).toBeVisible({ timeout: 10_000 })
+  expect(Math.abs(await heightOf(page, 'ahead', false) - kept)).toBeLessThanOrEqual(4)
 })
 
 test('a date pressed in the field draws its curve, by touch and by key', async ({ browser }) => {

@@ -156,13 +156,13 @@ for (const width of [1440, 768, 360]) test(`nothing being read moves when a late
   expect(await tops()).toEqual(before)
   expect((await fund.boundingBox())!.height).toBeGreaterThan(low)
 
-  // The room that is kept is enough for the most that can come: two markets, and three for the dollar.
-  for (const [slug, name, count] of [['qa-mark', 'Qa mark', 2], ['qa-dollar', 'Qa dollar', 3], ['qa-peg', 'Qa peg', 0]] as const) {
-    await open(page, `/currencies/${slug}`)
-    const block = page.getByRole('region', { name: `${name} and shares` })
-    await expect(block.getByRole('heading', { level: 3 })).toHaveCount(count)
-    const [room, drawn] = await block.evaluate((one) => [one.parentElement!.querySelector('[aria-hidden="true"] > section')!, one].map((each) => { const range = document.createRange(); range.selectNodeContents(each); return range.getBoundingClientRect().height }))
-    expect(drawn, `${slug} is taller than its room`).toBeLessThanOrEqual(room + 1)
+  // One market takes the height of one: where the block stands alone in its row, nothing is under its note.
+  if (width === 360) {
+    await open(page, '/currencies/qa-slow')
+    const block = page.getByRole('region', { name: 'Qa slow and shares' }), note = block.getByText(/^Each market is counted in its own money/)
+    await expect(block.getByRole('heading', { level: 3 })).toHaveCount(1)
+    const [outer, last] = [(await block.boundingBox())!, (await note.boundingBox())!]
+    expect(outer.y + outer.height - last.y - last.height).toBeLessThan(40)
   }
 
   // The bank of the peg's place takes seven: the tab waits as one, with the band as it stays, and is drawn once.
