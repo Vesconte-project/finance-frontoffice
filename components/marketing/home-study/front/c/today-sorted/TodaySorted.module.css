@@ -14,15 +14,14 @@
   /* What happened: the accent for what beat SPY, a neutral grey for what did not. */
   --won: #4A74E3;
   --lost: #83868B;
-  --quiet: 0.2;
 }
 
 @media screen and (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light']):not(.light)) .section { --won: #D2A14B; --lost: #8F98A3; --quiet: 0.24; }
+  :global(:root:not([data-theme='light']):not(.light)) .section { --won: #D2A14B; --lost: #8F98A3; }
 }
 
 @media screen {
-  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --won: #D2A14B; --lost: #8F98A3; --quiet: 0.24; }
+  :global(:root[data-theme='dark']) .section, :global(:root.dark) .section { --won: #D2A14B; --lost: #8F98A3; }
 }
 
 .board {
@@ -77,28 +76,23 @@
 
 .box { position: absolute; visibility: hidden; pointer-events: none; }
 .box[data-box='line'] { top: var(--line); }
-.box[data-box='ends'] { top: var(--top); left: 0; width: 150px; height: var(--tall); }
+.box[data-box='ends'] { top: var(--top); left: 0; width: 230px; height: var(--tall); }
 .box[data-box='band'], .box[data-box='before'] { top: 312px; right: 0; width: 40px; height: 412px; }
 .box[data-box='before'] { width: 100px; }
 
 /* What stands there without JavaScript: the same grains, laid beforehand. */
 .still i { position: absolute; inset: 0; mask: var(--grains) 0 0 / 100% 100% no-repeat; }
-.still .won { --grains: url('/front-c-sorted-won-wide.png'); background: var(--won); }
-.still .lost { --grains: url('/front-c-sorted-lost-wide.png'); background: var(--lost); }
+.still .won { --grains: url('/front-c-sorted-won-wide.svg'); background: var(--won); }
+.still .lost { --grains: url('/front-c-sorted-lost-wide.svg'); background: var(--lost); }
 .still .border { --grains: url('/front-c-sorted-line-wide.svg'); background: var(--accent); }
-
-.way { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.way path { fill: none; stroke: var(--bg); stroke-width: 5; stroke-linejoin: round; }
-.way path + path { stroke: var(--text); stroke-width: 2; }
 
 /* `--inside` and `--outside`: how far over or under the border, of the way to the window's edge. */
 .stock { position: absolute; z-index: 1; top: calc(var(--line) - var(--inside) * (var(--line) - var(--top)) + var(--outside) * (var(--top) + var(--tall) - var(--line))); left: calc(98px + var(--place) * 126px); width: 0; height: 0; }
-.stock i { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; margin: -2px; border: 2px solid var(--bg); background: var(--text); box-sizing: content-box; }
-.stock[data-in] i { background: var(--accent); }
+.stock i { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; margin: -2px; border: 2px solid var(--bg); background: var(--text) content-box; box-sizing: content-box; }
+.stock[data-in] i { background-color: var(--accent); }
 .stock b { position: absolute; top: -8px; right: 7px; padding: 0 3px 0 5px; background: var(--bg); color: var(--text); font-size: 14px; font-weight: 500; line-height: 16px; white-space: nowrap; transition: opacity 200ms; }
 .stock b small { display: none; }
 .stock[data-runs] { z-index: 2; }
-.stock[data-runs] i { scale: 1.4; }
 .stock[data-runs] b { opacity: 0; transition: none; }
 .stock[data-is] { z-index: 3; }
 /* The way of the chosen one runs past the others and in one piece: their names make room for it, and it lies over their squares. */
@@ -227,7 +221,7 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
 @media (max-width: 1099px) {
   .board {
     --wide: var(--column);
-    --top: 930px;
+    --top: 760px;
     --bar: 35px;
     --title: 50px;
     --head: 60px;
@@ -245,14 +239,14 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
 
   .board h2 { font-size: 40px; }
   .stream { --down: 1; left: 0; width: 100cqw; height: var(--top); }
-  .still .won { --grains: url('/front-c-sorted-won-980.png'); }
-  .still .lost { --grains: url('/front-c-sorted-lost-980.png'); }
+  .still .won { --grains: url('/front-c-sorted-won-980.svg'); }
+  .still .lost { --grains: url('/front-c-sorted-lost-980.svg'); }
   .still .border { --grains: url('/front-c-sorted-line-980.svg'); }
   .box[data-box='line'] { top: 0; left: 50%; }
-  .box[data-box='ends'] { top: auto; bottom: 0; left: var(--left); width: var(--column); height: 150px; }
+  .box[data-box='ends'] { top: auto; bottom: 0; left: var(--left); width: var(--column); height: 110px; }
   /* The sand begins under the title, over all the width: `band` is its soft beginning, and `before` ends where the first question is asked. */
-  .box[data-box='band'] { top: 194px; right: auto; left: -3cqw; width: 106cqw; height: 210px; }
-  .box[data-box='before'] { top: 0; height: 240px; }
+  .box[data-box='band'] { top: 186px; right: auto; left: -3cqw; width: 106cqw; height: 80px; }
+  .box[data-box='before'] { top: 0; height: 208px; }
   .stock { top: calc(100% - 24px - var(--seat) * var(--leading)); left: calc(50% + (var(--under) - var(--over)) * var(--column) / 2); }
   .stock b { top: -10px; font-size: 16px; line-height: 20px; }
   .stock:not([data-in]) b { right: auto; left: 7px; padding: 0 5px 0 3px; }
@@ -291,8 +285,7 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
 }
 
 @media (max-width: 899px) {
-  .board { --top: 800px; }
-  .still i { mask-position: 0 100%; mask-size: 100% calc(100% - 26px); }
+  .board { --top: 710px; }
   .head > div { --segmented-option-font-size: 14px; --segmented-option-padding: 11px; }
   .list small { padding: 0 5px; }
 }
@@ -300,7 +293,7 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
 /* A phone: the days stand under the lists, where the border has ended, and so near the thumb. */
 @media (max-width: 767px) {
   .board {
-    --top: 570px;
+    --top: 550px;
     --sand: 150px;
     --leading: 20px;
     --title: 34px;
@@ -316,12 +309,11 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
   .key { top: 92px; font-size: 13px; line-height: 20px; }
   .key b { font-size: 14px; line-height: 22px; }
   .key i { width: 7px; height: 7px; }
-  .still i { mask-size: 100% 100%; }
-  .still .won { --grains: url('/front-c-sorted-won-390.png'); }
-  .still .lost { --grains: url('/front-c-sorted-lost-390.png'); }
+  .still .won { --grains: url('/front-c-sorted-won-390.svg'); }
+  .still .lost { --grains: url('/front-c-sorted-lost-390.svg'); }
   .still .border { --grains: url('/front-c-sorted-line-390.svg'); }
   .box[data-box='ends'] { height: 96px; }
-  .box[data-box='band'] { top: var(--sand); height: 110px; }
+  .box[data-box='band'] { top: var(--sand); height: 50px; }
   .box[data-box='before'] { height: calc(var(--sand) + 26px); }
   .stock { top: calc(100% - 18px - var(--seat) * var(--leading)); }
   .stock b { top: -8px; right: 5px; font-size: 13px; line-height: 16px; }

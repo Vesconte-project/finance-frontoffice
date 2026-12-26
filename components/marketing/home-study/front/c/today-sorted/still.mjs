@@ -1,43 +1,62 @@
 /*
- * Lays the picture for a page without JavaScript (Still.tsx) with the grains of flow.ts itself:
+ * Draws the picture for a page without JavaScript (Still.tsx) with flow.ts itself:
  *   node components/marketing/home-study/front/c/today-sorted/still.mjs
- * writes public/front-c-sorted-*, one file for each kind of grain and one for the border, which the styles fill with the page's
- * colours. The boxes are those of TodaySorted.module.css at 1440, 980 and 390.
+ * writes public/front-c-sorted-*, one file for each colour, which the styles fill with those of the page. The boxes are
+ * those of TodaySorted.module.css at 1440, 980 and 390.
  */
 import { writeFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
-import sharp from 'sharp'
 
 registerHooks({ resolve: (name, context, next) => next(/^\.\/[a-z]+$/.test(name) ? `${name}.ts` : name, context) })
-const { border, lay, learned, shape } = await import('./flow.ts')
+const { flow } = await import('./flow.ts')
+const { ANSWERS } = await import('./answers.ts')
 
 const SHEETS = {
-  wide: { width: 856, height: 836, down: false, line: 484, ends: [132, 736], rest: 150, band: [312, 724], first: -60, brim: [0, 0], DOTS: 1.5 },
-  980: { width: 980, height: 930, down: true, line: 490, ends: [24, 956], rest: 150, band: [-29, 1009], first: 240, brim: [194, 210], DOTS: 1.5 },
-  390: { width: 390, height: 570, down: true, line: 195, ends: [20, 370], rest: 96, band: [-12, 402], first: 216, brim: [190, 110], DOTS: 2.4 },
+  wide: { width: 856, height: 836, down: false, line: 482, ends: [132, 736], rest: 230, band: [312, 724], first: -60, brim: [0, 0] },
+  980: { width: 980, height: 760, down: true, line: 490, ends: [24, 956], rest: 110, band: [-29, 1009], first: 208, brim: [186, 80] },
+  390: { width: 390, height: 550, down: true, line: 195, ends: [20, 370], rest: 96, band: [-12, 402], first: 216, brim: [190, 50] },
 }
+/** How far from the window the squares stand: the first one and the step to the next; how wide a letter of their names is, and how high a name. */
+const PLACES = { wide: [98, 126, 7.6, 16], 980: [24, 25, 9, 20], 390: [18, 20, 7.4, 16] }
+/** On a wide screen these two stand in the second column (Stream.tsx, columnsOf). */
+const SECOND = ['Harrowdene', 'Brindlow']
+/** Each colour alone in one of the three lights, so that the strength of a grain can be read from it; the paper is none. */
+const INKS = { bg: '#000000', won: '#ff0000', lost: '#00ff00', accent: '#0000ff', text: '#ffffff' }
+/** Which file a colour belongs to, and its strength; the quiet lines of those that are out go with the grey grains. */
+const read = (colour) => {
+  if (colour === INKS.accent) return ['line', 1]
+  const [red, green, blue] = colour.match(/\d+/g).map(Number)
+  return green ? ['lost', green / 255] : red ? ['won', red / 255] : ['line', blue / 255]
+}
+
 const out = new URL('../../../../../../public/', import.meta.url).pathname
-const all = learned()
-for (const [name, { DOTS, ...sheet }] of Object.entries(SHEETS)) {
-  const scaled = Object.fromEntries(Object.entries(sheet).map(([key, value]) => [key, Array.isArray(value) ? value.map((one) => one * DOTS) : typeof value === 'number' ? value * DOTS : value]))
-  const size = { ...scaled, width: Math.round(scaled.width), height: Math.round(scaled.height), dots: DOTS }
-  const form = shape(all, size, 1)
-  const marks = new Uint32Array(size.width * size.height)
-  lay(marks, all, size, form, 0.7, [0, Math.round(marks.length / 60000)], [1, 2], 1)
-  // No grain lies at the border, so that it is not lost among those of its own colour.
-  const points = border(all, size, form)
-  for (const [at, [x, y]] of points.entries()) {
-    const [fromX, fromY] = points[Math.max(0, at - 1)]
-    for (let part = 0; part < 1; part += 0.05) {
-      const [left, top] = [x + (fromX - x) * part, y + (fromY - y) * part].map((value) => Math.round(value - 2.25 * DOTS))
-      for (let down = Math.max(0, top); down < Math.min(size.height, top + 4.5 * DOTS); down++) for (let across = left; across < left + 4.5 * DOTS; across++) if (across >= 0 && across < size.width) marks[down * size.width + across] = 0
-    }
+for (const [name, sheet] of Object.entries(SHEETS)) {
+  const marks = { won: new Map(), lost: new Map(), line: new Map() }
+  const add = (colour, thick, shape) => {
+    if (colour === INKS.bg) return
+    const [kind, light] = read(colour)
+    const key = `stroke-width="${thick}" opacity="${light.toFixed(2)}"`
+    marks[kind].set(key, (marks[kind].get(key) ?? '') + shape)
   }
-  const path = points.map((point) => point.map((value) => (value / DOTS).toFixed(1)).join(' ')).join('L')
-  for (const [kind, of] of [['won', 1], ['lost', 2]]) {
-    const pixels = new Uint32Array(marks.length)
-    for (let at = 0; at < marks.length; at++) if (marks[at] === of) pixels[at] = 0xff000000
-    await sharp(Buffer.from(pixels.buffer), { raw: { width: size.width, height: size.height, channels: 4 } }).png({ palette: true, colours: 2, compressionLevel: 9, effort: 10 }).toFile(`${out}front-c-sorted-${kind}-${name}.png`)
+  const pen = {
+    fillRect(x, y, wide) { add(this.fillStyle, wide, `M${x} ${y + wide / 2}h${wide}`) },
+    beginPath() { this.path = '' },
+    moveTo(x, y) { this.path += `M${x.toFixed(1)} ${y.toFixed(1)}` },
+    lineTo(x, y) { this.path += `L${x.toFixed(1)} ${y.toFixed(1)}` },
+    stroke() { add(this.strokeStyle, this.lineWidth, this.path) },
   }
-  writeFileSync(`${out}front-c-sorted-line-${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheet.width} ${sheet.height}" preserveAspectRatio="none"><path fill="none" stroke="#000" stroke-width="2" d="M${path}"/></svg>\n`)
+  const made = flow()
+  made.fit({ ...sheet, dots: 1 }, INKS)
+  const answers = ANSWERS.at(-1)
+  const inside = answers.filter(({ is }) => is).length
+  const [first, step, letter, high] = PLACES[name]
+  const runners = answers.map(({ name: of, read, is, seat }) => {
+    const [place, wide] = [sheet.down ? (is ? inside - 1 - seat : seat) : SECOND.includes(of) ? 1 : 0, of.length * letter]
+    return { read, is, time: 1, chosen: false, end: 1 - (first + step * place) / (sheet.down ? sheet.height : sheet.width), name: [is || !sheet.down ? -10 - wide : 10, -high / 2, wide, high] }
+  })
+  made.draw(pen, { open: 1, gone: 0.7, shown: 1, rests: 1, line: sheet.line, runners, lit: 0 })
+  for (const [kind, of] of Object.entries(marks)) {
+    const paths = [...of].map(([key, shape]) => `<path ${key} d="${shape}"/>`).join('')
+    writeFileSync(`${out}front-c-sorted-${kind}-${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheet.width} ${sheet.height}" preserveAspectRatio="none" fill="none" stroke="#000">${paths}</svg>\n`)
+  }
 }

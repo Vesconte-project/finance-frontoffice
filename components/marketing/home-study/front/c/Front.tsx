@@ -12,6 +12,7 @@ import Idea from './idea/Idea'
 import Play from './Play'
 import Ring from './Ring'
 import ring from './Ring.module.css'
+import TodaySorted from './today-sorted/TodaySorted'
 
 /** Registered, so that the light on the ring can go from one share to another. */
 const TURNS = `
@@ -22,7 +23,7 @@ const TURNS = `
 /**
  * The product, a piece at a time. A ring has shares, so it is where a company's dollar goes; a city is a sector's companies
  * at their real addresses; a railway goes once round a hill, so it is the test of an idea, ten years one after the other;
- * and an old chart full of names is the search.
+ * a model parts the past in two, so it is the day's In and Out; and an old chart full of names is the search.
  */
 export default function Front({ at, city }: { at: Date; city: CityId }) {
   const apple = (
@@ -38,6 +39,7 @@ export default function Front({ at, city }: { at: Date; city: CityId }) {
       <Later />
       <City city={city} at={at} caption={captionOf} as={plain} walks />
       <Idea id="front-c-idea" />
+      <TodaySorted id="front-c-day" />
       <Close />
     </Page>
   )

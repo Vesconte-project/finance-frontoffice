@@ -2,37 +2,39 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Answer } from './answers'
-import type { Alike, flow, goOn } from './flow'
-import { spread, type Reading } from './past'
+import type { flow, goOn, Picture, Runner } from './flow'
+import { spread } from './past'
 import styles from './TodaySorted.module.css'
 
 /** From the moment the section begins to play: the model learns and parts the stream, then the eight run through it. */
 const LEARNS = 2700
 const RUNS = 3700
+/** While they come to rest the grains make room for each other. */
+const STILLS = 1300
 export const SENT = 2700
 /** How long one of the eight is on its way, and how much later than the one before it leaves. */
 export const TAKES = 900
 export const LATER = 50
-/** How long the picture goes with the window's border: on another day, and after the show, until it stands; and how long the sand takes to be the one that moves with it. */
-const SLIDES = 900
-const LAST = SENT + TAKES + 500 - RUNS
-const LOOSENS = 200
-/** In how many pictures the sand goes over into the one at rest: after a movement, and when a row is chosen. */
-const FILLS = 30
-const CHOOSES = 8
+/** After they were sent: when the last has arrived, and the window's border stands again where it belongs. */
+const STANDS = 1400
+/** How long the others take to become quiet when a row is chosen, and the lines of a day to go when another comes. */
+const LIGHTS = 180
+const FADES = 200
 /** How long the model may learn at a time, so that the page can scroll in between. */
 const PIECE = 5
 
-const ease = (part: number) => { const at = Math.max(0, Math.min(1, part)); return at < 0.5 ? 2 * at ** 2 : 1 - 2 * (1 - at) ** 2 }
+const hold = (part: number) => Math.max(0, Math.min(1, part))
+const ease = (part: number) => { const at = hold(part); return at < 0.5 ? 2 * at ** 2 : 1 - 2 * (1 - at) ** 2 }
 /** How far the grains have run, in lengths of the whole way: at one pace, then to rest. */
 const run = (time: number) => { const at = Math.min(1, time / RUNS); return 1.05 * (at - at ** 3 / 3) }
-const END = run(RUNS)
+/** One of the eight sets out as a grain, and soon has its size. */
+const grows = (part: number) => 0.3 + 0.7 * Math.min(1, part * 4)
 
 const vars = (values: Record<string, number>) => Object.fromEntries(Object.entries(values).map(([key, value]) => [`--${key}`, value])) as CSSProperties
 const idle = (then: () => void) => ('requestIdleCallback' in window ? window.requestIdleCallback(then, { timeout: 50 }) : setTimeout(then, 30))
 
-/** The most dots of a drawing from the top down. */
-const MOST = 2.6e6
+/** The most dots of a drawing from the top down: a phone that shows the page small has far more of them than one sees. */
+const MOST = 2e6
 
 /** How high the window is over and under the border on a wide screen, and how far apart two names stand there at least. */
 const OVER = 320
@@ -40,7 +42,7 @@ const UNDER = 280
 const APART = 23
 
 /** On a wide screen the eight stand at different points of their ways, so that every name is level with its own square. */
-function stands(answers: readonly Answer[]) {
+function columnsOf(answers: readonly Answer[]) {
   const last = [-1e3, -1e3, -1e3, -1e3]
   const columns = new Map<string, number>()
   for (const { name, says } of [...answers].sort((a, b) => b.says - a.says)) {
@@ -66,140 +68,127 @@ export default function Stream({ answers, day, chosen, choose, explain, children
   const canvas = useRef<HTMLCanvasElement>(null)
   const drawing = useRef<ReturnType<typeof flow> | null>(null)
   const send = useRef<(() => void) | null>(null)
-  const light = useRef<((alike?: Alike) => void) | null>(null)
+  const light = useRef<((name: string | null, alike?: Uint8Array) => void) | null>(null)
   const now = useRef(answers)
-  const [ready, setReady] = useState(0)
-  const [trace, setTrace] = useState('')
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     const sheet = canvas.current
     const field = sheet?.parentElement
     const section = sheet?.closest('section')
-    if (!sheet || !field || !section) return
+    const pen = sheet?.getContext('2d', { alpha: false })
+    if (!sheet || !field || !section || !pen) return
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
     const limit = section.querySelector<HTMLElement>('[data-limit]')
     let frame = 0
-    let eight = 0
     let gone = false
-    let alike: Alike | undefined
-    let border = 0
-    /** The show is over: the sand rests, or is on its way to that, or goes with the window's border. */
-    let rests = false
-    let slides = false
-    /** Not before this the eight may leave: the model must have learned first. */
-    let opens = 0
+    // When the show began and when the eight were sent, on the page's clock: long ago, and all rests; never, and all waits.
+    let began = -Infinity
+    let sent = -Infinity
+    let own: string | null = null
+    let alike: Uint8Array | undefined
+    /** How far the others are quiet, and when that began to change. */
+    let lit = 0
+    let before = 0
+    /** The eight as they were drawn last, and those of the day before while they go. */
+    let drawn: readonly Runner[] = []
+    let old: readonly Runner[] = []
 
-    const marks = () => [...field.querySelectorAll<HTMLElement>('[data-stock]')]
     const box = (name: string) => field.querySelector<HTMLElement>(`[data-box='${name}']`)!
     const falls = () => getComputedStyle(field).getPropertyValue('--down').trim() === '1'
-    const where = () => (falls() ? box('line').offsetLeft : box('line').offsetTop)
-    /** On a wide screen: where the window's own border stands at this moment, also while it slides, in dots of the drawing. */
-    const level = () => (falls() || !limit ? undefined : (limit.getBoundingClientRect().top + 1 - field.getBoundingClientRect().top) * (sheet.width / field.clientWidth))
-    /** The colours the drawing has. */
+    let down = false
+    let middle = 0
+    /** Where the window's own border stands at this moment, also while it slides, in pixels of the page. */
+    const level = () => (down || !limit ? middle : limit.getBoundingClientRect().top + 1 - field.getBoundingClientRect().top)
     let theme = ''
-    const colours = () => { const own = getComputedStyle(field); return ['--bg', '--accent', '--won', '--lost', '--quiet'].map((name) => own.getPropertyValue(name).trim()) }
+    const colours = () => { const all = getComputedStyle(field); return ['--bg', '--text', '--accent', '--won', '--lost'].map((name) => all.getPropertyValue(name).trim()) }
 
-    /** The picture at rest, a piece in every frame; then nothing is drawn any more. */
-    const still = (steps = FILLS) => {
-      window.cancelAnimationFrame(frame)
-      slides = false
-      rests = true
-      const pieces = drawing.current?.rest(END, alike, calm.matches ? 1 : steps)
-      const step = () => { if (pieces && !pieces.next().done) frame = window.requestAnimationFrame(step) }
-      step()
-    }
-    /** The sand at rest goes with the window's border while that slides. */
-    const slide = (from: number, lasts: number) => {
-      window.cancelAnimationFrame(frame)
-      slides = true
-      rests = false
-      const step = (clock: number) => {
-        if (clock - from > lasts) return still()
-        drawing.current!.slide(END, Math.min(1, (clock - from) / LOOSENS), alike, level())
-        frame = window.requestAnimationFrame(step)
+    /** Where the page puts the eight on this day, and the boxes of their names: read once, for that makes the browser lay out the page. */
+    const stands = () => [...field.querySelectorAll<HTMLElement>('[data-stock]')].map((mark) => {
+      const label = mark.querySelector('b')!
+      return { mark, name: mark.dataset.stock!, at: [mark.offsetLeft, mark.offsetTop] as const, label: [label.offsetLeft, label.offsetTop, label.offsetWidth, label.offsetHeight] as const }
+    })
+    let stood: { of: readonly Answer[]; marks: ReturnType<typeof stands> } | null = null
+
+    /** What is to be seen so long after the show began and after the eight were sent. */
+    const look = (time: number, on: number): Picture => {
+      if (stood?.of !== now.current) stood = { of: now.current, marks: stands() }
+      const [wide, high] = [field.clientWidth, field.clientHeight]
+      const runners = stood.marks.map(({ name, at: [x, y], label }, at): Runner => {
+        const { read, is } = now.current.find((answer) => answer.name === name)!
+        return { read, is, end: down ? y / high : 1 - x / wide, time: hold((on - at * LATER) / TAKES), chosen: name === own, name: label }
+      })
+      const left = hold(1 - on / FADES)
+      return {
+        open: ease(time / LEARNS), gone: run(time), shown: ease((time - 900) / 2300), rests: ease((time - RUNS + STILLS) / STILLS),
+        line: level() * (sheet.width / wide), runners, alike, lit, old: left && old.length ? { runners: old, ink: left } : undefined,
       }
-      step(from)
-    }
-    light.current = (next) => {
-      if (!next && !alike) return
-      alike = next
-      if (rests) still(CHOOSES)
     }
 
-    /** The eight on their ways, `time` after they were sent. Each stands on its own way, where the styles put it along it. */
-    const put = (time: number) => {
+    /** One picture, and the next as long as anything moves; then nothing is drawn any more. */
+    const paint = (clock: number) => {
       const made = drawing.current
-      if (!made) return false
-      let left = false
-      const down = falls()
-      const begins = made.begins()
-      for (const [at, mark] of marks().entries()) {
-        const [x, y] = [mark.offsetLeft, mark.offsetTop]
-        const end = down ? y / field.clientHeight : 1 - x / field.clientWidth
-        const reading = now.current.find(({ name }) => name === mark.dataset.stock)!.read
-        const part = Math.max(0, Math.min(1, (time - at * LATER) / TAKES))
-        const [to, on] = made.place(reading, begins + (end - begins) * (1 - (1 - part) ** 1.6))
-        mark.style.translate = `${to - x}px ${on - y}px`
-        mark.style.visibility = part <= 0 ? 'hidden' : ''
-        if (part < 1) { left = true; mark.dataset.runs = '' } else delete mark.dataset.runs
+      window.cancelAnimationFrame(frame)
+      if (!made) return
+      const [time, on] = [Math.max(0, clock - began), clock - sent]
+      const aim = own ? 1 : 0
+      lit = calm.matches ? aim : lit + Math.sign(aim - lit) * Math.min(Math.abs(aim - lit), Math.max(0, clock - before) / LIGHTS)
+      before = clock
+      const picture = look(time, on)
+      const places = made.draw(pen, picture)
+      drawn = picture.runners
+      for (const [one, { mark, at }] of stood!.marks.entries()) {
+        const [x, y, part] = places[one] ?? [...at, 0]
+        if (!part && mark.style.visibility) continue
+        // At rest on whole pixels, so that the squares are sharp.
+        const whole = part < 1 ? (value: number) => value : Math.round
+        mark.style.translate = `${whole(x - at[0])}px ${whole(y - at[1])}px`
+        mark.style.scale = part < 1 ? `${grows(part)}` : ''
+        mark.style.visibility = part ? '' : 'hidden'
+        if (part === 1) delete mark.dataset.runs; else if (!('runs' in mark.dataset)) mark.dataset.runs = ''
       }
-      return left
+      if (began < Infinity && (time < RUNS || on < STANDS || lit !== aim)) frame = window.requestAnimationFrame(paint)
     }
-    const start = (from: number) => {
-      window.cancelAnimationFrame(eight)
-      if (calm.matches) { put(1e6); return }
-      const step = (time: number) => { if (put(Math.max(0, time - from))) eight = window.requestAnimationFrame(step) }
-      put(0)
-      eight = window.requestAnimationFrame(step)
-    }
+    const again = () => { before = performance.now(); paint(before) }
 
     const fit = () => {
       const made = drawing.current
       if (!made || !field.clientWidth) return
-      const [bg, accent, won, lost, quiet] = colours()
-      theme = [bg, accent, won, lost, quiet].join()
-      const down = falls()
-      // From the top down no more dots than the grains can cover: a phone that shows the page small has far more of them than one sees.
-      const dots = Math.max(1.6, Math.min(2.5, window.devicePixelRatio, down ? Math.sqrt(MOST / (field.clientWidth * field.clientHeight)) : 3))
+      const all = colours()
+      theme = all.join()
+      const [bg, text, accent, won, lost] = all
+      down = falls()
+      stood = null
+      middle = box('line').offsetLeft
+      const dots = Math.max(1, Math.min(2.5, window.devicePixelRatio, down ? Math.sqrt(MOST / (field.clientWidth * field.clientHeight)) : 3))
       const span = (name: string) => { const one = box(name); return down ? [one.offsetLeft * dots, (one.offsetLeft + one.offsetWidth) * dots] as const : [one.offsetTop * dots, (one.offsetTop + one.offsetHeight) * dots] as const }
       const deep = (name: string) => (down ? box(name).offsetHeight : box(name).offsetWidth) * dots
-      border = where()
+      const [width, height] = [Math.round(field.clientWidth * dots), Math.round(field.clientHeight * dots)]
+      if (sheet.width !== width || sheet.height !== height) { sheet.width = width; sheet.height = height }
       made.fit(
-        { width: Math.round(field.clientWidth * dots), height: Math.round(field.clientHeight * dots), dots, down, line: border * dots, ends: span('ends'), rest: deep('ends'), band: span('band'), first: down ? deep('before') : deep('band') - deep('before'), brim: [box('band').offsetTop * dots, deep('band')] },
-        { bg, accent, won, lost, quiet: Number(quiet) },
+        { width, height, dots, down, line: level() * dots, ends: span('ends'), rest: deep('ends'), band: span('band'), first: down ? deep('before') : deep('band') - deep('before'), brim: down ? [box('band').offsetTop * dots, deep('band')] : [0, 0] },
+        { bg, text, accent, won, lost },
       )
-      setReady((times) => times + 1)
+      again()
+    }
+    light.current = (name, like) => {
+      own = name
+      if (like) alike = like
+      again()
     }
     const follow = () => {
-      const made = drawing.current
-      if (!made) return
-      if (section.dataset.play === undefined && (rests || slides)) { opens = 0; return }
-      window.cancelAnimationFrame(eight)
-      window.cancelAnimationFrame(frame)
-      slides = false
-      rests = false
-      if (section.dataset.play === 'wait') { made.move(0, 0, 0, level()); put(0); return }
-      if (section.dataset.play !== 'run') { opens = 0; put(1e6); return still() }
-      const began = performance.now()
-      opens = began + SENT
-      const step = (clock: number) => {
-        const time = Math.max(0, clock - began)
-        if (time >= RUNS) return falls() ? still() : slide(clock, LAST)
-        made.move(ease(time / LEARNS), run(time), ease((time - 900) / 2300), level())
-        frame = window.requestAnimationFrame(step)
-      }
-      frame = window.requestAnimationFrame(step)
-      start(opens)
+      const { play } = section.dataset
+      if (play === 'wait') began = sent = Infinity
+      else if (play === 'run' && !calm.matches) { began = performance.now(); sent = began + SENT }
+      else if (began === Infinity || play === 'run') began = sent = -Infinity
+      else return
+      again()
     }
     /** Another day: the eight run again, and where the window's border moves with the number that are in, the stream goes with it. */
     send.current = () => {
-      const made = drawing.current
-      if (!made || section.dataset.play === 'wait') return
-      const from = performance.now()
-      const moves = Math.abs(where() - border) > 1
-      if (moves) fit()
-      if (moves && (rests || slides)) { if (calm.matches || falls()) still(); else slide(from, SLIDES) }
-      start(Math.max(from, opens))
+      if (!drawing.current || section.dataset.play === 'wait') return
+      if (!calm.matches) { sent = Math.max(performance.now(), began + SENT); old = drawn.filter(({ time }) => time) }
+      again()
     }
 
     // The model learns when the section comes near, not with the page, and in pieces while nothing else is to be done.
@@ -211,29 +200,34 @@ export default function Stream({ answers, day, chosen, choose, explain, children
           if (gone) return
           // A page that is never idle must not keep a reader waiting who already sees the section.
           if (!made.goOn(PIECE)) { if (section.dataset.play === 'wait') idle(more); else setTimeout(more); return }
-          drawing.current = made.flow(sheet)
+          drawing.current = made.flow()
+          began = sent = section.dataset.play ? Infinity : -Infinity
           fit()
           follow()
-          idle(() => warm(6))
+          setReady(true)
+          idle(() => prepare(24))
         }
-        // The waiting picture a few times over: the first ones cost twice the time of the others, and then it is not the show that pays for it.
-        const warm = (times: number) => {
-          if (gone || !times || section.dataset.play !== 'wait') return
-          drawing.current!.move(0, 0, 0, level())
-          idle(() => warm(times - 1))
+        // The grains find their places at rest, and the show is drawn a few times on a sheet that nobody sees: the first pictures cost far more time than the others.
+        const hidden = document.createElement('canvas').getContext('2d')
+        const prepare = (times: number) => {
+          const made = drawing.current!
+          if (gone) return
+          if (!made.settled(PIECE)) { idle(() => prepare(times)); return }
+          if (!times || !hidden || section.dataset.play !== 'wait') return
+          if (times > 4) made.draw(hidden, look(times * 180, times * 180 - SENT)); else again()
+          idle(() => prepare(times - 1))
         }
         more()
       })
     }, { rootMargin: '1800px' })
     near.observe(section)
-    const again = () => { if (!drawing.current) return; fit(); rests = slides = false; follow() }
     let width = 0
-    const size = new ResizeObserver(() => { if (field.clientWidth !== width) { width = field.clientWidth; again() } })
+    const size = new ResizeObserver(() => { if (field.clientWidth !== width) { width = field.clientWidth; fit() } })
     size.observe(field)
     const play = new MutationObserver(follow)
     play.observe(section, { attributes: true, attributeFilter: ['data-play'] })
-    // The page's scrolling changes the same classes, and that must not begin the show anew.
-    const dress = () => { if (colours().join() !== theme) again() }
+    // The page's scrolling changes the same classes, and that must not draw anything.
+    const dress = () => { if (colours().join() !== theme) fit() }
     const root = new MutationObserver(dress)
     root.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] })
     const scheme = window.matchMedia('(prefers-color-scheme: dark)')
@@ -241,7 +235,6 @@ export default function Stream({ answers, day, chosen, choose, explain, children
     return () => {
       gone = true
       window.cancelAnimationFrame(frame)
-      window.cancelAnimationFrame(eight)
       near.disconnect()
       size.disconnect()
       play.disconnect()
@@ -262,28 +255,17 @@ export default function Stream({ answers, day, chosen, choose, explain, children
   useEffect(() => {
     const made = drawing.current
     const one = answers.find(({ name }) => name === chosen)
-    if (!made || !one) { setTrace(''); explain([]); light.current?.(); return }
-    const field = canvas.current!.parentElement!
-    const mark = field.querySelector<HTMLElement>(`[data-stock='${one.name}']`)!
-    const begins = made.begins()
-    const end = getComputedStyle(field).getPropertyValue('--down').trim() === '1' ? mark.offsetTop / field.clientHeight : 1 - mark.offsetLeft / field.clientWidth
-    const steps = Array.from({ length: 161 }, (_, step) => made.place(one.read as Reading, begins + ((end - begins) * step) / 160))
-    // Without the small steps from tree to tree, which are finer than the line is thick.
-    const calm = steps.map((_, at) => { const wide = Math.min(at, 160 - at, 9); const near = steps.slice(at - wide, at + wide + 1); return [0, 1].map((part) => near.reduce((all, one) => all + one[part], 0) / near.length) })
-    // It begins in the direction in which it goes on.
-    for (let at = 0; at < 9; at++) calm[at] = calm[at].map((_, part) => calm[9][part] + ((9 - at) / 9) * (calm[9][part] - calm[18][part]))
-    setTrace(`M${calm.map((at) => at.map((value) => value.toFixed(1)).join(' ')).join('L')}`)
+    if (!made || !one) { explain([]); light.current?.(null); return }
     explain(made.reasons(one.read, one.is ? 1 : -1).map(({ reading, ask, yes }) => ({ text: ASKED[reading](made.asks[reading][ask]), yes })))
-    light.current?.(made.alike(one.read))
+    light.current?.(one.name, made.alike(one.read))
   }, [answers, chosen, explain, ready])
 
-  const columns = stands(answers)
+  const columns = columnsOf(answers)
   return (
     <div className={styles.stream} style={vars({ in: answers.filter(({ is }) => is).length })} data-chosen={chosen ? '' : undefined}>
       <canvas ref={canvas} role="img" aria-label="Past examples run mixed into the model. Most of those that beat SPY end on one side of the border, most others across it" />
       {children}
       {['line', 'ends', 'band', 'before'].map((name) => <i key={name} data-box={name} className={styles.box} aria-hidden="true" />)}
-      {trace ? <svg className={styles.way} aria-hidden="true"><path d={trace} /><path d={trace} /></svg> : null}
       {answers.map(({ name, says, sure, is, seat }) => {
         const [spot, level] = [spread(says), spread(says, true)]
         return (
@@ -293,7 +275,7 @@ export default function Stream({ answers, day, chosen, choose, explain, children
             data-stock={name}
             data-in={is ? '' : undefined}
             data-is={name === chosen ? '' : undefined}
-            style={vars({ inside: Math.max(0, spot), outside: Math.max(0, -spot), over: Math.max(0, level), under: Math.max(0, -level), seat: is ? seat : answers.filter((other) => !other.is).length - 1 - seat, place: columns.get(name) ?? 0 })}
+            style={vars({ inside: Math.max(0, spot), outside: Math.max(0, -spot), over: Math.max(0, level), under: Math.max(0, -level), seat: is ? answers.filter((other) => other.is).length - 1 - seat : seat, place: columns.get(name) ?? 0 })}
             onPointerEnter={(event) => { if (event.pointerType === 'mouse') choose(name) }}
             onPointerLeave={() => choose(null)}
             aria-hidden="true"
