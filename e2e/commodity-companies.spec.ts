@@ -7,30 +7,28 @@ const moved = (page: Page) => page.locator('[data-research-chapter="shares-moved
 const waits = (place: ReturnType<typeof around>) => place.locator('[data-being-built]')
 const METAL = '/commodities/qa-metal', TAB = '/commodities/qa-metal/companies'
 /** Each answer long after the page: all of them, too few, a backend from before them, one that fails. */
-const LATE = ['', '-few', '-old', '-down'].flatMap((way) => [`/commodities/qa-metal-long${way}`, `/commodities/qa-metal-long${way}/companies`])
+const LATE = ['', '-few', '-old', '-down']
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
 const wider = (page: Page) => page.addInitScript(() => {
   const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
   add()
 })
-/** The top of every chapter each time it changes, once the fonts are here. */
-const watched = (page: Page) => page.addInitScript(() => {
-  const kept = window as unknown as { tops: Record<string, number[]> }
-  kept.tops = {}
+type Seen = { tops: Record<string, number>; height: number }
+/** The page while one block alone is still read, and as it last was: looked at from inside, each time it is drawn. */
+const watched = (page: Page, id: string) => page.addInitScript((id) => {
+  const kept = window as unknown as { alone: unknown; last: unknown }
   const look = () => {
-    if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
-      if (!node.offsetParent) continue
-      const top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[node.dataset.researchChapter!] ??= [])
-      if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
+    const place = document.querySelector<HTMLElement>(`[data-research-chapter="${id}"]`), busy = [...document.querySelectorAll('[aria-busy="true"]')]
+    if (place?.offsetParent && document.fonts.status === 'loaded') {
+      const tops = Object.fromEntries([...document.querySelectorAll<HTMLElement>('[data-research-chapter]')].filter((node) => node.offsetParent).map((node) => [node.dataset.researchChapter, Math.round(node.getBoundingClientRect().top + scrollY)]))
+      const seen = { tops, height: place.getBoundingClientRect().height }
+      if (busy.length === 1 && place.contains(busy[0])) kept.alone = seen
+      kept.last = seen
     }
     requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
-})
-const movedIn = async (page: Page) => {
-  const tops = await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops)
-  return { seen: Object.keys(tops), away: Object.entries(tops).filter(([, seen]) => seen.length > 1) }
-}
+}, id)
 
 for (const width of [1440, 1024, 768, 390, 320]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`no page is wider than the screen, and no word leaves its place, ${width} wide, ${colorScheme}`, async ({ page }) => {
@@ -51,31 +49,23 @@ for (const width of [1440, 1024, 768, 390, 320]) for (const colorScheme of ['lig
 }
 
 for (const width of [1440, 1024, 768, 390, 320]) {
-  test(`companies that come late move no chapter, whatever is said of them, ${width} wide`, async ({ page }) => {
+  for (const [id, tab] of [['related', ''], ['shares-moved', '/companies']]) test(`companies that come late move no chapter, whatever is said of them, ${id}, ${width} wide`, async ({ page }) => {
     test.setTimeout(90_000)
     await page.setViewportSize({ width, height: 900 })
     await wider(page)
-    await watched(page)
-    const away: Record<string, unknown> = {}
-    for (const path of LATE) {
-      const place = path.endsWith('/companies') ? moved(page) : around(page)
-      await page.goto(path, { waitUntil: 'commit' })
-      await expect(place.locator('[aria-busy="true"]'), path).toBeVisible()
-      // All else is here before them, and has tests of its own.
-      await expect.poll(() => page.locator('[aria-busy="true"]').count(), path).toBe(1)
-      await page.waitForTimeout(300)
-      await expect(place.locator('[aria-busy="true"]'), path).toHaveCount(1)
-      const before = (await place.boundingBox())!.height
-      await page.evaluate(() => { (window as unknown as { tops: object }).tops = {} })
+    await watched(page, id)
+    for (const way of LATE) {
+      const path = `/commodities/qa-metal-long${way}${tab}`
+      await page.goto(path)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
       await page.waitForTimeout(300)
-      const came = await movedIn(page)
-      expect(came.seen, path).toContain(path.endsWith('/companies') ? 'shares-moved' : 'related')
-      if (came.away.length) away[path] = came.away
+      const { alone, last } = await page.evaluate(() => { const { alone, last } = window as unknown as { alone?: Seen; last: Seen }; return { alone, last } })
+      expect(alone, `${path} was read after all else`).toBeTruthy()
+      expect(Object.keys(last.tops), path).toContain(id)
+      for (const [chapter, top] of Object.entries(last.tops)) expect(Math.abs(top - alone!.tops[chapter]), `${path}, ${chapter}`).toBeLessThanOrEqual(1)
       // The end of the page stays where it was too, where there are none.
-      if (/-(few|old|down)/.test(path)) expect(Math.abs((await place.boundingBox())!.height - before), path).toBeLessThanOrEqual(1)
+      if (way) expect(Math.abs(last.height - alone!.height), path).toBeLessThanOrEqual(1)
     }
-    expect(away).toEqual({})
   })
 }
 
