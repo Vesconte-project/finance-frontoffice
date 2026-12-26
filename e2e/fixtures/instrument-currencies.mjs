@@ -112,7 +112,7 @@ function values(query) {
   const rows = figures.flatMap((figure) => others.map((id) => {
     const points = ratesOf(id, money), end = points.at(-1), months = CHANGES[figure]
     const from = months === null ? points.at(-2) : on(points, months ? monthsBack(end.date, months) : plus(end.date, -7)), found = figure === 'rate' ? { value: end.value } : change(id, from, end)
-    return { instrument: id, line: null, figure, unit: figure === 'rate' ? { kind: 'money', currency: money } : PERCENT, values: dates.map(() => found.value), days: dates.map(() => end.date), newest: { date: end.date, value: found.value, sources: found.sources ?? null }, sources: null }
+    return { instrument: id, line: null, figure, unit: figure === 'rate' ? { kind: 'money', currency: money } : PERCENT, values: dates.map(() => found.value), days: dates.map(() => end.date), newest: { date: end.date, value: found.value, sources: found.sources ?? null, ...(figure === 'rate' ? {} : { from: from.date }) }, sources: null }
   }))
   return { ...base, instruments: others.map((id) => ({ id, kind: 'currency', name: CURRENCIES[id].name })), rows, sources: credit({ [ECB]: { figures, ours: figures }, [FED]: { figures, ours: figures } }) }
 }

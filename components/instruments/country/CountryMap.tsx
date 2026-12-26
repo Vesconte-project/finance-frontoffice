@@ -58,9 +58,11 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
   const whyOf = (bubble: CountryBubble) => bubble.missing?.[shade] ?? 'Not traded', described = view.bubbles.some(({ says }) => says)
   /** Said in the key: an empty ball is none of the colours. */
   const bare = [...new Set(view.bubbles.flatMap((bubble) => (bubble.shades[shade][year] === null && bubble.missing ? [whyOf(bubble)] : [])))]
+  /** What the colour of one is: its change can start before the others' do. */
+  const nameOf = ({ late }: CountryBubble) => (late?.[shade] ? `Change ${late[shade]}` : colour.name)
   const spoken = (bubble: CountryBubble) => {
     const large = sizeOf(bubble), value = bubble.shades[shade][year]
-    return `${bubble.name}: ${measure.label} ${large === null ? 'not known' : sizeText(large)}, ${colour.name} ${value === null ? whyOf(bubble).toLowerCase() : shadeText(value)}${bubble.says ? `, ${bubble.says}` : ''}${bubble.date ? `, to ${formatInstrumentDate(bubble.date)}` : ''}`
+    return `${bubble.name}: ${measure.label} ${large === null ? 'not known' : sizeText(large)}, ${nameOf(bubble)} ${value === null ? whyOf(bubble).toLowerCase() : shadeText(value)}${bubble.says ? `, ${bubble.says}` : ''}${bubble.date ? `, to ${formatInstrumentDate(bubble.date)}` : ''}`
   }
   const onKeyDown = (event: KeyboardEvent) => {
     const at = view.bubbles.findIndex((bubble) => bubble.key === (active ?? stop))
@@ -137,7 +139,7 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
                     title={read.name}
                     rows={[
                       { key: 's', label: measure.label, value: sizeOf(read) === null ? 'Not known' : sizeText(sizeOf(read)!) },
-                      { key: 'c', label: colour.name, value: read.shades[shade][year] === null ? whyOf(read) : shadeText(read.shades[shade][year]!) },
+                      { key: 'c', label: nameOf(read), value: read.shades[shade][year] === null ? whyOf(read) : shadeText(read.shades[shade][year]!) },
                       ...(read.says ? [{ key: 'm', label: 'Market', value: read.says }] : []),
                       ...(read.date ? [{ key: 'd', label: 'Until', value: formatInstrumentDate(read.date) }] : []),
                     ]}
@@ -164,7 +166,7 @@ export default function CountryMap({ view, title, opens = view.shades[0].key, ma
         head={['Country', measure.label, colour.name, ...(described ? ['Market'] : [])]}
         rows={() => [...view.bubbles].sort((a, b) => (sizeOf(b) ?? -1) - (sizeOf(a) ?? -1)).map((bubble) => {
           const large = sizeOf(bubble), value = bubble.shades[shade][year]
-          return { key: bubble.key, cells: [bubble.name, large === null ? <MissingValue key="s" reason="Not known" /> : sizeText(large), value === null ? <MissingValue key="m" reason={whyOf(bubble)} /> : shadeText(value), ...(described ? [[bubble.says, bubble.date && `to ${formatInstrumentDate(bubble.date)}`].filter(Boolean).join(', ')] : [])] }
+          return { key: bubble.key, cells: [bubble.name, large === null ? <MissingValue key="s" reason="Not known" /> : sizeText(large), value === null ? <MissingValue key="m" reason={whyOf(bubble)} /> : [shadeText(value), bubble.late?.[shade]].filter(Boolean).join(', '), ...(described ? [[bubble.says, bubble.date && `to ${formatInstrumentDate(bubble.date)}`].filter(Boolean).join(', ')] : [])] }
         })}
       />
     </InstrumentPanel>

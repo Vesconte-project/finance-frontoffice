@@ -5,6 +5,7 @@ import { readCoinBeside, readCommodityBeside } from '../lib/instruments/beside-r
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
+import { lateStart } from '../lib/instruments/moving-reader'
 import { readCoinYears, readDailyMoves, readMarketRelated, readMarketStudy, readWorldMarkets } from '../lib/instruments/market-reader'
 import { coinLinks, coinPortfolio, coinYears, dailyMoves, findMarket, marketRelated, marketStudy, worldMarkets } from '../lib/instruments/market-source'
 import { dividendsChoice, type MarketKind } from '../lib/instruments/markets'
@@ -136,6 +137,30 @@ test('the day of the table is the one most markets have, not the first or the la
   const { date, groups } = world(answer), dates = Object.fromEntries(groups[0].rows.map(({ name, date: own }) => [name, own]))
   assert.equal(date, '2026-12-24')
   assert.deepEqual([dates['Qa Paid'], dates['Qa Small'], dates['Qa Prices']], ['2026-12-25', '2026-12-21', undefined])
+})
+
+test('a change is called by its period up to a weekend with its holidays, and by its first day beyond', () => {
+  const cases: [string, string, string, string | null][] = [
+    ['1D', '2026-12-23', '2026-12-24', null],
+    // From Friday to Monday, and from Maundy Thursday to the Tuesday after.
+    ['1D', '2026-12-18', '2026-12-21', null], ['1D', '2026-04-02', '2026-04-07', null],
+    ['1D', '2001-04-12', '2001-04-18', 'since Apr 12, 2001'], ['1W', '2026-12-13', '2026-12-24', null], ['1W', '2026-12-12', '2026-12-24', 'since Dec 12, 2026'],
+    // A month before the last day of March is the last of February.
+    ['1M', '2026-02-24', '2026-03-31', null], ['1M', '2026-02-23', '2026-03-31', 'since Feb 23, 2026'], ['1Y', '2025-02-28', '2026-02-28', null], ['5Y', '2021-12-11', '2026-12-24', 'since Dec 11, 2021'],
+    // Whole months, and the whole record.
+    ['1Y', '2025-10', '2026-10', null], ['1Y', '2025-09', '2026-10', 'since Sep 2025'], ['All', '1973-01', '2026-10', null],
+  ]
+  for (const [period, from, to, says] of cases) assert.equal(lateStart(period, from, to), says, `${period} ${from} ${to}`)
+})
+
+test('a market whose change starts before its period does says since when, in that period alone', () => {
+  const answer = sent('values', `kind=index&figures=${FIGURES}&dates=2026-12-25`), rows = (sent: Json) => world(sent).groups.flatMap(({ rows }) => rows)
+  assert.ok(rows(answer).every((row) => row.late === undefined))
+  answer.rows.find((row: Json) => row.figure === 'change_1d' && row.instrument === SMALL).newest.from = '2026-12-10'
+  assert.deepEqual(rows(answer).filter(({ late }) => late).map(({ id, late }) => [id, late]), [[SMALL, { '1D': 'since Dec 10, 2026' }]])
+  // A backend that does not say when a change starts.
+  for (const row of answer.rows) delete row.newest.from
+  assert.ok(rows(answer).every((row) => row.late === undefined))
 })
 
 test('a market without a word on dividends is refused, and a change nobody has is missing', () => {

@@ -9,7 +9,7 @@ import { INSTRUMENT_KINDS } from './kinds'
 import { BETWEEN, DIVIDENDS, gradeOf, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import type { StudyMeasure } from './study'
-import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
+import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lateStart, lineOf, outlinesOf, peersIn, PERIODS, publishers, withChange } from './moving-reader'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
 
 /**
@@ -163,7 +163,10 @@ function byMonthOf(raw: Raw, { below, ...head }: Pick<ByMonth, 'title' | 'counte
     ...head, falls: raw.falls === undefined || raw.falls === null ? null : fallsOf(raw.falls, 'falls', { since: month(raw.fallsSince, 'fallsSince'), to: head.to, below: below?.points ?? [], gaps: below?.gaps }),
     real: missing ? null : {
       index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to: ends[0] ?? null, without: each(month)(after.without, 'afterInflation.without').length,
-      changes: changes.map(({ key, made }, index) => ({ key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null })),
+      changes: changes.map(({ key, made }, index) => {
+        const from = made && maybe(month)(made.from, `afterInflation.ranges[${index}].from`), late = from && lateStart(key, from, ends[0])
+        return { key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null, ...(late ? { late } : {}) }
+      }),
       falls: after.falls === null ? null : fallsOf(after.falls, 'afterInflation.falls', { since: month(after.since, 'afterInflation.since'), to: ends[0] ?? head.to, below: [] }),
     },
     sources: sourcesIn(raw.sources, { falls: 'Deepest falls', after_inflation: 'Change after inflation' }),
@@ -207,7 +210,7 @@ export function readWorldMarkets(payload: unknown): WorldMarkets {
   for (const { id, figure, newest, raw: one, where } of rows) {
     const line = words(one.line, `${where}.line`), key = `${id} ${line}`, basis = basisIn(one.basis, `${where}.basis`), page = hrefOf('index', id)
     const { dates, row } = found.get(key) ?? { dates: [], row: { key, id, name: called.get(id) ?? refuse(`${where}.instrument`), href: line === 'level' ? page : withViewParam(page, 'figure', line), changes: Object.fromEntries(Object.values(PERIODS).map((period) => [period, null])) } }
-    found.set(key, { basis, dates: newest ? [...dates, newest.date] : dates, row: { ...row, changes: { ...row.changes, [PERIODS[figure]]: newest?.value ?? null } } })
+    found.set(key, { basis, dates: newest ? [...dates, newest.date] : dates, row: withChange(row, PERIODS[figure], newest) })
   }
   return {
     date, periods: Object.values(PERIODS), sources: sourcesIn(raw.sources, Object.fromEntries(Object.keys(PERIODS).map((key) => [key, 'World markets']))),

@@ -183,7 +183,7 @@ function marketRow(slug, figure, dates, currency) {
   const land = LANDS[slug], all = marketPoints(slug, currency), row = { instrument: `country:${slug}`, line: 'market', figure, every: 'day', unit: PERCENT, ...facts(land, currency) }
   if (!all) return { ...row, values: dates.map(() => null), days: null, newest: null, missing: 'no_rate' }
   const end = all.at(-1), back = CHANGES[figure], from = back === null ? all.at(-2) : on(all, back ? monthsBack(end.date, back) : plus(end.date, -7))
-  return from ? [{ ...row, values: dates.map(() => moveOf(land, from, end).value), days: dates.map(() => end.date), newest: { date: end.date, value: moveOf(land, from, end).value } }] : []
+  return from ? [{ ...row, values: dates.map(() => moveOf(land, from, end).value), days: dates.map(() => end.date), newest: { date: end.date, value: moveOf(land, from, end).value, from: from.date } }] : []
 }
 const TIES = [0.91, 0.62, -0.18, 0.44]
 function related(slug, land, currency) {

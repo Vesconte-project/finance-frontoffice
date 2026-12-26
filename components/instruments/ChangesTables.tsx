@@ -14,7 +14,8 @@ export function ChangesGroup({ title, children }: { title: string; children: Rea
 
 /**
  * How markets moved, by period. Those that count dividends and those that do not are two tables: a market is only put in
- * order beside its own sort. A row that is behind the others says its last day.
+ * order beside its own sort. A row that is behind the others says its last day, and a change that does not start when its
+ * period does says since when it is.
  *
  * Usage: `<ChangesTables title="World markets" item="Index" periods={periods} groups={groups} own={key} />`
  */
@@ -34,7 +35,7 @@ export default function ChangesTables({ title, item, periods, groups, own }: {
     },
     ...periods.map((period): SortColumn<WorldRow> => ({
       key: period, label: period, numeric: true, value: (row) => row.changes[period],
-      cell: (row) => { const value = row.changes[period]; return value === null ? <MissingValue reason={row.why ?? 'Not that old'} /> : <span data-tone={changeTone(formatInstrumentChange({ value, unit: 'percent' }), 'price')}>{formatInstrumentChange({ value, unit: 'percent' })}</span> },
+      cell: (row) => { const value = row.changes[period]; return value === null ? <MissingValue reason={row.why ?? 'Not that old'} /> : <><span data-tone={changeTone(formatInstrumentChange({ value, unit: 'percent' }), 'price')}>{formatInstrumentChange({ value, unit: 'percent' })}</span>{row.late?.[period] ? <small className={styles.since}> {row.late[period]}</small> : null}</> },
     })),
   ]
   return groups.map(({ basis, rows }) => (

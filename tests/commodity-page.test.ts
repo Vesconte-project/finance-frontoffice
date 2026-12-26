@@ -9,7 +9,7 @@ import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
 import { readDeliveries, readMarketStudy } from '../lib/instruments/market-reader'
 import { deliveries, findMarket, linkedCurrencies, marketStudy, quartersBeside } from '../lib/instruments/market-source'
-import { monthlyOf, pricesChoice } from '../lib/instruments/markets'
+import { monthlyOf, periodsOf, pricesChoice } from '../lib/instruments/markets'
 import { longWords } from '../lib/instruments/positions'
 import { readPositions } from '../lib/instruments/positions-reader'
 import { positionsOf } from '../lib/instruments/positions-source'
@@ -221,9 +221,21 @@ test('the falls of a price by month are drawn as sent, with their months, and sa
   assert.deepEqual([real!.falls!.points.length, real!.falls!.falls.some(({ path }) => path)], [0, false])
 })
 
+test('a period that starts days before its name says since when it is, in the block and over the chart', () => {
+  const answer = sent(`${OIL}/study`), plain = read(OIL, answer)
+  assert.ok(periodsOf(plain).traded!.changes.every((change) => !('late' in change)))
+  Object.assign(answer.ranges[0], { from: '2026-12-09' })
+  answer.ranges[0].changes[0].from = '2026-12-09'
+  const late = read(OIL, answer), [week, month] = late.chapter!.view.ranges
+  assert.deepEqual([week.key, week.changes[0].period, month.changes[0].period], ['1W', 'since Dec 9, 2026', 'in 1 month'])
+  assert.deepEqual(periodsOf(late).traded!.changes.map(({ late }) => late).filter(Boolean), ['since Dec 9, 2026'])
+})
+
 test('the change after inflation is by the ranges of the answer, and ends on its own month', () => {
   const answer = sent(`${OIL}/study`, 'line=monthly'), { real, sources } = byMonth(OIL)!
-  assert.deepEqual(real!.changes, answer.afterInflation.ranges.map(({ key, changes }: Json) => ({ key, value: changes[0].value })))
+  // The index of October 2025 was never published: the year begins the month before, and says so.
+  assert.equal(answer.afterInflation.ranges[1].changes[0].from, '2025-09-01')
+  assert.deepEqual(real!.changes, answer.afterInflation.ranges.map(({ key, changes }: Json) => ({ key, value: changes[0].value, ...(key === '1Y' ? { late: 'since Sep 2025' } : {}) })))
   assert.equal(real!.index, 'Qa inflation')
   assert.deepEqual(sources.map(({ figures }) => figures), [['Deepest falls', 'Change after inflation'], ['Change after inflation']])
   assert.equal(byMonth(OIL, ({ afterInflation }) => { afterInflation.ranges[0].changes = [] })!.real!.changes[0].value, null)
