@@ -24,9 +24,9 @@ import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
 import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
-/** What the answer about the whole curve has for one tab alone. */
-/** And the answer of one maturity, beside the companies: of its figures only the yield is there. */
+/** What the answer of one maturity has for other tabs than the one of the companies: of its figures only the yield is there. */
 const BESIDE_YIELDS = ['After inflation', 'Inflation priced in', 'Slope', 'Policy rate', 'Less inflation', 'Gap to the euro area']
+/** What the answer about the whole curve has for one tab alone. */
 const SHAPE = ['Bond price change', 'Break-even yield rise', 'Implied 1-year rates'], PAY = ['Interest']
 
 /** The yields of ten years by country stand across the page, over the gap to another one. Until the backend has them their place keeps its half. */

@@ -29,10 +29,13 @@ for (const width of [1440, 768, 390, 320]) {
   test(`an answer that comes late moves nothing, whatever it says, ${width} wide`, async ({ page }) => {
     test.setTimeout(120_000)
     await page.setViewportSize({ width, height: 900 })
+    // In letters a fiftieth of their size further apart than here, because they are wider on some machines: the room has to hold there too.
     // The top of every chapter, and of the list under the count, each time one of them changes, once the fonts are here.
     await page.addInitScript(() => {
       const kept = window as unknown as { tops: Record<string, number[]> }
       kept.tops = {}
+      const wider = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(wider) }
+      wider()
       const look = () => {
         if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter], h3')) {
           if (!node.offsetParent || (node.tagName === 'H3' && node.textContent !== 'Dividend yield') || getComputedStyle(node).visibility === 'hidden') continue
@@ -110,4 +113,66 @@ test('the list above a bond is read by sector and a hundred at a time, and stays
   expect(await list(page).getByRole('link').count()).toBeGreaterThan(0)
   expect(asked.length).toBeGreaterThan(1)
   expect(new Set(asked)).toEqual(new Set(['2y']))
+})
+
+/** Every page of the list comes when the test lets it. */
+async function held(page: Page) {
+  let go = () => {}
+  const wait = new Promise<void>((done) => { go = done })
+  await page.route('**/market-companies?**', async (route) => { await wait; await route.continue() })
+  return () => go()
+}
+
+for (const [path, before, after] of [['/yields/qa-land/stocks', 'Dividend yield', 'Market value'], ['/countries/qa-north/companies', 'Market value', 'Dividend yield']]) for (const width of [1440, 390]) {
+  test(`while another order is on its way, the heads and the bars are those of the rows, ${path}, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const go = await held(page), rows = list(page), order = rows.getByRole('combobox', { name: 'Order' })
+    const bars = () => rows.locator('[data-bar]').evaluateAll((all) => all.filter((bar) => bar.getBoundingClientRect().width > 0).map((bar) => bar.firstElementChild!.getBoundingClientRect().width / bar.getBoundingClientRect().width))
+    const isIn = async (label: string) => {
+      await expect(rows.locator('thead [aria-sort]')).toHaveText(label)
+      const drawn = await bars()
+      expect(drawn.length).toBeGreaterThan(4)
+      // The first is the longest, and none is longer than the one before it.
+      expect(drawn.every((one, at) => one <= (drawn[at - 1] ?? 1) + 0.01), JSON.stringify(drawn.slice(0, 8))).toBe(true)
+    }
+    await page.goto(path)
+    await expect(rows.getByRole('table')).toBeVisible()
+    await isIn(before)
+    if (width < 700) await order.selectOption({ label: after })
+    else await rows.getByRole('button', { name: after, exact: true }).click()
+    await expect(rows).toHaveAttribute('aria-busy', 'true')
+    if (width < 700) await expect(order.locator('option:checked')).toHaveText(after)
+    await isIn(before)
+    go()
+    await expect(rows).not.toHaveAttribute('aria-busy')
+    await isIn(after)
+  })
+}
+
+test('a list of another reading than the count above it says so, for as long as it is', async ({ page }) => {
+  await page.goto('/yields/qa-turned/stocks')
+  const paying = chapter(page, 'paying'), rows = list(page), said = rows.getByRole('status'), WORDS = 'This list and “Companies above bonds” are from two readings, and the figures changed in between.'
+  const above = Number(await paying.locator('strong').first().textContent())
+  await expect(paying).toContainText(`${above} companies, in US dollars`)
+  await expect(said).toHaveCount(0)
+  await rows.getByRole('button', { name: 'Market value' }).click()
+  await expect(said).toHaveText(WORDS)
+  await expect(paying).not.toContainText(`${above} companies, in US dollars`)
+  await rows.getByRole('button', { name: 'Show 100', exact: true }).click()
+  await rows.getByRole('button', { name: /^Show \d+ more$/ }).click()
+  await expect(rows.getByRole('button', { name: /more$/ })).toHaveCount(0)
+  await expect(said).toHaveText(WORDS)
+  await rows.getByRole('button', { name: 'Dividend yield' }).click()
+  await expect(said).toHaveCount(0)
+  await paying.getByRole('combobox', { name: 'Sector' }).selectOption('Energy')
+  await expect(said).toHaveText(WORDS)
+})
+
+test('the table of the bars says how many of the one the yield falls in are above it', async ({ page }) => {
+  await page.goto('/yields/qa-land/stocks')
+  const paying = chapter(page, 'paying')
+  await paying.getByText('Table', { exact: true }).click()
+  const table = paying.getByRole('region', { name: 'Companies by dividend yield' })
+  await expect(table.getByRole('cell', { name: /^\d+, \d+ above$/ })).toHaveCount(1)
+  await expect(table.getByRole('rowheader').last()).toHaveText(/^\d\.\d% or more$/)
 })

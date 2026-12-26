@@ -782,6 +782,16 @@ test('without companies, or a backend that has them, each block waits in its pla
   assert.equal(limit.split('in about 4 minutes').length, 2, 'the limit is said once')
 })
 
+test('a bar is on the largest of the rows, and is there in the order of its figure alone', async () => {
+  const bars = (html) => [...chapter(html, 'list').matchAll(/data-bar=""[^>]*><i style="width:([\d.]+)%/g)].map((match) => Number(match[1]))
+  const turned = (...asked) => { const came = structuredClone(firms(...asked).settled); came.data.list.rows.reverse(); return settled(came) }
+  for (const more of [{}, { firms: turned }]) {
+    const drawn = bars((await country('qa-north', '', more, 'companies')).html)
+    assert.ok(drawn.length > 50)
+    assert.equal(Math.max(...drawn), 100)
+  }
+})
+
 test('only an answer that comes late is given a room, and keeps it', async () => {
   const kept = (html) => html.match(/CountryCompanies\.room [^"]*" data-kept="true"/g)?.length ?? 0
   for (const [tab, blocks] of [['overview', 2], ['companies', 3]]) {
@@ -806,8 +816,8 @@ test('a country says where a year of its return came from, in the money the read
   for (const text of [own, other]) assert.match(text, /The parts multiply, so they do not add up to the total\./)
   assert.match(partsAt((await country('iceland', 'currency=EUR')).html), /Return a year, without dividends.*Dividends Not counted/)
   const fund = (await country('egypt', 'currency=EUR')).html
-  assert.match(partsAt((await country('qa-tardy-fund')).html), /Exchange rate Inside the price .*Its price has in it what the local money did\./)
-  assert.match(partsAt(fund), /Price and dividends .*These are the figures of the fund .*, after its cost\. Its price has in it what the local money did\./)
+  assert.match(partsAt((await country('qa-tardy-fund')).html), /^Return by source Return a year, with dividends, in US dollars .*Exchange rate Inside the price .*, after its cost\. The local currency’s change is included in the price\./)
+  assert.match(partsAt(fund), /Price and dividends .*These are the figures of the fund .*, after its cost\. The local currency’s change is included in the price\./)
 })
 
 test('a country without parts has no such chapter, and a backend that does not say them leaves its place', async () => {

@@ -104,9 +104,9 @@ const all = (without: Lacking) => Object.values(without).reduce((sum, some) => s
 /** How many are without a figure, whatever the reason. */
 export const lackingOf = ({ without }: CompanyCount) => all(without)
 /** Why `least` companies are not there to work it out from: the country has fewer, their money has no rate, or too few have the figure. */
-export function whyFew({ of, without }: CompanyCount, companies: number, least = LEAST_OF): string {
+export function whyFew({ of, without }: CompanyCount, companies: number, least = LEAST_OF, few = 'Too few with the figure'): string {
   if (companies < least) return `Fewer than ${least} companies`
-  return without.no_rate && of + without.no_rate >= least ? ROW_REASON.no_rate : 'Too few with the figure'
+  return without.no_rate && of + without.no_rate >= least ? ROW_REASON.no_rate : few
 }
 /** Why the companies together have not a figure. */
 export const whyNone = (figure: CompanyFigure, companies: number) => (figure.missing === 'loss' ? MISSING_WORD.loss : whyFew(figure, companies))

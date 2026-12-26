@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { GET } from '../app/api/instruments/[id]/market-companies/route'
-import { aboveWords, besideWords, bondWords, firstAbove, listedWords, stepsOf, type CompaniesAbove } from '../lib/instruments/above-bonds'
+import { aboveWords, besideWords, bondWords, firstAbove, listedWords, stepsOf, whyUncounted, type CompaniesAbove } from '../lib/instruments/above-bonds'
 import { AnswerError } from '../lib/instruments/contract'
 import { readCompaniesAbove, readCompanyPage } from '../lib/instruments/country-companies-reader'
 import { companiesAbove } from '../lib/instruments/country-source'
@@ -44,6 +44,9 @@ test('a yield on the edge of a bar is of the bar that begins there', () => {
   assert.deepEqual(edge(0, 9), [6 - 3, undefined, undefined])
   assert.deepEqual(edge(1.2, 2), [undefined, undefined, 2])
   assert.deepEqual(edge(-0.4, 10), [undefined, undefined, undefined])
+  // Nothing paid is above a yield under zero, and not above a yield of zero.
+  const apart = (value: number) => stepsOf({ ...read('qa-land')!.over, value }).none
+  assert.deepEqual([apart(-0.01), apart(0), apart(0.01)], [0, read('qa-land')!.over.paidNothing, read('qa-land')!.over.paidNothing])
 })
 
 test('the words are true above zero, under zero, for one company and for the euro area', () => {
@@ -56,7 +59,8 @@ test('the words are true above zero, under zero, for one company and for the eur
   assert.deepEqual([under.companies, stepsOf(under).none, total(stepsOf(under).bins)], [under.of, 0, under.of])
   assert.match(besideWords('yields:qa-under', under), new RegExp(`${under.paidNothing} paid nothing, which is above a yield under zero\\.`))
   assert.doesNotMatch(besideWords('yields:qa-land', land), /paid nothing|AAA/)
-  assert.match(besideWords('yields:qa-land', land), /30 more have no figure/)
+  assert.match(besideWords('yields:qa-land', land), / 30 other companies have no known dividend yield and are not counted\.$/)
+  assert.match(besideWords('yields:qa-land', { ...land, without: { checking: 1 } }), / 1 other company has no known dividend yield and is not counted\.$/)
   assert.match(besideWords('yields:euro-area', read('euro-area')!.over), /Companies of every euro country, beside bonds of the governments rated AAA alone\./)
   for (const words of [aboveWords(land), besideWords('yields:euro-area', under)]) { assert.doesNotMatch(words, /pays? more/); for (const one of words.split('. ')) assert.ok(one.split(' ').length <= 20, one) }
 })
@@ -68,6 +72,7 @@ test('too few companies, and bonds without a yield, say why and keep the list', 
   assert.ok(stepsOf(old.over).bins.every(({ past }) => past === undefined))
   assert.match(listedWords(old.list, false), /^Without a yield to compare with, every company is here\./)
   assert.doesNotMatch(listedWords(read('qa-land')!.list, true), /every company/)
+  assert.deepEqual([whyUncounted(few.over, few.companies), whyUncounted(few.over, 40), whyUncounted(old.over, old.companies)], ['Fewer than 5 companies', 'Too few dividend yields', 'No bond yield of the last week'])
   // Fewer than five, and no yield either.
   assert.equal(read('qa-few', (body) => { Object.assign(body.over, { value: null, date: null, missing: 'no_yield' }); body.list = { ...body.list, count: 3, rows: [] } })!.over.missing, 'no_yield')
 })
@@ -126,7 +131,7 @@ test('the local route takes a maturity for bonds alone', async () => {
   const known = await at('yields:qa-land', 'set=based&sort=value&page=0&over=10y')
   assert.equal(known.came, 200)
   assert.match(known.urls[0], /over=10y/)
-  for (const [id, query] of [['yields:qa-land', 'set=based&sort=value&page=0'], ['yields:qa-land', 'set=listed&sort=value&page=0&over=10y'], ['yields:qa-land', 'set=based&sort=value&page=0&over=ten'], ['yields:qa-land', 'set=based&sort=value&page=0&over='], ['country:qa-north', 'set=based&sort=value&page=0&over=10y']]) {
+  for (const [id, query] of [['yields:qa-land', 'set=based&sort=value&page=0'], ['yields:qa-land', 'set=listed&sort=value&page=0&over=10y'], ['yields:qa-land', 'set=based&sort=value&page=0&over=ten'], ['yields:qa-land', 'set=based&sort=value&page=0&over=99y'], ['yields:qa-land', 'set=based&sort=value&page=0&over='], ['country:qa-north', 'set=based&sort=value&page=0&over=10y']]) {
     const { came, urls } = await at(id, query)
     assert.ok(came >= 400 && came < 500 && !urls.length, `${id} ${query}: ${came}`)
   }

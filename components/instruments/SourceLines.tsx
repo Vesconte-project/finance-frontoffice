@@ -17,13 +17,13 @@ const oursOf = ({ figures, ours }: IndicatorSources[number]) => (!ours.length ? 
  *
  * Usage: `foot={<SourceLines answers={[answer, now]}>Changes are worked out from the published yields.</SourceLines>}`
  */
-export default function SourceLines(props: { answers: Answers; /** Figures an answer has for another tab, by the site's names: not said on this one. */ elsewhere?: readonly string[]; children?: ReactNode }) {
+export default function SourceLines(props: { answers: Answers; /** Figures an answer has for another tab, by the site's names: not said on this one, nor who published nothing else. */ elsewhere?: readonly string[]; children?: ReactNode }) {
   return <Suspense><Lines {...props} /></Suspense>
 }
 
 function Lines({ answers, elsewhere = [], children }: { answers: Answers; elsewhere?: readonly string[]; children?: ReactNode }) {
   const here = (names: readonly string[]) => names.filter((name) => !elsewhere.includes(name))
-  const sources = sourcesOf(answers.map((answer) => use(answer)).flatMap((answer) => (answer.state === 'ready' && answer.data ? [answer.data.sources] : []))).map(({ words, figures, ours }) => ({ words, figures: here(figures), ours: here(ours) }))
+  const sources = sourcesOf(answers.map((answer) => use(answer)).flatMap((answer) => (answer.state === 'ready' && answer.data ? [answer.data.sources] : []))).flatMap(({ words, figures, ours }) => (figures.length && !here(figures).length ? [] : [{ words, figures: here(figures), ours: here(ours) }]))
   if (!sources.length) return null
   return (
     <p className={styles.source}>

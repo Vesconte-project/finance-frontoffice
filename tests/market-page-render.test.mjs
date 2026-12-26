@@ -644,6 +644,11 @@ test('an index says where a year of its return came from, and one that cannot ha
   const text = between(textOf((await draw('index', 'qa-prices')).html), 'Return breakdown', 'Members by size')
   assert.match(text, /Return a year, with dividends .*Dec 23, 2016 to Dec 24, 2026 .*Price .*Dividends .*The parts multiply, so they do not add up to the total\./)
   assert.doesNotMatch(text, /Exchange rate|fund/)
+  // Without ten years it opens on the longest there is, and the return has the colour of its sign.
+  const short = () => { const body = sent('index:qa-prices/study'); body.parts = body.parts.filter(({ range }) => range !== '10Y'); return onward({ state: 'ready', data: read.readMarketStudy(body, 'index:qa-prices', { kind: 'index', money: 'USD' }) }) }
+  const longest = (await draw('index', 'qa-prices', { study: short })).html
+  assert.match(between(textOf(longest), 'Return breakdown', 'Members by size'), /Jan 2, 1990 to Dec 24, 2026/)
+  assert.match(longest, /<strong data-tone="up">\+[\d.]+%<\/strong> <span>Jan 2, 1990 to/)
   for (const slug of ['qa-small', 'qa-reward']) assert.ok(!headings((await draw('index', slug)).html).includes('Return breakdown'), slug)
   // A backend that does not say them leaves the place as it is.
   assert.match(textOf((await draw('index', 'qa-partial', { related: () => FAILED })).html), /Return breakdown .*How much of the return came from the price and how much from dividends\./)

@@ -1,11 +1,12 @@
 import { LIST_SETS, LIST_SORTS } from '../../../../../lib/instruments/country-companies'
 import { companyPage } from '../../../../../lib/instruments/country-source'
 import { moreRows } from '../../../../../lib/instruments/more-rows'
+import { MATURITY } from '../../../../../lib/instruments/rates'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const COUNTRY = /^country:[a-z0-9]+(-[a-z0-9]+)*$/, BONDS = /^yields:[a-z0-9]+(-[a-z0-9]+)*$/, MATURITY = /^\d{1,2}[my]$/
+const COUNTRY = /^country:[a-z0-9]+(-[a-z0-9]+)*$/, BONDS = /^yields:[a-z0-9]+(-[a-z0-9]+)*$/
 /** Far past the companies of any country, and longer than the name of any sector. */
 const LAST_PAGE = 199, LONGEST = 80
 
@@ -13,7 +14,7 @@ const LAST_PAGE = 199, LONGEST = 80
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params, asked = new URL(request.url).searchParams, page = asked.get('page') ?? '', sector = asked.get('sector'), currency = asked.get('currency'), over = asked.get('over')
   const set = LIST_SETS.find((one) => one === asked.get('set')), sort = LIST_SORTS.find((one) => one === asked.get('sort'))
-  const whose = over === null ? COUNTRY.test(id) : BONDS.test(id) && MATURITY.test(over) && set === 'based'
+  const whose = over === null ? COUNTRY.test(id) : BONDS.test(id) && MATURITY.options.some(({ value }) => value === over) && set === 'based'
   const known = whose && set && sort && /^\d{1,3}$/.test(page) && Number(page) <= LAST_PAGE && (sector ?? '').length <= LONGEST && /^([A-Z]{3})?$/.test(currency ?? '')
   return moreRows('market-companies', known ? () => companyPage(id, { set, sort, sector, page: Number(page), currency: currency || null, ...(over === null ? {} : { over }) }) : null)
 }

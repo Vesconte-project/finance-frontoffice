@@ -78,8 +78,14 @@ test('in the money of its fund, what the local money did is said to be inside th
   assert.deepEqual(partRows(data.parts.periods[0], data).map(({ name, missing }) => [name, missing]), [['Price', undefined], ['Dividends', undefined], ['Exchange rate', 'Inside the price']])
 })
 
+test('who published the parts is said, with that they are worked out', () => {
+  for (const [came, name] of [[index('qa-prices'), 'Return breakdown'], [country('qa-north'), 'Return by source']] as const) assert.ok(came!.sources.some(({ figures, ours }) => figures.includes(name) && ours.includes(name)), name)
+})
+
 test('one scale holds every period and its zero', () => {
   const { periods } = partsOf(country('qa-north', 'USD'))!, { min, max } = partScale(periods)
+  // The rate alone can be the longest bar, on either side.
+  for (const currency of [-90, 900]) { const ends = partScale([{ ...periods[0], currency }]); assert.equal(currency < 0 ? ends.min : ends.max, currency) }
   assert.ok(min <= 0 && periods.every(({ price, dividends, currency }) => [price, dividends!, currency!].every((one) => one >= min && one <= max)))
 })
 

@@ -751,10 +751,38 @@ test('each reason for no count is said in its block, and the list stays', async 
   const few = textOf((await curve('qa-few', 'stocks')).html), old = textOf((await curve('qa-old', 'stocks')).html), under = textOf((await curve('qa-under', 'stocks')).html)
   assert.match(few, /1 company, in US dollars/)
   assert.doesNotMatch(few, /0 of/)
+  for (const [slug, label] of [['qa-old', 'beside Qa Old'], ['qa-land', 'above Qa Land']]) assert.match((await curve(slug, 'stocks')).html, new RegExp(`<table[^>]*aria-label="Companies ${label} government bond yields"`))
   assert.match(old, /No bond yield of the last week.*260 companies.*every company is here/)
   assert.match(under, /230 of 230 have a dividend yield above the 10-year, −0\.43%.*38 paid nothing, which is above a yield under zero/)
   const nobody = (id, on, line) => { const came = structuredClone(above('yields:qa-land', null, line).settled); came.data.list = { ...came.data.list, rows: [], count: 0 }; came.data.over = { ...came.data.over, companies: 0 }; return settled(came) }
-  assert.match(textOf((await curve('qa-land', 'stocks', '', { above: nobody })).html), /0 of 230 have.*None of these companies has a higher dividend yield\./)
+  assert.match(textOf((await curve('qa-land', 'stocks', '', { above: nobody })).html), /0 of 230 have.*No company with a known dividend yield is above it\./)
+  // Too few of many, with the yield they are too few beside.
+  const lost = (id, on, line) => { const came = structuredClone(above('yields:qa-few', null, line).settled); came.data.companies = 40; return settled(came) }
+  assert.match(textOf((await curve('qa-few', 'stocks', '', { above: lost })).html), /Companies above bonds .*Too few dividend yields 10-year, 1\.\d\d% on Dec 22, 2026/)
+})
+
+/** The chart of them: each bar with how many it is of and where it begins, and where the line of the bond stands. */
+const spread = (html) => {
+  const svg = /aria-label="Companies by dividend yield[^]*?<svg[^]*?<\/svg>/.exec(html)[0], bars = [...svg.matchAll(/<rect x="([\d.-]+)"[^>]*?class="Histogram\.bar"([^>]*?)data-count="(\d+)"/g)].map(([, x, quiet, count]) => ({ x: Number(x), quiet: quiet.includes('data-quiet'), count: Number(count) }))
+  return { bars, line: Number(/<line x1="([\d.-]+)"[^>]*class="Histogram\.marker"/.exec(svg)[1]) }
+}
+test('the coloured bars are those above the bond, whose line is on the axis wherever it falls', async () => {
+  for (const [slug, count] of [['qa-land', 119], ['qa-under', 230]]) {
+    const { bars, line } = spread((await curve(slug, 'stocks')).html), lit = bars.filter(({ quiet }) => !quiet)
+    assert.equal(lit.reduce((sum, bar) => sum + bar.count, 0), count, slug)
+    assert.ok(line >= 4 && line < Math.max(...lit.map(({ x }) => x)), slug)
+  }
+  const { bars, line } = spread((await curve('qa-under', 'stocks')).html)
+  assert.ok(line < bars[0].x, 'a yield under zero is left of every bar')
+  // The last bar has no end: a yield past where it is drawn cuts it as any other.
+  const high = (id, on, line) => { const came = structuredClone(above('yields:qa-land', null, line).settled), last = came.data.over.steps.at(-1); Object.assign(came.data.over, { value: last.from + 0.9, companies: 2 }); last.companies = 3; came.data.over.steps[1].companies -= 3; return settled(came) }
+  assert.equal(spread((await curve('qa-land', 'stocks', '', { above: high })).html).bars.filter(({ quiet }) => !quiet).reduce((sum, bar) => sum + bar.count, 0), 2)
+})
+
+test('the list of those above has a bar for each dividend yield, and its foot says who published it and the bonds', async () => {
+  const { html } = await curve('qa-land', 'stocks'), bars = [...html.matchAll(/data-bar=""[^>]*><i style="width:([\d.]+)%/g)].map((match) => Number(match[1]))
+  assert.deepEqual([bars.length, bars[0], bars.every((width) => width <= 100)], [100, 100, true])
+  assert.match(textOf(html), /Companies · Source: company filings · our calculation Companies · Source: Yahoo Finance · our calculation Yields · Source: Qa Land Debt Office, table L-1\. $/)
 })
 
 test('without an answer the companies wait where they did, and one that fails is of their blocks alone', async () => {

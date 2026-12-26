@@ -1,5 +1,5 @@
 import type { HistogramBin } from './charts-rows'
-import { FIRST_PAGE, lackingOf, listWords, type CompanyAsk, type CompanyCount, type CompanyPage, type CountryCompanies } from './country-companies'
+import { FIRST_PAGE, lackingOf, listWords, whyFew, type CompanyAsk, type CompanyCount, type CompanyPage, type CountryCompanies } from './country-companies'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { maturityName } from './rates'
 import type { InstrumentDate } from './view'
@@ -49,15 +49,19 @@ export function stepsOf({ value, companies, paidNothing, steps }: AboveBonds): {
 
 /** "10-year, 4.50%". */
 export const bondWords = ({ line, value }: AboveBonds) => (value === null ? null : `${maturityName(line)}, ${formatInstrumentValue(value, { kind: 'percent', decimals: 2 })}`)
+/** "10-year, 4.50% on Dec 22, 2026". */
+export const datedBond = (over: AboveBonds) => `${bondWords(over)}${over.date ? ` on ${formatInstrumentDate(over.date)}` : ''}`
+/** Why nobody says how many are above it. */
+export const whyUncounted = (over: AboveBonds, companies: number) => (over.missing === 'no_yield' ? 'No bond yield of the last week' : whyFew(over, companies, undefined, 'Too few dividend yields'))
 /** "of 3,579 have a dividend yield above the 10-year, 4.50% on Dec 22, 2026": true of a yield under zero too, where some of them paid nothing. */
-export const aboveWords = (over: AboveBonds) => `of ${many(over.of)} ${over.companies === 1 ? 'has' : 'have'} a dividend yield above the ${bondWords(over)}${over.date ? ` on ${formatInstrumentDate(over.date)}` : ''}`
+export const aboveWords = (over: AboveBonds) => `of ${many(over.of)} ${over.companies === 1 ? 'has' : 'have'} a dividend yield above the ${datedBond(over)}`
 /** What the count is of, and what it leaves out. */
 export function besideWords(id: string, over: AboveBonds): string {
   const left = lackingOf(over), under = over.value !== null && over.value < 0 && over.paidNothing > 0
   return [
     'Dividends of the last 12 months, over the share price.',
     ...(under ? [`${many(over.paidNothing)} paid nothing, which is above a yield under zero.`] : []),
-    ...(left ? [`${many(left)} more ${left === 1 ? 'has' : 'have'} no figure, and nobody knows on which side.`] : []),
+    ...(left ? [`${many(left)} other ${left === 1 ? 'company has' : 'companies have'} no known dividend yield and ${left === 1 ? 'is' : 'are'} not counted.`] : []),
     ...(id === EURO_AREA ? ['Companies of every euro country, beside bonds of the governments rated AAA alone.'] : []),
   ].join(' ')
 }

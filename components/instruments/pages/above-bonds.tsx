@@ -7,9 +7,9 @@ import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { Block, CompanyList } from '@/components/instruments/pages/country-companies'
 import MissingValue from '@/components/ui/MissingValue'
-import { aboveWords, besideWords, bondWords, firstAbove, listedWords, stepsOf, type CompaniesAbove } from '@/lib/instruments/above-bonds'
+import { aboveWords, besideWords, bondWords, datedBond, firstAbove, listedWords, stepsOf, whyUncounted, type CompaniesAbove } from '@/lib/instruments/above-bonds'
 import type { Answer } from '@/lib/instruments/answer'
-import { daysWords, whyFew } from '@/lib/instruments/country-companies'
+import { daysWords } from '@/lib/instruments/country-companies'
 import styles from './Figure.module.css'
 
 /** The companies of the countries whose bonds a page is of, beside the yield of those bonds: how many are above it, and which. Both blocks are drawn from one answer. */
@@ -34,7 +34,7 @@ function Above({ id, on, companies, over }: Pick<CompaniesAbove, 'on' | 'compani
   return (
     <InstrumentPanel title={TITLE} meta={`Companies we follow${on ? `, ${daysWords(on)}` : ''}`} note={besideWords(id, over)}>
       {over.companies === null
-        ? <p className={styles.figure}><MissingValue variant="label" subject={TITLE} reason={over.missing === 'no_yield' ? 'No bond yield of the last week' : whyFew(over, companies)} /></p>
+        ? <p className={styles.figure}><MissingValue variant="label" subject={TITLE} reason={whyUncounted(over, companies)} />{bond ? <> <span>{datedBond(over)}</span></> : null}</p>
         : <p className={styles.figure}><strong>{over.companies.toLocaleString('en-US')}</strong> <span>{aboveWords(over)}</span></p>}
       {bins.length ? <Histogram ariaLabel="Companies by dividend yield" axisLabel="Dividend yield" counted="companies" unit={{ kind: 'percent', decimals: 1 }} bins={bins} none={none ? { label: 'No dividend', count: none } : undefined} {...(value === null || !bond ? {} : { marker: { value, label: bond }, side: 'above' as const })} height="18rem" /> : null}
     </InstrumentPanel>
@@ -57,11 +57,16 @@ export function AboveBondsBlock({ id, companies, here, waiting, ...at }: Place) 
   )
 }
 
-/** Which they are: the list of the companies of a country, with those above the bond alone. */
+/** Which they are: the list of the companies of a country, with those above the bond alone, or all of them where there is no yield to compare with. */
 export function HigherYieldsBlock({ id, ...at }: Place) {
   return (
     <Block {...at} title="Dividend yield" room="list">
-      {({ list, over }) => <CompanyList key={over.line} id={id} name={at.name} page={at.page} first={list} opens={firstAbove(over.line)} beside={{ title: 'Dividend yield', label: `Companies above ${at.name}`, none: 'None of these companies has a higher dividend yield.', note: (drawn) => listedWords(drawn, over.value !== null) }} />}
+      {({ list, over }) => (
+        <CompanyList key={over.line} id={id} name={at.name} page={at.page} first={list} opens={firstAbove(over.line)} beside={{
+          title: 'Dividend yield', label: `Companies ${over.value === null ? 'beside' : 'above'} ${at.name}`, none: 'No company with a known dividend yield is above it.',
+          changed: `This list and “${TITLE}” are from two readings, and the figures changed in between.`, note: (drawn) => listedWords(drawn, over.value !== null),
+        }} />
+      )}
     </Block>
   )
 }

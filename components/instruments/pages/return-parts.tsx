@@ -25,9 +25,9 @@ function ReturnParts({ title, periods, fund, own, money }: Omit<PartsOf, 'parts'
   const notes = [...(rows.filter(({ value }) => value !== null).length > 1 ? [MULTIPLIED] : [])]
   return (
     <InstrumentPanel
-      meta={`${yearly ? 'Return a year' : 'Return over 1 year'}, ${basis}${currency !== null && money ? `, in ${moneyWords(money)}` : ''}`}
+      meta={`${yearly ? 'Return a year' : 'Return over 1 year'}, ${basis}${money && (currency !== null || fund) ? `, in ${moneyWords(money)}` : ''}`}
       actions={<ChoiceRow><ChoiceControl label="Period" options={periods.map((one) => ({ key: one.key, label: one.key }))} value={period.key} onChange={choose} analyticsId="instrument_return_parts" /></ChoiceRow>}
-      note={<>{notes.join(' ')}{fund ? <>{notes.length ? ' ' : ''}These are the figures of the fund {fund.href ? <Link prefetch={false} href={fund.href} data-analytics-id="instrument_return_parts_fund">{fund.name}</Link> : fund.name}, after its cost. Its price has in it what the local money did.</> : null}</>}
+      note={<>{notes.join(' ')}{fund ? <>{notes.length ? ' ' : ''}These are the figures of the fund {fund.href ? <Link prefetch={false} href={fund.href} data-analytics-id="instrument_return_parts_fund">{fund.name}</Link> : fund.name}, after its cost. The local currency’s change is included in the price.</> : null}</>}
     >
       <p className={styles.figure} aria-live="polite"><strong data-tone={changeTone(written, 'price')}>{written}</strong> <span>{formatInstrumentDate(from)} to {formatInstrumentDate(to)}</span></p>
       <RankedBars ariaLabel={title} unit={PERCENT} signed="price" even {...partScale(periods)} rows={rows} />

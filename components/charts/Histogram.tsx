@@ -57,7 +57,8 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
     if (cut(bin)) return bin.past!
     return (side === 'above' ? (bin.from + bin.to) / 2 > marker.value : (bin.from + bin.to) / 2 < marker.value) ? bin.count : 0
   }
-  const said = (stop: (typeof stops)[number]) => `${stop.count.toLocaleString('en-US')} ${counted}${stop.past === null ? '' : `, ${stop.past.toLocaleString('en-US')} ${side}`}`
+  const beyond = ({ past }: (typeof stops)[number]) => (past === null ? '' : `, ${past.toLocaleString('en-US')} ${side}`)
+  const said = (stop: (typeof stops)[number]) => `${stop.count.toLocaleString('en-US')} ${counted}${beyond(stop)}`
   const spoken = (at: number) => (stops[at] ? `${stops[at].name}: ${said(stops[at])}` : '')
   return (
     <div className={styles.root}>
@@ -136,7 +137,7 @@ export default function Histogram({ bins, unit, ariaLabel, axisLabel, counted, m
         </ChartContainer>
       </div>
       <p className={styles.axisName}>{axisLabel}</p>
-      <ChartTable caption={ariaLabel} head={[axisLabel, counted[0].toUpperCase() + counted.slice(1)]} rows={() => stops.map((stop) => ({ key: stop.name, cells: [stop.name, stop.count] }))} />
+      <ChartTable caption={ariaLabel} head={[axisLabel, counted[0].toUpperCase() + counted.slice(1)]} rows={() => stops.map((stop) => ({ key: stop.name, cells: [stop.name, `${stop.count.toLocaleString('en-US')}${beyond(stop)}`] }))} />
     </div>
   )
 }

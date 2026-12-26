@@ -150,9 +150,9 @@ const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, 
 const LEAVING = ['change', 'nextResults'] as const
 /** Whether any row has it. */
 const isIn = ({ rows }: CompanyPage, key: (typeof LEAVING)[number]) => rows.some((row) => row[key] !== null)
-/** Its bar, on the largest of the rows, while the list is in that order. */
+/** Its bar, on the largest of the rows whatever order they are in, while the list is in that of the figure. */
 const barOf = (key: 'value' | 'dividendYield', rows: readonly CompanyRow[]) => {
-  const most = rows[0]?.[key] || 1
+  const most = Math.max(...rows.map((row) => row[key] ?? 0)) || 1
   return function Bar({ [key]: value }: CompanyRow) { return value === null ? null : <span data-bar="" aria-hidden="true"><i style={{ width: `${(value / most) * 100}%` }} /></span> }
 }
 /** Those listed in a country can be based in another, and say in which. */
@@ -177,7 +177,7 @@ const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector |
  * other rows are read the ones here stay; when they do not come the choices go back to what is drawn.
  * `beside`: what is said of a list that is not of a whole country, and has no choice of which set it is of.
  */
-export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; note: (list: CompanyPage) => string } }) {
+export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; /** Where the list is of another reading than `first`, which the block above it was drawn from. */ changed: string; note: (list: CompanyPage) => string } }) {
   const start: CompanyAsk = { ...opens, currency: first.currency === 'USD' ? null : first.currency }
   const [drawn, setDrawn] = useState<DrawnList & { again?: boolean }>({ ask: start, list: first })
   const [asked, setAsked] = useState<CompanyAsk>(start), [state, setState] = useState<RowsState>('idle')
@@ -185,6 +185,7 @@ export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside 
   const held = useRef(new Map([[askWords(start), first]])), turn = useRef(0)
   const { ask, list, again } = drawn, has = { change: isIn(first, 'change') || isIn(list, 'change'), nextResults: isIn(first, 'nextResults') || isIn(list, 'nextResults') }
   const busy = state === 'busy', shown = busy ? asked : ask
+  const news = [...(again ? [`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`] : []), ...(beside && list.version !== first.version ? [beside.changed] : [])]
 
   async function read(next: CompanyAsk) {
     const words = askWords(next), own = ++turn.current, known = held.current.get(words)
@@ -216,11 +217,11 @@ export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside 
     )}>
       <div className={styles.list} aria-busy={busy || undefined} data-company-list="">
         {asked.page === 0 ? failed : null}
-        {again ? <p className={styles.none} role="status">{`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`}</p> : null}
+        {news.length ? <p className={styles.none} role="status">{news.join(' ')}</p> : null}
         {list.rows.length ? (
           <SortTable
             ariaLabel={beside?.label ?? `Companies ${ask.set} in ${name}`} columns={columnsOf(ask.set, list.rows, list.currency, has)} rows={list.rows} rowKey={(row) => row.key} oneWay
-            order={{ key: shown.sort, down: shown.sort !== 'name' }} onOrder={({ key }) => choose({ sort: key as ListSort })}
+            order={{ key: ask.sort, down: ask.sort !== 'name' }} asked={shown.sort} onOrder={({ key }) => choose({ sort: key as ListSort })}
             more={left > 0 ? (
               <div className={styles.more} aria-live="polite">
                 {asked.page > 0 && failed ? failed : <Button variant="secondary" size="sm" aria-disabled={busy} onClick={() => { if (!busy) read({ ...ask, page: ask.page + 1 }) }} data-analytics-id="country_companies_more">{turning ? 'Loading' : `Show ${many(Math.min(PAGE, left))} more`}</Button>}

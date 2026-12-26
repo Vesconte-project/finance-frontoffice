@@ -71,7 +71,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     // Nothing of it is dated, and nothing will be: there is no place for it.
     const [{ events, here }, firmsHere, marketHere] = await Promise.all([asked, inHand(firms), inHand(market)]), undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
     const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />
-      const partsHere = marketHere && partsOfCountry(marketHere), partless = isPartless(partsHere)
+    const partsHere = marketHere && partsOfCountry(marketHere), partless = isPartless(partsHere)
     return {
       tab: shown(OVERVIEW, [...(undated ? ['changed'] : []), ...(partless ? ['sources'] : [])]),
       real: {
