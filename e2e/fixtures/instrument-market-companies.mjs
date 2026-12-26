@@ -1,3 +1,5 @@
+import { yieldOn } from './instrument-rates.mjs'
+
 /**
  * The companies of a country, whole answers with nothing real in them: every company and amount is invented.
  * `/v1/instruments/{id}/market-companies`:
@@ -12,6 +14,14 @@
  * - `country:egypt`, `country:romania`   the figures are not ready, and the reader's limit, one second late
  * - `country:qa-bent`     not what the contract says
  * - every other country   a backend without the answer
+ * Beside government bonds the list has only those with a dividend yield above the bond's (`over`):
+ * - `yields:qa-land`, `yields:euro-area`, `yields:qa-under`   260, the last beside a yield under zero
+ * - `yields:united-states`   5,700
+ * - `yields:qa-turned`   the same 260 at first, and another copy with fewer of them for every page of the list
+ * - `yields:qa-few`, `yields:qa-old`, `yields:qa-unplaced`   three companies; bonds without a yield of the last week; bonds of nobody knows which countries
+ * - `yields:qa-long`, `-long-few`, `-long-none`, `-long-down`, `-long-over`   5,700, three, none, a failure and the reader's limit, two seconds late
+ * - `yields:qa-partial`      a failure
+ * - `yields:qa-older`        a backend that has companies of countries alone; every other one has no such answer
  * In CHF there is no rate: every company stays, without its value and return.
  * The second page of `sector=Energy` in `country:qa-north`, and `sort=priceToEarnings` there, fail.
  */
@@ -87,8 +97,40 @@ const NAMES = { 'qa-north': 'Qa North', 'qa-south': 'Qa South', 'qa-century': 'Q
 const ROWS = { 'qa-north': NORTH, 'qa-south': THREE, 'qa-century': LOSING, nigeria: NORTH, iceland: [], vietnam: MOST, 'qa-place-1': THREE, 'qa-place-2': [], 'qa-place-5': many(10, 'QP') }
 const LATE = new Set(['vietnam', 'qa-place-1', 'qa-place-2', 'qa-place-5'])
 
+const BESIDE = { 'qa-land': NORTH, 'euro-area': NORTH, 'qa-under': NORTH, 'qa-turned': NORTH, 'united-states': MOST, 'qa-few': THREE, 'qa-old': NORTH, 'qa-long': MOST, 'qa-long-few': THREE, 'qa-long-none': [] }
+const STEP = 0.5, YIELD_DAY = '2026-12-22', LINES = ['1m', '3m', '6m', '1y', '2y', '3y', '5y', '7y', '10y', '20y', '30y']
+/** Beside one line of a curve. Only the list is of the companies above it. */
+function besideOf(id, name, rows, query) {
+  const line = query.get('over') ?? '10y', value = id === 'yields:qa-old' ? null : yieldOn(id, line, YIELD_DAY), paid = rows.filter((row) => row.dividendYield !== null), percent = (row) => six(row.dividendYield * 100)
+  const above = paid.filter((row) => value !== null && percent(row) > value), few = paid.length < 5, last = Math.floor(Math.max(5.6, value ?? 0) / STEP) + 1, asked = new URLSearchParams(query)
+  if (!asked.has('sort')) asked.set('sort', 'dividendYield')
+  const whole = answerOf(id, name, rows, asked), { list } = answerOf(id, name, value === null ? rows : above, asked)
+  return {
+    ...whole, instrument: { id, kind: 'yields', name }, version: `copy-1-${line}`, list,
+    over: {
+      line, value, date: value === null ? null : YIELD_DAY, companies: value === null || few ? null : above.length, of: paid.length, paidNothing: paid.filter((row) => row.dividendYield === 0).length, without: reasons(rows, 'dividendYield'),
+      bins: few ? [] : Array.from({ length: last + 1 }, (_, step) => ({ from: step * STEP, to: step === last ? null : (step + 1) * STEP, companies: paid.filter((row) => Math.min(Math.floor(percent(row) / STEP), last) === step).length })),
+      missing: value === null ? 'no_yield' : few ? 'few_companies' : null,
+    },
+  }
+}
+function besideBonds(slug, query) {
+  // Only the first answer is late: a page of the list names its set.
+  const id = `yields:${slug}`, late = slug.startsWith('qa-long') && !query.has('set') ? LATE_MS : 0, nothing = (missing) => ({ status: 200, body: { instrument: { id, kind: 'yields', name: 'Qa Bonds' }, version: 'copy-1', set: 'based', missing, asOf: null, currency: 'USD', companies: null, countryUnknown: null, value: null, largest: [], priceToProfit: null, dividendYield: null, sectors: [], sources: [], list: null } })
+  if (slug === 'qa-partial' || slug === 'qa-long-down') return { status: 500, body: { detail: 'fixture failure' }, delayMs: late }
+  if (slug === 'qa-long-over') return { ...LIMIT, delayMs: late }
+  if (slug === 'qa-older') return nothing('not_of_this_kind')
+  if (slug === 'qa-unplaced') return nothing('not_here')
+  if (!BESIDE[slug]) return NONE
+  if (query.get('set') === 'listed' || (query.has('over') && !LINES.includes(query.get('over')))) return { status: 422, body: { detail: 'No such question here.' } }
+  if (slug === 'qa-turned' && query.has('set')) return { status: 200, body: { ...besideOf(id, 'Qa Bonds', NORTH.filter((_, index) => index % 12 !== 7), query), version: 'copy-2' } }
+  return { status: 200, body: besideOf(id, 'Qa Bonds', BESIDE[slug], query), delayMs: late }
+}
+
 /** `{ status, body, headers?, delayMs? }`, or null for another address. */
 export function instrumentMarketCompaniesFixture(path, query) {
+  const bonds = /^\/v1\/instruments\/yields:([a-z0-9-]+)\/market-companies$/.exec(decodeURIComponent(path))?.[1]
+  if (bonds) return besideBonds(bonds, query)
   const slug = /^\/v1\/instruments\/country:([a-z0-9-]+)\/market-companies$/.exec(decodeURIComponent(path))?.[1]
   if (!slug) return null
   const id = `country:${slug}`

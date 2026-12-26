@@ -8,6 +8,7 @@ import type { IndicatorSources } from './indicator'
 import type { Dividends, WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, RankedRow, SeriesGap } from './view'
+import type { ReturnParts } from './return-parts'
 import type { StudyView } from './study'
 
 /** What the pages of countries are drawn from, once their answers are read (`country-reader.ts`), and what each figure is called. */
@@ -96,6 +97,8 @@ export type CountryMarket = {
   view: StudyView | null
   /** Its best and worst days. Null where the backend does not say them. */
   days: Answer<LargestDays | null>
+  /** Where its return came from. Null where the backend does not say it. */
+  parts: Answer<ReturnParts | null>
   sources: IndicatorSources
 }
 /** The largest changes from one day with a price to the next, the largest first. */

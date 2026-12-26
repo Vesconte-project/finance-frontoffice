@@ -9,6 +9,7 @@ import { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round
  * - `index:qa-small`    of prices, one line, and its source is three days behind the others
  * - `index:qa-reward`   with dividends, one line
  * - `index:qa-swings`   in points: no index of shares, so no return, no dividends and nothing around it
+ * - Where a return came from: price and dividends where there are two lines, and nothing to tell apart where there is one; `qa-paid` has no five years, and both its lines only since 2012; `qa-partial` is of a backend that does not know it
  * - `crypto:qa-bit`     every reading; in won the backend has no rate, and in another money it says no
  * - `crypto:qa-ether`, `crypto:qa-young` (since 2024), `crypto:qa-fresh` (since this year: no year has ended)
  * - What each of them moved with, and a fund with a part of it: `qa-bit` has both, `qa-young` and `qa-fresh` are too young for the fund, prices of
@@ -69,6 +70,28 @@ function change(id, line, from, to) {
   const inPoints = Boolean(MARKETS[id].points)
   return { value: round(inPoints ? to.value - from.value : (to.value / from.value - 1) * 100), unit: inPoints ? 'points' : 'percent', from: from.date, to: to.date, basis: basisOf(id, line) === PAID ? 'payouts' : null }
 }
+/**
+ * Where the return of a line came from, on days that both lines have; `turned` is what one of its own money is worth on a day in the money it is
+ * read in, and `money` why there is no such part. `other` is the line of the other basis, or null when nobody publishes it.
+ */
+export function returnParts(own, other, { basis, money, without, turned = () => 1 }) {
+  const held = other && new Set(other.map(({ date }) => date)), all = held ? own.filter(({ date }) => held.has(date)) : own, last = all.at(-1)
+  const parts = [['1Y', 12], ['5Y', 60], ['10Y', 120], ['All', null]].flatMap(([range, months]) => {
+    const first = months ? on(all, monthsBack(last.date, months)) : all[0]
+    if (!first || range === without || (!months && first.date > monthsBack(last.date, 12))) return []
+    const yearly = range !== '1Y', years = yearly ? (Date.parse(last.date) - Date.parse(first.date)) / DAY / 365.25 : 1, a = (times) => round((times ** (1 / years) - 1) * 100, 4) + 0
+    const at = (points, { date }) => points.find((point) => point.date === date).value, grew = last.value / first.value, beside = other && at(other, last) / at(other, first), rate = turned(last.date) / turned(first.date)
+    const [price, whole] = basis === PAID ? [beside ?? grew, grew] : [grew, beside ?? grew]
+    return [{ range, from: first.date, to: last.date, yearly, basis: basis === PAID || beside ? PAID : PRICES, total: a(whole * (money ? 1 : rate)), price: a(price), dividends: beside ? a(whole / price) : null, currency: money ? null : a(rate),
+      without: { ...(beside ? {} : { dividends: basis === PAID ? 'in_the_price' : 'not_held' }), ...(money ? { currency: money } : {}) } }]
+  })
+  return parts.some(({ dividends, currency }) => dividends !== null || currency !== null) ? { parts } : { noParts: other ? 'short' : 'one_part' }
+}
+/** The other line of an index: the one that counts dividends beside the one that does not. */
+export const besideLine = (id, line) => { const [key] = Object.entries(MARKETS[id].lines).find(([key, basis]) => key !== line && basis !== MARKETS[id].lines[line]) ?? []; return key ? lineOf(id, key) : null }
+/** A backend that does not know where a return came from. */
+const WITHOUT_PARTS = ['index:qa-partial']
+const partsOf = (id, line) => (WITHOUT_PARTS.includes(id) || isCoin(id) || MARKETS[id].months ? {} : MARKETS[id].points ? { noParts: 'no_return' } : returnParts(lineOf(id, line), id === 'index:qa-paid' ? besideLine(id, line).filter(({ date }) => date >= '2012-03-01') : besideLine(id, line), { basis: basisOf(id, line), money: 'in_no_money', without: id === 'index:qa-paid' ? '5Y' : undefined }))
 const yearOf = (points) => points.flatMap((point) => { const before = on(points, monthsBack(point.date, 12)); return before ? [{ date: point.date, value: round((point.value / before.value - 1) * 100, 3) }] : [] })
 export function belowHigh(points) { let high = 0; return points.map(({ date, value }) => { high = Math.max(high, value); return { date, value: round((value / high - 1) * 100, 3) } }) }
 const lower = (levels, points) => levels.map((one, index) => { const months = [12, 60, 120, 0][index], kept = months ? points.filter(({ date }) => date >= monthsBack(points.at(-1).date, months)) : points; return { ...one, below: round(kept.filter(({ value }) => value < points.at(-1).value).length / kept.length * 100, 1) } })
@@ -80,13 +103,14 @@ function study(id, { line = MARKETS[id].months ? 'spread' : 'level', currency = 
   const usual = weekly.slice(12).map(({ date }, index) => ({ date, value: round(0.7 + 0.2 * Math.sin(index / 23 + MARKETS[id].seed), 3) })), year = yearOf(weekly)
   const measures = months ? (line === 'spread' ? [measure('excess_premium', POINTS, lineOf(id, 'excess_premium'), { every: 'month', holes: [] })] : [])
     : inPoints ? [] : [measure('below_high', PERCENT, belowHigh(weekly)), measure('usual_day', PERCENT, usual), ...(year.length ? [measure('year_return', PERCENT, year)] : [])]
+  const parted = partsOf(id, line)
   return {
-    instrument: { id, kind: kindOf(id), name }, value: { value: end.value, unit, date: end.date, says: coin ? 'price' : line }, missing: null, change: change(id, line, all.at(-2), end), unit,
+    instrument: { id, kind: kindOf(id), name }, ...parted, value: { value: end.value, unit, date: end.date, says: coin ? 'price' : line }, missing: null, change: change(id, line, all.at(-2), end), unit,
     series: [{ key: id, name, points: months ? all : weekly, holes: [] }], ranges: ranges.map(([key, from]) => ({ key, from: from.date, changes: [{ ...change(id, line, from, end), series: id }] })),
     measures, pending: [], ...(months ? { every: 'month' } : {}),
     ...(lines ? { line, lines: Object.entries(lines).map(([key, basis]) => ({ key, ...(basis ? { basis } : {}) })), ...(basisOf(id, line) ? { basis: basisOf(id, line) } : {}) } : {}),
     ...(inPoints ? { levels: lower(levelsOf(all), all) } : {}),
-    sources: sourcesOf(id, [coin ? 'price' : line, ...measures.map(({ key }) => key)], [...(coin && currency !== 'USD' ? ['price'] : []), ...measures.map(({ key }) => key)]),
+    sources: sourcesOf(id, [coin ? 'price' : line, ...measures.map(({ key }) => key), ...(parted.parts ? ['parts'] : [])], [...(parted.parts ? ['parts'] : []), ...(coin && currency !== 'USD' ? ['price'] : []), ...measures.map(({ key }) => key)]),
   }
 }
 

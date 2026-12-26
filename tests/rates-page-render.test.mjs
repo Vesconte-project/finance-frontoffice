@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
+import { instrumentMarketCompaniesFixture } from '../e2e/fixtures/instrument-market-companies.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { gapPoints, instrumentYieldGapsFixture } from '../e2e/fixtures/instrument-yield-gaps.mjs'
 import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
@@ -32,7 +33,7 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
-  '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking') },
+  '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking'), companiesAbove: answer('above') },
   '@/lib/instruments/yield-gap-source': { bondsRelated: answer('near'), gapAnswer: answer('gap') },
   '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
   // The rate path has a test of its own (forecasts-render.test.mjs).
@@ -80,10 +81,12 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const VALUES = '/v1/instruments/values'
+/** The companies the stub has beside the bonds of one address; a backend that does not know the question has none. */
+const above = (id, on, line) => { const { status, body } = instrumentMarketCompaniesFixture(`/v1/instruments/${id}/market-companies`, new URLSearchParams(`over=${line}`)); return ready(status === 200 && !on ? load('lib/instruments/country-companies-reader.ts').readCompaniesAbove(structuredClone(body), id, line) : null) }
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
-    events, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
+    events, above, positions: held, ranking: ready(null), near: ready(null), gap: () => assert.fail('no gap is asked for'),
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug === 'qa-older' ? [] : undefined)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -732,4 +735,60 @@ test('interest and world shares that are not what the contract says did not load
     assert.match(block('yield-tabs', 'InterestBlock', { now: { state: 'ready', data: { interest: part } }, line: '10y' }), said)
     assert.match(block('bank-tabs', 'SharesBlock', { study: { state: 'ready', data: { cycles, shares: part, rounds: { cuts: 4, rises: 4 }, newest: 'cuts' } } }), said)
   }
+})
+
+test('the companies above a bond are counted, drawn around its yield and listed', async () => {
+  const text = textOf((await curve('qa-land', 'stocks')).html), first = text.slice(text.indexOf('Companies above bonds'))
+  assert.match(first, /^Companies above bonds .*119 of 230 have a dividend yield above the 10-year, 2\.79% on Dec 22, 2026/)
+  assert.match(first, / None 0% 1%.* 10-year, 2\.79% Dividend yield/)
+  assert.match(first, /Dividend yield 119 companies, in US dollars/)
+  assert.doesNotMatch(first, /Based in the country|pays? more/)
+  assert.match(textOf((await curve('qa-land', 'stocks', 'maturity=2y')).html), /above the 2-year, 2\.45% on Dec 22, 2026/, 'the maturity of the page')
+  assert.match(textOf((await curve('euro-area', 'stocks')).html), /beside bonds of the governments rated AAA alone/)
+})
+
+test('each reason for no count is said in its block, and the list stays', async () => {
+  const few = textOf((await curve('qa-few', 'stocks')).html), old = textOf((await curve('qa-old', 'stocks')).html), under = textOf((await curve('qa-under', 'stocks')).html)
+  assert.match(few, /1 company, in US dollars/)
+  assert.doesNotMatch(few, /0 of/)
+  for (const [slug, label] of [['qa-old', 'beside Qa Old'], ['qa-land', 'above Qa Land']]) assert.match((await curve(slug, 'stocks')).html, new RegExp(`<table[^>]*aria-label="Companies ${label} government bond yields"`))
+  assert.match(old, /No bond yield of the last week.*260 companies.*every company is here/)
+  assert.match(under, /230 of 230 have a dividend yield above the 10-year, −0\.43%.*38 paid nothing, which is above a yield under zero/)
+  const nobody = (id, on, line) => { const came = structuredClone(above('yields:qa-land', null, line).settled); came.data.list = { ...came.data.list, rows: [], count: 0 }; came.data.over = { ...came.data.over, companies: 0 }; return settled(came) }
+  assert.match(textOf((await curve('qa-land', 'stocks', '', { above: nobody })).html), /0 of 230 have.*No company with a known dividend yield is above it\./)
+  // Too few of many, with the yield they are too few beside.
+  const lost = (id, on, line) => { const came = structuredClone(above('yields:qa-few', null, line).settled); came.data.companies = 40; return settled(came) }
+  assert.match(textOf((await curve('qa-few', 'stocks', '', { above: lost })).html), /Companies above bonds .*Too few dividend yields 10-year, 1\.\d\d% on Dec 22, 2026/)
+})
+
+/** The chart of them: each bar with how many it is of and where it begins, and where the line of the bond stands. */
+const spread = (html) => {
+  const svg = /aria-label="Companies by dividend yield[^]*?<svg[^]*?<\/svg>/.exec(html)[0], bars = [...svg.matchAll(/<rect x="([\d.-]+)"[^>]*?class="Histogram\.bar"([^>]*?)data-count="(\d+)"/g)].map(([, x, quiet, count]) => ({ x: Number(x), quiet: quiet.includes('data-quiet'), count: Number(count) }))
+  return { bars, line: Number(/<line x1="([\d.-]+)"[^>]*class="Histogram\.marker"/.exec(svg)[1]) }
+}
+test('the coloured bars are those above the bond, whose line is on the axis wherever it falls', async () => {
+  for (const [slug, count] of [['qa-land', 119], ['qa-under', 230]]) {
+    const { bars, line } = spread((await curve(slug, 'stocks')).html), lit = bars.filter(({ quiet }) => !quiet)
+    assert.equal(lit.reduce((sum, bar) => sum + bar.count, 0), count, slug)
+    assert.ok(line >= 4 && line < Math.max(...lit.map(({ x }) => x)), slug)
+  }
+  const { bars, line } = spread((await curve('qa-under', 'stocks')).html)
+  assert.ok(line < bars[0].x, 'a yield under zero is left of every bar')
+  // The last bar has no end: a yield past where it is drawn cuts it as any other.
+  const high = (id, on, line) => { const came = structuredClone(above('yields:qa-land', null, line).settled), last = came.data.over.steps.at(-1); Object.assign(came.data.over, { value: last.from + 0.9, companies: 2 }); last.companies = 3; came.data.over.steps[1].companies -= 3; return settled(came) }
+  assert.equal(spread((await curve('qa-land', 'stocks', '', { above: high })).html).bars.filter(({ quiet }) => !quiet).reduce((sum, bar) => sum + bar.count, 0), 2)
+})
+
+test('the list of those above has a bar for each dividend yield, and its foot says who published it and the bonds', async () => {
+  const { html } = await curve('qa-land', 'stocks'), bars = [...html.matchAll(/data-bar=""[^>]*><i style="width:([\d.]+)%/g)].map((match) => Number(match[1]))
+  assert.deepEqual([bars.length, bars[0], bars.every((width) => width <= 100)], [100, 100, true])
+  assert.match(textOf(html), /Companies · Source: company filings · our calculation Companies · Source: Yahoo Finance · our calculation Yields · Source: Qa Land Debt Office, table L-1\. $/)
+})
+
+test('without an answer the companies wait where they did, and one that fails is of their blocks alone', async () => {
+  const known = waiting((await curve('qa-land', 'stocks')).html).length
+  for (const slug of ['qa-older', 'qa-unplaced', 'qa-coast']) assert.equal(waiting((await curve(slug, 'stocks')).html).length, known + 2, slug)
+  const failed = textOf((await curve('qa-land', 'stocks', '', { above: FAILED })).html)
+  assert.match(failed, /Companies above bonds didn.t load/)
+  assert.match(failed, /Dividend yield didn.t load/)
 })

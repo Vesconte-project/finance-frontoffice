@@ -86,7 +86,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
     overview: {
       lead: study('Growth', 'How the index grew over the years you choose, and whether that counts dividends.', 'Price against profit, dividends and size, each beside its usual range.'),
       chapters: [
-        chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from profit, from dividends and from the price paid for them.'),
+        chapter('moved', 'Return breakdown', 130, 200, 'How much of the return came from the price and how much from dividends.'),
         chapter('map', 'Members by size', 280, 200, 'Every company in the index as a tile, sized by its weight and coloured by its return.'),
         chapter('beside', 'World markets', 260, 200, 'Every index of shares, by its change over each period, apart by whether it counts dividends.'),
         chapter('due', 'Events, next four weeks', 130, 150, 'The reports and meetings due where the index is from, each on its day.'),
@@ -114,7 +114,7 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         ],
         { ...chapter('stock-market', 'Stock market', 280, 200, 'What money in the country’s stock market became, dividends included, over the years you choose.'), aside: aside('Key readings', 'Price against profit, dividends, inflation and the policy rate, each at its latest.') },
         { ...chapter('market-map', 'Market map', 280, 180, 'The companies of the market, grouped by industry and sized by market value.'), aside: aside('Industries', 'Each industry’s part of the market, the largest first.') },
-        chapter('sources', 'Return by source', 140, 160, 'How much of the return came from profit, dividends, price and currency.'),
+        chapter('sources', 'Return by source', 140, 160, 'How much of the return came from the price, from dividends and from the exchange rate.'),
         chapter('rankings', 'Company rankings', 230, 220, 'The country’s highest ranked companies, with the reasons for each place.'),
         chapter('lead', 'Main market driver', 150, 130, 'The industry or the currency that moves this market most, over the years.'),
         chapter('market-economy', 'Market and economy', 240, 170, 'Each sector’s part of the stock market beside its part of the economy.'),
@@ -319,9 +319,9 @@ export const BEING_BUILT: Record<BeingBuiltKind, Readonly<Record<string, BuiltTa
         chapter('link', 'Correlation', 180, 130, 'Whether shares and bonds have moved together or apart, over the years.'),
         chapter('jumps', 'Large yield moves', 210, 160, 'How each sector’s shares did in months when yields jumped or dropped.'),
         group('paying', 'Yields above bonds', [
-          panel('Dividend yield', 240, 180, 'Which companies pay a higher dividend than these bonds pay in interest.'),
-          panel('Companies above bonds', 240, 170, 'How many companies paid more than these bonds, year by year.'),
-        ], 'first-wide'),
+          panel('Companies above bonds', 240, 170, 'How many companies have a higher dividend yield than these bonds.'),
+          panel('Dividend yield', 240, 180, 'The companies with a higher dividend yield than these bonds.'),
+        ], 'column'),
         chapter('funds', 'Bond funds', 210, 220, 'Funds that hold these bonds, by years to repayment, yield and cost.'),
       ],
     },

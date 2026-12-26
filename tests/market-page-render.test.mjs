@@ -104,7 +104,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
 test('an index of shares has its growth, the markets of the world and its orbit, and the blocks nobody answers wait in their places', async () => {
   const { html, content } = await draw('index', 'qa-prices'), text = textOf(html)
   assert.deepEqual(headings(html), ['Growth', 'Return breakdown', 'Members by size', 'World markets', 'Events, next four weeks', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related indexes'])
-  assert.deepEqual(waiting(html), ['-', '-'])
+  assert.deepEqual(waiting(html), ['-'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'members'])
   assert.match(text, /in 5 years, without dividends/)
   // Its own line has a second sentence; one whose figures are all published ends there.
@@ -153,7 +153,7 @@ test('when the figures of an index in points come late, what is only of shares l
   assert.match(textOf(html), /Source: Qa Exchange[^·]*retrieved from Yahoo Finance\.\s*$/, 'nothing that is not on the page is credited')
   assert.deepEqual([content.identity.late, content.identity.follows, content.identity.value, content.unsure.members.settled, Object.keys(content.later.settled)], [true, 'tab', null, false, []])
   const shares = await draw('index', 'qa-prices', { late: true })
-  assert.deepEqual([waiting(shares.html).length, shares.content.unsure.members.settled, shares.content.later.settled.overview.length], [2, true, 1])
+  assert.deepEqual([waiting(shares.html).length, shares.content.unsure.members.settled, shares.content.later.settled.overview.length], [1, true, 1])
   assert.ok(!headings(shares.html).includes('Days at each level'))
 })
 
@@ -635,7 +635,21 @@ test('the padding of a panel is said in one file, so that the order the files lo
 test('events that fail, or that the backend does not know, are of their block alone', async () => {
   const failed = await draw('index', 'qa-prices', { events: FAILED }), before = await draw('index', 'qa-prices', { events: ready(null) })
   assert.match(dueOf(failed.html), /didn’t load/)
-  assert.deepEqual(waiting(failed.html), ['-', '-'])
-  assert.deepEqual([waiting(before.html).length, dueOf(before.html) !== null, /didn’t load/.test(before.html)], [3, true, false])
+  assert.deepEqual(waiting(failed.html), ['-'])
+  assert.deepEqual([waiting(before.html).length, dueOf(before.html) !== null, /didn’t load/.test(before.html)], [2, true, false])
   assert.deepEqual(headings(failed.html), headings(before.html))
+})
+
+test('an index says where a year of its return came from, and one that cannot has no such chapter', async () => {
+  const text = between(textOf((await draw('index', 'qa-prices')).html), 'Return breakdown', 'Members by size')
+  assert.match(text, /Return a year, with dividends .*Dec 23, 2016 to Dec 24, 2026 .*Price .*Dividends .*The parts multiply, so they do not add up to the total\./)
+  assert.doesNotMatch(text, /Exchange rate|fund/)
+  // Without ten years it opens on the longest there is, and the return has the colour of its sign.
+  const short = () => { const body = sent('index:qa-prices/study'); body.parts = body.parts.filter(({ range }) => range !== '10Y'); return onward({ state: 'ready', data: read.readMarketStudy(body, 'index:qa-prices', { kind: 'index', money: 'USD' }) }) }
+  const longest = (await draw('index', 'qa-prices', { study: short })).html
+  assert.match(between(textOf(longest), 'Return breakdown', 'Members by size'), /Jan 2, 1990 to Dec 24, 2026/)
+  assert.match(longest, /<strong data-tone="up">\+[\d.]+%<\/strong> <span>Jan 2, 1990 to/)
+  for (const slug of ['qa-small', 'qa-reward']) assert.ok(!headings((await draw('index', slug)).html).includes('Return breakdown'), slug)
+  // A backend that does not say them leaves the place as it is.
+  assert.match(textOf((await draw('index', 'qa-partial', { related: () => FAILED })).html), /Return breakdown .*How much of the return came from the price and how much from dividends\./)
 })

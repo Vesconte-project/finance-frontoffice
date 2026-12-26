@@ -5,10 +5,11 @@ import { MonthEvents } from '@/components/instruments/pages/events'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
 import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CountriesBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, ImpliedBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter, type Ranking } from '@/components/instruments/pages/yield-tabs'
+import { AboveBondsBlock, HigherYieldsBlock } from '@/components/instruments/pages/above-bonds'
 import { GapBlock, RelatedBonds } from '@/components/instruments/pages/yield-gap'
 import { BEING_BUILT, type BuiltTab } from '@/lib/instruments/being-built'
 import { ready, type Answer } from '@/lib/instruments/answer'
-import { yieldsByCountry } from '@/lib/instruments/country-source'
+import { companiesAbove, yieldsByCountry } from '@/lib/instruments/country-source'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
 import { fundMoves } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
@@ -23,6 +24,8 @@ import { bondsRelated, gapAnswer } from '@/lib/instruments/yield-gap-source'
 import { SHARES_AND_BONDS } from '@/lib/instruments/shares-and-bonds'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
+/** What the answer of one maturity has for other tabs than the one of the companies: of its figures only the yield is there. */
+const BESIDE_YIELDS = ['After inflation', 'Inflation priced in', 'Slope', 'Policy rate', 'Less inflation', 'Gap to the euro area']
 /** What the answer about the whole curve has for one tab alone. */
 const SHAPE = ['Bond price change', 'Break-even yield rise', 'Implied 1-year rates'], PAY = ['Interest']
 
@@ -107,10 +110,19 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         foot: <SourceLines answers={[now]} elsewhere={PAY}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines>,
       }
     },
-    stocks: () => {
-      const funds = SHARES_AND_BONDS[id]
-      if (!funds) return { real: {}, foot: null }
-      return fundMoves(funds.shares, null, funds.traded).then((moves): DrawnTab => ({ real: { link: { measure: RATE, blocks: { Correlation: (waiting) => <CorrelationBlock name={name} page={instrumentHref('yields', slug, 'stocks')} moves={moves} {...funds} waiting={waiting} /> } } }, foot: null }))
+    stocks: async (view) => {
+      const { line, at, answer } = from(view, 'stocks'), funds = SHARES_AND_BONDS[id], companies = companiesAbove(id, view.known ?? null, line)
+      const [moves, here] = await Promise.all([funds ? fundMoves(funds.shares, null, funds.traded) : null, inHand(companies)]), beside = { ...at, id, companies, here }
+      return {
+        real: {
+          ...(moves ? { link: { measure: RATE, blocks: { Correlation: (waiting: React.ReactNode) => <CorrelationBlock {...at} moves={moves} {...funds} waiting={waiting} /> } } } : {}),
+          paying: { measure: GAP, blocks: {
+            'Companies above bonds': (waiting) => <AboveBondsBlock {...beside} waiting={waiting} />,
+            'Dividend yield': (waiting) => <HigherYieldsBlock {...beside} first={companies} waiting={waiting} />,
+          } },
+        },
+        foot: <SourceLines answers={[companies, companies.then<Answer<YieldStudy | null>>((came) => (came.state === 'ready' && came.data ? answer : ready(null)))]} elsewhere={BESIDE_YIELDS} />,
+      }
     },
   }
   return {
