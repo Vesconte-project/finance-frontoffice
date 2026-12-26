@@ -139,24 +139,46 @@ for (const width of [1440, 768, 360]) test(`nothing being read moves when a late
   test.setTimeout(60_000)
   await page.setViewportSize({ width, height: 900 })
   await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = '* { overflow-anchor: none !important }'; document.head.append(style) }))
-  // The fund's answer in the currency of this page takes three seconds, and the bank of the peg's country seven.
-  for (const [path, late, below] of [['/currencies/qa-partial', 'your-return', 'related'], ['/currencies/qa-peg/rates', 'pays', 'after-inflation']] as const) {
-    await page.goto(path, { waitUntil: 'commit' })
-    const busy = chapter(page, late).locator('[aria-busy="true"]')
-    // The page comes in parts, and one is in it twice while it is put in its place.
-    await expect(chapter(page, below)).toHaveCount(1)
-    await expect(chapter(page, below)).toBeVisible()
-    await expect(busy).toHaveCount(1)
-    await expect(busy).toBeVisible()
-    const top = () => chapter(page, below).evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY - document.querySelector('[data-research-chapter]')!.getBoundingClientRect().top - window.scrollY))
-    const before = await top()
-    await expect(busy).toHaveCount(0, { timeout: 20_000 })
-    expect(Math.abs(await top() - before), path).toBeLessThanOrEqual(1)
-    // What came fills the room it was given, figures or the place that waits: no empty space under it.
-    const under = await page.locator('[data-room]').evaluateAll((rooms) => rooms.map((room) => { const inside = room.querySelector('[data-instrument-panel], [data-being-built]'); return inside ? Math.round(room.getBoundingClientRect().bottom - inside.getBoundingClientRect().bottom) : null }))
-    expect(under.length, path).toBeGreaterThan(0)
-    expect(under.every((left) => left !== null && Math.abs(left) <= 1), `${path}: ${under.join()}`).toBe(true)
-  }
+  const tops = () => page.locator('[data-research-chapter]').evaluateAll((all) => all.map((one) => [one.getAttribute('data-research-chapter'), Math.round(one.getBoundingClientRect().top + window.scrollY)]))
+  // The fund's answer in the currency of this page takes three seconds. Its place is the last, and is there from the start.
+  await page.goto('/currencies/qa-partial', { waitUntil: 'commit' })
+  const fund = chapter(page, 'your-return'), busy = fund.locator('[aria-busy="true"]')
+  // The page comes in parts, and one is in it twice while it is put in its place.
+  await expect(fund).toHaveCount(1)
+  await expect(busy).toBeVisible()
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(1)
+  const before = await tops(), low = (await fund.boundingBox())!.height
+  expect(before.at(-1)![0]).toBe('your-return')
+  await expect(busy).toHaveCount(0, { timeout: 20_000 })
+  await expect(fund.getByRole('group', { name: 'Return by year in each currency' }).or(fund.locator('[data-instrument-panel]')).first()).toBeVisible()
+  expect(await tops()).toEqual(before)
+  expect((await fund.boundingBox())!.height).toBeGreaterThan(low)
+
+  // The bank of the peg's place takes seven: the tab waits as one, with the band as it stays, and is drawn once.
+  await page.goto('/currencies/qa-peg/rates', { waitUntil: 'commit' })
+  const main = page.locator('main'), loading = main.getByRole('status', { name: /^Loading/ })
+  await expect(loading.first()).toBeVisible()
+  await expect(page.locator('[data-research-chapter]')).toHaveCount(0)
+  await expect(band(page)).toContainText('1 HKD =')
+  const named = await band(page).boundingBox()
+  await expect(chapter(page, 'after-inflation')).toHaveCount(1, { timeout: 20_000 })
+  await expect(page.getByRole('region', { name: 'Policy rates', exact: true })).toBeVisible()
+  const first = await tops()
+  await page.waitForTimeout(700)
+  expect(await tops()).toEqual(first)
+  expect(await band(page).boundingBox()).toEqual(named)
+})
+
+test('a rate set years before the range is drawn over all of it, and read on any day of it', async ({ page }) => {
+  await open(page, '/currencies/qa-late/rates')
+  const policy = page.getByRole('region', { name: 'Policy rates', exact: true }), chart = policy.getByRole('slider', { name: 'Policy rates', exact: true })
+  await expect(policy).toContainText('Qa Calm Bank policy rate')
+  const wide = (await chart.boundingBox())!.width, lines = await policy.locator('path[class*="line"][data-line]').evaluateAll((all) => all.map((line) => { const { x, width } = (line as SVGPathElement).getBBox(); return [x, width] }))
+  expect(lines).toHaveLength(2)
+  for (const [x, width] of lines) { expect(x).toBeLessThan(6); expect(width).toBeGreaterThan(wide * 0.8) }
+  await chart.focus()
+  await page.keyboard.press('Home')
+  await expect(chart).toHaveAttribute('aria-valuetext', /: Qa Calm Bank policy rate 0\.10%, Qa Reserve policy rate \d\.\d+%$/)
 })
 
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {

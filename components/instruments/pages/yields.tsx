@@ -1,11 +1,12 @@
-import { BeingBuiltTab, findBeingBuilt, type RealBlocks } from '@/components/instruments/BeingBuiltPage'
+import { findBeingBuilt } from '@/components/instruments/BeingBuiltPage'
 import SourceLines from '@/components/instruments/SourceLines'
 import { GAP, RATE } from '@/components/instruments/bonds/looks'
 import { MonthEvents } from '@/components/instruments/pages/events'
 import { PositionsChapter } from '@/components/instruments/market/Positions'
+import { tabOf, type DrawnTab } from '@/components/instruments/pages/market'
 import { BreakEvenBlock, ChangesBlock, CorrelationBlock, CurveBlock, DailyBlock, FieldActions, FieldBlock, GapBlock, InterestBlock, MaturitiesBlock, MonthActions, PriceBlock, StudyChapter } from '@/components/instruments/pages/yield-tabs'
 import { BEING_BUILT } from '@/lib/instruments/being-built'
-import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
+import { instrumentEvents } from '@/lib/instruments/events-source'
 import { fundMoves } from '@/lib/instruments/fund-source'
 import { instrumentHref } from '@/lib/instruments/href'
 import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instruments/page'
@@ -29,7 +30,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     const line = viewValue(maturity, view.maturity), own = line === viewDefault(maturity) ? null : line
     return { line, at: { name, page: withViewParam(instrumentHref('yields', slug, tab), 'maturity', own) }, answer: yieldStudy(id, own) }
   }
-  const tabs: Record<string, (view: TabView) => { real?: RealBlocks; foot: React.ReactNode } | Promise<{ real?: RealBlocks; foot: React.ReactNode }>> = {
+  const tabs: Record<string, (view: TabView) => DrawnTab | Promise<DrawnTab>> = {
     overview: (view) => {
       const { line, at: here, answer } = from(view), at = { ...here, first: answer }, now = curveNow(id), events = instrumentEvents(id, view.known ?? null), held = positionsOf(id, line === viewDefault(maturity) ? undefined : `positions_${line}`)
       return {
@@ -61,18 +62,17 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         foot: <SourceLines answers={[now]}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines>,
       }
     },
-    stocks: async () => {
+    stocks: () => {
       const funds = SHARES_AND_BONDS[id]
-      if (!funds) return { foot: null }
-      const moves = fundMoves(funds.shares, null, funds.traded), here = await inHand(moves)
-      return { real: { link: { measure: RATE, blocks: { Correlation: (waiting) => <CorrelationBlock name={name} page={instrumentHref('yields', slug, 'stocks')} moves={moves} here={here} {...funds} waiting={waiting} /> } } }, foot: null }
+      if (!funds) return { real: {}, foot: null }
+      return fundMoves(funds.shares, null, funds.traded).then((moves): DrawnTab => ({ real: { link: { measure: RATE, blocks: { Correlation: (waiting) => <CorrelationBlock name={name} page={instrumentHref('yields', slug, 'stocks')} moves={moves} {...funds} waiting={waiting} /> } } }, foot: null }))
     },
   }
   return {
     identity: { kind: 'yields', name, code: null, line: study?.line ?? 'Government bonds', value: study?.value ?? null, change: study?.change ?? null, follows: maturity, late },
     says: (view) => { const { line, answer } = from(view); return { option: line, study: answer } },
     choices: { overview: [maturity] },
-    tabs: Object.fromEntries(Object.entries(BEING_BUILT.yields).map(([key, tab]) => [key, async (view: TabView) => <BeingBuiltTab tab={tab} name={name} {...await tabs[key]?.(view)} />])),
+    tabs: Object.fromEntries(Object.entries(BEING_BUILT.yields).map(([key, tab]) => [key, (view: TabView) => tabOf(tab, name, tabs[key]?.(view))])),
   }
 }
 

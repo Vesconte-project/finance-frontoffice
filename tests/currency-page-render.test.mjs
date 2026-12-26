@@ -17,7 +17,8 @@ import { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } from '.
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
-const settled = (value) => ({ settled: value })
+/** An answer that is here: read at once, and also what comes of it. */
+const settled = (value) => ({ settled: value, then: (next) => { const made = next(value); return made && typeof made === 'object' && 'then' in made ? made : settled(made) } })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
@@ -28,7 +29,7 @@ const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/dependence-source': { companiesOf: answer('companies') },
-  '@/lib/instruments/events-source': { inHand: async (came) => (came && 'settled' in came && !came.late ? came.settled : null) },
+  '@/lib/instruments/events-source': { inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
   '@/lib/instruments/two-places-source': { ratesOfTwo: answer('rates') },
@@ -98,7 +99,7 @@ const WAITS = ['Qa mark and shares']
 test('a currency has its rate, the others in it, its days at each rate and its orbit, and only what nobody answers waits', async () => {
   const { html, content } = await currency('qa-mark'), text = textOf(html)
   assert.deepEqual(waiting(html), WAITS)
-  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Fund return by currency', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it'])
+  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it', 'Fund return by currency'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'rates'])
   assert.equal(content.identity.value.lead, '1 EUR =')
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
@@ -214,6 +215,10 @@ test('the Rates tab has the rates of both places, each line named, and the gap o
   assert.match(parts[0], /^Policy rates −2\.125 pts euro less US dollar Qa Union deposit rate 2\.00% Qa Reserve policy rate 4\.125% Dec 21, 2026/)
   assert.match(parts[0], /Qa Union deposit rate, its main rate since Sep 18, 2024\./)
   assert.match(parts[1], /10-year government bonds [+−]\d\.\d+ pts euro less US dollar, counted the same way Coast governments rated QQ \d\.\d+% Qa Land Treasury \d\.\d+%/)
+  // A month nobody published is marked, and is a hole in both lines.
+  const left = html.slice(html.indexOf('data-research-chapter="after-inflation"'))
+  assert.equal(left.split('data-series-gap="2025-10"').length, 3)
+  assert.deepEqual(['measure', 'ink'].map((look) => left.split(`class="SeriesChart.line" data-line="${look}"`).length - 1), [2, 2])
   assert.match(parts[2], /[+−]\d\.\d pts euro less US dollar Qa Union deposit rate −?\d\.\d% Qa Reserve policy rate −?\d\.\d%/)
   const said = text.slice(text.lastIndexOf('Policy rates and'))
   assert.match(said, /^Policy rates and Policy rate after inflation · Source: Qa Bank of Records, policy rates · our calculation: Policy rate after inflation/)
@@ -248,20 +253,31 @@ test('a limit is said once on the Rates tab, and a failure in each block', async
   const limit = textOf((await currency('qa-mark', '', { rates: LIMIT }, 'rates')).html), failed = textOf((await currency('qa-mark', '', { rates: FAILED }, 'rates')).html)
   assert.equal(limit.split('in about 4 minutes').length, 2)
   for (const title of RATES) assert.match(failed, new RegExp(`${title} didn.t load`))
-  // Late, each place is already on the page: one that said nothing would stand empty.
-  const { PolicyRatesBlock, YieldsBlock } = load('components/instruments/pages/currency-pair.tsx'), { createElement } = packages('react'), came = LIMIT
-  const late = (Block) => renderToStaticMarkup(createElement(Block, { name: 'Qa mark', page: '/', answer: { state: 'limit', wait: 'in about 4 minutes', signedIn: false }, here: null, first: came, waiting: null }))
-  for (const Block of [PolicyRatesBlock, YieldsBlock]) assert.match(textOf(late(Block)), /in about 4 minutes/)
 })
 
-test('a block that is late has its room from the start, and one that was here has its own height', async () => {
-  const never = () => new Promise(() => undefined), rooms = (html) => html.split('Room.room').length - 1
-  assert.deepEqual([rooms((await currency('qa-mark', '', { rates: never }, 'rates')).html), rooms((await currency('qa-mark', '', {}, 'rates')).html)], [3, 0])
-  assert.deepEqual([rooms((await currency('qa-mark', '', { returns: never })).html), rooms((await currency('qa-mark')).html)], [1, 0])
+test('the Rates tab waits as one, and is drawn once', async () => {
+  const late = (await currency('qa-mark', '', { rates: () => new Promise(() => {}) }, 'rates')).html
+  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /role="status" aria-label="Loading /)
+  assert.deepEqual([headings(late), waiting(late)], [[], []])
+  // What companies owe comes after the rates, and holds nothing.
+  assert.deepEqual(headings((await currency('qa-mark', '', { companies: () => new Promise(() => {}) }, 'rates')).html), RATES)
+})
+
+test('a late fund holds nothing but its own place, which is the last and as tall as what may stay there', async () => {
+  const never = () => new Promise(() => {}), here = headings((await currency('qa-mark')).html)
+  assert.equal(here.at(-1), 'Fund return by currency')
+  for (const more of [{ returns: never }, { users: never }]) {
+    const { html } = await currency('qa-mark', '', more), last = html.slice(html.indexOf('data-research-chapter="your-return"'))
+    assert.deepEqual(headings(html), here.filter((title) => !more.users || title !== 'Countries that use it'))
+    assert.match(last, /InPlaceOf\.place" aria-hidden="true"><div class="BeingBuiltPage\.place"[^>]*><div [^>]*data-being-built="true"/)
+    assert.doesNotMatch(last, /In US dollars/)
+  }
+  assert.match(textOf((await currency('qa-mark', '', { returns: FAILED })).html), /Fund return by currency didn.t load/)
 })
 
 test('the fund’s return is told in both currencies, with the exchange rate’s part apart', async () => {
-  const { html } = await currency('qa-mark'), part = html.slice(html.indexOf('Fund return by currency'), html.indexOf('Futures positions')), text = textOf(part)
+  const { html } = await currency('qa-mark'), part = html.slice(html.indexOf('Fund return by currency')), text = textOf(part)
   assert.match(text, /Qa Tracker of 500/)
   for (const words of ['In US dollars', 'Exchange rate', 'Return in euros, with payouts', '2026 goes to Dec 18, 2026', 'Exchange rate is the total less the return in US dollars.']) assert.ok(text.includes(words), words)
   assert.match(textOf((await currency('qa-mark', 'currency=JPY')).html), /In Japanese yen/)

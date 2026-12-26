@@ -16,7 +16,8 @@ import { BANKS, instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrume
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
-const settled = (value) => ({ settled: value })
+/** An answer that is here: read at once, and also what comes of it. */
+const settled = (value) => ({ settled: value, then: (next) => { const made = next(value); return made && typeof made === 'object' && 'then' in made ? made : settled(made) } })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
@@ -26,7 +27,7 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => came.settled },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
   '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
@@ -362,6 +363,10 @@ test('the bonds of a country whose shares have a fund stand beside them, and tho
   assert.equal(asked.length, 1, 'a page without funds asks for none')
   for (const none of [moves((answer) => { answer.others = answer.others.slice(0, 1) }), ready({ link: null, currency: null })]) assert.equal(waiting(await at('united-states', none)).length, waits + 1)
   assert.match(textOf(await at('united-states', FAILED)), /Correlation didn.t load/)
+  // One on its way holds the whole body: nothing is drawn that it would move.
+  const late = await at('united-states', new Promise(() => {}))
+  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.deepEqual([headings(late), waiting(late)], [[], []])
 })
 
 test('no code of an answer reaches a page', async () => {

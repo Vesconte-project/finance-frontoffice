@@ -138,6 +138,7 @@ const TIED = {
   'currency:qa-mark': [['central-bank:qa-union', 'Qa Union Bank'], ['country:qa-coast', 'Qa Coast'], ['country:qa-harbour', 'Qa Harbour'], ['country:qa-hills', 'Qa Hills'], ['yields:qa-coast', 'Qa Coast government bond yields']],
   'currency:qa-dollar': [['central-bank:qa-reserve', 'Qa Reserve'], ['yields:qa-land', 'Qa Land government bond yields']],
   'currency:qa-plain': [['central-bank:qa-still', 'Qa Still Bank']], 'currency:qa-partial': [['central-bank:qa-slow', 'Qa Slow Bank']], 'currency:qa-peg': [['central-bank:qa-late', 'Qa Late Bank']],
+  'currency:qa-late': [['central-bank:qa-calm', 'Qa Calm Bank']],
 }
 const links = (id, kind) => {
   const tied = (TIED[id] ?? []).map(([one, name]) => ({ id: one, kind: one.split(':')[0], name })).filter((one) => !kind || one.kind === kind), kinds = tied.map((one) => one.kind)
