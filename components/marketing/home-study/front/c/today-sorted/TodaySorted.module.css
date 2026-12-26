@@ -31,8 +31,8 @@
   --foot: 43px;
   --pad: 20px;
   --high: calc(var(--top) + var(--tall) + 88px);
-  --from: 138px;
-  --mouth: 630px;
+  --past-top: 138px;
+  --past-high: 630px;
   --grains: 59500;
   --grain: 1.42;
   --list: calc(var(--bar) + var(--title) + var(--head) + 1px);
@@ -75,7 +75,7 @@
 /* Read by the drawing: the first row as far as sand may run in it, and where the past comes in. */
 .box { position: absolute; visibility: hidden; pointer-events: none; }
 .box[data-box='row'] { top: calc(var(--top) + var(--list)); left: 0; width: calc(var(--wide) - var(--words) - 1px); height: var(--row); }
-.box[data-box='from'] { top: var(--from); height: var(--mouth); }
+.box[data-box='from'] { top: var(--past-top); height: var(--past-high); }
 
 .key { position: absolute; z-index: 1; top: 60px; right: var(--left); margin: 0; color: var(--text-body); font-size: 15px; line-height: 26px; text-align: right; white-space: nowrap; pointer-events: none; }
 .key b { display: block; color: var(--text); font-size: 17px; font-weight: 500; }
@@ -166,8 +166,8 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
     --foot: 48px;
     --pad: 24px;
     --high: calc(var(--top) + var(--tall) + 108px);
-    --from: 135px;
-    --mouth: 890px;
+    --past-top: 135px;
+    --past-high: 890px;
     --grains: 58000;
     --grain: 1.3;
   }
@@ -210,7 +210,7 @@ a.go { position: absolute; z-index: 1; top: calc(var(--top) + var(--tall) + 16px
     --pad: 12px;
     --tall: calc(var(--list) + 8 * var(--row) + var(--foot) + var(--days) + 1px);
     --high: calc(var(--top) + var(--tall) + 84px);
-    --mouth: 0px;
+    --past-high: 0px;
     --grains: 17000;
     --grain: 1;
   }
