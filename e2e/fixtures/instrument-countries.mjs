@@ -5,11 +5,11 @@ import { belowHigh, CHANGES, euro, lineOf, PUBLISHED, thinned, UNSUPPORTED } fro
  * Invented countries, as the backend sends them (`/v1/instruments/<id>/study`, `/links` and `/v1/instruments/values`):
  * no name and no figure here is a real one.
  *
- * - `country:qa-north`    every figure, a year without one, and a central bank, a currency and bonds with pages
+ * - `country:qa-north`    every figure, its bonds with a daily curve a month ahead of the others, a year without one, and a central bank, a currency and bonds with pages
  * - `country:qa-south`    few figures: prices and manufacturing stopped years ago, one by the quarter, a currency without a page
  * - `country:qa-isle`     the search names it and no source has a figure of it; it has a currency
  * - `country:qa-partial`  its first chapter comes, and nothing else does
- * - `country:qa-place-1` to `-18`   more of them, for the table
+ * - `country:qa-place-1` to `-18`   more of them, for the table; the first fifteen have a yield of ten years, `-7` one that is two months late
  *
  * Stock markets. A country on the map needs an address that the map knows, so six have a real one; the name and every figure are invented.
  * - `country:qa-north`    an index without dividends, in euros
@@ -44,20 +44,21 @@ const FIGURES = {
   policy_rate: { every: null, last: '2026-12-21', first: 2005, source: 'record' },
   population: { every: 'year', last: '2025-01-01', first: 1960, unit: PEOPLE, title: 'Population in the middle of the year', source: 'bank' },
   services: { every: 'year', last: '2024-01-01', first: 1970, title: 'Value added by services, share of gross domestic product', source: 'bank' },
+  ten_year_yield: { every: 'month', last: '2026-10-01', first: 1996, title: 'Long-term government bond yield', source: 'record' },
   unemployment: { every: 'year', last: '2025-01-01', first: 1991, title: 'Unemployment, share of the labour force, as estimated by the ILO', basis: 'ilo_estimate', source: 'bank' },
 }
 const LINES = Object.keys(FIGURES)
-const PLACES = Array.from({ length: 18 }, (_, index) => [`qa-place-${index + 1}`, { name: `Qa Place ${index + 1}`, seed: index + 3, size: 0.05 * 1.5 ** index }])
+const PLACES = Array.from({ length: 18 }, (_, index) => [`qa-place-${index + 1}`, { name: `Qa Place ${index + 1}`, seed: index + 3, size: 0.05 * 1.5 ** index, ...(index < 15 ? { bonds: 'published_mean' } : {}), ...(index === 6 ? { last: { ten_year_yield: '2026-08-01' } } : {}) }])
 const COUNTRIES = {
-  'qa-north': { name: 'Qa North', seed: 1, size: 3.2, holes: { growth: [1990] }, links: ['central-bank:qa-reserve', 'currency:qa-crown', 'macro:qa-jobs', 'yields:qa-land'], market: { id: 'index:qa-prices', name: 'Qa Prices', money: 'EUR' } },
+  'qa-north': { name: 'Qa North', seed: 1, size: 3.2, holes: { growth: [1990] }, bonds: 'our_mean', last: { ten_year_yield: '2026-11-01' }, links: ['central-bank:qa-reserve', 'currency:qa-crown', 'macro:qa-jobs', 'yields:qa-land'], market: { id: 'index:qa-prices', name: 'Qa Prices', money: 'EUR' } },
   'qa-south': { name: 'Qa South', seed: 2, size: 0.3, lines: ['output', 'growth', 'inflation', 'manufacturing', 'population', 'services'], last: { inflation: '2025-07-01', manufacturing: '2021-01-01' }, every: { inflation: 'quarter' }, currency: 'QQS' },
   'qa-partial': { name: 'Qa Partial', seed: 2, size: 0.4 },
   ...Object.fromEntries(PLACES),
-  iceland: { name: 'Qa Iceland', seed: 4, size: 0.2, market: { id: 'index:qa-small', name: 'Qa Small', money: 'USD' } },
-  hungary: { name: 'Qa Hungary', seed: 5, size: 0.9, market: { id: 'index:qa-paid', name: 'Qa Paid', money: 'USD' } },
+  iceland: { name: 'Qa Iceland', seed: 4, size: 0.2, bonds: 'published_mean', market: { id: 'index:qa-small', name: 'Qa Small', money: 'USD' } },
+  hungary: { name: 'Qa Hungary', seed: 5, size: 0.9, bonds: 'published_mean', market: { id: 'index:qa-paid', name: 'Qa Paid', money: 'USD' } },
   vietnam: { name: 'Qa Vietnam', seed: 6, size: 1.4, market: { id: 'index:qa-prices', name: 'Qa Prices', money: 'KRW' } },
   egypt: { name: 'Qa Egypt', seed: 7, size: 0.7, market: { id: 'index:qa-reward', name: 'Qa Egypt Shares Fund', money: 'USD', fund: 'QAEF' } },
-  romania: { name: 'Qa Romania', seed: 8, size: 0.4, market: { id: 'index:qa-partial', name: 'Qa Partial', money: 'EUR', since: '2025-06-02' } },
+  romania: { name: 'Qa Romania', seed: 8, size: 0.4, bonds: 'published_mean', market: { id: 'index:qa-partial', name: 'Qa Partial', money: 'EUR', since: '2025-06-02' } },
   nigeria: { name: 'Qa Nigeria', seed: 9, size: 0, lines: [], market: { id: 'index:qa-prices', name: 'Qa Prices', money: 'EUR' } },
 }
 /** A market with days of its own: the jumps, in percent, that stay in its level. */
@@ -84,7 +85,7 @@ const WITH = new Set(['index:qa-paid', 'index:qa-reward'])
 const NOTHING = { 'qa-isle': { name: 'Qa Isle', currency: 'QQI' } }
 const FAILING = { 'qa-limit': 'Qa Limit', 'qa-down': 'Qa Down', 'qa-refused': 'Qa Refused', 'qa-broken': 'Qa Broken', 'qa-slow': 'Qa Slow', 'qa-stuck': 'Qa Stuck' }
 
-const linesOf = (land) => LINES.filter((line) => !land.lines || land.lines.includes(line))
+const linesOf = (land) => LINES.filter((line) => (!land.lines || land.lines.includes(line)) && (line !== 'ten_year_yield' || land.bonds))
 const everyOf = (land, line) => land.every?.[line] ?? FIGURES[line].every
 const lastOf = (land, line) => land.last?.[line] ?? FIGURES[line].last
 
@@ -96,6 +97,7 @@ function level({ seed, size }, line, date) {
     case 'population': return Math.round(size * 2.1e7 * Math.exp((time - 2025) * 0.008))
     case 'growth': return round(2.1 + wave * 2.2)
     case 'inflation': return round(2.6 + wave * 1.9)
+    case 'ten_year_yield': return round(3.4 + (seed % 7) * 0.31 + wave * 0.5)
     case 'unemployment': return round(6.4 + wave * 1.8)
     case 'house_prices': return round(1.5 + wave * 5)
     case 'current_account': return round(wave * 3.1)
@@ -129,8 +131,8 @@ const SOURCES = {
 }
 const sourcesOf = (figures) => [...figures.filter((figure) => FIGURES[figure].source === 'bank').map((figure) => SOURCES.bank([figure])), ...(figures.some((figure) => FIGURES[figure].source === 'record') ? [SOURCES.record(figures.filter((figure) => FIGURES[figure].source === 'record'))] : [])]
 const meaning = (land, line) => ({
-  ...(line === 'policy_rate' ? { rate: { name: 'Policy rate of the central bank: Qa Reserve', mainFrom: null } } : { title: `${FIGURES[line].title}: ${land.name}`, every: everyOf(land, line) }),
-  ...(FIGURES[line].basis ? { basis: FIGURES[line].basis } : {}),
+  ...(line === 'policy_rate' ? { rate: { name: 'Policy rate of the central bank: Qa Reserve', mainFrom: null } } : { title: land.bonds === 'our_mean' && line === 'ten_year_yield' ? `${land.name} par yield, 10y, compounded twice a year` : `${FIGURES[line].title}: ${land.name}`, every: everyOf(land, line) }),
+  ...(FIGURES[line].basis || line === 'ten_year_yield' ? { basis: FIGURES[line].basis ?? land.bonds } : {}),
 })
 const unitOf = (line) => FIGURES[line].unit ?? PERCENT
 const back = (date, years) => `${Number(date.slice(0, 4)) - years}${date.slice(4)}`
@@ -225,11 +227,13 @@ const STANDS = { month: 4, quarter: 9, year: 24 }
 const monthsFrom = (from, to) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
 function values(query) {
   const one = query.get('instrument')?.split(':')[1], lands = one ? [one] : Object.keys(COUNTRIES), figures = query.get('figures').split(','), every = query.get('every')
-  const from = Number((query.get('from') ?? '1960').slice(0, 4)), dates = every ? Array.from({ length: 2026 - from + 1 }, (_, index) => `${from + index}-01-01`) : query.get('dates').split(',')
+  const from = Number((query.get('from') ?? '1960').slice(0, 4)), months = every === 'month' ? monthsFrom(query.get('from'), TODAY) + 1 : 0
+  const dates = months ? Array.from({ length: months }, (_, index) => new Date(Date.UTC(from, Number(query.get('from').slice(5, 7)) - 1 + index, 1)).toISOString().slice(0, 10)) : every ? Array.from({ length: 2026 - from + 1 }, (_, index) => `${from + index}-01-01`) : query.get('dates').split(',')
   const moves = figures.filter((figure) => Object.hasOwn(CHANGES, figure)).flatMap((figure) => lands.filter((slug) => LANDS[slug].market).flatMap((slug) => marketRow(slug, figure, dates, query.get('currency'))))
   const rows = lands.flatMap((slug) => figures.filter((figure) => linesOf(LANDS[slug]).includes(figure)).map((figure) => {
     const land = LANDS[slug], held = points(land, figure), rate = figure === 'policy_rate', often = everyOf(land, figure)
     const found = dates.map((date) => {
+      if (months) return held.find((point) => point.date === date) ?? null
       if (every) return (rate ? (held.findLast((point) => point.date.slice(0, 4) <= date.slice(0, 4)) ?? null) : held.findLast((point) => point.date.startsWith(date.slice(0, 4)))) ?? null
       const point = held.findLast((item) => item.date <= date) ?? null
       return point && (rate || monthsFrom(point.date, date) < STANDS[often]) ? point : null

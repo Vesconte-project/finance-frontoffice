@@ -16,7 +16,7 @@ export function timeOf(date: InstrumentDate): number {
 
 export function timed(points: readonly SeriesPoint[], from: number, to = Infinity): TimedPoint[] {
   return points.flatMap((point) => {
-    const time = timeOf(point.date)
+    const time = timeOf(point.at ?? point.date)
     return time >= from && time <= to && Number.isFinite(point.value) ? [{ time, date: point.date, value: point.value, ...(point.to === undefined ? null : { to: point.to }) }] : []
   })
 }
@@ -213,5 +213,5 @@ export function logTicks(floor: number, ceiling: number, limit = 4): number[] {
 
 /** The last date any of the series has. */
 export function lastTime(series: readonly InstrumentSeries[]): number {
-  return Math.max(...series.map((item) => timeOf(item.points.at(-1)?.date ?? '')).filter(Number.isFinite))
+  return Math.max(...series.map(({ points }) => timeOf(points.at(-1)?.at ?? points.at(-1)?.date ?? '')).filter(Number.isFinite))
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useOptimistic, useState, useTransition, type ReactNode } from 'react'
+import { Suspense, use, useOptimistic, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ScatterPath from '@/components/charts/ScatterPath'
@@ -36,14 +36,20 @@ function useAsked(now: CountriesAsked): [shown: CountriesAsked, busy: boolean, a
   })]
 }
 
-/** Which two figures the dots stand on. */
-export function PairChoices({ asked }: { asked: CountriesAsked }) {
+/** Which two figures the dots stand on. Until it is known which the backend has, the lists keep their place closed: no option comes or goes in an open one. */
+export function PairChoices({ asked, figures }: { asked: CountriesAsked; figures: Promise<readonly FigureKey[]> }) {
+  return <Suspense fallback={<PairLists asked={asked} figures={FIGURE_KEYS} waits />}><KnownLists asked={asked} figures={figures} /></Suspense>
+}
+function KnownLists({ asked, figures }: { asked: CountriesAsked; figures: Promise<readonly FigureKey[]> }) {
+  return <PairLists asked={asked} figures={use(figures)} />
+}
+function PairLists({ asked, figures, waits }: { asked: CountriesAsked; /** The chosen ones are always there. */ figures: readonly FigureKey[]; waits?: boolean }) {
   const [{ x, y }, , ask] = useAsked(asked)
-  const but = (other: FigureKey) => FIGURE_KEYS.filter((key) => key !== other).map((key) => ({ key, label: FIGURES[key].label }))
+  const but = (other: FigureKey) => FIGURE_KEYS.filter((key) => key !== other && (figures.includes(key) || key === x || key === y)).map((key) => ({ key, label: FIGURES[key].label }))
   return (
     <ChoiceRow>
-      <ChoiceControl listed label="Horizontal" options={but(y)} value={x} onChange={(key) => ask({ x: key })} />
-      <ChoiceControl listed label="Vertical" options={but(x)} value={y} onChange={(key) => ask({ y: key })} />
+      <ChoiceControl listed waits={waits} label="Horizontal" options={but(y)} value={x} onChange={(key) => ask({ x: key })} />
+      <ChoiceControl listed waits={waits} label="Vertical" options={but(x)} value={y} onChange={(key) => ask({ y: key })} />
     </ChoiceRow>
   )
 }

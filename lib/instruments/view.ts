@@ -119,6 +119,8 @@ export type InstrumentRange = {
 export type SeriesPoint = {
   date: InstrumentDate
   value: number
+  /** Where it stands on a chart, when that is not the start of its date: a quarter read at its last month. */
+  at?: InstrumentDate
   /** The upper end, when the source publishes a range for the date. */
   to?: number
   /** The day the figure came out, for one published after the period it measures. A page read as known on a date leaves out what came later. */
@@ -129,6 +131,8 @@ export type SeriesPoint = {
 export type SeriesGap = {
   from: InstrumentDate
   to: InstrumentDate
+  /** Where it ends beside other dates, when that is not the first day of `to`: the last month of a quarter. */
+  until?: InstrumentDate
   /** "Not published" */
   reason: string
   /** The key of the one series it belongs to; without it, every line stops there. */
@@ -186,7 +190,7 @@ export type RankedRow = {
   missing?: string
   /** What the row rests on: "held by QAOIL, 8.2%". */
   basis?: string
-  /** "Everything else": its value is written, with no bar, and does not set the scale. Never a link. */
+  /** "Everything else": its value is written, with no bar, and does not set the scale. */
   rest?: boolean
   /** The value through time, oldest first, drawn beside the bar. */
   mini?: readonly (number | null)[]

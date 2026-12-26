@@ -1,6 +1,6 @@
 import 'server-only'
 import type { DensityRow } from './charts-market'
-import { count, day, dayGaps, each, maybe, monthHoles, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
+import { count, day, each, holesOf, inPeriods, maybe, monthly, number, object, oneOf, orNull, PERIOD, periodOf, points, readingOf, refuse, rhythmOf, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, listed } from './format'
 import { instrumentHref, type PageKind } from './href'
 import type { InstrumentKind } from './kinds'
@@ -83,10 +83,10 @@ function measuresOf(value: unknown, kind: string, now: InstrumentDate, wordsOf: 
     }
     const every = rhythmOf(measure, key, where, kind)
     if (!every) return []
-    const steps = every === 'month', { points: held, of, years, usual, ...reading } = readingOf(measure, where)
+    const { points: held, of, years, usual, ...reading } = readingOf(measure, where)
     if (usual) ranged.push({ label: named.label, years })
-    const last = steps ? of.slice(0, 7) : of
-    return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: steps ? monthly(held) : held, ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: (steps ? monthHoles : dayGaps)(measure.holes, `${where}.holes`) }) }]
+    const last = periodOf(of, every, `${where}.place.date`)
+    return [{ key, ...named, ...reading, ...(usual ? { usual } : {}), points: inPeriods(held, every, `${where}.points`), ...(last === now ? {} : { of: last }), ...(measure.holes === undefined ? {} : { gaps: holesOf(measure.holes, `${where}.holes`, every) }) }]
   })(value, 'measures').flat()
   return { measures, ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) }
 }
@@ -105,7 +105,7 @@ export function chapterOf(raw: Raw, { kind, writes, label, wordsOf, ...counting 
   if (!ranges.length) refuse('ranges')
   return {
     now, line, value: number(said.value, 'value.value'), change: orNull((item, where) => changeOf(item, where, sinceDay, counting).change)(raw.change, 'change'),
-    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: (counting.months ? monthHoles : dayGaps)(one.holes, 'series[0].holes', NOTHING_THEN[kind] ?? 'No prices') },
+    view: { series: [{ key: words(one.key, 'series[0].key'), label, points: line }], unit: asSent(writes), ranges, ...measuresOf(raw.measures, kind, now, wordsOf), gaps: holesOf(one.holes, 'series[0].holes', counting.months ? 'month' : 'day', NOTHING_THEN[kind] ?? 'No prices') },
   }
 }
 

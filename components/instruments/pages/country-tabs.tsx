@@ -33,11 +33,11 @@ export function StudyChapter({ name, page, study, title, latest, none }: Omit<At
   if (none) return around(title, <NoFigure name={name} page={page} some={false} />)
   return (
     <Answered answer={study} name={name} ticker={name} page={page} limit="instrument" minHeight={STUDY_ROOM} around={(inside) => around(title, inside, card(null))}>
-      {({ view, figure, lines, title: label, value, counts }) => {
+      {({ view, figure, lines, title: label, value, counts, note }) => {
         const readings = lines.length ? card(figure) : undefined
         // No key on it: the list beside the chart stays the same one, with the focus of the reader who pressed a figure.
         return view && value
-          ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} defaultRange="10Y" readings={readings} />
+          ? <InstrumentHero label={label} view={view} level={value.lead} context={counts} about={note} defaultRange="10Y" readings={readings} />
           : around(label, <NoFigure name={lines.length ? label.toLowerCase() : name} page={page} some={lines.length > 0} room={STUDY_ROOM} />, readings)
       }}
     </Answered>

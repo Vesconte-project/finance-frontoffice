@@ -193,6 +193,13 @@ test('a rate set years before the range is drawn over all of it, and read on any
   await chart.focus()
   await page.keyboard.press('Home')
   await expect(chart).toHaveAttribute('aria-valuetext', /: Qa Calm Bank policy rate 0\.10%, Qa Reserve policy rate \d\.\d+%$/)
+  // Inflation by the quarter stands at the last month of it, beside that month of the other.
+  const after = page.getByRole('slider', { name: 'Policy rate after inflation', exact: true })
+  await after.focus()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(after).toHaveAttribute('aria-valuetext', /^Q3 2026: Qa Calm Bank policy rate −?\d\.\d%, Qa Reserve policy rate −?\d\.\d% \(Sep 2026\)$/)
 })
 
 test('a limit, a failure, a refusal and a broken answer keep the page and say what happened', async ({ page }) => {

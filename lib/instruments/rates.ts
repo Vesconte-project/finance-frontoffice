@@ -31,6 +31,8 @@ type Study = {
 }
 
 export type YieldStudy = Study & {
+  /** Its yields count interest twice a year. */
+  twice: boolean
   /** The maturities its curve has. */
   lines: readonly string[]
   /** The dates its curve is compared on: the last day, the one before it, and the start of each range. */

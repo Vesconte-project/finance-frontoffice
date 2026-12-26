@@ -24,7 +24,7 @@ function Place({ panel, name, heading = 'h3', title = true, real }: { panel: Bui
 function Places({ panels, place, name, heading, inside, blocks }: Pick<BuiltChapter, 'panels' | 'place'> & { name: string; heading: 'h2' | 'h3'; inside: boolean; blocks: Readonly<Record<string, RealBlock>> }) {
   const drawn = panels.map((panel) => <Place key={panel.title} panel={panel} name={name} heading={heading} real={blocks[panel.title]} />)
   if (panels.length === 1) return drawn
-  if (place === 'column' || place === 'first-over') return <div className={styles.places} data-place={place}>{drawn}</div>
+  if (place === 'column') return <div className={styles.places} data-place={place}>{drawn}</div>
   return <PanelPair inside={inside} wide={place === 'first-wide' ? 'first' : place === 'last-wide' ? 'last' : undefined}>{drawn}</PanelPair>
 }
 

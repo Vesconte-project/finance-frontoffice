@@ -1,5 +1,5 @@
 import 'server-only'
-import { count, day, dayGaps, each, headOf, number, object, oneOf, orNull, PERIOD, points, refuse, sourcesIn, words, type Raw } from './contract'
+import { count, day, each, headOf, holesOf, number, object, oneOf, orNull, PERIOD, points, refuse, sourcesIn, words, type Raw } from './contract'
 import type { InstrumentKind } from './kinds'
 import { missingIn } from './market-reader'
 import { changeOf, sinceDay } from './moving-reader'
@@ -46,7 +46,7 @@ function holderOf(raw: Raw, where: string, { series, ranges, date }: { series: r
   const long = count(raw.long, `${where}.long`), short = count(raw.short, `${where}.short`)
   if (long - short !== raw.net) refuse(`${where}.net`)
   return { years, holder: {
-    key, name, who, long, short, share, points: line, gaps: dayGaps(own.holes ?? [], `series ${key}`),
+    key, name, who, long, short, share, points: line, gaps: holesOf(own.holes ?? [], `series ${key}`),
     week: week && { from: day(week.from, `${where}.weekChange.from`), net: number(week.net, `${where}.weekChange.net`) },
     usual: usual && { low: number(usual.low, `${where}.place.usual.low`), high: number(usual.high, `${where}.place.usual.high`) },
     // The newest report is one of those counted, so the highest there ever was is just under 100 and never 100.

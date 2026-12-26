@@ -11,8 +11,14 @@ export type Late = 'phone' | 'always' | undefined
  * Which rows wait for "Show all": `phone` on a phone only, `always` at every width. Rows that
  * `keep` says stay (the rest of a list, the chosen one) are never late. A list that runs from
  * one side to the other (sells to buys, helped to harmed) opens on `bothEnds`, not on one side.
+ * With `opens` those that stay are among so many, wherever they are, and the two ends share the rest.
  */
-export function lateRows(count: number, { bothEnds = false, first = bothEnds ? EACH_END * 2 : LIST_FIRST, wide = Infinity, keep }: { bothEnds?: boolean; first?: number; wide?: number; keep?: (index: number) => boolean } = {}): Late[] {
+export function lateRows(count: number, { bothEnds = false, first = bothEnds ? EACH_END * 2 : LIST_FIRST, opens, wide = Infinity, keep }: { bothEnds?: boolean; first?: number; opens?: number; wide?: number; keep?: (index: number) => boolean } = {}): Late[] {
+  if (bothEnds && opens !== undefined) {
+    const free = Array.from({ length: count }, (_, index) => index).filter((index) => !keep?.(index)), left = Math.max(SPARE, opens - (count - free.length)), head = Math.ceil(left / 2)
+    const late = new Set(count > opens + SPARE ? free.slice(head, free.length - (left - head)) : [])
+    return Array.from({ length: count }, (_, index) => (late.has(index) ? 'phone' : undefined))
+  }
   return Array.from({ length: count }, (_, index) => {
     if (keep?.(index)) return undefined
     if (count > wide + SPARE && index >= wide) return 'always'

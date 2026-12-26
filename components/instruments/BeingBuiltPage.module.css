@@ -52,14 +52,3 @@
   gap: 1rem;
   min-width: 0;
 }
-
-/* A long block over the others, which stand side by side. */
-@container instrument-page (width >= 60rem) {
-  .places[data-place='first-over'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .places[data-place='first-over'] > :first-child {
-    grid-column: 1 / -1;
-  }
-}
