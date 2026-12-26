@@ -33,12 +33,12 @@ export default function Stream({ answers, chosen }: { answers: readonly Answer[]
       if (!sand) {
         const [row, from] = [box('row'), box('from')]
         sand = flow(answers, {
-          width: field.clientWidth, edge: row.offsetLeft + row.offsetWidth, row: row.offsetHeight, pad: parseFloat(colour('--pad')),
-          rows: answers.map((_, at) => row.offsetTop + (at + 0.5) * row.offsetHeight),
+          width: field.clientWidth, edge: row.offsetLeft + row.offsetWidth, row: row.offsetHeight,
+          middles: answers.map((_, at) => row.offsetTop + (at + 0.5) * row.offsetHeight),
           from: from.offsetHeight ? [from.offsetTop, from.offsetTop + from.offsetHeight] : null, many: Number(colour('--grains')), grain: Number(colour('--grain')),
         })
       }
-      sand.draw(pen, { bg: colour('--bg'), line: colour('--line'), chosen: colour('--text-muted'), won: colour('--won'), lost: colour('--lost') }, dots, lit.current)
+      sand.draw(pen, { bg: colour('--bg'), won: colour('--won'), lost: colour('--lost') }, dots, lit.current)
     }
     again.current = paint
     const size = new ResizeObserver(() => { sand = null; paint() })

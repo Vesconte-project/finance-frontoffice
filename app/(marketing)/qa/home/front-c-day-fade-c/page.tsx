@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
-import TodaySorted from '@/components/marketing/home-study/front/c/today-mix-c/TodaySorted'
+import TodaySorted from '@/components/marketing/home-study/front/c/today-fade-c/TodaySorted'
 import Page from '@/components/marketing/home-study/next/pages/Page'
 
 export const metadata: Metadata = {
-  title: 'Home study: front c, every day, mix c',
+  title: 'Home study: front c, every day, fade c',
   robots: { index: false, follow: false },
 }
 
