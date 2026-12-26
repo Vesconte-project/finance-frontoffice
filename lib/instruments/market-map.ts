@@ -16,7 +16,7 @@ export type MapCompany = {
 /** The companies of an industry that have no plot of their own, together. */
 export type MapOthers = { count: number; weight: number; change?: InstrumentChange }
 /** An industry: its territory on the map. Its weight is that of its companies and its others together. */
-export type MapIndustry = { key: string; name: string; weight: number; change?: InstrumentChange; companies: readonly MapCompany[]; others?: MapOthers }
+export type MapIndustry = { key: string; name: string; weight: number; change?: InstrumentChange; companies: readonly MapCompany[]; others?: MapOthers; /** The companies of no industry, together. */ none?: true }
 
 /**
  * The map of a market: one round land, a territory for each industry, divided in a plot for
