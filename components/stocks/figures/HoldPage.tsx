@@ -2,12 +2,12 @@
 
 import { Component, type ReactNode, type RefObject } from 'react'
 
-type Props = { part: RefObject<HTMLElement | null>; scrollTo: (top: number, options: { smooth: boolean }) => void; children: ReactNode }
+type Props = { part: RefObject<HTMLElement | null>; scrollTo: (top: number, options: { smooth: boolean; locked: boolean }) => void; children: ReactNode }
 
 /**
  * Keeps what is under a part of the page where it is on the screen when the part takes another height, for a reader who
- * has gone past its top: the page moves by as much, before anything is drawn. For a reader who is not there yet, or is
- * at the part itself (its own button was pressed), the part grows or shrinks downwards.
+ * has gone past its top: the page moves by as much, before anything is drawn, under an open menu too. For a reader who
+ * is not there yet, or is at the part itself (its own button was pressed), the part grows or shrinks downwards.
  *
  * A class, because only `getSnapshotBeforeUpdate` can measure what is about to change.
  */
@@ -21,7 +21,7 @@ export default class HoldPage extends Component<Props> {
   componentDidUpdate(_before: Props, _state: unknown, ended: number | null) {
     const now = this.props.part.current?.getBoundingClientRect().bottom
     if (ended === null || now === undefined || Math.abs(now - ended) < 1) return
-    this.props.scrollTo(window.scrollY + now - ended, { smooth: false })
+    this.props.scrollTo(window.scrollY + now - ended, { smooth: false, locked: true })
   }
 
   render() {
