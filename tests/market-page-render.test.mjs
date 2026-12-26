@@ -11,6 +11,7 @@ import { instrumentBondFundsFixture } from '../e2e/fixtures/instrument-bond-fund
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentLendingFixture } from '../e2e/fixtures/instrument-lending.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
 
 /* The pages of indexes, coins, commodities and company credit, drawn as the site draws them: which blocks are real, which wait, and what a choice changes. */
@@ -24,6 +25,8 @@ let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
 let address = '', found = null
+/** What came of the lending of a page, in place of what the stub has. */
+let lending = null
 /** What the reader chose in the panels that hold their own choice. */
 let chosen = {}
 const answers = {}
@@ -36,6 +39,7 @@ const STANDINS = {
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/bond-funds-source': { bondFunds: (kind, id) => { const came = instrumentBondFundsFixture(`/v1/instruments/${id}/related`); return ready(load('lib/instruments/bond-funds-reader.ts').readBondFunds(came.body, id, kind)) } },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
+  '@/lib/instruments/lending-source': { lendingStandards: (id) => { const came = instrumentLendingFixture(`/v1/instruments/${id}/study`, new URLSearchParams('line=lending_standards')); return lending ?? ready(came?.status === 200 ? load('lib/instruments/lending-reader.ts').readLending(structuredClone(came.body), id) : null) } },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -64,7 +68,7 @@ const read = load('lib/instruments/market-reader.ts')
 const positions = load('lib/instruments/positions-reader.ts')
 const { readCoinBeside, readCommodityBeside } = load('lib/instruments/beside-reader.ts')
 const PAGES = Object.fromEntries([['index', 'equity-index'], ['crypto', 'crypto'], ['commodity', 'commodity'], ['credit', 'credit']].map(([kind, file]) => [kind, load(`components/instruments/pages/${file}.tsx`).default]))
-const sent = (path, query = '') => structuredClone((instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
+const sent = (path, query = '') => structuredClone((instrumentLendingFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentCommoditiesFixture(`/v1/instruments/${path}`, new URLSearchParams(query)) ?? instrumentMarketsFixture(`/v1/instruments/${path}`, new URLSearchParams(query))).body)
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
 const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
@@ -665,4 +669,34 @@ test('the two funds of company credit say which companies they lend to, and wait
   assert.equal(waiting(before).length, waiting(html).length + 1)
   const missing = textOf((await draw('credit', 'qa-loans-new', { tab: 'companies' })).html)
   assert.match(missing, /Qa Riskier Company Bond ETF Riskier companies No public list Average years/)
+})
+
+const door = (html) => html.slice(html.indexOf('data-research-chapter="door"'))
+
+test('what banks said of loans to companies: two lines with zero named, which side is harder, the bands of one of them and the newest beside its usual range', async () => {
+  const { html } = await draw('credit', 'qa-lending', { tab: 'refinancing' }), text = textOf(door(html)), { standards } = sent('credit:qa-lending/study', 'line=lending_standards')
+  assert.deepEqual(waiting(html), ['-', 'Old and new rates', 'Added interest by company', 'New bonds'].map((title) => (title === '-' ? 'Debt maturities' : title)))
+  assert.match(text, /Bank lending standards Share of banks that tightened, less the share that eased/)
+  assert.match(text, /More banks tightened: large and mid-size firms Large and mid-size firms Small firms As many banks tightened as eased ↑ Loans harder to get .*↓ Loans easier to get/)
+  assert.match(door(html), /aria-valuetext="Q4 2026: Large and mid-size firms 1\.7%, Small firms 5\.1%"/)
+  assert.match(text, /Newest quarter Usual range, 20 years Large and mid-size firms Q4 2026: More banks tightened .*\+1\.7% Small firms Q4 2026: More banks tightened since Q4 2025 .*\+5\.1%/)
+  assert.equal([...door(html).matchAll(/class="SeriesChart\.span"/g)].length, standards[0].tightened.length)
+  assert.equal([...door(html).matchAll(/class="DotRows\.span"/g)].length, 2)
+  assert.equal(text.split('Source: Board of Qa, survey of lending officers.').length - 1, 1)
+  assert.doesNotMatch(text, /no change|months|1\.7% of banks/i)
+})
+
+test('one size of borrower alone, at zero, with a quarter missing and no usual range', async () => {
+  const text = textOf(door((await draw('credit', 'qa-lending-one', { tab: 'refinancing' })).html))
+  assert.match(text, /Q1 2026: not published/)
+  assert.match(text, /Small firms Q4 2026: As many banks tightened as eased .*0\.0%/)
+  assert.doesNotMatch(text, /Large|Usual range|NaN/)
+  assert.match(textOf(door((await draw('credit', 'qa-lending-behind', { tab: 'refinancing' })).html)), /Small firms Q3 2026: More banks tightened/)
+})
+
+test('lending waits in its place without figures, and says a limit in it', async () => {
+  const names = ['Debt maturities', 'Old and new rates', 'Added interest by company', 'New bonds', 'Bank lending standards']
+  for (const slug of ['qa-bonds', 'qa-lending-none', 'qa-lending-old', 'qa-lending-down']) assert.deepEqual(waiting((await draw('credit', slug, { tab: 'refinancing' })).html), names, slug)
+  lending = LIMIT
+  try { assert.match(textOf(door((await draw('credit', 'qa-lending', { tab: 'refinancing' })).html)), /in about 4 minutes/) } finally { lending = null }
 })
