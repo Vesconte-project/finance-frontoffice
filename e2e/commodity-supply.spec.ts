@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 /** What the world makes, uses, stores and trades of a commodity (e2e/fixtures/instrument-commodity-supply.mjs). */
 
@@ -6,72 +6,103 @@ const chapter = (page: Page, id: string) => page.locator(`[data-research-chapter
 const stocks = (page: Page) => page.getByRole('region', { name: 'Stocks at year end' })
 const supplyTab = (slug: string) => `/commodities/${slug}/supply-demand`, economyTab = (slug: string) => `/commodities/${slug}/economy`
 const CROPS = ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-tubers', 'qa-husks', 'qa-chaff', 'qa-canes'], WITHOUT = ['qa-weeds', 'qa-seeds', 'qa-roots', 'qa-stalks', 'qa-stems']
+const WIDTHS = [1440, 1024, 768, 390, 320]
 /** Letters a fiftieth of their size further apart, because they are wider on some machines. */
-const wider = (page: Page) => page.addInitScript(() => {
+const wider = (context: BrowserContext) => context.addInitScript(() => {
   const add = () => { if (document.head) document.head.append(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.02em !important }' })); else requestAnimationFrame(add) }
   add()
 })
-/** The top of every chapter each time it changes, once the fonts are here. */
-const watched = (page: Page) => page.addInitScript(() => {
-  const kept = window as unknown as { tops: Record<string, number[]> }
+type Watch = { tops: Record<string, number[]>; waited: boolean }
+/** The top of every chapter each time it changes, once the fonts are here, and whether the net exports were still on their way by then. */
+const watched = (context: BrowserContext) => context.addInitScript(() => {
+  const kept = window as unknown as Watch
   kept.tops = {}
+  kept.waited = false
   const look = () => {
     if (document.fonts.status === 'loaded') for (const node of document.querySelectorAll<HTMLElement>('[data-research-chapter]')) {
       if (!node.offsetParent) continue
-      const top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[node.dataset.researchChapter!] ??= [])
+      const id = node.dataset.researchChapter!, top = Math.round(node.getBoundingClientRect().top + scrollY), tops = (kept.tops[id] ??= [])
       if (Math.abs((tops.at(-1) ?? Infinity) - top) > 1) tops.push(top)
+      if (id === 'net-exports' && node.querySelector('[aria-busy="true"]')) kept.waited = true
     }
     requestAnimationFrame(look)
   }
   requestAnimationFrame(look)
 })
 
-for (const width of [1440, 1024, 768, 390, 320]) for (const colorScheme of ['light', 'dark'] as const) {
-  test(`no tab is wider than the screen, and no word leaves its row, ${width} wide, ${colorScheme}`, async ({ page }) => {
-    test.setTimeout(90_000)
+for (const [tab, addressOf] of [['supply', supplyTab], ['economy', economyTab]] as const) {
+  test(`the tab of the ${tab} is at no width wider than the screen, and no word leaves its row`, async ({ page, context }) => {
+    test.setTimeout(120_000)
     const seen: string[] = []
     page.on('pageerror', (error) => seen.push(error.message))
-    await wider(page)
-    await page.emulateMedia({ colorScheme })
-    await page.setViewportSize({ width, height: 900 })
-    for (const path of CROPS.flatMap((slug) => [supplyTab(slug), economyTab(slug)])) {
+    await wider(context)
+    for (const path of CROPS.map(addressOf)) {
       expect((await page.goto(path))!.status(), path).toBe(200)
       await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0)
-      const out = await page.locator('[data-ranked-bars] li > * > span, dl dd, dl dt').evaluateAll((cells) => cells.filter((cell) => cell.getClientRects().length && !cell.querySelector('[data-missing-value]') && cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent))
-      expect(out, path).toEqual([])
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 })
+        // The charts are drawn again for the width they are given.
+        await page.waitForTimeout(120)
+        for (const colorScheme of ['light', 'dark'] as const) {
+          const at = `${path}, ${width} wide, ${colorScheme}`
+          await page.emulateMedia({ colorScheme })
+          const { over, out } = await page.evaluate(() => ({
+            over: document.documentElement.scrollWidth - window.innerWidth,
+            out: [...document.querySelectorAll('[data-ranked-bars] li > * > span, dl dd, dl dt')].filter((cell) => cell.getClientRects().length && !cell.querySelector('[data-missing-value]') && cell.scrollWidth > cell.clientWidth + 1).map((cell) => cell.textContent),
+          }))
+          expect(over, at).toBeLessThanOrEqual(0)
+          expect(out, at).toEqual([])
+        }
+      }
     }
     expect(seen).toEqual([])
   })
 }
 
 for (const width of [1440, 768, 390, 320]) {
-  test(`an answer that comes late moves no chapter, whatever it says, ${width} wide`, async ({ page }) => {
-    test.setTimeout(170_000)
-    await page.setViewportSize({ width, height: 900 })
-    await wider(page)
-    await watched(page)
+  test(`an answer that comes late moves no chapter, whatever it says, ${width} wide`, async ({ context }) => {
+    test.setTimeout(120_000)
+    await wider(context)
+    await watched(context)
     const moved: Record<string, unknown> = {}
+    const watch = (page: Page) => page.evaluate(() => { const { tops, waited } = window as unknown as Watch; return { tops, waited } })
     // Its supply late, and its currencies later still: with figures, without, and failing. What stands under the currencies keeps the place that their own room gives it (commodity-page.spec.ts).
-    for (const slug of ['qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late', 'qa-maize-later', 'qa-fibre-later', 'qa-weeds-later']) {
+    const economy = async (page: Page, slug: string) => {
       const path = economyTab(slug)
-      await page.goto(path, { waitUntil: 'commit' })
-      await expect(chapter(page, 'net-exports').locator('[aria-busy="true"]'), path).toBeVisible()
-      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
-      await page.waitForTimeout(300)
-      const tops = await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops), away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(slug.endsWith('-later') && ['inflation', 'rules'].includes(id)))
-      expect(Object.keys(tops), path).toEqual(expect.arrayContaining(['net-exports', 'currencies', 'inflation', 'rules']))
-      if (away.length) moved[path] = away
+      // A page slower than the answer shows nothing of what a late one does: it is opened again.
+      for (let load = 1; ; load++) {
+        await page.goto(path, { waitUntil: 'commit' })
+        await expect(chapter(page, 'net-exports'), path).toBeVisible({ timeout: 20_000 })
+        await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0, { timeout: 20_000 })
+        await page.waitForTimeout(300)
+        const { tops, waited } = await watch(page)
+        if (!waited && load < 4) continue
+        expect(waited, `${path} was never on the screen before its answer`).toBe(true)
+        expect(Object.keys(tops), path).toEqual(expect.arrayContaining(['net-exports', 'currencies', 'inflation', 'rules']))
+        const away = Object.entries(tops).filter(([id, seen]) => seen.length > 1 && !(slug.endsWith('-later') && ['inflation', 'rules'].includes(id)))
+        if (away.length) moved[path] = away
+        return
+      }
     }
     // The tab that one answer decides comes whole.
-    for (const slug of ['qa-maize-late', 'qa-weeds-later']) {
+    const supply = async (page: Page, slug: string) => {
       const path = supplyTab(slug)
       await page.goto(path, { waitUntil: 'commit' })
       await expect(chapter(page, 'balance'), path).toBeVisible({ timeout: 20_000 })
       await page.waitForTimeout(300)
-      const tops = await page.evaluate(() => (window as unknown as { tops: Record<string, number[]> }).tops), away = Object.entries(tops).filter(([, seen]) => seen.length > 1)
+      const away = Object.entries((await watch(page)).tops).filter(([, seen]) => seen.length > 1)
       if (away.length) moved[path] = away
     }
+    const waiting = [
+      ...['qa-maize-later', 'qa-fibre-later', 'qa-weeds-later', 'qa-maize-late', 'qa-berries-late', 'qa-fibre-late', 'qa-husks-late', 'qa-weeds-late', 'qa-stalks-late'].map((slug) => (page: Page) => economy(page, slug)),
+      ...['qa-maize-late', 'qa-weeds-later'].map((slug) => (page: Page) => supply(page, slug)),
+    ]
+    // Nearly all the time is the wait for the answers, so every address waits at once.
+    await Promise.all(waiting.map(async (one) => {
+      const page = await context.newPage()
+      await page.setViewportSize({ width, height: 900 })
+      await one(page)
+    }))
     expect(moved).toEqual({})
   })
 }
@@ -119,13 +150,27 @@ test('the charts are read by keyboard, and say which years are not over', async 
   await expect(said('Qa maize output by country, on a map')).toHaveAttribute('aria-valuetext', 'US: Output 410.0 million tonnes')
   // The last two years are an estimate and a projection: each line comes to both dashed.
   await expect(chapter(page, 'balance').locator('path[data-dashed]')).toHaveCount(4)
+  await expect(stocks(page).locator('path[data-dashed]')).toHaveCount(2)
+  await expect(chapter(page, 'balance')).toContainText('Change in stocksIn 2026/27\u221265.8million tonnes')
+})
+
+test('the usual level stands at its own height, and the end of the line is seen on the narrowest phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(supplyTab('qa-maize'))
+  const chart = stocks(page).getByRole('slider'), top = (text: string) => chart.locator('svg text', { hasText: new RegExp(`^${text}$`) }).evaluate((node) => Number(node.getAttribute('y')) - 4)
+  const line = Number(await chart.locator('line[class*="reference"]').getAttribute('y1')), none = await top('0%'), twenty = await top('20%')
+  expect(Math.abs(none + ((twenty - none) * 24.1) / 20 - line)).toBeLessThan(0.5)
+  // A ring on each year that is not over.
+  await expect(chart.locator('circle[data-open]')).toHaveCount(2)
+  await expect(stocks(page).getByRole('listitem').filter({ hasText: /^World$/ })).toHaveCount(1)
 })
 
 test('a year with stocks under zero has no column, stops the line and says why', async ({ page }) => {
   await page.goto(supplyTab('qa-canes'))
-  await expect(stocks(page).locator('svg path[class*="over"]')).toHaveCount(2)
+  // Twenty years, a hole, two years, and two that are not over.
+  await expect(stocks(page).locator('svg path[class*="over"]')).toHaveCount(4)
   await stocks(page).getByText('Table', { exact: true }).click()
-  await expect(stocks(page).getByRole('row', { name: /^2022\/23/ })).toContainText('Under zero')
+  await expect(stocks(page).getByRole('row', { name: /^2022\/23/ })).toContainText(/Under zero.*Under zero/)
   await expect(page.getByRole('slider', { name: 'Qa canes, change in stocks' })).toBeVisible()
   await expect(page.getByText('Last change in these figures read on Dec 27, 2026.')).toBeVisible()
 })

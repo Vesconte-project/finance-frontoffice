@@ -25,15 +25,31 @@ test('stocks are a part of a year’s use, for the world and without the area th
   ])
   assert.deepEqual(columns.map(({ label, values, line }) => [label, values[0], line]), body.world.map((year: Json, at: number) => [year.label, year.stocksOfUse, body.withoutLargest.years[at].stocksOfUse]))
   assert.deepEqual(columns.slice(-3).map(({ open }) => open), [undefined, 'estimate', 'projection'])
-  assert.equal(note, `China holds ${body.largestHolder.share}% of the world’s stocks. Usual is the middle of the 10 years before. Hollow columns are estimates and projections.`)
+  assert.equal(note, `China is projected to hold ${body.largestHolder.share}% of the world’s stocks at the end of 2026/27. Usual is the middle of the 10 years before. Hollow columns and the dashed end of the line are estimates and projections.`)
+})
+
+test('what the largest holder has is said of its year, and as a fact only of a year that is over', () => {
+  const first = (slug: string, state?: string) => stocksOf(has(slug, (body) => { if (state) body.world.at(-1).state = state })).note.split('. ')[0]
+  assert.equal(first('qa-berries'), 'The European Union is projected to hold 36.0% of the world’s stocks at the end of 2026/27')
+  assert.equal(first('qa-maize', 'estimate'), 'China is estimated to hold 59.6% of the world’s stocks at the end of 2026/27')
+  assert.equal(first('qa-fibre'), 'The US held 37.0% of the world’s stocks at the end of 2026/27')
+  for (const slug of ['qa-maize', 'qa-berries', 'qa-fibre', 'qa-canes']) for (const state of ['past', 'estimate', 'projection']) assert.ok(first(slug, state).split(' ').length <= 20, first(slug, state))
+})
+
+test('a note speaks of hollow columns and dashed lines only where some are drawn', () => {
+  const none = (body: Json) => { for (const year of [...body.world, ...(body.withoutLargest?.years ?? [])]) Object.assign(year, { closingStocks: null, stocksChange: null, stocksOfUse: null }) }
+  assert.doesNotMatch(stocksOf(has('qa-maize', none)).note, /[Hh]ollow|dashed/)
+  assert.match(balanceOf(has('qa-maize', none)).note, /^Dashed lines are estimates and projections\. The change/)
+  assert.match(balanceOf(has('qa-maize')).note, /^Dashed lines and hollow columns are estimates and projections\. The change/)
+  assert.match(balanceOf(has('qa-fibre')).note, /^The change is/)
+  assert.match(stocksOf(has('qa-tubers')).note, /Hollow columns are estimates and projections\.$/)
 })
 
 test('the largest holder is whoever the answer names, and a world without one large holder has one line', () => {
   assert.equal(stocksOf(has('qa-berries')).stats[1].label, 'World without the European Union')
-  assert.match(stocksOf(has('qa-berries')).note, /^The European Union holds 36\.0% of/)
-  assert.match(stocksOf(has('qa-fibre')).note, /^The US held 37\.0% of the world’s stocks\. Usual is the middle of the 10 years before\.$/)
+  assert.match(stocksOf(has('qa-fibre')).note, /^The US held [^.]+\.0% of the world’s stocks at the end of 2026\/27\. Usual is the middle of the 10 years before\.$/)
   const alone = stocksOf(has('qa-tubers'))
-  assert.deepEqual([alone.stats.length, alone.columns.some((column) => 'line' in column), /holds|held/.test(alone.note)], [1, false, false])
+  assert.deepEqual([alone.stats.length, alone.columns.some((column) => 'line' in column), /hold|held/.test(alone.note)], [1, false, false])
 })
 
 test('a year without stocks is missing with its reason, never a zero', () => {
@@ -47,7 +63,9 @@ test('a year without stocks is missing with its reason, never a zero', () => {
 test('stocks under zero have no part of use and say why, and their change keeps its size and its sign', () => {
   const body = sent('qa-canes'), supply = has('qa-canes'), { columns } = stocksOf(supply), { changes } = balanceOf(supply), at = body.world.findIndex((year: Json) => year.closingStocks < 0)
   assert.ok(at > 0 && body.countries.members[0].closingStocks.value < 0)
-  assert.deepEqual([columns[at].values, columns[at].missing], [[null], 'Under zero'])
+  assert.deepEqual([columns[at].values, columns[at].missing, columns[at].line, columns[at].lineMissing], [[null], 'Under zero', null, 'Under zero'])
+  assert.equal(columns[at - 1].lineMissing, undefined)
+  assert.equal(stocksOf(has('qa-canes', (one) => { one.withoutLargest.years[at].closingStocks = null })).columns[at].lineMissing, 'Not known')
   assert.deepEqual([changes[at].values[0], changes[at + 1].values[0]], [body.world[at].stocksChange, body.world[at + 1].stocksChange])
   assert.ok(changes[at].values[0]! < 0 && changes[at + 1].values[0]! > 0)
   assert.deepEqual(stocksOf(has('qa-canes', (one) => { const year = one.world.at(-1); year.closingStocks = -1; year.stocksOfUse = null })).stats[0], { key: 'world', label: 'World', value: null, missing: 'Under zero', usual: supply.usual })
@@ -97,6 +115,7 @@ test('nothing is left over where every area is in the list', () => {
 test('an area without a place on the map is named, and one with a page stands where its page puts it', () => {
   const { places, note } = placesOf(has('qa-tubers').countries!.producers)
   assert.deepEqual([places.map(({ key }) => key), note], [['NG', 'GH'], 'Not on the map: Kosovo.'])
+  assert.deepEqual(areaPlace('GR'), { longitude: COUNTRY_PLACES.greece.longitude, latitude: COUNTRY_PLACES.greece.latitude })
   assert.deepEqual(areaPlace('BR'), { longitude: COUNTRY_PLACES.brazil.longitude, latitude: COUNTRY_PLACES.brazil.latitude })
   assert.deepEqual([areaPlace('XK'), areaPlace('constructor')], [null, null])
   assert.equal(placesOf(has('qa-maize').countries!.producers).note, null)

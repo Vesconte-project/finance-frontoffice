@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, runsOf, scaleOf, stepRuns, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
+import { crossesBox, curveStretches, domainOf, everyNth, keepClear, namesBeside, namesUnder, nearestOf, nearestPlace, niceTicks, pathOf, scaleOf, stepRuns, stackLane, stepInGrid, valuesBeside, strengthOf } from '../lib/instruments/charts-time-geometry'
 
 const box = (left: number, top: number, key = '') => ({ key, left, top, right: left + 10, bottom: top + 10 })
 
@@ -68,12 +68,6 @@ test('a line comes to an estimate dashed, and only a stretch without a value is 
   assert.deepEqual(across([a, b, c, d]), [[false, false, [0, 1]], [true, false, [1, 2]], [false, false, [2]], [true, false, [2, 3]], [false, false, [3]]])
   assert.deepEqual(across([a, null, c]), [[false, false, [0]], [true, true, [0, 2]], [false, false, [2]]])
   assert.deepEqual(across([c]), [[false, false, [2]]])
-})
-
-test('a line over columns stops where there is no value', () => {
-  const [a, b, c] = [{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 3, y: 3 }]
-  assert.deepEqual(runsOf([null, a, b, null, c, null]), [[a, b], [c]])
-  assert.deepEqual(runsOf([null, null]), [])
 })
 
 test('a stepped path holds its value until the next date', () => {

@@ -53,6 +53,8 @@ export type ColumnItem = {
   total?: number
   /** The value here of a line that runs over the columns. */
   line?: number | null
+  /** Why the line has none here, 1–3 words. */
+  lineMissing?: string
   /** Still running, or an estimate: drawn hollow, with its word in the reading. */
   open?: string
   /** A second value on the same scale, drawn as a line across the column. */
