@@ -11,7 +11,9 @@ import type { InstrumentUnit, RankedRow } from './view'
 
 export type YearState = 'past' | 'estimate' | 'projection'
 export type SupplyYear = { /** As it is written, `2026/27`: never a date, and never on an axis of dates. */ label: string; state: YearState }
-export type WorldYear = SupplyYear & { output: number | null; use: number | null; stocksChange: number | null; stocksOfUse: number | null; /** Why there is no part of use: stocks said to be under zero have none. */ noStocks: 'Under zero' | 'Not known' }
+export type WorldYear = SupplyYear & { output: number | null; use: number | null; stocksChange: number | null } & StocksOfUse
+/** Stocks as a part of a year's use, and why there is none: stocks said to be under zero have none. */
+export type StocksOfUse = { stocksOfUse: number | null; noStocks: 'Under zero' | 'Not known' }
 /** The median of the years before the newest, and of how many. */
 export type Usual = { stocksOfUse: number; years: number }
 export type Area = { key: string; name: string; /** As a sentence has it: "the US". */ said: string; href?: string; place: { longitude: number; latitude: number } | null }
@@ -25,7 +27,7 @@ export type Supply = {
   world: readonly WorldYear[]
   usual: Usual | null
   /** The world without the area that holds the most, where that is a large part of all. */
-  without: { area: Area; share: number; /** By label. */ stocksOfUse: Readonly<Record<string, number | null>>; usual: Usual | null } | null
+  without: { area: Area; share: number; /** By label. */ years: Readonly<Record<string, StocksOfUse>>; usual: Usual | null } | null
   /** In the newest year of the world. Null where it has no figure of a country. */
   countries: { producers: Ranked; netExports: Ranked } | null
   credit: { words: string; links: readonly { label: string; href: string }[]; changedOn: string | null }
@@ -58,21 +60,30 @@ export function eachIs({ unit: { one, kilograms } }: Supply): string | null {
   return `Each is a ${one}${kilograms === null || /\bkg\b/.test(one) ? '' : `, ${formatInstrumentValue(kilograms, { kind: 'index', decimals: 1 })} kg`}.`
 }
 
+/** What is drawn hollow or dashed, said where some of it is drawn. */
+const notOver = (drawn: readonly (string | false)[]): string[] => {
+  const some = drawn.filter((one) => one !== false)
+  return some.length ? [`${upper(some.join(' and '))} are estimates and projections.`] : []
+}
+
 /* ---------- Stocks at year end ---------- */
+
+const HOLDS = { past: 'held', estimate: 'is estimated to hold', projection: 'is projected to hold' } as const
 
 export const withoutName = ({ without }: Supply) => (without ? `World without ${without.area.said}` : null)
 export function stocksOf(supply: Supply): { stats: { key: string; label: string; value: number | null; missing: string; usual: Usual | null }[]; columns: ColumnItem[]; note: string } {
-  const { world, usual, without } = supply, now = newest(supply), other = withoutName(supply), years = usual?.years ?? without?.usual?.years
+  const { world, usual, without } = supply, now = newest(supply), other = withoutName(supply), years = usual?.years ?? without?.usual?.years, open = world.filter(({ state }) => state !== 'past')
+  const otherIn = (year: SupplyYear): StocksOfUse => without?.years[year.label] ?? { stocksOfUse: null, noStocks: 'Not known' }
   return {
-    stats: [{ key: 'world', label: 'World', value: now.stocksOfUse, missing: now.noStocks, usual }, ...(without ? [{ key: 'without', label: other!, value: without.stocksOfUse[now.label] ?? null, missing: 'Not known', usual: without.usual }] : [])],
+    stats: [{ key: 'world', label: 'World', value: now.stocksOfUse, missing: now.noStocks, usual }, ...(without ? [{ key: 'without', label: other!, value: otherIn(now).stocksOfUse, missing: otherIn(now).noStocks, usual: without.usual }] : [])],
     columns: world.map((year) => ({
       key: year.label, label: year.label, values: [year.stocksOfUse], ...(year.stocksOfUse === null ? { missing: year.noStocks } : {}),
-      ...(year.state === 'past' ? {} : { open: year.state }), ...(without ? { line: without.stocksOfUse[year.label] ?? null } : {}),
+      ...(year.state === 'past' ? {} : { open: year.state }), ...(without ? { line: otherIn(year).stocksOfUse, ...(otherIn(year).stocksOfUse === null ? { lineMissing: otherIn(year).noStocks } : {}) } : {}),
     })),
     note: [
-      ...(without ? [`${upper(without.area.said)} ${now.state === 'past' ? 'held' : 'holds'} ${formatInstrumentValue(without.share, PERCENT)} of the world’s stocks.`] : []),
+      ...(without ? [`${upper(without.area.said)} ${HOLDS[now.state]} ${formatInstrumentValue(without.share, PERCENT)} of the world’s stocks at the end of ${now.label}.`] : []),
       ...(years ? [`Usual is the middle of the ${years} years before.`] : []),
-      ...(world.some(({ state }) => state !== 'past') ? ['Hollow columns are estimates and projections.'] : []),
+      ...notOver([open.some(({ stocksOfUse }) => stocksOfUse !== null) && 'hollow columns', without !== null && open.some((year) => otherIn(year).stocksOfUse !== null) && 'the dashed end of the line']),
     ].join(' '),
   }
 }
@@ -102,12 +113,16 @@ export function tradeRows({ areas, rest }: Ranked): RankedRow[] {
 
 /* ---------- Supply and use ---------- */
 
-export function balanceOf(supply: Supply): { terms: CurveTerm[]; lines: UndatedLine[]; changes: ColumnItem[] } {
-  const { world } = supply, line = (key: 'output' | 'use', label: string): UndatedLine => ({ key, label, values: Object.fromEntries(world.map((year) => [year.label, year[key]])) })
+export function balanceOf(supply: Supply): { terms: CurveTerm[]; lines: UndatedLine[]; changes: ColumnItem[]; note: string } {
+  const { world } = supply, open = world.filter(({ state }) => state !== 'past'), line = (key: 'output' | 'use', label: string): UndatedLine => ({ key, label, values: Object.fromEntries(world.map((year) => [year.label, year[key]])) })
   return {
     // Years stand one step apart, by their place in the list and never as dates.
     terms: world.map((year, at) => ({ key: year.label, label: year.label, name: yearWords(year), at, ...(year.state === 'past' ? {} : { open: true }) })),
     lines: [line('output', 'Produced'), line('use', 'Used')],
     changes: world.map((year) => ({ key: year.label, label: year.label, values: [year.stocksChange], ...(year.stocksChange === null ? { missing: 'Not known' } : {}), ...(year.state === 'past' ? {} : { open: year.state }) })),
+    note: [
+      ...notOver([open.some(({ output, use }) => output !== null || use !== null) && 'dashed lines', open.some(({ stocksChange }) => stocksChange !== null) && 'hollow columns']),
+      'The change is stocks at the end less stocks at the start. It can differ from produced less used.',
+    ].join(' '),
   }
 }

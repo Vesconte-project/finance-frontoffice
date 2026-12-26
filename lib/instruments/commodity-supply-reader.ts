@@ -1,6 +1,6 @@
 import 'server-only'
 import { areaPlace } from './area-places'
-import { PRODUCERS, TRADERS, type Amount, type Area, type Ranked, type Supply, type SupplyYear, type Usual, type WorldYear } from './commodity-supply'
+import { PRODUCERS, TRADERS, type Amount, type Area, type Ranked, type StocksOfUse, type Supply, type SupplyYear, type Usual, type WorldYear } from './commodity-supply'
 import { count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, words, type Raw, type Read } from './contract'
 import { countryNamed } from './dependence-reader'
 import { instrumentHref } from './href'
@@ -25,12 +25,14 @@ const usualOf: Read<Usual | null> = orNull((value, where) => {
 })
 const amountOf: Read<Amount> = (value, where) => { const raw = object(value, where); return { value: amount(raw.value, `${where}.value`), share: amount(raw.share, `${where}.share`) } }
 
+const stocksIn = (year: Raw, where: string): StocksOfUse => ({ stocksOfUse: amount(year.stocksOfUse, `${where}.stocksOfUse`), noStocks: (amount(year.closingStocks, `${where}.closingStocks`) ?? 0) < 0 ? 'Under zero' : 'Not known' })
+
 function withoutOf(raw: Raw, world: readonly WorldYear[]): Supply['without'] {
   const without = orNull(object)(raw.withoutLargest, 'withoutLargest')
   if (!without) return null
   const holder = object(raw.largestHolder, 'largestHolder')
-  const years = each((item, at) => { const year = object(item, at), { label } = yearOf(year, at); return world.some((one) => one.label === label) ? [label, amount(year.stocksOfUse, `${at}.stocksOfUse`)] as const : refuse(`${at}.label`) })(without.years, 'withoutLargest.years')
-  return { area: areaOf(holder.area, holder.country, 'largestHolder'), share: number(holder.share, 'largestHolder.share'), stocksOfUse: Object.fromEntries(years), usual: usualOf(without.usual, 'withoutLargest.usual') }
+  const years = each((item, at) => { const year = object(item, at), { label } = yearOf(year, at); return world.some((one) => one.label === label) ? [label, stocksIn(year, at)] as const : refuse(`${at}.label`) })(without.years, 'withoutLargest.years')
+  return { area: areaOf(holder.area, holder.country, 'largestHolder'), share: number(holder.share, 'largestHolder.share'), years: Object.fromEntries(years), usual: usualOf(without.usual, 'withoutLargest.usual') }
 }
 
 function countriesOf(value: unknown, now: SupplyYear): Supply['countries'] {
@@ -60,8 +62,8 @@ export function readSupply(payload: unknown, id: string): Supply | null {
   const { raw } = headOf(payload, id, 'commodity'), missing = orNull(oneOf('no_supply', 'not_collected'))(raw.missing, 'missing')
   if (missing) return null
   const world = each((item, at): WorldYear => {
-    const year = object(item, at), read = (key: 'output' | 'use' | 'stocksChange' | 'stocksOfUse') => amount(year[key], `${at}.${key}`)
-    return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), stocksOfUse: read('stocksOfUse'), noStocks: (amount(year.closingStocks, `${at}.closingStocks`) ?? 0) < 0 ? 'Under zero' : 'Not known' }
+    const year = object(item, at), read = (key: 'output' | 'use' | 'stocksChange') => amount(year[key], `${at}.${key}`)
+    return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), ...stocksIn(year, at) }
   })(raw.world, 'world')
   if (!world.length || new Set(world.map(({ label }) => label)).size !== world.length) refuse('world')
   const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), named = sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes('world')) ?? refuse('sources')

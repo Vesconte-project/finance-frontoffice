@@ -63,16 +63,16 @@ export function ProducersBlock({ name, supply }: At) {
 
 /** Two plain lines. What is between them is no surplus and no shortage, so the change in stocks is a figure of its own. */
 export function BalanceBlock({ name, supply }: At) {
-  const { terms, lines, changes } = balanceOf(supply), unit = amountUnit(supply), now = newest(supply), open = supply.world.some(({ state }) => state !== 'past')
+  const { terms, lines, changes, note } = balanceOf(supply), unit = amountUnit(supply), now = newest(supply)
   const write = (value: number | null) => (value === null ? null : formatInstrumentValue(value, unit))
   return (
-    <InstrumentPanel meta={metaOf(supply)} note={`${open ? 'Dashed lines and hollow columns are estimates and projections. ' : ''}The change is stocks at the end less stocks at the start. It can differ from produced less used.`}>
+    <InstrumentPanel meta={metaOf(supply)} note={note}>
       <div className={styles.stack}>
         <Readings items={[{ key: 'output', label: 'Produced', value: write(now.output) }, { key: 'use', label: 'Used', value: write(now.use) }]} />
         <CurveChart ariaLabel={`${name} produced and used by the world`} axisLabel={yearName(supply)} unit={unit} terms={terms} lines={lines} missing="Not known" />
         <section className={styles.apart} aria-label="Change in stocks">
           <h3>Change in stocks</h3>
-          <Readings items={[{ key: 'change', label: `In ${now.label}`, value: now.stocksChange === null ? null : formatSignedInstrumentValue(now.stocksChange, unit) }]} />
+          <Readings items={[{ key: 'change', label: `In ${now.label}`, value: now.stocksChange === null ? null : formatSignedInstrumentValue(now.stocksChange, unit), ...(now.stocksChange === null ? {} : { beside: supply.unit.name }) }]} />
           {changes.some(({ values }) => values[0] !== null) ? <Columns ariaLabel={`${name}, change in stocks`} itemName={yearName(supply)} unit={unit} series={['Change in stocks']} items={changes} signed history written="never" height="10rem" /> : null}
         </section>
       </div>

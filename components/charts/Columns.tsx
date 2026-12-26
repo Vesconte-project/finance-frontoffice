@@ -8,7 +8,7 @@ import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { ChartLegend, Reading, stepKey, useDismiss, type LegendItem, type MarkLook, type ReadingRow } from '@/components/charts/chartKit'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ColumnItem, ColumnSeries } from '@/lib/instruments/charts-rows'
-import { domainOf, everyNth, niceTicks, pathOf, runsOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
+import { curveStretches, domainOf, everyNth, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { formatAxisValue, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import { orderedShades, partShades, splitSpans } from '@/lib/instruments/parts'
 import type { InstrumentUnit } from '@/lib/instruments/view'
@@ -35,7 +35,7 @@ const dayOf = (name: string) => name.split(' to ').at(-1)!
  * One or two parts take the chapter's colour; three or more take the shades of `PartShades`.
  * Parts with an order of their own, such as grades, are `ordered`: one colour, light to strong.
  * The mark of a total is drawn only where the stack's own top does not show it. A period still
- * running, or an estimate, is hollow. Values are written over the columns while each has room
+ * running, or an estimate, is hollow, and the line comes to it dashed, with a ring on it. Values are written over the columns while each has room
  * for its own; past that they wait for hover, tap or the arrow keys. `written="totals"` writes
  * a stack's whole over it.
  *
@@ -112,13 +112,13 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
     ...item.values.flatMap((value, part) => (value === null && !item.missing ? [] : [{ key: String(part), label: names[part], ...markOf(part), value: value === null ? item.missing! : write(value) }])),
     ...(totalLabel && item.total !== undefined ? [{ key: 'total', label: totalLabel, look: totalled ? 'inkRing' as const : undefined, value: write(item.total) }] : []),
     ...(item.tick === undefined || !tickLabel ? [] : [{ key: 'tick', label: tickLabel, look: 'ink' as const, value: write(item.tick) }]),
-    ...(lineLabel && typeof item.line === 'number' ? [{ key: 'line', label: lineLabel, look: 'ink' as const, value: write(item.line) }] : []),
+    ...(lineLabel && (typeof item.line === 'number' || item.lineMissing) ? [{ key: 'line', label: lineLabel, look: 'ink' as const, value: typeof item.line === 'number' ? write(item.line) : item.lineMissing! }] : []),
     ...(written === 'totals' && series.length > 1 ? [{ key: 'together', label: 'Together', value: write(item.values.reduce<number>((sum, value) => sum + (value ?? 0), 0)) }] : []),
   ]
   const last = all.length - 1
   const spoken = (at: number) => (all[at] ? `${titleOf(all[at])}: ${rowsOf(all[at]).map((row) => `${row.label} ${row.value}`).join(', ')}${all[at].event ? `, ${all[at].event}` : ''}` : '')
   const legend: LegendItem[] = [
-    ...(series.length > 1 || tickLabel || reference ? names.map((label, part) => ({ key: label, label, ...(series.length > 1 || coloured ? markOf(part) : { look: LOOKS[0] }) })) : []),
+    ...(series.length > 1 || tickLabel || lineLabel || reference ? names.map((label, part) => ({ key: label, label, ...(series.length > 1 || coloured ? markOf(part) : { look: LOOKS[0] }) })) : []),
     ...(totalLabel && totalled ? [{ key: 'total', label: totalLabel, look: 'inkRing' as const }] : []),
     ...(tickLabel ? [{ key: 'tick', label: tickLabel, look: 'ink' as const }] : []),
     ...(lineLabel ? [{ key: 'line', label: lineLabel, look: 'ink' as const }] : []),
@@ -186,7 +186,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
             }
             const lit = index === null || index < from ? null : index - from
             // The line stops at a period without its value.
-            const over = runsOf(items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line) } : null)))
+            const over = items.map((item, order) => (typeof item.line === 'number' ? { x: middle(order), y: y(item.line), open: Boolean(item.open) } : null))
+            const stretches = curveStretches(over).filter(({ points, across }) => points.length > 1 && !across)
             const each = bar / series.length
             const brief = (value: number) => (signed ? write(value) : formatAxisValue(value, unit))
             const writesEach = grouped && written === 'each' && items.every((item) => item.values.every((value) => value === null || brief(value).length * 7.2 <= each - 2))
@@ -219,7 +220,9 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
                   })}
                   <line x1={box.left} x2={box.right} y1={y(0)} y2={y(0)} className={styles.zero} />
                   {totalled ? items.map((item, order) => (item.total === undefined ? null : <circle key={item.key} cx={middle(order)} cy={y(item.total)} r={bar > 16 ? 4.5 : 3} className={styles.total} />)) : null}
-                  {over.map((run) => (run.length > 1 ? <g key={run[0].x}><path d={pathOf(run)} className={styles.halo} /><path d={pathOf(run)} className={styles.over} /></g> : <circle key={run[0].x} cx={run[0].x} cy={run[0].y} r="2.5" className={styles.alone} />))}
+                  {stretches.map(({ points }) => <path key={points[0].x} d={pathOf(points)} className={styles.halo} />)}
+                  {stretches.map(({ points, dashed }) => <path key={points[0].x} d={pathOf(points)} className={styles.over} data-dashed={dashed ? 'true' : undefined} />)}
+                  {over.map((point, order) => (point && (point.open || (!over[order - 1] && !over[order + 1])) ? <circle key={point.x} cx={point.x} cy={point.y} r="3" className={styles.alone} data-open={point.open ? 'true' : undefined} /> : null))}
                   {reference ? <line x1={box.left} x2={box.right} y1={y(reference.value)} y2={y(reference.value)} className={styles.reference} /> : null}
                   {writes ? items.map((item, order) => (item.values.every((value) => value === null) ? null : <text key={item.key} x={middle(order)} y={valueAt(order)} textAnchor="middle" className={styles.value}>{write(stacks[from + order].high + stacks[from + order].low)}</text>)) : null}
                   {writesEach ? items.flatMap((item, order) => item.values.map((value, part) => (value === null ? null : (
@@ -263,7 +266,8 @@ export default function Columns({ items: all, series, unit, ariaLabel, layout = 
           cells: [
             titleOf(item),
             ...item.values.map((value, part) => (value === null ? <MissingValue key={part} variant="label" reason={item.missing ?? 'Not known'} /> : write(value))),
-            ...([[totalLabel, item.total], [tickLabel, item.tick], [lineLabel, item.line]] as const).flatMap(([label, value]) => (label ? [typeof value === 'number' ? write(value) : ''] : [])),
+            ...([[totalLabel, item.total], [tickLabel, item.tick]] as const).flatMap(([label, value]) => (label ? [typeof value === 'number' ? write(value) : ''] : [])),
+            ...(lineLabel ? [typeof item.line === 'number' ? write(item.line) : item.lineMissing ? <MissingValue key="line" variant="label" reason={item.lineMissing} /> : ''] : []),
             ...(eventLabel ? [item.event ?? ''] : []),
           ],
         }))}
