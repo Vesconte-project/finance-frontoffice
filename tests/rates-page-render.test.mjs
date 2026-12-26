@@ -493,3 +493,12 @@ test('over the limit, which the first block says, the events draw nothing and ke
   assert.doesNotMatch((await curve('qa-land', 'overview', '', { study: LIMIT, events: LIMIT })).html, /EventList\.room/)
   assert.match((await curve('qa-land', 'overview', '', { events: LIMIT })).html, /EventList\.room"[^]*?in about 4 minutes/)
 })
+
+test('a stretch nobody published that is open as the range starts leaves the line of the first chapter off until it ends', () => {
+  const Hero = load('components/instruments/InstrumentHero.tsx').default, point = (date, value) => ({ date, value })
+  const view = { unit: { kind: 'percent', decimals: 2 }, measures: [], ranges: [{ key: '10Y', from: '2016-12-24', changes: [] }], series: [{ key: 'rate', label: 'Rate', draw: 'steps', points: [point('2008-01-01', 1), point('2015-12-23', 1), point('2018-12-24', 2), point('2026-12-24', 2)] }] }
+  const starts = (gaps) => { const html = renderToStaticMarkup(React.createElement(Hero, { id: 'study', label: 'Rate', view: { ...view, gaps }, level: true })); return Number(/<path d="M([\d.]+)[^"]*" class="InstrumentHero\.line"/.exec(html)[1]) }
+  // The line begins with the range, or where its next known figure does: a fifth of the way.
+  assert.ok(starts([]) < 10)
+  assert.ok(starts([{ from: '2015-12-24', to: '2018-12-23', reason: 'Not published' }]) > 100)
+})
