@@ -389,10 +389,14 @@ test('Try again brings the figures and leaves the reader at the block', async ({
   await page.route('**/api/companies/figures', (route) => (down ? route.fulfill({ status: 502, json: {} }) : route.fulfill({ json: ANSWER })))
   await open(page, FULL.symbol, { viewport: PHONE })
   const again = block(page).getByRole('button', { name: 'Try again' })
-  await again.focus()
+  // The button is on the screen and the title already above it: the figures still come from the title down.
+  const top = () => block(page).evaluate((element) => Math.round(element.getBoundingClientRect().top))
+  await again.evaluate((element) => { element.focus({ preventScroll: true }); window.scrollBy({ top: element.closest('[data-company-figures]')!.getBoundingClientRect().top + 40, behavior: 'instant' }) })
+  expect(await top()).toBe(-40)
   down = false
-  await again.press('Enter')
+  await page.keyboard.press('Enter')
   await ready(page)
+  expect(await top()).toBe(-40)
   await expect(page.getByRole('heading', { name: 'Figures', exact: true })).toBeFocused()
 })
 

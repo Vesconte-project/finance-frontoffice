@@ -21,11 +21,7 @@ export default class HoldPage extends Component<Props> {
   componentDidUpdate(_before: Props, _state: unknown, ended: number | null) {
     const now = this.props.part.current?.getBoundingClientRect().bottom
     if (ended === null || now === undefined || Math.abs(now - ended) < 1) return
-    // A browser that holds the page by itself would move it a second time.
-    const root = document.documentElement, own = root.style.overflowAnchor
-    root.style.overflowAnchor = 'none'
     this.props.scrollTo(window.scrollY + now - ended, { smooth: false })
-    requestAnimationFrame(() => requestAnimationFrame(() => { root.style.overflowAnchor = own }))
   }
 
   render() {
