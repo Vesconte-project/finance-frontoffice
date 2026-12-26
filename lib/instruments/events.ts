@@ -96,6 +96,13 @@ const startOf = ({ of }: Pick<InstrumentEvents, 'of'>, wanted: EventKind) => of.
 /** Which of the days that are shown can still move. */
 export const looseOf = (shown: readonly EventRow[]): string[] => [...new Set(shown.flatMap(({ loose }) => loose ?? []))]
 
+/** Whether it is known that no rate that is followed was decided on a day without a row. Every bank has its meetings from before it on, and no change after it is without one: such a change says when it came into force, and can have been decided on that day. */
+export const decisionsKnown = ({ rows, of }: Pick<InstrumentEvents, 'rows' | 'of'>, day: InstrumentDate) => of.every(({ kind, name }) => {
+  if (kind !== 'rate_change' || !name) return true
+  const next = rows.find((row) => row.date > day && (row.name === `${name} meeting` || (row.since && row.name === name)))
+  return of.some((one) => one.kind === 'meeting' && one.name === name && !one.missing && one.from !== null && one.from <= day) && !next?.since
+})
+
 /** What a reader has to know of the rows that are shown: how they are dated, and what is not among them. `own` on the page of the bank or the indicator itself, and for a list that does not promise every kind. */
 export function notesOf(events: InstrumentEvents, shown: readonly EventRow[], { own = false }: { own?: boolean } = {}): string[] {
   const { of, meetings, more, on } = events

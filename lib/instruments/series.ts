@@ -126,6 +126,14 @@ export function valueAt(points: readonly TimedPoint[], time: number): TimedPoint
   return point && time - point.time <= 100 * DAY_MS ? point : null
 }
 
+/** Where the drawn line passes on a day, as `on` writes its values: its own point, or the stretch between the two beside it. Null before it, after it and where it is broken: no day is given the value of another. */
+export function heightAt(runs: readonly (readonly TimedPoint[])[], time: number, on: (value: number) => number = (value) => value): number | null {
+  const run = runs.find((points) => points[0].time <= time && points[points.length - 1].time >= time)
+  if (!run) return null
+  const next = run.findIndex((point) => point.time >= time), after = run[next], before = run[next - 1]
+  return after.time === time ? on(after.value) : on(before.value) + ((time - before.time) / (after.time - before.time)) * (on(after.value) - on(before.value))
+}
+
 /** What a line says on a date. A figure in force (`steps`) holds until the next one, however long that is, but never past a gap; after its last day it is as old as any other. */
 export function readAt(points: readonly TimedPoint[], time: number, steps: boolean, gaps: readonly SeriesGap[] = []): TimedPoint | null {
   if (!steps || points.length === 0 || time > points[points.length - 1].time) return valueAt(points, time)

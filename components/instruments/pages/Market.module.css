@@ -96,22 +96,12 @@
  */
 .mixesRoom,
 .quartersRoom,
-.fallsRoom,
-.periodsRoom,
 .currenciesRoom {
   --mixes-room: 76.5rem;
   --quarters-room: 33rem;
-  --falls-room: 55.2rem;
-  --periods-room: 29.1rem;
   --currencies-room: 31rem;
   display: grid;
   min-width: 0;
-}
-
-@media (min-width: 375px) {
-  .periodsRoom {
-    --periods-room: 28.05rem;
-  }
 }
 
 @media (min-width: 768px) {
@@ -138,14 +128,6 @@
 @container research-chapter (width >= 40rem) {
   .mixesRoom {
     --mixes-room: 42.5rem;
-  }
-
-  .fallsRoom {
-    --falls-room: min(36.9rem + 9.1vw, 44.95rem);
-  }
-
-  .periodsRoom {
-    --periods-room: 22.8125rem;
   }
 
   .quartersRoom {

@@ -1,6 +1,7 @@
 import 'server-only'
 import type { StudyMeasure } from './study'
 import type { InstrumentDate, InstrumentUnit, SeriesGap, SeriesPoint } from './view'
+import { ready, type Answer } from './answer'
 import { formatInstrumentDate, listed } from './format'
 import type { InstrumentKind } from './kinds'
 
@@ -21,12 +22,12 @@ export type Raw = Readonly<Record<string, unknown>>
 export type Read<T> = (value: unknown, where: string) => T
 
 export const refuse = (where: string): never => { throw new AnswerError(where) }
-/** A part that an answer can do without: when it is not what the contract says its own block waits, and the rest is read. */
-export function apart<T>(kind: string, read: () => T): T | null {
-  try { return read() } catch (error) {
+/** A part that an answer can do without: when it is not what the contract says its own block did not load, and the rest is read. */
+export function apart<T>(kind: string, read: () => T): Answer<T> {
+  try { return ready(read()) } catch (error) {
     if (!(error instanceof AnswerError)) throw error
     console.error(`[${kind}]`, error.message)
-    return null
+    return { state: 'failed' }
   }
 }
 const DAY = /^\d{4}-\d{2}-\d{2}$/

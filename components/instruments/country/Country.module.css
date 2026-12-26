@@ -123,6 +123,18 @@ a.changeItem:focus-visible {
   font-weight: 500;
 }
 
+/* As the marks on the line. */
+.days h3 svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 0.375rem;
+  fill: var(--up);
+}
+
+.days h3 svg[data-tone='down'] {
+  fill: var(--down);
+}
+
 .dayList {
   display: grid;
   margin: 0;

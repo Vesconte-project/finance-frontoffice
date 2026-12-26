@@ -288,13 +288,28 @@ for (const width of [1440, 1024, 900, 768, 360]) test(`the band is as high from 
   expect(seen, JSON.stringify(seen)).toHaveLength(1)
 })
 
+test('a market since 1928 has each of its days on the line, and one with holes is broken there', async ({ page }) => {
+  await page.goto('/countries/qa-century/calendar')
+  const days = chapter(page, 'days'), marks = days.locator('g[data-tone]')
+  await expect(marks).toHaveCount(20)
+  const crash = days.getByRole('listitem').filter({ hasText: 'Oct 16 – 19, 1987' })
+  await crash.hover()
+  const [mark, plot] = [await days.locator('g[data-on]').boundingBox(), await days.locator('svg').first().boundingBox()]
+  expect(mark!.y - plot!.y, 'high over the level of 1928').toBeLessThan(plot!.height * 0.7)
+  await page.goto('/countries/qa-harbor/calendar')
+  await expect(days.getByText(/Changes over gaps in prices are left out: Dec 18, 2014 – May 13, 2015 and/)).toBeVisible()
+  await expect(days.locator('path[class*="line"]')).toHaveCount(3)
+  await page.goto('/countries/qa-bent/calendar')
+  await expect(days.getByText(/didn.t load/)).toBeVisible()
+})
+
 test('the calendar has the best and worst days of the market, and each lights its place on the line', async ({ page }) => {
   await page.goto('/countries/qa-north/calendar')
   const days = chapter(page, 'days')
   await expect(days.getByText('Closes since Jan 2, 1990, without dividends, in euros')).toBeVisible()
   await expect(days.getByText('Largest falls', { exact: true })).toBeVisible()
   await expect(days.getByRole('listitem').filter({ hasText: 'Mar 1 – 4, 1996' })).toContainText('+2.5%')
-  await expect(days.getByRole('listitem').first()).toContainText('Qa Reserve rate to 0.125%')
+  await expect(days.getByRole('listitem').first()).toContainText('Qa Reserve rate to 0.125% in force')
   await days.getByRole('listitem').first().hover()
   await expect(days.locator('g[data-on]')).toHaveCount(1)
   await page.goto('/countries/hungary/calendar')

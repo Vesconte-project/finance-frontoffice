@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentValue, formatSignedInstrumentValue } from '../lib/instruments/format'
-import { gapAt, gapsOf, runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
+import { gapAt, gapsOf, heightAt, runsOf, stopsOf, thin, timed, timeOf } from '../lib/instruments/series'
 
 test('a gap breaks the line and stays a place to stop on', () => {
   const points = timed(['2025-08', '2025-09', '2025-11'].map((date, value) => ({ date, value })), 0)
@@ -82,4 +82,15 @@ test('a change is coloured by what is written: one written as zero has no direct
   // A place that writes one decimal colours by that one.
   assert.equal(changeTone(formatSignedInstrumentValue(-0.04, { kind: 'percent' }), 'price'), undefined)
   assert.equal(changeTone('+3.0%', 'neutral'), undefined)
+})
+
+test('a day stands on the line that is drawn: at its own point, between its neighbours, and nowhere else', () => {
+  const points = timed([{ date: '1987-05-04', value: 100 }, { date: '1987-10-16', value: 200 }, { date: '1988-02-01', value: 50 }, { date: '1988-06-01', value: 60 }], 0)
+  const runs = runsOf(points, [{ from: '1988-02-02', to: '1988-05-31', reason: 'None' }]), at = (date: string, on?: (value: number) => number) => heightAt(runs, timeOf(date), on)
+  assert.deepEqual([at('1987-05-04'), at('1987-10-16'), at('1988-02-01'), at('1988-06-01')], [100, 200, 50, 60])
+  // 108 days between the two, a quarter of them gone.
+  assert.equal(at('1987-11-12'), 200 - 150 / 4)
+  assert.ok(Math.abs(at('1987-11-12', Math.log)! - (Math.log(200) + Math.log(50 / 200) / 4)) < 1e-12, 'on the scale of the line')
+  assert.deepEqual([at('1987-05-03'), at('1988-04-01'), at('1988-06-02')], [null, null, null])
+  assert.equal(heightAt([], 0), null)
 })

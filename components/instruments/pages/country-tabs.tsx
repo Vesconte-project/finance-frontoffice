@@ -1,11 +1,11 @@
 'use client'
 
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import Link from 'next/link'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Answered from '@/components/instruments/Answered'
 import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
-import list from '@/components/instruments/EventList.module.css'
+import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
@@ -87,15 +87,14 @@ export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promis
   )
 }
 
-/** The market's best and worst days, each with what is known to have come out on it. One that comes late finds its room kept. */
-export function DaysBlock({ days, here, waiting, ...at }: At & { days: Promise<MarketDaysAnswer>; /** The same, when it was here as the page was laid out. */ here: MarketDaysAnswer | null; waiting: ReactNode }) {
+/** The market's best and worst days, each with what is known to have come out on it. The last block of its tab: one that comes late pushes nothing that is being read. */
+export function DaysBlock({ days, waiting, ...at }: At & { days: Promise<MarketDaysAnswer>; waiting: ReactNode }) {
   const title = 'Largest daily moves'
-  const inRoom = (inside: ReactNode) => <div className={list.room} style={{ '--room': 'min(40.5rem + 12vw, 49.32rem)', '--room-phone': '55.2rem' } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
   return (
-    <Answered answer={here ?? days} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={inRoom}>
-      {(came) => inRoom(!came ? waiting : 'missing' in came
+    <Answered answer={days} ticker={at.name} {...at} name={title} limit="instrument" compact around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
+      {(came) => (!came ? waiting : 'missing' in came
         ? <InstrumentPanel><MissingValue variant="label" subject={title} reason={WITHOUT_MARKET[came.missing]} /></InstrumentPanel>
-        : <InstrumentPanel title={came.market} meta={came.counts} note={came.known ?? undefined}><BiggestDaysChart days={came} unit={came.unit} /></InstrumentPanel>)}
+        : <InstrumentPanel title={came.market} meta={came.counts} note={came.notes.join(' ') || undefined}><BiggestDaysChart days={came} unit={came.unit} /></InstrumentPanel>)}
     </Answered>
   )
 }

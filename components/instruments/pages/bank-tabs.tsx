@@ -49,9 +49,10 @@ export function CyclesBlock({ study, ...at }: At & { study: Promise<Answer<BankS
 }
 
 export function SharesBlock({ study, waiting, ...at }: At & { study: Promise<Answer<BankStudy>>; waiting: ReactNode }) {
+  const said = { ...at, ticker: at.name, name: 'World shares', limit: 'instrument', minHeight: '24rem' } as const
   return (
-    <Answered answer={study} ticker={at.name} {...at} name="World shares" limit="instrument" minHeight="24rem">
-      {(data) => { const cycles = cyclesOf(data); return cycles && data.shares ? <CycleShares cycles={cycles} shares={data.shares} /> : waiting }}
+    <Answered answer={study} {...said}>
+      {(data) => { const cycles = cyclesOf(data); return cycles ? <Answered answer={data.shares} {...said}>{(shares) => (shares ? <CycleShares cycles={cycles} shares={shares} /> : waiting)}</Answered> : waiting }}
     </Answered>
   )
 }

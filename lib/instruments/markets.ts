@@ -44,8 +44,8 @@ export type MarketStudy = {
   chapter: { view: StudyView; context?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
-  /** Only of a commodity by month, and null where the backend does not have it. */
-  byMonth: ByMonth | null
+  /** Only of a commodity by month: null where the backend does not have it, and failed where it is not what the contract says. */
+  byMonth: Answer<ByMonth | null>
   sources: IndicatorSources
 }
 
@@ -63,16 +63,15 @@ export type ByMonth = {
   sources: IndicatorSources
 }
 export type PeriodChange = { key: string; /** Null from or to a price of zero or less. */ value: number | null }
-/** The change of a commodity's price over each period: of the line on the page, and by month after inflation where that is known. */
+/** The change of a commodity's price over each period, of the line on the page. */
 export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across'> & {
   front: boolean
   /** Null when the reader's money has no rate. */
   traded: { to: InstrumentDate; changes: readonly PeriodChange[] } | null
-  beside: Pick<ByMonth, 'title' | 'counted' | 'real'> | null
 }
-export function periodsOf({ title, noChange, across, basis, chapter, value }: MarketStudy, byMonth: ByMonth | null): Periods {
+export function periodsOf({ title, noChange, across, basis, chapter, value }: MarketStudy): Periods {
   return {
-    title, noChange, across, front: basis === 'front contract', beside: byMonth && { title: byMonth.title, counted: byMonth.counted, real: byMonth.real },
+    title, noChange, across, front: basis === 'front contract',
     traded: chapter && value ? { to: value.date, changes: chapter.view.ranges.map(({ key, changes: [change] }) => ({ key, value: change?.value ?? null })) } : null,
   }
 }

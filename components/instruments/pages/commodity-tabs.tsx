@@ -4,12 +4,14 @@ import CurveChart from '@/components/charts/CurveChart'
 import FallsChart from '@/components/charts/FallsChart'
 import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
+import InPlaceOf from '@/components/instruments/InPlaceOf'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
 import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
+import BeingBuilt from '@/components/ui/BeingBuilt'
 import MissingValue from '@/components/ui/MissingValue'
-import type { ReactNode } from 'react'
+import { Suspense, use, type ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
@@ -37,22 +39,34 @@ function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; acro
   )
 }
 
-/** How far the price of a commodity moved over each period, and by month after inflation. No percent is made from or to a price of zero or less, so a period can have none.
+/** What the change after inflation is of, once it is here. */
+function RealMeta({ beside }: { beside: Promise<Answer<ByMonth | null>> }) {
+  const came = use(beside), data = came.state === 'ready' ? came.data : null
+  return data?.real?.to ? afterWords(data, data.real.index, `to ${formatInstrumentDate(data.real.to)}`, data.real.without) : null
+}
+/** The daily price and the average of a month are two prices of one thing. */
+const TWO_PRICES = 'As traded follows daily contracts and this follows monthly averages: the gap between them is not only inflation.'
+
+/** How far the price of a commodity moved over each period, and by month after inflation (`beside`), which has its own answer and holds nothing back. No percent is made from or to a price of zero or less, so a period can have none.
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
-export function PeriodsBlock({ name, page, first, periods }: BlockAt & { periods: Promise<Answer<Periods>> }) {
+export function PeriodsBlock({ name, page, first, periods, beside }: BlockAt & { periods: Answer<Periods>; /** Null for one without a price by month. */ beside: Promise<Answer<ByMonth | null>> | null }) {
   const title = 'Change by period'
   return (
-    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--periods-room)" around={(inside) => <div className={styles.periodsRoom}>{inside}</div>}>
-      {({ title: of, traded, front, noChange, across, beside }) => {
-        const real = beside?.real
+    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument">
+      {({ title: of, traded, front, noChange, across }) => {
+        const own = traded ? <Bars changes={traded.changes} across={across} /> : <MissingValue variant="label" subject={title} reason="No rate" />
         return (
           <SwitchPanel
-            metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside && real?.to ? afterWords(beside, real.index, `to ${formatInstrumentDate(real.to)}`, real.without) : undefined }}
-            notes={{ [TRADED]: traded && front ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined }}
+            metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside ? <Suspense><RealMeta beside={beside} /></Suspense> : undefined }}
+            notes={{ [TRADED]: traded && front ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined, [REAL]: front ? TWO_PRICES : undefined }}
             choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
             views={{
-              [TRADED]: traded ? <Bars changes={traded.changes} across={across} /> : <MissingValue variant="label" subject={title} reason="No rate" />,
-              [REAL]: real ? <Bars changes={real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>,
+              [TRADED]: own,
+              [REAL]: beside ? (
+                <Answered answer={beside} name="Change after inflation" ticker={name} page={page} limit="instrument" compact around={(inside) => <InPlaceOf place={own}>{inside}</InPlaceOf>}>
+                  {(data) => (!data ? <BeingBuilt size="inline">How far the price moved over each period once inflation is taken out.</BeingBuilt> : data.real ? <Bars changes={data.real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>)}
+                </Answered>
+              ) : null,
             }}
           />
         )
@@ -62,11 +76,12 @@ export function PeriodsBlock({ name, page, first, periods }: BlockAt & { periods
 }
 
 const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
-/** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own. */
+/** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own.
+ * The last block of its tab: one that comes late pushes nothing that is being read. */
 export function FallsBlock({ name, page, first, byMonth, waiting }: BlockAt & { byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
   const title = 'Deepest falls'
   return (
-    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--falls-room)" around={(inside) => <div className={styles.fallsRoom}>{inside}</div>}>
+    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={waiting}>{inside}</InPlaceOf>}>
       {(data) => {
         if (!data) return waiting
         const { title: of, falls, real, to } = data

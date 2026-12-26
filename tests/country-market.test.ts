@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AnswerError } from '../lib/instruments/contract'
-import { changeShade, countriesAsked, countriesHref, marketDays } from '../lib/instruments/countries'
+import { changeShade, countriesAsked, countriesHref, marketDays, type MarketDaysAnswer } from '../lib/instruments/countries'
 import { readCountriesMarket, readCountryMarket, readCountryRelated } from '../lib/instruments/country-market-reader'
 import { markDate, stepOf } from '../lib/instruments/country'
 import { COUNTRY_PLACES } from '../lib/instruments/country-places'
@@ -279,7 +279,8 @@ test('what a daily move leaves in doubt is said of a country as of any market', 
 
 const NO_EVENTS = { rows: [], of: [], meetings: [], changes: [], rate: null, more: false, on: null, sources: [] }
 const event = (date: string, name: string, kind: 'release' | 'rate_change' = 'release', due = false): Json => ({ key: `${date} ${name}`, date, name, kind, due, figure: null })
-const daysOf = (events: Json, change: (body: Json) => void = () => {}): Json => { const body = sent(`${NORTH}/study`, 'line=market'); change(body); return marketDays(readCountryMarket(body, NORTH, null), events) }
+const daysIn = (came: MarketDaysAnswer): Json => (came.state === 'ready' ? came.data : assert.fail(came.state))
+const daysOf = (events: Json, change: (body: Json) => void = () => {}): Json => { const body = sent(`${NORTH}/study`, 'line=market'); change(body); return daysIn(marketDays(readCountryMarket(body, NORTH, null), events)) }
 
 test('the largest days are drawn as sent, ten of each, with both dates of a step of more than a day', () => {
   const { best, worst } = sent(`${NORTH}/study`, 'line=market').largestDays, days = daysOf(null)
@@ -295,21 +296,47 @@ test('beside a day is what came out after the price before it, and a day nobody 
   const of = [{ kind: 'release', from: '2020-01-10', name: 'Qa', called: null, missing: null }, { kind: 'release', from: '2020-06-10', name: 'Qb', called: null, missing: null }, { kind: 'rate_change', from: '2015-01-02', name: 'Qc', called: null, missing: null }]
   const rows = [event('2020-03-13', 'On the day before'), event('2020-03-14', 'Qa prices'), { ...event('2020-03-16', 'Qa Reserve', 'rate_change'), figure: { text: '1.25%', small: null } }, { ...event('2020-03-16', 'Qa jobs'), figure: { text: '4.1%', small: null } }, { ...event('2020-03-16', 'Qa sales'), figure: { text: '9%', small: 'today', late: true } }, event('2020-03-16', 'Still due', 'release', true)]
   const days = daysOf({ ...NO_EVENTS, of, rows }, steps)
-  assert.deepEqual(days.up.map(({ title, quiet }: Json) => [title, quiet ?? false]), [['Qa prices, Qa Reserve rate to 1.25%, Qa jobs 4.1% and Qa sales', false], ['', false], ['None recorded', true]])
-  assert.equal(days.known, 'Beside each day, what came out: reports since Jan 10, 2020 and rate changes since Jan 2, 2015.')
+  assert.deepEqual(days.up.map(({ title, quiet }: Json) => [title, quiet ?? false]), [['Qa prices, Qa Reserve rate to 1.25%, Qa jobs 4.1% and Qa sales', false], ['', false], ['No report recorded', true]])
+  assert.deepEqual(days.notes, ['Beside each day, what came out: reports since Jan 10, 2020 and rate changes since Jan 2, 2015.'])
   // Where the older ones were not sent, they are not said to be known.
-  assert.match(daysOf({ ...NO_EVENTS, of, rows, more: true }, steps).known, /reports since Mar 13, 2020 and rate changes since Mar 13, 2020/)
-  assert.deepEqual([daysOf(null, steps).known, daysOf(null, steps).up[0].title], [null, ''])
+  assert.match(daysOf({ ...NO_EVENTS, of, rows, more: true }, steps).notes[0], /reports since Mar 13, 2020 and rate changes since Mar 13, 2020/)
+  assert.deepEqual([daysOf(null, steps).notes, daysOf(null, steps).up[0].title], [[], ''])
+})
+
+test('a rate that is known only by the day it came into force says so, and no day before it is said to have had nothing', () => {
+  const steps = ({ largestDays }: Json) => { largestDays.best = [{ from: '2008-10-07', to: '2008-10-08', value: 4 }, { from: '2008-10-14', to: '2008-10-15', value: 3 }, { from: '2009-03-02', to: '2009-03-03', value: 2 }] }
+  const release = { kind: 'release', from: '2000-01-10', name: 'Qa', called: null, missing: null }, rate = { kind: 'rate_change', from: '1999-01-04', name: 'Qc', called: null, missing: null }
+  const inForce = { ...event('2008-10-15', 'Qc', 'rate_change'), since: true, figure: { text: '3.75%', small: null } }
+  const titles = (of: Json[], rows: Json[] = [inForce]) => daysOf({ ...NO_EVENTS, of, rows }, steps).up.map(({ title }: Json) => title)
+  assert.deepEqual(titles([release, rate]), ['No report recorded', 'Qc rate to 3.75% in force', 'No report recorded'])
+  assert.deepEqual(titles([rate]), ['', 'Qc rate to 3.75% in force', ''])
+  assert.deepEqual(daysOf({ ...NO_EVENTS, of: [release, rate], rows: [inForce] }, steps).notes[1], '“In force” is the first day of a rate, which can be days after its decision.')
+  // With the meetings of its bank from before it, a day without any had none, unless the next change has no meeting of its own.
+  const meetings = { kind: 'meeting', from: '1999-01-07', name: 'Qc', called: null, missing: null }
+  assert.deepEqual(titles([release, rate, meetings]), ['No report recorded', 'Qc rate to 3.75% in force', 'None recorded'])
+  assert.deepEqual(titles([release, rate, meetings], [{ ...event('2008-10-08', 'Qc meeting'), kind: 'meeting', since: false, figure: { text: '3.75%', small: null } }]), ['Qc meeting 3.75%', 'None recorded', 'None recorded'])
+  assert.deepEqual(titles([release, rate, { ...meetings, from: '2009-01-01' }], []), ['No report recorded', 'No report recorded', 'None recorded'])
+  assert.deepEqual(titles([release, rate, { ...meetings, name: 'Qd' }], []), ['No report recorded', 'No report recorded', 'No report recorded'])
+  assert.deepEqual(titles([release], []), ['None recorded', 'None recorded', 'None recorded'])
+})
+
+test('what is left out over a hole is said, and the line is broken there', () => {
+  const at = (holes: Json) => daysOf(null, ({ largestDays, series }) => { largestDays.holes = holes; series[0].holes = holes }), one = { from: '2014-12-18', to: '2015-05-13' }, other = { from: '2015-06-26', to: '2015-08-03' }
+  assert.deepEqual(at([one]).notes, ['The change over a gap in prices is left out: Dec 18, 2014 – May 13, 2015.'])
+  assert.deepEqual(at([one, other]).notes, ['Changes over gaps in prices are left out: Dec 18, 2014 – May 13, 2015 and Jun 26 – Aug 3, 2015.'])
+  assert.deepEqual(at([one, other, { from: '2016-01-04', to: '2016-02-01' }]).notes, ['Changes over 3 gaps of more than two weeks in prices are left out.'])
+  assert.deepEqual(at([one]).gaps.map(({ from, to }: Json) => [from, to]), [['2014-12-19', '2015-05-12']])
+  assert.deepEqual([at([]).notes, daysOf(null, ({ largestDays }) => { delete largestDays.holes }).notes], [[], []])
 })
 
 test('a backend without the days, a country without a market, and days that are not what the contract says', () => {
-  assert.equal(marketDays(market(HUNGARY), NO_EVENTS as Json), null)
-  assert.equal(marketDays(null, null), null)
-  assert.deepEqual(marketDays(readCountryMarket({ ...sent(`${NORTH}/study`, 'line=market'), missing: 'no_index' }, NORTH, null), null), { missing: 'no_index', sources: [] })
-  for (const spoil of [({ largestDays }: Json) => { largestDays.best[0].value = -1 }, ({ largestDays }: Json) => { largestDays.worst[0].from = largestDays.worst[0].to }, ({ largestDays }: Json) => { delete largestDays.since }, (body: Json) => { body.largestDays = 3 }]) {
+  assert.equal(daysIn(marketDays(market(HUNGARY), NO_EVENTS as Json)), null)
+  assert.equal(daysIn(marketDays(null, null)), null)
+  assert.deepEqual(daysIn(marketDays(readCountryMarket({ ...sent(`${NORTH}/study`, 'line=market'), missing: 'no_index' }, NORTH, null), null)), { missing: 'no_index', sources: [] })
+  for (const spoil of [({ largestDays }: Json) => { largestDays.best[0].value = -1 }, ({ largestDays }: Json) => { largestDays.worst[0].from = largestDays.worst[0].to }, ({ largestDays }: Json) => { delete largestDays.since }, (body: Json) => { body.largestDays = 3 }, ({ largestDays }: Json) => { largestDays.holes = [{ from: '2015-05-13', to: '2014-12-18' }] }]) {
     const body = sent(`${NORTH}/study`, 'line=market')
     spoil(body)
-    const said = logged(() => { const read = readCountryMarket(body, NORTH, null)!; assert.equal(read.days, null); assert.ok(read.view) })
+    const said = logged(() => { const read = readCountryMarket(body, NORTH, null)!; assert.deepEqual([read.days, marketDays(read, null)], [{ state: 'failed' }, { state: 'failed' }]); assert.ok(read.view) })
     assert.ok(said.length === 1 && said[0].startsWith('[country]'), said.join())
   }
   assert.deepEqual(logged(() => { assert.ok(daysOf(null, ({ largestDays }) => { largestDays.next = 1 })) }), [])

@@ -1,4 +1,5 @@
 import type { ViewChoice } from '../view-params'
+import type { Answer } from './answer'
 import type { BondRisk, ByChoice, CurveFieldMeasure, TermPay, TermRow, YieldMonth } from './bonds'
 import type { CurveLine, CurveSnapshot, CurveTerm, HeatColumn, HeatRow, OverlayLine } from './charts-time'
 import type { IndicatorSources } from './indicator'
@@ -42,11 +43,12 @@ export type YieldStudy = Study & {
 
 export type TermInterest = { key: string; label: string; name: string; value: number | null }
 /** The curve today and on the days it is compared with. */
+export type InterestByTerm = { currency: string; items: readonly TermInterest[] }
 export type CurveNow = {
   kinds: readonly { key: 'nominal' | 'real'; label: string; terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[] }[]
   pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { week: number | null; month: number | null })[]
   /** What 1,000 of a money is paid in a year. Null where the backend has none of it. */
-  interest: { currency: string; items: readonly TermInterest[] } | null
+  interest: Answer<InterestByTerm | null>
   rows: readonly TermRow[]
   /** The rise in yields that takes the interest of so many years, and the price after a rise. Null where the source's yields do not allow the arithmetic. */
   cushion: ByChoice<readonly BondRisk[]> | null
@@ -84,7 +86,7 @@ export type BankStudy = Study & {
   /** How many there were on each side. `cycles` has the newest. */
   rounds: Readonly<Record<Turn, number>>
   /** What an index of world shares did over the months of each round, counted from the last close before its first move. A round older than the index has no line. */
-  shares: WorldShares | null
+  shares: Answer<WorldShares | null>
   newest: Turn | null
   /** The first day of its figures. */
   from: InstrumentDate | null

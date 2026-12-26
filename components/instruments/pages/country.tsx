@@ -79,10 +79,9 @@ async function find(slug: string): Promise<InstrumentContent | null> {
   const calendar = async (view: TabView) => {
     const { events, here } = await eventsOf(view), page = instrumentHref('country', slug, 'calendar')
     // The market is asked for on every tab: its days cost no request more. What came out on them can fail, and they stay.
-    const days = own.then((came): MarketDaysAnswer | Promise<MarketDaysAnswer> => (came.state !== 'ready' ? came : events.then((out) => ({ state: 'ready', data: marketDays(came.data, out.state === 'ready' ? out.data : null) }))))
-    const daysHere = market && here ? await inHand(days) : null
+    const days = own.then((came): MarketDaysAnswer | Promise<MarketDaysAnswer> => (came.state !== 'ready' ? came : events.then((out) => marketDays(came.data, out.state === 'ready' ? out.data : null))))
     return {
-      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} here={daysHere} waiting={waiting} /> } } },
+      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} waiting={waiting} /> } } },
       foot: <SourceLines answers={[events, days]} />,
     }
   }

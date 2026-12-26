@@ -11,7 +11,7 @@ import type { Fall, FallsData } from '@/lib/instruments/charts-time'
 import { domainOf, keepClear, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
 import { fallWords } from '@/lib/instruments/falls'
 import { formatAxisValue, formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
-import { nearestStop, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
+import { nearestStop, runsOf, stopsOf, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import styles from './FallsChart.module.css'
 
 const PERCENT = { kind: 'percent' } as const
@@ -41,6 +41,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
   const clear = useCallback(() => setStopIndex(null), [])
   const ref = useDismiss<HTMLDivElement>(stopIndex !== null, clear)
 
+  const gaps = data.gaps ?? [], last = data.points.at(-1)?.date
   const { line, other, stops, from, to } = useMemo(() => {
     const start = timeOf(data.points[0]?.date ?? '')
     const points = timed(data.points, start)
@@ -64,7 +65,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
       {data.points.length ? <div className={styles.head}>
         {data.compare && view === VIEWS[0] ? (
           <ChartLegend items={[{ key: 'subject', label: subject, look: 'down' }, { key: 'compare', label: data.compare.label, look: 'ink' }]} />
-        ) : <span />}
+        ) : null}
         {falls.length > 1 && falls.every((fall) => fall.path) ? <SegmentedControl options={VIEWS} value={view} onChange={(next) => { setView(next); setStopIndex(null) }} ariaLabel="View" analyticsId="falls_view" className={styles.views} /> : null}
       </div> : null}
 
@@ -104,9 +105,9 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
               const right = Math.max(...ticks.map((tick) => formatAxisValue(tick, PERCENT).length)) * (compact ? 7.9 : 7.3) + 12
               const box = { left: 4, right: width - right, top: 8, bottom: height - 26 }
               const x = scaleOf(from, to, box.left, box.right), y = scaleOf(low, 0, box.bottom, box.top)
-              const placed = (points: typeof line) => thin(points, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) }))
-              const drawn = placed(line)
-              const area = (points: typeof drawn) => (points.length ? `${pathOf(points)}L${points.at(-1)!.x.toFixed(1)} ${box.top}L${points[0].x.toFixed(1)} ${box.top}Z` : '')
+              const placed = (points: typeof line) => runsOf(points, gaps).map((run) => thin(run, (time) => Math.round(x(time))).map((point) => ({ x: x(point.time), y: y(point.value) })))
+              const drawn = placed(line), path = (runs: typeof drawn) => runs.map((run) => pathOf(run)).join('')
+              const area = (runs: typeof drawn) => runs.map((run) => `${pathOf(run)}L${run.at(-1)!.x.toFixed(1)} ${box.top}L${run[0].x.toFixed(1)} ${box.top}Z`).join('')
               const xTicks = timeTicks(from, to, compact ? 4 : 8)
               // The deepest first; on a phone the number alone, its name in the list below.
               const names = keepClear(falls.map((fall, index) => {
@@ -137,8 +138,8 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
                     {falls.filter((fall) => fall.key === lit).map((fall) => (
                       <path key={fall.key} d={area(placed(line.filter((point) => point.time >= timeOf(fall.from) && point.time <= endOf(fall))))} className={styles.litArea} />
                     ))}
-                    <path d={pathOf(drawn)} className={styles.line} />
-                    {other.length ? <path d={pathOf(placed(other))} className={styles.compare} /> : null}
+                    <path d={path(drawn)} className={styles.line} />
+                    {other.length ? <path d={path(placed(other))} className={styles.compare} /> : null}
                     {names.map((name) => <text key={name.key} x={name.x} y={name.y} textAnchor="middle" className={styles.name} data-lit={name.key === lit ? 'true' : undefined}>{name.label}</text>)}
                     {xTicks.map((tick) => (
                       <text key={tick.time} x={Math.max(16, Math.min(box.right - 12, x(tick.time)))} y={height - 6} textAnchor="middle" className={temporal.axisLabel}>{tick.label}</text>
@@ -190,7 +191,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
                   onPointerLeave={(event) => { if (event.pointerType === 'mouse') setOver(null) }}
                 >
                   <span className={styles.rank} aria-hidden="true">{index + 1}</span>
-                  <span className={styles.fallName}>{fall.label}{fall.belowZero ? ', price below zero' : ''}<small>{formatInstrumentDate(fall.from)} to {fall.recovered ? formatInstrumentDate(fall.recovered) : 'today'}</small></span>
+                  <span className={styles.fallName}>{fall.label}{fall.belowZero ? ', price below zero' : ''}<small>{formatInstrumentDate(fall.from)} to {formatInstrumentDate(fall.recovered ?? fall.until ?? last ?? fall.low)}</small></span>
                   <strong className={styles.depth}>{formatInstrumentValue(fall.depth, PERCENT)}</strong>
                   <span className={styles.length}>
                     <span className={styles.lengthTrack} aria-hidden="true" style={{ '--months-down': `${(fall.monthsDown / longest) * 100}%`, '--months-back': `${((fall.monthsBack ?? 0) / longest) * 100}%` } as CSSProperties}>

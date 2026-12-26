@@ -59,7 +59,7 @@ function load(file) {
 
 const { formatInstrumentChange, formatInstrumentValue } = load('lib/instruments/format.ts')
 const read = load('lib/instruments/country-reader.ts'), { FIGURE_KEYS, FIGURES } = load('lib/instruments/countries.ts')
-const markets = load('lib/instruments/country-market-reader.ts')
+const markets = load('lib/instruments/country-market-reader.ts'), countriesLib = load('lib/instruments/countries.ts')
 const countries = load('components/instruments/pages/country.tsx').default, All = load('app/(app)/countries/page.tsx').default
 const sent = (at) => { const url = new URL(`/v1/instruments/${at}`, 'https://x.test'); return structuredClone(instrumentCountriesFixture(url.pathname, url.searchParams).body) }
 const ready = (data) => settled({ state: 'ready', data }), FAILED = settled({ state: 'failed' }), LIMIT = settled({ state: 'limit', wait: 'in about 4 minutes', signedIn: false })
@@ -464,7 +464,8 @@ test('the calendar has the largest days of the market, asks nothing more for the
   const asked = [], { html } = await country('qa-north', '', { market: (_, money) => { asked.push(money); return ready(readMarket('qa-north')) } }, 'calendar'), days = textOf(html.slice(html.indexOf('data-research-chapter="days"')))
   assert.deepEqual([...new Set(asked)], [null], 'the market in its own money is asked for on every tab')
   assert.match(days, /Largest daily moves .*Qa Prices Closes since Jan 2, 1990, without dividends, in euros/)
-  assert.match(days, /Largest falls Mar 13 – 16, 2020 Qa Reserve rate to 0\.125% −8\.9% Nov 11 – 14, 2022 −2\.3% .*Largest rises Mar 17, 2020 \+\d/)
+  assert.match(days, /Largest falls Mar 13 – 16, 2020 Qa Reserve rate to 0\.125% in force −8\.9% Nov 11 – 14, 2022 −2\.3% .*Largest rises Mar 17, 2020 \+\d/)
+  assert.match(days, /“In force” is the first day of a rate, which can be days after its decision\./)
   assert.match(days, /what came out: reports since Oct 14, 2026 and rate changes since Jan 2, 1990\./)
   assert.ok(!waiting(html).includes('Largest daily moves'))
   const failed = textOf((await country('qa-north', '', { events: FAILED }, 'calendar')).html)
@@ -472,6 +473,72 @@ test('the calendar has the largest days of the market, asks nothing more for the
   assert.doesNotMatch(failed, /what came out/)
   assert.match(textOf((await country('hungary', '', {}, 'calendar')).html), /Largest daily moves .*best and worst days/, 'an older backend')
   assert.match(textOf((await country('qa-isle', '', {}, 'calendar')).html), /Largest daily moves .*No index/)
+})
+
+/** Where each mark of the line stands, from the top, by the day in its title; and the pieces of the line. */
+const lineOfDays = (slug, change = () => {}) => {
+  const body = sent(`country:${slug}/study?line=market`)
+  change(body)
+  const { data: days } = countriesLib.marketDays(markets.readCountryMarket(body, `country:${slug}`, null), null), html = renderToStaticMarkup(React.createElement(load('components/instruments/country/BiggestDaysChart.tsx').default, { days, unit: days.unit }))
+  const line = [...html.matchAll(/<path d="([^"]*)" class="MarkedLine\.line"/g)].map((match) => [...match[1].matchAll(/[ML](-?[\d.]+)[ ,](-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]))
+  const marks = [...html.matchAll(/<g class="MarkedLine\.mark" data-tone="(\w+)"[^>]*><path d="([^"]*)" transform="translate\(([\d.-]+) ([\d.-]+)\)"/g)].map(([, tone, shape, x, y]) => ({ tone, shape, x: Number(x), y: Number(y) }))
+  return { days, html, line, marks }
+}
+/** How high and how low the line is at a place, where several of its days can stand in one column. */
+const reachAt = (line, x) => { const from = line.findLastIndex((point) => point[0] < x - 1), to = line.findIndex((point) => point[0] > x + 1), near = line.slice(Math.max(0, from), to < 0 ? undefined : to + 1).map(([, y]) => y); return [Math.min(...near) - 1, Math.max(...near) + 1] }
+
+test('since 1928 each of the largest days stands on the line, also on a backend that does not keep the day in it', () => {
+  const whole = lineOfDays('qa-century')
+  assert.deepEqual([whole.marks.length, whole.line.length, whole.days.points.length < 700], [20, 1, true])
+  const named = ({ largestDays }) => new Set([...largestDays.best, ...largestDays.worst].flatMap(({ from, to }) => [from, to]))
+  // One point in eight months, as of a line that is thinned further: more than 100 days between two.
+  const thin = lineOfDays('qa-century', (body) => { const gone = named(body), points = body.series[0].points; body.series[0].points = points.filter(({ date }, index) => index === points.length - 1 || (index % 4 === 0 && !gone.has(date))) })
+  const steps = thin.days.points.map(({ date }, index, all) => (index ? (Date.parse(date) - Date.parse(all[index - 1].date)) / 86_400_000 : 0))
+  assert.ok(Math.max(...steps) > 200)
+  for (const { marks, line } of [whole, thin]) {
+    assert.equal(marks.length, 20)
+    for (const { x, y } of marks) { const [top, foot] = reachAt(line[0], x); assert.ok(y >= top && y <= foot, `${x} ${y} is not in ${top} to ${foot}`) }
+  }
+  // 19 October 1987 is no bottom of the page: decades of growth are under it.
+  const index = [...whole.days.up, ...whole.days.down].findIndex(({ date }) => date === '1987-10-19')
+  assert.ok(whole.marks[index].y < 200, String(whole.marks[index].y))
+})
+
+test('a day that the line does not reach has no mark, and stays in the list', () => {
+  const { marks, html, days } = lineOfDays('qa-century', (body) => { body.series[0].points = body.series[0].points.filter(({ date }) => date >= '1950') }), all = [...days.up, ...days.down]
+  assert.deepEqual([all.length, marks.length], [20, all.filter(({ date }) => date >= '1950').length])
+  assert.ok(marks.length < 20)
+  assert.match(textOf(html), /Oct 29, 1929 −/)
+})
+
+test('a rise and a fall differ by their shape, on the line and over the lists', () => {
+  const { marks, html } = lineOfDays('qa-century'), shapes = (tone) => new Set(marks.filter((mark) => mark.tone === tone).map(({ shape }) => shape))
+  assert.deepEqual([shapes('up').size, shapes('down').size, [...shapes('up')][0] === [...shapes('down')][0]], [1, 1, false])
+  for (const [title, tone] of [['Largest falls', 'down'], ['Largest rises', 'up']]) assert.match(html, new RegExp(`<h3><svg[^>]*data-tone="${tone}"[^>]*><path d="${[...shapes(tone)][0]}"></path></svg>${title}</h3>`))
+})
+
+test('the line of a market is broken over its holes, and what is left out is said', async () => {
+  assert.equal(lineOfDays('qa-harbor').line.length, 3)
+  const days = textOf((await country('qa-harbor', '', {}, 'calendar')).html)
+  assert.match(days, /Changes over gaps in prices are left out: Dec 18, 2014 – May 13, 2015 and Jun 26 – Aug 3, 2015\./)
+  assert.doesNotMatch(days, /Dec 18, 2014 – May 13, 2015 [^aA]/)
+})
+
+test('a line of more than five years is drawn by equal percent changes, and a shorter one by equal amounts', () => {
+  const doubling = (years) => {
+    const points = Array.from({ length: years * 12 + 1 }, (_, index) => ({ date: new Date(Date.UTC(2026 - years, index, 15)).toISOString().slice(0, 10), value: 100 * 2 ** (index / (years * 6)) }))
+    const { line: [line] } = lineOfDays('qa-century', (body) => { body.series[0].points = points; body.value = { ...body.value, date: points.at(-1).date, value: points.at(-1).value }; body.largestDays = { since: points[0].date, holes: [], best: [{ from: points[1].date, to: points[2].date, value: 1 }], worst: [] } })
+    const at = (share) => line[Math.round((line.length - 1) * share)][1]
+    return (at(0) - at(0.5)) / (at(0.5) - at(1))
+  }
+  assert.ok(Math.abs(doubling(6) - 1) < 0.05, String(doubling(6)))
+  assert.ok(Math.abs(doubling(4) - 0.5) < 0.05, String(doubling(4)))
+})
+
+test('days that are not what the contract says did not load', async () => {
+  const keep = console.error
+  console.error = () => {}
+  try { assert.match(textOf((await country('qa-bent', '', {}, 'calendar')).html), /Largest daily moves didn.t load/) } finally { console.error = keep }
 })
 
 test('a report of the money union is never said as the country’s own', async () => {

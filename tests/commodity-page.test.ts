@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { BEING_BUILT } from '../lib/instruments/being-built'
 import { readCommodityBeside } from '../lib/instruments/beside-reader'
+import type { Answer } from '../lib/instruments/answer'
 import { AnswerError } from '../lib/instruments/contract'
 import { formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds } from '../lib/instruments/listed-funds'
@@ -168,8 +169,10 @@ test('the invented answers are made of what the real ones are', () => {
     const [at, search] = path.split('?'), real = RECORDED[path]
     assert.deepEqual(words(before(sent(at.replace(/^[^/]+/, id), search))), words(real), path)
   }
-  const FALL = ['change', 'from', 'low', 'recovered'], { falls, fallsSince, afterInflation } = sent(`${OIL}/study`, 'line=monthly')
-  assert.deepEqual([Object.keys(falls[0]).sort(), Object.keys(afterInflation.falls[0]).sort(), fallsSince, afterInflation.since], [FALL, FALL, '1982-01-01', '1990-01-01'])
+  const FALL = ['change', 'from', 'low', 'recovered'], shape = (fall: Json) => Object.keys(fall).filter((key) => key !== 'until').sort(), { falls, fallsSince, afterInflation } = sent(`${OIL}/study`, 'line=monthly')
+  assert.deepEqual([shape(falls[0]), shape(afterInflation.falls[0]), fallsSince, afterInflation.since], [FALL, FALL, '1982-01-01', '1990-01-01'])
+  // Only one that goes on says until when.
+  for (const fall of [...falls, ...afterInflation.falls]) assert.equal('until' in fall, fall.recovered === null)
   assert.deepEqual(Object.keys(afterInflation).sort(), ['falls', 'index', 'missing', 'ranges', 'since', 'without'])
   // Without a money the backend answers in the one a grade is quoted in, and so does the stub.
   assert.equal(sent(`${GAS}/study`, 'line=front_europe').unit.currency, 'EUR')
@@ -195,7 +198,11 @@ test('the words of the price and of its changes have to agree', () => {
 
 /* ---------- Falls and inflation ---------- */
 
-const byMonth = (id: string, change: (answer: Json) => void = () => {}, line = 'monthly') => { const answer = sent(`${id}/study`, `line=${line}`); change(answer); return read(id, answer).byMonth }
+const near = (one: number | null | undefined, other: number, by: number) => assert.ok(typeof one === 'number' && Math.abs(one - other) <= by, `${one} is not ${other}`)
+const FAILED = { state: 'failed' }, NONE = { state: 'ready', data: null }
+/** What came of a part that did not fail. */
+const got = <T,>(answer: Answer<T>): T => (answer.state === 'ready' ? answer.data : assert.fail(answer.state))
+const byMonth = (id: string, change: (answer: Json) => void = () => {}, line = 'monthly') => { const answer = sent(`${id}/study`, `line=${line}`); change(answer); return got(read(id, answer).byMonth) }
 /** Runs with the log kept, and gives what was said. */
 const logged = (run: () => void) => { const said: string[] = [], keep = console.error; console.error = (...words) => { said.push(words.join(' ')) }; try { run() } finally { console.error = keep } return said }
 
@@ -229,23 +236,47 @@ test('a price without an index, one that was zero, one that never fell and an ol
   assert.deepEqual([byMonth(COAL)!.real!.falls, byMonth(COAL)!.real!.changes.length > 0], [null, true])
   assert.deepEqual(byMonth(OIL, (answer) => { answer.falls = [] })!.falls!.falls, [])
   assert.equal(byMonth(GOLD), null)
-  assert.equal(study(OIL).byMonth, null)
+  assert.deepEqual(study(OIL).byMonth, NONE)
   // Only the line by month has them, whatever is sent beside another.
   const { afterInflation } = sent(`${OIL}/study`, 'line=monthly'), front = read(OIL, { ...sent(`${OIL}/study`), afterInflation })
-  assert.deepEqual([front.byMonth, logged(() => read(OIL, { ...sent(`${OIL}/study`), afterInflation }))], [null, []])
+  assert.deepEqual([front.byMonth, logged(() => read(OIL, { ...sent(`${OIL}/study`), afterInflation }))], [NONE, []])
 })
 
-test('falls that are not what the contract says cost their own blocks and nothing else', () => {
+test('falls that are not what the contract says did not load, and cost nothing else', () => {
   for (const spoil of [
     ({ afterInflation }: Json) => { afterInflation.missing = 'next_word' }, (answer: Json) => { delete answer.fallsSince }, ({ falls }: Json) => { falls[0].change = 3 }, ({ falls }: Json) => { falls[0].low = falls[0].from },
     ({ falls }: Json) => { falls[0].from = '1970-01-01' }, ({ afterInflation }: Json) => { afterInflation.ranges[0].changes[0].to = '2026-09-01' }, ({ afterInflation }: Json) => { delete afterInflation.index },
   ]) {
     const answer = sent(`${OIL}/study`, 'line=monthly')
     spoil(answer)
-    const said = logged(() => { const one = read(OIL, answer); assert.deepEqual([one.byMonth, one.chapter!.view.series.length], [null, 1]) })
+    const said = logged(() => { const one = read(OIL, answer); assert.deepEqual([one.byMonth, one.chapter!.view.series.length], [FAILED, 1]) })
     assert.ok(said.length === 1 && said[0].startsWith('[commodity]'), said.join())
   }
   assert.ok(byMonth(OIL, (answer) => { answer.afterInflation.next = 1; answer.falls[0].next = 1 }))
+})
+
+test('one that goes on is counted to the last month of its own line, sent or not', () => {
+  const ends = (change?: (answer: Json) => void) => { const { falls, real } = byMonth(OIL, change)!; return [falls!, real!.falls!].map((list) => [...new Set(list.falls.filter(({ recovered }) => !recovered).map(({ until }) => until))]) }
+  assert.deepEqual(ends(), [['2026-11'], ['2026-10']])
+  assert.deepEqual(ends((answer) => { for (const fall of [...answer.falls, ...answer.afterInflation.falls]) delete fall.until }), [['2026-11'], ['2026-10']], 'an older backend')
+  assert.deepEqual(ends((answer) => { for (const fall of answer.falls) if (fall.until) fall.until = '2026-09-01' })[0], ['2026-09'])
+  assert.ok(byMonth(OIL)!.falls!.falls.every(({ recovered, until }) => !recovered || until === undefined))
+})
+
+test('the drawn line of 803 months reaches the depth that the list says, in its peak and in its low', () => {
+  const answer = sent(`${CORN}/study`, 'line=monthly'), { falls } = byMonth(CORN)!, at = new Map(falls!.points.map(({ date, value }) => [date, value]))
+  assert.deepEqual([(2026 - 1960) * 12 + 11, falls!.since, falls!.falls.length], [803, '1960-01', 5])
+  assert.ok(falls!.points.length < 600 && falls!.points.length === answer.measures[0].points.length, `${falls!.points.length} points`)
+  for (const { from, low, recovered, depth, path } of falls!.falls) {
+    near(at.get(low)!, depth, 0.001)
+    assert.deepEqual([at.get(from), recovered && at.get(recovered)], [0, recovered && 0], from)
+    near(Math.min(...path!.map(({ value }) => value)), depth, 0.001)
+  }
+})
+
+test('a hole in the line by month goes with it', () => {
+  const holes = [{ from: '1990-02-01', to: '1990-06-01' }]
+  assert.deepEqual(byMonth(OIL, (answer) => { answer.measures[0].holes = holes })!.falls!.gaps!.map(({ from, to }) => [from, to]), [['1990-03', '1990-05']])
 })
 
 test('the grade by month is the one on the page', () => {

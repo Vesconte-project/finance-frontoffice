@@ -68,8 +68,7 @@ export function marketPage(kind: MarketKind, slug: string, { id, name, study, la
     ...(any ? { choices: { overview: choices } } : {}),
     tabs: Object.fromEntries(Object.entries(tabs).map(([key, tab]) => [key, async (view: TabView) => {
       const chosen = asked(view), at = { name, id, asked: chosen, page: (Object.keys(chosen) as ViewParam[]).reduce((to, param) => withViewParam(to, param, chosen[param]!), instrumentHref(kind, slug, key)) }
-      if (key === 'overview') return <BeingBuiltTab tab={tab} name={name} {...await overview({ ...at, study: read(chosen) })} />
-      return tabOf(tab, name, others[key]?.(at))
+      return tabOf(tab, name, key === 'overview' ? overview({ ...at, study: read(chosen) }) : others[key]?.(at))
     }])),
   }
 }

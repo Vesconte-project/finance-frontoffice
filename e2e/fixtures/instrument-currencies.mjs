@@ -182,3 +182,9 @@ export const instrumentCurrenciesRows = () => [...Object.entries(CURRENCIES).map
 
 /** What the other invented markets are made with (`instrument-markets.mjs`). */
 export { levelsOf, measure, monthsBack, on, PERCENT, plus, POINTS, RANGES, round, six, weekday }
+
+/** The points of a long line as the backend draws them: 600 at most, evenly, and every day that the answer names. */
+export function drawnAs(points, named) {
+  const step = Math.ceil(points.length / 600), days = new Set(named)
+  return points.filter(({ date }, index) => index % step === 0 || index === points.length - 1 || days.has(date))
+}

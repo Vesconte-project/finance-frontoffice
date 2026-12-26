@@ -537,3 +537,12 @@ test('a stretch nobody published that is open as the range starts leaves the lin
   assert.ok(starts([]) < 10)
   assert.ok(starts([{ from: '2015-12-24', to: '2018-12-23', reason: 'Not published' }]) > 100)
 })
+
+test('interest and world shares that are not what the contract says did not load, and those nobody sent wait', () => {
+  const block = (file, name, props) => textOf(renderToStaticMarkup(React.createElement(load(`components/instruments/pages/${file}.tsx`)[name], { name: 'Qa Land', page: '/', waiting: 'WAITS', ...props })))
+  const { cycles } = read.readBankStudy(sent('/v1/instruments/central-bank:qa-reserve/study'), 'central-bank:qa-reserve')
+  for (const [part, said] of [[FAILED.settled, /didn.t load/], [{ state: 'ready', data: null }, /^WAITS$/]]) {
+    assert.match(block('yield-tabs', 'InterestBlock', { now: { state: 'ready', data: { interest: part } }, line: '10y' }), said)
+    assert.match(block('bank-tabs', 'SharesBlock', { study: { state: 'ready', data: { cycles, shares: part, rounds: { cuts: 4, rises: 4 }, newest: 'cuts' } } }), said)
+  }
+})

@@ -1,11 +1,12 @@
 import 'server-only'
+import { ready } from './answer'
 import type { BondRisk, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
 import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
 import { DIVIDENDS } from './markets'
-import type { BankMoves, BankRates, BankStudy, CurveHistory, CurveNow, Turn, YieldStudy } from './rates'
+import type { BankMoves, BankRates, BankStudy, CurveHistory, CurveNow, Turn, WorldShares, YieldStudy } from './rates'
 import type { StudyMeasure } from './study'
 import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, SeriesRange } from './view'
 
@@ -153,7 +154,7 @@ const pathOf = (value: unknown, where: string): OverlayLine['path'] => each(orNu
 
 type Round = { raw: Raw; where: string; line: OverlayLine }
 /** World shares over the months of the rounds that are drawn. Null where the backend has no index to say it of. */
-function sharesOf(value: unknown, rounds: Readonly<Record<Turn, readonly Round[]>>): BankStudy['shares'] {
+function sharesOf(value: unknown, rounds: Readonly<Record<Turn, readonly Round[]>>): WorldShares | null {
   const about = maybe(object)(value, 'cycles.shares')
   if (!about) return null
   const basis = maybe(words)(about.basis, 'cycles.shares.basis'), known = basis !== null && Object.hasOwn(DIVIDENDS, basis)
@@ -242,7 +243,7 @@ export function curveQuery(days: YieldStudy['days'], interest = true): string {
 }
 
 /** One money for all of them, or the block waits: the rest of the answer does not hang on it. */
-const interestOf = (held: readonly Row[], place: number): CurveNow['interest'] => (held.every((row) => row.values[place] === null) ? null : apart('rates', () => {
+const interestOf = (held: readonly Row[], place: number): CurveNow['interest'] => (held.every((row) => row.values[place] === null) ? ready(null) : apart('rates', () => {
   const [currency, ...others] = new Set(held.map(({ unit }, index) => { const at = `${INTEREST}[${index}].unit`, sent = object(unit, at); oneOf('money')(sent.kind, `${at}.kind`); return words(sent.currency, `${at}.currency`) }))
   if (others.length) refuse(`${INTEREST}.unit.currency`)
   return { currency, items: termsOf(held).map(({ key, label, name }) => ({ key, label, name, value: held.find(({ line }) => line === key)!.values[place] })) }

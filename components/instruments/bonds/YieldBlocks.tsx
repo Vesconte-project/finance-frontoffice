@@ -9,7 +9,7 @@ import { useAddressChoice } from '@/hooks/useAddressChoice'
 import { formatDayMonth } from '@/lib/format-date'
 import type { YieldMonth } from '@/lib/instruments/bonds'
 import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
-import type { CurveNow } from '@/lib/instruments/rates'
+import type { CurveNow, InterestByTerm } from '@/lib/instruments/rates'
 import type { InstrumentSeries, SeriesGap, SeriesRange } from '@/lib/instruments/view'
 import { GAP, POINTS } from './looks'
 import styles from './Bonds.module.css'
@@ -19,7 +19,7 @@ import styles from './Bonds.module.css'
 type Pay = CurveNow['pay']
 
 /** What the same money earns a year, by maturity, in the money of the bonds. `selected` is the page's maturity. */
-export function Interest({ currency, items, selected }: NonNullable<CurveNow['interest']> & { selected: string }) {
+export function Interest({ currency, items, selected }: InterestByTerm & { selected: string }) {
   const title = `Interest on ${formatInstrumentValue(1000, { kind: 'money', currency, decimals: 0 })}`
   return (
     <InstrumentPanel title={title} meta="In a year, by years to repayment" note={items.some(({ key }) => key.endsWith('m')) ? 'A yearly rate at every maturity, also under a year.' : undefined}>

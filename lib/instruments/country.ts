@@ -2,7 +2,7 @@ import { formatDayRange } from '../format-date'
 import type { SplitPart, SplitTotal, TreemapGroup } from './charts'
 import type { EventLane, LaneEvent } from './charts-time'
 import { formatInstrumentDate } from './format'
-import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesPoint, SeriesRange } from './view'
+import type { Connection, InstrumentDate, InstrumentSeries, InstrumentUnit, RankedRow, SeriesGap, SeriesPoint, SeriesRange } from './view'
 
 /**
  * What a country's page and the Countries page are drawn from. As in `view.ts`, every figure
@@ -163,7 +163,7 @@ export type PastRelease = {
 }
 export type ReleaseHistory = { key: string; label: string; href?: string; unit: InstrumentUnit; items: readonly PastRelease[] }
 
-export type BigDays = { points: readonly SeriesPoint[]; up: readonly LineMark[]; down: readonly LineMark[] }
+export type BigDays = { points: readonly SeriesPoint[]; /** Where the line has no value. */ gaps?: readonly SeriesGap[]; up: readonly LineMark[]; down: readonly LineMark[] }
 
 export type CountryCalendar = {
   today: InstrumentDate

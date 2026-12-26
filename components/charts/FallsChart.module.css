@@ -15,17 +15,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 0.5rem 1rem;
 }
 
+/* At the end of the line, and on a phone under the switch above it. */
 .views {
+  margin-left: auto;
   --segmented-option-height: 36px;
   --segmented-option-padding: 12px;
 }
 
 @media (max-width: 767.98px) {
   .views {
+    margin-left: 0;
     --segmented-option-height: 44px;
   }
 }
