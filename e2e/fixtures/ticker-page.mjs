@@ -62,7 +62,8 @@ const FIXTURE_TICKERS = {
   },
 }
 
-// A coherent current snapshot for the long-history/model fixture only.
+// A coherent current snapshot for the long-history/model fixtures only. QANEW ends with its quote, on
+// LAST_DATE: four months that moved with the clock would hold a 1 January, and so the year to date, from January to April.
 function modelCaptureTime() {
   const day = new Date()
   day.setUTCDate(day.getUTCDate()-1)
@@ -130,11 +131,12 @@ export function isFixtureTicker(ticker) {
 /** Deterministic weekday closes ending at the fixture's quoted price. */
 function closes(ticker, periodDays) {
   const { price } = FIXTURE_TICKERS[ticker]
-  const requestedDays = Math.max(30, Number(periodDays) || (ticker==='QA30'?13_000:ticker==='QAHIST'?Math.floor((modelCaptureTime().getTime()-Date.UTC(2000,0,3))/DAY_MS):3650))
+  const first = { QA30: Date.UTC(1991, 4, 22), QAHIST: Date.UTC(2000, 0, 3) }[ticker]
+  const requestedDays = Math.max(30, Number(periodDays) || (first ? Math.floor((modelCaptureTime().getTime() - first) / DAY_MS) : 3650))
   const days = ticker === 'QANEW' ? Math.min(requestedDays, 120) : requestedDays
   const rows = []
   for (let offset = days; offset >= 0; offset -= 1) {
-    const end = ['QA30', 'QANEW', 'QAHIST', 'QAREINST'].includes(ticker) ? modelCaptureTime().getTime()
+    const end = ['QA30', 'QAHIST', 'QAREINST'].includes(ticker) ? modelCaptureTime().getTime()
       : PAUSED_FIXTURES.includes(ticker) ? pauseFixtureDates().lastSession.getTime()
         : ticker === 'QAENDED' ? Date.parse(`${ENDED_LAST_SESSION}T00:00:00Z`) : LAST_DATE
     // A reinstated listing has no sessions through its long suspension.

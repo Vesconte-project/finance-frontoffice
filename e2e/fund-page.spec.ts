@@ -219,7 +219,8 @@ test('the price study reads in the reader’s currency, the holdings do not chan
   await page.goto('/stocks/QAFLC?currency=EUR')
   await expect(main(page).getByText(/with payouts, in euros/).first()).toBeVisible()
   await expect(page.getByRole('list', { name: 'Key readings' }).getByText(/€/).first()).toBeVisible()
-  await expect(main(page).getByText('As of Sep 30, 2026').first()).toBeVisible()
+  // The invented list keeps its day, so in time the page calls it old: either word stands before the same day.
+  await expect(main(page).getByText(/^(As of|No newer list than) Sep 30, 2026/).first()).toBeVisible()
 })
 
 test('a fund whose prices are being checked still shows its holdings', async ({ page }) => {

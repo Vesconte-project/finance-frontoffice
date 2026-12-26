@@ -36,7 +36,8 @@ test('a listing that is not tracked any more is history only, dated by its sessi
   assert.equal(calendarDay('2026-07-31T22:00:00Z'), '2026-07-31')
   assert.equal(calendarDay('soon'), null)
 })
-test('the mark says the same wherever a price would stand', () => {
+test('the mark says the same wherever a price would stand', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 1) }) // a day of the year it runs in is said without its year
   assert.deepEqual(listingWords({ kind: 'paused', since: '2026-09-23' }), { state: 'Paused since Sep 23', lastSession: null, full: 'Current figures paused since Sep 23, 2026' })
   assert.deepEqual(listingWords({ kind: 'ended', lastSession: '2026-07-31' }), { state: 'Not tracked', lastSession: 'Last session Jul 31', full: 'Last session Jul 31, 2026' })
   assert.deepEqual(listingWords({ kind: 'ended', lastSession: null }), { state: 'Not tracked', lastSession: null, full: null })
