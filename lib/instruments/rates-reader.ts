@@ -2,7 +2,7 @@ import 'server-only'
 import { ready } from './answer'
 import type { BondRisk, ImpliedDay, YieldMonth } from './bonds'
 import type { CurveLine, CurveTerm, HeatCell, OverlayLine } from './charts-time'
-import { apart, dayGaps, day, each, headOf, maybe, month, monthGaps, monthly, number, object, oneOf, orNull, PERIOD, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
+import { apart, day, each, headOf, holesOf, inPeriods, maybe, month, number, object, oneOf, orNull, PERIOD, periodGaps, periodOf, points, readingOf, refuse, rhythmOf, sourcesIn, usualWords, words, type Raw } from './contract'
 import { formatInstrumentDate, formatInstrumentValue } from './format'
 import { instrumentHref } from './href'
 import { DIVIDENDS } from './markets'
@@ -16,7 +16,8 @@ import type { InstrumentChange, InstrumentDate, InstrumentUnit, SeriesPoint, Ser
  * arithmetic is what those answers leave to the page: the difference between two published figures.
  */
 
-const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }, POINTS: InstrumentUnit = { kind: 'points' }
+export const YIELD: InstrumentUnit = { kind: 'percent', decimals: 2 }
+const POINTS: InstrumentUnit = { kind: 'points' }
 /** Two decimals, or as many as the bank's own rate has. */
 export const RATE: InstrumentUnit = { kind: 'percent', decimals: 2, most: 4 }, MONTHLY: InstrumentUnit = { kind: 'percent', decimals: 1 }
 const round = (value: number, digits = 2) => { const read = Number(value.toFixed(digits)); return read === 0 ? 0 : read }
@@ -48,6 +49,9 @@ export const mainSince = ({ full, mainFrom }: RateName) => (mainFrom ? `${full},
 
 /** The owner of the bonds alone, and how the title of the series says a year is counted: "compounded twice a year". */
 const bondsOf = (title: unknown, where: string) => ({ of: opening(whoseOf(title, where).replace(/ par yield\b.*$/i, '')), counted: words(title, where).split(', ')[2] ?? null })
+
+/** How the markets of some countries quote a yield: interest counted once a year comes a few hundredths higher. */
+export const TWICE_A_YEAR = 'compounded twice a year'
 
 type Words = { label: string; name: string; unit: InstrumentUnit }
 const LINE = (line: string) => `${Number.parseInt(line)}-${line.endsWith('m') ? 'month' : 'year'}`
@@ -92,10 +96,10 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
   if (!ranges.length) refuse('ranges')
   const now = day(said.date, 'value.date'), ranged: { label: string; years: number }[] = [], left = new Set<string>()
   const read = each((item, where) => {
-    const measure = object(item, where), name = words(measure.key, `${where}.key`), every = rhythmOf(measure, name, where, 'rates'), steps = every === 'month'
+    const measure = object(item, where), name = words(measure.key, `${where}.key`), every = rhythmOf(measure, name, where, 'rates')
     if (!every) { left.add(name); return [] }
     const { points: held, place, usual, draw, of, years: over } = readingOf(measure, where)
-    return [{ key: name, raw: measure, where, points: steps ? monthly(held) : held, gaps: steps ? monthGaps(measure.gaps, `${where}.gaps`) : dayGaps(measure.holes, `${where}.holes`), place, usual, draw, of: steps ? month(of, `${where}.place.date`) : of, over }]
+    return [{ key: name, raw: measure, where, points: inPeriods(held, every, `${where}.points`), gaps: every === 'day' ? holesOf(measure.holes, `${where}.holes`) : periodGaps(measure.gaps, `${where}.gaps`, every), place, usual, draw, of: periodOf(of, every, `${where}.place.date`), over }]
   })(raw.measures, 'measures').flat()
   const measures = read.flatMap(({ key: name, raw: measure, where, usual, of, over, ...reading }): StudyMeasure[] => {
     const said = wordsOf(name, measure, where, line)
@@ -111,7 +115,7 @@ function studyOf(raw: Raw, line: string | null, unit: InstrumentUnit) {
     now, value: { value: number(said.value, 'value.value'), unit }, read,
     /** The names of the figures a source is said of: not those of a reading that is left out. */
     named: (names: Readonly<Record<string, string>>) => Object.fromEntries(Object.entries(names).filter(([key]) => !left.has(key))),
-    view: { series: [series], unit, ranges, measures, gaps: dayGaps(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
+    view: { series: [series], unit, ranges, measures, gaps: holesOf(one.holes, 'series[0].holes'), ...(ranged.length ? { usualLabel: usualWords(ranged) } : {}) },
   }
 }
 
@@ -142,7 +146,7 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
   const { now, value, view, read } = study, change = orNull((sent, where) => changeOf(sent, where, (from) => `since ${formatInstrumentDate(from)}`))(raw.change, 'change')
   const over = read.find(({ key }) => key === 'over_euro_area'), first = over?.points[0].date ?? ''
   return {
-    name, line: opening(whoseOf(raw.title, 'title')), value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
+    name, line: opening(whoseOf(raw.title, 'title')), twice: bondsOf(raw.title, 'title').counted === TWICE_A_YEAR, value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
     lines: each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines'),
     days: { last: now, before: orNull((sent, where) => day(object(sent, where).from, `${where}.from`))(raw.change, 'change'), ranges: Object.fromEntries(view.ranges.map(({ key, from }) => [key, from])) },
     gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, against: bondsOf(over.raw.title, `${over.where}.title`).of, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,

@@ -72,7 +72,7 @@ const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((matc
 const codes = new Map(instrumentCurrenciesRows().map((row) => [row.id, currencyCode(row)]))
 const { twoPlaces } = load('lib/instruments/two-places.ts'), { readBankStudy, readYieldStudy } = load('lib/instruments/rates-reader.ts'), { fundInMoneys } = load('lib/instruments/fund-in-moneys.ts'), { readMoves } = load('lib/instruments/fund-reader.ts')
 /** The bank of each invented currency. */
-const BANK = { USD: 'qa-reserve', EUR: 'qa-union', ISK: 'qa-still' }
+const BANK = { USD: 'qa-reserve', EUR: 'qa-union', ISK: 'qa-still', TWD: 'qa-calm' }
 const rate = (id) => structuredClone(instrumentRatesFixture(`/v1/instruments/${id}/study`).body)
 const pairOf = (own, other) => { const places = [own, other].map((code) => BANK[code] && { code, bank: readBankStudy(rate(`central-bank:${BANK[code]}`), `central-bank:${BANK[code]}`) }); return places.every(Boolean) ? twoPlaces(...places, readYieldStudy(rate('yields:qa-land'), 'yields:qa-land')) : null }
 const returnsOf = (own, other) => { const code = own === 'USD' ? other : own, { body } = instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: code })), found = body.effects && fundInMoneys([readMoves(structuredClone(body), 'SPY')], 'USD', [own, other]); return found ? { ...found, fund: 'Qa Tracker of 500' } : null }
@@ -234,6 +234,12 @@ test('the band keeps the place of a rate on its way, and never says the one in d
     assert.equal(html.match(/inline-size:[\d.]+ch/g)?.length, rooms)
     assert.doesNotMatch(html, /1\.0695|Dec 2/)
   }
+})
+
+test('a rate after inflation by the quarter stands beside the last month of it, each named by its own date', async () => {
+  const text = textOf((await currency('qa-late', '', {}, 'rates')).html), after = text.slice(text.indexOf('Policy rate after inflation'))
+  assert.match(after, /Qa Calm Bank policy rate −?\d\.\d% Q3 2026 Qa Reserve policy rate −?\d\.\d% Sep 2026/)
+  assert.match(after, /A quarter is compared with its last month\./)
 })
 
 test('each block fails, or reaches a limit, by itself', async () => {

@@ -41,8 +41,8 @@ export const curveHistory = cache((id: string, figure: 'yield' | 'real_yield'): 
 
 /** Moves of the last three years, each month against the one before it. */
 const MONTHS = 36
-const today = () => new Date().toISOString().slice(0, 10)
-const monthsBefore = (day: string, count: number) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 - count, 1)).toISOString().slice(0, 10)
+export const today = () => new Date().toISOString().slice(0, 10)
+export const monthsBefore = (day: string, count: number) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 - count, 1)).toISOString().slice(0, 10)
 /** A year earlier: the 29 February has the 28th. */
 const yearBefore = (day: string) => `${Number(day.slice(0, 4)) - 1}${day.slice(4).replace('-02-29', '-02-28')}`
 export const bankMoves = cache((own: string): Promise<Answer<BankMoves>> => answered(KIND, async () => readBankMoves(await values(`kind=central-bank&every=month&from=${monthsBefore(today(), MONTHS)}`), own)))

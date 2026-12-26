@@ -151,7 +151,7 @@ export function MainPane(props: Pane & { view: Pick<StudyView, 'series' | 'unit'
           <p>{(props.written ?? formatInstrumentDate)(reading.date)}</p>
           {rows.map((row) => <p key={row.key} className={styles.row}><span><i data-line={LINE_LOOKS[row.line]} />{row.label}</span><strong>{written(row.value, view.unit)}</strong></p>)}
           {reading.gap ? <p>{reading.gap.reason}</p> : null}
-          {explains && measure ? <p className={styles.row}><span><i data-line="under" />{measure.label}</span><strong>{formatInstrumentValue(explains.value, measure.unit)}</strong></p> : null}
+          {explains && measure ? <p className={styles.row}><span><i data-line="under" />{measure.label}{explains.date.includes('Q') ? ` ${formatInstrumentDate(explains.date)}` : ''}</span><strong>{formatInstrumentValue(explains.value, measure.unit)}</strong></p> : null}
           {mark ? <p className={styles.mark}>{mark.label}</p> : null}
         </div>
       ) : null}
