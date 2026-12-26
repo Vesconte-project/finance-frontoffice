@@ -1,32 +1,43 @@
 import 'server-only'
 import { cache } from 'react'
-import type { Answer } from './answer'
+import { ready, type Answer } from './answer'
 import { listedOfKind } from './listed-funds'
 import { tiesOf } from './ties-source'
 import { answered, ask, askAt, foundBy, inTime, notFound, reading, refused, unsupportedMoney, type Found } from './ask'
-import { COUNTRIES_MONEY, FIGURE_KEYS, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet } from './countries'
+import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
-import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy } from './country-reader'
+import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy, readYieldsByCountry } from './country-reader'
+import { INSTRUMENT_KINDS } from './kinds'
 import type { MarketRelated } from './markets'
 import { PERIODS } from './moving-reader'
+import { monthsBefore, today } from './rates-source'
 
 /** Reads what the pages of countries draw: one request for each answer, however many blocks use it. */
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const KIND = 'country'
 
+/** The figure a backend can be without: the site can be live before it. The rest is then asked for alone. */
+const NEWEST: FigureKey = 'ten_year_yield'
+const knownOf = <T,>(figures: readonly FigureKey[], asks: (figures: readonly FigureKey[]) => Promise<T>): Promise<T> => asks(figures).catch((error) => { if (figures.includes(NEWEST) && unsupportedMoney(error)) return asks(figures.filter((key) => key !== NEWEST)); throw error })
+
 /** `figure` is null for the backend's own first one. */
-const study = cache((id: string, figure: FigureKey | null) => reading<CountryStudy>(KIND, id, figure ? `study?line=${figure}` : 'study', readCountryStudy))
+const study = cache((id: string, figure: FigureKey | null) => reading<CountryStudy>(KIND, id, figure ? `study?line=${figure}` : 'study', readCountryStudy, { none: (error) => figure === NEWEST && unsupportedMoney(error) }))
 /** A block of a page that was found: the backend having none of it is a block that did not load. */
 const held = async <T,>(answer: Promise<Answer<T | null>>): Promise<Answer<T>> => { const came = await answer; return came.state === 'ready' && came.data === null ? { state: 'failed' } : came as Answer<T> }
 
-export const countryStudy = (id: string, figure: FigureKey | null): Promise<Answer<CountryStudy>> => held(study(id, figure))
+export async function countryStudy(id: string, figure: FigureKey | null): Promise<Answer<CountryStudy>> {
+  const came = await study(id, figure)
+  if (figure !== NEWEST || came.state !== 'ready' || came.data) return held(Promise.resolve(came))
+  // It can be chosen before the country has said which figures it has: this one it has not.
+  const own = await held(study(id, null)), { label, title = label } = FIGURES[figure]
+  return own.state === 'ready' ? ready({ ...own.data, figure, title, line: INSTRUMENT_KINDS.country.label, counts: '', note: null, value: null, change: null, view: null, sources: [], opens: null }) : own
+}
 export const countryLinks = tiesOf
 
 const values = (query: string) => askAt(`/v1/instruments/values?${query}`, 'backend.country.values')
 const ofOne = (id: string, query: string) => values(`instrument=${encodeURIComponent(id)}&${query}`)
-const today = () => new Date().toISOString().slice(0, 10)
-export const countryLatest = cache((id: string): Promise<Answer<CountryLatest>> => answered(KIND, async () => readCountryLatest(await ofOne(id, `figures=${FIGURE_KEYS.join(',')}&dates=${today()}`))))
+export const countryLatest = cache((id: string): Promise<Answer<CountryLatest>> => answered(KIND, async () => readCountryLatest(await knownOf(FIGURE_KEYS, (figures) => ofOne(id, `figures=${figures.join(',')}&dates=${today()}`)))))
 /** Null for a country with neither sector. */
 export const countrySectors = cache((id: string): Promise<Answer<CountrySectors | null>> => answered(KIND, async () => readCountrySectors(await ofOne(id, `figures=${SECTORS.join(',')}&every=year`))))
 
@@ -37,8 +48,25 @@ const unlessUnknown = (error: unknown): null => { if (notFound(error) || unsuppo
 const SINCE = 2000, YEARS = 11
 const ofAll = (figures: readonly FigureKey[], from: number) => values(`kind=country&figures=${figures.join(',')}&every=year&from=${from}-01-01`)
 /** Every country, on one set of figures at a time. Null, as the next, when there is none of it. */
-export const countriesTable = cache((set: RealSet): Promise<Answer<CountriesTable | null>> => answered(KIND, async () => { const [sent, listed] = await Promise.all([ofAll(figuresOf(set), SINCE).catch(unlessUnknown), listedOfKind(KIND)]); return sent === null ? null : readCountriesTable(sent, set, listed ?? []) }))
+export const countriesTable = cache((set: RealSet): Promise<Answer<CountriesTable | null>> => answered(KIND, async () => { const [sent, listed] = await Promise.all([knownOf(figuresOf(set), (figures) => ofAll(figures, SINCE)).catch(unlessUnknown), listedOfKind(KIND)]); return sent === null ? null : readCountriesTable(sent, set, listed ?? []) }))
 export const countriesPair = cache((x: FigureKey, y: FigureKey): Promise<Answer<CountriesPair | null>> => answered(KIND, async () => { const sent = await ofAll([x, y], Number(today().slice(0, 4)) - YEARS).catch(unlessUnknown); return sent === null ? null : readCountriesPair(sent, x, y) }))
+
+/** A figure of a month comes weeks after it, and from one place months after another. */
+const MONTHS_BACK = 5
+const yields = cache((): Promise<Answer<{ sent: unknown } | null>> => answered(KIND, async () => {
+  const sent = await values(`kind=country&figures=${NEWEST}&every=month&from=${monthsBefore(today(), MONTHS_BACK)}`).catch(unlessUnknown)
+  return sent === null ? null : { sent }
+}))
+/** What each government pays for ten years, for the page of the bonds of one. Its country is not marked where several share the bonds, or where nobody can say. */
+export const yieldsByCountry = cache(async (id: string): Promise<Answer<YieldsByCountry | null>> => {
+  const [came, ties] = await Promise.all([yields(), tiesOf(id)]), theirs = ties.state === 'ready' ? ties.data.links.filter(({ key }) => key.startsWith(`${KIND}:`)) : []
+  return came.state === 'ready' ? answered(KIND, async () => (came.data ? readYieldsByCountry(came.data.sent, theirs.length === 1 ? theirs[0].key : null) : null)) : came
+})
+/** The figures two countries can be compared on: all, but the newest where the backend is known to be without it. */
+export async function comparedFigures(): Promise<readonly FigureKey[]> {
+  const came = await inTime(yields())
+  return came?.state === 'ready' && !came.data ? FIGURE_KEYS.filter((key) => key !== NEWEST) : FIGURE_KEYS
+}
 
 /* ---------- Stock markets ---------- */
 

@@ -37,9 +37,9 @@ function useAsked(now: CountriesAsked): [shown: CountriesAsked, busy: boolean, a
 }
 
 /** Which two figures the dots stand on. */
-export function PairChoices({ asked }: { asked: CountriesAsked }) {
+export function PairChoices({ asked, figures }: { asked: CountriesAsked; /** Those the backend has. The chosen ones are always there. */ figures: readonly FigureKey[] }) {
   const [{ x, y }, , ask] = useAsked(asked)
-  const but = (other: FigureKey) => FIGURE_KEYS.filter((key) => key !== other).map((key) => ({ key, label: FIGURES[key].label }))
+  const but = (other: FigureKey) => FIGURE_KEYS.filter((key) => key !== other && (figures.includes(key) || key === x || key === y)).map((key) => ({ key, label: FIGURES[key].label }))
   return (
     <ChoiceRow>
       <ChoiceControl listed label="Horizontal" options={but(y)} value={x} onChange={(key) => ask({ x: key })} />

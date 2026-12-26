@@ -29,7 +29,7 @@ function logged(read: () => void): string[] {
 }
 
 test('a page that lists a market reads it without a word to the log, and one that opens on it has it in the band', () => {
-  assert.deepEqual(logged(() => { const read = readCountryStudy(sent(`${NORTH}/study`), NORTH)!; assert.equal(read.lines.length, 13); assert.equal(read.opens, null) }), [])
+  assert.deepEqual(logged(() => { const read = readCountryStudy(sent(`${NORTH}/study`), NORTH)!; assert.equal(read.lines.length, 14); assert.equal(read.opens, null) }), [])
   assert.deepEqual(logged(() => {
     const { lines, figure, view, value, change, opens, line } = readCountryStudy(sent(`${NIGERIA}/study`), NIGERIA)!
     assert.deepEqual([lines, figure, view, line], [[], null, null, 'Qa Prices, without dividends'])
@@ -255,7 +255,7 @@ test('the backend of before has no market: its blocks wait, nothing fails, and t
     assert.deepEqual(await countryMarket(NORTH, 'EUR'), { state: 'ready', data: null })
     assert.deepEqual(await countryRelated(NORTH, null), { state: 'ready', data: null })
     assert.deepEqual(await countriesMarket('USD'), { state: 'ready', data: null })
-    assert.equal((await findCountry('qa-north'))!.study!.lines.length, 13)
+    assert.equal((await findCountry('qa-north'))!.study!.lines.length, 14)
   })
 })
 
