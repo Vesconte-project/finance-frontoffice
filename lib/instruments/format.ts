@@ -99,9 +99,10 @@ export function formatSignedInstrumentValue(value: number, unit: InstrumentUnit,
 
 /** "+4.2%" for a price, "+0.40 pts" for a rate or a yield, "+2.3" for a ratio. */
 export function formatInstrumentChange(change: Pick<InstrumentChange, 'value' | 'unit' | 'decimals'>): string {
-  // A day's move is often under 1%, where one decimal says too little.
-  if (change.unit === 'percent' && Math.abs(change.value) < 1) {
-    const text = `${decimals(Math.abs(change.value), 2)}%`
+  // A day's move is often under 1%, where one decimal says too little. One that two would write as 1.00 is not under it.
+  const small = decimals(Math.abs(change.value), 2)
+  if (change.unit === 'percent' && Math.abs(change.value) < 1 && small !== '1.00') {
+    const text = `${small}%`
     return /[1-9]/.test(text) ? `${change.value < 0 ? MINUS : '+'}${text}` : text
   }
   return formatSignedInstrumentValue(change.value, change.unit === 'percent' ? { kind: 'percent' } : { kind: change.unit === 'points' ? 'points' : 'index', decimals: change.decimals })
@@ -116,7 +117,7 @@ export function formatInstrumentDate(date: InstrumentDate): string {
 /** "Slope, Inflation and Policy rate". */
 export const listed = (names: readonly string[]): string => names.join(', ').replace(/, ([^,]+)$/, ' and $1')
 
-/** The direction a signed value is coloured by; nothing for a neutral one or zero. */
+/** The direction a signed value is coloured by; nothing for a neutral one, or for one that two decimals write as zero. */
 export function changeTone(value: number, tone: 'price' | 'neutral' | undefined): 'up' | 'down' | undefined {
-  return tone === 'price' && value !== 0 ? (value > 0 ? 'up' : 'down') : undefined
+  return tone === 'price' && Math.abs(value) >= 0.005 ? (value > 0 ? 'up' : 'down') : undefined
 }

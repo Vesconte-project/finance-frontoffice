@@ -14,8 +14,8 @@ import { positionsOf } from '@/lib/instruments/positions-source'
 import { curveHistory, curveNow, findCurve, yieldStudy } from '@/lib/instruments/rates-source'
 import { viewDefault, viewValue, withViewParam } from '@/lib/view-params'
 
-/** What the answer about the whole curve has for the Curve tab alone. */
-const RISK = ['Bond price change', 'Break-even yield rise']
+/** What the answer about the whole curve has for one tab alone. */
+const RISK = ['Bond price change', 'Break-even yield rise'], PAY = ['Interest']
 
 /** Every figure is the backend's. A block it has nothing for says «Being built», in its place. */
 async function find(slug: string): Promise<InstrumentContent | null> {
@@ -56,7 +56,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
           } },
           maturities: { measure: RATE, blocks: { 'All maturities': () => <MaturitiesBlock {...at} now={now} /> } },
         },
-        foot: <SourceLines answers={[now]}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines>,
+        foot: <SourceLines answers={[now]} elsewhere={PAY}>Changes and gaps to the 10-year are worked out from the published yields.</SourceLines>,
       }
     },
   }

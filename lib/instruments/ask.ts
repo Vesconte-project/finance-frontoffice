@@ -20,7 +20,7 @@ export const readPath = (id: string, end: string) => `/v1/instruments/${encodeUR
 /** Prices that are not right, which the backend works nothing out from. */
 export const refused = (error: unknown) => error instanceof BackendDataError && error.status === 409
 export const notFound = (error: unknown) => error instanceof BackendDataError && error.status === 404
-/** The backend does not count in the money that was asked for. */
+/** The backend does not count in the money that was asked for, or does not know the figure. */
 export const unsupportedMoney = (error: unknown) => error instanceof BackendDataError && error.status === 422
 
 export const ask = (id: string, end: string, context: string): Promise<unknown> => askAt(readPath(id, end), context)

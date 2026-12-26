@@ -33,7 +33,7 @@ export function StudyChapter({ name, page, study, line, waiting }: Omit<Study, '
 }
 
 export function InterestBlock({ now, line, waiting, ...at }: Now & Waiting & { line: string }) {
-  return <Answered answer={now} ticker={at.name} {...at} name="Interest by maturity" limit="instrument" minHeight="20rem">{({ pay }) => (pay.some(({ earns }) => earns !== null) ? <Interest pay={pay} selected={line} /> : waiting)}</Answered>
+  return <Answered answer={now} ticker={at.name} {...at} name="Interest by maturity" limit="instrument" minHeight="20rem">{({ interest }) => (interest ? <Interest {...interest} selected={line} /> : waiting)}</Answered>
 }
 
 export function ChangesBlock({ now, line, ...at }: Now & { line: string }) {

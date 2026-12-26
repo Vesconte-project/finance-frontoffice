@@ -36,7 +36,7 @@ export default function YieldsOverview({ data, maturityView, neighbours }: { dat
     <InstrumentPage lead={<InstrumentHero key={term} label={`${own.label} yield`} view={data.studies[term]} context="US government bonds" defaultRange="10Y" />}>
       <ResearchChapter id="pay" label="Yields by maturity" measure={RATE}>
         <PanelPair inside>
-          <Interest pay={data.pay} selected={term} />
+          <Interest currency="USD" items={data.pay.map(({ key, label, name, earns }) => ({ key, label, name, value: earns }))} selected={term} />
           <YieldChanges pay={data.pay} selected={term} />
         </PanelPair>
       </ResearchChapter>

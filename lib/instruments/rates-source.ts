@@ -1,7 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import type { Answer } from './answer'
-import { answered, askAt, foundBy, inTime, reading, type Found } from './ask'
+import { answered, askAt, foundBy, inTime, reading, unsupportedMoney, type Found } from './ask'
 import type { BankMoves, BankRates, BankStudy, CurveHistory, CurveNow, YieldStudy } from './rates'
 import { curveQuery, readBankMoves, readBankRates, readBankStudy, readCurveHistory, readCurveNow, readYieldStudy } from './rates-reader'
 
@@ -25,7 +25,9 @@ const ofCurve = (id: string, query: string) => values(`instrument=${encodeURICom
 /** The curve on the last day and on the days it is compared with. The first chapter says which days those are. */
 export const curveNow = cache(async (id: string): Promise<Answer<CurveNow>> => {
   const study = await yieldStudy(id, null)
-  return study.state === 'ready' ? answered(KIND, async () => readCurveNow(await ofCurve(id, curveQuery(study.data.days)), study.data.days)) : study
+  if (study.state !== 'ready') return study
+  const { days } = study.data
+  return answered(KIND, async () => readCurveNow(await ofCurve(id, curveQuery(days)).catch((error) => { if (unsupportedMoney(error)) return ofCurve(id, curveQuery(days, false)); throw error }), days))
 })
 /** Every month since the first, for one figure of the curve. Null for a curve that has none of it. */
 export const curveHistory = cache((id: string, figure: 'yield' | 'real_yield'): Promise<Answer<CurveHistory | null>> => answered(KIND, async () => {

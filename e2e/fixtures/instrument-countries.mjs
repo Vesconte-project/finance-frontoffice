@@ -14,7 +14,7 @@ import { belowHigh, CHANGES, euro, lineOf, PUBLISHED, thinned, UNSUPPORTED } fro
  * Stock markets. A country on the map needs an address that the map knows, so six have a real one; the name and every figure are invented.
  * - `country:qa-north`    an index without dividends, in euros
  * - `country:iceland`     the same, in dollars, three days behind the others
- * - `country:hungary`     an index with dividends, in dollars
+ * - `country:hungary`     an index with dividends, in dollars, on a backend that does not know its largest daily moves
  * - `country:vietnam`     in won, which no other money has a rate for
  * - `country:egypt`       no index of its own: a fund follows its shares
  * - `country:romania`     its market is one year old
@@ -126,10 +126,17 @@ export function marketPoints(slug, currency) {
   const counted = own.map(({ date, value }) => ({ date, value: value * from(date) / to(date) })), last = own.at(-1).value / counted.at(-1).value
   return counted.map(({ date, value }) => ({ date, value: round(value * last, 6) }))
 }
-const moveOf = (land, from, to) => ({ value: round((to.value / from.value - 1) * 100, 2), unit: 'percent', from: from.date, to: to.date, basis: WITH.has(land.market.id) ? 'payouts' : null })
+const moveOf = (land, from, to) => ({ value: round((to.value / from.value - 1) * 100, 4), unit: 'percent', from: from.date, to: to.date, basis: WITH.has(land.market.id) ? 'payouts' : null })
 const facts = ({ market: { id, name, money, fund } }, currency) => ({ basis: WITH.has(id) ? 'with_dividends' : 'without_dividends', currency: currency ?? money, follows: { id: fund ?? id, kind: fund ? 'fund' : 'index', name, ...(fund ? { hasPage: true } : {}), currency: money } })
 const quoted = (figures) => [{ provider: 'yfinance', attribution: PUBLISHED.yfinance, figures, ours: figures }]
 
+/** The best and the worst steps from one trading day to the next. */
+function largestDays(all) {
+  const steps = all.slice(1).map((point, index) => ({ from: all[index].date, to: point.date, value: round((point.value / all[index].value - 1) * 100) }))
+  return { since: all[0].date, best: steps.filter(({ value }) => value > 0).sort((a, b) => b.value - a.value).slice(0, 10), worst: steps.filter(({ value }) => value < 0).sort((a, b) => a.value - b.value).slice(0, 10) }
+}
+/** The market of a backend that does not know them. */
+const WITHOUT_DAYS = ['hungary']
 function marketStudy(slug, land, currency) {
   if (!land.market) return { ...NOTHING_READ, missing: 'no_index' }
   const all = marketPoints(slug, currency), said = facts(land, currency), key = `country:${slug}`
@@ -141,7 +148,7 @@ function marketStudy(slug, land, currency) {
     value: { value: end.value, unit, date: end.date, says: 'market' }, missing: null, change: moveOf(land, all.at(-2), end), unit,
     series: [{ key, name: land.name, points: drawn, holes: [] }], ranges: ranges.map(([name, from]) => ({ key: name, from: from.date, changes: [{ ...moveOf(land, from, end), series: key }] })),
     measures: [measure('below_high', PERCENT, belowHigh(drawn)), measure('usual_day', PERCENT, drawn.slice(12).map(({ date }, index) => ({ date, value: round(0.7 + 0.2 * Math.sin(index / 23), 3) })))], pending: [],
-    ...said, title: `${land.market.name}, daily close`, sources: quoted(['market', 'below_high', 'usual_day']),
+    ...(WITHOUT_DAYS.includes(slug) ? {} : { largestDays: largestDays(all) }), ...said, title: `${land.market.name}, daily close`, sources: quoted(['market', 'below_high', 'usual_day', ...(WITHOUT_DAYS.includes(slug) ? [] : ['largest_days'])]),
   }
 }
 function marketRow(slug, figure, dates, currency) {

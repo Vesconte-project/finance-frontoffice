@@ -8,7 +8,7 @@ import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import { useAddressChoice } from '@/hooks/useAddressChoice'
 import { formatDayMonth } from '@/lib/format-date'
 import type { YieldMonth } from '@/lib/instruments/bonds'
-import { formatSignedInstrumentValue } from '@/lib/instruments/format'
+import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { CurveNow } from '@/lib/instruments/rates'
 import type { InstrumentSeries, SeriesGap, SeriesRange } from '@/lib/instruments/view'
 import { GAP, POINTS } from './looks'
@@ -18,11 +18,12 @@ import styles from './Bonds.module.css'
 
 type Pay = CurveNow['pay']
 
-/** What the same money earns a year, by maturity. `selected` is the page's maturity. */
-export function Interest({ pay, selected }: { pay: Pay; selected: string }) {
+/** What the same money earns a year, by maturity, in the money of the bonds. `selected` is the page's maturity. */
+export function Interest({ currency, items, selected }: NonNullable<CurveNow['interest']> & { selected: string }) {
+  const title = `Interest on ${formatInstrumentValue(1000, { kind: 'money', currency, decimals: 0 })}`
   return (
-    <InstrumentPanel title="Interest on $1,000" meta="US$ in a year, by years to repayment" note="Worked out from the yield. Shorter than a year: renewed at the same yield.">
-      <Columns ariaLabel="Interest on $1,000 in a year, by years to repayment" unit={{ kind: 'money', currency: 'USD' }} series={['Interest']} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.earns] }))} />
+    <InstrumentPanel title={title} meta="In a year, by years to repayment" note={items.some(({ key }) => key.endsWith('m')) ? 'A maturity under a year pays only its part of the year.' : undefined}>
+      <Columns ariaLabel={`${title} in a year, by years to repayment`} unit={{ kind: 'money', currency }} series={['Interest']} itemName="Term" selected={selected} height="13rem" fills items={items.map(({ value, ...item }) => ({ ...item, values: [value] }))} />
     </InstrumentPanel>
   )
 }

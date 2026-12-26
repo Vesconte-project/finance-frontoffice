@@ -39,11 +39,13 @@ export type YieldStudy = Study & {
   months: readonly YieldMonth[]
 }
 
+export type TermInterest = { key: string; label: string; name: string; value: number | null }
 /** The curve today and on the days it is compared with. */
 export type CurveNow = {
   kinds: readonly { key: 'nominal' | 'real'; label: string; terms: readonly CurveTerm[]; now: CurveLine; past: readonly CurveLine[] }[]
-  /** `earns` is there only where the yield is the interest of a bond sold at its face value. */
-  pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { earns: number | null; week: number | null; month: number | null })[]
+  pay: readonly (Omit<TermPay, 'earns' | 'week' | 'month'> & { week: number | null; month: number | null })[]
+  /** What 1,000 of a money is paid in a year. Null where the backend has none of it. */
+  interest: { currency: string; items: readonly TermInterest[] } | null
   rows: readonly TermRow[]
   /** The rise in yields that takes the interest of so many years, and the price after a rise. Null where the source's yields do not allow the arithmetic. */
   cushion: ByChoice<readonly BondRisk[]> | null

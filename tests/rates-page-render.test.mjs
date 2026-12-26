@@ -9,7 +9,7 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
-import { BANKS, instrumentRatesFixture, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
+import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
 /* The pages of government bonds and central banks, drawn as the site draws them: which blocks are real, which wait, and what a choice in the address changes. */
 
@@ -77,7 +77,7 @@ async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
     events, positions: held,
-    study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days)}`), days)),
+    study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug !== 'qa-older')}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
   found = { id, name: own.name, study: own }
@@ -136,7 +136,7 @@ test('the overview of a government has its figures, and only what no source give
   assert.deepEqual(headings(html), ['10-year yield', 'Yields by maturity', 'Interest on $1,000', 'Change in yields', 'Yields by country', 'Gap to the euro area', 'Daily changes', '10-year yield, daily change', 'Events', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related government bonds'])
   assert.equal(content.mark, undefined)
   assert.match(text, new RegExp(`${yieldOn('yields:qa-land', '10y', '2026-12-22').toFixed(2)}% Dec 22, 2026 The yield (rose|fell) \\d\\.\\d\\d pts in 10 years`))
-  assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope and Gap to the euro area /)
+  assert.match(text, /· Source: Qa Land Debt Office, table L-1 · our calculation: Inflation priced in, Slope, Gap to the euro area and Interest /)
   assert.match(text, /Gap to the euro area · Source: Qa Coast Statistics, curves \(QC\) · our calculation /)
   assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
@@ -153,13 +153,28 @@ test('the maturity of the address holds in every block, and another one is no ma
   assert.ok(!headings((await curve('qa-land', 'overview', 'maturity=5y')).html).includes('Futures positions'))
 })
 
-test('a curve without bonds that follow prices, and whose yields are no interest, keeps those blocks waiting', async () => {
+test('a curve without bonds that follow prices, and whose yields are no price of a bond, keeps those blocks waiting', async () => {
   const { html } = await curve('qa-coast', 'overview')
-  assert.deepEqual(waiting(html), ['Interest by maturity', '10-year, by country', 'Gap between countries', 'Events', '-', 'Closest'])
+  assert.deepEqual(waiting(html), ['10-year, by country', 'Gap between countries', 'Events', '-', 'Closest'])
   assert.ok(headings(html).includes('Change in yields'))
   const lower = await curve('qa-coast', 'curve')
   assert.deepEqual(waiting(lower.html), ['Break-even yield rise', 'Bond price change', '-'])
   assert.ok(!textOf(lower.html).includes('Before inflation'), 'one kind is no choice')
+})
+
+test('the interest of a year is said in the money of the bonds, and waits on a backend that has none', async () => {
+  for (const [slug, money] of [['qa-land', '$'], ['qa-coast', '€']]) {
+    const { html } = await curve(slug, 'overview'), text = textOf(html)
+    assert.ok(headings(html).includes(`Interest on ${money}1,000`), slug)
+    assert.ok(text.includes(`${money}${interestOn(`yields:${slug}`, '10y', '2026-12-22').toFixed(2)}`), slug)
+    assert.match(text, /In a year, by years to repayment/)
+    assert.match(text, /A maturity under a year pays only its part of the year\./)
+    assert.doesNotMatch(text, /Worked out from the yield/)
+    assert.match(text, /our calculation: [^·]*Interest /)
+    assert.doesNotMatch(textOf((await curve(slug, 'curve')).html), /Interest /)
+  }
+  const { html } = await curve('qa-older', 'overview')
+  assert.deepEqual(waiting(html), ['Interest by maturity', '10-year, by country', 'Events', '-', 'Closest'])
 })
 
 test('the curve draws past dates, two kinds, prices and every maturity', async () => {

@@ -40,7 +40,7 @@ test('government bonds say the same on the band, the readings and every tab', ()
   for (const { date, value } of points) near(value + INFLATION_12M.find((point) => point.date === date)!.value, last(US['2y'].filter((point) => point.date.startsWith(date))).value)
   for (const item of OVERVIEW.pay) {
     const row = CURVE.terms.find((found) => found.key === item.key)!
-    near(item.earns, row.yield * 10, 0.0051)
+    near(item.earns, row.yield * 10 * (item.key === '3m' ? 1 / 4 : 1), 0.0051)
     assert.equal(item.month, row.month)
     const line = OVERVIEW.studies[item.key]
     if (line) near(item.week, row.yield - line.series[0].points.find((point) => point.date === '2026-12-11')!.value, 0.0051)
