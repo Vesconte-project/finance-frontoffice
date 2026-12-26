@@ -1,5 +1,7 @@
 import StockBusinessResearch from '@/components/stocks/StockBusinessResearch'
 import ResearchFailed from '@/components/stocks/ResearchFailed'
+import { companyDependencies } from '@/lib/instruments/dependence-source'
+import { inHand } from '@/lib/instruments/events-source'
 import { getStockResearchData } from '@/lib/stock-research'
 import { resolveDisplayCurrency } from '@/lib/display-currency-server'
 
@@ -12,5 +14,7 @@ export default async function BusinessPage({ params, searchParams }: { params: P
   const displayCurrency = await resolveDisplayCurrency((await searchParams).currency).catch(() => null)
   const data = await getStockResearchData(ticker, displayCurrency).catch(() => null)
   if (!data) return <ResearchFailed ticker={ticker} />
-  return <StockBusinessResearch data={data} />
+  if (data.kind === 'fund') return <StockBusinessResearch data={data} />
+  const answer = companyDependencies(ticker)
+  return <StockBusinessResearch data={data} dependsOn={{ answer, here: await inHand(answer) }} />
 }
