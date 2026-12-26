@@ -143,6 +143,39 @@ test('a company with no figures says so once, and draws no cloud and no key', as
   await expect(block(page).locator('canvas')).toHaveCount(0)
 })
 
+test('an answer shorter than its places moves nothing under it for a reader who has gone past', async ({ page }) => {
+  // Some browsers hold the page themselves and some do not: it stays in both, and never moves twice.
+  for (const [anchor, symbol, answer] of [['auto', 'QAS', { json: ANSWER }], ['none', 'QAS', { json: ANSWER }], ['none', FULL.symbol, { status: 502, json: {} }]] as const) {
+    let letThrough = () => {}
+    const held = new Promise<void>((resolve) => { letThrough = resolve })
+    await page.route('**/api/companies/figures', async (route) => { await held; await route.fulfill(answer) })
+    await open(page, symbol, { viewport: PHONE })
+    await expect(block(page)).toHaveAttribute('data-company-figures', 'loading')
+    await page.evaluate(() => document.fonts.ready)
+    const [before, full] = await page.evaluate(async (overflowAnchor) => {
+      for (const part of [document.documentElement, document.body]) part.style.overflowAnchor = overflowAnchor
+      const figures = [...document.querySelectorAll('[data-company-figures]')].find((one) => one.getClientRects().length)!
+      window.scrollTo({ top: figures.getBoundingClientRect().bottom + window.scrollY - 400, behavior: 'instant' })
+      await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)))
+      return [figures.getBoundingClientRect().bottom, figures.getBoundingClientRect().height]
+    }, anchor)
+    expect(before).toBeCloseTo(400, 0)
+    // Every frame is looked at.
+    const seen = page.evaluate(async () => {
+      const figures = [...document.querySelectorAll('[data-company-figures]')].find((one) => one.getClientRects().length)!
+      const at = () => figures.getBoundingClientRect().bottom, ends = [at()]
+      let left = 20
+      while (left > 0) { await new Promise((next) => requestAnimationFrame(next)); ends.push(at()); if (figures.getAttribute('data-company-figures') !== 'loading') left -= 1 }
+      return { most: Math.max(...ends) - Math.min(...ends), height: figures.getBoundingClientRect().height }
+    })
+    letThrough()
+    const { most, height } = await seen
+    expect(height, `${anchor} ${symbol}`).toBeLessThan(full - 400)
+    expect(most, `${anchor} ${symbol}`).toBeLessThanOrEqual(1)
+    await page.unroute('**/api/companies/figures')
+  }
+})
+
 test('the key names no ring and no lower dot where the company has no value at all', async ({ page }) => {
   await page.route('**/api/companies/figures', (route) => route.fulfill({ json: answerWithout(FULL.symbol, KEYS) }))
   await open(page, FULL.symbol)
