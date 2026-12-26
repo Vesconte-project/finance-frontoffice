@@ -2,6 +2,7 @@ import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBui
 import SourceLines from '@/components/instruments/SourceLines'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
+import { AllCompaniesBlock, CompanyReadings, ConcentrationBlock, MarketMapChapter, MarketTilesBlock } from '@/components/instruments/pages/country-companies'
 import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import { ForeignCompaniesBlock } from '@/components/instruments/pages/companies'
@@ -10,7 +11,7 @@ import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
 import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
-import { countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
+import { countryCompanies, countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { companiesOf } from '@/lib/instruments/dependence-source'
 import { isUndated } from '@/lib/instruments/events'
 import { inHand, instrumentEvents } from '@/lib/instruments/events-source'
@@ -22,6 +23,8 @@ import type { InstrumentContent, InstrumentSource, TabView } from '@/lib/instrum
 import { viewDefault, viewValue, withViewParam, type TabChoices } from '@/lib/view-params'
 
 const { overview: OVERVIEW } = BEING_BUILT.country
+/** What the readings that are no chart's say while they are still to come. */
+const OVERVIEW_READINGS = OVERVIEW.chapters.flat().find(({ id }) => id === 'stock-market')!.aside!.says
 /** Where nobody has a figure of an economy, what is drawn from one is not on its way. */
 const OF_ECONOMY = ['sectors', 'market-economy']
 /** The page of a country that only its market has figures of opens on it, and its economy says after it that nobody has any. */
@@ -53,27 +56,31 @@ async function find(slug: string): Promise<InstrumentContent | null> {
     const missing = came.data?.missing, none = missing && study!.value ? { ...study!.value, value: null, missing: WITHOUT_MARKET[missing] } : null
     return { state: 'ready', data: { value: came.data?.value ?? none, change: came.data?.change ? { ...came.data.change, basis: came.data.context ?? undefined } : null, line: study!.line } }
   }
+  /** The money of the address, the same on every tab. */
+  const moneyIn = (view: TabView) => (/^[A-Z]{3}$/.test(view.currency ?? '') ? view.currency! : null)
   /** The figure of the address, the same on every tab. */
   const from = (view: TabView) => {
     const asked = viewValue(choice, view.figure), figure = isFigure(asked) ? asked : 'output', other = asked === viewDefault(choice) ? null : figure
     return { asked, figure, other, answer: countryStudy(id, other) }
   }
   const overview = async (view: TabView) => {
-    const { figure, other, answer } = from(view), money = /^[A-Z]{3}$/.test(view.currency ?? '') ? view.currency! : null
-    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), at = { name, page, first: answer }
+    const { figure, other, answer } = from(view), money = moneyIn(view)
+    const page = withViewParam(withViewParam(instrumentHref('country', slug), 'figure', other), 'currency', money), market = money ? countryMarket(id, money) : own, related = countryRelated(id, money), latest = countryLatest(id), sectors = countrySectors(id), links = countryLinks(id), asked = eventsOf(view), firms = countryCompanies(id, view.known ?? null, money), at = { name, page, first: answer }
     // Nothing of it is dated, and nothing will be: there is no place for it.
-    const { events, here } = await asked, undated = isUndated(here)
+    const [{ events, here }, firmsHere] = await Promise.all([asked, inHand(firms)]), undated = isUndated(here), ofFirms = { ...at, companies: firms, here: firmsHere }
+    const readings = (card?: React.ReactNode) => <CompanyReadings {...ofFirms} latest={latest} says={OVERVIEW_READINGS} card={card} />
     return {
       tab: shown(OVERVIEW, undated),
       real: {
         study: { whole: () => <StudyChapter name={name} page={page} study={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
-        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={card} waiting={waiting} /> },
+        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={readings(card)} more={readings()} waiting={waiting} /> },
+        'market-map': { whole: (_: React.ReactNode, waiting: React.ReactNode) => <MarketMapChapter {...ofFirms} waiting={waiting} /> },
         ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={here} waiting={waiting} /> } } }),
         related: { whole: (_: React.ReactNode, waiting: React.ReactNode) => <RelatedChapter {...at} label="Related countries" related={related} waiting={waiting} /> },
       },
-      foot: <SourceLines answers={[answer, latest, sectors, market, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
+      foot: <SourceLines answers={[answer, latest, sectors, market, firms, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
     }
   }
   const calendar = async (view: TabView) => {
@@ -85,9 +92,19 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       foot: <SourceLines answers={[events, days]} />,
     }
   }
-  const companies = async (view: TabView) => { const answer = companiesOf(id, view.known ?? null), here = await inHand(answer); return {
-    real: { outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={instrumentHref('country', slug, 'companies')} answer={answer} here={here} waiting={waiting} /> } } },
-  } }
+  const companies = async (view: TabView) => {
+    const answer = companiesOf(id, view.known ?? null), firms = countryCompanies(id, view.known ?? null, moneyIn(view)), [here, firmsHere] = await Promise.all([inHand(answer), inHand(firms)])
+    const page = instrumentHref('country', slug, 'companies'), at = { name, page, companies: firms, here: firmsHere }, after = { ...at, first: firms }
+    return {
+      real: {
+        lead: { blocks: { 'Market by company': (waiting: React.ReactNode) => <MarketTilesBlock {...at} waiting={waiting} /> } },
+        concentration: { blocks: { Concentration: (waiting: React.ReactNode) => <ConcentrationBlock {...after} waiting={waiting} /> } },
+        list: { blocks: { 'All companies': (waiting: React.ReactNode) => <AllCompaniesBlock {...after} id={id} waiting={waiting} /> } },
+        outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={page} first={firms} answer={answer} here={here} waiting={waiting} /> } },
+      },
+      foot: <SourceLines answers={[firms]} />,
+    }
+  }
   const shown = (tab: BuiltTab, undated: boolean) => { const all = tab !== OVERVIEW || !without ? tab : withoutChapters(tab, OF_ECONOMY); return withoutChapters(all === tab || !study?.opens ? all : marketFirst(all), undated ? ['changed'] : []) }
   return {
     identity: { kind: 'country', name, code: null, line: study?.line || INSTRUMENT_KINDS.country.label, value: study?.value ?? null, change: study?.change ?? null, follows: counted ?? choice, late },

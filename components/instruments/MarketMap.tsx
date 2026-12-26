@@ -19,7 +19,9 @@ import styles from './MarketMap.module.css'
 const STEP = 16
 /** From here up the industries' names stand around the land; under it, on their largest plot. */
 const NAMED = 520
-const hue = (industry: string) => ({ '--h': hueOf(industry) }) as CSSProperties
+/** An industry has its hue where the map says how it or its companies did. Without a return there is nothing for a colour to say, and all of them are in ink. */
+const isRead = ({ change, companies }: MapIndustry) => Boolean(change) || companies.some((company) => company.change)
+const hue = (industry: MapIndustry) => (isRead(industry) ? { '--h': hueOf(industry.name) } as CSSProperties : { '--zone': 'var(--text-small)' } as CSSProperties)
 const share = (weight: number) => formatInstrumentValue(weight, { kind: 'percent', decimals: 1 })
 const worth = (value: number, currency: string) => formatInstrumentValue(value, { kind: 'money-compact', currency })
 const counted = (count: number, one: string, many: string) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`
@@ -37,13 +39,15 @@ type Place = { industry: string; /** A company's code, or the others of the indu
  *
  * Usage: `<MarketMap label="Market map" name="Portugal" value={88e9} currency="EUR" industries={industries} line={lastYear} />`
  */
-export default function MarketMap({ label, name, value, currency, industries, line }: {
+export default function MarketMap({ label, name, value, currency, about, industries, line }: {
   label: string
   /** The market: "Portugal". */
   name: string
   /** What it is worth, in `currency`. */
   value: number
   currency: string
+  /** What has to be known of the value, under it. */
+  about?: string
   /** Largest first. */
   industries: readonly MapIndustry[]
   /** The market's own last 12 months, drawn faint behind a company's. */
@@ -58,17 +62,17 @@ export default function MarketMap({ label, name, value, currency, industries, li
   const largest = industries.flatMap((item) => item.companies.map((company) => ({ industry: item.key, plot: company.key, weight: company.weight }))).reduce<(Place & { weight: number }) | null>((most, item) => (most && most.weight >= item.weight ? most : item), null)
   const shown: Place = place ?? last ?? largest ?? { industry: industries[0].key }
   const industry = industries.find((item) => item.key === shown.industry) ?? industries[0]
-  const companies = industries.reduce((sum, item) => sum + item.companies.length + (item.others?.count ?? 0), 0)
+  const plain = !industries.some(isRead), companies = industries.reduce((sum, item) => sum + item.companies.length + (item.others?.count ?? 0), 0)
   return (
     <ResearchChapter
       id="market-map"
       label={label}
-      lead={<LeadStat value={worth(value, currency)} context={`${counted(companies, 'company', 'companies')}, ${counted(industries.length, 'industry', 'industries')}`} />}
+      lead={<LeadStat value={worth(value, currency)} context={<>{counted(companies, 'company', 'companies')}, {counted(industries.filter(({ none }) => !none).length, 'industry', 'industries')}{about ? <span className={styles.about}>{about}</span> : null}</>} />}
       aside={(
         <>
           <Reading industry={industry} plot={shown.plot} rest={shown.rest} name={name} line={line} worth={(weight) => worth((value * weight) / 100, currency)} />
           <ChapterCard title="Industries" meta="Market value">
-            <ul className={styles.rows} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}>
+            <ul className={styles.rows} data-plain={plain || undefined} onPointerLeave={(event) => { if (event.pointerType === 'mouse') clear() }}>
               {industries.map((item) => (
                 <li key={item.key}>
                   <button
@@ -76,7 +80,7 @@ export default function MarketMap({ label, name, value, currency, industries, li
                     onPointerEnter={(event) => { if (event.pointerType === 'mouse') read({ industry: item.key }) }}
                     onFocus={() => read({ industry: item.key })} onClick={() => read({ industry: item.key })}
                   >
-                    <i className={atlas.swatch} style={hue(item.name)} aria-hidden="true" />
+                    {plain ? null : <i className={atlas.swatch} style={hue(item)} aria-hidden="true" />}
                     <span>{item.name}</span>
                     <strong>{share(item.weight)}</strong>
                   </button>
@@ -120,7 +124,7 @@ function Land({ across, tall, industries, place, onRead }: { across: number; /**
     <ChartPlot
       box={box}
       labels={parts.map(({ territory, industry }) => (
-        <div key={industry.key} style={hue(industry.name)} data-state={lit(industry.key)} className={styles.names}>
+        <div key={industry.key} style={hue(industry)} data-state={lit(industry.key)} className={styles.names}>
           {territory.name ? <span className={styles.industry} style={{ ...labelPosition(box, territory.name.x, territory.name.y), transform: `translate(${(territory.name.across - 1) * 50}%, ${(territory.name.down - 1) * 50}%)` }}>{industry.name}</span> : null}
           {territory.plots.map((plot) => {
             const next = { industry: industry.key, plot: plot.key, rest: territory.others }, company = plot.others ? undefined : industry.companies.find((item) => item.key === plot.key)!, area = areaOf(plot, box)
@@ -148,7 +152,7 @@ function Land({ across, tall, industries, place, onRead }: { across: number; /**
       <path d={groundLines(geometry)} className={styles.lines} mask={`url(#${id}-far)`} />
       <path d={territories.map((territory) => territory.path).join('')} className={styles.under} />
       {parts.map(({ territory, industry }, at) => (
-        <g key={industry.key} className={`${atlas.zoned} ${styles.territory}`} style={hue(industry.name)} data-state={lit(industry.key)}>
+        <g key={industry.key} className={`${atlas.zoned} ${styles.territory}`} style={hue(industry)} data-state={lit(industry.key)}>
           <path d={territory.path} className={styles.ground} />
           <g clipPath={`url(#${id}-${at})`}>
             {territory.plots.map((plot, index) => (
@@ -220,9 +224,9 @@ function Reading({ industry, plot, rest, name, line, worth: written }: { industr
   const read = company ?? others ?? industry, count = others?.count ?? industry.companies.length + (industry.others?.count ?? 0)
   return (
     <div className={atlas.readingCard} aria-live="polite">
-      <div className={atlas.readingHead}><i className={atlas.swatch} style={hue(industry.name)} aria-hidden="true" /><b>{company?.key ?? (others ? 'Others' : industry.name)}</b></div>
+      <div className={atlas.readingHead}>{isRead(industry) ? <i className={atlas.swatch} style={hue(industry)} aria-hidden="true" /> : null}<b>{company?.key ?? (others ? 'Others' : industry.name)}</b></div>
       <p className={atlas.readingName}>{company ? company.name : counted(count, 'company', 'companies')}</p>
-      {company || others ? <p className={atlas.readingRegion} style={hue(industry.name)}>{industry.name}</p> : null}
+      {company || others ? <p className={atlas.readingRegion} style={hue(industry)}>{industry.name}</p> : null}
       <p className={styles.worth}><strong>{share(read.weight)}</strong> of the market, {written(read.weight)}</p>
       <LastYear name={company?.name ?? industry.name} change={read.change} mini={company?.mini} behind={line ? { name, mini: line } : undefined} />
       {company?.href ? <Link prefetch={false} className={atlas.readingLink} href={company.href}>Open {company.key} →</Link> : null}

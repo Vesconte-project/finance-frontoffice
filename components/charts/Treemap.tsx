@@ -50,7 +50,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
   ariaLabel: string
   /** The day the weights describe. */
   date: InstrumentDate
-  /** What the returns cover, "in 1 year". Without it tiles carry no return. */
+  /** What the returns cover, "in 1 year". Without it tiles carry no return; the others of a group are plain where nobody has theirs together. */
   period?: string
   /** The panel's heading says the period, so the key leaves it out and keeps to one line on a phone. */
   periodInTitle?: boolean
@@ -75,7 +75,7 @@ export default function Treemap({ groups: given, smaller = NONE, ariaLabel, date
 
   const largest = Math.max(...groups.map((group) => group.weight))
   const step = (member: TreemapMember) =>
-    !period || member.kind === 'unknown' ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
+    !period || member.kind === 'unknown' || (member.kind === 'rest' && member.change === undefined) ? 'plain' : member.change === null || member.change === undefined ? 'missing' : String(signedStep(member.change, strong))
   const shadeOf = (group: TreemapGroup) => (tint === 'group' && !period ? String(groups.indexOf(group) % 10) : undefined)
   const spoken = (member: TreemapMember) =>
     [nameOf(member), homes.get(member.key)?.name, weightText(member.weight), !period || member.kind === 'unknown' ? null : typeof member.change === 'number' ? `${changeText(member.change)} ${period}` : 'return not known'].filter(Boolean).join(', ')

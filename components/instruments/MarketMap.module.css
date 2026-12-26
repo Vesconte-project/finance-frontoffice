@@ -161,6 +161,12 @@
   line-height: 1.25;
 }
 
+.about {
+  display: block;
+  color: var(--text-small);
+  font-size: 0.875rem;
+}
+
 /* ---- The industries, from the largest ---- */
 
 .rows {
@@ -186,6 +192,10 @@
   font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
+}
+
+.rows[data-plain] button {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .rows button:hover,

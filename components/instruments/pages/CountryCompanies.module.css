@@ -1,0 +1,175 @@
+/*
+ * While they are read, the blocks have the room they end with, and keep it: nothing under a late one moves. The heights
+ * are those of the drawn blocks with every sector, by the width that changes what stands in them.
+ */
+.room {
+  --notice: 12rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.room[data-kept] {
+  --notice: calc(var(--room) - var(--around, 4rem));
+  min-height: var(--room);
+}
+
+.mapRoom {
+  --room: calc(60rem + 83vw);
+  --around: 9rem;
+}
+
+.readingsRoom {
+  --room: 15.5rem;
+}
+
+/* The whole card of them. */
+.cardRoom {
+  --room: 21rem;
+  --around: 9.5rem;
+}
+
+.tilesRoom {
+  --room: 61.25rem;
+}
+
+.largestRoom {
+  --room: 17rem;
+}
+
+.listRoom {
+  --room: 88rem;
+}
+
+@media (min-width: 430px) {
+  .listRoom {
+    --room: 82.5rem;
+  }
+}
+
+@media (min-width: 480px) {
+  .listRoom {
+    --room: 70rem;
+  }
+}
+
+@media (min-width: 600px) {
+  .mapRoom {
+    --room: calc(38.75rem + 69vw);
+    --around: 15rem;
+  }
+
+  .listRoom {
+    --room: 67rem;
+  }
+}
+
+@media (min-width: 700px) {
+  .tilesRoom {
+    --room: min(26.25rem + 21.2vw, 46rem);
+  }
+}
+
+/* From here the list opens on more rows, on two lines each until the table has the width for its columns. */
+@media (min-width: 768px) {
+  .mapRoom {
+    --room: calc(43.75rem + 69vw);
+  }
+
+  .listRoom {
+    --room: 98rem;
+  }
+}
+
+@media (min-width: 840px) {
+  .listRoom {
+    --room: 62.5rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .listRoom {
+    --room: 60rem;
+  }
+}
+
+@media (min-width: 960px) {
+  .mapRoom {
+    --room: 55.5rem;
+  }
+}
+
+/* Figures with no history to draw: they are read, not pressed. */
+.readings {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readings li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  padding-block: 0.5rem;
+}
+
+.readings li + li {
+  border-top: 1px solid var(--line-soft);
+}
+
+.readings strong {
+  color: var(--text-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.readings li > span {
+  color: var(--text);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.readings small {
+  grid-column: 1 / -1;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+/* Without a return the tiles have no colour of their own: they are in ink. */
+.plain {
+  --chapter-measure: var(--text-small);
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* The rows that are here stay while others are read. */
+.list[aria-busy] table {
+  opacity: 0.55;
+}
+
+.more {
+  margin-top: 0.75rem;
+}
+
+.none {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 0.875rem;
+}
+
+.change[data-tone='up'] {
+  color: var(--up);
+}
+
+.change[data-tone='down'] {
+  color: var(--down);
+}
