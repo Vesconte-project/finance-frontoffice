@@ -70,22 +70,36 @@ for (const width of [1440, 1024, 768, 390, 320]) {
 }
 
 for (const width of [1440, 768, 390, 320]) test(`the falls that come late do not move the companies under them, ${width} wide`, async ({ page }) => {
+  test.setTimeout(60_000)
   await page.setViewportSize({ width, height: 900 })
-  await page.goto('/commodities/qa-many', { waitUntil: 'commit' })
   // From one top to the next: what is late above the falls has tests of its own.
   const between = () => page.evaluate(() => { const [falls, related] = ['falls', 'related'].map((id) => document.querySelector(`[data-research-chapter="${id}"]`)!.getBoundingClientRect().top); return related - falls })
-  await expect(page.locator('[data-research-chapter="falls"] [aria-busy="true"]')).toHaveCount(1)
-  let before = 0
-  await expect.poll(async () => { const now = await between(), still = now > 100 && now === before; before = now; return still }, { intervals: [200] }).toBe(true)
-  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
-  await page.waitForTimeout(300)
-  expect(Math.abs(await between() - before)).toBeLessThanOrEqual(1)
+  const falls = page.locator('[data-research-chapter="falls"]')
+  // As many as the room holds, and two alone, of a line whose title is longer than the name of the page.
+  for (const [slug, listed] of [['qa-many', 5], ['qa-many-two', 2]] as const) {
+    await page.goto(`/commodities/${slug}`, { waitUntil: 'commit' })
+    await expect(falls.locator('[aria-busy="true"]'), slug).toHaveCount(1)
+    let before = 0
+    await expect.poll(async () => { const now = await between(), still = now > 100 && now === before; before = now; return still }, { intervals: [100] }).toBe(true)
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 20_000 })
+    await page.waitForTimeout(300)
+    await expect(falls.getByRole('list', { name: 'Deepest falls' }).getByRole('listitem'), slug).toHaveCount(listed)
+    expect(Math.abs(await between() - before), slug).toBeLessThanOrEqual(1)
+  }
+  // The list alone, after inflation, leaves no room under it, and nor does a price without falls in percent.
+  const list = falls.getByRole('list', { name: 'Deepest falls' })
+  await falls.getByRole('radio', { name: 'After inflation', exact: true }).click()
+  await expect(falls.getByRole('slider')).toHaveCount(0)
+  expect(await falls.evaluate((node) => node.getBoundingClientRect().bottom) - await list.evaluate((node) => node.getBoundingClientRect().bottom)).toBeLessThan(120)
+  await page.goto('/commodities/qa-many-none')
+  await expect(falls).toContainText('its falls have no percentage')
+  expect(await between()).toBeLessThan(420)
 })
 
 test('the companies around the price open their pages, and the words say what they are', async ({ page }) => {
   await page.goto(METAL)
   await expect(around(page).getByRole('listitem').getByRole('link', { name: /Qa Northern Metals/ })).toHaveAttribute('href', '/stocks/QM01')
-  await expect(around(page)).toContainText('The 20 closest of the 30 largest companies we follow today.')
+  await expect(around(page)).toContainText('The 20 closest of the 30 largest companies we follow today under “Metal & Ore E&P”.')
   await expect(around(page)).toContainText('metal may not be most of what each sells')
   await expect(around(page)).toContainText('12 months, with dividends, in US dollars')
 })
@@ -113,6 +127,9 @@ test('both months of a company are read by keyboard, and its marks stand on thei
   await track.focus()
   await expect(moved(page)).toContainText('+7.4 pts')
   await expect(moved(page)).toContainText('−6.1 pts')
+  await moved(page).getByText('Table', { exact: true }).click()
+  await expect(moved(page).getByRole('row', { name: /^Qa Late Arrival/ })).toContainText(/since Apr 2019.*−5\.7 pts, 10 months.*\+6\.9 pts, 24 months/)
+  await expect(moved(page).getByRole('row', { name: /^Qa Northern Metals/ })).not.toContainText('months')
   await expect(moved(page)).toContainText('Not counted: Apr 2013 and Jul 2025 (perhaps a change of contract), Apr 2020 (price of zero or less).')
 })
 
@@ -127,10 +144,12 @@ test('too few companies wait, and so does a backend from before them', async ({ 
 
 test('companies still being worked out are asked for once more, and those that never come can be tried again', async ({ page }) => {
   test.setTimeout(60_000)
+  // The tab before the overview, which asks for the same answer: five companies are here at first, and all are when asked for again.
+  await page.goto('/commodities/qa-metal-soon/companies', { waitUntil: 'commit' })
+  await expect(moved(page).locator('[aria-busy="true"]')).toHaveCount(1)
+  await expect(moved(page).getByRole('button', { name: 'Show all 30' })).toBeVisible({ timeout: 15_000 })
   await page.goto('/commodities/qa-metal-soon')
   await expect(around(page)).toContainText('The 20 closest of the 30 largest', { timeout: 15_000 })
-  await page.goto('/commodities/qa-metal-soon/companies')
-  await expect(moved(page).getByRole('button', { name: 'Show all 30' })).toBeVisible({ timeout: 15_000 })
   for (const slug of ['qa-metal-stuck', 'qa-metal-down']) {
     await page.goto(`/commodities/${slug}`)
     await expect(around(page), slug).toContainText('Related companies didn’t load', { timeout: 15_000 })

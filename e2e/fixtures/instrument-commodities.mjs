@@ -19,6 +19,7 @@ import { instrumentRatesRows } from './instrument-rates.mjs'
  * - `qa-partial`         its first chapter comes, and nothing else
  * - `qa-limit`, `qa-down`, `qa-refused`, `qa-broken`, `qa-slow`, `qa-stuck`, `qa-new`: each way a page can fail or wait
  * - `qa-many`            the oil, with its price by month and what it moved beside sent late: quarters since 1980, and 22 of 27 currencies that stand out
+ * - `qa-many-two`, `-none` the oil, with its price by month 1.5 seconds late, and two falls in it, or none in percent
  * - `qa-tardy`           the oil, with its price 4 seconds late and everything else at once
  * - `qa-halved`          the oil, with its price by month failing
  * - In won the backend has no rate, and in another money but euros it says no.
@@ -46,7 +47,7 @@ const COMMODITIES = {
     front: line('Qa metal (QAX), front futures contract, daily close', per('troy ounce'), 280, '2000-08-30', 4), monthly: line('Qa metal, average of the month', per('troy ounce'), 280, '1960-01-01', 4),
   } }])),
 }
-const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
+const FAILING = { 'commodity:qa-limit': 'Qa limit ore', 'commodity:qa-down': 'Qa down ore', 'commodity:qa-refused': 'Qa refused ore', 'commodity:qa-broken': 'Qa broken ore', 'commodity:qa-slow': 'Qa slow ore', 'commodity:qa-stuck': 'Qa stuck ore', 'commodity:qa-new': 'Qa new ore', 'commodity:qa-many': 'Qa many ore', 'commodity:qa-many-two': 'Qa ore', 'commodity:qa-many-none': 'Qa many ore', 'commodity:qa-halved': 'Qa halved ore', 'commodity:qa-tardy': 'Qa tardy ore' }
 /** What a line is, whatever its grade: this and not the line is what the backend says of its value and of its sources. */
 const roleOf = (key) => key.split('_')[0]
 const monthlyLine = (key) => roleOf(key) === 'monthly', basisOf = (key) => (monthlyLine(key) ? MONTHLY : FRONT)
@@ -227,6 +228,11 @@ function exposure(id) {
 const ok = (body, delayMs = 0) => ({ status: 200, body, delayMs })
 const positionsOrNone = (id, asked) => { const body = positions(id, asked); return body ? ok(body) : { status: 422, body: { detail: 'No such line here.' } } }
 const UNSUPPORTED = { status: 422, body: { detail: { error: 'unsupported_currency', availableCurrencies: ['USD', 'EUR', 'KRW'] } } }
+const fewFalls = (id, end, key, some) => {
+  if (end === 'exposure') return ok(as(id, exposure('commodity:qa-oil')))
+  const own = study('commodity:qa-oil', key === 'monthly' ? { key } : {})
+  return key === 'monthly' ? ok(as(id, { ...own, falls: some(own.falls) }), 1500) : ok(as(id, own))
+}
 const as = (id, body) => ({ ...body, instrument: { id, kind: 'commodity', name: FAILING[id] } })
 const FAILS = {
   'commodity:qa-limit': () => ({ status: 429, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'Retry-After': '240' } }),
@@ -237,6 +243,8 @@ const FAILS = {
   // Longer than the site waits for any answer.
   'commodity:qa-stuck': (end) => ok(as('commodity:qa-stuck', (end === 'exposure' ? exposure : study)('commodity:qa-oil')), 12_000),
   'commodity:qa-many': (end, key) => (end === 'exposure' ? ok(as('commodity:qa-many', exposure('commodity:qa-many')), 5000) : ok(as('commodity:qa-many', study('commodity:qa-oil', key === 'monthly' ? { key } : {})), key === 'monthly' ? 3000 : 0)),
+  'commodity:qa-many-two': (end, key) => fewFalls('commodity:qa-many-two', end, key, (falls) => falls.slice(0, 2)),
+  'commodity:qa-many-none': (end, key) => fewFalls('commodity:qa-many-none', end, key, () => null),
   'commodity:qa-tardy': (end, key) => ok(as('commodity:qa-tardy', end === 'exposure' ? exposure('commodity:qa-oil') : key?.startsWith('positions') ? positions('commodity:qa-oil', key) : study('commodity:qa-oil', key ? { key } : {})), end === 'study' && !key ? 4000 : 0),
   'commodity:qa-halved': (end, key) => (key === 'monthly' ? { status: 500, body: { detail: 'fixture failure' } } : ok(as('commodity:qa-halved', end === 'exposure' ? exposure('commodity:qa-oil') : study('commodity:qa-oil')))),
   'commodity:qa-new': () => ({ status: 404, body: { detail: 'No figures' } }),

@@ -68,11 +68,12 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       const fallen = (lines: readonly MarketLine[]): Promise<Answer<ByMonth | null>> | null => monthly(lines)?.then((came) => (came.state === 'ready' ? came.data.byMonth : came)) ?? null
       // Until the price is here it is not known which lines there are, and one that did not load is no sign that there is none.
       const months = study ? fallen(study.lines) : answer.then((came) => (came.state === 'ready' ? fallen(came.data.lines) ?? ready(null) : came))
+      const title = study?.lines.find(({ key }) => key === monthlyOf(study.lines, grade))?.title ?? null
       return {
         real: {
           study: { whole: (waiting) => <StudyChapter name={name} page={page} label="Price" priced study={answer} range="5Y" money={money} waiting={waiting} /> },
           returns: { blocks: { 'Change by period': () => <PeriodsBlock {...at} periods={answer.then((came) => mapAnswer(came, (own) => periodsOf(own, grade)))} beside={months} daily={traded && !grade?.startsWith('monthly')} /> } },
-          ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} waiting={waiting} /> } } } : {}),
+          ...(months ? { falls: { blocks: { 'Deepest falls': (waiting) => <FallsBlock {...at} byMonth={months} line={title} waiting={waiting} /> } } } : {}),
           deliveries: { whole: (_, waiting) => ahead && <DeliveriesChapter {...at} deliveries={ahead} waiting={waiting} /> },
           ...(quarters ? { 'when-others-fall': { blocks: { '{name} and other assets': (waiting) => <QuartersBlock {...at} quarters={quarters} waiting={waiting} /> } } } : {}),
           positions: { whole: () => <PositionsChapter {...at} long={longWords('commodity', id, name)} positions={held} /> },

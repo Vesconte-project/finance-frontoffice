@@ -24,7 +24,7 @@ test('the companies around a commodity come by how closely each moved with it, w
   assert.equal(came.connections.find(({ key }) => key === 'QM07')!.tie, -0.71)
   const [first] = came.connections
   assert.deepEqual([first.kind, first.href, first.short, first.group, first.change!.basis], ['company', '/stocks/QM01', 'QM01', 'Metal & Ore E&P', 'with dividends, in US dollars'])
-  assert.equal(came.note, 'The 20 closest of the 30 largest companies we follow today. Listed under “Metal & Ore E&P”: Qa metal may not be most of what each sells.'.replace('Qa metal', inSentence('Qa metal')))
+  assert.equal(came.note, 'The 20 closest of the 30 largest companies we follow today under “Metal & Ore E&P”. Qa metal may not be most of what each sells.')
   assert.deepEqual(came.sources, [{ words: 'Source: Yahoo Finance.', figures: ['Related companies'], ours: ['Related companies'] }])
   const noPage = readCompaniesAround({ ...raw, peers: raw.peers.map((peer: any) => ({ ...peer, instrument: { ...peer.instrument, hasPage: false } })) }, ID)!
   assert.ok(noPage.connections.every(({ href }) => href === undefined))
@@ -34,6 +34,7 @@ test('what each did beyond world shares keeps the two sides apart, and says from
   const came = readCompaniesMoved(await sent('exposure'), ID)!, by = (key: string) => came.rows.find((row) => row.key === key)!
   assert.deepEqual([came.move, came.from, came.to, came.rose, came.fell, came.world], [4.6, '2011-12', '2026-11', 45, 41, 'Qa World Shares ETF'])
   assert.deepEqual([by('QM01').rose, by('QM01').fell, by('QM01').since, by('QM01').href], [7.4, -6.1, null, '/stocks/QM01'])
+  assert.deepEqual(['QM01', 'QM04'].map((key) => [by(key).roseMonths, by(key).fellMonths]), [[45, 41], [24, 10]], 'each has its own months')
   assert.deepEqual([by('QM04').since, by('QM04').missing], ['2019-04', null], 'one that came later says so')
   assert.deepEqual(['QM06', 'QM08', 'QM09', 'QM10'].map((key) => [by(key).rose, by(key).missing]), [[null, 'Prices stopped'], [null, 'Being checked'], [null, 'Few months'], [null, 'No exchange rate']])
   const unlinked = await sent('exposure')
@@ -43,6 +44,17 @@ test('what each did beyond world shares keeps the two sides apart, and says from
   assert.deepEqual(came.rows.slice(-4).map(({ key }) => key), ['QM06', 'QM08', 'QM09', 'QM10'])
   assert.deepEqual(came.rows.slice(0, 5).map(({ key }) => key), ['QM01', 'QM02', 'QM03', 'QM04', 'QM05'])
   assert.deepEqual(came.sources, [{ words: 'Source: Yahoo Finance.', figures: ['Share price reaction'], ours: ['Share price reaction'] }])
+})
+
+test('a company that was there from the first month that counts does not say since when', async () => {
+  const raw = await sent('exposure'), { companies } = raw
+  companies.leftOut = [{ month: '2011-12-01', why: 'contract' }, { month: '2012-01-01', why: 'days' }, ...companies.leftOut]
+  companies.months -= 2
+  for (const row of companies.rows) if (row.since === '2011-12-01') { row.since = '2012-02-01'; row.months -= 2 }
+  const { rows } = readCompaniesMoved(raw, ID)!
+  assert.deepEqual(rows.filter(({ since }) => since).map(({ key, since }) => [key, since]), [['QM04', '2019-04']])
+  companies.rows[1].since = '2012-03-01'
+  assert.equal(readCompaniesMoved(raw, ID)!.rows[1].since, '2012-03')
 })
 
 test('the months that do not count are named, each with why', async () => {
@@ -58,11 +70,12 @@ test('the months that do not count are named, each with why', async () => {
 })
 
 test('who they are is said by how many are followed', () => {
-  assert.equal(whoWords({ followed: 41, largest: 30 }), 'The 30 largest companies we follow today')
-  assert.equal(whoWords({ followed: 12, largest: 30 }), 'The 12 companies we follow today')
-  assert.equal(whoWords({ followed: 12, largest: 30 }, 12), 'The 12 companies we follow today')
-  assert.equal(whoWords({ followed: 12, largest: 30 }, 10), '10 of the 12 companies we follow today')
-  assert.equal(mayBeOther('Gold', 'Gold'), 'Listed under “Gold”: gold may not be most of what each sells.')
+  const industry = 'Gold'
+  assert.equal(whoWords({ followed: 41, largest: 30, industry }), 'The 30 largest companies we follow today under “Gold”')
+  assert.equal(whoWords({ followed: 12, largest: 30, industry }), 'The 12 companies we follow today under “Gold”')
+  assert.equal(whoWords({ followed: 12, largest: 30, industry }, 12), 'The 12 companies we follow today under “Gold”')
+  assert.equal(whoWords({ followed: 12, largest: 30, industry }, 10), '10 of the 12 companies we follow today under “Gold”')
+  assert.equal(mayBeOther('Gold'), 'Gold may not be most of what each sells.')
   assert.deepEqual(['Gold', 'Crude oil', 'US wheat', 'WTI oil'].map(inSentence), ['gold', 'crude oil', 'US wheat', 'WTI oil'])
   assert.deepEqual([counted(1), counted(45)], ['1 month', '45 months'])
 })
@@ -87,6 +100,10 @@ test('an answer that is not the contract’s is refused', async () => {
   const raw = await sent('exposure'), with_ = (more: object) => () => readCompaniesMoved({ ...raw, companies: { ...raw.companies, ...more } }, ID), [first, ...rest] = raw.companies.rows
   assert.throws(with_({ rows: [{ ...first, rose: null }, ...rest] }), AnswerError, 'no figure and no reason')
   assert.throws(with_({ rows: [{ ...first, missing: 'stopped' }, ...rest] }), AnswerError, 'a figure and a reason for none')
+  assert.throws(with_({ rows: [{ ...first, roseMonths: 46 }, ...rest] }), AnswerError, 'more months than the commodity rose in')
+  assert.throws(with_({ rows: [{ ...first, fellMonths: 42 }, ...rest] }), AnswerError, 'more months than it fell in')
+  assert.throws(with_({ rows: [{ ...first, fellMonths: 0 }, ...rest] }), AnswerError, 'a figure of no month')
+  assert.throws(with_({ rows: [{ ...first, months: 85 }, ...rest] }), AnswerError, 'more large months than months')
   assert.throws(with_({ which: 'all_ever' }), AnswerError)
   assert.throws(with_({ months: 100 }), AnswerError, 'months that do not add up')
   const peers = await sent('related')

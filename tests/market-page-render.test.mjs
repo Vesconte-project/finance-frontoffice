@@ -531,7 +531,7 @@ test('the companies that sell a commodity lead their tab, those that buy it wait
 test('the companies of the industry are around the price, nobody is called a producer, and one that has none waits', async () => {
   const chapter = async (slug, more) => { const { html } = await draw('commodity', slug, more); return html.slice(html.indexOf('data-research-chapter="related"')) }
   const html = await chapter('qa-metal'), text = textOf(html)
-  assert.match(text, /The 20 closest of the 30 largest companies we follow today\. Listed under “Metal & Ore E&P”: qa metal may not be most of what each sells\./i)
+  assert.match(text, /The 20 closest of the 30 largest companies we follow today under “Metal & Ore E&P”\. Qa metal may not be most of what each sells\./i)
   assert.match(html, /href="\/stocks\/QM01"/)
   assert.match(text, /Related companies · Source: Yahoo Finance|Related companies/)
   assert.doesNotMatch(text, /producer|miner|because|cause|industry average|Being built/i)
@@ -542,13 +542,15 @@ test('the companies of the industry are around the price, nobody is called a pro
 test('the reaction of shares keeps rises and falls apart, names the months left out, and ends its tab', async () => {
   const { html: whole } = await draw('commodity', 'qa-metal', { tab: 'companies' }), html = whole.slice(whole.indexOf('data-research-chapter="shares-moved"')), text = textOf(html)
   assert.equal(headings(whole).at(-1), 'Share price reaction')
-  assert.match(text, /Points above or below Qa World Shares ETF in the middle month, in US dollars, Dec 2011 to Nov 2026/)
+  assert.match(text, /Points above or below Qa World Shares ETF in the typical \(median\) month, in US dollars, Dec 2011 to Nov 2026/)
   assert.match(text, /Qa metal fell 4\.6% or more, 41 months/)
   assert.match(text, /Qa metal rose 4\.6% or more, 45 months/)
-  assert.match(text, /The 30 largest companies we follow today: those that failed are missing\./)
+  assert.match(text, /The 30 largest companies we follow today under “Metal & Ore E&P”: those that failed are missing\. Qa metal may not be most of what each sells\./)
   assert.match(text, /Not counted: Apr 2013 and Jul 2025 \(perhaps a change of contract\), Apr 2020 \(price of zero or less\)\./)
   assert.match(html, /aria-label="Qa Northern Metals: [^"]*41 months \u22126\.1 pts, [^"]*45 months \+7\.4 pts"/)
   assert.match(text, /Qa Late Arrival since Apr 2019/)
+  // One that came later has fewer months than the legend says, wherever its figures are read.
+  assert.match(html, /aria-label="Qa Late Arrival: Qa metal fell 4\.6% or more, 10 months \u2212[\d.]+ pts, Qa metal rose 4\.6% or more, 24 months \+[\d.]+ pts"/)
   assert.match(text, /← Below world shares Above →/)
   for (const why of ['Prices stopped', 'Few months', 'Being checked', 'No exchange rate']) assert.ok(text.includes(why), why)
   assert.match(text, /Source: Yahoo Finance · our calculation/)

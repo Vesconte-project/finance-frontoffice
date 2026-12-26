@@ -91,14 +91,20 @@ const FIVE: Falls = {
     ...(place ? { recovered: `${year + 5}-01`, monthsBack: 36, now: null } : { recovered: null, monthsBack: null, now: -26.2 }),
   })),
 }
-const FallsPlace = ({ name }: { name: string }) => <SwitchPanel meta={`${name}, average of the month, ${spanOf(FIVE, '2026-11')}`} choices={[PRICES]} views={{ [TRADED]: <FallsChart ariaLabel="Below the last high" data={FIVE} /> }} />
+const FallsPlace = ({ title }: { title: string }) => <SwitchPanel meta={`${title}, ${spanOf(FIVE, '2026-11')}`} choices={[PRICES]} views={{ [TRADED]: <FallsChart ariaLabel="Below the last high" data={FIVE} /> }} />
+
+/** Fewer than five keep the room of five, so that they move nothing when they come late: a few rows are left empty, and never the room of a drawing. */
+function PriceFalls({ falls }: { falls: Falls }) {
+  const drawn = <FallsChart ariaLabel="Below the last high" data={falls} />, many = falls.falls.length
+  return many && many < FIVE.falls.length ? <InPlaceOf place={<FallsChart ariaLabel="Below the last high" data={FIVE} />}><div>{drawn}</div></InPlaceOf> : drawn
+}
 
 const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
 /** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own. */
-export function FallsBlock({ name, page, first, byMonth, waiting }: BlockAt & { byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
+export function FallsBlock({ name, page, first, byMonth, line, waiting }: BlockAt & { /** What its publisher calls the line, when that is known before the falls: a longer one can take a row more. */ line: string | null; byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
   const title = 'Deepest falls'
   return (
-    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<FallsPlace name={name} />}>{inside}</InPlaceOf>}>
+    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" compact around={(inside) => <InPlaceOf place={<FallsPlace title={line ?? `${name}, average of the month`} />}>{inside}</InPlaceOf>}>
       {(data) => {
         if (!data) return waiting
         const { title: of, falls, real, to } = data
@@ -108,7 +114,7 @@ export function FallsBlock({ name, page, first, byMonth, waiting }: BlockAt & { 
             metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
             choices={[PRICES]}
             views={{
-              [TRADED]: falls ? <FallsChart key={TRADED} ariaLabel="Below the last high" data={falls} /> : zero,
+              [TRADED]: falls ? <PriceFalls key={TRADED} falls={falls} /> : zero,
               [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <FallsChart key={REAL} ariaLabel="Below the last high, after inflation" data={real.falls} /> : zero,
             }}
           />

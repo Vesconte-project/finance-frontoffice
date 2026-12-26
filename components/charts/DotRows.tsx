@@ -140,11 +140,11 @@ export default function DotRows({ rows, unit, ariaLabel, legend, signed = false,
         rows={() => rows.map((row) => ({
           key: row.key,
           cells: [
-            row.label,
+            [row.label, row.basis].filter(Boolean).join(', '),
             ...legend.map((item) => {
               if (item.look === 'band' && row.span) return `${written(row.span.low)} to ${written(row.span.high)}`
               const mark = row.marks.find((candidate) => candidate.look === item.look)
-              return mark ? written(mark.value) : <MissingValue key={item.label} variant="label" reason={row.missing ?? 'Not known'} />
+              return mark ? [written(mark.value), mark.basis].filter(Boolean).join(', ') : <MissingValue key={item.label} variant="label" reason={row.missing ?? 'Not known'} />
             }),
             ...(ends ? [row.end ?? ''] : []),
           ],

@@ -17,9 +17,12 @@ export type CompanyMoved = {
   name: string
   /** Null for one without a page. */
   href: string | null
-  /** Points above or below world shares in its middle month. Null for both, or for neither. */
+  /** Points above or below world shares in its median month. Null for both, or for neither. */
   rose: number | null
   fell: number | null
+  /** In how many months of each kind it was there: of those of the commodity, or fewer. */
+  roseMonths: number
+  fellMonths: number
   /** Its first month, for one that came later than the others. */
   since: InstrumentDate | null
   /** Why it has no figures, 1–3 words. */
@@ -48,12 +51,12 @@ export const counted = (months: number) => `${months} month${months === 1 ? '' :
 /** "crude oil", and "US wheat" as it is. */
 export const inSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name)
 
-/** Which companies: "The 30 largest companies we follow today". `shown` when fewer are drawn; `closest` when they are the closest. */
-export function whoWords({ followed, largest }: Followed, shown = Math.min(followed, largest), closest = false): string {
-  const read = Math.min(followed, largest), all = `${read}${followed > largest ? ' largest' : ''} companies we follow today`
+/** Which companies: "The 30 largest companies we follow today under “Gold”". Many more are followed, so the industry is in the same sentence. `shown` when fewer are drawn; `closest` when they are the closest. */
+export function whoWords({ followed, largest, industry }: Followed & { industry: string }, shown = Math.min(followed, largest), closest = false): string {
+  const read = Math.min(followed, largest), all = `${read}${followed > largest ? ' largest' : ''} companies we follow today under “${industry}”`
   return shown >= read ? `The ${all}` : closest ? `The ${shown} closest of the ${all}` : `${shown} of the ${all}`
 }
-export const mayBeOther = (industry: string, name: string) => `Listed under “${industry}”: ${inSentence(name)} may not be most of what each sells.`
+export const mayBeOther = (name: string) => `${name} may not be most of what each sells.`
 
 const LEFT_OUT: Readonly<Record<LeftOut, string>> = {
   contract: 'perhaps a change of contract', days: 'days missing', below_zero: 'price of zero or less', other: 'another reason',
