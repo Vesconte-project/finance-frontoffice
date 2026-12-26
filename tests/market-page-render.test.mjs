@@ -377,6 +377,11 @@ test('a price by month that is late holds back its own blocks only', async () =>
 test('a price that did not load is no sign that there is none by month, and one that has none waits for it to be built', async () => {
   const { html } = await draw('commodity', 'qa-oil', { late: true, study: () => onward({ state: 'failed' }) }), text = textOf(html)
   for (const title of ['Change by period', 'Deepest falls']) assert.match(text, new RegExp(`${title} didn.t load`))
+  // The limit of the reader is said once, where the price is, and what is made of it draws nothing, which takes its chapter off the page.
+  const limited = await draw('commodity', 'qa-oil', { late: true, study: () => LIMIT })
+  assert.ok(!waiting(limited.html).includes('Deepest falls') && !waiting(limited.html).includes('Change by period'))
+  for (const id of ['returns', 'falls']) assert.match(limited.html.split(`data-research-chapter="${id}"`)[1].split('data-research-chapter=')[0], /<div class="BeingBuiltPage\.real"><\/div><\/div><\/div>/, id)
+  assert.equal(textOf(limited.html).split('in about 4 minutes').length, 2)
   const none = await draw('commodity', 'qa-partial', { late: true, deliveries: FAILED, positions: FAILED, quarters: FAILED }), falls = between(textOf(none.html), 'Deepest falls')
   assert.match(falls, /Being built The largest drops from a peak/)
   assert.doesNotMatch(falls, /load/)
