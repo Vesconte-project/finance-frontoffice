@@ -1,0 +1,89 @@
+.plot {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.container,
+.canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.canvas {
+  touch-action: pan-y;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.region {
+  fill: var(--shade);
+  /* Darker than the lightest shade, so that a small island is still seen. */
+  stroke: color-mix(in srgb, var(--text) 38%, var(--surface));
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
+
+.region[data-lit='true'],
+.region[data-chosen='true'] {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.inset {
+  fill: none;
+  stroke: var(--line-soft);
+}
+
+.name {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  paint-order: stroke;
+  pointer-events: none;
+  stroke: var(--surface);
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+
+.name[data-chosen='true'] {
+  font-weight: 700;
+}
+
+.scale {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.75rem 0 0;
+  color: var(--text-small);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale > span {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.scale i {
+  width: 1.5rem;
+  height: 0.625rem;
+  border-radius: 1px;
+}
+
+@media (forced-colors: active) {
+  .region {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .region[data-chosen='true'] {
+    stroke: Highlight;
+  }
+}
