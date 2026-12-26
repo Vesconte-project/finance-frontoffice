@@ -5,10 +5,12 @@ import Columns from '@/components/charts/Columns'
 import SeriesChart from '@/components/charts/SeriesChart'
 import { ChoiceControl } from '@/components/instruments/Choice'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
+import RankedBars from '@/components/instruments/RankedBars'
 import { useAddressChoice } from '@/hooks/useAddressChoice'
 import { formatDayMonth } from '@/lib/format-date'
 import type { YieldMonth } from '@/lib/instruments/bonds'
-import { formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
+import type { YieldsByCountry } from '@/lib/instruments/countries'
+import { formatInstrumentDate, formatInstrumentValue, formatSignedInstrumentValue } from '@/lib/instruments/format'
 import type { CurveNow, InterestByTerm } from '@/lib/instruments/rates'
 import type { InstrumentSeries, SeriesGap, SeriesRange } from '@/lib/instruments/view'
 import { GAP, POINTS } from './looks'
@@ -32,6 +34,15 @@ export function YieldChanges({ pay, selected }: { pay: Pay; selected: string }) 
   return (
     <InstrumentPanel title="Change in yields" meta="Points, by years to repayment" measure={GAP}>
       <Columns ariaLabel="Change of the yield in a week and in a month, by years to repayment" unit={POINTS} signed layout="grouped" series={['In 1 week', 'In 1 month']} itemName="Term" selected={selected} height="13rem" fills items={pay.map((item) => ({ key: item.key, label: item.label, name: item.name, values: [item.week, item.month] }))} />
+    </InstrumentPanel>
+  )
+}
+
+/** What each government pays for ten years in one month, the highest first. The country of the page is marked, and one with an older month stands after the others with its own. */
+export function YieldRanking({ date, rows, own, unit, twice }: Omit<YieldsByCountry, 'sources'> & { /** The page's own yields count interest twice a year. */ twice: boolean }) {
+  return (
+    <InstrumentPanel title="10-year, by country" meta={formatInstrumentDate(date)} note={`Average of the month, with interest counted once a year in every country.${twice ? ' The page’s other yields count it twice a year, as markets do, and are a few hundredths lower.' : ''}`}>
+      <RankedBars ariaLabel="10-year yield by country" unit={unit} rows={rows} selected={own ?? undefined} flows bothEnds opens={7} />
     </InstrumentPanel>
   )
 }

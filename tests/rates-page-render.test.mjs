@@ -9,6 +9,7 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentCountriesFixture } from '../e2e/fixtures/instrument-countries.mjs'
 import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
 import { BANKS, instrumentRatesFixture, interestOn, yieldOn } from '../e2e/fixtures/instrument-rates.mjs'
 
@@ -30,6 +31,7 @@ const STANDINS = {
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/rates-source': { findCurve: async () => found, findBank: async () => found, yieldStudy: answer('study'), bankStudy: answer('study'), curveNow: answer('now'), curveHistory: answer('history'), bankMoves: answer('moves'), bankRates: answer('rates') },
+  '@/lib/instruments/country-source': { yieldsByCountry: answer('ranking') },
   '@/lib/instruments/fund-source': { fundMoves: answer('fund') },
   // The rate path has a test of its own (forecasts-render.test.mjs).
   '@/lib/instruments/forecasts-source': { instrumentForecasts: () => settled({ state: 'ready', data: null }) },
@@ -37,7 +39,7 @@ const STANDINS = {
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
-  'next/link': { default: ({ href, className, children }) => React.createElement('a', { href, className }, children) },
+  'next/link': { default: ({ href, className, children, 'aria-current': current }) => React.createElement('a', { href, className, 'aria-current': current }, children) },
   'next/dynamic': { default: () => () => null },
   'next/navigation': { usePathname: () => '/yields/qa', useRouter: () => ({ refresh() {} }), useSearchParams: () => new URLSearchParams(address) },
 }
@@ -79,7 +81,7 @@ const VALUES = '/v1/instruments/values'
 async function curve(slug, tab, at = '', more = {}) {
   const id = `yields:${slug}`, study = (line) => read.readYieldStudy(sent(`/v1/instruments/${id}/study${line ? `?line=${line}` : ''}`), id), own = study(), { days } = own
   Object.assign(answers, {
-    events, positions: held,
+    events, positions: held, ranking: ready(null),
     study: (_, line) => ready(study(line)), now: ready(read.readCurveNow(sent(`${VALUES}?instrument=${id}&${read.curveQuery(days, slug === 'qa-older' ? [] : undefined)}`), days)),
     history: (_, figure) => { const body = sent(`${VALUES}?instrument=${id}&every=month&figures=${figure}`); return ready(body.rows.length ? read.readCurveHistory(body) : null) }, ...more,
   })
@@ -144,6 +146,42 @@ test('the overview of a government has its figures, and only what no source give
   assert.match(text, /Policy rate · Source: Qa Bank of Records, policy rates\. Inflation · Source: Qa Land Statistics, prices \(P-1\) · our calculation Unemployment · Source: Qa Land Statistics, work \(W-1\)\. Futures positions and Net positions · Source: Qa Futures Commission, positions of traders, futures only · our calculation: Net positions Changes are worked out from the published yields\./)
   assert.match(text, /Against coast governments rated QQ\. Both yields are counted the same way/)
   assert.equal(text.split('Qa Land Debt Office').length, 2, 'the source is said once')
+})
+
+const COUNTRIES = load('lib/instruments/country-reader.ts'), PLACE = '10-year, by country'
+const ranked = (own = 'country:qa-north', change = () => {}) => { const { body } = instrumentCountriesFixture('/v1/instruments/values', new URLSearchParams('kind=country&figures=ten_year_yield&every=month&from=2026-07-01')), sentNow = structuredClone(body); change(sentNow); return ready(COUNTRIES.readYieldsByCountry(sentNow, own)) }
+const listIn = (html) => html.slice(html.indexOf('aria-label="10-year yield by country"')).split('</ol>')[0]
+test('the bonds of a country have what every government pays, the highest first, with the page’s own marked', async () => {
+  const { html } = await curve('qa-land', 'overview', '', { ranking: ranked() }), text = textOf(html), list = listIn(html), rows = list.split('<li').slice(1)
+  assert.deepEqual([waiting(html), rows.length], [['-', 'Closest'], 19])
+  assert.match(text, /10-year, by country Oct 2026 /)
+  assert.ok(rows.every((row) => /href="\/countries\/[a-z0-9-]+"/.test(row)))
+  assert.deepEqual(rows.filter((row) => row.includes('aria-current="true"')).map((row) => /href="([^"]+)"/.exec(row)[1]), ['/countries/qa-north'])
+  // One with an older month says it, has no bar, and is last.
+  assert.match(textOf(`<li${rows.at(-1)}`), /Qa Place 7 Aug 2026 3\.77%/)
+  assert.ok(!rows.at(-1).includes('RankedBars.bar') && rows.slice(0, -1).every((row) => row.includes('RankedBars.bar') && !textOf(`<li${row}`).includes('2026')))
+  assert.match(text, /Average of the month, with interest counted once a year in every country\. The page’s other yields count it twice a year, as markets do, and are a few hundredths lower\./)
+  assert.match(html, /data-place="column"/)
+  assert.match(text, /Yields by country · Source: Qa Bank of Records/)
+  // Bonds that several countries share are those of none, and a page that counts otherwise does not say that it counts twice.
+  const shared = await curve('qa-coast', 'overview', '', { ranking: ranked(null) })
+  assert.ok(!listIn(shared.html).includes('aria-current') && !textOf(shared.html).includes('twice a year, as markets'))
+})
+
+test('on a phone the list opens on seven rows, wherever the page’s own country stands', async () => {
+  const open = async (own, change) => listIn((await curve('qa-land', 'overview', '', { ranking: ranked(own, change) })).html).split('<li').slice(1).filter((row) => !row.includes('data-late="phone"')).length
+  assert.deepEqual([await open('country:qa-north'), await open('country:qa-place-4'), await open(null), await open('country:qa-north', (body) => { body.rows = body.rows.filter(({ instrument }) => instrument !== 'country:qa-place-7') })], [7, 7, 7, 7])
+})
+
+test('without the yields of two countries the place is the one it was, and a list that fails or is late keeps its room', async () => {
+  const none = await curve('qa-land', 'overview'), failed = await curve('qa-land', 'overview', '', { ranking: FAILED })
+  assert.deepEqual([waiting(none.html)[0], none.html.includes('data-place="column"')], [PLACE, false])
+  assert.match(textOf(none.html), /What each government pays to borrow for ten years, the highest first\./)
+  assert.match(textOf(failed.html), /10-year, by country didn.t load/)
+  // The room is a list as long as the real one, unseen.
+  assert.match(failed.html, /class="InPlaceOf\.place" aria-hidden="true"/)
+  assert.equal(listIn(failed.html).split('<li').length - 1, 19)
+  assert.ok(!listIn(failed.html).includes('href='))
 })
 
 test('the maturity of the address holds in every block, and another one is no maturity', async () => {
@@ -331,6 +369,12 @@ test('a bank whose source stopped, without a round or a reading, says each of th
   assert.match(textOf((await bank('qa-reserve')).html), /Latest rate Qa Reserve \S+ Qa Union Bank \S+ Qa Still Bank Oct 19, 2026 3\.65% Qa Once Bank/)
 })
 
+test('a bank whose country counts prices by the quarter has both readings, each named by its quarter', async () => {
+  const text = textOf((await bank('qa-calm')).html)
+  assert.match(text, /Inflation Q3 2026 .*Less inflation Q3 2026 /)
+  assert.match(text, /Qa Calm Statistics, table QC-1/)
+})
+
 test('a bank with one level since its first day is whole', async () => {
   const { html, content } = await bank('qa-once')
   assert.equal(content.identity.change, null)
@@ -387,6 +431,13 @@ test('each failure is said in its place, and a limit once', async () => {
   assert.equal(textOf(down.html).split('in about 4 minutes').length, 2)
   // Each later block draws nothing at all, by which the stylesheet takes its chapter away.
   assert.equal([...down.html.matchAll(/<div class="BeingBuiltPage\.real"><\/div>/g)].length, 5)
+})
+
+test('over the limit the yields by country draw nothing either, and those that came stand', async () => {
+  const limited = { study: LIMIT, now: LIMIT }, none = await curve('qa-land', 'overview', '', { ...limited, ranking: LIMIT })
+  assert.equal(textOf(none.html).split('in about 4 minutes').length, 2)
+  assert.doesNotMatch(textOf(none.html), /10-year, by country/)
+  assert.match(textOf((await curve('qa-land', 'overview', '', { ...limited, ranking: ranked() })).html), /10-year, by country/)
 })
 
 test('a tab where every block waits is the one a kind without figures has', async () => {
