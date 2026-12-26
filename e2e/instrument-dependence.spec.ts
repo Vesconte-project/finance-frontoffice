@@ -154,8 +154,15 @@ test('a failure and a limit are said in the place of the block', async ({ page }
     await expect(block(page, id).getByText(/didn’t load/)).toBeVisible()
     await expect(block(page, id).getByRole('button')).toBeVisible()
   }
-  for (const [path, id] of [[COUNTRY('romania'), 'outside'], [COMPANY('QANEW'), 'depends-on']] as const) {
-    await open(page, path)
-    await expect(block(page, id).getByText(/4 minutes/)).toBeVisible()
+  await open(page, COMPANY('QANEW'))
+  await expect(block(page, 'depends-on').getByText(/4 minutes/)).toBeVisible()
+  // On a tab where every block reached it, it is said once, in the place of the first one, over all the chapters.
+  for (const width of [1280, 360]) {
+    await page.setViewportSize({ width, height: 900 })
+    await open(page, COUNTRY('romania'))
+    const said = page.getByText(/in about 4 minutes/).filter({ visible: true }), chapters = page.locator('[data-research-chapter]').filter({ visible: true })
+    await expect(said).toHaveCount(1)
+    await expect(block(page, 'outside')).toHaveCount(0)
+    expect((await said.boundingBox())!.y, `${width}`).toBeLessThan((await chapters.first().boundingBox())!.y)
   }
 })

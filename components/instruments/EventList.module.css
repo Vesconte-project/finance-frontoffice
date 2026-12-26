@@ -145,7 +145,7 @@
   font-size: 0.8125rem;
 }
 
-/* The room a list is given while it is on its way, kept whatever it turns out to be, so that nothing under it moves. */
+/* The room a list is given while it is on its way, kept whatever it turns out to be, so that nothing under it moves. Over the height that was measured it has two lines of text: letters are wider on some machines, and wrap there. */
 .room {
   --notice: 12rem;
   display: grid;
@@ -156,13 +156,13 @@
 /* What waits or is said in it fills it, less the room of its own card. */
 .room[data-kept] {
   --notice: calc(var(--room) - 4rem);
-  min-height: var(--room);
+  min-height: calc(var(--room) + 2.7rem);
 }
 
 @media (max-width: 767.98px) {
   .room[data-kept] {
     --notice: calc(var(--room-phone) - 4rem);
-    min-height: var(--room-phone);
+    min-height: calc(var(--room-phone) + 2.7rem);
   }
 }
 

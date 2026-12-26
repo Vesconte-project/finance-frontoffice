@@ -78,13 +78,22 @@ test('the events beside the daily changes are those of the month that is chosen'
 for (const width of [1440, 768, 360, 320]) test(`a list that comes long after its page has its room already, ${width} wide`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 })
   await watched(page)
-  // The height of the room in every frame, each time it is another one.
+  // The height of each room in every frame, each time it is another one. A room can come inside another that is drawn, and
+  // the one that waits and the one with its answer are two elements: they are one by their class. One that goes has none.
   await page.addInitScript(() => {
-    const heights: number[] = []
+    const heights: Record<string, number[]> = {}
     Object.assign(window, { heights })
     const look = () => {
-      const height = [...document.querySelectorAll('[data-kept]')].reduce((sum, room) => sum + room.getBoundingClientRect().height, 0)
-      if (height !== (heights.at(-1) ?? 0)) heights.push(height)
+      const now: Record<string, number> = {}, nth: Record<string, number> = {}
+      for (const room of document.querySelectorAll('[data-kept]')) {
+        const { height } = room.getBoundingClientRect()
+        // The copy that is still hidden has no height.
+        if (height) now[`${room.className} ${nth[room.className] = (nth[room.className] ?? 0) + 1}`] = height
+      }
+      for (const room of new Set([...Object.keys(heights), ...Object.keys(now)])) {
+        const seen = (heights[room] ??= []), height = now[room] ?? 0
+        if (height !== seen.at(-1)) seen.push(height)
+      }
       requestAnimationFrame(look)
     }
     requestAnimationFrame(look)
@@ -94,7 +103,9 @@ for (const width of [1440, 768, 360, 320]) test(`a list that comes long after it
     await expect(page.locator('[data-kept] [aria-busy="true"]').filter({ visible: true }).first(), path).toBeVisible()
     await expect(list(page, name), path).toBeVisible()
     await streamed(page)
-    expect(await page.evaluate(() => (window as unknown as { heights: number[] }).heights.length), `${path} changed its height`).toBe(1)
+    const rooms = Object.entries(await page.evaluate(() => (window as unknown as { heights: Record<string, number[]> }).heights))
+    expect(rooms.length, path).toBeGreaterThan(0)
+    expect(rooms.filter(([, seen]) => seen.length > 1), `${path} changed a height`).toEqual([])
     expect(await moved(page), path).toBeLessThan(0.05)
   }
 })

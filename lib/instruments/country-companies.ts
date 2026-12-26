@@ -106,7 +106,7 @@ export const lackingOf = ({ without }: CompanyCount) => all(without)
 /** Why `least` companies are not there to work it out from: the country has fewer, their money has no rate, or too few have the figure. */
 export function whyFew({ of, without }: CompanyCount, companies: number, least = LEAST_OF): string {
   if (companies < least) return `Fewer than ${least} companies`
-  return without.no_rate && of + without.no_rate >= least ? ROW_REASON.no_rate : 'Too few with a value'
+  return without.no_rate && of + without.no_rate >= least ? ROW_REASON.no_rate : 'Too few with the figure'
 }
 /** Why the companies together have not a figure. */
 export const whyNone = (figure: CompanyFigure, companies: number) => (figure.missing === 'loss' ? MISSING_WORD.loss : whyFew(figure, companies))
@@ -127,16 +127,19 @@ export function countedWords({ of, without }: CompanyCount): string {
 export const daysWords = (on: InstrumentDate) => `9 in 10 values from ${formatInstrumentDate(on)} or later`
 
 type LeftKey = 'change' | 'nextResults'
-const LEFT: Record<LeftKey, { name: string; none: string }> = { change: { name: 'returns', none: 'No returns are known.' }, nextResults: { name: 'next results', none: 'The calendar has no next results.' } }
-/** Why the columns `keys` are not drawn, said once and not in each row. An answer without a version is of a backend that never had them. */
+const LEFT: Record<LeftKey, { name: string; none: string; mixed: string }> = {
+  change: { name: 'returns', none: 'No returns are known.', mixed: 'None of these companies has a return to show.' },
+  nextResults: { name: 'next results', none: 'The calendar has no next results.', mixed: 'None of these companies has next results to show.' },
+}
+/** Why the columns `keys` are not drawn, said once and not in each row: a reason only where it is that of every row. An answer without a version is of a backend that never had them. */
 export function leftWords({ rows, version }: { version: string | null; rows: readonly (Partial<Record<LeftKey, unknown>> & { without: Partial<Record<LeftKey, RowReason>> })[] }, keys: readonly LeftKey[]): string | null {
   const gone = version === null || !rows.length ? [] : keys.filter((key) => rows.every((row) => row[key] === null))
-  const because = (reason: RowReason) => gone.filter((key) => rows.some((row) => row.without[key] === reason))
-  const unread = because('not_read'), unrated = because('no_rate').filter((key) => !unread.includes(key)), said = unread.map((key) => LEFT[key].name).join(' and ')
+  const because = (reason: RowReason) => gone.filter((key) => rows.every((row) => row.without[key] === reason))
+  const unread = because('not_read'), unrated = because('no_rate'), said = unread.map((key) => LEFT[key].name).join(' and ')
   return [
     ...(said ? [`${said[0].toUpperCase()}${said.slice(1)} could not be read this time.`] : []),
     ...(unrated.length ? ['Returns need an exchange rate that is missing.'] : []),
-    ...gone.filter((key) => !unread.includes(key) && !unrated.includes(key)).map((key) => LEFT[key].none),
+    ...gone.filter((key) => !unread.includes(key) && !unrated.includes(key)).map((key) => LEFT[key][rows.some(({ without }) => without[key] === 'not_read' || without[key] === 'no_rate') ? 'mixed' : 'none']),
   ].join(' ') || null
 }
 /** What the list cannot say, whatever the reader keeps of it. */

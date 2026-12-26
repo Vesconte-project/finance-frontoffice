@@ -78,7 +78,7 @@ async function find(slug: string): Promise<InstrumentContent | null> {
         study: { whole: () => <StudyChapter name={name} page={page} study={answer} none={without} title={without ? 'Economy' : FIGURES[figure].title ?? FIGURES[figure].label} latest={latest} /> },
         ...(without ? {} : { sectors: { blocks: { 'Output by sector': (waiting: React.ReactNode) => <SectorsBlock {...at} sectors={sectors} waiting={waiting} /> } } }),
         connected: { blocks: { 'Connected to': (waiting: React.ReactNode) => <ConnectedBlock {...at} links={links} waiting={waiting} /> } },
-        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} readings={readings(card)} more={readings()} waiting={waiting} /> },
+        'stock-market': { whole: (card: React.ReactNode, waiting: React.ReactNode) => <StockMarketChapter {...at} market={market} here={marketHere} readings={readings(card)} more={readings()} waiting={waiting} /> },
         'market-map': { whole: (_: React.ReactNode, waiting: React.ReactNode) => <MarketMapChapter {...ofFirms} waiting={waiting} /> },
         ...(partless ? {} : { sources: { blocks: { 'Return by source': (waiting: React.ReactNode) => <ReturnPartsBlock {...at} title="Return by source" answer={market.then(partsOfCountry)} here={partsHere} rate waiting={waiting} /> } } }),
         ...(undated ? {} : { changed: { blocks: { 'Recent changes': (waiting: React.ReactNode) => <RecentEvents {...at} events={events} here={here} waiting={waiting} /> } } }),

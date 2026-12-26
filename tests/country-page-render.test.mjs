@@ -754,7 +754,7 @@ test('without an exchange rate the figures say that, never that there are too fe
   assert.equal(chapter(tab, 'concentration').match(/data-reason="No exchange rate"/g).length, 1)
   const list = textOf(chapter(tab, 'list'))
   assert.match(list, /260 companies, in Swiss francs/)
-  assert.match(list, /Of all 260, 20 have no market value and 240 no exchange rate\. We do not know where 1,500 other companies on this site are from\. Returns need an exchange rate that is missing\./)
+  assert.match(list, /Of all 260, 20 have no market value and 240 no exchange rate\. We do not know where 1,500 other companies on this site are from\. None of these companies has a return to show\./)
   assert.doesNotMatch(list, /1-year return/)
 })
 
