@@ -52,7 +52,7 @@ export function AboveBondsBlock({ id, companies, here, waiting, ...at }: Place) 
   const inRoom = (inside: ReactNode) => (here ? inside : <InPlaceOf place={<Above id={id} {...ROOM} />}>{inside}</InPlaceOf>)
   return (
     <Answered answer={here ?? companies} ticker={at.name} {...at} name={TITLE} limit="instrument" around={inRoom}>
-      {(came) => inRoom(came ? <Above id={id} {...came} /> : waiting)}
+      {(came) => inRoom(came ? <div className={styles.drawn}><Above id={id} {...came} /></div> : waiting)}
     </Answered>
   )
 }

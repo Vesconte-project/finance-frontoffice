@@ -62,7 +62,7 @@ export function ReturnPartsBlock({ title, answer, here, rate, waiting, ...at }: 
       {(came) => {
         if (!came) return inRoom(waiting)
         const { parts, ...words } = came
-        return inRoom(parts.none ? <InstrumentPanel><MissingValue variant="label" subject={title} reason={NO_PARTS[parts.none]} /></InstrumentPanel> : <ReturnParts title={title} periods={parts.periods} {...words} />)
+        return inRoom(parts.none ? <InstrumentPanel><MissingValue variant="label" subject={title} reason={NO_PARTS[parts.none]} /></InstrumentPanel> : <div className={styles.drawn}><ReturnParts title={title} periods={parts.periods} {...words} /></div>)
       }}
     </Answered>
   )

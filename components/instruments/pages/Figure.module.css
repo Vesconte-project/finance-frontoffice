@@ -24,3 +24,8 @@
 .figure strong[data-tone='down'] {
   color: var(--down);
 }
+
+/* In a room that is taller than it, a drawing begins at the top: only a word on its own stands in the middle. */
+.drawn {
+  display: grid;
+}
