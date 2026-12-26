@@ -1,4 +1,3 @@
-import { formatDayRange } from '../format-date'
 import type { ViewChoice } from '../view-params'
 import { COUNTRY_SETS, type BigDays, type CountryMapView, type CountryMeasure, type CountryRow, type CountrySet, type CountryShade, type LineMark } from './country'
 import { ready, type Answer } from './answer'
@@ -107,11 +106,12 @@ export type NoMarketDays = { missing: MarketMissing; sources: IndicatorSources }
 export type MarketDaysAnswer = Answer<MarketDays | NoMarketDays | null>
 const IN_FORCE = '“In force” is the first day of a rate, which can be days after its decision.'
 const NONE_THEN = 'None recorded', NO_REPORT = 'No report recorded'
-/** The steps over a long stretch without prices, which are in neither list. */
+/** The steps over a long stretch without prices, which are in neither list. Why there were none is not known: a holiday, a closed exchange and figures taken back look the same. */
 function leftOut(holes: LargestDays['holes']): string[] {
   if (!holes.length) return []
-  const said = holes.map(({ from, to }) => formatDayRange(from, to) ?? '')
-  return [holes.length > 2 ? `Changes over ${holes.length} gaps of more than two weeks in prices are left out.` : `${holes.length > 1 ? 'Changes over gaps in prices are' : 'The change over a gap in prices is'} left out: ${said.join(' and ')}.`]
+  if (holes.length > 2) return [`${holes.length} times there were no prices for more than two weeks: the changes over them are left out.`]
+  const said = holes.map(({ from, to }) => `between ${formatInstrumentDate(from)} and ${formatInstrumentDate(to)}`)
+  return [`No prices ${said.join(', nor ')}: the ${said.length > 1 ? 'changes over them are' : 'change over them is'} left out.`]
 }
 /** Null where the backend says no such days. An event is of a day when it came after the price before it, and a figure that is not the one of that day is not said. */
 export function marketDays(market: CountryMarket | null, events: InstrumentEvents | null): MarketDaysAnswer {

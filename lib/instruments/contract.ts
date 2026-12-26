@@ -76,16 +76,16 @@ export const monthGaps = (value: unknown, where: string, series?: string): Serie
 })(value, where)
 const nextDay = (date: string, by: number) => new Date(Date.parse(date) + by * 86_400_000).toISOString().slice(0, 10)
 /** The days a daily line has no figure of. The backend names the last day before them and the first one after. */
-export const dayGaps = (value: unknown, where: string): SeriesGap[] => each((item, at): SeriesGap => {
+export const dayGaps = (value: unknown, where: string, reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
   const hole = object(item, at), from = nextDay(day(hole.from, `${at}.from`), 1), to = nextDay(day(hole.to, `${at}.to`), -1)
-  return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
+  return from <= to ? { from, to, reason } : refuse(at)
 })(value, where)
 
 const nextMonth = (month: string, by: number) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + by, 1)).toISOString().slice(0, 7)
 /** The same of a monthly line: the last month before them and the first one after. */
-export const monthHoles = (value: unknown, where: string): SeriesGap[] => each((item, at): SeriesGap => {
+export const monthHoles = (value: unknown, where: string, reason = NOT_PUBLISHED): SeriesGap[] => each((item, at): SeriesGap => {
   const hole = object(item, at), from = nextMonth(month(hole.from, `${at}.from`), 1), to = nextMonth(month(hole.to, `${at}.to`), -1)
-  return from <= to ? { from, to, reason: NOT_PUBLISHED } : refuse(at)
+  return from <= to ? { from, to, reason } : refuse(at)
 })(value, where)
 
 /** A range's length, after the change over it. */

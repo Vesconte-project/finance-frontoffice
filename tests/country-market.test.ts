@@ -322,11 +322,21 @@ test('a rate that is known only by the day it came into force says so, and no da
 
 test('what is left out over a hole is said, and the line is broken there', () => {
   const at = (holes: Json) => daysOf(null, ({ largestDays, series }) => { largestDays.holes = holes; series[0].holes = holes }), one = { from: '2014-12-18', to: '2015-05-13' }, other = { from: '2015-06-26', to: '2015-08-03' }
-  assert.deepEqual(at([one]).notes, ['The change over a gap in prices is left out: Dec 18, 2014 – May 13, 2015.'])
-  assert.deepEqual(at([one, other]).notes, ['Changes over gaps in prices are left out: Dec 18, 2014 – May 13, 2015 and Jun 26 – Aug 3, 2015.'])
-  assert.deepEqual(at([one, other, { from: '2016-01-04', to: '2016-02-01' }]).notes, ['Changes over 3 gaps of more than two weeks in prices are left out.'])
+  assert.deepEqual(at([one]).notes, ['No prices between Dec 18, 2014 and May 13, 2015: the change over them is left out.'])
+  assert.deepEqual(at([one, other]).notes, ['No prices between Dec 18, 2014 and May 13, 2015, nor between Jun 26, 2015 and Aug 3, 2015: the changes over them are left out.'])
+  assert.deepEqual(at([one, other, { from: '2016-01-04', to: '2016-02-01' }]).notes, ['3 times there were no prices for more than two weeks: the changes over them are left out.'])
   assert.deepEqual(at([one]).gaps.map(({ from, to }: Json) => [from, to]), [['2014-12-19', '2015-05-12']])
   assert.deepEqual([at([]).notes, daysOf(null, ({ largestDays }) => { delete largestDays.holes }).notes], [[], []])
+})
+
+test('a hole of the line is days without prices, and one of a reading is not said to be', () => {
+  const body = sent('country:qa-harbor/study', 'line=market'), own = [{ from: '2014-12-18', to: '2015-09-01' }]
+  assert.ok(body.measures.some(({ key }: Json) => key === 'usual_day'))
+  for (const measure of body.measures) measure.holes = own
+  const { gaps, measures } = readCountryMarket(body, 'country:qa-harbor', null)!.view!
+  assert.deepEqual(gaps!.map(({ from, to, reason }) => [from, to, reason]), [['2014-12-19', '2015-05-12', 'No prices'], ['2015-06-27', '2015-08-02', 'No prices']])
+  assert.ok(measures!.length > 1)
+  for (const measure of measures!) assert.deepEqual(measure.gaps, [{ from: '2014-12-19', to: '2015-08-31', reason: 'Not enough days to measure' }], measure.key)
 })
 
 test('a backend without the days, a country without a market, and days that are not what the contract says', () => {

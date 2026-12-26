@@ -297,7 +297,7 @@ test('a market since 1928 has each of its days on the line, and one with holes i
   const [mark, plot] = [await days.locator('g[data-on]').boundingBox(), await days.locator('svg').first().boundingBox()]
   expect(mark!.y - plot!.y, 'high over the level of 1928').toBeLessThan(plot!.height * 0.7)
   await page.goto('/countries/qa-harbor/calendar')
-  await expect(days.getByText(/Changes over gaps in prices are left out: Dec 18, 2014 – May 13, 2015 and/)).toBeVisible()
+  await expect(days.getByText(/No prices between Dec 18, 2014 and May 13, 2015, nor between/)).toBeVisible()
   await expect(days.locator('path[class*="line"]')).toHaveCount(3)
   await page.goto('/countries/qa-bent/calendar')
   await expect(days.getByText(/didn.t load/)).toBeVisible()

@@ -520,7 +520,7 @@ test('a rise and a fall differ by their shape, on the line and over the lists', 
 test('the line of a market is broken over its holes, and what is left out is said', async () => {
   assert.equal(lineOfDays('qa-harbor').line.length, 3)
   const days = textOf((await country('qa-harbor', '', {}, 'calendar')).html)
-  assert.match(days, /Changes over gaps in prices are left out: Dec 18, 2014 – May 13, 2015 and Jun 26 – Aug 3, 2015\./)
+  assert.match(days, /No prices between Dec 18, 2014 and May 13, 2015, nor between Jun 26, 2015 and Aug 3, 2015: the changes over them are left out\./)
   assert.doesNotMatch(days, /Dec 18, 2014 – May 13, 2015 [^aA]/)
 })
 
