@@ -1,14 +1,14 @@
 import 'server-only'
 import { formatMonthYearTick } from '../format-date'
 import { withViewParam } from '../view-params'
-import type { EntryExitCell } from './charts-time'
-import { count, day, each, flag, headOf, maybe, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
+import type { EntryExitCell, Fall } from './charts-time'
+import { apart, count, day, each, flag, headOf, maybe, month, number, object, oneOf, orNull, refuse, sourcesIn, words, type Raw } from './contract'
 import { formatInstrumentDate } from './format'
 import { INSTRUMENT_KINDS } from './kinds'
-import { BETWEEN, DIVIDENDS, gradeOf, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
+import { BETWEEN, DIVIDENDS, gradeOf, type ByMonth, type CoinYears, type DailyMove, DailyMoves, type Deliveries, type Dividends, type Falls, type MarketKind, type MarketLine, type MarketRelated, type MarketStudy, type PriceOf, type WorldMarkets, type WorldRow } from './markets'
 import { moneyWords } from './money-words'
 import { binsOf, changesIn, chapterOf, dailyMove, edgeOf, hrefOf, lineOf, outlinesOf, peersIn, PERIODS, publishers } from './moving-reader'
-import type { InstrumentUnit } from './view'
+import type { InstrumentDate, InstrumentUnit, SeriesPoint } from './view'
 
 /**
  * The one file that knows how the backend speaks of indexes, coins, commodities and company credit: `/study` for one of them, `/values`
@@ -79,7 +79,7 @@ export type MarketIn = { kind: MarketKind; money: string }
 export function readMarketStudy(payload: unknown, id: string, { kind, money }: MarketIn): MarketStudy | null {
   const { raw, name } = headOf(payload, id, kind), goods = kind === 'commodity', line = INSTRUMENT_KINDS[kind].label, missing = missingIn(raw)
   const lines = (maybe(each((item, where): MarketLine => { const one = object(item, where); return { key: words(one.key, `${where}.key`), basis: one.basis === undefined ? null : (goods ? priceOf : basisIn)(one.basis, `${where}.basis`), title: maybe(words)(one.title, `${where}.title`) } }))(raw.lines, 'lines') ?? [])
-  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], chapter: null, levels: null, sources: [] }
+  if (missing) return { name, line, missing, money: null, shares: false, basis: null, title: null, lines, value: null, change: null, noChange: null, across: [], chapter: null, levels: null, byMonth: null, sources: [] }
   if (goods) return readCommodity(raw, { name, lines, money })
   const basis = maybe(basisIn)(raw.basis, 'basis'), shares = basis !== null, coin = kind === 'crypto', months = maybe(oneOf('month'))(raw.every, 'every') === 'month', sent = object(raw.unit, 'unit')
   if (shares && kind !== 'index') refuse('basis')
@@ -97,7 +97,7 @@ export function readMarketStudy(payload: unknown, id: string, { kind, money }: M
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now },
     chapter: { view, ...(coin ? { counted: `In ${moneyWords(money)}` } : {}), ...(shares || coin ? { context: counted } : kind === 'credit' ? { over: 'over US government bonds' } : { over: 'expected swings in share prices' }) },
     levels: bins && { value, date: now, unit, rows: outlinesOf(bins, value), bins: bins.map((one) => ({ key: one.key, label: one.label, below: one.below, bins: one.days.map((held, place) => ({ from: edgeOf(one, place), to: edgeOf(one, place + 1), count: held })) })) },
-    sources: sourcesIn(raw.sources, FIGURES),
+    byMonth: null, sources: sourcesIn(raw.sources, FIGURES),
   }
 }
 
@@ -122,17 +122,50 @@ function readCommodity(raw: Raw, { name, lines, money }: Pick<MarketStudy, 'name
   const noChange = maybe(oneOf('contract_unknown', 'no_price_before'))(raw.noChange, 'noChange')
   if (noChange && change) refuse('noChange')
   const across = each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), crosses: each((one, at) => maybe(flag)(object(one, at).acrossContracts, `${at}.acrossContracts`) === true)(range.changes, `${where}.changes`).some(Boolean) } })(raw.ranges, 'ranges').flatMap(({ key, crosses }) => (crosses ? [key] : []))
+  const title = words(raw.title, 'title'), below = view.measures.find(({ key }) => key === 'below_high')?.points ?? []
   return {
-    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title: words(raw.title, 'title'), lines, levels: null,
+    name, line: months ? `${counted.charAt(3).toUpperCase()}${counted.slice(4)}` : `Front contract, ${counted.slice(3)}`, missing: null, money: currency, shares: false, basis, title, lines, levels: null,
+    byMonth: months && raw.afterInflation !== undefined ? apart('commodity', () => byMonthOf(raw, { title, counted: `in ${moneyWords(currency)}`, to: now, below })) : null,
     change: months ? change : change && delivery ? { ...change, basis: `${formatInstrumentDate(delivery)} contract` } : null,
     value: { value, unit, dateLabel: months ? 'Month' : 'Close', date: now }, noChange, across,
     chapter: { view: { ...view, ranges: view.ranges.map((range) => (across.includes(range.key) ? { ...range, changes: range.changes.map((one) => ({ ...one, period: `${one.period}, ${BETWEEN}` })) } : range)) }, context: `${basis}, ${counted}` }, sources: sourcesIn(raw.sources, FIGURES),
   }
 }
 
-/* ---------- /values ---------- */
-
 const monthsTo = (from: string, to: string) => (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5))
+
+/** The falls as sent, the deepest first. `below`: how far under its high the line was each month, where that is known. */
+const fallsOf = (value: unknown, where: string, since: InstrumentDate, below: readonly SeriesPoint[]): Falls => ({
+  since, points: below,
+  falls: each((item, at): Fall => {
+    const raw = object(item, at), from = month(raw.from, `${at}.from`), low = month(raw.low, `${at}.low`), recovered = orNull(month)(raw.recovered, `${at}.recovered`), depth = number(raw.change, `${at}.change`)
+    if (depth >= 0 || from < since || low <= from || (recovered !== null && recovered <= low)) refuse(at)
+    const path = below.filter(({ date }) => date >= from && (recovered === null || date <= recovered)).map(({ date, value }) => ({ step: monthsTo(from, date), value }))
+    return {
+      key: from, label: `Low in ${formatInstrumentDate(low)}`, depth, from, low, recovered, monthsDown: monthsTo(from, low), monthsBack: recovered === null ? null : monthsTo(low, recovered),
+      now: recovered === null ? below.at(-1)?.value ?? null : null, ...(path.length ? { path } : {}),
+    }
+  })(value, where),
+})
+
+/** The deepest falls, and the same price over the consumer prices of its money. */
+function byMonthOf(raw: Raw, { below, ...head }: Pick<ByMonth, 'title' | 'counted' | 'to'> & { below: readonly SeriesPoint[] }): ByMonth {
+  const after = object(raw.afterInflation, 'afterInflation'), missing = maybe(oneOf('no_price_index'))(after.missing, 'afterInflation.missing')
+  const changes = missing ? [] : each((item, where) => { const range = object(item, where); return { key: words(range.key, `${where}.key`), made: each(object)(range.changes, `${where}.changes`)[0] } })(after.ranges, 'afterInflation.ranges')
+  const ends = [...new Set(changes.flatMap(({ made }, index) => (made ? [month(made.to, `afterInflation.ranges[${index}].to`)] : [])))]
+  if (ends.length > 1) refuse('afterInflation.ranges.to')
+  return {
+    ...head, falls: raw.falls === undefined || raw.falls === null ? null : fallsOf(raw.falls, 'falls', month(raw.fallsSince, 'fallsSince'), below),
+    real: missing ? null : {
+      index: words(object(after.index, 'afterInflation.index').name, 'afterInflation.index.name'), to: ends[0] ?? null, without: each(month)(after.without, 'afterInflation.without').length,
+      changes: changes.map(({ key, made }, index) => ({ key, value: made ? number(made.value, `afterInflation.ranges[${index}].value`) : null })),
+      falls: after.falls === null ? null : fallsOf(after.falls, 'afterInflation.falls', month(after.since, 'afterInflation.since'), []),
+    },
+    sources: sourcesIn(raw.sources, { falls: 'Deepest falls', after_inflation: 'Change after inflation' }),
+  }
+}
+
+/* ---------- /values ---------- */
 
 /** One grade of a commodity by month of delivery, on the last day and a year before. A month without a price that day is a hole, and is counted. */
 export function readDeliveries(payload: unknown, id: string, { line, money }: { line: string; money: string }): Deliveries {

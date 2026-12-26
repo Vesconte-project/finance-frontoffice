@@ -2,7 +2,7 @@ import type { ViewChoice } from '../view-params'
 import type { Answer } from './answer'
 import type { DensityRow } from './charts-market'
 import type { HistogramBin } from './charts-rows'
-import type { CurveLine, CurveTerm, EntryExitData } from './charts-time'
+import type { CurveLine, CurveTerm, EntryExitData, FallsData } from './charts-time'
 import type { IndicatorSources } from './indicator'
 import type { Links } from './links'
 import type { StudyView } from './study'
@@ -44,8 +44,40 @@ export type MarketStudy = {
   chapter: { view: StudyView; context?: string; /** Where the value leads: what it is of. */ over?: string; /** The money its readings are counted in, where the reader chooses it: "In euros". */ counted?: string } | null
   /** How many days, or months, stood at each level, by how far back. */
   levels: { value: number; date: InstrumentDate; unit: InstrumentUnit; rows: readonly DensityRow[]; bins: readonly { key: string; label: string; below: number | null; bins: readonly HistogramBin[] }[] } | null
+  /** Only of a commodity by month, and null where the backend does not have it. */
+  byMonth: ByMonth | null
   sources: IndicatorSources
 }
+
+/** The deepest falls of a line of months, and the month it begins: a fall from that month is from no record high. */
+export type Falls = FallsData & { since: InstrumentDate }
+/** What a commodity's price by month did, before and after inflation. `falls` is null for a price that was zero or less: no percent is made from it. */
+export type ByMonth = {
+  title: string
+  /** The money of the price: "in US dollars". */
+  counted: string
+  to: InstrumentDate
+  falls: Falls | null
+  /** Null where no price index of its money is known. `to`: the last month both have. `without`: how many months in between have no index. */
+  real: { index: string; to: InstrumentDate | null; without: number; changes: readonly PeriodChange[]; falls: Falls | null } | null
+  sources: IndicatorSources
+}
+export type PeriodChange = { key: string; /** Null from or to a price of zero or less. */ value: number | null }
+/** The change of a commodity's price over each period: of the line on the page, and by month after inflation where that is known. */
+export type Periods = Pick<MarketStudy, 'title' | 'noChange' | 'across'> & {
+  front: boolean
+  /** Null when the reader's money has no rate. */
+  traded: { to: InstrumentDate; changes: readonly PeriodChange[] } | null
+  beside: Pick<ByMonth, 'title' | 'counted' | 'real'> | null
+}
+export function periodsOf({ title, noChange, across, basis, chapter, value }: MarketStudy, byMonth: ByMonth | null): Periods {
+  return {
+    title, noChange, across, front: basis === 'front contract', beside: byMonth && { title: byMonth.title, counted: byMonth.counted, real: byMonth.real },
+    traded: chapter && value ? { to: value.date, changes: chapter.view.ranges.map(({ key, changes: [change] }) => ({ key, value: change?.value ?? null })) } : null,
+  }
+}
+/** The line by month of the grade that is read, or nothing: "monthly_brent" for "front_brent". */
+export const monthlyOf = (lines: readonly MarketLine[], line = lines[0]?.key ?? ''): string | null => lines.find(({ key, basis }) => basis === 'average of the month' && gradeOf(key) === gradeOf(line))?.key ?? null
 
 /** "Dividends": which line of an index the page is about, for one that has both. */
 export function dividendsChoice(lines: readonly MarketLine[]): ViewChoice | null {

@@ -23,6 +23,9 @@ const VIEWS = ['Over time', 'From the peak'] as const
  * list under it names the deepest, with the months down and the months back on one scale;
  * a row lights its fall in the drawing and the other way round.
  *
+ * Without `points` only the ends of each fall are known, and the list stands alone. The second
+ * drawing needs the `path` of every fall.
+ *
  * Narrow (under 520 px): the list carries the names, dates and lengths in two lines a row,
  * and the area above it keeps the numbers of the falls only.
  *
@@ -58,16 +61,16 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
 
   return (
     <div className={styles.root}>
-      <div className={styles.head}>
+      {data.points.length ? <div className={styles.head}>
         {data.compare && view === VIEWS[0] ? (
           <ChartLegend items={[{ key: 'subject', label: subject, look: 'down' }, { key: 'compare', label: data.compare.label, look: 'ink' }]} />
         ) : <span />}
-        {falls.length > 1 ? <SegmentedControl options={VIEWS} value={view} onChange={(next) => { setView(next); setStopIndex(null) }} ariaLabel="View" analyticsId="falls_view" className={styles.views} /> : null}
-      </div>
+        {falls.length > 1 && falls.every((fall) => fall.path) ? <SegmentedControl options={VIEWS} value={view} onChange={(next) => { setView(next); setStopIndex(null) }} ariaLabel="View" analyticsId="falls_view" className={styles.views} /> : null}
+      </div> : null}
 
       {view === VIEWS[1] ? (
         <OverlayChart
-          lines={falls.map((fall) => ({ ...fall, current: fall.recovered === null }))}
+          lines={falls.map((fall) => ({ ...fall, path: fall.path ?? [], current: fall.recovered === null }))}
           unit={PERCENT}
           ariaLabel={`${ariaLabel}, counted from each peak`}
           stepName="month"
@@ -75,7 +78,7 @@ export default function FallsChart({ data, ariaLabel, subject = 'Below the last 
           chosen={over ?? chosen}
           onChoose={setChosen}
         />
-      ) : (
+      ) : data.points.length === 0 ? null : (
         <div
           ref={ref}
           className={styles.plot}

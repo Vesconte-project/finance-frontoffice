@@ -1,38 +1,87 @@
 'use client'
 
 import CurveChart from '@/components/charts/CurveChart'
+import FallsChart from '@/components/charts/FallsChart'
 import ScatterPath from '@/components/charts/ScatterPath'
 import Answered from '@/components/instruments/Answered'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import RankedBars from '@/components/instruments/RankedBars'
-import SwitchPanel from '@/components/instruments/SwitchPanel'
+import SwitchPanel, { type PanelChoice } from '@/components/instruments/SwitchPanel'
 import ResearchChapter from '@/components/stocks/research/ResearchChapter'
 import MissingValue from '@/components/ui/MissingValue'
 import type { ReactNode } from 'react'
 import styles from './Market.module.css'
 import type { Answer } from '@/lib/instruments/answer'
 import { formatInstrumentDate } from '@/lib/instruments/format'
-import { BETWEEN, type BlockAt, type Deliveries, type LinkedCurrencies, type NoChange, type QuartersBeside, type StudyAnswer } from '@/lib/instruments/markets'
+import { BETWEEN, type BlockAt, type ByMonth, type Deliveries, type Falls, type LinkedCurrencies, type NoChange, type PeriodChange, type Periods, type QuartersBeside } from '@/lib/instruments/markets'
 
+const PERCENT = { kind: 'percent' } as const
 const SPAN: Readonly<Record<string, string>> = { '1W': '1 week', '1M': '1 month', '6M': '6 months', '1Y': '1 year', '5Y': '5 years', '10Y': '10 years' }
 const NO_CHANGE: Readonly<Record<NoChange, string>> = {
   contract_unknown: 'No change since the day before: which contract that price was of is not known.',
   no_price_before: 'No change since the day before: this contract had no price that day.',
 }
-/** How far the price of a commodity moved over each period. No percent is made from or to a price of zero or less, so a period can have none.
+const TRADED = 'traded', REAL = 'real'
+/** The same block before and after inflation. What there is none of after inflation says why. */
+const PRICES: PanelChoice = { key: 'prices', label: 'Prices', options: [{ key: TRADED, label: 'As traded' }, { key: REAL, label: 'After inflation' }] }
+const NO_INDEX = 'There is no current index of consumer prices to compare this price with.'
+const afterWords = ({ title, counted }: Pick<ByMonth, 'title' | 'counted'>, index: string, months: string, without: number) =>
+  `${title}, ${counted}, after ${index}, ${months}${without ? `. ${without} ${without === 1 ? 'month' : 'months'} without an index left out` : ''}`
+
+function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; across?: readonly string[] }) {
+  return (
+    <RankedBars
+      ariaLabel="Change of the price by period" unit={PERCENT} signed="price"
+      rows={changes.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, value }) => ({ key, name: SPAN[key], value, missing: 'Price below zero', ...(across.includes(key) ? { basis: BETWEEN } : {}) }))}
+    />
+  )
+}
+
+/** How far the price of a commodity moved over each period, and by month after inflation. No percent is made from or to a price of zero or less, so a period can have none.
  * The change since the first price is on the chart: over decades it is so large that no other bar could be read beside it. */
-export function PeriodsBlock({ name, page, first, study }: BlockAt & { study: StudyAnswer }) {
+export function PeriodsBlock({ name, page, first, periods }: BlockAt & { periods: Promise<Answer<Periods>> }) {
   const title = 'Change by period'
   return (
-    <Answered answer={study} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
-      {({ chapter, title: of, value, basis, noChange, across }) => (
-        <InstrumentPanel meta={chapter && value ? `${of}, to ${formatInstrumentDate(value.date)}` : undefined} note={chapter && basis === 'front contract' ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined}>
-          {chapter ? <RankedBars
-            ariaLabel="Change of the price by period" unit={{ kind: 'percent' }} signed="price"
-            rows={chapter.view.ranges.filter(({ key }) => Object.hasOwn(SPAN, key)).map(({ key, changes: [change] }) => ({ key, name: SPAN[key], value: change?.value ?? null, missing: 'Price below zero', ...(across.includes(key) ? { basis: BETWEEN } : {}) }))}
-          /> : <MissingValue variant="label" subject={title} reason="No rate" />}
-        </InstrumentPanel>
-      )}
+    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
+      {({ title: of, traded, front, noChange, across, beside }) => {
+        const real = beside?.real
+        return (
+          <SwitchPanel
+            metas={{ [TRADED]: traded ? `${of}, to ${formatInstrumentDate(traded.to)}` : undefined, [REAL]: beside && real?.to ? afterWords(beside, real.index, `to ${formatInstrumentDate(real.to)}`, real.without) : undefined }}
+            notes={{ [TRADED]: traded && front ? `These changes include the step in price when the front contract changes month, and nobody earns that step.${noChange ? ` ${NO_CHANGE[noChange]}` : ''}` : undefined }}
+            choices={[beside ? PRICES : { ...PRICES, options: PRICES.options.slice(0, 1) }]}
+            views={{
+              [TRADED]: traded ? <Bars changes={traded.changes} across={across} /> : <MissingValue variant="label" subject={title} reason="No rate" />,
+              [REAL]: real ? <Bars changes={real.changes} /> : <p className={styles.none}>{NO_INDEX}</p>,
+            }}
+          />
+        )
+      }}
+    </Answered>
+  )
+}
+
+const spanOf = ({ since }: Falls, to: string) => `${formatInstrumentDate(since)} to ${formatInstrumentDate(to)}`
+/** The deepest falls of the price by month. After inflation only their ends are known, and they are listed. The two lines begin in different months, and each says its own. */
+export function FallsBlock({ name, page, first, byMonth, waiting }: BlockAt & { byMonth: Promise<Answer<ByMonth | null>>; waiting: ReactNode }) {
+  const title = 'Deepest falls'
+  return (
+    <Answered answer={byMonth} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--falls-room)" around={(inside) => <div className={styles.fallsRoom}>{inside}</div>}>
+      {(data) => {
+        if (!data) return waiting
+        const { title: of, falls, real, to } = data
+        const zero = <p className={styles.none}>The price was zero or less in one month, so its falls have no percentage.</p>
+        return (
+          <SwitchPanel
+            metas={{ [TRADED]: falls ? `${of}, ${spanOf(falls, to)}` : of, [REAL]: real?.falls ? afterWords(data, real.index, spanOf(real.falls, real.to ?? to), real.without) : undefined }}
+            choices={[PRICES]}
+            views={{
+              [TRADED]: falls ? <FallsChart key={TRADED} ariaLabel="Below the last high" data={falls} /> : zero,
+              [REAL]: !real ? <p className={styles.none}>{NO_INDEX}</p> : real.falls ? <FallsChart key={REAL} ariaLabel="Below the last high, after inflation" data={real.falls} /> : zero,
+            }}
+          />
+        )
+      }}
     </Answered>
   )
 }
@@ -54,7 +103,7 @@ export function DeliveriesChapter({ name, page, first, deliveries, waiting }: Bl
   )
 }
 
-const PERCENT = { kind: 'percent' } as const, LINK = { kind: 'index', decimals: 2 } as const
+const LINK = { kind: 'index', decimals: 2 } as const
 const BESIDE = { shares: 'Shares', bonds: 'Bonds' } as const
 
 /** Each quarter as a dot: what shares or bonds returned, and how far the price moved. That two fell together says nothing of why. */

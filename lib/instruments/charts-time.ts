@@ -103,14 +103,14 @@ export type Fall = {
   now: number | null
   /** The price itself went under zero, which is how a fall can pass 100%. */
   belowZero?: true
-  /** The same fall counted in months since its peak, for the overlay. */
-  path: OverlayLine['path']
+  /** The same fall counted in months since its peak, for the overlay. Absent where only its ends are known. */
+  path?: OverlayLine['path']
 }
 
 export type FallsData = {
   /** What ends a fall: the old high again, or half of what was lost, for a price that may never see its high again. */
   back?: 'high' | 'half'
-  /** Percent below the last high, zero or less, oldest first. */
+  /** Percent below the last high, zero or less, oldest first. Empty where only the falls are known: they are then listed. */
   points: readonly SeriesPoint[]
   /** The deepest first, at most five drawn. */
   falls: readonly Fall[]

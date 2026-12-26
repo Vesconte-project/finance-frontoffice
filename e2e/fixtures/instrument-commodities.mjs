@@ -66,8 +66,8 @@ function pointsOf(id, key, money) {
 }
 /* ---------- Falls, and what is left after inflation ---------- */
 
-/** The month the price index was not published, and the last one it has: one before the last price. */
-const INDEX_WITHOUT = '2025-10-01', INDEX_LAST = '2026-10-01', NO_INDEX = ['commodity:qa-cacao monthly', 'commodity:qa-gas monthly_europe']
+/** The first month of the price index, after that of any price; the one it was not published; and its last: one before the last price. */
+const INDEX_FIRST = '1990-01-01', INDEX_WITHOUT = '2025-10-01', INDEX_LAST = '2026-10-01', NO_INDEX = ['commodity:qa-cacao monthly', 'commodity:qa-gas monthly_europe']
 const indexOn = (date) => 20 * Math.exp((Date.parse(date) - Date.parse('1960-01-01')) / DAY / 365.25 * 0.036)
 const deepest = (points) => {
   if (points.some(({ value }) => value <= 0)) return null
@@ -82,14 +82,14 @@ const deepest = (points) => {
 }
 function inflated(id, key, points) {
   const falls = deepest(points), none = NO_INDEX.includes(`${id} ${key}`)
-  const real = none ? [] : points.filter(({ date }) => date <= INDEX_LAST && date !== INDEX_WITHOUT).map(({ date, value }) => ({ date, value: value / indexOn(date) })), end = real.at(-1)
+  const real = none ? [] : points.filter(({ date }) => date >= INDEX_FIRST && date <= INDEX_LAST && date !== INDEX_WITHOUT).map(({ date, value }) => ({ date, value: value / indexOn(date) })), end = real.at(-1)
   const ranges = none ? [] : [...RANGES.flatMap(([range, back]) => { const from = back > 1 ? on(real, monthsBack(end.date, back)) : null; return from ? [[range, from]] : [] }), ['All', real[0]]]
   return {
-    ...(falls ? { falls } : {}),
+    ...(falls ? { falls, fallsSince: points[0].date } : {}),
     afterInflation: {
       missing: none ? 'no_price_index' : null, index: none ? null : { id: 'macro:qa-inflation', kind: 'macro', name: 'Qa inflation' }, without: none ? [] : [INDEX_WITHOUT],
       ranges: ranges.map(([range, from]) => ({ key: range, from: from.date, changes: from.value > 0 && end.value > 0 ? [{ value: round((end.value / from.value - 1) * 100, 4), unit: 'percent', from: from.date, to: end.date, basis: MONTHLY, series: id }] : [] })),
-      falls: falls && deepest(real),
+      since: falls && real.length ? real[0].date : null, falls: falls && deepest(real),
     },
   }
 }

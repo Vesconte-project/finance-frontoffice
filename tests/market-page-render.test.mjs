@@ -16,6 +16,8 @@ import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-ma
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
 const settled = (value) => ({ settled: value })
+/** One that is already here, and that a page can go on from. */
+const onward = (value) => ({ settled: value, then: (next) => { const came = next(value); return came?.settled ? onward(came.settled) : onward(came) } })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
@@ -78,7 +80,7 @@ async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...mo
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
     deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
-    study: ({ money, line }) => { const value = ready(studyOf(id, kind, [line && `line=${line}`, asked(money)].filter(Boolean).join('&'), money)); return { ...value, then: (next) => { const came = next(value.settled); return { ...(came?.settled ? came : settled(came)), then: undefined } } } },
+    study: ({ money, line }) => onward(ready(studyOf(id, kind, [line && `line=${line}`, asked(money)].filter(Boolean).join('&'), money)).settled),
     related: ({ money }) => ready(read.readMarketRelated(sent(`${id}/related`, asked(money)), id, { kind, money })),
     world: () => ready(read.readWorldMarkets(sent('values', 'kind=index&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25'))),
     years: (_, money) => ready(read.readCoinYears(sent('values', `instrument=${id}&figures=price&every=year&currency=${money}`), id, money)),
@@ -301,12 +303,44 @@ test('a commodity has its price, its change by period, its months of delivery an
   assert.match(await periods('qa-gas'), /1 week between two contracts/)
   assert.match(textOf((await draw('commodity', 'qa-gold')).html), /Daily move: which contract each day was of is not known/)
   assert.doesNotMatch(textOf((await draw('commodity', 'qa-gas')).html), /which contract/)
-  assert.doesNotMatch(text, /\breturns?\b.*Deepest falls/i)
+  assert.doesNotMatch(text.slice(0, text.indexOf('Deepest falls')), /\breturns?\b/i)
   assert.deepEqual([content.identity.line, content.identity.change.basis], ['Front contract, US dollars a barrel', 'Feb 2027 contract'])
   assert.deepEqual([...content.choices.overview].map(({ param }) => param), ['currency', 'grade'])
   assert.match(text, /Source: Yahoo Finance · our calculation/)
   assert.match(text, /Source: Qa Futures Commission/)
   assert.ok(!text.includes('?'), 'no title is a question')
+})
+
+test('the change by period and the falls are before and after inflation, each line with its own beginning', async () => {
+  const { html } = await draw('commodity', 'qa-oil'), text = textOf(html), changes = between(text, 'Change by period', 'Price by delivery month'), falls = between(text, 'Deepest falls', 'Qa oil and other assets')
+  for (const block of [changes, falls]) assert.match(block, /As traded After inflation/)
+  assert.match(falls, /Qa light oil, average of the month, Jan 1982 to Nov 2026/)
+  assert.match(falls, /Low in [A-Z][a-z]{2} \d{4} [A-Z][a-z]{2} \d{4} to /)
+  assert.match(falls, /months down, \d+ back/)
+  assert.doesNotMatch(falls, /record|since ever|all-time/i)
+  assert.ok(!waiting(html).includes('Deepest falls'))
+  assert.match(text, /Qa Statistics, consumer prices/)
+  // The page's own grade, in whatever money its price is read.
+  const sea = textOf((await draw('commodity', 'qa-oil', { at: 'currency=EUR&grade=front_brent' })).html)
+  assert.match(between(sea, 'Deepest falls', 'Qa oil and'), /Qa sea oil, average of the month, Jan 1979 to Nov 2026/)
+})
+
+test('without the price by month the falls wait and the change by period is as traded, with nothing to choose', async () => {
+  const ask = (slug, id, monthly) => draw('commodity', slug, { study: ({ money, line }) => (line === 'monthly' ? onward(monthly.settled) : onward({ state: 'ready', data: studyOf(id, 'commodity', `currency=${money}`, money) })) })
+  const { html } = await ask('qa-gold', 'commodity:qa-gold', ready(studyOf('commodity:qa-gold', 'commodity', 'line=monthly')))
+  assert.match(between(textOf(html), 'Deepest falls'), /^Deepest falls .{0,40}The largest drops from a peak/)
+  assert.doesNotMatch(textOf(html), /After inflation/)
+  const failed = textOf((await ask('qa-oil', 'commodity:qa-oil', FAILED)).html)
+  assert.match(failed, /Deepest falls didn.t load/)
+  assert.match(between(failed, 'Change by period', 'Price by delivery month'), /1 week/)
+  assert.doesNotMatch(failed, /After inflation/)
+})
+
+test('a line of months asks for no second answer, and one that was free in a month has no falls in percent', async () => {
+  const asked = []
+  const { html } = await draw('commodity', 'qa-coal', { study: ({ money, line }) => { asked.push(line); return onward({ state: 'ready', data: studyOf('commodity:qa-coal', 'commodity', `currency=${money}`, money) }) } })
+  assert.deepEqual([...new Set(asked)], [undefined])
+  assert.match(between(textOf(html), 'Deepest falls'), /The price was zero or less in one month, so its falls have no percentage\./)
 })
 
 test('the months of delivery are the prices of one day, with their holes counted, and never a forecast or a change', async () => {
@@ -385,8 +419,8 @@ test('only the currencies that stand out are drawn, with how many were compared,
 test('contracts not read yet wait in their place, and a commodity without futures has no such blocks and no other money', async () => {
   const gold = await draw('commodity', 'qa-gold'), never = () => assert.fail('a commodity without contracts is not asked for their months'), coal = await draw('commodity', 'qa-coal', { deliveries: never })
   assert.ok(waiting(gold.html).includes('-') && headings(gold.html).includes('Price by delivery month'))
-  // Its months of delivery, and its quarters.
-  assert.equal(waiting(gold.html).length, waiting((await draw('commodity', 'qa-oil')).html).length + 2)
+  // Its months of delivery, its quarters and its falls.
+  assert.equal(waiting(gold.html).length, waiting((await draw('commodity', 'qa-oil')).html).length + 3)
   for (const title of ['Price by delivery month', 'Futures positions']) assert.ok(!textOf(coal.html).includes(title), title)
   // Its futures can be reported on while its price is only an average.
   assert.match(textOf((await draw('commodity', 'qa-cacao', { deliveries: never })).html), /Futures positions .*Qa cacao \(QAX\) futures/)
@@ -415,7 +449,7 @@ test('the grade and the money a reader chooses are of every block of a commodity
 
 test('a period that starts from a price below zero says so and has no percent', async () => {
   const answer = studyOf('commodity:qa-oil', 'commodity', ''), ranges = answer.chapter.view.ranges.map((range) => (range.key === '5Y' ? { ...range, changes: [] } : range))
-  const { html } = await draw('commodity', 'qa-oil', { study: ready({ ...answer, chapter: { ...answer.chapter, view: { ...answer.chapter.view, ranges } } }) })
+  const { html } = await draw('commodity', 'qa-oil', { study: () => onward({ state: 'ready', data: { ...answer, chapter: { ...answer.chapter, view: { ...answer.chapter.view, ranges } } } }) })
   assert.match(between(textOf(html), 'Change by period', 'Price by delivery month'), /5 years ?[^%]*Price below zero/)
 })
 
