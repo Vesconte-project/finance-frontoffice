@@ -43,8 +43,8 @@ type Props<T> = {
  */
 export default function Answered<T>(props: Props<T>) {
   const { around = (inside) => inside, minHeight, quiet } = props
-  // Only a ready one: a limit still waits for what the first block says of it.
-  if ('state' in props.answer && props.answer.state === 'ready') return <Came {...props} around={around} />
+  // One in hand waits for nothing, but a limit and a day without figures wait for what the first block says of them.
+  if ('state' in props.answer && !(props.first && (props.answer.state === 'limit' || props.answer.state === 'unkept'))) return <Came {...props} around={around} />
   return (
     <Suspense fallback={quiet ? null : around(<InstrumentPanel state="loading" minHeight={minHeight} />)}>
       <Came {...props} around={around} />

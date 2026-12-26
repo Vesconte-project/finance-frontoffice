@@ -1040,7 +1040,8 @@ test('the page offers the button only when the backend deletes accounts', async 
     assert.deepEqual(await deletion(() => Response.json({ removals: [] }), options), FAILED, JSON.stringify(options))
 })
 
-test('the closed account’s page shows what the account’s own status says, with the backend’s date', async () => {
+test('the closed account’s page shows what the account’s own status says, with the backend’s date', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 26) }) // between the day it was asked and the day it is erased
   const closing = (options, removals) => setup({ removals, ...options }).removals.readClosing()
   const waiting = () => Response.json(standing('waiting'))
   assert.deepEqual(await plain(closing({ status: 'closing' }, waiting)), { state: 'waiting', id: '00000000-0000-4000-8000-000000000002', eraseAfter: '2027-01-23T08:00:00Z' })

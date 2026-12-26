@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { streamed } from './fixtures/streaming'
 
 /**
@@ -47,6 +47,8 @@ test.describe('phone', () => {
     test(`the page stays where it is as the band folds and opens, ${path}`, async ({ page }) => {
       await page.goto(path)
       await streamed(page)
+      // A company without figures gives back the room they had, once the browser has asked for them: not what is looked at here.
+      await expect(page.locator('[data-company-figures="loading"]')).toHaveCount(0)
       await page.evaluate(() => document.fonts.ready)
       const html = page.locator('html'), nav = page.locator('[data-ticker-navigation]').filter({ visible: true })
       // Not every browser holds the page still, so none does it here. Every frame is looked at.
@@ -70,6 +72,159 @@ test.describe('phone', () => {
       expect(await watch(0), 'opening').toBeLessThanOrEqual(1)
       await expect(html).not.toHaveClass(/chrome-scrolled/)
       expect(await nav.evaluate((node) => node.getBoundingClientRect().bottom)).toBeCloseTo(open, 0)
+    })
+  }
+
+  /** The first line of the tab, from the top of the page, and what the page keeps for the band. */
+  const placesOf = (page: Page) => page.evaluate(() => {
+    const drawn = (selector: string) => [...document.querySelectorAll(selector)].find((one) => one.getClientRects().length)!.getBoundingClientRect()
+    return { first: Math.round(drawn('[data-research-chapter]').top + window.scrollY), band: Math.round(drawn('[data-ticker-hero]').height) }
+  })
+  /** Nothing in the band moves any more. */
+  const still = (page: Page) => expect.poll(() => page.evaluate(() => [...document.querySelectorAll('[data-ticker-hero]')].flatMap((one) => one.getAnimations({ subtree: true })).filter(({ playState }) => playState === 'running').length)).toBe(0)
+  const folded = async (page: Page) => {
+    await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
+    await still(page)
+  }
+  const scrollTo = (page: Page, y: number) => page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), y)
+
+  for (const [path, tab, there] of [['/commodities/qa-oil', 'Economy', /\/economy$/], ['/countries/qa-north', 'Companies', /\/companies$/]] as const) {
+    test(`Back finds the page where it was left, ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 844 })
+      await page.goto(path)
+      await streamed(page)
+      await page.evaluate(() => { document.documentElement.style.overflowAnchor = document.body.style.overflowAnchor = 'none' })
+      const open = await placesOf(page)
+      await scrollTo(page, 400)
+      await folded(page)
+      expect(await placesOf(page)).toEqual(open)
+      await page.locator('[data-ticker-navigation]').getByRole('link', { name: tab }).filter({ visible: true }).click()
+      await expect(page).toHaveURL(there)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await streamed(page)
+      await still(page)
+      // The band of this tab is lower, and it is the one the page before must not get.
+      const other = await placesOf(page)
+      expect(other.band).toBeLessThan(open.band)
+      await scrollTo(page, 700)
+      await folded(page)
+      expect(await placesOf(page)).toEqual(other)
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(400)
+      await expect.poll(() => placesOf(page)).toEqual(open)
+      await scrollTo(page, 0)
+      await expect(page.locator('html')).not.toHaveClass(/chrome-scrolled/)
+      await expect.poll(() => placesOf(page)).toEqual(open)
+    })
+  }
+
+  test('a phone that is turned keeps the room of the band it then has', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.goto('/commodities/qa-oil')
+    await streamed(page)
+    const upright = await placesOf(page)
+    await page.setViewportSize({ width: 740, height: 360 })
+    const wide = await placesOf(page)
+    expect(wide.band).toBeLessThan(upright.band)
+    await scrollTo(page, 400)
+    await folded(page)
+    await page.setViewportSize({ width: 360, height: 740 })
+    await expect.poll(() => placesOf(page)).toEqual(upright)
+    await scrollTo(page, 0)
+    await expect(page.locator('html')).not.toHaveClass(/chrome-scrolled/)
+    await expect.poll(() => placesOf(page)).toEqual(upright)
+  })
+
+  for (const [path, tab, there] of [['/commodities/qa-oil', 'Economy', /\/economy$/], ['/stocks/QAQ', 'Fundamentals', /\/fundamentals$/]] as const) {
+    test(`a folded band stays folded in every frame, on Back and as the phone turns, ${path}`, async ({ page }) => {
+      /** Where the tabs end, in every frame from here on. */
+      const watch = () => page.evaluate(() => {
+        const seen: number[] = []
+        Object.assign(window, { seen })
+        const frame = () => {
+          if (Reflect.get(window, 'seen') !== seen) return
+          const tabs = [...document.querySelectorAll('[data-ticker-navigation]')].find((one) => one.getClientRects().length)
+          if (tabs) seen.push(Math.round(tabs.getBoundingClientRect().bottom))
+          requestAnimationFrame(frame)
+        }
+        frame()
+      })
+      const seen = async () => {
+        // Longer than the fold lasts.
+        await page.waitForTimeout(500)
+        return page.evaluate(() => [...new Set(Reflect.get(window, 'seen') as number[])])
+      }
+      const edge = () => page.evaluate(() => Math.round([...document.querySelectorAll('[data-ticker-navigation]')].find((one) => one.getClientRects().length)!.getBoundingClientRect().bottom))
+      await page.setViewportSize({ width: 360, height: 740 })
+      await page.goto(path)
+      await streamed(page)
+      await scrollTo(page, 400)
+      await folded(page)
+      const place = await edge()
+
+      await page.locator('[data-ticker-navigation]').getByRole('link', { name: tab }).filter({ visible: true }).click()
+      await expect(page).toHaveURL(there)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await streamed(page)
+      await still(page)
+      await scrollTo(page, 700)
+      await folded(page)
+      await watch()
+      await page.goBack()
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(400)
+      expect(await seen()).toEqual([place])
+
+      await page.setViewportSize({ width: 740, height: 360 })
+      await folded(page)
+      const wide = await edge()
+      await page.setViewportSize({ width: 360, height: 740 })
+      await folded(page)
+      await watch()
+      await page.setViewportSize({ width: 740, height: 360 })
+      await seen()
+      await page.setViewportSize({ width: 360, height: 740 })
+      expect((await seen()).filter((bottom) => bottom !== place && bottom !== wide)).toEqual([])
+    })
+  }
+
+  for (const path of ['/stocks/QAQ', '/countries/qa-north']) {
+    test(`a band opens at its own height after a page without one, ${path}`, async ({ page }) => {
+      const go = (to: string) => page.evaluate((href) => { Reflect.get(window, 'next').router.push(href) }, to)
+      await page.setViewportSize({ width: 360, height: 740 })
+      await page.goto(path)
+      await streamed(page)
+      const own = (await placesOf(page)).band
+      await page.goto('/commodities/qa-oil')
+      await streamed(page)
+      expect((await placesOf(page)).band).toBeGreaterThan(own)
+      await scrollTo(page, 400)
+      await folded(page)
+      await go('/pricing')
+      await expect(page).toHaveURL(/\/pricing$/)
+      await expect(page.locator('[data-ticker-hero]')).toHaveCount(0)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await scrollTo(page, 400)
+      await expect(page.locator('html')).toHaveClass(/chrome-scrolled/)
+      await page.evaluate(() => {
+        const seen: number[] = []
+        Object.assign(window, { seen })
+        const frame = () => {
+          const band = [...document.querySelectorAll('[data-ticker-hero]')].find((one) => one.getClientRects().length)
+          if (band) seen.push(Math.round(band.getBoundingClientRect().height))
+          requestAnimationFrame(frame)
+        }
+        frame()
+      })
+      await go(path)
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      await expect(page.locator('[data-research-chapter]').filter({ visible: true }).first()).toBeVisible()
+      await streamed(page)
+      await still(page)
+      expect((await placesOf(page)).band).toBe(own)
+      // What stands in for the band while it loads may be lower, never higher.
+      expect(await page.evaluate(() => Math.max(...Reflect.get(window, 'seen') as number[]))).toBe(own)
     })
   }
 

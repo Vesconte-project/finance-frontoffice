@@ -743,8 +743,9 @@ test('a paused company and one no longer tracked say so in the place of their pr
   for (const viewport of [{ width: 1440, height: 900 }, { width: 820, height: 1180 }, PHONE]) {
     await openWatchlist(page, { viewport })
     const price = (ticker: string) => row(page, ticker).getByRole('cell').first()
-    await expect(price('QBIR')).toHaveText('Price: Paused since Sep 23')
-    await expect(price('QMIF')).toHaveText('Price: Not trackedLast session Jul 31')
+    // The year is said once it is not the current one (`formatDay`). `\s`: most of the spaces are hard ones.
+    await expect(price('QBIR')).toHaveText(/^Price: Paused\ssince\sSep\s23(,\s2026)?$/)
+    await expect(price('QMIF')).toHaveText(/^Price: Not\strackedLast\ssession\sJul\s31(,\s2026)?$/)
     for (const ticker of ['QBIR', 'QMIF']) {
       await expect(price(ticker)).not.toContainText(/[$%]/)
       // Opened, its year is not drawn either.
