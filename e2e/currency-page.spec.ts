@@ -143,12 +143,19 @@ for (const width of [1440, 768, 360]) test(`nothing being read moves when a late
   for (const [path, late, below] of [['/currencies/qa-partial', 'your-return', 'related'], ['/currencies/qa-peg/rates', 'pays', 'after-inflation']] as const) {
     await page.goto(path, { waitUntil: 'commit' })
     const busy = chapter(page, late).locator('[aria-busy="true"]')
-    await expect(busy.first()).toBeAttached()
-    await expect(chapter(page, below)).toBeAttached()
+    // The page comes in parts, and one is in it twice while it is put in its place.
+    await expect(chapter(page, below)).toHaveCount(1)
+    await expect(chapter(page, below)).toBeVisible()
+    await expect(busy).toHaveCount(1)
+    await expect(busy).toBeVisible()
     const top = () => chapter(page, below).evaluate((element) => Math.round(element.getBoundingClientRect().top + window.scrollY - document.querySelector('[data-research-chapter]')!.getBoundingClientRect().top - window.scrollY))
     const before = await top()
     await expect(busy).toHaveCount(0, { timeout: 20_000 })
     expect(Math.abs(await top() - before), path).toBeLessThanOrEqual(1)
+    // What came fills the room it was given, figures or the place that waits: no empty space under it.
+    const under = await page.locator('[data-room]').evaluateAll((rooms) => rooms.map((room) => { const inside = room.querySelector('[data-instrument-panel], [data-being-built]'); return inside ? Math.round(room.getBoundingClientRect().bottom - inside.getBoundingClientRect().bottom) : null }))
+    expect(under.length, path).toBeGreaterThan(0)
+    expect(under.every((left) => left !== null && Math.abs(left) <= 1), `${path}: ${under.join()}`).toBe(true)
   }
 })
 

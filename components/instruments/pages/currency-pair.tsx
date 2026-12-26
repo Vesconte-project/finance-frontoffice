@@ -20,6 +20,7 @@ type Asked<T> = {
   answer: Promise<Answer<T | null>>
   /** The same, when it was here as the page was laid out. */
   here: Answer<T | null> | null
+  /** One that comes late says a limit itself: its place is already on the page, and would stand empty. */
   first?: Promise<Answer<unknown>>
   /** The place that waits, drawn where one of the two currencies has no such figure. */
   waiting: ReactNode
@@ -28,7 +29,7 @@ type Asked<T> = {
 function Pair({ name, page, answer, here, first, waiting, title, heading = false, meta, view, reference }: Asked<TwoPlaces> & { title: string; /** It stands in no chapter. */ heading?: boolean; meta?: string; view: (places: TwoPlaces) => PairView | null; reference?: { value: number; label: string } }) {
   return (
     <Room late={!here} phone="35rem" wide="36rem">
-      <Answered answer={here ?? answer} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="0">
+      <Answered answer={here ?? answer} name={title} ticker={name} page={page} first={here ? first : undefined} limit="instrument" minHeight="0">
         {(places) => {
           const pair = places && view(places)
           return pair ? (
@@ -51,7 +52,7 @@ export function FundReturnBlock({ name, page, answer, here, first, waiting }: As
   const title = 'Fund return by currency'
   return (
     <Room late={!here} phone="31rem" wide="31rem">
-      <Answered answer={here ?? answer} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="0">
+      <Answered answer={here ?? answer} name={title} ticker={name} page={page} first={here ? first : undefined} limit="instrument" minHeight="0">
         {(data) => (data ? (
           <InstrumentPanel meta={data.fund} note={<>{data.open ? <>{data.open.year} goes to <time dateTime={data.open.to}>{formatInstrumentDate(data.open.to)}</time>. </> : null}Exchange rate is the total less the return in {data.from}.</>}>
             <Columns layout="grouped" signed ariaLabel="Return by year in each currency" itemName="Year" unit={PERCENT} series={data.series} items={data.columns} totalLabel={data.totalLabel} height="17rem" history />

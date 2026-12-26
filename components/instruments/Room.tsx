@@ -8,5 +8,5 @@ import styles from './Room.module.css'
  * Usage: `<Room late={!here} phone="29rem" wide="27rem"><Answered answer={here ?? answer} …/></Room>`
  */
 export default function Room({ late, phone, wide, children }: { late: boolean; /** The height of the block with its figures, on a phone and from 44rem on. */ phone: string; wide: string; children: ReactNode }) {
-  return late ? <div className={styles.room} style={{ '--room-phone': phone, '--room-wide': wide } as CSSProperties}>{children}</div> : children
+  return late ? <div data-room="" className={styles.room} style={{ '--room-phone': phone, '--room-wide': wide } as CSSProperties}>{children}</div> : children
 }
