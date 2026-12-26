@@ -1,16 +1,19 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import Link from 'next/link'
 import SeriesChart from '@/components/charts/SeriesChart'
 import Answered from '@/components/instruments/Answered'
+import BiggestDaysChart from '@/components/instruments/country/BiggestDaysChart'
+import list from '@/components/instruments/EventList.module.css'
 import InstrumentHero from '@/components/instruments/InstrumentHero'
 import InstrumentPanel from '@/components/instruments/InstrumentPanel'
 import ResearchChapter, { ChapterCard } from '@/components/stocks/research/ResearchChapter'
 import { buttonClass } from '@/components/ui/Button'
+import MissingValue from '@/components/ui/MissingValue'
 import StatePrompt from '@/components/ui/StatePrompt'
 import type { Answer } from '@/lib/instruments/answer'
-import type { CountryLatest, CountrySectors, CountryStudy, FigureKey } from '@/lib/instruments/countries'
+import { WITHOUT_MARKET, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { formatInstrumentDate, formatInstrumentValue } from '@/lib/instruments/format'
 import { withViewParam } from '@/lib/view-params'
 import styles from './Country.module.css'
@@ -80,6 +83,19 @@ export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promis
           <SeriesChart ariaLabel="Share of output by sector" unit={{ kind: 'percent' }} headline="level" named series={came.series} gaps={came.gaps} />
         </InstrumentPanel>
       ) : waiting)}
+    </Answered>
+  )
+}
+
+/** The market's best and worst days, each with what is known to have come out on it. One that comes late finds its room kept. */
+export function DaysBlock({ days, here, waiting, ...at }: At & { days: Promise<MarketDaysAnswer>; /** The same, when it was here as the page was laid out. */ here: MarketDaysAnswer | null; waiting: ReactNode }) {
+  const title = 'Largest daily moves'
+  const inRoom = (inside: ReactNode) => <div className={list.room} style={{ '--room': '45rem', '--room-phone': '48rem' } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
+  return (
+    <Answered answer={here ?? days} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={inRoom}>
+      {(came) => inRoom(!came ? waiting : 'missing' in came
+        ? <InstrumentPanel><MissingValue variant="label" subject={title} reason={WITHOUT_MARKET[came.missing]} /></InstrumentPanel>
+        : <InstrumentPanel title={came.market} meta={came.counts} note={came.known ?? undefined}><BiggestDaysChart days={came} unit={came.unit} /></InstrumentPanel>)}
     </Answered>
   )
 }

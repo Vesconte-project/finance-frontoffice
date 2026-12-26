@@ -1,8 +1,12 @@
 import type { ViewChoice } from '../view-params'
-import { COUNTRY_SETS, type CountryMapView, type CountryMeasure, type CountryRow, type CountrySet, type CountryShade } from './country'
+import { COUNTRY_SETS, type BigDays, type CountryMapView, type CountryMeasure, type CountryRow, type CountrySet, type CountryShade, type LineMark } from './country'
+import type { Answer } from './answer'
 import type { ScatterAxis, ScatterItem } from './charts-time'
+import type { InstrumentEvents } from './events'
+import { formatInstrumentDate, listed } from './format'
 import type { IndicatorSources } from './indicator'
 import type { Dividends, WorldRow } from './markets'
+import { moneyWords } from './money-words'
 import type { ChangeBasis, InstrumentChange, InstrumentDate, InstrumentSeries, InstrumentUnit, InstrumentValue, SeriesGap } from './view'
 import type { StudyView } from './study'
 
@@ -87,7 +91,41 @@ export type CountryMarket = {
   value: InstrumentValue | null
   change: InstrumentChange | null
   view: StudyView | null
+  /** Its best and worst days. Null where the backend does not say them. */
+  days: LargestDays | null
   sources: IndicatorSources
+}
+/** The largest changes from one day with a price to the next, the largest first. */
+export type LargestDays = { since: InstrumentDate; best: readonly DayStep[]; worst: readonly DayStep[]; sources: IndicatorSources }
+export type DayStep = { from: InstrumentDate; to: InstrumentDate; value: number }
+
+/** The same on the line of the market, with what is known to have come out on each day. */
+export type MarketDays = BigDays & { market: string; counts: string; unit: InstrumentUnit; /** Since when each kind of event is known. */ known: string | null; sources: IndicatorSources }
+/** Why the country has no market. */
+export type NoMarketDays = { missing: MarketMissing; sources: IndicatorSources }
+export type MarketDaysAnswer = Answer<MarketDays | NoMarketDays | null>
+const NONE_THEN = 'None recorded'
+/** Null where the backend says no such days. An event is of a day when it came after the price before it. */
+export function marketDays(market: CountryMarket | null, events: InstrumentEvents | null): MarketDays | NoMarketDays | null {
+  if (!market) return null
+  const { missing, days, view, follows, context, money, value } = market
+  if (missing) return { missing, sources: [] }
+  if (!days || !view || !value || !(days.best.length || days.worst.length)) return null
+  const cut = events?.more ? events.rows[0]?.date ?? '' : ''
+  const starts = ([['release', 'reports'], ['rate_change', 'rate changes']] as const).flatMap(([kind, words]) => {
+    const from = (events?.of ?? []).flatMap((one) => (one.kind === kind && one.from ? [one.from] : [])).sort()[0]
+    return from ? [{ words, from: from > cut ? from : cut }] : []
+  })
+  const mark = ({ from, to, value }: DayStep): LineMark => {
+    const out = [...new Set((events?.rows ?? []).filter((one) => !one.due && one.date > from && one.date <= to).map(({ name, figure }) => (figure && 'text' in figure ? `${name} ${figure.text}` : name)))]
+    const quiet = !out.length && starts.length > 0 && starts.every((one) => to >= one.from)
+    return { key: to, date: to, change: value, title: quiet ? NONE_THEN : listed(out), ...(quiet ? { quiet } : {}), ...(Date.parse(to) - Date.parse(from) > 86_400_000 ? { from } : {}) }
+  }
+  return {
+    points: view.series[0].points, up: days.best.map(mark), down: days.worst.map(mark), unit: value.unit, sources: days.sources,
+    market: follows ? `${follows.fund ? 'Fund ' : ''}${follows.name}` : 'Stock market', counts: `Closes since ${formatInstrumentDate(days.since)}, ${context}${money ? `, in ${moneyWords(money)}` : ''}`,
+    known: starts.length ? `Beside each day, what came out: ${starts.map(({ words, from }) => `${words} since ${formatInstrumentDate(from)}`).join(' and ')}.` : null,
+  }
 }
 export type LatestFigure = { key: FigureKey; label: string; value: number; unit: InstrumentUnit; /** The period it is of, or the day of a rate. */ of: InstrumentDate; counts: string }
 export type CountryLatest = { rows: readonly LatestFigure[]; sources: IndicatorSources }

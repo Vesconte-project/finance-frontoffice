@@ -4,10 +4,13 @@ import ShowAll from '@/components/instruments/ShowAll'
 import { lateRows } from '@/lib/instruments/rows'
 import { useState } from 'react'
 import MarkedLine from '@/components/charts/MarkedLine'
-import type { BigDays, LineMark } from '@/lib/instruments/country'
-import { changeTone, formatInstrumentChange, formatInstrumentDate } from '@/lib/instruments/format'
+import { markDate, type BigDays, type LineMark } from '@/lib/instruments/country'
+import { changeTone, formatInstrumentChange } from '@/lib/instruments/format'
 import type { InstrumentUnit } from '@/lib/instruments/view'
 import styles from './Country.module.css'
+
+/** Five years. A line of more is drawn by equal percent changes, or its first decades would lie flat. */
+const LONG = 5 * 365.25 * 86_400_000
 
 /** The ten largest days up and down on the long line, each with what came out that day. */
 export default function BiggestDaysChart({ days, unit }: { days: BigDays; unit: InstrumentUnit }) {
@@ -18,8 +21,8 @@ export default function BiggestDaysChart({ days, unit }: { days: BigDays; unit: 
       <ShowAll late={late}>
         <ol className={styles.dayList}>
           {marks.map((mark, index) => (
-            <li key={mark.key} data-late={late[index]} data-on={active === mark.key ? '' : undefined} data-quiet={mark.title === 'Nothing scheduled' ? '' : undefined} onPointerEnter={() => setActive(mark.key)} onPointerLeave={() => setActive(null)}>
-              <time dateTime={mark.date}>{formatInstrumentDate(mark.date)}</time>
+            <li key={mark.key} data-late={late[index]} data-on={active === mark.key ? '' : undefined} data-quiet={mark.quiet ? '' : undefined} onPointerEnter={() => setActive(mark.key)} onPointerLeave={() => setActive(null)}>
+              <time dateTime={mark.date}>{markDate(mark)}</time>
               <span>{mark.title}</span>
               <strong data-tone={changeTone(formatInstrumentChange({ value: mark.change!, unit: 'percent' }), 'price')}>{formatInstrumentChange({ value: mark.change!, unit: 'percent' })}</strong>
             </li>
@@ -30,7 +33,7 @@ export default function BiggestDaysChart({ days, unit }: { days: BigDays; unit: 
   )
   return (
     <>
-      <MarkedLine points={days.points} unit={unit} marks={[...days.up, ...days.down]} active={active} onActive={setActive} log={days.points.length > 1500} />
+      <MarkedLine points={days.points} unit={unit} marks={[...days.up, ...days.down]} active={active} onActive={setActive} log={Date.parse(days.points[days.points.length - 1].date) - Date.parse(days.points[0].date) > LONG} />
       <div className={styles.days}>
         {list('Largest falls', days.down)}
         {list('Largest rises', days.up)}

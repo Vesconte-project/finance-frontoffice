@@ -15,7 +15,8 @@ import { instrumentCountriesFixture, instrumentCountriesRows } from '../e2e/fixt
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
-const settled = (value) => Object.assign(Promise.resolve(value), { settled: value })
+/** One that is already here, and that a page can go on from. */
+const settled = (value) => Object.assign(Promise.resolve(value), { settled: value, then: (next, failed) => { const came = next(value); return came && 'settled' in Object(came) ? settled(came.settled) : settled(came) } })
 const chart = ({ children }) => children({ width: 900, height: 320 })
 /** The address the reader is at, and what the backend has. */
 let address = '', found = null
@@ -457,6 +458,20 @@ test('a country has its newest events on its first tab and all of them on its ca
   assert.match(past, /Dec 18, 2026 .*Dec 17, 2026/)
   assert.equal(textOf(calendar).split('not when it was decided').length, 2)
   assert.ok(calendar.includes('href="/economy/qa-year"') && calendar.includes('href="/central-banks/qa-reserve/rate-changes"'))
+})
+
+test('the calendar has the largest days of the market, asks nothing more for them, and keeps them without events', async () => {
+  const asked = [], { html } = await country('qa-north', '', { market: (_, money) => { asked.push(money); return ready(readMarket('qa-north')) } }, 'calendar'), days = textOf(html.slice(html.indexOf('data-research-chapter="days"')))
+  assert.deepEqual([...new Set(asked)], [null], 'the market in its own money is asked for on every tab')
+  assert.match(days, /Largest daily moves .*Qa Prices Closes since Jan 2, 1990, without dividends, in euros/)
+  assert.match(days, /Largest falls Nov 11 – 14, 2022 .*−2\.\d+%.*Largest rises Mar 1 – 4, 1996 /)
+  assert.match(days, /what came out: reports since Oct 14, 2026 and rate changes since Jan 2, 1990\./)
+  assert.ok(!waiting(html).includes('Largest daily moves'))
+  const failed = textOf((await country('qa-north', '', { events: FAILED }, 'calendar')).html)
+  assert.match(failed, /Largest falls Nov 11 – 14, 2022/)
+  assert.doesNotMatch(failed, /what came out/)
+  assert.match(textOf((await country('hungary', '', {}, 'calendar')).html), /Largest daily moves .*best and worst days/, 'an older backend')
+  assert.match(textOf((await country('qa-isle', '', {}, 'calendar')).html), /Largest daily moves .*No index/)
 })
 
 test('a report of the money union is never said as the country’s own', async () => {

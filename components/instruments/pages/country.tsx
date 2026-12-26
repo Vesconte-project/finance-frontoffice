@@ -2,13 +2,13 @@ import { BeingBuiltTab, findBeingBuilt } from '@/components/instruments/BeingBui
 import SourceLines from '@/components/instruments/SourceLines'
 import { ConnectedBlock } from '@/components/instruments/pages/connected'
 import { StockMarketChapter } from '@/components/instruments/pages/country-market'
-import { SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
+import { DaysBlock, SectorsBlock, StudyChapter } from '@/components/instruments/pages/country-tabs'
 import { AllEvents, RecentEvents } from '@/components/instruments/pages/events'
 import ForeignCompaniesBlock from '@/components/instruments/pages/foreign-companies'
 import { RelatedChapter } from '@/components/instruments/pages/market-related'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { BEING_BUILT, isChapter, withoutChapters, type BuiltTab } from '@/lib/instruments/being-built'
-import { FIGURES, figureChoice, isFigure, WITHOUT_MARKET } from '@/lib/instruments/countries'
+import { FIGURES, figureChoice, isFigure, marketDays, WITHOUT_MARKET, type MarketDaysAnswer } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { countryLatest, countryLinks, countryMarket, countryRelated, countrySectors, countryStudy, findCountry } from '@/lib/instruments/country-source'
 import { foreignCompanies } from '@/lib/instruments/dependence-source'
@@ -76,10 +76,16 @@ async function find(slug: string): Promise<InstrumentContent | null> {
       foot: <SourceLines answers={[answer, latest, sectors, market, ...(undated ? [] : [events]), related]}>Changes are worked out from the published figures.</SourceLines>,
     }
   }
-  const calendar = async (view: TabView) => { const { events, here } = await eventsOf(view); return {
-    real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={instrumentHref('country', slug, 'calendar')} events={events} here={here} waiting={waiting} /> } } },
-    foot: <SourceLines answers={[events]} />,
-  } }
+  const calendar = async (view: TabView) => {
+    const { events, here } = await eventsOf(view), page = instrumentHref('country', slug, 'calendar')
+    // The market is asked for on every tab: its days cost no request more. What came out on them can fail, and they stay.
+    const days = own.then((came): MarketDaysAnswer | Promise<MarketDaysAnswer> => (came.state !== 'ready' ? came : events.then((out) => ({ state: 'ready', data: marketDays(came.data, out.state === 'ready' ? out.data : null) }))))
+    const daysHere = market && here ? await inHand(days) : null
+    return {
+      real: { lead: { blocks: { Events: (waiting: React.ReactNode) => <AllEvents name={name} page={page} events={events} here={here} waiting={waiting} /> } }, days: { blocks: { 'Largest daily moves': (waiting: React.ReactNode) => <DaysBlock name={name} page={page} first={events} days={days} here={daysHere} waiting={waiting} /> } } },
+      foot: <SourceLines answers={[events, days]} />,
+    }
+  }
   const companies = async (view: TabView) => { const foreign = foreignCompanies(id, view.known ?? null), here = await inHand(foreign); return {
     real: { outside: { blocks: { 'Foreign companies': (waiting: React.ReactNode) => <ForeignCompaniesBlock name={name} page={instrumentHref('country', slug, 'companies')} foreign={foreign} here={here} waiting={waiting} /> } } },
   } }

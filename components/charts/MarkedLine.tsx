@@ -4,8 +4,8 @@ import ChartContainer from '@/components/charts/ChartContainer'
 import { Reading } from '@/components/charts/chartKit'
 import temporal from '@/components/charts/TemporalLineChart.module.css'
 import { domainOf, nearestPlace, niceTicks, pathOf, scaleOf } from '@/lib/instruments/charts-time-geometry'
-import type { LineMark } from '@/lib/instruments/country'
-import { changeTone, formatAxisValue, formatInstrumentChange, formatInstrumentDate } from '@/lib/instruments/format'
+import { markDate, type LineMark } from '@/lib/instruments/country'
+import { changeTone, formatAxisValue, formatInstrumentChange } from '@/lib/instruments/format'
 import { logTicks, thin, timed, timeOf, timeTicks, valueAt } from '@/lib/instruments/series'
 import type { InstrumentUnit, SeriesPoint } from '@/lib/instruments/view'
 import styles from './MarkedLine.module.css'
@@ -69,7 +69,7 @@ export default function MarkedLine({ points, unit, marks, active, onActive, numb
                 ))}
               </svg>
               {mark && !numbered ? (
-                <Reading at={places[lit]} bounds={{ width, height: tall }} title={formatInstrumentDate(mark.date)} rows={[{ key: 'move', label: mark.title, value: mark.change === undefined ? mark.figure ?? '' : formatInstrumentChange({ value: mark.change, unit: 'percent' }) }]} />
+                <Reading at={places[lit]} bounds={{ width, height: tall }} title={markDate(mark)} rows={[{ key: 'move', label: mark.title, value: mark.change === undefined ? mark.figure ?? '' : formatInstrumentChange({ value: mark.change, unit: 'percent' }) }]} />
               ) : null}
             </>
           )
