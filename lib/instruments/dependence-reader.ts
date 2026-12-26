@@ -1,6 +1,6 @@
 import 'server-only'
 import { count, day, each, flag, headOf, number, object, oneOf, orNull, refuse, words, type Read } from './contract'
-import type { AnnualReport, CompanyDependencies, DependenceAmount, DependenceMeasure, ForeignCompanies, ForeignCompany, MeasureKey, MeasureState } from './dependence'
+import { LISTS, type AnnualReport, type CompanyDependencies, type DependenceAmount, type DependenceMeasure, type NamedKind, type NamingCompanies, type NamingCompany, type MeasureKey, type MeasureState } from './dependence'
 import { instrumentHref, type PageKind } from './href'
 import { INSTRUMENT_KINDS } from './kinds'
 
@@ -27,7 +27,7 @@ const reportOf: Read<AnnualReport> = (value, where) => {
 /** One too small to round is still not none. */
 const percent = (share: number) => Math.round(share * 1e6) / 1e4 || share * 100
 /** The same fact in each unit it is stated in. Null for one in no money at all. A share is of a part, so it is never more than the whole. */
-function saidIn(value: unknown, where: string): Pick<ForeignCompany, 'share' | 'amounts' | 'note'> | null {
+function saidIn(value: unknown, where: string): Pick<NamingCompany, 'share' | 'amounts' | 'note'> | null {
   const sent = each((item, at) => {
     const raw = object(item, at), unit = words(raw.unit, `${at}.unit`), is = orNull(words)(raw.amountIs, `${at}.amountIs`), share = orNull(number)(raw.share, `${at}.share`)
     if (share !== null && (share < 0 || share > 1)) refuse(`${at}.share`)
@@ -49,31 +49,38 @@ const stocks = (id: string) => `/stocks/${encodeURIComponent(id)}`
 /** Said of another kind of instrument than was asked about, before anything else is read. */
 const isAnother = (payload: unknown) => object(payload, 'answer').missing === 'not_of_this_kind'
 
-/** Asked with `home=elsewhere`. Null for what has no such companies: none names it, or no report was read or is recent. */
-export function readForeignCompanies(payload: unknown, id: string): ForeignCompanies | null {
-  if (isAnother(payload)) return null
-  const { raw } = headOf(payload, id, 'country'), missing = orNull(words)(raw.missing, 'missing'), on = orNull(day)(raw.knownOn, 'knownOn')
+const NAMED = Object.keys(LISTS) as NamedKind[]
+/** The kind of an instrument whose page lists companies, or null for any other. */
+export function namedKind(id: string): NamedKind | null {
+  const kind = id.slice(0, id.indexOf(':'))
+  return isIn(NAMED, kind) ? kind : null
+}
+/** The companies that name a country (asked with `home=elsewhere`), a commodity or a currency. Null for what has none: nobody names it, or no report was read or is recent. */
+export function readCompanies(payload: unknown, id: string): NamingCompanies | null {
+  const by = namedKind(id)
+  if (!by || isAnother(payload)) return null
+  const { raw } = headOf(payload, id, by), { measure: ranks, split } = LISTS[by], missing = orNull(words)(raw.missing, 'missing'), on = orNull(day)(raw.knownOn, 'knownOn')
   if (missing && !isIn(['not_collected', 'reports_too_old', 'not_named'], missing)) unknown('reason', missing)
   if (missing && missing !== 'not_named') return null
   const reports = object(raw.reports, 'reports'), unusable = each((item, at) => { const one = object(item, at); return { of: `${words(one.measure, `${at}.measure`)}/${words(one.axis, `${at}.axis`)}`, companies: count(one.companies, `${at}.companies`) } })(reports.refusedFigures, 'reports.refusedFigures')
   const measures = each((item, where) => {
     const one = object(item, where), key = words(one.measure, `${where}.measure`)
     if (!isIn(MEASURES, key)) return unknown('measure', key)
-    // A country is named by its sales. What else names one has no place on this page.
-    if (key !== 'sales') return null
-    const homes = object(one.homes, `${where}.homes`)
-    const rows = kept(each((sent, at): ForeignCompany | null => {
+    // Each kind is named by one measure. What else names it has no place on its page.
+    if (key !== ranks) return null
+    const homes = by === 'country' ? object(one.homes, `${where}.homes`) : null
+    const rows = kept(each((sent, at): NamingCompany | null => {
       const row = object(sent, at), company = object(row.company, `${at}.company`), symbol = words(company.id, `${at}.company.id`), said = saidIn(row.amounts, `${at}.amounts`)
-      oneOf('elsewhere')(row.home, `${at}.home`)
+      if (homes) oneOf('elsewhere')(row.home, `${at}.home`)
       const report = reportOf(row.report, `${at}.report`), sector = orNull(words)(row.sector, `${at}.sector`), based = countryNamed(orNull(words)(row.homeCountry, `${at}.homeCountry`))
       const newer = orNull(object)(row.refusedReport, `${at}.refusedReport`) !== null
       return said && { key: symbol, name: words(company.name, `${at}.company.name`), href: stocks(symbol), sector, based, ...said, report, newer }
     })(one.companies, `${where}.companies`))
-    return { rows: inOrder(rows, `${where}.companies`), elsewhere: count(homes.elsewhere, `${where}.homes.elsewhere`), homeless: count(homes.notKnown, `${where}.homes.notKnown`), more: flag(one.more, `${where}.more`) }
+    return { rows: inOrder(rows, `${where}.companies`), all: homes ? count(homes.elsewhere, `${where}.homes.elsewhere`) : count(one.count, `${where}.count`), homeless: homes ? count(homes.notKnown, `${where}.homes.notKnown`) : 0, more: flag(one.more, `${where}.more`) }
   })(raw.measures, 'measures')
   return {
-    ...(kept(measures)[0] ?? { rows: [], elsewhere: 0, homeless: 0, more: false }), on,
-    reports: count(reports.read, 'reports.read'), old: count(reports.tooOld, 'reports.tooOld'), unusable: unusable.find(({ of }) => of === 'sales/country')?.companies ?? 0,
+    by, ...(kept(measures)[0] ?? { rows: [], all: 0, homeless: 0, more: false }), on, inOwnCurrency: by === 'currency' ? count(reports.inOwnCurrency, 'reports.inOwnCurrency') : 0,
+    reports: count(reports.read, 'reports.read'), old: count(reports.tooOld, 'reports.tooOld'), unusable: unusable.find(({ of }) => of === split)?.companies ?? 0,
   }
 }
 

@@ -45,6 +45,9 @@ export function rateName(value: unknown, where: string): RateName {
 /** A rate that became the bank's main one: what it was before, too. */
 export const mainSince = ({ full, mainFrom }: RateName) => (mainFrom ? `${full}, its main rate since ${formatInstrumentDate(mainFrom)}` : full)
 
+/** The owner of the bonds alone, and how the title of the series says a year is counted: "compounded twice a year". */
+const bondsOf = (title: unknown, where: string) => ({ of: opening(whoseOf(title, where).replace(/ par yield\b.*$/i, '')), counted: words(title, where).split(', ')[2] ?? null })
+
 type Words = { label: string; name: string; unit: InstrumentUnit }
 const LINE = (line: string) => `${Number.parseInt(line)}-${line.endsWith('m') ? 'month' : 'year'}`
 /** The readings a page has words for. `over_euro_area` has a chart of its own. */
@@ -138,7 +141,7 @@ export function readYieldStudy(payload: unknown, id: string): YieldStudy | null 
     name, line: opening(whoseOf(raw.title, 'title')), value: { ...value, lead: LINE(line), dateLabel: 'Daily yield', date: now }, change, view,
     lines: each((item, where) => words(object(item, where).key, `${where}.key`))(raw.lines, 'lines'),
     days: { last: now, before: orNull((sent, where) => day(object(sent, where).from, `${where}.from`))(raw.change, 'change'), ranges: Object.fromEntries(view.ranges.map(({ key, from }) => [key, from])) },
-    gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
+    gap: over ? { series: { key: 'gap', label: 'Gap', points: over.points }, ranges: view.ranges.filter(({ key, from }) => key === 'All' || from >= first).map(({ key, from }) => ({ key, from: from > first ? from : first, changes: [] })), gaps: over.gaps, against: bondsOf(over.raw.title, `${over.where}.title`).of, note: `Against ${whoseOf(over.raw.title, `${over.where}.title`)}. Both yields are counted the same way, so this is not the difference of the two as published.` } : null,
     months: monthsOf(line, view.series[0].points, read.find(({ key }) => key === 'policy_rate')), sources: sourcesIn(raw.sources, YIELD_FIGURES),
   }
 }
@@ -171,6 +174,7 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
   if (!study) return null
   oneOf('policy_rate')(object(raw.value, 'value').says, 'value.says')
   const rate = rateName(raw.rate, 'rate'), { now, value, view } = study, middle = middleSince(rate.bank)
+  const ten = study.read.find(({ key }) => key === 'ten_year_yield')
   const cycles = object(raw.cycles, 'cycles'), turns = each((item, where) => { const turn = object(item, where); return { raw: turn, where, kind: oneOf('cuts', 'rises')(turn.kind, `${where}.kind`), from: day(turn.from, `${where}.from`) } })(cycles.turns, 'cycles.turns')
   /** The rounds of one side that are drawn: no more of them is read. Two that start in one month are told apart by their day. */
   const roundsOf = (side: Turn): Round[] => turns.filter(({ kind }) => kind === side).slice(-ROUNDS).map(({ raw: turn, where, from }, _, list): Round => {
@@ -189,7 +193,7 @@ export function readBankStudy(payload: unknown, id: string): BankStudy | null {
     return key >= middle ? note : end >= middle ? `From ${formatInstrumentDate(middle)}, ${MIDDLE_OF[0].toLowerCase()}${MIDDLE_OF.slice(1)}` : null
   }
   return {
-    name, label: rate.label, line: middle ? `Policy rate, ${MIDDLE}` : rate.label,
+    name, label: rate.label, full: rate.full, main: rate.mainFrom ? `${mainSince(rate)}.` : null, bonds: ten ? bondsOf(ten.raw.title, `${ten.where}.title`) : null, line: middle ? `Policy rate, ${MIDDLE}` : rate.label,
     note, roundNotes: Object.fromEntries([...drawn.cuts, ...drawn.rises].flatMap((line) => { const said = noteOf(line); return said ? [[line.key, said]] : [] })),
     value: { ...value, dateLabel: 'As of', date: now }, change: orNull((sent, where) => changeOf(sent, where, (_, to) => `in force since ${formatInstrumentDate(to)}`))(raw.change, 'change'),
     view, cycles: drawn, shares: apart('rates', () => sharesOf(cycles.shares, rounds)), rounds: { cuts: turns.filter(({ kind }) => kind === 'cuts').length, rises: turns.filter(({ kind }) => kind === 'rises').length }, newest: turns.find(({ raw: turn }) => turn.newest === true)?.kind ?? null, from: orNull(day)(raw.knownFrom, 'knownFrom'), sources: sourcesIn(raw.sources, BANK_FIGURES),

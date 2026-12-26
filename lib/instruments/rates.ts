@@ -35,7 +35,7 @@ export type YieldStudy = Study & {
   /** The dates its curve is compared on: the last day, the one before it, and the start of each range. */
   days: { last: InstrumentDate; before: InstrumentDate | null; ranges: Readonly<Record<string, InstrumentDate>> }
   /** This yield less another area's, over the years. */
-  gap: { series: InstrumentSeries; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[]; /** Whose yield is taken away, and how the two are counted. */ note: string } | null
+  gap: { series: InstrumentSeries; ranges: readonly SeriesRange[]; gaps: readonly SeriesGap[]; /** Whose bonds the other yield is of. */ against: string; /** The same in a sentence, and how the two are counted. */ note: string } | null
   /** Newest last. Only months with a figure for every working day. */
   months: readonly YieldMonth[]
 }
@@ -69,6 +69,12 @@ export type WorldShares = { name: string; currency: string; basis: Dividends | n
 export type BankStudy = Study & {
   /** The rate's own name: "Policy rate". */
   label: string
+  /** The same beside another bank's: "Qa Reserve policy rate". */
+  full: string
+  /** Since when it is the bank's main one, where that was not always so, as a sentence. */
+  main: string | null
+  /** Whose bonds its 10-year yield is of, and how that yield counts a year. Null for a bank without one. */
+  bonds: { of: string; counted: string | null } | null
   /** What the rate is, where its name alone would mislead. */
   note: string | null
   /** The same for each round of `cycles`, by its key, where it holds for that round. */

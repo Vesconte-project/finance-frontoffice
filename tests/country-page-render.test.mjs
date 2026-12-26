@@ -28,7 +28,7 @@ const STANDINS = {
   react: { ...React, useState: (first) => React.useState(kept && first === '10Y' ? kept : first), use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
-  '@/lib/instruments/dependence-source': { foreignCompanies: answer('foreign') },
+  '@/lib/instruments/dependence-source': { companiesOf: answer('foreign') },
   '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), countryMarket: answer('market'), countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
   '@/lib/instruments/ask': { inTime: (promise) => promise },
   '@/lib/instruments/market-source': { coinMoney: () => settled(['USD', 'EUR', 'KRW']) },
@@ -67,8 +67,8 @@ const { readInstrumentEvents } = load('lib/instruments/events-reader.ts')
 /** What the stub has of an instrument's events; a backend that does not know the question has none. */
 const events = (id, on, which) => { const { status, body } = instrumentEventsFixture(`/v1/instruments/${id}/events`, new URLSearchParams(`${which === 'due' ? 'from=2026-12-25&to=2027-01-22' : which === 'meetings' ? `kind=meeting&from=${on ?? '2026-12-25'}` : ''}${on ? `&known_on=${on}` : ''}`)); return status === 500 ? FAILED : ready(status === 200 ? readInstrumentEvents(body, id) : null) }
 /** The foreign companies the stub has: one with too few, or a backend that does not know the question, has none. */
-const { readForeignCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
-const foreign = (id, on) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`, new URLSearchParams(`home=elsewhere${on ? `&known_on=${on}` : ''}`)), came = status === 200 ? readForeignCompanies(body, id) : null; return ready(on || isShown(came) ? came : null) }
+const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
+const foreign = (id, on) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`, new URLSearchParams(`home=elsewhere${on ? `&known_on=${on}` : ''}`)), came = status === 200 ? readCompanies(body, id) : null; return ready(on || isShown(came) ? came : null) }
 const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 /** Each block that waits, by its title: its own, or its chapter's. */
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))

@@ -8,6 +8,7 @@ import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { instrumentEventsFixture } from '../e2e/fixtures/instrument-events.mjs'
+import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
 import { instrumentMarketsFixture, levelOn } from '../e2e/fixtures/instrument-markets.mjs'
 
@@ -27,7 +28,8 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
-  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
+  '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : 'settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
+  '@/lib/instruments/dependence-source': { companiesOf: async (id) => { const came = await answers.companies(id); return came.settled ?? came } },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/market-source': { OWN_MONEY: 'USD', findMarket: async () => found, marketStudy: answer('study'), marketRelated: answer('related'), worldMarkets: answer('world'), coinYears: answer('years'), coinMoney: async () => ['USD', 'EUR', 'KRW'], dailyMoves: answer('moves'), coinLinks: answer('links'), coinPortfolio: answer('portfolio'), deliveries: answer('deliveries'), quartersBeside: answer('quarters'), linkedCurrencies: answer('currencies') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
@@ -72,11 +74,14 @@ const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const between = (text, from, to) => text.slice(text.indexOf(from), to ? text.indexOf(to, text.indexOf(from) + from.length) : undefined)
 const studyOf = (id, kind, query, money = 'USD') => read.readMarketStudy(sent(`${id}/study`, query), id, { kind, money })
+const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
+/** The companies the stub has of an instrument: too few, or a backend that does not know the question, are none. */
+const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
 /** A page of the fixture. `late`: the figures come after the band. */
 async function draw(kind, slug, { at = '', tab = 'overview', late = false, ...more } = {}) {
   const id = `${kind}:${slug}`, coin = kind === 'crypto' || kind === 'commodity', asked = (money) => (coin ? `currency=${money}` : '')
   Object.assign(answers, {
-    events, positions: held,
+    events, companies, positions: held,
     quarters: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).quarters), currencies: (one) => ready(readCommodityBeside(sent(`${one}/exposure`), one).currencies),
     links: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).links), portfolio: (one, money) => ready(readCoinBeside(sent(`${one}/exposure`, `currency=${money}`), one, money).portfolio),
     deliveries: (_, line, money) => ready(read.readDeliveries(sent('values', `instrument=${id}&figures=curve&dates=2026-12-24,2025-12-24&currency=${money}`), id, { line, money })),
@@ -414,6 +419,25 @@ test('only the currencies that stand out are drawn, with how many were compared,
   const none = (await draw('commodity', 'qa-coal', { tab: 'economy' })).html, said = none.slice(none.indexOf('data-research-chapter="currencies"'), none.indexOf('data-research-chapter="inflation"'))
   assert.match(textOf(said), /No currency was clearly linked to the price in these 10 years\. We compared 7\./)
   assert.doesNotMatch(said, /href="\/currencies|0\.\d/)
+})
+
+test('the companies that sell a commodity lead their tab, those that buy it wait, and nothing else of the tab changes', async () => {
+  const REST = ['Production cost', 'Qa oil sensitivity', 'Output sold ahead', 'Share price reaction', 'Margins and price'], asked = []
+  const { html } = await draw('commodity', 'qa-oil', { tab: 'companies', companies: (id) => { asked.push(id); return companies(id) } })
+  assert.deepEqual(asked, ['commodity:qa-oil'])
+  assert.deepEqual(headings(html), ['Qa oil sellers', 'Qa oil buyers', ...REST])
+  assert.equal(waiting(html).length, 6)
+  assert.match(textOf(html), /Companies that buy the commodity, by the share of their costs that goes to it\./)
+  assert.match(html, /<table[^>]*aria-label="Qa oil sellers"/)
+  const few = (await draw('commodity', 'qa-corn', { tab: 'companies' })).html
+  assert.deepEqual([headings(few).slice(0, 2), waiting(few).length, /\d/.test(textOf(few)), few.includes('data-mixed')], [['Qa corn sellers', 'Qa corn buyers'], 7, false, false])
+  assert.match(textOf((await draw('commodity', 'qa-oil', { tab: 'companies', companies: async () => ({ state: 'failed' }) })).html), /Qa oil sellers didn’t load/)
+  // One on its way holds the whole body, and nothing else.
+  const late = (await draw('commodity', 'qa-oil', { tab: 'companies', companies: () => new Promise(() => {}) })).html
+  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /role="status" aria-label="Loading /)
+  assert.deepEqual([headings(late), waiting(late)], [[], []])
+  await draw('commodity', 'qa-oil', { companies: () => assert.fail('only its own tab asks') })
 })
 
 test('contracts not read yet wait in their place, and a commodity without futures has no such blocks and no other money', async () => {

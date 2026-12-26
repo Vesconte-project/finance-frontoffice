@@ -233,6 +233,10 @@ test('a rate holds until the next one, however long, and a range opens on the on
   assert.deepEqual(heldFrom(steps, '2022-06-15').map(({ date, value }) => [date, value]), [['2022-06-15', 1], ['2023-05-10', 2], ['2024-01-31', 2]])
   assert.deepEqual(heldFrom(steps, '2020-01-01').length, 3)
   assert.deepEqual(heldFrom(steps, '2019-01-01').map(({ date }) => date)[0], '2020-01-01')
+  // Not over a stretch that nobody published, nor after its last day.
+  const gaps = [{ from: '2022-01-01', to: '2023-05-09', reason: 'Not published' }]
+  assert.deepEqual([heldFrom(steps, '2022-06-15', gaps)[0].date, heldFrom(steps, '2021-06-15', gaps)[0].date], ['2023-05-10', '2021-06-15'])
+  assert.deepEqual([heldFrom(steps, '2024-02-01'), readAt(steps, day('2024-02-01'), true)!.value, readAt(steps, day('2025-02-01'), true)], [[], 2, null])
 })
 
 test('it can be read between two moves, but on no day it is not known', () => {
@@ -285,7 +289,7 @@ test('whose bonds they are comes from the title of the series, on every curve', 
   assert.equal(readYieldStudy(narrow, LAND)!.line, 'Island governments rated A')
   delete narrow.title
   assert.throws(() => readYieldStudy(narrow, LAND), AnswerError)
-  assert.equal(bank('qa-reserve').view.measures[0].name, '10-year government bonds: coast governments rated QQ')
+  assert.equal(bank('qa-union').view.measures[0].name, '10-year government bonds: coast governments rated QQ')
   assert.equal(curve(LAND).gap!.note, 'Against coast governments rated QQ. Both yields are counted the same way, so this is not the difference of the two as published.')
 })
 

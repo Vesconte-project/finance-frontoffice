@@ -8,6 +8,12 @@ function decimals(value: number, digits: number, most = digits): string {
   return value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, most) })
 }
 
+/** The figure a reader sees, as a number: what is worked out from two written figures starts from these, so that the three add up. */
+export function asWritten(value: number, digits: number): number {
+  const size = Number(Math.abs(value).toLocaleString('en-US', { maximumFractionDigits: digits, useGrouping: false }))
+  return value < 0 && size > 0 ? -size : size
+}
+
 /** $97123.45 as $97,123.45. The shared company formatter does not group. */
 const grouped = (text: string) => text.replace(/\d+/, (whole) => (whole.length > 3 ? Number(whole).toLocaleString('en-US') : whole))
 

@@ -5,9 +5,15 @@ import { AnswerError } from '../lib/instruments/contract'
 import { currencyCode } from '../lib/instruments/currency-code'
 import { readCurrencyChanges, readCurrencyRelated, readCurrencyStudy, readCurrencyUsers } from '../lib/instruments/currency-reader'
 import { currencyChanges, currencyRelated, currencyStudy, currencyUsers, findCurrency } from '../lib/instruments/currency-source'
+import { fundInMoneys } from '../lib/instruments/fund-in-moneys'
+import { fundInTwo } from '../lib/instruments/fund-in-moneys-source'
+import { readMoves } from '../lib/instruments/fund-reader'
 import { formatAxisValue, formatInstrumentChange, formatInstrumentValue } from '../lib/instruments/format'
 import { forgetListedFunds, listedOfKind } from '../lib/instruments/listed-funds'
 import { moneyWords, oneOfMoney } from '../lib/instruments/money-words'
+import { readBankStudy, readYieldStudy } from '../lib/instruments/rates-reader'
+import { twoPlaces } from '../lib/instruments/two-places'
+import { ratesOfTwo } from '../lib/instruments/two-places-source'
 import { withPagesBeingBuilt } from '../lib/instruments/without-figures'
 import { viewDefault, viewValue, type CurrencyView } from '../lib/view-params'
 import { SERVED_CURRENCIES } from './fixtures/currency-rows'
@@ -198,10 +204,10 @@ test('the code of a currency is the one the backend gives, or the one among its 
 })
 
 test('the countries that use a currency are the ones the backend ties to it, and none is an answer', () => {
-  const users = (id: string, answer = sent(id, 'links')) => readCurrencyUsers(answer, id)
+  const tied = (id: string) => structuredClone(instrumentCurrenciesFixture(`/v1/instruments/${id}/links`, new URLSearchParams({ kind: 'country' }))!.body) as Json, users = (id: string, answer = tied(id)) => readCurrencyUsers(answer, id)
   assert.deepEqual(users(MARK), [{ name: 'Qa Coast', href: '/countries/qa-coast' }, { name: 'Qa Harbour', href: '/countries/qa-harbour' }, { name: 'Qa Hills', href: '/countries/qa-hills' }])
   assert.deepEqual(users(SEN), [])
-  const other = sent(MARK, 'links')
+  const other = tied(MARK)
   other.links[0].instrument.kind = 'fund'
   assert.throws(() => users(MARK, other), AnswerError)
   const guessed = sent(MARK, 'links')
@@ -311,3 +317,183 @@ test('each way an answer can fail is its own state, and the page is there all th
 }))
 
 test('a change is written with its sign', () => assert.equal(formatInstrumentChange(study(MARK, 'EUR').change!), '+0.18%'))
+
+/* ---------- Beside another currency ---------- */
+
+type Fixture = (path: string, search?: URLSearchParams) => Sent | null
+/* eslint-disable @typescript-eslint/no-require-imports */
+const { instrumentRatesFixture } = require('../../e2e/fixtures/instrument-rates.mjs') as { instrumentRatesFixture: Fixture }
+const { instrumentFundFixture } = require('../../e2e/fixtures/instrument-funds.mjs') as { instrumentFundFixture: Fixture }
+/* eslint-enable @typescript-eslint/no-require-imports */
+const rates = (id: string): Json => structuredClone(instrumentRatesFixture(`/v1/instruments/${id}/study`)!.body)
+const placeOf = (code: string, slug: string, change: (answer: Json) => void = () => undefined) => { const answer = rates(`central-bank:${slug}`); change(answer); return { code, bank: readBankStudy(answer, `central-bank:${slug}`)! } }
+const curveOf = (slug: string) => readYieldStudy(rates(`yields:${slug}`), `yields:${slug}`)!
+const RESERVE = placeOf('USD', 'qa-reserve'), UNION = placeOf('EUR', 'qa-union'), STILL = placeOf('ISK', 'qa-still')
+const lastOf = (points: readonly { date: string; value: number }[]) => points[points.length - 1]
+
+test('two policy rates are drawn under their own names, less each other on the last day that both have', () => {
+  const { policy } = twoPlaces(UNION, RESERVE, null)
+  assert.deepEqual(policy!.series.map(({ key, label, draw }) => [key, label, draw]), [['own', 'Qa Union deposit rate', 'steps'], ['other', 'Qa Reserve policy rate', 'steps']])
+  // The union's rate moved the day after the last one of the reserve's: the gap is of the day before that move.
+  assert.deepEqual([lastOf(policy!.series[0].points), lastOf(policy!.series[1].points)], [{ date: '2026-12-22', value: 2.25 }, { date: '2026-12-21', value: 4.125 }])
+  assert.deepEqual(policy!.gap, { label: 'euro less US dollar', value: -2.125, unit: { kind: 'points', decimals: 3 }, on: { own: { date: '2026-12-21', value: 2 }, other: { date: '2026-12-21', value: 4.125 } } })
+  assert.deepEqual(twoPlaces(RESERVE, UNION, null).policy!.gap!.value, 2.125)
+  assert.equal(policy!.note, 'Qa Union deposit rate, its main rate since Sep 18, 2024.')
+  assert.equal(twoPlaces(RESERVE, STILL, null).policy!.note, null)
+  // Each window is of dates, and the longest goes back to the older of the two.
+  assert.deepEqual([policy!.ranges.map(({ key }) => key), policy!.ranges.at(-1)], [['1Y', '5Y', '10Y', 'All'], { key: 'All', from: '1990-01-02', changes: [] }])
+})
+
+test('a rate of a stretch that nobody published has no gap to another, and its line stops there', () => {
+  const quiet = placeOf('USD', 'qa-reserve', (answer) => { answer.series[0].holes = [{ from: '2026-10-01', to: '2026-12-21' }] })
+  const { policy } = twoPlaces(quiet, STILL, null)
+  assert.equal(policy!.gap, undefined)
+  assert.deepEqual(policy!.gaps.map(({ series }) => series), ['own', 'other'])
+})
+
+test('two yields that do not count a year alike are never taken from each other here: their gap is the one worked out', () => {
+  const land = curveOf('qa-land'), sentGap = lastOf(land.gap!.series.points), { yields } = twoPlaces(UNION, RESERVE, land), [coast, own] = yields!.series.map(({ points }) => lastOf(points).value)
+  assert.deepEqual(yields!.series.map(({ label }) => label), ['Coast governments rated QQ', 'Qa Land Treasury'])
+  assert.deepEqual([yields!.gap!.value, yields!.gap!.label], [-sentGap.value, 'euro less US dollar, counted the same way'])
+  assert.notEqual(yields!.gap!.value, Number((coast - own).toFixed(4)))
+  assert.equal(twoPlaces(RESERVE, UNION, land).yields!.gap!.value, sentGap.value)
+  assert.match(yields!.note!, /do not count a year the same way/)
+  // One that ends earlier takes the gap, and both yields, to its own last day.
+  const early = placeOf('EUR', 'qa-union', (answer) => { answer.measures[0].points.pop() }), before = lastOf(early.bank.view.measures[0].points).date, shown = twoPlaces(early, RESERVE, land).yields!.gap!
+  assert.deepEqual([shown.on!.own.date, shown.on!.other.date, shown.value], [before, before, -land.gap!.series.points.find(({ date }) => date === before)!.value])
+  assert.equal(twoPlaces(UNION, RESERVE, null).yields!.gap, undefined)
+  // Nor is a gap to a third place that of these two.
+  assert.equal(twoPlaces(UNION, RESERVE, { ...land, gap: { ...land.gap!, against: 'Third governments' } }).yields!.gap, undefined)
+})
+
+test('two yields counted alike are taken from each other, on a day of both', () => {
+  const same = placeOf('USD', 'qa-union', (answer) => { answer.measures[0].points.pop() }), { yields } = twoPlaces(UNION, same, null), day = lastOf(same.bank.view.measures[0].points).date
+  assert.deepEqual([yields!.gap!.value, yields!.note], [0, null])
+  assert.ok(day < '2026-12-22' && yields!.gap!.on!.own.date === day && yields!.gap!.on!.other.date === day)
+  // Yields are written with two decimals, and so is what stands between them.
+  const [one, two] = [4.126, 3.111].map((value, at) => placeOf(['EUR', 'USD'][at], 'qa-union', (answer) => { answer.measures[0].points.at(-1).value = value })), fine = twoPlaces(one, two, null).yields!.gap!
+  assert.deepEqual([fine.value, fine.unit], [1.02, { kind: 'points', decimals: 2 }])
+})
+
+test('a month that nobody published stops its own line, in every pair', () => {
+  const holed = placeOf('USD', 'qa-reserve', (answer) => { answer.measures[0].holes = [{ from: '2020-01-01', to: '2020-03-05' }]; answer.series[0].holes = [{ from: '2026-10-01', to: '2026-12-21' }] }), { policy, yields, afterInflation } = twoPlaces(UNION, holed, null)
+  assert.deepEqual(policy!.gaps, [{ from: '2026-10-02', to: '2026-12-20', reason: 'Not published', series: 'other' }])
+  assert.deepEqual(yields!.gaps, [{ from: '2020-01-02', to: '2020-03-04', reason: 'Not published', series: 'other' }])
+  assert.deepEqual(afterInflation!.gaps.map(({ from, to, series }) => [from, to, series]), [['2025-10', '2025-10', 'own'], ['2025-10', '2025-10', 'other']])
+})
+
+test('a policy rate after inflation is the one worked out, month by month, and its gap is of one month', () => {
+  const { afterInflation } = twoPlaces(UNION, RESERVE, null), sent = (slug: string) => rates(`central-bank:${slug}`).measures.find(({ key }: Json) => key === 'less_inflation').points.at(-1)
+  assert.deepEqual(afterInflation!.series.map(({ points }) => lastOf(points)), [sent('qa-union'), sent('qa-reserve')].map(({ date, value }) => ({ date: date.slice(0, 7), value })))
+  near(afterInflation!.gap!.value, Number((Number(sent('qa-union').value.toFixed(1)) - Number(sent('qa-reserve').value.toFixed(1))).toFixed(4)))
+  const later = placeOf('USD', 'qa-reserve', (answer) => { answer.measures.find(({ key }: Json) => key === 'less_inflation').points.pop() })
+  const { gap, series } = twoPlaces(UNION, later, null).afterInflation!, day = lastOf(series[1].points).date
+  assert.ok(lastOf(series[0].points).date > day)
+  assert.deepEqual(Object.values(gap!.on!).map(({ date }) => date), [day, day])
+  // The three are read together: with one decimal each, they still add up.
+  const odd = (slug: string, code: string, value: number) => placeOf(code, slug, (answer) => { answer.measures.find(({ key }: Json) => key === 'less_inflation').points.at(-1).value = value })
+  assert.equal(twoPlaces(odd('qa-union', 'EUR', 1.46), odd('qa-reserve', 'USD', 3.44), null).afterInflation!.gap!.value, -1.9)
+  // A half is written the one way that the page writes it.
+  for (const [one, two] of [[-0.95, 0.45], [0.45, -0.95], [-0.04, 0.25], [1.35, 1.05]] as const) {
+    const view = twoPlaces(odd('qa-union', 'EUR', one), odd('qa-reserve', 'USD', two), null).afterInflation!, seen = (value: number) => Number(formatInstrumentValue(value, { kind: 'percent', decimals: 1 }).replace('\u2212', '-').replace('%', ''))
+    near(view.gap!.value, seen(one) - seen(two))
+  }
+})
+
+test('a place without bonds or prices leaves only the rates, and only their source', () => {
+  const pair = twoPlaces(STILL, RESERVE, null)
+  assert.deepEqual([pair.yields, pair.afterInflation, pair.policy!.series.length], [null, null, 2])
+  assert.deepEqual([...new Set(pair.sources.flatMap(({ figures }) => figures))], ['Policy rates'])
+  const { sources } = twoPlaces(UNION, RESERVE, curveOf('qa-land'))
+  assert.deepEqual(new Set(sources.flatMap(({ figures }) => figures)), new Set(['Policy rates', 'Yields in both currencies', 'Policy rate after inflation']))
+  assert.deepEqual(new Set(sources.flatMap(({ ours }) => ours)), new Set(['Policy rate after inflation']))
+})
+
+const everywhere = (path: string, search: URLSearchParams): Sent => { const found = instrumentRatesFixture(path, search); return found ?? (path.includes('/SPY/') ? instrumentFundFixture(path, search)! : whole(path, search)) }
+const paths = (asked: string[]) => asked.filter((path) => path !== INDEX).map((path) => path.replace('/v1/instruments/', ''))
+
+test('the bank and the bonds of a currency are in the one answer of what it is tied to', () => withBackend(everywhere, async (asked, said) => {
+  const came = await ratesOfTwo('EUR', 'USD')
+  assert.ok(came.state === 'ready' && came.data!.policy && came.data!.yields!.gap && came.data!.afterInflation)
+  assert.deepEqual(paths(asked).sort(), [`${DOLLAR}/links`, `${MARK}/links`, 'central-bank:qa-reserve/study', 'central-bank:qa-union/study', 'yields:qa-land/study'].sort())
+  assert.deepEqual(said, [])
+}))
+
+/** The ties of an instrument, with others of its kind added to them. */
+const tiedAlso = (more: Readonly<Record<string, readonly string[]>>) => (path: string, search: URLSearchParams): Sent => {
+  const id = decodeURIComponent(path.match(/instruments\/([^/]+)\/links$/)?.[1] ?? '')
+  if (!more[id]) return everywhere(path, search)
+  const sent = everywhere(path, search), had = sent.status === 200 ? (structuredClone(sent.body) as Json).links : [], [kind] = id.split(':')
+  return { status: 200, body: { instrument: { id, kind, name: 'Qa' }, counts: {}, links: [...had, ...more[id].map((one) => ({ instrument: { id: one, kind: one.split(':')[0], name: one }, relation: 'government_bond_yield', basis: 'same_place', date: null, source: null }))] } }
+}
+test('of several pages of bonds the one of the bank’s own place has the gap, and where that is not said none has', async () => {
+  const gapOf = async (more: Readonly<Record<string, readonly string[]>>) => { let gap: unknown = 'none came'; await withBackend(tiedAlso(more), async () => { const came = await ratesOfTwo('EUR', 'USD'); gap = came.state === 'ready' ? came.data!.yields!.gap?.value : came.state }); return gap }
+  const own = await gapOf({})
+  assert.equal(typeof own, 'number')
+  assert.equal(await gapOf({ [DOLLAR]: ['yields:qa-partial'], 'central-bank:qa-reserve': ['yields:qa-land'] }), own)
+  assert.equal(await gapOf({ [DOLLAR]: ['yields:qa-partial'], 'central-bank:qa-reserve': ['yields:qa-land', 'yields:qa-partial'] }), undefined)
+  assert.equal(await gapOf({ [DOLLAR]: ['yields:qa-partial'], 'central-bank:qa-reserve': [] }), undefined)
+  // Two banks of one currency: neither is its own.
+  let came: unknown
+  await withBackend(tiedAlso({ [DOLLAR]: ['central-bank:qa-still'] }), async () => { came = await ratesOfTwo('EUR', 'USD') })
+  assert.deepEqual(came, { state: 'ready', data: null })
+})
+
+test('a pair without one side is none, and one that did not come or is over a limit says so', async () => {
+  const pair = async (own: string | null, other: string, reply = everywhere) => { let came; await withBackend(reply, async () => { came = await ratesOfTwo(own, other) }); return came as unknown as Json }
+  assert.deepEqual(await pair('JPY', 'USD'), { state: 'ready', data: null })
+  assert.deepEqual(await pair('USD', 'JPY'), { state: 'ready', data: null })
+  assert.deepEqual(await pair('USD', 'EGP'), { state: 'ready', data: null })
+  assert.deepEqual(await pair(null, 'USD'), { state: 'failed' })
+  const but = (end: string, status: number) => (path: string, search: URLSearchParams): Sent => (path.endsWith(end) ? { status, body: { detail: { code: 'market_limit_reached', message: 'limit' } }, headers: { 'retry-after': '240' } } : everywhere(path, search))
+  // A backend without the read, ties and a study that fail.
+  assert.deepEqual(await pair('EUR', 'USD', but('central-bank:qa-union/study', 404)), { state: 'ready', data: null })
+  assert.deepEqual(await pair('EUR', 'USD', but(`${MARK}/links`, 404)), { state: 'ready', data: null })
+  assert.deepEqual(await pair('EUR', 'USD', but(`${MARK}/links`, 500)), { state: 'failed' })
+  assert.deepEqual(await pair('EUR', 'USD', but('central-bank:qa-union/study', 500)), { state: 'failed' })
+  assert.equal((await pair('EUR', 'USD', but(`${MARK}/links`, 429))).state, 'limit')
+  // The gap alone is lost with the page it is on.
+  const without = await pair('EUR', 'USD', but('yields:qa-land/study', 500))
+  assert.deepEqual([without.data.yields.gap, without.data.yields.series.length], [undefined, 2])
+})
+
+const moves = (currency: string) => readMoves(structuredClone(instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency }))!.body), 'SPY')
+
+test('a fund’s year in two currencies: the return in its own, what the rate added, and both together', () => {
+  const euros = moves('EUR'), sent = (instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: 'EUR' }))!.body as Json).effects.find(({ currency }: Json) => currency === 'EUR').years
+  for (const pair of [['EUR', 'USD'], ['USD', 'EUR']] as const) {
+    const found = fundInMoneys([euros], 'USD', pair)!
+    assert.deepEqual(found.columns.map(({ label, values, total }) => [label, ...values, total]), sent.map(({ year, own, effect, total }: Json) => [String(year), own, effect, total]))
+    assert.deepEqual([found.series[0], found.totalLabel, found.open], [{ key: 'from', name: 'In US dollars' }, 'Return in euros, with payouts', { year: 2026, to: '2026-12-18' }])
+  }
+})
+
+test('between two currencies the fund does not trade in, the rate’s part is what one return is over the other', () => {
+  const found = fundInMoneys([moves('EUR')], 'USD', ['EUR', 'GBP'])!, of = (code: string) => (instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: 'EUR' }))!.body as Json).effects.find(({ currency }: Json) => currency === code).years
+  assert.deepEqual(found.columns.map(({ total }) => total), of('EUR').map(({ total }: Json) => total))
+  assert.deepEqual(found.columns.map(({ values }) => values[0]), of('GBP').map(({ total }: Json) => total))
+  for (const { values, total } of found.columns) assert.ok(Math.abs(values[0]! + values[1]! - total!) < 0.0501)
+  assert.deepEqual([found.series[0], found.from], [{ key: 'from', name: 'In British pounds' }, 'British pounds'])
+  // A year that one of the two has not is not compared.
+  const short = moves('EUR'), pounds = short.currency!.views.find(({ key }) => key === 'GBP')!
+  const cut = { ...short, currency: { ...short.currency!, views: short.currency!.views.map((view) => (view === pounds ? { ...view, columns: view.columns.slice(1) } : view)) } }
+  assert.equal(fundInMoneys([cut], 'USD', ['EUR', 'GBP'])!.columns.length, 9)
+  assert.equal(fundInMoneys([moves('EUR')], 'USD', ['EUR', 'ISK']), null)
+  // The year still running is compared when both count it to one day, and never when they do not.
+  const krona = moves('ISK'), earlier = { ...krona, currency: { ...krona.currency!, views: krona.currency!.views.map((view) => ({ ...view, columns: view.columns.map((item) => (item.open ? { ...item, open: 'to Dec 17' } : item)) })) } }
+  const running = (second: typeof krona) => fundInMoneys([moves('EUR'), second], 'USD', ['EUR', 'ISK'])!
+  assert.deepEqual([running(krona).columns.at(-1)!.label, running(krona).open?.year], ['2026', 2026])
+  assert.deepEqual([running(earlier).columns.at(-1)!.label, running(earlier).open], ['2025', null])
+})
+
+test('one answer has a pair, a second is asked for only where the first lacks one, and a money nobody counts in is none', () => withBackend(everywhere, async (asked) => {
+  for (const [pair, currencies] of [[['EUR', 'USD'], ['EUR']], [['USD', 'EUR'], ['EUR']], [['ISK', 'GBP'], ['ISK']], [['ISK', 'HKD'], ['ISK', 'HKD']]] as const) {
+    asked.length = 0
+    const came = await fundInTwo(pair[0], pair[1])
+    assert.ok(came.state === 'ready' && came.data && came.data.fund === 'SPY', pair.join())
+    assert.deepEqual(paths(asked), currencies.map((code) => `SPY/exposure?currency=${code}`))
+  }
+  assert.deepEqual(await fundInTwo('EGP', 'USD'), { state: 'ready', data: null })
+  // Its code is of the search list: without the list this did not load, and nobody is building it.
+  assert.deepEqual(await fundInTwo(null, 'USD'), { state: 'failed' })
+}))

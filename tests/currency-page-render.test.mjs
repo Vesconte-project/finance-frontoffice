@@ -7,14 +7,18 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { instrumentCompaniesFixture } from '../e2e/fixtures/instrument-companies.mjs'
 import { instrumentCommoditiesFixture } from '../e2e/fixtures/instrument-commodities.mjs'
+import { instrumentFundFixture } from '../e2e/fixtures/instrument-funds.mjs'
+import { instrumentRatesFixture } from '../e2e/fixtures/instrument-rates.mjs'
 import { instrumentCurrenciesFixture, instrumentCurrenciesRows, rateOn } from '../e2e/fixtures/instrument-currencies.mjs'
 
 /* The pages of currencies, drawn as the site draws them: which blocks are real, which wait, and what the reader's money changes. */
 
 const packages = createRequire(import.meta.url)
 const loaded = new Map()
-const settled = (value) => ({ settled: value })
+/** An answer that is here: read at once, and also what comes of it. */
+const settled = (value) => ({ settled: value, then: (next) => { const made = next(value); return made && typeof made === 'object' && 'then' in made ? made : settled(made) } })
 let size = 900
 const chart = ({ children }) => children({ width: size, height: 320 })
 /** The address the reader is at, and what the backend has. */
@@ -24,8 +28,12 @@ const answer = (name) => (...asked) => (typeof answers[name] === 'function' ? an
 const STANDINS = {
   react: { ...React, use: (promise) => (promise && 'settled' in promise ? promise.settled : React.use(promise)) },
   'server-only': {},
+  '@/lib/instruments/dependence-source': { companiesOf: answer('companies') },
+  '@/lib/instruments/events-source': { inHand: async (came) => ('settled' in came ? came.settled : Promise.race([came, new Promise((none) => { setTimeout(none, 50, null) })])) },
   '@/lib/instruments/positions-source': { positionsOf: answer('positions') },
   '@/lib/instruments/currency-source': { OWN_MONEY: 'USD', findCurrency: async () => found, currencyStudy: answer('study'), currencyChanges: answer('changes'), currencyRelated: answer('related'), currencyUsers: answer('users') },
+  '@/lib/instruments/two-places-source': { ratesOfTwo: answer('rates') },
+  '@/lib/instruments/fund-in-moneys-source': { fundInTwo: answer('returns') },
   '@/components/stocks/TickerMobileControls': { default: () => null },
   '@/components/charts/ChartContainer': { default: chart },
   '@/components/motion/ScrollRuntime': { useScrollRuntime: () => ({ runtime: {}, reducedMotion: true }) },
@@ -62,28 +70,36 @@ const textOf = (html) => html.replace(/<style[^]*?<\/style>/g, '').replace(/<[^>
 const waiting = (html) => [...html.matchAll(/data-being-built="true"[^>]*><div[^>]*>(?:<h[23][^>]*>(.*?)<\/h[23]>)?/g)].map((match) => (match[1] ? textOf(match[1]).trim() : '-'))
 const headings = (html) => [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => textOf(match[1]).trim())
 const codes = new Map(instrumentCurrenciesRows().map((row) => [row.id, currencyCode(row)]))
+const { twoPlaces } = load('lib/instruments/two-places.ts'), { readBankStudy, readYieldStudy } = load('lib/instruments/rates-reader.ts'), { fundInMoneys } = load('lib/instruments/fund-in-moneys.ts'), { readMoves } = load('lib/instruments/fund-reader.ts')
+/** The bank of each invented currency. */
+const BANK = { USD: 'qa-reserve', EUR: 'qa-union', ISK: 'qa-still' }
+const rate = (id) => structuredClone(instrumentRatesFixture(`/v1/instruments/${id}/study`).body)
+const pairOf = (own, other) => { const places = [own, other].map((code) => BANK[code] && { code, bank: readBankStudy(rate(`central-bank:${BANK[code]}`), `central-bank:${BANK[code]}`) }); return places.every(Boolean) ? twoPlaces(...places, readYieldStudy(rate('yields:qa-land'), 'yields:qa-land')) : null }
+const returnsOf = (own, other) => { const code = own === 'USD' ? other : own, { body } = instrumentFundFixture('/v1/instruments/SPY/exposure', new URLSearchParams({ currency: code })), found = body.effects && fundInMoneys([readMoves(structuredClone(body), 'SPY')], 'USD', [own, other]); return found ? { ...found, fund: 'Qa Tracker of 500' } : null }
+const { readCompanies } = load('lib/instruments/dependence-reader.ts'), { isShown } = load('lib/instruments/dependence.ts')
+/** The companies the stub has: too few, or a backend that does not know the question, are none. */
+const companies = (id) => { const { status, body } = instrumentCompaniesFixture(`/v1/instruments/${id}/companies`), came = status === 200 ? readCompanies(structuredClone(body), id) : null; return ready(isShown(came) ? came : null) }
 async function currency(slug, at = '', more = {}, tab = 'overview') {
   const id = `currency:${slug}`, code = codes.get(id), study = (money) => read.readCurrencyStudy(sent(`/v1/instruments/${id}/study?currency=${money}`), id, { code, money })
   Object.assign(answers, {
-    positions: held,
+    companies, positions: held, rates: (own, other) => ready(pairOf(own, other)), returns: (own, other) => ready(returnsOf(own, other)),
     study: ({ money }) => ready(study(money)),
     changes: (own) => ready(read.readCurrencyChanges(sent(`/v1/instruments/values?kind=currency&currency=${own}&figures=change_1d,change_1w,change_1m,change_1y,change_5y&dates=2026-12-25`))),
     related: ({ money }) => ready(read.readCurrencyRelated(sent(`/v1/instruments/${id}/related?currency=${money}`), id, { money, codes })),
-    users: () => ready(read.readCurrencyUsers(sent(`/v1/instruments/${id}/links`), id)), ...more,
+    users: () => ready(read.readCurrencyUsers(sent(`/v1/instruments/${id}/links?kind=country`), id)), ...more,
   })
   const own = study('USD')
   found = { id, name: own.name, study: own, code, codes: [...codes.values()] }
   const content = await page.find(slug)
   address = at
-  try { return { content, html: renderToStaticMarkup(content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
+  try { return { content, html: renderToStaticMarkup(await content.tabs[tab](Object.fromEntries(new URLSearchParams(at)))) } } finally { address = '' }
 }
-/** The chapter of one block has its title for it. */
-const WAITS = ['Qa mark and shares', '-']
+const WAITS = ['Qa mark and shares']
 
 test('a currency has its rate, the others in it, its days at each rate and its orbit, and only what nobody answers waits', async () => {
   const { html, content } = await currency('qa-mark'), text = textOf(html)
   assert.deepEqual(waiting(html), WAITS)
-  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Fund return by currency', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it'])
+  assert.deepEqual(headings(html), ['Exchange rate', 'Currency comparison', 'Change by currency', 'Days at each rate', 'Futures positions', 'Net position by holder', 'Net position over time', 'Related currencies', 'Countries that use it', 'Fund return by currency'])
   assert.deepEqual(Object.keys(content.tabs), ['overview', 'rates'])
   assert.equal(content.identity.value.lead, '1 EUR =')
   assert.match(text, new RegExp(`${rateOn('currency:qa-mark', 'USD', content.identity.value.date).toFixed(4)}`))
@@ -192,11 +208,92 @@ test('each block fails, or reaches a limit, by itself', async () => {
   assert.equal(limit.split('in about 4 minutes').length, 2, 'a limit is said once')
 })
 
-test('the Rates tab has its places, and nothing in it is a figure', async () => {
-  const { html } = await currency('qa-mark', '', {}, 'rates')
-  assert.equal(waiting(html).length, 3)
-  assert.deepEqual(headings(html), ['Policy rates', 'Yields in both currencies', 'Policy rate after inflation'])
-  assert.ok(!/\d/.test(textOf(html)))
+const RATES = ['Policy rates', 'Yields in both currencies', 'Policy rate after inflation']
+test('the Rates tab has the rates of both places, each line named, and the gap of the page’s currency to the other', async () => {
+  const { html, content } = await currency('qa-mark', '', {}, 'rates'), text = textOf(html), parts = RATES.map((title) => text.slice(text.indexOf(title)))
+  assert.deepEqual([waiting(html), headings(html)], [[], [...RATES, 'Company debt in euros']])
+  assert.match(parts[0], /^Policy rates −2\.125 pts euro less US dollar Qa Union deposit rate 2\.00% Qa Reserve policy rate 4\.125% Dec 21, 2026/)
+  assert.match(parts[0], /Qa Union deposit rate, its main rate since Sep 18, 2024\./)
+  assert.match(parts[1], /10-year government bonds [+−]\d\.\d+ pts euro less US dollar, counted the same way Coast governments rated QQ \d\.\d+% Qa Land Treasury \d\.\d+%/)
+  // A month nobody published is marked, and is a hole in both lines.
+  const left = html.slice(html.indexOf('data-research-chapter="after-inflation"'))
+  assert.equal(left.split('data-series-gap="2025-10"').length, 3)
+  assert.deepEqual(['measure', 'ink'].map((look) => left.split(`class="SeriesChart.line" data-line="${look}"`).length - 1), [2, 2])
+  assert.match(parts[2], /[+−]\d\.\d pts euro less US dollar Qa Union deposit rate −?\d\.\d% Qa Reserve policy rate −?\d\.\d%/)
+  const said = text.slice(text.lastIndexOf('Policy rates and'))
+  assert.match(said, /^Policy rates and Policy rate after inflation · Source: Qa Bank of Records, policy rates · our calculation: Policy rate after inflation/)
+  assert.match(said, /Yields in both currencies · Source: Qa Coast Statistics, curves \(QC\)\. .*The gaps are our calculation\. ?$/)
+  assert.doesNotMatch(said, /Less inflation|Gap to/)
+  assert.deepEqual(content.choices.rates, content.choices.overview)
+  assert.doesNotMatch(text, /_|undefined|null|NaN|central-bank:/)
+})
+
+test('a currency is read beside the reader’s own, and in itself beside the dollar, or the euro on the dollar’s page', async () => {
+  const asked = []
+  for (const [slug, at] of [['qa-mark', ''], ['qa-mark', 'currency=JPY'], ['qa-mark', 'currency=EUR'], ['qa-dollar', ''], ['qa-dollar', 'currency=EUR']]) for (const tab of ['overview', 'rates']) {
+    const seen = []
+    await currency(slug, at, { rates: (...pair) => { seen.push(pair.join()); return ready(null) }, returns: (...pair) => { seen.push(pair.join()); return ready(null) } }, tab)
+    asked.push(...seen)
+  }
+  assert.deepEqual(asked, ['EUR,USD', 'EUR,USD', 'EUR,JPY', 'EUR,JPY', 'EUR,USD', 'EUR,USD', 'USD,EUR', 'USD,EUR', 'USD,EUR', 'USD,EUR'])
+})
+
+test('a pair without one side waits, block by block', async () => {
+  const none = await currency('qa-sen', '', {}, 'rates')
+  assert.deepEqual([waiting(none.html).length, headings(none.html)], [3, RATES])
+  assert.doesNotMatch(textOf(none.html), /\d/)
+  // A bank with no bonds and no prices of its place has its rate alone.
+  const rate = await currency('qa-plain', '', {}, 'rates')
+  assert.equal(waiting(rate.html).length, 2)
+  assert.match(textOf(rate.html), /Qa Still Bank policy rate 3\.65%/)
+  assert.deepEqual(waiting((await currency('qa-mark', '', { returns: ready(null) })).html), [...WAITS, '-'])
+})
+
+test('a limit is said once on the Rates tab, and a failure in each block', async () => {
+  const limit = textOf((await currency('qa-mark', '', { rates: LIMIT }, 'rates')).html), failed = textOf((await currency('qa-mark', '', { rates: FAILED }, 'rates')).html)
+  assert.equal(limit.split('in about 4 minutes').length, 2)
+  for (const title of RATES) assert.match(failed, new RegExp(`${title} didn.t load`))
+})
+
+test('the Rates tab waits as one, and is drawn once', async () => {
+  const late = (await currency('qa-mark', '', { rates: () => new Promise(() => {}) }, 'rates')).html
+  assert.match(late, /^<div class="Market\.awaited">/)
+  assert.match(late, /role="status" aria-label="Loading /)
+  assert.deepEqual([headings(late), waiting(late)], [[], []])
+  // What companies owe comes after the rates, and holds nothing.
+  assert.deepEqual(headings((await currency('qa-mark', '', { companies: () => new Promise(() => {}) }, 'rates')).html), RATES)
+})
+
+test('a late fund holds nothing but its own place, which is the last and as tall as what may stay there', async () => {
+  const never = () => new Promise(() => {}), here = headings((await currency('qa-mark')).html)
+  assert.equal(here.at(-1), 'Fund return by currency')
+  for (const more of [{ returns: never }, { users: never }]) {
+    const { html } = await currency('qa-mark', '', more), last = html.slice(html.indexOf('data-research-chapter="your-return"'))
+    assert.deepEqual(headings(html), here.filter((title) => !more.users || title !== 'Countries that use it'))
+    assert.match(last, /InPlaceOf\.place" aria-hidden="true"><div class="BeingBuiltPage\.place"[^>]*><div [^>]*data-being-built="true"/)
+    assert.doesNotMatch(last, /In US dollars/)
+  }
+  assert.match(textOf((await currency('qa-mark', '', { returns: FAILED })).html), /Fund return by currency didn.t load/)
+})
+
+test('the fund’s return is told in both currencies, with the exchange rate’s part apart', async () => {
+  const { html } = await currency('qa-mark'), part = html.slice(html.indexOf('Fund return by currency')), text = textOf(part)
+  assert.match(text, /Qa Tracker of 500/)
+  for (const words of ['In US dollars', 'Exchange rate', 'Return in euros, with payouts', '2026 goes to Dec 18, 2026', 'Exchange rate is the total less the return in US dollars.']) assert.ok(text.includes(words), words)
+  assert.match(textOf((await currency('qa-mark', 'currency=JPY')).html), /In Japanese yen/)
+})
+
+test('what companies owe in a currency stands after its rates, over the sources, and is asked for on its own tab alone', async () => {
+  const asked = [], { html } = await currency('qa-mark', '', { companies: (id) => { asked.push(id); return companies(id) } }, 'rates'), text = textOf(html)
+  assert.deepEqual(asked, ['currency:qa-mark'])
+  assert.deepEqual([headings(html), waiting(html)], [[...RATES, 'Company debt in euros'], []])
+  assert.match(text, /112 companies report in euros, and debt in euros is not listed for them\./)
+  assert.ok(text.indexOf('Company debt in euros') < text.indexOf('Policy rates and'))
+  // Four of them, no such answer and no answer at all are one page: the rates alone.
+  const none = await Promise.all([FAILED, LIMIT, () => ready(null)].map(async (came) => (await currency('qa-mark', '', { companies: came }, 'rates')).html))
+  assert.equal(new Set(none).size, 1)
+  assert.deepEqual(headings(none[0]), RATES)
+  await currency('qa-mark', '', { companies: () => assert.fail('only its own tab asks') })
 })
 
 test('the money offered is the money of the list, and all of it while the list is not here', async () => {
@@ -204,4 +301,53 @@ test('the money offered is the money of the list, and all of it while the list i
   assert.deepEqual([choice.param, choice.own, choice.codes.length], ['currency', 'USD', codes.size])
   found = { ...found, codes: null }
   assert.equal('codes' in (await page.find('qa-mark')).choices.overview[0], false)
+})
+
+/* ---------- A rate in force, on the chart of two banks ---------- */
+
+const { createElement } = packages('react'), YEARS = [{ key: '10Y', from: '2016-12-24', changes: [] }, { key: 'All', from: '2008-01-01', changes: [] }]
+/** Each point opens on its figure and holds; the last one is the last day that is known. The first bank's answer has a point on the day the range starts, the second's has not. */
+const EURO = [['2008-01-01', 4], ['2016-03-16', 0], ['2016-12-24', 0], ['2022-07-27', 0.5], ['2025-06-11', 2], ['2026-12-24', 2]], YEN = [['2008-01-01', 0.5], ['2010-10-05', 0.1], ['2025-01-24', 0.5], ['2026-12-18', 0.5]]
+const line = (key, points, draw = 'steps') => ({ key, label: `Bank ${key}`, points: points.map(([date, value]) => ({ date, value })), draw })
+function drawnOf(second, { cursor = null, gaps = [], range = '10Y', first = EURO } = {}) {
+  const html = renderToStaticMarkup(createElement(load('components/charts/SeriesChart.tsx').default, { series: [line('one', first), second], unit: { kind: 'percent', decimals: 2 }, ariaLabel: 'Two rates', headline: 'none', ranges: YEARS, defaultRange: range, gaps, cursor }))
+  /** Where each unbroken stretch of a line starts and ends across the plot, from 0 to 1. */
+  const plot = Number(html.match(/<line x1="4" x2="([\d.]+)"/)[1]) - 4
+  const spans = (look) => [...html.matchAll(new RegExp(`<path d="([^"]+)" class="SeriesChart\\.line" data-line="${look}"`, 'g'))].map(([, d]) => { const xs = [...d.matchAll(/[MLH]([\d.]+)/g)].map(([, x]) => (Number(x) - 4) / plot); return [Math.min(...xs), Math.max(...xs)].map((x) => Number(x.toFixed(2))) })
+  return { one: spans('measure'), two: spans('ink'), said: html.match(/aria-valuetext="([^"]*)"/)[1] }
+}
+
+test('a rate set years ago is on the chart from the day the range starts, whichever bank’s last day the range counts from', () => {
+  const { one, two } = drawnOf(line('two', YEN))
+  assert.deepEqual([one, two], [[[0, 1]], [[0, 1]]])
+})
+
+test('a rate is read on every day it is in force, and its last known day is named only after it', () => {
+  assert.equal(drawnOf(line('two', YEN), { cursor: '2025-06-11' }).said, 'Jun 11, 2025: Bank one 2.00%, Bank two 0.50%')
+  assert.equal(drawnOf(line('two', YEN), { cursor: '2022-07-27' }).said, 'Jul 27, 2022: Bank one 0.50%, Bank two 0.10%')
+  assert.equal(drawnOf(line('two', YEN), { cursor: '2026-12-24' }).said, 'Dec 24, 2026: Bank one 2.00%, Bank two 0.50% (Dec 18, 2026)')
+  // A figure of a day still speaks for a hundred days and no more.
+  assert.equal(drawnOf(line('two', YEN, 'line'), { cursor: '2022-07-27' }).said, 'Jul 27, 2022: Bank one 0.50%')
+  // One that stopped long ago is not today's.
+  assert.equal(drawnOf(line('two', [['2008-01-01', 0.5], ['2020-01-24', 0.1], ['2024-01-18', 0.1]]), { cursor: '2026-12-24' }).said, 'Dec 24, 2026: Bank one 2.00%')
+})
+
+test('a hole still stops a rate, also one that is open as the range starts', () => {
+  const holed = [['2008-01-01', 0.5], ['2018-12-23', 0.5], ['2020-12-23', 0.3], ['2026-12-18', 0.3]], gap = { from: '2018-12-24', to: '2020-12-22', reason: 'Not published', series: 'two' }
+  const { two } = drawnOf(line('two', holed), { gaps: [gap] })
+  assert.deepEqual(two, [[0, 0.2], [0.4, 1]])
+  assert.match(drawnOf(line('two', holed), { gaps: [gap], cursor: '2018-12-24' }).said, /Bank two Not published/)
+  const across = [['2008-01-01', 0.5], ['2015-12-23', 0.5], ['2018-12-24', 0.3], ['2026-12-18', 0.3]]
+  const open = drawnOf(line('two', across), { gaps: [{ ...gap, from: '2015-12-24', to: '2018-12-23' }] })
+  assert.deepEqual(open.two, [[0.2, 1]])
+  // One that was over before the range is not one of its missing dates, and stops nothing in it.
+  assert.deepEqual(drawnOf(line('two', [['2008-01-01', 0.5], ['2012-12-23', 0.5], ['2013-12-24', 0.3], ['2026-12-18', 0.3]]), { gaps: [{ ...gap, from: '2012-12-24', to: '2013-12-23' }] }).two, [[0, 1]])
+})
+
+test('a rate that begins inside the range begins there, and one that ended before it is not drawn', () => {
+  const late = line('two', [['2021-12-24', 1], ['2026-12-18', 1]])
+  assert.deepEqual(drawnOf(late).two, [[0.5, 1]])
+  assert.equal(drawnOf(late, { cursor: '2017-01-01', first: [...EURO.slice(0, 3), ['2017-01-01', 0], ...EURO.slice(3)] }).said, 'Jan 1, 2017: Bank one 0.00%')
+  assert.deepEqual(drawnOf(line('two', [['2008-01-01', 0.5], ['2016-11-30', 0.5]])).two, [])
+  assert.deepEqual(drawnOf(late, { range: 'All' }).one, [[0, 1]])
 })

@@ -2,7 +2,6 @@ import type { ColumnItem, DotRow } from '../charts-rows'
 import type { CostBlock, MarginPanel, PriceLane } from '../charts-market'
 import type { FallsData, HeatCell, HeatColumn, LaneEvent, ScatterItem } from '../charts-time'
 import type { Balance, CommodityCompanies, CommodityEconomy, CommodityOverview, CropSupply, EnergySupply, ForecastErrors, LinesView, MetalSupply, Producers, StocksView } from '../commodity'
-import type { Exposure } from '../currency'
 import { formatInstrumentDate, formatInstrumentValue } from '../format'
 import { asKnownOn } from '../known'
 import type { Connection, InstrumentIdentity, InstrumentUnit, RankedRow, SeriesPoint } from '../view'
@@ -427,12 +426,12 @@ export const WHEAT_SUPPLY: CropSupply = {
 
 /* ---------- Oil: companies ---------- */
 
-type Line = readonly [code: string, name: string, country: string, sector: string, revenue: number | null, cost: number | null, filing: string]
+type Line = readonly [code: string, name: string, sector: string, revenue: number | null, cost: number | null, filing: string]
 const FILED: readonly Line[] = [
-  ['QASD', 'Qa Sands Petroleum', 'Canada', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Norway', 'Producer', 84, 4, 'annual report, 2025'], ['QAHP', 'Qa Shale Partners', 'United States', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'United Kingdom', 'Producer', 78, 21, 'annual report, 2025'],
-  ['QAG', 'Qa Gás e Petróleo', 'Portugal', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Canada', 'Pipelines', 14, null, '40-F, Dec 2025'],
-  ['QARF', 'Qa Gulf Refining', 'United States', 'Refiner', 91, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Germany', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'United States', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Spain', 'Airline', 0, 28, 'annual report, 2025'],
-  ['QAAF', 'Qa Air Freight', 'United States', 'Freight', 0, 27, '10-K, May 2026'], ['QAHL', 'Qa Shipping Lines', 'Denmark', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'United States', 'Freight', 0, 11, '10-K, Dec 2025'],
+  ['QASD', 'Qa Sands Petroleum', 'Producer', 91, 9, 'annual report, 2025'], ['QADO', 'Qa Delta Offshore', 'Producer', 84, 4, 'annual report, 2025'], ['QAHP', 'Qa Shale Partners', 'Producer', 82, 3, '10-K, Dec 2025'], ['QANO', 'Qa Northern Oil plc', 'Producer', 78, 21, 'annual report, 2025'],
+  ['QAG', 'Qa Gás e Petróleo', 'Producer and refiner', 58, 34, 'annual report, 2025'], ['QAPL', 'Qa Pipelines', 'Pipelines', 14, null, '40-F, Dec 2025'],
+  ['QARF', 'Qa Gulf Refining', 'Refiner', 91, 83, '10-K, Dec 2025'], ['QACH', 'Qa Chemicals Rhein', 'Chemicals', 0, 36, 'annual report, 2025'], ['QAWJ', 'Qa West Airlines', 'Airline', 0, 31, '10-K, Dec 2025'], ['QAIA', 'Qa Iberia Airways', 'Airline', 0, 28, 'annual report, 2025'],
+  ['QAAF', 'Qa Air Freight', 'Freight', 0, 27, '10-K, May 2026'], ['QAHL', 'Qa Shipping Lines', 'Freight', 0, 19, 'annual report, 2025'], ['QAR', 'Qa Rail', 'Freight', 0, 11, '10-K, Dec 2025'],
 ]
 const oilName = (code: string) => FILED.find((line) => line[0] === code)?.[1] ?? { QADW: 'Qa Deepwater', QAPQ: 'Qa Prairie Oil', QACJ: 'Qa Coastal Fields', QABZ: 'Qa Basin Operators' }[code] ?? code
 const EFFECT: readonly (readonly [code: string, move: string, now: number, before: number])[] = [
@@ -467,12 +466,11 @@ function marginOf(code: string, role: string, seed: number, base: number, perTen
     margin: oilQuarter.map((point, index) => ({ date: point.date, value: round(base + ((oilQuarter[Math.max(0, index - later)].value - 65) / 10) * perTen + (index > 8 && index < 13 ? lockdown * (1 - Math.abs(index - 9.5) / 4) : 0) + (random() - 0.5) * 3, 1) })),
   }
 }
-const exposure = ([code, name, country, sector, revenue, cost, filing]: Line): Exposure => ({ key: code, name, home: country, sector: `${sector} · ${country}`, revenue, cost, filing })
 /** Months in which oil moved this much, up or down. */
 export const OIL_MOVED = 5
 export const OIL_COMPANIES: CommodityCompanies = {
-  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, , sector, revenue, cost]) => ({ code, name, follows: 0.0034 * (sector === 'Refiner' ? -1.8 * 12 : (revenue ?? 0) - 1.8 * (cost ?? 10)) }))),
-  exposures: FILED.map(exposure),
+  moved: sharesWhenMoved('Oil', wti, OIL_MOVED, FILED.map(([code, name, sector, revenue, cost]) => ({ code, name, follows: 0.0034 * (sector === 'Refiner' ? -1.8 * 12 : (revenue ?? 0) - 1.8 * (cost ?? 10)) }))),
+  buyers: FILED.flatMap(([code, name, sector, , cost, filing]): RankedRow[] => (cost === null ? [] : [{ key: code, name, value: cost, basis: `${sector} · ${filing}` }])).sort((a, b) => b.value! - a.value!),
   stated: { '2025': oilStated(2025), '2024': oilStated(2024) },
   costs: { cash: blocks(2), allIn: blocks(3) },
   hedged: Object.fromEntries(['2027', '2028', '2029'].map((year, index) => [year, AHEAD.map(([code, ...years]): RankedRow => {

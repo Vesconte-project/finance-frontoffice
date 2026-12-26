@@ -160,3 +160,8 @@
     }
   }
 }
+
+/* The body of a tab on its way: the end of the site stays out of sight, so that it does not move in it. */
+.awaited {
+  min-height: 100svh;
+}

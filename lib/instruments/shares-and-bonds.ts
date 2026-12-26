@@ -1,0 +1,4 @@
+/** By the page of a country's bonds: the fund of its shares, and those of its bonds that it is measured against. One line for each country. */
+export const SHARES_AND_BONDS: Readonly<Record<string, { shares: string; /** What it holds. */ of: string; bonds: readonly string[]; /** The currency they trade in. */ traded: string }>> = {
+  'yields:united-states': { shares: 'SPY', of: 'large US companies', bonds: ['TLT', 'AGG'], traded: 'USD' },
+}

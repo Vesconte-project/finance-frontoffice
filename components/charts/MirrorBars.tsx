@@ -4,7 +4,7 @@ import ShowAll from '@/components/instruments/ShowAll'
 import MissingValue from '@/components/ui/MissingValue'
 import type { InstrumentUnit, MirrorRow, MirrorSeries } from '@/lib/instruments/charts'
 import { formatInstrumentValue } from '@/lib/instruments/format'
-import { afterGap, lateRows } from '@/lib/instruments/rows'
+import { lateRows } from '@/lib/instruments/rows'
 import { cn } from '@/lib/utils'
 import styles from './MirrorBars.module.css'
 
@@ -23,7 +23,7 @@ import styles from './MirrorBars.module.css'
  *
  * Usage: `<MirrorBars ariaLabel="Trade by product" unit={{ kind: 'percent' }} series={[{ key: 'in', name: 'Bought', side: 'left' }, { key: 'out', name: 'Sold', side: 'right' }]} rows={rows} />`
  */
-export default function MirrorBars({ series, rows, unit, ariaLabel, projected = false, max, leads = 'right', bothEnds = false }: {
+export default function MirrorBars({ series, rows, unit, ariaLabel, projected = false, max, leads = 'right' }: {
   /** One or two a side. */
   series: readonly MirrorSeries[]
   /** In drawing order; up to about 25. */
@@ -35,8 +35,6 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   max?: number
   /** The side drawn in the measure's colour; the other is ink. */
   leads?: 'left' | 'right'
-  /** On a phone the list opens on its first and its last rows: for one that runs from one side to the other. */
-  bothEnds?: boolean
 }) {
   if (rows.length === 0) return <MissingValue variant="label" subject={ariaLabel} reason="Not known" />
   const sides = (['left', 'right'] as const).map((side) => ({ side, items: series.flatMap((item, index) => (item.side === side ? [{ item, index }] : [])) }))
@@ -48,7 +46,7 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
   const room = (side: 0 | 1) => `${Math.max(3, ...rows.map((row) => written(row, side).map((value) => (value === null ? '000' : text(value))).join('00').length)) * 0.47 + 0.1}rem`
   const centred = rows.every((row) => row.name.length <= 9 && !row.basis)
 
-  const late = centred ? [] : lateRows(rows.length, { bothEnds })
+  const late = centred ? [] : lateRows(rows.length)
 
   const bars = (row: MirrorRow, side: 0 | 1): ReactNode => (
     <span className={styles.track} data-side={sides[side].side} aria-hidden="true">
@@ -94,7 +92,7 @@ export default function MirrorBars({ series, rows, unit, ariaLabel, projected = 
                   {values(row, 1)}
                 </>
               )
-              return <li key={row.key} data-late={late[index]} data-after-gap={bothEnds && afterGap(late, index) ? '' : undefined}>{row.href ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link> : <div className={styles.row}>{body}</div>}</li>
+              return <li key={row.key} data-late={late[index]}>{row.href ? <Link prefetch={false} href={row.href} className={styles.row}>{body}</Link> : <div className={styles.row}>{body}</div>}</li>
             })}
           </ul>
         </ShowAll>
