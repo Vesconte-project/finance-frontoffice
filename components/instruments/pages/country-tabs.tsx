@@ -90,7 +90,7 @@ export function SectorsBlock({ sectors, waiting, ...at }: At & { sectors: Promis
 /** The market's best and worst days, each with what is known to have come out on it. One that comes late finds its room kept. */
 export function DaysBlock({ days, here, waiting, ...at }: At & { days: Promise<MarketDaysAnswer>; /** The same, when it was here as the page was laid out. */ here: MarketDaysAnswer | null; waiting: ReactNode }) {
   const title = 'Largest daily moves'
-  const inRoom = (inside: ReactNode) => <div className={list.room} style={{ '--room': '45rem', '--room-phone': '48rem' } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
+  const inRoom = (inside: ReactNode) => <div className={list.room} style={{ '--room': 'min(40.5rem + 12vw, 49.32rem)', '--room-phone': '55.2rem' } as CSSProperties} data-kept={!here || undefined}>{inside}</div>
   return (
     <Answered answer={here ?? days} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={inRoom}>
       {(came) => inRoom(!came ? waiting : 'missing' in came

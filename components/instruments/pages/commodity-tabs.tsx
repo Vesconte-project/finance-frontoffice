@@ -42,7 +42,7 @@ function Bars({ changes, across = [] }: { changes: readonly PeriodChange[]; acro
 export function PeriodsBlock({ name, page, first, periods }: BlockAt & { periods: Promise<Answer<Periods>> }) {
   const title = 'Change by period'
   return (
-    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="24rem">
+    <Answered answer={periods} name={title} ticker={name} page={page} first={first} limit="instrument" minHeight="var(--periods-room)" around={(inside) => <div className={styles.periodsRoom}>{inside}</div>}>
       {({ title: of, traded, front, noChange, across, beside }) => {
         const real = beside?.real
         return (

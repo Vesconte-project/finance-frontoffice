@@ -230,6 +230,9 @@ test('a price without an index, one that was zero, one that never fell and an ol
   assert.deepEqual(byMonth(OIL, (answer) => { answer.falls = [] })!.falls!.falls, [])
   assert.equal(byMonth(GOLD), null)
   assert.equal(study(OIL).byMonth, null)
+  // Only the line by month has them, whatever is sent beside another.
+  const { afterInflation } = sent(`${OIL}/study`, 'line=monthly'), front = read(OIL, { ...sent(`${OIL}/study`), afterInflation })
+  assert.deepEqual([front.byMonth, logged(() => read(OIL, { ...sent(`${OIL}/study`), afterInflation }))], [null, []])
 })
 
 test('falls that are not what the contract says cost their own blocks and nothing else', () => {

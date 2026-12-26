@@ -161,7 +161,7 @@ a.changeItem:focus-visible {
   grid-area: 1 / 2;
 }
 
-@container instrument-panel (width >= 30rem) {
+@container instrument-panel (30rem <= width < 40rem) or (width >= 60rem) {
   .dayList li {
     grid-template-columns: 11rem minmax(0, 1fr) auto;
   }
@@ -188,7 +188,7 @@ a.changeItem:focus-visible {
   color: var(--color-negative);
 }
 
-@container instrument-panel (width >= 52rem) {
+@container instrument-panel (width >= 40rem) {
   .days {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }

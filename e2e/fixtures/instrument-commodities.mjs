@@ -237,7 +237,7 @@ const FAILS_ELSEWHERE = /:qa-(limit|down|refused|broken|slow|stuck|new|late|limi
 export function instrumentCommoditiesFixture(path, query = new URLSearchParams()) {
   const money = query.get('currency') ?? undefined, asked = query.get('line'), values = path === '/v1/instruments/values'
   const [, name = '', end] = path.match(/^\/v1\/instruments\/([^/]+)\/(study|related|exposure)$/) ?? [], id = values ? query.get('instrument') ?? '' : decodeURIComponent(name)
-  if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked)
+  if (FAILS[id]) return values && ['commodity:qa-slow', 'commodity:qa-stuck'].includes(id) ? ok(as(id, { ...curve('commodity:qa-oil', query.get('dates').split(','), money), instruments: [{ id, kind: 'commodity', name: FAILING[id] }], rows: [], missing: 'not_yet' })) : FAILS[id](end, asked ?? undefined)
   if (end === 'study' && asked?.startsWith('positions') && !FAILS_ELSEWHERE.test(id) && NAMES().has(id)) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : positionsOrNone(id, asked)
   if (!COMMODITIES[id]) return null
   if (values) return id === 'commodity:qa-partial' ? { status: 500, body: { detail: 'fixture failure' } } : money && !RATES[money] && money !== 'KRW' ? UNSUPPORTED : ok(curve(id, query.get('dates').split(','), money))

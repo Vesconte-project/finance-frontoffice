@@ -302,3 +302,23 @@ test('the calendar has the best and worst days of the market, and each lights it
   await page.goto('/countries/qa-isle/calendar')
   await expect(days.getByText('No index').first()).toBeVisible()
 })
+
+for (const width of [1440, 768, 360]) test(`days that come long after their page have their room already, ${width} wide`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 })
+  // Every height of the room, without the browser holding the place of the reader.
+  await page.addInitScript(() => {
+    const heights: number[] = [], look = () => {
+      const height = document.querySelector('[data-research-chapter="days"] [data-kept]')?.getBoundingClientRect().height
+      if (height && height !== heights.at(-1)) heights.push(height)
+      requestAnimationFrame(look)
+    }
+    Object.assign(window, { heights })
+    document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.overflowAnchor = 'none' })
+    requestAnimationFrame(look)
+  })
+  await page.goto('/countries/vietnam/calendar', { waitUntil: 'commit' })
+  await expect(chapter(page, 'days').locator('[aria-busy="true"]').filter({ visible: true })).toHaveCount(1)
+  await expect(chapter(page, 'days').getByText('Largest falls', { exact: true }).filter({ visible: true })).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => (window as unknown as { heights: number[] }).heights)).toHaveLength(1)
+})
