@@ -197,6 +197,19 @@ test('without a curve to compare with, the gap opens on a country and says what 
   assert.deepEqual(optionsIn(html, 'Country').filter(({ chosen }) => chosen).map(({ key }) => key), ['hungary'])
 })
 
+test('the gap opens on Germany, or on the United States, where one of them is among the countries', async () => {
+  const asked = [], as = (names) => (body) => { for (const [from, to] of Object.entries(names)) for (const one of [...body.rows, ...body.instruments]) for (const key of ['instrument', 'id']) if (one[key] === from) one[key] = to }
+  const at = (own, names) => curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked(own, as(names)), near: near('country:qa-place-2'), gap: (...ids) => { asked.push(ids[1]); return FAILED } })
+  await at('country:qa-place-2', { 'country:qa-place-5': 'country:germany', 'country:qa-place-6': 'country:united-states' })
+  await at('country:germany', { 'country:qa-place-5': 'country:germany', 'country:qa-place-6': 'country:united-states' })
+  assert.deepEqual(asked, ['country:germany', 'country:united-states'])
+})
+
+test('a month without a gap is said under the line', async () => {
+  const { html } = await curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2'), near: near('country:qa-place-2'), gap: () => gapOf('country:qa-place-2', 'country:qa-place-3') })
+  assert.match(textOf(html), /Jan 2015 to Mar 2015: not published/)
+})
+
 test('a gap that cannot be drawn says why in its place, and the choice of another stays', async () => {
   const at = (gap) => curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2'), near: near('country:qa-place-2'), gap: () => gap })
   const few = await at(gapOf('country:qa-place-2', 'country:qa-place-7')), failed = await at(FAILED), limit = await at(LIMIT)
@@ -211,6 +224,8 @@ test('the countries are offered only where the backend can answer, and a page of
   assert.equal(optionsIn(older.html, 'Country'), null)
   assert.ok(headings(older.html).includes('Gap to the euro area'), 'the block of before')
   assert.deepEqual(waiting(shared.html), ['Gap between countries', 'Events', '-', 'Closest'])
+  // Its country is known and the backend is one without the question.
+  assert.ok(waiting((await curve('qa-slow', 'overview', '', { positions: ready(null), ranking: ranked('country:qa-place-2') })).html).includes('Gap between countries'))
   const failed = await curve('qa-coast', 'overview', '', { ranking: FAILED })
   assert.match(textOf(failed.html), /Gap between countries didn.t load/)
 })
