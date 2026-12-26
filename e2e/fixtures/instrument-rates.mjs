@@ -237,7 +237,7 @@ const FAILS = {
 }
 
 /** The countries whose bonds they are: one, or those that share a curve. */
-const OF_BONDS = { 'yields:qa-land': [['qa-north', 'Qa North']], 'yields:qa-coast': [['qa-place-1', 'Qa Place 1'], ['qa-place-2', 'Qa Place 2']], 'yields:qa-slow': [['qa-place-3', 'Qa Place 3']] }
+const OF_BONDS = { 'yields:qa-land': [['qa-north', 'Qa North']], 'yields:qa-coast': [['qa-place-1', 'Qa Place 1'], ['qa-place-2', 'Qa Place 2']], 'yields:qa-slow': [['qa-place-2', 'Qa Place 2']] }
 
 /** What the backend answers on one of them, or null for an address that is not here. */
 export function instrumentRatesFixture(path, query = new URLSearchParams()) {

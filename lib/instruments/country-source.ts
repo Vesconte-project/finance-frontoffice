@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { ready, type Answer } from './answer'
 import { listedOfKind } from './listed-funds'
-import { tiesOf } from './ties-source'
+import { countryOf, tiesOf } from './ties-source'
 import { answered, ask, askAt, foundBy, inTime, notFound, reading, refused, unsupportedMoney, type Found } from './ask'
 import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
 import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
@@ -59,8 +59,8 @@ const yields = cache((): Promise<Answer<{ sent: unknown } | null>> => answered(K
 }))
 /** What each government pays for ten years, for the page of the bonds of one. Its country is not marked where several share the bonds, or where nobody can say. */
 export const yieldsByCountry = cache(async (id: string): Promise<Answer<YieldsByCountry | null>> => {
-  const [came, ties] = await Promise.all([yields(), tiesOf(id)]), theirs = ties.state === 'ready' ? ties.data.links.filter(({ key }) => key.startsWith(`${KIND}:`)) : []
-  return came.state === 'ready' ? answered(KIND, async () => (came.data ? readYieldsByCountry(came.data.sent, theirs.length === 1 ? theirs[0].key : null) : null)) : came
+  const [came, own] = await Promise.all([yields(), countryOf(id)])
+  return came.state === 'ready' ? answered(KIND, async () => (came.data ? readYieldsByCountry(came.data.sent, own) : null)) : came
 })
 /** The figures two countries can be compared on: all, but the newest where the backend is known to be without it. */
 export async function comparedFigures(): Promise<readonly FigureKey[]> {
