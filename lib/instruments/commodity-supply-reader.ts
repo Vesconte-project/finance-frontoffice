@@ -61,7 +61,7 @@ export function readSupply(payload: unknown, id: string): Supply | null {
   if (missing) return null
   const world = each((item, at): WorldYear => {
     const year = object(item, at), read = (key: 'output' | 'use' | 'stocksChange' | 'stocksOfUse') => amount(year[key], `${at}.${key}`)
-    return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), stocksOfUse: read('stocksOfUse') }
+    return { ...yearOf(year, at), output: read('output'), use: read('use'), stocksChange: read('stocksChange'), stocksOfUse: read('stocksOfUse'), noStocks: (amount(year.closingStocks, `${at}.closingStocks`) ?? 0) < 0 ? 'Under zero' : 'Not known' }
   })(raw.world, 'world')
   if (!world.length || new Set(world.map(({ label }) => label)).size !== world.length) refuse('world')
   const unit = object(raw.unit, 'unit'), sources = each(object)(raw.sources, 'sources'), named = sources.find((source, at) => each(words)(source.figures, `sources[${at}].figures`).includes('world')) ?? refuse('sources')

@@ -683,7 +683,7 @@ test('the supply of a crop fills three blocks of its tab, with one crop year on 
   assert.doesNotMatch(html, /href="\/countries\/(united-states|vietnam)"/)
   assert.doesNotMatch(text, /surplus|shortage|deficit|grown|\bwe\b|\?/i)
   assert.equal(text.match(/Source: Qa Farm Office/g).length, 1)
-  assert.match(text, /World total: our calculation\. ?Shares, the rest of the world and stocks as % of use: our calculation\. Figures as read on Dec 27, 2026\./)
+  assert.match(text, /World total: our calculation\. ?Shares, the rest of the world and stocks as % of use: our calculation\. Last change in these figures read on Dec 27, 2026\./)
   assert.match(html, /<a href="https:\/\/example\.test\/licence"[^>]*>Licence<\/a>/)
 })
 

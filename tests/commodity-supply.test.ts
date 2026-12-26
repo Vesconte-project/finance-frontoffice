@@ -20,8 +20,8 @@ const refused = (change: (body: Json) => void, slug = 'qa-maize') => assert.thro
 test('stocks are a part of a year’s use, for the world and without the area that holds the most, each beside its usual', () => {
   const body = sent('qa-maize'), { stats, columns, note } = stocksOf(has('qa-maize')), last = body.world.at(-1), other = body.withoutLargest.years.at(-1)
   assert.deepEqual(stats, [
-    { key: 'world', label: 'World', value: last.stocksOfUse, usual: { stocksOfUse: body.usual.stocksOfUse, years: 10 } },
-    { key: 'without', label: 'World without China', value: other.stocksOfUse, usual: { stocksOfUse: body.withoutLargest.usual.stocksOfUse, years: 10 } },
+    { key: 'world', label: 'World', value: last.stocksOfUse, missing: 'Not known', usual: { stocksOfUse: body.usual.stocksOfUse, years: 10 } },
+    { key: 'without', label: 'World without China', value: other.stocksOfUse, missing: 'Not known', usual: { stocksOfUse: body.withoutLargest.usual.stocksOfUse, years: 10 } },
   ])
   assert.deepEqual(columns.map(({ label, values, line }) => [label, values[0], line]), body.world.map((year: Json, at: number) => [year.label, year.stocksOfUse, body.withoutLargest.years[at].stocksOfUse]))
   assert.deepEqual(columns.slice(-3).map(({ open }) => open), [undefined, 'estimate', 'projection'])
@@ -42,6 +42,15 @@ test('a year without stocks is missing with its reason, never a zero', () => {
   assert.deepEqual([changes.at(-1)!.values, changes.at(-1)!.missing], [[null], 'Not known'])
   assert.equal(husks.countries, null)
   assert.equal(stocksOf(has('qa-maize', (body) => { body.usual = null; body.withoutLargest.usual = null })).note.includes('Usual'), false)
+})
+
+test('stocks under zero have no part of use and say why, and their change keeps its size and its sign', () => {
+  const body = sent('qa-canes'), supply = has('qa-canes'), { columns } = stocksOf(supply), { changes } = balanceOf(supply), at = body.world.findIndex((year: Json) => year.closingStocks < 0)
+  assert.ok(at > 0 && body.countries.members[0].closingStocks.value < 0)
+  assert.deepEqual([columns[at].values, columns[at].missing], [[null], 'Under zero'])
+  assert.deepEqual([changes[at].values[0], changes[at + 1].values[0]], [body.world[at].stocksChange, body.world[at + 1].stocksChange])
+  assert.ok(changes[at].values[0]! < 0 && changes[at + 1].values[0]! > 0)
+  assert.deepEqual(stocksOf(has('qa-canes', (one) => { const year = one.world.at(-1); year.closingStocks = -1; year.stocksOfUse = null })).stats[0], { key: 'world', label: 'World', value: null, missing: 'Under zero', usual: supply.usual })
 })
 
 test('the first producers and the rest of the world come as they were sent, with nothing added up here', () => {

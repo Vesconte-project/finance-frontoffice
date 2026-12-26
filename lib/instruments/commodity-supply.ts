@@ -11,7 +11,7 @@ import type { InstrumentUnit, RankedRow } from './view'
 
 export type YearState = 'past' | 'estimate' | 'projection'
 export type SupplyYear = { /** As it is written, `2026/27`: never a date, and never on an axis of dates. */ label: string; state: YearState }
-export type WorldYear = SupplyYear & { output: number | null; use: number | null; stocksChange: number | null; stocksOfUse: number | null }
+export type WorldYear = SupplyYear & { output: number | null; use: number | null; stocksChange: number | null; stocksOfUse: number | null; /** Why there is no part of use: stocks said to be under zero have none. */ noStocks: 'Under zero' | 'Not known' }
 /** The median of the years before the newest, and of how many. */
 export type Usual = { stocksOfUse: number; years: number }
 export type Area = { key: string; name: string; /** As a sentence has it: "the US". */ said: string; href?: string; place: { longitude: number; latitude: number } | null }
@@ -61,12 +61,12 @@ export function eachIs({ unit: { one, kilograms } }: Supply): string | null {
 /* ---------- Stocks at year end ---------- */
 
 export const withoutName = ({ without }: Supply) => (without ? `World without ${without.area.said}` : null)
-export function stocksOf(supply: Supply): { stats: { key: string; label: string; value: number | null; usual: Usual | null }[]; columns: ColumnItem[]; note: string } {
+export function stocksOf(supply: Supply): { stats: { key: string; label: string; value: number | null; missing: string; usual: Usual | null }[]; columns: ColumnItem[]; note: string } {
   const { world, usual, without } = supply, now = newest(supply), other = withoutName(supply), years = usual?.years ?? without?.usual?.years
   return {
-    stats: [{ key: 'world', label: 'World', value: now.stocksOfUse, usual }, ...(without ? [{ key: 'without', label: other!, value: without.stocksOfUse[now.label] ?? null, usual: without.usual }] : [])],
+    stats: [{ key: 'world', label: 'World', value: now.stocksOfUse, missing: now.noStocks, usual }, ...(without ? [{ key: 'without', label: other!, value: without.stocksOfUse[now.label] ?? null, missing: 'Not known', usual: without.usual }] : [])],
     columns: world.map((year) => ({
-      key: year.label, label: year.label, values: [year.stocksOfUse], ...(year.stocksOfUse === null ? { missing: 'Not known' } : {}),
+      key: year.label, label: year.label, values: [year.stocksOfUse], ...(year.stocksOfUse === null ? { missing: year.noStocks } : {}),
       ...(year.state === 'past' ? {} : { open: year.state }), ...(without ? { line: without.stocksOfUse[year.label] ?? null } : {}),
     })),
     note: [

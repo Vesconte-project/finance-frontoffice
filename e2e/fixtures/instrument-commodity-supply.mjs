@@ -11,6 +11,7 @@ import { instrumentCommoditiesFixture } from './instrument-commodities.mjs'
  * - `commodity:qa-tubers`  a small crop in calendar years; nobody holds a third of the stocks, an area without a place on the map, and fewer countries than a list has rows
  * - `commodity:qa-husks`   the world alone, and a year without stocks
  * - `commodity:qa-chaff`   a source that adds up to more than the world: its output and its net exports have no share and no rest
+ * - `commodity:qa-canes`   stocks under zero: of the world in one year, and of Brazil in the newest, which then have no share and no part of use
  * - `commodity:qa-weeds` no such lines, `qa-seeds` not read yet, `qa-roots` a backend that does not know the question, `qa-stalks` one that fails, `qa-stems` an answer of another shape
  * - `-late` after a name    the same answer, long after the page; `-later` with its currencies later still, as many as fill the room kept for them
  */
@@ -29,26 +30,27 @@ const BERRIES = { BR: [66, 22, 41, 0, 3], VN: [30, 4, 26, 0, 1], CO: [13, 2, 11,
 const FIBRE = { IN: [11, 25, 1, 3, 9], CN: [10.9, 38, 0, 9, 8], BR: [10.6, 3, 12, 0, 4], US: [10.4, 2, 12, 0, 27], PK: [6, 11, 0, 5, 2], AU: [5, 0, 5.2, 0, 3], TR: [4, 7, 1, 4, 2], UZ: [3, 3, 0, 0, 1], BD: [0.2, 8, 0, 8, 2], VN: [0, 7, 0, 7, 1] }
 const TUBERS = { NG: [6.2, 6.1, 0.004, 0, 0.3], GH: [2.1, 2.2, 0, 0.1, 0.2], XK: [1.4, 1.2, 0.2, 0, 0.1] }
 
-function supply({ name, areas, rest, unit, calendar = false, seed = 1, stocks = true, states = { estimate: 1, projection: 1 }, listed = Object.keys(areas ?? {}).length, above = [], years: long = 25 }) {
+function supply({ name, areas, rest, unit, calendar = false, seed = 1, stocks = true, under = null, states = { estimate: 1, projection: 1 }, listed = Object.keys(areas ?? {}).length, above = [], years: long = 25 }) {
   const id = `commodity:${name.toLowerCase().replace(' ', '-')}`, last = calendar ? 2025 : 2026, MEASURES = ['output', 'use', 'exports', 'imports', 'closingStocks', 'netExports']
   const total = Object.fromEntries(MEASURES.slice(0, 5).map((measure, at) => [measure, round(Object.values(areas).reduce((sum, row) => sum + row[at], 0) + rest[at])]))
   const wave = (back, by) => 1 - back * 0.019 + 0.035 * Math.sin(back * 1.9 + seed * by)
   const holder = Object.entries(areas).sort((a, b) => b[1][4] - a[1][4])[0], held = holder[1][4] / total.closingStocks
   const state = (back) => (back < states.projection ? 'projection' : back < states.projection + states.estimate ? 'estimate' : 'past')
   const label = (back) => (calendar ? `${last - back}` : `${last - back}/${`${last - back + 1}`.slice(2)}`), at = (back) => ({ period: `${last - back}-01-01`, label: label(back), state: state(back) })
-  const closing = (back) => round(back === 0 ? total.closingStocks : total.closingStocks * (1.16 + 0.16 * Math.sin(back * 0.7 + seed)) * wave(back, 3))
+  const closing = (back) => (back === under ? round(total.closingStocks * -0.1) : round(back === 0 ? total.closingStocks : total.closingStocks * (1.16 + 0.16 * Math.sin(back * 0.7 + seed)) * wave(back, 3)))
   const world = Array.from({ length: long }, (_, place) => {
     const back = long - 1 - place, none = !stocks && back === 1, output = round(back ? total.output * wave(back, 1) : total.output), use = round(back ? total.use * wave(back, 2) : total.use)
     const end = none ? null : closing(back), start = !stocks && back === 0 ? null : closing(back + 1)
-    return { ...at(back), output, use, exports: round(back ? total.exports * wave(back, 4) : total.exports), imports: round(back ? total.imports * wave(back, 4) : total.imports), openingStocks: start, closingStocks: end, loss: null, stocksChange: end === null || start === null ? null : round(end - start), stocksOfUse: end === null ? null : share(end, use) }
+    return { ...at(back), output, use, exports: round(back ? total.exports * wave(back, 4) : total.exports), imports: round(back ? total.imports * wave(back, 4) : total.imports), openingStocks: start, closingStocks: end, loss: null, stocksChange: end === null || start === null ? null : round(end - start), stocksOfUse: end === null || end < 0 ? null : share(end, use) }
   })
-  const usualOf = (list) => ({ stocksOfUse: round(middle(list.slice(-11, -1).flatMap(({ stocksOfUse }) => (stocksOfUse === null ? [] : [stocksOfUse]))), 1), years: 10 - (stocks ? 0 : 1) })
-  const others = world.map((year, place) => { const back = long - 1 - place, output = round(year.output - holder[1][0] * wave(back, 1)), use = round(year.use - holder[1][1] * wave(back, 2)), closingStocks = year.closingStocks === null ? null : round(year.closingStocks * (1 - held * (1 - back * 0.012))); return { ...at(back), output, use, closingStocks, stocksOfUse: closingStocks === null ? null : share(closingStocks, use) } })
+  const usualOf = (list) => ({ stocksOfUse: round(middle(list.slice(-11, -1).flatMap(({ stocksOfUse }) => (stocksOfUse === null ? [] : [stocksOfUse]))), 1), years: list.slice(-11, -1).filter(({ stocksOfUse }) => stocksOfUse !== null).length })
+  const others = world.map((year, place) => { const back = long - 1 - place, output = round(year.output - holder[1][0] * wave(back, 1)), use = round(year.use - holder[1][1] * wave(back, 2)), closingStocks = year.closingStocks === null ? null : round(year.closingStocks * (1 - held * (1 - back * 0.012))); return { ...at(back), output, use, closingStocks, stocksOfUse: closingStocks === null || closingStocks < 0 ? null : share(closingStocks, use) } })
   const figures = (row) => ({ ...Object.fromEntries(MEASURES.slice(0, 5).map((measure, place) => [measure, round(row[place])])), netExports: round(row[2] - row[3]) })
   const whole = { ...total, netExports: round(total.exports - total.imports) }, of = (measure, value) => (above.includes(measure) ? null : share(value, measure === 'netExports' ? total.exports : whole[measure]))
-  const parts = (row) => Object.fromEntries(Object.entries(figures(row)).map(([measure, value]) => [measure, { value, share: of(measure, value) }]))
+  const parts = (row) => Object.fromEntries(Object.entries(figures(row)).map(([measure, value]) => [measure, { value, share: measure === 'closingStocks' && value < 0 ? null : of(measure, value) }]))
   const members = Object.entries(areas).slice(0, listed).map(([area, row]) => ({ ...parts(row), area, country: country(area) })), size = (measure) => (member) => (measure === 'netExports' ? Math.abs(member[measure].value) : member[measure].value)
   const orders = MEASURES.map((measure) => {
+    // Stocks under zero come last, by their size.
     const ordered = members.filter((member) => member[measure].value).sort((a, b) => size(measure)(b) - size(measure)(a))
     let left = whole[measure]
     return { measure, areas: ordered.map(({ area }) => area), rest: ordered.map((member) => { left = round(left - member[measure].value); return above.includes(measure) ? { value: null, share: null } : { value: left, share: of(measure, left) } }) }
@@ -75,6 +77,7 @@ const ANSWERS = {
   'qa-tubers': () => supply({ name: 'Qa tubers', areas: TUBERS, rest: [0.6, 0.7, 0.01, 0.1, 0.6], unit: TONNES, calendar: true, seed: 4, years: 12 }),
   'qa-husks': () => ({ ...supply({ name: 'Qa husks', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES, stocks: false, seed: 5 }), countries: null, largestHolder: null, withoutLargest: null }),
   'qa-chaff': () => supply({ name: 'Qa chaff', areas: MAIZE, rest: [-20, 236, 3, 43, 24], unit: TONNES, seed: 6, above: ['output', 'netExports'] }),
+  'qa-canes': () => supply({ name: 'Qa canes', areas: { ...BERRIES, BR: [66, 22, 41, 0, -1.4] }, rest: [24, 68, 32, 65, 5.4], unit: TONNES, seed: 7, under: 4 }),
   'qa-weeds': () => none('Qa weeds', 'no_supply'),
   'qa-seeds': () => none('Qa seeds', 'not_collected'),
   'qa-stems': () => ({ ...supply({ name: 'Qa stems', areas: MAIZE, rest: [150, 236, 3, 43, 24], unit: TONNES }), world: 'none' }),

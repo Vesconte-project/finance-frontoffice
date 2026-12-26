@@ -21,11 +21,11 @@ const NO_COUNTRIES = 'No figures by country'
 type At = { name: string; supply: Supply }
 
 /** Figures over a chart, each with its name. */
-function Readings({ items }: { items: readonly { key: string; label: string; value: string | null; beside?: string }[] }) {
+function Readings({ items }: { items: readonly { key: string; label: string; value: string | null; missing?: string; beside?: string }[] }) {
   return (
     <dl className={styles.readings}>
-      {items.map(({ key, label, value, beside }) => (
-        <div key={key}><dt>{label}</dt><dd>{value === null ? <MissingValue variant="label" reason="Not known" /> : <strong>{value}</strong>}{beside ? <span>{beside}</span> : null}</dd></div>
+      {items.map(({ key, label, value, missing = 'Not known', beside }) => (
+        <div key={key}><dt>{label}</dt><dd>{value === null ? <MissingValue variant="label" reason={missing} /> : <strong>{value}</strong>}{beside ? <span>{beside}</span> : null}</dd></div>
       ))}
     </dl>
   )
@@ -37,7 +37,7 @@ export function StocksBlock({ name, supply }: At) {
   return (
     <InstrumentPanel title="Stocks at year end" meta={`Part of a year’s use, ${yearName(supply).toLowerCase()} ${yearWords(newest(supply))}`} note={note || undefined}>
       <div className={styles.stack}>
-        <Readings items={stats.map(({ key, label, value, usual }) => ({ key, label, value: value === null ? null : formatInstrumentValue(value, PERCENT), ...(usual ? { beside: `usual ${formatInstrumentValue(usual.stocksOfUse, PERCENT)}` } : {}) }))} />
+        <Readings items={stats.map(({ key, label, value, missing, usual }) => ({ key, label, missing, value: value === null ? null : formatInstrumentValue(value, PERCENT), ...(usual ? { beside: `usual ${formatInstrumentValue(usual.stocksOfUse, PERCENT)}` } : {}) }))} />
         {columns.some(({ values, line }) => values[0] !== null || typeof line === 'number')
           ? <Columns ariaLabel={`${name}, stocks as a part of a year’s use`} itemName={yearName(supply)} unit={PERCENT} series={['World']} items={columns} {...(other ? { lineLabel: other } : {})} {...(supply.usual ? { reference: { value: supply.usual.stocksOfUse, label: 'World, usual' } } : {})} history written="never" height="15rem" />
           : null}
@@ -118,7 +118,7 @@ function Credit({ supply: { credit: { words, links, changedOn } }, ours, of }: {
   return (
     <p className={credit.source}>
       <span>{of ? `${of} · ` : null}{words}</span>
-      <span>{ours}: our calculation.{changedOn ? ` Figures as read on ${formatInstrumentDate(changedOn)}.` : ''}</span>
+      <span>{ours}: our calculation.{changedOn ? ` Last change in these figures read on ${formatInstrumentDate(changedOn)}.` : ''}</span>
       {links.length ? <span>{links.map(({ label, href }, at) => <Fragment key={href}>{at ? ' · ' : null}<a href={href} target="_blank" rel="noreferrer">{label}</a></Fragment>)}</span> : null}
     </p>
   )
