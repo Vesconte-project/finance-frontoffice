@@ -483,7 +483,9 @@ test('a quarter stands beside its last month, whose rate it has, and is still na
   assert.equal(twoPlaces(RESERVE, CALM, null).afterInflation!.gap!.value, -afterInflation!.gap!.value)
   const both = twoPlaces(CALM, placeOf('EUR', 'qa-calm'), null).afterInflation!
   assert.deepEqual([both.gap!.value, both.gap!.on!.other.date], [0, '2026-Q3'])
-  assert.match(both.note!, /end of each quarter, .*before\.$/)
+  const notes = [twoPlaces(UNION, RESERVE, null).afterInflation!, afterInflation!, both].map(({ note }) => note!)
+  assert.deepEqual(notes.map((note) => /end of each (month or quarter|month|quarter),/.exec(note)?.[1]), ['month', 'month or quarter', 'quarter'])
+  for (const sentence of notes.flatMap((note) => note.split(/(?<=\.) /))) assert.ok(sentence.split(' ').length <= 20, sentence)
   // Without that month the quarter has nothing beside it, and the one before stands.
   const holed = placeOf('USD', 'qa-reserve', (answer) => { const left = answer.measures.find(({ key }: Json) => key === 'less_inflation'); left.points = left.points.filter(({ date }: Json) => date !== '2026-09-01') })
   assert.deepEqual(Object.values(twoPlaces(CALM, holed, null).afterInflation!.gap!.on!).map(({ date }) => date), ['2026-Q2', '2026-06'])

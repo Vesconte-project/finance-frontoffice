@@ -358,7 +358,9 @@ test('the ranking marks the one country whose bonds they are, and none where nob
   const answered = (path: string, query: URLSearchParams) => { const found = instrumentRatesFixture(decodeURIComponent(path), query); return found ? Response.json(found.body, { status: found.status }) : null }
   const own = async (id: string, more: (path: string) => Response | null = () => null) => { backend((path, query) => more(path) ?? answered(path, query)); const came = await yieldsByCountry(id); return came.state === 'ready' ? came.data!.own : came.state }
   assert.equal(await own('yields:qa-land'), 'qa-north')
-  assert.ok(asked.some((path) => /figures=ten_year_yield&every=month&from=\d{4}-\d{2}-01$/.test(path)))
+  // Far enough back for a country whose figure comes months after the others', and no further: the answer has a limit.
+  const now = new Date(), from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1)).toISOString().slice(0, 10)
+  assert.deepEqual(asked.filter((path) => path.includes('every=month')), [`/v1/instruments/values?kind=country&figures=ten_year_yield&every=month&from=${from}`])
   assert.equal(await own('yields:qa-coast'), null, 'two share the curve')
   assert.equal(await own('yields:qa-land', (path) => (path.endsWith('/links') ? new Response('{}', { status: 500 }) : null)), null)
 })

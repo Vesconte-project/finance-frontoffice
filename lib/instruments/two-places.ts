@@ -73,7 +73,7 @@ function yieldsOf(places: readonly Place[], curve: YieldStudy | null): PairView 
 
 function afterNote(lines: readonly Line[]): string {
   const quarters = lines.filter(({ points }) => last(points).at).length
-  return `The rate at the end of each ${quarters === 0 ? 'month' : quarters === lines.length ? 'quarter' : 'month or quarter'}, less the rise in consumer prices over the 12 months before.${quarters % lines.length ? ' A quarter is compared with its last month.' : ''}`
+  return `The rate at the end of each ${quarters === 0 ? 'month' : quarters === lines.length ? 'quarter' : 'month or quarter'}, less the 12-month rise in consumer prices.${quarters % lines.length ? ' A quarter is compared with its last month.' : ''}`
 }
 
 /** `curve` is the page of the bonds whose gap to the other place's is worked out. */

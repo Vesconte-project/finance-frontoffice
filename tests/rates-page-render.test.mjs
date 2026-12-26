@@ -160,7 +160,7 @@ test('the bonds of a country have what every government pays, the highest first,
   // One with an older month says it, has no bar, and is last.
   assert.match(textOf(`<li${rows.at(-1)}`), /Qa Place 7 Aug 2026 3\.77%/)
   assert.ok(!rows.at(-1).includes('RankedBars.bar') && rows.slice(0, -1).every((row) => row.includes('RankedBars.bar') && !textOf(`<li${row}`).includes('2026')))
-  assert.match(text, /Average of the month, with interest counted once a year in every country\. The page’s other yields count it twice a year, as markets do, and are a few hundredths lower\./)
+  assert.match(text, /Average of the month, with interest counted once a year in every country\. The page’s other yields count it twice a year, which gives a slightly lower figure for the same bond\./)
   assert.match(html, /data-place="column"/)
   assert.match(text, /Yields by country · Source: Qa Bank of Records/)
   // Bonds that several countries share are those of none, and a page that counts otherwise does not say that it counts twice.

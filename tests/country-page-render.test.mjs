@@ -29,7 +29,7 @@ const STANDINS = {
   'server-only': {},
   '@/lib/instruments/events-source': { instrumentEvents: answer('events'), inHand: async (came) => (came.late ? null : came.settled) },
   '@/lib/instruments/dependence-source': { companiesOf: answer('foreign') },
-  '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), comparedFigures: async () => answers.figures, countryMarket: answer('market'), countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
+  '@/lib/instruments/country-source': { findCountry: async () => found, countryStudy: answer('study'), countryLatest: answer('latest'), countrySectors: answer('sectors'), countryLinks: answer('links'), countriesTable: answer('table'), countriesPair: answer('pair'), comparedFigures: answer('figures'), countryMarket: answer('market'), countryRelated: answer('related'), countriesMarket: answer('world'), hasCountries: async () => answers.has },
   '@/lib/instruments/ask': { inTime: (promise) => promise },
   '@/lib/instruments/market-source': { coinMoney: () => settled(['USD', 'EUR', 'KRW']) },
   '@/lib/instruments/listed-page': { listedPage: async (kind, slug) => (slug === 'qa-land' ? { name: 'Qa Land', code: 'QL', line: 'Country' } : null) },
@@ -90,7 +90,7 @@ const WORLD = 'values?kind=country&figures=change_1d,change_1w,change_1m,change_
 const keysOf = (set) => FIGURE_KEYS.filter((key) => FIGURES[key].set === set).join(',')
 async function all(at = '', more = {}, write = renderToStaticMarkup) {
   Object.assign(answers, {
-    has: true, figures: FIGURE_KEYS, table: (set) => ready(read.readCountriesTable(sent(`values?kind=country&figures=${keysOf(set)}&every=year&from=2000-01-01`), set)),
+    has: true, figures: settled(FIGURE_KEYS), table: (set) => ready(read.readCountriesTable(sent(`values?kind=country&figures=${keysOf(set)}&every=year&from=2000-01-01`), set)),
     world: (money) => ready(markets.readCountriesMarket(sent(`${WORLD}&currency=${money}`), money, instrumentCountriesRows())),
     pair: (x, y) => ready(read.readCountriesPair(sent(`values?kind=country&figures=${x},${y}&every=year&from=2015-01-01`), x, y)), ...more,
   })
@@ -122,7 +122,7 @@ test('the figure of the address is the chapter, marked in the list, and another 
 
 test('the ten-year yield of a country says how it is counted, and why the page of its bonds is lower', async () => {
   const text = textOf((await country('qa-north', 'figure=ten_year_yield')).html)
-  assert.match(text, /^ ?10-year yield 3\.78% Nov 2026.*Counted once a year, our average of the month The page of its bonds counts interest twice a year, as markets do: a few hundredths lower\./)
+  assert.match(text, /^ ?10-year yield 3\.78% Nov 2026.*Counted once a year, our average of the month The page of its bonds counts interest twice a year, which gives a slightly lower figure for the same bond\./)
   assert.match(text, /10-year yield 3\.78% Nov 2026 · Counted once a year, our average of the month/)
   assert.ok(!textOf((await country('hungary', 'figure=ten_year_yield')).html).includes('The page of its bonds'))
 })
@@ -169,9 +169,20 @@ test('the other tabs of a country wait whole', async () => {
 })
 
 test('two countries are compared on the ten-year yield once the backend has it, or where the address asks for it', async () => {
-  const offered = async (at, figures) => (await all(at, { figures })).includes('10-year yield')
+  const offered = async (at, figures) => (await all(at, { figures: settled(figures) })).includes('10-year yield')
   const older = FIGURE_KEYS.filter((key) => key !== 'ten_year_yield')
   assert.deepEqual([await offered('', FIGURE_KEYS), await offered('', older), await offered('x=ten_year_yield', older)], [true, false, true])
+})
+
+test('until it is known which figures can be compared, the two lists keep their place and cannot be opened, and nothing else waits', async () => {
+  const lists = (html) => [...chapter(html, 'two-measures').matchAll(/<select([^>]*)>(.*?)<\/select>/g)].map(([, given, options]) => ({ closed: / disabled=""/.test(given), options: textOf(options).trim(), chosen: /selected=""[^>]*>([^<]*)/.exec(options)[1] }))
+  const came = await all('y=growth'), late = await all('y=growth', { figures: new Promise(() => {}) }), [open, closed] = [came, late].map(lists)
+  assert.equal(open.length, 2)
+  assert.deepEqual(open.map((one) => one.closed), [false, false])
+  assert.deepEqual(closed, open.map((one) => ({ ...one, closed: true })))
+  // But for the lists the two pages are the same.
+  const rest = (html) => textOf(html.replace(/<select.*?<\/select>/g, ''))
+  assert.equal(rest(late), rest(came))
 })
 
 test('all countries: the map, two measures and the table are real', async () => {

@@ -9,7 +9,7 @@ import SourceLines from '@/components/instruments/SourceLines'
 import { BeingBuiltBadge } from '@/components/ui/BeingBuilt'
 import { COUNTRIES_BEING_BUILT } from '@/lib/instruments/being-built'
 import { inTime } from '@/lib/instruments/ask'
-import { countriesAsked, countriesHref, COUNTRIES_MONEY, FIGURE_KEYS, type CountriesAsked, type FigureKey } from '@/lib/instruments/countries'
+import { countriesAsked, countriesHref, COUNTRIES_MONEY, type CountriesAsked } from '@/lib/instruments/countries'
 import { coinMoney } from '@/lib/instruments/market-source'
 import { comparedFigures, countriesMarket, countriesPair, countriesTable, hasCountries } from '@/lib/instruments/country-source'
 
@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CountriesPage({ searchParams }: Props) {
   const asked = countriesAsked(await searchParams), real = await hasCountries()
   // Whether there are markets at all is known before anything is drawn: their map and the place that waits for it are not of one height.
-  const [codes, came, figures] = real ? await Promise.all([coinMoney(), inTime(countriesMarket(asked.money)), comparedFigures()]) : [null, null, FIGURE_KEYS], without = came?.state === 'ready' && !came.data
+  const [codes, came] = real ? await Promise.all([coinMoney(), inTime(countriesMarket(asked.money))]) : [null, null], without = came?.state === 'ready' && !came.data
   const money = <ViewControls views={[{ param: 'currency', own: COUNTRIES_MONEY, ...(codes ? { codes } : {}) }]} />
   return (
     <div className={layout.content}>
@@ -35,7 +35,7 @@ export default async function CountriesPage({ searchParams }: Props) {
         <div className={styles.title}><h1>Countries</h1>{real ? null : <BeingBuiltBadge />}</div>
         {real && !without ? <Suspense fallback={money}><WithMarkets asked={asked}>{money}</WithMarkets></Suspense> : null}
       </header>
-      {real ? <WithFigures asked={asked} without={without} figures={figures} /> : <BeingBuiltTab tab={COUNTRIES_BEING_BUILT} name="Countries" />}
+      {real ? <WithFigures asked={asked} without={without} /> : <BeingBuiltTab tab={COUNTRIES_BEING_BUILT} name="Countries" />}
     </div>
   )
 }
@@ -47,7 +47,7 @@ async function WithMarkets({ asked, children }: { asked: CountriesAsked; childre
 }
 
 /** `without`: the backend has no markets, and the place of their map says what it will show. */
-function WithFigures({ asked, without, figures }: { asked: CountriesAsked; without: boolean; figures: readonly FigureKey[] }) {
+function WithFigures({ asked, without }: { asked: CountriesAsked; without: boolean }) {
   const { set, x, y, money } = asked, page = countriesHref(asked), market = countriesMarket(money), table = set === 'Market' ? market : countriesTable(set), pair = countriesPair(x, y)
   return (
     <BeingBuiltTab
@@ -56,7 +56,7 @@ function WithFigures({ asked, without, figures }: { asked: CountriesAsked; witho
       real={{
         // The one card over the chapters.
         ...(without ? {} : { lead: { blocks: { 'Countries by market': (waiting: React.ReactNode) => <MapBlock market={market} asked={asked} page={page} waiting={waiting} /> } } }),
-        'two-measures': { actions: <PairChoices asked={asked} figures={figures} />, blocks: { 'Measure comparison': (waiting) => <PairBlock pair={pair} page={page} first={market} waiting={waiting} /> } },
+        'two-measures': { actions: <PairChoices asked={asked} figures={comparedFigures()} />, blocks: { 'Measure comparison': (waiting) => <PairBlock pair={pair} page={page} first={market} waiting={waiting} /> } },
         table: { blocks: { 'All countries': (waiting) => <TableBlock table={table} asked={asked} page={page} first={market} waiting={waiting} /> } },
       }}
       foot={<SourceLines answers={[market, pair, ...(set === 'Market' ? [] : [table])]} />}

@@ -41,7 +41,7 @@ export function YieldChanges({ pay, selected }: { pay: Pay; selected: string }) 
 /** What each government pays for ten years in one month, the highest first. The country of the page is marked, and one with an older month stands after the others with its own. */
 export function YieldRanking({ date, rows, own, unit, twice }: Omit<YieldsByCountry, 'sources'> & { /** The page's own yields count interest twice a year. */ twice: boolean }) {
   return (
-    <InstrumentPanel title="10-year, by country" meta={formatInstrumentDate(date)} note={`Average of the month, with interest counted once a year in every country.${twice ? ' The page’s other yields count it twice a year, as markets do, and are a few hundredths lower.' : ''}`}>
+    <InstrumentPanel title="10-year, by country" meta={formatInstrumentDate(date)} note={`Average of the month, with interest counted once a year in every country.${twice ? ' The page’s other yields count it twice a year, which gives a slightly lower figure for the same bond.' : ''}`}>
       <RankedBars ariaLabel="10-year yield by country" unit={unit} rows={rows} selected={own ?? undefined} flows bothEnds opens={7} />
     </InstrumentPanel>
   )

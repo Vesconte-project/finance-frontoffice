@@ -32,7 +32,7 @@ function countsOf(figure: FigureKey, raw: Raw, where: string): string {
 }
 /** A yield we averaged is a page's own daily one, which can count interest twice a year. The backend counts the average once a year, as all the others, and its title is still the daily one's. */
 const countedTwice = (raw: Raw) => raw.basis === 'our_mean' && typeof raw.title === 'string' && raw.title.includes(TWICE_A_YEAR)
-const BONDS_PAGE = 'The page of its bonds counts interest twice a year, as markets do: a few hundredths lower.'
+const BONDS_PAGE = 'The page of its bonds counts interest twice a year, which gives a slightly lower figure for the same bond.'
 const NAMES = Object.fromEntries(FIGURE_KEYS.map((key) => [key, FIGURES[key].label]))
 function unitIn(figure: FigureKey, value: unknown, where: string): InstrumentUnit {
   const raw = object(value, where)
@@ -49,7 +49,6 @@ function changeOf(value: unknown, where: string, period: (from: string, to: stri
   return { value: size, unit, tone: 'neutral', period: period(day(raw.from, `${where}.from`), day(raw.to, `${where}.to`)), ...(unit === 'points' ? { decimals: 1 } : {}) }
 }
 /** A rate has the decimals its bank sets it with. */
-/** And one of a yield has the two that yields are written with. */
 const asRate = (change: InstrumentChange): InstrumentChange => ({ ...change, decimals: decimalsOf(change.value) })
 /** Past this many times its first value, a line on an even scale is flat for most of its years. */
 const MANY_TIMES = 10
@@ -72,6 +71,7 @@ export function readCountryStudy(payload: unknown, id: string): CountryStudy | n
   if (words(said.says, 'value.says') !== asked) refuse('value.says')
   if (rate !== (every === 'day')) refuse('every')
   const written = (date: string, where: string) => formatInstrumentDate(periodOf(date, every, where)), key = words(one.key, 'series[0].key')
+  // A change of a yield has the two decimals that yields are written with.
   const ofRate = (change: InstrumentChange) => (rate ? asRate(change) : asked === 'ten_year_yield' ? { ...change, decimals: 2 } : change)
   const list = inPeriods(points(one.points, 'series[0].points'), every, 'series[0].points')
   const ranges = each((item, where): SeriesRange => {
