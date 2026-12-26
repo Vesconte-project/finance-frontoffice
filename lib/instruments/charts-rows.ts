@@ -68,6 +68,8 @@ export type ColumnItem = {
 export type HistogramBin = {
   from: number
   to: number
+  /** The last one, which has all the rest: `to` is only where its bar ends. */
+  open?: true
   count: number
   /** How many of them stand past the chart's marker, on the coloured side: only for the bar the marker cuts. */
   past?: number

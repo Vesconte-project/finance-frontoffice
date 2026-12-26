@@ -5,8 +5,9 @@ import { listedOfKind } from './listed-funds'
 import { countryOf, tiesOf } from './ties-source'
 import { answered, ask, askAt, foundBy, inTime, notFound, reading, refused, unsupportedMoney, type Found } from './ask'
 import { COUNTRIES_MONEY, FIGURE_KEYS, FIGURES, figuresOf, SECTORS, type CountriesMarket, type CountriesPair, type CountryMarket, type CountriesTable, type CountryLatest, type CountrySectors, type CountryStudy, type FigureKey, type RealSet, type YieldsByCountry } from './countries'
+import type { CompaniesAbove } from './above-bonds'
 import { askWords, type CompanyAsk, type CompanyPage, type CountryCompanies, overviewOf, type MapRow } from './country-companies'
-import { readCompanyPage, readCountryCompanies } from './country-companies-reader'
+import { readCompaniesAbove, readCompanyPage, readCountryCompanies } from './country-companies-reader'
 import { NOBODY_AROUND, readCountriesMarket, readCountryMarket, readCountryRelated, UNPRICED } from './country-market-reader'
 import { readCountriesPair, readCountriesTable, readCountryLatest, readCountrySectors, readCountryStudy, readYieldsByCountry } from './country-reader'
 import { INSTRUMENT_KINDS } from './kinds'
@@ -104,6 +105,11 @@ export async function companiesInBrief(...asked: Parameters<typeof countryCompan
   const came = await countryCompanies(...asked)
   return came.state === 'ready' && came.data ? { ...came, data: overviewOf(came.data) } : came
 }
+/** The companies beside one maturity of a government's bonds: one request for the blocks of both. Null as above. */
+export const companiesAbove = cache(async (id: string, on: string | null, line: string): Promise<Answer<CompaniesAbove | null>> => (on ? { state: 'unkept', day: on } : answered(KIND, async () => {
+  const sent = await ask(id, `market-companies?over=${line}&sort=dividendYield`, 'backend.yields.companies').catch(unlessUnknown)
+  return sent === null ? null : readCompaniesAbove(sent, id, line)
+})))
 /** One page of their list, for the site's own route. Errors go out as they came. */
 export const companyPage = async (id: string, asked: CompanyAsk): Promise<CompanyPage> => readCompanyPage(await ask(id, `market-companies?${askWords(asked)}`, 'backend.country.companies'), id, asked)
 

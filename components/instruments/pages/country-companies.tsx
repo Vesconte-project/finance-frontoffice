@@ -31,18 +31,18 @@ import styles from './CountryCompanies.module.css'
  * The companies of a country, one block for each place of `being-built.ts`, all from one answer. A country without
  * a known company keeps the place that waits; one with too few for a figure says so, and its list stays.
  */
-type Companies<Row> = Answer<CountryCompanies<Row> | null>
-type At<Row = CompanyRow> = {
+type Companies<Came> = Answer<Came | null>
+type At<Came = CountryCompanies> = {
   name: string
   /** The address the reader is at. */
   page: string
   /** The tab's first answer, which says for all of them that a limit is reached. */
   first?: Promise<Answer<unknown>>
-  companies: Promise<Companies<Row>>
+  companies: Promise<Companies<Came>>
   /** The same, when it was here as the page was laid out: the block then takes the height it has. */
-  here: Companies<Row> | null
+  here: Companies<Came> | null
 }
-type Place<Row = CompanyRow> = At<Row> & { /** The place that waits. */ waiting: ReactNode }
+type Place<Came = CountryCompanies> = At<Came> & { /** The place that waits. */ waiting: ReactNode }
 
 const moneyIn = (currency: string) => ({ kind: 'money-compact', currency }) as const, PERCENT = { kind: 'percent' } as const, PART = { kind: 'percent', part: true } as const
 /** A multiple as the lists of companies write it, also one that is very large because the profits nearly cancel the losses. */
@@ -54,7 +54,7 @@ const TooFew = ({ of, came }: { of: string; came: CountryCompanies<MapRow> }) =>
  * One block of them. `room` names the height it is given while its answer is on its way (the stylesheet has them), and
  * keeps whatever that turns out to be: an answer that comes late then moves nothing.
  */
-function Block<Row>({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place<Row> & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list'; around?: (inside: ReactNode) => ReactNode; children: (came: CountryCompanies<Row>) => ReactNode }) {
+export function Block<Came>({ title, room, companies, here, waiting, around = (inside) => inside, children, ...at }: Place<Came> & { title: string; room: 'map' | 'readings' | 'card' | 'tiles' | 'largest' | 'list'; around?: (inside: ReactNode) => ReactNode; children: (came: Came) => ReactNode }) {
   const inRoom = (inside: ReactNode) => <div className={cn(styles.room, styles[`${room}Room`])} data-kept={!here || undefined}>{inside}</div>
   return (
     <Answered answer={here ?? companies} ticker={at.name} {...at} name={title} limit="instrument" minHeight="var(--notice)" around={(inside) => inRoom(around(inside))}>
@@ -64,7 +64,7 @@ function Block<Row>({ title, room, companies, here, waiting, around = (inside) =
 }
 
 /** The market as a land, with each industry's part beside it. */
-export function MarketMapChapter(at: Place<MapRow>) {
+export function MarketMapChapter(at: Place<CountryCompanies<MapRow>>) {
   const label = 'Market map', chapter = (inside: ReactNode) => <ResearchChapter id="market-map" label={label}>{inside}</ResearchChapter>
   return (
     <Block {...at} title={label} room="map" around={chapter}>
@@ -85,7 +85,7 @@ const OF_ECONOMY: readonly FigureKey[] = ['inflation', 'policy_rate']
  * The readings of the market that are not its chart's. With `card`, the place of their card, they are the whole card; without
  * it they stand under those of the chart.
  */
-export function CompanyReadings({ latest, says, card, ...at }: At<MapRow> & { latest: Promise<Answer<CountryLatest>>; /** What the place says until there are some. */ says: string; card?: ReactNode }) {
+export function CompanyReadings({ latest, says, card, ...at }: At<CountryCompanies<MapRow>> & { latest: Promise<Answer<CountryLatest>>; /** What the place says until there are some. */ says: string; card?: ReactNode }) {
   const title = 'Key readings', whole = card !== undefined
   return (
     <Block {...at} title={title} room={whole ? 'card' : 'readings'} waiting={whole ? card : <BeingBuilt>{says}</BeingBuilt>} around={(inside) => (whole ? <ChapterCard title={title}>{inside}</ChapterCard> : inside)}>
@@ -150,17 +150,22 @@ const figure = (row: CompanyRow, key: Exclude<ListSort, 'name'>, label: string, 
 const LEAVING = ['change', 'nextResults'] as const
 /** Whether any row has it. */
 const isIn = ({ rows }: CompanyPage, key: (typeof LEAVING)[number]) => rows.some((row) => row[key] !== null)
-/** `most` is the largest value of the rows in that order. Those listed in a country can be based in another, and say in which. */
-const columnsOf = (set: ListSet, most: number, currency: string, has: { change: boolean; nextResults: boolean }): readonly SortColumn<CompanyRow>[] => [
+/** Its bar, on the largest of the rows, while the list is in that order. */
+const barOf = (key: 'value' | 'dividendYield', rows: readonly CompanyRow[]) => {
+  const most = rows[0]?.[key] || 1
+  return function Bar({ [key]: value }: CompanyRow) { return value === null ? null : <span data-bar="" aria-hidden="true"><i style={{ width: `${(value / most) * 100}%` }} /></span> }
+}
+/** Those listed in a country can be based in another, and say in which. */
+const columnsOf = (set: ListSet, rows: readonly CompanyRow[], currency: string, has: { change: boolean; nextResults: boolean }): readonly SortColumn<CompanyRow>[] => [
   { key: 'name', label: 'Company', value: (row) => row.name, cell: (row) => (row.href ? <Link prefetch={false} href={row.href} data-analytics-id="country_company">{row.name}</Link> : row.name) },
   { key: 'sector', label: 'Sector', cell: (row) => row.sector ?? <MissingValue variant="label" reason={NO_SECTOR} /> },
   ...(set === 'listed' ? [{ key: 'based', label: 'Country', cell: (row: CompanyRow) => row.based ?? <MissingValue variant="label" reason="Not known" /> }] : []),
   {
     key: 'value', label: 'Market value', numeric: true, value: (row) => row.value, cell: (row) => figure(row, 'value', 'Market value', (value) => formatInstrumentValue(value, moneyIn(currency))),
-    drawing: ({ value }) => (value === null ? null : <span data-bar="" aria-hidden="true"><i style={{ width: `${(value / most) * 100}%` }} /></span>),
+    drawing: barOf('value', rows),
   },
   ...(has.change ? [{ key: 'change', label: '1-year return', numeric: true, value: (row: CompanyRow) => row.change, cell: (row: CompanyRow) => { const written = row.change === null ? null : formatSignedInstrumentValue(row.change, PERCENT); return written === null ? <MissingValue subject={`${row.name}, 1-year return`} reason={ROW_REASON[row.without.change ?? 'unavailable']} /> : <span className={styles.change} data-tone={changeTone(written, 'price')}>{written}</span> } }] : []),
-  { key: 'dividendYield', label: FIGURE_WORDS.dividendYield.name, numeric: true, value: (row) => row.dividendYield, cell: (row) => figure(row, 'dividendYield', FIGURE_WORDS.dividendYield.name, (value) => (value === 0 ? 'None paid' : formatInstrumentValue(value, PART))) },
+  { key: 'dividendYield', label: FIGURE_WORDS.dividendYield.name, numeric: true, value: (row) => row.dividendYield, cell: (row) => figure(row, 'dividendYield', FIGURE_WORDS.dividendYield.name, (value) => (value === 0 ? 'None paid' : formatInstrumentValue(value, PART))), drawing: barOf('dividendYield', rows) },
   { key: 'priceToEarnings', label: FIGURE_WORDS.priceToEarnings.name, numeric: true, value: (row) => row.priceToEarnings, cell: (row) => figure(row, 'priceToEarnings', FIGURE_WORDS.priceToEarnings.name, times) },
   ...(has.nextResults ? [{ key: 'nextResults', label: 'Results expected', cell: (row: CompanyRow) => (row.nextResults ? <time dateTime={row.nextResults}>{formatInstrumentDate(row.nextResults)}</time> : <MissingValue subject={`${row.name}, Results expected`} reason={row.without.nextResults ? ROW_REASON[row.without.nextResults] : 'No day in the calendar'} />) }] : []),
 ]
@@ -170,9 +175,10 @@ const sectorKey = (sector: string | null) => (sector === null ? EVERY : sector |
 /**
  * Every company, a hundred at a time, in an order and of a sector that the backend works out over all of them. While
  * other rows are read the ones here stay; when they do not come the choices go back to what is drawn.
+ * `beside`: what is said of a list that is not of a whole country, and has no choice of which set it is of.
  */
-function CompanyList({ id, name, page, first }: { id: string; name: string; page: string; first: CompanyPage }) {
-  const start: CompanyAsk = { ...FIRST_PAGE, currency: first.currency === 'USD' ? null : first.currency }
+export function CompanyList({ id, name, page, first, opens = FIRST_PAGE, beside }: { id: string; name: string; page: string; first: CompanyPage; /** What `first` was asked for. */ opens?: CompanyAsk; beside?: { title: string; /** What the table is of. */ label: string; /** Without a row. */ none: string; note: (list: CompanyPage) => string } }) {
+  const start: CompanyAsk = { ...opens, currency: first.currency === 'USD' ? null : first.currency }
   const [drawn, setDrawn] = useState<DrawnList & { again?: boolean }>({ ask: start, list: first })
   const [asked, setAsked] = useState<CompanyAsk>(start), [state, setState] = useState<RowsState>('idle')
   /** The first page of each choice, and the last one asked for: an answer to an earlier one is not drawn. */
@@ -202,10 +208,10 @@ function CompanyList({ id, name, page, first }: { id: string; name: string; page
   const left = list.count - (ask.page + 1) * PAGE, turning = busy && asked.page > 0
   const failed = state === 'failed' ? <StatePrompt compact id="company.failed" params={{ ticker: asked.page ? 'The next rows' : 'That list' }} actions={(copy) => <Button size="sm" onClick={() => read(asked)} data-analytics-id="country_companies_retry">{copy.primary}</Button>} /> : null
   return (
-    <InstrumentPanel meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={[listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key]))].filter(Boolean).join(' ') || undefined} actions={(
+    <InstrumentPanel title={beside?.title} meta={`${many(list.count)} ${list.count === 1 ? 'company' : 'companies'}, in ${moneyWords(list.currency)}`} note={[beside ? beside.note(list) : listWords(list, ask.set), leftWords(list, LEAVING.filter((key) => !has[key]))].filter(Boolean).join(' ') || undefined} actions={(
       <ChoiceRow>
         <ChoiceControl listed label="Sector" value={sectorKey(shown.sector)} options={[{ key: EVERY, label: 'All' }, ...list.sectors.map((sector) => ({ key: sectorKey(sector ?? ''), label: sector ?? NO_SECTOR }))]} onChange={(key) => choose({ sector: sectorOf(key) })} analyticsId="country_companies_sector" />
-        <ChoiceControl label="Companies" value={shown.set} options={[{ key: 'based', label: 'Based in the country' }, { key: 'listed', label: 'Listed in the country' }]} onChange={(set) => choose({ set, sector: null })} analyticsId="country_companies_set" />
+        {beside ? null : <ChoiceControl label="Companies" value={shown.set} options={[{ key: 'based', label: 'Based in the country' }, { key: 'listed', label: 'Listed in the country' }]} onChange={(set) => choose({ set, sector: null })} analyticsId="country_companies_set" />}
       </ChoiceRow>
     )}>
       <div className={styles.list} aria-busy={busy || undefined} data-company-list="">
@@ -213,7 +219,7 @@ function CompanyList({ id, name, page, first }: { id: string; name: string; page
         {again ? <p className={styles.none} role="status">{`The list changed while you read it. ${ask.page ? 'These are its next companies.' : 'It starts again here.'}`}</p> : null}
         {list.rows.length ? (
           <SortTable
-            ariaLabel={`Companies ${ask.set} in ${name}`} columns={columnsOf(ask.set, list.rows[0].value ?? 1, list.currency, has)} rows={list.rows} rowKey={(row) => row.key} oneWay
+            ariaLabel={beside?.label ?? `Companies ${ask.set} in ${name}`} columns={columnsOf(ask.set, list.rows, list.currency, has)} rows={list.rows} rowKey={(row) => row.key} oneWay
             order={{ key: shown.sort, down: shown.sort !== 'name' }} onOrder={({ key }) => choose({ sort: key as ListSort })}
             more={left > 0 ? (
               <div className={styles.more} aria-live="polite">
@@ -221,7 +227,7 @@ function CompanyList({ id, name, page, first }: { id: string; name: string; page
               </div>
             ) : null}
           />
-        ) : <p className={styles.none}>No listed company is known here.</p>}
+        ) : <p className={styles.none}>{beside?.none ?? 'No listed company is known here.'}</p>}
         {typeof state === 'object' ? <MarketLimit {...state} page={page} of="instrument" compact /> : null}
       </div>
     </InstrumentPanel>

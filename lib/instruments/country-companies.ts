@@ -14,9 +14,9 @@ export type ListSet = (typeof LIST_SETS)[number]
 export const LIST_SORTS = ['value', 'name', 'dividendYield', 'priceToEarnings', 'change'] as const
 export type ListSort = (typeof LIST_SORTS)[number]
 /** What is asked of the list. A `sector` of null is all of them, and an empty one is the companies without a sector. */
-export type CompanyAsk = { set: ListSet; sector: string | null; sort: ListSort; page: number; /** The money of its amounts and changes; null is dollars. */ currency: string | null }
+export type CompanyAsk = { set: ListSet; sector: string | null; sort: ListSort; page: number; /** The money of its amounts and changes; null is dollars. */ currency: string | null; /** Only of a page of government bonds: the maturity that those of the list are above. */ over?: string }
 export const FIRST_PAGE: CompanyAsk = { set: 'based', sector: null, sort: 'value', page: 0, currency: null }
-export const askWords = ({ set, sector, sort, page, currency }: CompanyAsk) => `set=${set}&sort=${sort}&page=${page}${sector === null ? '' : `&sector=${encodeURIComponent(sector)}`}${currency === null ? '' : `&currency=${currency}`}`
+export const askWords = ({ set, sector, sort, page, currency, over }: CompanyAsk) => `set=${set}&sort=${sort}&page=${page}${sector === null ? '' : `&sector=${encodeURIComponent(sector)}`}${currency === null ? '' : `&currency=${currency}`}${over === undefined ? '' : `&over=${over}`}`
 
 /** Why a row has not a figure: as in the lists of companies, there is no exchange rate of that day, or this part was not read, which says nothing of the company. */
 export type RowReason = MissingCode | 'no_rate' | 'not_read'
